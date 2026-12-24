@@ -7,6 +7,7 @@ import { Card, Spinner, Stat } from '../../../ui'
 import GraphiqueFlux from './GraphiqueFlux'
 import { MotifAbsence } from '../MotifAbsence'
 import Pourquoi from '../commun/Pourquoi'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur' // lot 61 : la phrase du générateur
 
 /* ============================================================================
@@ -324,6 +325,7 @@ export default function PanneauEconomie({ calepinageId }) {
     data: calepinage,
     loading: loadingCalepinage,
     error: errorCalepinage,
+    refetch: relireCalepinage,
   } = useResource(
     () => calepinageApi.calepinages.get(id), id,
     { select: (r) => r.data, errorMessage: 'Calepinage indisponible.' },
@@ -335,6 +337,7 @@ export default function PanneauEconomie({ calepinageId }) {
     data: economie,
     loading: loadingEconomie,
     error: errorEconomie,
+    refetch: relireEconomie,
   } = useResource(
     () => ventesApi.getEconomieDevis(devisId), devisId,
     {
@@ -345,7 +348,7 @@ export default function PanneauEconomie({ calepinageId }) {
   )
 
   // ACAL1611 — le P50 servi (null sans simulation à jour) : même lecture que l'onglet Production.
-  const { data: lecture } = useResource(
+  const { data: lecture, error: errorLecture, refetch: relireLecture } = useResource(
     () => calepinageApi.calepinages.resultat(id), id,
     {
       enabled: Boolean(devisId),
@@ -356,7 +359,7 @@ export default function PanneauEconomie({ calepinageId }) {
 
   if (loadingCalepinage) return <Spinner />
   if (errorCalepinage) {
-    return <p className="text-sm text-destructive" data-testid="calx289-erreur">{errorCalepinage}</p>
+    return <AvisLectureEnEchec message={errorCalepinage} onReessayer={relireCalepinage} testId="calx289-erreur" />
   }
 
   return (
@@ -370,7 +373,10 @@ export default function PanneauEconomie({ calepinageId }) {
       )}
       {devisId && loadingEconomie && <Spinner />}
       {devisId && errorEconomie && (
-        <p className="text-sm text-destructive" data-testid="calx289-erreur-economie">{errorEconomie}</p>
+        <AvisLectureEnEchec message={errorEconomie} onReessayer={relireEconomie} testId="calx289-erreur-economie" />
+      )}
+      {devisId && errorLecture && (
+        <AvisLectureEnEchec message={errorLecture} onReessayer={relireLecture} testId="calx289-erreur-production" />
       )}
       {devisId && !loadingEconomie && !errorEconomie && economie && (
         <BlocEconomie economie={economie} p50={lecture?.p50 ?? null} ecartPct={lecture?.ecartPct ?? null} motifEcart={lecture?.motifEcart ?? ''} />

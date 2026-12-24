@@ -8,6 +8,7 @@ import { ChartFrame, ChartTooltip } from '../../../ui/charts'
 import { CHART_GRID_STYLE, CHART_TOKENS, animationDuration } from '../../../ui/charts/chart-theme.js'
 import { useModeExpert } from '../atelier/modeExpert'
 import { ecouterResultat } from '../atelier/simulationFraiche'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ACAL737 — L'ÉCRÊTAGE EN CLAIR : énergie par classe de puissance (ACAL736),
    ligne verticale à la borne de l'onduleur, phrase « x % … plafonne à y kW ».
@@ -85,7 +86,10 @@ export function HistogrammeEcretageVue({ etape }) {
 
 export default function HistogrammeEcretage({ calepinageId }) {
   const [expert] = useModeExpert()
-  const [lu, setData] = useState(null)
+  const [lecture, setLecture] = useState(null)
+  const lu = lecture?.id === calepinageId ? lecture.data : null
+  const [echec, setEchec] = useState(false) // lot 69 — la lecture en échec se dit, le bloc ne disparaît pas
+  const [essai, setEssai] = useState(0)
   // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, autre écran), sans seconde requête.
   const [publie, setPublie] = useState(null)
   useEffect(() => ecouterResultat(calepinageId, (d) => setPublie({ id: calepinageId, data: d })), [calepinageId])
@@ -95,16 +99,21 @@ export default function HistogrammeEcretage({ calepinageId }) {
     let actif = true
     Promise.resolve()
       .then(() => calepinageApi.calepinages.resultat(calepinageId))
-      .then((res) => { if (actif) setData(res?.data ?? null) })
-      .catch(() => {})
+      .then((res) => { if (actif) { setEchec(false); setLecture({ id: calepinageId, data: res?.data ?? null }) } })
+      .catch(() => { if (actif) setEchec(true) })
     return () => { actif = false }
-  }, [calepinageId, expert])
+  }, [calepinageId, expert, essai])
   const etape = etapeEcretage(data)
-  if (!expert || !etape || data?.simule !== true || data?.simulation_perimee === true) return null
+  const visible = !!etape && data?.simule === true && data?.simulation_perimee !== true
+  if (!expert || (!visible && !(echec && !data))) return null
   return (
     <section className="flex flex-col gap-2 border-t border-border/60 pt-3" data-testid="acal737-carte">
       <h3 className="text-sm font-semibold">Écrêtage de l'onduleur</h3>
-      <HistogrammeEcretageVue etape={etape} />
+      {echec && (
+        <AvisLectureEnEchec perimee={visible} message="L’écrêtage n’a pas pu être lu."
+          onReessayer={() => { setEchec(false); setEssai((n) => n + 1) }} testId="acal737-echec" />
+      )}
+      {visible && <HistogrammeEcretageVue etape={etape} />}
     </section>
   )
 }

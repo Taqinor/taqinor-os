@@ -3,6 +3,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { raisonPartAbsente } from './chiffresServis'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ACAL762 — « Où va l'énergie » (niveau expert, repliée d'office) : le schéma
    dessiné par le serveur (ACAL761, SVG en <img>) et la liste des flux en kWh
@@ -64,25 +65,27 @@ async function motifDuRefus(erreur) {
 
 export default function CarteFluxEnergie({ calepinageId, data }) {
   const [ouvert, setOuvert] = useState(false)
-  const [image, setImage] = useState(null)
+  const [lue, setLue] = useState(null)
   const [refus, setRefus] = useState('')
+  const [essai, setEssai] = useState(0)
+  const image = lue?.pour === calepinageId ? lue.url : null
+  // Lot 69 — le schéma lu reste en main (carte repliée, relecture en échec) : son URL n'est libérée que remplacée.
+  useEffect(() => () => {
+    if (lue && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(lue.url)
+  }, [lue])
 
   useEffect(() => {
     if (!ouvert) return undefined
-    let url = null
     let annule = false
     Promise.resolve(calepinageApi.calepinages.diagrammeEnergie(calepinageId, undefined, OPTIONS_TELECHARGEMENT))
       .then((res) => {
         if (annule || typeof URL.createObjectURL !== 'function') return
-        url = URL.createObjectURL(res.data)
-        setImage(url)
+        setRefus('')
+        setLue({ pour: calepinageId, url: URL.createObjectURL(res.data) })
       })
       .catch(async (e) => { const m = await motifDuRefus(e); if (!annule) setRefus(m) })
-    return () => {
-      annule = true
-      if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url)
-    }
-  }, [ouvert, calepinageId])
+    return () => { annule = true }
+  }, [ouvert, calepinageId, essai])
 
   return (
     <section className="rounded-md border border-border/60 p-3" data-testid="acal762-carte">
@@ -101,7 +104,10 @@ export default function CarteFluxEnergie({ calepinageId, data }) {
             <img src={image} className="w-full" data-testid="acal762-schema"
               alt="Schéma des flux d'énergie, du soleil aux usages" />
           )}
-          {refus && <p role="alert" className="text-sm text-destructive" data-testid="acal762-refus">{refus}</p>}
+          {refus && (
+            <AvisLectureEnEchec perimee={Boolean(image)} message={refus} testId="acal762-refus"
+              onReessayer={() => { setRefus(''); setEssai((n) => n + 1) }} />
+          )}
           <ul className="divide-y divide-border">
             {fluxServis(data).map((f) => (
               <li key={f.code} className="flex flex-wrap justify-between gap-2 py-1 text-sm"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -48,6 +48,7 @@ import CorrectionFiche from '../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../commun/prixARenseigner.helpers'
 import { useLectureServie } from '../atelier/coque/etapes/panneaux/lectures'
 import ZoneEcriture from '../commun/ZoneEcriture'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CAL236 — LE PANNEAU « PRODUCTION » DU MODULE.
@@ -677,12 +678,17 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data: donneesEcran, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
+  // Lot 69 — chaque lecture réussie porte son calepinage et son rang : rien d'un autre calepinage n'est gardé, et le
+  // contenu se remonte à la lecture neuve (le tapis relit sa série), jamais pendant ni après un échec.
+  const rang = useRef(0)
+  const { data: lecture, loading, error, refetch } = useResource(
+    (pour) => relireResultatPartage(pour).then((r) => { rang.current += 1; return { pour, rang: rang.current, data: r.data } }),
+    id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer ») ; ACAL2075 — sinon la phrase partagée
     // qui nomme la simulation et le geste (`messageLectureSimulation`).
-    { select: (r) => r.data, errorMessage: messageLectureSimulation },
+    { errorMessage: messageLectureSimulation },
   )
+  const donneesEcran = lecture?.pour === id ? lecture.data : null
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
@@ -698,7 +704,8 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const relireEnSilence = useCallback(() => relireResultatPartage(id), [id])
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
 
-  if (loading || error) {
+  // Lot 69 — l'attente et l'erreur ne prennent l'écran que si rien n'a encore été lu pour ce calepinage.
+  if (!lu && (loading || error || lecture?.pour !== id)) {
     return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
   }
 
@@ -723,8 +730,9 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const geometriePresente = (data?.pose?.total_modules ?? 0) > 0 && data?.simule === true
 
   return (
-    <>
+    <Fragment key={lecture?.rang ?? 0}>
       <RetourAtelier calepinageId={id} />
+      {error && <AvisLectureEnEchec perimee message={error} onReessayer={refetch} testId="cal236-perimee" />}
       <Card className="flex flex-col gap-4 p-4" data-testid="cal236-panneau" style={{ minHeight: HAUTEUR_RESERVEE }}>
       {/* ACAL872 — le « ? » de la production annuelle, phrase du registre. */}
       <h2 className="flex items-center gap-1 text-base font-semibold">
@@ -796,6 +804,6 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
       motifConsommation={raisonPartAbsente(data)} />}
     {/* ACAL781 — « Charges ajoutées » est placée SOUS la journée type (ACAL446) : après le tapis, jamais au-dessus. */}
     <ChargesAjoutees consommation={data?.consommation} />
-    </>
+    </Fragment>
   )
 }
