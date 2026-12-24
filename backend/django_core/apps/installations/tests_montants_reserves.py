@@ -240,6 +240,7 @@ class AutresLecteursTests(_Socle, TestCase):
             kind='modification', field='notes', field_label='Notes')
         r = _api(self.tech).get(f'{BASE}/chantiers/{self.inst.id}/')
         self.assertEqual(r.data['notes'], TEXTE)
+        self.inst.refresh_from_db()   # ``notes`` posé par ``update`` : relu de la base
         self.assertTrue(texte_libre.ecrire(self.inst, 'notes', 'Corrigé', self.tech))
         # Un autre technicien, non auteur : le montant seul est masqué.
         autre = User.objects.create_user(
