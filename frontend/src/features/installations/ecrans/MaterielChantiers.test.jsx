@@ -37,6 +37,7 @@ vi.mock('../../../pages/installations/PlanificationPage', () => ({
   GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id} data-date={cible.date}>{libelle}</button>,
 }))
 
+import { direDossier, minuscule } from '../../../pages/installations/PlanningSemaine.helpers'
 import { ContexteCoque } from '../coque/contexteCoque'
 import MaterielChantiers, { GesteCommander } from './MaterielChantiers'
 
@@ -937,14 +938,24 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     Object.assign(d.chantiers.find((c) => c.installation_id === 102), { etat: 'complet', date_pose: null, geste: null, ligne_etat: 'Complet, attend le dossier réseau (loi 82-21)' })
   })
   const ligneIdrissi = () => screen.getByRole('link', { name: /^Villa Idrissi/ }).closest('li')
+  /* L'avertissement est la phrase de la carte du Planning (`direDossier`), jamais une copie :
+     les deux écrans disent la même chose du même chantier. */
+  const pointDossier = (ok, valeur = null) => ({ pret_a_poser: { points: [{ cle: 'dossier_82_21', ok, valeur }] } })
   it.each([
-    ['à renseigner', { regime_8221: null }, 'Date à fixer · dossier réseau à renseigner'],
-    ['non concerné', { regime_8221: 'non_concerne' }, 'Complet, prêt à poser dès qu’une date est fixée'],
-  ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, fiche, phrase) => {
+    ['à renseigner', { regime_8221: null, ...pointDossier(false, 'à renseigner') }],
+    ['à déposer', { regime_8221: 'declaration', ...pointDossier(false, 'Déclaration (à déposer)') }],
+    ['« Non concerné » sans état', { regime_8221: 'non_concerne', ...pointDossier(false) }],
+    ['en règle entre-temps', { regime_8221: 'declaration', ...pointDossier(true) }],
+  ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (cas, fiche) => {
     mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['dossier_82_21'], peut_modifier: true }]))
-    mocks.chantier.mockResolvedValue({ data: { ...fiche, pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur: null }] } } })
+    mocks.chantier.mockResolvedValue({ data: fiche })
+    const dit = direDossier(fiche)
+    if (cas === 'en règle entre-temps') expect(dit).toBeNull()
+    else expect(dit).toMatch(/dossier réseau/i)
     await rendre(attendDossier())
+    const phrase = dit ? `Date à fixer · ${minuscule(dit)}` : 'Complet, prêt à poser dès qu’une date est fixée'
     await waitFor(() => expect(within(ligneIdrissi()).getByText(phrase)).toBeTruthy())
+    expect(ligneIdrissi().textContent).not.toMatch(/attend le dossier/)
     expect(within(ligneIdrissi()).getByRole('button', { name: 'Fixer la date' }).getAttribute('data-chantier')).toBe('102')
     expect(mocks.chantier.mock.calls.map(([id]) => id)).toEqual([102])
   })

@@ -260,3 +260,11 @@ Preuves : les 6 essais qui portent ces points échouent sur l'écran d'avant. vi
 ### Contre-jugement d'ACHT1403 : « chaque ligne mène à `/chantiers?id=` »
 
 Test écrit : il lit toutes les lignes rendues, à poser et déjà sur le chantier (deux de chaque sorte au moins), et exige sur le nom du client le lien `/chantiers?id=<chantier de la ligne>`. Preuve par quatre sabotages de l'écran, remis ensuite : lien retiré puis lien détourné, pour chacune des deux sortes ; le test échoue les quatre fois, et il est le seul à voir les liens détournés. L'essai facultatif « textes entiers » n'est pas écrit.
+
+### Après le pli : deux essais T7-2 rouges, cause et correction
+
+L'écran affiche les mots du Planning (`direDossier`). Le tour 7 du Planning (cb7e6e29b2, PLA7-F2) les a changés : « Renseigner le dossier réseau », et « Non concerné » sans état ne fait plus taire l'avertissement. Mes essais recopiaient l'ancienne phrase. Ils la lisent maintenant à la source, sur quatre cas : à renseigner, à déposer, « Non concerné » sans état, en règle. Dans les quatre, « Fixer la date » reste offert et la ligne ne dit jamais « attend le dossier ». Seul un commentaire change dans l'écran.
+
+**À trancher** : la consigne du tour 7 dit « Non concerné n'est jamais un manque » ; le Planning (PLA7-F2) et le serveur (`carte_chantier.verdict_du_dossier`, où « Non concerné » est aussi la valeur par défaut) disent « à renseigner ». Matériel suit le Planning, source commune : un avertissement, jamais un blocage.
+
+Rejoué après la fusion : vitest `src/features/installations` 935 passés, `node --test "src/**/*.test.mjs"` 4 759 passés, eslint 0, cinq gardes OK.
