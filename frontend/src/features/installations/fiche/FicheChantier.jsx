@@ -14,6 +14,7 @@ import ArgentChantier from './ArgentChantier'
 import ClientChantier from './ClientChantier'
 import ApercuClient from './ApercuClient'
 import { dateLongue } from './dates'
+import useConfirmationPose from './useConfirmationPose'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -57,7 +58,7 @@ const ONGLET_DE_LA_PASTILLE = {
   materiel: 'materiel', photos: 'photos', documents: 'documents', plan: 'plan', detail: 'apercu',
 }
 
-export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, gestesRares = [], chargement = false }) {
+export default function FicheChantier({ installation, alertes = null, fermer, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
   const coque = useCoqueChantiers()
@@ -126,6 +127,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   const pose = installation.equipe_pose
   const jourPose = chargement ? null : (dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue))
   const equipe = pose?.equipe_nom || null
+  // La coche change aussi la prochaine action servie : la fiche est relue avec le fil.
+  const confirmationPose = useConfirmationPose({ id, jourPose, onFait: () => { chargerFil(); rafraichir?.() } })
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
   ) : null
@@ -175,7 +178,8 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
-              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} />
+              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} confirmation={confirmationPose.confirmation}
+                onConfirmer={confirmationPose.confirmer} occupe={confirmationPose.occupe} refus={confirmationPose.refus} />
               {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               <ClientChantier installation={installation} />
             </div>

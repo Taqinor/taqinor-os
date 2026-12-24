@@ -52,6 +52,19 @@
    Les blocs qui fixent le leur (titres, adresse du client, « Prêt à poser ») le gardent. */
 .chantiers-v2 .ch-fiche__colonne,
 .chantiers-v2 .ch-fiche__haut > .ch-frise { line-height: 1.3; }
+/* ACHT1902 — « Noter l'appel » : texte souligné dans la ligne de 18 px (le pas de
+   27 px ne bouge pas), cible tactile de 44 px portée par ::after. */
+.chantiers-v2 .ch-pret__noter {
+  position: relative; flex: none; padding: 0; border: 0; background: transparent; color: var(--ch-lien);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .ch-pret__noter::after { content: ''; position: absolute; inset: -13px -8px; }
+.chantiers-v2 .ch-pret__noter:disabled { color: var(--ch-texte-3); cursor: default; }
+.chantiers-v2 .ch-pret__noter:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .ch-fiche__refus { margin: 10px 0 0; font-size: 13px; color: var(--ch-refus); }
+@media (hover: hover) {
+  .chantiers-v2 .ch-pret__noter:hover { color: var(--ch-texte-1); text-decoration: underline; }
+}
 /* « Tout le détail » : replié par défaut sous la fiche (titre + bouton), le
    contenu d'aujourd'hui (onglets, formulaire, barre de commandes) se déplie. */
 .chantiers-v2 .ch-fiche__detail { display: flex; flex-direction: column; gap: 16px; }
