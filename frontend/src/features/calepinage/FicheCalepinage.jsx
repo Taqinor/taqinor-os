@@ -9,7 +9,8 @@ import CustomFieldsInput from '../../components/CustomFieldsInput'
 import customFieldsApi from '../../api/customFieldsApi'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import SelecteurRattachement from './SelecteurRattachement'
-import useUtilisateursAssignables from './useUtilisateursAssignables'
+import { useLectureUtilisateursAssignables } from './useUtilisateursAssignables'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import { dateHeureMaroc } from '../../lib/format'
 // CALX344 — les étiquettes libres (records.Tag), lues/posées/retirées par la
 // porte `etiquettes/` (CALX343) : un composant à part, monté sous la fiche.
@@ -210,6 +211,10 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
   const versVersions = new URLSearchParams(parametres)
   versVersions.set('onglet', 'versions')
 
+  // Lot 69 — un drapeau illisible se dit, avec « Réessayer » : la bascule ne disparaît pas sans un mot.
+  const [echecModele, setEchecModele] = useState(false)
+  const [essaiModele, setEssaiModele] = useState(0)
+
   useEffect(() => {
     if (!identifiant) return undefined
     const lire = calepinageApi?.calepinages?.modeles
@@ -221,13 +226,14 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
         const brut = res?.data
         const liste = Array.isArray(brut) ? brut : (brut?.results ?? [])
         setEstModele(liste.some((ligne) => ligne?.id === identifiant))
+        setEchecModele(false)
       })
       // Drapeau NON LU : il reste inconnu, et aucune bascule n'est offerte.
-      .catch(() => { if (!annule) setEstModele(null) })
+      .catch(() => { if (!annule) { setEstModele(null); setEchecModele(true) } })
     return () => { annule = true }
-  }, [identifiant])
+  }, [identifiant, essaiModele])
 
-  const responsables = useUtilisateursAssignables(
+  const assignables = useLectureUtilisateursAssignables(
     Boolean(identifiant && peutModifier), identifiant, detail?.lead?.id ?? null)
 
   if (!detail) return null
@@ -612,6 +618,12 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
             </button>
           )}
 
+          {!archive && echecModele && (
+            <AvisLectureEnEchec testId="cal-fiche-modele-lecture"
+              message="Le statut « modèle » de ce calepinage n’a pas pu être lu."
+              onReessayer={() => { setEchecModele(false); setEssaiModele((n) => n + 1) }} />
+          )}
+
           {refusModele && (
             <div className="basis-full border border-alert-300/40 p-3"
               data-testid="cal-fiche-modele-erreur">
@@ -698,12 +710,17 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
           {rattachementEditable ? (
             <span className="inline-flex items-center gap-2">
               <AssigneePicker
-                users={responsables}
+                users={assignables.responsables}
                 value={detail.responsable?.id ?? ''}
                 disabled={enCours}
                 onChange={(id) => rattacher('responsable', id ?? null)}
               />
               <span>{personne(detail.responsable)}</span>
+              {assignables.echec && (
+                <AvisLectureEnEchec testId="cal-fiche-responsables-lecture"
+                  perimee={assignables.responsables.length > 0}
+                  message="La liste des responsables n’a pas pu être lue." onReessayer={assignables.reessayer} />
+              )}
             </span>
           ) : personne(detail.responsable)}
           {/* T4-X3-016 (lot 8) — confié avant que le menu et le serveur ne le refusent : le serveur
