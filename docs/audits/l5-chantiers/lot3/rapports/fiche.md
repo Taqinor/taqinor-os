@@ -26,6 +26,15 @@ ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantie
 4. Au pli : les exemples ACHT1902 / 1903 sont recopiés dans mes tests ; à remplacer par `reponseContrat`.
 5. Écart 1 (lignes « Réservation … », auteurs) : fait par srv-fiche (7b3169a1cd, 28bd1467bb), rien à l'écran.
 
+## Rejeu P4, défaut 5 (heure du fil) : PAS UN DÉFAUT DE LA FICHE, ni du serveur
+- La chaîne vient du serveur (`fil_chantier.py` : `timezone.localtime(...).isoformat()`, fuseau Africa/Casablanca) ; `FilChantier.jsx` lit l'heure écrite dedans, sans conversion.
+- **00:28 est l'heure juste.** Le Maroc est à UTC+0 toute l'année depuis le 20/09/2026 (décret 2.26.530, `core/checks_tz.py`). Vérifié avec le paquet épinglé `tzdata==2026.6` : 00:28Z le 24/12/2026 donne 00:28+00:00 à Casablanca. Le retour noté 00:28Z est donc à 00:28, pas à 01:28 ; de même l'arrivée 08:12Z est à 08:12 (Aujourd'hui a raison).
+- Les écrans qui avancent d'une heure sont ceux du terrain : ils prennent le fuseau du POSTE (`Intl.DateTimeFormat` / `toLocaleTimeString` sans `timeZone`). `terrain/FinDeJournee.jsx:26` et `InterventionFieldExecution.jsx:938`. Correction proposée, hors de mes fichiers : `heureMaroc` de `lib/dateLocale.js` (formateur commun, juste même si la base de fuseaux du navigateur est ancienne).
+- Même écriture sans fuseau, non vue au rejeu : `AujourdhuiChantiers.jsx:319`, `MaterielChantiers.jsx:233`, `InstallationsPage.jsx:45`, `GpsTrackingToggle.jsx:414`, `SuiviGpsPage.jsx:49` et `:480`. `contrats/outils.js:30` nomme Casablanca sans passer par `fuseauMaroc` : faux seulement sur un navigateur à base ancienne.
+- Le poste et le navigateur du rejeu sont sans doute à UTC+1 : non vérifiable d'ici.
+- Lecteurs de l'heure dans mes fichiers : `FilChantier::dateDuFil` et `ChantierGateTimeline::heureLocale` (lisent la chaîne servie, justes) ; `InstallationDetail::timeAgo` (durée relative ; au-delà d'un jour, une date au fuseau du poste, laissée telle quelle).
+- Code inchangé ; un test verrouille 00:28 (`FilChantier.test.jsx`), vert d'emblée puisque le code était juste.
+
 ## À juger à l'écran
 Pas de 27 px avec « Noter l'appel » dans la ligne ; hauteur de la colonne à cinq lignes ; bloc photos dans le fil ; dialogue « Passer outre » depuis « Mettre à jour ».
 

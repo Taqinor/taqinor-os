@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { heureMaroc } from '../../../lib/dateLocale'
 import FilChantier from './FilChantier'
 
 /* ACHT1201 — le fil servi est rendu tel quel, du plus récent au plus ancien. */
@@ -60,6 +61,15 @@ describe('ACHT1201 — FilChantier', () => {
     const [premiere, seconde] = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(premiere.firstChild.textContent).toBe('Mer. 1616:05')
     expect(seconde.firstChild.textContent).toBe('Mar. 1er')
+  })
+
+  // Rejeu P4, défaut 5 — le Maroc est à UTC+0 toute l'année depuis le 20/09/2026 (core/checks_tz.py) : 00:28Z s'y lit
+  // 00:28. Le fil dit la même heure que le formateur commun, quel que soit le fuseau du poste ; 01:28 serait faux.
+  it('rejeu P4 — l’heure du fil est l’heure légale du Maroc (celle de heureMaroc), pas celle du poste', () => {
+    const mot = { ...fil.entrees[0], id: 'mot', date_heure: '2026-12-24T00:28:00+00:00' }
+    render(<FilChantier fil={{ ...fil, entrees: [mot] }} />)
+    expect(heureMaroc(mot.date_heure)).toBe('00:28')
+    expect(within(screen.getByRole('list')).getByRole('listitem').firstChild.textContent).toBe('Jeu. 2400:28')
   })
 
   it('détail et auteur sur la ligne grise ; compteurs servis ; la suite est un BOUTON qui demande la page 2', async () => {
