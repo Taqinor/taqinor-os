@@ -803,4 +803,17 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
     render(<MemoryRouter><VerdictElectrique calepinageId={7} lectureSeule /></MemoryRouter>)
     expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
   })
+
+  /* « Réglages avancés » relit `evaluer-electrique` : refusée (409 archivé, 403 sans droit de modifier), la section
+     Verdict tombait en échec ; servie, elle montre le verdict du dossier. */
+  it.each([['409, dossier archivé', 409], ['403, droit de lire seul', 403], ['servie', 200]])(
+    'lecture seule, évaluation %s', async (_cas, status) => {
+      await rendreEtape({ contexte: { archive: true, permissions: DROIT }, lectureSeule: true })
+      if (status !== 200) calepinageApi.calepinages.evaluerElectrique = vi.fn().mockRejectedValue({ response: { status, data: {} } })
+      fireEvent.click(await screen.findByRole('button', { name: 'Réglages avancés' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Verdict' }))
+      const [vu, absent] = status === 200 ? ['calx249-panneau', 'calx249-erreur'] : ['calx249-erreur', 'calx249-panneau']
+      expect(await screen.findByTestId(vu)).toHaveTextContent(status === 200 ? 'Verdict électrique' : 'Verdict électrique indisponible.')
+      expect(screen.queryByTestId(absent)).toBeNull()
+    })
 })
