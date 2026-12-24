@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { screen, cleanup, fireEvent, within } from '@testing-library/react'
-import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah } from '../../test/planificationSemaineHarness'
+import { api, preparer, appliquerFeuille, style, surLaCase, carteDe, renderPage, droits, lot3, avantLot3, poseLongue, servir, surDeuxLignes, lignePersonne, bandeDe, ouvrirRemede, deuxSemaines, poseSurAbsence, kasbah, sansConflit } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
 import PlanificationPage from './PlanificationPage'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
@@ -320,6 +320,19 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     const carte = within(await screen.findByTestId('planning-mois')).getAllByRole('link', { name: /^Hôtel Al Kasbah/ })[0]
     expect(style(carte).borderLeftColor).toBe(rouge)
     expect(carte).toHaveAttribute('title', expect.stringContaining('en retard de 2 jours'))
+  })
+
+  it('tour 7 (forme) · plein cadre : « Changer la date » tient DANS la carte, aucune ligne ajoutée à la bande', async () => {
+    servir(sansConflit())
+    appliquerFeuille()
+    renderPage('responsable', droits)
+    const geste = await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' })
+    expect(style(geste).position).toBe('absolute')
+    expect(style(geste.closest('.pl-rang')).position).toBe('relative')
+    expect(style(geste.querySelector('svg')).display).toBe('block')
+    expect(style(geste).height).toBe('var(--ch-cible)')
+    // Le dernier texte de la carte laisse la place du signe.
+    expect(style(carteDe('Riad Fassi').lastElementChild).paddingRight).toBe('20px')
   })
 
   it('tour 5 (F1, mois) · une semaine du mois est haute comme son jour le plus chargé : aucun texte coupé', async () => {

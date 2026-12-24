@@ -46,6 +46,56 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+
+## EN TÊTE — CI rouge (tête 9b4d877c92) : deux de mes tests du tour 7
+
+1. **`test_p47_02_pdf_public…` : « 0611223344 » trouvé — VRAI défaut du produit, corrigé.** Le numéro est celui du CONTACT SUR SITE (champ interne), imprimé dans le bloc « Client & site » à la place du téléphone du client. Cause EXÉCUTÉE ici : `_telephone_imprime(inst, numero)` retombe sur le contact sur site quand `numero` vaut `None`, et un client sans téléphone donne justement `None` (avant : `'0611223344'` ; après : `''`). Correction : `compte_rendu_pdf` passe `telephone du client or ''` — un client sans numéro n'emprunte plus jamais celui du contact sur site, par aucune des deux portes. Le test est inchangé : il avait raison. Relu contre le gabarit entier : après ce correctif, les seuls champs du chantier imprimés par la porte publique sont la référence, l'adresse et la ville du site, et le téléphone du CLIENT.
+2. **`test_p47_01_pdf_du_ticket…` : `TypeError` — faute de mon test.** La classe porte `@patch('apps.ventes.utils.pdf._download')` : chaque test reçoit le mock ; signature corrigée (`self, _dl`). Le test n'avait donc jamais tourné. Relu ligne à ligne contre la classe (`setUp`, jeton, rôle `sav_voir`, ticket confié au technicien) ; le masque lui-même est EXÉCUTÉ sans base sur le texte exact (section du tour 7). Il reste à voir tourner en CI.
+
+## EN TÊTE — Tour 7 : P47-01 (PDF lus par le technicien) et inventaire des documents du client
+
+- **CHOIX 1** : je n'ai écrit AUCUN détecteur ; les trois PDF appellent le point de masque de l'écran, `core.texte_libre.sans_montant` (lecteur = le compte de la requête), tenu par la session « serveur règles ».
+- **CHOIX 2** : la justification d'écart de matériel du compte rendu passe par `core.texte_libre.pour_document` (mode document, comme les réserves du même PDF) : jamais la mention interne sur un document qui peut partir chez le client.
+- **CHOIX 3** : fichiers hors de mon lot touchés parce que la demande les nomme — `apps/sav/pdf.py`, deux gabarits `templates/pdf/sav_*.html` (une variable chacun), un test dans `apps/sav/tests_ntsrv28.py` et un dans `installations/tests_p45_montants_reserves.py`.
+
+### P47-01, partie PDF — fait
+
+| PDF | Route | Textes passés par le masque |
+|---|---|---|
+| « Rapport d'intervention » du SAV | `sav/tickets/<id>/rapport-pdf/` | description du ticket, compte rendu de chaque intervention, valeurs texte de la feuille de maintenance |
+| Fiche du ticket | `sav/tickets/<id>/fiche-pdf/` | les mêmes, plus chaque ligne du journal |
+| « Compte-rendu » de l'intervention | `installations/interventions/<id>/compte-rendu/` | contact sur site, horaires d'accès, consignes d'accès ; justification d'écart (mode document) |
+
+- EXÉCUTÉ ici, sans base, avec un compte au rôle Technicien réel : « Onduleur à refixer, 900 DH facturés, reste 4 500 à encaisser. » → « Onduleur à refixer, [montant réservé au bureau] facturés, reste [montant réservé au bureau] à encaisser. » par `sav/pdf._lu` et par `_acces_au_site` ; hors requête, le texte ressort entier.
+- Tests PAR LA ROUTE (en base, NON lancés ici) : `tests_ntsrv28…test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien` (les deux PDF du SAV, technicien puis responsable), `tests_p45_montants_reserves…test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien` (technicien puis Directeur).
+- INCERTAIN tant que la CI n'a pas tourné : le rôle de test du SAV ne porte que `sav_voir` ; si la portée des tickets lui refuse le ticket, le test rendra 404 et non une fuite.
+
+### Inventaire — ce que chaque document ou page du client lit du chantier et de l'intervention
+
+Champs INTERNES cherchés partout : consignes d'accès, horaires d'accès, contact sur site, notes, notes de réception internes, motif d'annulation, compte rendu libre de l'intervention.
+
+| Document servi au client | Champs lus | Champ interne ? |
+|---|---|---|
+| Page de suivi (`suivi_client.py`) | statut, dates prévue et réalisée, heure d'arrivée, durée de pose, client, jeton du compte rendu | client : oui — aucun champ interne |
+| Page publique du compte rendu (`selectors.py`, données) | statut, type, référence, ville, date réalisée, équipe, photos, numéros de série, matériel consommé + justification, réserves, signataire | client : oui — aucun champ d'accès ; VOIR les deux notes ci-dessous |
+| PDF public du compte rendu | les mêmes, plus adresse du site, téléphone du client, dates de départ et de retour | client : oui — section « Accès au site » RETIRÉE (P47-02) |
+| Actes : contrat, livraison, PV de réception, clôture (`contenu.py`, `faits_chantier.py`) | référence, client, adresse et ville du site, type, puissance, durée de pose, dates de réception et de mise en service, garanties, devis | client : oui — aucun champ interne ; réserves et lignes écrites déjà sans montant (tours 4-5) |
+| Bon de livraison (`livraison_pdf.py`) | référence du chantier, client, adresse et ville du site, date prévue, transporteur, numéro de suivi, lignes | client : oui — aucun champ interne |
+| Pack de remise (`services.assemble_handover_pieces`) | pièces : plans conformes, fiches techniques, garanties | client : oui — aucun texte libre du chantier |
+| Consignes d'accès, horaires, contact sur site, notes, motif d'annulation, compte rendu libre | — | client : NON — lus par aucun des documents ci-dessus après ce tour |
+
+**Deux points laissés ouverts, hors de mes fichiers (mur `selectors.py`) :**
+- la page publique du compte rendu sert l'équipe par `_equipe_payload(interv)` SANS le mode prénoms (le PDF public, lui, l'a) : le nom complet d'un technicien peut encore s'y lire — à vérifier à l'écran ;
+- la justification d'écart et les réserves s'affichent au client EN ENTIER (lecteur sans compte : rien n'est masqué, décision déjà prise pour les réserves). Un montant écrit dans une justification (« refacturé 900 DH ») est donc lu par le client. Si ce n'est pas voulu, c'est une règle à poser dans `core/texte_libre.py`, pas ici.
+
+## EN TÊTE — Tour 7, rejeu des droits : P47-02 FERMÉ (compte rendu public sans champ interne)
+
+- **CHOIX** : la section « Accès au site » (contact sur site et son téléphone, horaires d'accès, consignes d'accès) est RETIRÉE du compte rendu servi par le lien public du client — rien n'est remis au gabarit, ce n'est pas un masque. Par la route du bureau, elle reste (comportement XFSM8 inchangé). Raison : option la plus sûre demandée ; le client n'a pas à lire comment on entre chez lui ni un montant interne.
+- Code : `installations/intervention_pdf.py::_acces_au_site(inst, public)` ; `compte_rendu_pdf(…, prenoms=True)` (porte publique) l'appelle avec `public=True`.
+- Tests : sans base, `ContratLot3FormeTests.test_p47_02_compte_rendu_public_sans_section_acces_au_site` (le VRAI gabarit rendu pour les deux portes, texte « gardien 900 DH, reste 4 500 à encaisser ») — vert ici ; en base, par la route, `tests_zfsm2_lien_rapport…test_p47_02_pdf_public_sans_aucun_champ_interne_du_chantier` — NON lancé ici.
+
 ## EN TÊTE — CHOIX : les trois liens WhatsApp contractuels restent tels que le fondateur les a décidés (D-ACVI-10)
 
 - **CHOIX** : ne RIEN changer à `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559`, ni à la liste blanche de `check_garde_contact.py`.

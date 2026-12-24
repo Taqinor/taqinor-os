@@ -9,7 +9,7 @@ import process from 'node:process'
    doublures réseau, le montage de l'écran, l'état d'avant chaque test (`preparer()`) et
    les semaines servies que plusieurs suites réutilisent. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain']))
+const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain', 'retirerDatePose']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../api/installationsApi', () => ({ default: api }))
@@ -68,6 +68,7 @@ export function preparer() {
     api.getInterventions.mockResolvedValue({ data: [] })
     api.getEquipesTerrain.mockResolvedValue({ data: [] })
     api.updateIntervention.mockResolvedValue({ data: {} })
+    api.retirerDatePose.mockResolvedValue({ data: {} })
     api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
     crm.getAssignableUsers.mockResolvedValue({ data: [{ id: PROPOSE, username: 'karim.b', first_name: 'Karim' }] })
   })

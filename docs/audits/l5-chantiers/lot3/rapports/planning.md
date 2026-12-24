@@ -342,3 +342,39 @@ Onze cas de test nouveaux, rouges sur la tête jugée (`3d3e6c5a89`) et verts ic
 - `frontend/src/pages/installations/PlanificationPage.report.test.jsx`
 - `frontend/src/pages/installations/PlanificationPage.absences.test.jsx`
 - `frontend/src/pages/installations/PlanificationPage.droits.test.jsx`
+
+## Tour 7 (24/12/2026)
+
+Corrigé d'après l'énoncé reçu  puis relu contre `verdicts-7/Planning.md` à son arrivée. **L'écran réel n'a pas été rejoué** : la mise en page est mesurée à 1440×900 sur la même page statique qu'au tour 6, le reste par des tests de composant avec des réponses simulées.
+
+| Point | Cause | Correction |
+|---|---|---|
+| PLA6-M1b, « position à renseigner » sans endroit où la saisir | Le champ n'existe sur aucun écran des chantiers | La bande ne réclame plus rien : « Météo inconnue pour 4 chantiers : position du site inconnue ». Le verdict acceptait « ou ne plus la demander ». Le lien direct reste impossible tant que la fiche n'a pas le champ |
+| P45-02, bandeau « Accès réservé » de l'Admin Ventes | Écran, **régression de mon tour 6** : `GET /installations/interventions/?installation=<id>` était lu pour juger chaque proposition, quel que soit le compte | La route n'est plus appelée par un compte sans aucun code des chantiers. Le droit n'a pas besoin de s'ouvrir côté serveur |
+| PLA7-F1, retirer une pose | Le geste n'existait pas | Glisser la carte sur « À placer », ou « Retirer du planning » dans le bandeau juste après une première pose, ou « Changer la date » puis « Retirer du planning ». Après confirmation, la date s'efface sur les jours de pose et sur le chantier ; rien n'est supprimé, et le bandeau propose « Remettre au … ». Le raccordement garde sa date, et c'est dit. Une pose commencée ne se retire pas. Replacée, une pose de plusieurs jours reprend tous ses jours |
+| PLA7-F2, « Prête » alors que la fiche réclame le dossier | Écran : « Non concerné » faisait taire l'avertissement (choix du tour 6) | Même phrase que la fiche : « Renseigner le dossier réseau » ou « Faire avancer le dossier réseau : à déposer ». La carte reste plaçable |
+| PLA7-F3, congé nommé d'une autre équipe | **Serveur** : la réponse porte le nom et le motif | Écran seulement : rien des lignes « Non visible », et « Absent » sans motif pour sa propre équipe (semaine, mois, charge, conflits). **Les données partent encore au navigateur** |
+| Semaine du 21 sous le pli | « Changer la date » prenait une ligne sous chaque carte | Un signe dans le coin de la carte (cible de 44 px, même nom pour les lecteurs d'écran). Cinq lignes : 764 → 690 px pour 690 visibles, la page tient toujours en 900 px |
+| Grille à l'ancienne date après Échap | La grille attendait la relecture du serveur | La carte change de case dès l'écriture, « Mise à jour de la semaine… » s'affiche, puis la relecture fait foi. La charge, elle, attend la relecture |
+| L'avis couvre la charge | Avis du coin de l'écran en double du bandeau | Sur le Planning, le bandeau au-dessus de la grille le dit seul |
+
+Onze tests rouges sur la tête jugée (`ff56ad77f1`), verts ici. Trois tests de `report` attendent maintenant le bandeau au lieu de l'avis. `PlanificationGrilleContrat.test.mjs` tient la liste des écritures permises à la page : `retirerDatePose` y est ajouté avec sa raison (PATCH du chantier déjà existant).
+
+### Non corrigé ici : le fichier appartient à un autre lot
+
+- **Position d'un chantier** : le champ N'EXISTE PAS sur la fiche du chantier, ni sur aucun autre écran des chantiers (`Installation.gps_lat` / `gps_lng` ne sont que lus). Session de la fiche : ajouter le champ et une adresse qui l'ouvre ; le Planning fera ensuite le lien.
+- **Champ « Non concerné » trompeur** : `frontend/src/pages/installations/InstallationDetail.jsx:308` prend `non_concerne` par défaut, alors que le serveur (`carte_chantier.verdict_du_dossier`) le lit comme « à renseigner ». Afficher « À renseigner » tant que rien n'est choisi.
+- **Texte de « Passer outre »** : `garde_absence.raison_pose_equipe_absente` (clé `date_prevue`) conseille « Choisissez une autre date ou une autre équipe. » à celui qui passe outre, et `garde_absence.EFFET` (clé `passe_outre_effet`) dit « l'absence de l'équipe » même pour une seule personne.
+- **PLA7-F3, côté serveur** : `planning_semaine.lire_indisponibilites`. Pour un compte borné, ne pas servir les absences des équipes en `lecture_partielle`, et vider `motif`, `type`, `type_libelle`, `libelle` pour la sienne ; de même `charge[].raisons_indisponibles` et `jours_indisponibles`.
+
+### Gardes
+
+`check_openapi_schema` ne se joue pas ici (Django absent) ; `check_cve_severite`, `check_lighthouse` et `check_mutation_score` attendent un fichier de résultats.
+
+Après fusion de l'intégration (`9b4d877c92`) : 708 tests vitest de `src/pages/installations` et 4759 tests `node --test` passent. Vitest complet, joué juste avant cette fusion : 16 013 passent.
+
+Le test P45-02 rouge après le pli : le correctif AU5-1 d'une autre session avait limité la même lecture aux comptes qui planifient, et mon test vérifiait d'abord qu'un technicien la fait. Gardé : un compte qui porte un code des chantiers lit les interventions (sans quoi le technicien et le téléphone montrent des propositions que la fenêtre refuserait) ; l'Admin Ventes ne les demande pas, et l'appel reste sans bandeau.
+
+Matériel affiche encore « Dossier réseau à renseigner » et se tait sur « Non concerné » (`direDossier`, attendu par ses tests T7-2). Pour la même phrase partout : `direDossierCommeLaFiche`, dans la session de Matériel.
+
+`check_test_placement` attend toujours les lignes « Nouveau fichier car : » listées plus haut.
