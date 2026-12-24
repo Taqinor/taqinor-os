@@ -96,6 +96,44 @@ def signature_de_reception(installation):
     }
 
 
+def _piece(piece):
+    """``{id, url, nom}`` d'une pièce jointe ; l'URL est celle que sert
+    ``records``, jamais une adresse fabriquée ici. ``None`` sans pièce."""
+    from apps.records.serializers import AttachmentSerializer
+    if piece is None:
+        return None
+    return {'id': piece.pk, 'url': AttachmentSerializer().get_url(piece),
+            'nom': piece.filename}
+
+
+def _memo(memo):
+    """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
+    n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un)."""
+    from .swappable import TRANSCRIPTION_NON_CONFIGUREE
+    if memo is None:
+        return None
+    texte = (memo.transcript or '').strip()
+    audio = _piece(memo.audio)
+    return {'id': memo.pk, 'url': audio['url'] if audio else None,
+            'transcription': texte if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None}
+
+
+def ligne_reserve(reserve):
+    """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
+    ``reserves`` de ``recette_ci.json`` plus sa photo et sa note dictée."""
+    from .services import reserve_contrat
+    return {**reserve_contrat(reserve), 'photo': _piece(reserve.photo),
+            'memo': _memo(reserve.memo)}
+
+
+def reserves_de_reception(installation):
+    """Toutes les réserves du chantier (les siennes et celles de ses
+    interventions), pièces chargées : une seule requête."""
+    from .services import reserves_chantier_qs
+    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
+            .select_related('photo', 'memo__audio')]
+
+
 def reception_du_chantier(installation):
     """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
     ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
@@ -103,7 +141,6 @@ def reception_du_chantier(installation):
     ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
     ``date_de_pose.py`` ; ``None`` sans source, jamais une date supposée."""
     from .date_de_pose import date_de_pose, fin_de_pose
-    from .services import reserves_contrat
     debut = date_de_pose(installation)
     fin = fin_de_pose(installation, debut)
     return {
@@ -112,5 +149,5 @@ def reception_du_chantier(installation):
         'date_pose_fin': fin.isoformat() if fin else None,
         'equipe_nom': equipe_nom_du_chantier(installation),
         'signature': signature_de_reception(installation),
-        'reserves': reserves_contrat(installation),
+        'reserves': reserves_de_reception(installation),
     }

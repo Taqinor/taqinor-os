@@ -365,6 +365,54 @@ class ReceptionChantierTests(TestCase):
         self.assertEqual(signature['image'], self.TRACE)
         self.assertEqual(signature['mode'], 'sur_place')
 
+    def _piece(self, nom, mime):
+        from django.contrib.contenttypes.models import ContentType
+        from apps.records.models import Attachment
+        return Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(self.inst),
+            object_id=self.inst.id, file_key=f'test/{nom}', filename=nom, size=3, mime=mime)
+
+    def test_acht1509_photo_et_memo_d_une_reserve(self):
+        import datetime
+        from .models import Reserve, VoiceMemo
+        pose = self._pose(date_prevue=datetime.date(2026, 12, 23))
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=pose, cible='reserve',
+            audio=self._piece('note.webm', 'audio/webm'),
+            transcript='Non transcrit — service non configuré')
+        photo = self._piece('goulotte.jpg', 'image/jpeg')
+        Reserve.objects.create(company=self.company, intervention=pose,
+                               description='Goulotte à refixer', photo=photo, memo=memo)
+        ligne = self._reception()['reserves'][0]
+        self.assertEqual(ligne['photo'], {
+            'id': photo.id, 'nom': 'goulotte.jpg',
+            'url': f'/api/django/records/attachments/{photo.id}/download/'})
+        self.assertEqual(ligne['memo'], {
+            'id': memo.id, 'transcription': None,
+            'url': f'/api/django/records/attachments/{memo.audio_id}/download/'})
+        VoiceMemo.objects.filter(pk=memo.pk).update(audio=None, transcript='La goulotte se décolle.')
+        ligne = self._reception()['reserves'][0]
+        self.assertEqual(ligne['memo'], {
+            'id': memo.id, 'url': None, 'transcription': 'La goulotte se décolle.'})
+
+    def test_acht1509_nombre_de_requetes_constant(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .models import Reserve
+        from .selectors_recette import reserves_de_reception
+
+        def requetes():
+            with CaptureQueriesContext(connection) as ctx:
+                reserves_de_reception(self.inst)
+            return len(ctx)
+        Reserve.objects.create(company=self.company, installation=self.inst, description='A',
+                               photo=self._piece('a.jpg', 'image/jpeg'))
+        avant = requetes()
+        for i in range(4):
+            Reserve.objects.create(company=self.company, installation=self.inst,
+                                   description=f'B{i}', photo=self._piece(f'{i}.jpg', 'image/jpeg'))
+        self.assertEqual(requetes(), avant)
+
     def test_acht1528_forme_d_une_reserve_et_du_retrait(self):
         """Contrat du retrait : chaque ligne porte ``retrait`` (``null`` en
         vigueur) ; la route d'écriture rend la MÊME ligne ; l'écran sait s'il
