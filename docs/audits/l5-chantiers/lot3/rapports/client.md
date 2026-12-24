@@ -162,7 +162,7 @@ Essai du bloc complété, hors du dépôt (nginx local, application construite, 
 `src/features/installations`, `src/pages/installations`, `src/styles` : 1412 tests verts ; spec des tailles 21 verts sur l'application construite ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes` et PACT159 verts (les deux rouges du tour 4 ont disparu avec la fusion). Pile réelle : non rejouée ici.
 
 ## Relecture 6 (tête 3d3e6c5a89, verdict PROCHE, aucun majeur) — suites du 24/12
-`verdicts-6/PageClient.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` : traité d'après le message de l'orchestrateur. Pile réelle non rejouée ici.
+`verdicts-6/PageClient.md` lu à la dernière fusion et confronté : aucun point fermable à l'écran ne manque ci-dessous. Pile réelle non rejouée ici.
 
 | Point | Sort |
 |---|---|
