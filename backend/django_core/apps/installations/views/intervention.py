@@ -455,9 +455,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # F3 — équipe par défaut = l'installateur du chantier quand aucune
         # équipe n'a été fournie (posé côté serveur) ; ACSV8 — ni technicien.
         if not interv.equipe.exists() and installation is not None and technicien is None:
-            installer = installation.technicien_responsable
-            if installer is not None:
-                interv.equipe.add(installer)
+            intervention_liens.installateur_par_defaut(  # affecté puis jugé (absence)
+                interv, installation.technicien_responsable, self.request)
         # Chatter PROPRE de l'intervention + trace dans le chatter du chantier.
         intervention_activity.log_creation(interv, self.request.user)
         if installation is not None:
@@ -2485,7 +2484,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         intervs = list(qs)
         if not intervs:
             return Response({'date': jour, 'stops': [], 'fuseau': journee_terrain.FUSEAU,
-                             'demain': journee_terrain.demain(company, request.user, jour)})
+                             'demain': journee_terrain.demain(company, request.user, jour),
+                             'journee_terminee_le': journee_terrain.terminee_le(company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2536,7 +2536,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 **complements[iv.pk],
             })
         return Response({'date': jour, 'stops': stops, 'fuseau': journee_terrain.FUSEAU,
-                         'demain': journee_terrain.demain(company, request.user, jour)})
+                         'demain': journee_terrain.demain(company, request.user, jour),
+                         'journee_terminee_le': journee_terrain.terminee_le(company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(

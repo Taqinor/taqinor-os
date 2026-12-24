@@ -20,6 +20,7 @@ import useRappelPose from './useRappelPose'
 import { MessageCircle } from 'lucide-react'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
+import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 /* ACHT1200 — fiche chantier v2 (maquette Fiche) rendue DANS le dialogue de
@@ -162,7 +163,12 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
     <div className="ch-fiche" onClickCapture={retour}>
       <BandeauChantier entete={entete} reference={installation.reference ?? null}
         retard={installation.retard ?? null} annule={Boolean(installation.annule)}
-        etat={installation.etat_fiche ?? null} retourVers={retourVers || undefined}
+        etat={installation.etat_fiche?.libelle && (
+          // ACHT1512 — la ligne d'état de la CARTE elle-même : même phrase, même niveau, même forme.
+          <span className="ch-bandeau__etat">
+            <EtatCarte carte inst={{ ...installation, etat_carte: installation.etat_fiche, equipe_nom: equipe, date_pose: pose?.date_debut }} />
+          </span>
+        )} retourVers={retourVers || undefined}
         onApercuClient={() => setApercu(true)} gestes={gestesRares}
         action={enPose && !chargement && (
           // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la

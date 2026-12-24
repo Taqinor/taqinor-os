@@ -197,8 +197,13 @@ export default function ReceptionChantier() {
   const { inst, pack, dossier, argent } = d
   const annule = !!(inst.annule || dossier?.chantier?.annule)
   const reception = d.reception ?? {}
-  // En-tête (ACHT1507) : la date de pose et l'équipe SERVIES, omises sans source.
-  const sousLigne = [inst.entete?.resume_materiel, jourFr(reception.date_pose) ? `pose le ${jourFr(reception.date_pose)}` : null, reception.equipe_nom].filter(Boolean).join(' · ')
+  // En-tête (ACHT1507) : la date de pose et l'équipe SERVIES par la route de la réception. Quand
+  // elle répond sans l'une d'elles, l'en-tête le DIT (« à renseigner ») au lieu de l'omettre ;
+  // quand elle ne répond pas (lecture refusée), rien n'est affirmé.
+  const receptionLue = d.reception != null
+  const sousLigne = [inst.entete?.resume_materiel,
+    jourFr(reception.date_pose) ? `pose le ${jourFr(reception.date_pose)}` : (receptionLue ? `pose : ${A_RENSEIGNER}` : null),
+    reception.equipe_nom || (receptionLue ? `équipe : ${A_RENSEIGNER}` : null)].filter(Boolean).join(' · ')
   /* UNE liste : celle de la route de la réception quand elle répond (réserves du chantier ET
      de ses interventions, un seul modèle donc des identifiants uniques, avec photo, note
      dictée et retrait) ; sinon celle des réserves du chantier. « Lever » et « Retirer »
@@ -243,9 +248,13 @@ export default function ReceptionChantier() {
   const lignes = [...remis.principales, ...remis.autres]
   // Rejeu G7 — UNE lecture : le compte est celui des PIÈCES servies par le pack (les garanties
   // sont une pièce, lue en trois lignes), moins celles que le serveur dit « Non concerné ».
-  const comptees = pieces.filter((p) => !horsCompte(p))
+  // Tour 3 (Y3) — seules les pièces OBLIGATOIRES comptent (une facultative absente n'est pas un
+  // manque) ; les facultatives sont dites à part, sous la liste.
+  const comptees = pieces.filter((p) => !horsCompte(p) && p.obligatoire !== false)
   const totalLignes = comptees.length
   const remises = comptees.filter((p) => p.present).length
+  const facultatives = pieces.filter((p) => !horsCompte(p) && p.obligatoire === false)
+  const facultativesRemises = facultatives.filter((p) => p.present).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
@@ -320,7 +329,7 @@ export default function ReceptionChantier() {
     juges.length === 0 ? "Aucun essai n'est saisi pour ce chantier." : null,
     reservesInconnues ? 'Les réserves ne sont pas disponibles pour votre compte.' : null,
     ouvertes.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} : ${ouvertes.length > 1 ? 'elles restent' : 'elle reste'} à lever après la signature.` : null,
-    pieces.length && manquantes ? `${manquantes} pièce${manquantes > 1 ? 's' : ''} du dossier ${manquantes > 1 ? 'manquent' : 'manque'} encore.` : null,
+    pieces.length && manquantes ? `${manquantes} pièce${manquantes > 1 ? 's' : ''} obligatoire${manquantes > 1 ? 's' : ''} du dossier ${manquantes > 1 ? 'manquent' : 'manque'} encore.` : null,
   ].filter(Boolean)
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
@@ -463,11 +472,15 @@ export default function ReceptionChantier() {
                   : (peutPhoto && !r.retrait ? (
                     <button type="button" className="ch-reception__photo ch-reception__photo--vide" disabled={occupe}
                       aria-label={`Ajouter une photo à la réserve : ${r.description}`} onClick={() => choisirPhoto(r)}>
-                      <PictoPhoto />Photo
+                      <PictoPhoto />Ajouter une photo
                     </button>
                   ) : null)}
                 <span><strong>{r.description}</strong>
-                  {r.memo ? <small className="ch-reception__memo">{r.memo.transcription ? `« ${r.memo.transcription} »` : 'Note dictée, sans texte pour le moment'}</small> : null}
+                  {/* ACHT1509 — la note dictée se CONSULTE : son texte quand il existe, et l'écoute (`memo.url`) dans tous les cas. */}
+                  {r.memo?.transcription ? <small className="ch-reception__memo">{`« ${r.memo.transcription} »`}</small> : null}
+                  {r.memo?.url
+                    ? <audio className="ch-reception__ecoute" controls preload="none" src={r.memo.url} aria-label={`Écouter la note dictée de la réserve : ${r.description}`} />
+                    : (r.memo && !r.memo.transcription ? <small className="ch-reception__memo">Note dictée, sans texte ni enregistrement à écouter</small> : null)}
                   {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
                   <small className="ch-reception__statut">
                     {r.retrait
@@ -549,8 +562,10 @@ export default function ReceptionChantier() {
               <div className="ch-reception__defile" role="group" aria-label="Pièces remises" tabIndex={0}>
                 <ul className="ch-reception__pieces">{lignes.map(lignePiece)}</ul>
                 {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
-                {identifiantsManquants}
+                {facultatives.length ? <p className="ch-reception__note ch-reception__facultatives">{`En plus, hors compte : ${facultativesRemises} pièce${facultativesRemises > 1 ? 's' : ''} facultative${facultativesRemises > 1 ? 's' : ''} remise${facultativesRemises > 1 ? 's' : ''} sur ${facultatives.length}.`}</p> : null}
               </div>
+              {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
+              {identifiantsManquants}
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
           {pack && !pack.persiste && (

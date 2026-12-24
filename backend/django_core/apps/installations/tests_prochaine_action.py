@@ -509,6 +509,25 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         carte, _fiche = self._etat_et_action(inst, sans_ventes)
         self.assertEqual(carte['libelle'], 'Solde à encaisser')
 
+    def test_s7_sans_ventes_voir_la_fiche_ne_nomme_aucune_tranche(self):
+        """S7 — rien n'est facturé, le compte n'a pas ``ventes_voir``. Échoue
+        sans la correction : la carte disait « Solde à encaisser », la fiche
+        « Facturer : Acompte » (première échéance prise à défaut). Avec le
+        droit, les deux nomment la même tranche."""
+        from apps.roles.models import Role
+        inst, _devis, _client = _receptionne_vendu(self.company, self.user)
+        sans_ventes = User.objects.create_user(
+            username=f'acht1512-s7-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Sans ventes S7',
+                                     permissions=['installation_voir']))
+        carte, fiche = self._etat_et_action(inst, sans_ventes)
+        self.assertEqual(carte['libelle'], 'Solde à encaisser')
+        self.assertEqual((fiche['cle'], fiche['libelle'], fiche['detail']),
+                         ('facturer_etape', carte['libelle'], None))
+        carte, fiche = self._etat_et_action(inst, self.user)
+        self.assertEqual((carte['libelle'], fiche['libelle']),
+                         ('Acompte à encaisser', 'Facturer : Acompte'))
+
     def test_a_facturer_et_a_encaisser_se_comparent_par_la_cle(self):
         """Deux livraisons du même libellé : la première est facturée et
         impayée, la seconde reste à facturer. La fiche dit d'encaisser, pas de
@@ -516,7 +535,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         confondait les deux tranches."""
         from apps.installations.prochaine_action import _prochaine
         inst = Installation(statut=Installation.Statut.RECEPTIONNE)
-        faits = {'reste_a_payer': True, 'tranche_due': 'Livraison', 'tranche_due_cle': 'materiel',
+        faits = {'date': None, 'reste_a_payer': True, 'tranche_due': 'Livraison', 'tranche_due_cle': 'materiel',
                  'echeances': [{'cle': 'materiel#2', 'libelle': 'Livraison'}]}
         self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Livraison à encaisser')
         faits['tranche_due_cle'] = 'materiel#2'

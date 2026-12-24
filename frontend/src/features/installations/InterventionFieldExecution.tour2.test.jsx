@@ -12,9 +12,8 @@ const api = vi.hoisted(() => Object.fromEntries([
   'getSerials', 'getSerialsAttendus', 'getMemos', 'getInstallation',
 ].map((nom) => [nom, vi.fn()])))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
-vi.mock('../../lib/monitoring', () => ({ captureException: vi.fn(), initMonitoring: vi.fn(), suivreSocieteDuStore: vi.fn() }))
-vi.mock('../../pages/preferences/prefs', async (vrai) => ({
-  ...(await vrai()), compressPhotoForUpload: async (f) => f }))
+vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJournee')).monitoringMuet())
+vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
 import { PhotosPanel, SurLeToit, SurLeToitPage } from './InterventionFieldExecution'
 import { binaryOutbox, fieldOutbox } from './offline/fieldOutbox'
@@ -177,5 +176,81 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
     expect(css).toMatch(/\.ch-toit__rang-lien > svg \{ position: absolute/)
     expect(css).toMatch(/font-family: var\(--font-brand\); font-size: 13px; font-weight: 600/)
     expect(css).toMatch(/label\.ch-toit__case:has\(> button\[role='checkbox'\]\) \{ gap: 12px/)
+  })
+})
+
+describe('Photos — rafale et état du réseau (tour 3)', () => {
+  const rafale = async (vue, n = 2) => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Rafale' }))
+    await userEvent.upload(vue.container.querySelector('input[type=file][multiple]'),
+      Array.from({ length: n }, (_, i) => new File([`jpg${i}`], `p${i}.jpg`, { type: 'image/jpeg' })))
+    await screen.findByRole('button', { name: `Envoyer ${n} photo${n > 1 ? 's' : ''}` })
+  }
+  beforeEach(() => { URL.createObjectURL ??= () => 'blob:x' })
+
+  it('T3-J2 — sans réseau, feuille fermée avant « Envoyer » : les photos sont dans la file', async () => {
+    const vue = onglet()
+    await rafale(vue)
+    coupure()
+    vue.unmount()
+    await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(2))
+    expect((await binaryOutbox.pending()).map((o) => o.meta.slot)).toEqual(['rails', 'rails'])
+    expect(api.ajouterPhoto).not.toHaveBeenCalled()
+  })
+
+  it('T3-J2 — avec réseau, feuille fermée avant « Envoyer » : elles partent, une fois chacune', async () => {
+    api.ajouterPhoto.mockResolvedValue({ data: {} })
+    const vue = onglet()
+    await rafale(vue)
+    vue.unmount()
+    await waitFor(() => expect(api.ajouterPhoto).toHaveBeenCalledTimes(2))
+    await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(0))
+  })
+
+  it('T3-J2 — « Tout effacer » ou « Envoyer » puis fermer : rien n’est refilé', async () => {
+    api.ajouterPhoto.mockResolvedValue({ data: {} })
+    const vue = onglet()
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Envoyer/ })).not.toBeInTheDocument())
+    vue.unmount()
+    await act(async () => {})
+    expect(api.ajouterPhoto).toHaveBeenCalledTimes(1)
+    expect(await binaryOutbox.pending()).toHaveLength(0)
+  })
+
+  it('T3-J3, J7 — hors ligne : un seul état, et l’accord juste', async () => {
+    const vue = onglet()
+    await screen.findByRole('button', { name: 'Rafale' })
+    coupure()
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(await screen.findByTestId('offline-sync-indicator')).toHaveTextContent('Hors ligne — rien en attente d’envoi.')
+    expect(vue.container).not.toHaveTextContent('Connexion rétablie')
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    expect(await screen.findByTestId('offline-photos-pending')).toHaveTextContent(/^1 photo en attente/)
+  })
+})
+
+describe('Sur le toit — au chargement (rejeu P4 n° 2, P42-09)', () => {
+  it('aucun temps « En cours » avant la réponse sur la sécurité, puis le bon', async () => {
+    let repondre
+    api.getSafety.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    const { container } = toit(ARRET)
+    expect(await screen.findByText('Chargement de la journée…')).toBeInTheDocument()
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sécurité')).not.toBeInTheDocument()
+    await act(async () => { repondre({ data: { signe: true, items: [] } }) })
+    expect(await screen.findByText('En cours')).toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Pose et photos')
+    expect(screen.queryByText('Chargement de la journée…')).not.toBeInTheDocument()
+  })
+  it('lecture en échec sans copie : l’écran s’ouvre, sans dire la sécurité « En cours »', async () => {
+    api.getSafety.mockImplementation(panne)
+    const { container } = toit(ARRET)
+    await waitFor(() => expect(container.querySelector('.ch-toit__courante')).toHaveAttribute('data-etape', 'Sécurité'))
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
   })
 })

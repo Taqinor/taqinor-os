@@ -9,7 +9,9 @@ from rest_framework.response import Response
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
-from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
+from ..droits_intervention import (
+    MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
+)
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -31,7 +33,7 @@ class LienRapportAuBureauMixin:
     def check_permissions(self, request):
         if (getattr(self, 'action', None) in ACTIONS_DU_LIEN_RAPPORT
                 and not peut_modifier_la_fiche(request.user)):
-            self.permission_denied(request, message=MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+            self.permission_denied(request, message=refus_de_role(MESSAGE_LIEN_RAPPORT_AU_BUREAU))
         super().check_permissions(request)
 
 
@@ -62,9 +64,15 @@ class InterventionReserveeAuBureauMixin:
                 or corps.get('statut') not in STATUTS_DU_TERRAIN)
 
     def check_permissions(self, request):
-        if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
-            self.permission_denied(request, message=MESSAGE_RESERVE_AU_BUREAU)
+        refuse = (not peut_modifier_la_fiche(request.user)
+                  and self._geste_du_bureau(request))
+        # À la création, la grille des rôles parle d'abord : son refus nomme
+        # le droit manquant (``technicien_assign``, ASEC50).
+        if refuse and getattr(self, 'action', None) != 'create':
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
         super().check_permissions(request)
+        if refuse:
+            self.permission_denied(request, message=refus_de_role(MESSAGE_RESERVE_AU_BUREAU))
 
 
 class CreationAtomiqueMixin:
@@ -76,6 +84,13 @@ class CreationAtomiqueMixin:
         from django.db import transaction
         with transaction.atomic():
             return super().create(request, *args, **kwargs)
+
+
+def installateur_par_defaut(intervention, installateur, request):
+    """Critique tour 3 — affecte l'installateur du chantier puis le juge
+    (``garde_absence.affecter_installateur``)."""
+    from .. import garde_absence
+    garde_absence.affecter_installateur(intervention, installateur, request)
 
 
 def motif_override_acompte(request):
