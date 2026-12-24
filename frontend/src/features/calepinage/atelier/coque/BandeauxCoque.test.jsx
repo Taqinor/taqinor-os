@@ -1616,3 +1616,35 @@ describe('T109-1 — la raison d’un chiffre absent passe à la ligne sous l’
     }
   })
 })
+
+/* T109-2 — téléphone couché (844 × 390) : le corps de la feuille de droite garde une hauteur utile. Mêmes moyens que
+   ci-dessus : les règles des requêtes de média concernées sont appliquées à la main, dans l'ordre des feuilles. */
+describe('T109-2 — écran couché et bas : la tête de la feuille de droite se replie, le corps défile', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const poser = (texte) => { const s = document.createElement('style'); s.textContent = texte; document.head.appendChild(s); return s }
+  const COUCHE = '(min-width: 640px) and (max-width: 1279px) and (max-height: 520px)'
+  it('en-tête réduit au titre, pied à 44 px, corps défilant, poignée dans la feuille', () => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
+      .map((f) => poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')))
+    const toutes = posees.flatMap((s) => [...s.sheet.cssRules])
+    expect(toutes.some((r) => r.media?.mediaText === COUCHE)).toBe(true)
+    const requetes = ['(min-width: 640px)', '(max-width: 1279px)', '(min-width: 640px) and (max-width: 1279px)', COUCHE]
+    poser(toutes.filter((r) => requetes.includes(r.media?.mediaText)).flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+    document.body.innerHTML = `<div class="rp9-host cal-coque" data-expert="0"><aside class="cal-panneau-etape">
+      <button class="cal-tiroir-poignee" data-bord="gauche"></button>
+      <div class="cal-panneau-etape-tete"><div class="cal-progression-etapes"></div><p class="cal-panneau-etape-rang">Étape 1 sur 5</p>
+      <h2 class="cal-panneau-etape-titre">Le toit</h2></div>
+      <div class="cal-panneau-etape-corps">réglages</div>
+      <div class="cal-panneau-etape-pied"><button class="cal-bouton-or-plein">Poser les panneaux</button></div></aside></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-progression-etapes').display).toBe('none')
+    expect(vu('.cal-panneau-etape-rang').position).toBe('absolute')
+    expect(vu('.cal-panneau-etape-titre').fontSize).toBe('1rem')
+    expect(vu('.cal-panneau-etape-tete').paddingTop).toBe('8px')
+    expect(vu('.cal-bouton-or-plein').height).toBe('44px')
+    expect(vu('.cal-panneau-etape-corps').overflowY).toBe('auto')
+    expect(vu('.cal-panneau-etape-corps').minHeight).toBe('0px')
+    expect(vu('.cal-panneau-etape-pied').overflowY).toBe('auto')
+    expect(vu('.cal-tiroir-poignee').top).not.toBe('280px')
+  })
+})
