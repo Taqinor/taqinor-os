@@ -1212,3 +1212,31 @@ Aucune des deux n'entre telle quelle ; chacune a une sortie courte. Conflits tou
 ## Assemblage `lot69/integration-83` @ `86ead7b84b` apparu — sans les correctifs du banc
 
 = `integration-81` + `cable-trace-devis-4` @ `9d2bd1f336` + `pose-en-l` @ `60ec43799c` (deux têtes plus récentes que celles refusées ici) + empreinte CODEMAP. N'y sont pas : `cloud-banc81` (les deux bloquants de 81), `cloud-trace-main` (tracé public), le dernier commit de `main`. Jugement en cours.
+
+## `ci-80`, `electrique-lecture`, `cloud6b-suite`, `cloud7b-suite` (têtes neuves) — juge Opus ; base `integration-83` `86ead7b84b`
+
+**Rouge de l'assemblage 83, nouveau** : `check_openapi_schema.py` rc 1 sur 83 nue — `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest` absents de `docs/openapi-schema.yml` (entrée de `cable-trace-devis-4` sans l'instantané régénéré). Le banc prépare `lot69/cloud-banc83` = 83 + `cloud-banc81` + l'instantané régénéré.
+
+### `lot69/ci-80` @ `c9920be311` — **PEUT ENTRER**
+
+- Effet net : 3 fichiers de test du frontend. Goldens `ToitureDesign` : 2 échecs sur 83 → 34/34 (même contenu que `c11f67130a` du banc). `FournisseursStock` : course au chargement — sonde (réponse retardée de 30 ms) 10 échecs sur 31 avant, 31/31 après ; assertions gardées.
+- Aucun test affaibli ni sauté, aucun délai, budget ou exception relevé. Aucun conflit contre 83, `cloud-banc81`, `electrique-lecture`, `cloud7b-suite`.
+- **Ne corrige PAS** le garde des écrivains du layout (`ecritureConception.js:34`) : il faut toujours `2a278fca4c` (`cloud-banc81`).
+
+### `lot69/electrique-lecture` @ `a0560708c9` — **NE PEUT PAS ENTRER : motif NON levé (une ligne)**
+
+- `Rail.usage.test.jsx` : 69 tests, 6 échecs, seule comme fusionnée. Le commit ajouté ne touche que le serveur.
+- **Correction essayée, 69/69** : `Rail.usage.test.jsx:267`, remplacer `|Ajuster|DXF|` par `|Ajuster$|DXF|Versions de la pose \(\d+\)$|Régler : |` (resserre aussi `Ajuster`, qui laissait passer « Ajuster la pose »).
+- Le reste est bon : « Dessiner un champ au sol » en lecture seule CORRIGÉ (`EtapeToit.jsx` ~l. 311) ; passe-outre du directeur sur devis accepté → champs et lignes identiques avant/après ; Django 6 modules → 220 tests.
+
+### `lot69/cloud6b-suite` @ `4077069055` — **NE PEUT PAS ENTRER : motif NON levé, 18 conflits**
+
+- `9a7210ec07` toujours là (`ventes/domain/composition.py::_completer_kit_residentiel`, fichier interdit), aucune décision citée. Sonde rejouée : Transport supprimé puis `sync_devis_from_layout` → 2 000 sur brouillon ET sur devis ENVOYÉ ; sans ce changement, 1 000.
+- N'a pas fusionné l'assemblage : 18 conflits contre 83 (les 17 de la recette plus haut + `matrix.test.ts`).
+- Les 2 commits ajoutés (« PRIX-CARTE ») : « Appliquer » une taille écrit désormais onduleur et batterie, plus seulement des quantités ; les devis envoyés ou acceptés avant gardent leurs cartes (testé). « Règle du fondateur » invoquée sans identifiant de décision.
+
+### `lot69/cloud7b-suite` @ `3dc2502697` — **NE PEUT PAS ENTRER : motif précédent LEVÉ, nouveau motif (fichier interdit)**
+
+- Levé : `test_cal211_plan_pose.py` à 1 300 lignes, aucun nom de test perdu ; `check_forme_code` rc 0 sur la fusion ; aucun conflit contre 83 ; `VERSION_RENDU` 8, empreintes 3 à 7 identiques. Django 8 modules → 412 ; frontend 713/713 ; web 153/153.
+- **Nouveau** : `9b451f72a9` modifie `apps/calepinage/services/etapes/autoconsommation.py::relire_les_taux_a_la_conception` (dossier interdit, `LANE_V2.md:15`). Simulation sans consommation : l'atelier affiche les taux de la conception au lieu de « non calculée ». Aucune décision citée ; le tri (`CLOUD7-TRI.md` l. 107 et 297) disait d'ACAL2024 « ne pas construire ». Les taux ne sortent pas au rapport (testé). **Sortie** : décision écrite de l'orchestrateur, ou retrait du commit puis regel de l'empreinte.
+- Optionnel : clé `8:` en double dans `empreinte_livrable.py:105-106` ; spec e2e ajoutée au fragment 1, temps non mesuré ; un attendu de test changé en citant ACAL2088, pas une décision.
