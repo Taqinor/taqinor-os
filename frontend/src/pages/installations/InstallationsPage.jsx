@@ -384,7 +384,9 @@ export default function InstallationsPage() {
     // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
     let base = filterInstallations(items, { ...filters, q: '' })
     if (texteCherche) {
-      const trouves = new Set(filterInstallations(base.map(sansAccentsDe), { q: sansAccents(filters.q) }).map((it) => it.id))
+      // Tour 7 — « kasbah marrakech » : chaque mot est cherché dans tous les champs (nom, ville, référence…).
+      const trouves = new Set(sansAccents(texteCherche).split(/\s+/)
+        .reduce((reste, mot) => filterInstallations(reste, { q: mot }), base.map(sansAccentsDe)).map((it) => it.id))
       base = base.filter((it) => trouves.has(it.id) || parSerie.ids.includes(it.id))
     }
     if (filters.nouveaux) base = base.filter((it) => nouveauxIds.has(it.id))
