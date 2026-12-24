@@ -352,3 +352,34 @@ Base `lot69/base-73b` @ `fe2e579907`, merge-base `9bb1d15e14` : **la base n'est 
 - **Preuves qui ne prouvent pas** : `docs/audits/acceptation/ACAL/2026-12-24-d6783e354.md:5` et son `.results.json` couvrent ACAL2162 en PASS alors que `traces/2026-12-23-cloud8/RAPPORT.md:29` et `:105` disent « À TRANCHER » ; 53 des 98 captures `docs/qa-explorer/captures/2026-12-23|24/*.jpg` ont la taille d'une image blanche (45 de 8 452 octets, 8 de 2 745 ; une de chaque ouverte : blanche) et servent de trace à des étapes PASS — toutes celles d'ACAL2154, 2161, 2162, 2163 ; ACAL2170 couverte alors que son test était encore `test.fixme`.
 - 4 fichiers `ACAL2035-rapport-*.pdf.tmp` (3,8 Mo) commités.
 - Non vérifié : les 8 specs non exécutées ; blancheur des 51 autres captures déduite de leur taille.
+
+## Assemblage `lot69/integration-76` rejugé @ `2724f3b549` — **TOUJOURS PAS PRÊT POUR LA CI** (juge Opus)
+
+Base `fe2e579907`, `main` `75d4ab66ae`. Les trois motifs du refus à `744d28cc11` tiennent toujours.
+
+**Rouges en CI (6)** :
+
+1. `check_frontend_query_params` : `documents/PanneauDocuments.jsx:824` (`OPTIONS_TELECHARGEMENT`, appel `calepinageApi.js:339`) — non levé.
+2. `check_api_shapes` : `atelier/coque/etapes/panneaux/constructeur.test.js:417`, 4 clés simulées non servies (`pertes`, `pose`, `production`, `simule`) ; cause non établie (mock faux ou mauvais endpoint visé).
+3. `check_duplicats_litteraux` : `roofPro11/zones.test.ts:1497-1503` et `:1520-1527`, copiés avec `jeuReglages.test.ts:250-257` (rouge aussi après fusion d'essai de la base).
+4. `check_forme_code` (fichier de plus de 2 000 lignes qui grossit) : `roofPro11/obstaclesUi.test.ts` (2 016) et `documents/PanneauDocuments.test.jsx` (2 008).
+5. `node --test`, `e2eHooks.test.mjs:1149` : hook `cal-doc-co2-omis` (`PanneauDocuments.jsx:1157`) hors contrat (4 749 tests, 1 échec).
+6. vitest `BandeauxCoque.test.jsx:1649` (CHAMPS-36) lit `tablette.css` alors que la règle est passée dans `56-coque-responsive.css:2055` : produit intact, test périmé (1 574 tests, 1 échec).
+
+**Hors garde (2)** :
+
+7. `documents/publics.js` existe toujours et affiche « Pour : le client » pour `rapport_ombrage` et `document_asbuilt`, contre D-ACAL-372 ; la table serveur `publics_pieces.py` est absente (elle est sur `docs-107b`, non fusionnée).
+8. `lot69/base-73b` n'est pas ancêtre : 12 commits manquent (fusion d'essai sans conflit ; 7 fichiers vitest `roofPro11`, 588 verts, `tsc` sans erreur).
+
+**À trancher (2)** :
+
+- **Pavage lent, ENTRÉ dans l'assemblage** : `matrix.test.ts` « Zone 1 → Zone 2 → Zone 1 » seul, à charge égale — base 2,60 et 3,01 s, assemblage 8,67 et 9,52 s (≈ ×3,2). Le test passe (borne 30 s).
+- **Limite de « Remplir »** : l'assemblage lit 500, la base fixe 2 000 en dur ; fusionner la base l'apporte. D-ACON-4 cite un plafond dur de 2 000 pour la page publique, D-ACAL-345 est « à confirmer » ; aucune décision du fondateur pour « Remplir automatiquement ».
+
+**Défauts connus non entrés ou absents** : cartes Éco / Max sur la longueur vivante du câble (`pose_du_cable` absent) ; fiche de remise à 25 ans (`_garantie_vendue` absent) ; contour croisé du site public (exécuté : `addVertex` refuse le 4ᵉ point) ; import direct d'`apps.ventes` dans `arbitrage_devis.py` (absent, tests verts) ; `VERSION_RENDU` 5 à jour, entrées 3 et 4 inchangées.
+
+**Gardes** : `backend-lint-fast` 59/59 ; `stage-names` 193/198 (4 rouges réelles ci-dessus + `test_nightly_qa_scripts`, pwsh absent du banc) ; flake8, `lint-imports` (22), OpenAPI, eslint, `npm run check`, `makemigrations --check` : verts.
+
+**Tests (échantillon)** : Django 45 modules → 1 144 tests, 0 échec ; vitest `apps/web` 1 367 + 374 verts.
+
+**Suite** : le banc ferme les rouges mécaniques 1 à 6 sur sa propre branche `lot69/cloud-banc76` (partie de la tête de l'assemblage, un commit par cause) ; les points 7, 8 et les deux « à trancher » restent à l'orchestrateur.
