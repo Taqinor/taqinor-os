@@ -8,6 +8,7 @@ import { CELLULE_SURFACE_REFUSEE, geodesicAreaM2, MOTIF_SURFACE_REFUSEE, motifSu
 // CALX126 — formatage FR + échappement partagés (chaînes pures : ce module reste sans DOM).
 import { esc as escHtml, fmt } from './dom';
 import { type AreaResult } from '../../lib/roofAreas';
+import { NORTH_FACING_OFFSOUTH_DEG, NORTH_FACING_TOLERANCE_DEG } from '../../lib/estimatorBrainV3';
 import { type AreaRecord } from './types';
 // CALX110 — le kWc d'un pan vient de SON module, et la mention « plusieurs modèles »
 // est prononcée par la seule fonction qui sait la prononcer (`moduleSelect.ts`).
@@ -22,6 +23,12 @@ import {
  *  (PANEL_LENGTH_M × PANEL_WIDTH_M). Sert à CALCULER le taux d'occupation, jamais à
  *  dimensionner un pavage. */
 export const PANEL_FOOTPRINT_M2 = PANEL_LENGTH_M * PANEL_WIDTH_M;
+
+/** E110-7 — pan en pente tourné vers le nord : le solveur n'y propose aucune pose (même seuil que lui). */
+export function panTourneAuNord(a: Pick<AreaRecord, 'roofType' | 'facingAzimuthDeg'>): boolean {
+  const horsSud = Math.abs((((a.facingAzimuthDeg % 360) + 360) % 360) - 180);
+  return a.roofType === 'pitched' && horsSud > NORTH_FACING_OFFSOUTH_DEG + NORTH_FACING_TOLERANCE_DEG;
+}
 
 export interface PanStat {
   id: string;
@@ -104,7 +111,7 @@ export function computePanStats(
     const occupancyRate = areaM2 > 0 && !surfaceToitRefusee(areaM2) ? (panels * empreinteM2) / areaM2 : null;
     let zeroReason = '';
     if (panels <= 0) {
-      zeroReason = a.vertices.length < 3 ? 'toit non tracé' : r ? 'aucun panneau ne tient (obstacles/retraits)' : 'à calculer';
+      zeroReason = a.vertices.length < 3 ? 'toit non tracé' : r ? 'aucun panneau ne tient (obstacles/retraits)' : panTourneAuNord(a) ? 'aucune pose : pan tourné vers le nord' : 'à calculer';
     }
     return {
       id: a.id,

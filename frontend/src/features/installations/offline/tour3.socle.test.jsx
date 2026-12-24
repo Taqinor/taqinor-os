@@ -1,11 +1,11 @@
 // Nouveau fichier car : le socle du tour 3 (envoi en cours, choix gardé, vignettes) sert plusieurs écrans.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
-import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, withOfflineFallback } from './fieldOutbox'
+import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, laisserMot, oublierChoixPhotos, queuePhoto, withOfflineFallback } from './fieldOutbox'
 import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { readCache } from '../../offlinesync/readCache'
@@ -39,6 +39,18 @@ describe('socle du tour 3', () => {
     await act(() => binaryOutbox.flush())
     expect(api.choisirPhotosClient.mock.calls).toEqual([[4, [2, 3, 1]], [5, [9]]])
     expect(await choixPhotosEnFile(4)).toBeNull()
+  })
+
+  it('une lecture lente de la file n’efface pas un compte plus récent', async () => {
+    let lente
+    const lire = vi.spyOn(binaryOutbox, 'pending').mockImplementationOnce(() => new Promise((ok) => { lente = ok }))
+    render(<Temoin />)
+    await waitFor(() => expect(lente).toBeTypeOf('function'))
+    await act(() => queuePhoto(new Blob(['jpg']), { intervention: 4, slot: 'rails' }))
+    expect(await screen.findByText('0 en cours, 0 saisies, 1 photos')).toBeTruthy()
+    await act(async () => { lente([]) })
+    expect(screen.getByText('0 en cours, 0 saisies, 1 photos')).toBeTruthy()
+    lire.mockRestore()
   })
 
   it('un choix reçu en ligne efface celui qui attendait', async () => {

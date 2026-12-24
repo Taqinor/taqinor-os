@@ -6,6 +6,7 @@ import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { Button, Card, Spinner } from '../../../ui'
 import { formatNumber } from '../../../lib/format'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX360 — L'ONGLET « FIXATION » DE L'ATELIER.
@@ -240,6 +241,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         )}
         {catalogue && options.length > 0 && (
+        <ZoneEcriture>
         <label className="mt-2 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-end" data-testid="calx360-champ-systeme">
           <span className="text-xs text-muted-foreground">Système à appliquer</span>
           <select
@@ -269,6 +271,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
             {application.enCours ? 'Application…' : 'Appliquer'}
           </Button>
         </label>
+        </ZoneEcriture>
         )}
         {application.erreur && (
           <p role="alert" className="mt-2 text-xs text-destructive" data-testid="acal82-erreur-application">

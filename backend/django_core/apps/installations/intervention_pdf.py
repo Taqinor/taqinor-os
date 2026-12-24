@@ -209,16 +209,18 @@ def _consommation_payload(intervention):
 
 
 def _reserves_payload(intervention, prenoms=False):
-    from .texte_libre import sans_montant  # P45-01 : selon qui demande le PDF
+    # N° 40 — DOCUMENT du client : jamais la mention interne, quel que soit
+    # le profil qui le télécharge (sans le droit : version sans montant).
+    from core.texte_libre import pour_document
     return [
         {
-            'description': sans_montant(r.description),
+            'description': pour_document(r.description),
             'statut': r.get_statut_display(),
             # APDF41 — jamais l'identifiant de connexion sur un document
             # client (nom complet, sinon raison sociale).
             'assignee': (_nom_servi(r.assignee, intervention.company, prenoms)
                          or None) if r.assignee_id else None,
-            'resolution': sans_montant(r.resolution),
+            'resolution': pour_document(r.resolution),
         }
         for r in intervention.reserves.all() if r.retiree_le is None  # ACHT1528
     ]

@@ -1,5 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* APX29 — « Ma tournée » sur la carte, composant PARTAGÉ par la planification
    et « Ma journée ». On vérifie : (1) les arrêts sont numérotés DANS L'ORDRE de
@@ -9,6 +12,14 @@ import { render, screen, cleanup } from '@testing-library/react'
    reconstruite ; (4) la carte n'est pas montée du tout quand aucun arrêt n'a de
    coordonnées. */
 
+// Seul le transport est remplacé : les écrans passent par le VRAI client `installationsApi`,
+// et l'essai relève les adresses réellement demandées.
+const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() }))
+vi.mock('../../api/axios', () => ({ default: http }))
+vi.mock('../../components/MapView', () => ({ default: () => null }))
+
+import MaJourneePage from '../../pages/interventions/MaJourneePage'
+import PlanificationPage from '../../pages/installations/PlanificationPage'
 import TourneeStops from './TourneeStops'
 import { tourneeMarkers, tourneePath, stopLabel } from './TourneeStops.helpers'
 
@@ -67,5 +78,41 @@ describe('APX29 · rendu', () => {
     render(<TourneeStops stops={[{ id: 9, client_nom: 'Sans GPS' }]} showList={false} />)
     expect(screen.queryByTestId('tournee-liste')).toBeNull()
     expect(screen.getByTestId('tournee-stops')).toBeInTheDocument()
+  })
+})
+
+describe('APX29 · la tournée vient d’un seul endpoint, celui qui existait', () => {
+  const MA_TOURNEE = '/installations/interventions/ma-tournee/'
+  const auth = { role: 'normal', permissions: ['installation_voir'] }
+  const { data } = reponseContrat('installations', 'ma_tournee_journee')
+  const adresses = () => http.get.mock.calls.map(([url]) => url)
+  // Toute autre adresse qui servirait des arrêts ou des interventions en liste.
+  const autresTournees = () => adresses().filter((u) => u !== MA_TOURNEE && /tournee|\/interventions\/(\?|$)/.test(u))
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    http.get.mockImplementation((url) => (url === MA_TOURNEE
+      ? Promise.resolve({ data: { ...data, stops: [{ ...data.stops[0], client_nom: 'Client de la tournée' }] } })
+      : Promise.reject(new Error(`non servi : ${url}`))))
+  })
+
+  it('« Ma journée » : un appel, et l’arrêt affiché en vient', async () => {
+    renderAvecAuth(<MaJourneePage />, auth, { theme: true })
+    expect((await screen.findAllByText(/Client de la tournée/)).length).toBeGreaterThan(0)
+    expect(adresses().filter((u) => u === MA_TOURNEE)).toHaveLength(1)
+    expect(autresTournees()).toEqual([])
+  })
+
+  it('Planification, « Ma tournée » : un appel, et l’arrêt affiché en vient', async () => {
+    renderAvecAuth(<PlanificationPage />, { role: 'responsable', permissions: ['installation_voir'] }, { theme: true })
+    await userEvent.click(screen.getByText('Ma tournée'))
+    await waitFor(() => expect(screen.getByTestId('tournee-liste')).toHaveTextContent('Client de la tournée'))
+    expect(adresses().filter((u) => u === MA_TOURNEE)).toHaveLength(1)
+    expect(adresses().filter((u) => /tournee/.test(u) && u !== MA_TOURNEE)).toEqual([])
+  })
+
+  it('le composant partagé n’appelle rien : il reçoit les arrêts', () => {
+    render(<TourneeStops stops={STOPS} />)
+    for (const verbe of Object.values(http)) expect(verbe).not.toHaveBeenCalled()
   })
 })

@@ -30,6 +30,8 @@
 /* fin-ecrans (dialogue) — `.safe-top` (deploy/02-coquille.css) ramène le padding-top à
    l'encart système (0 sur bureau) : le titre collait au bord. Marge de la maquette rendue. */
 .chantiers-v2.pl-dialogue { padding-top: max(20px, env(safe-area-inset-top)); }
+/* « Passer outre » est la fenêtre commune, hors `.chantiers-v2` : même marge quand elle s'ouvre d'ici (tour 6, F2). */
+body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 /* « Prévenir … » est une fenêtre commune : seul le titre donné par le Planning retrouve la marge. */
 .pl-prevenir { display: block; padding-top: 18px; }
 /* PLA4-J1 — le panneau du planning est collant (`sticky`), donc il forme son propre plan ; peint
@@ -59,8 +61,8 @@
 .chantiers-v2 .pl-carte-vue .mapview-keyboard-list { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte-vue__note { flex: 0 0 auto; margin: 0; font-size: 12px; color: var(--ch-texte-2); }
 /* Vue « Mois » : une colonne par jour servi (lun. au sam.), une ligne par semaine. */
-.chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: auto; align-content: start; }
-/* Une semaine est haute comme son jour le plus chargé (`minmax(88px, auto)` la bornait à la fenêtre et coupait les textes). */
+.chantiers-v2 .pl-mois { flex: 1 1 auto; display: grid; margin-top: 16px; grid-template-columns: repeat(var(--pl-jours), minmax(0, 1fr)); grid-template-rows: 32px; grid-auto-rows: minmax(max-content, 1fr); }
+/* Une semaine est haute comme son jour le plus chargé (`auto` la bornait à la hauteur du cadre et coupait les textes). */
 .chantiers-v2 .pl-mois__tete { padding-left: 10px; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); line-height: 32px; }
 .chantiers-v2 .pl-mois__jour { box-sizing: border-box; min-height: 88px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 2px 5px 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); }
 .chantiers-v2 .pl-mois__jour[data-hors-mois='oui'] { background: var(--ch-fond); }
@@ -150,10 +152,9 @@
    état ; seul un jour à risque porte une pastille, que la carte concernée redit. */
 .chantiers-v2 .pl-grille[data-meteo='oui'] { grid-template-rows: 44px min-content; }
 .chantiers-v2 .pl-meteo__titre { box-sizing: border-box; min-height: 36px; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); }
-.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 0 6px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
+.chantiers-v2 .pl-meteo__jour { display: flex; align-items: center; min-width: 0; padding: 7px 8px; border-left: 1px solid var(--ch-filet); border-bottom: 1px solid var(--ch-filet); font-size: 12px; }
 .chantiers-v2 .pl-meteo__dit { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; line-height: 1.2; color: var(--ch-texte-2); }
 /* Le lien garde 44 px au doigt sans agrandir la bande. */
-.chantiers-v2 .pl-meteo__lien { display: inline-flex; align-items: center; min-height: var(--ch-cible); margin: -8px 0; font-weight: 600; color: var(--ch-lien); text-decoration: underline; }
 .chantiers-v2 .pl-meteo__risque {
   flex: 1 1 auto; min-width: 0; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 8px;
   border-radius: 8px; border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
@@ -291,6 +292,8 @@
 .chantiers-v2 .pl-placer__item .pl-placer__suite { font-size: 12px; }
 .chantiers-v2 .pl-placer__ok { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .pl-placer__manque { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
+.chantiers-v2 .pl-placer__dossier { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--ch-cible); margin: -12px 0; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); text-decoration: underline; }
+.chantiers-v2 .pl-placer__lecture { margin: 0 0 10px; }
 .chantiers-v2 .pl-placer__aide { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-3); }
 /* La poignée garde 44 px au doigt ; ses marges négatives la calent sur le bord de la
    carte comme l'icône de 16 px de la maquette. */
@@ -331,7 +334,12 @@
   border: 1px solid var(--ch-filet-fort); background: var(--ch-surface); color: var(--ch-texte-1); font-weight: 400; font-size: 14px; font-family: inherit;
 }
 .chantiers-v2 .pl-dialogue__note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ch-texte-2); }
-.chantiers-v2 .pl-dialogue__pied { display: flex; justify-content: flex-end; gap: 10px; }
+.chantiers-v2 .pl-dialogue__case { display: flex; align-items: center; gap: 10px; min-height: var(--ch-cible); font-size: 13px; font-weight: 600; cursor: pointer; }
+.chantiers-v2 .pl-dialogue__case input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--ch-navy); }
+.chantiers-v2 .pl-dialogue__pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.chantiers-v2 .pl-dialogue__encours { flex: 1 1 auto; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-grille__note { grid-column: 1 / -1; margin: 0; padding: 20px 4px; font-size: 14px; line-height: 1.45; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-bande__muette { grid-column: 2 / -1; grid-row: 1; align-self: start; padding: 10px 9px; }
 
 @media (hover: hover) {
   .chantiers-v2 .pl-vues__choix[aria-pressed='false']:hover { background-color: var(--ch-surface-2); }
@@ -361,13 +369,18 @@
   .ch-coque[data-cadre='plein'] .pl-legende { flex: 0 0 auto; }
   /* ACHT1404 — « Charge de la semaine » tient au-dessus du pli : la colonne fait la fenêtre, et
      c'est « À placer » qui cède la place et défile dans son cadre. */
-  .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; gap: 12px; }
-  .ch-coque[data-cadre='plein'] .pl-conflit { flex: 0 0 auto; padding: 14px 18px; gap: 6px; }
-  .ch-coque[data-cadre='plein'] .pl-placer { flex: 1 1 0px; box-sizing: border-box; min-height: 132px; padding: 14px 18px 12px; overflow-y: auto; scrollbar-width: thin; }
-  .ch-coque[data-cadre='plein'] .pl-placer__item { flex: 0 0 auto; padding: 10px 12px 10px 10px; margin-bottom: 8px; }
-  .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; padding: 14px 18px 8px; }
-  .ch-coque[data-cadre='plein'] .pl-cote__titre { margin-bottom: 8px; }
-  .ch-coque[data-cadre='plein'] .pl-charge__equipe { gap: 4px; margin-bottom: 8px; }
+  .ch-coque[data-cadre='plein'] .pl-cote { height: calc(100vh - 104px); min-height: 480px; gap: 10px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit { flex: 0 0 auto; padding: 12px 18px; gap: 5px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit__titre { font-size: 15px; }
+  .ch-coque[data-cadre='plein'] .pl-conflit__texte { line-height: 1.35; }
+  .ch-coque[data-cadre='plein'] .pl-placer { flex: 1 1 0px; box-sizing: border-box; min-height: 132px; padding: 12px 18px 8px; overflow-y: auto; scrollbar-width: thin; }
+  .ch-coque[data-cadre='plein'] .pl-placer__item { flex: 0 0 auto; padding: 6px 12px 7px 10px; margin-bottom: 6px; }
+  .ch-coque[data-cadre='plein'] .pl-placer__texte { gap: 0; }
+  .ch-coque[data-cadre='plein'] .pl-placer__ok,
+  .ch-coque[data-cadre='plein'] .pl-placer__manque { margin-top: 1px; }
+  .ch-coque[data-cadre='plein'] .pl-charge { flex: 0 0 auto; padding: 12px 18px 6px; }
+  .ch-coque[data-cadre='plein'] .pl-cote__titre { margin-bottom: 5px; }
+  .ch-coque[data-cadre='plein'] .pl-charge__equipe { gap: 2px; margin-bottom: 6px; }
   /* Des bandes plus serrées : toutes les lignes de la semaine à l'écran. */
   .ch-coque[data-cadre='plein'] .pl-semaine { padding-top: 14px; }
   .ch-coque[data-cadre='plein'] .pl-grille { margin-top: 8px; grid-template-rows: 36px; }

@@ -575,7 +575,7 @@ describe('Raccordement — limites du distributeur (ACAL830)', () => {
 
   it('lot22 — un refus sans corps lisible dit la phrase générale dans le bandeau, sans « raccordement : »', async () => {
     servir(CONTRAT.exemple_vide)
-    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({ response: { status: 500 } })
+    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({ response: { status: 400 } })
     rendre()
     await screen.findByTestId('calx244-formulaire')
     await userEvent.click(screen.getByTestId('calx244-enregistrer'))

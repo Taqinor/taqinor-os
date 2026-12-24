@@ -105,7 +105,7 @@ def _memo(memo):
     """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
     n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un)."""
     from .swappable import TRANSCRIPTION_NON_CONFIGUREE
-    from .texte_libre import sans_montant
+    from core.texte_libre import sans_montant
     if memo is None:
         return None
     texte = (memo.transcript or '').strip()
@@ -161,12 +161,13 @@ def reserves_pour_acte(installation):
     from django.utils import timezone
 
     from .services import reserves_ouvertes
-    from .texte_libre import sans_montant
     reserves = sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk))
     datees = any(r.date_echeance for r in reserves)
     lignes = []
     for reserve in reserves:
-        libelle = ' '.join((sans_montant(reserve.description) or '').split()) or 'Réserve'
+        # N° 40 — l'acte part du texte d'ORIGINE : jamais le texte masqué pour
+        # l'émetteur ; sa version sans montant est faite par l'acte (mode ACTE).
+        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
         jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
         if reserve.date_echeance:
             jour += f' ; à lever avant le {reserve.date_echeance:%d/%m/%Y}'
@@ -205,7 +206,7 @@ def retrait_reserve(reserve):
     une réserve en vigueur."""
     from django.utils import timezone
     from .nom_client import nom_personne
-    from .texte_libre import sans_montant
+    from core.texte_libre import sans_montant
     le = getattr(reserve, 'retiree_le', None)
     if le is None:
         return None

@@ -138,7 +138,7 @@
       },
       {
         "code": "document_asbuilt",
-        "libelle": "Document as-built (conforme à l'exécution)",
+        "libelle": "Plan de recollement (as-built)",
         "format": "pdf",
         "endpoint": "/api/django/calepinage/calepinages/1/document-asbuilt.pdf/",
         "produit_par": "serveur",
@@ -160,11 +160,11 @@
         "endpoint": "/api/django/calepinage/calepinages/1/dossier-fin-chantier/",
         "produit_par": "serveur",
         "disponible": false,
-        "motif_indisponible": "Aucune pièce à fusionner : le dossier de fin de chantier assemble le plan de pose, le document as-built, le plan de câblage et le manuel, et aucune n'est disponible.",
+        "motif_indisponible": "Aucune pièce à fusionner : le dossier de fin de chantier assemble le plan de pose, le plan de recollement (as-built), le plan de câblage et le manuel, et aucune n'est disponible.",
         "manque": [
           {
             "champ": "pieces",
-            "libelle": "Au moins une pièce fusionnable (plan de pose, as-built, plan de câblage, manuel)",
+            "libelle": "Au moins une pièce fusionnable (plan de pose, recollement, plan de câblage, manuel)",
             "ou_saisir": "Enregistrer une conception dans l'atelier 3D, puis ouvrir l'onglet Documents.",
             "onglet": "documents"
           }
@@ -231,6 +231,12 @@
       }
     ],
     "schema_unifilaire": null,
+    "publics": [
+      {"cle": "client", "libelle": "Pour le client", "codes": ["rapport_etude", "manuel_proprietaire", "pertes_en_postes", "dossier_fin_chantier", "image_3d"]},
+      {"cle": "distributeur", "libelle": "Pour le distributeur d’électricité", "codes": ["schema_unifilaire", "note_calcul_pdf", "plan_masse_pdf"]},
+      {"cle": "pose", "libelle": "Pour l’équipe de pose", "codes": ["plan_cablage", "planche_pdf", "plan_pose_pdf", "plan_toiture_pdf", "pack_technique", "plan_lestage_pdf"]},
+      {"cle": "interne", "libelle": "Usage interne", "codes": ["document_asbuilt", "dxf", "tableur_xlsx", "tableur_csv", "rapport_ombrage", "export_projet_json", "diagramme_pertes", "presentation_compacte", "planche_svg", "planche_png", "kml"]}
+    ],
     "co2_omis": null,
     "images": [
       {
@@ -377,7 +383,7 @@
       },
       {
         "code": "document_asbuilt",
-        "libelle": "Document as-built (conforme à l'exécution)",
+        "libelle": "Plan de recollement (as-built)",
         "format": "pdf",
         "endpoint": "/api/django/calepinage/calepinages/2/document-asbuilt.pdf/",
         "produit_par": "serveur",
@@ -498,6 +504,12 @@
       }
     ],
     "schema_unifilaire": null,
+    "publics": [
+      {"cle": "client", "libelle": "Pour le client", "codes": ["rapport_etude", "manuel_proprietaire", "pertes_en_postes", "dossier_fin_chantier", "image_3d"]},
+      {"cle": "distributeur", "libelle": "Pour le distributeur d’électricité", "codes": ["schema_unifilaire", "note_calcul_pdf", "plan_masse_pdf"]},
+      {"cle": "pose", "libelle": "Pour l’équipe de pose", "codes": ["plan_cablage", "planche_pdf", "plan_pose_pdf", "plan_toiture_pdf", "pack_technique", "plan_lestage_pdf"]},
+      {"cle": "interne", "libelle": "Usage interne", "codes": ["document_asbuilt", "dxf", "tableur_xlsx", "tableur_csv", "rapport_ombrage", "export_projet_json", "diagramme_pertes", "presentation_compacte", "planche_svg", "planche_png", "kml"]}
+    ],
     "co2_omis": null,
     "images": []
   },
@@ -636,7 +648,7 @@
       },
       {
         "code": "document_asbuilt",
-        "libelle": "Document as-built (conforme à l'exécution)",
+        "libelle": "Plan de recollement (as-built)",
         "format": "pdf",
         "endpoint": "/api/django/calepinage/calepinages/2/document-asbuilt.pdf/",
         "produit_par": "serveur",
@@ -757,6 +769,12 @@
       }
     ],
     "schema_unifilaire": null,
+    "publics": [
+      {"cle": "client", "libelle": "Pour le client", "codes": ["rapport_etude", "manuel_proprietaire", "pertes_en_postes", "dossier_fin_chantier", "image_3d"]},
+      {"cle": "distributeur", "libelle": "Pour le distributeur d’électricité", "codes": ["schema_unifilaire", "note_calcul_pdf", "plan_masse_pdf"]},
+      {"cle": "pose", "libelle": "Pour l’équipe de pose", "codes": ["plan_cablage", "planche_pdf", "plan_pose_pdf", "plan_toiture_pdf", "pack_technique", "plan_lestage_pdf"]},
+      {"cle": "interne", "libelle": "Usage interne", "codes": ["document_asbuilt", "dxf", "tableur_xlsx", "tableur_csv", "rapport_ombrage", "export_projet_json", "diagramme_pertes", "presentation_compacte", "planche_svg", "planche_png", "kml"]}
+    ],
     "co2_omis": null,
     "images": []
   },

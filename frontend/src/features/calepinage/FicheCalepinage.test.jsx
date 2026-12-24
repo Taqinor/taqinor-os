@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 
 // CALX26 — les deux portes réelles (`views/archivage.py`) sont mockées : ce
@@ -353,6 +353,48 @@ const SANS_DROIT = {
   ...DETAIL,
   permissions: { ...DETAIL.permissions, peut_modifier: false },
 }
+
+describe('FicheCalepinage — B3 : l’archivage servi par l’atelier (contexte.archive)', () => {
+  const monter = (props) => (
+    <MemoryRouter><FicheCalepinage detail={ARCHIVABLE} {...props} /></MemoryRouter>
+  )
+
+  it('un dossier ouvert archivé le dit, propose « Restaurer » et aucune écriture', () => {
+    render(monter({ archiveServie: true }))
+    expect(screen.getByTestId('cal-fiche-bandeau-archive')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-fiche-restaurer')).toBeEnabled()
+    expect(screen.queryByTestId('cal-fiche-archiver')).toBeNull()
+  })
+
+  it('archiver puis restaurer font relire la lecture seule à l’atelier', async () => {
+    calepinageApi.calepinages.archiver.mockResolvedValue({ data: { archive: true } })
+    calepinageApi.calepinages.restaurerCorbeille.mockResolvedValue({ data: { archive: false } })
+    const relire = vi.fn()
+    render(monter({ onArchivage: relire }))
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    expect(relire).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    await userEvent.click(await screen.findByTestId('cal-fiche-restaurer'))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(2))
+  })
+
+  it('un refus du serveur ne fait rien relire', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 400, data: {} } })
+    const relire = vi.fn()
+    render(monter({ archiveServie: true, onArchivage: relire }))
+    await userEvent.click(screen.getByTestId('cal-fiche-restaurer'))
+    await screen.findByTestId('cal-fiche-archivage-erreur')
+    expect(relire).not.toHaveBeenCalled()
+  })
+
+  it('restauré ailleurs (bandeau de la coque) : la fiche suit le contexte relu', () => {
+    const vue = render(monter({ archiveServie: true }))
+    vue.rerender(monter({ archiveServie: false }))
+    expect(screen.queryByTestId('cal-fiche-bandeau-archive')).toBeNull()
+    expect(screen.getByTestId('cal-fiche-archiver')).toBeInTheDocument()
+  })
+})
 
 describe('CALX26 — archivage et restauration depuis la fiche', () => {
   it('ACON31 — peut_supprimer faux : « Archiver » grisé, la raison dite AVANT le clic', async () => {
@@ -969,5 +1011,23 @@ describe('FicheCalepinage — champs personnalisés (ACAL294)', () => {
 
     const erreur = await screen.findByTestId('cal-fiche-custom_data-erreur')
     expect(erreur.textContent).toBe('Ce champ n’existe pas.')
+  })
+})
+
+describe('FicheCalepinage — C108-4 « Versions N » ouvre l’historique', () => {
+  const Adresse = () => <p data-testid="adresse">{useLocation().search}</p>
+
+  it.each([
+    ['en guidé', '', '?onglet=versions'],
+    ['en Expert', '?mode=expert&onglet=pente', '?mode=expert&onglet=versions'],
+  ])('%s, le clic sur le compte ouvre l’onglet des versions', async (_nom, depart, attendu) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${DETAIL.id}${depart}`]}>
+        <FicheCalepinage detail={DETAIL} />
+        <Adresse />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('link', { name: `Versions ${DETAIL.versions.total} : voir l'historique` }))
+    expect(screen.getByTestId('adresse').textContent).toBe(attendu)
   })
 })
