@@ -41,6 +41,16 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — Cochage à l'aveugle (tour 5) : deux preuves refaites, comportement inchangé
+
+Deux tests EN BASE ajoutés, NON lancés ici (ni Docker ni base de test) : la prochaine CI dit s'ils passent. Aucun code de production changé.
+
+- **ACHT1508 — signature jamais sur la page publique.** `tests_suivi_client…test_acht1508_signature_presente_au_bureau_absente_de_toute_reponse_publique` : l'acte de réception EST signé (tracé enregistré) et le chantier porte aussi un tracé ; l'image est PRÉSENTE au bureau avec le droit (`GET chantiers/<id>/reception/`, `signature.image`) et ABSENTE de la porte publique comme de l'aperçu « ce que voit le client » (ni `data:image`, ni le tracé, ni le nom du signataire). L'ancienne ligne (chantier non signé, `tests_suivi_client.py:169`) reste, elle ne prouvait rien seule.
+- **ACHT1514 — tranche « pose » avec un VRAI échéancier.** `tests_adoc172_jalons_statut…test_acht1514_installe_rend_la_tranche_de_pose_exigible_vrai_echeancier` : devis industriel (tranches réelles commande / livraison du matériel / mise en service / réception définitive), aucun état de vente simulé. « Installé » → jalon de pose atteint, clé `mise_en_service`, tranche due ; recul → plus due ; ré-avancer → due une seule fois, même jalon.
+  - RISQUE DIT : ce test s'appuie sur l'échéancier par défaut du mode industriel lu par le VRAI `etat_vente` ; je n'ai pas pu l'exécuter. S'il échoue à sa première assertion (`mise_en_service` absent des échéances à venir), c'est le jeu de données du test (devis de la classe) qui ne produit pas cet échéancier, pas la règle.
+- **Texte périmé « aucune migration » (il y a la 0148)** : il n'est dans AUCUN de mes fichiers ni de mes commits (recherche faite). Il est dans le rapport d'une autre session, `docs/audits/l5-chantiers/lot3/rapports/srv-regles.md:7` (« ACHT1514 — AUCUNE migration »). Non touché : ce n'est pas mon rapport.
+
 ## EN TÊTE — PRIORITÉ « aucun montant visible sans le droit » : la détection refaite, deux modes, signature finale
 
 Verdict PARTIEL du vérificateur adverse traité sur LA RÈGLE DE DÉTECTION seule. Aucun sérialiseur ni lecteur touché.
