@@ -1865,3 +1865,13 @@ describe('M4 — au doigt, les liens et le résumé de la carte reçoivent le to
     expect(bloc).toContain('> p a::after { inset: -14px 0; }')
   })
 })
+
+describe('M5 — couché, la bulle d’état laisse les boutons de zoom de la carte libres', () => {
+  it('« Les panneaux » et « Le toit » panneau replié : la bulle s’arrête avant la colonne du zoom', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    expect(css).toContain('top: 72px; bottom: auto; right: 108px; left: auto; max-width: min(20rem, calc(100% - 108px));')
+    const debut = css.indexOf('M5 — BULLE-SUR-ZOOM')
+    expect(debut).toBeGreaterThan(-1)
+    expect(css.slice(debut, css.indexOf('\n}', debut))).toContain(".cal-coque-statut.cal-coque-statut { right: 108px; }")
+  })
+})
