@@ -22,6 +22,7 @@ import {
   PenLine, RefreshCw, CircleCheck, Map as MapIcon, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
+import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
 import {
   Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
@@ -225,6 +226,19 @@ function usePrenom() {
   const store = useContext(ReactReduxContext)?.store
   return useSyncExternalStore(store?.subscribe ?? sansAbonnement,
     () => String(store?.getState().auth?.user?.first_name ?? '').trim())
+}
+const useIdCompte = () => {
+  const store = useContext(ReactReduxContext)?.store
+  return useSyncExternalStore(store?.subscribe ?? sansAbonnement, () => store?.getState().auth?.user?.id ?? null)
+}
+// Accord GPS gardé pour la lecture hors ligne : au nom du COMPTE, vidé à chaque déconnexion
+// (`session-bridge.js::PREFIXES_VIDES_A_LA_DECONNEXION`). Sans compte connu, rien n'est gardé ni lu.
+const cleAccordGps = (compte) => `taqinor.gps-accord.${compte}`
+const accordGarde = (compte) => compte != null && safeGet(cleAccordGps(compte)) === 'actif'
+const garderAccord = (compte, statut) => {
+  if (compte == null) return
+  if (statut === 'actif') safeSet(cleAccordGps(compte), 'actif')
+  else safeRemove(cleAccordGps(compte))
 }
 const fr = (iso, o) => (iso ? new Intl.DateTimeFormat('fr-FR', o).format(new Date(iso)) : null)
 const jourLong = (iso) => fr(`${iso}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })
@@ -821,20 +835,33 @@ export default function MaJourneePage() {
   // Fondateur 27/10/2026 — `mon-consentement` (le serveur crée l'accord en
   // attente d'un utilisateur terrain ; un responsable/admin reste « absent »).
   // Réseau indisponible : rien ne bloque (le serveur, lui, refuse le départ).
-  const [consentementGps, setConsentementGps] = useState(null)
+  // Point figé 14 (« jamais de GPS à l'insu »), téléphone PARTAGÉ : l'accord est celui de la
+  // personne CONNECTÉE. Seuls la réponse du serveur pour ELLE, ou l'accord gardé à SON nom,
+  // ouvrent le suivi ; ni l'accord d'un collègue, ni la tournée (son champ `gps_consentement`
+  // est celui du technicien de l'intervention, et sa copie hors ligne est commune au téléphone).
+  const compte = useIdCompte()
+  const [lectureGps, setLectureGps] = useState(null) // { compte, data } ; data `null` : sans réponse
+  const [essaiGps, setEssaiGps] = useState(0)
+  const lueGps = lectureGps?.compte === compte ? lectureGps : null
+  const consentementGps = lueGps?.data ?? null
+  const setConsentementGps = (data) => { garderAccord(compte, data?.statut); setLectureGps({ compte, data }) }
   useEffect(() => {
     let vivant = true
-    installationsApi.getMonConsentementGps?.({ suppressErrorToast: true })
-      ?.then((r) => {
-        if (r?.data?.statut) readCache.put('consentement-gps', 'moi', { statut: r.data.statut })
-        if (vivant) setConsentementGps(r?.data ?? null)
+    const sansReponse = () => {
+      if (!vivant) return
+      const data = accordGarde(compte) ? { statut: 'actif' } : null
+      setLectureGps((l) => (l?.compte === compte && l.data ? l : { compte, data }))
+    }
+    Promise.resolve(installationsApi.getMonConsentementGps?.({ suppressErrorToast: true }))
+      .then((r) => {
+        if (!vivant) return // compte parti entre-temps : sa réponse ne se garde plus
+        if (!r?.data?.statut) { sansReponse(); return }
+        garderAccord(compte, r.data.statut)
+        setLectureGps({ compte, data: r.data })
       })
-      // T4-J4 — sans réseau, un accord déjà donné reste donné ; tout autre état ne bloque rien.
-      .catch(() => readCache.get('consentement-gps', 'moi').then((garde) => {
-        if (vivant && garde?.data.statut === 'actif') setConsentementGps((c) => c ?? garde.data)
-      }).catch(() => {}))
+      .catch(sansReponse)
     return () => { vivant = false }
-  }, [])
+  }, [compte, horsLigne, essaiGps])
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
   // ACHT1341 (lot 3, écart 1) — sur téléphone le pli (absent de la maquette) ne
@@ -891,7 +918,6 @@ export default function MaJourneePage() {
       <ConsentementGpsBloquant consentement={consentementGps} barre={telephone ? <BarreJournee /> : null}
         onAccepte={(data) => {
           setConsentementGps(data ?? { ...consentementGps, statut: 'actif' })
-          readCache.put('consentement-gps', 'moi', { statut: 'actif' })
           document.getElementById('contenu')?.scrollTo?.(0, 0) // T4-J4 — la notice a fait défiler la page ; l'écran s'ouvre par le haut.
           load() // les interventions relisent `gps_consentement: 'actif'`
         }} />
@@ -922,14 +948,29 @@ export default function MaJourneePage() {
           la donnée plutôt que de la faire passer pour fraîche. */}
       {!telephone && <DonneesHorsLigneBanner cachedAt={cachedAt} />}
 
+      {/* Sans réponse du serveur ni accord à son nom : aucun relevé, et l'écran le dit. La notice
+          pleine page revient dès que le serveur répond. */}
+      {lueGps && !consentementGps && sessionGps && !suiviTermine(sessionGps)
+        && ['actif', 'a_accepter'].includes(sessionGps.gps_consentement) && (
+        <section className="shrink-0 rounded-[20px] bg-card p-4 shadow-sm" aria-label="Conditions de géolocalisation" role="status">
+          <p className="text-[15px] font-semibold">Conditions de géolocalisation à lire</p>
+          <p className="mt-1 text-[14px]">Elles n&apos;ont pas pu être chargées. Votre position n&apos;est pas
+            relevée tant que vous ne les avez pas acceptées.</p>
+          <Button variant="outline" className="mt-2 min-h-11" onClick={() => setEssaiGps((n) => n + 1)}>
+            Réessayer
+          </Button>
+        </section>
+      )}
       {courant && <JourneesFinies finis={finis} />}
       {courant && <ChantierEnCours stop={arretAvecSaisies(courant, saisies)} onToit={versLeToit} onLigne={ouvrirLigne}
         gps={sessionGps && (
           <div className="ch-journee__gps">
-            {/* T4-J4 — l'accord lu ou donné ici l'emporte sur une tournée lue avant lui. */}
+            {/* L'accord de la personne connectée décide seul ; donné ici, il l'emporte aussi sur une
+                tournée lue avant lui (T4-J4). Pas encore de réponse : ni suivi, ni puce. */}
             <GpsTrackingToggle key={sessionGps.id} compact
-              intervention={consentementGps?.statut === 'actif' && sessionGps.gps_consentement === 'a_accepter'
-                ? { ...sessionGps, gps_consentement: 'actif' } : sessionGps}
+              intervention={{ ...sessionGps, gps_consentement: consentementGps?.statut !== 'actif'
+                ? consentementGps?.statut ?? null
+                : sessionGps.gps_consentement === 'a_accepter' ? 'actif' : sessionGps.gps_consentement }}
               journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />}
       {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
