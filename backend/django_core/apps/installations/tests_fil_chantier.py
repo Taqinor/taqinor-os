@@ -157,6 +157,49 @@ class FilChantierTests(TestCase):
         self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
         self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
 
+    def test_acht1503_aucun_champ_nom_ne_sert_l_identifiant(self):
+        """ACHT1503 (D-CHL5-25) — les quinze champs ``*_nom`` d'une personne
+        qui servaient encore l'identifiant de connexion servent
+        ``nom_personne`` ; plus aucun champ du sérialiseur ne lit ``username``."""
+        import inspect
+
+        from rest_framework import serializers as drf
+
+        from apps.installations import serializers as module
+        from apps.installations.nom_client import NomPersonneLu
+        personnes = set()
+        for nom, classe in inspect.getmembers(module, inspect.isclass):
+            if not issubclass(classe, drf.Serializer):
+                continue
+            for cle, champ in getattr(classe, '_declared_fields', {}).items():
+                self.assertNotIn('username', str(getattr(champ, 'source', None) or ''), (nom, cle))
+                if isinstance(champ, NomPersonneLu):
+                    personnes.add((nom, cle))
+        attendus = {
+            ('InterventionPreparationSerializer', 'confirme_par_nom'),
+            ('MaterielConsommationSerializer', 'valide_par_nom'),
+            ('VoiceMemoSerializer', 'created_by_nom'),
+            ('ReserveSerializer', 'assignee_nom'),
+            ('SafetyCheckItemSerializer', 'coche_par_nom'),
+            ('SafetySignoffSerializer', 'signe_par_nom'),
+            ('ProjetSerializer', 'responsable_nom'),
+            ('ProjetTacheSerializer', 'assigne_nom'),
+            ('EtapeApprobationAchatSerializer', 'approbateur_nom'),
+            ('OrdreAssemblageSerializer', 'responsable_nom'),
+            ('EtapeOrdreSerializer', 'fait_par_nom'),
+            ('LotPrelevementSerializer', 'operateur_nom'),
+            ('GpsConsentRecordSerializer', 'technicien_nom'),
+            ('PositionTechnicienSerializer', 'technicien_nom'),
+            ('GeofenceAlertSerializer', 'technicien_nom'),
+        }
+        self.assertLessEqual(attendus, personnes)
+        self.assertNotIn("'username'", inspect.getsource(module))
+        # Le champ sert le nom, à défaut le courriel : jamais l'identifiant.
+        champ = module.ReserveSerializer().fields['assignee_nom']
+        self.technicien.first_name, self.technicien.last_name = 'Hamza', 'Chef'
+        self.assertEqual(champ.to_representation(self.technicien), 'Hamza Chef')
+        self.assertNotEqual(champ.to_representation(self.commercial), self.commercial.username)
+
     def test_entree_photo_sert_quatre_vignettes_et_le_compte_entier(self):
         """ACHT1413 — 9 photos du jour : le titre dit 9, quatre vignettes."""
         from django.contrib.contenttypes.models import ContentType
@@ -178,6 +221,37 @@ class FilChantierTests(TestCase):
         autre = next(e for e in r.data['entrees'] if e['genre'] == 'note')
         self.assertIsNone(autre['vignettes'])
         self.assertEqual(r.data['compteurs']['photos'], 9)
+
+    def _solde(self, ref, produit, qte, body, user=None):
+        return InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=user or self.directeur,
+            kind=InstallationActivity.Kind.NOTE, field='reservation_soldee_vente',
+            old_value=ref, new_value=f'{produit}:{qte}', body=body)
+
+    def test_acht1505_sorties_par_la_vente_regroupees_par_jour_et_par_cause(self):
+        """Six lignes de magasinier → une ligne lisible ; le journal
+        enregistré garde ses six lignes."""
+        lignes = [self._solde('DEV-L5-01', p, 1, f'Réservation SKU-{p} soldée par DEV-L5-01 '
+                              '(1 déjà sorti(s) par la vente).') for p in range(1, 7)]
+        self._solde('DEV-L5-02', 9, 2, 'Réservation SKU-9 soldée par DEV-L5-02 '
+                    '(2 déjà sorti(s) par la vente, reste 3 réservé(s)).')
+        self._solde('DEV-L5-01', 1, -1, 'Réservation rouverte : SKU-1')
+        r = self._fil(self.directeur)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        sorties = {e['id']: e for e in r.data['entrees'] if e['id'].startswith('sortie-')}
+        self.assertEqual(len(sorties), 3)
+        une = sorties[f'sortie-{lignes[-1].id}']
+        self.assertEqual(une['genre'], 'materiel')
+        self.assertEqual(une['titre'], 'Matériel sorti du stock : 6 lignes')
+        self.assertEqual(une['detail'], 'Sortie faite par la vente DEV-L5-01 : '
+                         "rien d'autre à sortir du stock pour ces articles")
+        textes = ' | '.join(f"{e['titre']} {e['detail']}" for e in r.data['entrees'])
+        self.assertNotIn('soldée', textes)
+        self.assertIn('Matériel sorti du stock : 1 ligne ', textes)
+        self.assertIn('le reste est encore réservé', textes)
+        self.assertIn('Matériel rendu au stock : 1 ligne ', textes)
+        self.assertEqual(self.inst.activites.filter(
+            field='reservation_soldee_vente').count(), 8)
 
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()

@@ -11,21 +11,28 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core import passe_outre
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
+from apps.roles.permissions import DroitDeLaGrille
 
 from ..models import (
-    CommissioningRecord, CommissioningIVReading, RecettePompage,
+    CommissioningRecord, CommissioningIVReading, Installation, RecettePompage,
+    Reserve,
 )
+from ..permissions import FicheReserveeAuBureau
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, CommissioningIVReadingSerializer,
     RecettePompageSerializer, recette_pompage_envelope,
@@ -317,3 +324,124 @@ class RecettePompageViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         recette.refresh_from_db()
         return Response(recette_pompage_envelope(
             recette.installation, recette, {'request': request}))
+
+
+# ── ACHT1528 — retirer une réserve saisie par erreur ────────────────────────
+MESSAGE_RETRAIT_PV_SIGNE = ('Le PV de réception est signé : seul le Directeur '
+                            'peut encore retirer une réserve.')
+MESSAGE_RETRAIT_INDISPONIBLE = "Le retrait d'une réserve n'est pas encore disponible."
+
+
+class RetirerReserveRequete(serializers.Serializer):
+    """ACHT1528 — ``{motif}`` : le motif court, obligatoire."""
+    motif = serializers.CharField(max_length=200)
+
+
+class ReserveDuChantierMixin(oa.JsonOnlyMixin):
+    """Le chantier (société et portée d'écriture) et SA réserve, verrouillée ;
+    ailleurs ⇒ 404."""
+
+    def _chantier(self, request, pk):
+        from ..selectors import scoper_chantiers
+        chantier = scoper_chantiers(
+            Installation.objects.filter(company=request.user.company), request.user
+        ).filter(pk=pk).first() if pk <= oa.ID_MAX else None
+        if chantier is None:
+            raise Http404
+        return chantier
+
+    def _reserve_verrouillee(self, chantier, rid):
+        """À appeler dans une transaction. Verrou sur la seule réserve : le
+        chantier et l'intervention sont des jointures facultatives, que
+        PostgreSQL refuse de verrouiller."""
+        reserve = Reserve.objects.select_for_update(of=('self',)).filter(
+            Q(installation=chantier) | Q(intervention__installation=chantier),
+            company=chantier.company, pk=rid).first() if rid <= oa.ID_MAX else None
+        if reserve is None:
+            raise Http404
+        return reserve
+
+
+class PhotoReserveRequete(serializers.Serializer):
+    """ACHT1509 — ``{photo}`` : une pièce jointe déjà envoyée sur le chantier."""
+    photo = oa.EntierStrict(min_value=1, max_value=oa.ID_MAX)
+
+
+class PhotoReserveView(ReserveDuChantierMixin, APIView):
+    """ACHT1509 — ``POST chantiers/<pk>/reserves/<rid>/photo/`` ``{photo}``
+    (contrat ``contract_samples/chantier_reserve_photo.json``) : rattache à la
+    réserve une photo déjà envoyée sur ce chantier (deux temps, comme
+    ``checklist-photo``). Case de terrain : le Technicien la remplit."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer')]
+
+    @oa.extend_schema(
+        request=PhotoReserveRequete,
+        responses={200: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk, rid):
+        from apps.records.models import Attachment
+        from apps.records.serializers import resolve_target
+        from .. import activity
+        from ..selectors_recette import ligne_reserve
+        chantier = self._chantier(request, pk)
+        photo_id = oa.corps_valide(PhotoReserveRequete, request)['photo']
+        ct, _obj = resolve_target('installations.installation', chantier.id, chantier.company)
+        with transaction.atomic():
+            reserve = self._reserve_verrouillee(chantier, rid)
+            if getattr(reserve, 'retiree_le', None):  # champ du lot srv-terrain
+                raise ConflitEtat({'detail': 'Réserve retirée : elle ne reçoit plus de photo.'})
+            photo = Attachment.objects.filter(
+                pk=photo_id, company=chantier.company, content_type=ct,
+                object_id=chantier.id, mime__startswith='image/').first()
+            if photo is None:
+                raise ConflitEtat({'detail': 'Photo introuvable sur ce chantier.'})
+            reserve.photo = photo
+            reserve.save(update_fields=['photo', 'date_modification'])
+            activity.log_note(chantier, request.user,
+                              f'Photo jointe à la réserve : {reserve.description}')
+        return Response(ligne_reserve(reserve))
+
+
+class RetirerReserveView(ReserveDuChantierMixin, APIView):
+    """ACHT1528 (Reda, 24/12/2026) — ``POST chantiers/<pk>/reserves/<rid>/retirer/``
+    ``{motif}`` (contrat ``contract_samples/chantier_reserve_retirer.json``).
+
+    La réserve est MARQUÉE retirée (qui, quand, motif), jamais effacée. Le
+    bureau avant la signature du PV ; après, le Directeur seul, par le
+    passe-outre commun ; jamais le Technicien (D-CHL5-19). Société et portée
+    d'écriture du chantier : ailleurs ⇒ 404."""
+    permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer'),
+                          FicheReserveeAuBureau]
+
+    @oa.extend_schema(
+        request=RetirerReserveRequete,
+        responses={200: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ, 409: oa.OBJ})
+    def post(self, request, pk, rid):
+        from .. import activity
+        from ..selectors_recette import ligne_reserve, pv_reception_signe, retrait_disponible
+        chantier = self._chantier(request, pk)
+        corps = oa.corps_valide(RetirerReserveRequete, request)
+        motif = corps['motif'].strip()
+        with transaction.atomic():
+            reserve = self._reserve_verrouillee(chantier, rid)
+            if not retrait_disponible():
+                raise ConflitEtat({'detail': MESSAGE_RETRAIT_INDISPONIBLE})
+            if reserve.retiree_le:
+                raise ConflitEtat({'detail': (
+                    f'Réserve déjà retirée le {timezone.localtime(reserve.retiree_le):%d/%m/%Y}.')})
+            if pv_reception_signe(chantier):
+                passe_outre.franchir(
+                    {'verrouillee': MESSAGE_RETRAIT_PV_SIGNE}, request=request, objet=reserve,
+                    effet=('Le PV de réception signé garde la réserve : la liste du chantier '
+                           "dira autre chose que le PV tant qu'il n'est pas refait signer."),
+                    geste=f"Retrait d'une réserve du chantier {chantier.reference} "
+                          '(PV de réception signé)')
+                garder_le_pv_signe(chantier, MESSAGE_RETRAIT_PV_SIGNE)
+            reserve.retiree_le = timezone.now()
+            reserve.retiree_par = request.user
+            reserve.motif_retrait = motif
+            reserve.save(update_fields=['retiree_le', 'retiree_par', 'motif_retrait',
+                                        'date_modification'])
+            activity.log_note(
+                chantier, request.user,
+                f'Réserve retirée (saisie par erreur) : {reserve.description} — motif : {motif}')
+        return Response(ligne_reserve(reserve))
