@@ -1485,13 +1485,11 @@ def build_electrical_design(devis, *, overrides=None, persister=True):
     # quelle. La nouvelle source ne joue qu'au prochain calcul VOLONTAIRE
     # (surcharges POSTées, ou un geste qui change les lignes — « corrigé
     # après envoi »). Le PDF /proposal d'un envoyé ne change donc pas seul.
-    if (stockee is not None and lie and overrides is None
+    # La règle du matériel DC suit la même protection (``etude_d_avant``).
+    if (stockee is not None and overrides is None and hash_range
             and getattr(devis, "statut", "brouillon") not in ("", "brouillon")
-            and hash_range):
-        avant = construire_entree_et_source(
-            devis, None, avec_calepinage=False)[0]
-        if empreinte_entree(devis, avant) == hash_range:
-            return stockee
+            and _organes_dc.etude_d_avant(devis, hash_range, entree, source, lie)):
+        return stockee
 
     # PVFCH (fondateur 20/08/2026) — FICHE INCOMPLÈTE : on rend le contrat
     # COMPLET EN FORME (toutes les clés, listes vides) mais VIDE DE NOMBRES, et
