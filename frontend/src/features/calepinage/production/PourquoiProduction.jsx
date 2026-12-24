@@ -46,9 +46,9 @@ export default function PourquoiProduction({ cascade }) {
       >
         Pourquoi ce chiffre ?
       </button>
+      {ouvert && <MentionPoseEnregistree />}
       {ouvert && (
         <ol className="flex flex-col gap-2 text-sm" data-testid="acal880-postes">
-          <li><MentionPoseEnregistree /></li>
           {postes.map((p) => (
             <li key={p.etape} className="rounded-md border border-border p-3" data-testid={`acal880-poste-${p.etape}`}>
               <p className="font-medium">
