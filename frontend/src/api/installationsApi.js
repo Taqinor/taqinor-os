@@ -912,6 +912,10 @@ const installationsApi = {
   getHistoriqueMuet: (id) => api.get(`/installations/chantiers/${id}/historique/`, { suppressErrorToast: true }),
   getInterventionHistoriqueMuet: (id) =>
     api.get(`/installations/interventions/${id}/historique/`, { suppressErrorToast: true }),
+  // Photo rejouée par la file : gardée sur le téléphone, sa panne ne dit jamais « réessayez ».
+  ajouterPhotoMuet: (id, file, slot, phase, geo) =>
+    api.post(`/installations/interventions/${id}/ajouter-photo/`, formulairePhoto(file, slot, phase, geo),
+      { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true }),
 }
 
 export default installationsApi

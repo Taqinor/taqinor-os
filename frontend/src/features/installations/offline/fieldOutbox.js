@@ -95,7 +95,7 @@ async function binaryUploader(entry) {
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
-    return installationsApi.ajouterPhoto(
+    return installationsApi.ajouterPhotoMuet(
       entry.meta.intervention, file, entry.meta.slot, undefined, entry.meta.geo)
   }
   if (entry.op_type === BINARY_OPS.PHOTO_VISITE) {
@@ -123,18 +123,39 @@ export const binaryOutbox = new BinaryOutbox({
   accepte: (entry) => Object.values(BINARY_OPS).includes(entry.op_type),
 })
 
+/* Tour 5 — toute photo passe par la file : une photo prise pendant un envoi demande un second passage au lieu
+   d'attendre le prochain retour du réseau. Chaque appelant attend la fin du vidage complet. */
+const viderUneFois = binaryOutbox.flush.bind(binaryOutbox)
+let vidage = null
+let encore = false
+binaryOutbox.flush = () => {
+  if (vidage) { encore = true; return vidage }
+  vidage = (async () => {
+    try {
+      let total = await viderUneFois()
+      while (encore) {
+        encore = false
+        const suite = await viderUneFois()
+        total = { ...suite, flushed: total.flushed + suite.flushed, failed: total.failed + suite.failed }
+      }
+      return total
+    } finally { vidage = null; encore = false }
+  })()
+  return vidage
+}
+
 /**
- * EZ8 — met une photo COMPRESSÉE en file (ArrayBuffer). À n'appeler que sur un
- * échec RÉSEAU : une erreur applicative doit rester visible, pas être filée.
- * Relaie `OutboxQuotaError` (message français prêt à afficher).
+ * EZ8 — met une photo COMPRESSÉE en file (ArrayBuffer). `clientOpId` : la clé
+ * choisie par l'appelant, pour suivre SA photo. Relaie `OutboxQuotaError` (message français prêt à afficher).
  */
-export async function queuePhoto(blob, { intervention, slot, geo }) {
+export async function queuePhoto(blob, { intervention, slot, geo, clientOpId }) {
   const bytes = await blob.arrayBuffer()
   const id = await binaryOutbox.enqueue(
     BINARY_OPS.PHOTO_INTERVENTION,
     // La position et l'heure de la PRISE voyagent avec la photo, pas celles du renvoi.
     { intervention, slot, ...(geo && { geo }) },
     { bytes, name: blob.name || 'photo.jpg', type: blob.type || 'image/jpeg' },
+    { clientOpId },
   )
   notifyOfflineOutboxChange()
   requestBackgroundSync()

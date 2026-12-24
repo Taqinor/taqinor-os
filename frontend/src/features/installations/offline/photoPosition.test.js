@@ -11,7 +11,7 @@ describe('photo prise sans réseau (verdict du tour 2)', () => {
     expect(enqueue.mock.calls[0][1]).toEqual({ intervention: '4', slot: 'toiture_avant', geo })
   })
   it('au retour du réseau, la photo part avec cette position', async () => {
-    const envoi = vi.spyOn(installationsApi, 'ajouterPhoto').mockResolvedValue({ data: {} })
+    const envoi = vi.spyOn(installationsApi, 'ajouterPhotoMuet').mockResolvedValue({ data: {} })
     const geo = { lat: 33.68, lng: -7.38 }
     await queuePhoto(new File(['x'], 'p.jpg'), { intervention: '4', slot: 'toiture_avant', geo })
     await binaryOutbox.flush()
