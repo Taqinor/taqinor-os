@@ -97,8 +97,8 @@
 .cal-res-legende[role='group'] { gap: 2px; padding: 0 2px; }
 .cal-res-legende[role='group'] > button { height: 26px; padding: 0 12px; border: 0; border-radius: 13px; background: transparent;
   color: var(--cal-texte-2); font-weight: 500; cursor: pointer; }
-.cal-res-legende[role='group'] > button[aria-pressed='true'] { background: var(--cal-surface, #fff); color: var(--cal-texte-1);
-  font-weight: 600; box-shadow: 0 1px 2px rgba(12, 19, 53, 0.14); }
+.cal-res-legende[role='group'] > button[aria-pressed='true'] { background: var(--cal-segment-choisi); color: var(--cal-texte-1);
+  font-weight: 600; box-shadow: var(--cal-segment-ombre); }
 .cal-res-legende-point { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
 .cal-res-legende-point-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
 .cal-res-defile { display: contents; }
