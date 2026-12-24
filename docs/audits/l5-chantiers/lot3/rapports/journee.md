@@ -321,7 +321,7 @@ la lecture échoue sans réponse ou en 5xx, et aussitôt au retour du réseau. U
 ouvert, l'écran a sa barre du bas et dit « Hors ligne : cette liste se charge avec le réseau ». L'en-tête de l'ERP et le
 bandeau orange y restent : c'est l'écran Interventions lui-même, pas le mien.
 
-**T7-J3 — corrigé.** Sous 390 px, la date cède la place au nom : « Demain · Usine Atlas Plast, jour 3 » en entier à 360 px.
+**T7-J3 — corrigé.** Sous 380 px, la date cède la place au nom : « Demain · Usine Atlas Plast, jour 3 » en entier à 360 px.
 
 **« Voir la liste » avec deux chantiers — corrigé.** Le lien est dans l'en-tête d'« Ensuite », visible sans défiler.
 En contrepartie, les lignes entières et « Manquant » allongent la carte : son bas demande encore de défiler dans ce cas.
