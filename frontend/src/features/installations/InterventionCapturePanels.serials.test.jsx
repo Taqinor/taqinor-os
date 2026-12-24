@@ -172,6 +172,7 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
       .mockResolvedValueOnce({ data: null })
     render(<SerialsPanel intervention={INTERVENTION} />)
     await user.click(await screen.findByTitle('Supprimer'))
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     expect(api.supprimerSerial.mock.calls[0]).toEqual([12, 5, ''])
@@ -181,12 +182,13 @@ describe('SerialsPanel — séries attendues (revue chantier 26/10/2026)', () =>
     expect(api.supprimerSerial.mock.calls[1]).toEqual([12, 5, 'Doublon'])
   })
 
-  it('intervention en cours : suppression directe sans champ motif (ACHT117)', async () => {
+  it('intervention en cours : la ligne demande d’abord, puis suppression sans champ motif (ACHT117)', async () => {
     const user = userEvent.setup()
     api.getSerials.mockResolvedValue({ data: [{ id: 5, numero_serie: 'SN-1', designation: 'Onduleur' }] })
     api.supprimerSerial.mockResolvedValue({ data: null })
     render(<SerialsPanel intervention={INTERVENTION} />)
     await user.click(await screen.findByTitle('Supprimer'))
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(api.supprimerSerial).toHaveBeenCalledTimes(1))
     expect(screen.queryByLabelText('Motif de la suppression')).not.toBeInTheDocument()
   })

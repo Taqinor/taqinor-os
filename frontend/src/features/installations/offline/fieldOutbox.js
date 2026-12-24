@@ -63,6 +63,26 @@ export const BINARY_OPS = {
   // Verdict du tour 3 — le choix des photos du client, sans binaire (`bytes` vide). Il passe par cette file parce que
   // `/installations/sync/` ne connaît pas ce geste : le rejeu reprend l'endpoint existant.
   CHOIX_PHOTOS_CLIENT: 'intervention.photos_client',
+  // Verdict du tour 4 — le mot pour demain, sans binaire et pour la même raison.
+  MOT_POUR_DEMAIN: 'intervention.mot_demain',
+}
+/** Les types de cette file qui ne sont pas des photos : comptés comme des envois ordinaires. */
+export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN]
+
+/** Laisse le mot au journal du chantier (de l'intervention sans chantier). */
+export const laisserMot = ({ chantier, intervention, corps }) => (chantier
+  ? installationsApi.noterMuet(chantier, corps) : installationsApi.noterInterventionMuet(intervention, corps))
+
+/* Une réponse perdue n'est pas un échec : le mot est peut-être déjà au journal. On relit avant de renvoyer, avec dix
+   minutes de tolérance entre l'horloge du téléphone et celle du serveur. */
+const TOLERANCE_HORLOGE_MS = 10 * 60000
+async function rejouerMot(meta) {
+  const lu = await (meta.chantier ? installationsApi.getHistoriqueMuet(meta.chantier)
+    : installationsApi.getInterventionHistoriqueMuet(meta.intervention)).catch(() => null)
+  const depuis = new Date(meta.saisi_le).getTime() - TOLERANCE_HORLOGE_MS
+  const deja = Array.isArray(lu?.data)
+    && lu.data.some((a) => a.body === meta.corps && new Date(a.created_at).getTime() >= depuis)
+  return deja ? null : laisserMot(meta)
 }
 
 const _binaryStore = createBinaryOutboxStore()
@@ -71,6 +91,7 @@ async function binaryUploader(entry) {
   if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
     return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
   }
+  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return rejouerMot(entry.meta)
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
@@ -142,6 +163,14 @@ export async function filerChoixPhotos(intervention, photos) {
   for (const op of (await binaryOutbox.pending()).filter(estChoixDe(intervention))) {
     if (op.client_op_id !== id) await binaryOutbox.discard(op.client_op_id)
   }
+  notifyOfflineOutboxChange()
+  requestBackgroundSync()
+}
+
+/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, saisi_le }`. */
+export async function filerMot(mot) {
+  await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
+    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' })
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }

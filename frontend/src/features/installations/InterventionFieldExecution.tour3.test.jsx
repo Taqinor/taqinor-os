@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 // Tour 3 — « Sur le toit » : envois en cours, images sans réseau, pied, noms des tuiles, signature.
 const api = vi.hoisted(() => Object.fromEntries([
   'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhoto', 'getSerials', 'getSerialsAttendus',
-  'getMemos', 'getInstallation',
+  'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation',
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -19,7 +19,7 @@ vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJou
 vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
 import { SurLeToit } from './InterventionFieldExecution'
-import { SerialsPanel } from './InterventionCapturePanels'
+import { SafetyPanel, SerialsPanel } from './InterventionCapturePanels'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, withOfflineFallback } from './offline/fieldOutbox'
 import { readCache } from '../offlinesync/readCache'
 import { cleBrouillonMot } from './terrain/etatJournee'
@@ -46,7 +46,7 @@ beforeEach(() => {
   api.getPhotos.mockResolvedValue(PHOTOS())
   api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
   api.getChecklist.mockResolvedValue({ data: { items: [] } })
-  for (const nom of ['getSerials', 'getSerialsAttendus', 'getMemos']) api[nom].mockResolvedValue({ data: [] })
+  for (const nom of ['getSerials', 'getSerialsAttendus', 'getMemos', 'getPreparation']) api[nom].mockResolvedValue({ data: [] })
   api.getInstallation.mockResolvedValue({ data: {} })
   api.ajouterPhoto.mockResolvedValue({ data: {} })
 })
@@ -192,5 +192,68 @@ describe('Sur le toit — tour 3', () => {
     expect(screen.queryByText('cadre de signature')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Faire signer aujourd\'hui quand même' }))
     expect(screen.getByText('cadre de signature')).toBeInTheDocument()
+  })
+})
+
+describe('Sur le toit — tour 4', () => {
+  const ITEMS = [{ cle: 'epi', libelle: 'EPI portés', coche: false }, { cle: 'ligne', libelle: 'Ligne de vie', coche: false }]
+  const attente = () => { let r; const p = new Promise((ok, ko) => { r = { ok, ko } }); return { p, ...r } }
+  it('T4-TOIT-1 — signature en cours : « 1 à envoyer » et « Envoi… », puis « Tout est envoyé »', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: ITEMS.map((i) => ({ ...i, coche: true })) } })
+    const a = attente()
+    api.signerSafety.mockReturnValue(a.p)
+    const { container } = toit()
+    await userEvent.click(await screen.findByRole('button', { name: 'Signer les consignes' }))
+    expect(pastille(container)).toHaveTextContent('1 à envoyer')
+    expect(screen.getByRole('button', { name: 'Envoi…' })).toBeDisabled()
+    await act(async () => a.ok({ data: {} }))
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+  })
+  it('T4-TOIT-2 — la case répond tout de suite, les autres restent utilisables ; un refus la vide', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: ITEMS } })
+    const [un, deux] = [attente(), attente()]
+    api.cocherSafety.mockReturnValueOnce(un.p).mockReturnValueOnce(deux.p)
+    render(<SafetyPanel intervention={ARRET} />)
+    const epi = await screen.findByRole('checkbox', { name: 'EPI portés' })
+    const ligne = screen.getByRole('checkbox', { name: 'Ligne de vie' })
+    await userEvent.click(epi)
+    expect(epi).toBeChecked()
+    expect(ligne).toBeEnabled()
+    await userEvent.click(ligne)
+    expect(api.cocherSafety.mock.calls).toEqual([[77, 'epi', true], [77, 'ligne', true]])
+    expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeDisabled()
+    await act(async () => un.ko({ response: { status: 409, data: { detail: 'Refus.' } } }))
+    await waitFor(() => expect(epi).not.toBeChecked())
+    expect(ligne).toBeChecked()
+  })
+  it('T4-TOIT-3 et 4 — la corbeille demande d’abord ; supprimer fait relire le compte de l’écran', async () => {
+    api.getSerials.mockResolvedValue({ data: [{ id: 5, numero_serie: 'SN-1', designation: 'Onduleur' }] })
+    api.supprimerSerial.mockResolvedValue({ data: null })
+    const relire = vi.fn()
+    render(<SerialsPanel intervention={ARRET} onChanged={relire} />)
+    await userEvent.click(await screen.findByTitle('Supprimer'))
+    await userEvent.click(screen.getByRole('button', { name: 'Garder' }))
+    expect(api.supprimerSerial).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTitle('Supprimer'))
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+  })
+  it('T4-TOIT-5 — consignes en erreur du serveur : bouton fermé ; « Réessayer » le rouvre', async () => {
+    api.getSafety.mockRejectedValue({ response: { status: 500, data: {} } })
+    toit()
+    await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois les consignes lues.'))
+    expect(dore()).toBeDisabled()
+    api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(dore()).toBeEnabled())
+  })
+  it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
+    const { container } = toit()
+    await screen.findByRole('button', { name: /^Rails/ })
+    expect(container.querySelector('.ch-toit__rang-lien > span:first-child > svg')).not.toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+    expect(await screen.findByRole('dialog', { name: 'Arrivée' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tout le détail de l’intervention' }))
+    expect(await screen.findByText('Tout le détail')).toBeInTheDocument()
   })
 })
