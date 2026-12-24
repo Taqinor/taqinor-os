@@ -938,9 +938,9 @@ function AtelierToiture({
         // CALX68 — le document POSTÉ est, par définition ici, celui que le
         // serveur sert déjà : le brouillon local ne porte donc plus rien de
         // plus récent, il s'efface (repli sur `layout` si `serializeLayout()`
-        // n'est déjà plus joignable).
-        gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
-        setBrouillonPropose(null) // Lot 73 (P87-3) — le brouillon n'existe plus : son bandeau non plus
+        // n'est déjà plus joignable). Lot 69 — sauf un brouillon encore PROPOSÉ : rien n'a été écrit, son sort (Reprendre /
+        // Effacer) reste le choix de l'utilisateur.
+        if (!brouillonPropose) gestionnaireBrouillonRef.current?.effacerEtAmorcer(sansVue(layout)) // T4-U4-025 — référence = document enregistré
         setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon) // ACAL84
         if (!silencieux) toastInfo('Aucun changement')
         setGenStatus(null)

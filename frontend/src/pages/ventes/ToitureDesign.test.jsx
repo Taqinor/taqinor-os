@@ -2054,3 +2054,25 @@ describe('Lot 69 — le jeton d’écriture est celui du document à l’écran,
     expect(serveur.document).toBe('travail du collègue')
   }, 30_000)
 })
+
+describe('Lot 69 — un enregistrement « inchangé » ne touche pas au brouillon proposé', () => {
+  it('brouillon proposé, rien de modifié, « Enregistrer » : bandeau, copie locale et copie serveur restent', async () => {
+    const id = CTX_CAL.calepinage.id
+    const cle = `calepinage_brouillon:${id}:anonyme:${OUVERTURE}`
+    const brouillon = JSON.stringify({ layout: { version: 2, zones: [{ id: 'mon-travail' }] }, horodatage: '2026-10-05T09:00:00.000Z' })
+    window.localStorage.setItem(cle, brouillon)
+    try {
+      const { ecrire } = serveurDuDocument()
+      ecrire.mockResolvedValue({ data: { inchange: true, version: null, empreinte_document: OUVERTURE } })
+      rendreCalepinage(id)
+      expect(await screen.findByTestId('cal-brouillon-bandeau', {}, { timeout: 8000 })).toBeTruthy()
+      await userEvent.click(await boutonEnregistrer())
+      await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Aucun changement'))
+      expect(window.localStorage.getItem(cle)).toBe(brouillon)
+      expect(calepinageApi.calepinages.effacerBrouillon).not.toHaveBeenCalled()
+      expect(screen.getByTestId('cal-brouillon-bandeau')).toBeTruthy()
+    } finally {
+      window.localStorage.removeItem(cle)
+    }
+  }, 30_000)
+})
