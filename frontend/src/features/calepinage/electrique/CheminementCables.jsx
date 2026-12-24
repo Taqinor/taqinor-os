@@ -45,7 +45,7 @@ const CODE_INTROUVABLE = 'CALX229_INTROUVABLE'
 /** ACAL472 — « Proposer le tracé » : le plus court chemin le long des rangées et de la
     rive est calculé par la scène 3D (`builderApi.electrique.proposerCheminement`) ; ce
     panneau ne calcule rien. Un refus est affiché tel que la scène le nomme. */
-function ProposerTrace({ builderApi }) {
+function ProposerTrace({ builderApi, lectureSeule }) {
   const [cote, setCote] = useState('dc')
   const [de, setDe] = useState('')
   const [vers, setVers] = useState('')
@@ -68,6 +68,7 @@ function ProposerTrace({ builderApi }) {
       <select
         data-testid={`acal472-${id}`}
         value={valeur}
+        disabled={lectureSeule}
         onChange={(e) => set(e.target.value)}
         className="h-9 rounded border border-border bg-card px-2 text-sm text-foreground"
       >
@@ -85,13 +86,13 @@ function ProposerTrace({ builderApi }) {
       )))}
       {champ('de', de, setDe, 'De', organes)}
       {champ('vers', vers, setVers, 'Vers', organes)}
-      <Button type="button" onClick={proposer} data-testid="acal472-proposer">Proposer le tracé</Button>
+      <Button type="button" onClick={proposer} disabled={lectureSeule} data-testid="acal472-proposer">Proposer le tracé</Button>
       {resultat && <p className="w-full text-sm" data-testid="acal472-resultat">{resultat}</p>}
     </section>
   )
 }
 
-export default function CheminementCables({ calepinageId, builderApi } = {}) {
+export default function CheminementCables({ calepinageId, builderApi, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -177,10 +178,10 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
           </span>
         </div>
 
-        <ProposerTrace builderApi={builderApi} />
+        <ProposerTrace builderApi={builderApi} lectureSeule={lectureSeule} />
 
         {/* ACAL641 — motif de parcours et point de collecte, par pan (niveau expert). */}
-        <ParcoursDuPan calepinageId={id} troncons={troncons} onEnregistre={refetch} />
+        <ParcoursDuPan calepinageId={id} troncons={troncons} lectureSeule={lectureSeule} onEnregistre={refetch} />
 
         {troncons.length === 0
           ? (

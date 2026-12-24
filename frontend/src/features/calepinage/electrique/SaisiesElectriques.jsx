@@ -164,7 +164,7 @@ function FormulaireSaisies({ id, lectureSeule }) {
 
         <form className="flex flex-col gap-4" onSubmit={soumettre} onBlur={surSortie} data-testid="acal153-formulaire">
           {groupes.map((groupe) => (
-            <fieldset key={groupe} className="flex flex-col gap-3">
+            <fieldset key={groupe} disabled={lectureSeule} className="flex flex-col gap-3">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{groupe}</legend>
               {groupe === 'Site' && proposition
                 ? (
@@ -211,7 +211,7 @@ function FormulaireSaisies({ id, lectureSeule }) {
             </fieldset>
           ))}
 
-          <fieldset className="flex flex-col gap-3" data-testid="acal153-exigence">
+          <fieldset disabled={lectureSeule} className="flex flex-col gap-3" data-testid="acal153-exigence">
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exigence du marché</legend>
             <div className="grid gap-3 sm:grid-cols-3">
               {EXIGENCE.map((c) => (
@@ -229,7 +229,7 @@ function FormulaireSaisies({ id, lectureSeule }) {
             </div>
           </fieldset>
 
-          <fieldset className="flex flex-col gap-3" data-testid="acal153-transformateur">
+          <fieldset disabled={lectureSeule} className="flex flex-col gap-3" data-testid="acal153-transformateur">
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Transformateur</legend>
             <Champ
               id={idChamp('transformateur-declare')}

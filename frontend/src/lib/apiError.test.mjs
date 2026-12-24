@@ -104,7 +104,7 @@ test('getApiError: message technique axios rangé comme donnée → phrase fran�
 
 test('getApiError: Network Error', () => {
   // VX156 — le moment « erreur réseau » porte désormais la voix Taqinor
-  // (honnête, rassurante : la saisie n'est pas perdue).
+  // (honnête : elle dit de réessayer et ne promet aucun renvoi).
   const err = { message: 'Network Error' }
   assert.match(getApiError(err).message, /[Cc]onnexion/)
 })
