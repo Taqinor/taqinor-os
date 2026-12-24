@@ -141,6 +141,76 @@ class AudienceView(APIView):
         self.assertEqual(reader.shape_of_route(route, "get"), {"presets": shapes.LISTE})
         self.assertIsNone(reader.shape_of_route(route, "post"))
 
+    def _forme_de_la_vue(self, source: str):
+        write(self.base / "apps" / "ao" / "kpis.py", source)
+        backend = contract.BackendRoutes(self.base)
+        backend.build()
+        return shapes.ShapeReader(backend).shape_of_route(self.route, "get")
+
+    def test_fonction_imbriquee_ne_se_mele_pas_a_la_vue(self):
+        # ACHT1993 — lot 1 L5 Chantiers (6cafbc9615) : `carte()` definie dans
+        # la vue voyait ses `return` unis a ceux de la vue (cles fantomes).
+        forme = self._forme_de_la_vue("""
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    def carte(x):
+        return {'intervention_id': x, 'conflit': False}
+    return Response({'cartes': [carte(x) for x in range(3)], 'total': 3})
+""")
+        self.assertEqual(forme, {"cartes": shapes.LISTE, "total": shapes.NOMBRE})
+
+    def test_appel_a_une_fonction_locale_est_resolu(self):
+        # ACHT1993 — la racine de la reponse construite par une fonction locale.
+        forme = self._forme_de_la_vue("""
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    def corps():
+        return {'libelle': 'texte', 'nb': len([])}
+    return Response(corps())
+""")
+        self.assertEqual(forme, {"libelle": shapes.TEXTE, "nb": shapes.NOMBRE})
+
+    def test_cle_d_un_refus_n_est_pas_exigee_de_l_exemple(self):
+        # ACHT1993 — `{'detail': ...}` servi SEULEMENT par un 403 entre dans
+        # l'union (un mock qui le porte ne rougit pas) mais est nomme cle de
+        # refus : l'exemple de succes n'a pas a le porter.
+        forme = self._forme_de_la_vue("""
+from rest_framework import status
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    if not request.user.is_staff:
+        return Response({'detail': 'Reserve.'}, status=status.HTTP_403_FORBIDDEN)
+    if request.GET.get('x'):
+        return Response({'detail': 'Illisible.'}, status=400)
+    return Response({'total': 3})
+""")
+        self.assertEqual(forme, {"detail": shapes.TEXTE, "total": shapes.NOMBRE})
+        self.assertEqual(forme.cles_de_refus, frozenset({"detail"}))
+        contrat = {(Path("aoApi.js"), "tableauMarches"): ("/api/django/ao/tableau-marches", forme)}
+        apps = self.base / "echantillons"
+        write(apps / "ao" / "contract_samples" / "tableau_marches.json",
+              '{"endpoint": "GET /api/django/ao/tableau-marches/",'
+              ' "exemple": {}}')
+        # La cle de succes omise rougit toujours ; la cle de refus, jamais.
+        self.assertEqual(
+            [c[4] for c in shapes.echantillons_de_contrat(contrat, apps)],
+            ["total"])
+
+    def test_cle_servie_aussi_par_un_succes_reste_exigee(self):
+        # ACHT1993 — borne : `detail` rendu par un 200 n'est PAS une cle de refus.
+        forme = self._forme_de_la_vue("""
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    if request.GET.get('x'):
+        return Response({'detail': 'Refus.'}, status=409)
+    return Response({'detail': 'Fait.', 'total': 3})
+""")
+        self.assertEqual(forme.cles_de_refus, frozenset())
+
     def test_echantillons_cadv_connus(self):
         # CADV96 (PACT10) — les quatre contrats CADV vivent sur main AVANT
         # leurs moitiés : forme seule, porteur nommé, et SANS `forme_serveur`
@@ -419,6 +489,20 @@ class EchantillonDeContratTests(unittest.TestCase):
             '{"endpoint": "GET /api/django/ao/tableau-marches/",'
             ' "exemple": {"en_cours": {}}}')
         self.assertEqual([c[4] for c in constats], ["echeances_dues"])
+
+    def test_un_exemple_d_element_n_est_pas_confronte_a_la_carte(self):
+        # ACHT1993 — `visites/calendrier_visite.json` decrit UN element du
+        # tableau `events` : aucune de ses cles n'est a la racine de la reponse.
+        # Declare `forme_serveur: element`, il n'est plus compare ; sans la
+        # declaration, ou `partielle`, il rougit toujours.
+        partiel = ('"endpoint": "GET /api/django/ao/tableau-marches/",'
+                   ' "exemple": {"type": "visite", "id": 7}}')
+        self.assertEqual(
+            self._constats('{"forme_serveur": "element", ' + partiel), [])
+        for tete in ('{', '{"forme_serveur": "partielle", '):
+            self.assertEqual(
+                sorted(c[4] for c in self._constats(tete + partiel)),
+                ["echeances_dues", "en_cours", "id", "type"])
 
     def test_une_nature_incompatible_rougit(self):
         # LE plantage du 03/08 : `echeances_dues` est un NOMBRE cote serveur,
@@ -747,6 +831,22 @@ tableauMarches.mockResolvedValue({ data: PAYLOAD })
             "import { reponseContrat } from '../../test/fixtures/contractSamples'\n"
             + self.TEST_LITTERAL)
         self.assertEqual(self._constats(source), [])
+
+    def test_un_exemple_d_ELEMENT_n_oblige_aucun_test_a_l_importer(self):
+        # ACHT1993 — un morceau de reponse ne remplace pas la reponse.
+        write(self.apps / "ao" / "contract_samples" / "tableau_marches.json",
+              '{"endpoint": "GET /api/django/ao/tableau-marches/",'
+              ' "forme_serveur": "element", "exemple": {"echeances_dues": 2}}')
+        self.assertEqual(self._constats(self.TEST_LITTERAL), [])
+
+    def test_un_test_qui_importe_le_JSON_de_l_exemple_passe(self):
+        # ACHT1993 — l'import direct du document committe de CETTE route vaut
+        # la fixture ; l'import d'un AUTRE exemple ne protege pas.
+        direct = ("import EX from '../../../../backend/django_core/apps/ao/"
+                  "contract_samples/tableau_marches.json'\n")
+        self.assertEqual(self._constats(direct + self.TEST_LITTERAL), [])
+        autre = direct.replace("tableau_marches.json", "autre.json")
+        self.assertEqual(len(self._constats(autre + self.TEST_LITTERAL)), 1)
 
     def test_un_endpoint_SANS_exemple_committe_n_est_jamais_refuse(self):
         # Portée délibérée : exiger une fixture qui n'existe pas serait

@@ -108,8 +108,10 @@ async function filerPhoto(blob, { intervention, slot }) {
   }
 }
 
-// Envoi d'UNE photo (PhotosPanel et « Sur le toit » : le même geste).
-async function envoyerPhoto(id, file, slot) {
+// Envoi d'UNE photo (PhotosPanel, « Sur le toit » et la photo « chantier
+// nettoyé » de Fin de journée : le même geste).
+// eslint-disable-next-line react-refresh/only-export-components -- geste partagé avec terrain/FinDeJournee (ACHT1517)
+export async function envoyerPhoto(id, file, slot) {
   // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
   // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
   // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
@@ -892,8 +894,8 @@ const PANNEAUX_DETAIL = [
   ['plan', 'Plan'], ['photos', 'Photos'], ['serials', 'N° de série'], ['conso', 'Consommation'],
   ['memos', 'Notes vocales'], ['reserves', 'Réserves'], ['signature', 'Signature'], ['outils', 'Outils'],
 ]
-function DetailSurLeToit({ intervention: stop, onChanged, onRetour }) {
-  const [onglet, setOnglet] = useState('prep')
+function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitial = 'prep' }) {
+  const [onglet, setOnglet] = useState(ongletInitial)
   const p = { intervention: stop, onChanged }
   return (
     <div className="chantiers-v2 ch-toit ch-toit-detail">
@@ -928,6 +930,10 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour }) {
   )
 }
 
+// lot 3 (ACHT1407 écart 2) — « jour 2 sur 4 » : rang servi par `jour_chantier`
+// {n, total} (contrat ma_tournee_journee, même règle que Ma journée) ; absent
+// ou null = rien d'affiché, jamais un rang inventé.
+const libelleJour = (j) => (j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null)
 const heureDe = (iso) => (iso
   ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
 
@@ -947,8 +953,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [volet, setVolet] = useState(null)
   // fin-tel — visionneuse d'une photo prise, et « Tout le détail » plein écran.
   const [vue, setVue] = useState(null)
-  const [detail, setDetail] = useState(false)
-  const { online, pending, pendingPhotos } = useFieldOutbox()
+  // lot 3 (ACHT1407 écart 3) — `detail` = l'onglet ouvert (null = fermé).
+  const [detail, setDetail] = useState(null)
+  const { online, pending, pendingPhotos, failed, flushing, flush, persistentPhotos } = useFieldOutbox()
 
   const load = useCallback(() => Promise.all([
     installationsApi.getSafety(id).then((r) => setSafety(r.data)).catch(() => setSafety(null)),
@@ -1011,25 +1018,40 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // lot 2 (ACHT1407) — maquette : nom et valeur sur la 1re ligne, la
   // description dessous sur toute la largeur (une ligne) ; le temps 4 mène à
   // « Fin de journée » (il ne restait qu'un texte mort).
+  // lot 3 (ACHT1407 écart 3) — maquette : un temps FAIT se rouvre d'un appui
+  // (« Arrivée, faite à 08:12. Rouvrir ») ; il ouvre « Tout le détail » sur sa
+  // partie, d'où les 12 parties restent atteignables. Le lien « Tout le détail
+  // de l'intervention », absent de la maquette, ne reste que tant qu'aucun
+  // temps n'est fait (rien d'autre n'y mènerait).
+  const ROUVRIR = ['trajet', 'safety']
+  // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
+  // temps 4 ne dit plus « à venir », il dit l'heure du retour.
+  const retourLe = heureDe(stop.retour_depot_le)
   const ligne = (i) => {
+    const fini = i === 3 && !!retourLe
+    const fait = i < courant || fini
     const contenu = (
       <>
-        <span className="ch-toit__puce">{i < courant ? <Check aria-label="Fait" /> : i + 1}</span>
+        <span className="ch-toit__puce">{fait ? <Check aria-label="Fait" /> : i + 1}</span>
         <span className="ch-toit__ligne-texte">
           <span className="ch-toit__ligne-tete">
             <strong>{ETAPES_TOIT[i][0]}</strong>
-            <em>{i < courant ? valeurs[i]?.[0] : 'à venir'}</em>
+            <em>{fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir'}</em>
           </span>
-          <small>{valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+          <small>{fini ? 'Journée terminée, retour au dépôt noté' : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
         </span>
       </>
     )
     return (
       <li key={i} className="ch-toit__ligne" data-etape={ETAPES_TOIT[i][0]}
-        data-etat={i < courant ? 'fait' : 'a-venir'}>
+        data-etat={fait ? 'fait' : 'a-venir'}>
         {i === 3
           ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
-          : contenu}
+          : i < courant && ROUVRIR[i] ? (
+            <button type="button" className="ch-toit__ligne-lien"
+              aria-label={`${ETAPES_TOIT[i][0]}, faite${valeurs[i]?.[0] ? ` : ${valeurs[i][0]}` : ''}. Rouvrir`}
+              onClick={() => setDetail(ROUVRIR[i])}>{contenu}</button>
+          ) : contenu}
       </li>
     )
   }
@@ -1044,12 +1066,18 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise"
             aria-label={`Voir la photo ${s.libelle}`}
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
-            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span><Check aria-hidden="true" />
+            {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
+                blanche dans une pastille verte cerclée, en haut à droite. */}
+            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span>
+            <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (
           <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
             data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
             onClick={() => prendre(s)}>
+            {enFile.includes(s.cle)
+              ? <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /></i>
+              : <Camera aria-hidden="true" />}
             <span>{s.libelle}</span>
             {enFile.includes(s.cle) ? <small>à envoyer</small> : s === suivante && <small>suivante</small>}
           </button>
@@ -1069,16 +1097,18 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         </label>
       ))}
       <div className="ch-toit__series" data-compteur="series">
-        <span><span>Numéros de série</span>
-          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span>
-          <small>{se?.jour ?? 0} aujourd'hui</small></span>
+        {/* lot 3 (ACHT1407) — deux lignes comme la maquette : le libellé, puis
+            « 96 / 216 ». Le compte du jour se lit en Fin de journée. « panneaux »
+            de la maquette omis : le total compte TOUS les produits à numéro. */}
+        <span><small>Numéros de série</small>
+          <span><b>{se?.faits ?? 0}</b> / {se?.total ?? 'à renseigner'}</span></span>
         <button type="button" onClick={() => setVolet('serials')}><ScanLine aria-hidden="true" /> Scanner</button>
       </div>
     </>
   )
 
   if (detail) {
-    return <DetailSurLeToit intervention={stop} onChanged={recharger} onRetour={() => setDetail(false)} />
+    return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={() => setDetail(null)} />
   }
   return (
     <div className="chantiers-v2 ch-toit">
@@ -1086,13 +1116,24 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {retour && <Link to={retour} className="ch-toit__retour" aria-label="Retour à Ma journée"><ChevronLeft aria-hidden="true" /></Link>}
         <span className="ch-toit__titre">
           <strong>{stop.client_nom || stop.installation_reference || `Intervention ${id}`}</strong>
-          <small>{stop.type_intervention_display || 'Intervention'}</small>
+          <small>{[stop.type_intervention_display || 'Intervention', libelleJour(stop.jour_chantier)].filter(Boolean).join(' · ')}</small>
         </span>
-        <span className="ch-toit__envoi" role="status">
-          <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>
+        {/* lot 3 (ACHT1407) — maquette : l'état d'envoi tient dans la pastille du
+            bandeau. Avec du réseau et des envois en attente, un appui les fait
+            partir (le même `flush` que « Synchroniser »). */}
+        {attente > 0 && online ? (
+          <button type="button" className="ch-toit__envoi" disabled={flushing} onClick={flush}
+            aria-label={`${attente} à envoyer. Envoyer maintenant`}>
+            <CloudUpload aria-hidden="true" /><span role="status">{`${attente} à envoyer`}</span></button>
+        ) : (
+          <span className="ch-toit__envoi" role="status">
+            <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>)}
       </header>
       <main className="ch-toit__corps">
-        <OfflineSyncIndicator />
+        {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas
+            dire : un envoi REFUSÉ (détail, rejouer, abandonner) ou des photos en
+            attente sur un stockage qui peut les perdre (EZ8). */}
+        {(failed?.length > 0 || (pendingPhotos > 0 && !persistentPhotos)) && <OfflineSyncIndicator />}
         {/* fix-tel S2 — barres et compte sur UNE ligne : les 5 étapes tiennent à 844 px. */}
         <div className="ch-toit__progression">
           <div className="ch-toit__barres" aria-hidden="true">
@@ -1108,9 +1149,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
           {courant === 2 && pose}
         </section>
-        {/* fin-tel A — lien discret SOUS l'étape en cours (jamais sous le pied
-            fixe) ; le détail s'ouvre ICI, en plein écran, avec un retour. */}
-        <button type="button" className="ch-toit__detail" onClick={() => setDetail(true)}>Tout le détail de l’intervention</button>
+        {/* fin-tel A — le détail s'ouvre ICI, en plein écran, avec un retour.
+            lot 3 (ACHT1407 écart 3) — dès qu'un temps est fait, on y entre en le
+            rouvrant : le lien, absent de la maquette, n'est plus rendu. */}
+        {courant === 0 && (
+          <button type="button" className="ch-toit__detail" onClick={() => setDetail('prep')}>Tout le détail de l’intervention</button>)}
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
       </main>
       <footer className="ch-toit__pied">

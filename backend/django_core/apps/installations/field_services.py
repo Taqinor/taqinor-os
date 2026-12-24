@@ -48,6 +48,10 @@ DEFAULT_SHOTLIST = [
 
 PHASE_ORDER = ['avant', 'pendant', 'apres']
 
+# ACHT1517 — créneau de la photo « chantier nettoyé » du bilan du soir : une
+# photo rangée sous cette clé est le seul fait qui dit le chantier nettoyé.
+CRENEAU_CHANTIER_NETTOYE = 'chantier_nettoye'
+
 
 def seed_shotlist_slots(company):
     """Amorce les créneaux de shot list par défaut une seule fois par société
