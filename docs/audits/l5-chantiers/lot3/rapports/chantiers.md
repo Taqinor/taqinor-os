@@ -314,3 +314,33 @@ la maquette a des cartes de 145 et 162 px : 162 (Omar Tazi, sans type), 163 (ré
 phrase « à régler » prend déjà deux lignes. À 1280 : 178 à 213. Un test jsdom ne mesure pas une hauteur : vitest tient le texte
 court et les deux lignes, la hauteur est tenue par la mesure ci-dessus.
 Captures : `lot3/preuves/chantiers-tour6/`.
+
+## Réponse au tour 6
+
+D'après le message : `verdicts-6/` n'était pas dans l'intégration à mon fetch. Mesures Chromium, **réponses serveur simulées**.
+Tests : `KanbanView.vx192.test.jsx` (K), `InstallationsPage.cht28.test.jsx` (P), `axiosRefreshRace.test.mjs` (A).
+
+| Point | État | SHA | Test / raison |
+|---|---|---|---|
+| C5-1 numéro de série | **NON FAIT, serveur** | `68d3ed31a2` (écran, tour 5) | voir « À router » ; l'écran envoie déjà la requête |
+| C5-2 « Passer outre », un pas | fait | `4f4ac000b4` | A « passe-outre court » ; une phrase, le motif, le champ. Un saut de plusieurs étapes garde le refus et ses conséquences (stock sorti, garantie) |
+| C5-3 réserves ouvertes | fait | `6d497b36dc` | K « … réserve(s) ouverte(s) » ; seconde ligne lue dans `reserves_ouvertes`, l'argent garde la première ; carte et Liste |
+| C5-4 « reprise » (Kasbah) | **NON FAIT, serveur** | — | la liste ne sert que « En retard de N jours » et aucune date de reprise ; l'écran l'affiche entière dès qu'elle est servie (K, tour 5) |
+| C5-6 cadre effacé | fait | `92ff732a32` | P « « Mes chantiers » vide puis « Tous » » ; cadre et cartes grises jusqu'à la réponse (2,5 s simulées) |
+| C5-8 mots du type | fait | `f235313d28` | K « C5-8 » ; mots servis, ceux de la fiche. Coût : « Industriel / Commercial » prend deux lignes, carte plus haute de 16 px |
+| C6-2 manques cachés | **écran prêt, serveur à faire** | `33abeb5867` | K « manques servis en plus » ; une seule phrase est servie aujourd'hui, rien ne change donc encore à l'écran |
+| C6-3 rien ne bouge | fait | `a31004162d` | K « carte lâchée » ; « Passage à « … » en cours… » dès le lâcher, carte ni ouvrable ni glissable |
+| C5-9, C5-10 | non faits | — | attendent Reda |
+
+**À router au serveur (aucun n'est dans les branches poussées à cette date).**
+- C5-1 : `GET /api/django/installations/chantiers/?search=SN-ATLAS-0001`. Ajouter à `InstallationViewSet.search_fields`
+  (`views/installation.py`) `interventions__serials__numero_serie` et `equipements__numero_serie`, chaque chantier une seule fois.
+  L'invite garde « numéro de série » : c'est vrai pour les numéros déjà au parc, faux pour ceux relevés sur le toit. Si le serveur ne
+  le fait pas dans ce lot, retirer ces mots.
+- C5-4 : `carte_chantier.py::etat_et_action`, attendu « En retard de 2 jours, reprise dim. 27 déc. ».
+- C6-2 : `carte_chantier.py::_etape_avant_pose` s'arrête au premier manque. Servir les suivants dans
+  `etat_carte.autres`, liste de phrases (`["Client à confirmer", "Date de pose à fixer"]`), vide ou absente s'il n'y en a pas. L'écran dit
+  alors « + 2 autres » et les nomme au survol et au lecteur d'écran.
+
+Hauteurs à 1440 px : 145 à 183 px avec les réserves et le type en entier (maquette : 145 et 162).
+Captures : `lot3/preuves/chantiers-verdict6/`.
