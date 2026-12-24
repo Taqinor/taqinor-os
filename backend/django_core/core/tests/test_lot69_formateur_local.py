@@ -16,7 +16,8 @@ class FormateurLocalTests(SimpleTestCase):
     INSTANT = dt.datetime(2026, 12, 24, 23, 30, tzinfo=UTC)
 
     def test_heure_du_maroc_gmt_depuis_le_20_09_2026(self):
-        self.assertEqual(dates.date_heure_locale(self.INSTANT), '24/12/2026 23:30')
+        self.assertEqual(
+            dates.date_heure_locale(self.INSTANT), '24/12/2026 23:30')
         self.assertEqual(dates.heure_locale(self.INSTANT), '23:30')
         self.assertEqual(dates.date_locale(self.INSTANT), '24/12/2026')
 
@@ -32,12 +33,14 @@ class FormateurLocalTests(SimpleTestCase):
     def test_independant_du_fuseau_du_processus_et_du_fuseau_actif(self):
         ancien = os.environ.get('TZ')
         try:
-            for tz in ('UTC', 'Africa/Casablanca', 'Europe/Paris', 'America/New_York'):
+            for tz in ('UTC', 'Africa/Casablanca', 'Europe/Paris',
+                       'America/New_York'):
                 os.environ['TZ'] = tz
                 time.tzset()
                 with timezone.override(ZoneInfo(tz)):
                     self.assertEqual(
-                        dates.date_heure_locale(self.INSTANT), '24/12/2026 23:30', tz)
+                        dates.date_heure_locale(self.INSTANT),
+                        '24/12/2026 23:30', tz)
         finally:
             if ancien is None:
                 os.environ.pop('TZ', None)
@@ -48,11 +51,13 @@ class FormateurLocalTests(SimpleTestCase):
     @override_settings(TIME_ZONE='Africa/Casablanca', USE_TZ=True)
     def test_naif_lu_dans_le_fuseau_actif_jamais_laisse_naif(self):
         with timezone.override(ZoneInfo('Africa/Casablanca')):
+            naif = dt.datetime(2026, 12, 24, 23, 30)
             self.assertEqual(
-                dates.date_heure_locale(dt.datetime(2026, 12, 24, 23, 30)), '24/12/2026 23:30')
+                dates.date_heure_locale(naif), '24/12/2026 23:30')
 
     def test_date_pure_none_et_type_inconnu(self):
-        self.assertEqual(dates.date_locale(dt.date(2026, 12, 24)), '24/12/2026')
+        self.assertEqual(
+            dates.date_locale(dt.date(2026, 12, 24)), '24/12/2026')
         self.assertEqual(dates.date_heure_locale(None), '')
         self.assertEqual(dates.date_locale(None, vide='—'), '—')
         with self.assertRaises(TypeError):
