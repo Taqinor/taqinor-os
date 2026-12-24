@@ -61,6 +61,17 @@
   .ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes, .ch-auj__jours) {
     flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-inline: -22px; padding-inline: 22px;
   }
+  /* AU4-7 — il y a une suite : une ombre au bord de la zone, cachée par un voile qui défile avec le
+     contenu dès que ce bord est atteint, et une barre fine comme sur Chantiers et Planning. */
+  .ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes) {
+    --auj-ombre: color-mix(in srgb, var(--ch-texte-1) 22%, transparent);
+    scrollbar-width: thin;
+    background:
+      linear-gradient(var(--ch-surface) 40%, transparent) top / 100% 36px no-repeat local,
+      linear-gradient(transparent, var(--ch-surface) 60%) bottom / 100% 36px no-repeat local,
+      linear-gradient(var(--auj-ombre), transparent) top / 100% 12px no-repeat scroll,
+      linear-gradient(transparent, var(--auj-ombre)) bottom / 100% 12px no-repeat scroll;
+  }
   .ch-coque[data-cadre='plein'] :is(.ch-auj__tete, .ch-auj__note, .ch-auj__titre, .ch-auj__bouton--plein) { flex: none; }
   .ch-coque[data-cadre='plein'] .ch-auj__meteo-zone { flex: 0 1 auto; min-height: 44px; max-height: 40%; overflow-y: auto; }
 }
@@ -151,6 +162,8 @@
 .chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--auj-ambre); }
 .chantiers-v2 .ch-auj__point[data-genre='pose_sans_equipe'],
+.chantiers-v2 .ch-auj__point[data-genre='pose_a_deplacer'],
+.chantiers-v2 .ch-auj__point[data-genre='acompte'],
 .chantiers-v2 .ch-auj__point[data-genre='retard'],
 .chantiers-v2 .ch-auj__point[data-genre='conflit'],
 .chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
@@ -320,15 +333,9 @@ body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-are
   font: inherit; font-size: 13px; font-weight: 600; text-align: left; color: var(--ch-lien); cursor: pointer;
 }
 .chantiers-v2 .ch-auj__resultats :is(a, button):focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
-/* ACHT1402 (verdict 1, forme 3 ; verdict 2) — maquette à 1440 : champ de 380 × 40 px en x = 699.
-   La place de « Nouveau chantier » (non affiché, D-CHL5-12) ne reste plus vide : « Tout est à
-   jour » se cale à droite. Les outils finissent à x = 1400 : 1400 − 699 = 701 px.
+/* Maquette à 1440 : champ de 380 × 40 px en x = 699, « Tout est à jour » en x = 1093, comme sur
+   l'écran Chantiers (AU4-14) : la place de « Nouveau chantier » reste celle de la coque.
    Pointeur fin seulement : au doigt, le champ garde la cible de 44 px. */
-@media (min-width: 1200px) {
-  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils { width: 701px; }
-  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve { min-width: 0; }
-  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__ajour { margin-left: auto; min-width: 0; }
-}
 @media (min-width: 768px) and (pointer: fine) {
   .chantiers-v2 .ch-auj__cherche .ch-entete__champ { height: 40px; }
 }
