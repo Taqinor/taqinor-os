@@ -425,6 +425,15 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
   /* R1 — le toit à deux pans (12 × 9 m, pan sud posé, pan nord vide par nature), sans facture : avant comme après
      réouverture, mêmes cotes et mêmes comptes, la cause du pan vide dite, et les panneaux du pan sud toujours dessinés
      quand on regarde le pan nord, même après être passé par l'étape Toit (pose masquée). */
+  it('R3 — toit en pente sans facture : « % du besoin » vaut « — », aucun « 0 % » inventé', async () => {
+    await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 8))]), '');
+    const parts = () => [...document.querySelectorAll('#rp9-compare tr')].map((tr) => tr.querySelectorAll('td')[4].textContent);
+    expect(parts().length).toBeGreaterThan(0);
+    expect(parts().filter((c) => c !== '—')).toEqual([]);
+    await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 8))]), '2500'); // besoin connu : un pourcentage
+    expect(parts().filter((c) => !/^\d+ %$/.test(c ?? ''))).toEqual([]);
+  });
+
   it('R1 — deux pans rouverts : cotes, comptes, cause du pan vide et panneaux dessinés tiennent', async () => {
     let dessinees = 0;
     vi.doMock('./poseMasquee', async (orig) => {

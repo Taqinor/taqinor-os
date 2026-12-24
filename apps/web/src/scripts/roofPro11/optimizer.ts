@@ -1569,7 +1569,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
         `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
-        `<td class="num">${Math.round(r.pctOfTarget)} %</td>` +
+        `<td class="num">${r.pctOfTarget > 0 ? `${Math.round(r.pctOfTarget)} %` : '—'}</td>` + // R3 — sans besoin connu, aucun pourcentage
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
       tr.addEventListener('click', () => {
         ctx.pitchedLocks.layout = r.layout;
