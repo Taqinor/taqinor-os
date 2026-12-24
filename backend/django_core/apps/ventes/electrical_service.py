@@ -1634,11 +1634,12 @@ def _lignes_de_l_option(devis, variante):
 
 def _est_onduleur(ligne):
     from apps.ventes import solar_classification as sc
+    from apps.ventes.domain.classe_ligne import organe_du_tableau
     from core.product_roles import est_onduleur_devis
 
     role = getattr(ligne, "role_devis", None)
     if role:
-        return est_onduleur_devis(role)
+        return est_onduleur_devis(role) and not organe_du_tableau(ligne)
     produit = getattr(ligne, "produit", None)
     if produit is not None and _flottant(_specs_produit(produit).get("ac_kw"), 0.0) > 0:
         return True

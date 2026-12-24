@@ -184,6 +184,17 @@
         "role": "cable_dc"
       },
       {
+        "designation": "Disjoncteur AC 80 A 4P — sortie Onduleur réseau Huawei 50kW Triphasé",
+        "panneau": false,
+        "batterie": false,
+        "onduleur_hybride": false,
+        "onduleur_reseau": false,
+        "kwh_lisible": null,
+        "onduleur_offgrid": false,
+        "onduleur": false,
+        "role": null
+      },
+      {
         "designation": "Micro-onduleur 800W",
         "panneau": false,
         "batterie": false,

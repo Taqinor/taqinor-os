@@ -83,6 +83,17 @@ def devis_connu(ligne, devis=None):
     return getattr(ligne, 'devis', None)
 
 
+def organe_du_tableau(ligne):
+    """La FICHE de l'article (``role_ci``) le range parmi les organes de tableau :
+    jamais un onduleur, quel que soit le rôle RANGÉ sur la ligne (les devis déjà
+    composés portent « onduleur » sur le disjoncteur de sortie d'onduleur)."""
+    from apps.ventes.moteur_ci.composition import ROLES_TABLEAU_CI
+
+    if isinstance(ligne, dict):
+        return ligne.get('role_ci') in ROLES_TABLEAU_CI
+    return getattr(getattr(ligne, 'produit', None), 'role_ci', None) in ROLES_TABLEAU_CI
+
+
 def role_stocke(ligne, devis=None):
     """Le rôle RANGÉ sur ``ligne`` (objet ou item) quand ce devis le lit, sinon ``None``."""
     from core.product_roles import role_declare
@@ -93,7 +104,11 @@ def role_stocke(ligne, devis=None):
     if connu is None or not classe_par_role_ouverte(connu):
         return None
     brut = ligne.get('role_devis') if isinstance(ligne, dict) else getattr(ligne, 'role_devis', None)
-    return role_declare(brut)
+    role = role_declare(brut)
+    if (role in FAMILLES_ONDULEUR and (isinstance(ligne, dict) or en_cache(ligne, 'produit'))
+            and organe_du_tableau(ligne)):
+        return None
+    return role
 
 
 def role_de_ligne(ligne, repli, *, devis=None):

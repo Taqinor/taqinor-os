@@ -6,14 +6,22 @@ SimpleTestCase : aucune base. Les clés viennent du contrat partagé
 """
 import json
 import os
+import re
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
+from django.utils import timezone
 
+from apps.stock.models import FicheTechnique
+from apps.ventes import electrical_service, tarif_ci
 from apps.ventes.domain import etude_schema as es
 from apps.ventes.domain.etudes import (
     CLES_DERIVEES_NON_COPIEES, etude_params_pour_copie)
+from apps.ventes.models import Devis
+from apps.ventes.services import build_devis_auto
+from apps.ventes.tests.test_ciq120_devis_auto_ci import _Base, _tarif_grille
 
 _CONTRAT = os.path.join(os.path.dirname(__file__), os.pardir,
                         'contract_samples', 'etude_ci_preview.json')
@@ -234,3 +242,50 @@ class LayoutParMarcheTest(SimpleTestCase):
         self.assertEqual(es.cles_etude_du_layout('residentiel', vide['result'], vide)['production_annuelle'],
                          40424)
         self.assertEqual(es.cles_etude_du_layout('industriel', {}, self.TOIT_ET_SOL), {})
+
+
+class OnduleursAnnoncesCiTest(_Base):
+    """Le schéma, l'annexe et la page annoncent les onduleurs VENDUS : le
+    disjoncteur « … — sortie Onduleur réseau … » n'en est pas un (100 kWc
+    vendait 2 × 50 kW et le schéma annonçait 4 × 50 kW)."""
+
+    def _devis(self, kwc):
+        FicheTechnique.objects.filter(produit=self.panneau).update(
+            temp_coeff_voc_pct_c=Decimal('-0.260'), temp_coeff_pmax_pct_c=Decimal('-0.340'))
+        lead = self._lead(conso_mensuelle_kwh=Decimal('60000'))
+        with mock.patch.object(tarif_ci, 'tarif_applicable', side_effect=_tarif_grille):
+            devis = build_devis_auto(lead=lead, user=self.user, company=self.co,
+                                     target_kwc=Decimal(kwc))
+        electrical_service.build_electrical_design(Devis.objects.get(pk=devis.pk))
+        return Devis.objects.get(pk=devis.pk)
+
+    def _verifie(self, devis, vendus):
+        relu = Devis.objects.get(pk=devis.pk)
+        lignes = electrical_service._lignes_de_l_option(relu, 'sans')
+        self.assertEqual(electrical_service._quantites_de_l_option(lignes)[1], vendus)
+        svg = electrical_service.rendre_schema_electrique_du_devis(relu)
+        self.assertEqual(re.findall(r'(\d+) × 50 kW', svg), [str(vendus)])
+        page = electrical_service.schema_electrique_public(
+            Devis.objects.get(pk=devis.pk), standard=False, option_totals={'sans_batterie': 1})
+        self.assertEqual(
+            [o['nombre'] for o in page['options']['sans_batterie']['onduleurs']], [vendus])
+
+    def test_annonce_egale_vendu_a_100_et_200_kwc(self):
+        for kwc, vendus in ((100, 2), (200, 4)):
+            with self.subTest(kwc=kwc):
+                devis = self._devis(kwc)
+                self.assertEqual(sum(li.quantite for li in devis.lignes.all()
+                                     if li.produit_id == self.onduleur.pk), vendus)
+                organe = devis.lignes.get(produit=self.disjoncteur)
+                self.assertIn('Onduleur', organe.designation)
+                self.assertIsNone(organe.role_devis)
+                self._verifie(devis, vendus)
+
+    def test_devis_envoye_au_role_deja_range(self):
+        devis = self._devis(100)
+        devis.lignes.filter(produit=self.disjoncteur).update(role_devis='onduleur_reseau')
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now())
+        avant = Devis.objects.values('electrical_design', 'electrical_design_hash').get(pk=devis.pk)
+        self._verifie(devis, 2)
+        self.assertEqual(Devis.objects.values(
+            'electrical_design', 'electrical_design_hash').get(pk=devis.pk), avant)

@@ -971,7 +971,7 @@ def classer_produit(nom):
     # AVANT tout test onduleur.
     if 'cable' in n:
         return 'cable_terre' if ('terre' in n or 'mise a la terre' in n) else 'cable_dc'
-    if 'onduleur' in n and 'hybride' in n:
+    if 'onduleur' in n and 'hybride' in n and not _sc.designe_un_organe(n):
         return 'onduleur_hybride'
     # QJR-OFFGRID — AVANT le réseau, et ce n'est pas un détail : « hors réseau »
     # CONTIENT « réseau ». Sans ce rang, un onduleur autonome nommé en français
@@ -981,7 +981,7 @@ def classer_produit(nom):
     # deux orthographes, accentuée et non.
     if _sc.is_offgrid_inverter(nom or ''):
         return 'onduleur_offgrid'
-    if 'onduleur' in n and ('reseau' in n or 'injection' in n):
+    if 'onduleur' in n and ('reseau' in n or 'injection' in n) and not _sc.designe_un_organe(n):
         return 'onduleur_reseau'
     # STKCAT22 (paire indissociable avec solar.js::classifyProduct) — la
     # reconnaissance ELARGIE de core.product_roles.est_panneau (mot « panneau(x) »,

@@ -176,15 +176,28 @@ OFFGRID_AUTRE_FAMILLE_KEYWORDS = (
 )
 
 
+#: Un organe de tableau nommé d'après l'onduleur qu'il protège (« Disjoncteur
+#: AC 80 A 4P — sortie Onduleur réseau … », le poste du moteur C&I). Seul le
+#: PREMIER mot compte. Jumeau : classification.js ``ORGANE_RE``.
+_ORGANE_RE = re.compile(
+    r"\s*(?:disjoncteur|parafoudre|sectionneur|interrupteur|fusible|coffret|protection)")
+
+
+def designe_un_organe(designation: str) -> bool:
+    """La désignation COMMENCE par un organe de protection ou un coffret."""
+    return bool(_ORGANE_RE.match((designation or "").lower()))
+
+
 def _est_cable(designation: str) -> bool:
     """C-L3-MOT-02 (24/10/2026) — un CÂBLE nommé d'après l'onduleur qu'il
     dessert (« Câble AC Onduleur réseau Huawei 150kW → TGBT », le poste que le
     moteur C&I écrit lui-même) n'est jamais un onduleur : le mot « câble »
     l'emporte sur « onduleur » dans toutes les familles (paire avec
-    solar.js::isAnyInverter / classifyProduct et domain.catalogue)."""
+    solar.js::isAnyInverter / classifyProduct et domain.catalogue). Même règle
+    pour un organe de tableau (:func:`designe_un_organe`)."""
     d = unicodedata.normalize("NFD", (designation or "").lower())
     d = "".join(c for c in d if unicodedata.category(c) != "Mn")
-    return "cable" in d
+    return "cable" in d or designe_un_organe(d)
 
 
 def is_hybrid_inverter(designation: str) -> bool:

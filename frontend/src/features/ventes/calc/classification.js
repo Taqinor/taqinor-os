@@ -13,7 +13,12 @@ export const _norm = (s) =>
   (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export const isBattery = (d) => _norm(d).includes('batterie')
-export const isHybridInverter = (d) => _norm(d).includes('onduleur') && _norm(d).includes('hybride') && !_norm(d).includes('cable')
+// Un organe de tableau nommé d'après l'onduleur qu'il protège (« Disjoncteur
+// AC … — sortie Onduleur réseau … ») n'est jamais un onduleur : seul le PREMIER
+// mot compte. Jumeau : solar_classification.py `_ORGANE_RE`.
+const ORGANE_RE = /^\s*(?:disjoncteur|parafoudre|sectionneur|interrupteur|fusible|coffret|protection)/
+const _jamaisOnduleur = (n) => n.includes('cable') || ORGANE_RE.test(n)
+export const isHybridInverter = (d) => _norm(d).includes('onduleur') && _norm(d).includes('hybride') && !_jamaisOnduleur(_norm(d))
 // OFFGRID (fondateur, ajout produit onduleur hors réseau) — MÊME CONTRAT que
 // le backend (apps/ventes/services.py côté serveur) : mot pour mot les mêmes
 // mots-clés, jamais un seul divergent. « Onduleur hors réseau » contient le
@@ -42,7 +47,7 @@ const OTHER_FAMILY_KEYWORDS = [
 ]
 export const isOffgridInverter = (d) => {
   const n = _sansSeparateurs(d)
-  if (!_isOffgridDesignation(n) || n.includes('hybride')) return false
+  if (!_isOffgridDesignation(n) || n.includes('hybride') || _jamaisOnduleur(n)) return false
   if (n.includes('onduleur')) return true
   return !OTHER_FAMILY_KEYWORDS.some(k => n.includes(k))
 }
@@ -52,7 +57,7 @@ export const isOffgridInverter = (d) => {
 const MICRO_ONDULEUR_RE = /micro\s*(?:onduleur|inverter)/
 export const isReseauInverter = (d) => {
   const n = _sansSeparateurs(d)
-  if (_isOffgridDesignation(n) || n.includes('cable')) return false
+  if (_isOffgridDesignation(n) || _jamaisOnduleur(n)) return false
   if (MICRO_ONDULEUR_RE.test(n) && !n.includes('hybrid')) return true
   return n.includes('onduleur') && (n.includes('reseau') || n.includes('injection'))
 }
@@ -62,7 +67,7 @@ export const isReseauInverter = (d) => {
 // — jamais un forfait sur l'investissement.
 // AMOT57 — union des familles : « Deye off-Grid 6kw » est un onduleur ;
 // ADCG45 : « Micro-inverter 800W » aussi (famille réseau).
-export const isAnyInverter = (d) => !_norm(d).includes('cable')
+export const isAnyInverter = (d) => !_jamaisOnduleur(_norm(d))
   && (_norm(d).includes('onduleur') || isOffgridInverter(d) || isReseauInverter(d))
 
 // ── QJR92a (29/08/2026) — DÉTECTION PANNEAU ÉLARGIE CÔTÉ ÉCRAN ──────────────
@@ -305,14 +310,14 @@ export function classifyProduct(nom) {
   const n = _norm(nom)
   if (!n) return null
   if (n.includes('cable')) return (n.includes('terre') || n.includes('mise a la terre')) ? 'cable_terre' : 'cable_dc'
-  if (n.includes('onduleur') && n.includes('hybride')) return 'onduleur_hybride'
+  if (n.includes('onduleur') && n.includes('hybride') && !ORGANE_RE.test(n)) return 'onduleur_hybride'
   // Hors réseau (site isolé) — AVANT le test réseau/injection ci-dessous :
   // « onduleur hors réseau » contient le sous-mot « réseau », il faut donc le
   // détourner vers cette famille avant que le test suivant ne le happe.
   if (isOffgridInverter(n)) return 'onduleur_offgrid'
   // mêmes mots-clés que le moteur PDF : un onduleur sans « réseau/injection »
   // (ex. micro-onduleur) n'est pas classé et reste sélectionnable à la main
-  if (n.includes('onduleur') && (n.includes('reseau') || n.includes('injection'))) {
+  if (n.includes('onduleur') && !ORGANE_RE.test(n) && (n.includes('reseau') || n.includes('injection'))) {
     return 'onduleur_reseau'
   }
   // STKCAT22 (paire indissociable avec classer_produit côté serveur) — la
