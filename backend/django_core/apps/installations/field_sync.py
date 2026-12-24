@@ -78,6 +78,8 @@ def _lire_horodatage(brut):
 
 #: ACHT130 — au-delà, un `client_ts` est une horloge de terminal fausse.
 FENETRE_HORS_LIGNE_MAX = timedelta(days=7)
+#: « Terminer la journée » rejoué hors connexion : au plus 24 h en arrière.
+RETOUR_HORS_LIGNE_MAX = timedelta(hours=24)
 
 
 def _instant_saisie(payload, plancher=None):
@@ -194,13 +196,28 @@ def _h_checkin(company, user, payload):
 
 def _h_retour(company, user, payload):
     iv = _intervention(company, payload, user)
-    iv.retour_depot_le = _instant_saisie(
-        payload, _plancher(iv, 'depart_depot_le', 'arrivee_site_le'))
+    # Tour 3 — l'heure du GESTE fait hors connexion, bornée : jamais dans le
+    # futur, jamais avant l'arrivée, jamais plus de 24 h en arrière (hors
+    # bornes : heure du serveur, dite dans la note).
+    plancher = max(_plancher(iv, 'depart_depot_le', 'arrivee_site_le'),
+                   timezone.now() - RETOUR_HORS_LIGNE_MAX)
+    iv.retour_depot_le = _instant_saisie(payload, plancher)
     iv.save(update_fields=['retour_depot_le'])
     intervention_activity.log_note(
         iv, user, 'Retour dépôt enregistré' + _suffixe(payload) + '.')
-    return _deriver_statut(iv, Intervention.Statut.TERMINEE, user, {  # ACSV22
-        'intervention': iv.id, 'retour_depot_le': iv.retour_depot_le.isoformat()})
+    res = {'intervention': iv.id, 'retour_depot_le': iv.retour_depot_le.isoformat()}
+    if _pose_a_encore_des_jours(iv):
+        # Fin de journée d'une pose qui continue (jour 2 sur 4) : l'intervention
+        # ne passe PAS à « Terminée », comme le geste fait en ligne.
+        res['statut'] = iv.statut
+        return res
+    return _deriver_statut(iv, Intervention.Statut.TERMINEE, user, res)  # ACSV22
+
+
+def _pose_a_encore_des_jours(iv):
+    from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+    jour = jour_sur_total(iv, jours_de_pose_par_chantier(iv.company, {iv.installation_id}))
+    return bool(jour) and jour['n'] < jour['total']
 
 
 def _h_cocher_materiel(company, user, payload):

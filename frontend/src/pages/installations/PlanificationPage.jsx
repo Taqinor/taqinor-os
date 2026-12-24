@@ -20,6 +20,7 @@ import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssign
 import { Link, useNavigate } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import useLitChantiers from '../../features/installations/useLitChantiers'
 import {
   CalendarRange, Navigation, Users, AlertTriangle, Scale, Truck,
   Wrench, Gauge, GripVertical, ChevronDown,
@@ -1926,7 +1927,7 @@ const TABS = [
 /* fin-ecrans (Planning-N1) — les vues d'avant restent joignables, mais par UN accès
    discret de l'en-tête (« Autres vues ») et non par une bande d'onglets au-dessus de la
    grille : la semaine tient dans l'écran. Le menu se referme au choix. */
-function AutresVues({ vue, choisir }) {
+function AutresVues({ vue, choisir, vues }) {
   const [ouvert, setOuvert] = useState(false)
   const courante = TABS.find((t) => t.value === vue)
   return (
@@ -1936,7 +1937,7 @@ function AutresVues({ vue, choisir }) {
         <ChevronDown className="size-4" aria-hidden="true" />
       </summary>
       <ul className="pl-autres__menu" aria-label="Vues de la planification">
-        {TABS.map((tab) => {
+        {vues.map((tab) => {
           const Icon = tab.icon
           return (
             <li key={tab.value}>
@@ -1956,11 +1957,15 @@ function AutresVues({ vue, choisir }) {
 export default function PlanificationPage() {
   // ADRG151 — calendrier, tournée et plan de charge : lecture du module (LectureDuModule), sinon 403.
   const peutLire = useDroitMetier('installation_voir')
+  // La semaine et les outils lisent les CHANTIERS : l'Admin Ventes les a, sans lire les
+  // interventions ; les vues qui lui répondraient 403 ne lui sont pas proposées.
+  const litChantiers = useLitChantiers()
+  const vues = peutLire ? TABS : TABS.filter((t) => ['planning', 'outils'].includes(t.value))
   const plein = useCadrePlein()
   // ACHT1331 — « Planning » de la semaine d'abord ; les vues d'aujourd'hui restent
   // joignables par « Autres vues » (fin-ecrans, Planning-N1).
   const [vue, setVue] = useState('planning')
-  const acces = <AutresVues vue={vue} choisir={setVue} />
+  const acces = <AutresVues vue={vue} choisir={setVue} vues={vues} />
   return (
     <div className="page lp-page">
       {/* La racine reste « page lp-page », sans attribut de vue (scoping APX3) ; la mise en
@@ -1977,11 +1982,11 @@ export default function PlanificationPage() {
             {acces}
           </header>
         )}
-        {vue === 'planning' && peutLire && <PlanningSemaine />}
+        {vue === 'planning' && litChantiers && <PlanningSemaine />}
         {vue === 'calendrier' && peutLire && <CalendrierTab />}
         {vue === 'ma-tournee' && peutLire && <MaTourneeTab />}
         {vue === 'charge' && peutLire && <ChargeTab />}
-        {vue === 'camionnettes' && <CamionnettesTab />}
+        {vue === 'camionnettes' && peutLire && <CamionnettesTab />}
         {vue === 'outils' && <OutilsChantierTab />}
       </div>
     </div>

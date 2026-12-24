@@ -68,7 +68,7 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
-import { etatJournee } from '../../features/installations/terrain/etatJournee'
+import { etatJournee, finDeJourneeLe } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -356,7 +356,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
   // Heure du Maroc (celle des documents), jamais celle du téléphone.
   const heure = (instant) => (instant ? heureMaroc(instant) : null)
   const depuis = heure(surSite ? stop.arrivee_site_le : stop.depart_depot_le)
-  const retour = etat ? heure(stop.retour_depot_le) : null
+  const retour = heure(finDeJourneeLe(stop))
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
   // NEUF-B (rejeu 4) — un seul compte fait foi : celui du chantier (`checklist`),
@@ -381,8 +381,8 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
           {pastille === 'Maintenant' && depuis && (
             <span className="ch-journee__depuis"><PictoEpingle />
               {surSite ? 'Sur site' : 'En route'} depuis {depuis}</span>)}
-          {etat === 'finie' && retour && (
-            <span className="ch-journee__depuis">Retour au dépôt à {retour}</span>)}
+          {retour && (
+            <span className="ch-journee__depuis">{etat === 'finie' ? 'Retour au dépôt à' : 'à'} {retour}</span>)}
           {PRIORITE_BADGE[stop.priorite] && (
             <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
         </div>
@@ -848,7 +848,7 @@ export default function MaJourneePage() {
 
   if (consentementBloquant(consentementGps)) {
     return (
-      <ConsentementGpsBloquant consentement={consentementGps}
+      <ConsentementGpsBloquant consentement={consentementGps} barre={telephone ? <BarreJournee /> : null}
         onAccepte={(data) => {
           setConsentementGps(data ?? { ...consentementGps, statut: 'actif' })
           load() // les interventions relisent `gps_consentement: 'actif'`
@@ -1377,15 +1377,27 @@ function InterventionFlowSheet({
 export function FinDeJourneePage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const telephone = useEstTelephone()
   const peutLire = useDroitMetier('installation_voir')
   const today = useMemo(() => todayISO(), [])
   const [rows, setRows] = useState(null)
+  const [nonLue, setNonLue] = useState(false)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
     : installationsApi.getMaTournee(today)
-      .then((r) => { const stops = r.data?.stops ?? []; setRows(stops); return stops })
-      .catch(() => readCache.get('tournee', today)
-        .then((entree) => { const stops = entree?.data ?? []; setRows(stops); return stops })
-        .catch(() => { setRows([]); return [] }))), [today, peutLire])
+      .then((r) => {
+        const stops = r.data?.stops ?? []
+        // Verdict du tour 3 — ouvert par son adresse, l'écran garde aussi sa copie : sans elle, terminer sans
+        // réseau le vidait.
+        Promise.resolve(readCache.put('tournee', today, stops)).catch(() => undefined)
+        setNonLue(false); setRows(stops); return stops
+      })
+      // Une panne ne retire jamais ce qui est affiché.
+      .catch(() => readCache.get('tournee', today).catch(() => null)
+        .then((entree) => {
+          setNonLue(!entree)
+          setRows((avant) => (avant?.length ? avant : entree?.data ?? []))
+          return entree?.data ?? []
+        }))), [today, peutLire])
   useEffect(() => { load() }, [load])
   const { indiceStatut, onFieldChanged } = useStatutAuto(load)
   const [consentement, setConsentement] = useState(null)
@@ -1397,7 +1409,7 @@ export function FinDeJourneePage() {
     return () => { vivant = false }
   }, [])
   if (consentementBloquant(consentement)) {
-    return <ConsentementGpsBloquant consentement={consentement}
+    return <ConsentementGpsBloquant consentement={consentement} barre={telephone ? <BarreJournee /> : null}
       onAccepte={(data) => { setConsentement(data ?? { ...consentement, statut: 'actif' }); load() }} />
   }
   const stop = rows?.find((r) => String(r.id) === String(id))
@@ -1406,6 +1418,9 @@ export function FinDeJourneePage() {
       <AppLockGate />
       {rows === null ? (
         <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+      ) : !stop && nonLue ? (
+        <p role="status" className="p-4 text-sm">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
+          <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
       ) : !stop ? (
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>

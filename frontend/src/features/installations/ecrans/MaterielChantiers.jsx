@@ -10,6 +10,7 @@ import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, toast } from '../../../ui'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
+import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
@@ -520,7 +521,7 @@ const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.i
 function SectionCharger({ a_charger, clients }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
-  const litChantiers = useDroitMetier('installation_voir')
+  const litChantiers = useLitChantiers()
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))
@@ -626,10 +627,13 @@ export default function MaterielChantiers(props) {
   const demandeDe = (p) => p.demande && demandes.find((x) => x.chantier === p.installation_id && (x.objet ?? '').trim() === p.demande.libelle)
   const t = norme(q)
   // MAT-3 : un article trouvé (nom ou fournisseur) amène aussi les chantiers qui le demandent.
-  const parArticle = new Set(!t ? [] : (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
+  const parArticle = new Set(!t ? [] : [...(d?.a_commander ?? []), ...(d?.demandes_terrain ?? [])].filter((a) => filtre(t, a.designation, a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
   const chantiers = (d?.chantiers ?? []).filter((c) => parArticle.has(c.installation_id) || filtre(t, c.client, c.ville, c.reference, ...(c.manque ?? []).map((l) => l.designation)))
   const enPose = (d?.deja_sur_chantier ?? []).filter((p) => parArticle.has(p.installation_id) || filtre(t, p.client, p.ville, p.reference))
   const aCommander = (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
+  /* Articles demandés du terrain : listés, mais ni comptés ni commandés par le bouton
+     or (`commander-besoin` ne connaît que la nomenclature) ; leur demande se décide. */
+  const duTerrain = (d?.demandes_terrain ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
   const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
@@ -686,7 +690,11 @@ export default function MaterielChantiers(props) {
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
-                ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
+                ))}{duTerrain.map((a, i) => (
+                  <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
+                    <div><strong><Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
+                    {a.stock_total != null && <span className="mat-stock">en stock : {a.stock_total}</span>}</li>
+                ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
                 {nbArticles > 0 && (peutAcheter ? (<>
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>

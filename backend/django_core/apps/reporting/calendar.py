@@ -378,10 +378,10 @@ def calendar_reschedule(request):
     # chez ``installations``, jamais recopiée).
     from apps.installations.droits_intervention import (
         MESSAGE_AGENDA_RESERVE_AU_BUREAU, TYPES_AGENDA_DU_BUREAU,
-        peut_redater_par_l_agenda,
+        peut_redater_par_l_agenda, refus_de_role,
     )
     if type_key in TYPES_AGENDA_DU_BUREAU and not peut_redater_par_l_agenda(request.user):
-        return Response({'detail': MESSAGE_AGENDA_RESERVE_AU_BUREAU}, status=403)
+        return Response(refus_de_role(MESSAGE_AGENDA_RESERVE_AU_BUREAU), status=403)
 
     from apps.installations.models import Installation, Intervention
     # ACHT137 — même portée que les listes : hors portée = 404.

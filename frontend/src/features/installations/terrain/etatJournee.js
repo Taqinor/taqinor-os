@@ -10,16 +10,36 @@ import { INTERVENTION_STATUSES, interventionStatusRank } from '../statuses'
 const CLE = 'taqinor.fin-journee.'
 export function noterJourneeTerminee(stop, mot = null) {
   try {
-    localStorage.setItem(CLE + stop.id, JSON.stringify({ jour: todayLocalIso(), depart: stop.depart_depot_le ?? null, mot }))
+    localStorage.setItem(CLE + stop.id, JSON.stringify({
+      jour: todayLocalIso(), depart: stop.depart_depot_le ?? null, mot,
+      // L'instant de la PREMIÈRE note : renvoyer le mot plus tard ne déplace pas l'heure de fin.
+      fin: journeeTermineeIci(stop)?.fin ?? new Date().toISOString(),
+    }))
   } catch { console.warn('etatJournee : stockage indisponible') }
 }
-/** `{ jour, depart, mot }` si la journée de cet arrêt a été terminée sur ce téléphone, sinon `null`. */
+/** `{ jour, depart, mot, fin }` si la journée de cet arrêt a été terminée sur ce téléphone, sinon `null`. */
 export function journeeTermineeIci(stop) {
   try {
     const n = JSON.parse(localStorage.getItem(CLE + stop.id) ?? 'null')
     return n && n.jour === todayLocalIso() && n.depart === (stop.depart_depot_le ?? null) ? n : null
   } catch { return null }
 }
+
+/** Le mot pour demain écrit aujourd'hui et pas encore parti (brouillon de « Fin de journée »), sinon `null`. */
+export const cleBrouillonMot = (id) => `taqinor.fin-mot.${id}`
+export function brouillonDuMot(id, jour = todayLocalIso()) {
+  try {
+    const b = JSON.parse(localStorage.getItem(cleBrouillonMot(id)) ?? 'null')
+    return b?.jour === jour && typeof b.texte === 'string' && b.texte.trim() ? b.texte : null
+  } catch { return null }
+}
+
+/* Verdict du tour 3 — un autre téléphone n'a pas la note : il ne lit que les heures du serveur. Un départ POSTÉRIEUR
+   au retour est une reprise seulement s'il a eu lieu ; un départ encore à venir ne rouvre pas la journée. Dix minutes
+   de tolérance pour une horloge de téléphone en retard. */
+const TOLERANCE_HORLOGE_MS = 10 * 60000
+const aRepris = ({ depart_depot_le: depart, retour_depot_le: retour }) => !!depart
+  && new Date(depart) > new Date(retour) && new Date(depart).getTime() <= Date.now() + TOLERANCE_HORLOGE_MS
 
 /* Rejeu P4-1 (défaut 8) — LA règle « la journée est-elle finie ? » d'un arrêt :
     - 'finie'  : intervention « Terminée », ou retour au dépôt noté un jour
@@ -34,7 +54,16 @@ export function etatJournee(stop) {
   if (INTERVENTION_STATUSES.includes(stop.statut) && interventionStatusRank(stop.statut) >= interventionStatusRank('terminee')) return 'finie'
   const ici = journeeTermineeIci(stop)
   if (!stop.retour_depot_le && !ici) return null
-  if (!ici && stop.depart_depot_le && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)) return null
+  if (!ici && aRepris(stop)) return null
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
+}
+
+/** L'instant de fin d'une journée terminée (`null` si elle continue) : le retour connu du serveur, ou celui noté ici
+    quand le serveur n'en connaît pas encore, ou seulement un retour d'avant le dernier départ. */
+export function finDeJourneeLe(stop) {
+  if (!etatJournee(stop)) return null
+  const { retour_depot_le: retour, depart_depot_le: depart } = stop
+  const perime = !retour || (depart && new Date(depart) > new Date(retour))
+  return (perime ? journeeTermineeIci(stop)?.fin : null) ?? retour ?? null
 }

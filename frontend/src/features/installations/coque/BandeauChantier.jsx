@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche). Props pures :
    rien n'est chargé ni calculé ici. Le retard est celui SERVI (`retard`
-   { en_retard, jours }) ; une donnée absente s'affiche « à renseigner ». */
+   { en_retard, jours }) ; `etat` (la ligne d'état de la carte) le remplace ; une donnée absente s'affiche « à renseigner ». */
 
 const A_RENSEIGNER = 'à renseigner'
 const Svg = ({ children, plein = false, taille = 20 }) => (
@@ -12,11 +12,8 @@ const Svg = ({ children, plein = false, taille = 20 }) => (
     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg>
 )
 
-// `etat` ({ niveau, libelle }) = l'état servi de la carte : « à régler » (rouge
-// dans la liste) n'est jamais « à l'heure » ici.
-function etatDelai(retard, etat) {
+function etatDelai(retard) {
   if (!retard || typeof retard.en_retard !== 'boolean') return { texte: `Délai : ${A_RENSEIGNER}`, ton: 'neutre' }
-  if (!retard.en_retard && etat?.niveau === 'a_regler' && etat.libelle) return { texte: etat.libelle, ton: 'retard' }
   if (!retard.en_retard) return { texte: "À l'heure", ton: 'ok' }
   if (!Number.isInteger(retard.jours)) return { texte: 'En retard', ton: 'retard' }
   return { texte: `En retard de ${retard.jours} jour${retard.jours > 1 ? 's' : ''}`, ton: 'retard' }
@@ -32,7 +29,7 @@ export default function BandeauChantier({
   const boutonMenu = useRef(null)
   const lieu = [entete?.client, entete?.ville].filter(Boolean).join(' — ')
   const sousLigne = [reference, entete?.type_libelle, entete?.resume_materiel].filter(Boolean).join(' · ')
-  const delai = etatDelai(retard, etat)
+  const delai = etatDelai(retard)
 
   useEffect(() => {
     if (!menuOuvert) return undefined
@@ -64,7 +61,7 @@ export default function BandeauChantier({
       <span className="ch-bandeau__espace" />
       {annule ? (
         <span className="ch-bandeau__pastille">Annulé</span>
-      ) : (
+      ) : etat || (
         <span className="ch-bandeau__delai" data-ton={delai.ton}>
           {delai.ton === 'ok' && <Svg taille={16}><path d="M20 6L9 17l-5-5" /></Svg>}
           {delai.ton === 'retard' && <Svg taille={16}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>}
