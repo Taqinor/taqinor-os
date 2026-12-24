@@ -163,6 +163,9 @@
   display: flex; align-items: center; gap: 16px;
   border-radius: var(--ch-rayon-entete); border: 1px solid var(--ch-filet);
 }
+/* Temps B — photo (80 px, maquette) et note dictée d'une réserve, quand elles sont servies. */
+.chantiers-v2 .ch-reception__photo { flex: none; width: 80px; height: 80px; border-radius: 10px; object-fit: cover; background: var(--ch-surface-2); }
+.chantiers-v2 .ch-reception__liste .ch-reception__memo { font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-reception__liste:empty { display: none; }
 .chantiers-v2 .ch-reception__liste { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce) { flex: 1 1 auto; min-width: 0; line-height: 20px; }
@@ -234,6 +237,12 @@
   background: var(--ch-or); color: var(--ch-action-texte); box-shadow: var(--ch-action-ombre);
   font: 700 16px/1 var(--ch-police-titre); cursor: pointer;
 }
+/* Temps B — le tracé de la signature servie, sous « Réception signée ». */
+.chantiers-v2 .ch-reception__trace { display: block; max-width: 100%; height: 64px; margin-top: 6px; object-fit: contain; object-position: left center; }
+/* Zone et bouton doré de la maquette : fond clair, picto du stylo, bouton centré. */
+.chantiers-v2 .ch-reception__zone { background: var(--ch-fond); }
+.chantiers-v2 .ch-reception__zone span { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--ch-texte-3); }
+.chantiers-v2 .ch-reception__or { display: flex; align-items: center; justify-content: center; gap: 10px; font-family: inherit; }
 /* fin-ecrans T2-1 — réception signée : un état lisible à la place de la zone. */
 .chantiers-v2 .ch-reception__signee {
   display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;

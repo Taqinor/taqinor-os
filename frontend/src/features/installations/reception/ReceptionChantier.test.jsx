@@ -17,7 +17,7 @@ vi.mock('../../../api/installationsApi', () => ({
   default: {
     getInstallation: vi.fn(), getRecette: vi.fn(), getRecettePompage: vi.fn(),
     getReservesChantier: vi.fn(), ajouterReserveChantier: vi.fn(), leverReserveChantier: vi.fn(),
-    getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(),
+    getPackRemise: vi.fn(), genererPackRemise: vi.fn(), getChantierArgent: vi.fn(), getChantierReception: vi.fn(),
   },
 }))
 vi.mock('../../../api/documentsApi', () => ({
@@ -52,6 +52,8 @@ function preparer({ argent = reponseContrat('installations', 'chantier_argent'),
   installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
   installationsApi.getPackRemise.mockResolvedValue({ data: { pieces: [], complet: false, persiste: true } })
   documentsApi.dossierContrats.mockResolvedValue(dos)
+  // Par défaut la route de la réception ne répond pas (lecture refusée) : l'écran s'en passe.
+  installationsApi.getChantierReception.mockRejectedValue({ response: { status: 403 } })
   if (argent instanceof Error) installationsApi.getChantierArgent.mockRejectedValue(argent)
   else installationsApi.getChantierArgent.mockResolvedValue(argent)
 }
@@ -470,5 +472,39 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--ch-reception-part')).toBe('33%')
     const une = feuille.slice(feuille.indexOf('.chantiers-v2 .ch-reception__etapes strong,'))
     expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
+  })
+
+  it('ACHT1405 temps B · date de pose et équipe dans l\'en-tête, photo et note dictée de la réserve, tracé de la signature', async () => {
+    const recu = reponseContrat('installations', 'chantier_reception')
+    const [servie] = recu.data.reserves
+    const base = dossier().data
+    const signe = { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception'
+      ? { ...a, statut: 'signe', signe_le: '2026-12-23', signataire_nom: 'Omar Chraibi', peut_emettre: false, peut_signer: false } : a)) } }
+    preparer({ dos: signe, inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: '14 panneaux · 8,1 kWc' } }) })
+    installationsApi.getChantierReception.mockResolvedValue(recu)
+    // La liste des gestes reste celle des réserves du chantier ; une réserve d'un autre modèle au même identifiant ne prend rien.
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [
+      { id: servie.id, description: servie.description, statut: 'ouverte', bloquante: false, responsable: servie.responsable, date_echeance: servie.date_echeance },
+      { id: 99, description: 'Autre réserve', statut: 'ouverte', bloquante: false, responsable: '', date_echeance: null },
+    ] })
+    const { unmount } = monter()
+    await screen.findByText('Réception signée')
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('14 panneaux · 8,1 kWc · mercredi 23 déc. · Équipe Youssef')
+    const lignes = document.querySelectorAll('.ch-reception__reserve')
+    expect(lignes[0].querySelector('img')).toHaveAttribute('src', servie.photo.url)
+    expect(lignes[0].textContent).toContain(`« ${servie.memo.transcription} »`)
+    expect(lignes[1].querySelector('img')).toBeNull()
+    expect(screen.getByRole('img', { name: 'Signature de Omar Chraibi' })).toHaveAttribute('src', recu.data.signature.image)
+    // Le contrat le dit : aucune route ne joint une photo ou un mémo à une réserve du chantier.
+    expect(screen.queryByRole('button', { name: /Photo|Dicter/ })).toBeNull()
+    unmount()
+
+    // Avant signature, sans équipe : rien d'inventé (date seule), aucune image.
+    preparer({ inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: null } }) })
+    installationsApi.getChantierReception.mockResolvedValue(reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature'))
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('mercredi 23 déc.')
+    expect(document.querySelector('.ch-reception__droite img')).toBeNull()
   })
 })

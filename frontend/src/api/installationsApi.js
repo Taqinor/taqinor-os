@@ -854,6 +854,9 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1405 — Réception (contrat chantier_reception.json, lecture seule) : date de pose, équipe,
+  // signature, photo et mémo des réserves. L'écran dit lui-même une lecture refusée (aucun toast).
+  getChantierReception: (id) => api.get(`/installations/chantiers/${id}/reception/`, { suppressErrorToast: true }),
 }
 
 export default installationsApi
