@@ -95,7 +95,7 @@ REFERENCE = (
 MOTIF_SANS_CLIENT = (
     "Aucun client PVGIS n'est disponible pour demander le plan optimal du "
     'site : le TOF n\'est pas publié. Un TOF supposé à 1,0 affirmerait que '
-    'ce toit est orienté au mieux.')
+    'les modules sont orientés au mieux.')
 
 MOTIF_SANS_SITE = (
     'Les coordonnées du site ne sont pas lisibles : le plan optimal ne peut '

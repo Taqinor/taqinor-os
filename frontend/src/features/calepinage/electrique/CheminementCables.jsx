@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
@@ -9,6 +9,7 @@ import { messageLectureSimulation } from '../delaiReseau'
 import { celluleLongueur, libelleChamp, libelleCote } from './CheminementCables.helpers'
 import ParcoursDuPan from './ParcoursDuPan'
 import Pourquoi from '../commun/Pourquoi'
+import { lienManque } from '../production/lienManque'
 
 /* ============================================================================
    CALX229 — L'ONGLET « CHEMINEMENT & CÂBLES » DE L'ATELIER.
@@ -156,8 +157,8 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
         <header className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">Cheminement &amp; câbles</h2>
           <p className="text-sm text-muted-foreground">
-            Le métré et la chute de tension, tronçon par tronçon — recopiés du
-            serveur, aucun calcul refait côté écran.
+            La longueur des câbles et la tension perdue en route, pour chaque
+            partie du trajet.
           </p>
         </header>
 
@@ -187,6 +188,12 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
               data-testid="calx229-vide"
               title="Aucun tronçon mesurable"
               description="Aucun cheminement n’est tracé sur ce plan — tracez les liaisons dans l’atelier 3D, ou saisissez leurs longueurs."
+              action={(
+                // P102-03 — cet écran n'a aucun champ de longueur : le lien mène à la première des deux cases.
+                <Link className="underline" to={lienManque(id, { onglet: 'saisies-electriques', champ: 'acal153-champ-dc_m' })}>
+                  Saisir les longueurs
+                </Link>
+              )}
             />
           )
           : (
@@ -257,7 +264,7 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
         {omissions.length > 0
           ? (
             <section className="flex flex-col gap-1" data-testid="calx229-omissions">
-              <p className="text-xs font-medium text-muted-foreground">Ce que le serveur n’a pas pu calculer</p>
+              <p className="text-xs font-medium text-muted-foreground">Ce qui n’a pas pu être calculé</p>
               <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
                 {omissions.map((o, index) => (
                   // Pas d'identifiant stable côté serveur pour une omission.

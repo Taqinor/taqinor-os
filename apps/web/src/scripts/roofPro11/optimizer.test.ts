@@ -2629,7 +2629,7 @@ describe('R93 — le départage ne pose jamais un module sur un obstacle (emprei
   it('câblage de production : la priorité de pose reçoit les obstacles de `freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx))`', () => {
     const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
     const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
-    expect(bloc).toMatch(/obstacles: freeGeomFrom\(ctx\.layoutPlan, obstaclesDuPan\(ctx\)\)\?\.obstacles/);
+    expect(bloc).toMatch(/obstacles: avecAutresPans\(freeGeomFrom\(ctx\.layoutPlan, obstaclesDuPan\(ctx\)\), ctx\)\?\.obstacles/);
   });
 });
 import { retraitAlignementM } from './alignementRangees';

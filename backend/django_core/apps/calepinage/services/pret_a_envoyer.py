@@ -394,9 +394,10 @@ def _depuis_motifs(code, libelle, motifs, *, geste):
     etats = [_ETAT_DU_MOTIF.get(m['statut'], 'a_regler') for m in motifs]
     pire = max(etats, key=_RANG.get)
     defaut = {'etape': 'electrique', 'onglet': _ONGLET_DU_CONTROLE.get(code, 'schema'), 'champ': ''}
+    # P102-03 — un motif qui connaît SA case (``cible``) y mène, avec son geste.
     return _elec(code, libelle, pire, _synthese._points(len(motifs)),
-                 cause=motifs[0]['libelle'], geste=geste,
-                 cible=_cible_du_code(motifs[0].get('code'), defaut))
+                 cause=motifs[0]['libelle'], geste=motifs[0].get('geste') or geste,
+                 cible=motifs[0].get('cible') or _cible_du_code(motifs[0].get('code'), defaut))
 
 
 def _geste_et_onglet(code, libelle, defaut):
@@ -796,19 +797,49 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
                        devis_recu=devis_recu, cause=cause)
 
 
-def _chutes(troncons):
+#: P102-03 — le geste d'un point que la longueur d'une liaison règle (onglet « Saisies électriques »).
+GESTE_LONGUEUR_LIAISON = 'Renseigner la longueur de la liaison'
+
+
+def _chutes_dites(troncons):
+    """P102-03 — « courant continu : 1,42 % sur 80,0 m » par côté jugé : la chute du verdict et sa longueur
+    (somme des tronçons du côté). Rien sans verdict."""
+    from core.electrique.types import fr
+
+    dites = []
+    for verdict in (troncons or {}).get('verdicts') or ():
+        longueurs = [t.get('longueur_m') for t in (troncons or {}).get('troncons') or ()
+                     if t.get('cote') == verdict.get('cote')]
+        if verdict.get('valeur_pct') is None or not longueurs or None in longueurs:
+            continue
+        dites.append('%s : %s %% sur %s m' % (
+            {'dc': 'courant continu', 'ac': 'courant alternatif'}.get(verdict.get('cote'), verdict.get('libelle')),
+            fr(verdict['valeur_pct'], 2), fr(sum(longueurs), 1)))
+    return ' ; '.join(dites)
+
+
+def _chutes(troncons, conception=None, materiel=None):
+    from .troncons import cible_de_l_omission, cible_du_verdict
+
     libelle = 'Chutes de tension des câbles'
+    servis = (troncons or {}).get('troncons') or ()
     lignes = [{'statut': 'bloquant' if v.get('bloquant') else 'alerte',
-               'libelle': v.get('detail') or v.get('libelle') or ''}
+               'libelle': v.get('detail') or v.get('libelle') or '',
+               'cible': cible_du_verdict(v, servis, conception)}
               for v in (troncons or {}).get('verdicts') or ()
               if not v.get('conforme')]
-    lignes += [{'statut': 'omis', 'libelle': o.get('motif') or ''}
+    lignes += [{'statut': 'omis', 'libelle': o.get('motif') or '',
+                'cible': cible_de_l_omission(o, conception, materiel)}
                for o in (troncons or {}).get('omissions') or ()]
+    for ligne in lignes:
+        ligne['geste'] = GESTE_LONGUEUR_LIAISON if ligne['cible'] else ''
     # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
-    servis = (troncons or {}).get('troncons') or ()
-    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
-        return _elec('chutes_tension', libelle, 'ok',
-                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
+    if not lignes and servis:
+        valeur = 'Aucun point relevé%s' % (
+            ' (longueurs saisies, non tracées sur le plan)'
+            if all(t.get('longueur_origine') == 'saisie' for t in servis) else '')
+        dites = _chutes_dites(troncons)
+        return _elec('chutes_tension', libelle, 'ok', '%s — %s' % (valeur, dites) if dites else valeur)
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 
@@ -936,7 +967,7 @@ def controles_electriques(calepinage):
                       verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
          if getattr(calepinage, 'appel_offre_id', None) else
          _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
-        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True)),
+        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True), conception, resolu),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]
@@ -1220,6 +1251,47 @@ def controle_obstacle_hors_pan(calepinage):
     return _controle('obstacle_hors_pan', libelle, 'ok',
                      'Tous dans leur pan' if vus else 'Aucun obstacle',
                      cible=CIBLE_OBSTACLES)
+
+
+# ── P102-01 — deux tracés au même endroit : leurs panneaux seraient comptés deux fois.
+def _traces_au_meme_niveau(layout):
+    """``[(nom, contour [(lng, lat)])]`` des pans et des champs au sol. Une façade est verticale et une
+    ombrière peut couvrir ce qui est dessous : ni l'une ni l'autre n'est comparée."""
+    from .planche import _points_geo, _zones
+
+    surfaces = layout.get('poseSurfaces')
+    sols = [s for s in surfaces if isinstance(s, dict) and s.get('kind') == 'sol'] \
+        if isinstance(surfaces, (list, tuple)) else []
+    traces = [(_le_pan(z.get('label') or z.get('id') or '—'), z) for z in _zones(layout)]
+    traces += [('champ au sol %s' % (s.get('label') or s.get('id') or '—'), s) for s in sols]
+    return [(nom, [(lng, lat) for lat, lng in _points_geo(trace.get('vertices'), 'lnglat')])
+            for nom, trace in traces]
+
+
+def controle_pans_superposes(calepinage):
+    """P102-01 — ``pans_superposes`` : un même endroit ne porte des panneaux qu'une fois. Lecture seule."""
+    from core.calepinage.recouvrement import aire_commune_m2
+    from core.electrique.types import fr
+
+    libelle = 'Pans sans superposition'
+    layout = getattr(calepinage, 'roof_layout', None) or {}
+    traces = _traces_au_meme_niveau(layout)
+    paires = [(nom, autre, aire_commune_m2(contour, contour_autre))
+              for rang, (autre, contour_autre) in enumerate(traces)
+              for nom, contour in traces[rang + 1:]]
+    phrases = ['Le %s recouvre le %s sur %s m²' % (nom, autre, fr(max(aire, 0.1), 1))
+               for nom, autre, aire in paires if aire]
+    if phrases:
+        nom, autre = next((nom, autre) for nom, autre, aire in paires if aire)
+        return _controle('pans_superposes', libelle, 'bloquant', phrases[0],
+                         cause='%s : un même endroit ne peut porter des panneaux qu’une fois' % ' ; '.join(phrases),
+                         geste='Corrigez le contour du %s ou du %s' % (nom, autre), cible=CIBLE_OBSTACLES)
+    sans_contour = [nom for nom, contour in traces if len(contour) < 3]
+    if sans_contour and len(traces) > 1:
+        return _controle('pans_superposes', libelle, 'info',
+                         'Non vérifiable : contour absent (%s)' % ', '.join(sans_contour), cible=CIBLE_OBSTACLES)
+    return _controle('pans_superposes', libelle, 'ok',
+                     'Aucune superposition' if traces else 'Aucun pan dessiné', cible=CIBLE_OBSTACLES)
 
 
 # ── ACAL864 — les pans laissés vides, nommés avec le motif servi.
