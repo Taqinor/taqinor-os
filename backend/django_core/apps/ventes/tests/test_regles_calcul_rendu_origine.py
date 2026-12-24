@@ -240,6 +240,8 @@ CLES_HORS_RENDU_ORIGINE = (
     # R104-15 (23/12/2026) — drapeau de RENDU du cas ouvert (page « Étude » sans donnée
     # saisie, séparateur des nombres) : aucun chiffre.
     ('etude_saisie_requise',),
+    # R104-14 — drapeau de RENDU du cas FERMÉ (accepté ou signé avant : sa page « Bon pour accord »), aucun chiffre.
+    ('page_accord_d_avant',),
     # Lecteurs aval (lot 10) — drapeau de RENDU du cas ouvert : la classe d'une
     # ligne lue sur son rôle rangé ; un brouillon jamais envoyé le porte, aucun
     # chiffre (lignes sans rôle rangé : mots-clés d'hier). D-ACAL-194 : tout devis
@@ -786,6 +788,27 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
                 with self.subTest(statut=statut, instant=instant), \
                         mock.patch.object(RC, 'instant_etude_sans_saisie', return_value=instant):
                     self.assertEqual(RC.drapeau_etude_sans_saisie(devis(statut, envoi), page), attendu)
+
+    def test_r104_14_page_accord_seul_un_accepte_avant_garde_la_sienne(self):
+        from types import SimpleNamespace
+
+        from apps.ventes.domain import regles_calcul as RC
+
+        service = datetime.datetime(2026, 12, 24, 10, tzinfo=datetime.timezone.utc)
+        garde = {'page_accord_d_avant': True}
+
+        def devis(statut, accepte_le=None):
+            return SimpleNamespace(statut=statut, date_acceptation=accepte_le, pk=None)
+        cas = ((None, service, {}), (devis('brouillon'), service, {}), (devis('envoye'), service, {}),
+               (devis('accepte', datetime.date(2026, 12, 20)), service, garde),
+               (devis('accepte'), service, garde),  # acceptation sans date : donnée ancienne
+               (devis('accepte', datetime.date(2026, 12, 26)), service, {}),  # a lu la page neuve
+               (devis('accepte', datetime.date(2026, 12, 26)), None, garde))  # pas encore en service
+        for objet, instant, attendu in cas:
+            with self.subTest(devis=objet, instant=instant), \
+                    mock.patch.object(RC, 'instant_etude_sans_saisie', return_value=instant), \
+                    mock.patch.object(RC, '_signe_electroniquement_avant_retrait', return_value=False):
+                self.assertEqual(RC.drapeau_page_accord_d_avant(objet), attendu)
 
     def test_l_annexe_d_un_devis_signe_avant_garde_la_planche_d_hier(self):
         from apps.ventes.quote_engine import artefacts_rendu
