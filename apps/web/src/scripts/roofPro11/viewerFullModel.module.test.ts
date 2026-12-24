@@ -106,3 +106,76 @@ describe('ACAL262 - tables des surfaces de pose', () => {
     expect(plan!.zones[0].plan!.grid.slopeLenM).toBe(PANEL2_LONG_M);
   });
 });
+
+// Documents MIXTES réels de la pose automatique sur trois toits en L (centres au dixième de mm, `p` portrait,
+// `l` paysage) : la pose par ailes mêle les deux sens dans le même plan et `panels[].orient` le porte.
+const L_MIXTES = [
+  { nom: 'L13x12-7x6', azimuthDeg: 180, tiltDeg: 0, origin: [-7.5999318, 33.5000539] as [number, number],
+    pts: '-5.6828,4.8080,p -4.3598,4.8080,p -3.0368,4.8080,p -1.7138,4.8080,p -5.6828,2.3740,p -4.3598,2.3740,p -3.0368,2.3740,p -1.7138,2.3740,p -5.1423,0.0635,l -2.7383,0.0635,l -5.1423,-1.2895,l -2.7383,-1.2895,l -0.3343,-1.2895,l 2.0697,-1.2895,l 4.4737,-1.2895,l -5.1423,-2.6425,l -2.7383,-2.6425,l -0.3343,-2.6425,l 2.0697,-2.6425,l 4.4737,-2.6425,l -5.1423,-3.9955,l -2.7383,-3.9955,l -0.3343,-3.9955,l 2.0697,-3.9955,l 4.4737,-3.9955,l -5.1423,-5.3485,l -2.7383,-5.3485,l -0.3343,-5.3485,l 2.0697,-5.3485,l 4.4737,-5.3485,l' },
+  { nom: 'L14x11-6x5', azimuthDeg: 180, tiltDeg: 0, origin: [-7.5999210, 33.5000509] as [number, number],
+    pts: '-6.1423,4.6818,l -3.7383,4.6818,l -1.3343,4.6818,l -6.1423,3.3288,l -3.7383,3.3288,l -1.3343,3.3288,l -6.1423,1.9758,l -3.7383,1.9758,l -1.3343,1.9758,l -6.1423,0.6228,l -3.7383,0.6228,l -1.3343,0.6228,l -6.1423,-0.7302,l -3.7383,-0.7302,l -1.3343,-0.7302,l 1.0697,-0.7302,l 3.4737,-0.7302,l -6.1423,-2.0832,l -3.7383,-2.0832,l -1.3343,-2.0832,l 1.0697,-2.0832,l 3.4737,-2.0832,l -6.1423,-3.4362,l -3.7383,-3.4362,l -1.3343,-3.4362,l 1.0697,-3.4362,l 3.4737,-3.4362,l -6.1423,-4.7892,l -3.7383,-4.7892,l -1.3343,-4.7892,l 1.0697,-4.7892,l 3.4737,-4.7892,l 6.0162,-1.9907,p 6.0162,-4.4247,p' },
+  { nom: 'L14x11-5x5r90', azimuthDeg: 180, tiltDeg: 0, origin: [-7.6000610, 33.5000689] as [number, number],
+    pts: '0.6092,5.0093,p 1.9322,5.0093,p 3.2552,5.0093,p 4.5782,5.0093,p 0.6092,2.5753,p 1.9322,2.5753,p 3.2552,2.5753,p 4.5782,2.5753,p -4.6828,0.1413,p -3.3598,0.1413,p -2.0368,0.1413,p -0.7138,0.1413,p 0.6092,0.1413,p 1.9322,0.1413,p 3.2552,0.1413,p 4.5782,0.1413,p -4.6828,-2.2927,p -3.3598,-2.2927,p -2.0368,-2.2927,p -0.7138,-2.2927,p 0.6092,-2.2927,p 1.9322,-2.2927,p 3.2552,-2.2927,p 4.5782,-2.2927,p -4.6828,-4.7267,p -3.3598,-4.7267,p -2.0368,-4.7267,p -0.7138,-4.7267,p 0.6092,-4.7267,p 1.9322,-4.7267,p 3.2552,-4.7267,p 4.5782,-4.7267,p -3.9503,-7.0152,l -1.5463,-7.0152,l 0.8577,-7.0152,l 3.2617,-7.0152,l' },
+];
+const docMixte = (c: (typeof L_MIXTES)[number]) => {
+  const panels = c.pts.split(' ').map((s) => {
+    const [cx, cy, o] = s.split(',');
+    return { cx: Number(cx), cy: Number(cy), orient: (o === 'p' ? 'portrait' : 'landscape') as 'portrait' | 'landscape' };
+  });
+  return geo({
+    azimuthDeg: c.azimuthDeg, tiltDeg: c.tiltDeg, origin: c.origin, flush: false,
+    panelOrientation: 'mixed', count: panels.length, panels,
+  });
+};
+
+/** Coins (ENU, m) des modules tels que scene3d les pose : la grille dit les cotes, `orient` les échange. */
+function rectsDeLaGrille(g: RoofLayoutZoneGeometry, grid: ReturnType<typeof gridFromGeometry>): Rect[] {
+  const dominantPortrait = grid.slopeLenM >= grid.rowWidthM;
+  const cos = Math.cos((g.tiltDeg * Math.PI) / 180);
+  const a = (g.azimuthDeg * Math.PI) / 180;
+  return grid.panels.map((p) => {
+    const orient = (p as { orient?: string }).orient;
+    const swapped = !!orient && (orient === 'portrait') !== dominantPortrait;
+    const w = swapped ? grid.slopeLenM : grid.rowWidthM;
+    const d = (swapped ? grid.rowWidthM : grid.slopeLenM) * cos;
+    return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => {
+      const x = (i * w) / 2;
+      const y = (j * d) / 2;
+      return [p.cx + x * Math.cos(a) + y * Math.sin(a), p.cy - x * Math.sin(a) + y * Math.cos(a)] as Pt;
+    });
+  });
+}
+
+type Pt = [number, number];
+type Rect = Pt[];
+/** Axes séparateurs : deux rectangles se recouvrent de plus de 2 mm sur chacun de leurs axes. */
+function recouvre(a: Rect, b: Rect): boolean {
+  return [a[0], a[1], b[0], b[1]].every((_, k) => {
+    const r = k < 2 ? a : b;
+    const i = k % 2;
+    const [ux, uy] = [r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]];
+    const n = Math.hypot(ux, uy);
+    const pa = a.map((p) => (p[0] * ux + p[1] * uy) / n);
+    const pb = b.map((p) => (p[0] * ux + p[1] * uy) / n);
+    return Math.min(Math.max(...pa), Math.max(...pb)) - Math.max(Math.min(...pa), Math.min(...pb)) > 2e-3;
+  });
+}
+const pairesEnChevauchement = (rects: Rect[]) =>
+  rects.reduce((n, a, i) => n + rects.slice(i + 1).filter((b) => recouvre(a, b)).length, 0);
+
+describe('pose mixte (L par ailes) - la 3D de la proposition dessine chaque module dans SON sens', () => {
+  it.each(L_MIXTES)('$nom : zéro chevauchement, centres et sens du document', (cas) => {
+    const g = docMixte(cas);
+    const grid = gridFromGeometry(g);
+    const rects = rectsDeLaGrille(g, grid);
+    expect(rects).toHaveLength(g.panels.length);
+    expect(pairesEnChevauchement(rects)).toBe(0);
+    grid.panels.forEach((p, i) => {
+      expect([p.cx, p.cy]).toEqual([g.panels[i].cx, g.panels[i].cy]);
+      // Côté le long de la rangée : petit côté en portrait, grand côté en paysage.
+      const [u, v] = [rects[i][0], rects[i][1]];
+      const attendu = g.panels[i].orient === 'portrait' ? PANEL2_SHORT_M : PANEL2_LONG_M;
+      expect(Math.hypot(v[0] - u[0], v[1] - u[1])).toBeCloseTo(attendu, 6);
+    });
+  });
+});
