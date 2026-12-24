@@ -45,7 +45,6 @@ function monter(etape = 'electrique', id = null) {
 }
 
 afterEach(cleanup)
-
 describe('BandeauAlertes — « module absent du catalogue » au ton « À régler » (ACAL1980)', () => {
   it('étape Électrique : le motif posé par le script s’affiche dans la bande, avec « À régler » et le lien de réparation', async () => {
     const t = monter('electrique')
@@ -168,7 +167,6 @@ describe('ACAL2138 — StatutCarte : message long, title entier', () => {
    `cadrageZoneLibre`, la puce du soleil qui s'ouvre au toucher) ; ce que ces règles laissent à l'écran se mesure en
    Chromium (calepinage-mesures-ecran.spec.js, « Lot 48 »). */
 const boite = (el, [x, y, r, b]) => { el.getBoundingClientRect = () => ({ left: x, top: y, right: r, bottom: b, width: r - x, height: b - y, x, y }) }
-
 describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
   it('sous le seuil, courte ; au-dessus, normale ; entre les deux, l’état précédent tient (pas de va-et-vient)', () => {
     expect(sceneEstCourte(SCENE_COURTE_PX - 1, false, true)).toBe(true)
@@ -203,7 +201,6 @@ describe('Lot 48 — le seuil de la scène courte (cadrageZoneLibre)', () => {
     document.body.innerHTML = ''
   })
 })
-
 describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la scène', () => {
   const avant = window.matchMedia
   afterEach(() => { window.matchMedia = avant; cleanup() })
@@ -255,7 +252,6 @@ describe('Lot 48 — la coque porte `data-scene-courte` selon la hauteur de la s
     expect(t.coque.hasAttribute('data-scene-courte')).toBe(false)
   })
 })
-
 describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans l’espace qui reste', () => {
   const DOM = (courte) => `<div class="cal-coque" data-scene-courte="${courte}"><nav data-testid="cal-rail-etapes"></nav><div id="rp9-map"></div>
     <div class="cal-coque-sur-carte"><div class="cal-pan-puce"></div><div class="cal-carte-soleil"><button class="cal-soleil-puce"></button></div></div>
@@ -287,7 +283,6 @@ describe('Lot 48 — zone libre de la scène courte : le toit reste cadré dans 
     expect(margesCouvertes(document).bas).toBeGreaterThanOrEqual(600 - 540 + 8)
   })
 })
-
 describe('Lot 48 — la carte du soleil se replie en puce, qui s’ouvre au toucher', () => {
   it('la puce est un bouton replié ; un toucher ouvre la légende et le lecteur, un second les referme ; rien n’est retiré du DOM', () => {
     render(<CarteSoleil><p>Légende</p><p>Lecteur</p></CarteSoleil>)
@@ -365,7 +360,6 @@ const PANNEAUX = { statut: { present: true, hauteur: 44 }, resume: { present: tr
   lecteur: { present: true, hauteur: 56 }, soleil: { present: true, hauteur: 54 } }
 const ELEC = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 76 }, legende: { present: true, hauteur: 40 },
   raccorder: { present: true, hauteur: 56 } }
-
 describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, zone libre et toit minimal', () => {
   it('390 × 664 sans brouillon (scène utile de 390 px) : rien ne se replie, le toit dispose d’au moins TOIT_MIN_PX', () => {
     for (const pieces of [TOIT, PANNEAUX, ELEC]) {
@@ -1213,7 +1207,6 @@ describe('Rejeu 52 — la re-pose du cadrage ne donne jamais une coordonnée non
     expect(Math.max(...y)).toBeLessThanOrEqual(260) // au-dessus de la barre d'outils
   })
 })
-
 describe('TEL-ENTETE — l’en-tête compact au téléphone', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -1241,7 +1234,6 @@ describe('TEL-ENTETE — l’en-tête compact au téléphone', () => {
     expect(bloc).toContain('flex-direction: column; align-items: stretch; justify-content: center;')
   })
 })
-
 describe('BandeauAlertes — « En savoir plus » quand la phrase est coupée en hauteur (lot 69, constat 6a)', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -1654,7 +1646,6 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
     }
   })
 })
-
 describe('P101-08 — tablette en hauteur : l’état « non enregistré » laisse sa place au nom', () => {
   it('la règle existe entre 640 et 899 px', () => {
     const s = document.createElement('style')
@@ -1666,7 +1657,6 @@ describe('P101-08 — tablette en hauteur : l’état « non enregistré » lais
     expect(regles).toMatch(/cal-etat-modifie\s*\{[^}]*white-space: normal/)
   })
 })
-
 describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
   const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
   const inertes = (lectureSeule) => {
@@ -1686,7 +1676,6 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
   })
 })
-
 describe('Lecture seule — la commande de pose fermée dit pourquoi et quoi faire', () => {
   const ACCEPTE = { modifiable: false, permissions: { peut_modifier: true },
     raison_lecture_seule: 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.' }
@@ -1705,7 +1694,6 @@ describe('Lecture seule — la commande de pose fermée dit pourquoi et quoi fai
     }
   })
 })
-
 describe('Attente de la simulation — plusieurs motifs servis, chacun fini par un point', () => {
   it('la phrase ne porte jamais « . ; »', () => {
     const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
@@ -1730,7 +1718,6 @@ describe('ACAL2166 — feuille 42 : en Expert sur bureau bas, la carte du Toit g
 })
 
 const FEUILLE_COQUE = () => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
-
 describe('TEL-COUCHE — téléphone couché : la feuille de réglages monte à côté du bandeau d’alertes', () => {
   it('au-dessous de 520 px de haut, le panneau reprend la hauteur des alertes et sa tête se tasse', () => {
     const css = FEUILLE_COQUE()
@@ -1751,7 +1738,6 @@ const BLOC_COUCHE = (repere) => {
   expect(bloc).toContain('@media (orientation: landscape) and (max-height: 520px)')
   return bloc
 }
-
 describe('TEL-COUCHE L1 — « Les panneaux » : le toit garde sa hauteur et rien ne sort de l’écran', () => {
   it('chiffres serrés, pièces du bas au ras du bord, panneau replié et calque calés sur les marges de 8 px', () => {
     const bloc = BLOC_COUCHE('L1 — TOIT-INVISIBLE')
@@ -1763,7 +1749,6 @@ describe('TEL-COUCHE L1 — « Les panneaux » : le toit garde sa hauteur et rie
     expect(bloc).toContain('.cal-pan-lecteur { left: 350px; }')
   })
 })
-
 describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les surcouches', () => {
   it('adresse et outils au ras des bords, soleil compact (absent sans toit), consigne traversable sous l’adresse', () => {
     const bloc = BLOC_COUCHE('L2 — CARTE-COUVERTE')
@@ -1779,7 +1764,6 @@ describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les su
     expect(bloc).toContain('#rp9-etat-vide { top: calc(var(--cal-libre-haut) + 56px) !important; pointer-events: none;')
   })
 })
-
 describe('TEL-COUCHE L4 — bandeau de brouillon compact au téléphone', () => {
   it('couché : titre puis deux boutons de 44 px ; la phrase de détail est réservée au lecteur d’écran', () => {
     const bloc = BLOC_COUCHE('/* TEL-COUCHE L4 — BROUILLON')
@@ -1797,7 +1781,6 @@ describe('TEL-COUCHE L4 — bandeau de brouillon compact au téléphone', () => 
     expect(bloc).toContain('> .cal-brouillon-bouton:last-child { grid-column: 2 !important; }')
   })
 })
-
 describe('TEL-COUCHE L3 bis — paysage court : le champ saisi et son refus restent ensemble à l’écran', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -1822,7 +1805,6 @@ describe('TEL-COUCHE L3 bis — paysage court : le champ saisi et son refus rest
     expect(corps.scrollTop).toBe(51)
   })
 })
-
 describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
   it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
     const { default: PanneauEtape } = await import('./PanneauEtape')
@@ -1836,7 +1818,6 @@ describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous
     expect(FEUILLE_COQUE()).toContain('.cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }')
   })
 })
-
 describe('TEL-44 — au doigt, les liens et le « ? » de l’atelier font 44 px', () => {
   it('la feuille donne aux liens des listes leur ligne de 44 px et ôte au « ? » sa marge qui le faisait recouvrir', () => {
     const css = FEUILLE_COQUE()
@@ -1891,7 +1872,6 @@ describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce
     expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
   })
 })
-
 describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend modifiable', () => {
   const ARCHIVE = { archive: true, modifiable: false, permissions: { peut_modifier: true },
     calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } }, geometrie: { source: 'calepinage', roof_layout: {} } }
@@ -1941,7 +1921,6 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
     expect(screen.queryByTestId('cal-dossier-archive')).toBeNull()
   })
 })
-
 describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la ferme pas (« Dupliquer » vers un lead)', () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -2001,7 +1980,6 @@ describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la
     expect(feuille()).toBeNull()
   })
 })
-
 describe('Devis envoyé — le bandeau dit aussi ce qui reste modifiable', () => {
   const ENVOYE = { modifiable: true, permissions: { peut_modifier: true }, calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } } }
 
