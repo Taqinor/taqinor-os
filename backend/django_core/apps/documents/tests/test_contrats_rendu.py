@@ -574,6 +574,21 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
             'Étiquette manquante (signalée le 23/12/2026)'])
         self.assertIs(datees, False)
 
+    def test_avertissement_et_encadre_disent_la_meme_somme_avec_un_avoir(self):
+        """Critique tour 5 (M1) — prix 81 000, payé 24 300, avoir 8 100 :
+        l'avertissement annonçait 48 600 à encaisser, l'acte 40 500."""
+        import inspect
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import contenu as K
+        vente = {'prix_ttc': D('81000'), 'paye': D('24300'), 'reste': D('48600')}
+        self.assertEqual(K.du_a_l_etape(vente, D('72900')), D('40500'))
+        self.assertEqual(K.du_a_l_etape(vente, D('81000')), D('48600'))
+        self.assertEqual(K.du_a_l_etape({**vente, 'reste': D('0')}, D('72900')), D('0'))
+        source = inspect.getsource(K.avertissements)
+        self.assertIn('du_a_l_etape(vente, cible)', source)
+        self.assertNotIn("cible - vente['paye']", source)
+
     def test_frise_du_chantier_75_aux_montants_du_semis(self):
         """Verdict Réception RC4-1 — prix 81 000, encaissé 56 700, reste
         24 300 : la frise laissait 48 600 + 8 100 = 56 700 à payer. Quel que

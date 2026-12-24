@@ -459,7 +459,7 @@ def situation(type_acte, variante, vente):
     # Critique tour 4 — l'encadré = la somme des tranches « à régler » de la
     # frise : le dû de l'étape se lit sur le COUVERT (un avoir compte), et
     # toute tranche non couverte jusqu'à l'étape est « à régler ».
-    exigible = min(max(ZERO, cible - couvert), reste)
+    exigible = du_a_l_etape(vente, cible, reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -1857,7 +1857,7 @@ def avertissements(acte, contenu=None, lecture=None):
                 f"première étape (« {tranches[0]['libelle']} », "
                 f"{C.montant(cible)}).")
         if acte.variante == T.RESTE_A_REGLER:
-            du = min(max(ZERO, cible - vente['paye']), reste_du(vente))
+            du = du_a_l_etape(vente, cible)  # la somme que l'acte imprime
             if du > 0:
                 sortie.append(
                     f'La tranche « {tranches[i]["libelle"]} » n\'est pas '
@@ -1982,6 +1982,16 @@ def paiement_suppose(acte, vente):
     if vente['paye'] >= cible:
         return None
     return {'cible': cible, 'paye': vente['paye']}
+
+
+def du_a_l_etape(vente, cible, reste=None):
+    """Ce qui est dû à une étape dont la cible cumulée est ``cible`` : la
+    cible moins ce qui est COUVERT (prix − reste de ``solde_devis`` : payé,
+    avoir de réduction, retenue, abandon), borné au reste. UNE formule pour
+    l'encadré de l'acte et pour l'avertissement de l'éditeur."""
+    if reste is None:
+        reste = reste_du(vente)
+    return min(max(ZERO, cible - (vente['prix_ttc'] - reste)), reste)
 
 
 def reste_du(vente):
