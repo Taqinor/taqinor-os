@@ -854,6 +854,11 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1902 — réponse du CLIENT sur sa page publique (jeton du lien, sans compte) :
+  // confirmer la date de pose ou en proposer une autre (contrat
+  // chantier_confirmation_date_pose.json) ; la page dit elle-même un refus.
+  repondreDatePosePublique: (token, corps) =>
+    api.post(`/public/installations/intervention/${token}/date-de-pose/`, corps, { suppressErrorToast: true }),
 }
 
 export default installationsApi
