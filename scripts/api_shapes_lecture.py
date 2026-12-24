@@ -106,3 +106,13 @@ def _local_assignments(node):
                 banned.add(name)               # reaffecte : trop incertain
             out[name] = statement.value
     return {k: v for k, v in out.items() if k not in banned}
+
+
+#: `from '…/apps/<app>/contract_samples/<nom>.json'` -> (app, « nom.json »).
+_IMPORTE_ECHANTILLON = re.compile(
+    r"""from\s+['"][^'"]*/apps/([\w-]+)/contract_samples/([\w.-]+\.json)['"]""")
+
+
+def echantillons_importes(source: str) -> set:
+    """Les exemples de contrat qu'un test frontend importe directement."""
+    return set(_IMPORTE_ECHANTILLON.findall(source))

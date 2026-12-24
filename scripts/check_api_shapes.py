@@ -101,7 +101,7 @@ from pathlib import Path
 import check_api_contract as contract
 from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
     FormeDeVue, _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
-    _sans_response)
+    _sans_response, echantillons_importes)
 import check_choices_declares as declares
 from check_api_contract import (HOLE, ROOT, FRONT_SRC, RouteTrie, scan_js,
                                 resolve_template, normalise_call)
@@ -1377,10 +1377,6 @@ def annonce_des_echantillons_poses(racine: Path = None):
 
 FIXTURE_CONTRAT = "test/fixtures/contractSamples"
 _IMPORTE_FIXTURE = re.compile(re.escape(FIXTURE_CONTRAT))
-#: `from '…/apps/<app>/contract_samples/<nom>.json'` -> (app, « nom.json »).
-_IMPORTE_ECHANTILLON = re.compile(
-    r"""from\s+['"][^'"]*/apps/([\w-]+)/""" + DOSSIER_ECHANTILLONS
-    + r"""/([\w.-]+\.json)['"]""")
 
 
 def _routes_sous_exemple(racine: Path = None) -> dict:
@@ -1426,7 +1422,7 @@ def mocks_litteraux_sous_contrat(shapes, racine: Path = None):
             continue
         if _IMPORTE_FIXTURE.search(source):
             continue        # le test lit deja le document partage
-        importes = set(_IMPORTE_ECHANTILLON.findall(source))
+        importes = echantillons_importes(source)
         relatif = path.relative_to(ROOT).as_posix()
         vus = set()
         for ligne, modules, nom, _forme in charges:
