@@ -6,13 +6,17 @@ généré et streamé à la demande.
 CÔTÉ CLIENT : aucun prix d'achat, aucune marge — jamais. Les pièces (si le
 modèle en porte un jour) n'affichent que désignation/marque/quantité.
 """
+import copy
 import re
 
 from apps.parametres.selectors import nom_intervenant
+from core.texte_libre import pour_document, sans_montant
 
 from apps.ventes.utils.pdf import (
     _company_context, _render_html, _html_to_pdf,
 )
+
+from .textes_reserves import valeur_historique, valeur_lue
 
 import logging
 
@@ -21,15 +25,17 @@ logger = logging.getLogger(__name__)
 _EMAIL_RE = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 
 
-def _lu(texte):
-    """P47-01 — texte libre tel que le lecteur de la requête le lit : pour un
-    profil interne sans le droit des montants, l'expression du montant est
-    remplacée (LE point de masque de l'écran, ``core.texte_libre``)."""
-    from core.texte_libre import sans_montant
-    return sans_montant(texte or '')
+def _lu(texte, objet, champ):
+    """Texte libre d'un PDF INTERNE, tel que le lecteur de la requête le lit."""
+    return sans_montant(texte or '', None, objet, champ)
 
 
-def _interventions_payload(ticket):
+def _lu_client(texte, objet, champ):
+    """Texte libre d'un document remis au CLIENT (jamais la phrase interne)."""
+    return pour_document(texte or '')
+
+
+def _interventions_payload(ticket, lire):
     """Comptes rendus des interventions liées (diagnostic + travail réalisé)."""
     rows = []
     for itv in ticket.interventions.all():
@@ -39,7 +45,7 @@ def _interventions_payload(ticket):
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'technicien': nom_intervenant(
                 itv.technicien, ticket.company) or None,
-            'compte_rendu': _lu(itv.compte_rendu),
+            'compte_rendu': lire(itv.compte_rendu, itv, 'compte_rendu'),
         })
     return rows
 
@@ -72,7 +78,7 @@ def _pieces_payload(ticket):
     return rows
 
 
-def _worksheet_payload(ticket):
+def _worksheet_payload(ticket, client=False):
     """ZMFG6 — Champs typés remplis (avec leur valeur) de la feuille de
     maintenance du ticket, s'il en existe une. Renvoie ``None`` (section
     omise du PDF) si aucune feuille n'est attachée — comportement inchangé
@@ -87,14 +93,18 @@ def _worksheet_payload(ticket):
         rows.append({
             'libelle': champ.get('libelle', cle),
             'type': champ.get('type', 'texte'),
-            'valeur': (_lu(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
-                       else valeurs.get(cle)),
+            'valeur': (_valeur_client(valeurs.get(cle)) if client
+                       else valeur_lue(worksheet, cle, valeurs.get(cle))),
         })
     return {
         'modele_nom': worksheet.modele.nom,
         'complete': worksheet.complete,
         'champs': rows,
     }
+
+
+def _valeur_client(valeur):
+    return pour_document(valeur) if isinstance(valeur, str) else valeur
 
 
 def rapport_intervention_pdf(ticket):
@@ -114,12 +124,12 @@ def rapport_intervention_pdf(ticket):
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
-        'description': _lu(ticket.description),
+        'description': _lu_client(ticket.description, ticket, 'description'),
         'garantie_legale_seule': garantie_legale_seule,
-        'interventions': _interventions_payload(ticket),
+        'interventions': _interventions_payload(ticket, _lu_client),
         'pieces': _pieces_payload(ticket),
         # ZMFG6 — section conditionnelle : None quand pas de worksheet.
-        'worksheet': _worksheet_payload(ticket),
+        'worksheet': _worksheet_payload(ticket, client=True),
         # APDF42 — signature : nom d'intervenant, jamais l'identifiant de
         # connexion (username / e-mail).
         'technicien_signature': nom_intervenant(
@@ -147,13 +157,13 @@ def _chatter_payload(ticket):
         if entree.kind == TicketActivity.Kind.MODIFICATION:
             # ASAV34 — une valeur historisée contenant « @ » (identifiant de
             # connexion d'un ancien journal) n'est jamais imprimée.
-            avant = entree.old_value or '—'
-            apres = entree.new_value or '—'
+            avant = valeur_historique(entree, 'old_value') or '—'
+            apres = valeur_historique(entree, 'new_value') or '—'
             avant = '—' if '@' in avant else avant
             apres = '—' if '@' in apres else apres
             texte = f'{entree.field_label or entree.field} : {avant} → {apres}'
         else:
-            texte = entree.body or ''
+            texte = sans_montant(entree.body or '', None, entree, 'body')
         # ASAV34 — un ancien journal peut citer un identifiant de connexion
         # (« Ticket créé par prenom@domaine ») : jamais imprimé sur la fiche.
         auteur = nom_intervenant(entree.user, ticket.company) or '—'
@@ -163,7 +173,7 @@ def _chatter_payload(ticket):
             'genre': kinds.get(entree.kind, entree.kind),
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'auteur': auteur,
-            'texte': _lu(texte),
+            'texte': texte,
             'issue': outcomes.get(entree.outcome, '') if entree.outcome else '',
             'duree_minutes': entree.duree_minutes,
         })
@@ -219,7 +229,7 @@ def fiche_synthese_ticket_pdf(ticket):
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
-        'description': _lu(ticket.description),
+        'description': _lu(ticket.description, ticket, 'description'),
         'cause_nom': getattr(ticket.cause, 'nom', '') or '',
         'remede_nom': getattr(ticket.remede, 'nom', '') or '',
         'categorie_nom': getattr(ticket.categorie, 'libelle', '') or '',
@@ -229,13 +239,20 @@ def fiche_synthese_ticket_pdf(ticket):
         'technicien_nom': nom_intervenant(
             ticket.technicien_responsable, ticket.company),
         'chatter': _chatter_payload(ticket),
-        'interventions': _interventions_payload(ticket),
+        'interventions': _interventions_payload(ticket, _lu),
         'pieces': _pieces_payload(ticket),
         'worksheet': _worksheet_payload(ticket),
         'signature': _signature_payload(ticket),
     })
     html = _render_html('sav_fiche_ticket.html', context)
     return _html_to_pdf(html)
+
+
+def _contrat_client(contrat):
+    """Copie du contrat dont les notes suivent la règle du document client."""
+    copie = copy.copy(contrat)
+    copie.notes = pour_document(contrat.notes)
+    return copie
 
 
 def rapport_maintenance_pdf(contrat, visite_date=None):
@@ -249,7 +266,7 @@ def rapport_maintenance_pdf(contrat, visite_date=None):
         contrat.Periodicite.choices).get(contrat.periodicite,
                                          contrat.periodicite)
     context.update({
-        'contrat': contrat,
+        'contrat': _contrat_client(contrat),
         'client': client,
         'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
                        if client else ''),

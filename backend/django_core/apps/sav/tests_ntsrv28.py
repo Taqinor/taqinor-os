@@ -113,12 +113,13 @@ class NTSRV28FicheTicketPdfTest(TestCase):
             self.assertEqual(rep.status_code, 200, chemin)
             return mock_pdf.call_args[0][0]
 
-    def test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien(self):
-        """P47-01 — « Rapport d'intervention » et ``fiche-pdf`` téléchargés par
-        un profil sans le droit des montants : description, compte rendu et
-        journal passent par le point de masque de l'écran (l'expression part,
-        la phrase reste) ; le responsable lit tout."""
+    def test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien(self, _dl):
+        """Profil sans le droit des montants. « Rapport d'intervention » est
+        remis au CLIENT : la ligne portant un montant n'est pas reproduite.
+        ``fiche-pdf`` est INTERNE : le texte reste, seul le montant est
+        remplacé par la mention. Le responsable lit tout."""
         from apps.roles.models import Role
+        from core.texte_libre import MENTION
         texte = 'Onduleur à refixer, 900 DH facturés, reste 4 500 à encaisser.'
         tech = User.objects.create_user(
             username='ntsrv28_tech', password='x', company=self.company,
@@ -135,10 +136,12 @@ class NTSRV28FicheTicketPdfTest(TestCase):
             lu = self._html_par_la_route(chemin, tech)
             self.assertNotIn('900 DH', lu, chemin)
             self.assertNotIn('4 500', lu, chemin)
-            self.assertIn('Onduleur à refixer', lu, chemin)
             entier = self._html_par_la_route(chemin, self.user)
             self.assertIn('900 DH', entier, chemin)
             self.assertIn('4 500', entier, chemin)
+        interne = self._html_par_la_route('fiche-pdf', tech)
+        self.assertIn(MENTION, interne)
+        self.assertIn('Onduleur à refixer', interne)
 
     def _html(self):
         """Rend la fiche en interceptant la conversion PDF → HTML brut."""
