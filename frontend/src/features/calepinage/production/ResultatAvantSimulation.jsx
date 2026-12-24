@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { destinationManque, estOnduleurNonDesigne, lienEtape } from './lienManque'
+import { destinationManque, estOnduleurNonDesigne, lienEtape, sansDoublon } from './lienManque'
 import { manqueClair } from './nomsPertes'
 import { ongletParCle } from '../atelier/onglets'
 import { CeQuiEstSur } from './ResultatIncomplet'
@@ -50,25 +50,6 @@ function regrouper(manque, code, minimum = 2) {
   return manque.flatMap((e) => {
     if (e.m.code !== code) return [e]
     return e === tous[0] ? [{ ...e, membres: tous.map((d) => d.m) }] : []
-  })
-}
-
-/* ACAL700 — deux lignes au même titre, à la même phrase claire et à la même destination disent UN geste (le serveur ne fond
-   que les phrases servies identiques : « aucune norme » a la sienne par source) : UNE ligne, qui garde chaque phrase. */
-function sansDoublon(manque, calepinageId) {
-  const vues = new Map()
-  return manque.flatMap((e) => {
-    if (e.membres) return [e]
-    const { titre, ligne } = manqueClair(e.m)
-    const cle = JSON.stringify([titre, ligne, destination(calepinageId, e.m).to])
-    const deja = vues.get(cle)
-    if (deja) {
-      deja.doublons.push(e.m)
-      return []
-    }
-    const gardee = { ...e, doublons: [] }
-    vues.set(cle, gardee)
-    return [gardee]
   })
 }
 
@@ -230,7 +211,7 @@ export default function ResultatAvantSimulation({
     .filter((m) => !DOUBLON_DU_BOUTON.includes(m?.code))
     .map((m, i) => ({ m, i }))
     .sort((a, b) => (RANG[a.m.gravite] ?? 2) - (RANG[b.m.gravite] ?? 2) || a.i - b.i)
-  const manque = sansDoublon(Object.keys(FICHES).reduce((liste, code) => regrouper(liste, code, 1), regrouper(trie, 'divers')), calepinageId)
+  const manque = sansDoublon(Object.keys(FICHES).reduce((liste, code) => regrouper(liste, code, 1), regrouper(trie, 'divers')), (m) => destination(calepinageId, m).to)
   const vues = deplie ? manque : manque.slice(0, VISIBLES)
   const autres = manque.length - VISIBLES
   // « Voir les valeurs » n'existe que s'il cache quelque chose : des lignes, un groupe, ou la phrase servie d'une ligne.
