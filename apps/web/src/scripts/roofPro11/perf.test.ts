@@ -475,6 +475,7 @@ function atelierRempli(n: number) {
   return { ctx, editeur, pose: () => pavagePoseDe(ctx, editeur).length };
 }
 
+// Borne 500 ms : mesuré après correctif, poste chargé, 64-600 ms (le plus souvent 70-350 ms) ; avant, 16 à 66 s dès 500 modules.
 describe('Lot 69 — Annuler / Rétablir ne gèle pas un grand toit rempli', () => {
   for (const n of [500, 1000, 2000]) {
     it(`${n} modules : retirer un panneau, Annuler, Rétablir — moins de 500 ms chacun`, () => {
