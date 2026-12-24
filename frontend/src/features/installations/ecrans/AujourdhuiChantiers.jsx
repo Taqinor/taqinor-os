@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
@@ -150,24 +150,38 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
    enregistre le geste quand le serveur sait le faire. Le lien ne se fabrique JAMAIS ici : la
    garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel.
-   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le motif
-   prend la place du bouton. */
+   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le bouton
+   est inactif et le motif servi se lit dessous. */
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
+const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
+const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
 function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [motif, setMotif] = useState(null)
-  if (!responsable || !gerer) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
+  const idMotif = useId()
+  const permis = responsable && gerer
+  // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
+  // En échec elle ne dit rien : l'appui la refait, et dit alors son erreur.
+  useEffect(() => {
+    if (!permis) return undefined
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, message))
+      .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
+      .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+    return () => { vivant = false }
+  }, [permis, id, message])
+  if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
       const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-      if (/wa\.me\/\d/.test(data?.wa_url ?? '')) setApercu({ reference, message, url: null, wa_url: data.wa_url })
+      if (lienVersQuelquun(data)) setApercu({ reference, message, url: null, wa_url: data.wa_url })
       else setMotif(data?.motif || SANS_CONTACT)
     } catch (err) {
-      if (err?.response?.status === 409) setMotif(frenchError(err, 'Ce client ne peut pas être contacté.'))
+      if (err?.response?.status === 409) setMotif(motifDuRefus(err))
       else toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
     } finally { setOccupe(false) }
   }
@@ -183,7 +197,12 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
-  if (motif) return <span className="ch-auj__motif" role="status">{motif}</span>
+  if (motif) return (
+    <div className="ch-auj__refus">
+      <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
+      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status">{motif}</span>
+    </div>
+  )
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}

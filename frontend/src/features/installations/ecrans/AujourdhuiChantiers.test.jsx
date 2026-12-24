@@ -417,12 +417,12 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(1)
     })
   })
-  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le motif prend la place du bouton, aucun dialogue', async () => {
+  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le bouton est inactif, le motif dessous, aucun dialogue', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
     await donnerDesNouvelles()
     expect(await screen.findByText(/pas de contact de site sur ce chantier/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Donner des nouvelles' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toBeDisabled()
   })
   it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
@@ -683,7 +683,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
       const dialogue = await screen.findByRole('dialog')
       expect(within(dialogue).getByText('Demander l’acompte : Riad Fassi')).toBeInTheDocument()
-      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls.findLast(([n]) => n === 103)
       expect(id).toBe(103)
       expect(message.replace(/\s/g, ' ')).toContain('(24 800 DH TTC)')
       expect(message).not.toContain('reste à régler')
@@ -721,16 +721,18 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, le motif remplace le bouton', async () => {
+  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, bouton inactif et motif', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     installationsApi.getInstallation.mockReset()
     try {
       for (const [data, texte] of [[{ wa_url: 'https://wa.me/?text=x' }, 'WhatsApp indisponible : pas de contact de site sur ce chantier.'], [{ wa_url: null, motif: 'Aucun téléphone au dossier.' }, 'Aucun téléphone au dossier.']]) {
         installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data })
-        await demander()
-        expect(await screen.findByText(texte)).toBeInTheDocument()
+        argentServi(NON_FACTURE)
+        const { lignes } = await deplier()
+        const acompte = within(lignes[0])
+        expect(await acompte.findByText(texte)).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
-        expect(screen.queryByRole('button', { name: 'Demander l’acompte' })).toBeNull()
+        expect(acompte.getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
         cleanup()
       }
       expect(ouvrir).not.toHaveBeenCalled()
@@ -738,13 +740,16 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     } finally { ouvrir.mockRestore() }
   })
 
-  it('client opposé : le motif du serveur remplace le bouton ; une panne, elle, laisse le bouton', async () => {
+  it('AU6-3 — client opposé : bouton inactif et motif du serveur sans aucun appui ; une panne, elle, laisse le bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
     const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
     try {
-      await demander()
-      expect(await screen.findByText(motif)).toBeInTheDocument()
+      argentServi(NON_FACTURE)
+      const { lignes } = await deplier() // aucun appui sur « Demander l'acompte »
+      expect(await within(lignes[0]).findByText(motif)).toBeInTheDocument()
+      expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
+      expect(within(lignes[0]).getByRole('button')).toHaveAccessibleDescription(motif)
       expect(erreur).not.toHaveBeenCalled()
       cleanup()
       installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue(new Error('réseau'))
