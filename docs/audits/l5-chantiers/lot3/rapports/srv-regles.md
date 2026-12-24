@@ -16,6 +16,16 @@ Correctifs demandés par l'orchestrateur après ce rapport : (a) le contrat `cha
 
 ## Contre-vérification adverse à 3417bbf3dd — un commit et un test par point
 
+**Ce qui n'est PAS fait (une ligne par point, à inscrire au plan)**
+- Fiche SAV interne : la cause et le remède d'un ticket ne passent pas par le masque des montants (mineur de la contre-vérification, pas regardé).
+- G4 : la note du fil qui recopie une réserve n'a pas de test par la route (prouvé par le code seulement).
+- Légende d'une photo : une retouche par un autre que son créateur n'est pas tracée, le créateur reste l'auteur.
+- Textes écrits avant le commit `4e12707f3c` (justification, valeur de fiche, désignation) : aucun auteur connu, lus masqués par tous sans le droit.
+- Détecteur : arrêté ici. Limites connues laissées : « Facture 2025 payée », « Budget 2026 » (année sans « de »), « Prix 12 par pièce », « Montant 1 250 » sans devise ; score sur les batteries entières du vérificateur (80 + 150 phrases) non mesuré par moi.
+- Document du client : une proposition chiffrée sans mot de défaut part en entier (« … au portail vert » perdu dans une consigne d'accès).
+- Tous les tests par la route de ce tour : non lancés ici (pas de base), à juger par la CI.
+- `check_forme_code` rouge sur `apps/documents/tests/test_contrats_api.py` (autre lot, commit `228ab5b8b6`).
+
 **Limites écrites pour le contrat de sortie (auteur d'un texte, AUCUNE migration créée), champ par champ**
 - Réserve — `description` : créateur (`created_by`) ; `resolution` : qui a levé (`levee_par`) ; `motif_retrait` : qui a retiré (`retiree_par`) ; puis la dernière retouche tracée.
 - Mémo vocal — `transcript` : créateur, puis la dernière retouche tracée.
