@@ -15,7 +15,7 @@ import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422 �
 import { cibleAuModule } from './cibleAuModule'
 import { cadrerDansZoneLibre } from './coque/cadrageZoneLibre' // ACAL1422 — LE cadrage du toit dans la zone libre (le même que la coque)
 import { brouillonPertinent, consommerReprise } from '../brouillon.js'
-import { horodatagesSuivis, mettreEnAttente, ouvrirGarde, suivre } from '../brouillonGarde.js'
+import { horodatagesSuivis, mettreEnAttente, ouvrirGarde, suivre, suivreLignees } from '../brouillonGarde.js'
 import { brouillonLocalLePlusRecent, lePlusRecent } from '../brouillonPerime.js'
 import { lireBrouillonServeur, memeDocument } from '../brouillonServeur.js'
 import { lireAvecReprise } from '../delaiReseau'
@@ -656,6 +656,7 @@ export function useAtelierBoot(ctx) {
         ouvrirGarde(idsBrouillon)
         suivre(idsBrouillon, reprise?.horodatage)
         if (courant && sceneDeDepart && memeDocument(courant.layout, sceneDeDepart)) suivre(idsBrouillon, courant.horodatage)
+        suivreLignees(stockageBrouillonLocal(), idsBrouillon) // avant la copie serveur : un état plus ancien de ce travail n'est pas gardé
       }
       // Constat 10 — la copie SERVEUR (écrite aussi par un autre appareil) est TOUJOURS lue, sans retarder le boot ; la place
       // serveur est unique : le premier geste l'écraserait, elle est donc gardée ici d'abord si ce travail ne la continue pas.

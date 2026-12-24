@@ -6,7 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { store } from '../../../store'
 import { normaliserTextureToit } from '../../crm/workspace/photoToit'
 import { construireCle, lireBrouillon, memoriserReprise } from '../brouillon'
-import { horodatagesSuivis, mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
+import { datesDeLignee, horodatagesSuivis, mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
 import { rebaserBrouillonPerime } from '../brouillonPerime.js'
 import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonServeur.js'
 import { resumerBrouillon } from '../brouillonResume.js'
@@ -124,12 +124,13 @@ export function useReprisesBrouillon({
     // ce navigateur (clé courante, R105-2 ancienne clé, rangée à part) et, ACAL400, la copie SERVEUR. Constats 3 et 4 — le
     // travail fait depuis l'ouverture porte une autre date : il reste rangé, ici et sur le serveur.
     const base = stockageBrouillonLocal()
-    retirerCopies(base, ids, [propose.horodatage])
-    oublierEnAttente(ids, propose.horodatage)
+    const dates = datesDeLignee(propose) // lui et les états plus anciens du MÊME travail (copie serveur en retard)
+    retirerCopies(base, ids, dates)
+    dates.forEach((date) => oublierEnAttente(ids, date))
     setBrouillonPropose((actuel) => (actuel?.horodatage === propose.horodatage ? null : actuel))
     try {
       const auServeur = (await calepinageApi.calepinages.brouillon?.(calepinageId))?.data
-      if (auServeur && auServeur.horodatage !== propose.horodatage) return
+      if (auServeur && !dates.includes(auServeur.horodatage)) return
       await calepinageApi.calepinages.effacerBrouillon?.(calepinageId)
     } catch { return /* serveur injoignable : sa copie n'est pas touchée, le bandeau la proposera à nouveau */ }
     // Le travail en cours a pu partir entre la lecture et l'effacement : sa copie serveur est renvoyée.

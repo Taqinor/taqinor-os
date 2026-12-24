@@ -67,7 +67,7 @@
      mémorise le brouillon (`memoriserReprise`, sessionStorage) puis recharge —
      le boot suivant le consomme (`consommerReprise`) comme document de départ.
    ========================================================================== */
-import { horodatagesSuivis, mettreEnAttente, rangerEnAttente, retirerCopies, suivre } from './brouillonGarde.js'
+import { champRemplace, horodatagesSuivis, mettreEnAttente, rangerEnAttente, retirerCopies, suivre, suivreLignees } from './brouillonGarde.js'
 import { EVENEMENTS_DE_GESTE } from '../../ui/suivreGestes.js'
 
 const PREFIXE_CLE = 'calepinage_brouillon'
@@ -138,12 +138,13 @@ export function lireBrouillon(storage, cle) {
 }
 
 /** Écrit `{layout, horodatage}` sous `cle` (R105-5 : plus `etape`, l'étape de l'atelier où il est écrit, quand elle est
-    connue). `false` sur tout échec — jamais une exception. */
-export function ecrireBrouillon(storage, cle, layout, horodatage = new Date().toISOString(), etape = '') {
+    connue ; `remplace` : les dates des états du même travail qu'il remplace, `brouillonGarde.js`). `false` sur tout échec —
+    jamais une exception. */
+export function ecrireBrouillon(storage, cle, layout, horodatage = new Date().toISOString(), etape = '', remplace = []) {
   const s = stockageUtilisable(storage)
   if (!s) return false
   try {
-    s.setItem(cle, JSON.stringify({ layout, horodatage, ...(typeof etape === 'string' && etape ? { etape } : {}) }))
+    s.setItem(cle, JSON.stringify({ layout, horodatage, ...(typeof etape === 'string' && etape ? { etape } : {}), ...champRemplace(remplace) }))
     return true
   } catch {
     return false
@@ -257,7 +258,7 @@ export function creerGestionnaireBrouillon({
     horodatagesConnus.add(horodatage)
     let etape = ''
     try { etape = obtenirEtape() ?? '' } catch { etape = '' }
-    if (!ecrireBrouillon(storage, cle, layout, horodatage, etape)) return false
+    if (!ecrireBrouillon(storage, cle, layout, horodatage, etape, horodatagesSuivis(ids))) return false
     retirerCopies(storage, ids, horodatagesSuivis(ids), { sauf: cle }) // ce travail continue le brouillon repris : il le remplace
     suivre(ids, horodatage, { ecrit: true })
     return true
@@ -354,6 +355,7 @@ export function creerGestionnaireBrouillon({
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
       for (const nom of EVENEMENTS_DE_GESTE) fenetre?.addEventListener?.(nom, surGestePossible, true)
       const dejaLa = lireBrouillon(storage, cle)
+      suivreLignees(storage, ids) // le travail repris emporte ses états plus anciens
       if (dejaLa) {
         horodatagesConnus.add(dejaLa.horodatage) // R105-2 — vu à l'ouverture (le bandeau l'a proposé)
         mettreEnAttente(ids, { ...dejaLa, base: hashBase }) // sauf si ce travail le continue

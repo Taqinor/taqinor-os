@@ -12,7 +12,7 @@
    Logique PURE (stockage injecté), testée par `brouillon.test.mjs`.
    ========================================================================== */
 import { construireCle, ecrireBrouillon, lireBrouillon } from './brouillon.js'
-import { lireGardes, retirerCopies } from './brouillonGarde.js'
+import { champRemplace, lireGardes, retirerCopies } from './brouillonGarde.js'
 import { brouillonLocalAProposer, memeDocument } from './brouillonServeur.js'
 
 /** Les clés de brouillon de CE calepinage et de CET utilisateur rangées sous une AUTRE empreinte que `hashBase`. */
@@ -50,8 +50,8 @@ export function brouillonPerimeAProposer({ storage, calepinageId, utilisateurId,
     }
   }
   if (!meilleur) return null
-  const { layout, horodatage, etape } = meilleur.brouillon
-  return { layout, horodatage, perime: true, ...(typeof etape === 'string' && etape ? { etape } : {}) }
+  const { layout, horodatage, etape, remplace } = meilleur.brouillon
+  return { layout, horodatage, perime: true, ...(typeof etape === 'string' && etape ? { etape } : {}), ...champRemplace(remplace) }
 }
 
 /**
@@ -85,7 +85,7 @@ export function lePlusRecent(a, b) {
 export function rebaserBrouillonPerime({ storage, miroir = null, calepinageId, utilisateurId, hashBase }, brouillon) {
   if (!brouillon || brouillon.layout == null) return false
   const cle = construireCle({ calepinageId, utilisateurId, hashBase })
-  if (!ecrireBrouillon(miroir ?? storage, cle, brouillon.layout, brouillon.horodatage, brouillon.etape)) return false
+  if (!ecrireBrouillon(miroir ?? storage, cle, brouillon.layout, brouillon.horodatage, brouillon.etape, brouillon.remplace)) return false
   effacerBrouillonsPerimes({ storage, calepinageId, utilisateurId, hashBase }, brouillon)
   return true
 }

@@ -10,7 +10,10 @@
      `calepinage_brouillon_garde:<calepinage>:<utilisateur>:<horodatage>`, dans ce seul navigateur (le stockage miroir
      n'envoie pas ces clés). Le travail courant garde ainsi son filet normal, local et serveur ;
    * SUIVI — le brouillon sur lequel l'atelier a démarré (« Reprendre »), et ceux écrits depuis, ne sont pas « non
-     choisis » : le travail qui les continue les remplace, un enregistrement les efface.
+     choisis » : le travail qui les continue les remplace, un enregistrement les efface ;
+   * LIGNÉE — chaque brouillon écrit retient les dates des états qu'il a remplacés (`remplace`, dans ce seul navigateur).
+     Un état plus ancien du MÊME travail (la copie serveur en retard d'un envoi, une copie à part) se reconnaît ainsi : il
+     suit le sort de ce travail, il n'est jamais reproposé. Sans cette preuve (écrit par un autre appareil), il est gardé.
 
    Un brouillon se reconnaît à son HORODATAGE. Aucune dépendance (ni DOM, ni autre module) : testé par `brouillon.test.mjs`.
    ========================================================================== */
@@ -38,19 +41,28 @@ function lire(storage, cle) {
   } catch { return null }
 }
 
+/* La lignée d'un brouillon : bornée (les états les plus récents), absente quand il ne remplace rien. */
+const LIGNEE_MAX = 500
+export const champRemplace = (remplace) => (Array.isArray(remplace) && remplace.length ? { remplace: [...remplace].sort().slice(-LIGNEE_MAX) } : {})
+/** Les dates de CE brouillon : la sienne et celles des états plus anciens du même travail. */
+export const datesDeLignee = (brouillon) => [brouillon?.horodatage, ...(Array.isArray(brouillon?.remplace) ? brouillon.remplace : [])].filter(Boolean)
+
 /** Range `brouillon` à part (`base` : l'empreinte sur laquelle il a été écrit). `false` si le stockage refuse. */
-function mettreDeCote(storage, ids, { layout, horodatage, etape, base }) {
+function mettreDeCote(storage, ids, { layout, horodatage, etape, base, remplace }) {
   if (!storage) return false
   try {
-    storage.setItem(`${prefixeGarde(ids)}${horodatage}`, JSON.stringify({ layout, horodatage, base: base ?? null, ...(etape ? { etape } : {}) }))
+    storage.setItem(`${prefixeGarde(ids)}${horodatage}`, JSON.stringify({ layout, horodatage, base: base ?? null, ...(etape ? { etape } : {}), ...champRemplace(remplace) }))
     return true
   } catch { return false }
 }
 
-/** Les brouillons rangés à part pour ce calepinage et ce compte : `{layout, horodatage, base, etape?}`. */
+/** Les brouillons rangés à part pour ce calepinage et ce compte : `{layout, horodatage, base, etape?, remplace?}`. */
 export function lireGardes(storage, ids) {
   return clesCommencantPar(storage, prefixeGarde(ids)).map((cle) => lire(storage, cle)).filter(Boolean)
 }
+
+/* Toutes les clés de ce navigateur qui portent un brouillon de ce calepinage : rangés à part, et sous une clé de brouillon. */
+const clesDesCopies = (storage, ids) => [prefixeGarde(ids), `${PREFIXE_BROUILLON}:${suffixe(ids)}:`].flatMap((p) => clesCommencantPar(storage, p))
 
 /**
  * Retire du stockage LOCAL toutes les copies des brouillons datés de `horodatages` : rangées à part, et sous les clés de
@@ -59,7 +71,7 @@ export function lireGardes(storage, ids) {
 export function retirerCopies(storage, ids, horodatages, { sauf = null } = {}) {
   const vises = new Set(horodatages)
   if (!storage || vises.size === 0) return
-  for (const cle of [prefixeGarde(ids), `${PREFIXE_BROUILLON}:${suffixe(ids)}:`].flatMap((p) => clesCommencantPar(storage, p))) {
+  for (const cle of clesDesCopies(storage, ids)) {
     if (cle === sauf || !vises.has(lire(storage, cle)?.horodatage)) continue
     try { (storage.removeLocal ?? storage.removeItem).call(storage, cle) } catch { return }
   }
@@ -85,11 +97,24 @@ export function suivre(ids, horodatage, { ecrit = false } = {}) {
 }
 export const horodatagesSuivis = (ids) => [...ouverture(ids).suivis]
 
+/** Le travail continué par cette ouverture emporte ses états PLUS ANCIENS (`remplace`) : eux aussi sont suivis. */
+export function suivreLignees(storage, ids) {
+  const { suivis } = ouverture(ids)
+  if (!storage || suivis.size === 0) return
+  for (const copie of clesDesCopies(storage, ids).map((cle) => lire(storage, cle))) {
+    if (suivis.has(copie?.horodatage)) datesDeLignee(copie).forEach((date) => suivre(ids, date))
+  }
+}
+
+/* Les dates remplacées par un brouillon lui-même GARDÉ (à part, ou en attente de l'être) : inutile de les garder aussi. */
+const datesRemplacees = (brouillons) => new Set(brouillons.flatMap(({ remplace }) => (Array.isArray(remplace) ? remplace : [])))
+
 /** Un brouillon non choisi que la prochaine écriture détruirait : à ranger à part avant elle — tout de suite (dans
     `storage`) quand cette ouverture a déjà écrit (la copie serveur, lue sans retarder l'ouverture, peut arriver après). */
 export function mettreEnAttente(ids, brouillon, storage = null) {
   const etat = ouverture(ids)
   if (brouillon?.layout == null || etat.suivis.has(brouillon.horodatage)) return
+  if (storage && datesRemplacees(lireGardes(storage, ids)).has(brouillon.horodatage)) return
   if (etat.aEcrit && storage && mettreDeCote(storage, ids, brouillon)) return
   etat.enAttente.set(brouillon.horodatage, brouillon)
 }
@@ -98,8 +123,9 @@ export const oublierEnAttente = (ids, horodatage) => ouverture(ids).enAttente.de
 /** Range à part tout ce qui attend. `false` dès qu'un rangement échoue : l'appelant ne doit alors RIEN écraser. */
 export function rangerEnAttente(storage, ids) {
   const { enAttente } = ouverture(ids)
+  const remplacees = datesRemplacees([...enAttente.values(), ...lireGardes(storage, ids)])
   for (const [horodatage, brouillon] of enAttente) {
-    if (!mettreDeCote(storage, ids, brouillon)) return false
+    if (!remplacees.has(horodatage) && !mettreDeCote(storage, ids, brouillon)) return false
     enAttente.delete(horodatage)
   }
   return true
