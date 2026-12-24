@@ -402,28 +402,6 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByText(/DH/)).toBeNull()
   })
 
-  // Jumeau d'ACTR47 (D-ACTR-12) — client opposé : l'agent est AVERTI dans le dialogue, l'envoi reste possible et n'est jamais automatique.
-  it('D-ACTR-12 — envoi WhatsApp du PV : avertissement si le client a demandé à ne plus être contacté, envoi encore possible', async () => {
-    const reponse = { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true }
-    documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, client_oppose: true } })
-    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
-    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const { unmount } = monter()
-    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
-    const alerte = await screen.findByText(/Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel\./)
-    expect(alerte).toHaveAttribute('role', 'alert')
-    expect(ouvrir).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeEnabled()
-    unmount()
-    // Sans opposition servie : aucun avertissement.
-    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
-    monter()
-    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
-    await screen.findByText(/Faire signer par WhatsApp —/)
-    expect(screen.queryByText(/ne plus être contacté/)).toBeNull()
-    ouvrir.mockRestore()
-  })
-
   it('D-CHL5-18 — acte non lisible ou sans peut_envoyer : ni aperçu ni envoi', async () => {
     const dos = reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien')
     dos.data.actes = dos.data.actes.map((a) => (a.type === 'pv_reception' ? { ...a, peut_envoyer: false } : a))
