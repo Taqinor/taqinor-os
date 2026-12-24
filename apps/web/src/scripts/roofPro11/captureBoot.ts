@@ -15,14 +15,14 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import maplibreCssUrl from 'maplibre-gl/dist/maplibre-gl.css?url';
-import { isSimplePolygon, type LngLat } from '../../lib/roof';
+import type { LngLat } from '../../lib/roof';
 import { buildSatelliteStyle } from '../../lib/roofConfig';
 import type { RoofLayoutPublic } from '../../lib/roofLayoutPublic';
 import { GOLD, MOROCCO_CENTER } from './constants';
 import { $ } from './dom';
 import { type Ctx } from './context';
 import { createMapDraw, type CaptureStrings, CAPTURE_STRINGS_FR } from './mapDraw';
-import { refusContour } from './traceValide';
+import { contourFermable } from './traceValide';
 import { type InitOptions } from './types';
 
 // WJ41 — réexportés pour que les pages mon-toit.astro puissent importer le
@@ -289,7 +289,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
     // toits-110 (E110-2) — le tracé EN COURS peut se croiser par sa fermeture pas encore tracée : on ne
     // transmet alors que ses premiers coins formant un contour simple (le serveur en tire le plafond de panneaux).
     let n = vertices.length;
-    while (!closed && n >= 3 && refusContour(vertices.slice(0, n)) !== null) n -= 1;
+    while (!closed && n >= 3 && !contourFermable(vertices.slice(0, n))) n -= 1;
     if (n < 3) return [];
     return vertices.slice(0, n).map(([lng, lat]) => [lat, lng] as [number, number]);
   }
@@ -490,7 +490,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
     const inputMode = opts.roofInputMode?.();
     if (inputMode && inputMode !== 'draw' && pans.length === 0) return;
     if (closed) return;
-    if (vertices.length >= 3 && isSimplePolygon(vertices)) {
+    if (contourFermable(vertices)) {
       closed = true;
       redrawTrace();
       srcOf('rp9-line')?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...vertices, vertices[0]] }, properties: {} } as never);
@@ -517,7 +517,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
 
   finishBtn?.addEventListener('click', () => {
     if (closed || vertices.length < 3) return;
-    if (!isSimplePolygon(vertices)) {
+    if (!contourFermable(vertices)) {
       setStatus(t.outlineCrosses);
       return;
     }

@@ -53,6 +53,19 @@ export function repeteLeDernier(coins: readonly LngLat[], p: LngLat): boolean {
   return coins.length > 0 && distincts(enMetres([coins[coins.length - 1], p])).length < 2;
 }
 
+/** Les coins de l'anneau fermé : ni répétition, ni retour écrit sur le premier. */
+function anneau(m: readonly Pt[]): number[] {
+  const id = distincts(m);
+  if (id.length > 1 && ecartM(m[id[id.length - 1]], m[0]) < CONTACT_M) id.pop();
+  return id;
+}
+
+/** Contour qu'on peut fermer ou transmettre : au moins 3 coins distincts et simple (une aire nulle
+ *  replie un côté sur un autre, donc n'est pas simple). */
+export function contourFermable(coins: readonly LngLat[]): boolean {
+  return coins.length >= 3 && anneau(enMetres(coins)).length >= 3 && refusContour(coins) === null;
+}
+
 /** Le refus du coin `p` posé après `coins`, ou `null` s'il est posable. */
 export function refusCoin(coins: readonly LngLat[], p: LngLat): string | null {
   if (coins.length < 2) return null;
@@ -78,8 +91,7 @@ export function refusCoin(coins: readonly LngLat[], p: LngLat): string | null {
 export function refusContour(coins: readonly LngLat[]): string | null {
   if (coins.length < 3) return null;
   const m = enMetres(coins);
-  const id = distincts(m);
-  if (id.length > 1 && ecartM(m[id[id.length - 1]], m[0]) < CONTACT_M) id.pop();
+  const id = anneau(m);
   const n = id.length;
   if (n < 3) return null;
   const bout = (k: number): number => id[k % n];
