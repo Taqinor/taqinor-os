@@ -181,6 +181,7 @@ export default function ReceptionChantier() {
   const revenirPosition = () => {
     let reste = 45
     let lache = false
+    let montree = false
     const lacher = () => { lache = true }
     window.addEventListener('wheel', lacher, { once: true, passive: true })
     window.addEventListener('touchmove', lacher, { once: true, passive: true })
@@ -189,10 +190,16 @@ export default function ReceptionChantier() {
       positions.current.forEach(([el, x, y]) => {
         if (el ? el.scrollTop !== y : window.scrollY !== y) (el ?? window).scrollTo?.(x, y)
       })
+      // Dès qu'elle est à l'écran (première image en pratique) : l'annonce du geste est amenée à la vue (elle n'attend plus la fin de la tenue),
+      // puis c'est CETTE position, annonce visible, qui est tenue jusqu'à la fin de la fermeture.
+      if (!montree && annonce.current?.scrollIntoView) {
+        montree = true
+        annonce.current.scrollIntoView({ block: 'nearest' })
+        positions.current = positions.current.map(([el]) => (el ? [el, el.scrollLeft, el.scrollTop] : [null, window.scrollX, window.scrollY]))
+      }
       reste -= 1
       if (reste > 0) { requestAnimationFrame(tenir); return }
       window.removeEventListener('wheel', lacher); window.removeEventListener('touchmove', lacher)
-      annonce.current?.scrollIntoView?.({ block: 'nearest' }) // l'annonce du geste, une fois la page stable
     }
     requestAnimationFrame(tenir)
   }
