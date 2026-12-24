@@ -173,6 +173,7 @@
 .chantiers-v2 .ch-auj__fort { font-weight: 600; }
 .chantiers-v2 .ch-auj__bouton {
   flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -194,6 +195,8 @@
   text-decoration: none;
   cursor: pointer;
 }
+/* Le motif qui remplace un bouton (client opposé, pas de contact de site). */
+.chantiers-v2 .ch-auj__motif { flex: 0 1 180px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {
   min-height: 52px;
   padding: 0 18px;

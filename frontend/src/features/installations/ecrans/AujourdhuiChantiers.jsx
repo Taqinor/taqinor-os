@@ -147,21 +147,26 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
    enregistre le geste quand le serveur sait le faire. Le lien ne se fabrique JAMAIS ici : la
-   garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel. */
+   garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel.
+   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le motif
+   prend la place du bouton. */
+const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
 function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [motif, setMotif] = useState(null)
   if (!responsable || !gerer) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
       const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-      const lien = data?.wa_url ?? ''
-      setApercu({ reference, message, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
+      if (/wa\.me\/\d/.test(data?.wa_url ?? '')) setApercu({ reference, message, url: null, wa_url: data.wa_url })
+      else setMotif(data?.motif || SANS_CONTACT)
     } catch (err) {
-      toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
+      if (err?.response?.status === 409) setMotif(frenchError(err, 'Ce client ne peut pas être contacté.'))
+      else toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
     } finally { setOccupe(false) }
   }
   const ecrire = async () => {
@@ -176,12 +181,11 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
-  const adresse = apercu?.tel === false
-    ? 'Ce chantier n’a pas de numéro de contact de site : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
+  if (motif) return <span className="ch-auj__motif" role="status">{motif}</span>
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}
-      description={[adresse, 'Rien ne part sans vous.', noteAuJournal].filter(Boolean).join(' ')}
+      description={[conseil, 'Rien ne part sans vous.', noteAuJournal].filter(Boolean).join(' ')}
       onFermer={() => setApercu(null)}
       onOuvrir={ecrire} />
   </>)
