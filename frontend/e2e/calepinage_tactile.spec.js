@@ -211,6 +211,15 @@ async function calepinageVide(request, { layout = false, site = false } = {}) {
   if (layout) {
     const lu = await lireJson(await request.get(`${CAL}/calepinages/${cal.id}/layout/`, T120), 'layout')
     const document = JSON.parse(readFileSync(SCHEMA_LAYOUT, 'utf8')).exemple
+    // ACAL1346 — l'exemple donne ses pans en MÈTRES, refusés depuis ACAL2167 (plus de 10 hectares) : les deux pans sont
+    // posés sur le contour ([lng, lat]), comme dans calepinage-mesures-ecran.spec.js (ACAL1824).
+    const [[lat0, lng0], , [lat1, lng1]] = document.outline
+    const milieu = (lat0 + lat1) / 2
+    const pan = (a, b) => [[lng0, a], [lng1, a], [lng1, b], [lng0, b]]
+    document.zones[0] = { ...document.zones[0], vertices: pan(lat0, milieu), obstacles: [] }
+    document.zones[1] = { ...document.zones[1], vertices: pan(milieu, lat1) }
+    Object.assign(document, { exclusionZones: [], measurements: [] })
+    delete document.underlay
     await lireJson(await request.post(`${CAL}/calepinages/${cal.id}/layout/`, {
       ...T120, headers: { 'If-Match': `"${lu.empreinte_document || ''}"` }, data: { roof_layout: document },
     }), 'écriture du layout')
@@ -600,7 +609,7 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
 
     let base = null
     await etape('geste « clic coin » (tap)', async () => {
-      base = await mesurerApres(page, taper)
+      base = await mesurerApres(page, taper, null, { site: true })
       expect(base.echelle, `geste « clic coin » (${IPHONE}) : trois taps posent trois coins`).toBeGreaterThan(0)
       sansErreur(base.erreurs, 'clic coin')
     })
@@ -632,7 +641,7 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
         ])
         await attendreCarteImmobile(page, avantGeste)
         expect(await defilement(page), `geste « deux doigts » (${IPHONE}) : la page ne défile pas`).toBe(haut)
-      })
+      }, { site: true })
       expect(v.coinA, `geste « deux doigts » (${IPHONE}) : la carte a bougé sous les mêmes pixels`).not.toEqual(base.coinA)
       expect(Math.abs(v.echelle / base.echelle - 1), `geste « deux doigts » (${IPHONE}) : le zoom ne change pas`).toBeLessThan(0.05)
       sansErreur(v.erreurs, 'deux doigts')
@@ -647,7 +656,7 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
           { de: { x: c.x + 20, y: c.y }, vers: { x: c.x + 100, y: c.y } },
         ])
         await attendreCarteImmobile(page, avantGeste)
-      })
+      }, { site: true })
       expect(v.echelle, `geste « pincer » (${IPHONE}) : écarter deux doigts zoome (${base.echelle} -> ${v.echelle})`)
         .toBeLessThan(base.echelle * 0.9)
       sansErreur(v.erreurs, 'pincer')
@@ -661,7 +670,7 @@ test.describe('ACAL988 — gestes de carte au doigt (iPhone)', () => {
           const avantGeste = (await page.locator('#rp9-map canvas').first().screenshot({ animations: 'disabled' })).toString('base64')
           await page.locator(`.${classe}`).tap()
           await attendreCarteImmobile(page, avantGeste)
-        })
+        }, { site: true })
         const ok = plusPetit ? v.echelle < base.echelle * 0.9 : v.echelle > base.echelle * 1.1
         expect(ok, `geste « ${sens} » (${IPHONE}) : le zoom change dans le bon sens (${base.echelle} -> ${v.echelle})`).toBe(true)
         sansErreur(v.erreurs, sens)
