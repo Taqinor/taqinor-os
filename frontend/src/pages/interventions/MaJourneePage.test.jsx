@@ -1018,7 +1018,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
     expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
-    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id)
+    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id, expect.anything())
     expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
   })
 
