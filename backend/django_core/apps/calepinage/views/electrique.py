@@ -42,18 +42,19 @@ from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
 from ..services.arbitrage_devis import signaler_ecart_devis
 from ..services.archivage import est_archive
-from ..services.devis_retenu import lecture_de_liste
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
     entree_electrique_servie, entree_stockee, evaluation_electrique,
     resultat_calepinage, verdict_publiable, _valider_produits_designes,
 )
+from ..services.equipements import lecture_sans_relance
 from ..services.layout import DocumentModifie
 from ..services.lecture_liste import ranger_jugement
 from ..services.pret_a_envoyer import points_a_regler
 from ..services.protections import DecisionInvalide
 from ..services.rapport.champs_lisibles import avec_motifs_lisibles
 from ..services.terre import TerreInvalide
+from ..services.verrou import est_verrouille
 
 __all__ = ['ElectriqueActionsMixin']
 
@@ -63,13 +64,17 @@ __all__ = ['ElectriqueActionsMixin']
 _REFUS_DE_LECTURE = (TemperaturesInvalides, DecisionInvalide, TerreInvalide)
 
 
-def _sans_relance(vue, request, calepinage):
-    """Lot 69 — le bloc ``with`` d'une évaluation en LECTURE SEULE (dossier archivé, ou droit de lire sans celui de
-    modifier) : la conception du lead est lue telle que rangée (``devis_retenu.lecture_de_liste``), sans mettre son
-    calcul en file. Qui peut modifier garde la lecture entière."""
-    if est_archive(calepinage) or not PeutGererCalepinage().has_permission(request, vue):
-        return lecture_de_liste()
-    return nullcontext()
+def lecture_seule(vue, request, calepinage):
+    """Lot 69 — vrai quand CE compte ne peut que LIRE ce dossier : archivé, figé par son devis (accepté, refusé,
+    expiré ou remplacé), ou droit de lire sans celui de modifier. Une lecture ne lance et n'écrit alors rien."""
+    return (est_archive(calepinage) or not PeutGererCalepinage().has_permission(request, vue)
+            or est_verrouille(calepinage))
+
+
+def sans_relance(seule):
+    """Lot 69 — le bloc ``with`` d'une lecture : ``seule`` (:func:`lecture_seule`), aucun calcul de la conception
+    du lead ne part en file (``lecture_sans_relance``), le reste est servi pareil. Qui peut modifier garde la relance."""
+    return lecture_sans_relance() if seule else nullcontext()
 
 
 def _bornes_temperature():
@@ -131,9 +136,13 @@ class ElectriqueActionsMixin:
         Lecture : rien n'est écrit en base, aucun statut n'est touché. Le verdict rendu (simulation
         périmée ou non) est rangé en cache pour que la liste le répète (``lecture_liste.ranger_jugement``).
         """
+        calepinage = self.get_object()
+        with sans_relance(lecture_seule(self, request, calepinage)):
+            return self._resultat(request, calepinage)
+
+    def _resultat(self, request, calepinage):
         from .. import selectors
 
-        calepinage = self.get_object()
         # ACAL172 — ``?variante=<id>`` : le résultat (verdict électrique
         # compris) calculé sur le ``roof_layout`` de CETTE variante du même
         # calepinage ; rien n'est écrit. Variante étrangère ⇒ 404.
@@ -226,8 +235,9 @@ class ElectriqueActionsMixin:
 
         calepinage = self.get_object()
         if request.method.lower() == 'get':
-            return Response(entree_electrique_servie(
-                calepinage, entree_stockee(calepinage)))
+            with sans_relance(lecture_seule(self, request, calepinage)):
+                return Response(entree_electrique_servie(
+                    calepinage, entree_stockee(calepinage)))
         corps = request.data if isinstance(request.data, dict) else {}
         if corps.get('derogations') and not PeutApprouverCalepinage() \
                 .has_permission(request, self):
@@ -263,7 +273,9 @@ class ElectriqueActionsMixin:
 
         Lecture PURE, catalogue borné société, aucun prix (ACAL614)."""
         from ..services.configurations_onduleur import configurations_onduleur
-        return Response(configurations_onduleur(self.get_object()))
+        calepinage = self.get_object()
+        with sans_relance(lecture_seule(self, request, calepinage)):
+            return Response(configurations_onduleur(calepinage))
 
     @extend_schema(request=inline_serializer(
         'CalepinageControleChaineCorps', {
@@ -339,7 +351,7 @@ class ElectriqueActionsMixin:
             'modules_sous_seuil', 'publication'))
     # Lot 69 — un calcul qui n'enregistre rien se lit comme le détail : droit de LECTURE, dossier archivé compris.
     # Ces deux réglages ne valent que pour CETTE action (attributs posés par ``@action``). En lecture seule, le
-    # corps passe par ``_sans_relance`` : le premier calcul de la conception du lead ne part pas en file.
+    # corps passe par ``sans_relance`` : le premier calcul de la conception du lead ne part pas en file.
     @action(detail=True, methods=['post'], url_path='evaluer-electrique',
             permission_classes=[PeutVoirCalepinage],
             PERMISSIONS_ECRITURE_PAR_ACTION={'evaluer_electrique': CAL_VOIR},
@@ -366,7 +378,7 @@ class ElectriqueActionsMixin:
         il est donc omis quand l'appel porte un dessin à chaud.
         """
         calepinage = self.get_object()
-        with _sans_relance(self, request, calepinage):
+        with sans_relance(lecture_seule(self, request, calepinage)):
             return self._evaluer(request, calepinage)
 
     def _evaluer(self, request, calepinage):

@@ -195,13 +195,15 @@ def _relance_de_la_conso(calepinage, motif):
     if not motif or not getattr(calepinage, 'lead_id', None) or not motif.startswith(
             MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE.split('{')[0]):
         return False
-    from apps.ventes.services import remettre_la_relance_en_file
+    from apps.ventes.services import relance_permise, remettre_la_relance_en_file
 
     from .layout import jeton_de_la_relance_du_moteur
 
     try:
         if jeton_de_la_relance_du_moteur(calepinage):
             return True
+        if not relance_permise():  # Lot 69 — lecture seule : rien ne part, et le droit de l'éditeur reste entier
+            return False
         cle = 'r28_1_conso_relancee:%s:%s' % (calepinage.pk, hashlib.sha256(motif.encode('utf-8')).hexdigest()[:16])
         if cache_tenant.get(calepinage.company_id, cle):
             return False

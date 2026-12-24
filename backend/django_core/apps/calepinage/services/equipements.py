@@ -167,6 +167,13 @@ def versions_completes_anciennes(company, lead_id=None, **filtres):
     return lues(company, lead_id, **filtres)
 
 
+def lecture_sans_relance():
+    """Lot 69 — le bloc d'une lecture en lecture seule (porte de ventes) : aucun calcul n'en part."""
+    from apps.ventes.services import lecture_sans_relance as bloc
+
+    return bloc()
+
+
 def conception_ou_calcul(company, lead_id=None, *, calepinage_id=None, en_liste=False):
     """Relecture E5 — LA porte de lecture de la conception (``apps.ventes.services.
     conception_ou_calcul``), passée par ce module, déjà importateur de ventes : la

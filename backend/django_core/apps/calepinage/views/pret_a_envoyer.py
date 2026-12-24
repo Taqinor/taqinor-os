@@ -2,7 +2,8 @@
 
 Lecture seule, recalculée à chaque lecture (``services/pret_a_envoyer.py``) :
 ni statut, ni version, ni devis touché (D-ACAL-1) ; seule la lecture complète
-range son verdict pour la liste (ACAL1333, ``dernier_verdict``). Greffée sur
+range son verdict pour la liste (ACAL1333, ``dernier_verdict``), jamais en
+lecture seule (lot 69 : lecteur, dossier archivé ou figé). Greffée sur
 ``CalepinageViewSet`` comme les autres actions rattachées
 (``views/rattachements.py``) ; la société est bornée par ``get_object()`` :
 un calepinage d'une autre société est INTROUVABLE (404).
@@ -22,6 +23,7 @@ from ..serializers import forme_du_contrat
 from ..services import pret_a_envoyer as controles
 from ..services.lecture_liste import ranger_verdict
 from .calepinages import CalepinageViewSet
+from .electrique import lecture_seule, sans_relance
 
 __all__ = ['pret_a_envoyer', 'PRODUCTEURS', 'PRODUCTEURS_PAR_ETAPE']
 
@@ -85,11 +87,13 @@ def pret_a_envoyer(self, request, pk=None):
         raise ValidationError({'etape': 'Étape inconnue : choisissez parmi %s.'
                                % ', '.join(sorted(PRODUCTEURS_PAR_ETAPE))})
     calepinage = self.get_object()
-    reponse = controles.agreger(
-        calepinage,
-        PRODUCTEURS_PAR_ETAPE[etape] if etape else PRODUCTEURS, etape=etape)
-    if etape is None:
-        # ACAL1333 — seule la lecture COMPLÈTE range le verdict que lit la liste.
+    seule = lecture_seule(self, request, calepinage)
+    with sans_relance(seule):
+        reponse = controles.agreger(
+            calepinage,
+            PRODUCTEURS_PAR_ETAPE[etape] if etape else PRODUCTEURS, etape=etape)
+    if etape is None and not seule:
+        # ACAL1333 — seule la lecture COMPLÈTE range le verdict que lit la liste ; lot 69 : jamais en lecture seule.
         ranger_verdict(calepinage, reponse)
     return Response(reponse)
 
@@ -122,8 +126,9 @@ def apercu_devis(self, request, pk=None):
     surfaces = None if brut is None else [cle.strip() for cle in brut.split(',') if cle.strip()]
     # Lot 8 (D-ACAL-106) — un devis n'est jamais NOMMÉ à qui ne peut pas le lire (garde de lecture
     # des devis, ``DevisViewSet`` list/retrieve, via ``ventes.selectors_assistant.lit_les_devis``).
-    return Response(apercu_materiel_du_devis(calepinage, surfaces=surfaces,
-                                             lit_les_devis=lit_les_devis(request.user)))
+    with sans_relance(lecture_seule(self, request, calepinage)):
+        return Response(apercu_materiel_du_devis(calepinage, surfaces=surfaces,
+                                                 lit_les_devis=lit_les_devis(request.user)))
 
 
 CalepinageViewSet.apercu_devis = apercu_devis

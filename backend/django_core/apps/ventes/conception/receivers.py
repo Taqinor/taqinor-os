@@ -35,6 +35,8 @@ import hashlib
 import json
 import logging
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from core.events import lead_entrees_modifiees, pose_enregistree
 
@@ -50,6 +52,24 @@ EN_FILE, EN_COURS = 'en_file', 'en_cours'
 ORIGINES_GESTE = ('lead_entrees_modifiees', 'pose_enregistree')
 #: D-ACAL-324 — clé de l'état du contexte de pose : cette relance suit elle-même le bilan simulé.
 CLE_SUIVI_DU_BILAN = 'suit_le_bilan'
+#: Lot 69 — vrai pendant une lecture en LECTURE SEULE (:func:`lecture_sans_relance`).
+_LECTURE_SANS_RELANCE = ContextVar('ventes_conception_lecture_sans_relance', default=False)
+
+
+@contextmanager
+def lecture_sans_relance():
+    """Lot 69 — le bloc d'une lecture faite sans droit d'écrire (lecteur, dossier archivé ou figé) : la
+    conception est lue entière (« périmée » comprise) mais :func:`mettre_en_file` ne lance rien."""
+    jeton = _LECTURE_SANS_RELANCE.set(True)
+    try:
+        yield
+    finally:
+        _LECTURE_SANS_RELANCE.reset(jeton)
+
+
+def relance_permise():
+    """Faux dans une :func:`lecture_sans_relance`."""
+    return not _LECTURE_SANS_RELANCE.get()
 
 
 def cle_marqueur(lead_id=None, calepinage_id=None):
@@ -85,9 +105,14 @@ def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, cha
                    empreinte_pose=None, file=None):
     """UNE tâche de relance par ``(porteur, empreinte)`` ; rend ``'lancee'``,
     ``'deja_en_file'`` ou ``'echec'``. Ne lève jamais. ``file`` (lot 41) : la file Celery d'un
-    travail de masse (``'bulk'``), jamais devant le geste d'un commercial ; absente, celle de la tâche."""
+    travail de masse (``'bulk'``), jamais devant le geste d'un commercial ; absente, celle de la tâche.
+    Dans une :func:`lecture_sans_relance`, ni tâche ni marqueur : ``'deja_en_file'`` quand une relance
+    vit déjà (le lecteur la voit), sinon ``'lecture_seule'``."""
     from django.core.cache import cache
 
+    if not relance_permise():
+        return 'deja_en_file' if relance_en_file(
+            company_id, lead_id=lead_id, calepinage_id=calepinage_id) else 'lecture_seule'
     if not company_id or not (lead_id or calepinage_id):
         return 'echec'
     try:
@@ -278,7 +303,8 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
                      empreinte_pose=None, jeton=None):
     """Corps de ``tasks.task_relancer_conception`` : relit le porteur (de la
     société de l'événement seulement) et appelle ``relancer``. Rend ``{version,
-    ecrite}`` ou ``None`` (porteur disparu, échec). Ne lève jamais."""
+    ecrite}`` ou ``None`` (porteur disparu, échec). Ne lève jamais. Lot 69 — le résultat d'un
+    calepinage archivé ou figé par son devis n'est jamais refait ici, d'où que vienne la relance."""
     from authentication.models import Company
 
     from apps.crm.selectors import get_company_lead, lead_efface
@@ -306,9 +332,9 @@ def executer_relance(company_id, *, lead_id=None, calepinage_id=None, origine, c
         # ADEV147 (relecture E4 M2) — le suivi des brouillons n'est plus fait
         # ici : toute version rangée (tâche, devis demandé, remplissage) met
         # en file ``task_suivre_la_conception`` (``service._annoncer_apres_validation``).
-        from apps.ventes.conception.porte_calepinage import contexte_de_pose
+        from apps.ventes.conception.porte_calepinage import CLE_GARDE_LE_GEL, contexte_de_pose
         with contexte_de_pose(simuler=True) as etat:  # relecture E6 : la TÂCHE simule la pose, jamais une requête
-            etat[CLE_SUIVI_DU_BILAN] = True
+            etat[CLE_SUIVI_DU_BILAN] = etat[CLE_GARDE_LE_GEL] = True
             relance = relancer(lead, company=company, declencheur={'origine': origine, 'champs': champs or []},
                                toit=toit, calepinage_id=calepinage_id)
             if not relance.ecrite:

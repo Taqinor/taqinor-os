@@ -741,3 +741,79 @@ class EvaluationEnLectureSeule(BaseValidation):
         self.assertEqual(lecteur.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 403)
         self._archiver()
         self.assertEqual(self.api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 409)
+
+
+class LecturesEnLectureSeule(BaseValidation):
+    """Lot 69 — une LECTURE (GET) ne lance ni n'écrit rien pour qui ne peut que lire : lecteur, dossier
+    archivé, dossier figé par un devis accepté. L'éditeur d'un dossier libre garde tout."""
+
+    _compte = EvaluationEnLectureSeule._compte
+    _archiver = EvaluationEnLectureSeule._archiver
+
+    def _figer(self, statut='accepte'):
+        client = Client.objects.create(company=self.company, nom='Client gel')
+        devis = Devis.objects.create(company=self.company, client=client, reference='DEV-LOT69-GEL', statut=statut)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+
+    def _ligne(self):
+        return Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+
+    def _lire_en_espionnant(self, api, chemin, vider=True):
+        """``(données, tâches mises en file, écritures en base)`` d'un GET du dossier, cache vidé."""
+        if vider:
+            cache.clear()
+        with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                CaptureQueriesContext(connection) as requetes:
+            reponse = api.get(url_detail(self.calepinage.pk) + chemin)
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        return (reponse.data, [a.args[0].name for a in tache.call_args_list],
+                [r['sql'] for r in requetes.captured_queries
+                 if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))])
+
+    LECTURES = ('resultat/', 'entree-electrique/', 'pret-a-envoyer/')
+
+    def _aucune_lecture_ne_lance_rien(self, lecteur, cas):
+        """``cas`` : les états du dossier à parcourir, chacun posé par une fonction (``None`` : tel quel)."""
+        for nom, poser in cas:
+            if poser:
+                poser()
+            for api in (self.api, lecteur) if poser else (lecteur,):
+                for chemin in self.LECTURES:
+                    with self.subTest(dossier=nom, lecteur=api is lecteur, chemin=chemin):
+                        avant = self._ligne()
+                        _lu, taches, ecritures = self._lire_en_espionnant(api, chemin)
+                        self.assertEqual((taches, ecritures), ([], []))
+                        self.assertEqual(self._ligne(), avant)
+
+    def _liberer(self):
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=None, devis=None)
+
+    def test_les_trois_lectures_ne_lancent_ni_n_ecrivent_rien_en_lecture_seule(self):
+        """Lecteur, dossier archivé, dossier figé par un devis accepté : une lecture ne met aucun calcul en
+        file et n'écrit rien — lead sans conception rangée, puis version rangée périmée et sans verdicts."""
+        lecteur = self._compte('trois_lectures', [CAL_VOIR])
+        cas = (('libre', None), ('archivé', self._archiver), ('figé', lambda: (self._liberer(), self._figer())))
+        self._aucune_lecture_ne_lance_rien(lecteur, cas)
+        self._liberer()
+        Devis.objects.filter(reference='DEV-LOT69-GEL').delete()
+        ConceptionLead.ranger(lead=Lead.objects.get(pk=self.calepinage.lead_id), **_champs_version())
+        self._aucune_lecture_ne_lance_rien(lecteur, cas)
+
+    def test_dossier_libre_l_editeur_garde_la_relance_et_le_lecteur_lit_la_meme_chose(self):
+        lecteur = self._compte('meme_lecture', [CAL_VOIR])
+        ConceptionLead.ranger(lead=Lead.objects.get(pk=self.calepinage.lead_id), **_champs_version())
+        for chemin in self.LECTURES:
+            with self.subTest(chemin=chemin):
+                servi, taches, _ecritures = self._lire_en_espionnant(self.api, chemin)
+                self.assertEqual(taches, ['ventes.relancer_conception'])
+                # La relance de l'éditeur est en file : le lecteur la voit, sans en lancer une autre.
+                self.assertEqual(self._lire_en_espionnant(lecteur, chemin, vider=False), (servi, [], []))
+
+    def test_pret_a_envoyer_range_son_verdict_pour_l_editeur_seul(self):
+        lecteur = self._compte('verdict_lecteur', [CAL_VOIR])
+        servi, _taches, ecritures = self._lire_en_espionnant(lecteur, 'pret-a-envoyer/')
+        self.assertEqual((ecritures, self._ligne()['dernier_verdict']), ([], None))
+        self.assertIn('controles', servi)
+        _servi, _taches, ecritures = self._lire_en_espionnant(self.api, 'pret-a-envoyer/')
+        self.assertEqual(len(ecritures), 1, ecritures)
+        self.assertEqual(self._ligne()['dernier_verdict']['a_regler'], servi['nombre_a_regler'])
