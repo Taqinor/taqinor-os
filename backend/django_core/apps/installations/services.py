@@ -4785,15 +4785,16 @@ def parser_date_rdv(brut):
 
 
 def enregistrer_report_rdv(intervention, ancienne_date, motif, user, *,
-                           confirme=None, trace=True):
+                           confirme=None, trace=True, trace_chantier=True):
     """ACHT38 — effets d'un REPORT de rendez-vous (la date est déjà écrite) :
     confirmation remise à zéro (le client n'a pas accepté la nouvelle date),
     compteur `rdv_reschedule_count` incrémenté atomiquement (F, AUD829), trace
-    au chatter. `confirme` (optionnel) repose explicitement la confirmation
+    au chatter, et au fil du chantier sauf si l'appelant y a déjà écrit la date
+    (`trace_chantier=False`). `confirme` (optionnel) repose explicitement la confirmation
     après le report (geste « confirmer-rdv » avec nouvelle date)."""
     from django.db.models import F
     from django.utils import timezone
-    from . import intervention_activity
+    from . import activity, intervention_activity
 
     intervention.rdv_confirme = bool(confirme)
     intervention.rdv_confirme_le = timezone.now() if confirme else None
@@ -4809,11 +4810,13 @@ def enregistrer_report_rdv(intervention, ancienne_date, motif, user, *,
             f"{intervention.date_prevue}"
             f"{f' ({motif})' if motif else ''} "
             f"(report n°{intervention.rdv_reschedule_count}).")
+    if trace_chantier:
+        activity.log_rendez_vous_deplace(intervention, ancienne_date, user)
     return intervention
 
 
 def replanifier(intervention, date, motif, user, *, confirme=None,
-                technicien_id=None, trace=True):
+                technicien_id=None, trace=True, trace_chantier=True):
     """ACHT38 — SERVICE UNIQUE de report d'un rendez-vous d'intervention
     (`confirmer-rdv`, replanification de masse ; le PATCH de `date_prevue`
     passe par `enregistrer_report_rdv`). La date est PARSÉE avant toute
@@ -4839,7 +4842,7 @@ def replanifier(intervention, date, motif, user, *, confirme=None,
     if report:
         enregistrer_report_rdv(
             intervention, ancienne, motif, user, confirme=confirme,
-            trace=trace)
+            trace=trace, trace_chantier=trace_chantier)
     elif confirme is not None:
         from django.utils import timezone
         intervention.rdv_confirme = bool(confirme)
@@ -5700,7 +5703,7 @@ class TransitionRefusee(Exception):
 _STATUT_DATE_FIELD = {
     Installation.Statut.SIGNE: 'date_signature',
     Installation.Statut.MATERIEL_COMMANDE: 'date_materiel_commande',
-    Installation.Statut.PLANIFIE: 'date_pose_prevue',
+    # « Planifié » : aucune. Le jour du clic n'est pas une date de pose prévue.
     Installation.Statut.INSTALLE: 'date_pose_reelle',
     Installation.Statut.RECEPTIONNE: 'date_reception',
     Installation.Statut.CLOTURE: 'date_cloture',

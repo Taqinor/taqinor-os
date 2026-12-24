@@ -153,7 +153,8 @@ def _ecrire_pose(inst, user, pose, date_pose, tech):
         if tech is not None and tech.pk != ancien:
             pose.equipe_ref = equipe
         replanifier(pose, date_pose, MOTIF_ASSISTANT, user,
-                    technicien_id=tech.pk if tech is not None else None)
+                    technicien_id=tech.pk if tech is not None else None,
+                    trace_chantier=False)  # ``_ecrire_chantier`` vient de le dire
         if pose.equipe_ref_id != ancienne_equipe:
             pose.save(update_fields=['equipe_ref'])
         if tech is not None and tech.pk != ancien:
@@ -173,8 +174,7 @@ def _ecrire_pose(inst, user, pose, date_pose, tech):
     elif inst.technicien_responsable_id:
         pose.equipe.add(inst.technicien_responsable_id)
     intervention_activity.log_creation(pose, user)
-    activity.log_note(inst, user, f'Intervention ajoutée : '
-                                  f'{pose.get_type_intervention_display()} ({MOTIF_ASSISTANT.lower()})')
+    activity.log_intervention_ajoutee(pose, user, f' ({MOTIF_ASSISTANT.lower()})')
     return pose
 
 
