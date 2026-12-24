@@ -20,12 +20,15 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
 from apps.installations import confirmation_pose
-from apps.installations.models import Installation, Intervention, ReponseDatePose
+from apps.installations.models import (
+    Installation, InstallationActivity, Intervention, ReponseDatePose,
+)
 from apps.installations.models_equipe import Equipe
 from apps.installations.services import create_installation_from_devis
 from apps.records.models import Activity
@@ -295,6 +298,112 @@ class SuiviClientTests(TestCase):
         self.assertEqual(pose['date_fin'], dernier.isoformat())
         self.assertIs(pose['a_venir'], True)
 
+    # ── début RÉEL de la pose (une date prévue n'est pas un début) ──────────
+    def _pose_passee(self, statut):
+        """Pose prévue de J-5 à J-3, chantier au ``statut`` ; rien de fait."""
+        jour = timezone.localdate()
+        prevus = [jour - timedelta(days=n) for n in (5, 4, 3)]
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=prevus[0])
+        journees = [self.interv] + [
+            Intervention.objects.create(
+                company=self.company, installation=self.inst,
+                type_intervention=Intervention.Type.POSE, technicien=self.chef, date_prevue=d)
+            for d in prevus[1:]]
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=statut, date_signature=jour - timedelta(days=30),
+            date_materiel_commande=jour - timedelta(days=20), date_pose_prevue=prevus[0],
+            date_pose_fin_prevue=jour + timedelta(days=4))
+        return prevus, journees
+
+    def _page(self):
+        corps = self._public().json()['suivi_client']
+        etape = next(e for e in corps['etapes'] if e['cle'] == 'en_cours')
+        return corps, etape, [n['texte'] for n in corps['nouvelles']]
+
+    def test_commencee_dit_la_premiere_journee_faite_pas_la_date_prevue(self):
+        """Prévue J-5 sur trois jours, seule J-4 est faite : « commencée » dit
+        J-4 ; la fin saisie J+4 est servie. Sans la correction : J-5."""
+        prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
+        Intervention.objects.filter(pk=journees[1].pk).update(
+            statut=Intervention.Statut.TERMINEE, date_realisee=prevus[1])
+        corps, etape, textes = self._page()
+        self.assertIs(corps['pose']['commencee'], True)
+        self.assertEqual(corps['pose']['date_debut'], prevus[1].isoformat())
+        self.assertEqual(etape['date'], prevus[1].isoformat())
+        self.assertIn('La pose a commencé.', textes)
+        self.assertEqual(corps['pose']['date_fin'],
+                         (timezone.localdate() + timedelta(days=4)).isoformat())
+
+    def test_rien_de_fait_la_pose_reste_prevue_jamais_commencee(self):
+        """Dates prévues passées, aucune journée faite, rien au journal :
+        chantier « Planifié » comme « En cours », la pose n'est pas dite
+        commencée. Sans la correction : « En cours » la datait de J-5."""
+        self._pose_passee(Installation.Statut.PLANIFIE)
+        for statut in (Installation.Statut.PLANIFIE, Installation.Statut.EN_COURS):
+            Installation.objects.filter(pk=self.inst.pk).update(statut=statut)
+            corps, etape, textes = self._page()
+            self.assertIs(corps['pose']['commencee'], False, statut)
+            self.assertIsNone(etape['date'], statut)
+            self.assertNotIn('La pose a commencé.', textes, statut)
+
+    def test_sans_journee_faite_le_passage_en_cours_au_journal_date_le_debut(self):
+        """Aucune journée marquée faite mais le chantier passé « En cours »
+        aujourd'hui : ce jour-là, pas la date prévue J-5 (sans la correction)."""
+        self._pose_passee(Installation.Statut.EN_COURS)
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst,
+            kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+            new_value=str(Installation.Statut.EN_COURS.label))
+        corps, etape, _textes = self._page()
+        aujourd_hui = timezone.localdate().isoformat()
+        self.assertIs(corps['pose']['commencee'], True)
+        self.assertEqual((corps['pose']['date_debut'], etape['date']), (aujourd_hui, aujourd_hui))
+
+    def _bureau(self):
+        """``(date_pose de la carte, fiche)`` par les routes du bureau."""
+        api = _auth(self.directeur)
+        liste = api.get(BASE).json()
+        carte = next(c for c in (liste['results'] if isinstance(liste, dict) else liste)
+                     if c['id'] == self.inst.pk)
+        fiche = api.get(f'{BASE}{self.inst.pk}/').json()
+        return carte['date_pose'], fiche
+
+    def test_debut_reel_meme_valeur_carte_fiche_et_page_du_client(self):
+        """Une valeur, une source : prévue J-5 sur trois jours, seule J-4 est
+        faite ⇒ la carte, l'en-tête et la frise de la fiche et la page du
+        client disent J-4. Sans la correction : le bureau disait J-5. Puis,
+        sans journée faite : le passage au journal date les quatre lectures ;
+        sans journal, le bureau ne dit plus « commencée »."""
+        prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
+        Intervention.objects.filter(pk=journees[1].pk).update(
+            statut=Intervention.Statut.TERMINEE, date_realisee=prevus[1])
+
+        def lectures():
+            date_carte, fiche = self._bureau()
+            corps, etape, _textes = self._page()
+            frise = next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours')
+            return ([date_carte, fiche['date_pose'], fiche['equipe_pose']['date_debut'], frise,
+                     corps['pose']['date_debut'], etape['date']],
+                    (fiche['equipe_pose']['commencee'], corps['pose']['commencee']))
+        self.assertEqual(lectures(), ([prevus[1].isoformat()] * 6, (True, True)))
+
+        Intervention.objects.filter(pk=journees[1].pk).update(
+            statut=Intervention.Statut.A_PREPARER, date_realisee=None)
+        date_carte, fiche = self._bureau()
+        corps, etape, _textes = self._page()
+        self.assertIs(fiche['equipe_pose']['commencee'], False)
+        self.assertIs(corps['pose']['commencee'], False)
+        self.assertEqual(date_carte, fiche['equipe_pose']['date_debut'])
+        self.assertIsNone(next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours'))
+        self.assertIsNone(etape['date'])
+
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst,
+            kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+            new_value=str(Installation.Statut.EN_COURS.label))
+        aujourd_hui = timezone.localdate().isoformat()
+        self.assertEqual(lectures(), ([aujourd_hui] * 6, (True, True)))
+
     def test_pose_commencee_une_seule_date_de_pose_sur_la_page(self):
         """PC3-02 — pose commencée hier, encore un jour demain : le bloc
         « pose » ET l'étape « Pose » disent le PREMIER jour réel (comme la
@@ -302,7 +411,7 @@ class SuiviClientTests(TestCase):
         PC3-03 — le compte rendu est servi en chemin relatif."""
         hier, demain = date.today() - timedelta(days=1), date.today() + timedelta(days=1)
         Intervention.objects.filter(pk=self.interv.pk).update(
-            date_prevue=hier)
+            date_prevue=hier, statut=Intervention.Statut.TERMINEE)
         Intervention.objects.create(
             company=self.company, installation=self.inst,
             type_intervention=Intervention.Type.POSE, technicien=self.chef, date_prevue=demain)

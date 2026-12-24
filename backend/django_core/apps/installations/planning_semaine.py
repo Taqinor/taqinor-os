@@ -470,7 +470,9 @@ def _a_placer(installations, user, peut=True):
 
     ``prete`` = il ne manque QUE la date (``verdict_de_pose``) : ces chantiers
     sont ``prets_a_dater`` dans la synthèse, jamais ``prets_a_poser`` (qui exige
-    date, équipe et accord du client) ; ``prete_libelle`` le dit."""
+    date, équipe et accord du client) ; ``prete_libelle`` le dit.
+    ``avertissement_dossier`` : le dossier réseau pas en règle, qui avertit sans
+    empêcher « prête » ; ``None`` sinon."""
     lignes = (installations.prefetch_related(None)
               .filter(Q(date_pose_prevue__isnull=True) | est_estampillee(),
                       annule=False, statut__in=statuts_avant_pose())
@@ -487,6 +489,7 @@ def _a_placer(installations, user, peut=True):
                     'client': _client(inst), 'ville': inst.site_ville,
                     'puissance_kwc': _kwc(inst), 'prete': prete,
                     'prete_libelle': 'Prête, date de pose à fixer' if prete else None,
+                    'avertissement_dossier': preparations[inst.pk].get('avertissement_dossier'),
                     'manques': manques, 'peut_modifier': peut})
     return res
 

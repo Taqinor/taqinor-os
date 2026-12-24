@@ -368,6 +368,9 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   /* RC7-7 — chaque ligne fait 48 px exactement (le détail long s'abrège) : la vue tombe toujours entre deux lignes. */
   .chantiers-v2 .ch-reception__pieces li { height: 48px; min-height: 48px; padding: 4px 0; overflow: hidden; scroll-snap-align: start; }
   .chantiers-v2 .ch-reception__pieces li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* RC7-7 — l'état (« manque », « à renseigner ») ne se coupe jamais : c'est le nom de la pièce qui s'abrège. */
+  .chantiers-v2 .ch-reception__pieces li .ch-reception__droit { flex: none; max-width: 60%; }
+  .chantiers-v2 .ch-reception__pieces li strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
 }
 @media (max-width: 960px) {
