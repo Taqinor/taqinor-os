@@ -927,6 +927,12 @@ const installationsApi = {
   // Tour 8 — l'écran dit lui-même le refus d'une coche, et retire son message quand le renvoi réussit.
   cocherChecklistMuet: (id, payload) =>
     api.post(`/installations/chantiers/${id}/cocher-checklist/`, payload, { suppressErrorToast: true }),
+  // PLA6-M1b — position d'un chantier saisie au Planning, qui dit lui-même les refus. Le résolveur
+  // (lien Google Maps, lien court compris) n'écrit rien ; l'écriture est le PATCH du chantier.
+  lirePositionSansAvis: (lien) =>
+    api.post('/crm/leads/resoudre-gps/', { lien }, { timeout: 20000, suppressErrorToast: true }),
+  enregistrerPosition: (id, { gps_lat, gps_lng }) =>
+    api.patch(`/installations/chantiers/${id}/`, { gps_lat, gps_lng }, { suppressErrorToast: true }),
 }
 
 export default installationsApi
