@@ -170,6 +170,10 @@
 .chantiers-v2 .ch-toit__a-envoyer svg,
 .chantiers-v2 .ch-toit__envoi svg,
 .chantiers-v2 .ch-toit__pied p svg { flex: 0 0 auto; width: 16px; height: 16px; }
+/* Le rang Check-list ouvre la liste entière : 18 px à l'œil, 44 px sous le pouce. */
+.chantiers-v2 .ch-toit__rang-lien { position: relative; width: 100%; padding: 0; border: 0; background: transparent; text-align: start; }
+.chantiers-v2 .ch-toit__rang-lien::before { content: ''; position: absolute; inset: -14px 0 -12px; }
+.chantiers-v2 .ch-toit__rang-lien > svg { flex: none; width: 16px; height: 16px; margin: 0 -4px 0 -6px; }
 .chantiers-v2 .ch-toit__grille { margin-top: -2px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 62px; gap: 6px; }
 /* lot 3 (ACHT1407) — tuiles de 62 px, rayon 12 : à prendre = appareil photo au
    trait doré et libellé ; « suivante » = tirets pleins de 2 px ; prise = la
@@ -467,6 +471,6 @@ body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: 72px; }
 .chantiers-v2 .ch-toit__case button[role='checkbox'] svg { width: 24px; height: 24px; }
 /* fid-tel-2 — « Signer les consignes », « Ajouter le relevé » et les autres
    boutons d'étape : 48 px, 15 px / 600 (maquette), jamais le 12 px du bureau. */
-:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button:not([role='checkbox'], [aria-label='Fermer'], .ch-toit__tuile) {
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button:not([role='checkbox'], [aria-label='Fermer'], .ch-toit__tuile, .ch-toit__rang-lien) {
   min-height: 48px; font-size: 15px; font-weight: 600;
 }

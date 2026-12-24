@@ -43,6 +43,7 @@ import CameraCapture from '../pwa/CameraCapture'
 // fix-tel S2 — « Sur le toit » est une route plein écran : le verrou d'écran local reste monté.
 import AppLockGate from '../pwa/AppLockGate'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
+import ChantierChecklist from '../../pages/installations/ChantierChecklist'
 import {
   makeCapturedPage, rotatePageInList, removePageFromList, rotateImageBlob,
 } from '../ged/capture'
@@ -1119,9 +1120,14 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
           <small role="status">{checklistRefus}</small></p>
       ) : (
-        <p className="ch-toit__rang" data-compteur="checklist"><span>Check-list</span>
+        // Une étape cochée quitte les « deux suivants » : la liste entière s'ouvre ici, où elle se décoche.
+        <button type="button" className="ch-toit__rang ch-toit__rang-lien" data-compteur="checklist"
+          aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout, cocher ou décocher`}
+          disabled={!stop.installation} onClick={() => setVolet('checklist')}>
+          <span>Check-list</span>
           {cl && cl.faits < cl.total && <small>les deux suivants</small>}
-          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></p>)}
+          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span>
+          <ChevronRight aria-hidden="true" /></button>)}
       {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
         <label key={it.cle} className="ch-toit__case">
           <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
@@ -1213,6 +1219,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
         <SerialsPanel intervention={stop} onChanged={recharger} />
+      </VoletSurPlace>
+      <VoletSurPlace ouvert={volet === 'checklist'} onFermer={() => setVolet(null)}
+        titre="Check-list" description="Cochez chaque point fait. Un point coché par erreur se décoche ici.">
+        <ChantierChecklist installationId={stop.installation} onChanged={recharger} />
       </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'memos'} onFermer={() => setVolet(null)}
         titre="Note vocale" description="Elle part dès la fin de l’enregistrement.">
