@@ -276,6 +276,29 @@ recharger affiche « modifié depuis une autre session » pour son propre travai
 panneaux pour 24 enregistrés) ; un brouillon proposé est remplacé sans avertir par un plus récent. À vérifier, vu une
 fois : étages et acrotère tapés PENDANT « Enregistrement en cours… » perdus sans brouillon proposé.
 
+## Tour 6 (24/12)
+
+| Constat | Commit | Preuve exécutée |
+|---|---|---|
+| Plan de pose en « Pleine rive » : « Distances mesurées en plan » à 0,00 m alors que le dessin laisse une bande | `8422e14fe3` | cause `planche_pan.py::_portee_jusqu_au_contour` (rive presque parallèle seulement touchée, comptée comme traversée) ; rouge `0.0 != 0.950009`, puis vert |
+| Plan de pose : aucun pointillé de dégagement autour de l'obstacle | `d5f8a664fb` | contour pointillé + « dégagement 0,50 m », règle de `traduction._degagement` ; rouge obtenu après coup (annotation neutralisée) |
+| Plan de pose : flèche du nord posée sur un module | `798d80fdf0` | rouge puis vert |
+| MARGES : retaper un retrait à 0,5 relâchait la marge vers « Pleine rive » ; deux phrases contradictoires | `8e27817cb4` | cause `lib/roofPro2.ts:132` (0,5 tenu pour « non saisi ») ; rouge 'remove' au lieu de 'keep', puis vert |
+| MARGES : « total rive+acrotère 1,6 m » quand le bord est à 1,00 m | `ad2ead4c38` | le pavage de l'atelier applique le plus grand des deux (`lib/estimatorBrainV2.ts` ~1074-1105, mesuré) ; la phrase dit ce chiffre, pavage inchangé |
+| Bulle « Hauteur non enregistrée » restée ; bulle « obstacle remis » après Effacer/Annuler ; « 0.3 » resté avec un point | `f55555a055`, `65c013cb47`, `206bddd85b` | rouge puis vert chacun |
+
+Rendu : `VERSION_RENDU` 4 ; l'empreinte gelée passe de `21cff4ebba…` à `69562798d0…` (dégagement dessiné, flèche du
+nord), refigée dans chaque commit. Contrôles à la tête `206bddd85b` : outil de toit + pavage + parcours 3 002 verts,
+`npm run check` sans dépassement ; serveur sur la vraie base 296 verts (planche, plan de pose, dégagements,
+traduction), flake8 propre ; `check_forme_code` et `check_test_placement` OK. Rien de ce tour n'est rejoué à l'écran.
+
+**À TRANCHER (marges) — l'atelier et le moteur serveur ne posent pas à la même distance quand un retrait latéral ET
+un retrait d'acrotère sont saisis.** L'atelier applique le PLUS GRAND des deux (`apps/web/src/lib/estimatorBrainV2.ts`) ;
+le moteur serveur applique la SOMME (`backend/django_core/core/calepinage/types.py:442` `laterale_totale_m`, lu par
+`surfaces/base.py:118`). L'ancienne phrase de l'écran (« total rive+acrotère ») disait la somme ; `ad2ead4c38` lui fait
+dire ce que l'atelier pose réellement. Aucune décision écrite trouvée (`decisions.yml` sans « acrot »). Changer le
+pavage de l'atelier modifierait le compte des nouvelles poses ; changer le serveur, celui du moteur serveur.
+
 ## Restes
 
 1. **Numéros de modules avec des trous (« 26-43 », « 1, 2, 5…20 » après un retrait) : ARRÊTÉ, décision du
