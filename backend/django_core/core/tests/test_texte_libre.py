@@ -24,11 +24,13 @@ class DetecteurTests(SimpleTestCase):
     FUITES = ('solde : 4 500', 'chèque de 12 000', '12 mille DH', '12 k DH',
               'acompte de 12k', 'virement de 3000', 'règlement en espèces de 500',
               'prix convenu 4500', 'remise de 500', 'retenue de 900', 'prix 4500',
-              'facture F-2026-0042 de 4 500', 'payé 900 hier', '900DHTTC')
+              'facture F-2026-0042 de 4 500', 'payé 900 hier', '900DHTTC',
+              'reste 4 500 à encaisser', 'reste à payer 4500', '900 à régler samedi')
     LISIBLES = ('Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
                 'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567',
                 'remise en état de 4 chevrons', '96 panneaux', '15 % du solde',
-                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042')
+                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042',
+                'reste 4 panneaux à poser', '3 câbles à remplacer')
 
     def test_fuites_du_verificateur_fermees(self):
         for texte in self.FUITES:
