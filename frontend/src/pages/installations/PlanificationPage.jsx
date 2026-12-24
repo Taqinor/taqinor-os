@@ -1775,7 +1775,7 @@ export function PlanningSemaine() {
             un serveur d'avant le lot 3 garde les deux entrées d'origine. */}
         <div className="pl-legende">
           {(data.legende ?? []).length > 0
-            ? data.legende.map((l) => <span key={l.cle}><span className="pl-legende__forme" data-forme={l.cle} aria-hidden="true" />{l.libelle}</span>)
+            ? data.legende.map((l) => <span key={l.cle}><span className="pl-legende__forme" data-forme={l.cle} aria-hidden="true" />{l.cle === 'conflit' && <span className="pl-legende__alerte"><Alerte /></span>}{l.libelle}</span>)
             : (
               <>
                 <span><span className="pl-legende__plein" aria-hidden="true" />Plein : planifié</span>

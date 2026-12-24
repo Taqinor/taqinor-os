@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest'
-import { etatJournee, journeeTermineeIci, noterJourneeTerminee } from './etatJournee'
+import { etatJournee, finDeJourneeLe, journeeTermineeIci, noterJourneeTerminee } from './etatJournee'
 import { etatJournee as deMaJournee } from '../../../pages/interventions/MaJourneePage'
 
 const RETOUR = '2026-12-18T17:30:00'
@@ -37,6 +37,13 @@ describe('etatJournee — une seule réponse pour tous les écrans du téléphon
     noterJourneeTerminee(stop)
     expect(etatJournee(stop)).toBe('finie')
     expect(etatJournee({ ...stop, id: 5 })).toBeNull()
+    // L'heure de fin : celle notée ici, qu'un mot renvoyé plus tard ne déplace pas ; le retour du serveur ensuite.
+    const fin = finDeJourneeLe(stop)
+    expect(fin).toBe(journeeTermineeIci(stop).fin)
+    noterJourneeTerminee(stop, 'un mot de plus')
+    expect(finDeJourneeLe(stop)).toBe(fin)
+    expect(finDeJourneeLe({ ...stop, retour_depot_le: RETOUR })).toBe(RETOUR)
+    expect(finDeJourneeLe({ ...stop, id: 5 })).toBeNull()
     expect(etatJournee({ ...stop, depart_depot_le: '2026-12-19T07:30:00' })).toBeNull()
   })
 })

@@ -522,11 +522,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # CIQ621 — dérogation Directeur (motif) aux travaux sans convention.
         motif_derogation_8221 = (
             self.request.data.get('motif_derogation_8221') or '').strip()
-        if 'custom_data' in serializer.validated_data:  # ACSV113
-            from ..jalon_reception import CLE_RECEPTION_DEFAITE as cle
-            cd = {k: v for k, v in (serializer.validated_data['custom_data'] or {}).items() if k != cle}
-            cd.update({k: v for k, v in (old.custom_data or {}).items() if k == cle})
-            serializer.validated_data['custom_data'] = cd
+        from ..date_de_pose import regler_patch
+        regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
         with transaction.atomic():
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur

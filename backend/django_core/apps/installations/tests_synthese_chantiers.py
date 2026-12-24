@@ -618,8 +618,8 @@ class SyntheseChantiersTests(TestCase):
         interventions ici), avec la raison ; un travail fini n'y est pas."""
         from apps.installations.models import Intervention
         demain = self.jour + timedelta(days=1)
-        equipe = self._equipe_absente('Équipe Karim', demain, demain,
-                                      motif='véhicule au garage', type_indispo='arret')
+        equipe = ContratLot3SyntheseTests._equipe_absente(
+            self, 'Équipe Karim', demain, demain, motif='véhicule au garage', type_indispo='arret')
         inst, finie = self._chantier(), self._chantier()
         for chantier, genre, statut in ((inst, 'pose', 'a_preparer'),
                                         (inst, 'raccordement', 'a_preparer'),
