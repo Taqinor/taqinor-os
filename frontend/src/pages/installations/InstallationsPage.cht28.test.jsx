@@ -674,3 +674,43 @@ describe('InstallationsPage · ACHT1400 : vue « Carte »', () => {
     expect(screen.queryByText(/sans position/)).toBeNull()
   })
 })
+
+// ACHT1400 — retouches : le filtre à pastilles et le badge « Nouveau » suivent les vues.
+describe('InstallationsPage · ACHT1400 : filtre et badge partagés par les vues', () => {
+  const chantiers = [
+    { id: 61, reference: 'CHT-061', client_nom: 'Villa Tard', statut: 'planifie', retard: { en_retard: true, jours: 2 } },
+    { id: 62, reference: 'CHT-062', client_nom: 'Villa Neuve', statut: 'signe', technicien_responsable: 1, date_creation: '2026-12-01T09:00:00Z' },
+  ]
+  const ouvrir = async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: chantiers } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: {
+      positions: [61, 62].map((id) => ({ installation_id: id, client: `P${id}`, ville: 'Fès', statut: 'signe', latitude: 34, longitude: -5 })),
+    } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Tard')
+    await act(async () => {})
+  }
+  const bouton = (name) => screen.getByRole('button', { name })
+
+  it('« En retard » survit à Par étape → Liste → Carte → Par étape ; « Tous » le retire', async () => {
+    await ouvrir()
+    fireEvent.click(bouton('En retard'))
+    for (const vue of ['Liste', 'Carte', 'Par étape']) {
+      fireEvent.click(bouton(vue))
+      if (vue === 'Carte') await screen.findByTestId('faux-plan')
+      expect(bouton('En retard')).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByText('Villa Neuve')).toBeNull()
+    }
+    fireEvent.click(bouton('Tous'))
+    fireEvent.click(bouton('Liste'))
+    expect(bouton('Tous')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Villa Neuve')).toBeInTheDocument()
+  })
+
+  it('la liste marque « Nouveau » le chantier qui m\'est assigné depuis ma dernière visite', async () => {
+    await ouvrir()
+    fireEvent.click(bouton('Liste'))
+    expect(within(screen.getByText('Villa Neuve').closest('button')).getByText('Nouveau')).toBeInTheDocument()
+    expect(within(screen.getByText('Villa Tard').closest('button')).queryByText('Nouveau')).toBeNull()
+  })
+})

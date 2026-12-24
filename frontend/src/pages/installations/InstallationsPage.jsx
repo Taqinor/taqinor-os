@@ -308,6 +308,8 @@ export default function InstallationsPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // Pastille du cadre (En retard…), gardée d'une vue de la maquette à l'autre.
+  const [pastille, setPastille] = useState('tous')
   // ACHT1400 — les vues de la maquette partagent le cadre (sans l'ancien en-tête).
   const enCadre = enEtape || view === 'liste' || view === 'carte'
 
@@ -694,20 +696,20 @@ export default function InstallationsPage() {
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <VueParEtape items={filtered} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}
         {!showSkeleton && view === 'liste' && (
-          <ListeChantiers items={filtered} synthese={syntheseServeur} onOpen={onOpen}
+          <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
         )}
         {!showSkeleton && view === 'carte' && (
-          <CarteChantiers items={filtered} synthese={syntheseServeur} onOpen={onOpen}
+          <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />

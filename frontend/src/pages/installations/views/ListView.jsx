@@ -334,7 +334,7 @@ export default function ListView({
 // « Par étape », une ligne par chantier en ordre d'étape. Clés SERVIES seulement
 // (`GET chantiers/`) ; absente ⇒ « à renseigner » ou omise. Le tableau ci-dessus
 // (export, actions groupées) reste la vue « Tableau ».
-function LigneChantier({ inst, onOpen, sansNouvelle }) {
+function LigneChantier({ inst, onOpen, sansNouvelle, nouveau }) {
   const pose = datePoseDe(inst)
   return (
     <button type="button" className="cte-ligne" onClick={() => onOpen?.(inst)}>
@@ -342,6 +342,7 @@ function LigneChantier({ inst, onOpen, sansNouvelle }) {
         <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
         <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
         <span className="sr-only">{inst.reference}</span>
+        {nouveau && <Badge tone="success">Nouveau</Badge>}
       </span>
       <span><TypePuissance inst={inst} /></span>
       <span>{statusLabel(canonicalStatus(inst.statut))}</span>
@@ -353,15 +354,15 @@ function LigneChantier({ inst, onOpen, sansNouvelle }) {
   )
 }
 
-export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint }) {
+export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, filtre, onFiltre, nouveauxIds }) {
   return (
     <CadreTousLesChantiers vue="liste" items={items} synthese={synthese} mine={mine} onMine={onMine}
-      onTous={onTous} onVue={onVue} restreint={restreint}>
+      onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
       {({ colonnes, actif, sansNouvelle }) => {
         const lignes = INSTALLATION_STATUSES.flatMap((s) => colonnes[s])
         return (
           <div className="cte-liste">
-            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} />)}
+            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} nouveau={nouveauxIds?.has(inst.id)} />)}
             {lignes.length === 0 && !actif && <p className="cte-vide">Aucun chantier à afficher dans cette liste.</p>}
           </div>
         )
@@ -406,10 +407,10 @@ function PlanChantiers({ positions, colonnes, items, onOpen }) {
   )
 }
 
-export function CarteChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint }) {
+export function CarteChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, filtre, onFiltre }) {
   return (
     <CadreTousLesChantiers vue="carte" items={items} synthese={synthese} mine={mine} onMine={onMine}
-      onTous={onTous} onVue={onVue} restreint={restreint}>
+      onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
       {({ colonnes, actif }) => (
         <PlanChantiers positions={synthese?.positions} items={items} onOpen={onOpen}
           colonnes={actif ? colonnes : null} />

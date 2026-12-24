@@ -480,8 +480,11 @@ const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoVie
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
 // sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
-export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children }) {
-  const [filtre, setFiltre] = useState('tous')
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
+  // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
+  const [filtreLocal, setFiltreLocal] = useState('tous')
+  const filtre = filtreImpose ?? filtreLocal
+  const setFiltre = onFiltre ?? setFiltreLocal
   const colonnes = useMemo(() => {
     const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
     const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
@@ -552,7 +555,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false, filtre, onFiltre }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
@@ -562,7 +565,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
     </span>
   )
   return (
-    <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine}
+    <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine} filtre={filtre} onFiltre={onFiltre}
       onTous={onTous} onVue={onVue} restreint={restreint} bandeau={<BandeauRefus msg={refusMsg} />} aide={aide}>
       {({ colonnes, actif, sansNouvelle }) => {
         const comptes = actif ? comptesAffiches(colonnes) : null
