@@ -512,8 +512,10 @@ export function TypePuissance({ inst }) {
   const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
   if (!type && !puissance) return null
   return (
-    <span className="cte-type">
-      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
+    <span className="cte-type" title={[type, puissance].filter(Boolean).join(' · ')}>
+      {type && <span className="cte-type-mot">{type}</span>}
+      {type && puissance && <span className="cte-type-point">{' · '}</span>}
+      {puissance && <span className="cte-puissance">{puissance}</span>}
     </span>
   )
 }

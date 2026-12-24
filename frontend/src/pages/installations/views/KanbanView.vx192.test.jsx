@@ -557,6 +557,15 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
   })
 
+  it('C7-2 (tour 7) — type long : une ligne, le type se coupe, jamais la puissance ; entier au survol', () => {
+    const { container } = etape([c(1, 'signe', { type_installation_display: 'Industriel / Commercial', puissance_kwc: 120 })])
+    const type = container.querySelector('.cte-type')
+    expect(type).toHaveAttribute('title', 'Industriel / Commercial · 120\u00a0kWc')
+    expect(type.querySelector('.cte-type-mot')).toHaveTextContent('Industriel / Commercial')
+    expect(type.querySelector('.cte-type-mot')).not.toHaveTextContent('kWc')
+    expect(type.querySelector('.cte-puissance').textContent.replaceAll('\u00a0', ' ')).toBe('120 kWc')
+  })
+
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
     expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])

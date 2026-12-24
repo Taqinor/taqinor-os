@@ -275,6 +275,10 @@
   background: var(--ch-surface);
   box-shadow: 0 4px 12px rgba(12, 19, 53, 0.07);
 }
+/* Tour 7 (C7-2) — « type · puissance » sur une ligne : un type trop long se coupe (entier au survol). */
+.chantiers-v2 .cte-carte .cte-type { display: flex; min-width: 0; white-space: pre; }
+.chantiers-v2 .cte-carte .cte-type-mot { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .cte-carte :is(.cte-type-point, .cte-puissance) { flex: none; }
 .chantiers-v2 .cte-nom { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ville { font-size: 13px; line-height: 17px; color: var(--ch-texte-2); }
 .chantiers-v2 .cte-type { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ch-texte-3); }
