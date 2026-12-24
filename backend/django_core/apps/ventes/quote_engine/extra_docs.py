@@ -677,22 +677,24 @@ def _composants_du_parc(parc):
     return list(lignes.values())
 
 
-def _garantie_vendue(devis, ligne, fiches) -> str:
-    """D-ACAL-356 — la garantie d'une ligne vendue : les champs CHIFFRÉS de la
-    fiche (celle figée à l'envoi, comme sur le devis) gagnent sur son texte libre.
-    Champs vides ou devis agricole : le texte de la fiche, inchangé."""
-    from .lignes_classement import _duree_garantie, _line_to_item, garantie_imprimee
-    texte = (getattr(ligne.produit, "garantie", None) or "").strip()
-    if ligne.produit is None or devis.mode_installation == "agricole":
+def garantie_vendue(devis, produit) -> str:
+    """D-ACAL-356 — la garantie d'un produit vendu par ``devis`` sur un document
+    d'après-vente (fiche de remise, PV, BL, dossier) : celle que CE devis imprime
+    (``lignes_classement._item_du_devis``) — fiche figée à l'envoi, champs CHIFFRÉS,
+    sauf si le devis garde son texte (``_garde_sa_garantie``). Texte vide : les
+    champs. Sans devis ou devis agricole : le texte de la fiche, inchangé."""
+    from .lignes_classement import _duree_garantie, _garde_sa_garantie, fiches_figees, garantie_imprimee
+    texte = (getattr(produit, "garantie", None) or "").strip()
+    if produit is None or devis is None or devis.mode_installation == "agricole":
         return texte
-    item = _line_to_item(ligne, devis.taux_tva, fiches)
-    produit, production = item["garantie_mois"], item["garantie_production_mois"]
-    if not (produit or production):
-        return texte
-    imprimee = garantie_imprimee(item["garantie"], item["_produit_nom"], produit, production)
-    return imprimee.strip() or " · ".join(
-        f"{_duree_garantie(mois)} {objet}"
-        for mois, objet in ((produit, "produit"), (production, "performance")) if mois)
+    fiche = fiches_figees(devis).get(str(produit.pk)) or {
+        cle: getattr(produit, cle, None) for cle in ("garantie", "garantie_mois", "garantie_production_mois")}
+    texte = (fiche.get("garantie") or "").strip()
+    durees = fiche.get("garantie_mois"), fiche.get("garantie_production_mois")
+    if not _garde_sa_garantie(devis):
+        texte = garantie_imprimee(texte, produit.nom, *durees)
+    return texte or " · ".join(
+        f"{_duree_garantie(mois)} {objet}" for mois, objet in zip(durees, ("produit", "performance")) if mois)
 
 
 def _chantier_composants(chantier):
@@ -721,8 +723,6 @@ def _chantier_composants(chantier):
         return []
     # ADOC198 — matériel VENDU : lignes de l'option retenue × nombre de villas.
     from apps.ventes.utils.options import lignes_vendues
-    from .lignes_classement import fiches_figees
-    fiches = fiches_figees(devis)
     out = []
     for ligne, quantite in lignes_vendues(devis):
         produit = ligne.produit
@@ -732,7 +732,7 @@ def _chantier_composants(chantier):
             "designation": ligne.designation,
             "quantite": quantite,
             "marque": marque,
-            "garantie": _garantie_vendue(devis, ligne, fiches) or DEFAULT_GARANTIE,
+            "garantie": garantie_vendue(devis, produit) or DEFAULT_GARANTIE,
         })
     return out
 

@@ -19,8 +19,9 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.ventes.tests.test_qjr128_fiche_remise_option"
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, tag
@@ -38,6 +39,7 @@ from apps.ventes.quote_engine.extra_docs import (
     render_fiche_remise_pdf,
     render_lettre_relance_pdf,
 )
+from apps.ventes.quote_engine.lignes_classement import _item_du_devis
 
 User = get_user_model()
 
@@ -160,14 +162,16 @@ class TestFicheRemiseFiltreParOption(_Base):
         self.assertEqual(
             designations, {'Onduleur réseau', 'Panneau mono 550W'})
 
-    def test_la_garantie_imprimee_est_celle_du_champ_de_la_fiche(self):
-        """D-ACAL-356 : le champ chiffré rempli gagne sur le texte libre, comme
-        sur le devis ; champ vide ou devis agricole, le texte ne change pas."""
-        def remise(reference, cas, **champs):
+    def test_la_garantie_imprimee_est_celle_du_devis(self):
+        """D-ACAL-356 : la fiche de remise dit la garantie du devis auquel elle
+        appartient. Accepté depuis la mise en service, le champ chiffré gagne sur le
+        texte libre ; accepté avant, le texte signé reste, celui FIGÉ à l'envoi
+        même si la fiche a changé. Champ vide ou devis agricole, rien ne change."""
+        def remise(reference, cas, accepte_le, **champs):
             devis = Devis.objects.create(
-                company=self.company, reference=reference, client=self.client_obj,
+                company=self.company, reference=reference, client=self.client_obj, date_acceptation=accepte_le,
                 statut=Devis.Statut.ACCEPTE, taux_tva=Decimal('20.00'), created_by=self.user, **champs)
-            for nom, texte, mois, production, _ in cas:
+            for nom, texte, mois, production, *_ in cas:
                 produit = self._produit(nom, 'GAR', garantie=texte)
                 Produit.objects.filter(pk=produit.pk).update(
                     garantie_mois=mois, garantie_production_mois=production)
@@ -177,19 +181,31 @@ class TestFicheRemiseFiltreParOption(_Base):
                     prix_unitaire=Decimal('1000'), remise=Decimal('0'))
             chantier = Installation.objects.create(
                 company=self.company, reference=f'CH-{reference}', client=self.client_obj, devis=devis)
-            return [c['garantie'] for c in _chantier_composants(chantier)]
+            with mock.patch('apps.ventes.selectors_deploiement._instant_en_service',
+                            return_value=datetime(2026, 12, 20, 9, tzinfo=timezone.utc)):
+                fiche = [c['garantie'] for c in _chantier_composants(chantier)]
+                imprimees = [_item_du_devis(ligne, devis.taux_tva, devis)['garantie']
+                             for ligne in devis.lignes.order_by('pk')]
+            return fiche, [g for g, c in zip(imprimees, cas) if c[1]]
 
+        sans = 'Garantie selon conditions constructeur.'
         cas = (
             ('Panneau mono 550W', '12 ans produit, 30 ans performance', 144, 300,
              '12 ans produit · 25 ans performance'),
             ('Onduleur réseau', 'Garantie dix ans', 60, None, '5 ans'),
             ('Structure aluminium', '', 240, None, '20 ans produit'),
             ('Câble solaire', 'Garantie test 7 ans', None, None, 'Garantie test 7 ans'),
-            ('Coffret AC', '', None, None, 'Garantie selon conditions constructeur.'))
-        self.assertEqual(remise('DEV-QJR128-0010', cas), [c[4] for c in cas])
-        self.assertEqual(
-            remise('DEV-QJR128-0011', cas, mode_installation='agricole'),
-            [c[1] or 'Garantie selon conditions constructeur.' for c in cas])
+            ('Coffret AC', '', None, None, sans))
+        avant, apres = date(2026, 12, 19), date(2026, 12, 21)
+        fiche, devis = remise('DEV-QJR128-0010', cas, apres)
+        self.assertEqual(fiche, [c[4] for c in cas])
+        self.assertEqual(devis, [c[4] for c in cas if c[1]])
+        fiche, devis = remise('DEV-QJR128-0012', cas, avant)
+        self.assertEqual(fiche, [c[1] or c[4] for c in cas])
+        self.assertEqual(devis, [c[1] for c in cas if c[1]])
+        for reference, accepte_le in (('DEV-QJR128-0011', apres), ('DEV-QJR128-0013', avant)):
+            self.assertEqual(remise(reference, cas, accepte_le, mode_installation='agricole')[0],
+                             [c[1] or sans for c in cas])
 
     def test_html_ne_mentionne_pas_lautre_option(self):
         devis = self._devis_deux_options_accepte_sans()

@@ -242,11 +242,14 @@ def _quantite_affichee(valeur):
     return d.normalize()
 
 
-def _ligne_composant(designation, quantite, produit, marque=''):
+def _ligne_composant(designation, quantite, produit, marque='', devis=None):
     """ADOC60 — whitelist d'une ligne de matériel : désignation, quantité,
-    marque, garantie texte. Le prix d'achat n'est jamais lu."""
-    garantie = (
-        (getattr(produit, 'garantie', None) or '').strip() if produit else '')
+    marque, garantie texte. Le prix d'achat n'est jamais lu.
+
+    D-ACAL-356 — la garantie est celle que ``devis`` imprime, comme sur la fiche
+    de remise (``extra_docs.garantie_vendue``)."""
+    from apps.ventes.quote_engine.extra_docs import garantie_vendue
+    garantie = garantie_vendue(devis, produit)
     marque = (marque or '').strip() or (
         (getattr(produit, 'marque', None) or '').strip() if produit else '')
     return {
@@ -315,9 +318,9 @@ def _composants(chantier, services=False):
     figée à la création par ``installations.services._freeze_bom`` : option
     retenue d'un devis à deux options, ×N villas, sans optionnelles ni
     intertitres) — plus jamais l'itération brute des lignes du devis qui
-    listait le kit non acheté et des quantités « None ». Garantie lue sur
-    ``Produit.garantie`` via le ``produit_id`` de la ligne (sélecteur stock,
-    scopé société), repli ``DEFAULT_GARANTIE``.
+    listait le kit non acheté et des quantités « None ». Garantie du devis pour
+    le ``produit_id`` de la ligne (sélecteur stock, scopé société), repli
+    ``DEFAULT_GARANTIE``.
 
     Chantier sans ``bom`` (créé avant N1) : repli sur la MÊME règle que la
     facturation, ``apps.ventes.utils.options.option_lines(devis)`` × nombre
@@ -327,6 +330,7 @@ def _composants(chantier, services=False):
     d'achat n'est jamais lu : impossible de le faire fuiter dans un document
     client.
     """
+    devis = getattr(chantier, 'devis', None)
     bom = getattr(chantier, 'bom', None)
     if isinstance(bom, list) and bom:
         from apps.stock.selectors import get_produit_scoped
@@ -353,10 +357,9 @@ def _composants(chantier, services=False):
                 continue
             items.append(_ligne_composant(
                 row.get('designation'), quantite, produit,
-                row.get('marque') or ''))
+                row.get('marque') or '', devis))
         return items
 
-    devis = getattr(chantier, 'devis', None)
     if devis is None:
         return []
     from apps.ventes.selectors import nombre_proprietes
@@ -381,7 +384,7 @@ def _composants(chantier, services=False):
                         getattr(ligne, 'designation', '') or '') != services:
             continue
         items.append(_ligne_composant(
-            ligne.designation, quantite, getattr(ligne, 'produit', None)))
+            ligne.designation, quantite, getattr(ligne, 'produit', None), devis=devis))
     return items
 
 
