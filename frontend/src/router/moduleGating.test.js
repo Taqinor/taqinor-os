@@ -9,6 +9,7 @@ import {
 } from './moduleGating'
 import { moduleConfigs } from './moduleRoutes'
 import { registrePermissions } from '../test/fixtures/contractSamples'
+import { LECTURE_RECEPTION } from '../features/installations/gardesLecture'
 
 describe('ODX6 — moduleGating (gating par module actif/désactivé)', () => {
   it('selectModulesDesactives : repli [] si absent', () => {
@@ -119,5 +120,54 @@ describe('T4-X8-016 — permModule suit LectureDuModule, ni plus strict ni plus 
       const auRegistre = Object.keys(moduleDe).filter((c) => moduleDe[c] === module).sort()
       expect(parPrefixe, module).toEqual(auRegistre)
     }
+  })
+})
+
+/* P42-01 / P42-03 — écrans du module Chantiers : la garde de l'écran répond comme la vue du
+   serveur que l'écran lit, rôle par rôle, avec les VRAIES permissions du registre. La table est
+   la réponse de `check_permissions` des vues (InstallationViewSet, InterventionViewSet) à ces
+   rôles ; elle est écrite à la main, jamais déduite de la règle testée. */
+describe('écrans Chantiers — garde de route = droit du serveur, par rôle et par route', () => {
+  const registre = registrePermissions()
+  const permissionsDe = Object.fromEntries([
+    ...registre.registres_roles.CANONICAL_SYSTEM_ROLES, ...registre.registres_roles.CANONICAL_DELEGUE_ROLES,
+  ])
+  const palier = (perms) => (perms.includes('roles_gerer') ? 'admin'
+    : perms.includes('users_voir') ? 'responsable' : 'normal')
+  const config = moduleConfigs.find((c) => c.key === 'installations')
+  const route = (chemin) => (chemin === '/chantiers/reception'
+    ? LECTURE_RECEPTION : config.routes.find((r) => r.path === chemin))
+  const ouvre = (entree, nom) => !entree.roles
+    || estAutoriseEntree(entree, palier(permissionsDe[nom]), permissionsDe[nom], nom)
+
+  const ROLES = ['Directeur', 'Responsable', 'Technicien responsable', 'Technicien', 'Commercial', 'Commercial responsable', 'Admin Ventes']
+  const TOUS = [1, 1, 1, 1, 1, 1, 1]
+  const CHANTIERS = [1, 1, 1, 1, 0, 0, 1] // aujourdhui/, planning-semaine/, reception/
+  const INTERVENTIONS = [1, 1, 1, 1, 0, 0, 0] // interventions/, ma-tournee/ : 403 à l'Admin Ventes
+  const TABLE = {
+    '/chantiers': TOUS,
+    '/chantiers/materiel': TOUS,
+    '/chantiers/aujourdhui': CHANTIERS,
+    '/planification': CHANTIERS,
+    '/chantiers/reception': CHANTIERS,
+    '/interventions': INTERVENTIONS,
+    '/ma-journee': INTERVENTIONS,
+    '/ma-journee/sur-le-toit/:id': INTERVENTIONS,
+    '/ma-journee/fin-de-journee/:id': INTERVENTIONS,
+  }
+  const cas = Object.entries(TABLE).flatMap(([chemin, droits]) => ROLES.map((nom, i) => [chemin, nom, Boolean(droits[i])]))
+
+  it.each(cas)('%s · %s : %s', (chemin, nom, attendu) => {
+    expect(ouvre(route(chemin), nom)).toBe(attendu)
+    // L'entrée de menu, quand il y en a une, répond comme sa route.
+    const entree = config.nav.items.find((it) => it.to === chemin)
+    if (entree) expect(ouvre(entree, nom), 'menu').toBe(attendu)
+  })
+
+  it('le nom du rôle n’ouvre rien à lui seul ailleurs ; compte hérité : réception inchangée', () => {
+    expect(estAutoriseEntree(route('/planification'), 'responsable', ['ventes_voir'], 'Commercial responsable')).toBe(false)
+    expect(estAutoriseEntree(route('/interventions'), 'responsable', ['ventes_voir'], 'Admin Ventes')).toBe(false)
+    expect(estAutoriseEntree(LECTURE_RECEPTION, 'normal', [], null)).toBe(true)
+    expect(estAutoriseEntree(route('/planification'), 'responsable', [], null)).toBe(true)
   })
 })

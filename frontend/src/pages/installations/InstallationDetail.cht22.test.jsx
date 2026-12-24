@@ -133,6 +133,11 @@ describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
   const repondre = async (user, corps, bouton) => {
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent(corps.detail)
+    if (bouton === 'Passer outre') {
+      // P42-05 — rien ne part sans motif.
+      expect(within(boite).getByRole('button', { name: bouton })).toBeDisabled()
+      await user.type(within(boite).getByRole('textbox', { name: /Motif/ }), 'Pose faite en avance')
+    }
     await user.click(within(boite).getByRole('button', { name: bouton }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mettre à jour' })).toBeEnabled())
