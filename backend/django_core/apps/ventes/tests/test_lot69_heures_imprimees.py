@@ -35,3 +35,17 @@ class CartoucheSchemaTests(SimpleTestCase):
                 es.rendre_schema_du_devis(devis)
             self.assertEqual(rendre.call_args.kwargs['cartouche']['date'],
                              jour.strftime('%d/%m/%Y'))
+
+
+class SignatureEntrepriseTests(SimpleTestCase):
+    def test_date_de_signature(self):
+        from apps.ventes.domain import cycle_vie
+        for instant, jour in CAS:
+            sig = SimpleNamespace(
+                raison_sociale='Société Démo', signataire_nom='A',
+                signataire_qualite='Gérant', ice_declare='', signed_at=instant)
+            with mock.patch.object(cycle_vie, 'exige_identite_entreprise',
+                                   return_value=True):
+                bloc = cycle_vie.signature_entreprise(
+                    SimpleNamespace(signature=sig))
+            self.assertEqual(bloc['date'], jour.isoformat())
