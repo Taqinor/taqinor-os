@@ -377,13 +377,15 @@ export function alignerRangees<T extends Pose>(
       const libre = course(sens, [tri[sens > 0 ? tri.length - 1 : 0]]);
       return libre - coursePleine[sens] > 0.005 ? { sens, libre, v: pose(sens * (coursePleine[sens] + 0.001))[0] } : null;
     });
-    if (R - L < n * g.widthM) {
+    // « Justifié » resserre les jeux ; « Centre » et « Droite » déplacent le bloc ENTIER, jeux compris.
+    const besoin = mode === 'justifie' ? n * g.widthM : droite - gauche;
+    if (R - L < besoin) {
       // Rangée qui remplit déjà tout le tronçon (à 5 mm près) : elle est alignée, rien à dire.
-      if (n * g.widthM - (R - L) <= 0.005) continue;
+      if (besoin - (R - L) <= 0.005) continue;
       // Jamais muet : sans motif la note disait « déjà alignées » alors que rien ne pouvait bouger.
       immobiles.push({
         rangee,
-        motif: `rangée ${nom} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
+        motif: `rangée ${nom} : ne peut pas bouger — ${n} module${n > 1 ? 's' : ''} (${mm(n * g.widthM > R - L ? n * g.widthM : besoin)}) ne tiennent pas dans la place libre de ${mm(Math.max(0, R - L))}, retrait latéral de ${mm(retraitM)} de chaque côté compris`,
       });
       continue;
     }

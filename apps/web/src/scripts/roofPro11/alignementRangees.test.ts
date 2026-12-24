@@ -813,3 +813,20 @@ describe('Contre-exemple (graine 1) — le retrait de pourtour est gardé à l�
     expect(avecRive(geom(), { sel: { margin: 'remove' }, setbacks })?.riveM).toBe(0);
   });
 });
+
+describe('Contre-exemple (graine 35) — une rangée à trous plus large que la place libre ne déborde pas dans le retrait', () => {
+  // Cinq modules espacés de 0,4 m (7,25 m) partant à 1 m de la rive, un obstacle à 9 m : avec 1 m gardé aux deux bouts il
+  // reste 7 m, assez pour les modules (5,65 m), pas pour le bloc entier. « Centre » le poussait à 0,875 m de la rive.
+  const obstacle = { ring: [[9, -0.5], [9.5, -0.5], [9.5, 0.5], [9, 0.5]] as Vec2[], clearanceM: 0 };
+  const pose = Array.from({ length: 5 }, (_, k) => ({ cx: 1 + W / 2 + k * (W + 0.4), cy: 0 }));
+  it.each(['centre', 'droite'] as const)('%s : la rangée reste en place et le dit', (mode) => {
+    const r = alignerRangees(geom([obstacle]), pose, mode, 1);
+    expect(r.panels).toEqual(pose);
+    expect(r.immobiles[0].motif).toContain('ne tiennent pas');
+  });
+  it('justifié : les jeux se resserrent, la rangée tient dans la place libre', () => {
+    const p = alignerRangees(geom([obstacle]), pose, 'justifie', 1).panels;
+    expect(p[0].cx - W / 2).toBeGreaterThanOrEqual(0.999);
+    expect(p[4].cx + W / 2).toBeLessThanOrEqual(8.001);
+  });
+});
