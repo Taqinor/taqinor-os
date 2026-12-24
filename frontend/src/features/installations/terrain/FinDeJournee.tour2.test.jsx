@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   ops: [], photos: [], abonnes: new Set(), envois: {},
   api: {
     noterMuet: vi.fn(), retourDepotMuet: vi.fn(), getPhotosClient: vi.fn(), choisirPhotosClient: vi.fn(),
-    getHistorique: vi.fn(), getPhotos: vi.fn(),
+    getHistoriqueMuet: vi.fn(), getPhotos: vi.fn(),
   },
   horsFile: vi.fn(),
 }))
@@ -32,7 +32,7 @@ vi.mock('../../../lib/offlineOutbox', async (original) => ({
 }))
 vi.mock('../offline/useFieldOutbox', () => ({ useFieldOutbox: () => ({ failed: [], pending: 0, pendingPhotos: 0, online: false, ...h.envois }) }))
 vi.mock('../InterventionFieldExecution', () => ({
-  envoyerPhoto: async () => true, PreparationPanel: () => null, ImageChantier: () => null,
+  envoyerPhoto: async (id, f, s, { apresEnvoi }) => { apresEnvoi(); return true }, PreparationPanel: () => null, ImageChantier: () => null,
 }))
 
 const MAINTENANT = new Date('2026-03-10T14:00:00Z')
@@ -69,7 +69,7 @@ beforeEach(async () => {
   h.api.noterMuet.mockResolvedValue({ data: {} })
   h.api.retourDepotMuet.mockResolvedValue({ data: {} })
   for (const nom of ['getPhotosClient', 'getPhotos']) h.api[nom].mockRejectedValue(new Error('non servi'))
-  h.api.getHistorique.mockResolvedValue({ data: [] })
+  h.api.getHistoriqueMuet.mockResolvedValue({ data: [] })
 })
 afterEach(() => { vi.useRealTimers() })
 

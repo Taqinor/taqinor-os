@@ -937,12 +937,6 @@ export function SafetyPanel({ intervention, onChanged }) {
   return (
     <ErrorBoundary>
     <div className="flex flex-col gap-2 py-2 text-sm">
-      {!data.signe && (copieDu || coches.size > 0) && (
-        <p role="status" className="rounded border border-border p-2 text-[13px]">
-          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
-          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
-        </p>
-      )}
       {items.map((it) => (
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
           <Checkbox checked={it.coche} disabled={busy || data.signe} aria-busy={gestes.has(it.cle) || undefined}
@@ -955,6 +949,13 @@ export function SafetyPanel({ intervention, onChanged }) {
       {data.signe
         ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
         : <Button size="sm" disabled={busy || gestes.size > 0 || coches.size > 0 || items.some((it) => !it.coche)} onClick={sign}>{signature}</Button>}
+      {/* Sous les cases : son arrivée ne les déplace pas sous le doigt. */}
+      {!data.signe && (copieDu || coches.size > 0) && (
+        <p role="status" className="rounded border border-border p-2 text-[13px]">
+          Sans réseau, les cases cochées sont gardées sur le téléphone et partent au retour du réseau.
+          La signature, elle, n'est pas gardée : signez quand le réseau est revenu.
+        </p>
+      )}
     </div>
     </ErrorBoundary>
   )
