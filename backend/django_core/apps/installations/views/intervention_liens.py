@@ -13,7 +13,7 @@ from ..droits_intervention import (
     MESSAGE_RESERVE_AU_BUREAU, droits_intervention, refus_de_role,
 )
 from ..permissions import peut_modifier_la_fiche
-from ..texte_libre import EcritureSansMentionMixin
+from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
 
 # ACHT1906 / D-CHL5-15 — le technicien écrit ses notes (``noter``) ; envoyer ou

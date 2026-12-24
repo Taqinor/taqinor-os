@@ -878,7 +878,7 @@ def _dater_garanties(garanties, depart):
 def montants_du_texte(texte):
     """Les montants en dirhams écrits dans un texte (Decimal au centime) —
     par LA détection des montants écrits (``montants_ecrits``)."""
-    from .montants_ecrits import montants_en_dirhams
+    from core.montants_ecrits import montants_en_dirhams
     return [_q(m) for m in montants_en_dirhams(texte)]
 
 

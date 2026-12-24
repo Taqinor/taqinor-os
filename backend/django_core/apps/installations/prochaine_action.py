@@ -6,6 +6,7 @@ Lecture seule. Les faits et l'étape viennent de ``carte_chantier``
 fiche, ACHT1512) ; ce module n'y ajoute que les titres et les gestes de la
 fiche. La vente se lit par la façade ``apps.ventes.selectors``. Une valeur
 sans source est ``None`` ; aucun montant sans ``ventes_voir``."""
+from core.texte_libre import voit_montants_vente
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
@@ -13,19 +14,6 @@ _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
 _GESTES_VENTE = {'demander_acompte', 'facturer_etape'}
 #: Rejeu R2 — ce qui manque quand la pose a une date mais personne pour poser.
 EQUIPE_A_CHOISIR = 'équipe à choisir'
-
-
-def voit_montants_vente(user):
-    """``ventes_voir`` ET ``prix_vente_voir`` ; un compte hérité sans rôle fin
-    garde l'accès historique (même repli que ``can_view_sale_prices``)."""
-    if user is None or not getattr(user, 'is_authenticated', False):
-        return False
-    if getattr(user, 'is_superuser', False):
-        return True
-    if not getattr(user, 'role_id', None):
-        return True
-    codes = user.role.permissions or []
-    return 'ventes_voir' in codes and 'prix_vente_voir' in codes
 
 
 def _jour(d):
