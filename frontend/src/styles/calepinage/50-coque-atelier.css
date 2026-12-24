@@ -491,6 +491,7 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child { white-space: normal; max-width: none; flex: 1; overflow: visible; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p + p { flex: 1; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > div { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }
+.cal-coque .cal-alerte-courte { display: none; } /* ACAL1807 : au téléphone seulement (56) */
 .cal-coque .cal-coque-alertes-contenu button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
 .cal-coque .cal-coque-alertes-plus {
   flex: none;
