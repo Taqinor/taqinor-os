@@ -916,6 +916,10 @@ const installationsApi = {
   // (intervention signée ou validée) et son motif restent ceux de l'intercepteur commun.
   supprimerIntervention: (id) =>
     api.delete(`/installations/interventions/${id}/`, { suppressErrorToast: true }),
+  // Photo rejouée par la file : gardée sur le téléphone, sa panne ne dit jamais « réessayez ».
+  ajouterPhotoMuet: (id, file, slot, phase, geo) =>
+    api.post(`/installations/interventions/${id}/ajouter-photo/`, formulairePhoto(file, slot, phase, geo),
+      { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true }),
 }
 
 export default installationsApi
