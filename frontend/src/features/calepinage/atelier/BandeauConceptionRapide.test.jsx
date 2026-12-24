@@ -234,7 +234,7 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
 
   // Un calepinage archivé s'ouvrait sans boutons d'enregistrement ni explication : le motif, second dans la bande
   // repliée (après « Position approximative »), attendait « En savoir plus ». La VRAIE feuille 50.
-  it('bande repliée, une autre alerte avant : le motif servi se lit d’emblée, une seule fois', async () => {
+  it('bande repliée, une autre alerte présente : le motif servi se lit d’emblée, une seule fois', async () => {
     const { BandeauAlertes } = await import('./coque/BandeauxCoque')
     const feuille = document.createElement('style')
     feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
@@ -242,12 +242,12 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
     const motif = 'Calepinage archivé : restaurez-le avant toute modification.'
     render(
       <MemoryRouter><div className="cal-coque"><BandeauAlertes>
-        <BandeauxAtelier status="Prêt" estCalepinage lectureSeule siteLocalise={null}
+        <BandeauxAtelier status="Prêt" estCalepinage lectureSeule
           contexte={{ raison_lecture_seule: motif }} />
       </BandeauAlertes></div></MemoryRouter>)
     const bandeau = screen.getByTestId('pv20-lecture-seule')
     const phrase = screen.getByText(motif) // `getByText` : jamais doublée
-    expect(getComputedStyle(screen.getByTestId('pv-sans-gps')).display).not.toBe('none')
+    expect(bandeau.compareDocumentPosition(screen.getByTestId('pv-sans-gps'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING) // le motif en tête
     expect(getComputedStyle(bandeau).display).not.toBe('none')
     expect(getComputedStyle(phrase).whiteSpace).toBe('normal') // pas coupée par « … »
     feuille.remove()
