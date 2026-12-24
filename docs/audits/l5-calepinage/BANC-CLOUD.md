@@ -454,3 +454,47 @@ Sur le banc le proxy les refuse toutes ; **en CI le réseau est ouvert : ces tes
 - `95d08a7643` — `backend/django_core/core/test_runner.py` : le lanceur du projet refuse la résolution des noms publics et retire les variables de proxy ; un test ajouté. Après : 0 tentative sortie sur Django (263 tests des classes fautives verts, 92 essais arrêtés par le garde).
 
 **Réserves, à lever avant toute reprise** : le garde ne bloque ni une IP publique littérale, ni les sous-processus ; la lane a vu 21 échecs + 33 erreurs sur un lot « autres apps » joué avec garde + espion, puis 284 tests verts en relançant ces modules sans — cause non prouvée (elle l'attribue à la base réutilisée et à son espion). Un vérificateur Opus tranche en ce moment : hôtes de service de la CI, workers `--parallel`, tests verts aujourd'hui seulement parce que l'appel réel réussit. Verdict à suivre dans ce fichier.
+
+## ⚠ La base contient maintenant des têtes refusées (constat du 24/12, base `0867dc1ea4`)
+
+`origin/lot69/base-73b` a absorbé `lot69/integration-76`, donc `cloud6-resultats-serveur` @ `9563119768` et `cloud4-obstacles` @ `3d6e17ebe7`, toutes deux refusées ci-dessus. **La base porte donc déjà** (rien de cela n'est sur `origin/main` `cf030ad5a9`) :
+
+1. **Une garde CI rouge** : `check_frontend_query_params` (`PanneauDocuments.jsx:824` / `calepinageApi.js:339`). Correction prête : commit du banc `3873f53cb8` sur `lot69/cloud-banc76`.
+2. **Des étiquettes de public contraires à D-ACAL-372** : `frontend/src/features/calepinage/documents/publics.js:11,13` (`rapport_ombrage`, `document_asbuilt` « Pour : le client » au lieu d'interne), `:32` (`schema_unifilaire` « le poseur et le distributeur » au lieu du distributeur) ; `PanneauDocuments.test.jsx:1316` fige ce mauvais texte. Le banc corrige sur `lot69/cloud-banc76` (lane en cours).
+3. **Le pavage lent** : `matrix.test.ts` « Zone 1 → Zone 2 → Zone 1 » seul, base d'avant / base neuve : 2 402 / 7 015 ms puis 2 366 / 6 954 ms (×2,9), sans acceptation écrite. **Décision du fondateur à obtenir, ou `departRangees.ts` à optimiser.**
+
+### `lot69/pdf-104c` @ `23907b8a58` — motif LEVÉ, déjà entrée (base, assemblage et `main`)
+
+- Sonde devis / fiche de remise / dossier, 6 cas × champ à 300 puis 360 mois : 6/6 verts sur la base, 6/6 rouges sur la tête refusée `a0bbe64da0`. Devis, fiche et dossier disent le même texte dans les 12 lectures ; corriger ensuite la fiche produit ne change rien à un devis figé (D-ACAL-371, 356).
+- Django 4 modules → 50 tests, 0 rouge ; `node --test` 0 échec ; tous les gardes verts.
+- **Reste, hors branche, vu par le client** : sur le devis accepté, la pastille « Performance » dit encore 25 (champ numérique) à côté du texte « 30 ans » — ligne non localisée, déjà présent avant la branche.
+
+### `lot69/cloud6-resultats-serveur` @ `bc4e6b18e4` — **NE PEUT PAS ENTRER**, aucun motif levé
+
+- `check_frontend_query_params` toujours rc 1 à la tête ; étiquettes de `publics.js` inchangées (voir ci-dessus). Commits ajoutés (N22 à N27) lus : aucun chiffre client ni code de rendu touché. 8 commits restent à entrer sur la base neuve, sans conflit.
+- Django 19 modules → 717 tests ; vitest 797 ; `node --test` 0 échec.
+
+### `lot69/cloud4-obstacles` @ `e0a91757cd` — **NE PEUT PAS ENTRER**, aucun motif levé
+
+- **Pavage** : test joué seul, base / fusion : 3 256 / 13 132 ms puis 3 613 / 13 637 ms (×3,8 à ×4,0) ; `departRangees.ts:12` (`PAS_DEPART_M = 0,05`) inchangé ; rien dans `decisions.yml`.
+- **`VERSION_RENDU`** : restée à 4, valeur 4 refigée (`4765d4c7…`, celle de `main`, → `69562798…`). Même dossier rendu par la base puis la fusion : même empreinte `plan_pose_pdf` (`b7c32f69806c782a`) pour deux SVG différents (pointillé et « dégagement 0,50 m » en plus). Un plan déjà remis reste servi comme à jour. Les commits ajoutés aggravent : `planche_pan.py:287` corrige des distances aux rives imprimées (« Sud : 0,00 m » → 0,95 m), le dégagement s'ajoute, la flèche du nord bouge. La version 5 n'est pas sur `main` : si elle y arrive avant, cette branche devra passer à 6.
+- **Rouges apportés** : `check_api_shapes` (`constructeur.test.js:417`, corrigé dans la base neuve) ; `check_forme_code` une fois fusionnée (`BandeauxCoque.test.jsx` à 2 026 lignes).
+- **Conflits** : `alignementRangees.test.ts`, `BandeauxCoque.test.jsx` (garder les deux blocs) ; sur la base neuve aussi `empreinte_livrable.py` et `56-coque-responsive.css`.
+- Django 7 modules → 335 tests ; vitest 176 + 11 + 126 ; 0 échec.
+
+## Passage complet du banc sur `ba88449308` (fusionnée dans `lot69/cloud-banc74`) — TERMINÉ
+
+| Commande | Résultat |
+|---|---|
+| 8 fragments Django (`--exclude-tag=pdf --exclude-tag=slow`) | 7 341 / 7 358 (1 échec) / 7 432 / 7 252 / 960 (1 échec) / 7 044 / 7 790 / 7 730 = **52 907 tests, 2 rouges** |
+| `ci_guards.py backend-lint-fast` | rc 0 |
+| `ci_guards.py stage-names` | rc 1 — seul `scripts.tests.test_nightly_qa_scripts` (pwsh absent du banc) |
+| `check_openapi_schema.py` | OK |
+| `lint-imports` | 22 kept, 0 broken |
+| eslint, check-hex | rc 0 |
+| `node --test` | 4 748 tests, 0 échec |
+| vitest `frontend` | 1 150 fichiers, 14 734 / 14 734 |
+| `apps/web` check + build | rc 0 |
+| vitest `apps/web` | 366 fichiers, 11 470 / 11 470 |
+
+Les 2 rouges Django sont propres au banc : `test_cal224_perf…test_composition_a_2000_modules_reste_sous_la_borne` (50,3 ms pour 30 ms, sous charge ; vert au repos au passage précédent, non rejoué au repos sur cette tête) et `test_split_devis_solar…test_empreintes_html_identiques` (identique sur `origin/main`). **Rouges propres au lot sur `ba88449308` : 0.** Cette tête est antérieure à l'entrée de l'assemblage dans la base : la CI complète sur l'assemblage est en cours (vérificateur Opus).
