@@ -1560,3 +1560,16 @@ it('lecture seule (lot 69) : les modules se lisent, aucun ne se sélectionne et 
   expect(screen.getByTestId('cal234-affecter')).toBeDisabled()
   expect(document.getElementById('acal631-fichier')).toBeDisabled()
 })
+
+it('D-ACAL-315 « sans trou » — la grille écrit le numéro affiché servi, la clé du module reste l’identifiant', async () => {
+  const donnees = JSON.parse(JSON.stringify(contratResultat().data))
+  donnees.electrique.affectation = donnees.electrique.affectation.map((ligne, rang) => (
+    { ...ligne, numero_affiche: 101 + rang }))
+  calepinageApi.calepinages.resultat.mockResolvedValue({ data: donnees })
+  rendre()
+  const [premiere] = donnees.electrique.affectation
+  const bouton = await screen.findByTestId(`cal234-module-${premiere.module}`)
+  expect(bouton).toHaveTextContent('101')
+  expect(bouton.title).toMatch(/^Panneau 101 — /)
+  expect(bouton.title).not.toContain(premiere.module)
+})

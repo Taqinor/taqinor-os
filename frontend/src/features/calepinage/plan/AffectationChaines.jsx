@@ -769,6 +769,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
         const grille = grilleDesModules(modules.map((l) => l.module), dessin.positions)
         const boutons = modules.map((ligne) => {
           const place = grille?.cases.get(ligne.module)
+          // D-ACAL-315 « sans trou » — on ÉCRIT le numéro servi (`numero_affiche`), la clé reste l'identifiant.
+          const numero = ligne.numero_affiche ?? ligne.module.split('#').pop()
           return (
               <button
                 key={ligne.module}
@@ -779,8 +781,8 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                 data-chaine-faible={estFaible(ligne) ? 'oui' : 'non'}
                 data-optimiseur={ligne.optimiseur === true ? 'oui' : 'non'}
                 aria-pressed={selection.has(ligne.module)}
-                aria-label={ligne.optimiseur === true ? `${ligne.module.split('#').pop()} — optimiseur` : undefined}
-                title={`${ligne.module} — ${libelleGroupe(ligne, mode)} (${ligne.source})${
+                aria-label={ligne.optimiseur === true ? `${numero} — optimiseur` : undefined}
+                title={`Panneau ${numero} — ${libelleGroupe(ligne, mode)} (${ligne.source})${
                   ligne.optimiseur === true ? ' — optimiseur' : ''
                 }${estFaible(ligne) ? ' — chaîne la plus faible en ombrage' : ''}`}
                 style={{
@@ -810,7 +812,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                 }}
                 onPointerUp={() => { glisse.current = false }}
               >
-                {ligne.module.split('#').pop()}
+                {numero}
               </button>
           )
         })
