@@ -506,6 +506,15 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
     expect(lien).toHaveAttribute('href', '/planification')
   })
 
+  it('recherche : un numéro de série rendu en page 2 du parc est trouvé (toutes les pages sont lues)', async () => {
+    const autre = { id: 1, numero_serie: 'HW-7788B', installation: 90, installation_reference: 'CHT-202610-0090', client_nom: 'Café Médina' }
+    const cherche = { id: 2, numero_serie: 'HW-7788A', installation: 103, installation_reference: 'CHT-202612-0103', client_nom: 'Riad Fassi' }
+    savApi.getEquipements.mockImplementation(({ page }) => Promise.resolve({ data: { count: 2, results: [page === 2 ? cherche : autre] } }))
+    const { zone } = await chercher('hw-7788')
+    await waitFor(() => expect(zone.textContent).toContain('HW-7788A'))
+    expect(savApi.getEquipements).toHaveBeenCalledWith(expect.objectContaining({ search: 'hw-7788', page: 2 }))
+  })
+
   it('un numéro de série du parc mène à son chantier ; une ligne qui n\'a que le nom du produit est écartée', async () => {
     savApi.getEquipements.mockResolvedValue({ data: { results: [
       { id: 1, numero_serie: 'HW-7788A', installation: 90, installation_reference: 'CHT-202610-0090', client_nom: 'Café Médina' },
