@@ -402,6 +402,13 @@ body:has(> .ch-barre-ecran) .bottom-tabbar { display: none; }
 /* Tour 4 (J6) — la place du code de langue (le globe reste) rend le titre entier : « Chantiers », « Matériel ». */
 body:has(> .ch-barre-ecran) .header-lang-code { display: none; }
 body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+/* Tour 5 (T5-J3) — au téléphone, sans réseau, l'état d'envoi s'ajoute à la barre du haut et coupait le
+   titre (« Ch… »). Le temps de la coupure, trois éléments lui cèdent la place : l'emblème, le code de
+   langue (le globe reste) et le Copilote, qui ne répond pas sans réseau. */
+@media (max-width: 767px) {
+  .layout-main:has(> [role="status"].bg-warning) .header:has([data-testid="sync-status-badge"])
+    :is(.header-brand, .header-lang-code, [data-testid="copilot-toggle"]) { display: none; }
+}
 @media print { .ch-barre-ecran { display: none; } }
 /* Tour 3 (J5) — conditions GPS, à l'habillage de « Ma journée ». */
 .chantiers-v2.ch-cgu {
