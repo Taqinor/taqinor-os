@@ -1125,6 +1125,30 @@ describe('ACAL1830 — la marge haute garde la place des pastilles de chaîne so
   })
 })
 
+/* M1 — 844 × 390, étape Panneaux : la bulle (à gauche) et la pastille (à droite) comptaient chacune sur toute la largeur,
+   la zone libre tombait à 64 px et le toit cadré à 46 px. */
+describe('M1 — paysage court : le toit se cadre dans le plus grand rectangle libre entre les pièces', () => {
+  afterEach(() => { document.body.innerHTML = ''; vi.unstubAllGlobals() })
+  const PIECES = [
+    ['<div data-testid="cal-barre-projet"></div>', [8, 8, 836, 60]], ['<div class="cal-coque-alertes"></div>', [8, 68, 836, 120]],
+    ['<nav data-testid="cal-rail-etapes"></nav>', [8, 128, 76, 382]], ['<div class="cal-coque-sur-carte"><div class="cal-toit-bulle"></div></div>', [92, 136, 348, 199]],
+    ['<div class="cal-coque-statut"></div>', [516, 276, 772, 318]], ['<div data-testid="cal-barre-outils-carte"></div>', [240, 326, 679, 382]],
+    ['<button class="cal-tiroir-poignee"></button>', [816, 240, 844, 304]],
+  ]
+  it('aucune pièce dans la zone cadrée, et au moins 150 px sur son petit côté', () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: /max-height: 520px/.test(q) }))
+    document.body.innerHTML = `<div class="cal-coque"><div id="rp9-map"></div>${PIECES.map(([html]) => `<div class="p">${html}</div>`).join('')}</div>`
+    boite(document.getElementById('rp9-map'), [0, 0, 844, 390])
+    document.querySelectorAll('.p').forEach((el, i) => boite(el.querySelector('[data-testid], nav, button, .cal-toit-bulle, .cal-coque-alertes, .cal-coque-statut'), PIECES[i][1]))
+    const m = margesCouvertes(document)
+    const zone = [m.gauche, m.haut, 844 - m.droite, 390 - m.bas]
+    for (const [html, [x0, y0, x1, y1]] of PIECES) {
+      expect([html, x0 < zone[2] && x1 > zone[0] && y0 < zone[3] && y1 > zone[1]]).toEqual([html, false])
+    }
+    expect(Math.min(zone[2] - zone[0], zone[3] - zone[1])).toBeGreaterThanOrEqual(150)
+  })
+})
+
 /* Lot 69 (recouvrements, 1 180 × 820) — la barre de connexion posée sur le bas de la carte compte dans la marge basse. */
 describe('Lot 69 — la marge basse garde la place de la barre de connexion', () => {
   afterEach(() => { document.body.innerHTML = '' })
