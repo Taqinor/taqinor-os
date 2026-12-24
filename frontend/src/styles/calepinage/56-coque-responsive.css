@@ -1873,3 +1873,9 @@
   .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-sous-titre { order: 2; flex: 0 0 100%; min-width: 0; padding-left: 52px; }
   .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-barre-espace { display: none; }
 }
+
+/* TEL-390 — « Mois par mois » au téléphone : la zone des douze mois défile et s'ouvrait sur janvier, le mois choisi (juillet) à
+   demi hors champ. Elle s'ouvre sur lui (`scroll-initial-target`, Chromium ; ailleurs le défilement reste comme avant). */
+@media all and (max-width: 639px) {
+  .cal-res-mois-paire[aria-pressed='true'] { scroll-initial-target: nearest; scroll-snap-align: center; }
+}
