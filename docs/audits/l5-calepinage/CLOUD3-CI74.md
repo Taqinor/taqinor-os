@@ -96,6 +96,18 @@ Base : `origin/lot69/base-73b` à ffbd2de254.
 | ed2240c0a1 | `export-projet.json` copiait la phrase d'écart du devis lié, avec ses montants, pour tout lecteur du calepinage (la garde des montants ne lit que les noms de clés). | Test neuf rouge sans la correction. |
 | 7492f112bc | La réponse de `POST entree-electrique/` servait la même phrase à qui ne lit pas les devis (le `GET resultat/` était déjà fermé par 42da5c1ca3). | Test de bout en bout neuf (lecture et enregistrement, compte sans droit sur les devis) rouge sans la correction ; 101 tests verts avec. |
 
+### Rognage en anglais et tests lents ou instables (même branche)
+
+| Commit | Cause | Preuve |
+|---|---|---|
+| (repris de `lot69/cloud3-ci74c-anglais`, 7fe7120724) | Page « Bon pour accord » en anglais : « Next steps » restait rogné. La hauteur du bloc d'accord était sous-estimée (« Without battery » passe sur deux lignes à sa largeur naturelle), donc la place du contenu surestimée. L'ancienne condition reste, une seconde s'y ajoute. | 6 cas anglais rouges avant (4 à 8 hypothèses, standard et final), verts après ; HTML français et arabe identique avant et après ; toujours 4 pages. L'anglais « devis final » à 0-3 hypothèses change de mise à l'échelle (son cadre était déjà rogné). Le texte est garanti, le bas du cadre peut encore perdre jusqu'à 13 px de blanc. |
+| 22cbcce7e8 | `ToitureDesign.cibleServie` « 09:02 / 08:02 » : le test posait l'heure dans le fuseau du poste, l'écran affiche celle du Maroc. Instant posé en UTC. | Rouge reproduit à `TZ=Europe/Paris`, vert sur 5 fuseaux. |
+| 18e5b4ae39 | `perf.test.ts` (`serializeLayout`, borne 300 ms inchangée) : une seule passe à froid, 354 à 508 ms sous charge (4 échecs sur 20) pour ~20 ms à chaud. Meilleure de 5 passes, registre de numérotation oublié avant chacune. À VALIDER par l'orchestrateur : la borne n'est pas relevée, mais la mesure n'est plus celle de la passe à froid. | 20/20 sous charge. |
+| 42c7e87a87 | `estimatorPreviewPro11` « reenterCustomLayout » : l'import de l'éditeur était payé dans le corps du test (2,8 à 12 s). Imports remontés en tête. | 0,14 s seul, 92/92. |
+| b33552be2e | `usePlanALEntreeDEtape` ACAL1832 : première transformation du chunk paresseux payée dans le test (2 à 10 s). Amorçage en `beforeAll`. | 0,2 s seul, 13/13. |
+
+Reste non expliqué : sous charge extrême (8 boucles de calcul plus les autres agents), `ToitureDesign.cibleServie.test.jsx` a échoué sur ACAL1816 et ACAL1738 (délais de 20 s dépassés) ; cause non établie.
+
 Revue des tests du lot : aucun test affaibli trouvé (aucun `skip`, aucune borne relevée, aucun fichier de dette grossi).
 
 Run 51464971777 (tête e363d16df1) : `frontend-vitest-shard (3)` rouge sur `BandeauxCoque.test.jsx` (« calepinage neuf : le rail refuse Panneaux… », 10,7 s puis `data-etape` resté à `toit`) ; vert 3 fois sur 3 en local, course en cours d'analyse sur `lot69/cloud3-ci74c-coque` ; `frontend-lint` rouge par ricochet.
@@ -110,7 +122,7 @@ Run 51460188377 : seul rouge réel `stage-names` (corrigé ci-dessus). `e2e-shar
 
 1. `VERSION_RENDU` reste à 4 alors que le lot change le contenu du rapport d'étude (section pompage omise : 14 sections au lieu de 15 pour les mêmes entrées) et le dessin des planches. Mécanisme prouvé : une version 4 remise sous `main` serait resservie telle quelle. Sans effet si aucun document n'a été remis en production entre le lot 73 et le lot 74 (D-ACAL-352 : déployés ensemble) ; état de la production non vérifié. Correctif si besoin : passer à 5 et l'assertion `== 4` du test.
 2. Noms des pans (P102-17) sur la planche du devis : prouvé, un devis ACCEPTÉ les reçoit aussi (aucune coupure ; `main` n'en dessine aucun). D-ACAL-351 ne vise que le schéma unifilaire, donc pas une violation écrite, mais le dessin d'un devis accepté change (aucun chiffre). Le PDF signé stocké n'est pas touché ; un accepté à la main ou sans PDF signé est re-rendu avec les noms.
-3. « Next steps » reste rogné en anglais sur la page « Bon pour accord » (4 à 8 hypothèses, 6 cas sur 10 mesurés) : le correctif R104-14 est partiel en anglais, complet en français. Pas une régression (l'ancien code rognait plus).
+3. (corrigé depuis, voir plus haut) « Next steps » rogné en anglais sur la page « Bon pour accord ».
 4. Libellé de l'atelier : « Aucune prise de terre n'est au devis » (`GroupesPretAEnvoyer.jsx`) alors que la condition du serveur est la case du calepinage. Choix de mots, non modifié.
 5. `roofPro11/panneauxEnDouble.ts` l.88-90 : la branche `renderPlan` seul ne recalcule pas `kwc` ; jugée inatteignable par lecture (tout chemin enregistre ou efface avant), code mort fautif.
 6. `services/arbitrage_devis.py::arbitrer` compare le jeton sans verrou de ligne (antérieur au lot, non prouvé).
