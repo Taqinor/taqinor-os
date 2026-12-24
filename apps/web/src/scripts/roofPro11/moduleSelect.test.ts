@@ -673,12 +673,14 @@ describe('poserModuleDeDepart — le module déclaré au document', () => {
     expect(relire([zone('a', 7, 715), zone('b', 5, 710)], ['produit-8', 'produit-7'])).toEqual(['produit-8', 'produit-7']);
   });
 
+  const GESTE = ' Pour effacer l’écart : « Reposer avec le panneau du dossier ».';
+
   it('l’avis lit la puissance ENREGISTRÉE avec la pose : 710 absent du stock ou sans id, jamais « 720 W »', () => {
     const pose = (moduleId?: string) => ({ id: 'a', label: 'Toit nord', moduleId, geometrieEnregistree: { count: 5, kwc: 3.55 } });
     const atelier = () => MODULE_PAR_DEFAUT_ATELIER; // faute de résoudre celui du pan
     for (const id of ['produit-7', undefined]) {
       expect(avisModuleDesPans([pose(id)], { modules: [m715], panelWatt: 715 }, atelier).texte)
-        .toBe(`Toit nord est posé en 710 W, le dossier déclare 715 W.`);
+        .toBe(`Toit nord est posé en 710 W, le dossier déclare 715 W.${GESTE}`);
     }
     expect(avisModuleDesPans([pose()], { panelWatt: 720 }, atelier).texte).toBe('Toit nord : le dossier ne précise pas le panneau, 710 W supposé.');
   });
@@ -693,7 +695,7 @@ describe('poserModuleDeDepart — le module déclaré au document', () => {
     const pose = (id: string, moduleId?: string) => ({ id, label: id, moduleId, geometrieEnregistree: { count: 5 } });
     const de = (w: number) => () => ({ ...m710Document, pmaxWc: w });
     expect(avisModuleDesPans([pose('Toit nord')], { modules: [m715], panelWatt: 715 }, de(720)))
-      .toEqual({ texte: `Toit nord est posé en 720 W, le dossier déclare 715 W.`, ids: ['Toit nord'] });
+      .toEqual({ texte: `Toit nord est posé en 720 W, le dossier déclare 715 W.${GESTE}`, ids: ['Toit nord'] });
     expect(avisModuleDesPans([pose('Toit nord', 'produit-8')], { modules: [m715], panelWatt: 715 }, de(715)).texte).toBe('');
     expect(avisModuleDesPans([pose('Toit sud')], { panelWatt: 720 }, de(720)))
       .toEqual({ texte: 'Toit sud : le dossier ne précise pas le panneau, 720 W supposé.', ids: [] });

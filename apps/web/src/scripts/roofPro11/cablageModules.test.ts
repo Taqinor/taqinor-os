@@ -606,7 +606,7 @@ describe('853 — un pan sans module dans un dossier à un seul module', () => {
     expect(ctx.dom.areasTotalPanelsEl?.textContent).toBe('12 × 715 W');
     expect(document.querySelector('[data-site-resume]')?.textContent).toContain('8,58');
     expect(document.getElementById('rp9-pan-module-ecart')?.textContent)
-      .toContain('Zone 2 : enregistré à 720 W, affiché selon le panneau du dossier, 715 W.');
+      .toContain('Zone 2 : enregistré à 720 W, affiché selon le panneau du dossier, 715 W. Pour effacer l’écart : « Reposer avec le panneau du dossier ».');
     expect(areas[1].moduleId).toBeUndefined();
     const enregistre = serializeLayout(ctx);
     expect(enregistre.zones[1].geometry?.kwc).toBe(3.6);

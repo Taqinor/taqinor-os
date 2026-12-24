@@ -353,6 +353,7 @@ export function avisModuleDesPans(
       lignes.push(`${nom} : le dossier ne précise pas le panneau, ${watt} W supposé.`);
     }
   });
+  if (ids.length) lignes.push('Pour effacer l’écart : « Reposer avec le panneau du dossier ».'); // le geste, nommé
   return { texte: lignes.join(' '), ids };
 }
 
