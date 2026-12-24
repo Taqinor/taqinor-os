@@ -590,8 +590,8 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
 
 def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
-    M » de la pose du jour et prochaine journée (une requête par société ;
-    aucune sans chantier en cours)."""
+    M » de la pose du jour, prochaine journée et premier jour de la pose (une
+    requête par société ; aucune sans chantier en cours)."""
     from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
     en_cours = [c for c in chantiers if not c.annule
                 and Installation.canonical_statut(c.statut) == Installation.Statut.EN_COURS]
@@ -605,6 +605,19 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
                                            if du_jour is not None else None)
             faits[c.pk]['prochaine_pose'] = next(
                 (p.date_prevue for p in poses if p.date_prevue > jour), None)
+            debut = next(iter(jours_pose.get(c.pk, ([], None))[0]), None)
+            faits[c.pk]['debut_pose'] = debut if debut and debut <= jour else None
+
+
+def pose_commencee(chantier):
+    """T3-F6 — la pose d'UN chantier en cours, par le calcul même de la carte
+    (``_ajouter_jours_de_pose``) : ``{pose_du_jour, prochaine_pose,
+    debut_pose}`` ; ``{}`` hors « En cours » ou annulé."""
+    from core.dates import aujourd_hui_local
+    from .date_de_pose import poses_par_chantier
+    faits = {chantier.pk: {}}
+    _ajouter_jours_de_pose(faits, [chantier], poses_par_chantier([chantier]), aujourd_hui_local())
+    return faits[chantier.pk]
 
 
 def etat_et_action(chantier, retard, faits):

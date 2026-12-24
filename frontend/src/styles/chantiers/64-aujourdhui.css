@@ -150,6 +150,7 @@
 .chantiers-v2 .ch-auj__tranches { flex: 1 1 100%; list-style: none; margin: 0; padding: 0 0 0 24px; }
 .chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--auj-ambre); }
+.chantiers-v2 .ch-auj__point[data-genre='pose_sans_equipe'],
 .chantiers-v2 .ch-auj__point[data-genre='retard'],
 .chantiers-v2 .ch-auj__point[data-genre='conflit'],
 .chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
@@ -213,11 +214,9 @@
 .chantiers-v2 .ch-auj__etat { flex: none; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .ch-auj__etat[data-statut='en_route'] { color: var(--ch-or-texte); }
 .chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { color: var(--ch-texte-2); }
-.chantiers-v2 .ch-auj__progression { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
+.chantiers-v2 .ch-auj__progression { margin-top: 10px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
-.chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
-/* lot 3 (écart 7) — maquette : 8 px sous la barre, 10 px quand la carte n'a pas de barre. */
-.chantiers-v2 .ch-auj__progression + .ch-auj__faits { margin-top: 8px; }
+.chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__faits strong { color: var(--ch-texte-1); }
 /* lot 2 — clé non servie : la mention reste en texte secondaire, sans graisse. */
 .chantiers-v2 .ch-auj__faits .ch-auj__a-renseigner { color: var(--ch-texte-2); font-weight: 400; font-style: italic; }
@@ -247,6 +246,10 @@
   font-size: 13px;
 }
 .chantiers-v2 .ch-auj__meteo svg { flex: none; }
+
+/* Verdict 3 (17) — dialogues ouverts d'ici : `.safe-top` (global) ramenait leur marge haute à 0,
+   titre collé au bord (même règle que la fiche et la réception). */
+body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 
 /* Les 7 prochains jours. */
 .chantiers-v2 .ch-auj__jours { margin-top: 12px; margin-bottom: 16px; font-size: 13px; }
