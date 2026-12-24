@@ -252,6 +252,18 @@ class NePlusRetenirTest(BaseVariantes):
         Calepinage.objects.filter(pk=self.pivot.pk).update(devis=None, archive_le=timezone.now())
         self.assertIn('archivé', self._possible()['refus'])
 
+    def test_une_seule_version_conservee_ne_purge_pas_l_offre(self):
+        """R104-10-d — borne 1 : « Avant de retenir » survit à la purge du même geste."""
+        from apps.calepinage.services.parametres import enregistrer_parametres
+        from apps.calepinage.services.variantes import dernier_retour
+
+        enregistrer_parametres(self.company, {'presets': {'versions_conservees': 1}})
+        self._retenir(self.a)
+        self._retenir(self.b)
+        self.assertIsNotNone(self._possible())
+        self._revenir(self.b)
+        self.assertIsNotNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
+
     def test_a_puis_b_puis_revenir_rend_l_etat_d_avant_b(self):
         self._retenir(self.a)
         avant, versions = self._etat(), self._versions()

@@ -29,6 +29,7 @@ import copy
 # le chemin d'écriture unique reste le service.
 from ..garde_retenue import bascule_autorisee
 from .resultat import poser_resultat_variante
+from .versions import LIBELLE_AVANT_RETENUE, LIBELLE_AVANT_RETOUR
 
 
 # ---------------------------------------------------------------------------
@@ -375,8 +376,6 @@ CLE_AVANT_RETENUE = 'avant_retenue'
 #: s'offrent plus.
 CLE_RETOUR_SUR = 'retour_sur'
 
-LIBELLE_AVANT_RETENUE = 'Avant de retenir « {nom} »'
-LIBELLE_AVANT_RETOUR = 'Avant de ne plus retenir « {nom} »'
 LIBELLE_RETOUR = "Retour à la conception d'avant « {nom} »"
 
 MESSAGE_PAS_RETENUE = ("« {nom} » n'est pas la variante retenue : il n'y a rien à défaire. Rechargez le "
