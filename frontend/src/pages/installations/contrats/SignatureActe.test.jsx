@@ -99,6 +99,58 @@ describe('Signature d’un acte', () => {
     expect(corps.signe_le).toBe('2026-11-24')
   })
 
+  // ACTR70 — client société : la personne qui signe pour elle, jamais la raison sociale.
+  const acteSociete = (representant) => {
+    const detail = structuredClone(exempleContrat('documents', 'acte_contractuel'))
+    detail.contenu.client = {
+      ...detail.contenu.client, type: 'entreprise', nom_complet: 'SARL SOLEIL DU SUD', representant,
+    }
+    return { data: detail }
+  }
+
+  it('sur place : un client société pré-remplit son représentant, jamais la raison sociale', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete('Karim Alaoui, Gérant'))
+    documentsApiMock.signerActe.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    const nom = await screen.findByLabelText('Nom du signataire')
+    await waitFor(() => expect(nom).toHaveValue('Karim Alaoui, Gérant'))
+    await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+    await user.click(screen.getByRole('button', { name: /Enregistrer la signature/ }))
+    expect(documentsApiMock.signerActe.mock.calls[0][1].signataire_nom).toBe('Karim Alaoui, Gérant')
+  })
+
+  it('sur place : société sans représentant connu — champ vide, bouton désactivé jusqu’à la frappe', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete(''))
+    const user = userEvent.setup()
+    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    const nom = await screen.findByLabelText('Nom du signataire')
+    await waitFor(() => expect(screen.getByLabelText('Lieu de signature')).toHaveValue('Bouskoura'))
+    expect(nom).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+    const bouton = screen.getByRole('button', { name: /Enregistrer la signature/ })
+    expect(bouton).toBeDisabled()
+    await user.type(nom, 'Karim Alaoui')
+    expect(bouton).toBeEnabled()
+  })
+
+  it('sur papier : un client société pré-remplit son représentant ; vide s’il manque', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete('Karim Alaoui, Gérant'))
+    documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    const { unmount } = render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('Karim Alaoui, Gérant'))
+    await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+    expect(documentsApiMock.marquerActeSigne.mock.calls[0][1].signataire_nom).toBe('Karim Alaoui, Gérant')
+    unmount()
+    documentsApiMock.acte.mockResolvedValue(acteSociete(''))
+    render(<SignaturePapierDialog open acte={{ ...ACTE, id: 32 }} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    await waitFor(() => expect(documentsApiMock.acte).toHaveBeenCalledWith(32))
+    await act(async () => {})
+    expect(screen.getByLabelText('Nom du signataire')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Marquer signé' })).toBeDisabled()
+  })
+
   // ACTR45 — la date de « Signé sur papier » vit entre l'émission et aujourd'hui.
   describe('sur papier : date bornée par l’émission', () => {
     beforeEach(() => {

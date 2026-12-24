@@ -101,6 +101,14 @@ export async function detailErreur(err) {
   return 'Action impossible pour le moment. Réessayez.'
 }
 
+/** Le nom proposé pour signer un acte : pour une société, la personne qui
+ *  signe pour elle (`representant`) — JAMAIS la raison sociale, et rien
+ *  s'il manque (l'agent le tape) ; pour un particulier, son nom complet. */
+export function signataireParDefaut(client) {
+  if (client?.type === 'entreprise') return client.representant ?? ''
+  return client?.nom_complet ?? ''
+}
+
 /** Textes à paragraphes : une ligne vide sépare deux paragraphes. */
 export function paragraphesVersTexte(paragraphes) {
   return (paragraphes ?? []).join('\n\n')

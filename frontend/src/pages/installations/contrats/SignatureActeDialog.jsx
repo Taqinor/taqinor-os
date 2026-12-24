@@ -13,6 +13,7 @@ import SignaturePad from '../../../features/installations/SignaturePad'
 import useActeContenu from './useActeContenu'
 import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
+import { signataireParDefaut } from './outils'
 
 export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned }) {
   const { acte: detail } = useActeContenu(acte?.id, open)
@@ -22,7 +23,7 @@ export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned
   const { occupe, erreur, soumettre } = useSoumission()
 
   // Préremplis depuis l'acte, tant que l'utilisateur n'a rien tapé.
-  const nom = nomSaisi ?? detail?.contenu?.client?.nom_complet ?? ''
+  const nom = nomSaisi ?? signataireParDefaut(detail?.contenu?.client)
   const lieu = lieuSaisi ?? detail?.contenu?.lieu ?? ''
 
   const enregistrer = async () => {

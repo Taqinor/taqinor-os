@@ -10,7 +10,7 @@ import documentsApi from '../../../api/documentsApi'
 import useActeContenu from './useActeContenu'
 import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
-import { dateLisible } from './outils'
+import { dateLisible, signataireParDefaut } from './outils'
 
 // Jour LOCAL (celui que l'agent lit sur son calendrier), « AAAA-MM-JJ ».
 function jourLocal(d = new Date()) {
@@ -31,7 +31,7 @@ export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone
   const avantEmission = !!min && !!date && date < min
   const horsBornes = avantEmission || (!!date && date > max)
 
-  const nom = nomSaisi ?? detail?.contenu?.client?.nom_complet ?? ''
+  const nom = nomSaisi ?? signataireParDefaut(detail?.contenu?.client)
 
   const enregistrer = async () => {
     const ok = await soumettre(() => documentsApi.marquerActeSigne(acte.id, {
