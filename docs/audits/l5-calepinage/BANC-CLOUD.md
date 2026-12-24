@@ -1510,3 +1510,31 @@ Aucune n'entre telle quelle.
 - (ii) levé : 83 fusionnée ; 5 conflits restent contre 84, résolus et rejoués verts (524 tests sur l'arbre fusionné, les 4 pièges compris). Recette : `EtapeToit.jsx` — `CartePente` reçoit `raisonFermes` ET `fermeture`, bouton `disabled={Boolean(raisonFermes)} title={motif ?? raisonFermes}` ; `AvisSaisies.jsx` — `amenerDansLaVue` + `SORTIES_FERMETURE, fermetureAtelier`, sans les `RAISON_*` ; `EtapeElectrique.jsx`, `Raccordement.jsx`, `AffectationChaines.jsx` — `AlerteEcriture` de 84 + imports `conflitEcriture` de 6b (`motif={motif}` sur `NombreOnduleurs`).
 - Optionnel : `useAtelierBoot.test.js` passe en CRLF (à remettre en LF) ; `56-coque-responsive.css` 2 169 → 2 193, `scene3d.ts` 3 162 → 3 165, `BarreProjet.test.jsx` à 1 999.
 - **Cette branche est dans `integration-85` à la tête `4077069055`** : le prix du transport d'un devis envoyé y change donc (confirmation par le juge de la 85 en cours).
+
+## `restes-86`, `restes-87`, `schema-ci-chaines` (têtes neuves) — juge Opus ; base `integration-85` `be970933dd`
+
+(Les deux premières ont encore bougé : `restes-86` `2b3a6a71a1`, `restes-87` `744084efb1` ; `restes-88` et `restes-89` sont apparues — jugement lancé.)
+
+### `lot69/restes-87` @ `0ae0b56b30` — **PEUT ENTRER** (verdict précédent levé)
+
+- `EtapeResultats.test.jsx` revient à 2 520 lignes par un vrai déplacement : le test vit dans `production/lectureUnique.test.jsx` (« Étape Résultats — devis envoyé et brouillon plus récent (ACAL2015) »), mêmes assertions, vert. Aucun budget relevé.
+- vitest 474 verts ; avec le code de 85, les tests ACAL2015/1807/437 donnent 6 échecs (vrai rouge → vert). ACAL437 suit D-ACAL-197 (fondateur, 05/12).
+- Un conflit mécanique : `production/lectureUnique.test.jsx` (garder les deux côtés, refermer le premier `describe`).
+- Optionnel non traité : `EtapeResultats.jsx:369-394` (`DevisAnnonce`) dit toujours « Devis non envoyé DEV-… » pour un devis lié REFUSÉ ; une assertion d'absence (`acal2015-brouillon-a-part`) a disparu du test compressé.
+
+### `lot69/restes-86` @ `ee3bd1ad73` — **NE PEUT PLUS ENTRER en l'état : un motif mécanique** (verdict « peut entrer » à `f322e54702` retiré)
+
+- Le commit ajouté `ee3bd1ad73` met 2 lignes dans `apps/ventes/tests/test_regles_calcul_nouveaux_rendus.py` (2 065 → 2 067 lignes) : `check_forme_code --base origin/main` rouge (vert sur 85). **Sortie** : déplacer les deux assertions ADEV123 (`:610`, `:617`) dans un module voisin (`test_qjr_bascule_auto.py`).
+- Le comportement est bon : ADEV123 ajoute l'alerte `suppose_orientation` au journal interne du vendeur, aucun chiffre ne change (10 fiches) ; `7ec46c5478` durcit les tests. Django 408 tests, 3 échecs hérités (goldens `ci_fiches_completes`) ; vrai rouge → vert prouvé.
+
+### `lot69/schema-ci-chaines` @ `bf98a2a1c4` — **NE PEUT PAS ENTRER : C1 à C5 tous NON levés**
+
+- Le seul commit ajouté refige un golden (`ci_fiches_completes.json`), sans code produit ni décision ; fusionnée, ce golden s'aggrave (`electrical_design` → None).
+- C1 : 60 kWc 5 chaînes / 21 632 caractères d'annexe → aucune étude ; 220 : 31 / 66 704 → aucune ; 500 : 47 / 123 679 → aucune ; 100 : 7 → 8 ; 200 : 47 → 16. C2 : D-ACAL-131 (confirmée 26/11) toujours renversée. C3 : `nb_entrees` 8 et 16 contre 4. C4 : règle de bordereau sans décision — **elle corrige pourtant un vrai défaut de 85 : le bordereau y fait tomber le HT de 753 166,67 à 735 000,00 à 200 kWc**. C5 : devis envoyé, PATCH d'un libellé → 7 → 8 et 47 → 16 chaînes.
+- HT à la création identique à 85 à 190 / 200 / 205 / 213,8 / 220 kWc (727 166,67 / 753 166,67 / 766 166,67 / 790 250,00 / 805 166,67).
+
+### Défaut HÉRITÉ de l'assemblage, vu d'un client — correction lancée par le banc (`lot69/cloud-onduleurs-annexe`)
+
+L'annexe d'un devis C&I de 100 kWc qui vend 2 onduleurs dessine « 4 × 50 kW » (200 kWc : 4 vendus, « 8 × 50 kW ») : `ventes/electrical_service.py:1670::_quantites_de_l_option` compte aussi la ligne « Disjoncteur AC 80 A 4P — sortie Onduleur… », dont le `role_devis` est `onduleur_reseau`.
+
+### Rouge de l'assemblage confirmé : 3 goldens `ci_fiches_completes` (`test_conception_lead`), rouges sur 85 nue (une note diffère).
