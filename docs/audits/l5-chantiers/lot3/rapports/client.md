@@ -177,3 +177,23 @@ Essai du bloc complété, hors du dépôt (nginx local, application construite, 
 
 ### Preuve
 `npm run test:unit` complet : 1173 fichiers, 15782 tests verts, sur 7f995966d7 (avant la dernière fusion du lot) ; spec des tailles 21 verts sur l'application construite ; bas atteint et aucun débordement à 360 × 640 ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes`, PACT159 verts. Tests neufs rouges sur l'ancien code (PC6-01, PC6-02) ou sous la mutation de clé (PC5-02).
+
+## Relecture 7 (pile sur ff56ad77f1, verdict PROCHE, aucun majeur) — suites du 24/12
+`verdicts-7/PageClient.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` : traité d'après le message de l'orchestrateur. Pile réelle non rejouée ici.
+
+| Point | Sort |
+|---|---|
+| PC7-02 | FAIT, 7794613f96. Ma règle du tour 5 taisait la fin dès qu'un retour était dit. Kasbah : « Pose commencée… », « Votre équipe revient dimanche 27 décembre. », « Fin de la pose prévue lundi 28 décembre. » Retour le jour même de la fin : « …, dernier jour prévu de la pose. », la date n'est pas dite deux fois. Test rouge avant |
+| PC5-04 | FAIT, cc47773239. Ce qui distingue 75 et 77 de 72 et 73 : leur visite est HORS pose (contrôle), elle n'est servie qu'à la racine du lien public, pas dans `suivi_client`. L'aperçu lit donc la liste des interventions du chantier (`GET installations/interventions/?installation=&date_from=`, route existante) et passe la prochaine, ni faite ni annulée ni commencée, au même composant que la page. Liste illisible : l'aperçu reste entier, sans la ligne. Test rouge avant : même texte que la page du lien. Limites : un compte à portée réduite ne voit que les visites que le serveur lui sert ; « en route » est dit sans les minutes ni la distance |
+| PC7-01 | SERVEUR, rien à l'écran : la page dit `suivi_client.pose.date_debut`. Voir ci-dessous |
+| PC3-04 | SERVEUR : `societe` manque toujours sur la route du compte rendu. L'écran l'affiche dès qu'elle arrive (2bf78cb4e1, avec test) |
+| PC5-05 | PAS FAIT : `frontend/index.html` et `frontend/nginx.conf` sont au propriétaire deploy et hors de mon brief. Question posée à Reda, sans réponse. Bloc prêt et essayé (section « Titre du HTML brut ») |
+| PC4-05, PC4-08 | non touchés (attendent Reda) |
+
+### À router à « serveur terrain et client »
+1. **PC7-01** — routes `GET public/installations/intervention/<jeton>/` et `GET installations/chantiers/<id>/suivi-client/`, clé `suivi_client.pose.date_debut` (et la date de l'étape « Pose »). Cause lue dans le code : `carte_chantier._premier_jour_de_pose` prend le premier jour de `selectors_lot.jours_de_pose_par_chantier`, qui rend des dates PRÉVUES (poses datées, plus `date_pose_prevue` du chantier). Une date prévue passée devient donc « commencée », même sans visite faite. Attendu : la première pose réellement commencée (`arrivee_site_le`, `date_realisee`, ou statut sur site / terminée / validée). La fiche et la carte lisent la même règle : elles changeront aussi. Ne pas modifier `jours_de_pose_par_chantier` elle-même, qui sert à « jour N sur M ». À décider avec : `pose.commencee` (vrai dès que `debut_pose` existe) quand aucune visite n'a commencé.
+2. **PC3-04** — route `GET public/installations/intervention-rapport/<jeton>/`, clé `societe` `{nom, telephone}`, déjà construite par `suivi_client._societe`. Aucun logo n'est servi au client aujourd'hui, ni ici ni sur la page de suivi : pour l'image, il faudrait une clé de plus.
+
+### Preuve
+1539 tests verts (`src/features/installations`, `src/pages/installations`, `src/styles`) ; spec des tailles 21 verts sur l'application construite ; Kasbah avec les deux dates : carte 181 px à 360, bas atteint, aucun débordement ; eslint code 0 ; quatre gardes et PACT159 verts.
+`node --test "src/**/*.test.mjs"` : 4758 verts, **1 ROUGE, hors de ce lot** : « APX2 : les tons de signaux réutilisent les tokens sémantiques » (`src/pages/crm/leads/views/LeadCardDensity.apx2.test.mjs:152`, une couleur en dur dans le CSS de la carte lead). Les fichiers CRM et styles de cette branche sont ceux de `origin/dev-l5-chantiers-lot3` : le rouge y est donc aussi. Non corrigé ici.
