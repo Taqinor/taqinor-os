@@ -1056,3 +1056,31 @@ Aucune des quatre n'est ancêtre de `integration-81`, de 80b ni de `main`.
 - (b) NON LEVÉ : `check_openapi_schema.py` rc 1 — `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest` absents de `docs/openapi-schema.yml`. Remède : `--write`, puis commit. **Cela fait, plus rien de bloquant.**
 - (a) LEVÉ : `test_devis_sent` et `test_payload_paliers_batterie` verts, aucun test sauté. (c) ne revient pas : `LongueurDeCableAuDevisTest` vert (cartes d'un devis parti lues sur `/proposal/<token>/`). Django 9 modules → 444 tests ; vitest 109 ; `check_forme_code` vert ; `VERSION_RENDU` 7 ; aucun conflit avec 80b ni 81.
 - **À faire confirmer par le fondateur** : `apps/ventes/domain/composition.py` et `composition_residentielle.py` (fichiers interdits à la campagne) diffèrent de 80b, par des commits antérieurs au premier refus. `cable_dc.py::refus_sur_place` permet de nouveau la correction sur place d'un devis envoyé sans longueur tracée (D-QJR5-5 citée, déjà sur `main`).
+
+## ⚠ EN TÊTE — le tracé cassé du site public est maintenant DANS `main` (`6704bbaf48`)
+
+`toits-110` est entrée dans `main` SANS les correctifs du banc : sur `main`, les fichiers du tracé sont identiques à ceux d'`integration-81`, où un juge mesure — contour croisé non fermé transmis à 4 coins / 10,00 m² ; **double-clic fermant à 4 coins et bonne aire dans 3 cas sur 30** ; [A,B,B] et trois coins alignés → un pan de 0,00 m² transmis. Le site public (`apps/web`) se déploie tout seul à chaque fusion dans `main` (Cloudflare Workers Builds) : **ce défaut est donc vraisemblablement EN LIGNE sur taqinor.ma** (non vérifié : le banc n'a aucun accès à la production). Effet client : l'écran dit « Double-cliquez pour fermer », le toit ne se ferme pas ou garde un coin de trop, et l'aire transmise plafonne les panneaux du devis automatique. Correctif prêt et contre-vérifié : les six commits de `lot69/cloud-toits-110-corrige` ; le banc prépare `lot69/cloud-trace-main` (= `main` + ces six commits, un conflit à résoudre dans `traceValide.ts`).
+
+## Assemblage `lot69/integration-81` @ `d993254999` — **PAS PRÊT POUR LA CI : 2 points bloquants** (juge Opus)
+
+`integration-80b` et la base sont ancêtres ; de `main` il ne manque que le commit de fusion #1730 (contenu déjà là, fusion sans conflit). 123 fichiers, aucune migration.
+
+**Entrées** : `toits-110`, `delais-80`, `preuves-02-defauts`, `telephone-109`, `pdf-104d`, `coches-81`, `ci-79`. **Absentes** : `cloud-banc80`, `cloud-toits-110-corrige`, `electrique-lecture`, `lecture-seule-guide`, `preuves-03/04/05`, `cloud4b/5b/6b/7b-suite`, `cloud8-preuves`, `pose-en-l`, `cable-trace-devis-4`, `cloud2-rapport`.
+
+| N° | Constat | Origine | Correctif |
+|---|---|---|---|
+| 1 | **Bloquant.** `check_calepinage_ecrivains_layout` rc 1 (`ecritureConception.js:34`) — 2 gardes de `stage-names` | apporté (`main` rc 0) | `8e362c4825` (`cloud-banc80`) |
+| 2 | **Bloquant.** `ToitureDesign.golden.test.jsx` : 2 échecs, `data-repete="0"` absent des goldens | apporté (`main` 3/3) | `863c6f1fc2` (`cloud-banc80`) |
+| 3 | Site public : tracé du toit faux (voir l'en-tête) | hérité de `main` | `cloud-toits-110-corrige` |
+| 4 | Document sans aucun module : 8,64 kWc devient 8,58 à l'ouverture quand le catalogue est fourni (`zones.ts::poserModuleDeDepart`) | hérité (même mesure sur `main`) | aucun trouvé |
+| 5 | Lecture seule : « Dessiner un champ au sol » reste actif à l'étape Toit (3 cas) | non rejoué sur `main` | `electrique-lecture` |
+
+Prendre les deux COMMITS `8e362c4825` et `863c6f1fc2`, pas la branche `cloud-banc80` (son 3ᵉ commit est déjà corrigé autrement par `dd0ae73a12`). Le banc assemble `lot69/cloud-banc81` = `integration-81` + ces deux commits + le correctif du tracé.
+
+**Défauts établis par le banc, sur cette tête** : kWc 8,605 → 8,58 d'un pan posé — absent (8 ouvertures sondées, « l'exemple du contrat » vert) ; `tensions_organes_dc` — absent (`preuves-04` non entrée) ; numéros de panneaux plan / checklist — concordants ; `VERSION_RENDU` 7, seule l'entrée 7 ajoutée, aucune empreinte de `main` réécrite ; pose par ailes et `longueur_a_ranger` — absents.
+
+**Gardes** : `backend-lint-fast` 59/59 ; `stage-names` 195/198 (point 1 ×2 + pwsh) ; OpenAPI, `lint-imports` 22/0, forme, placement, query params, duplicats, eslint, `apps/web check` verts ; `node --test` 4 750, 0 échec. **Tests ciblés** : Django 39 modules → 1 331 tests OK ; frontend 31 fichiers → 2 248 verts, 2 échecs (point 2) ; `apps/web` 18 fichiers → 1 120. Aucun test affaibli repéré.
+
+**À trancher par le fondateur** : D-ACAL-364 (à confirmer) ; point 4 — ouvrir un vieux document sans module peut-il changer son kWc (règle ACAL1273 actuelle) ? ; point 3 — laisser partir ce lot sans le correctif du tracé public ?
+
+**Non vérifié** : suites entières, e2e, builds, PDF à l'œil.
