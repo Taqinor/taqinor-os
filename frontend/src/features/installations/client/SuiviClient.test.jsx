@@ -19,11 +19,12 @@ import InterventionSuiviPublicPage from '../../../pages/installations/Interventi
    servis par le contrat ; rien que la liste blanche (aucun montant) ; pas de
    « Je confirme » (ACHT1902) ; documents = seulement ceux servis. */
 /* Lot 3 — l'exemple du contrat gagne `confirmation_client`, `nouvelles`, `garanties`
-   (lane/l5ch3-srv-terrain, commit « contrat d'abord » 99f54bc4). SUIVI = l'exemple
+   (lane/l5ch3-srv-terrain, commit « contrat d'abord » 99f54bc4), puis la salutation et le téléphone du conseiller. SUIVI = l'exemple
    SANS ces clés du lot 3 (les tests d'avant passent avec l'ancien exemple comme
    avec le nouveau) ; chaque test du lot 3 pose la clé qu'il lit, copiée du contrat. */
 const EXEMPLE = reponseContrat('installations', 'chantier_suivi_client').data
-const SUIVI = { ...EXEMPLE, pose: { ...EXEMPLE.pose, confirmation_client: null }, nouvelles: [], garanties: [] }
+const SUIVI = { ...EXEMPLE, pose: { ...EXEMPLE.pose, confirmation_client: null }, nouvelles: [], garanties: [],
+  salutation_client: null, conseiller: { prenom: 'Salma' } }
 const A_CONFIRMER = { etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: null }
 const CONFIRMEE = { etat: 'confirmee', date: '2026-12-23', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'lien_client', date_proposee: null }
 const AUTRE_DATE = { etat: 'autre_date_proposee', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: '2026-12-28' }
@@ -306,6 +307,27 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
   })
 })
 
+describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
+  const bonjour = (salutation) => {
+    const { container } = render(<SuiviClient suivi={{ ...SUIVI, salutation_client: salutation }} />)
+    const texte = container.querySelector('.ch-suivi__bonjour').textContent
+    cleanup()
+    return texte
+  }
+
+  it('civilité et nom servis → « Bonjour M. Bennani » ; sans civilité, le prénom', () => {
+    expect(bonjour({ civilite: 'M.', prenom: 'Karim', nom: 'Bennani', appel: 'M. Bennani' })).toBe('Bonjour M. Bennani')
+    expect(bonjour({ civilite: null, prenom: 'Karim', nom: 'Bennani', appel: 'Karim' })).toBe('Bonjour Karim')
+  })
+
+  it('clé absente ou nulle, ou nom de famille seul → « Bonjour » seul', () => {
+    expect(bonjour(undefined)).toBe('Bonjour')
+    expect(bonjour(null)).toBe('Bonjour')
+    expect(bonjour({ civilite: null, prenom: null, nom: null, appel: null })).toBe('Bonjour')
+    expect(bonjour({ civilite: null, prenom: null, nom: 'Tazi', appel: 'Tazi' })).toBe('Bonjour')
+  })
+})
+
 describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () => {
   it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', nom: 'Salma Idrissi', telephone: '+212661000000' } }} />)
@@ -316,6 +338,16 @@ describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () =>
     expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212661000000')
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', telephone: null } }} />)
+    expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
+  })
+
+  it('conseiller absent, ou prénom servi sans la clé `telephone` : numéro de la société', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: null }} />)
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('votre installateur')
+    expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
+    cleanup()
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma' } }} />)
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Salma,')
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
   })
 
