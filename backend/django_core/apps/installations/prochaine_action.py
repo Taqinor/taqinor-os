@@ -40,11 +40,12 @@ def _action(cle, libelle, detail, geste, montants):
 def preparation_chantier(installation, user):
     """``{'pret_a_poser': {...}, 'prochaine_action': {...}|None}`` d'UN
     chantier : la variante en lot appliquée à une liste d'un élément, donc la
-    MÊME définition que la synthèse, le planning et la fiche."""
-    return preparations_chantiers([installation], user)[installation.pk]
+    MÊME définition que la synthèse, le planning et la fiche. La fiche compte
+    en plus la réponse du client (``_point_du_client``)."""
+    return preparations_chantiers([installation], user, fiche=True)[installation.pk]
 
 
-def preparations_chantiers(installations, user):
+def preparations_chantiers(installations, user, fiche=False):
     """LA définition de « prêt à poser » (critique I4) : ``{pk: préparation}``
     pour une liste de chantiers. Quatre points : acompte reçu
     (``acompte_paye_pour_devis``), matériel sans manque, dossier 82-21, date et
@@ -68,11 +69,33 @@ def preparations_chantiers(installations, user):
     faits = faits_des_chantiers(
         installations, resumes, poses_retenues(installations, jour), jour, etats)
     return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
-                             faits[i.pk], montants, ecrire)
+                             faits[i.pk], montants, ecrire, fiche)
             for i in installations}
 
 
-def _assembler(installation, resume, etat, faits, montants, ecrire=False):
+def _point_du_client(confirmation):
+    """La cinquième condition de la fiche, « Le client a confirmé » : la même
+    pour TOUS les rôles (ni montant ni coordonnée), sinon le Technicien lisait
+    « 4 sur 4 » et le bureau « 4 sur 5 ». ``None`` quand rien n'est à confirmer
+    (pas de date, pose commencée). Comptée, mais hors de ``ok`` : « prêt à
+    poser » dit ce qui dépend de nous."""
+    if not confirmation:
+        return None
+    from datetime import date as _date, datetime as _datetime
+
+    from django.utils import timezone
+    recue = confirmation['etat'] == 'confirmee'
+    valeur = None
+    if recue:
+        canal = 'au téléphone' if confirmation['canal'] == 'telephone' else 'par son lien'
+        le = timezone.localtime(_datetime.fromisoformat(confirmation['confirmee_le']))
+        valeur = f'{canal} · {_jour(le)}'
+    elif confirmation.get('date_proposee'):
+        valeur = f"propose le {_jour(_date.fromisoformat(confirmation['date_proposee']))}"
+    return ('confirmation_client', recue, 'Le client a confirmé', valeur)
+
+
+def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``date_de_pose.equipe_de_pose``) ; sans équipe, la valeur le dit."""
     acompte, date, equipe = faits['acompte'], faits['date'], faits['equipe']
@@ -88,7 +111,10 @@ def _assembler(installation, resume, etat, faits, montants, ecrire=False):
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
-    pret = {'ok': all(p[1] for p in points),
+    ok = all(p[1] for p in points)
+    du_client = _point_du_client(faits.get('confirmation')) if fiche else None
+    points += [du_client] if du_client else []
+    pret = {'ok': ok,
             'nombre_ok': sum(1 for p in points if p[1]), 'total': len(points),
             'points': [{'cle': c, 'ok': bool(ok), 'libelle': lib, 'valeur': val}
                        for c, ok, lib, val in points]}

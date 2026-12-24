@@ -544,6 +544,47 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             date_proposee=demain + datetime.timedelta(days=5))
         verifier('replanifier_prevenir')
 
+    def test_la_reponse_du_client_est_la_cinquieme_condition_pour_tous_les_roles(self):
+        """« 4 sur 5 » au bureau ET au Technicien (qui lisait « 4 sur 4 »),
+        avec les mêmes mots ; ``ok`` (prêt de notre côté) n'en dépend pas, et
+        la synthèse compte donc toujours le chantier."""
+        from apps.installations import confirmation_pose
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.models import ReponseDatePose
+        call_command('init_roles', verbosity=0)
+        jour = timezone.localdate()
+        demain, autre = (jour + datetime.timedelta(days=n) for n in (1, 6))
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, inst, demain)
+        tech = self._membre('Technicien')
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+
+        def verifier(nombre_ok, ok, valeur):
+            for api in (self.api, _auth(tech)):
+                pret = api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']
+                self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']),
+                                 (True, nombre_ok, 5))
+                self.assertEqual(pret['points'][-1], {
+                    'cle': 'confirmation_client', 'ok': ok,
+                    'libelle': 'Le client a confirmé', 'valeur': valeur})
+        verifier(4, False, None)
+        contrat = _contrat('chantier_pret_a_poser')['exemple_client_a_confirmer']
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data
+        self.assertEqual([p['cle'] for p in fiche['pret_a_poser']['points']],
+                         [p['cle'] for p in contrat['pret_a_poser']['points']])
+        for cle in ('cle', 'geste'):
+            self.assertEqual(fiche['prochaine_action'][cle], contrat['prochaine_action'][cle])
+        self.assertIn(inst.pk, {c['installation_id'] for c in self.api.get(
+            f'{BASE}synthese/').data['prets_a_poser']['chantiers']})
+        Canal = ReponseDatePose.Canal
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
+        verifier(4, False, f'propose le {_jour(autre)}')
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=Canal.TELEPHONE, par=self.user)
+        verifier(5, True, f'au téléphone · {_jour(jour)}')
+
     def test_facture_impaye_le_mot_pour_tous_le_geste_pour_la_vente(self):
         """Un technicien sans ``ventes_voir`` lit « Solde à encaisser », sans
         montant ni bouton d'argent. Échoue sans la correction : la fiche
