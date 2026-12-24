@@ -172,7 +172,7 @@ function PourLeClient({ interventionId, onRetenues }) {
         </div>)}
       {!tout && photos.length > montrees.length && (
         <button type="button" className="ch-fin__secondaire" onClick={() => setTout(true)}>
-          {`Voir les ${photos.length - montrees.length} autres photos`}
+          {photos.length - montrees.length === 1 ? 'Voir l’autre photo' : `Voir les ${photos.length - montrees.length} autres photos`}
         </button>)}
       {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
     </section>
