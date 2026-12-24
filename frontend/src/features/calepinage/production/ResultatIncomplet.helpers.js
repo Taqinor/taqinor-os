@@ -47,6 +47,18 @@ export function champsDuResultat(aRenseigner, socle) {
   return { comptes: champs.filter((c) => duSocle(c, socle)), facultatifs: champs.filter((c) => !duSocle(c, socle)) }
 }
 
+/* P05-2 — les pertes du socle qu'AUCUNE ligne ne couvre (la chaleur sans température, p. ex. : rien à saisir dans les
+   réglages). Celles dont la cascade sert l'étape omise sont nommées, avec sa raison ; la fin « champ manquant » de ce
+   motif, faite pour le détail technique, est retirée. Sans étape servie, la perte reste dans « et N autres ». */
+const FIN_DE_MOTIF = /\s*(Champ manquant : « .*? »\.?|Une donnée manque\.?)\s*$/
+export function socleSansLigne(cascade, socle) {
+  const lignes = Array.isArray(cascade?.a_renseigner?.lignes) ? cascade.a_renseigner.lignes : []
+  return (socle || []).filter((nom) => !lignes.some((l) => dansSocle(l, [nom]))).flatMap((nom) => {
+    const etape = (cascade?.etapes || []).find((e) => e.motif_omission && dansSocle(e, [nom]))
+    return etape ? [{ etape: etape.etape, libelle: etape.libelle, motif: etape.motif_omission.replace(FIN_DE_MOTIF, '') }] : []
+  })
+}
+
 export function compteDuResultat(aRenseigner, socle = null) {
   const lignes = Array.isArray(aRenseigner?.lignes) ? aRenseigner.lignes : []
   const { comptes: champs } = champsDuResultat(aRenseigner, socle)

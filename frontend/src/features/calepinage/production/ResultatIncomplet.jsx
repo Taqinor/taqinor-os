@@ -6,7 +6,7 @@ import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helper
 import { nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
-import { champsDuResultat, compteDuResultat, socleServi } from './ResultatIncomplet.helpers'
+import { champsDuResultat, compteDuResultat, socleSansLigne, socleServi } from './ResultatIncomplet.helpers'
 import { libelleChamp } from '../equipements/FichesIncompletes.helpers'
 
 /* ACAL700 / ACAL1833 — L'ÉTAT « RÉSULTAT INCOMPLET » (maquette v2 ResultatsIncomplet.dc.html) :
@@ -298,10 +298,13 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const socle = socleServi(total)
   // ACAL1652 — une ligne par champ, même si deux étapes le demandent ; ceux du socle d'abord, puis les facultatifs.
   const { comptes: champs, facultatifs } = champsDuResultat(aRenseigner, socle)
-  const pastilles = [...champs, ...facultatifs].slice(0, MAX_PASTILLES).map((l) => nomDePerte(l.etape, l.libelle).nom)
+  // P05-2 — les pastilles disent ce qui MANQUE : jamais une facultative ; une perte du socle sans ligne y est nommée.
+  const sansLigne = socleSansLigne(data?.cascade, socle)
+  const pastilles = [...champs, ...sansLigne].slice(0, MAX_PASTILLES).map((l) => nomDePerte(l.etape, l.libelle).nom)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
   const compte = compteDuResultat(aRenseigner, socle)
-  const { autres, reglagesVides: societe } = compte
+  const { reglagesVides: societe } = compte
+  const autres = compte.autres - sansLigne.length
   const sansOnduleur = sansOnduleurDesigne(parcours)
   const ligneDuChamp = (ligne, rang) => {
     const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
@@ -366,6 +369,18 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             </div>
             <ol className="cal-resinc-liste">
               {champs.map((ligne, i) => ligneDuChamp(ligne, i + 1))}
+              {sansLigne.map((perte, i) => (
+                <li key={perte.etape} className="cal-resinc-ligne" data-testid="p052-sans-ligne">
+                  <span className="cal-resinc-rang" aria-hidden="true">{champs.length + i + 1}</span>
+                  <span className="cal-resinc-texte">
+                    <span className="cal-resinc-nom">{nomDePerte(perte.etape, perte.libelle).nom}</span>
+                    <span className="cal-resinc-raison">{perte.motif}</span>
+                  </span>
+                  {onVoirEtapes && (
+                    <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>
+                  )}
+                </li>
+              ))}
               {autres > 0 && (
                 <li className="cal-resinc-ligne cal-resinc-autres" data-testid="acal700-autres">
                   <span className="cal-resinc-texte">

@@ -97,6 +97,22 @@ describe('Paquet 6a — clauses complétées (ACAL698, 700, 709, 710)', () => {
     expect(screen.queryByTestId('acal700-incomplet')).toBeNull()
   })
 
+  it('P05-2 — la perte obligatoire sans réglage ici est nommée d’abord ; une facultative n’est jamais « manquante »', () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute'))
+    d.production.total.complete = false
+    d.production.total.socle_manquant = ['Échauffement des modules']
+    d.cascade.etapes.push({ rang: 99, etape: 'thermique', libelle: 'Échauffement des modules',
+      motif_omission: "La météo ne donne pas la température de l'air (déposez un fichier météo) : perte thermique non calculée. Une donnée manque" })
+    render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={d} /></MemoryRouter>)
+    // La pastille de la carte : la perte qui manque, et elle seule (les facultatives sont plus bas).
+    expect(screen.getByTestId('acal1833-manques').textContent).toBe('Chaleur des panneaux')
+    const premiere = screen.getByTestId('acal700-liste').querySelector('li')
+    expect(premiere).toHaveTextContent('Chaleur des panneaux')
+    expect(premiere).toHaveTextContent('déposez un fichier météo')
+    expect(premiere.textContent).not.toContain('Une donnée manque')
+    expect(screen.queryByTestId('acal700-autres')).toBeNull()
+  })
+
   it('ACAL700 — « Ce qui est déjà sûr » : le poste Ombres proches compté montre sa valeur, pas « à renseigner »', () => {
     const d = structuredClone(exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute'))
     d.production.total.complete = false
