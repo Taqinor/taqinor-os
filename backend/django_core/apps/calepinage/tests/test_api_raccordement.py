@@ -383,6 +383,35 @@ class ActionRaccordementTest(BaseApiCalepinage):
         self.assertNotIn(CLE_SAISIE, self.calepinage.resultat or {})
 
     # ── Droits et société ────────────────────────────────────────────────
+    def test_un_jeton_perime_repond_409_et_n_ecrit_rien(self):
+        """Lot 69 — deux onglets sur « Point de raccordement » : le MÊME jeton et le MÊME 409 que les autres
+        cartes de l'étape Électrique ; un client sans jeton reste accepté."""
+        url = url_raccordement(self.calepinage.pk)
+        jeton = self.api.get(url).data['empreinte']
+        premier = self.api.post(url, {'puissance_souscrite_kva': 18, 'phases': 3}, format='json',
+                                HTTP_IF_MATCH=f'"{jeton}"')
+        self.assertEqual(premier.status_code, 200, premier.data)
+        courant = self.api.get(url).data['empreinte']
+        self.assertNotEqual(courant, jeton)
+        self.assertEqual(premier.data['empreinte'], courant)
+
+        second = self.api.post(url, {'puissance_souscrite_kva': 12, 'phases': 3}, format='json',
+                               HTTP_IF_MATCH=f'"{jeton}"')
+
+        self.assertEqual(second.status_code, 409, second.data)
+        self.assertEqual(second.data['empreinte_courante'], courant)
+        refus = RACCORDEMENT['exemple_refus_409']
+        self.assertEqual(set(refus), set(second.data) - {'error'})
+        self.assertEqual((refus['code'], refus['detail']), (second.data['code'], second.data['detail']))
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_SAISIE]['puissance_souscrite_kva'], 18)
+
+        a_jour = self.api.post(url, {'puissance_souscrite_kva': 12, 'phases': 3}, format='json',
+                               HTTP_IF_MATCH=f'"{courant}"')
+        self.assertEqual(a_jour.status_code, 200, a_jour.data)
+        ancien = self.api.post(url, {'puissance_souscrite_kva': 9, 'phases': 3}, format='json')
+        self.assertEqual(ancien.status_code, 200, ancien.data)
+
     def test_le_lecteur_lit_mais_n_ecrit_pas(self):
         """CAL18 — la garde choisit son code par la MÉTHODE, pas par la
         classe."""

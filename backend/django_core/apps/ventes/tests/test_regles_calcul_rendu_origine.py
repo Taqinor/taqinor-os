@@ -237,6 +237,9 @@ CLES_HORS_RENDU_ORIGINE = (
     # signature dans « Prochaines étapes ») et son sous-titre : des textes,
     # aucun chiffre ; un brouillon jamais envoyé les porte.
     ('visite_avant_signature',), ('libelles_document', 'res_visite_gratuite'),
+    # R104-15 (23/12/2026) — drapeau de RENDU du cas ouvert (page « Étude » sans donnée
+    # saisie, séparateur des nombres) : aucun chiffre.
+    ('etude_saisie_requise',),
     # Lecteurs aval (lot 10) — drapeau de RENDU du cas ouvert : la classe d'une
     # ligne lue sur son rôle rangé ; un brouillon jamais envoyé le porte, aucun
     # chiffre (lignes sans rôle rangé : mots-clés d'hier). D-ACAL-194 : tout devis
@@ -758,6 +761,31 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
                       drapeaux_nouveaux_rendus(ouvert, annexe=True))
         self.assertNotIn('schema_electrique_annexe',
                          drapeaux_nouveaux_rendus(ferme, annexe=True))
+
+    def test_r104_15_page_etude_sans_saisie_un_envoye_avant_garde_la_sienne(self):
+        from types import SimpleNamespace
+
+        from apps.ventes import selectors_deploiement
+        from apps.ventes.domain import regles_calcul as RC
+
+        self.assertIn(selectors_deploiement.CLE_ETUDE_SANS_SAISIE, selectors_deploiement.CLES_MISE_EN_SERVICE)
+        envoi = datetime.datetime(2026, 12, 20, 10, tzinfo=datetime.timezone.utc)
+        avant, apres = envoi - datetime.timedelta(days=1), envoi + datetime.timedelta(days=1)
+        page = {'include_etude': True, 'etude': {'production_annuelle': 9609}}
+        ouvert = {'etude_saisie_requise': True}
+
+        def devis(statut, date_envoi=None, mode='residentiel'):
+            return SimpleNamespace(statut=statut, date_envoi=date_envoi, date_creation=avant, mode_installation=mode)
+        with mock.patch.object(RC, 'instant_etude_sans_saisie', return_value=None):
+            for neuf in (None, devis('brouillon'), devis('brouillon', mode='')):
+                self.assertEqual(RC.drapeau_etude_sans_saisie(neuf, page), ouvert)
+            self.assertEqual(RC.drapeau_etude_sans_saisie(devis('brouillon', mode='industriel'), page), {})
+            self.assertEqual(RC.drapeau_etude_sans_saisie(devis('brouillon'), dict(page, include_etude=False)), {})
+        for statut in ('envoye', 'accepte'):
+            for instant, attendu in ((None, {}), (apres, {}), (avant, ouvert)):
+                with self.subTest(statut=statut, instant=instant), \
+                        mock.patch.object(RC, 'instant_etude_sans_saisie', return_value=instant):
+                    self.assertEqual(RC.drapeau_etude_sans_saisie(devis(statut, envoi), page), attendu)
 
     def test_l_annexe_d_un_devis_signe_avant_garde_la_planche_d_hier(self):
         from apps.ventes.quote_engine import artefacts_rendu

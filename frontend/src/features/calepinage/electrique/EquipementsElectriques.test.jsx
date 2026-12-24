@@ -23,6 +23,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import EquipementsElectriques from './EquipementsElectriques'
 import { TYPES_EQUIPEMENT, libelleType, libelleProduit } from './EquipementsElectriques.helpers'
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
+import { avecJeton, serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 const servirLayout = (electrical) => {
   calepinageApi.calepinages.layout.mockResolvedValue({
@@ -148,6 +149,14 @@ describe('EquipementsElectriques (ACAL634) — « n onduleurs sont nécessaires 
     calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { ...ENTREE, entree: { ...ENTREE.entree, nombre_onduleurs: accepte } } })
   }
 
+  it('lecture seule (lot 69) : le nombre proposé se lit, rien ne se prend ni ne s’arme', async () => {
+    servir(EVAL)
+    rendre({ lectureSeule: true })
+    expect(await screen.findByTestId('acal634-prendre')).toBeDisabled()
+    expect(screen.getByTestId('calx222-type')).toBeDisabled()
+    expect(screen.getByTestId('calx222-armer')).toBeDisabled()
+  })
+
   it('suggestion de 2 : la carte dit le motif servi ; le clic enregistre le nombre puis relit', async () => {
     servir(EVAL)
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
@@ -158,7 +167,8 @@ describe('EquipementsElectriques (ACAL634) — « n onduleurs sont nécessaires 
     servir(EVAL, 2)
     await userEvent.click(screen.getByTestId('acal634-prendre'))
 
-    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledWith(12, { nombre_onduleurs: 2 }))
+    await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalledWith(
+      12, { nombre_onduleurs: 2 }, expect.objectContaining(avecJeton(ENTREE.empreinte))))
     await waitFor(() => expect(screen.queryByTestId('acal634-carte')).toBeNull())
   })
 
@@ -175,6 +185,17 @@ describe('EquipementsElectriques (ACAL634) — « n onduleurs sont nécessaires 
     expect(screen.queryByTestId('acal634-carte')).toBeNull()
   })
 
+  it('lot 69 — le nombre changé dans un autre onglet n’est pas remplacé en silence', async () => {
+    servir(EVAL)
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, ENTREE, { ...ENTREE.entree, nombre_onduleurs: null })
+    rendre()
+    await screen.findByTestId('acal634-prendre')
+    ecrireAilleurs({ nombre_onduleurs: 3 })
+    await userEvent.click(screen.getByTestId('acal634-prendre'))
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Nombre d’onduleurs : 3 enregistré, 2 saisi ici')
+    expect(etat.entree.nombre_onduleurs).toBe(3)
+  })
+
   it('un refus serveur est affiché tel quel', async () => {
     servir(EVAL)
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({ response: { status: 400, data: { nombre_onduleurs: 'Nombre refusé.' } } })
@@ -183,4 +204,3 @@ describe('EquipementsElectriques (ACAL634) — « n onduleurs sont nécessaires 
     expect(await screen.findByTestId('acal634-refus')).toHaveTextContent('Nombre refusé.')
   })
 })
-

@@ -683,6 +683,22 @@ describe('ACAL422 — rectangle depuis cotes : aire 96 m², 4 angles droits, ori
   });
 });
 
+describe('M1 (lot 69) — une cote de toit est bornée à 1 000 m, champ nommé', () => {
+  it('« Créer le toit » : 5 000 m refusé, 1 000 m accepté', () => {
+    for (const [l, w, champ] of [['5000', '8', 'Longueur'], ['8', '1000,5', 'Largeur']]) {
+      const v = lireCotes(l, w, '');
+      expect(v.ok === false && v.motif).toContain(`${champ} : `);
+      expect(v.ok === false && v.motif).toContain('au maximum');
+    }
+    expect(lireCotes('1000', '8', '').ok).toBe(true);
+  });
+  it('recoter un pan : la même borne', () => {
+    const anneau = rectangleDepuisCotes(MOROCCO_CENTER as LngLat, 12, 8, 0);
+    const v = redimensionnerRectangle(anneau, 8, 5000);
+    expect(v.ok === false && v.motif).toContain('Longueur : ');
+  });
+});
+
 describe('ACAL2121 (R43-2) — la cote d’un obstacle évite son repère rouge', () => {
   it('ACAL2121 — la cote évite le repère de l’obstacle : posée sous lui à tout zoom', async () => {
     const { createExpression } = await import('@maplibre/maplibre-gl-style-spec');

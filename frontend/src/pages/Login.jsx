@@ -136,9 +136,18 @@ const onBlur = (e) => {
 // VX65 — Garde anti-open-redirect pour `?next=` : on ne suit la destination
 // d'origine que si c'est un chemin interne (`/...`), jamais un `//host` ou une
 // URL absolue (protocole-relative), qui redirigerait vers un domaine externe.
+// R105-11 — on RÉSOUT l'adresse comme le navigateur : `/\\hôte` ou une tabulation
+// glissée entre deux barres mènent aussi ailleurs sans commencer par `//`.
 const safeNextPath = (next) => {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return null
-  return next
+  let url
+  try {
+    url = new URL(next, window.location.origin)
+  } catch {
+    return null // adresse illisible (`/\\`) : la connexion, elle, a réussi
+  }
+  if (url.origin !== window.location.origin || url.pathname.startsWith('//')) return null
+  return url.pathname + url.search + url.hash
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
