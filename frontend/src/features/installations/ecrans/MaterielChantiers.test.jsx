@@ -1,11 +1,11 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, act, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, act, cleanup, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn(), chantier: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn() }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
@@ -26,7 +26,6 @@ vi.mock('../../../api/installationsApi', () => ({
     getEquipesTerrain: (...a) => mocks.equipes(...a),
     planifierPose: (...a) => mocks.planifier(...a),
     getPlanningSemaine: (...a) => mocks.planning(...a),
-    getInstallation: (...a) => mocks.chantier(...a),
     updateIntervention: (...a) => mocks.intervention(...a),
   },
 }))
@@ -37,7 +36,6 @@ vi.mock('../../../pages/installations/PlanificationPage', () => ({
   GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id} data-date={cible.date}>{libelle}</button>,
 }))
 
-import { direDossier, minuscule } from '../../../pages/installations/PlanningSemaine.helpers'
 import { ContexteCoque } from '../coque/contexteCoque'
 import MaterielChantiers, { GesteCommander } from './MaterielChantiers'
 
@@ -48,7 +46,7 @@ const reponse = (modif) => {
 }
 const page = (results) => ({ data: { count: results.length, next: null, previous: null, results } })
 const semaine = (cartes = [], a_placer = []) => ({ data: { equipes: [{ jours: cartes.map(({ date, ...c }) => ({ date, cartes: [c] })) }], a_placer } })
-beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()); mocks.chantier.mockResolvedValue({ data: {} }) })
+beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()) })
 /* Attentes DÉRIVÉES de l'exemple de contrat : il change avec le serveur. */
 const manquesDe = (clients = () => true) => reponse().data.a_commander.filter((a) => a.chantiers.some((c) => clients(c.client)))
 const parChantierDe = (articles) => articles.reduce((m, a) => { a.chantiers.forEach((c) => m.set(c.installation_id, [...(m.get(c.installation_id) ?? []), a.produit_id])); return m }, new Map())
@@ -903,22 +901,16 @@ describe('MaterielChantiers — ACHT1403, verdict 6 du lot 3', () => {
 })
 
 describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
-  it('T6-1 : un jour où le Planning dit « N manquent » (raccordement compris) n’est jamais « prêt »', async () => {
-    const { poses_7_jours: p7, date } = reponse().data
-    const pret = p7.par_jour.find((j) => j.etat === 'pret')
-    mocks.planning.mockImplementation((lundi) => Promise.resolve(semaine(lundi <= pret.date ? [{ date: pret.date, installation_id: 103, type: 'raccordement', materiel_manques: 2 }] : [])))
+  it('T6-1 : la bande dit l’état et les comptes servis, sans les recalculer', async () => {
     const { container } = await rendre()
-    await waitFor(() => expect(container.querySelectorAll('.mat-sept__jour--manque')).toHaveLength(p7.avec_manque + 1))
-    expect(container.querySelectorAll('.mat-sept__jour')[p7.par_jour.indexOf(pret)].textContent).toContain('manque')
-    expect(container.querySelector('.mat-sept__total').textContent).toContain(`${p7.avec_manque + 1} avec un manque`)
-    expect(container.querySelector('.mat-sept__total').textContent).toContain(`${p7.prets - 1} prêt`)
-    expect(mocks.planning.mock.calls[0][0] <= date).toBe(true)
+    const { poses_7_jours: p7 } = reponse().data
+    expect([...container.querySelectorAll('.mat-sept__jour')].map((li) => li.classList.contains('mat-sept__jour--manque'))).toEqual(p7.par_jour.map((j) => j.etat === 'manque'))
+    expect(container.querySelector('.mat-sept__total').textContent).toContain(`${p7.avec_manque} avec un manque`)
   })
 
-  it('T6-1 : Planning illisible, la réponse servie reste ; sans le droit du module, il n’est pas demandé', async () => {
+  it('Planning illisible, la page reste ; sans le droit du module, il n’est pas demandé', async () => {
     mocks.planning.mockRejectedValue(new Error('réseau'))
-    const { container } = await rendre()
-    expect(container.querySelectorAll('.mat-sept__jour--manque')).toHaveLength(reponse().data.poses_7_jours.avec_manque)
+    await rendre()
     cleanup(); mocks.planning.mockClear(); mocks.peutLire = false
     await rendre()
     expect(mocks.planning).not.toHaveBeenCalled()
@@ -934,38 +926,34 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     expect(screen.queryByText(/électricité mer\. 23/)).toBeNull()
   })
 
-  const attendDossier = () => reponse((d) => {
-    Object.assign(d.chantiers.find((c) => c.installation_id === 102), { etat: 'complet', date_pose: null, geste: null, ligne_etat: 'Complet, attend le dossier réseau (loi 82-21)' })
-  })
+  /* Forme servie : `avertissement` est une phrase ou `null` (`null` = en règle, ou « Non concerné »
+     dit par quelqu'un) ; il ne change ni la ligne d'état ni le geste. */
   const ligneIdrissi = () => screen.getByRole('link', { name: /^Villa Idrissi/ }).closest('li')
-  /* L'avertissement est la phrase de la carte du Planning (`direDossier`), jamais une copie :
-     les deux écrans disent la même chose du même chantier. */
-  const pointDossier = (ok, valeur = null) => ({ pret_a_poser: { points: [{ cle: 'dossier_82_21', ok, valeur }] } })
+  const avecDossier = (avertissement, plus) => reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { avertissement, ...plus }) })
   it.each([
-    ['à renseigner', { regime_8221: null, ...pointDossier(false, 'à renseigner') }],
-    ['à déposer', { regime_8221: 'declaration', ...pointDossier(false, 'Déclaration (à déposer)') }],
-    ['« Non concerné » sans état', { regime_8221: 'non_concerne', ...pointDossier(false) }],
-    ['en règle entre-temps', { regime_8221: 'declaration', ...pointDossier(true) }],
-  ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (cas, fiche) => {
-    mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['dossier_82_21'], peut_modifier: true }]))
-    mocks.chantier.mockResolvedValue({ data: fiche })
-    const dit = direDossier(fiche)
-    if (cas === 'en règle entre-temps') expect(dit).toBeNull()
-    else expect(dit).toMatch(/dossier réseau/i)
-    await rendre(attendDossier())
-    const phrase = dit ? `Date à fixer · ${minuscule(dit)}` : 'Complet, prêt à poser dès qu’une date est fixée'
-    await waitFor(() => expect(within(ligneIdrissi()).getByText(phrase)).toBeTruthy())
-    expect(ligneIdrissi().textContent).not.toMatch(/attend le dossier/)
-    expect(within(ligneIdrissi()).getByRole('button', { name: 'Fixer la date' }).getAttribute('data-chantier')).toBe('102')
-    expect(mocks.chantier.mock.calls.map(([id]) => id)).toEqual([102])
+    ['à renseigner', 'Dossier réseau (loi 82-21) à renseigner'],
+    ['déposé, pas encore approuvé', 'Loi 82-21 : Dossier requis non approuvé (Déposé).'],
+    ['« Non concerné » ou en règle', null],
+  ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, avertissement) => {
+    await rendre(avecDossier(avertissement))
+    const ligne = ligneIdrissi()
+    expect(within(ligne).getByRole('button', { name: 'Fixer la date' }).getAttribute('data-chantier')).toBe('102')
+    expect(within(ligne).getByText(/prêt à poser dès qu.une date est fixée/)).toBeTruthy()
+    if (avertissement) expect(within(ligne).getByText(avertissement)).toBeTruthy()
+    else expect(ligne.textContent).not.toMatch(/dossier|82-21/i)
   })
 
-  it('T7-2 : l’acompte manque aussi, la ligne garde la phrase servie et n’offre pas de date', async () => {
-    mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['acompte', 'dossier_82_21'], peut_modifier: true }]))
-    await rendre(attendDossier())
-    await waitFor(() => expect(mocks.planning).toHaveBeenCalled())
+  it('T8-1 : la phrase du contrat s’affiche telle quelle, à côté de « Fixer la date »', async () => {
+    const servi = reponse().data.chantiers.filter((c) => c.etat === 'complet' && c.avertissement)
+    expect(servi.map((c) => c.geste)).toContain('fixer_date_pose')
+    const { container } = await rendre()
+    expect([...container.querySelectorAll('.mat-avertissement')].map((p) => p.textContent)).toEqual(servi.map((c) => c.avertissement))
+  })
+
+  it('T7-2 : l’acompte manque, la ligne garde la phrase servie et n’offre pas de date', async () => {
+    await rendre(avecDossier('Dossier réseau (loi 82-21) à renseigner', { geste: null, ligne_etat: "Complet, attend l'acompte" }))
     expect(within(ligneIdrissi()).queryByRole('button', { name: 'Fixer la date' })).toBeNull()
-    expect(within(ligneIdrissi()).getByText(/attend le dossier réseau/)).toBeTruthy()
+    expect(within(ligneIdrissi()).getByText("Complet, attend l'acompte")).toBeTruthy()
   })
 
   it('T7-1 : serveur trop lent, l’écran le dit, garde ce qui est affiché et réessaie seul', async () => {
