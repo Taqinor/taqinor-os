@@ -731,7 +731,7 @@ export default function EtapeResultats({
         <OutilPosePompage contexte={contexteAtelier}
           phrase={`Lead de pompage : l’atelier pose les panneaux, sans économies ni énergie du réseau.${taille}`} />
         {!expert && <EntreeVersions calepinageId={id} />}
-        <PiedEtape><PiedResultats production={null} action={action} /></PiedEtape>
+        <PiedEtape><PiedResultats production={null} action={action} calepinageId={id} /></PiedEtape>
       </div>
     )
   }
@@ -874,7 +874,7 @@ export default function EtapeResultats({
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
           hors coque, rendu sur place. */}
       <PiedEtape>
-        <PiedResultats production={complet ? data?.production : null} action={action}
+        <PiedResultats production={complet ? data?.production : null} action={action} calepinageId={id}
           pastilles={complet && !expert ? lignesPertes(data?.cascade).map(([, , court]) => court) : []}
           onVoirSources={complet && !expert ? voirSources : null} />
       </PiedEtape>

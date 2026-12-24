@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent, waitFor, configure } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { PHRASE_SANS_DEGRADATION } from '../../../production/LigneSurLaDuree.helpers'
 import { exempleContrat } from '../../../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../../../lib/format'
 import { feuilleAuDoigt } from '../../../__tests__/feuilleAuDoigt'
@@ -263,6 +264,19 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(pastilles).toEqual(['Poussière'])
     expect(within(pied).getByText('1 perte appliquée au calcul')).toBeInTheDocument()
     expect(within(pied).getByRole('button', { name: 'Voir les sources' })).toBeInTheDocument()
+  })
+
+  it('UN-CHIFFRE-RESULTATS — ouvert depuis un devis, le lien du pied vise le calepinage reçu, jamais le numéro du devis', async () => {
+    const d = COMPLET()
+    d.production.duree_de_vie = { ...d.production.duree_de_vie, motif_omission: PHRASE_SANS_DEGRADATION }
+    servir(d)
+    render(<MemoryRouter initialEntries={['/ventes/devis/4/design']}><Routes>
+      <Route path="/ventes/devis/:id/design" element={<EtapeResultats calepinageId={19} />} />
+    </Routes></MemoryRouter>)
+    const pied = await screen.findByTestId('cal-resultats-pied')
+    const cibles = [...pied.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(cibles.length).toBeGreaterThan(0)
+    cibles.forEach((c) => expect(c).toMatch(/19/))
   })
 
   it('lot 69 — pied guidé : aucune perte servie ⇒ ni titre ni pastille', async () => {
