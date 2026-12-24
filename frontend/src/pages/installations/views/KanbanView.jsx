@@ -440,7 +440,6 @@ const TOURNURES_DE_CARTE = [
   [/ pour la pose du /, ' pour le '],
   [/, à confirmer avec le client/, ', client à confirmer'],
   [/, prochaine journée le /, ', suite le '],
-  [/, dossier réseau non approuvé/, ', dossier non approuvé'],
   [/^Acompte reçu, matériel complet : date/, 'Matériel complet, date'],
   [/^Installé depuis (\d+ jours?), réception pas encore faite$/, 'Réception à faire, posé il y a $1'],
   [/^Installé, réception pas encore faite$/, 'Réception à faire'],
@@ -463,6 +462,8 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
+  // Tour 8 (C8-2) — sur la carte, l'avertissement du dossier réseau, servi au bout de la phrase, prend sa propre ligne.
+  const [, sansDossier, dossier] = (carte && /^(.+), (dossier réseau (?:à renseigner|non approuvé))$/.exec(phrase ?? '')) || [null, phrase]
   // Tour 7 (C6-2) — chantier planifié servi SANS date de pose (`date_pose` nul) : dit en seconde ligne quand la
   // phrase parle d'autre chose, tant que le serveur ne liste pas lui-même les autres manques.
   const sansDatePose = canonicalStatus(inst.statut) === 'planifie' && inst.date_pose === null
@@ -475,7 +476,8 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const reserves = n > 0 && !/réserves? ouverte/i.test(etat?.libelle ?? '') && `${n}\u00a0réserve${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
   return (<>
     {phrase && <LigneEtat niveau={niveau} entiere={autres.length ? [phrase, ...autres].join(' ; ') : carte ? phrase : undefined} autres={autres}
-      phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
+      phrase={datesEntieres(carte ? phraseDeCarte(sansDossier, inst) : phrase, inst)} />}
+    {dossier && <LigneEtat niveau="a_surveiller" phrase={`D${dossier.slice(1)}`} />}
     {sansDatePose && <LigneEtat niveau="a_surveiller" phrase="Date de pose à fixer" />}
     {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}

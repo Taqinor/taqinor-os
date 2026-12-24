@@ -581,6 +581,17 @@ describe('Tous les chantiers · verdict 1', () => {
       expect(screen.getByRole('button', { name: /^Prêts à poser/ })).toHaveTextContent(/2$/)
     })
 
+  it.each([
+    ['Pose prévue le 28 déc., à confirmer avec le client, dossier réseau à renseigner', 'a_surveiller', ['Pose lun. 28 déc., client à confirmer', 'Dossier réseau à renseigner']],
+    ['Acompte reçu, matériel complet : date de pose à fixer, dossier réseau à renseigner', 'a_surveiller', ['Matériel complet, date de pose à fixer', 'Dossier réseau à renseigner']],
+    ['Pose prévue le 28 déc., dossier réseau non approuvé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau non approuvé']],
+    ['Dossier réseau à renseigner', 'a_surveiller', ['Dossier réseau à renseigner']],
+  ])('C8-2 (tour 8) — « %s » : le dossier réseau a sa ligne, rien n’est coupé', (libelle, niveau, attendu) => {
+    const { container } = etape([c(1, 'planifie', { date_pose: '2026-12-28', etat_carte: { niveau, libelle } })])
+    expect([...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(attendu)
+    expect(container.querySelector('.cte-etat')).toHaveAttribute('title', libelle)
+  })
+
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
     expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])

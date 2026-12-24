@@ -301,13 +301,6 @@
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
 .chantiers-v2 .cte-autres { display: block; }
-/* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
-.chantiers-v2 .cte-carte .cte-etat-texte {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
 .chantiers-v2 .cte-etat--a_regler { color: var(--ch-refus); }
 .chantiers-v2 .cte-etat--a_surveiller { color: var(--cte-ambre-texte); }
 .chantiers-v2 .cte-etat--tout_va_bien { color: var(--ch-ok); }
