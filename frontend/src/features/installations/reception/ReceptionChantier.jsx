@@ -166,48 +166,10 @@ export default function ReceptionChantier() {
   // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
   const [optimiste, setOptimiste] = useState({})
   const [faite, setFaite] = useState(null)
-  // RC7-5 — au téléphone, ouvrir puis fermer la confirmation remontait la page : on retient où l'on était
-  // (fenêtre et conteneurs qui défilent) et on y revient ; l'annonce du geste est amenée à la vue.
-  const positions = useRef([])
-  const annonce = useRef(null)
-  const retenirPosition = (depuis) => {
-    const liste = [[null, window.scrollX, window.scrollY]]
-    for (let el = depuis?.parentElement; el; el = el.parentElement) if (el.scrollTop || el.scrollLeft) liste.push([el, el.scrollLeft, el.scrollTop])
-    positions.current = liste
-  }
-  // Tour 8 — un seul retour (au premier rafraîchissement) ne suffisait pas : la fenêtre de confirmation rend le
-  // défilement de la page APRÈS s'être fermée, et la page repartait en haut. On tient donc la position pendant
-  // la fermeture (une quarantaine d'images, moins d'une seconde), sauf si la personne fait défiler elle-même.
-  const revenirPosition = () => {
-    let reste = 45
-    let lache = false
-    let montree = false
-    const lacher = () => { lache = true }
-    window.addEventListener('wheel', lacher, { once: true, passive: true })
-    window.addEventListener('touchmove', lacher, { once: true, passive: true })
-    const tenir = () => {
-      if (lache) return
-      positions.current.forEach(([el, x, y]) => {
-        if (el ? el.scrollTop !== y : window.scrollY !== y) (el ?? window).scrollTo?.(x, y)
-      })
-      // Dès qu'elle est à l'écran (première image en pratique) : l'annonce du geste est amenée à la vue (elle n'attend plus la fin de la tenue),
-      // puis c'est CETTE position, annonce visible, qui est tenue jusqu'à la fin de la fermeture.
-      if (!montree && annonce.current?.scrollIntoView) {
-        montree = true
-        annonce.current.scrollIntoView({ block: 'nearest' })
-        positions.current = positions.current.map(([el]) => (el ? [el, el.scrollLeft, el.scrollTop] : [null, window.scrollX, window.scrollY]))
-      }
-      reste -= 1
-      if (reste > 0) { requestAnimationFrame(tenir); return }
-      window.removeEventListener('wheel', lacher); window.removeEventListener('touchmove', lacher)
-    }
-    requestAnimationFrame(tenir)
-  }
   const gesteReserve = async (r, etat, phrase, appel) => {
     const oublier = () => setOptimiste((o) => Object.fromEntries(Object.entries(o).filter(([cle]) => cle !== String(r.id))))
     setOptimiste((o) => ({ ...o, [r.id]: etat }))
     setFaite(phrase)
-    revenirPosition()
     await geste('reserves', appel, () => { oublier(); setFaite(null) })
     oublier()
   }
@@ -597,18 +559,18 @@ export default function ReceptionChantier() {
                       aucune route ne modifie une réserve de chantier. */}
                 {!r.retrait && r.statut === 'ouverte' && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
-                    onClick={(e) => { retenirPosition(e.currentTarget); setALever(r) }}>Lever</button>
+                    onClick={() => setALever(r)}>Lever</button>
                 )}
                 {/* ACHT1528 — offert seulement si le serveur l'acceptera de ce compte. */}
                 {!r.retrait && peutRetirer && (
                   <button type="button" className="ch-reception__bouton ch-reception__bouton--discret" disabled={occupe}
                     aria-label={`Retirer la réserve : ${r.description}`}
-                    onClick={(e) => { retenirPosition(e.currentTarget); setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
+                    onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
                 )}
               </li>
             ))}
           </ul>
-          {faite ? <p ref={annonce} className="ch-reception__note ch-reception__notee ch-reception__annonce" role="status" data-geste-fait="">{faite}</p> : null}
+          {faite ? <p className="ch-reception__note ch-reception__notee ch-reception__annonce" role="status" data-geste-fait="">{faite}</p> : null}
           {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
           {/* « Photo » (maquette) : la photo choisie part avec la réserve qu'on ajoute (envoi
               de la pièce, puis rattachement, ACHT1509). « Dicter » reste omis : le contrat
@@ -775,7 +737,7 @@ export default function ReceptionChantier() {
           message d'ajout ne reste pas sous une réserve levée. */}
       <Confirmation open={!!aLever} titre="Lever cette réserve ?"
         description={aLever ? `« ${aLever.description} » passera à « Levée » : faites-le une fois le point réglé avec le client.` : ''}
-        libelleConfirmer="Lever la réserve" destructif={false} onRester={() => { setALever(null); revenirPosition() }}
+        libelleConfirmer="Lever la réserve" destructif={false} onRester={() => setALever(null)}
         onConfirmer={() => {
           const r = aLever
           setALever(null)
@@ -793,7 +755,7 @@ export default function ReceptionChantier() {
             {motifRefuse ? <span role="alert">Écrivez un motif court dans ce champ avant de retirer la réserve.</span> : null}
           </label>
         )}
-        libelleConfirmer="Retirer la réserve" onRester={() => { setARetirer(null); revenirPosition() }}
+        libelleConfirmer="Retirer la réserve" onRester={() => setARetirer(null)}
         onConfirmer={(e) => {
           const r = aRetirer
           const raison = motif.trim()

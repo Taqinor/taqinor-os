@@ -418,7 +418,11 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
 }
 
 /* RC7-5 — l'annonce d'un geste (« Réserve levée. ») reste visible près de la liste, même page défilée. */
-.chantiers-v2 .ch-reception__annonce { position: sticky; bottom: 8px; scroll-margin: 16px; background: var(--ch-surface); }
+.chantiers-v2 .ch-reception__annonce { position: sticky; bottom: 8px; background: var(--ch-surface); }
+/* RC7-5 — tant qu'une fenêtre est ouverte, son verrou pose `overflow: hidden` sur <body>, haut d'un seul écran (#root) :
+   au téléphone la page y était coupée, et son défilement retombait à 0. Ici <body> ne coupe jamais en hauteur : la
+   position ne bouge pas. Le verrou arrête toujours la molette et le doigt ; la barre de défilement reste, donc sans marge. */
+body[data-scroll-locked]:has(.chantiers-v2.ch-reception) { overflow: clip visible !important; margin-right: 0 !important; }
 
 /* RC8-4 — téléphone : le compte des réserves passe à la ligne au lieu de déborder jusqu'au bord de la carte. */
 @media (max-width: 480px) {
