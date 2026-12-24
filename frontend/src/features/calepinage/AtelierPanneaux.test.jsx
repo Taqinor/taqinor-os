@@ -1329,14 +1329,55 @@ describe('FERMETURE — en mode Guidé, les écrans de la coque disent la raison
       )} /></Routes>
     </MemoryRouter>,
   )
+  const SERVIS = [['approbation', 'calepinage_approbation', 'exemple_perime'],
+    ['releveVisite', 'calepinage_releve_visite', 'exemple'], ['releve', 'calepinage_releve'], ['photos', 'calepinage_photos']]
+  // La raison, qu'elle soit écrite ou portée par l'infobulle d'une commande fermée.
+  const dites = (phrase) => [...screen.queryAllByTitle((t) => t.includes(phrase)), ...(document.body.textContent.includes(phrase) ? [document.body] : [])]
   const fermeEn = (contexte) => ({ contexte, lectureSeule: true, outilsFermes: true })
   afterEach(cleanup)
 
   it.each(['approbation', 'affectation', 'raccordement', 'versions', 'releve', 'reprise-visite'])(
     '« %s », devis accepté : l’infobulle des boutons fermés porte la raison, jamais la phrase générique', async (onglet) => {
+      mocks.hasPermission.mockReturnValue(true)
+      for (const [methode, ...nom] of SERVIS) calepinageApi.calepinages[methode].mockResolvedValue(reponseContrat('calepinage', ...nom))
+      const [version] = exempleContrat('calepinage', 'calepinage_versions_liste', 'exemple_liste') // deux versions : une restaurable
+      calepinageApi.calepinages.versions.mockResolvedValue({ data: [{ ...version, id: 13, layout_hash: 'cd'.repeat(32) }, version] })
       monter(`?onglet=${onglet}`, fermeEn(accepte))
-      const motives = await screen.findAllByTitle((t) => t.startsWith(PHRASE), {}, { timeout: 8000 })
-      expect(motives.length).toBeGreaterThan(0)
-      expect(screen.queryAllByTitle(/la conception ne peut pas être modifiée/)).toHaveLength(0)
-    }, 20_000)
+      await waitFor(() => expect(dites(PHRASE).length).toBeGreaterThan(0), { timeout: 8000 })
+      expect(dites('la conception ne peut pas être modifiée')).toHaveLength(0)
+  }, 20_000)
+})
+
+describe('FERMETURE — en mode Guidé, sous le bandeau de la coque, les écrans se taisent', () => {
+  const { variante } = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+  afterEach(cleanup)
+
+  it.each([
+    ['variantes', { modifiable: false, raison_lecture_seule: 'Devis DEV-A accepté : révisez-le.' }, 'Devis DEV-A accepté : révisez-le.'],
+    ['electrique', { modifiable: false, raison_lecture_seule: 'Devis DEV-A accepté : révisez-le.' }, 'Devis DEV-A accepté : révisez-le.'],
+  ])('« %s » : aucune seconde phrase sous le bandeau, les boutons fermés gardent l’infobulle', async (onglet, plus, phrase) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={<div />}
+            ecranProps={{ contexte: { ...CTX, ...plus }, lectureSeule: true, outilsFermes: true }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findAllByTitle((t) => t.startsWith(phrase), {}, { timeout: 8000 })
+    expect(screen.queryByText((t) => t.includes(phrase))).toBeNull() // le bandeau (hors de ce montage) est seul à la dire
+  }, 20_000)
+
+  it('« variantes » d’une variante : la phrase générique ne paraît pas', async () => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=variantes`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={<div />}
+            ecranProps={{ contexte: { ...CTX, variante }, lectureSeule: true }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: 15_000 })
+    expect(screen.queryByText(/la conception ne peut pas être modifiée/)).toBeNull()
+  }, 20_000)
 })
