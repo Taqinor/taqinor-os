@@ -121,6 +121,23 @@ class EcartDevisTest(BaseApiCalepinage):
                 self.assertNotIn('révision', html)
                 self.assertIn('brouillon' if langue == 'fr' else 'still a draft', html)
 
+    def test_acal2150_la_carte_de_l_assistant_ne_recoit_aucun_ecart_a_zero(self):
+        """``resume_compact`` (carte du Copilote) : un écart arrondi à 0,0 % n'est pas servi (``null``)."""
+        from apps.calepinage.services.assistant import resume_compact
+
+        calepinage = self._calepinage()
+        # P50 devis + 0,4 kWh : deux chiffres différents, un écart de 0,0 %.
+        for production, attendu in ((P50 - 0.4, None), (PRODUCTION_DEVIS, 50.9)):
+            with self.subTest(production=production):
+                self.devis.etude_params = {'production_annuelle': production, 'production_source': 'saisie'}
+                self.devis.save()
+                frais = Calepinage.objects.get(pk=calepinage.pk)
+                servi = resultat_calepinage(frais, materiel=MATERIEL)
+                with mock.patch('apps.calepinage.selectors.resultat_servi', return_value=servi):
+                    devis = resume_compact(frais)['devis']
+                self.assertEqual(devis['id'], self.devis.pk)
+                self.assertEqual(devis['ecart_pct'], attendu)
+
     def test_resultat_publie_ecart_devis(self):
         resultat = resultat_calepinage(self._calepinage(), materiel=MATERIEL)
         self.assertTrue(resultat['simule'])
