@@ -82,7 +82,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useWakeLock from '../../hooks/useWakeLock'
 import useDroitMetier from '../../features/sav/useDroitMetier'
-import { todayLocalIso } from '../../lib/dateLocale'
+import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 import IndicateurTirerPourActualiser from '../../ui/IndicateurTirerPourActualiser'
 // ACHT1341 — état d'envoi de la file hors ligne (MÊME crochet que le badge d'en-tête).
 import { useFieldOutbox } from '../../features/installations/offline/useFieldOutbox'
@@ -324,9 +324,10 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
   const etat = etatJournee(stop)
   const pastille = PASTILLE_JOURNEE[etat]
     ?? (surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
-  const hm = { hour: '2-digit', minute: '2-digit' }
-  const depuis = fr(surSite ? stop.arrivee_site_le : stop.depart_depot_le, hm)
-  const retour = etat ? fr(stop.retour_depot_le, hm) : null
+  // Heure du Maroc (celle des documents), jamais celle du téléphone.
+  const heure = (instant) => (instant ? heureMaroc(instant) : null)
+  const depuis = heure(surSite ? stop.arrivee_site_le : stop.depart_depot_le)
+  const retour = etat ? heure(stop.retour_depot_le) : null
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
   // NEUF-B (rejeu 4) — un seul compte fait foi : celui du chantier (`checklist`),
