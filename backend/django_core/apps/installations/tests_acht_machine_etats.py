@@ -234,6 +234,63 @@ class SautDEtapesReglesTests(SimpleTestCase):
             passe_outre.PREFIXE_JOURNAL))
 
 
+class PvReceptionAvantInstalleTests(SimpleTestCase):
+    """ACHT1428 — la règle et la garde du PV de réception, sans base."""
+
+    S = Installation.Statut
+
+    def _chantier(self, statut):
+        return SimpleNamespace(statut=statut, reference='CH-1428', pk=1)
+
+    def _requete(self, directeur, entete):
+        return SimpleNamespace(
+            user=SimpleNamespace(
+                is_authenticated=True, is_superuser=directeur, role_id=None,
+                is_admin_role=False),
+            headers=({passe_outre.ENTETE: passe_outre.VALEUR} if entete else {}))
+
+    def test_la_phrase_dit_l_etape_et_ce_qui_manque(self):
+        pv = _contrat()['pv_reception_avant_installe']
+        self.assertEqual(
+            regles_etape.raison_pv_reception_avant_installe(
+                self._chantier(self.S.PLANIFIE)),
+            pv['exemple_409_equipe']['detail'])
+        for statut in (self.S.SIGNE, self.S.MATERIEL_COMMANDE, self.S.EN_COURS):
+            raison = regles_etape.raison_pv_reception_avant_installe(
+                self._chantier(statut))
+            self.assertIn(str(dict(self.S.choices)[statut]), raison)
+            self.assertIn('« Installé »', raison)
+
+    def test_rien_a_partir_d_installe(self):
+        for statut in (self.S.INSTALLE, self.S.RECEPTIONNE, self.S.CLOTURE):
+            self.assertIsNone(regles_etape.raison_pv_reception_avant_installe(
+                self._chantier(statut)))
+            self.assertFalse(regles_etape.garder_emission_pv_reception(
+                self._chantier(statut), self._requete(False, False)))
+
+    def test_refus_409_equipe_et_directeur_selon_le_contrat(self):
+        pv = _contrat()['pv_reception_avant_installe']
+        for directeur, entete, attendu in (
+                (False, False, pv['exemple_409_equipe']),
+                (False, True, pv['exemple_409_equipe']),
+                (True, False, pv['exemple_409_directeur'])):
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.garder_emission_pv_reception(
+                    self._chantier(self.S.PLANIFIE),
+                    self._requete(directeur, entete))
+            self.assertEqual(
+                json.loads(json.dumps(ctx.exception.detail)), attendu)
+
+    def test_directeur_passe_outre_et_le_journal_le_dit(self):
+        chantier = self._chantier(self.S.PLANIFIE)
+        with mock.patch('core.passe_outre.tracer') as trace:
+            self.assertTrue(regles_etape.garder_emission_pv_reception(
+                chantier, self._requete(True, True)))
+        self.assertIs(trace.call_args.args[0], chantier)
+        self.assertIn('PV de réception du chantier CH-1428',
+                      trace.call_args.args[1])
+
+
 class MachineEtatsChantierTests(TestCase):
     def setUp(self):
         self.company, _ = Company.objects.get_or_create(

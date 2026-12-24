@@ -145,3 +145,42 @@ def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
             corps = passe_outre.marquer(corps, request,
                                         effet=effet_du_saut(etapes))
         raise ConflitEtat(corps)
+
+
+# ── ACHT1428 — pas de PV de réception avant l'étape « Installé » ────────────
+RAISON_PV_AVANT_INSTALLE = (
+    "Le PV de réception ne peut pas encore être émis : le chantier est à "
+    "l'étape « {etape} » et la pose n'est pas terminée. Passez d'abord le "
+    "chantier à l'étape « Installé ».")
+EFFET_PV_AVANT_INSTALLE = (
+    "Le PV de réception sera émis alors que le chantier n'est pas encore à "
+    "l'étape « Installé ».")
+
+
+def raison_pv_reception_avant_installe(installation):
+    """La phrase qui refuse d'émettre le PV de réception (ce qui ne va pas,
+    quelle étape manque), ou None à partir de l'étape « Installé ». Un statut
+    hors entonnoir n'est jamais refusé ici (rien n'est deviné)."""
+    canon = Installation.canonical_statut(installation.statut)
+    ordre = list(Installation.STATUT_ORDER)
+    if canon not in ordre or ordre.index(canon) >= ordre.index(Statut.INSTALLE):
+        return None
+    return RAISON_PV_AVANT_INSTALLE.format(etape=_libelle(canon))
+
+
+def garder_emission_pv_reception(installation, request=None, user=None):
+    """À appeler par TOUT chemin qui émet le PV de réception d'un chantier.
+
+    Avant « Installé » : 409 en mots clairs (``ConflitEtat``), marqué passable
+    outre pour un Directeur ; rejoué avec l'en-tête commun par un Directeur,
+    l'émission passe et laisse une ligne au journal d'activité. À partir de
+    « Installé » : ne fait rien. Rend vrai quand un passe-outre a servi."""
+    from core import passe_outre
+    raison = raison_pv_reception_avant_installe(installation)
+    if raison is None:
+        return False
+    return passe_outre.franchir(
+        {'detail': raison}, request=request, user=user, objet=installation,
+        geste=(f'Émission du PV de réception du chantier '
+               f'{installation.reference} avant l\'étape « Installé »'),
+        effet=EFFET_PV_AVANT_INSTALLE)
