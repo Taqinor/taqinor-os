@@ -369,6 +369,12 @@ Onze tests rouges sur la tête jugée (`ff56ad77f1`), verts ici. Trois tests de 
 
 ### Gardes
 
-GARDES_ICI `check_openapi_schema` ne se joue pas ici (Django absent) ; `check_cve_severite`, `check_lighthouse` et `check_mutation_score` attendent un fichier de résultats.
+`check_openapi_schema` ne se joue pas ici (Django absent) ; `check_cve_severite`, `check_lighthouse` et `check_mutation_score` attendent un fichier de résultats.
 
-TESTS_ICI
+Après fusion de l'intégration (`9b4d877c92`) : 708 tests vitest de `src/pages/installations` et 4759 tests `node --test` passent. Vitest complet, joué juste avant cette fusion : 16 013 passent.
+
+Le test P45-02 rouge après le pli : le correctif AU5-1 d'une autre session avait limité la même lecture aux comptes qui planifient, et mon test vérifiait d'abord qu'un technicien la fait. Gardé : un compte qui porte un code des chantiers lit les interventions (sans quoi le technicien et le téléphone montrent des propositions que la fenêtre refuserait) ; l'Admin Ventes ne les demande pas, et l'appel reste sans bandeau.
+
+Matériel affiche encore « Dossier réseau à renseigner » et se tait sur « Non concerné » (`direDossier`, attendu par ses tests T7-2). Pour la même phrase partout : `direDossierCommeLaFiche`, dans la session de Matériel.
+
+`check_test_placement` attend toujours les lignes « Nouveau fichier car : » listées plus haut.
