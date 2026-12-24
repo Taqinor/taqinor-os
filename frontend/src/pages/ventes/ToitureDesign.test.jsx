@@ -625,6 +625,24 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       } finally { viderStockages() }
     }, 20000)
 
+    it('Constat 6 — quitter l’atelier (Retour, lien interne) avant tout tic garde le dernier travail ; sans geste, rien', async () => {
+      const place = { v: null }
+      try {
+        await ouvrirAvecPlace(place, { bandeau: false })
+        serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'recalcul-de-l-outil' }] })
+        cleanup()
+        expect(window.localStorage.getItem(CLE)).toBeNull()
+        serializeLayout.mockReturnValue(LAYOUT)
+        await rouvrir(place, { bandeau: false })
+        fireEvent.pointerDown(document.body)
+        await attendre(5)
+        serializeLayout.mockReturnValue(COURANT)
+        cleanup()
+        expect(JSON.parse(window.localStorage.getItem(CLE)).layout.zones[0].id).toBe('travail-courant')
+        expect(place.v.layout.zones[0].id).toBe('travail-courant')
+      } finally { viderStockages() }
+    }, 20000)
+
     it('Constat 2 — « Reprendre » sur une scène modifiée : une seule confirmation (« Rester » ne laisse aucune reprise en attente), puis le rechargement sans celle du navigateur', async () => {
       const id = CTX_CAL.calepinage.id
       const base = CTX_CAL.geometrie.empreinte_document

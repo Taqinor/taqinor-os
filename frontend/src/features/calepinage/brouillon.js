@@ -68,6 +68,7 @@
      le boot suivant le consomme (`consommerReprise`) comme document de départ.
    ========================================================================== */
 import { horodatagesSuivis, mettreEnAttente, rangerEnAttente, retirerCopies, suivre } from './brouillonGarde.js'
+import { EVENEMENTS_DE_GESTE } from '../../ui/suivreGestes.js'
 
 const PREFIXE_CLE = 'calepinage_brouillon'
 const PREFIXE_REPRISE = 'calepinage_reprise'
@@ -337,6 +338,13 @@ export function creerGestionnaireBrouillon({
     if (e?.type === 'visibilitychange' && fenetre?.document?.visibilityState !== 'hidden') return
     if (!enregistrementEnCours()) ecrireSiChange()
   }
+  /* Constat 6 — quitter l'atelier SANS fermer la page (Retour, lien interne) : `arreter()` écrit ce qui a changé. L'écran
+     retire son suivi des gestes juste avant : la réponse est donc retenue ICI, relue après chaque geste possible (le
+     suivi de l'écran le voit pendant le même évènement, d'où le délai nul). */
+  let gesteVu = false
+  const relireGeste = () => { if (idMinuteur != null && !gesteVu) gesteVu = !aucunGeste() }
+  const surGestePossible = () => { if (!gesteVu) setTimeout(relireGeste, 0) }
+
   const EVENEMENTS_DE_FERMETURE = ['pagehide', 'beforeunload', 'visibilitychange']
 
   return {
@@ -344,6 +352,7 @@ export function creerGestionnaireBrouillon({
     demarrer() {
       if (idMinuteur != null) return
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
+      for (const nom of EVENEMENTS_DE_GESTE) fenetre?.addEventListener?.(nom, surGestePossible, true)
       const dejaLa = lireBrouillon(storage, cle)
       if (dejaLa) {
         horodatagesConnus.add(dejaLa.horodatage) // R105-2 — vu à l'ouverture (le bandeau l'a proposé)
@@ -361,10 +370,15 @@ export function creerGestionnaireBrouillon({
       idMinuteur = intervalleActif
         ? minuteur.definir(ticIntervalle, intervalleSecondes * 1000)
         : minuteur.definir(sonder, PERIODE_SONDAGE_REPLI_MS)
+      relireGeste()
     },
     arreter() {
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.removeEventListener?.(nom, aLaFermeture)
+      for (const nom of EVENEMENTS_DE_GESTE) fenetre?.removeEventListener?.(nom, surGestePossible, true)
       if (idMinuteur != null) {
+        // Même pendant un enregistrement : l'écran part, plus personne n'écrira ensuite. S'il réussit, ce brouillon identique
+        // au document servi sera retiré ; après une clé neuve, la première écriture suivante retire celui-ci (`suivre`).
+        if (gesteVu) ecrireSiChange()
         minuteur.annuler(idMinuteur)
         idMinuteur = null
       }

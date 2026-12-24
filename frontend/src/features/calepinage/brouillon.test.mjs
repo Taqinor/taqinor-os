@@ -1223,6 +1223,68 @@ test('P88-Y2 — page fermée avant le sondage : le brouillon est écrit tout de
   assert.equal(storage._donnees.size, 0)
 })
 
+test('Constat 6 — quitter l’atelier (démontage) écrit ce qui a changé depuis la dernière écriture, une fois, et rien sans geste', async () => {
+  const ouvrir = (calepinageId) => {
+    const etat = { layout: { zones: [] }, suivi: { geste: false } }
+    const storage = stockageFactice()
+    let ecritures = 0
+    const { setItem } = storage
+    storage.setItem = (cle, valeur) => { if (cle.startsWith('calepinage_brouillon:')) ecritures += 1; setItem(cle, valeur) }
+    const fenetre = new EventTarget()
+    const gestionnaire = creerGestionnaireBrouillon({
+      storage, calepinageId, utilisateurId: 2, hashBase: 'h', obtenirLayout: () => etat.layout, minuteur: minuteurFactice().minuteur, fenetre,
+      aucunGeste: () => etat.suivi?.geste === false, // comme l'écran : son suivi est retiré AVANT l'arrêt du gestionnaire
+    })
+    gestionnaire.demarrer()
+    return { etat, storage, fenetre, gestionnaire, ecritures: () => ecritures }
+  }
+  const a = ouvrir(51)
+  a.fenetre.dispatchEvent(new Event('pointerdown')); a.etat.suivi.geste = true
+  await new Promise((r) => setTimeout(r, 0))
+  a.etat.layout = { zones: [{ id: 'dernier-trace' }] } // aucun tic avant de partir
+  a.etat.suivi = null
+  a.gestionnaire.arreter(); a.gestionnaire.arreter()
+  assert.equal(lireBrouillon(a.storage, a.gestionnaire.cle)?.layout.zones[0].id, 'dernier-trace')
+  assert.equal(a.ecritures(), 1)
+  // Sans geste, ce que l'outil réécrit tout seul n'est pas un travail à garder.
+  const b = ouvrir(52)
+  b.etat.layout = { zones: [{ id: 'recalcul' }] }
+  b.etat.suivi = null
+  b.gestionnaire.arreter()
+  assert.equal(b.ecritures(), 0)
+  // Rien de neuf depuis la dernière écriture : aucune écriture de plus. Jamais démarré : rien.
+  const c = ouvrir(53)
+  c.etat.suivi.geste = true
+  c.etat.layout = { zones: [{ id: 'z1' }] }
+  assert.equal(c.gestionnaire.notifierGeste(), true)
+  c.etat.suivi = null
+  c.gestionnaire.arreter()
+  assert.equal(c.ecritures(), 1)
+})
+
+test('Constat 6 — clé neuve après un enregistrement : ce qui a changé pendant lui, écrit à l’arrêt sous l’ancienne clé, ne laisse aucun double', () => {
+  const storage = stockageFactice()
+  let layout = { zones: [] }
+  const ouvrir = (hashBase, reference = null) => {
+    const g = creerGestionnaireBrouillon({
+      storage, calepinageId: 54, utilisateurId: 2, hashBase, obtenirLayout: () => layout, minuteur: minuteurFactice().minuteur, fenetre: null, referenceInitiale: () => reference,
+    })
+    g.demarrer()
+    return g
+  }
+  const ancien = ouvrir('E1')
+  const enregistre = { zones: [{ id: 'z1' }] }
+  layout = { zones: [{ id: 'z1' }, { id: 'pendant-l-envoi' }] }
+  ancien.effacerEtAmorcer(enregistre)
+  ancien.arreter()
+  const neuf = ouvrir('E2', hacherLayout(enregistre))
+  assert.equal(neuf.notifierGeste(), true)
+  assert.deepEqual([...storage._donnees.keys()], [neuf.cle])
+  assert.equal(neuf.effacerEtAmorcer(layout), true)
+  neuf.arreter()
+  assert.equal(storage._donnees.size, 0)
+})
+
 /* ── R105-5 — le bandeau dit ce que le brouillon CONTIENT ─────────────────── */
 test('R105-5 — résumé d’un brouillon : nombre de panneaux posés (pans + surfaces de pose) et étape où il a été écrit', () => {
   const layout = {
