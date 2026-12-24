@@ -118,6 +118,7 @@ export default function ReceptionChantier() {
   const [refus, setRefus] = useState({})
   const [aEmettre, setAEmettre] = useState(false)
   const [versRemise, setVersRemise] = useState(false)
+  const [avertis, setAvertis] = useState([])
   const [aSigner, setASigner] = useState(false)
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
@@ -247,7 +248,10 @@ export default function ReceptionChantier() {
     setOccupe(true)
     setRefus((e) => ({ ...e, acte: null }))
     try {
-      await documentsApi.emettreActe(acte.id)
+      // Le serveur peut émettre ET prévenir (`avertissements_geste` : PDF non rangé…) :
+      // la phrase s'affiche et RESTE, elle n'est jamais jetée ni remplacée par un succès.
+      const emis = await documentsApi.emettreActe(acte.id)
+      setAvertis(Array.isArray(emis?.data?.avertissements_geste) ? emis.data.avertissements_geste.filter((x) => typeof x === 'string' && x.trim()) : [])
       const frais = (await charger())?.dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte)
       if (frais && actionPrincipale(frais) === 'signer') setASigner(true)
       else setSuite("L'acte est émis, mais le serveur ne l'ouvre pas encore à la signature : voyez l'onglet Contrats du chantier.")
@@ -531,6 +535,7 @@ export default function ReceptionChantier() {
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
           <h2 id="reception-signature-titre" className="ch-reception__cache">Signature de la réception</h2>
           {refusDe('acte')}
+          {avertis.length ? <ul className="ch-reception__refus ch-reception__avertis" role="alert">{avertis.map((x) => <li key={x}>{x}</li>)}</ul> : null}
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {tropTot ? (
             <p id="reception-trop-tot" className="ch-reception__refus" role="status">
