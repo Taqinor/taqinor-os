@@ -22,6 +22,7 @@ import { GOLD, MOROCCO_CENTER } from './constants';
 import { $ } from './dom';
 import { type Ctx } from './context';
 import { createMapDraw, type CaptureStrings, CAPTURE_STRINGS_FR } from './mapDraw';
+import { refusContour } from './traceValide';
 import { type InitOptions } from './types';
 
 // WJ41 — réexportés pour que les pages mon-toit.astro puissent importer le
@@ -285,8 +286,12 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
   function currentOutline(): Array<[number, number]> {
     // ACAL304 — `roofOutline` reste le PREMIER pan.
     if (pans.length > 0) return pans[0].map(([lng, lat]) => [lat, lng] as [number, number]);
-    if (vertices.length < 3) return [];
-    return vertices.map(([lng, lat]) => [lat, lng] as [number, number]);
+    // toits-110 (E110-2) — le tracé EN COURS peut se croiser par sa fermeture pas encore tracée : on ne
+    // transmet alors que ses premiers coins formant un contour simple (le serveur en tire le plafond de panneaux).
+    let n = vertices.length;
+    while (!closed && n >= 3 && refusContour(vertices.slice(0, n)) !== null) n -= 1;
+    if (n < 3) return [];
+    return vertices.slice(0, n).map(([lng, lat]) => [lat, lng] as [number, number]);
   }
 
   // W2 — annule un reverse-geocode en vol quand un nouveau repère est posé : seul le
