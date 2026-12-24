@@ -168,8 +168,10 @@ class TestCalendar(TestCase):
         self.assertEqual(vus(autre), set())
 
     def test_reschedule_hors_portee_404(self):
-        """ACHT137 (C-ACHT-VER4-032) — t1 déplace sa i1 ; i2 et la pose de C2
-        (hors portée) : 404, dates inchangées ; admin : 200 ; autre société : 404."""
+        """ACHT137 (C-ACHT-VER4-032) — hors portée : 404, dates inchangées ;
+        admin : 200 ; autre société : 404. ACHT1529 (24/12/2026, « planifier
+        est un geste du bureau », plus récente qu'ASEC11) : le Technicien t1 ne
+        redate plus rien par l'agenda, même sa i1 (403 en clair)."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
         p = self._portee()
@@ -180,9 +182,12 @@ class TestCalendar(TestCase):
         def bouger(user, type_key, obj):
             return self._api_de(user).post(
                 url, {'type': type_key, 'id': obj.pk, 'date': cible}, format='json')
-        self.assertEqual(bouger(p['t1'], 'intervention', p['i1']).status_code, 200)
-        self.assertEqual(bouger(p['t1'], 'intervention', p['i2']).status_code, 404)
-        self.assertEqual(bouger(p['t1'], 'pose', p['c2']).status_code, 404)
+        jour_i1 = p['i1'].date_prevue
+        for type_key, obj in (('intervention', p['i1']), ('intervention', p['i2']),
+                              ('pose', p['c2']), ('mise_en_service', p['c2'])):
+            refus = bouger(p['t1'], type_key, obj)
+            self.assertEqual(refus.status_code, 403, refus.data)
+            self.assertIn('réservé au bureau', refus.data['detail'])
         commercial = User.objects.create_user(
             username='com-cal', password='x', company=self.company,
             role=Role.objects.create(company=self.company, nom='Commercial',
@@ -194,6 +199,9 @@ class TestCalendar(TestCase):
         for obj, champ in ((p['i2'], 'date_prevue'), (p['c2'], 'date_pose_prevue')):
             obj.refresh_from_db()
             self.assertEqual(getattr(obj, champ), jour)
+        p['i1'].refresh_from_db()
+        self.assertEqual(p['i1'].date_prevue, jour_i1)
+        self.assertEqual(bouger(p['admin'], 'intervention', p['i1']).status_code, 200)
         p['i1'].refresh_from_db()
         self.assertEqual(p['i1'].date_prevue.isoformat(), cible)
         self.assertEqual(bouger(p['admin'], 'pose', p['c2']).status_code, 200)
