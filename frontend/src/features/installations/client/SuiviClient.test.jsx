@@ -258,6 +258,24 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     }
   }))
 
+  it('PC8-01 — étape « Pose » servie sans date (aucun début réel) : la date prévue passée n’est jamais dite comme un début', () => le24(() => {
+    const prevue = { date_debut: '2026-12-19', date_fin: '2026-12-28', commencee: false }
+    for (const n of [4, 5]) {
+      render(<SuiviClient suivi={{ ...chantier(n, prevue, { 2: '2026-12-10' }), nouvelles: [] }} />)
+      expect(etapes().textContent).not.toMatch(/19\sdéc/)
+      expect(etapes().textContent).toMatch(/10\sdéc/)
+      expect(document.body.textContent).not.toMatch(/commencé/)
+      cleanup()
+    }
+    // début réel servi : par la pose commencée, ou tu dans la liste parce qu'une étape d'avant est datée après lui
+    for (const [n, commencee] of [[4, true], [5, false]]) {
+      render(<SuiviClient suivi={{ ...chantier(n, { ...prevue, commencee }, { 2: '2026-12-24' }), nouvelles: [] }} />)
+      if (n === 5) expect(etapes().textContent).toMatch(/19\sdéc/) // l'étape en cours dit « Vous êtes ici », pas sa date
+      expect(etapes().textContent).not.toMatch(/24\sdéc/)
+      cleanup()
+    }
+  }))
+
   it('PC4-01 — sans date de pose passée servie, aucun jour n’est donné à la pose', () => le24(() => {
     for (const date_debut of [null, '2026-12-28']) {
       render(<SuiviClient suivi={{ ...chantier(5, { date_debut, date_fin: null }, { 4: '2026-12-24' }),
