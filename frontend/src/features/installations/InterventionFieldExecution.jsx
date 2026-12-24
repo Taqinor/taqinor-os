@@ -22,7 +22,7 @@ import {
   Button, Badge, Spinner, Checkbox, Progress, toast,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../ui'
-import { formatDateTime, formatDate } from '../../lib/format'
+import { dateHeureMaroc, formatDate } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
@@ -30,7 +30,7 @@ import {
 } from './offline/fieldOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
-import { todayLocalIso } from '../../lib/dateLocale'
+import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 // EZ8 — le badge de synchro est monté LÀ où les photos partent en file.
 import OfflineSyncIndicator from './offline/OfflineSyncIndicator'
 import {
@@ -505,11 +505,11 @@ export function TrajetPanel({ intervention, onChanged }) {
         </div>
       )}
       <Row label="Départ dépôt" value={intervention.depart_depot_le
-        ? formatDateTime(intervention.depart_depot_le) : '—'} />
+        ? dateHeureMaroc(intervention.depart_depot_le) : '—'} />
       <Row label="Arrivée sur site" value={intervention.arrivee_site_le
-        ? formatDateTime(intervention.arrivee_site_le) : '—'} />
+        ? dateHeureMaroc(intervention.arrivee_site_le) : '—'} />
       <Row label="Retour dépôt" value={intervention.retour_depot_le
-        ? formatDateTime(intervention.retour_depot_le) : '—'} />
+        ? dateHeureMaroc(intervention.retour_depot_le) : '—'} />
       {dist != null && (
         <div className="flex items-center gap-1.5 rounded border border-border p-2">
           <MapPin className="size-4 text-primary" aria-hidden="true" />
@@ -841,7 +841,7 @@ function PhotoThumb({ photo, onRemove, busy }) {
         {photo.lat != null && photo.lng != null && (
           <span title="Photo géolocalisée" aria-label="Photo géolocalisée">📍 </span>
         )}
-        {formatDateTime(photo.created_at)}
+        {dateHeureMaroc(photo.created_at)}
       </div>
     </div>
   )
@@ -947,8 +947,8 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
 // {n, total} (contrat ma_tournee_journee, même règle que Ma journée) ; absent
 // ou null = rien d'affiché, jamais un rang inventé.
 const libelleJour = (j) => (j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null)
-const heureDe = (iso) => (iso
-  ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
+// L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
+const heureDe = (iso) => (iso ? heureMaroc(iso) || null : null)
 
 export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const id = stop.id
