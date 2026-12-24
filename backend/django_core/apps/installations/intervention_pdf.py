@@ -243,11 +243,13 @@ def _signature_payload(intervention):
     }
 
 
-def _telephone_imprime(inst):
-    """ACHT1516 — un document imprimé circule : numéro d'un client opposé absent."""
+def _telephone_imprime(inst, numero=None):
+    """ACHT1516 — un document imprimé circule : numéro d'un client opposé
+    absent. ``numero`` : celui du client ; sans lui, le contact sur site."""
     from .journee_terrain import telephone_servi_au_terrain
-    return telephone_servi_au_terrain(
-        inst, None, getattr(inst, 'contact_site_telephone', '') or '') or ''
+    if numero is None:
+        numero = getattr(inst, 'contact_site_telephone', '')
+    return telephone_servi_au_terrain(inst, None, numero or '') or ''
 
 
 def compte_rendu_pdf(intervention, prenoms=False):
@@ -262,6 +264,7 @@ def compte_rendu_pdf(intervention, prenoms=False):
         'statut': intervention.get_statut_display(),
         'chantier_reference': inst.reference if inst else '',
         'client': client,
+        'client_telephone': _telephone_imprime(inst, getattr(client, 'telephone', '')),
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else ''),
         'site_ville': getattr(inst, 'site_ville', '') or '',

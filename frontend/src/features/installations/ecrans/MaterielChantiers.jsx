@@ -55,17 +55,13 @@ const accord = (l) => {
   return nom.replace(ACCORD, (_, n, adj) => `${n}${/eau$/i.test(n) ? 'x' : 's'}${adj.replace(/(\S)(?= |$)/g, '$1s')}`)
 }
 const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${accord(l)}`
-/* Un article sans stock n'est pas « à charger », il est MANQUANT : `manqueDe` dit
-   combien il en manque ; le reste seul se charge. */
-function separer(lignes, manqueDe) {
-  const aCharger = []; const manquants = []
-  lignes.forEach((l) => {
-    const n = Math.min(Math.max(manqueDe(l) || 0, 0), l.quantite)
-    if (l.quantite > n) aCharger.push({ ...l, quantite: l.quantite - n })
-    if (n > 0) manquants.push({ ...l, quantite: n })
-  })
-  return { aCharger, manquants }
-}
+/* Un article sans stock n'est pas « à charger », il est MANQUANT, même commandé et
+   en route : l'état de chaque ligne est SERVI (`a_charger.equipes[].lignes[].etat`),
+   jamais recalculé ici ; la même lecture tient la carte, le papier et la vue réduite. */
+const separer = (lignes) => ({
+  aCharger: lignes.filter((l) => l.etat !== 'manquant'),
+  manquants: lignes.filter((l) => l.etat === 'manquant'),
+})
 const plur = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 const fiche = (id) => `/chantiers?id=${id}`
 // Recherche sans accent ni casse, dans les DEUX sens (« cablerie » trouve « Câblerie »).
@@ -269,6 +265,7 @@ function GesteChargement({ c, libelle }) {
     {ouvert && <DialogueChargement c={c} onFermer={() => setOuvert(false)} />}
   </>)
 }
+const precisions = (l) => [['déjà sorti', l.deja_sorti], ['manque', l.manque], ['commandé', l.en_commande_envoye]].filter(([, n]) => n > 0).map(([mot, n]) => `${mot} : ${n}`)
 /* La feuille de papier : seule imprimée quand elle est là (65-materiel.css,
    `@media print` masque tout le reste de la page), invisible à l'écran. Posée
    sur `body`, hors du dialogue et de son voile. Aucun prix. */
@@ -283,7 +280,7 @@ function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
           <p>{b.detail}</p>
           <table>
             <thead><tr><th>Article</th><th>Quantité</th></tr></thead>
-            <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{l.deja_sorti > 0 && ` (déjà sorti : ${l.deja_sorti})`}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>
+            {b.lignes.length > 0 && <tbody>{b.lignes.map((l) => <tr key={l.cle}><td>{mesure(l).designation}{precisions(l).map((t) => ` (${t})`)}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>}
             {b.manquants?.length > 0 && <tbody><tr><th colSpan={2} scope="rowgroup">Manquant, pas en stock</th></tr>{b.manquants.map((l) => <tr key={l.cle}><td>{mesure(l).designation}</td><td>{l.quantite}{unite(l)}</td></tr>)}</tbody>}
           </table>
         </section>
@@ -293,8 +290,10 @@ function Feuille({ titre = 'Liste de chargement', sousTitre, blocs }) {
 
 /* `chargement` (ISO) : ouvert depuis « À charger demain matin » pour une sortie
    sans article servi. C'est alors le matériel de TOUT le chantier, et le
-   dialogue le dit : jamais présenté comme le chargement de ce jour-là. */
-function DialogueChargement({ c, chargement, onFermer }) {
+   dialogue le dit : jamais présenté comme le chargement de ce jour-là. Sinon, ouvert
+   depuis un chantier que le serveur dit complet. Les lignes ne portent pas d'état :
+   ce qui y est servi (sorti, manque, commandé) est dit sur la ligne, rien n'en est déduit. */
+function DialogueChargement({ c, chargement, toutSorti, onFermer }) {
   const [lignes, setLignes] = useState(null)
   const [erreur, setErreur] = useState(null)
   useEffect(() => {
@@ -307,11 +306,7 @@ function DialogueChargement({ c, chargement, onFermer }) {
   const quand = c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'date à fixer'
   const detail = [c.reference, !chargement && quand, c.equipe || 'équipe à choisir'].filter(Boolean).join(' · ')
   const titre = chargement ? 'Matériel du chantier' : 'Liste de chargement'
-  // Ni sorti ni disponible au dépôt pour ce chantier : manquant, même s'il est commandé.
-  const { aCharger, manquants } = separer((lignes ?? []).map((l) => ({ cle: l.produit_id ?? l.designation, designation: l.designation, quantite: l.requis, deja_sorti: l.deja_sorti, disponible: l.disponible })),
-    (l) => (l.disponible == null ? 0 : l.quantite - (l.deja_sorti ?? 0) - l.disponible))
-  const toutSorti = lignes?.length > 0 && lignes.every((l) => l.deja_sorti >= l.requis)
-  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du dépôt.' : ''}` : null
+  const portee = chargement ? `Tout le matériel du chantier, pas seulement le chargement du ${jour(chargement, { weekday: 'long', day: 'numeric', month: 'long' })}.${toutSorti ? ' Tout est déjà sorti du stock.' : ''}` : null
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
       <DialogContent className="chantiers-v2 mat-dialogue mat-dialogue--chargement">
@@ -323,18 +318,14 @@ function DialogueChargement({ c, chargement, onFermer }) {
         {!erreur && !lignes && <p role="status">Lecture de la liste…</p>}
         {portee && lignes?.length > 0 && <p role="note">{portee}</p>}
         {lignes?.length === 0 && <p>Nomenclature vide : à renseigner.</p>}
-        {aCharger.length > 0 && <ul className="mat-articles">{aCharger.map((l) => (
-          <li key={l.cle}><strong>{mesure(l).designation}{l.deja_sorti > 0 && <small> déjà sorti : {l.deja_sorti}</small>}</strong><span className="mat-fois">× {l.quantite}{unite(l)}</span></li>
+        {lignes?.length > 0 && <ul className="mat-articles">{lignes.map((l) => (
+          <li key={l.produit_id ?? l.designation}><strong>{mesure(l).designation}{precisions(l).map((t) => <small key={t}> {t}</small>)}</strong><span className="mat-fois">× {l.requis}{unite(l)}</span></li>
         ))}</ul>}
-        {manquants.length > 0 && <section aria-label="Manquant, pas en stock">
-          <h3 className="mat-manque">Manquant, pas en stock</h3>
-          <ul className="mat-articles">{manquants.map((l) => <li key={l.cle}><strong>{mesure(l).designation}</strong><span className="mat-fois">× {l.quantite}{unite(l)}</span></li>)}</ul>
-        </section>}
         <div className="mat-dialogue__pied">
           <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Fermer</button>
           {lignes?.length > 0 && <button type="button" className="mat-dialogue__bouton" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer</button>}
         </div>
-        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: aCharger, manquants }]} />}
+        {lignes?.length > 0 && <Feuille titre={titre} sousTitre={portee} blocs={[{ cle: c.installation_id, titre: c.client, detail, lignes: lignes.map((l) => ({ ...l, cle: l.produit_id ?? l.designation, quantite: l.requis })) }]} />}
       </DialogContent>
     </Dialog>
   )
@@ -550,7 +541,7 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    Pose datée sans équipe (`equipe` nul) : « équipe à choisir », comme dans la
    liste. `equipes` vide = personne ne sort demain. */
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
-function SectionCharger({ a_charger, clients, a_commander = [] }) {
+function SectionCharger({ a_charger, clients }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
   const litChantiers = useLitChantiers()
@@ -562,17 +553,7 @@ function SectionCharger({ a_charger, clients, a_commander = [] }) {
   }
   if (!a_charger) return null
   const equipes = a_charger.equipes ?? []
-  /* Ce que le même écran dit manquant pour CE chantier (« Manque : … », « en stock : 0 »).
-     Un manque réuni sur plusieurs chantiers est jugé sur le stock du dépôt. En lecture
-     réduite rien de cela n'est servi : la liste est dite telle quelle. */
-  const manqueDe = (e) => (l) => {
-    const nomme = clients?.get(e.installation_id)?.manque?.find((m) => m.designation === l.designation)
-    if (nomme) return nomme.quantite
-    const a = a_commander.find((x) => x.designation === l.designation && x.chantiers?.some((c) => c.installation_id === e.installation_id))
-    if (!a) return 0
-    return a.chantiers.length === 1 ? a.quantite : l.quantite - (a.stock_total ?? l.quantite)
-  }
-  const listes = new Map(equipes.map((e) => [e, separer(e.lignes ?? [], manqueDe(e))]))
+  const listes = new Map(equipes.map((e) => [e, separer(e.lignes ?? [])]))
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
@@ -586,12 +567,12 @@ function SectionCharger({ a_charger, clients, a_commander = [] }) {
                 {listes.get(e).manquants.length > 0 && <span><span className="mat-manque">Manquant :</span> {listes.get(e).manquants.map(deLigne).join(', ')}</span>}
               </>
               : <>
-                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du dépôt' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
-                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe })}>Voir le matériel du chantier</button>}
+                <span>{[sortie(e), e.source === 'deja_sorti' ? 'déjà sorti du stock' : 'aucun article listé'].filter(Boolean).join(' · ')}</span>
+                {litChantiers && e.installation_id && <button type="button" className="mat-equipe__ouvrir" onClick={() => setListe({ ...clients?.get(e.installation_id), installation_id: e.installation_id, client: clients?.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe, toutSorti: e.source === 'deja_sorti' })}>Voir le matériel du chantier</button>}
               </>}</div></div>
       ))}</div>
       {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={imprimer}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
-      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} onFermer={() => setListe(null)} />}
+      {liste && <DialogueChargement c={liste} chargement={a_charger.jour} toutSorti={liste.toutSorti} onFermer={() => setListe(null)} />}
       {impression && <Feuille sousTitre={`À charger pour le ${jour(a_charger.jour, { weekday: 'long', day: 'numeric', month: 'long' })}`}
         blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: listes.get(e).aCharger.map((l) => ({ ...l, cle: l.designation })), manquants: listes.get(e).manquants.map((l) => ({ ...l, cle: l.designation })) }))} />}
     </section>
@@ -645,6 +626,9 @@ function Defile({ children, repere, libelle }) {
   )
 }
 
+// Tour 4 (T4-J1) — sans réponse du serveur : dit en clair, relu au retour du réseau.
+const HORS_LIGNE = 'Hors ligne : le matériel se charge avec le réseau. Il s’affichera dès qu’il revient.'
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
@@ -654,8 +638,12 @@ export default function MaterielChantiers(props) {
   const [commande, setCommande] = useState(null)
   const charger = useCallback(() => installationsApi.getChantiersMateriel()
     .then((r) => setEtat({ data: r.data, erreur: null, a: new Date() }))
-    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || 'Le matériel des chantiers n’a pas pu être chargé.' }))), [])
+    .catch((e) => setEtat((s) => ({ ...s, erreur: e?.response?.data?.detail || (e?.response ? 'Le matériel des chantiers n’a pas pu être chargé.' : HORS_LIGNE) }))), [])
   useEffect(() => { charger() }, [charger])
+  useEffect(() => {
+    window.addEventListener('online', charger)
+    return () => window.removeEventListener('online', charger)
+  }, [charger])
 
   const d = etat.data
   // Les demandes d'achat à décider, lues seulement quand un chantier en porte une :
@@ -748,7 +736,7 @@ export default function MaterielChantiers(props) {
               </section>
               {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
                   seul, lu sur le même chantier ; sans correspondance, le texte servi. */}
-              <SectionCharger a_charger={d.a_charger} a_commander={d.a_commander} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c]))} />
+              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c]))} />
             </div>
           </div>
         </>)}

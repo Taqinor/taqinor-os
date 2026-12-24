@@ -21,3 +21,10 @@ class DocumentsConfig(AppConfig):
         # chantier (core.events) : préparation des actes, annulation.
         from importlib import import_module
         import_module(f'{self.name}.receivers')
+        # Le jeton du lien public d'un acte (PDF, état, signature) ne s'écrit
+        # dans aucun journal (``core.chemins_sensibles``).
+        from core import chemins_sensibles
+        chemins_sensibles.enregistrer(
+            'documents.acte_public',
+            r'((?:/|%2[Ff])acte(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}',
+            r'\1<masqué>')

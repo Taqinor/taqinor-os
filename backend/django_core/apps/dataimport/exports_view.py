@@ -76,15 +76,18 @@ def _factures_rows(user, ids, company_id=None):
 def _chantiers_rows(user, ids, company_id=None):
     from apps.installations.models import Installation
     from apps.installations.selectors import scoper_chantiers
+    from apps.installations.selectors_lot import dates_de_pose_chantiers
     qs = scoper_chantiers(_co_qs(Installation, user, company_id), user).select_related('client')
     if ids:
         qs = qs.filter(id__in=ids)
+    chantiers = list(qs.order_by('-id'))
+    poses = dates_de_pose_chantiers(chantiers)  # la règle commune, en lot
     headers = ['Référence', 'Client', 'Statut', 'Pose prévue', 'Mise en service']
     rows = [[
         i.reference, getattr(i.client, 'nom', '') or '', i.get_statut_display(),
-        i.date_pose_prevue.isoformat() if i.date_pose_prevue else '',
+        poses[i.pk].isoformat() if poses[i.pk] else '',
         i.date_mise_en_service.isoformat() if i.date_mise_en_service else '',
-    ] for i in qs.order_by('-id')]
+    ] for i in chantiers]
     return 'chantiers.xlsx', headers, rows, 'Chantiers'
 
 

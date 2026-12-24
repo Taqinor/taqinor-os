@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
+import { act, render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
@@ -87,7 +87,13 @@ import { ouvrirFiche } from './ouvrirFiche.aide'
 // reset, ses compteurs d'appels s'accumulent d'un test à l'autre et cassent les
 // assertions toHaveBeenCalledTimes. clearAllMocks vide l'historique d'appels
 // mais PRÉSERVE les implémentations (les stubs `rejected` des panneaux).
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  localStorage.clear()
+  // L'accord de la personne connectée décide seul du suivi : donné par défaut dans ces essais.
+  installationsApi.getMonConsentementGps.mockResolvedValue({
+    data: { ...exempleContrat('installations', 'gps_mon_consentement'), statut: 'actif' } })
+})
 
 /* VX42 — Terrain un-tap : boutons directs Appeler/Itinéraire sur chaque
    carte (masqués si la donnée manque), FAB « Photo rapide » (masqué sans
@@ -872,55 +878,71 @@ describe('MaJourneePage (ACHT1341)', () => {
     const DEPART = '2026-12-22T07:30:00Z'
     const RETOUR = '2026-12-22T17:42:00Z'
     beforeEach(() => {
+      // Horloge figée (la date seule : les attentes de Testing Library gardent leurs minuteries).
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T10:00:00Z') })
+      localStorage.clear()
       Object.defineProperty(navigator, 'geolocation', {
         configurable: true, value: { watchPosition, clearWatch: vi.fn() } })
     })
     // Démonter AVANT de retirer le mock : `clearWatch` est appelé au démontage.
-    afterEach(() => { cleanup(); delete navigator.geolocation; watchPosition.mockClear() })
-    const puce = async (champs) => {
+    afterEach(() => { cleanup(); delete navigator.geolocation; watchPosition.mockClear(); vi.useRealTimers() })
+    const ouvrir = async (champs) => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       const base = { ...arret(data).stops[0], gps_consentement: 'actif', depart_depot_le: DEPART, retour_depot_le: null }
       installationsApi.getMaTournee.mockResolvedValue({
         data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
       render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
       await screen.findByRole('region', { name: 'À faire sur ce chantier' })
-      return screen.queryByTestId('gps-suivi-puce')
+    }
+    // React affiche la puce AVANT de lancer l'effet qui ouvre le suivi : attendre l'effet, jamais
+    // le lire aussitôt (« 0 appel » une fois sur 150 sous charge).
+    const suiviOuvert = async () => {
+      const p = await screen.findByTestId('gps-suivi-puce')
+      await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1))
+      expect(p).toHaveTextContent('Suivi actif')
+      return p
+    }
+    // Aucun suivi : constaté une fois l'accord lu et ses effets passés, sinon l'essai ne prouve rien.
+    const aucunSuivi = async () => {
+      await waitFor(() => expect(installationsApi.getMonConsentementGps).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByTestId('gps-suivi-puce')).toBeNull()
+      expect(watchPosition).not.toHaveBeenCalled()
     }
 
     it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, aucune puce', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR }])).toBeNull()
-      expect(watchPosition).not.toHaveBeenCalled()
+      await ouvrir([{ retour_depot_le: RETOUR }])
+      await aucunSuivi()
     })
 
     it('lendemain, arrêt du jour sans retour : le suivi repart', async () => {
-      expect(await puce([{ jour_chantier: { n: 3, total: 4 } }])).toHaveTextContent('Suivi actif')
-      expect(watchPosition).toHaveBeenCalledTimes(1)
+      await ouvrir([{ jour_chantier: { n: 3, total: 4 } }])
+      await suiviOuvert()
     })
 
     it('lendemain, MÊME arrêt repris (départ après le retour de la veille) : le suivi repart', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR, depart_depot_le: '2026-12-23T07:30:00Z' }]))
-        .toHaveTextContent('Suivi actif')
-      expect(watchPosition).toHaveBeenCalledTimes(1)
+      await ouvrir([{ retour_depot_le: RETOUR, depart_depot_le: '2026-12-23T07:30:00Z' }])
+      await suiviOuvert()
     })
 
     // Verdict du tour 2 — la position était encore relevée après « Terminer la journée ».
     it('dernier jour, retour noté sans « Terminée » : plus aucun relevé', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR, jour_chantier: { n: 4, total: 4 } }])).toBeNull()
-      expect(watchPosition).not.toHaveBeenCalled()
+      await ouvrir([{ retour_depot_le: RETOUR, jour_chantier: { n: 4, total: 4 } }])
+      await aucunSuivi()
     })
     it('journée terminée sur ce téléphone, retour pas encore reçu par le serveur : plus aucun relevé', async () => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       noterJourneeTerminee({ id: data.stops[0].id, depart_depot_le: DEPART })
       try {
-        expect(await puce([{}])).toBeNull()
-        expect(watchPosition).not.toHaveBeenCalled()
+        await ouvrir([{}])
+        await aucunSuivi()
       } finally { localStorage.clear() }
     })
 
     it('premier arrêt fini, second en route : c’est le second qui est suivi', async () => {
-      const p = await puce([{ retour_depot_le: RETOUR },
+      await ouvrir([{ retour_depot_le: RETOUR },
         { statut: 'en_route', installation_reference: 'CH-SECOND' }])
-      expect(p).toHaveTextContent('Suivi actif')
+      const p = await suiviOuvert()
       expect(p.getAttribute('title')).toContain('CH-SECOND')
     })
   })

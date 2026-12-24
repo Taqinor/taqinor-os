@@ -16,7 +16,7 @@ import {
   DndContext, DragOverlay, PointerSensor, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers } from '../../hooks/useHasPermission'
+import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useEstTechnicien } from '../../hooks/useHasPermission'
 import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -47,6 +47,7 @@ import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
   jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, phraseConflit, causesDe,
+  refusServeur,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, Coche, Nuage, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
@@ -364,9 +365,9 @@ function CalendrierTab() {
     setData((prev) => moveInterventionLocal(prev, iv.id, fromKey, toKey))
     const nouveauTechnicien = toKey === NON_ASSIGNE ? null : Number(toKey)
     installationsApi.updateIntervention(iv.id, { technicien: nouveauTechnicien })
-      .catch(() => {
+      .catch((err) => {
         setData((prev) => moveInterventionLocal(prev, iv.id, toKey, fromKey))
-        toast.error('Réaffectation impossible — réessayez.')
+        toast.error(refusServeur(err, 'Réaffectation impossible — réessayez.').texte)
       })
     const ancienTechnicien = fromKey === NON_ASSIGNE ? null : Number(fromKey)
     const cibleNom = data?.find((g) => colKey(g) === toKey)?.technicien?.nom ?? 'non assigné'
@@ -375,7 +376,7 @@ function CalendrierTab() {
       onUndo: () => {
         setData((prev) => moveInterventionLocal(prev, iv.id, toKey, fromKey))
         installationsApi.updateIntervention(iv.id, { technicien: ancienTechnicien })
-          .catch(() => toast.error('Annulation impossible — réessayez.'))
+          .catch((err) => toast.error(refusServeur(err, 'Annulation impossible — réessayez.').texte))
       },
     })
   }
@@ -430,7 +431,7 @@ function CalendrierTab() {
       }))
     })
     installationsApi.updateIntervention(iv.id, apres)
-      .catch(() => {
+      .catch((err) => {
         setData((prev) => {
           const remise = toKey === fromKey ? prev : moveInterventionLocal(prev, iv.id, toKey, fromKey)
           return (remise ?? []).map((grp) => ({
@@ -439,7 +440,7 @@ function CalendrierTab() {
               String(x.id) === String(iv.id) ? { ...x, ...avant } : x)),
           }))
         })
-        toast.error('Placement impossible — réessayez.')
+        toast.error(refusServeur(err, 'Placement impossible — réessayez.').texte)
       })
     toastWithUndo({
       message: heure != null
@@ -455,7 +456,7 @@ function CalendrierTab() {
           }))
         })
         installationsApi.updateIntervention(iv.id, { ...avant, annulation_deplacement: true }) // ACSV14
-          .catch(() => toast.error('Annulation impossible — réessayez.'))
+          .catch((err) => toast.error(refusServeur(err, 'Annulation impossible — réessayez.').texte))
       },
     })
   }
@@ -803,6 +804,9 @@ function CamionnettesTab() {
 // FG71 (coût/marge, admin-only) ──────────────────────────────────────────────
 export function OutilsChantierTab() {
   const isAdmin = useIsAdmin()
+  // « Générer » est un geste du bureau : le serveur le refuse aussi au Technicien.
+  const technicien = useEstTechnicien()
+  const ecrit = useEcritChantiers() && !technicien
   const [chantiers, setChantiers] = useState([])
   const [chantierId, setChantierId] = useState('')
   const [kwc, setKwc] = useState('')
@@ -835,7 +839,7 @@ export function OutilsChantierTab() {
           ? `${nb} intervention(s) standard créée(s).`
           : 'Aucune nouvelle intervention (déjà présentes ou plan absent).')
       })
-      .catch(() => toast.error('Génération des interventions standard impossible.'))
+      .catch((err) => toast.error(refusServeur(err, 'Génération des interventions standard impossible.').texte))
       .finally(() => setBusyStd(false))
   }
 
@@ -890,8 +894,8 @@ export function OutilsChantierTab() {
         </Select>
       </CarteContenu>
 
-      {/* FG79 — générer les interventions standard */}
-      <CarteContenu contenu="pt-0"
+      {/* FG79 — générer les interventions standard : à qui le serveur l'accepte */}
+      {ecrit && <CarteContenu contenu="pt-0"
         entete={(
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
@@ -906,7 +910,7 @@ export function OutilsChantierTab() {
         <Button size="sm" onClick={creerStandard} disabled={!chantierId || busyStd}>
           {busyStd ? 'Génération…' : 'Générer les interventions standard'}
         </Button>
-      </CarteContenu>
+      </CarteContenu>}
 
       {/* FG71 — coût/marge (INTERNE, admin-only) */}
       {isAdmin && (
@@ -950,6 +954,17 @@ const CHAMPS_REFUS = { date_prevue: 'Date de pose', date_pose_prevue: 'Date de p
 // « Régler le conflit », « Planifier », et les gestes « Replanifier et prévenir » /
 // « Fixer la date » d'Aujourd'hui et de Matériel.
 // Téléphone = lecture seule, comme le calendrier d'aujourd'hui.
+// P43-03 — la garde d'écriture du module (`IsResponsableOrAdmin` sur les chantiers) : le rôle porte
+// un code d'écriture DES CHANTIERS, ou le palier admin. L'Admin Ventes lit la semaine sans ce droit.
+function useEcritChantiers() {
+  const gerer = useDroitMetier('installation_gerer')
+  const intervenir = useDroitMetier('intervention_gerer')
+  const affecter = useDroitMetier('technicien_assign')
+  const exporter = useDroitMetier('installation_export')
+  const admin = useIsAdmin()
+  return gerer || intervenir || affecter || exporter || admin
+}
+
 function usePeutPlanifier() {
   const isMobile = useIsMobile()
   const gerer = useDroitMetier('installation_gerer')
@@ -988,11 +1003,6 @@ function nomDistinct(u, comptes) {
 const lireEquipes = async () => {
   try { const l = await toutesLesPages((params) => installationsApi.getEquipesTerrain(params), { actif: true }); return Array.isArray(l) ? l : [] } catch { return [] }
 }
-// Un refus du serveur, en clair : `detail`, ou le premier champ refusé (`{date_prevue: ['…']}`).
-const motifRefus = (d) => {
-  const [cle, v] = typeof d?.detail === 'string' ? [d.field, d.detail] : Object.entries(d && typeof d === 'object' ? d : {}).find(([, x]) => typeof [].concat(x)[0] === 'string') ?? []
-  return v ? { champ: CHAMPS_REFUS[cle], texte: [].concat(v).join(' ') } : null
-}
 
 // `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `planifier-pose`
 // ne pose pas l'équipe : elle s'écrit ensuite sur l'intervention, comme dans Matériel, sinon la
@@ -1010,7 +1020,10 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   const [tous, setTous] = useState(false)
   // La date est écrite mais l'équipe a été refusée : fermer doit relire la grille.
   const [aMoitie, setAMoitie] = useState(null)
-  const peutLister = useCanListAssignableUsers()
+  // Désigner quelqu'un exige `technicien_assign` : sans lui, la date seule se change.
+  const listeLisible = useCanListAssignableUsers()
+  const affecter = useDroitMetier('technicien_assign')
+  const peutLister = listeLisible && affecter
   const [nomPropose, nomCourt] = [cible.nom_personne?.trim() || null, cible.technicien_nom?.trim() || null]
   const propose = nomPropose ?? nomCourt
   useEffect(() => {
@@ -1125,10 +1138,10 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
       if (!lien) { onFait(fait); return }
       setApercu({ fait, reference: cible.reference, message, url: null, tel: Boolean(lien && !lien.includes('wa.me/?')), wa_url: lien ?? '' })
     } catch (err) {
-      const dit = motifRefus(err?.response?.data)
+      const dit = refusServeur(err, '', CHAMPS_REFUS)
       if (datee) setAMoitie(fait)
-      setRefus(enCours ? { texte: `La pose est déplacée en partie : elle commence le ${dateLongue(date)}, mais le jour du ${dateLongue(enCours)} n’a pas suivi : ${dit?.texte ?? 'réessayez.'}` } : datee ? { texte: `La date du ${dateLongue(date)} est enregistrée, mais pas l’équipe${nomEquipe ? ` (${nomEquipe})` : ''} : ${dit?.texte ?? 'réessayez.'}` }
-        : dit ?? { texte: 'la planification n’a pas abouti, réessayez.' })
+      setRefus(enCours ? { texte: `La pose est déplacée en partie : elle commence le ${dateLongue(date)}, mais le jour du ${dateLongue(enCours)} n’a pas suivi : ${dit.texte || 'réessayez.'}` } : datee ? { texte: `La date du ${dateLongue(date)} est enregistrée, mais pas l’équipe${nomEquipe ? ` (${nomEquipe})` : ''} : ${dit.texte || 'réessayez.'}` }
+        : dit.texte ? dit : { texte: 'la planification n’a pas abouti, réessayez.' })
     } finally { setEnvoi(false) }
   }
   if (apercu) {
@@ -1242,10 +1255,8 @@ function DialogueIndisponibilite({ equipes, depart, onFerme, onFait }) {
       const reste = await dejaPlaces(Number(equipe), du, au).then((x) => (x.liste.length ? direPlaces(x) : '')).catch(() => avis)
       onFait(reste && `${equipes.find((x) => String(x.equipe_id) === equipe)?.nom ?? 'Équipe'} indisponible. ${reste}`)
     } catch (err) {
-      const d = err?.response?.data
-      const champ = d && typeof d === 'object' ? Object.keys(d).find((k) => k !== 'detail') : null
-      const texte = champ ? [].concat(d[champ]).join(' ') : (typeof d?.detail === 'string' ? d.detail : 'l’indisponibilité n’a pas été enregistrée, réessayez.')
-      setRefus(champ ? `${CHAMPS_INDISPO[champ] ?? champ} : ${texte}` : texte)
+      const { champ, texte } = refusServeur(err, 'L’indisponibilité n’a pas été enregistrée, réessayez.', CHAMPS_INDISPO)
+      setRefus(champ ? `${champ} : ${texte}` : texte)
     } finally { setEnvoi(false) }
   }
   return (
@@ -1356,6 +1367,7 @@ export function PlanningSemaine() {
   const plein = useCadrePlein()
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
+  const ecrit = useEcritChantiers()
   useEffect(() => {
     let vivant = true
     installationsApi.getPlanningSemaine(debut)
@@ -1408,9 +1420,9 @@ export function PlanningSemaine() {
   const fini = (fait) => { setCible(null); setPlacee(fait ?? null); relire() }
   const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); setDebut(lundi) }
   // ACHT1900 — indisponibilités SERVIES (liste, vide si aucune ; `null` avant le lot 3).
-  // Saisir et retirer : `peut_saisir_indisponibilite` servi, jamais au téléphone.
+  // Saisir et retirer : `peut_saisir_indisponibilite` servi ET droit d'écrire les chantiers (P43-03).
   const indispos = data.indisponibilites ?? []
-  const peutSaisir = data.peut_saisir_indisponibilite === true && !isMobile
+  const peutSaisir = data.peut_saisir_indisponibilite === true && ecrit && !isMobile
   const equipesNommees = equipes.filter((e) => e.equipe_id != null)
   const risques = data.meteo?.risques ?? []
   // « Proposé ici » (maquette) : le remède d'un conflit, posé sur la ligne et le jour qu'il vise.
@@ -1446,7 +1458,7 @@ export function PlanningSemaine() {
     setRetrait(null)
     installationsApi.retirerIndisponibilitesEquipe(x.equipe_id, x.ids)
       .then(() => { toast.success('Indisponibilité retirée.'); relire() })
-      .catch((err) => toast.error(typeof err?.response?.data?.detail === 'string' ? err.response.data.detail : 'Retrait impossible, réessayez.'))
+      .catch((err) => toast.error(refusServeur(err, 'Retrait impossible, réessayez.').texte))
   }
   // ACHT1404 (T1-5) — « À placer » se glisse sur un jour de la grille, comme la maquette :
   // le dépôt ouvre le MÊME dialogue, date du jour déposé pré-remplie (rien n'est écrit

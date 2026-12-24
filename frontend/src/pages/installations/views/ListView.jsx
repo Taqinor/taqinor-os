@@ -342,7 +342,7 @@ const jourDePose = (iso) => {
   })
 }
 
-function LigneChantier({ inst, onOpen, sansNouvelle, nouveau }) {
+function LigneChantier({ inst, onOpen, nouveau }) {
   const pose = datePoseDe(inst)
   return (
     <button type="button" className="cte-ligne" onClick={() => onOpen?.(inst)}>
@@ -354,7 +354,7 @@ function LigneChantier({ inst, onOpen, sansNouvelle, nouveau }) {
       </span>
       <span><TypePuissance inst={inst} /></span>
       <span>{statusLabel(canonicalStatus(inst.statut))}</span>
-      <span><EtatCarte inst={inst} sansNouvelle={sansNouvelle} sansDate={pose} /></span>
+      <span><EtatCarte inst={inst} sansDate={pose} /></span>
       <span>{pose ? <><span className="cte-cle">Pose </span>{jourDePose(pose)}</> : 'Pose à fixer'}</span>
       <MaterielCarte inst={inst} />
       <span>{equipeDe(inst) || sansEquipe(inst)}</span>
@@ -366,14 +366,14 @@ export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, 
   return (
     <CadreTousLesChantiers vue="liste" attente={attente} items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
-      {({ colonnes, actif, sansNouvelle }) => {
+      {({ colonnes, actif }) => {
         const lignes = INSTALLATION_STATUSES.flatMap((s) => colonnes[s])
         return (
           <div className="cte-liste">
             {lignes.length > 0 && (
               <div className="cte-ligne-tete" aria-hidden="true">{ENTETES.map((t) => <span key={t}>{t}</span>)}</div>
             )}
-            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} nouveau={nouveauxIds?.has(inst.id)} />)}
+            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} nouveau={nouveauxIds?.has(inst.id)} />)}
             {lignes.length === 0 && !actif && <p className="cte-vide">Aucun chantier à afficher dans cette liste.</p>}
           </div>
         )
