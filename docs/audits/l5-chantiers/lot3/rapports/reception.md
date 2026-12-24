@@ -128,3 +128,10 @@ Dit sans corriger (pas à ce lot, ou pas de route) :
 - **G12** (« sur la tablette » affiché aussi sur ordinateur), **E12, E13** (positions) : non traités ; les positions bougent avec les lignes de 48 px, à remesurer.
 
 Contrôles : `npx vitest run src/features/installations/reception` → 38 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; `node --test src/styles/chantiers/jetons-v2.test.mjs` → 5 passés, 0 échec ; `python scripts/check_api_shapes.py` → OK. Rien vu à l'écran : ombre de défilement, hauteurs et place du bouton du pack sont à rejouer.
+
+## Branche du lot 4 repliable : les deux têtes
+
+- **`lane/l5ch4-reception-whatsapp`, tête 18bb5ffc9d** : fusion (`--no-ff`, sans rebase ni push forcé) de `origin/dev-l5-chantiers-lot4`. Le conflit de `ReceptionChantier.test.jsx` est résolu en gardant les deux séries de tests. Piège rencontré : la fusion rejouait dans l'écran les annulations faites au lot 3, donc l'avertissement « client opposé » et le numéro et la durée servis avaient disparu du code sans conflit ; ils sont reposés à la main dans ce commit de fusion. Contrôles sur cette branche : vitest réception → 36 passés ; eslint → code 0 ; `check_api_shapes.py` → OK. Les reprises du verdict 2 (eb88d32550) n'y sont pas encore : elles n'étaient pas dans `dev-l5-chantiers-lot4` au moment de la fusion.
+- **`lane/l5ch3-reception`** : code à eb88d32550 (reprises du verdict 2, 38 tests passés) ; la tête de la branche est le commit de ce paragraphe de rapport.
+
+À surveiller au prochain pli du lot 3 dans le lot 4 : si la fusion repasse par les annulations, revérifier que `client_oppose` et `duree_jours` sont toujours lus dans `ReceptionChantier.jsx` (les deux tests WhatsApp le disent : ils échouent sinon).
