@@ -579,8 +579,20 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         self.assertEqual(lignes, [
             'Goulotte à refixer (signalée le 23/12/2026 ; à lever avant le 05/01/2027 ; '
             'responsable : Karim équipe 2)',
-            'Étiquette manquante (signalée le 23/12/2026)'])
-        self.assertIs(datees, False)
+            'Étiquette manquante (signalée le 23/12/2026 ; délai de levée à convenir)'])
+        self.assertIs(datees, True)
+        # Critique tour 5 (M4) — une seule échéance dite : le titre ne dit pas
+        # « sous 15 jours » quand une ligne dit « avant le 05/01/2027 ».
+        contenu = exemple('pv_reception')
+        contenu['reserves'] = lignes
+        contenu['reception'].update(delai_levee_reserves='15 jours', reserves_datees=True)
+        html = html_de(contenu)
+        self.assertNotIn('à lever sous', html)
+        self.assertIn('à lever avant le 05/01/2027', html)
+        with mock.patch.object(services, 'reserves_ouvertes', return_value=[
+                reserve(2, 'Étiquette manquante')]):
+            self.assertEqual(SR.reserves_pour_acte(object()), (
+                ['Étiquette manquante (signalée le 23/12/2026)'], False))
 
     def test_avertissement_et_encadre_disent_la_meme_somme_avec_un_avoir(self):
         """Critique tour 5 (M1) — prix 81 000, payé 24 300, avoir 8 100 :
