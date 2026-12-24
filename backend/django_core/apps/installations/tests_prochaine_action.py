@@ -457,6 +457,31 @@ class ComplementsDetailTests(TestCase):
         self.inst.save(update_fields=['technicien_responsable'])
         self.assertIsNone(self._detail(_auth(sans))['client_site']['telephone'])
 
+    def test_acht1501_civilite_du_lead_servie_et_devant_le_nom(self):
+        """ACHT1501 — la civilité vient du lead lié ; non saisie : ``null`` et
+        le nom seul (jamais un genre supposé) ; jamais devant un simple
+        contact du site ; ``salutation_client`` sert la page publique."""
+        from apps.installations.entete_chantier import salutation_client
+        Installation.objects.filter(pk=self.inst.pk).update(lead_id=self.devis.lead_id)
+        site = self._detail()['client_site']
+        self.assertIsNone(site['civilite'])
+        self.assertEqual(site['nom'], 'Youssef Bennani')
+        self.inst.refresh_from_db()
+        self.assertEqual(salutation_client(self.inst)['appel'], 'Youssef')
+        Lead.objects.filter(pk=self.devis.lead_id).update(civilite='M.')
+        site = self._detail()['client_site']
+        self.assertEqual((site['civilite'], site['nom']), ('M.', 'M. Youssef Bennani'))
+        self.assertEqual(self._detail()['entete']['client'], 'Youssef Bennani')
+        self.assertEqual(salutation_client(self.inst), {
+            'civilite': 'M.', 'prenom': 'Youssef', 'nom': 'Bennani', 'appel': 'M. Bennani'})
+        # Sans fiche client : le contact du site ne reçoit pas la civilité du lead.
+        Installation.objects.filter(pk=self.inst.pk).update(
+            client=None, contact_site_nom='Gardien Hassan')
+        site = self._detail()['client_site']
+        self.assertEqual((site['civilite'], site['nom']), ('M.', 'Gardien Hassan'))
+        self.inst.refresh_from_db()
+        self.assertIsNone(salutation_client(self.inst)['appel'])
+
     def test_peut_modifier_suit_la_regle_des_ecritures(self):
         """Rejeu N2 — ``peut_modifier`` (détail) dit si CE compte peut écrire
         CE chantier, par la règle même du PATCH : le responsable oui ; le

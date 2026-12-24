@@ -271,17 +271,31 @@ def renvois_de_visite_par_lead(company, lead_ids):
     return par_lead
 
 
+def suivi_du_lead(company, lead_id):
+    """ACHT1501 / ACHT1502 — ce que le chantier lit du lead ``lead_id`` de
+    ``company`` en UNE requête : ``{'civilite', 'commercial'}``. ``civilite``
+    = « M. » / « Mme » saisie sur le lead, ``None`` sinon (jamais un genre
+    supposé) ; ``commercial`` = le compte ``Lead.owner`` (l'appelant en tire
+    le nom et le téléphone), ``None`` sans lead, lead d'une autre société ou
+    lead sans commercial. Lecture seule."""
+    from .models import Lead
+    vide = {'civilite': None, 'commercial': None}
+    if not lead_id or company is None:
+        return vide
+    lead = (Lead.objects.filter(company=company, pk=lead_id)
+            .select_related('owner').first())
+    if lead is None:
+        return vide
+    return {'civilite': (lead.civilite or '').strip() or None,
+            'commercial': lead.owner}
+
+
 def commercial_du_lead(company, lead_id):
     """ACHT1410 — nom du commercial (``Lead.owner``) du lead ``lead_id`` de
-    ``company`` : nom complet, à défaut l'identifiant du compte ; ``None``
-    sans lead, lead d'une autre société ou lead sans commercial (jamais un
-    nom inventé). Lecture seule, une requête."""
-    from .models import Lead
-    if not lead_id or company is None:
-        return None
-    proprietaire = (Lead.objects.filter(company=company, pk=lead_id)
-                    .select_related('owner').first())
-    owner = getattr(proprietaire, 'owner', None)
+    ``company`` : prénom et nom, à défaut le courriel (D-CHL5-25 : jamais
+    l'identifiant de connexion) ; ``None`` sans lead, lead d'une autre société
+    ou lead sans commercial (jamais un nom inventé). Une requête."""
+    owner = suivi_du_lead(company, lead_id)['commercial']
     if owner is None:
         return None
-    return (owner.get_full_name() or '').strip() or owner.get_username() or None
+    return (owner.get_full_name() or '').strip() or (owner.email or '').strip() or None

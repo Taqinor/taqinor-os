@@ -23,15 +23,19 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 - ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
   (préchargée).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
-  avec ``client_pii_voir`` ; ``suivi_par`` = le commercial du lead lié
-  (``crm.selectors.commercial_du_lead``, ``Lead.owner``), ``None`` sans lead ou
+  avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
+  portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
+  (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
   sans commercial. Aucun montant, aucun GPS.
+- Page publique : ``salutation_client`` (ACHT1501) est appelée par
+  ``suivi_client.py`` (lot srv-terrain), qui ne lit pas le CRM lui-même.
 """
 from django.utils import timezone
 from django.apps import apps as django_apps
 
 from .date_de_pose import date_de_pose, fin_de_pose, intervention_de_pose
 from .models import Installation
+from .nom_client import nom_personne
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
@@ -65,6 +69,34 @@ def _nom_client(inst):
         if nom:
             return nom
     return _texte(inst.contact_site_nom)
+
+
+def _suivi(inst):
+    """Civilité du client et commercial du lead lié : UNE lecture du CRM."""
+    from apps.crm.selectors import suivi_du_lead
+    return suivi_du_lead(inst.company, inst.lead_id)
+
+
+def _avec_civilite(inst, civilite):
+    """« M. Youssef Bennani » : la civilité du lead devant le nom du CLIENT ;
+    jamais devant un simple contact du site (ce n'est pas la même personne)."""
+    nom = _nom_client(inst)
+    c = inst.client
+    du_client = c is not None and bool(f"{c.prenom or ''}{c.nom or ''}".strip())
+    return f'{civilite} {nom}' if civilite and nom and du_client else nom
+
+
+def salutation_client(inst):
+    """ACHT1501 — comment saluer le client sur la page publique :
+    ``{civilite, prenom, nom, appel}``. ``appel`` = « M. Bennani » quand la
+    civilité est saisie sur le lead, à défaut le prénom, à défaut le nom ;
+    ``None`` si rien n'est connu (la page écrit « Bonjour » seul). Aucune
+    donnée de contact, aucun montant."""
+    c = inst.client
+    prenom, nom = _texte(getattr(c, 'prenom', None)), _texte(getattr(c, 'nom', None))
+    civilite = _suivi(inst)['civilite'] if (prenom or nom) else None
+    appel = f'{civilite} {nom}' if civilite and nom else (prenom or nom)
+    return {'civilite': civilite, 'prenom': prenom, 'nom': nom, 'appel': appel}
 
 
 def _nombre_fr(valeur):
@@ -224,9 +256,10 @@ def client_site(inst, user):
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
     tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
-    from apps.crm.selectors import commercial_du_lead
-    suivi_par = commercial_du_lead(inst.company, inst.lead_id)
-    return {'nom': _nom_client(inst), 'suivi_par': suivi_par, 'adresse': adresse,
+    suivi = _suivi(inst)
+    civilite = suivi['civilite']
+    return {'civilite': civilite, 'nom': _avec_civilite(inst, civilite),
+            'suivi_par': nom_personne(suivi['commercial']), 'adresse': adresse,
             'acces': acces, 'telephone': tel if pii else None,
             'itineraire_possible': bool(adresse or (
                 inst.gps_lat is not None and inst.gps_lng is not None))}
