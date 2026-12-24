@@ -234,21 +234,30 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
         self.assertEqual(self._item('brouillon', production=360)['garantie'], self.TEXTE)
         self.assertEqual(self._item('brouillon', None, None)['garantie'], self.TEXTE)
 
-    def test_seul_un_devis_accepte_ou_signe_garde_son_texte(self):
-        """D-ACAL-181 : la correction touche aussi un devis envoyé, refusé ou
-        expiré ; un devis accepté ou signé garde son rendu, un devis agricole
-        déjà envoyé aussi."""
-        from datetime import date, datetime, timezone
+    def test_seul_un_devis_accepte_ou_signe_avant_la_mise_en_service_garde_son_texte(self):
+        """D-ACAL-181, D-ACAL-194 : la règle touche aussi un devis envoyé, refusé
+        ou expiré, et un devis signé depuis qu'elle sert (son client a lu le
+        nouveau texte) ; accepté ou signé avant, un devis garde son texte. Le jour
+        même sans heure compte comme avant. Un devis agricole envoyé ne change pas."""
+        from datetime import date, datetime, timedelta, timezone
         from types import SimpleNamespace
 
-        neuf = '12 ans produit · 25 ans performance'
-        signature = SimpleNamespace(signed_at=datetime(2026, 12, 20, 10, tzinfo=timezone.utc))
-        for statut, champs, attendu in (
-                ('brouillon', {}, neuf), ('envoye', {}, neuf), ('refuse', {}, neuf), ('expire', {}, neuf),
-                ('accepte', {}, self.TEXTE), ('accepte', {'date_acceptation': date(2026, 12, 20)}, self.TEXTE),
-                ('accepte', {'signature': signature}, self.TEXTE), ('envoye', {'signature': signature}, self.TEXTE),
-                ('envoye', {'mode_installation': 'agricole'}, self.TEXTE)):
-            with self.subTest(statut=statut, champs=champs):
+        neuf, instant = '12 ans produit · 25 ans performance', datetime(2026, 12, 20, 10, tzinfo=timezone.utc)
+
+        def signe(heures, **champs):
+            return {'signature': SimpleNamespace(signed_at=instant + timedelta(hours=heures)), **champs}
+        jour = {'date_acceptation': date(2026, 12, 20)}
+        cas = [(statut, {}, neuf) for statut in ('brouillon', 'envoye', 'refuse', 'expire')]
+        cas += [
+            ('accepte', {}, self.TEXTE), ('accepte', {'date_acceptation': date(2026, 12, 19)}, self.TEXTE),
+            ('accepte', jour, self.TEXTE), ('accepte', {'date_acceptation': date(2026, 12, 21)}, neuf),
+            ('accepte', signe(-1, **jour), self.TEXTE), ('accepte', signe(1, **jour), neuf),
+            ('envoye', signe(-1), self.TEXTE), ('envoye', signe(1), neuf),
+            *((statut, {'mode_installation': 'agricole'}, self.TEXTE)
+              for statut in ('envoye', 'accepte', 'refuse', 'expire'))]
+        for statut, champs, attendu in cas:
+            with self.subTest(statut=statut, champs=champs), mock.patch(
+                    'apps.ventes.selectors_deploiement._instant_en_service', return_value=instant):
                 self.assertEqual(self._item(statut, **champs)['garantie'], attendu)
 
     #: R104-8 — des textes de fiche qui ne disent pas « 12 ans produit, 25 ans
@@ -384,6 +393,71 @@ class TestR1048GarantieFigeeALEnvoi(TestCase):
         Devis.objects.filter(pk=devis.pk).update(statut='envoye')
         type(produit).objects.filter(pk=produit.pk).update(garantie_production_mois=360)
         self.assertEqual(imprimee(), attendue)
+
+    def test_le_client_signe_la_garantie_qu_il_a_lue(self):
+        """D-ACAL-356 : signé depuis la mise en service, un devis envoyé avant ou
+        après elle imprime après la signature les garanties qu'il imprimait
+        avant, ligne ajoutée depuis l'envoi comprise ; signé avant, les anciennes."""
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from django.utils import timezone
+
+        from apps.ventes import selectors_deploiement
+        from apps.ventes.domain.cycle_vie import accept_devis
+        from apps.ventes.domain.envoi import mark_devis_sent
+        from apps.ventes.models import Devis, LigneDevis
+        from apps.ventes.quote_engine import lignes_classement
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.tests._quote_engine_common import (
+            make_client, make_company, make_devis, make_produit, make_user)
+        from core.models import IdempotencyKey
+
+        self.addCleanup(selectors_deploiement.oublier_instant_retrait_coupures)
+        company = make_company()
+        user, client = make_user(company), make_client(company)
+        fiches = {'Panneau Jinko 710W': ('12 ans produit · 30 ans performance linéaire (87,4 %)', 144, 300),
+                  'Onduleur réseau Huawei 8kW': ('Garantie constructeur 10 ans', 60, None),
+                  'Batterie Dyness 10 kWh': ('Garantie 7 ans · 6 000 cycles', 120, None)}
+        anciennes = {nom: fiche[0] for nom, fiche in fiches.items()}
+        nouvelles = {'Panneau Jinko 710W': '12 ans produit · 25 ans performance',
+                     'Onduleur réseau Huawei 8kW': '5 ans', 'Batterie Dyness 10 kWh': '10 ans · 6 000 cycles'}
+
+        def garnir(produit):
+            produit.garantie, produit.garantie_mois, produit.garantie_production_mois = fiches[produit.nom]
+            produit.save()
+
+        def imprimees(devis):
+            data = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            return {i['designation']: i['garantie'] for i in data['sans_items'] + data['avec_items']}
+
+        def en_service(heures):
+            selectors_deploiement.oublier_instant_retrait_coupures()
+            IdempotencyKey.objects.update_or_create(cle='en-service:ventes.garantie_imprimee')
+            IdempotencyKey.objects.filter(cle='en-service:ventes.garantie_imprimee').update(
+                created_at=timezone.now() + timedelta(hours=heures))
+
+        for rang, (envoye_avant, signe_avant) in enumerate(((True, False), (False, False), (True, True))):
+            with self.subTest(envoye_avant=envoye_avant, signe_avant=signe_avant):
+                en_service(1 if signe_avant else -1)
+                devis = make_devis(company, user, client, [
+                    ('Panneau Jinko 710W', '10', '1272.73', '10'),
+                    ('Onduleur réseau Huawei 8kW', '1', '14000', '20')], reference=f'DEV-R1048-10{rang}')
+                for ligne in devis.lignes.all():
+                    garnir(ligne.produit)
+                # Envoyé avant : l'envoi d'alors figeait le texte libre de la fiche.
+                regle = (lambda texte, *_: texte) if envoye_avant else lignes_classement.garantie_imprimee
+                with mock.patch.object(lignes_classement, 'garantie_imprimee', regle):
+                    mark_devis_sent(devis=Devis.objects.get(pk=devis.pk), user=user)
+                batterie = make_produit(company, 'Batterie Dyness 10 kWh', f'R1048-BAT-{rang}', '30000')
+                garnir(batterie)
+                LigneDevis.objects.create(
+                    devis=devis, produit=batterie, designation=batterie.nom, quantite=Decimal('1'),
+                    prix_unitaire=Decimal('30000'), remise=0, taux_tva=Decimal('20'))
+                self.assertEqual(imprimees(devis), nouvelles)
+                accept_devis(devis=Devis.objects.get(pk=devis.pk), user=None, nom='Client Test')
+                self.assertEqual(Devis.objects.get(pk=devis.pk).statut, 'accepte')
+                self.assertEqual(imprimees(devis), anciennes if signe_avant else nouvelles)
 
 
 class TestVnt37GarantiesDeLaVente(SimpleTestCase):

@@ -15,6 +15,7 @@ leurs imports LOCAUX.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from decimal import Decimal
 
 # QJR78 — LA table de classification produit du backend (une seule).
@@ -551,18 +552,29 @@ def _line_to_item(ligne, taux_tva: Decimal, fiches=None, *,
 
 def _garde_sa_garantie(devis) -> bool:
     """D-ACAL-356 — le texte de garantie de ce devis reste-t-il celui de son
-    rendu ? Oui s'il est ACCEPTÉ ou SIGNÉ électroniquement (D-ACAL-194), et
-    pour un devis AGRICOLE sorti du brouillon. Un devis envoyé, refusé ou expiré
-    sans signature prend la règle d'aujourd'hui (D-ACAL-181).
+    rendu ? Oui s'il a été ACCEPTÉ ou SIGNÉ avant la mise en service de la règle
+    (D-ACAL-194, ``selectors_deploiement.instant_garantie_imprimee``), et pour un
+    devis AGRICOLE sorti du brouillon. Tout autre devis prend la règle
+    d'aujourd'hui (D-ACAL-181) et la garde une fois signé : le client reçoit le
+    texte qu'il a lu.
 
-    ``lambda: None`` : aucun instant de mise en service, tout devis accepté ou
-    signé garde son texte."""
+    Un devis accepté sans signature (un jour, sans heure) le jour MÊME de la mise
+    en service compte comme « avant », comme pour ``schema_textes_entiers_ouvert``."""
     if getattr(devis, "statut", "brouillon") == "brouillon":
         return False
     if getattr(devis, "mode_installation", None) == "agricole":
         return True
-    from apps.ventes.domain.regles_calcul import accepte_ou_signe_avant_retrait
-    return accepte_ou_signe_avant_retrait(devis, lambda: None)
+    from apps.ventes.domain.regles_calcul import FUSEAU_SIGNATURE, accepte_ou_signe_avant_retrait
+    from apps.ventes.selectors_deploiement import instant_garantie_imprimee
+    if accepte_ou_signe_avant_retrait(devis, instant_garantie_imprimee):
+        return True
+    if devis.statut != "accepte" or getattr(devis, "signature", None) is not None:
+        return False
+    # Ni date ni instant absents ici : la fonction partagée les compte comme « avant ».
+    accepte_le = devis.date_acceptation
+    if isinstance(accepte_le, datetime):
+        accepte_le = accepte_le.date()
+    return accepte_le <= instant_garantie_imprimee().astimezone(FUSEAU_SIGNATURE).date()
 
 
 def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
