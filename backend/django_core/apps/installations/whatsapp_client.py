@@ -43,11 +43,15 @@ def contact_du_chantier(installation):
 def _lien_ou_motif(installation, message):
     """``(url wa.me, None)`` ou ``(None, motif)`` : jamais un lien sans
     destinataire. ``message`` tronqué à ``LONGUEUR_MAX_MESSAGE``."""
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
     from apps.ventes.utils.whatsapp import build_wa_url
-    contact = contact_du_chantier(installation)
-    if contact['numero'] is None:
-        return None, contact['motif']
-    url = build_wa_url(contact['numero'], (message or '')[:LONGUEUR_MAX_MESSAGE])
+    # La garde de contact, ICI, avant tout lien : client opposé → aucun lien.
+    if not peut_contacter(installation):
+        return None, MOTIF_CONTACT_REFUSE
+    numero = numero_du_chantier(installation)
+    if numero is None:
+        return None, MOTIF_SANS_NUMERO
+    url = build_wa_url(numero, (message or '')[:LONGUEUR_MAX_MESSAGE])
     return (url, None) if url else (None, MOTIF_NUMERO_INUTILISABLE)
 
 
