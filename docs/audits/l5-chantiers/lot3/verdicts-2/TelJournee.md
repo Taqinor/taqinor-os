@@ -33,8 +33,8 @@ Page de 844 px, sans défilement ni débordement. Captures `-reel`, `-avant-coup
 | E4 | a | Icônes : Check-list = liste cochée ; Mes chantiers = colonnes dans un carré ; épingle plus grande et calendrier à points | presse-papiers coché ; colonnes libres ; épingle de 14 px ; calendrier simple |
 | E5 | a | « GPS à autoriser » et une icône i à droite du titre « À faire » | rien. Vu sans la permission du navigateur ; l'état avec permission n'est pas vu |
 | E6 | a | « Demain ven. 25 » abrégé | « Demain samedi 19 » en entier |
-| E7 | b | Pas de ligne « Départ du dépôt à 07:30 » : la clé `heure_depart_depot` est servie, vide | présente |
-| E8 | b | « à renseigner » : `a_charger` est servi, vide ; Matériel dit « liste à préparer » | « 60 panneaux, 4 rails » |
+| E7 | b ou c | Pas de ligne « Départ du dépôt à 07:30 » : la clé `heure_depart_depot` est servie, vide | présente |
+| E8 | b ou c | « à renseigner » : `a_charger` est servi, vide ; Matériel dit « liste à préparer » | « 60 panneaux, 4 rails » |
 | E9 | b | 11 prises, sur 222, « Tout est envoyé », date et nom complet du client | 14, sur 216, « 3 à envoyer » |
 
 ## Défauts de geste et de lecture (chacun rejoué ou recoupé)
@@ -61,3 +61,41 @@ Page de 844 px, sans défilement ni débordement. Captures `-reel`, `-avant-coup
 - Pastille, GPS, Check-list, Photos, Séries, Voir la liste, Continuer, Plus : répondent en ligne. Itinéraire et Appeler : liens lus, non suivis.
 - Aucun prix d'achat ni montant à l'écran ni dans les réponses de l'écran. `/parametres/` sert seulement des clés de prix vides et le tarif public d'électricité (1,750).
 
+E7 et E8 : `DONNEES.md` ne dit rien de l'heure de départ ni du chargement. Je ne peux pas dire si le semis ne les remplit pas (b) ou si le serveur ne les calcule jamais (c).
+
+## Partie 2 : sort des écarts du tour 1 (fichier ouvert après la partie 1)
+
+| Tour 1 | Sort | Constat du tour 2 |
+|---|---|---|
+| 1 bandeau hors ligne qui pousse « Il me manque » sous le doré, nom coupé, pastille longue | PARTIEL | À la coupure : aucun déplacement, nom entier, pastille « Hors ligne » (`-hors-reseau`). Après aller-retour : bandeau de 34 px, page poussée de 44 px, « Il me manque » à y645 donc dégagé, mais seulement parce que « Ensuite » a perdu sa seconde ligne (G5) ; avec elle, il passerait de nouveau sous le doré (calcul, non vu). État « 3 à envoyer » non joué |
+| 2 « Suivi actif · Pourquoi ? » ajouté, contraste 1,71 | PARTIEL | Contraste réglé (texte 7:1, icône bleue 5,9:1) ; l'ajout reste (E5). Zone à toucher de l'icône : 16 × 48 px |
+| 3 nom du client coupé dans « Demain » | RÉGLÉ | « Usine Atlas Plast, jour 3 » entier, au prix du jour abrégé (E6) |
+| 4 libellé « 6 cochés aujourd'hui » en double | RÉGLÉ | « Check-list du jour » seul à l'écran ; l'ancien texte reste pour les lecteurs d'écran |
+| 5 pied décollé de 4 px | RÉGLÉ | barre y780 à 844, bouton doré y716 |
+| 6 pastille de 48 px, pictogramme « Il me manque » | RÉGLÉ | 44 px ; hexagone à point d'exclamation, comme la maquette |
+| 7 départ du dépôt absent | NON FAIT | clé toujours vide (E7) |
+| 8 « À charger : à renseigner » | NON FAIT | clé toujours vide (E8) |
+| 9 données | sans objet | b |
+| G1 second arrêt invisible | NON FAIT | ici G7, à trancher par Reda |
+| G2 check-list fermée sans réseau | RÉGLÉ | deux cas : feuille jamais ouverte et déjà ouverte (`-hors-reseau-checklist`, `-hors-reseau-deja-vu-checklist`) |
+| G3 compteurs figés après des coches sans réseau | NON VÉRIFIÉ | il faut cocher sur l'intervention 4, interdit dans ce tour |
+| G4 photos annoncées mais non montrées | PARTIEL | elles se voient, mais deux fois (ici G4) |
+| G5 pastille « Tout est envoyé » muette | RÉGLÉ | ouvre la feuille « Envoi au bureau » (`-geste-pastille`) |
+
+Nouveaux par rapport au tour 1 : G1, G2, G3, G5, G6, G8, G9, G10. L'ombre E1 et la lueur E2 ont les mêmes pixels sur les captures du tour 1 et du lot 2 : anciennes, jamais relevées, pas des régressions. Aucune régression établie.
+
+## Sort des écarts du lot 2 (seconde passe)
+
+1 débordement et boutons superposés : RÉGLÉ (844 px, « Il me manque » y650 à 698, doré à 716). 2, 3 et 4 libellés sur deux lignes : RÉGLÉS. 5 « Continuer » sur une journée finie : NON VÉRIFIÉ, il faudrait terminer la journée. 6 : lien « Voir la liste » présent ; départ et chargement toujours vides : PARTIEL. 7 Appeler le client : RÉGLÉ (lien `tel:` lu) ; le reste relève des données.
+
+## Non vérifié
+
+- Écran avec la permission GPS du navigateur accordée (elle enverrait des positions sur l'intervention 4).
+- Coches, photos et séries saisies sans réseau puis envoyées au retour ; compteurs après une coche sans réseau ; état « 3 à envoyer ».
+- Rechargement de la page sans réseau : la page ne se charge pas sur cette pile (`ERR_INTERNET_DISCONNECTED`). Peut tenir à la pile de revue ; à revoir sur une version installée.
+- Envoi de « Il me manque du matériel » ; journée terminée ; accès aux conditions GPS (acceptées par l'autre relecteur).
+- Itinéraire de l'usine : le lien ne porte que « Mohammedia », faute de coordonnées dans le semis.
+
+## Données changées
+
+Aucune écriture volontaire. L'ouverture des pages a seulement émis les envois automatiques d'usage (`tracker-usage`) et de l'appareil (`appareils-equipe/ce-navigateur`).

@@ -186,6 +186,29 @@ def membre_de_l_intervention(intervention, user):
     return user.id in membres_intervention(intervention)
 
 
+MESSAGE_JOURNEE_TERMINEE = (
+    "Votre journée est terminée : votre position n'est plus relevée. "
+    "Elle le sera de nouveau au prochain départ du dépôt.")
+
+
+def journee_terminee_le(company, user, intervention=None, jour=None):
+    """Instant où ``user`` a terminé sa journée (« Terminer la journée » =
+    retour au dépôt), ou ``None`` : le dernier retour au dépôt du jour sur ses
+    interventions (et sur ``intervention``), s'il n'est suivi d'aucun nouveau
+    départ du dépôt. Décision du lot 3 : le suivi s'arrête là."""
+    from django.db.models import Q
+    jour = jour or timezone.localdate()
+    siennes = Q(technicien=user)
+    if intervention is not None:
+        siennes |= Q(pk=intervention.pk)
+    base = Intervention.objects.filter(siennes, company=company)
+    fin = (base.filter(retour_depot_le__date=jour)
+           .order_by('-retour_depot_le').values_list('retour_depot_le', flat=True).first())
+    if fin is None or base.filter(depart_depot_le__gt=fin).exists():
+        return None
+    return fin
+
+
 def _sortie_deja_ouverte(intervention):
     """Une sortie est « ouverte » tant qu'aucune entrée ne l'a suivie : la
     dernière ligne entrée/sortie du journal de l'intervention est une sortie
