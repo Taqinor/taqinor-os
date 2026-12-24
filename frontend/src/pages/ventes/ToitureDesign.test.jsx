@@ -52,6 +52,7 @@ import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { emitSessionRestored } from '../../providers/session-bridge'
 import ToitureDesign from './ToitureDesign'
+import { detailAvecUnPan } from '../../test/detailAvecUnPan'
 import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
 import { publierPoseModifiee } from '../../features/calepinage/atelier/simulationFraiche' // ACAL2112
 
@@ -74,13 +75,6 @@ beforeEach(() => {
 // Un brouillon non choisi n'est jamais effacé (constats 3 et 4) : celui d'un test serait proposé au suivant.
 const oublierBrouillons = () => Object.keys({ ...window.localStorage }).filter((cle) => cle.startsWith('calepinage_brouillon')).forEach((cle) => window.localStorage.removeItem(cle))
 afterEach(() => { cleanup(); oublierBrouillons(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false; isoler.ticBrouillon = null })
-
-// Un calepinage sans aucun panneau ne propose pas « Générer le devis » : ces cas portent un pan posé.
-const detailAvecUnPan = () => {
-  const r = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
-  const [pan] = reponseContrat('calepinage', 'calepinage_detail').data.surfaces_chiffrables
-  return { ...r, data: { ...r.data, surfaces_chiffrables: [{ ...pan, chiffree: null }] } }
-}
 
 describe('ToitureDesign — mode devis (PV20)', () => {
   it('résout le calepinage lié puis boote sur SON design-context (ACAL37)', async () => {
@@ -1990,16 +1984,5 @@ describe('ACAL2112 — le refus « panneaux déjà en place » est dit avant tou
     await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled(), { timeout: 15_000 })
     expect(screen.queryByTestId('cal-devis-refus-connu')).toBeNull()
     act(() => publierPoseModifiee(CTX_CAL.calepinage.id, false))
-  }, 60000)
-
-  it('calepinage sans aucun panneau : les deux boutons inactifs dès l’ouverture, avec la raison et le geste', async () => {
-    calepinageApi.calepinages.designContext.mockResolvedValue(
-      reponseContrat('calepinage', 'calepinage_design_context'))
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
-    rendreCalepinage(CTX_CAL.calepinage.id, '?onglet=documents')
-    expect(await screen.findByTestId('cal-devis-refus-connu', {}, { timeout: 15_000 })).toHaveTextContent('posez des panneaux')
-    expect(await screen.findByTestId('cal-devis-refus-connu-haut', {}, { timeout: 15_000 })).toHaveTextContent('posez des panneaux')
-    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
-    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
   }, 60000)
 })

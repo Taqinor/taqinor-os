@@ -31,6 +31,7 @@ import {
   LAYOUT, snapshot, apiBuilder, serializeLayout,
 } from '../../test/toitureDesignHarness'
 import ventesApi from '../../api/ventesApi'
+import { detailAvecUnPan } from '../../test/detailAvecUnPan'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { reprendreSimulationAuto } from '../../features/calepinage/production/simulationAuto'
@@ -42,13 +43,6 @@ const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
   'exemple_vide')
 
 installerHooksCalepinage()
-
-// Un calepinage sans aucun panneau ne propose pas « Générer le devis » : ces cas portent un pan posé.
-const detailAvecUnPan = () => {
-  const r = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
-  const [pan] = reponseContrat('calepinage', 'calepinage_detail').data.surfaces_chiffrables
-  return { ...r, data: { ...r.data, surfaces_chiffrables: [{ ...pan, chiffree: null }] } }
-}
 
 describe('ToitureDesign — mode calepinage (CAL37)', () => {
   // L'écran Documents est un chunk paresseux (`lazy(import('./panneauxAtelier'))`, un gros barrel) : sa première

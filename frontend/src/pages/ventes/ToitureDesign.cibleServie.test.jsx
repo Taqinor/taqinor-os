@@ -22,6 +22,7 @@ import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNaviga
 import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, brancherBoot, serializeLayout, snapshot, LAYOUT } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
 import ventesApi from '../../api/ventesApi'
+import { detailAvecUnPan } from '../../test/detailAvecUnPan'
 import { toastInfo } from '../../lib/toast'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import ToitureDesign from './ToitureDesign'
@@ -63,13 +64,6 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
   })
 })
 
-// Un calepinage sans aucun panneau ne propose pas « Générer le devis » : ce cas porte un pan posé.
-const detailAvecUnPan = () => {
-  const r = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
-  const [pan] = reponseContrat('calepinage', 'calepinage_detail').data.surfaces_chiffrables
-  return { ...r, data: { ...r.data, surfaces_chiffrables: [{ ...pan, chiffree: null }] } }
-}
-
 describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
   it('Revue ACAL1738 — « renseignez la facture » dite UNE fois : le bandeau se tait tant que le cadre de taille la dit', async () => {
     // Le 409 du contrat (motif `facture_absente`) : son `refus` EST `cible.refus` du design-context (services/devis.py).
@@ -95,6 +89,22 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     await waitFor(() => expect(screen.queryByTestId('acal-cible-estimee')).toBeNull())
     expect(screen.getAllByText(/renseignez la facture/i)).toHaveLength(1)
   })
+})
+
+describe('ToitureDesign — calepinage sans aucun panneau', () => {
+  it('les deux boutons « Générer le devis » inactifs dès l’ouverture, avec la raison et le geste, rien envoyé', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.genererDevis.mockClear()
+    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id, '?onglet=documents')
+    expect(await screen.findByTestId('cal-devis-refus-connu', {}, { timeout: 15_000 })).toHaveTextContent('posez des panneaux')
+    expect(await screen.findByTestId('cal-devis-refus-connu-haut', {}, { timeout: 15_000 })).toHaveTextContent('posez des panneaux')
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('cal-generer-devis'))
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
+  }, 60_000)
 })
 
 describe('ACAL1285 / ACAL1300 — le cadre du panneau d’étape, étape par étape', () => {
