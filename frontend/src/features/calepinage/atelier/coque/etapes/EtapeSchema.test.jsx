@@ -771,6 +771,14 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
+  it('ACAL2150 — écart servi à 0,0 % ⇒ « identique à l’étude technique », aucun écart chiffré', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.ecart_devis = ecart()
+    d.ecart_devis.ecart_pct = 0
+    const ligne = await ouvrir(d, 2150)
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(identique à l’étude technique\)$/)
+  })
+
   it('résultat incomplet ⇒ la ligne reste, avec le chiffre du devis et sans écart', async () => {
     const borne = contrat('calepinage_simulation', 'exemple_borne_haute')
     const d = contrat('calepinage_resultat', 'exemple')
@@ -1117,7 +1125,8 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
     expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
-    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    // Le bouton ouvre bien l'étape Électrique : son premier onglet, pas n'importe lequel.
+    expect(screen.getByTestId('lieu').textContent).toBe(`?onglet=${premierOngletEtape('electrique')}`)
     cleanup(); rendrePoints(manque(1))
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
     cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
