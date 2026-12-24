@@ -1658,3 +1658,26 @@ Lève le défaut neuf de `cloud4b-suite` (numéros du plan 2D différents de la 
 - Contre `integration-85` (`f78e8e23f9`) : conflits dans `empreinte_livrable.py` et `test_acal_empreinte_livrable.py` — **ce sont ceux de `cloud4b-suite` elle-même** (`VERSION_RENDU` 9 contre celle que 85 a prise de `cloud7b`), pas de ce commit.
 - Reste de `cloud4b-suite`, non traité ici : attendus retournés (« le panneau n°10 du pan… » → « un panneau retiré du pan… ») et la décision à inscrire.
 - Non vérifié : numéros de la planche PDF, rafraîchissement du plan 2D si la table d'affectation arrive sans nouveau rendu.
+
+## `restes-86`, `restes-87`, `cloud6b-suite` (têtes neuves) — juge Opus ; base `integration-85` `be970933dd`
+
+### `lot69/restes-86` @ `2b3a6a71a1` — **PEUT ENTRER** (motif de forme levé)
+
+- Le commit ajouté retire les 2 assertions (fichier revenu à 2 065 lignes, comme `main`) : supprimées, pas déplacées, mais **sans perte de couverture** — l'une répétait la ligne d'avant, l'autre reste couverte par le contrôle à 15° (l. 618 ; mutation « orientation toujours dite » : il casse, 3 ≠ 2) ; ADEV123 est aussi testée dans `test_qjr_bascule_auto.py`.
+- Django 121 verts ; fusionnée à 85 : 340 tests, 3 échecs hérités (goldens `ci_fiches_completes`). Aucun conflit. 5 gardes vertes.
+- À la lettre : `test_conception_lead.py` 4 665 → 4 666 lignes (dict replié), garde verte.
+
+### `lot69/restes-87` @ `744084efb1` — **NE PEUT PAS ENTRER en l'état** (verdict « peut entrer » à `0ae0b56b30` retiré)
+
+- `744084efb1` (« annonce » nomme le devis envoyé après un refusé ou expiré) est bon — c'était l'optionnel signalé.
+- **`066e4d4213` (repli des alertes au téléphone) annule un comportement de 85** : `BandeauxCoque.jsx::JAMAIS_REPLIEE` ne contient pas le bandeau de fermeture. Sous 600 px, atelier en lecture seule + un avertissement : `pv20-lecture-seule` reçoit `data-repliee=1` (`display:none !important`) derrière « 2 alertes » — **le vendeur au téléphone ne voit plus à l'arrivée pourquoi l'atelier est fermé, ni « Réviser »**, que 85 garde toujours visibles (`cd57a62dfd`). Les suites ne le voient pas (sonde du juge sur l'arbre fusionné).
+- **Sortie** : ajouter `.cal-bandeau-fermeture` à `JAMAIS_REPLIEE` (couvre aussi `cal-devis-fige-directeur`), avec un test.
+- 2 conflits contre 85 : `production/lectureUnique.test.jsx` (mécanique) et, nouveau, `atelier/BandeauxAtelier.jsx` (garder 85).
+- `56-coque-responsive.css` grossit encore (2 193 → 2 226 sur la fusion) ; `test_pret_a_envoyer.py` 2 115 → 2 116.
+
+### `lot69/cloud6b-suite` @ `8097a8800e` — **NE PEUT PAS ENTRER : rien de défait ni de décidé**
+
+- (i) Transport, rejoué : Fès, ligne effacée en base puis resynchronisation → 2 000 sur brouillon ET sur devis ENVOYÉ (TTC 70 400 → 72 800), contre 1 000 sans `ville=`. Effacée par l'API (marqueur `kit_retire`), elle ne revient pas. **Le même `composition.py` est dans `integration-85`.** (iii) `plan_taille.py:3` toujours sans identifiant de décision. Le rapport de la branche (`CLOUD6-RESULTATS.md:264-268`) liste lui-même ces calculs « À décider par le fondateur » — sans y mettre le transport.
+- 28 commits après `4077069055` (la tête que 85 contient), aucun fichier interdit : 13 changent des chiffres (carte multi-villas, taille refusée sans prix, structures par villa…), 13 d'écran, 2 divers. Les 3 plus risqués sont BONS à l'exécution — et l'un répare un écart : `af18f5501f`, 12 + 12 → 22 panneaux : avant, carte 101 000 mais devis 112 500 et 34 structures ; après, 105 100 des deux côtés et 22 structures. **`integration-85`, arrêtée à `4077069055`, porte donc aujourd'hui cet écart carte / devis de 11 500, devis envoyé compris.**
+- 11 conflits contre 85 ; `useAtelierBoot.test.js` toujours en CRLF (conflit sur tout le fichier pour 28 lignes réellement différentes).
+- À trancher en plus : villas, 24 → 22 panneaux fait monter le câble DC de 240 à 300 m, facturé au client.
