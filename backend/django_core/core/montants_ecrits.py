@@ -15,7 +15,8 @@ Ce qui est un montant :
 - un nombre NU que le mot d'argent INTRODUIT, à trois mots au plus et sans
   virgule entre eux (« retenue de 900 », « solde : 4 500 », « chèque de
   12 000 », « facture F-2026-0042 de 4 500 » : le numéro de facture reste) ;
-- un multiplicateur (« 12 mille DH », « 12 k DH », « acompte de 12k »).
+- un multiplicateur (« 12 mille DH », « 12 k DH », « acompte de 12k ») ;
+- un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »).
 Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un téléphone, même après « prix convenu » ; un nombre nu ailleurs
@@ -49,7 +50,10 @@ _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factur\w*|prix|montants?|acomptes?|soldes?|avoirs?"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|pay\w*|tranches?|devis\s+d[e'’]|ch[èe]ques?|virements?|esp[èe]ces"
-    r"|r[èe]glements?)", re.IGNORECASE)
+    r"|r[èe]glements?|encaiss\w*|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))", re.IGNORECASE)
+#: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
+_A_PAYER = re.compile(r"[\s\u00a0\u202f]+[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)\b",
+                      re.IGNORECASE)
 #: Ce qui sépare le mot d'argent du nombre qu'il INTRODUIT : trois mots au
 #: plus, ni virgule ni parenthèse (« Prix du câble à revoir, rangée 3… » :
 #: rien n'est introduit).
@@ -82,6 +86,8 @@ def portees(texte):
             if (_INTRODUIT.fullmatch(texte, mot.end(), m.start())
                     and not _TELEPHONE.match(texte, m.start())):
                 trouvees.append(m.span())
+    trouvees += [m.span() for m in _NU.finditer(texte)
+                 if _A_PAYER.match(texte, m.end()) and not _TELEPHONE.match(texte, m.start())]
     sortie = []
     for debut, fin in sorted(set(trouvees)):
         if sortie and debut < sortie[-1][1]:

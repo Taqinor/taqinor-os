@@ -195,6 +195,21 @@ class AutresLecteursTests(_Socle, TestCase):
             description=TEXTE)
         self._un_lecteur(f'/api/django/sav/tickets/{ticket.id}/')
 
+    def test_g4_instructions_et_historique_du_ticket_sav(self):
+        from django.apps import apps as django_apps
+        client = django_apps.get_model('crm', 'Client').objects.create(
+            company=self.company, nom='Tazi')
+        Ticket = django_apps.get_model('sav', 'Ticket')
+        ticket = Ticket.objects.create(
+            company=self.company, reference='SAV-G4', client=client,
+            installation=self.inst, technicien_responsable=self.tech,
+            description='Onduleur en défaut', instructions=TEXTE)
+        django_apps.get_model('sav', 'TicketActivity').objects.create(
+            company=self.company, ticket=ticket, kind='note', user=self.resp,
+            body=f'Réserve liée : {TEXTE}')
+        self._un_lecteur(f'/api/django/sav/tickets/{ticket.id}/')
+        self._un_lecteur(f'/api/django/sav/tickets/{ticket.id}/historique/')
+
     def test_un_texte_masque_ne_se_reecrit_pas(self):
         reserve = Reserve.objects.get(intervention=self.iv)
         url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'

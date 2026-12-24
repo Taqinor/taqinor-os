@@ -206,16 +206,32 @@ class CritiqueTour3Tests(TestCase):
         r = _api(self.resp).post(url, {'nom': 'Équipe B'}, format='json')
         self.assertEqual(r.status_code, 201, r.data)
 
+    def test_suppression_d_une_intervention_reservee_au_directeur(self):
+        """Hors liste (règle du 03/12) — par la route, profil par profil."""
+        from apps.installations.models import InstallationActivity
+        for user in (self.tech, self.resp):
+            iv = Intervention.objects.create(
+                company=self.company, installation=self.inst, technicien=self.tech,
+                type_intervention='controle', created_by=self.resp)
+            r = _api(user).delete(f'{BASE}/interventions/{iv.id}/')
+            self._refus_de_role(r)
+            self.assertIn('Directeur', str(r.data['detail']))
+            self.assertTrue(Intervention.objects.filter(pk=iv.pk).exists())
+        r = _api(self.directeur).delete(f'{BASE}/interventions/{iv.id}/')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Intervention.objects.filter(pk=iv.pk).exists())
+        self.assertTrue(InstallationActivity.objects.filter(
+            installation=self.inst, body__startswith='Intervention supprimée').exists())
+
     def test_t4_intervention_signee_supprimee_par_le_directeur_motive(self):
         iv = Intervention.objects.create(
             company=self.company, installation=self.inst,
             type_intervention='controle', created_by=self.resp,
             signature_client='data:image/png;base64,AAAA')
         url = f'{BASE}/interventions/{iv.id}/'
-        r = _api(self.resp).delete(url, **ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertNotIn('passe_outre', r.data)
-        self.assertIn('signature du client', str(r.data['detail']))
+        # Supprimer est le geste du Directeur : tout autre profil lit 403.
+        self._refus_de_role(_api(self.resp).delete(url, **ENTETE))
+        self.assertTrue(Intervention.objects.filter(pk=iv.pk).exists())
         dir_api = _api(self.directeur)
         r = dir_api.delete(url)
         self.assertEqual(r.status_code, 409, r.data)
