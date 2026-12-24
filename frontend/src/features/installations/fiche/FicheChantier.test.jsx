@@ -7,7 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -352,10 +352,9 @@ describe('Fiche plein écran — rail de la coque', () => {
 })
 
 describe('ACHT1902 — coche du responsable « le client a confirmé »', () => {
-  // Recopie de `exemple_a_confirmer` / `exemple` / `exemple_erreur_409` (chantier_confirmation_date_pose.json, lot srv-terrain).
-  const A_CONFIRMER = { installation: 101, etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, par: null,
-    date_proposee: null, proposee_le: null, tache: null, peut_confirmer: true }
-  const CONFIRMEE = { ...A_CONFIRMER, etat: 'confirmee', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'telephone', par: 'Salma Idrissi' }
+  const contratPose = (nom) => exempleContrat('installations', 'chantier_confirmation_date_pose', nom)
+  const A_CONFIRMER = { ...contratPose('exemple_a_confirmer'), installation: 101 }
+  const CONFIRMEE = { ...contratPose('exemple'), installation: 101 }
 
   it('relit la question, envoie la date de pose servie, puis relit la fiche et le fil', async () => {
     api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
@@ -383,5 +382,71 @@ describe('ACHT1902 — coche du responsable « le client a confirmé »', () => 
     await userEvent.click(await screen.findByRole('button', { name: 'Oui, il a confirmé' }))
     await vi.waitFor(() => expect(vus.pret.refus).toBe(phrase))
     expect(api.getConfirmationDatePose.mock.calls.length).toBeGreaterThan(1)
+  })
+})
+
+describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
+  const ACTION = { cle: 'confirmer_pose', libelle: 'Confirmer la pose avec M. Bennani', detail: 'Sa réponse manque encore.', geste: 'confirmer_pose' }
+  const POSE = { id: 9, type_intervention: 'pose', annulee: false, date_prevue: '2026-12-23' }
+
+  it('« confirmer la pose » : le rappel est montré avec la page de suivi, puis WhatsApp par le lien du serveur', async () => {
+    api.getLienClientIntervention = vi.fn(() => Promise.resolve({ data: { token: 't', url: 'https://exemple.test/intervention/t' } }))
+    api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=x' } }))
+    const ouvrirWa = vi.spyOn(window, 'open').mockImplementation(() => null)
+    ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [{ ...POSE, id: 8, annulee: true }, POSE] } })
+    expect(await screen.findByText('Confirmer la pose avec M. Bennani')).toBeInTheDocument()
+    expect(screen.getByText('Sa réponse manque encore.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+    const apercu = await screen.findByText(/est prévue le mercredi 23 décembre.*https:\/\/exemple\.test\/intervention\/t/)
+    expect(api.getLienClientIntervention).toHaveBeenCalledWith(9)
+    expect(api.getLienWhatsappChantier).toHaveBeenCalledWith(101, apercu.textContent)
+    expect(ouvrirWa).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(ouvrirWa).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
+    ouvrirWa.mockRestore()
+  })
+
+  it('client opposé aux messages (409) : la phrase du serveur est dite, aucun aperçu', async () => {
+    api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: 'Ce client ne veut plus être contacté.' } } }))
+    ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+    expect(await screen.findByText('Ce client ne veut plus être contacté.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).toBeNull()
+  })
+
+  it('G4 — `peut_modifier` faux : ni la confirmation de pose ni les photos du client ne sont demandées', async () => {
+    api.getConfirmationDatePose = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    api.getPhotosClientChantier = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: ACTION } })
+    await screen.findByTestId('bloc-pret')
+    expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
+    expect(screen.getByText('À faire par le bureau : il appelle ou écrit au client.')).toBeInTheDocument()
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+    expect(api.getConfirmationDatePose).not.toHaveBeenCalled()
+    expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
+  })
+
+  it('G5 — une note tapée dans le fil retient Échap : « Rester » garde la fiche ouverte', async () => {
+    const { onClose } = ouvrir()
+    await screen.findByTestId('bloc-fil')
+    act(() => { vus.fil.onSaisie(true) })
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Rester' }))
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { vus.fil.onSaisie(false) })
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('G5 — Échap ferme d’abord le menu « ··· », puis la fiche', async () => {
+    const { onClose } = ouvrir()
+    await screen.findByTestId('bloc-fil')
+    const menu = screen.getByRole('button', { name: /^Autres actions/ })
+    await userEvent.click(menu)
+    await userEvent.keyboard('{Escape}')
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 })

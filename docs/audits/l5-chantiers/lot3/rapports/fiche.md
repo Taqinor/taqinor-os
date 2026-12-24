@@ -1,7 +1,7 @@
 # Chantiers L5, lot 3 — rapport du lot `fiche` (24/12/2026)
 
 Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chantiers-lot3` : 6188dad6f2). Contrats lus : `origin/lane/l5ch3-srv-terrain` (99f54bc42f), `origin/lane/l5ch3-srv-fiche` (085909c052), `chantier_changer_statut.json` (déjà intégré).
-**Les routes ACHT1902 et ACHT1903 n'ont encore que leur contrat** : à b5d337bb30, srv-terrain porte le modèle de confirmation, aucune URL `confirmation-date-pose` ni `photos-client`. Sans elles, la fiche n'affiche ni la ligne ni le bloc photos (lecture en échec = rien, jamais un état supposé). Rien de cela n'a été vu contre un vrai serveur.
+**Routes ACHT1902 et ACHT1903 servies depuis le pli ca008295aa.** Mon écran a été comparé au code du serveur (`views/confirmation_pose.py`, `views/photos_client.py`, `photos_client.py`) : chemins, corps envoyés (`{date}`, `{decision}`), clés et refus concordent, aucun changement d'écran nécessaire. Comparaison par lecture ; toujours pas joué contre un vrai serveur.
 
 ## Temps B, par tâche
 | Tâche | Commit | Ce qui est construit | Tests |
@@ -14,6 +14,33 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Verdict 1 du relecteur (Fiche = PROCHE) : ce qui est fait (24/12)
+Le fichier `verdicts-1/Fiche.md` n'est pas sur la branche ; travail fait d'après le message de l'orchestratrice et les captures `preuve-1/Fiche-*.png`.
+
+| Écart | État | Ce qui change |
+|---|---|---|
+| (1) héros | ÉCRAN PRÊT, ATTEND LE SERVEUR | Action `confirmer_pose` : titre et phrase servis, bouton « Envoyer le rappel par WhatsApp » en or. Le message est montré, puis WhatsApp s'ouvre par `lien-whatsapp` (409 du client opposé dit en clair) ; la page de suivi est jointe si une pose est planifiée ce jour-là. Bouton à y = 202 (mesuré). Bloc de 188 px, qui grandit avec un nom long. |
+| (2) fil technique | FERMÉ | « Le chantier passe de « Signé » à « Matériel commandé » », « Pose prévue le 24 déc. 2026 ». |
+| (3) petits | FERMÉ | « 60 % à la livraison du matériel » ; boutons d'en-tête 40 px (cible 44) ; titre à x = 97 ; « Non concerné » sans point. |
+| lot 2, historique | FERMÉ | Une ligne par jour et par vente au lieu des 6 « Réservation … soldée ». |
+| lot 2, écart 4 | RIEN À CHANGER À L'ÉCRAN | « suivi par », note d'accès et puissance s'affichent avec les données du contrat (rendu vérifié). Sur la pile ils manquent dans les données : commercial du lead, accès du site, `ac_kw` de la fiche technique de l'onduleur. |
+| G1 | FERMÉ AUTREMENT QUE DEMANDÉ | Le serveur REFUSE au Technicien `mise-en-service` (ACHT1426 ; l'appel réceptionne le chantier). Un bouton aurait donné 403. Les cases sans enregistrement sont retirées ; « Noter mes relevés » ouvre la fiche de recette, qu'il a le droit d'enregistrer. Cette fiche n'a pas de case « Tension » : voir plus bas. |
+| G2 | FERMÉ | « Éditer » suit `peut_redater`, « Annuler l'intervention » suit `peut_annuler`. Ces clés ne sont PAS servies sur les interventions imbriquées de la fiche : repli sur `peut_modifier` du chantier (même règle serveur, `peut_modifier_la_fiche`). |
+| G3 | ATTEND LE SERVEUR | Le technicien n'a pas de quoi lire la confirmation (404) : l'écran ne peut pas inventer la 5e ligne. `pret_a_poser` doit servir le point « Le client a confirmé » ; l'écran le prend alors sans le doubler. |
+| G4 | FERMÉ | Avec `peut_modifier` faux, `confirmation-date-pose` et `photos-client` ne sont plus appelés (0 appel mesuré). |
+| G5 | FERMÉ | Échap ferme d'abord le menu « ··· ». Une note ou un relevé non enregistré demande confirmation (Échap, Fermer, retour). Une note refusée par le serveur garde son texte et le dit. |
+| G6 | EXPLIQUÉ, AU SERVEUR | En-tête : `equipe_pose.equipe_nom`, tiré de `entete_chantier.equipe_du_chantier` (équipe de la pose, à défaut celle d'une AUTRE intervention). Carte : point `date_equipe`, tiré de `date_de_pose.equipe_de_pose` (équipe ou technicien de la pose retenue seulement). Cause probable au chantier 75, non vérifiée sur ses données : la pose n'a pas d'équipe, une autre intervention porte Youssef. Il faut une seule règle. |
+| G7 | FERMÉ | Onglet « Jalons », « Étapes à valider », « Étape bloquante ». La barre du bas touche le bord de la fenêtre (900 sur 900, en plein défilement). |
+
+**Pour l'orchestrateur**
+1. Nom servi : `confirmer_pose` n'existe encore dans aucune branche serveur du lot. Le geste `envoyer_rappel_whatsapp` (déjà dans la liste fermée du contrat) mène au même bouton.
+2. G1 : pour que le technicien note la tension, il faut une route serveur qui enregistre le relevé SANS réceptionner le chantier, ou une case dans la fiche de recette.
+3. `ui/RaisonsBlocageGate.jsx` écrit encore « Étape bloquée par un gate » : hors de mes fichiers.
+4. Hors demande, non touché : le technicien voit toujours le formulaire « Ajouter » une intervention, et le serveur l'accepte (la garde ne vise pas la création). À trancher.
+
+**Contrôles** : vitest 27 fichiers, 333 verts ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` 2 238 → 2 189 lignes. Rendu dans Chromium à 1440 × 900 avec les données des contrats, pas contre un vrai serveur.
+**Sous-agents** : trois en parallèle, fichiers disjoints ; diffs relus, deux défauts corrigés (la recette se rouvrait en revenant sur l'onglet ; un nom long rognait le bouton).
+
 ## Contrôles
 - vitest : `fiche/` 8 fichiers, 76 verts ; `coque/` + InstallationsPage 5 fichiers, 75 verts ; InstallationDetail (9 fichiers) : 74 verts sur 75, le rouge venait de mon test, corrigé puis `cht22` relancé seul, 8 verts.
 - Tests de fiche et coque aussi rejoués avec les deux contrats de srv-fiche copiés puis retirés : 113 verts.
@@ -23,8 +50,22 @@ ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantie
 1. **Prochaine action « Confirmer la date avec le client »** (écart 5) : absente des contrats et du code serveur lus. L'écran affiche ce qui est servi ; reste au serveur.
 2. **Compteur** : `pret_a_poser` ne sert pas le point du client ; la fiche l'ajoute à « N sur M » (4 sur 5, comme la maquette). S'il est servi un jour sous le libellé « Le client a confirmé », il n'est pas doublé.
 3. **Lien de suivi** : il expire le lendemain de l'intervention. Après, « Prévenir le client » le dit et ne prépare aucun message. Relire les photos deux jours plus tard ne permet donc plus de prévenir : décision serveur ou Reda.
-4. Au pli : les exemples ACHT1902 / 1903 sont recopiés dans mes tests ; à remplacer par `reponseContrat`.
+4. Exemples recopiés remplacés par les contrats servis dans les trois fichiers de test (fait). Après ce pli : `fiche/` 77 verts, `coque/` 48, InstallationDetail 75, eslint sans erreur.
+   Limite lue dans `nouvelles_du_chantier` : une photo acceptée dont l'intervention n'a pas de date prévue (ou est annulée) ne paraît pas sur la page du client, alors que le bureau lit « visible par le client ».
+   À rejouer avec un compte non administrateur : le bloc photos lit la même adresse `attachments/<id>/download/` que le défaut 1 du rejeu P4 (404).
 5. Écart 1 (lignes « Réservation … », auteurs) : fait par srv-fiche (7b3169a1cd, 28bd1467bb), rien à l'écran.
+
+## Rejeu P4, défaut 5 (heure du fil) : PAS UN DÉFAUT DE LA FICHE, ni du serveur
+- La chaîne vient du serveur (`fil_chantier.py` : `timezone.localtime(...).isoformat()`, fuseau Africa/Casablanca) ; `FilChantier.jsx` lit l'heure écrite dedans, sans conversion.
+- **00:28 est l'heure juste.** Le Maroc est à UTC+0 toute l'année depuis le 20/09/2026 (décret 2.26.530, `core/checks_tz.py`). Vérifié avec le paquet épinglé `tzdata==2026.6` : 00:28Z le 24/12/2026 donne 00:28+00:00 à Casablanca. Le retour noté 00:28Z est donc à 00:28, pas à 01:28 ; de même l'arrivée 08:12Z est à 08:12 (Aujourd'hui a raison).
+- Les écrans qui avancent d'une heure sont ceux du terrain : ils prennent le fuseau du POSTE (`Intl.DateTimeFormat` / `toLocaleTimeString` sans `timeZone`). `terrain/FinDeJournee.jsx:26` et `InterventionFieldExecution.jsx:938`. Correction proposée, hors de mes fichiers : `heureMaroc` de `lib/dateLocale.js` (formateur commun, juste même si la base de fuseaux du navigateur est ancienne).
+- Même écriture sans fuseau, non vue au rejeu : `AujourdhuiChantiers.jsx:319`, `MaterielChantiers.jsx:233`, `InstallationsPage.jsx:45`, `GpsTrackingToggle.jsx:414`, `SuiviGpsPage.jsx:49` et `:480`. `contrats/outils.js:30` nomme Casablanca sans passer par `fuseauMaroc` : faux seulement sur un navigateur à base ancienne.
+- Le poste et le navigateur du rejeu sont sans doute à UTC+1 : non vérifiable d'ici.
+- Lecteurs de l'heure dans mes fichiers : `FilChantier::dateDuFil` et `ChantierGateTimeline::heureLocale` (lisent la chaîne servie, justes) ; `InstallationDetail::timeAgo` (durée relative ; au-delà d'un jour, une date au fuseau du poste, laissée telle quelle).
+- Code inchangé (confirmé par l'orchestrateur : 00:28 est juste). `FilChantier.test.jsx` compare l'heure du fil à `heureMaroc` : hiver 2026, été 2026 (UTC+1), été 2027 (UTC+0). Le fil n'appelle pas `heureMaroc` : il lit l'heure de Casablanca écrite dans la chaîne servie.
+
+## Consigne « sous-agents en parallèle » (24/12)
+Reçue après la construction du temps B : il ne restait que ce rebranchement, trop petit pour être découpé. Aucun sous-agent lancé.
 
 ## À juger à l'écran
 Pas de 27 px avec « Noter l'appel » dans la ligne ; hauteur de la colonne à cinq lignes ; bloc photos dans le fil ; dialogue « Passer outre » depuis « Mettre à jour ».
@@ -49,4 +90,3 @@ Tableau écrit avant le temps B ; les lignes « ATTEND » sont remplacées par c
 | 4 (c) « suivi par », note d'accès, puissance de l'onduleur | ATTEND LE CONTRAT srv-fiche | l'écran lit déjà `client_site.suivi_par`, `client_site.acces`, `entete.resume_materiel`. |
 | 5 (d) ACHT1902, « Le client a confirmé » et coche du responsable | ATTEND LE CONTRAT srv-terrain | l'écran rend déjà tout point servi de `pret_a_poser` et la `prochaine_action` servie ; le geste de coche (route, droit) n'est pas construit. |
 | ACHT1903, relecture des 3 photos et « Prévenir le client » | ATTEND LE CONTRAT srv-terrain | pas construit (routes et clés inconnues). |
-

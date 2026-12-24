@@ -36,9 +36,9 @@ class ChoixPhotosRequete(serializers.Serializer):
         allow_empty=True, max_length=photos_client.MAX)
 
     def validate_photos(self, valeur):
-        if len(set(valeur)) != len(valeur):
-            raise serializers.ValidationError('La même photo est citée deux fois.')
-        return valeur
+        # Une photo citée deux fois compte une fois (aucun refus : un corps
+        # conforme au schéma ne reçoit jamais 400).
+        return list(dict.fromkeys(valeur))
 
 
 class RelirePhotoRequete(serializers.Serializer):
@@ -91,14 +91,44 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
         return Response(photos_client.photos_de_l_intervention(intervention, True))
 
 
+class PhotoInterventionView(APIView):
+    """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
+    dans la portée de l'intervention (``interventions_visibles``). Un compte au
+    rôle Technicien ne lit que les photos des interventions dont il est le
+    technicien ou un membre de l'équipe. Hors portée, autre société, pièce
+    d'une autre intervention ou fichier absent : 404."""
+    permission_classes = [LectureDuModule]
+
+    @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
+    def get(self, request, pk, photo_id):
+        from django.http import HttpResponse
+
+        from apps.records.storage import fetch_attachment
+
+        from ..gps_tracking_service import membre_de_l_intervention
+        intervention = PhotosClientInterventionView._intervention(self, request, pk)
+        if (not peut_modifier_la_fiche(request.user)
+                and not membre_de_l_intervention(intervention, request.user)):
+            raise NotFound('Intervention introuvable.')
+        att = (photos_client.photo_de_l_intervention(intervention, photo_id)
+               if 1 <= int(photo_id) <= oa.ID_MAX else None)
+        data = fetch_attachment(att.file_key)[0] if att is not None else None
+        if not data:
+            raise NotFound('Photo introuvable.')
+        reponse = HttpResponse(data, content_type=att.mime or 'application/octet-stream')
+        reponse['Content-Disposition'] = 'inline'
+        reponse['X-Content-Type-Options'] = 'nosniff'
+        return reponse
+
+
 class _ChantierMixin:
     def _chantier(self, request, pk):
-        from ..selectors import chantiers_visibles
+        from ..confirmation_pose import chantiers_lisibles
         if lit_seulement_l_etat(request.user):
             raise PermissionDenied(PHRASE_VUE_ETAT)
         if not 1 <= int(pk) <= oa.ID_MAX:
             raise NotFound('Chantier introuvable.')
-        installation = chantiers_visibles(request.user).filter(pk=pk).first()
+        installation = chantiers_lisibles(request).filter(pk=pk).first()
         if installation is None:
             raise NotFound('Chantier introuvable.')
         return installation
@@ -118,13 +148,18 @@ class RelirePhotoClientView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
     permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer'),
                           FicheReserveeAuBureau]
 
-    @oa.extend_schema(request=RelirePhotoRequete, responses={200: oa.OBJ, 400: oa.OBJ})
+    @oa.extend_schema(request=RelirePhotoRequete,
+                      responses={200: oa.OBJ, 400: oa.OBJ, 409: oa.OBJ})
     def post(self, request, pk, photo_id):
         installation = self._chantier(request, pk)
         decision = oa.corps_valide(RelirePhotoRequete, request)['decision']
         if not 1 <= int(photo_id) <= oa.ID_MAX:
             raise NotFound('Photo introuvable.')
-        ligne = photos_client.relire(installation, photo_id, decision == 'accepter', request.user)
+        try:
+            ligne = photos_client.relire(
+                installation, photo_id, decision == 'accepter', request.user)
+        except photos_client.ChoixRefuse as exc:
+            raise ConflitEtat({'detail': str(exc)})
         if ligne is None:
             raise NotFound('Photo introuvable.')
         return Response(ligne)

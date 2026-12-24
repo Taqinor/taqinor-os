@@ -1,7 +1,7 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import PretAPoser from './PretAPoser'
 
 /* ACHT1202 — la carte rend chaque point SERVI (coche, libellé, valeur) et le
@@ -81,12 +81,9 @@ describe('ACHT1202 — PretAPoser', () => {
   })
 })
 
-/* ACHT1902 — recopie de `exemple*` de chantier_confirmation_date_pose.json
-   (contrat du lot srv-terrain, pas encore dans la branche d'intégration : à
-   remplacer par `reponseContrat` au pli). */
-const A_CONFIRMER = { installation: 12, etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, par: null,
-  date_proposee: null, proposee_le: null, tache: null, peut_confirmer: true }
-const CONFIRMEE = { ...A_CONFIRMER, etat: 'confirmee', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'telephone', par: 'Salma Idrissi' }
+/* ACHT1902 — exemples de chantier_confirmation_date_pose.json. */
+const A_CONFIRMER = exempleContrat('installations', 'chantier_confirmation_date_pose', 'exemple_a_confirmer')
+const CONFIRMEE = exempleContrat('installations', 'chantier_confirmation_date_pose')
 
 describe('ACHT1902 — « Le client a confirmé »', () => {
   const geste = () => screen.queryByRole('button', { name: /confirmé au téléphone/ })
@@ -117,12 +114,12 @@ describe('ACHT1902 — « Le client a confirmé »', () => {
   })
 
   it('autre date proposée : la date du client est dite', () => {
-    render(<PretAPoser pretAPoser={exemple} confirmation={{ ...A_CONFIRMER, etat: 'autre_date_proposee', date_proposee: '2026-12-28', tache: 481 }} />)
+    render(<PretAPoser pretAPoser={exemple} confirmation={exempleContrat('installations', 'chantier_confirmation_date_pose', 'exemple_autre_date')} />)
     expect(screen.getByText('propose le 28 déc.')).toBeInTheDocument()
   })
 
   it('sans objet, non lue, ou point déjà servi : rien d’ajouté ni de doublé', () => {
-    const { container, rerender } = render(<PretAPoser pretAPoser={exemple} confirmation={{ ...A_CONFIRMER, etat: 'sans_objet', date: null }} />)
+    const { container, rerender } = render(<PretAPoser pretAPoser={exemple} confirmation={exempleContrat('installations', 'chantier_confirmation_date_pose', 'exemple_sans_objet')} />)
     expect(lignes()).toHaveLength(exemple.points.length)
     rerender(<PretAPoser pretAPoser={exemple} confirmation={null} />)
     expect(lignes()).toHaveLength(exemple.points.length)
@@ -131,4 +128,24 @@ describe('ACHT1902 — « Le client a confirmé »', () => {
     expect(screen.getAllByText('Le client a confirmé')).toHaveLength(1)
     expect(compteur(container)).toBe(`${exemple.nombre_ok} sur 5`)
   })
+})
+
+describe('PretAPoser — point final d’une valeur texte', () => {
+  const rendre = (valeur) => {
+    render(<PretAPoser pretAPoser={{ ...exemple, points: [{ ...exemple.points[1], valeur }] }} />)
+    return lignes()[0].textContent.slice(exemple.points[1].libelle.length)
+  }
+
+  it('un seul point final est retiré', () => {
+    expect(rendre('Non concerné.')).toBe('Non concerné')
+  })
+
+  it('une date suivie d’une équipe reste intacte', () => {
+    expect(rendre('23 déc. · Équipe X')).toBe('23 déc. · Équipe X')
+  })
+
+  it.each(['janv.', 'févr.', 'avr.', 'juil.', 'sept.', 'oct.', 'nov.', 'déc.'])(
+    'l’abréviation « %s » en fin de valeur garde son point', (mois) => {
+      expect(rendre(`23 ${mois}`)).toBe(`23 ${mois}`)
+    })
 })

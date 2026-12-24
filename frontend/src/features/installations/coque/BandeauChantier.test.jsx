@@ -67,6 +67,28 @@ describe('ACHT1102 — BandeauChantier', () => {
     expect(screen.queryByRole('list', { name: 'Autres actions' })).toBeNull()
   })
 
+  it('Échap menu ouvert ferme le seul menu et rend le focus ; le suivant passe au dialogue', () => {
+    const dialogue = vi.fn()
+    const ecouteur = (e) => { if (e.key === 'Escape') dialogue() }
+    document.addEventListener('keydown', ecouteur, true)
+    try {
+      rendre({ entete: contrat.entete, retard: contrat.retard, gestes: [{ cle: 'fermer', libelle: 'Fermer', onClick: vi.fn() }] })
+      const bouton = screen.getByRole('button', { name: 'Autres actions : fermer' })
+      fireEvent.click(bouton)
+      const geste = within(screen.getByRole('list', { name: 'Autres actions' })).getByRole('button', { name: 'Fermer' })
+      geste.focus()
+      // `false` : l'évènement a été annulé (preventDefault).
+      expect(fireEvent.keyDown(geste, { key: 'Escape' })).toBe(false)
+      expect(dialogue).not.toHaveBeenCalled()
+      expect(screen.queryByRole('list', { name: 'Autres actions' })).toBeNull()
+      expect(bouton).toHaveFocus()
+      expect(fireEvent.keyDown(bouton, { key: 'Escape' })).toBe(true)
+      expect(dialogue).toHaveBeenCalledTimes(1)
+    } finally {
+      document.removeEventListener('keydown', ecouteur, true)
+    }
+  })
+
   it('annulé : pastille « Annulé » à la place du délai', () => {
     rendre({ entete: contrat.entete, retard: contrat.retard, annule: true })
     expect(screen.getByText('Annulé')).toBeInTheDocument()

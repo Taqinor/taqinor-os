@@ -104,7 +104,7 @@
 .chantiers-v2 .ch-reception__etapes strong,
 .chantiers-v2 .ch-reception__etapes small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] {
-  background: linear-gradient(90deg, var(--ch-or) 0 var(--ch-reception-part), var(--ch-a-venir) var(--ch-reception-part) 100%);
+  background: linear-gradient(90deg, var(--ch-or) 0 var(--reception-part), var(--ch-a-venir) var(--reception-part) 100%);
 }
 .chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] + span small { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .ch-reception__etapes strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
@@ -166,6 +166,21 @@
 /* Temps B — photo (80 px, maquette) et note dictée d'une réserve, quand elles sont servies. */
 .chantiers-v2 .ch-reception__photo { flex: none; width: 80px; height: 80px; border-radius: 10px; object-fit: cover; background: var(--ch-surface-2); }
 .chantiers-v2 .ch-reception__liste .ch-reception__memo { font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ACHT1509 — sans photo, la place de la photo (80 px, maquette) est le bouton qui l'ajoute. */
+.chantiers-v2 .ch-reception__photo--vide {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0;
+  border: 1px dashed var(--ch-filet-fort); background: var(--ch-fond); color: var(--ch-texte-2);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.chantiers-v2 .ch-reception__bouton--picto { display: flex; align-items: center; gap: 8px; }
+.chantiers-v2 .ch-reception__bouton--picto[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ch-ok); }
+/* ACHT1528 — « Retirer » : geste rare, discret à côté de « Lever » ; réserve retirée : estompée. */
+.chantiers-v2 .ch-reception__bouton--discret { padding: 0 10px; background: none; color: var(--ch-texte-2); text-decoration: underline; }
+.chantiers-v2 .ch-reception__liste .ch-reception__reserve[data-statut='retiree'] strong { text-decoration: line-through; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-reception__liste .ch-reception__reserve[data-statut='retiree'] .ch-reception__statut { color: var(--ch-texte-2); }
+.ch-reception__motif { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.ch-reception__motif input { min-height: 44px; padding: 0 12px; border: 1px solid currentColor; border-radius: 11px; background: transparent; color: inherit; font: inherit; font-weight: 400; }
+.ch-reception__motif [role='alert'] { font-weight: 600; }
 .chantiers-v2 .ch-reception__liste:empty { display: none; }
 .chantiers-v2 .ch-reception__liste { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .chantiers-v2 .ch-reception__liste li > span:not(.ch-reception__puce) { flex: 1 1 auto; min-width: 0; line-height: 20px; }

@@ -1,12 +1,15 @@
-import { createElement, useCallback, useEffect, useState } from 'react'
+import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Anchor, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
+import { Anchor, ArrowDown, Cable, Check, FileText, Package, Printer, Search, Server, ShoppingCart, SolarPanel, Truck, Zap } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
-import { DansEnteteModule } from '../coque/EnteteModule'
+import { ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../ui'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, toast } from '../../../ui'
+import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import useDroitMetier from '../../sav/useDroitMetier'
+import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
@@ -21,11 +24,10 @@ const Passe = ({ children }) => children
 const jour = (iso, o) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o })
 const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const minus = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
-// lot 2 — l'unité s'accorde avec la quantité : « unité » servie en toutes
-// lettres prend le pluriel (2 et plus) ; un article vendu « (au mètre) » se
-// compte en mètres (« 20 m de câble »), la mention quitte alors la désignation.
-// Le code « u » reste omis. Seules la quantité, l'unité et la désignation
-// SERVIES sont lues : rien n'est deviné d'ailleurs.
+// Un article vendu « (au mètre) » se compte en mètres (« 20 m de câble »), la
+// mention quitte alors la désignation. Une quantité à la pièce (« u », « unité »)
+// se dit sans unité, comme la maquette (« 1 coffret AC », « × 1 »). Seules la
+// quantité, l'unité et la désignation SERVIES sont lues.
 const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
 const EN_LETTRES = new Set(['unité', 'unite', 'unités', 'unites'])
 const mesure = (l) => {
@@ -34,8 +36,7 @@ const mesure = (l) => {
   const code = String(l.unite ?? '').trim()
   const lettres = EN_LETTRES.has(code.toLowerCase())
   if (auMetre && (!code || code === 'u' || lettres)) return { unite: 'm', designation }
-  if (!code || code === 'u') return { unite: '', designation }
-  if (lettres) return { unite: Math.abs(Number(l.quantite)) >= 2 ? 'unités' : 'unité', designation }
+  if (!code || code === 'u' || lettres) return { unite: '', designation }
   return { unite: code, designation }
 }
 const unite = (l) => { const u = mesure(l).unite; return u ? ` ${u}` : '' }
@@ -43,7 +44,9 @@ const de = (l) => (unite(l) ? (/^[aeiouyéèêh]/i.test(mesure(l).designation) ?
 const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${minus(mesure(l).designation)}`
 const plur = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 const fiche = (id) => `/chantiers?id=${id}`
-const filtre = (q, ...champs) => !q || champs.some((c) => String(c ?? '').toLowerCase().includes(q))
+// Recherche sans accent ni casse, dans les DEUX sens (« cablerie » trouve « Câblerie »).
+const norme = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const filtre = (q, ...champs) => !q || champs.some((c) => norme(c).includes(q))
 
 const PASTILLE = {
   complet: { libelle: 'Complet', Icone: Check },
@@ -53,18 +56,18 @@ const PASTILLE = {
 }
 /* Un bouton fait ce que dit son libellé. « Commander les manques » n'a pas de
    bouton sur la ligne (maquette : la pastille seule) : le bouton or de « À
-   commander maintenant » ouvre « Préparer la commande ». Aucune liste de
-   chargement par chantier n'est servie : le geste dit « Ouvrir la fiche ».
-   « Fixer la date » / « Replanifier » ouvrent le dialogue « Planifier la pose »
-   de ce chantier (GestePlanifier, celui du planning). */
+   commander maintenant » ouvre « Préparer la commande ». « Liste de chargement »
+   ouvre la liste du chantier (sa nomenclature servie), « Donner des nouvelles »
+   prépare le message WhatsApp, « Fixer la date » / « Choisir l'équipe » /
+   « Replanifier » ouvrent le dialogue « Planifier la pose » (GestePlanifier). */
 const GESTES = {
   commander_manques: { aucun: true },
-  imprimer_chargement: { libelle: 'Ouvrir la fiche', fiche: true },
-  donner_nouvelles: { libelle: 'Donner des nouvelles', fiche: true },
+  imprimer_chargement: { libelle: 'Liste de chargement', rendu: GesteChargement },
+  donner_nouvelles: { libelle: 'Donner des nouvelles', rendu: GesteNouvelles },
   voir_demande: { libelle: 'Voir la demande', fiche: true },
   fixer_reception: { libelle: 'Fixer la réception', fiche: true },
   fixer_date_pose: { libelle: 'Fixer la date', planifier: true },
-  replanifier_prevenir: { libelle: 'Replanifier', planifier: true },
+  replanifier_prevenir: { libelle: 'Replanifier', planifier: true, replanifier: true },
   ouvrir_planning: { libelle: 'Ouvrir le planning', to: '/planification' },
 }
 /* Icône par famille d'article, d'après sa désignation ; à défaut, la boîte. */
@@ -87,22 +90,107 @@ function Jauge({ fait, total, suffixe, etat, libelle }) {
   )
 }
 
+const livraisonEnTuile = (c) => c.etat === 'en_route' && Boolean(c.livraison_prevue)
 function Tuile({ c }) {
+  /* Matériel en route : la tuile dit le jour de LIVRAISON (maquette, « liv. 22 ») ;
+     la date de pose, si elle existe, passe dans le détail de la ligne. */
+  if (livraisonEnTuile(c)) return <div className="mat-tuile mat-tuile--liv"><span>liv.</span><strong>{jour(c.livraison_prevue, { day: 'numeric' })}</strong></div>
   if (c.date_pose) return <div className="mat-tuile"><span>{maj(jour(c.date_pose, { weekday: 'short' }))}</span><strong>{jour(c.date_pose, { day: 'numeric' })}</strong></div>
-  if (c.etat === 'en_route' && c.livraison_prevue) return <div className="mat-tuile mat-tuile--liv"><span>liv.</span><strong>{jour(c.livraison_prevue, { day: 'numeric' })}</strong></div>
   return <div className="mat-tuile mat-tuile--libre"><span>date</span><b>à fixer</b></div>
+}
+
+/* MAT-5 — même geste et mêmes droits que sur « Aujourd'hui » (ACHT1904) : le lien
+   est bâti par le serveur (ACRM50), qui refuse un client opposé ; son motif est
+   dit tel quel, aucun lien de repli. Sans le droit, la fiche du chantier. */
+const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
+function GesteNouvelles({ c, libelle }) {
+  const responsable = useIsAdminOrResponsable()
+  const gerer = useDroitMetier('installation_gerer')
+  const [apercu, setApercu] = useState(null)
+  const [occupe, setOccupe] = useState(false)
+  if (!responsable || !gerer) return <Link className="mat-geste" to={fiche(c.installation_id)}>Ouvrir la fiche</Link>
+  const ouvrir = async () => {
+    setOccupe(true)
+    try {
+      const { data } = await installationsApi.getLienWhatsappChantier(c.installation_id, MESSAGE_NOUVELLES)
+      const lien = data?.wa_url ?? ''
+      setApercu({ reference: c.reference, message: MESSAGE_NOUVELLES, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
+    } catch (e) {
+      const motif = e?.response?.data?.detail
+      toast.error(typeof motif === 'string' ? motif : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
+    } finally { setOccupe(false) }
+  }
+  return (<>
+    <button type="button" className="mat-geste" disabled={occupe} onClick={ouvrir}>{libelle}</button>
+    <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${c.client || 'ce client'}`}
+      description={apercu?.tel === false
+        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous.'
+        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous.'}
+      onFermer={() => setApercu(null)}
+      onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+  </>)
+}
+
+/* « Liste de chargement » d'un chantier : les articles et quantités de SA
+   nomenclature (`chantiers/<id>/approvisionnement/`, `lignes[].requis`), sans
+   prix. Ce qui est déjà sorti du dépôt est dit sur la ligne, jamais retranché. */
+function GesteChargement({ c, libelle }) {
+  const [ouvert, setOuvert] = useState(false)
+  return (<>
+    <button type="button" className="mat-geste" onClick={() => setOuvert(true)}>{libelle}</button>
+    {ouvert && <DialogueChargement c={c} onFermer={() => setOuvert(false)} />}
+  </>)
+}
+function DialogueChargement({ c, onFermer }) {
+  const [lignes, setLignes] = useState(null)
+  const [erreur, setErreur] = useState(null)
+  useEffect(() => {
+    let vivant = true
+    installationsApi.getApprovisionnement(c.installation_id)
+      .then((r) => { if (vivant) setLignes(r.data?.lignes ?? []) })
+      .catch((e) => { if (vivant) setErreur(e?.response?.data?.detail || 'La liste de chargement n’a pas pu être lue.') })
+    return () => { vivant = false }
+  }, [c.installation_id])
+  const quand = c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'date à fixer'
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
+      <DialogContent className="chantiers-v2 mat-dialogue mat-dialogue--chargement">
+        <DialogHeader>
+          <DialogTitle>Liste de chargement · {c.client}</DialogTitle>
+          <DialogDescription>{[c.reference, quand, c.equipe || 'équipe à choisir'].join(' · ')}</DialogDescription>
+        </DialogHeader>
+        {erreur && <p role="alert">{erreur}</p>}
+        {!erreur && !lignes && <p role="status">Lecture de la liste…</p>}
+        {lignes?.length === 0 && <p>Nomenclature vide : à renseigner.</p>}
+        {lignes?.length > 0 && <ul className="mat-articles">{lignes.map((l) => {
+          const a = { designation: l.designation, quantite: l.requis }
+          return <li key={l.produit_id ?? l.designation}><strong>{mesure(a).designation}{l.deja_sorti > 0 && <small> déjà sorti : {l.deja_sorti}</small>}</strong><span className="mat-fois">× {a.quantite}{unite(a)}</span></li>
+        })}</ul>}
+        <div className="mat-dialogue__pied">
+          <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>Fermer</button>
+          {lignes?.length > 0 && <button type="button" className="mat-dialogue__bouton" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer</button>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 function Geste({ c, onFait }) {
   const g = GESTES[c.geste]
   if (!g || g.aucun) return <span className="mat-geste mat-geste--vide" />
-  if (g.planifier) return <GestePlanifier cible={{ installation_id: c.installation_id, reference: c.reference, client: c.client }} libelle={g.libelle} className="mat-geste" onFait={onFait} />
+  if (g.rendu) return <g.rendu c={c} libelle={g.libelle} />
+  if (g.planifier) {
+    // MAT-2 : déjà datée, il ne manque que l'équipe ; le dialogue s'ouvre sur la date servie.
+    const sansEquipe = c.geste === 'fixer_date_pose' && c.date_pose && !c.equipe
+    return <GestePlanifier cible={{ installation_id: c.installation_id, reference: c.reference, client: c.client, date: c.date_pose ?? '', replanifier: Boolean(g.replanifier) }} libelle={sansEquipe ? 'Choisir l’équipe' : g.libelle} className="mat-geste" onFait={onFait} />
+  }
   return <Link className="mat-geste" to={g.fiche ? fiche(c.installation_id) : g.to}>{g.libelle}</Link>
 }
 
 function LigneChantier({ c, onFait }) {
   const sansListe = c.etat === 'sans_nomenclature'
-  const detail = [c.equipe || 'équipe à choisir', c.note].filter(Boolean).join(' · ')
+  const pose = livraisonEnTuile(c) && c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'short', day: 'numeric' })}` : null
+  const detail = [c.equipe || 'équipe à choisir', pose, c.note].filter(Boolean).join(' · ')
   return (
     <li className="mat-ligne">
       <Tuile c={c} />
@@ -155,6 +243,16 @@ function Compte({ titre, nombre, un, plusieurs, alerte, pied }) {
   )
 }
 
+/* Un article par produit, avec les clients de la commande qui le demandent. */
+function articlesDeCommande(commande) {
+  const m = new Map()
+  commande.forEach((c) => c.lignes.forEach((l) => {
+    if (!m.has(l.produit_id)) m.set(l.produit_id, { l, clients: [] })
+    m.get(l.produit_id).clients.push(c.client)
+  }))
+  return [...m.values()]
+}
+
 function DialogueCommande({ commande, onFermer, onFait }) {
   /* Sans lignes connues : `commander-besoin` sans `produits` prend tous les
      manques du chantier (même geste serveur). */
@@ -173,7 +271,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
-      <DialogContent>
+      <DialogContent className="chantiers-v2 mat-dialogue">
         <DialogHeader>
           <DialogTitle>Préparer la commande</DialogTitle>
           <DialogDescription>Un bon de commande en brouillon par fournisseur. Vous relisez la commande avant tout envoi au fournisseur.</DialogDescription>
@@ -185,12 +283,18 @@ function DialogueCommande({ commande, onFermer, onFait }) {
             {bilan.refus.map((m) => <p key={m} role="alert">{m}</p>)}
           </div>
         ) : (
-          <ul className="mat-bilan">{commande.map((c) => <li key={c.installation_id}><strong>{c.client}</strong> : {c.lignes.length ? c.lignes.map((l) => l.designation).join(', ') : 'tous les articles manquants du chantier'}</li>)}</ul>
+          /* MAT-4 — chaque article avec son fournisseur et sa quantité. La quantité
+             servie est le total de TOUS les chantiers : un article partagé est
+             listé une fois, avec les clients concernés, et le dit quand la commande
+             n'en couvre qu'une partie (« Commander les manques » d'un seul chantier). */
+          <ul className="mat-articles">{articlesDeCommande(commande).map(({ l, clients }) => (
+            <li key={l.produit_id}><div><strong>{mesure(l).designation}</strong><span>{[clients.join(', '), l.fournisseur_nom || 'fournisseur à renseigner', (l.chantiers?.length ?? 0) > clients.length ? `quantité totale de ${l.chantiers.length} chantiers` : null].filter(Boolean).join(' · ')}</span></div><span className="mat-fois">× {l.quantite}{unite(l)}</span></li>
+          ))}{commande.filter((c) => !c.lignes.length).map((c) => <li key={c.installation_id}><div><strong>{c.client}</strong><span>tous les articles manquants du chantier</span></div></li>)}</ul>
         )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onFermer}>{bilan ? 'Fermer' : 'Annuler'}</Button>
-          {!bilan && <Button variant="secondary" onClick={lancer} loading={envoi}>Créer les bons en brouillon</Button>}
-        </DialogFooter>
+        <div className="mat-dialogue__pied">
+          <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--doux" onClick={onFermer}>{bilan ? 'Fermer' : 'Annuler'}</button>
+          {!bilan && <button type="button" className="mat-dialogue__bouton mat-dialogue__bouton--or" onClick={lancer} disabled={envoi} aria-busy={envoi || undefined}>{envoi ? 'Création des bons…' : 'Créer les bons en brouillon'}</button>}
+        </div>
       </DialogContent>
     </Dialog>
   )
@@ -229,7 +333,9 @@ export function GesteCommander({ installationId, client, libelle = 'Commander le
 function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
   const plein = useCadrePlein()
   // Réponse réduite (`{date, a_charger}`) : la recherche ne filtrerait rien, elle n'est pas posée.
-  const recherche = !sansRecherche && <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+  const champ = { libelle: 'Rechercher un article, un chantier ou un fournisseur', placeholder: 'Article, chantier ou fournisseur' }
+  // Plein cadre : LE champ du module (pastille « Ctrl K » qui y pose le curseur, ACHT1525).
+  const recherche = !sansRecherche && (plein ? <div className="mat-champ"><ChampRechercheModule valeur={q} onChange={setQ} {...champ} /></div> : <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label={champ.libelle} placeholder={champ.placeholder} value={q} onChange={(e) => setQ(e.target.value)} /></label>)
   const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
   if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
   return (
@@ -246,11 +352,12 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
    d'approvisionnement (technicien, commercial : `{date, a_charger}`).
    ACHT1403 écart 2 (lot 3, contrat ACHT1513) : une entrée par équipe et par
    chantier qui SORT demain, la même lecture que le Planning. Une sortie sans
-   liste préparée (`lignes` vide) est dite « liste de chargement à préparer »,
+   liste préparée (`lignes` vide) est dite « liste à préparer »,
    avec ce que le serveur sert de la journée (« Pose, jour 4 sur 4 ») ; rien
-   n'est déduit ici. `equipes` vide = personne ne sort demain. */
+   n'est déduit ici. Pose datée sans équipe (`equipe` nul) : « équipe à
+   choisir », comme dans la liste. `equipes` vide = personne ne sort demain. */
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
-function SectionCharger({ a_charger }) {
+function SectionCharger({ a_charger, clients }) {
   if (!a_charger) return null
   const equipes = a_charger.equipes ?? []
   const aImprimer = equipes.some((e) => e.lignes?.length > 0)
@@ -258,11 +365,11 @@ function SectionCharger({ a_charger }) {
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
       {equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
-        <div key={`${e.equipe_id}-${e.intervention_id ?? e.installation_id ?? e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
-          <div><strong>{e.equipe} · {e.chantier}</strong>
+        <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
+          <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id) ?? e.chantier}</strong>
             {e.lignes?.length > 0
               ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
-              : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste de chargement à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
+              : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
       ))}
       {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
     </section>
@@ -280,6 +387,42 @@ function phraseTronque(tr) {
   return `Liste limitée à ${morceaux.join(' et ')} (les poses les plus proches) : les comptes portent sur ces chantiers.`
 }
 
+/* Forme 3 — une liste qui défile dans sa carte le DIT : tant qu'il reste des
+   lignes sous le pli, un bouton posé au bas de la liste les annonce et y mène
+   (d'abord `repere`, nommé par `libelle`, s'il est encore caché). Il est posé
+   PAR-DESSUS la liste : l'afficher ne change pas sa hauteur. */
+function Defile({ children, repere, libelle }) {
+  const liste = useRef(null)
+  const [suite, setSuite] = useState(null) // null | 'repere' | 'reste'
+  const mesurer = useCallback(() => {
+    const ul = liste.current
+    if (!ul) return
+    if (ul.scrollHeight - ul.clientHeight - ul.scrollTop <= 8) { setSuite(null); return }
+    const cible = repere && ul.querySelector(repere)
+    const cache = cible && cible.getBoundingClientRect().bottom > ul.getBoundingClientRect().bottom - 40
+    setSuite(cache ? 'repere' : 'reste')
+  }, [repere])
+  useEffect(() => { mesurer() })
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const vue = new ResizeObserver(mesurer)
+    vue.observe(liste.current)
+    return () => vue.disconnect()
+  }, [mesurer])
+  const aller = () => {
+    const ul = liste.current
+    const cible = suite === 'repere' ? ul.querySelector(repere) : null
+    ul.scrollTop += cible ? cible.getBoundingClientRect().top - ul.getBoundingClientRect().top : ul.clientHeight - 80
+    mesurer()
+  }
+  return (
+    <div className="mat-defile">
+      <ul ref={liste} onScroll={mesurer}>{children}</ul>
+      {suite && <div className="mat-defile__suite"><button type="button" onClick={aller}>{(suite === 'repere' && libelle) || 'Voir la suite'}<ArrowDown size={14} aria-hidden="true" /></button></div>}
+    </div>
+  )
+}
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
@@ -293,9 +436,11 @@ export default function MaterielChantiers(props) {
   useEffect(() => { charger() }, [charger])
 
   const d = etat.data
-  const t = q.trim().toLowerCase()
-  const chantiers = (d?.chantiers ?? []).filter((c) => filtre(t, c.client, c.ville, c.reference, ...(c.manque ?? []).map((l) => l.designation)))
-  const enPose = (d?.deja_sur_chantier ?? []).filter((p) => filtre(t, p.client, p.ville, p.reference))
+  const t = norme(q)
+  // MAT-3 : un article trouvé (nom ou fournisseur) amène aussi les chantiers qui le demandent.
+  const parArticle = new Set(!t ? [] : (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
+  const chantiers = (d?.chantiers ?? []).filter((c) => parArticle.has(c.installation_id) || filtre(t, c.client, c.ville, c.reference, ...(c.manque ?? []).map((l) => l.designation)))
+  const enPose = (d?.deja_sur_chantier ?? []).filter((p) => parArticle.has(p.installation_id) || filtre(t, p.client, p.ville, p.reference))
   const aCommander = (d?.a_commander ?? []).filter((a) => filtre(t, a.designation, a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
   const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
@@ -316,15 +461,15 @@ export default function MaterielChantiers(props) {
         {d && d.poses_7_jours && (<>
           <div className="mat-rangee">
             {/* ACHT1403 écart 3 (lot 3) : la phrase tient sur UNE ligne dans les 500 px
-                de la maquette. « complets » est le mot des pastilles de jour juste
-                dessous ; jamais « prêt » (NEUF-4 : mot des chantiers prêts à poser). */}
+                de la maquette. « prêt » est le mot de la maquette (verdict du lot 3) :
+                il se dit d'un JOUR dont tout le matériel est là. */}
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{plur(p7.prets, 'complet', 'complets')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
-                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'complet' : 'manque'}</span></li>
+                <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
               ))}</ul>
             </section>
             <Compte titre="Complets" nombre={d.complets.nombre} un="chantier" plusieurs="chantiers" pied={d.complets.chantiers.length > 0 && <><Check size={14} aria-hidden="true" className="mat-ok" />{d.complets.chantiers.map((c) => c.client).join(', ')}</>} />
@@ -337,29 +482,31 @@ export default function MaterielChantiers(props) {
               {/* ACHT1403 (Materiel-N3) : la limite de la liste est dite DANS la
                   liste, pas au-dessus des comptes (la maquette n'a rien là). */}
               {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
-              <ul>
+              <Defile repere=".mat-intertitre" libelle={enPose.length > 0 ? `Déjà sur le chantier : ${enPose.length}` : null}>
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
                 {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} />)}
-              </ul>
+              </Defile>
               <p className="mat-pied"><FileText size={16} aria-hidden="true" />La liste de chaque chantier vient du devis signé. Rien n&apos;est à ressaisir.</p>
             </section>
             <div className="mat-colonne">
               <section className="mat-carte mat-commande" aria-label="À commander maintenant">
                 <h2>À commander maintenant</h2>
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
-                <ul>{aCommander.map((a) => (
+                <Defile>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
                     <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
-                ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
+                ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</Defile>
                 {nbArticles > 0 && (peutAcheter ? (<>
                   <button type="button" className="mat-bouton-or" onClick={ouvrir}><ShoppingCart size={18} aria-hidden="true" />Préparer la commande ({plur(nbArticles, 'article', 'articles')})</button>
                   <span className="mat-note">Vous relisez la commande avant tout envoi au fournisseur.</span>
                 </>) : <span className="mat-note">Commander est réservé aux personnes qui ont le droit d’acheter.</span>)}
               </section>
-              <SectionCharger a_charger={d.a_charger} />
+              {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
+                  seul, lu sur le même chantier ; sans correspondance, le texte servi. */}
+              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c.client]))} />
             </div>
           </div>
         </>)}

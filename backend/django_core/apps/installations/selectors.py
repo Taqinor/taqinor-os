@@ -8,6 +8,7 @@ Comportement strictement identique aux requêtes inline d'origine.
 import logging
 from django.db.models import Sum
 
+from .indisponibilites import absences_des_personnes, indisponibilites_actives
 from .nom_client import nom_personne
 
 
@@ -1329,7 +1330,6 @@ def conflits_affectation(company, debut, fin):
 # [date_debut, date_fin] inclusive. Le plan de charge (FG299), la détection de
 # conflits (FG300) et le nivellement (FG301) peuvent appeler ``ressource_indisponible``
 # pour EXCLURE une ressource absente. Pure lecture, scopée société.
-
 def ressource_indisponible(company, user_or_vehicle, debut, fin):
     """FG302 — ``True`` si la ressource ``user_or_vehicle`` est marquée
     indisponible (congé/formation/arrêt/autre) à un quelconque moment de la
@@ -1343,14 +1343,14 @@ def ressource_indisponible(company, user_or_vehicle, debut, fin):
 
     Garde les fenêtres None/inversées : renvoie ``False`` (aucune contrainte) si
     la fenêtre est absente ou inversée, ou si la ressource est ``None``. Lecture
-    seule, scopée société (jamais d'indisponibilité d'une autre société)."""
-    from django.db.models import Q
-    from .models import IndisponibiliteRessource
+    seule, scopée société (jamais d'indisponibilité d'une autre société).
 
+    ACHT1900 — un technicien est aussi indisponible quand une ÉQUIPE dont il est
+    membre l'est (``absences_des_personnes``) ; une ligne retirée ne compte pas."""
     if user_or_vehicle is None or debut is None or fin is None or fin < debut:
         return False
 
-    # Résout la ressource en filtre technicien OU camionnette.
+    # Résout la ressource : technicien OU camionnette.
     tech_id = None
     camion_id = None
     if isinstance(user_or_vehicle, int):
@@ -1364,15 +1364,13 @@ def ressource_indisponible(company, user_or_vehicle, debut, fin):
             # Utilisateur (ou tout autre objet porteur d'un pk) → technicien.
             tech_id = getattr(user_or_vehicle, 'pk', None)
 
-    if tech_id is None and camion_id is None:
+    if tech_id is not None:
+        return bool(absences_des_personnes(company, [tech_id], debut, fin))
+    if camion_id is None:
         return False
 
-    cible = Q(technicien_id=tech_id) if tech_id is not None \
-        else Q(camionnette_id=camion_id)
-
-    return (IndisponibiliteRessource.objects
-            .filter(company=company)
-            .filter(cible)
+    return (indisponibilites_actives()
+            .filter(company=company, camionnette_id=camion_id)
             .filter(date_debut__lte=fin, date_fin__gte=debut)
             .exists())
 
@@ -1559,13 +1557,12 @@ def _camionnette_indispo_jours(company, camion_ids, debut, fin):
     {camionnette_id: set(date)}. Lecture seule, scopée société. Une
     indisponibilité [d, f] est tronquée à la fenêtre demandée."""
     import datetime
-    from .models import IndisponibiliteRessource
 
     out = {}
     if not camion_ids or debut is None or fin is None or fin < debut:
         return out
 
-    rows = (IndisponibiliteRessource.objects
+    rows = (indisponibilites_actives()
             .filter(company=company)
             .filter(camionnette_id__in=list(camion_ids))
             .filter(date_debut__lte=fin, date_fin__gte=debut)
