@@ -28,7 +28,8 @@ import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
-import { usePoseVivante } from './etapes/panneaux/constructeur'
+import { kwcDuTexte, usePoseVivante } from './etapes/panneaux/constructeur'
+import { autrePose } from './etapes/panneaux/sources'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { sousTitrePose } from './projet'
 import { ContexteCoque, ContextePresentation } from './contexteCoque'
@@ -548,6 +549,10 @@ export default function CoqueAtelier({
   const poseVivante = sceneModifiee && poseLue && (poseLue.panneaux > 0 || enregistrement?.modifiee === true) ? poseLue : null
   useEffect(() => { if (!presentation) publierPoseModifiee(calepinageId, sceneModifiee) }, [calepinageId, sceneModifiee, presentation])
   useEffect(() => () => { if (!presentation) publierPoseModifiee(calepinageId, false) }, [calepinageId, presentation])
+  // UN-CHIFFRE-ENTETE — la règle de l'étape Panneaux (`autrePose`) pour la ligne du bandeau : relecture pas revenue après
+  // l'enregistrement, la réponse tenue d'une AUTRE pose que l'écran n'est pas lue (ni la comparaison à un détail d'avant).
+  const resultatDepasse = !resultatAJour && enregistrement?.modifiee !== true
+    && autrePose(resultatServi?.pose, poseLue && { panneaux: poseLue.panneaux, kwc: kwcDuTexte(poseLue.kwc) })
 
   // ACAL1437 — un bouton qui dit « Générer » génère quand son bloc est à l'écran (Documents, ou Expert), même route.
   // D4 (ACAL935) — une création de devis est en cours : le bouton du haut le DIT (même état que le bouton du bloc) et ne se reclique pas.
@@ -622,7 +627,8 @@ export default function CoqueAtelier({
         data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
-          sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
+          sousTitre={sousTitrePose(resultatDepasse ? null : resultatServi, resultatDepasse ? null : poseVivante,
+            { pompage: estAtelierPompage(ecranProps.contexte) }) || sousTitre}
           libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible ? onDevis : null}
           devisFige={devisFige}
           lienDevis={estAtelierPompage(ecranProps.contexte) && (

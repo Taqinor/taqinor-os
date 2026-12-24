@@ -568,6 +568,47 @@ describe('ACAL2079 — en-tête de la coque montée : la pose servie à chaque �
   }, 30_000)
 })
 
+/* UN-CHIFFRE-ENTETE (rejeu 3, 4a) — entre l'enregistrement et la relecture de `resultat/`, la réponse tenue est celle de
+   l'ANCIENNE pose : l'en-tête ne la dit pas quand la pose à l'écran est autre (la règle de l'étape Panneaux, `autrePose`). */
+describe('UN-CHIFFRE-ENTETE — après l’enregistrement, l’en-tête ne dit plus la pose servie d’avant', () => {
+  it.each([
+    ['autre compte', 14, 9.94],
+    ['même compte, autre module', 12, 6],
+  ])('%s : rien de l’ancienne pose pendant la relecture, puis la nouvelle', async (_nom, panneaux, kwc) => {
+    const exemple = exempleContrat('calepinage', 'calepinage_resultat', 'exemple') // 12 panneaux · 8,64 kWc
+    let servir
+    api.resultat.mockResolvedValue({ data: exemple })
+    api.get.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: panneaux } })
+    let pose = { panneaux: 12, kwc: 8.64 }
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: {
+      panels: Array.from({ length: pose.panneaux }, () => ({})), count: pose.panneaux, kwc: pose.kwc } }] }) }
+    const { Provider } = await import('react-redux')
+    const { configureStore } = await import('@reduxjs/toolkit')
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: ['calepinage_gerer'] }) => s } })
+    const coque = (le, modifiee) => (
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/calepinage/1']}>
+          <Routes><Route path="/calepinage/:id" element={(
+            <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+              enregistreLe={le} ecranProps={{ builderApi }}
+              enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe: le, modifiee, hydratee: true }} />
+          )} /></Routes>
+        </MemoryRouter>
+      </Provider>
+    )
+    const sousTitre = () => screen.queryByTestId('cal-projet-sous-titre')?.textContent ?? ''
+    const { rerender } = render(coque('2026-12-24T09:00:00Z', false))
+    await waitFor(() => expect(sousTitre()).toMatch(/8,64 kWc/))
+    pose = { panneaux, kwc }
+    api.resultat.mockImplementation(() => new Promise((r) => { servir = r }))
+    rerender(coque('2026-12-24T09:05:00Z', false))
+    expect(sousTitre()).not.toMatch(/8,64/)
+    await waitFor(() => expect(servir).toBeTypeOf('function'))
+    await act(async () => { servir({ data: { ...exemple, pose: { ...exemple.pose, total_modules: panneaux, kwc } } }) })
+    await waitFor(() => expect(sousTitre()).toMatch(new RegExp(`${panneaux} panneaux · ${kwc.toFixed(2).replace('.', ',')} kWc`)))
+  }, 30_000)
+})
+
 /* R41-8 — le devis lié (brouillon) que le serveur dit à jour : le bouton du haut dit l'état (« Devis à jour » + référence,
    « Ouvrir le devis ») et « Resynchroniser le devis » reste un lien discret ; sinon, le bouton « Générer / Resynchroniser ». */
 describe('R41-8 — bandeau : devis lié à jour', () => {
