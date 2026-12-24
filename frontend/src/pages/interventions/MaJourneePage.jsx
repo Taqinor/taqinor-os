@@ -1381,12 +1381,23 @@ export function FinDeJourneePage() {
   const peutLire = useDroitMetier('installation_voir')
   const today = useMemo(() => todayISO(), [])
   const [rows, setRows] = useState(null)
+  const [nonLue, setNonLue] = useState(false)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]).then((s) => { setRows(s); return s })
     : installationsApi.getMaTournee(today)
-      .then((r) => { const stops = r.data?.stops ?? []; setRows(stops); return stops })
-      .catch(() => readCache.get('tournee', today)
-        .then((entree) => { const stops = entree?.data ?? []; setRows(stops); return stops })
-        .catch(() => { setRows([]); return [] }))), [today, peutLire])
+      .then((r) => {
+        const stops = r.data?.stops ?? []
+        // Verdict du tour 3 — ouvert par son adresse, l'écran garde aussi sa copie : sans elle, terminer sans
+        // réseau le vidait.
+        Promise.resolve(readCache.put('tournee', today, stops)).catch(() => undefined)
+        setNonLue(false); setRows(stops); return stops
+      })
+      // Une panne ne retire jamais ce qui est affiché.
+      .catch(() => readCache.get('tournee', today).catch(() => null)
+        .then((entree) => {
+          setNonLue(!entree)
+          setRows((avant) => (avant?.length ? avant : entree?.data ?? []))
+          return entree?.data ?? []
+        }))), [today, peutLire])
   useEffect(() => { load() }, [load])
   const { indiceStatut, onFieldChanged } = useStatutAuto(load)
   const [consentement, setConsentement] = useState(null)
@@ -1407,6 +1418,9 @@ export function FinDeJourneePage() {
       <AppLockGate />
       {rows === null ? (
         <p className="flex items-center gap-2 p-4 text-sm"><Spinner className="size-4" /> Chargement…</p>
+      ) : !stop && nonLue ? (
+        <p role="status" className="p-4 text-sm">Journée non chargée : pas de réseau, ou serveur injoignable.{' '}
+          <button type="button" className="min-h-12 underline" onClick={load}>Réessayer</button></p>
       ) : !stop ? (
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
