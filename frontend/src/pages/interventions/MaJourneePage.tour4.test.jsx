@@ -499,6 +499,29 @@ describe('Ma journée — tour 4', () => {
     })
   })
 
+  it('T8-J2 — demain illisible, sans copie : « indisponible pour l’instant » ; servi sans donnée : « à renseigner »', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const zone = () => screen.findByRole('region', { name: 'Ensuite' })
+    // Arrêts du jour gardés, demain jamais lu ; puis aucune copie du tout.
+    installationsApi.getMaTournee.mockRejectedValue(new Error('coupé'))
+    await readCache.put('tournee', todayLocalIso(), data.stops)
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    expect(await zone()).not.toHaveTextContent('à renseigner')
+    cleanup(); await readCache.vider()
+    installationsApi.getMaTournee.mockRejectedValue({ response: { status: 502 } })
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : indisponible pour l’instant')
+    cleanup()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { date: data.date, stops: data.stops } })
+    rendre()
+    expect(await zone()).toHaveTextContent('Demain : à renseigner')
+    cleanup()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, demain: null } })
+    rendre()
+    expect(await zone()).toHaveTextContent('Aucune intervention prévue demain')
+  })
+
   describe('T8-3 — ce qui se mesure se dit avec son unité, sans pluriel fabriqué', () => {
     const lignes = (...l) => l.map(([quantite, designation, unite, etat = 'a_charger']) => ({ quantite, designation, unite, etat }))
     it.each([

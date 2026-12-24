@@ -610,7 +610,7 @@ const VoirLaListe = () => <Link to="/chantiers/materiel" className="ch-journee__
 
 // `materiel` : undefined = en cours de lecture ; null = lecture impossible. `plusieurs` : deux
 // chantiers demain ou plus, une rangée par chantier avec SON matériel dessous.
-function Ensuite({ demain, materiel, suivants, onToit }) {
+function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
   const { chantiers, reste } = !demain ? { chantiers: [], reste: 0 }
     : materiel?.chantiers ? materiel : chantiersDeDemain(null, demain, materiel === undefined ? EN_LECTURE : NON_LUE)
   const plusieurs = chantiers.length + reste > 1
@@ -646,7 +646,7 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
           <div className="ch-journee__ligne ch-journee__ligne--demain">
             <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
             <span className="ch-journee__libelle">
-              {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
+              {demain === undefined ? `Demain : ${illisible ? 'indisponible pour l’instant' : A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
                 : <LigneDemain demain={demain} />}
               {depart}
             </span>
@@ -766,6 +766,8 @@ export default function MaJourneePage() {
   // Tour 7 — lecture à refaire seule : pas de réponse, ou panne du serveur (jamais un refus 4xx).
   const [aRelire, setARelire] = useState(false)
   const [demain, setDemain] = useState(undefined)
+  // T8-J2 — demain n'a pas pu être lu (ni réponse, ni copie) : ce n'est pas un oubli du bureau.
+  const [demainIllisible, setDemainIllisible] = useState(false)
   // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`undefined` : pas
   // encore lu, jamais « à renseigner » ; `null` : lecture impossible).
   const [materielDemain, setMaterielDemain] = useState(undefined)
@@ -820,6 +822,7 @@ export default function MaJourneePage() {
       setRows(stops)
       // ACHT1341 — `demain` (clé additive) : `null` = rien demain ; absente = inconnu.
       setDemain(r.data && 'demain' in r.data ? r.data.demain : undefined)
+      setDemainIllisible(false)
       lastFetchedAtRef.current = Date.now()
       // VX105 — restauration one-shot de la fiche/onglet persistés (au retour
       // après un backgrounding qui a rechargé la page).
@@ -874,7 +877,8 @@ export default function MaJourneePage() {
       .then(([entree, garde]) => {
         setARelire(!(e?.response?.status < 500))
         if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
-        setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : inconnu
+        setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : illisible
+        setDemainIllisible(!garde)
         setMaterielDemain(garde?.data.materiel ?? null)
         if (!entree) { setRows([]); setErreur(true); return [] }
         setRows(entree.data)
@@ -1146,7 +1150,7 @@ export default function MaJourneePage() {
           (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
           rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
           demain), sans prendre de hauteur. */}
-      {!loading && <Ensuite demain={demain} materiel={materielDemain} suivants={suivants} onToit={versLeToit} />}
+      {!loading && <Ensuite demain={demain} illisible={demainIllisible} materiel={materielDemain} suivants={suivants} onToit={versLeToit} />}
       {!telephone && besoin}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
