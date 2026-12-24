@@ -673,6 +673,50 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
+    def _fichier(self, user, att, interv=None):
+        return _auth(user).get(
+            f'{self.INTERVENTIONS}{(interv or self.interv).pk}/photos/{att.pk}/fichier/')
+
+    def test_le_technicien_lit_la_photo_qu_il_vient_de_poser(self):
+        """Rejeu P4 n° 1, défaut 1 : l'adresse servie par ``photos-client``
+        rend le fichier au technicien de l'intervention."""
+        from unittest import mock
+        a = self._photo()
+        url = next(p['url'] for p in _auth(self.technicien).get(
+            f'{self.INTERVENTIONS}{self.interv.pk}/photos-client/').json()['photos'])
+        self.assertEqual(url, f'{self.INTERVENTIONS}{self.interv.pk}/photos/{a.pk}/fichier/')
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            r = _auth(self.technicien).get(url)
+        self.assertEqual((r.status_code, r.content), (200, b'image'))
+        self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
+
+    def test_un_technicien_sans_lien_avec_l_intervention_ne_lit_pas_la_photo(self):
+        from unittest import mock
+        a = self._photo()
+        etranger = self._user('Technicien', 'Karim', 'Saidi')
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(self._fichier(etranger, a).status_code, 404)
+
+    def test_un_technicien_d_une_autre_societe_ne_lit_pas_la_photo(self):
+        from unittest import mock
+        a = self._photo()
+        autre_societe = _company()
+        call_command('init_roles', verbosity=0)
+        ailleurs = self._user('Technicien', 'Nabil', 'Fassi', company=autre_societe)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(self._fichier(ailleurs, a).status_code, 404)
+
+    def test_la_photo_d_une_autre_intervention_n_est_pas_servie_par_celle_ci(self):
+        from unittest import mock
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=self.jour_pose + timedelta(days=1))
+        b = self._photo(interv=autre)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(self._fichier(self.directeur, b).status_code, 404)
+            self.assertEqual(self._fichier(self.directeur, b, interv=autre).status_code, 200)
+
     def test_relire_reserve_au_bureau_et_borne_au_chantier(self):
         from apps.installations.models import PhotoClient
         a = self._photo()
