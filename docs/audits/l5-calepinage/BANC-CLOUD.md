@@ -734,3 +734,39 @@ Chromium réel (build local, fond de carte simulé) : 10/10 « Contour tracé »
 **Reste avoué** : 4 coins déjà posés PUIS double-clic décalé (ou 4ᵉ coin recliqué puis « Terminer ») → 500/500 fermés, mais 5 coins dans 320 cas et aire fausse de plus de 1 % dans 140 (`main` : 370 et 150) — pas pire que `main`, pas corrigé : retirer ce coin d'office supprimerait aussi de vrais petits côtés. Toit de 2 × 2 m au zoom 18 : comme `main`, le 4ᵉ clic retombe sur le 1ᵉʳ coin et ferme un triangle de 2 m². Non essayé : tactile, vraies tuiles.
 
 Commits de la lane signés « Claude Opus 5.6 ». Le vérificateur cherche si le seuil de 24 px peut manger un vrai coin (dernier côté court à faible zoom) — **ne pas reprendre `7de0a97f14` avant son verdict.**
+
+## `cloud7-taches`, `cloud5-brouillon`, `toits-110`, `preuves-00-defauts`, `preuves-02-defauts` (juge Opus ; base `b8fbad3093`)
+
+La base est passée à `f778bdb634` pendant le jugement (un seul fichier e2e) : mêmes conflits par `git merge-tree`, rien rejoué dessus.
+
+### `lot69/cloud7-taches` @ `afacdc8a15` — **PEUT ENTRER par `integration-80`** ; pas par fusion directe sur la base
+
+- 4 conflits dans `frontend/src/features/calepinage/atelier/coque/` : `BandeauxCoque.jsx` et `PanneauEtape.jsx` (garder les deux côtés), `CoqueAtelier.jsx` (côté base), `BandeauxCoque.test.jsx` (les deux blocs).
+- Seul rouge, né de l'union : `check_forme_code` — `BandeauxCoque.test.jsx` 2 145 lignes (+378 > budget 0 ; base 1 997, branche 1 782). `integration-80` a déplacé des blocs `describe` dans un module voisin (1 484 lignes, garde rejouée verte à `cb4870910e`).
+- Django 15 modules → 710 tests, 0 échec ; vitest 20 fichiers → 1 536 ; `node --test` 4 749, 0 échec. Aucune migration. D-ACAL-364 notée « à confirmer par le fondateur ».
+
+### `lot69/cloud5-brouillon` @ `b2c0272d98` — **PEUT ENTRER par `integration-80`** ; même garde de forme en fusion directe
+
+- 2 conflits, tests seulement (`BandeauxCoque.test.jsx`, `useAtelierBoot.test.js` : garder les deux blocs) ; `BandeauxCoque.test.jsx` 2 010 lignes en union.
+- Le défaut corrigé par la branche n'est PAS revenu (sonde sur la fusion) : local périmé + serveur plus récent → le bandeau montre le brouillon serveur, « Effacer » ne supprime que celui-là ; local plus récent, lecture serveur en échec ou lente → 0 suppression serveur.
+- vitest 7 fichiers → 469 ; `node --test` 4 753, 0 échec. Optionnel : `brouillon.js::solderSiParti` ne regarde pas si un autre appareil a posé un brouillon serveur plus récent.
+
+### `lot69/toits-110` @ `b056c2ed5b` — **NE PEUT PAS ENTRER seule** ; seulement avec `lot69/cloud-banc79`
+
+Elle est déjà dans `integration-79`. Les trois motifs tiennent, par sonde (rectangle dans les 2 sens × zooms 18/19/21 × 6 écarts) :
+- (a) NON LEVÉ : `captureBoot.ts::currentOutline` transmet 4 coins, 10 m² (`main` : 3 coins, 50 m²) ;
+- (b) NON LEVÉ, régression : double-clic 30/36 fermés (`main` 36/36) — un rectangle tracé en sens antihoraire ne se ferme plus au double-clic exact, « Terminer » refuse aussi ;
+- (c) NON LEVÉ (déjà sur `main`) : [A,B,B] et trois coins alignés transmettent une aire nulle.
+- `lot69/cloud-banc79` @ `247bd8042e` descend de cette branche, se fusionne sans conflit, et **corrige les trois sur la même sonde** : (a) 3 coins, 50 m² ; (b) 36/36 ; (c) rien de transmis. C'est une mesure indépendante de celle de la lane.
+- Suite de la branche verte (vitest web 539, `astro check`, gardes).
+
+### `lot69/preuves-00-defauts` @ `1c690e2d11` — **PEUT ENTRER par `integration-79`** ; pas par fusion directe (conflit de fond)
+
+- Conflit de fond : `apps/calepinage/selectors.py::comparer_variantes`. L'union naïve casse `GET …/comparer/` en 500 (`TypeError: comparer_variantes() takes 1 positional argument but 2 were given` ; 90 tests, 6 échecs, 9 erreurs). Bonne résolution (celle d'`integration-79`) : signature de la base `(calepinage, user=None)` + `@_comparaison.en_une_lecture`, et `services/comparaison.py::en_une_lecture` passe `user`.
+- Avec cette résolution et le test `UnCalculParColonneTest` ajusté comme dans `integration-79` : 16 modules → 520 tests, 0 échec ; vitest 492 ; gardes verts. La société est dans la clé de mémoire, aucun prix ni marge.
+
+### `lot69/preuves-02-defauts` @ `0c87bf9fa0` — **NE PEUT PAS ENTRER** (deux corrections, dans les tests seulement)
+
+- `langageVisuel.test.mjs` « ACAL1312 … à l'identique dans la 56 » rouge (test ajouté par la branche ; passer à 1 179 px ne suffit pas, le bloc `(pointer: coarse)` doit reprendre les règles CHAMPS-36) ; `node --test` 4 750, 1 échec.
+- `check_forme_code` : `PanneauDocuments.test.jsx` 2 012 lignes (+24 > budget 0 ; base 1 999) — déplacer le nouveau test.
+- Conflits : `BandeauxCoque.test.jsx`, `56-coque-responsive.css` → côté base (prendre le côté branche déferait ACAL1835) ; un 3ᵉ avec `integration-79` + `cloud-banc79` : `apps/web/src/scripts/roofPro11/formesToit.ts` (`rafraichir` en constante ET `formeEnAttente` dans le retour ; non joué).
