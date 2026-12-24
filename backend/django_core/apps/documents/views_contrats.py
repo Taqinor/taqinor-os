@@ -319,15 +319,21 @@ class ActeDetailView(_ActePortee, APIView):
             return _corps_invalide(corps)
         acte = self.acte
         langue = corps.validated_data['langue']
-        try:
-            acte = services.modifier(acte, corps.validated_data['surcharges'],
-                                     request.user, langue,
-                                     passe_outre=passe_outre.accorde(request))
-        except services.ErreurActe as exc:
-            return _erreur(exc, request)
-        return _detail(acte, langue,
-                       getattr(acte, 'avertissements_depot', None),
-                       request=request)
+
+        def modifier():
+            try:
+                frais = services.modifier(
+                    acte, corps.validated_data['surcharges'], request.user,
+                    langue, passe_outre=passe_outre.accorde(request))
+            except services.ErreurActe as exc:
+                return _erreur(exc, request)
+            return _detail(frais, langue,
+                           getattr(frais, 'avertissements_depot', None),
+                           request=request)
+        # Modifier un acte ÉMIS le réémet : même garde d'étape (ACHT1428).
+        if acte.statut == T.EMIS:
+            return _emission_pv_gardee(request, acte, modifier)
+        return modifier()
 
 
 class ActePdfView(_ActePortee, APIView):
@@ -362,35 +368,42 @@ def _emission(request, acte, geste, **options):
     return _detail(acte, avertissements=avertissements, request=request)
 
 
+def _emission_pv_gardee(request, acte, lancer):
+    """ACHT1428 — pas de PV de réception (ré)émis avant l'étape « Installé » :
+    la règle (et le passe-outre du Directeur) vit côté chantiers. Vaut pour
+    TOUT geste qui (ré)émet : émettre, régénérer, modifier un acte déjà émis
+    (un chantier reculé d'étape ne réémet pas son PV en silence). Le
+    passe-outre n'est inscrit au journal qu'après une émission RÉUSSIE, dans
+    la même transaction. ``lancer()`` rend la réponse du geste."""
+    if acte.type != T.RECEPTION:
+        return lancer()
+    from django.db import transaction
+
+    from apps.installations import regles_etape
+    chantier = acte.chantier
+    refus = regles_etape.refus_emission_pv_reception(chantier, request)
+    if refus:
+        return _erreur(services.ErreurActe(
+            T.CODE_ETAT, refus[0], effet=refus[1]), request)
+    if not regles_etape.raison_pv_reception_avant_installe(chantier):
+        return lancer()
+    with transaction.atomic():  # émission par passe-outre
+        reponse = lancer()
+        if reponse.status_code == status.HTTP_200_OK:
+            regles_etape.tracer_emission_pv_reception(chantier, request)
+    return reponse
+
+
 class ActeEmettreView(_ActeVue):
     """Fige le contenu (français et arabe) et les PDF ; statut « émis »."""
 
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
-        if self.acte.type == T.RECEPTION:
-            # ACHT1428 — pas de PV de réception avant l'étape « Installé » :
-            # la règle (et le passe-outre du Directeur) vit côté chantiers.
-            # Le passe-outre n'est inscrit au journal qu'après une émission
-            # RÉUSSIE, dans la même transaction.
-            from django.db import transaction
-
-            from apps.installations import regles_etape
-            chantier = self.acte.chantier
-            refus = regles_etape.refus_emission_pv_reception(chantier, request)
-            if refus:
-                return _erreur(services.ErreurActe(
-                    T.CODE_ETAT, refus[0], effet=refus[1]), request)
-            if regles_etape.raison_pv_reception_avant_installe(chantier):
-                with transaction.atomic():  # émission par passe-outre
-                    reponse = _emission(request, self.acte, services.emettre,
-                                        sans_montant=_sans_montant(request))
-                    if reponse.status_code == status.HTTP_200_OK:
-                        regles_etape.tracer_emission_pv_reception(
-                            chantier, request)
-                return reponse
-        return _emission(request, self.acte, services.emettre,
-                         sans_montant=_sans_montant(request))
+        acte = self.acte
+        return _emission_pv_gardee(request, acte, lambda: _emission(
+            request, acte, services.emettre,
+            sans_montant=_sans_montant(request)))
 
 
 class ActeRegenererView(_ActeVue):
@@ -401,9 +414,11 @@ class ActeRegenererView(_ActeVue):
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
-        return _emission(request, self.acte, services.regenerer,
-                         passe_outre=passe_outre.accorde(request),
-                         sans_montant=_sans_montant(request))
+        acte = self.acte
+        return _emission_pv_gardee(request, acte, lambda: _emission(
+            request, acte, services.regenerer,
+            passe_outre=passe_outre.accorde(request),
+            sans_montant=_sans_montant(request)))
 
 
 class ActeRouvrirView(_ActeVue):

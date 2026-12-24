@@ -9,6 +9,7 @@ import { todayLocalIso } from '../../lib/dateLocale'
 import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { noterJourneeTerminee } from '../../features/installations/terrain/etatJournee'
 import MaJourneePage, { contactSite, etatJournee } from './MaJourneePage'
 
 // Lot 3 — la feuille de l'écran, lue comme texte (jsdom ne calcule pas la mise en page).
@@ -887,6 +888,20 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(watchPosition).toHaveBeenCalledTimes(1)
     })
 
+    // Verdict du tour 2 — la position était encore relevée après « Terminer la journée ».
+    it('dernier jour, retour noté sans « Terminée » : plus aucun relevé', async () => {
+      expect(await puce([{ retour_depot_le: RETOUR, jour_chantier: { n: 4, total: 4 } }])).toHaveTextContent('Suivi arrêté')
+      expect(watchPosition).not.toHaveBeenCalled()
+    })
+    it('journée terminée sur ce téléphone, retour pas encore reçu par le serveur : plus aucun relevé', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      noterJourneeTerminee({ id: data.stops[0].id, depart_depot_le: DEPART })
+      try {
+        expect(await puce([{}])).toHaveTextContent('Suivi arrêté · journée terminée')
+        expect(watchPosition).not.toHaveBeenCalled()
+      } finally { localStorage.clear() }
+    })
+
     it('premier arrêt fini, second en route : c’est le second qui est suivi', async () => {
       const p = await puce([{ retour_depot_le: RETOUR },
         { statut: 'en_route', installation_reference: 'CH-SECOND' }])
@@ -1003,7 +1018,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
     expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
-    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id)
+    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id, expect.anything())
     expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
   })
 

@@ -364,7 +364,6 @@ def calendar_reschedule(request):
     co = _co_filter(request.user)
     if co is None:
         return Response({'detail': 'Accès refusé.'}, status=403)
-
     entree = CalendarRescheduleSerializer(data=request.data)
     if not entree.is_valid():
         premier = next(iter(entree.errors.values()))
@@ -374,6 +373,15 @@ def calendar_reschedule(request):
     type_key = entree.validated_data['type']
     obj_id = entree.validated_data['id']
     new_date = entree.validated_data['date']
+    # ACHT1529 — planifier est un geste du bureau : le Technicien lit l'agenda
+    # mais n'y redate ni pose, ni mise en service, ni intervention (règle lue
+    # chez ``installations``, jamais recopiée).
+    from apps.installations.droits_intervention import (
+        MESSAGE_AGENDA_RESERVE_AU_BUREAU, TYPES_AGENDA_DU_BUREAU,
+        peut_redater_par_l_agenda, refus_de_role,
+    )
+    if type_key in TYPES_AGENDA_DU_BUREAU and not peut_redater_par_l_agenda(request.user):
+        return Response(refus_de_role(MESSAGE_AGENDA_RESERVE_AU_BUREAU), status=403)
 
     from apps.installations.models import Installation, Intervention
     # ACHT137 — même portée que les listes : hors portée = 404.

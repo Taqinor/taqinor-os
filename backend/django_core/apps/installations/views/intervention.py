@@ -461,10 +461,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # Chatter PROPRE de l'intervention + trace dans le chatter du chantier.
         intervention_activity.log_creation(interv, self.request.user)
         if installation is not None:
-            activity.log_note(
-                installation, self.request.user,
-                f"Intervention ajoutée : "
-                f"{interv.get_type_intervention_display()}")
+            activity.log_intervention_ajoutee(interv, self.request.user)
         # AUD317 — la transition demandée à la création passe par le service
         # unique : mêmes gardes et MÊME cascade que le PATCH.
         if statut_demande is not None and statut_demande != interv.statut:
@@ -486,7 +483,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         from ..services import verifier_gate_acompte_planification
         raison = verifier_gate_acompte_planification(installation)
         if raison:
-            motif_override = (self.request.data.get('motif_override_acompte') or '').strip()
+            motif_override = intervention_liens.motif_override_acompte(self.request)
             if not motif_override:
                 raise ConflitEtat({'date_prevue': [raison]})
             activity.log_note(installation, self.request.user,
@@ -545,6 +542,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                         rdv_reschedule_count=F('rdv_reschedule_count') - 1)
                     interv.refresh_from_db(fields=['rdv_reschedule_count'])
                     intervention_activity.log_note(interv, self.request.user, 'Déplacement annulé.')
+                    activity.log_rendez_vous_deplace(interv, old.date_prevue, self.request.user)
                 else:
                     enregistrer_report_rdv(interv, old.date_prevue, None, self.request.user)
             if nouveau_statut is None or nouveau_statut == old.statut:
@@ -865,13 +863,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response(
                 {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
                 status=status.HTTP_409_CONFLICT)
-        from apps.ventes.services import public_url
         token = interv.ensure_lien_client_token()
         path = f'/intervention/{token}'
         return Response({
             'token': token,
             'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
+            'url': field_services.url_page_client(path, request),  # adresse de l'écran
         })
 
     @oa.extend_schema(
@@ -2487,8 +2484,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
               .prefetch_related(*dispatch_prefetches()))
         intervs = list(qs)
         if not intervs:
-            return Response({'date': jour, 'stops': [], 'demain': journee_terrain.demain(
-                company, request.user, jour)})
+            return Response({'date': jour, 'stops': [], 'fuseau': journee_terrain.FUSEAU,
+                             'demain': journee_terrain.demain(company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2538,8 +2535,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'site_lng': float(lng) if lng else None,
                 **complements[iv.pk],
             })
-        return Response({'date': jour, 'stops': stops, 'demain': journee_terrain.demain(
-            company, request.user, jour)})
+        return Response({'date': jour, 'stops': stops, 'fuseau': journee_terrain.FUSEAU,
+                         'demain': journee_terrain.demain(company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(

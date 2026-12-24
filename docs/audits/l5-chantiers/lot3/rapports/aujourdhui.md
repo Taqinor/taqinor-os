@@ -121,3 +121,41 @@ Branche à jour de `origin/dev-l5-chantiers-lot3` (40f0268c45). `verdicts-2/Aujo
 5. `a_deplacer` marque aussi la pose déjà commencée.
 
 **À juger à l'écran** : le détail déplié, la ligne de conflit et le défilement avec les données de la pile.
+
+## Verdict 3 du relecteur neuf (24/12, PROCHE)
+
+Fusion de `origin/dev-l5-chantiers-lot3` (92d11988ca), sans rebase. Tout le code est dans le commit 2a8cb548f9. CI rouge des dates : déjà corrigée (481851f0b0), `check_date_jour_utc` OK après la fusion.
+
+| Écart | Sort | Ce que fait l'écran |
+|---|---|---|
+| (1) Échap et retour d'une fiche | **OUVERT, fichier de la lane « chantiers »** | Partie émettrice faite : chaque lien vers une fiche porte `state.retour = '/chantiers/aujourdhui'`. Personne ne le lit : voir « À faire ailleurs », 1. |
+| (2) Villa Idrissi en dernier | fermé | L'ordre est celui du serveur ; pose du jour sans équipe en tête, point rouge, bouton doré. L'argent prend la place de sa première ligne servie ; les conflits lus seulement au planning viennent après les retards. |
+| (3) un conflit, deux lignes | fermé | Une ligne par identité (jour + interventions en cause), même si la journée et le planning le donnent tous les deux. |
+| (4) « Relancer » un acompte non facturé | fermé | « Demander l'acompte » par défaut, « Relancer l'acompte » s'il est facturé. La synthèse ne sert pas cet état : il est lu dans `argent/` au dépliage (1 lecture par acompte). Lecture refusée : « Demander ». |
+| (5) recherche ERP vide | fermé sans la palette | Les résultats de tout l'ERP s'affichent sous le champ, avec le texte déjà tapé (même recherche et mêmes droits que la barre du haut). |
+| (6) « Choisir l'équipe de pose » | renommé | « Choisir le technicien » : le dialogue s'ouvre à la date du jour, mais n'offre aucun choix d'équipe. |
+| (7) « Fixer la réception » | renommé | « Faire la réception ». |
+| (8) « Voir l'argent » | renommé | « Ouvrir la fiche » : la fiche n'a pas de lien direct vers son bloc argent. |
+| (11) hauteur des cartes | fermé (page statique) | 127 et 111 px. « 5 points à faire » n'est plus répété sous la check-list. |
+| (12) carte « en route » | fermé | Ni barre ni compteurs avant l'arrivée ; seulement « Client prévenu » et ce qui reste à faire. |
+| (13) majuscule | fermé | « pose, jour 2 sur 4 » ; un sigle comme SAV reste. |
+| (14) « Auj. » | fermé | Les 7 jours commencent demain. |
+| (15) tuiles vides | fermé | Équipes : qui ne sort pas et pourquoi. Prêts : ce qui peut manquer, ou « Aucun chantier à poser ». |
+| (16) pied « Rien d'autre » | fermé | Il revient même avec un conflit listé. Il reste tu si le planning n'est pas lu, si une pose « à déplacer » n'a pas de ligne, si un client doit confirmer sa pose, ou si l'argent dû n'a pas pu être totalisé. |
+| (17) titre de dialogue | fermé en CSS | Cause : `.safe-top` ramenait la marge haute à 0. Marge de 20 px rendue. |
+
+**À faire ailleurs :**
+1. `InstallationsPage.jsx` (lane « chantiers ») : lire `useLocation().state?.retour` à l'ouverture ; `onClose` y navigue s'il existe, sinon garde `clearDeepLink()`. La flèche de la fiche passe déjà par `fermer`, donc elle suivra.
+2. Dialogue « Planifier la pose » (`PlanificationPage.jsx`) : aucun choix d'équipe, alors que le serveur et la fiche disent « Choisir l'équipe de pose ».
+3. Écarts 9 et 10 du verdict, sans ligne ici : pose « (à déplacer) » hors conflit, pose qui attend la réponse du client. Une ligne servie dans `a_regler` les réglerait.
+4. Serveur : dire si une tranche est facturée (éviterait les lectures de `argent/`) ; `client_prevenu_a` toujours vide.
+
+**Contrôles.** `features/installations`, `pages/installations` et `providers` : 1274 tests passés ; eslint 0 ; gardes de dates, propriété, API, doublons, routes, page 1 : OK.
+
+**À juger à l'écran** : tout, car seule une page STATIQUE a été mesurée (exemple du contrat, coque réelle, 1440 × 900 : page de 900 px, listes qui défilent). En particulier le titre des dialogues, la recherche ERP et le bouton de l'acompte facturé, jamais vus sur la pile réelle.
+
+### Après le pli avec srv-syntheses (24/12) : un test rouge, pas une répétition
+
+- **Cause** : le serveur ne redit plus le conflit dans la ligne du matériel (« 2 articles manquent. »). La 6e ligne vue par le test était la seule à dire le conflit ; la retirer l'aurait caché. Le code de l'écran n'a pas changé.
+- **Test** : attente inchangée, l'ancien texte est posé dans le test. Nouveau test : le conflit a exactement une ligne, qu'il vienne du planning seul ou aussi de la journée.
+- **Non traité, nouveaux genres servis** (`pose_a_deplacer`, `pose_a_confirmer`) : ils s'affichent dans l'ordre servi, mais « Rien d'autre » reste tu même quand ils ont leur ligne, leur point est jaune, et « Confirmer la pose avec … » ouvre la fiche au lieu du message WhatsApp.

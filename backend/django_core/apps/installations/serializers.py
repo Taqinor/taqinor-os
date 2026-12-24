@@ -570,7 +570,7 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
                          'livraison_prevue', 'etat_carte', 'action', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_remplir', *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_remplir', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
@@ -634,6 +634,8 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     # ``chantier_pret_a_poser.json``) : DÉTAIL seulement, calculés au serveur.
     pret_a_poser = serializers.SerializerMethodField()
     prochaine_action = serializers.SerializerMethodField()
+    # L'état de la CARTE, servi à la fiche (même fonction, même phrase).
+    etat_fiche = serializers.SerializerMethodField()
     # Rejeu N2 — CE compte peut-il écrire CE chantier ? Règle même du PATCH
     # (``InstallationViewSet.peut_modifier_le_chantier``) ; DÉTAIL seulement.
     peut_modifier = serializers.SerializerMethodField()
@@ -837,6 +839,11 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     @extend_schema_field(serializers.DictField(allow_null=True))  # {cle, libelle, detail, geste}
     def get_prochaine_action(self, obj):
         return self._preparation(obj)['prochaine_action']
+
+    @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
+    def get_etat_fiche(self, obj):
+        from .carte_chantier import etat_de_la_fiche
+        return etat_de_la_fiche(obj, getattr(self.context.get('request'), 'user', None))
 
     @extend_schema_field(serializers.BooleanField())
     def get_peut_modifier(self, obj):
