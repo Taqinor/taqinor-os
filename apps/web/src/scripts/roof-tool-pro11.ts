@@ -3706,12 +3706,12 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   /** W106 — note honnête sous « Face du pan » : auto-orientée vers une faîtière voisine,
    *  réglée à la main, ou défaut (sud / pan isolé). Vide en mode plat. */
   function syncFacingNote() {
-    const h = etatHyp();
+    const h = etatHyp(); syncFacingSlider(); // E110-7 — la lecture du sens suit la note : jamais la face d'un autre pan
     appliquerHypotheses(h, facingNoteEl); // ACAL417 — puces pressées seulement si confirmées + mention de pente
     if (!facingNoteEl) return;
     if (!h.pitched) facingNoteEl.textContent = '';
     // Face incompatible — écart > 20° à la perpendiculaire de l'égout désigné : la pose est inchangée, la note dit l'écart (aucun nombre de panneaux).
-    else facingNoteEl.textContent = `${facingManual ? 'Face réglée à la main (votre choix est tenu pour cette zone).' : etatHypotheses(h).noteFace} ${closed ? phraseFaceDeBiais([...vertices], facingAzimuthDeg, activeArea()?.edges) : ''}`.trim();
+    else facingNoteEl.textContent = `${facingManual ? 'Face tenue pour ce pan (forme du toit ou votre réglage) : elle ne change pas toute seule.' : etatHypotheses(h).noteFace} ${closed ? phraseFaceDeBiais([...vertices], facingAzimuthDeg, activeArea()?.edges) : ''}`.trim();
   }
   const confirmerPente = (avantDeg: number = pitchDeg) => { confirmerPenteDuPan(areas as never, idsDecoupe, activeAreaId, avantDeg, pitchDeg, sourcePenteClic(pitchDeg) as Record<string, unknown>); }; // ACAL1735
   const remettrePente = () => { if (pitchRangeEl) pitchRangeEl.value = String(Math.round(pitchDeg)); };
