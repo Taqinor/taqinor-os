@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
+import savApi from '../../../api/savApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
-import { DansEnteteModule } from '../coque/EnteteModule'
+import { ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { formatNumber, toNumber } from '../../../lib/format'
+import { normalise } from '../../../lib/apps/appSearch'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
+import { statusLabel } from '../statuses'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
@@ -297,25 +301,140 @@ function Semaine({ jours, voirPlanning }) {
   )
 }
 
-/* fin-ecrans (Main-N1) — outils du bandeau (maquette Main) : la recherche ouvre la
-   recherche transverse de l'ERP (Ctrl K, chantiers compris : CommandPalette) au lieu
-   d'un second moteur ; « Tout est à jour » porte l'heure RÉELLE du dernier chargement,
-   absent tant qu'elle n'est pas connue. Pas de « Nouveau chantier » : décision D8,
-   un chantier naît d'un devis signé. */
-function OutilsBandeau({ chargeA }) {
-  const ouvrirRecherche = () => window.dispatchEvent(new Event('taqinor:command-palette'))
+/* AUJ-1 — la recherche de l'écran tient ce que son champ promet, sans accents ni casse :
+   client, ville, référence et équipe de TOUS les chantiers non annulés (clôturés compris),
+   numéros de série du parc posé si l'utilisateur peut le lire. Les chantiers déjà servis
+   répondent tout de suite ; la liste complète est lue une fois, à la première frappe. */
+const mots = (t) => normalise(t).split(/[\s—·,]+/).filter(Boolean)
+const MAX_RESULTATS = 8
+const SERIE_MIN = 4 // caractères, dont un chiffre : en dessous, ce n'est pas un numéro de série
+
+function chantiersConnus(donnees, liste) {
+  const par = new Map()
+  const poser = (id, champs, equipe) => {
+    if (!id) return
+    const c = par.get(id) ?? { id, equipes: new Set() }
+    for (const [cle, v] of Object.entries(champs)) if (v && !c[cle]) c[cle] = v
+    if (equipe) c.equipes.add(equipe)
+    par.set(id, c)
+  }
+  for (const c of liste) poser(c.id, { client: c.client_nom, ville: c.site_ville, reference: c.reference, statut: c.statut })
+  for (const p of donnees.synthese?.positions ?? []) poser(p.installation_id, p)
+  for (const l of donnees.a_regler ?? []) poser(l.installation_id, { titre: l.titre, reference: l.reference })
+  for (const t of donnees.sur_le_terrain ?? []) poser(t.installation_id, { titre: t.chantier }, t.equipe)
+  for (const j of donnees.jours ?? []) for (const l of j.lignes) poser(l.installation_id, { titre: l.libelle }, l.equipe)
+  return par
+}
+
+function trouver(q, donnees, { liste, series }, voirPlanning) {
+  const cherches = mots(q)
+  const contient = (...textes) => { const t = normalise(textes.filter(Boolean).join(' ')); return cherches.every((m) => t.includes(m)) }
+  const connus = chantiersConnus(donnees, liste)
+  const parSerie = new Map(series.map((e) => [e.installation, e]))
+  for (const e of series) if (!connus.has(e.installation)) connus.set(e.installation, { id: e.installation, equipes: new Set(), client: e.client_nom, reference: e.installation_reference })
+  const chantiers = [...connus.values()]
+    .filter((c) => parSerie.has(c.id) || contient(c.client ?? c.titre, c.ville, c.reference, ...c.equipes))
+    .map((c) => ({
+      cle: `c${c.id}`, vers: fiche(c.id), titre: c.client ? [c.client, c.ville].filter(Boolean).join(' — ') : c.titre || c.reference,
+      detail: [c.reference, c.statut && statusLabel(c.statut), ...c.equipes, parSerie.has(c.id) && `n° de série ${parSerie.get(c.id).numero_serie}`].filter(Boolean).join(' · '),
+    }))
+  const occupees = new Set([...connus.values()].flatMap((c) => [...c.equipes]))
+  const libres = (donnees.equipes_sorties?.detail ?? []).filter((e) => e.nom && !occupees.has(e.nom) && contient(e.nom))
+    .map((e) => ({ cle: `e${e.nom}`, vers: voirPlanning ? PLANNING : null, titre: e.nom, detail: 'Aucun chantier dans les 7 prochains jours' }))
+  return [...libres, ...chantiers]
+}
+
+function useSources(q) {
+  const [liste, setListe] = useState({ etape: 'attente', lignes: [] })
+  const [parc, setParc] = useState({ q: '', lignes: [], panne: false })
+  const lue = useRef(false)
+  const voitParc = useDroitMetier('equipement_voir')
+  const texte = q.trim()
+  const actif = texte !== ''
+  useEffect(() => {
+    if (!actif || lue.current) return
+    lue.current = true
+    lireToutesLesPages((p) => installationsApi.getInstallations({ annule: 'sans', ...p }))
+      .then((lignes) => setListe({ etape: 'lue', lignes }))
+      .catch(() => { lue.current = false; setListe({ etape: 'panne', lignes: [] }) })
+  }, [actif])
+  const serie = voitParc && texte.length >= SERIE_MIN && /\d/.test(texte) ? texte : ''
+  useEffect(() => {
+    if (!serie) return undefined
+    let perime = false
+    const minuteur = setTimeout(() => {
+      savApi.getEquipements({ search: serie, page_size: 200 })
+        .then((r) => { if (!perime) setParc({ q: serie, panne: false, lignes: (r.data?.results ?? r.data ?? []).filter((e) => e.installation && normalise(e.numero_serie).includes(normalise(serie))) }) })
+        .catch(() => { if (!perime) setParc({ q: serie, panne: true, lignes: [] }) })
+    }, 250)
+    return () => { perime = true; clearTimeout(minuteur) }
+  }, [serie])
+  const parcAJour = !serie || parc.q === serie
+  return {
+    voitParc, liste: liste.lignes, series: serie && parcAJour ? parc.lignes : [],
+    enCours: (liste.etape !== 'lue' && liste.etape !== 'panne') || !parcAJour,
+    panne: liste.etape === 'panne' || Boolean(serie && parcAJour && parc.panne),
+  }
+}
+
+function Resultats({ q, resultats, sources, onChoisir }) {
+  const toutLErp = () => { onChoisir(); window.dispatchEvent(new Event('taqinor:command-palette')) }
+  const reste = resultats.length - MAX_RESULTATS
+  return (
+    <div className="ch-auj__resultats" role="region" aria-label="Résultats de la recherche">
+      {resultats.length ? (
+        <ul>
+          {resultats.slice(0, MAX_RESULTATS).map((x) => (
+            <li key={x.cle}>
+              {x.vers ? <Link to={x.vers} onClick={onChoisir}><strong>{x.titre}</strong><span>{x.detail}</span></Link>
+                : <p><strong>{x.titre}</strong> · {x.detail}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p role="status">
+        {sources.enCours ? 'Recherche en cours…' : null}
+        {!sources.enCours && !resultats.length ? `Rien ne correspond à « ${q.trim()} ».${sources.voitParc ? ' Un numéro de série se trouve ici une fois le matériel entré au parc posé.' : ''}` : null}
+        {!sources.enCours && reste > 0 ? `${reste} ${pluriel(reste, 'autre')} : précisez la recherche.` : null}
+        {sources.panne ? ' La recherche est incomplète : une partie des chantiers n’a pas pu être lue.' : null}
+      </p>
+      <button type="button" onClick={toutLErp}>Chercher dans tout l&apos;ERP</button>
+    </div>
+  )
+}
+
+function Recherche({ donnees, voirPlanning }) {
+  const [q, setQ] = useState('')
+  const [ouvert, setOuvert] = useState(false)
+  const naviguer = useNavigate()
+  const sources = useSources(q)
+  const actif = ouvert && q.trim() !== ''
+  const resultats = actif ? trouver(q, donnees, sources, voirPlanning) : []
+  const fermer = () => { setOuvert(false); setQ('') }
+  const surTouche = (e) => {
+    if (e.key === 'Escape') fermer()
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && resultats[0]?.vers) { fermer(); naviguer(resultats[0].vers) }
+  }
+  return (
+    <div className="ch-auj__cherche" onKeyDown={surTouche} onFocus={() => setOuvert(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOuvert(false) }}>
+      <ChampRechercheModule valeur={q} onChange={(v) => { setQ(v); setOuvert(true) }}
+        libelle={`Rechercher un client, une ville, une référence, une équipe${sources.voitParc ? ' ou un numéro de série' : ''}`}
+        placeholder={sources.voitParc ? 'Client, ville, référence ou numéro de série' : 'Client, ville, référence ou équipe'} />
+      {actif ? <Resultats q={q} resultats={resultats} sources={sources} onChoisir={fermer} /> : null}
+    </div>
+  )
+}
+
+/* fin-ecrans (Main-N1) — outils du bandeau (maquette Main) : la recherche de l'écran et
+   « Tout est à jour », à l'heure RÉELLE du dernier chargement, absent tant qu'elle n'est
+   pas connue. Pas de « Nouveau chantier » : décision D8, un chantier naît d'un devis signé. */
+function OutilsBandeau({ chargeA, donnees, voirPlanning }) {
   return (<>
-    <button type="button" className="ch-auj__recherche" onClick={ouvrirRecherche}
-      aria-label="Rechercher un chantier, une équipe, une ville ou une référence (Ctrl K)" aria-keyshortcuts="Control+K">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
-        <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" />
-      </svg>
-      <span className="ch-auj__recherche-texte">Chantier, équipe, ville ou référence</span>
-      <kbd className="ch-auj__touche">Ctrl K</kbd>
-    </button>
+    <Recherche donnees={donnees} voirPlanning={voirPlanning} />
     {chargeA instanceof Date ? (
       <span className="ch-auj__ajour">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 6L9 17l-5-5" /></svg>
         {`Tout est à jour · ${chargeA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
       </span>
     ) : null}
@@ -346,15 +465,16 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
   const plein = useCadrePlein()
+  const outils = <OutilsBandeau chargeA={chargeA} donnees={donnees} voirPlanning={voirPlanning} />
 
   return (
     <div className="ch-auj">
       {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit déjà le titre et la date. */}
-      {plein ? <><h1 className="sr-only">Chantiers</h1><DansEnteteModule><OutilsBandeau chargeA={chargeA} /></DansEnteteModule></> : (
+      {plein ? <><h1 className="sr-only">Chantiers</h1><DansEnteteModule>{outils}</DansEnteteModule></> : (
         <header className="ch-auj__entete">
           <h1 className="ch-auj__module">Chantiers</h1>
           <span className="ch-auj__date">{donnees.jour_libelle || A_RENSEIGNER}</span>
-          <span className="ch-auj__entete-outils"><OutilsBandeau chargeA={chargeA} /></span>
+          <span className="ch-auj__entete-outils">{outils}</span>
         </header>
       )}
       <div className="ch-auj__rangee ch-auj__rangee--haut">
