@@ -505,6 +505,8 @@ etape('L73.2166-TRACE', ['ACAL2166'], async ({ page, context, suivi, testInfo })
     console.log(`[2166-TRACE] coins ${JSON.stringify(poses)}`)
     await expect(terminer, 'trois coins posés au doigt').toBeEnabled({ timeout: 30_000 })
     await expect(terminer, '« Terminer le tracé » visible').toBeVisible()
+    // Les mesures « soft » ci-dessus ne lèvent pas : sans cette ligne, l'enregistrement écrirait PASS sur un test rouge.
+    expect(test.info().errors.map((e) => String(e.message).split('\n')[0]), 'mesures de la consigne du tracé').toEqual([])
   } finally {
     await nettoyer(cal)
   }
