@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { messageRefus } from './commun/refusServeur'
 import { Link, useParams } from 'react-router-dom'
 import { AlertCircle, Check } from 'lucide-react'
@@ -10,6 +10,7 @@ import Pourquoi from './commun/Pourquoi'
 import { formatNumber } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
+import { ecouterResultat } from './atelier/resultatPartage'
 import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -506,6 +507,18 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
   )
 
   const lignes = useMemo(() => (Array.isArray(data?.lignes) ? data.lignes : []), [data])
+  // N25 — une simulation relancée (« Retenir ») finit pendant qu'on lit le tableau : la lecture publiée de `resultat/` qui
+  // contredit la colonne « Conception courante » fait relire `comparer/`, une fois par publication.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ d })), [id])
+  const traite = useRef(null)
+  useEffect(() => {
+    const courante = lignes.find((l) => l.courante)
+    if (!publie?.d || !courante || traite.current === publie) return
+    traite.current = publie
+    const perimee = publie.d.simulation_perimee === true
+    if (perimee !== (courante.simulation_perimee === true) || (!perimee && publie.d.simule === true && !courante.simulee)) refetch()
+  }, [publie, lignes, refetch])
   // ACAL978 — la courante n'est pas une variante : elle ne compte ni pour le
   // libellé du bouton de création ni pour l'état « aucune variante ».
   const nombreVariantes = lignes.filter((l) => !l.courante).length
