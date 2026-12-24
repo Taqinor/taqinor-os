@@ -8,6 +8,7 @@ exception non gérée et passe par le VRAI ``taqinor_exception_handler``
 """
 import copy
 import pickle
+import socket
 import unittest
 from types import SimpleNamespace
 
@@ -420,3 +421,15 @@ class EchecTransmissibleTest(SimpleTestCase):
         self.assertIn("cas='un'", relu.id())
         self.assertEqual(relu.test_case.repere, 'gardé')
         self.assertFalse(hasattr(relu.test_case, 'api'))
+
+
+class ReseauLocalSeulTest(SimpleTestCase):
+    """``core.test_runner`` — la suite ne joint aucun service tiers : un nom
+    public ne se résout pas, les adresses locales restent servies."""
+
+    def test_un_hote_public_est_injoignable_et_le_local_passe(self):
+        for hote in ('re.jrc.ec.europa.eu', 'graph.facebook.com'):
+            with self.assertRaises(socket.gaierror):
+                socket.getaddrinfo(hote, 443)
+        self.assertTrue(socket.getaddrinfo('localhost', 5432))
+        self.assertTrue(socket.getaddrinfo('10.0.0.1', 80))

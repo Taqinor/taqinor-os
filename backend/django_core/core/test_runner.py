@@ -1,6 +1,7 @@
 """Runner de tests du PROJET (``settings.TEST_RUNNER``).
 
-Deux rôles : rendre la purge de fin de ``TransactionTestCase`` compatible avec
+Trois rôles : interdire le réseau public aux tests
+(:func:`installer_reseau_local_seul`), rendre la purge de fin de ``TransactionTestCase`` compatible avec
 les **coquilles de migrations** du MVP solaire (ci-dessous), et rendre un
 sous-test en échec transmissible par un worker ``--parallel``
 (:func:`installer_echec_transmissible`).
@@ -49,6 +50,9 @@ ce chemin (l'unique harnais local est le même conteneur Linux).
 from __future__ import annotations
 
 import functools
+import ipaddress
+import os
+import socket
 
 from django.test import SimpleTestCase, TransactionTestCase
 from django.test.runner import DiscoverRunner
@@ -61,6 +65,7 @@ from core.test_utils import cascading_flush, wide_fixture_teardown_timeout
 #: tiers qui réutilise la classe).
 _ATTR_POSEE = '_taqinor_flush_cascade'
 _ATTR_TRANSMISSIBLE = '_taqinor_echec_transmissible'
+_ATTR_RESEAU = '_taqinor_reseau_local_seul'
 
 
 def installer_flush_cascade():
@@ -103,6 +108,42 @@ def installer_echec_transmissible():
     SimpleTestCase.__getstate__ = __getstate__
 
 
+def _hote_public(hote):
+    """Un NOM de domaine public. Les noms sans point (services Docker), les
+    suffixes internes et les adresses IP écrites en clair restent permis."""
+    nom = hote.decode() if isinstance(hote, bytes) else str(hote or '')
+    nom = nom.rstrip('.').lower()
+    if '.' not in nom or nom.endswith(('.localhost', '.local', '.internal')):
+        return False
+    try:
+        ipaddress.ip_address(nom)
+    except ValueError:
+        return True
+    return False
+
+
+def installer_reseau_local_seul():
+    """Aucun test ne joint un service tiers (PVGIS, Meta…) : résoudre un nom
+    public échoue comme hors ligne. Les variables de proxy sont retirées, sinon
+    l'appel partirait par le proxy local. Idempotent, sans effet hors tests."""
+    origine = socket.getaddrinfo
+    if getattr(origine, _ATTR_RESEAU, False):
+        return
+
+    @functools.wraps(origine)
+    def getaddrinfo(host, *args, **kwargs):
+        if _hote_public(host):
+            raise socket.gaierror(socket.EAI_NONAME,
+                                  f'réseau public interdit en test : {host}')
+        return origine(host, *args, **kwargs)
+
+    setattr(getaddrinfo, _ATTR_RESEAU, True)
+    socket.getaddrinfo = getaddrinfo
+    for cle in ('http_proxy', 'https_proxy', 'all_proxy'):
+        os.environ.pop(cle, None)
+        os.environ.pop(cle.upper(), None)
+
+
 #: Modules que freezegun ne doit PAS parcourir : ``freeze_time.start()`` lit
 #: chaque attribut des modules chargés, ce qui déclenche les imports paresseux
 #: de langchain (``langchain_core.runnables.__getattr__``) ; l'import échoue
@@ -127,6 +168,7 @@ class TaqinorTestRunner(DiscoverRunner):
     sous-tests en échec transmissibles entre processus."""
 
     def setup_test_environment(self, **kwargs):
+        installer_reseau_local_seul()
         installer_flush_cascade()
         installer_echec_transmissible()
         configurer_freezegun()
