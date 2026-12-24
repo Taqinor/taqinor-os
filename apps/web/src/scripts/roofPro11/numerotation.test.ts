@@ -23,6 +23,7 @@ import {
   numerosGardes,
   numeroterDocument,
   ordreAttribution,
+  poserPansCables,
   rangeesDeModules,
   registreAtelier,
   reinitialiserNumerotation,
@@ -777,5 +778,33 @@ describe('D-ACAL-315 « sans trou » — le numéro affiché d’un panneau', ()
     expect(sansLeDeuxieme).toEqual(['PV nº1', 'PV nº3', 'PV nº4']);
     expect(poser(QUATRE)).toEqual(avant); // Annuler
     expect(poser([QUATRE[0], QUATRE[2], QUATRE[3]])).toEqual(sansLeDeuxieme); // Rétablir
+  });
+});
+
+describe('D-ACAL-361 — le plan 2D et la 3D montrent les mêmes numéros', () => {
+  const RANGEE: ModulePose[] = [0, 1.2, 2.4, 3.6, 4.8].map((cx) => ({ cx, cy: 0 }));
+  const TROUEE = RANGEE.filter((_, rang) => rang !== 2); // stockés 1, 2, 4, 5
+  const saisie = { actif: true, zoomMin: ZOOM_MIN_ETIQUETTES };
+  const CABLE = new Set(['zA']);
+  const NON_CABLE = new Set(['autre']);
+
+  it.each([
+    ['pan câblé troué', CABLE, TROUEE, [1, 2, 4, 5]],
+    ['pan câblé complet', CABLE, RANGEE, [1, 2, 3, 4, 5]],
+    ['pan non câblé troué', NON_CABLE, TROUEE, [1, 2, 3, 4]],
+    ['table non lue', undefined, TROUEE, [1, 2, 4, 5]],
+  ])('%s', (_nom, cables, modules, attendus) => {
+    const registre = creerRegistre();
+    registre.appliquer('zA', RANGEE, CONVENTION, SUD);
+    registre.appliquer('zA', modules, CONVENTION, SUD);
+    const plan = { panels: modules.map(() => [[0, 0]] as [number, number][]), pxPerM: 100 };
+    poserPansCables(cables);
+    const garder = numerosGardes('zA');
+    poserPansCables(undefined);
+    const en2d = etiquettesPlan(plan, registre.modules('zA'), CONVENTION, saisie, garder).map((e) => e.texte);
+    const en3d = etiquettes3d(modules, registre.numerosAffiches('zA'), CONVENTION, ZOOM_MIN_ETIQUETTES, saisie, garder)
+      .map((e) => e.texte);
+    expect(en2d).toEqual(en3d);
+    expect(en2d).toEqual(attendus.map((n) => `PV nº${n}`));
   });
 });

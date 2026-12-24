@@ -4,7 +4,7 @@ import { ContourPlan, PolygonePose, CotesPlan } from './TracePlanPose'
 // CALX111 câblage — étiquettes de NUMÉRO de module en vue plan. Le module est le MÊME que
 // celui du builder (alias `@roofpro`, résolu sur le fichier de `apps/web`), donc c'est la
 // mémoire de l'atelier qui est lue — jamais une numérotation recalculée ici.
-import { etiquettesPlan, registreAtelier } from '@roofpro/numerotation'
+import { etiquettesPlan, numerosGardes, registreAtelier } from '@roofpro/numerotation'
 
 /* ============================================================================
    CAL104 — VUE 2D PLAN ORTHOGRAPHIQUE + PLEIN ÉCRAN.
@@ -90,10 +90,12 @@ export default function Vue2DPlan({ plan, compte3d, titre, panId }) {
   // CALX111 câblage — la DÉCISION est prise par `etiquettesPlan` (pure) : bascule éteinte,
   // échelle trop petite, ou modules et projection qui ne se correspondent pas ⇒ liste vide
   // et plan identique à celui d'aujourd'hui. Rien n'est numéroté ici.
+  // D-ACAL-361 — `garder` est lu à CHAQUE rendu : la table d'affectation arrive après le plan.
+  const garder = panId ? numerosGardes(panId) : false
   const etiquettes = useMemo(() => {
     if (!plan || !panId) return []
-    return etiquettesPlan(plan, registreAtelier.modules(panId), registreAtelier.convention(panId))
-  }, [plan, panId])
+    return etiquettesPlan(plan, registreAtelier.modules(panId), registreAtelier.convention(panId), undefined, garder)
+  }, [plan, panId, garder])
 
   return (
     <section

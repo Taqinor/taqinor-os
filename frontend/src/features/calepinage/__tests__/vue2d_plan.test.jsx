@@ -17,7 +17,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 import Vue2DPlan from '../Vue2DPlan'
 import { formatCote, milieu } from '../plan2d'
 // CALX111 câblage — la mémoire de numérotation du builder, lue par la vue plan.
-import { definirSaisie, registreAtelier, reinitialiserNumerotation } from '@roofpro/numerotation'
+import { definirSaisie, poserPansCables, registreAtelier, reinitialiserNumerotation } from '@roofpro/numerotation'
 
 /** Plan factice, tel que `projectPlanView` le rend (déjà projeté). */
 const PLAN = {
@@ -197,6 +197,24 @@ describe('CALX111 câblage — numéros de module en vue plan', () => {
     // La position est le CENTRE du rectangle projeté (premier module : x 10→30, y 10→40).
     expect(numeros[0].getAttribute('x')).toBe('20')
     expect(numeros[0].getAttribute('y')).toBe('25')
+  })
+
+  it('pan câblé troué : le plan garde les numéros stockés, et la table lue après coup se voit au rendu suivant', () => {
+    const troue = structuredClone(DOCUMENT_NUMEROTE)
+    troue.zones[0].geometry.panels[1].n = 4
+    registreAtelier.absorberDocument(troue)
+    definirSaisie({ actif: true, depart: 1, sens: 'ligne' })
+    const textes = () => screen.getAllByTestId('v2d-numero').map((n) => n.textContent)
+    try {
+      poserPansCables(new Set(['area-1']))
+      const vue = render(<Vue2DPlan plan={PLAN} compte3d={2} panId="area-1" />)
+      expect(textes()).toEqual(['nº1', 'nº4'])
+      poserPansCables(new Set())
+      vue.rerender(<Vue2DPlan plan={PLAN} compte3d={2} panId="area-1" />)
+      expect(textes()).toEqual(['nº1', 'nº2'])
+    } finally {
+      poserPansCables(undefined)
+    }
   })
 
   it('un pan que le document ne numérote pas ne reçoit aucune étiquette', () => {

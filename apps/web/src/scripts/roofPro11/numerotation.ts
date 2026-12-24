@@ -969,12 +969,13 @@ export function etiquettesPlan(
   modules: readonly ModuleNumerote[],
   convention: ConventionNumerotation | null,
   etat: SaisieNumerotation = saisie,
+  garder = false,
 ): EtiquettePlan[] {
   if (!etat.actif || !plan || !Array.isArray(plan.panels)) return [];
   if (plan.panels.length !== modules.length) return [];
   if (!(plan.pxPerM >= ECHELLE_MIN_ETIQUETTE_PX_PAR_M)) return [];
   const etiquettes: EtiquettePlan[] = [];
-  const affiches = modulesAffiches(modules, convention);
+  const affiches = modulesAffiches(modules, convention, garder);
   plan.panels.forEach((quad, index) => {
     const texte = etiquette(affiches[index], convention);
     if (!texte || !quad.length) return;
