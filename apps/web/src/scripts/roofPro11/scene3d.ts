@@ -2086,8 +2086,9 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       // avec la pente (vrai plan incliné, pas un calepinage plat de panneaux inclinés).
       if (flush) {
         // W107 — baseZ + ridgeLiftM : les panneaux montent avec le plan vers la faîtière commune.
-        const c = flushPanelCenterAt(p.cx, p.cy, pitchEaveCoord, baseZ + ridgeLiftM, tiltDeg, pack.azimuthDeg, PITCHED_FLUSH_STANDOFF_M);
-        panelMatsArr.push(composeLocal(c.x + offX, c.y + offY, c.z, rowAngleRad, signedTilt, spinZ));
+        // ACAL1839 — `cx, cy` TRANSLATÉS, comme `pitchEaveCoord` : sinon les panneaux d'un 2e pan flottaient.
+        const c = flushPanelCenterAt(cx, cy, pitchEaveCoord, baseZ + ridgeLiftM, tiltDeg, pack.azimuthDeg, PITCHED_FLUSH_STANDOFF_M);
+        panelMatsArr.push(composeLocal(c.x, c.y, c.z, rowAngleRad, signedTilt, spinZ));
       } else {
         const pZ = baseZ + frontStrut + riseP / 2 + 0.07;
         panelMatsArr.push(composeLocal(cx, cy, pZ, rowAngleRad, signedTilt, spinZ));
@@ -2211,9 +2212,10 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       for (const o of obstaclesSurLeToit(plan.obstacles, pansDuToit(ctx))) { // ACAL2143 — hors du toit : aucune boîte flottante
         const ox = (o.centerLng - pack.origin[0]) * DEG2M * cosLat + offX;
         const oy = (o.centerLat - pack.origin[1]) * DEG2M + offY;
-        const tint = dim ? 0xc06464 : 0xff6b6b;
+        const client = jeu === 'presentation'; // ACAL1839 — client : la cheminée d'un 2e pan n'est pas une boîte rouge
+        const tint = client ? TEINTES_PRESENTATION.cheminee : dim ? 0xc06464 : 0xff6b6b;
         // CAL66 — hauteur SAISIE, sinon le repli visuel ; ACAL1820 — assise sur la dalle et ombres (atelier ERP).
-        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: dessusDalle, teinte: tint, opacite: dim ? 0.3 : 0.42, opaciteAretes: dim ? 0.6 : 0.95, ombres: ombresObstacles(opts) });
+        const mesh = boiteObstacle(o, { x: ox, y: oy, murM: wallH, dessusDalleM: dessusDalle, teinte: tint, opacite: client ? 1 : dim ? 0.3 : 0.42, opaciteAretes: dim ? 0.6 : 0.95, ombres: ombresObstacles(opts) });
         sceneRoot!.add(mesh);
       }
     }
