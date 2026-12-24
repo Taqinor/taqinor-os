@@ -51,3 +51,14 @@ du propriétaire ; cette table dit QUI construit QUOI. Une session ne construit 
 | ACHT1405 | Fidélité « Réception » | reception |
 | ACHT1406 | Fidélité de la page publique | client |
 | ACHT1407, 1408 | Fidélité « Sur le toit » et « Fin de journée » | toit-photos |
+
+## Tâches nées des réponses du 24/12 (voir DECISIONS-2312.md)
+
+| Tâche | Quoi | Lot |
+|---|---|---|
+| ACHT1529 | Valider, annuler et redater une intervention : bureau seul ; le technicien reçoit un refus en clair et ne voit plus ces gestes | srv-terrain (serveur), transverse (écran Interventions) |
+| ACHT1530 | « À encaisser » montre toute tranche exigible et non payée | srv-syntheses |
+| ACHT1531 | Le passage manuel à « Matériel commandé » exige un bon de commande envoyé ; le Directeur passe outre | srv-regles (gel recalé par l'orchestrateur) |
+| ACHT1532 | La signature du bon de livraison ne fige que le bon de livraison ; aucun PV de réception avant « Installé » | srv-regles |
+| ACHT1533 | À « Installé », la tranche « mise en service » devient due quand l'échéancier en a une ; le jalon porte la clé de son échéance | srv-regles, migration srv-terrain |
+

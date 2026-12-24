@@ -313,19 +313,26 @@ class CommanderBesoinTests(ApproBase):
         self.assertEqual(self.chantier.statut,
                          Installation.Statut.MATERIEL_COMMANDE)
 
-    def test_acht1908_envoi_du_bon_fait_avancer(self):
-        """Le chemin de l'ENVOI (``stock`` → service) est inchangé : les
-        brouillons créés puis envoyés font passer le chantier."""
+    def test_acht1908_deux_fournisseurs_un_seul_bon_envoye_fait_avancer(self):
+        """D-CHL5-17 — « UN bon de commande envoyé » : deux fournisseurs, le
+        seul bon du fournisseur A est envoyé (la batterie du fournisseur B
+        manque encore) → « Matériel commandé ». ROUGE AVANT : le chantier
+        restait « Signé » (« 1 article encore en manque. »), sans message."""
         r = self.api.post(f'{BASE}/{self.chantier.id}/commander-besoin/',
                           {}, format='json')
         self.assertEqual(r.data['statut_chantier'], Installation.Statut.SIGNE)
+        bons = {b['fournisseur']: b['id'] for b in r.data['bons_commande']}
+        self.assertEqual(len(bons), 2)
         url = '/api/django/stock/bons-commande-fournisseur/{}/envoyer/'
-        for bon in r.data['bons_commande']:
-            self.assertEqual(self.api.post(url.format(bon['id'])).status_code,
-                             200)
+        self.assertEqual(
+            self.api.post(url.format(bons[self.four_a.id])).status_code, 200)
         self.chantier.refresh_from_db()
         self.assertEqual(self.chantier.statut,
                          Installation.Statut.MATERIEL_COMMANDE)
+        self.assertIsNotNone(self.chantier.date_materiel_commande)
+        self.assertEqual(BonCommandeFournisseur.objects.get(
+            pk=bons[self.four_b.id]).statut,
+            BonCommandeFournisseur.Statut.BROUILLON)
 
     def test_surcharge_fournisseur_et_sous_ensemble(self):
         r = self.api.post(

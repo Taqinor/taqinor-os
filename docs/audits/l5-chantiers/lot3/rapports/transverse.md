@@ -37,3 +37,16 @@ Position de la recherche sur les cinq vues ; lisibilité de « Toutes les applic
 
 ## Fichiers partagés ou hors liste touchés
 `frontend/e2e/helpers.js`, `docs/api-contracts.md` (régénéré, 369 à 390 routes lues), `calendrier_visite.json` et les trois tests ci-dessus.
+
+## Ajout du 24/12 : ACHT1529, côté écran (6f13b66f4f)
+Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_intervention.py`) : `peut_valider`, `peut_annuler`, `peut_redater` sur chaque ligne et sur la fiche. Les noms sont ceux de l'écran. **Plier `srv-terrain` avec ce lot** : sans la clé, « Validée » n'est offerte à personne, Directeur compris.
+- `InterventionsPage.jsx` : « Validée » n'est proposée (carte et fiche) que si `peut_valider` est vrai. Déposer une carte sur cette colonne sans le droit : « Seul le bureau valide une intervention. », aucune requête. Une intervention déjà validée se lit, sans sélecteur ni glisser. Le technicien garde ses statuts jusqu'à « Terminée ».
+- Refus du serveur affiché tel quel, une seule fois : statut (fiche et carte) et réaffectation du technicien (qui affichait une phrase vague).
+- Cet écran n'a ni « Annuler l'intervention », ni changement de date, ni « Émettre » : `peut_annuler` et `peut_redater` n'y ont rien à fermer.
+- Contrôles : `npx vitest run src/pages/interventions src/features/installations src/pages/installations` : 1011 verts ; nouveau fichier `InterventionsPage.acht1529.test.jsx` : 10 tests (Technicien, bureau, clé absente), 5 rouges sans le changement ; eslint 0 ; tests node 26 verts. Deux tests existants adaptés : `cht8` (l'exemple porte `peut_valider`), `VX43` (lit la liste filtrée).
+
+**Reste, pour le lot `fiche`** (`InstallationDetail.jsx`, interdit ici), onglet Interventions de la fiche chantier :
+- « Annuler l'intervention » et « Éditer » (dates, technicien, compte rendu) ne dépendent que du droit `intervention_gerer`, que le Technicien porte. À conditionner à `peut_annuler` et `peut_redater` de chaque intervention. Il manque un morceau au serveur (`srv-terrain`) : les interventions imbriquées dans la fiche du chantier (`serializers.py`, `InterventionSerializer(many=True)`) ne portent pas ces clés, ajoutées seulement par `GET interventions/` et `interventions/<id>/`.
+- « Émettre » n'est pas une intervention : c'est le geste des actes (`peut_emettre`), que D-CHL5-22 laisse au Technicien.
+
+À trancher : la réaffectation du technicien reste offerte à tous sur Interventions alors que le serveur la refuse au Technicien ; aucune clé ne la porte. Planning : les cartes de la nouvelle vue lisent déjà `peut_modifier` ; l'ancien glisser qui change la date (vers la ligne 425) n'a pas été vérifié par profil.

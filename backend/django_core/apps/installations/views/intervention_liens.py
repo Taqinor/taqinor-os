@@ -128,6 +128,14 @@ class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBur
         return Response({'coupe': True})
 
 
+def reserve_en_vigueur(interv, pk, geste):
+    """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
+    409 en clair (ACHT1528)."""
+    from ..selectors_recette import refuser_reserve_retiree
+    return refuser_reserve_retiree(
+        interv.reserves.filter(id=oa.id_ou_none(pk)).first(), geste)
+
+
 def devis_de_reserve(reserve, interv, user):
     """XFSM18/ACNC34 — devis de réparation d'une réserve, garde jugée sur la
     réserve relue SOUS VERROU (deux clics croisés : un seul devis). Renvoie
@@ -135,8 +143,11 @@ def devis_de_reserve(reserve, interv, user):
     déjà son devis ; le ``ValueError`` du service ventes remonte."""
     from django.db import transaction
     from apps.ventes.services import create_devis_from_reserve
+    from ..selectors_recette import refuser_reserve_retiree
     with transaction.atomic():
-        reserve = type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv)
+        reserve = refuser_reserve_retiree(
+            type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv),
+            'devis de réparation')
         if reserve.devis_repare_id:
             return reserve, None
         devis = create_devis_from_reserve(reserve=reserve, user=user)
