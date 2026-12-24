@@ -668,6 +668,55 @@ class SyntheseChantiersTests(TestCase):
             self.assertEqual({x['equipe'] for x in lues if x['installation_id'] == inst.pk},
                              {cartes[inst.pk]['equipe_nom']})
 
+    def test_n3_equipe_heritee_sur_site_dans_toutes_les_sections(self):
+        """N3 — la journée d'aujourd'hui, sans affectation, est sur site ;
+        l'Équipe Hamza a posé hier. Échoue sans la correction : « sur le
+        terrain » nommait l'équipe, « Équipes sorties » la disait « dispo »
+        et comptait 0 sortie."""
+        from apps.installations.models import Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        inst = self._chantier(Installation.Statut.EN_COURS)
+        for date, champs in (
+                (self.jour - timedelta(days=1), {'equipe_ref': equipe, 'statut': 'terminee'}),
+                (self.jour, {'statut': 'sur_site'})):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=date, **champs)
+        data = self._get('aujourdhui')
+        self.assertEqual([(x['equipe'], x['statut']) for x in data['sur_le_terrain']],
+                         [('Équipe Hamza', 'sur_site')])
+        sorties = data['equipes_sorties']
+        self.assertEqual([(d['equipe_id'], d['statut']) for d in sorties['detail']],
+                         [(equipe.pk, 'sur_site')])
+        self.assertEqual((sorties['sorties'], sorties['total']), (1, 1))
+
+    def test_n4_pose_heritee_d_une_equipe_absente_est_a_deplacer(self):
+        """N4 — l'Équipe Karim est absente demain ; deux chantiers posent
+        demain sans affectation, elle est l'équipe de leur pose encore sans
+        date. Échoue sans la correction : la ligne des 7 jours nommait Karim
+        avec ``a_deplacer`` faux, et « À régler » n'en disait rien. Une pose
+        datée sans intervention suit la même règle."""
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        equipe = ContratLot3SyntheseTests._equipe_absente(
+            self, 'Équipe Karim', demain, demain, motif='véhicule au garage',
+            type_indispo='arret')
+        avec, sans = self._chantier(), self._chantier(date_pose_prevue=demain)
+        for inst, champs in ((avec, {'equipe_ref': equipe}), (sans, {'equipe_ref': equipe}),
+                             (avec, {'date_prevue': demain})):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose', **champs)
+        data = self._get('aujourdhui')
+        lignes = {x['installation_id']: x['detail'] for x in data['a_regler']
+                  if x['genre'] == 'pose_a_deplacer'}
+        self.assertEqual(set(lignes), {avec.pk, sans.pk})
+        for detail in lignes.values():
+            self.assertIn('à déplacer, Équipe Karim indisponible', detail)
+        jour = next(j for j in data['jours'] if j['date'] == demain.isoformat())
+        self.assertEqual({x['installation_id']: (x['equipe'], x['a_deplacer'])
+                          for x in jour['lignes'] if x['installation_id']},
+                         {avec.pk: ('Équipe Karim', True), sans.pk: ('Équipe Karim', True)})
+
     def test_conflit_apres_dimanche_dit_jusqu_a_j7(self):
         """L'ancien texte du manque de matériel voyait un conflit d'équipe
         jusqu'à J+7, la ligne ``conflit`` s'arrêtait au dimanche. Échoue sans

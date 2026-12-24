@@ -1428,17 +1428,21 @@ def _livraison_defaut(chantier, langue):
     # pose datée, date fixée par quelqu'un) : jamais l'estampille du clic
     # « Planifié ». Sans pose fixée : « Date de pose à convenir ».
     from apps.installations.selectors_recette import date_de_pose_pour_acte
-    pose = date_de_pose_pour_acte(chantier)
+    # Pose de plusieurs jours déjà commencée : son DÉBUT RÉEL (rejeu des
+    # droits, P43-04), jamais le jour suivant.
+    pose, commencee = date_de_pose_pour_acte(chantier)
     jours = chantier.duree_pose_jours
     if langue == 'ar':
-        suite = (f'التركيب يوم {C.date_longue(pose, langue="ar")}'
+        suite = (f'{"بدأ التركيب يوم" if commencee else "التركيب يوم"} '
+                 f'{C.date_longue(pose, langue="ar")}'
                  if pose else 'تاريخ التركيب يُحدَّد باتفاق لاحق')
         # Accord du nom compté (1, 2, 3 à 10, 11 et plus).
         detail = ('المدة المتوقعة: ' + C._compte_ar(
             int(jours), 'يوم عمل واحد', 'يوما عمل', 'أيام عمل', 'يوم عمل')
             + '.') if jours else ''
     else:
-        suite = f'Pose le {C.date_longue(pose)}' if pose else 'Date de pose à convenir'
+        suite = (f'{"Pose commencée le" if commencee else "Pose le"} {C.date_longue(pose)}'
+                 if pose else 'Date de pose à convenir')
         detail = (f'Durée prévue : {jours} jour{"s" if jours > 1 else ""} '
                   f'ouvré{"s" if jours > 1 else ""}.' if jours else '')
     return {'date': None, 'suite': suite, 'suite_detail': detail,
@@ -1492,7 +1496,8 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
 #: Une ligne recopiée d'une réserve du chantier, même corrigée ou traduite :
 #: elle finit par la date de signalement entre parenthèses.
 _LIGNE_DU_CHANTIER = re.compile(r'\([^()]*\d{2}/\d{2}/\d{4}[^()]*\)\s*$')
-_POSE_DATEE = ('Pose le ', 'Date de pose à convenir', 'التركيب يوم ', 'تاريخ التركيب يُحدَّد')
+_POSE_DATEE = ('Pose le ', 'Pose commencée le ', 'Date de pose à convenir',
+               'التركيب يوم ', 'بدأ التركيب يوم ', 'تاريخ التركيب يُحدَّد')
 
 
 def _date_de_pose_relue(contenu, chantier, langue):

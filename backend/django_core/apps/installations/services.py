@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
+from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
 from . import garde_absence
 from .jalon_reception import (
@@ -2210,12 +2211,12 @@ def compute_chantier_readiness(installation, besoins=None):
         })
 
     # ── Planning ──────────────────────────────────────────────────────────────
-    planning_defini = installation.date_pose_prevue is not None
+    date_pose = date_de_pose(installation)  # la règle commune, pas l'estampille
     checks.append({
         'cle': 'planning',
         'libelle': 'Date de pose planifiée',
-        'statut': 'ok' if planning_defini else 'avertissement',
-        'detail': (str(installation.date_pose_prevue) if planning_defini
+        'statut': 'ok' if date_pose else 'avertissement',
+        'detail': (str(date_pose) if date_pose
                    else 'Aucune date de pose prévue.'),
     })
 
@@ -2233,9 +2234,8 @@ def compute_chantier_readiness(installation, besoins=None):
             'ok': dossier_ok,
         },
         'planning': {
-            'date_pose_prevue': (str(installation.date_pose_prevue)
-                                 if planning_defini else None),
-            'defini': planning_defini,
+            'date_pose_prevue': str(date_pose) if date_pose else None,
+            'defini': date_pose is not None,
         },
     }
 
@@ -5727,7 +5727,6 @@ def _stamp_statut_dates(inst, old_statut, date_saisie=None):
         setattr(inst, field, saisie or timezone.localdate())
         champs = [field]
         if field == 'date_pose_prevue':  # le jour du clic, pas une pose fixée
-            from .date_de_pose import marquer_estampille
             marquer_estampille(inst)
             champs.append('custom_data')
         inst.save(update_fields=champs)
