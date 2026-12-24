@@ -840,6 +840,12 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
   })
 
+  it('heure d\'arrivée passée : « arrivée prévue à », jamais « arrivée vers » une heure déjà dépassée', () => {
+    const etat = (chargeA) => { const v = rendre(exemple(), { chargeA }); const e = v.container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent; v.unmount(); return e }
+    expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
+    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · arrivée prévue à 09:20')
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })

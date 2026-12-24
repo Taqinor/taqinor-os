@@ -500,18 +500,26 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   )
 }
 
-function etatEquipe(t) {
+// L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
+// lecture, elle se dit « prévue à », jamais « arrivée vers ».
+function arrivee(t, lueA) {
+  if (!t.arrivee_prevue) return ''
+  const passee = lueA && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
+  return passee ? ` · arrivée prévue à ${t.arrivee_prevue}` : ` · arrivée vers ${t.arrivee_prevue}`
+}
+
+function etatEquipe(t, lueA) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
   if (t.statut === 'pas_parti') return 'Pas encore parti'
   if (t.statut === 'rentre') return 'Rentré au dépôt'
-  return `En route${t.arrivee_prevue ? ` · arrivée vers ${t.arrivee_prevue}` : ''}`
+  return `En route${arrivee(t, lueA)}`
 }
 
-function Equipe({ t }) {
+function Equipe({ t, lueA }) {
   const sousTitre = [t.chantier || A_RENSEIGNER,
     [minuscule(t.libelle), entier(t.jour) && entier(t.jours_total) ? `jour ${t.jour} sur ${t.jours_total}` : null].filter(Boolean).join(', ')]
     .filter(Boolean).join(' · ')
-  const etat = etatEquipe(t)
+  const etat = etatEquipe(t, lueA)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
   // Équipe arrivée (sur site, rentrée) : la barre et la ligne check-list / photos / séries
@@ -554,7 +562,7 @@ function Equipe({ t }) {
    `causes` absent (ancien contrat) = le pictogramme de la maquette. */
 const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && !m.causes.includes('pluie')
 
-function Terrain({ terrain, equipes, meteo, voirPlanning }) {
+function Terrain({ terrain, equipes, meteo, voirPlanning, lueA }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
   const restees = equipes.filter((e) => !dehors.has(e.nom) && (e.statut === 'indisponible' || e.statut === 'dispo'))
   return (
@@ -563,7 +571,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
       {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
       {/* AU5-4 — à partir de quatre cartes, elles se resserrent pour tenir dans le panneau. */}
       <div className="ch-auj__cartes" data-serre={terrain.length + restees.length > 3 ? 'oui' : undefined}>
-      {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} />)}
+      {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} lueA={lueA} />)}
       {restees.map((e) => (
         <article key={e.equipe_id} className="ch-auj__equipe ch-auj__equipe--libre">
           <div className="ch-auj__equipe-tete">
@@ -899,7 +907,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
       <div className="ch-auj__rangee ch-auj__rangee--bas">
         <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} technicien={technicien} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
-          voirPlanning={voirPlanning} />
+          voirPlanning={voirPlanning} lueA={chargeA} />
         <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} technicien={technicien} />
       </div>
     </div>
