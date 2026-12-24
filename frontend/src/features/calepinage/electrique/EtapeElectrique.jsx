@@ -10,7 +10,6 @@ import { echecBloquantServi, etatCoupleServi } from '../atelier/coque/projet'
 import { usePoseVivante } from '../atelier/coque/etapes/panneaux/constructeur'
 import { estAtelierPompage } from '../atelier/contexteAtelier'
 import { publierResultat } from '../atelier/simulationFraiche'
-import { ecrireOuRetrouver } from '../delaiReseau'
 import OutilPosePompage from '../commun/OutilPosePompage'
 import { CarteFlottante, Icone, Indicateur } from '../atelier/coque/primitives'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
@@ -26,7 +25,6 @@ import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
 import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
-import { memeReglage, phraseSansReponse } from './ecritureElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import {
   CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
@@ -163,17 +161,12 @@ function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
     const valeur = saisi === '' ? null : Number.isFinite(Number(saisi)) ? Number(saisi) : saisi
     setEnCours(true)
     setRefus(null)
-    // Délai dépassé : l'entrée est relue avant d'annoncer un échec.
-    ecrireOuRetrouver(
-      async () => calepinageApi.calepinages.enregistrerEntreeElectrique(id, { nombre_onduleurs: valeur }),
-      async () => calepinageApi.calepinages.entreeElectrique(id, { suppressErrorToast: true }),
-      (data) => data.entree != null && memeReglage(data.entree.nombre_onduleurs, valeur),
-    )
+    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { nombre_onduleurs: valeur })
       .then(() => { toastSuccess('Nombre d’onduleurs enregistré'); return onApplique() })
       .catch((err) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setRefus(phraseSansReponse(err) ?? (parChamp.nombre_onduleurs || Object.values(parChamp)[0]
-          || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.'))
+        setRefus(parChamp.nombre_onduleurs || Object.values(parChamp)[0]
+          || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.')
       })
       .finally(() => setEnCours(false))
   }

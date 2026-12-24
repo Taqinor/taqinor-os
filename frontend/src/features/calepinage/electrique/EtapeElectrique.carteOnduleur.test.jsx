@@ -1,6 +1,5 @@
 // Lot 25 (D6, R86 1944_c_apres_pose) — l'en-tête dit « 1 onduleur 5 kW » (résultat servi) ; la carte de l'étape Électrique ne dit
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
-import { SANS_REPONSE } from './ecritureElectrique'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -684,28 +683,6 @@ describe('P100-07 — le nombre d’onduleurs se saisit dans la carte de l’ond
     expect(screen.getByTestId('cal-elec-nombre-onduleurs').value).toBe('2.5')
     expect(apres).not.toHaveBeenCalled()
   })
-
-  it('délai dépassé, mais l’entrée relue porte le nombre envoyé : c’est réussi', async () => {
-    poste.mockRejectedValue({ code: 'ECONNABORTED' })
-    calepinageApi.calepinages.entreeElectrique = vi.fn().mockResolvedValue({ data: entree(4) })
-    carte(3)
-    saisir('4')
-    await waitFor(() => expect(apres).toHaveBeenCalled())
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(poste).toHaveBeenCalledTimes(1)
-    delete calepinageApi.calepinages.entreeElectrique
-  })
-
-  it('délai dépassé et l’entrée relue porte l’ancien nombre : dit non confirmé, jamais « refusé »', async () => {
-    poste.mockRejectedValue({ code: 'ECONNABORTED' })
-    calepinageApi.calepinages.entreeElectrique = vi.fn().mockResolvedValue({ data: entree(3) })
-    carte(3)
-    saisir('4')
-    const alerte = await screen.findByRole('alert', {}, { timeout: 4500 })
-    expect(alerte.textContent).toBe(SANS_REPONSE)
-    expect(apres).not.toHaveBeenCalled()
-    delete calepinageApi.calepinages.entreeElectrique
-  }, 15000)
 })
 
 describe('Lot 69 — deux onglets sur l’étape Électrique : les cartes écrivent avec le jeton de leur lecture', () => {
