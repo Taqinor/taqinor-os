@@ -820,7 +820,7 @@ function PanneauDocumentsDuCalepinage({
       if (entree.methode === 'POST') {
         // Le dossier de fin de chantier (seule pièce POST) ne lit aucun
         // `?langue=` : rien n'est transmis en query (D1 — un paramètre non
-        // déclaré est refusé par le serveur).
+        // déclaré est refusé par le serveur). parametres-requete: (aucun — 3e argument = config axios)
         const reponse = await calepinageApi.calepinages.declencherDocument(entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
         setResultatsPost((precedent) => ({ ...precedent, [code]: reponse.data }))
       } else {
