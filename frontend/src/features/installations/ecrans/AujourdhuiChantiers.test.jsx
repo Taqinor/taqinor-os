@@ -892,6 +892,17 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(dit('pas_parti', 2)).toBe('Pas encore partie')
   })
 
+  it('tour 9 (4, 5) — « jour N sur M » ne se coupe pas ; un état long prend sa propre ligne', () => {
+    const d = exemple()
+    Object.assign(d.sur_le_terrain[0], { jour: 1, jours_total: 1 })
+    Object.assign(d.sur_le_terrain[1], { arrivee_prevue: null, etat_libelle: 'en route depuis 08:35, attendue à 09:00, pas d\'arrivée notée' })
+    const { container } = rendre(d)
+    expect(screen.getByText('jour 1 sur 1')).toHaveClass('ch-auj__insecable')
+    expect(regle('.chantiers-v2 .ch-auj__insecable')).toContain('white-space: nowrap')
+    expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').dataset.long).toBe('oui')
+    expect(regle(".chantiers-v2 .ch-auj__etat[data-long='oui']")).toContain('flex: 1 0 100%')
+  })
+
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
     expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
