@@ -1,5 +1,7 @@
-> **À envoyer à la session « écran Planning » (tour 9, point 6, NON FERMÉ ici)** : dans `PlanificationPage.jsx`, `DialoguePlanifier` s'affiche avant ses lectures (interventions, comptes, équipes, semaines), donc son contenu change sous les yeux (vu sur Hôtel Al Kasbah, « Replanifier »).
-> À y changer : ne montrer la fenêtre qu'une fois ces quatre lectures finies, échec compris (bouton « Préparation… » dans `GestePlanifier` en attendant), ou un état de chargement de même taille. Essai retiré, à reprendre : commit 02ea45cd5e.
+> **NON FINI au gel du lot 3 (24/12), à inscrire au plan :**
+> - **Dialogue « Replanifier »** (`PlanificationPage.jsx`, session Planning) : il change de contenu après l'ouverture ; ne l'ouvrir qu'une fois ses lectures finies (interventions, comptes, équipes, semaines), échec compris, ou montrer un chargement de même taille. Essai à reprendre : commit 02ea45cd5e.
+> - **« Commander les manques » lent** (serveur, `GET installations/chantiers/materiel/`) : 20,5 s relevées au premier clic ; la route calcule tous les chantiers pour n'en montrer qu'un. Mesurer, puis filtrer par chantier.
+> - **Cinq mineurs du tour 9 à revoir sur la pile réelle** : testés et mesurés sur page statique seulement.
 
 # Lot 3 — rapport du lot `aujourdhui` (écran « Aujourd'hui », 1440×900)
 
