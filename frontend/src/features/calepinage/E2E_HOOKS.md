@@ -1192,6 +1192,7 @@ retiré plus un hook ajouté.
 | `cal-brouillon-detail-toggle` | bandeau de brouillon : « Voir le détail » / « Masquer le détail » (téléphone). |
 | `cal-brouillon-ignorer` | bandeau de brouillon : « Effacer ce brouillon ». |
 | `cal-brouillon-perime` | bandeau de brouillon : la mention « le dossier a été modifié depuis » (brouillon d’avant un enregistrement fait ailleurs, R105-2). |
+| `cal-brouillon-reprise-ecartee` | bandeau de brouillon : la phrase qui dit qu’une reprise a été écartée parce que la conception a été enregistrée entre-temps (le travail reste proposé). |
 | `cal-brouillon-reprendre` | bandeau de brouillon : « Reprendre le brouillon » (ou « Reprendre mon brouillon sur la nouvelle version »). |
 | `cal-brouillon-resume` | bandeau de brouillon : ce qu’il contient (« 14 panneaux posés · étape Panneaux », R105-5). |
 
