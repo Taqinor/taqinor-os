@@ -682,3 +682,31 @@ Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`,
 
 - Elle verdit les rouges hérités de la base : `check_openapi_schema`, `check_frontend_query_params`, `node --test` (4 749, 0 échec), `test_check_api_shapes` (93 OK). Les deux tests Django encore rouges à `0867dc1ea4` (`test_cal223_contrats…`, `test_calx297…COUV-AUTO`) sont verts sur `b8fbad3093` (182 tests OK) grâce à `147f8d54d0` et `b8fbad3093`.
 - **Conséquence pour les commits du banc** : `3873f53cb8`, `33dc945c9d` (`cloud-banc76`) et `cc3b16a59c` (`cloud-banc79`) sont désormais SANS OBJET sur la base — la base a corrigé les mêmes rouges autrement. Restent utiles : les commits du site public de `lot69/cloud-banc79` (contour croisé, double-clic, aire nulle) et le garde réseau de `lot69/cloud-reseau-tests`.
+
+## CI complète rejouée sur l'assemblage `integration-76` @ `83b9e1d4f6` + `cloud-banc76` @ `0a1e3e8c7e` (fusion locale, jamais poussée) — vérificateur Opus
+
+Tête dépassée pendant le passage (la base est à `b8fbad3093` et contient l'assemblage) ; le compte reste utile parce qu'il dit QUELS rouges l'assemblage avait apportés. « Base » = `67984c23ff`.
+
+| Commande | Résultat |
+|---|---|
+| Django, 8 fragments | **53 007 tests, 2 échecs, 0 erreur** (fragment 0 : 7 348 / 1 échec ; 1 : 7 369 ; 2 : 7 452 ; 3 : 7 264 ; 4 : 960 / 1 échec ; 5 : 7 056 ; 6 : 7 817 ; 7 : 7 741) |
+| `backend-lint-fast` | 58 OK + flake8 rejoué à part rc 0 |
+| `stage-names` | 195 OK, 3 échecs |
+| OpenAPI, `lint-imports` (22/0), `makemigrations --check`, `migrate --check` | rc 0 |
+| `node --test` | 4 749 tests, 0 échec |
+| eslint, check-hex | rc 0 |
+| vitest frontend | 1 150 fichiers, 14 817 tests, rc 0 |
+| `apps/web` check / build / vitest | rc 0 / rc 0 / 366 fichiers, 11 623 tests |
+| bandit 1.9.4 (commande CI) | **rc 1** |
+
+**Rouges apportés par l'assemblage (verts sur la base)** — 4, pour 3 causes :
+1. garde `check_resultat_ecrivain_unique` : `apps/calepinage/services/variantes.py:497` (`491bd0306a`) ;
+2. son test `scripts.tests.test_check_resultat_ecrivain_unique…test_depot_reel_vert` (même cause) ;
+3. `test_calx297_rapport_etude…test_imprime_les_valeurs_de_l_exemple_du_contrat` (test en retard sur `6096e9a3e5`) ;
+4. bandit B310, `core/tests/test_acal_500_journalise.py:438` et `:441` (`f8dabc958d`).
+
+Correctifs déjà dans la base `b8fbad3093` (lus, pas encore rejoués par le banc) : `fa2c17db4b` (1, 2), `b8fbad3093` (3), `b224d44054` (4). **Le rejeu complet du banc sur `b8fbad3093` est lancé.**
+
+**Rouges propres au banc** : `test_split_devis_solar…test_empreintes_html_identiques` (mêmes 3 empreintes sur la base), `scripts.tests.test_nightly_qa_scripts` (pwsh absent). `test_cal224_perf` vert cette fois.
+
+**Non couvert** : sceau RLS (lancé sans `POSTGRES_RLS_ENABLED=1`, 9 tests sur 10 sautés) ; tests `pdf` et `slow` ; semgrep, dependency-audit, images-prod, fuzz API, e2e.
