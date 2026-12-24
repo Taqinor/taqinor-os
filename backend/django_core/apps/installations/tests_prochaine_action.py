@@ -496,6 +496,52 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             inst, demain, canal=Canal.TELEPHONE, par=self.user)
         verifier('poser', 'tout_va_bien', pose, None)
 
+    def _membre(self, nom):
+        from apps.roles.models import Role
+        return User.objects.create_user(
+            username=f'acht1512-role-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def test_rappel_au_client_le_bureau_a_le_geste_et_la_route_le_technicien_ni_l_un_ni_l_autre(self):
+        """Pose datée, client à confirmer : le geste WhatsApp est servi à qui
+        la route ``lien-whatsapp`` répond, rôle par rôle. Échoue sans la
+        correction : geste nul pour tous, route 403 au Responsable."""
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        call_command('init_roles', verbosity=0)
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, inst, demain)
+        tech = self._membre('Technicien')
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+        bureau = [self.api] + [_auth(self._membre(nom)) for nom in (
+            'Directeur', 'Administrateur', 'Responsable')]
+
+        def verifier(geste):
+            for i, api in enumerate(bureau):
+                with self.subTest(bureau=i, geste=geste):
+                    _carte, fiche = self._carte_et_fiche(inst, api)
+                    self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', geste))
+                    r = api.get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+                    self.assertEqual(r.status_code, 200, r.content)
+            _carte, fiche = self._carte_et_fiche(inst, _auth(tech))
+            self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', None))
+            r = _auth(tech).get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+            self.assertEqual(r.status_code, 403, r.content)
+        verifier('envoyer_rappel_whatsapp')
+        # La règle, pour les rôles qui ne lisent pas ce chantier.
+        from apps.installations.permissions import peut_ecrire_au_client
+        self.assertTrue(peut_ecrire_au_client(self._membre('Technicien responsable')))
+        for nom in ('Technicien', 'Utilisateur', 'Viewer', 'Commercial'):
+            self.assertFalse(peut_ecrire_au_client(self._membre(nom)), nom)
+        self.assertFalse(peut_ecrire_au_client(None))
+        # Le client propose une autre date : replanifier, pas rappeler l'ancienne.
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=ReponseDatePose.Canal.LIEN_CLIENT,
+            date_proposee=demain + datetime.timedelta(days=5))
+        verifier('replanifier_prevenir')
+
     def test_facture_impaye_le_mot_pour_tous_le_geste_pour_la_vente(self):
         """Un technicien sans ``ventes_voir`` lit « Solde à encaisser », sans
         montant ni bouton d'argent. Échoue sans la correction : la fiche

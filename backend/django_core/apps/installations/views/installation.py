@@ -394,7 +394,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         ]:
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [
-            'noter', 'mise_en_service',
+            'noter', 'mise_en_service', 'lien_whatsapp',
             'annuler', 'reactiver', 'commander_besoin', 'cocher_checklist',
             # NTMOB11 — métadonnées (géoloc/horodatage) d'une photo de checklist.
             'checklist_photo',
