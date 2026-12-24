@@ -15,6 +15,8 @@ import logging
 
 from django.core.exceptions import FieldDoesNotExist
 
+from core.texte_libre import sans_montant
+
 from .models import Activity, Follower
 
 logger = logging.getLogger(__name__)
@@ -187,7 +189,8 @@ def _company_de_la_cible(content_type, object_id):
 
 
 def notify_followers(*, content_type, object_id, title, body='',
-                     exclude_user=None, sous_type=None, link=None):
+                     exclude_user=None, sous_type=None, link=None,
+                     limite=None):
     """Notifie tous les followers d'une cible (note de chatter, XKB34).
 
     `sous_type` : si fourni, ne notifie que les abonnements SANS filtre
@@ -196,6 +199,8 @@ def notify_followers(*, content_type, object_id, title, body='',
     omis (None), notifie tous les followers de la cible sans distinction.
     `link` (VX85(b)) : lien profond optionnel transmis tel quel à `notify()`
     (None par défaut — comportement inchangé pour les appelants existants).
+    `title` et `body` sont masqués selon les droits de CHAQUE destinataire,
+    puis `body` est coupé à `limite` caractères (None : entier).
     Best-effort : une notification qui échoue n'empêche jamais les autres, et
     n'échoue jamais l'appelant (import fonction-local, satellite optionnel).
     """
@@ -231,7 +236,8 @@ def notify_followers(*, content_type, object_id, title, body='',
         try:
             # VX212(a) — « pourquoi je reçois ça » : cette diffusion vient
             # TOUJOURS d'un abonnement (`Follower`), jamais d'une autre voie.
-            notify(f.user, ET.CHAT_MENTION, title, body=body,
+            notify(f.user, ET.CHAT_MENTION, sans_montant(title, user=f.user),
+                   body=sans_montant(body, user=f.user)[:limite],
                    link=link, company=f.company, reason='vous_suivez')
             sent += 1
         except Exception:  # pragma: no cover - défensif
@@ -330,9 +336,10 @@ def _notifier_reveil_activite(activity):
                 link = '/chantiers'
             elif label == 'sav.ticket':
                 link = '/sav'
+        resume = sans_montant(activity.summary, user=activity.assigned_to)
         notify(
             activity.assigned_to, ET.SNOOZE_REVEIL,
-            f'⏰ De retour : {activity.summary or "Activité"}',
+            f'⏰ De retour : {resume or "Activité"}',
             link=link, company=activity.company)
     except Exception:  # pragma: no cover - défensif
         logger.warning("services._notifier_reveil_activite : erreur ignorée (mode dégradé)", exc_info=True)

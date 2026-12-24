@@ -28,6 +28,7 @@ from authentication.permissions import (
 from core.champs_stricts import (
     MOTIF_SANS_NUL, ChaineStricte, EntierStrict, drapeau_ou_400)
 from core.selectors import get_company_object
+from core.texte_libre import EcritureSansMentionMixin, sans_montant
 
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
@@ -366,7 +367,7 @@ class ActivityTypeViewSet(viewsets.ModelViewSet):
         request=_ACTIVITE_CREATION, responses={201: ActivitySerializer}),
 )
 # ── Activités ───────────────────────────────────────────────────────
-class ActivityViewSet(viewsets.ModelViewSet):
+class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
     # Type du paramètre de chemin `id` pour le schéma OpenAPI (ENF7) ; le
     # périmètre société reste appliqué par `get_queryset`.
     queryset = Activity.objects.all()
@@ -813,7 +814,8 @@ def _notify_reassignment(act, actor):
         notify(
             user, ET.LEAD_ASSIGNED,
             f'{actor_label} vous a assigné une activité',
-            body=act.summary or '', link=link, company=act.company)
+            body=sans_montant(act.summary or '', user=user),
+            link=link, company=act.company)
     except Exception:  # pragma: no cover - défensif, jamais de 500
         logger.warning("views._notify_reassignment : erreur ignorée (mode dégradé)", exc_info=True)
 
@@ -1045,7 +1047,9 @@ def _notify_mentions(body, author, company, content_type=None, object_id=None):
                 notify(
                     user, ET.CHAT_MENTION,
                     f'{author.username} vous a mentionné',
-                    body=body[:200],
+                    # Masqué pour le DESTINATAIRE, avant la coupe (une devise
+                    # tronquée ne serait plus reconnue).
+                    body=sans_montant(body, user=user)[:200],
                     link=link,
                     company=company)
             except User.DoesNotExist:
@@ -1059,7 +1063,7 @@ def _notify_mentions(body, author, company, content_type=None, object_id=None):
     create=extend_schema(
         request=_COMMENT_CREATION, responses={201: CommentSerializer}),
 )
-class CommentViewSet(viewsets.ModelViewSet):
+class CommentViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
     """FG7 — Commentaires génériques + @mentions.
 
     Lecture : tout rôle. Création/modification : propriétaire ou admin.
@@ -1135,7 +1139,7 @@ class CommentViewSet(viewsets.ModelViewSet):
         notify_followers(
             content_type=ct, object_id=comment.object_id,
             title=f'{request.user.username} a ajouté une note',
-            body=comment.body[:200], exclude_user=request.user,
+            body=comment.body, limite=200, exclude_user=request.user,
             link=_deep_link(ct, comment.object_id))
         return Response(CommentSerializer(comment).data,
                         status=status.HTTP_201_CREATED)
