@@ -36,6 +36,13 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CI rouge du paquet 1 : date d'une nouvelle (photo) contre date de pose
+
+- `tests_suivi_client…test_le_bureau_relit_et_seule_l_acceptee_parait_chez_le_client` attendait la NOUVELLE datée du jour de pose, qui est dans trois jours dans ce jeu. Tranché par le sens (PC3-09) : une nouvelle ne se date jamais du futur ; la photo acceptée aujourd'hui se date d'aujourd'hui. L'attente du test est mise à jour, la raison écrite dans le test. Le code de `photos_client.py` n'est PAS changé.
+- La date de POSE dite au client n'est pas touchée (PC4-01) : `nouvelles_du_chantier` ne date que les lignes de photo ; `pose.date_debut` vient de `date_de_pose` (l'intervention de pose). Le même test lit maintenant LA MÊME PAGE publique et distingue les deux : `pose.date_debut` = jour de pose (futur), date de la nouvelle = aujourd'hui.
+- Test en base : NON lancé ici. flake8 OK.
+
 ## EN TÊTE — CI rouge (39 tests des contrats) et garde ATST53 : fermés
 
 - **Cause 1 et 2 (38 tests de `test_contrats_dossier`, sans base)** : le contenu d'un acte lisait la date de pose et les réserves par un appel DIRECT au sélecteur des chantiers. Les deux lectures sont maintenant des méthodes de `Lecture` (`date_de_pose()`, `reserves_ouvertes()`), mémoïsées ; `LecturePure` les sert sans base ; plus aucun appel direct dans `contenu.py` ni `faits_chantier.py`.
