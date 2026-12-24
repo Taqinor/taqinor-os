@@ -354,6 +354,30 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
+  it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
+    expect(container.querySelector('.ch-toit__courante')).toBeNull()
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
+    expect(screen.queryByText(/sur 5 aujourd/)).not.toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__or')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Prendre la photo|Note vocale|Scanner/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-etape="Sécurité"]')).toHaveAttribute('data-etat', 'a-venir')
+    expect(container.querySelector('[data-etape="Pose et photos"]')).toHaveTextContent('5 sur 6 photos')
+    expect(screen.getByRole('link', { name: 'Voir le bilan du jour' })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
+  it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
+  })
+
   it('lot 3 (ACHT1407) — « Pose et photos » dépliée : tuiles, pastilles, compteurs et Scanner comme la maquette', async () => {
     const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')

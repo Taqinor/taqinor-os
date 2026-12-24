@@ -9,7 +9,8 @@ import { apiErrorMessage } from '../../../lib/apiError'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
-import { interventionStatusLabel, interventionStatusRank } from '../statuses'
+import { interventionStatusLabel } from '../statuses'
+import { etatJournee } from './etatJournee'
 
 /* ACHT1361 — téléphone « Fin de journée » (maquette TelPhotos.dc.html, 390 × 844),
    ouverte depuis « Ma journée ». Le compte rendu se remplit seul depuis
@@ -258,10 +259,10 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   // un arrêt d'un seul jour) garde l'essai et son refus dit.
   const jc = stop.jour_chantier
   const jourIntermediaire = jc?.n > 0 && jc.n < jc.total
-  const nonTermineServeur = !jourIntermediaire && !!retourLe && !termine
-    && interventionStatusRank(stop.statut) < interventionStatusRank('terminee')
+  const etat = etatJournee(stop)
+  const nonTermineServeur = etat === 'retour' && !termine
   const enSuspens = statutRefuse != null || nonTermineServeur
-  const fini = !enSuspens && (termine || !!retourLe)
+  const fini = !enSuspens && (termine || (etat === 'finie' && !!retourLe))
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
   // La dérivation du statut compare AVANT/APRÈS : l'essai repart d'un arrêt sans retour.
   const avantRetour = { ...stop, retour_depot_le: null }

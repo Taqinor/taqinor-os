@@ -48,6 +48,7 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
+import { etatJournee } from './terrain/etatJournee'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne) :
 // elle se synchronisera toute seule au retour du réseau.
@@ -1028,18 +1029,31 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
   const retourLe = heureDe(stop.retour_depot_le)
+  // Rejeu P4-1 (défaut 8) — journée FINIE (même règle que Fin de journée) : plus
+  // aucun geste de travail. Les cinq temps se relisent avec ce qui a été fait et
+  // ce qui ne l'a pas été (« non signée »), et s'ouvrent encore pour corriger.
+  // Un retour noté sans « Terminée » (dernier jour) garde ses gestes : on revient
+  // ici pour compléter.
+  const journeeFinie = etatJournee(stop) === 'finie'
+  const bilan = journeeFinie ? [
+    { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
+    { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
+    { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} photos` : 'à renseigner' },
+    { fait: true, valeur: retourLe ?? 'faite' },
+  ] : []
+  const ouvrir = ['trajet', 'safety', 'photos']
   const ligne = (i) => {
-    const fini = i === 3 && !!retourLe
-    const fait = i < courant || fini
+    const fini = i === 3 && (!!retourLe || journeeFinie)
+    const fait = bilan[i]?.fait ?? (i < courant || fini)
     const contenu = (
       <>
         <span className="ch-toit__puce">{fait ? <Check aria-label="Fait" /> : i + 1}</span>
         <span className="ch-toit__ligne-texte">
           <span className="ch-toit__ligne-tete">
             <strong>{ETAPES_TOIT[i][0]}</strong>
-            <em>{fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir'}</em>
+            <em>{bilan[i]?.valeur ?? (fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir')}</em>
           </span>
-          <small>{fini ? 'Journée terminée, retour au dépôt noté' : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+          <small>{fini ? (retourLe ? 'Journée terminée, retour au dépôt noté' : 'Journée terminée') : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
         </span>
       </>
     )
@@ -1048,7 +1062,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         data-etat={fait ? 'fait' : 'a-venir'}>
         {i === 3
           ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
-          : i < courant && ROUVRIR[i] ? (
+          : journeeFinie && ouvrir[i] ? (
+            <button type="button" className="ch-toit__ligne-lien"
+              aria-label={`${ETAPES_TOIT[i][0]} : ${bilan[i].valeur}. Ouvrir`}
+              onClick={() => setDetail(ouvrir[i])}>{contenu}</button>
+          ) : i < courant && ROUVRIR[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]}, faite${valeurs[i]?.[0] ? ` : ${valeurs[i][0]}` : ''}. Rouvrir`}
               onClick={() => setDetail(ROUVRIR[i])}>{contenu}</button>
@@ -1139,10 +1157,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <div className="ch-toit__progression">
           <div className="ch-toit__barres" aria-hidden="true">
             {ETAPES_TOIT.map(([nom], i) => (
-              <span key={nom} data-etat={i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
+              <span key={nom} data-etat={journeeFinie ? (bilan[i]?.fait ? 'fait' : 'a-venir')
+                : i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
           </div>
-          <p className="ch-toit__compte"><b>{courant + 1}</b> sur 5 aujourd'hui</p>
+          <p className="ch-toit__compte">{journeeFinie ? <b>Journée terminée</b>
+            : <><b>{courant + 1}</b> sur 5 aujourd'hui</>}</p>
         </div>
+        {journeeFinie ? <ol className="ch-toit__liste">{[0, 1, 2, 3, 4].map(ligne)}</ol> : (<>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
         <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>
           <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}<small>En cours</small></h1>
@@ -1156,6 +1177,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {courant === 0 && (
           <button type="button" className="ch-toit__detail" onClick={() => setDetail('prep')}>Tout le détail de l’intervention</button>)}
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
+        </>)}
       </main>
       <footer className="ch-toit__pied">
         {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
@@ -1164,13 +1186,15 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <p><Smartphone aria-hidden="true" />{online
           ? 'Tout est gardé sur le téléphone, même sans réseau.'
           : 'Hors ligne : tout est gardé sur le téléphone. Note vocale au retour du réseau.'}</p>
-        <div>
+        {journeeFinie ? (
+          <div><Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__bilan">Voir le bilan du jour</Link></div>
+        ) : (<div>
           <button type="button" className="ch-toit__micro" disabled={!online}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
           <button type="button" className="ch-toit__or" disabled={busy} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
-        </div>
+        </div>)}
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       </footer>
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
