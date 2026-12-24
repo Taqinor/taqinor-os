@@ -20,6 +20,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection
 from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
@@ -30,10 +31,13 @@ from apps.calepinage.permissions import CAL_VOIR
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
-from apps.crm.models import Client
+from apps.crm.models import Client, Lead
 from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
-from apps.ventes.models import Devis
+from apps.ventes.models import ConceptionLead, Devis
+from apps.ventes.tests.test_conception_lead import _champs_version
+from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE, make_directeur
+from authentication.models import Company
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 
@@ -623,9 +627,9 @@ class EvaluationEnLectureSeule(BaseValidation):
         ecart.start()
         self.addCleanup(ecart.stop)
 
-    def _poster(self, api):
+    def _poster(self, api, corps=None, **entetes):
         with CaptureQueriesContext(connection) as requetes:
-            reponse = api.post(self.url, {}, format='json')
+            reponse = api.post(self.url, corps or {}, format='json', **entetes)
         ecritures = [r['sql'] for r in requetes.captured_queries
                      if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
         return reponse, ecritures
@@ -640,13 +644,89 @@ class EvaluationEnLectureSeule(BaseValidation):
         reponse, ecritures = self._poster(self.api)
         self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
 
-    def test_archive_et_lecteur_refuses_sans_ecriture(self):
-        role = Role.objects.create(company=self.company, nom='Lecteur éval', permissions=[CAL_VOIR])
-        lecteur = self._client(get_user_model().objects.create_user(
-            username='lot69_evaluation', password='x', company=self.company, role=role))
-        reponse, ecritures = self._poster(lecteur)
-        self.assertEqual((reponse.status_code, ecritures), (403, []), reponse.data)
+    def _compte(self, nom, permissions, company=None):
+        company = company or self.company
+        role = Role.objects.create(company=company, nom=nom, permissions=permissions)
+        return self._client(get_user_model().objects.create_user(
+            username=nom, password='x', company=company, role=role))
+
+    def _archiver(self):
         Calepinage.objects.filter(pk=self.calepinage.pk).update(archive_le=timezone.now())
-        reponse, ecritures = self._poster(self.api)
-        self.assertEqual((reponse.status_code, ecritures), (409, []), reponse.data)
-        self.assertIn('archivé', str(reponse.data))
+
+    def test_un_lecteur_evalue_sans_ecrire_meme_archive(self):
+        lecteur = self._compte('eval_lecteur', [CAL_VOIR])
+        reponse, ecritures = self._poster(lecteur)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+        self._archiver()
+        for api in (lecteur, self.api):
+            reponse, ecritures = self._poster(api)
+            self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+
+    def _evaluer_en_espionnant(self, api, corps):
+        """``(réponse, tâches mises en file, clés de cache posées)`` — cache vidé : aucun dédoublonnage ne masque."""
+        cache.clear()
+        with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                mock.patch.object(cache, 'set', wraps=cache.set) as pose, \
+                mock.patch.object(cache, 'add', wraps=cache.add) as ajout:
+            reponse, ecritures = self._poster(api, corps)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+        return (reponse, [a.args[0].name for a in tache.call_args_list],
+                [str(a.args[0]) for a in pose.call_args_list + ajout.call_args_list])
+
+    def test_lecture_seule_ni_tache_en_file_ni_cache_du_dossier(self):
+        """Lead SANS conception rangée : la lecture de qui peut modifier met son premier calcul en file ; en
+        lecture seule, rien ne part, pour les trois formes du corps — et le verdict servi est le même."""
+        corps_possibles = ({}, {'layout': self.calepinage.roof_layout or {}},
+                           {'entree_electrique': self.entree_initiale})
+        attendus = []
+        for corps in corps_possibles:
+            reponse, taches, _cles = self._evaluer_en_espionnant(self.api, corps)
+            self.assertEqual(taches, ['ventes.relancer_conception'])
+            attendus.append(reponse.data)
+        lecteur = self._compte('eval_file', [CAL_VOIR])
+        avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+        for archive in (False, True):
+            if archive:
+                self._archiver()
+                avant = Calepinage.objects.filter(pk=self.calepinage.pk).values().get()
+            for api in (lecteur, self.api) if archive else (lecteur,):
+                for corps, attendu in zip(corps_possibles, attendus):
+                    with self.subTest(archive=archive, corps=list(corps), lecteur=api is lecteur):
+                        reponse, taches, cles = self._evaluer_en_espionnant(api, corps)
+                        self.assertEqual(taches, [])
+                        self.assertEqual([c for c in cles if 'conception' in c or 'calepinage' in c], [])
+                        self.assertEqual(reponse.data, attendu)
+            self.assertEqual(Calepinage.objects.filter(pk=self.calepinage.pk).values().get(), avant)
+
+    def test_lecture_seule_conception_rangee_perimee_sans_relance(self):
+        """L'autre chemin de relance : une version rangée périmée, sans verdicts."""
+        ConceptionLead.ranger(lead=Lead.objects.get(pk=self.calepinage.lead_id), **_champs_version())
+        attendu, _taches, _cles = self._evaluer_en_espionnant(self.api, {})
+        self._archiver()
+        for api in (self._compte('eval_perimee', [CAL_VOIR]), self.api):
+            reponse, taches, _cles = self._evaluer_en_espionnant(api, {})
+            self.assertEqual(taches, [])
+            self.assertEqual(reponse.data, attendu.data)
+
+    def test_passe_outre_du_directeur_ne_laisse_aucune_trace(self):
+        directeur = self._client(make_directeur(self.company, 'eval_directeur'))
+        client = Client.objects.create(company=self.company, nom='Client passe-outre')
+        devis = Devis.objects.create(company=self.company, client=client,
+                                     reference='DEV-LOT69-2', statut='accepte')
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=devis)
+        reponse, ecritures = self._poster(directeur, **ENTETE_PASSE_OUTRE)
+        self.assertEqual((reponse.status_code, ecritures), (200, []), reponse.data)
+
+    def test_autre_societe_404_et_sans_droit_de_lecture_403(self):
+        ailleurs = Company.objects.create(nom='Autre société éval', slug='autre-societe-eval')
+        self.assertEqual(self._poster(self._compte('eval_ailleurs', [CAL_VOIR], ailleurs))[0].status_code, 404)
+        self.assertEqual(self._poster(self._compte('eval_sans_droit', []))[0].status_code, 403)
+        self._archiver()
+        self.assertEqual(self._poster(self._compte('eval_ailleurs_2', [CAL_VOIR], ailleurs))[0].status_code, 404)
+        self.assertEqual(self._poster(self._compte('eval_sans_droit_2', []))[0].status_code, 403)
+
+    def test_les_ecritures_voisines_gardent_leur_refus(self):
+        lecteur = self._compte('voisin_lecteur', [CAL_VOIR])
+        self.assertEqual(lecteur.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 403)
+        self._archiver()
+        self.assertEqual(self.api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json').status_code, 409)

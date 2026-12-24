@@ -22,6 +22,8 @@ CE QUE CHAQUE ACTION GARANTIT
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from rest_framework import status
 from drf_spectacular.utils import (
     OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer)
@@ -34,11 +36,13 @@ from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parseurs import PARSEURS_JSON
 
 from ..permissions import (
-    PeutApprouverCalepinage, PeutLireOuEcrireCalepinage, PeutVoirCalepinage,
+    CAL_VOIR, PeutApprouverCalepinage, PeutGererCalepinage, PeutLireOuEcrireCalepinage, PeutVoirCalepinage,
 )
 from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
 from ..services.arbitrage_devis import signaler_ecart_devis
+from ..services.archivage import est_archive
+from ..services.devis_retenu import lecture_de_liste
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
     entree_electrique_servie, entree_stockee, evaluation_electrique,
@@ -57,6 +61,15 @@ __all__ = ['ElectriqueActionsMixin']
 #: températures, décision de check-list, décision de terre. La lecture du
 #: résultat les tolère déjà ; la vue les attrape quand même, par sûreté.
 _REFUS_DE_LECTURE = (TemperaturesInvalides, DecisionInvalide, TerreInvalide)
+
+
+def _sans_relance(vue, request, calepinage):
+    """Lot 69 — le bloc ``with`` d'une évaluation en LECTURE SEULE (dossier archivé, ou droit de lire sans celui de
+    modifier) : la conception du lead est lue telle que rangée (``devis_retenu.lecture_de_liste``), sans mettre son
+    calcul en file. Qui peut modifier garde la lecture entière."""
+    if est_archive(calepinage) or not PeutGererCalepinage().has_permission(request, vue):
+        return lecture_de_liste()
+    return nullcontext()
 
 
 def _bornes_temperature():
@@ -323,8 +336,13 @@ class ElectriqueActionsMixin:
             'bloquants', 'alertes', 'manquantes', 'regle_mppt',
             'regle_chaine', 'temperatures', 'chaines', 'onduleurs_suggeres', 'boucles_dc',
             'modules_sous_seuil', 'publication'))
+    # Lot 69 — un calcul qui n'enregistre rien se lit comme le détail : droit de LECTURE, dossier archivé compris.
+    # Ces deux réglages ne valent que pour CETTE action (attributs posés par ``@action``). En lecture seule, le
+    # corps passe par ``_sans_relance`` : le premier calcul de la conception du lead ne part pas en file.
     @action(detail=True, methods=['post'], url_path='evaluer-electrique',
-            permission_classes=[PeutVoirCalepinage])
+            permission_classes=[PeutVoirCalepinage],
+            PERMISSIONS_ECRITURE_PAR_ACTION={'evaluer_electrique': CAL_VOIR},
+            ACTIONS_ADMISES_SUR_ARCHIVE=frozenset({'evaluer_electrique'}))
     def evaluer_electrique(self, request, pk=None):
         """CAL128 — le verdict onduleur À CHAUD, pendant la conception.
 
@@ -347,6 +365,10 @@ class ElectriqueActionsMixin:
         il est donc omis quand l'appel porte un dessin à chaud.
         """
         calepinage = self.get_object()
+        with _sans_relance(self, request, calepinage):
+            return self._evaluer(request, calepinage)
+
+    def _evaluer(self, request, calepinage):
         corps = request.data if isinstance(request.data, dict) else {}
         layout = corps.get('layout')
         if layout is not None and not isinstance(layout, dict):
