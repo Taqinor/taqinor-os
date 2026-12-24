@@ -461,10 +461,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # Chatter PROPRE de l'intervention + trace dans le chatter du chantier.
         intervention_activity.log_creation(interv, self.request.user)
         if installation is not None:
-            activity.log_note(
-                installation, self.request.user,
-                f"Intervention ajoutée : "
-                f"{interv.get_type_intervention_display()}")
+            activity.log_intervention_ajoutee(interv, self.request.user)
         # AUD317 — la transition demandée à la création passe par le service
         # unique : mêmes gardes et MÊME cascade que le PATCH.
         if statut_demande is not None and statut_demande != interv.statut:
@@ -545,6 +542,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                         rdv_reschedule_count=F('rdv_reschedule_count') - 1)
                     interv.refresh_from_db(fields=['rdv_reschedule_count'])
                     intervention_activity.log_note(interv, self.request.user, 'Déplacement annulé.')
+                    activity.log_rendez_vous_deplace(interv, old.date_prevue, self.request.user)
                 else:
                     enregistrer_report_rdv(interv, old.date_prevue, None, self.request.user)
             if nouveau_statut is None or nouveau_statut == old.statut:
