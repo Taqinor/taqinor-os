@@ -175,15 +175,16 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 // capteurs, annonces FR, refus « un pas à la fois » dit en clair.
 // ACHT1500 (contrat `chantier_changer_statut`) — la phrase du refus local d'un
 // dépôt, ou null s'il part au serveur. Le Directeur (`sautDirecteur`) n'est pas
-// retenu pour un saut EN AVANT d'un chantier non annulé : le serveur décide
-// (dialogue commun « Passer outre »). Recul de plus d'un pas : refusé à tous.
+// retenu, en avant comme en arrière : le serveur décide (dialogue commun « Passer
+// outre »). Restent refusés ici les deux cas que le serveur refuse à tous : un chantier
+// annulé, et un Clôturé (il se rouvre depuis sa fiche, avec un motif).
 // eslint-disable-next-line react-refresh/only-export-components -- règle pure testée, lue par les seules vues de ce fichier
 export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
   const refus = refusDuGlisser(inst, versStatut)
   if (!refus) return null
   const rang = canonicalRank(inst.statut)
   const passeOutre = sautDirecteur && !inst.annule && rang >= 0
-    && INSTALLATION_STATUSES.indexOf(versStatut) > rang + 1
+    && canonicalStatus(inst.statut) !== 'cloture'
   return passeOutre ? null : refus
 }
 

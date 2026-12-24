@@ -290,6 +290,9 @@ def pv_reception(contenu):
                                      or reception.get('avec_reserves'))},
     ])
     delai = reception.get('delai_levee_reserves')
+    if not delai and not sans:
+        # Des réserves sont portées : jamais une promesse de délai vide.
+        delai = libelle('delai_a_convenir', langue)
     if contenu.get('sans_montant'):
         # D-CHL5-18 : ni part du solde retenue, ni solde à régler.
         corps += c.encadre(
