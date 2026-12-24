@@ -1130,8 +1130,8 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   const aEnregistrer = await enregistrer.isVisible()
   if (!aEnregistrer) {
     await outilDeplacer()
+    // Un seul geste : le panneau rajouté reprendrait sa place, la pose serait celle déjà enregistrée et le bouton s'effacerait.
     await page.getByRole('button', { name: 'Retirer un panneau' }).click()
-    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
   }
   await expect(enregistrer).toBeVisible({ timeout: 60_000 })
   await enregistrer.click()
