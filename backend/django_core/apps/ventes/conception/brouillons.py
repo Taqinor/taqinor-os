@@ -29,6 +29,8 @@ import re
 logger = logging.getLogger(__name__)
 
 MOTIF_RETOUCHE = 'retouché à la main'
+#: Un brouillon intact dont le nouveau total se confirme (``cable_dc.longueur_a_montrer``).
+MOTIF_TOTAL_A_CONFIRMER = 'laissé tel quel, sa longueur de câble demande de confirmer le nouveau total'
 MESSAGE_PARTI = 'Ce devis est parti : réviser le devis pour suivre la conception.'
 
 
@@ -113,11 +115,21 @@ def est_retouche(devis):
     return bool(manuelles)
 
 
+def motif_de_garde(devis):
+    """Pourquoi ce brouillon ne suit pas SEUL la conception du lead : retouché à la main, ou une longueur de câble
+    inhabituelle entre dans son prix (son nouveau total se confirme) ; ``None`` quand il la suit."""
+    from apps.ventes.domain.cable_dc import longueur_a_montrer
+
+    if est_retouche(devis):
+        return MOTIF_RETOUCHE
+    return None if longueur_a_montrer(devis) is None else MOTIF_TOTAL_A_CONFIRMER
+
+
 def brouillons_a_mettre_a_jour(company_id, lead_id, version):
-    """ADEV148 — ``[{devis, reference, motif}]`` du contrat : les brouillons
-    RETOUCHÉS nés d'une version plus ancienne que ``version`` (numéro)."""
-    return [{'devis': devis.pk, 'reference': devis.reference, 'motif': MOTIF_RETOUCHE}
-            for devis in _brouillons_nes_avant(company_id, lead_id, version) if est_retouche(devis)]
+    """ADEV148 — ``[{devis, reference, motif}]`` du contrat : les brouillons nés d'une version plus ancienne que
+    ``version`` (numéro) qui ne la suivent pas seuls (:func:`motif_de_garde`)."""
+    motifs = [(devis, motif_de_garde(devis)) for devis in _brouillons_nes_avant(company_id, lead_id, version)]
+    return [{'devis': devis.pk, 'reference': devis.reference, 'motif': motif} for devis, motif in motifs if motif]
 
 
 def _comptes(devis):
@@ -298,15 +310,19 @@ def _verrouiller(devis, version, *, a_la_demande):
     return verrou
 
 
-def _realigner(devis, version, user=None, *, a_la_demande=False):
+def _realigner(devis, version, user=None, *, a_la_demande=False, total_confirme=None, total_montre=False):
     """Réaligne UN brouillon sur ``version`` sous une transaction (devis
     verrouillé, relu) : intact ⇒ recomposé comme le devis automatique ;
     retouché ⇒ ``reappliquer_lead`` (mode RÉCONCILIER). Rend ``None`` quand
     rien n'est écrit, sinon ``(suivi, avertissements)`` — ``suivi`` faux quand
-    le pointeur reste (taille gardée hors résidentiel)."""
+    le pointeur reste (taille gardée hors résidentiel). Un nouveau total où entre une
+    longueur de câble inhabituelle lève ``ApercuAConfirmer`` (tout est annulé) tant
+    qu'il n'est pas confirmé (``cable_dc.exiger_total_confirme``)."""
     from django.db import transaction
 
     from apps.ventes import activity
+    from apps.ventes.domain.cable_dc import exiger_total_confirme
+    from apps.ventes.domain.modifiabilite import ttc_du_devis
     from apps.ventes.domain.pipeline import pointeur_de_conception, reappliquer_lead
     from apps.ventes.models import Devis
 
@@ -315,7 +331,7 @@ def _realigner(devis, version, user=None, *, a_la_demande=False):
         if verrou is None:
             return None
         avant, residentiel = _panneaux(verrou), (verrou.mode_installation or 'residentiel') == 'residentiel'
-        avertissements, suit = [], True
+        avertissements, suit, ttc_avant = [], True, ttc_du_devis(verrou)
         if not est_retouche(verrou) and _meme_contenu(verrou, version):
             # Relecture E6 M5 — rien de ce que le devis recevrait n'a changé (saut de
             # VERSION_MOTEUR, filet de lecture…) : seul le pointeur avance, sans historique.
@@ -328,7 +344,8 @@ def _realigner(devis, version, user=None, *, a_la_demande=False):
             avertissements = recomposer(verrou, version, user)
         else:  # quantités tapées gardées (mode réconcilier)
             avertissements = [_dit_pour_la_conception(a, version) for a in (
-                reappliquer_lead(verrou, user=user, company=verrou.company).get('avertissements') or [])]
+                reappliquer_lead(verrou, user=user, company=verrou.company, total_montre=True)
+                .get('avertissements') or [])]
             suit = residentiel or _taille_de_la_conception(verrou, version)
         if suit:
             Devis.objects.filter(pk=verrou.pk, statut=Devis.Statut.BROUILLON).update(
@@ -336,6 +353,7 @@ def _realigner(devis, version, user=None, *, a_la_demande=False):
         verrou.refresh_from_db()
         activity.log_devis_note(verrou, user, 'Mis à jour : panneaux %s → %s (%s)' % (
             avant, _panneaux(verrou), _ce_qui_a_change(version)))
+        exiger_total_confirme(verrou, ttc_avant=ttc_avant, total_confirme=total_confirme, total_montre=total_montre)
     devis.refresh_from_db()
     return suit, avertissements
 
@@ -350,6 +368,7 @@ def _recomposer_residentiel(devis, version, user):
     from apps.ventes.conception.decisions import decider_taille_residentielle, verifier_composition_residentielle
     from apps.ventes.conception.porte_calepinage import cablage_de_la_pose_du_devis
     from apps.ventes.domain import creation_auto_residentiel as R
+    from apps.ventes.domain.cable_dc import pose_du_cable
     from apps.ventes.domain.pipeline import appliquer
 
     lead, company = devis.lead, devis.company
@@ -366,8 +385,11 @@ def _recomposer_residentiel(devis, version, user):
         remise_globale=devis.remise_globale, structure_produit_id=structure_produit_id,
         structure_type=structure_type, imposition=imposition)
     # Lot 49 (ACAL2136) — un brouillon lié à un calepinage juge le couple sur SA pose, comme le moteur.
+    # À un autre compte de panneaux, la longueur de câble du calepinage reste.
     pose = cablage_de_la_pose_du_devis(devis)
-    if pose and pose.get('nb_panneaux') == intention.cible.nb_panneaux:
+    if not pose or pose.get('nb_panneaux') != intention.cible.nb_panneaux:
+        pose = pose_du_cable(devis)
+    if pose:
         intention = replace(intention, cible=replace(intention.cible, pose_cablee=pose))
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
     R._poser_marqueur_impose(devis, imposition)  # comme la création : les recompositions ne la défont pas
@@ -432,7 +454,10 @@ def _poser_l_etude_de_creation(devis, etude):
 def suivre_la_conception(version):
     """ADEV147 — la conception ``version`` vient d'être rangée : chaque
     brouillon NON retouché né d'une version plus ancienne la suit. Rend les
-    ids réalignés. Un brouillon en échec est journalisé, jamais propagé."""
+    ids réalignés. Un brouillon en échec est journalisé, jamais propagé ; celui dont le
+    nouveau total se confirme reste tel quel, et il est PROPOSÉ (:func:`motif_de_garde`)."""
+    from apps.ventes.domain.cable_dc import ApercuAConfirmer
+
     if version is None or not version.lead_id or version.etat != 'complet':
         return []
     suivis = []
@@ -442,6 +467,8 @@ def suivre_la_conception(version):
         try:
             if (_realigner(devis, version) or (False,))[0]:
                 suivis.append(devis.pk)
+        except ApercuAConfirmer as attente:
+            logger.info('ADEV147 : brouillon %s laissé tel quel (%s)', devis.reference, attente)
         except Exception:  # noqa: BLE001 — un brouillon en échec n'arrête pas les autres (D-ENF22-BLE001)
             logger.warning('ADEV147 : brouillon %s non réaligné sur la conception #%s',
                            devis.reference, version.pk, exc_info=True)
@@ -534,14 +561,15 @@ def reviser_sur_la_conception(devis, user):
     R6-N1 (suite) — avec un calepinage lié à la V1, le clonage ne calcule plus d'études
     (la recomposition les refait, et le calcul forcé du commit, après la re-liaison, a le
     dernier mot) : UN calcul forcé, hors du verrou de la V1, sur la V2 recomposée et re-liée.
-    Sans calepinage : comme hier."""
+    Sans calepinage : comme hier. ``total_montre`` : la V2 est un brouillon NEUF, comme à la
+    génération, que le vendeur relit avant de l'envoyer ; le devis envoyé n'est pas touché."""
     from django.db import transaction
 
     from apps.ventes.domain.revision import ETUDES_APRES_RECOMPOSITION, reviser_devis
 
     with transaction.atomic():
         nouveau = reviser_devis(devis, user=user, etudes=ETUDES_APRES_RECOMPOSITION)
-        appliquer_a_la_demande(nouveau, user)
+        appliquer_a_la_demande(nouveau, user, total_montre=True)
     nouveau.refresh_from_db()
     return nouveau
 
@@ -550,13 +578,14 @@ class MiseAJourRefusee(ValueError):
     """ADEV148 — le devis n'est pas un brouillon actif (409 « Réviser le devis »)."""
 
 
-def appliquer_a_la_demande(devis, user):
+def appliquer_a_la_demande(devis, user, *, total_confirme=None, total_montre=False):
     """ADEV148 — « Mettre à jour » : le brouillon (même retouché) est
     réaligné sur la conception COURANTE complète de son lead. Les quantités
     tapées restent (``_quantite_verrouillee`` du mode réconcilier) et sont
     NOMMÉES. Rend ``{devis_id, appliquees, non_appliquees}`` ; un brouillon déjà
     né de la version courante n'est pas réécrit (``appliquees`` vide) ; hors
-    résidentiel, une taille gardée est nommée et le pointeur ne bouge pas."""
+    résidentiel, une taille gardée est nommée et le pointeur ne bouge pas.
+    ``total_confirme`` / ``total_montre`` : :func:`_realigner`."""
     from apps.ventes.models import ConceptionLead, Devis
 
     if devis.statut != Devis.Statut.BROUILLON or not devis.is_active:
@@ -565,7 +594,8 @@ def appliquer_a_la_demande(devis, user):
                                             courante=True, etat=ConceptionLead.Etat.COMPLET).first()
     if version is None or (devis.conception_source or {}).get('version') == version.version:
         return {'devis_id': devis.pk, 'appliquees': [], 'non_appliquees': []}
-    realigne = _realigner(devis, version, user=user, a_la_demande=True)
+    realigne = _realigner(devis, version, user=user, a_la_demande=True, total_confirme=total_confirme,
+                          total_montre=total_montre)
     if realigne is None:  # né de cette version entre-temps : rien de plus
         return {'devis_id': devis.pk, 'appliquees': [], 'non_appliquees': []}
     suit, avertissements = realigne

@@ -202,9 +202,9 @@ class DevisCycleActionsMixin:
             return Response(corps, status=status.HTTP_409_CONFLICT)
         return None
 
-    @extend_schema(request=None,
+    @extend_schema(request=D.TotalConfirmeRequest,
                    responses={200: D.DeriveResponse,
-                              409: D.ErreurDevisFige})
+                              409: D.ErreurFigeOuTotal})
     @action(detail=True, methods=['post'], url_path='reappliquer-lead',
             permission_classes=[IsResponsableOrAdmin])
     def reappliquer_lead(self, request, pk=None):
@@ -212,14 +212,28 @@ class DevisCycleActionsMixin:
         les valeurs du lead » : études recalculées depuis le lead courant,
         compte de panneaux réconcilié (prix négociés, lignes manuelles,
         sections et notes intacts), estampille reposée. Brouillon et envoyé
-        sur place (envoyé : correction tracée) ; figé → 409 ``devis_fige``."""
+        sur place (envoyé : correction tracée) ; figé, ou parti chez le
+        client et lié à un calepinage → 409 ``devis_fige``. Une longueur de
+        câble inhabituelle → 409 ``apercu_a_confirmer`` avec les deux totaux,
+        puis le même appel avec ``total_confirme``."""
+        from ..domain.cable_dc import ApercuAConfirmer
+        from ..domain.modifiabilite import DevisNonModifiable
         from ..domain.pipeline import reappliquer_lead
+        from ..utils.corps import valider_corps
         devis = self.get_object()  # borné société
         refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
-        resultat = reappliquer_lead(devis, user=request.user,
-                                    company=request.user.company)
+        corps = valider_corps(request, D.TotalConfirmeRequest)
+        try:
+            resultat = reappliquer_lead(devis, user=request.user,
+                                        company=request.user.company,
+                                        total_confirme=corps.get('total_confirme'))
+        except ApercuAConfirmer as attente:
+            return Response(attente.corps, status=status.HTTP_409_CONFLICT)
+        except DevisNonModifiable as erreur:
+            return Response({'detail': erreur.detail, 'code': 'devis_fige'},
+                            status=status.HTTP_409_CONFLICT)
         return self._reponse_derive(request, devis, resultat)
 
     @extend_schema(request=None,

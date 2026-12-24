@@ -24,6 +24,7 @@ import {
   Badge, Segmented, Spinner,
 } from '../../ui'
 import { useConfirmDialog, toast } from '../../ui/confirm'
+import { avecTotalConfirme } from '../../features/ventes/totalAConfirmer'
 import { formatMAD, formatNumber } from '../../lib/format'
 // Passe-outre du directeur (vague 2, 03/12/2026) — « Appliquer » reste offert
 // au Directeur sur un devis figé par son seul statut ; le serveur décide.
@@ -459,7 +460,15 @@ export default function DevisOffresTailles({
       // (ordre fondateur 29/08/2026). Éco et Max restent des explorations :
       // leur configuration est tout ce qu'il y a à écrire.
       if (offre.recommande) {
-        ({ data } = await ventesApi.appliquerOffreTailleAuDevis(devisId, cle))
+        const reponse = await avecTotalConfirme((corps) => (corps
+          ? ventesApi.appliquerOffreTailleAuDevis(devisId, cle, corps)
+          : ventesApi.appliquerOffreTailleAuDevis(devisId, cle)), confirm)
+        if (!reponse) {
+          // Nouveau total non confirmé : le devis n'a pas changé, sa carte non plus.
+          setBlock((await ventesApi.regenererOffreTaille(devisId, cle)).data)
+          return
+        }
+        ({ data } = reponse)
       }
       setBlock(data)
       if (typeof onDevisEcrit === 'function' && data?.updated_at) onDevisEcrit(data.updated_at)
