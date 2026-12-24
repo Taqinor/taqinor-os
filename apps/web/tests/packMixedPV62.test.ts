@@ -310,8 +310,8 @@ describe('pose par ailes d’un L ou d’un T', () => {
       const tri = [...ecarts].sort((a, b) => a - b);
       const dist = tri.reduce<Record<number, number>>((m, d) => ((m[d] = (m[d] ?? 0) + 1), m), {});
       process.stdout.write(`${mode} actuel=${total} gain=${tri.filter((d) => d > 0).reduce((s, d) => s + d, 0)} formes≥1=${tri.filter((d) => d >= 1).length}/60 médiane=${tri[30]} dist=${JSON.stringify(dist)}\n`);
-      // un gain sur une large part des formes (29/60 en pente depuis que la pose unique essaie plusieurs départs, O106-3)
-      expect(tri.filter((d) => d >= 1).length).toBeGreaterThan(25);
+      // la condition qui a justifié le branchement : un gain sur une majorité de formes
+      expect(tri.filter((d) => d >= 1).length).toBeGreaterThan(30);
     }
   });
 
@@ -426,7 +426,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
     return [[1.5, y], [4.1, y], [4.1, y + 2.6], [1.5, y + 2.6]];
   };
 
-  it('propriété — sur 60 L et T : aucune faute, jamais moins qu’avant, un gain sur une large part', () => {
+  it('propriété — sur 60 L et T : aucune faute, jamais moins qu’avant, un gain sur la majorité', () => {
     for (const mode of ['pente', 'plat'] as const) {
       let gagnantes = 0;
       formes().forEach((f, i) => {
@@ -451,7 +451,7 @@ describe('pose par ailes d’un L ou d’un T', () => {
         if (pose !== pack.best)
           expect([...fautes(pack.ringENU, pose.panels, uniforme, cos, oEnu), ...serres(pose.panels, uniforme, cos, pas)], `${mode} ${f.nom}`).toEqual([]);
       });
-      expect(gagnantes, mode).toBeGreaterThan(25); // O106-3 : la pose unique a progressé
+      expect(gagnantes, mode).toBeGreaterThan(30);
     }
   });
 
@@ -498,7 +498,8 @@ describe('pose par ailes d’un L ou d’un T', () => {
   }, 120000);
 
   it('D4 — un contour rentrant : la matrice n’annonce aucun « maximum » que le résultat dépasse', () => {
-    const pts: Pt[] = [[0, 0], [16, 0], [16, 7], [9, 7], [9, 12], [0, 12]];
+    const l16: Pt[] = [[16, 14], [0, 14], [0, 6], [7, 6], [7, 0], [16, 0]];
+    const pts = l16.map(([x, y]): Pt => [-x, -y]);
     const auto = solveLive(geo(pts), LAT, 100000, [], {}).winner;
     const res = fineGridMatrixV6(geo(pts), LAT, 100000, []);
     const carte = pickVariantCards(res).find((c) => c.id === 'south-max');
