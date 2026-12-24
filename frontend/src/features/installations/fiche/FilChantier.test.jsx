@@ -201,4 +201,9 @@ describe('ACHT1201 — FilChantier', () => {
     render(<FilChantier fil={{ entrees: [], compteurs: {} }} materielPret={compte} />)
     expect(screen.getByText(compte).style.color).toBe(couleur)
   })
+
+  it.each([[0, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
+    render(<FilChantier fil={{ entrees: [], compteurs: { photos } }} />)
+    expect(screen.getByRole('button', { name: nom })).toBeInTheDocument()
+  })
 })
