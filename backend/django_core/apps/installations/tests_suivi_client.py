@@ -432,6 +432,131 @@ class SuiviClientTests(TestCase):
             (prevue.isoformat(), f'pose prévue le {_jour(prevue)} — terminée', None, False),
             (None, f'prévu {_jour(prevue)}')))
 
+    # ── une date dite au client n'est jamais le jour d'un clic ──────────────
+    #: Étape -> champ de la date réelle saisie (« Planifié » n'en a pas).
+    DATE_SAISIE = {'materiel_commande': 'date_materiel_commande',
+                   'installe': 'date_mise_en_service', 'receptionne': 'date_reception',
+                   'cloture': 'dossier_date_approbation'}
+
+    def _cliquer(self, cle):
+        """Le chantier passe AUJOURD'HUI de l'étape précédente à ``cle``, sans
+        date saisie, par la vraie cascade du statut (estampilles et journal)."""
+        from apps.installations.services import changer_statut_chantier
+        ordre = [str(s) for s in Installation.STATUT_ORDER]
+        InstallationActivity.objects.filter(installation=self.inst, field='statut').delete()
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=ordre[ordre.index(cle) - 1], cloture_verrouillee=False,
+            date_signature=timezone.localdate() - timedelta(days=40),
+            date_materiel_commande=None, date_pose_reelle=None, date_mise_en_service=None,
+            date_reception=None, date_cloture=None, dossier_date_approbation=None)
+        changer_statut_chantier(Installation.objects.get(pk=self.inst.pk), cle,
+                                self.directeur, verifier_gates=False)
+
+    def _etape_du_client(self, cle):
+        """``(libellé, date, texte de sa nouvelle ou None)`` sur la page du
+        client, égale à l'aperçu ; AUCUNE étape ni nouvelle n'est datée
+        d'aujourd'hui."""
+        from apps.installations.suivi_client import NOUVELLE_D_ETAPE
+        reponse = self._public()
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        corps = reponse.json()['suivi_client']
+        self.assertEqual(self._personnel().json(), corps)
+        jours = [ligne['date'] for ligne in corps['etapes'] + corps['nouvelles']]
+        self.assertNotIn(timezone.localdate().isoformat(), jours, cle)
+        etape = next(e for e in corps['etapes'] if e['cle'] == cle)
+        textes = [n['texte'] for n in corps['nouvelles'] if n['date'] == etape['date']]
+        dite = NOUVELLE_D_ETAPE.get(cle)
+        return etape['libelle'], etape['date'], dite if dite in textes else None
+
+    def test_etape_cliquee_aujourd_hui_sans_date_aucune_date_au_client(self):
+        """Chaque étape cliquée aujourd'hui sans date saisie : faite, sans jour
+        ni nouvelle ; la frise du bureau garde le jour du passage. Sans la
+        correction : le jour du clic."""
+        from apps.installations.suivi_client import MOTS_DU_CLIENT
+        aujourd_hui = timezone.localdate().isoformat()
+        for cle in ('materiel_commande', 'planifie', 'installe', 'receptionne', 'cloture'):
+            with self.subTest(etape=cle):
+                self._cliquer(cle)
+                self.assertEqual(self._etape_du_client(cle), (MOTS_DU_CLIENT[cle], None, None))
+                self.assertNotIn('Votre pose est planifiée.', self._page()[2])
+                frise = next(e for e in self._bureau()[1]['frise'] if e['cle'] == cle)
+                self.assertEqual(frise['date'], aujourd_hui)
+
+    def test_etape_cliquee_aujourd_hui_date_reelle_saisie_il_y_a_huit_jours(self):
+        from apps.installations.suivi_client import MOTS_DU_CLIENT, NOUVELLE_D_ETAPE
+        reel = timezone.localdate() - timedelta(days=8)
+        for cle, champ in self.DATE_SAISIE.items():
+            with self.subTest(etape=cle):
+                self._cliquer(cle)
+                Installation.objects.filter(pk=self.inst.pk).update(**{champ: reel})
+                self.assertEqual(self._etape_du_client(cle),
+                                 (MOTS_DU_CLIENT[cle], reel.isoformat(), NOUVELLE_D_ETAPE[cle]))
+
+    def test_etape_cliquee_aujourd_hui_fait_constate_il_y_a_huit_jours(self):
+        """Sans saisie sur le chantier, le fait constaté date l'étape : bon de
+        commande parti (jamais un brouillon), arrivée pointée de la mise en
+        service, signature du PV de réception, acceptation du devis."""
+        from django.apps import apps as registre
+        from apps.stock.models import BonCommandeFournisseur, Fournisseur
+        instant = timezone.now() - timedelta(days=8)
+        reel = timezone.localtime(instant).date()
+        fournisseur = Fournisseur.objects.create(company=self.company, nom='Fournisseur J8')
+        for statut, jours in (('envoye', 8), ('brouillon', 20)):
+            BonCommandeFournisseur.objects.create(
+                company=self.company, reference=f'BCF-{statut}-{self.inst.pk}',
+                fournisseur=fournisseur, chantier_origine=self.inst, statut=statut,
+                date_commande=timezone.localdate() - timedelta(days=jours))
+        self._cliquer('materiel_commande')
+        self.assertEqual(self._etape_du_client('materiel_commande')[1], reel.isoformat())
+        Intervention.objects.create(
+            company=self.company, installation=self.inst, date_prevue=reel,
+            type_intervention=Intervention.Type.MISE_EN_SERVICE, arrivee_site_le=instant)
+        self._cliquer('installe')
+        self.assertEqual(self._etape_du_client('installe')[:2],
+                         ('Mise en service', reel.isoformat()))
+        acte = registre.get_model('documents', 'ActeContractuel')
+        pv, _ = acte.objects.get_or_create(
+            company=self.company, chantier=self.inst, type='pv_reception')
+        acte.objects.filter(pk=pv.pk).update(statut='signe', signe_le=instant)
+        self._cliquer('receptionne')
+        self.assertEqual(self._etape_du_client('receptionne')[1], reel.isoformat())
+        # « Signé » cliqué aujourd'hui : l'acceptation du devis fait foi.
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, field='statut',
+            kind=InstallationActivity.Kind.MODIFICATION,
+            new_value=str(Installation.Statut.SIGNE.label))
+        Installation.objects.filter(pk=self.inst.pk).update(date_signature=timezone.localdate())
+        Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=None)
+        self.assertIsNone(self._etape_du_client('signe')[1])
+        Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=reel)
+        self.assertEqual(self._etape_du_client('signe')[1], reel.isoformat())
+
+    def test_etape_sans_fait_mais_planifiee_est_dite_prevue(self):
+        """Seule une date planifiée existe : elle est dite « prévue », jamais
+        comme la date du fait, avant comme après le clic ; un jour prévu dépassé
+        n'est plus annoncé sur une étape à venir."""
+        from apps.installations.models import JalonProjet
+        from apps.installations.suivi_client import _jour_en_lettres
+        self.assertEqual(_jour_en_lettres(date(2026, 12, 28)), '28 décembre')
+        prevu = timezone.localdate() + timedelta(days=5)
+        mes = Intervention.objects.create(
+            company=self.company, installation=self.inst, date_prevue=prevu,
+            type_intervention=Intervention.Type.MISE_EN_SERVICE)
+        JalonProjet.objects.update_or_create(
+            installation=self.inst, phase='reception',
+            defaults={'company': self.company, 'libelle': 'Réception', 'date_cible': prevu})
+        attendus = {'installe': f'Mise en service, prévue le {_jour_en_lettres(prevu)}',
+                    'receptionne': f'Réception avec vous, prévue le {_jour_en_lettres(prevu)}'}
+        for cle, libelle in attendus.items():
+            with self.subTest(etape=cle):
+                self.assertEqual(self._etape_du_client(cle), (libelle, None, None))  # à venir
+                self._cliquer(cle)
+                self.assertEqual(self._etape_du_client(cle), (libelle, None, None))
+        self._cliquer('planifie')
+        Intervention.objects.filter(pk=mes.pk).update(
+            date_prevue=timezone.localdate() - timedelta(days=2))
+        self.assertEqual(self._etape_du_client('installe')[0], 'Mise en service')
+
     def _bureau(self):
         """``(date_pose de la carte, fiche)`` par les routes du bureau."""
         api = _auth(self.directeur)
@@ -1108,8 +1233,9 @@ class PhotosClientTests(TestCase):
     def test_acht1520_garanties_deux_etapes_et_photo_relue_sinon_deux_blocs_vides(self):
         """ACHT1520, le Given entier, par la page publique. Deux étapes passées
         (signé, planifié au journal), une photo relue, une garantie saisie ;
-        puis rien : les deux blocs sont vides. Mutant : taire le passage à
-        « Planifié », ou dater l'étape elle-même ⇒ échec."""
+        puis rien : les deux blocs sont vides. Le passage à « Planifié » n'a
+        que le jour du clic : aucune nouvelle ne le date. Mutant : le dire au
+        jour du journal, ou dater l'étape elle-même ⇒ échec."""
         from apps.installations.models import PhotoClient
         jour = timezone.localdate()
         Installation.objects.filter(pk=self.inst.pk).update(
@@ -1128,10 +1254,9 @@ class PhotosClientTests(TestCase):
             return APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
         corps = page()
         self.assertEqual({(n['type'], n['date']) for n in corps['nouvelles']}, {
-            ('photo', jour.isoformat()), ('etape', jour.isoformat()),
-            ('etape', (jour - timedelta(days=9)).isoformat())})
-        self.assertLessEqual({'Votre pose est planifiée.', 'Votre devis est signé.'},
-                             {n['texte'] for n in corps['nouvelles']})
+            ('photo', jour.isoformat()), ('etape', (jour - timedelta(days=9)).isoformat())})
+        self.assertEqual([n['texte'] for n in corps['nouvelles'] if n['type'] == 'etape'],
+                         ['Votre devis est signé.'])
         self.assertIsNone(next(e['date'] for e in corps['etapes'] if e['cle'] == 'planifie'))
         self.assertEqual([g['cle'] for g in corps['garanties']], ['installation'])
         PhotoClient.objects.all().delete()
