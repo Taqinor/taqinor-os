@@ -573,4 +573,21 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(73, { statut: 'planifie' }))
     expect(screen.queryByText(/Mouvement impossible/)).toBeNull()
   })
+
+  it.each([
+    ['cadre plein, « Par étape »', 'etape', { plein: true }],
+    ['« Kanban »', 'kanban', null],
+  ])('%s : recul de deux étapes — même le Directeur : refus dit, aucune requête', async (_, vue, coque) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const inst = { id: 74, reference: 'CH-L5-074', client_nom: 'Villa Recul', statut: 'en_cours' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    const glisser = { active: { id: 74, data: { current: { inst } } }, over: { id: 'materiel_commande' } }
+
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    await screen.findByText('Villa Recul')
+    expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/non déplacée/)
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+  })
 })

@@ -13,9 +13,9 @@ import {
   statusLabel,
   STATUS_COLORS,
   canonicalStatus,
-  canMoveStatus,
   adjacentStatuses,
   refusDuGlisser,
+  canonicalRank,
   datePoseDe,
 } from '../../../features/installations/statuses'
 import {
@@ -174,8 +174,20 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
 
 // ACHT1301 — câblage du glisser partagé par le kanban et la vue par étape :
 // capteurs, annonces FR, refus « un pas à la fois » dit en clair.
-// ACHT1500 — `sautDirecteur` : le Directeur n'est pas retenu par la règle « un pas »,
-// la requête part et le serveur décide (dialogue commun « Passer outre »).
+// ACHT1500 (contrat `chantier_changer_statut`) — la phrase du refus local d'un
+// dépôt, ou null s'il part au serveur. Le Directeur (`sautDirecteur`) n'est pas
+// retenu pour un saut EN AVANT d'un chantier non annulé : le serveur décide
+// (dialogue commun « Passer outre »). Recul de plus d'un pas : refusé à tous.
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure testée, lue par les seules vues de ce fichier
+export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
+  const refus = refusDuGlisser(inst, versStatut)
+  if (!refus) return null
+  const rang = canonicalRank(inst.statut)
+  const passeOutre = sautDirecteur && !inst.annule && rang >= 0
+    && INSTALLATION_STATUSES.indexOf(versStatut) > rang + 1
+  return passeOutre ? null : refus
+}
+
 function useGlisser(items, onChangeStatus, sautDirecteur = false) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -198,7 +210,7 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
       return it?.reference ?? String(id)
     }
     return buildKanbanAnnouncements(labelFor, {
-      refus: (a, over) => (sautDirecteur ? null : refusDuGlisser(a.data?.current?.inst, over.id)),
+      refus: (a, over) => refusDuDepot(a.data?.current?.inst, over.id, sautDirecteur),
     })
   }, [items, sautDirecteur])
 
@@ -208,7 +220,7 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
     if (!inst || inst.peut_modifier === false || !over || over.id === canonicalStatus(inst.statut)) return
     // N2 — n'accepte qu'un mouvement d'un seul pas sur l'entonnoir : un dépôt
     // à plus d'un pas « snap back » (aucune mutation) avec un message FR.
-    if (!canMoveStatus(inst.statut, over.id) && !sautDirecteur) {
+    if (refusDuDepot(inst, over.id, sautDirecteur)) {
       setRefusMsg(
         'Mouvement impossible : un chantier ne peut avancer ou reculer que '
         + "d'une étape à la fois dans l'entonnoir.")
@@ -408,9 +420,9 @@ function CarteGlissable({ inst, onOpen }) {
 
 function ColonneEtape({ cle, ligne, replie, onBasculer, vide, sansCarte, sautDirecteur, children }) {
   const { setNodeRef, isOver, active } = useDroppable({ id: cle })
-  // Rejeu 3 F — même règle que le dépôt (refusDuGlisser) : une colonne à plus
+  // Rejeu 3 F — même règle que le dépôt (refusDuDepot) : une colonne à plus
   // d'un pas de la carte saisie ne prend jamais l'allure d'une cible acceptée.
-  const refusee = !sautDirecteur && !!active && refusDuGlisser(active.data?.current?.inst, cle) != null
+  const refusee = !!active && refusDuDepot(active.data?.current?.inst, cle, sautDirecteur) != null
   const libelle = statusLabel(cle)
   const n = Number.isInteger(ligne?.nombre) ? ligne.nombre : null
   const ttc = ligne?.a_encaisser_ttc

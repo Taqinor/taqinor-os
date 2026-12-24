@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
-import KanbanView, { StatusMover, VueParEtape } from './KanbanView'
+import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
@@ -327,6 +327,28 @@ describe('Vue par étape · ACHT1500 : aucune colonne refusée pour le Directeur
     const colonne = document.getElementById('cte-col-installe')
     expect(colonne).toHaveClass('cte-col--survol')
     expect(colonne).not.toHaveAttribute('data-depot')
+  })
+
+  it('recul de deux rangs avec `sautDirecteur` : colonne refusée comme pour les autres', () => {
+    glisse.inst = { ...inst, id: 81, statut: 'en_cours' }
+    glisse.sur = 'materiel_commande'
+    render(<VueParEtape items={[glisse.inst]} synthese={null} sautDirecteur onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const colonne = document.getElementById('cte-col-materiel_commande')
+    expect(colonne).not.toHaveClass('cte-col--survol')
+    expect(colonne).toHaveAttribute('data-depot', 'refuse')
+  })
+
+  // Contrat `chantier_changer_statut` : seul un saut EN AVANT d'un chantier
+  // non annulé est « passable outre ».
+  it.each([
+    ['saut en avant, Directeur', { statut: 'signe' }, 'installe', true, false],
+    ['saut en avant, autre profil', { statut: 'signe' }, 'installe', false, true],
+    ['recul de deux rangs, Directeur', { statut: 'en_cours' }, 'materiel_commande', true, true],
+    ['chantier annulé, Directeur', { statut: 'signe', annule: true }, 'installe', true, true],
+    ['statut hérité, saut en avant', { statut: 'pose_en_cours' }, 'receptionne', true, false],
+    ['un seul pas, autre profil', { statut: 'signe' }, 'materiel_commande', false, false],
+  ])('%s', (_, chantier, vers, directeur, refuse) => {
+    expect(Boolean(refusDuDepot({ id: 82, ...chantier }, vers, directeur))).toBe(refuse)
   })
 })
 
