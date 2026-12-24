@@ -53,7 +53,7 @@ describe('BandeauProvenanceProduction — écart devis (ACAL105)', () => {
     const ecart = await screen.findByTestId('acal-ecart-devis')
     // `production_devis_kwh` 12600 et `ecart_pct` 3.2 de l'échantillon,
     // affichés tels quels (formatNumber met une espace fine dans « 12 600 »).
-    expect(ecart).toHaveTextContent(/Devis : 12.600 kWh\/an/)
+    expect(ecart).toHaveTextContent(/Devis DEV-202610-0042 : 12.600 kWh\/an/)
     expect(ecart).toHaveTextContent('(production imprimée au client)')
     expect(ecart).toHaveTextContent('écart +3,2 %')
   })
@@ -66,6 +66,27 @@ describe('BandeauProvenanceProduction — écart devis (ACAL105)', () => {
     const ecart = await screen.findByTestId('acal-ecart-devis')
     expect(ecart).toHaveTextContent('identique à l’étude technique')
     expect(ecart).not.toHaveTextContent(/écart\s*0,0/)
+  })
+
+  // ACAL2015b / D-ACAL-275 — « imprimé au client » lit le devis ENVOYÉ, nommé : jamais le brouillon V2 plus récent lié.
+  it('envoyé V1 puis brouillon V2 lié ⇒ le chiffre et la référence de V1, rien du brouillon', async () => {
+    const servi = reponseContrat('calepinage', 'calepinage_resultat', 'exemple_ecart_devis')
+    Object.assign(servi.data.ecart_devis, { devis: 1743, reference: 'DEV-202611-0002', production_devis_kwh: 10570, recu: false, mention: '' })
+    servi.data.conception = exempleContrat('calepinage', 'calepinage_resultat', 'acal2015_conception')
+    calepinageApi.calepinages.resultat.mockResolvedValue(servi)
+    render(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} /></MemoryRouter>)
+    const ecart = await screen.findByTestId('acal-ecart-devis')
+    expect(ecart.textContent.replace(/\s/g, ' ')).toBe('Devis DEV-202611-0001 : 6 047 kWh/an (production imprimée au client)')
+  })
+
+  it('brouillon lié sans aucun devis envoyé ⇒ rien n’est dit « imprimé au client »', async () => {
+    const servi = reponseContrat('calepinage', 'calepinage_resultat', 'exemple_ecart_devis')
+    Object.assign(servi.data.ecart_devis, { recu: false, mention: '' })
+    Object.assign(servi.data, { production_devis: null, conception: null })
+    calepinageApi.calepinages.resultat.mockResolvedValue(servi)
+    render(<MemoryRouter><BandeauProvenanceProduction calepinageId={1} /></MemoryRouter>)
+    await screen.findByTestId('calx65-simulation')
+    expect(screen.queryByTestId('acal-ecart-devis')).toBeNull()
   })
 
   it('rien sans ecart_devis', async () => {

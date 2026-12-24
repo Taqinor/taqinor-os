@@ -8,7 +8,7 @@ import calepinageApi from '../../../../../api/calepinageApi'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserDepuisAtelier } from '../../gardeSortie'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
-import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
+import { devisQuiAnnonce, periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
 import {
   batterieDuDevis, champDeLaConsommation, etatSimulation, kwcDeLaConception, MOTIF_PRODUCTION_NULLE, partDAutreTaille, partServie, productionComptee,
   productionNulleAvecPanneaux, raisonPartAbsente,
@@ -361,21 +361,6 @@ function EntreeVersions({ calepinageId }) {
       </button>
     </div>
   )
-}
-
-/** ACAL2015 / D-ACAL-275 — ce que lit « Le devis annonce » : le devis ENVOYÉ, jamais un brouillon. Quand le devis LIÉ n'est
-    pas envoyé (une révision plus récente s'est rattachée au calepinage), la ligne lit le devis envoyé servi (`devis_envoye`
-    de la conception, sinon `production_devis`) : son chiffre, sa référence, aucun écart (aucun n'est servi pour lui). Sinon
-    le devis lié tel que servi (`ecart_devis`). Rien à dire : `null`. */
-function devisQuiAnnonce(data) {
-  const ecart = data?.ecart_devis
-  const envoye = data?.conception?.devis_envoye ?? data?.production_devis
-  if (ecart?.recu === false || data?.conception?.devis_lie?.statut === 'brouillon') {
-    return typeof envoye?.production_annuelle_kwh === 'number' && envoye.devis !== ecart?.devis
-      ? { reference: envoye.reference, kwh: envoye.production_annuelle_kwh, pct: null, autreQueLie: true } : null
-  }
-  return typeof ecart?.production_devis_kwh === 'number'
-    ? { reference: ecart.reference, kwh: ecart.production_devis_kwh, pct: ecart.ecart_pct, autreQueLie: false } : null
 }
 
 /** ACAL1638 — « Le devis annonce » (ACAL995) à l'étape guidée : le chiffre IMPRIMÉ par le devis envoyé, nommé par sa
