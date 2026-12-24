@@ -1362,6 +1362,21 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         self.assertTrue(valeur[0] - 0.01 <= a['x2'] <= valeur[2] + 0.01
                         and valeur[1] - 0.01 <= a['y2'] <= valeur[3] + 0.01, (a, valeur))
 
+    def test_acal2162_aucune_valeur_de_cote_n_est_retiree_du_dessin(self):
+        """ACAL2162 — sans place libre, la valeur sort du cadre AVEC son trait de rappel : elle n'est jamais retirée
+        du dessin pour n'être lue que dans la légende. Pans pleins tirés, quatre orientations."""
+        import random
+
+        perdues = []
+        for azimut in (0.0, 90.0, 180.0, 270.0):
+            rng = random.Random(7)
+            for k in range(160):
+                svg, _nombre = self.pan_plein(rng, azimut)
+                for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
+                    if not any(b[4].endswith(' m') for b in boites_de_textes(groupe)):
+                        perdues.append((azimut, k, groupe))
+        self.assertEqual(len(perdues), 0, perdues[:2])
+
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
         l'est) ne passe jamais dans la colonne de la légende (x ≥ 214 mm), même sortie du cadre."""

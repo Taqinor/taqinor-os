@@ -25,7 +25,9 @@ from html import escape
 from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
-from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
+from .planche_chaines import (
+    ECART_CADRE_MM, _boite_du_texte, _poses_de_lettre_dans_la_marge, ecarter_du_cadre, reporter_hors_du_cadre,
+)
 from .planche_mentions import (
     NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
 )
@@ -644,6 +646,38 @@ def _relier_le_rappel(groupe):
     return groupe[:rappel.start()] + neuf + groupe[rappel.end():]
 
 
+def _valeur_dans_la_marge(reporte, groupe, cote, textes, segments, polygones):
+    """ACAL2162 — la valeur que ``reporter_hors_du_cadre`` a retirée de ``groupe`` (elle recoupait le cadre) se pose
+    dans la marge de la feuille, du côté de sa cote d'abord, reliée à elle par un trait de rappel. Aucune pose libre :
+    ``reporte`` est rendu tel quel."""
+    valeur = re.search(r'<text ([^>]*)>([^<]* m)</text>', groupe)
+    ligne = re.search(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"', reporte)
+    if valeur is None or ligne is None or valeur.group(2) in reporte:
+        return reporte
+    attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', valeur.group(1)))
+    boite = _boite_du_texte(attrs, valeur.group(2))
+    x1, y1, x2, y2 = (float(v) for v in ligne.groups())
+    ancre = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+    deja = list(textes) + _boites_des_textes(reporte)
+    for cote_essaye in [cote] + [c for c in 'NSEO' if c != cote]:
+        for pose in _poses_de_lettre_dans_la_marge(boite, cote_essaye, CADRE_DESSIN_MM, ECART_CADRE_MM):
+            bout = (min(max(ancre[0], pose[0]), pose[2]), min(max(ancre[1], pose[1]), pose[3]))
+            if not (1.0 <= pose[0] and pose[2] <= COLONNE_X_MM - 1.0 and 0.0 <= pose[1] and pose[3] <= FORMAT_A4_MM[1]
+                    and _libre(pose, deja, segments, polygones)):
+                continue
+            if any(_segment_dans_la_boite(ancre, bout, b) for b in deja):
+                continue
+            x, y = pose[0] + float(attrs['x']) - boite[0], pose[1] + float(attrs['y']) - boite[1]
+            corps = re.sub(r'\bx="[^"]*"', 'x="%s"' % _n(x), valeur.group(1), 1)
+            corps = re.sub(r'\by="[^"]*"', 'y="%s"' % _n(y), corps, 1)
+            corps = re.sub(r'rotate\(-90 [^)]*\)', 'rotate(-90 %s %s)' % (_n(x), _n(y)), corps)
+            rappel = '' if 'data-rappel="1"' in reporte else (
+                '<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s" />'
+                % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE)))
+            return reporte.replace('</g>', '%s<text %s>%s</text></g>' % (rappel, corps, valeur.group(2)))
+    return reporte
+
+
 def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
     """ACAL1935 — une cote plus courte que son texte (``2 × demi`` mm) ne centre plus sa valeur sur son segment : le
     trait de rive (au bout ``b``) la traversait. La valeur se pose contre la rive, DEHORS quand elle et sa lettre
@@ -763,13 +797,15 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             '</text></g>' % (cote, trace, _n(lx), _n(ly), NOIR, cote), CADRE_DESSIN_MM,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
             and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules))
-        # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
-        # est lue dans la légende des mesures.
+        # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille ; ACAL2162,
+        # la valeur aussi, avec son trait de rappel (lue dans la seule légende quand la marge est pleine elle aussi).
         posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
-        morceau = _relier_le_rappel(reporter_hors_du_cadre(
+        reporte = reporter_hors_du_cadre(
             groupe, CADRE_DESSIN_MM, cote,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1]))
+            and boite[3] <= FORMAT_A4_MM[1])
+        morceau = _relier_le_rappel(_valeur_dans_la_marge(
+            reporte, groupe, cote, obstacles, fixes + autres + traits[cote], modules))
         # P102-22 — ET là où ils FINISSENT (après l'écartement du cadre) : la cote suivante s'écrivait sur la valeur
         # que le cadre avait fait descendre.
         posees += [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2))
