@@ -7,9 +7,10 @@ La garde n'accepte une ligne que sur une tâche COCHÉE par la PR ; ACHT1342, AC
 - ACHT1342 : Nouveau fichier car : `EcranHorsLigne` est un composant neuf du lot, sans fichier de test sur `main` — `frontend/src/components/EcranHorsLigne.test.jsx`
 - ACHT1401 : Nouveau fichier car : `HistoriqueChantier` et ses phrases sont neufs dans le lot, sans fichier de test sur `main` — `frontend/src/features/installations/fiche/HistoriqueChantier.test.jsx`
 - ACHT1400 : Nouveau fichier car : seul test vitest qui passe par le vrai client HTTP (les écrans le simulent ; les tests existants d'`installationsApi` tournent sous `node --test`) — `frontend/src/pages/installations/deplacerChantier.test.js`
+- ACHT1342 : Nouveau fichier car : essais de demain, de l'accord GPS et du hors-ligne de « Ma journée », gardés tels que jugés FIDÈLE ; réunis à `MaJourneePage.test.jsx`, ils le porteraient tout près de la limite de 2 000 lignes — `frontend/src/pages/interventions/MaJourneePage.tour4.test.jsx`
 - ACHT1428 : Nouveau fichier car : le refus du PV de réception est joué par chaque route des contrats, aucun module existant ne le couvre — `backend/django_core/apps/documents/tests/test_pv_reception_par_route.py`
 
-Rangés dans le fichier du composant déjà sur `main`, supprimés ensuite : `CoqueChantiers.telephone` et `VueEtatChantiers` dans `coque/RailChantiers.test.jsx`, `VueParEtape.telephone` dans `views/KanbanView.vx192.test.jsx`, `MaJourneePage.tour4` dans `MaJourneePage.test.jsx` (1 911 lignes). Vitest sur ces dossiers : 334 tests avant, 334 après.
+Rangés dans le fichier du composant déjà sur `main`, supprimés ensuite : `CoqueChantiers.telephone` et `VueEtatChantiers` dans `coque/RailChantiers.test.jsx`, `VueParEtape.telephone` dans `views/KanbanView.vx192.test.jsx`. Vitest sur ces dossiers : 334 tests avant, 334 après. `MaJourneePage.tour4.test.jsx` n'est finalement pas rangé : l'écran est jugé FIDÈLE, le fichier reste celui de l'intégration.
 
 Branche `lane/l5ch3-transverse`. Les quatre tâches sont construites et poussées. Rien n'a été vu sur la pile de revue.
 

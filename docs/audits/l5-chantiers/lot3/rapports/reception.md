@@ -350,3 +350,5 @@ Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; `node --
 ### Test « tour 7 RC7-5 » rouge après le pli (après le tour 8)
 
 Cause : au tour 8 l'annonce « Réserve levée. » n'était amenée à la vue qu'APRÈS la tenue de la position (45 images, environ 750 ms), au ras de l'attente du test (1 s) : rouge sous charge, vert chez moi (relancé seul avant correction : passé). C'est le produit que j'ai corrigé, pas le test : l'annonce est amenée à la vue dès qu'elle est à l'écran, puis c'est cette position qui est tenue. Test inchangé. Relancé seul trois fois : passé trois fois ; fichier entier : 50 passés ; eslint : 0.
+
+Suite complète après fusion de `origin/dev-l5-chantiers-lot3`, sur `fb427649f4` : `npm run test:unit` → `Test Files  1170 passed (1170)`, `Tests  16078 passed (16078)`. Un premier lancement avait été coupé par la limite de 10 minutes de mon outil (la suite en demande davantage) ; celui-ci est allé au bout.

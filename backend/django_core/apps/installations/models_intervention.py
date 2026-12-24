@@ -297,9 +297,10 @@ class Intervention(VerrouOptimisteMixin, models.Model):
         """PC5-01 — le lien de suivi reste servi tant que le chantier n'est
         pas réceptionné, puis un jour après le DERNIER jour utile (date de
         l'intervention, dernier jour de pose, réception) :
-        ``lien_suivi.lien_de_suivi_expire``. APUB35 — sans date prévue, le
-        lien expire à la clôture (TERMINEE/VALIDEE)."""
-        if not self.date_prevue:
+        ``lien_suivi.lien_de_suivi_expire``. Une POSE sans date prévue suit la
+        même règle : le client garde sa page jusqu'à la réception. APUB35 —
+        toute autre intervention sans date expire à la clôture."""
+        if not self.date_prevue and self.type_intervention != self.Type.POSE:
             return self.statut in (self.Statut.TERMINEE, self.Statut.VALIDEE)
         from .lien_suivi import lien_de_suivi_expire
         return lien_de_suivi_expire(self)
