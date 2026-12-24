@@ -193,6 +193,65 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(
             sorties, quantites_deja_sorties_chantier(self.inst, list(sorties)))
 
+    def _vendre(self, prix_ht):
+        """Le devis du chantier vaut ``prix_ht`` HT, échéancier 30 / 40 / 30."""
+        from apps.ventes.models import LigneDevis
+        devis = self.inst.devis
+        Devis.objects.filter(pk=devis.pk).update(echeancier=[
+            {'libelle': 'Acompte', 'type': 'acompte', 'pct_or_montant': 30},
+            {'libelle': 'Livraison du matériel', 'type': 'materiel', 'pct_or_montant': 40},
+            {'libelle': 'Solde', 'type': 'solde', 'pct_or_montant': 30}])
+        LigneDevis.objects.create(
+            devis=devis, produit=self._article('0'), designation='Installation solaire',
+            quantite=Decimal('1'), prix_unitaire=Decimal(prix_ht))
+
+    def _payer_tranche(self, cle, nature, ttc):
+        """La facture payée d'une tranche, telle que le fil la raconte."""
+        from apps.ventes.models import Facture, Paiement
+        ttc = Decimal(ttc)
+        ht = (ttc / Decimal('1.2')).quantize(Decimal('0.01'))
+        facture = Facture.objects.create(
+            company=self.company, devis=self.inst.devis, client=self.inst.devis.client,
+            type_facture=nature, statut=Facture.Statut.PAYEE, cle_tranche=cle,
+            reference=f'FAC-F2-{next(_seq)}', taux_tva=Decimal('20'), montant_ht=ht,
+            montant_tva=ttc - ht, montant_ttc=ttc)
+        Paiement.objects.create(
+            company=self.company, facture=facture, montant=ttc,
+            date_paiement=facture.date_emission, mode='virement')
+
+    def _acompte_de_la_fiche(self, user):
+        r = _auth(user).get(f'{BASE}{self.inst.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return next(p for p in r.data['pret_a_poser']['points'] if p['cle'] == 'acompte')
+
+    def _argent_servi(self):
+        r = self._argent(self.directeur)
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['acompte_ttc'], r.data['acompte_recu'], r.data['encaisse_ttc']
+
+    def _deux_paiements(self, prix_ht, acompte, livraison, encaisse):
+        """Tour 5, F-2 — ROUGE sans la correction : « Acompte reçu » affichait
+        le total encaissé dès le deuxième paiement."""
+        self._vendre(prix_ht)
+        self.assertEqual(self._argent_servi(), (acompte, False, '0.00'))
+        self.assertIsNone(self._acompte_de_la_fiche(self.directeur)['valeur'])
+        self._payer_tranche('acompte', 'acompte', acompte)
+        self.assertEqual(self._argent_servi(), (acompte, True, acompte))
+        self._payer_tranche('materiel', 'intermediaire', livraison)
+        self.assertEqual(self._argent_servi(), (acompte, True, encaisse))
+        point = self._acompte_de_la_fiche(self.directeur)
+        self.assertEqual((point['ok'], point['valeur']), (True, acompte))
+        # Le Technicien lit que l'acompte est reçu, jamais un montant.
+        point = self._acompte_de_la_fiche(self.technicien)
+        self.assertEqual((point['ok'], point['valeur']), (True, None))
+        self.assertEqual(self._argent(self.technicien).status_code, 403)
+
+    def test_f2_chantier_75_acompte_24300_encaisse_56700(self):
+        self._deux_paiements('67500', '24300.00', '32400.00', '56700.00')
+
+    def test_f2_chantier_76_acompte_21000_encaisse_49000(self):
+        self._deux_paiements('58333.33', '21000.00', '28000.00', '49000.00')
+
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role
         role.permissions = [p for p in role.permissions if p != 'prix_achat_voir']

@@ -52,7 +52,7 @@ def preparations_chantiers(installations, user, fiche=False):
     équipe de pose. Les faits sont ceux de la carte
     (``carte_chantier.faits_des_chantiers``), lus EN LOT : le nombre de
     requêtes ne grandit pas avec la liste."""
-    from apps.ventes.selectors import etat_vente_map
+    from apps.ventes.selectors import acomptes_des_ventes, etat_vente_map
     from core.dates import aujourd_hui_local
     from .carte_chantier import (
         _ajouter_jours_de_pose, _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
@@ -66,13 +66,16 @@ def preparations_chantiers(installations, user, fiche=False):
     # Un devis d'une autre société n'est jamais lu.
     devis = _devis_de_la_societe(installations)
     etats = etat_vente_map(devis, user) if devis else {}
+    # Tour 5, F-2 — le montant de l'ACOMPTE, jamais le total encaissé ; lu pour
+    # la seule fiche, qui l'affiche à qui voit les prix de vente.
+    acomptes = acomptes_des_ventes(devis) if fiche and montants and devis else {}
     par = poses_par_chantier(installations)
     faits = faits_des_chantiers(
         installations, resumes, poses_retenues(installations, jour, par), jour, etats,
         user=user)
     if fiche:   # pose commencée : son premier jour, pas la prochaine journée
         _ajouter_jours_de_pose(faits, installations, par, jour)
-    return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
+    return {i.pk: _assembler(i, resumes.get(i.pk), acomptes.get(i.devis_id),
                              faits[i.pk], montants, ecrire, fiche)
             for i in installations}
 
@@ -100,7 +103,7 @@ def _point_du_client(confirmation):
     return ('confirmation_client', recue, 'Le client a confirmé', valeur)
 
 
-def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
+def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
     from .carte_chantier import date_de_pose_dite
@@ -108,7 +111,7 @@ def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=
     date = date_de_pose_dite(faits)  # S3 — la date de la carte et de l'en-tête
     points = [
         ('acompte', acompte, 'Acompte reçu',
-         etat['paye_ttc'] if acompte and montants and etat else None),
+         montant_acompte if acompte and montants else None),
         # MAT-1 — « complet » = ni manque ni article encore en route (la même
         # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
         ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
@@ -163,7 +166,7 @@ def _confirmer_avec(installation):
 def _prochaine(installation, faits, montants, ecrire=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
-    from .carte_chantier import _pluriel, etape_utile, phrase_finie
+    from .carte_chantier import DOSSIER_A_RENSEIGNER, _pluriel, etape_utile, phrase_finie
     if installation.annule:
         return None
     cle, _niveau, phrase = etape_utile(installation, faits)
@@ -178,6 +181,8 @@ def _prochaine(installation, faits, montants, ecrire=False):
     elif cle == 'dossier_82_21':
         libelle, geste = 'Faire avancer le dossier réseau', None
         detail = faits['dossier_detail']
+        if detail == DOSSIER_A_RENSEIGNER:
+            libelle, detail = 'Renseigner le dossier réseau', None
     elif cle == 'fixer_date_pose':
         libelle = "Choisir l'équipe de pose" if date else 'Fixer la date de pose'
         geste = 'fixer_date_pose'

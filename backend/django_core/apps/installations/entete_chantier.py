@@ -373,8 +373,8 @@ def client_site(inst, user):
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
     from .journee_terrain import telephone_servi_au_terrain  # ACHT1516
-    tel = telephone_servi_au_terrain(inst, user, _texte(inst.contact_site_telephone) or _texte(
-        getattr(inst.client, 'telephone', None)))
+    from .whatsapp_client import numero_du_chantier
+    tel = telephone_servi_au_terrain(inst, user, numero_du_chantier(inst))
     suivi = _suivi(inst)
     civilite = suivi['civilite']
     conseiller = _conseiller(suivi['commercial'])
