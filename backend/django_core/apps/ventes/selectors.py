@@ -16,6 +16,8 @@ from .domain.noyau_totaux import (  # ré-export (ENF20)
 )
 import logging
 
+from core.dates import aujourd_hui_local
+
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
     'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis', 'acomptes_payes_par_devis',
@@ -143,7 +145,7 @@ def devis_lecture_seule_pour_lead(lead):
             'id': devis.id,
             'numero': devis.reference,
             'statut': devis.statut,
-            'date': (devis.date_creation.date().isoformat()
+            'date': (aujourd_hui_local(devis.date_creation).isoformat()
                      if devis.date_creation else None),
             'total_ttc': str(
                 Decimal(str(devis.total_ttc)).quantize(

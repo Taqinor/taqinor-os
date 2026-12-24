@@ -49,3 +49,55 @@ class SignatureEntrepriseTests(SimpleTestCase):
                 bloc = cycle_vie.signature_entreprise(
                     SimpleNamespace(signature=sig))
             self.assertEqual(bloc['date'], jour.isoformat())
+
+
+class JourDuDevisALEcranTests(SimpleTestCase):
+    def test_devis_cherches_cree_et_envoye(self):
+        from apps.ventes import selectors_assistant as sa
+        for instant, jour in CAS:
+            devis = SimpleNamespace(
+                pk=1, reference='DEV-DEMO', statut='envoye', client_id=None,
+                lead_id=None, total_ttc=None, date_creation=instant,
+                date_envoi=instant, date_acceptation=None)
+            with mock.patch.object(sa, 'lien_devis', return_value=''):
+                ligne = sa._ligne_devis(devis)
+            self.assertEqual(ligne['cree_le'], jour.isoformat())
+            self.assertEqual(ligne['envoye_le'], jour.isoformat())
+
+    def test_devis_du_lead(self):
+        from apps.ventes import selectors
+        for instant, jour in CAS:
+            devis = SimpleNamespace(
+                id=1, reference='DEV-DEMO', statut='envoye', total_ttc=0,
+                date_creation=instant)
+            with mock.patch('apps.ventes.models.Devis.objects'), \
+                    mock.patch.object(selectors, 'devis_avec_totaux',
+                                      return_value=[devis]), \
+                    mock.patch('apps.ventes.utils.options.option_lines',
+                               return_value=[]):
+                dossiers = selectors.devis_lecture_seule_pour_lead(
+                    SimpleNamespace(company=None))
+            self.assertEqual(dossiers[0]['date'], jour.isoformat())
+
+    def test_devis_utilisant_un_produit(self):
+        from apps.ventes import selectors_stock as ss
+        user = SimpleNamespace(is_authenticated=True)
+        for instant, jour in CAS:
+            devis = SimpleNamespace(
+                id=1, reference='DEV-DEMO', statut='envoye', client=None,
+                total_ttc=0, date_creation=instant)
+            qs = mock.MagicMock()
+            for nom in ('filter', 'exclude', 'select_related',
+                        'prefetch_related', 'distinct', 'order_by'):
+                getattr(qs, nom).return_value = qs
+            qs.__getitem__.return_value = [devis]
+            with mock.patch('core.mixins.company_qs', return_value=qs), \
+                    mock.patch('apps.ventes.models.Devis.objects'), \
+                    mock.patch('apps.roles.permissions.is_portal_user',
+                               return_value=False), \
+                    mock.patch('core.scoping.scope_queryset',
+                               return_value=qs), \
+                    mock.patch('core.entite_scoping.scope_entite_queryset',
+                               return_value=qs):
+                lignes = ss.devis_utilisant_produit(user, 5)
+            self.assertEqual(lignes[0]['date'], jour.isoformat())
