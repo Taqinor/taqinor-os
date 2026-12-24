@@ -120,12 +120,30 @@ class ClotureGeleeTests(TestCase):
         return AuditLog.objects.filter(
             detail__startswith='Passe-outre du directeur')
 
-    def _rouvrir(self, user, **entete):
+    def _rouvrir(self, user, motif_passe_outre=None, **entete):
+        corps = {'statut': Installation.Statut.EN_COURS,
+                 'notes': 'Note du PATCH',
+                 'motif_reouverture': 'Réserve du client sur le raccordement'}
+        if motif_passe_outre is not None:
+            corps['motif_passe_outre'] = motif_passe_outre
         return auth(user).patch(
-            f'{BASE}/{self.inst.id}/',
-            {'statut': Installation.Statut.EN_COURS, 'notes': 'Note du PATCH',
-             'motif_reouverture': 'Réserve du client sur le raccordement'},
-            format='json', **entete)
+            f'{BASE}/{self.inst.id}/', corps, format='json', **entete)
+
+    def test_recul_directeur_entete_sans_motif_409_motif_requis(self):
+        """G1 — en-tête sans motif de passe-outre : 409 marqué qui nomme le
+        champ à remplir (rangé sous ``statut`` comme les refus voisins) ;
+        rien d'écrit, rien d'inscrit."""
+        for motif in (None, '  '):
+            with self.subTest(motif=motif):
+                r = self._rouvrir(self.directeur, motif, **self.ENTETE)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+                self.assertEqual(r.data['passe_outre'], 'directeur')
+                self.assertIn('écrivez le motif', str(r.data['statut']))
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
+        self.assertTrue(self.inst.cloture_verrouillee)
+        self.assertFalse(self._lignes().exists())
 
     def test_recul_directeur_sans_entete_409_marque(self):
         """APOD16 (D-CHL5-30) — le Directeur ne rouvre plus d'un geste : refus
@@ -148,7 +166,7 @@ class ClotureGeleeTests(TestCase):
     def test_recul_equipe_refuse_meme_avec_l_entete(self):
         """APOD16 — l'en-tête ne donne rien à l'équipe : même 403, non
         marqué, aucune ligne au journal."""
-        r = self._rouvrir(self.responsable, **self.ENTETE)
+        r = self._rouvrir(self.responsable, 'Erreur de clôture', **self.ENTETE)
         self.assertEqual(r.status_code, 403, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.inst.refresh_from_db()
@@ -156,7 +174,7 @@ class ClotureGeleeTests(TestCase):
         self.assertFalse(self._lignes().exists())
 
     def test_recul_directeur_motive_passe_et_est_journalise_distinctement(self):
-        r = self._rouvrir(self.directeur, **self.ENTETE)
+        r = self._rouvrir(self.directeur, 'Erreur de clôture', **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
@@ -164,7 +182,10 @@ class ClotureGeleeTests(TestCase):
         ligne = self._lignes().get()  # APOD16 — ligne au journal central
         self.assertIn(self.inst.reference, ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
-        self.assertIn('— motif : Réserve du client', ligne.detail)
+        # G1 — les DEUX motifs sont au journal : celui de la réouverture et
+        # celui écrit dans le dialogue de passe-outre.
+        self.assertIn('motif de réouverture : Réserve du client', ligne.detail)
+        self.assertIn('— motif : Erreur de clôture', ligne.detail)
         notes = [a.body or '' for a in self.inst.activites.all()]
         self.assertTrue(
             any('rouvert' in n and 'Réserve du client' in n for n in notes),
@@ -279,23 +300,44 @@ class AnnulationChantierClotureTests(TestCase):
         marqué, aucune ligne au journal."""
         r = auth(self.responsable).post(
             f'{BASE}/{self.inst.id}/annuler/',
-            {'motif': 'Client se rétracte'}, format='json', **self.ENTETE)
+            {'motif': 'Client se rétracte',
+             'motif_passe_outre': 'Dossier repris'}, format='json',
+            **self.ENTETE)
         self.assertEqual(r.status_code, 403, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.inst.refresh_from_db()
         self.assertFalse(self.inst.annule)
         self.assertFalse(self._lignes().exists())
 
-    def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
+    def test_annulation_entete_sans_motif_409_motif_requis(self):
+        """G1 — en-tête sans motif de passe-outre : 409 marqué qui nomme le
+        champ à remplir ; rien d'annulé, rien d'inscrit."""
         r = auth(self.directeur).post(
             f'{BASE}/{self.inst.id}/annuler/',
             {'motif': 'Sinistre — reprise intégrale'}, format='json',
+            **self.ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('écrivez le motif', r.data['detail'])
+        self.inst.refresh_from_db()
+        self.assertFalse(self.inst.annule)
+        self.reservation.refresh_from_db()
+        self.assertTrue(self.reservation.active)
+        self.assertFalse(self._lignes().exists())
+
+    def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
+        r = auth(self.directeur).post(
+            f'{BASE}/{self.inst.id}/annuler/',
+            {'motif': 'Sinistre — reprise intégrale',
+             'motif_passe_outre': 'Dossier repris'}, format='json',
             **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
         ligne = self._lignes().get()  # APOD16 — ligne au journal central
         self.assertIn(self.inst.reference, ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
-        self.assertIn('— motif : Sinistre', ligne.detail)
+        self.assertIn("motif d'annulation : Sinistre", ligne.detail)
+        self.assertIn('— motif : Dossier repris', ligne.detail)
         self.inst.refresh_from_db()
         self.assertTrue(self.inst.annule)
         self.assertEqual(
@@ -493,11 +535,60 @@ class ChampsGelesPasseOutreTests(TestCase):
         r = self._patch(self.directeur, {'puissance_installee_kwc': '7'})
         self.assertNotIn('Déjà remis', r.data['passe_outre_effet'])
 
+    def test_directeur_entete_sans_motif_409_motif_requis(self):
+        """G1 — champs gelés : l'en-tête sans motif écrit rend un 409 marqué
+        qui nomme le champ à remplir et rappelle l'effet ; rien d'écrit."""
+        from decimal import Decimal
+        for corps in ({}, {'motif_passe_outre': ' '}):
+            with self.subTest(corps=corps):
+                r = self._patch(
+                    self.directeur,
+                    {'puissance_installee_kwc': '7', **corps}, **self.ENTETE)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+                self.assertEqual(r.data['passe_outre'], 'directeur')
+                self.assertIn('écrivez le motif', r.data['detail'])
+                self.assertIn('puissance installée',
+                              r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('6.50'))
+        self.assertFalse(self._lignes().exists())
+
+    def test_client_et_reouverture_un_seul_passe_outre_une_seule_ligne(self):
+        """M3 — un PATCH qui change le client ET rouvre le chantier : le
+        premier refus annonce les DEUX effets, et le oui motivé laisse UNE
+        ligne au journal qui nomme les deux gestes."""
+        corps = {'client': self.client_b.id,
+                 'statut': Installation.Statut.EN_COURS,
+                 'motif_reouverture': 'Réserve du client'}
+        r = self._patch(self.directeur, corps)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        effet = r.data['passe_outre_effet']
+        self.assertIn('client :', effet)
+        self.assertIn('sera rouvert', effet)
+        r = self._patch(
+            self.directeur,
+            {**corps, 'motif_passe_outre': 'Vente reprise par B'},
+            **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.client_id, self.client_b.id)
+        self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
+        ligne = self._lignes().get()  # une seule
+        self.assertIn('Réouverture du chantier clôturé', ligne.detail)
+        self.assertIn('Modification des champs gelés', ligne.detail)
+        self.assertIn('— motif : Vente reprise par B', ligne.detail)
+        self.assertEqual({c['field'] for c in ligne.changes},
+                         {'client', 'statut'})
+
     def test_directeur_avec_entete_modifie_et_journalise(self):
         from decimal import Decimal
         r = self._patch(self.directeur,
                         {'puissance_installee_kwc': '7',
-                         'client': self.client_b.id}, **self.ENTETE)
+                         'client': self.client_b.id,
+                         'motif_passe_outre': 'Vente reprise par B'},
+                        **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.puissance_installee_kwc, Decimal('7'))
@@ -508,6 +599,7 @@ class ChampsGelesPasseOutreTests(TestCase):
         ligne = self._lignes().get()
         self.assertIn(self.inst.reference, ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
+        self.assertIn('— motif : Vente reprise par B', ligne.detail)
         changes = {c['field']: c for c in ligne.changes}
         self.assertEqual(changes['puissance_installee_kwc']['old'], '6.50')
         self.assertEqual(

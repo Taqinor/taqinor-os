@@ -501,7 +501,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         PATCH écrits en base — le comportement d'avant, où les gates
         tournaient avant la sauvegarde."""
         from django.db import transaction
-        from ..serializers_gel_cloture import garder_reouverture
+        from ..serializers_gel_cloture import (
+            garder_reouverture, tracer_champs_geles)
 
         old = Installation.objects.get(pk=serializer.instance.pk)
         # Le statut ne passe PAS par le serializer : il est retiré du payload
@@ -526,15 +527,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             super().perform_update(serializer)
             inst = serializer.instance
             # Le directeur peut tout (03/12/2026) — champs gelés d'un chantier
-            # clôturé modifiés sur passe-outre (le sérialiseur l'a accordé) :
-            # une ligne au journal, ancien → nouveau, dans cette transaction.
+            # clôturé modifiés sur passe-outre motivé (le sérialiseur l'a
+            # accordé) : UNE ligne au journal, dans cette transaction, écrite
+            # plus bas (seule, ou avec la réouverture du même PATCH).
             gel_franchi = getattr(serializer, 'passe_outre_gel_cloture', None)
-            if gel_franchi:
-                from core import passe_outre
-                passe_outre.tracer(
-                    inst, ('Modification des champs gelés du chantier clôturé '
-                           f'{inst.reference}'),
-                    request=self.request, changes=gel_franchi)
             # VX213 (b) — handoff AVAL : réassigner un chantier à un NOUVEAU
             # technicien le notifie (diff pré/post). Best-effort, ne lève
             # jamais ; uniquement sur un vrai changement de titulaire.
@@ -553,14 +549,15 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 aligner_partage_portail_chantier(inst)
             if nouveau_statut is None or nouveau_statut == old.statut:
                 # Pas de transition : le chatter trace les autres champs.
+                tracer_champs_geles(inst, self.request, gel_franchi)
                 activity.log_changes(old, inst, self.request.user)
                 return
             # AUD326 — la distinction 403 (autorité) / 400 (motif manquant)
             # est une décision HTTP : elle reste dans l'adaptateur, la RÈGLE
             # elle-même vit dans le service.
             # APOD16 — le Directeur passe par le passe-outre commun.
-            garder_reouverture(
-                old, nouveau_statut, self.request, motif_reouverture)
+            garder_reouverture(old, nouveau_statut, self.request,
+                               motif_reouverture, gel_franchi)
             # ACHT1500 — un pas par le service, ou le saut du Directeur ;
             # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
             # `etat_avant` : instantané d'AVANT la sauvegarde des autres

@@ -48,6 +48,13 @@ CLE = 'passe_outre'
 CLE_EFFET = 'passe_outre_effet'
 #: Début de la ligne écrite au journal d'activité.
 PREFIXE_JOURNAL = 'Passe-outre du directeur'
+#: Champ du corps où l'écran écrit le motif du passe-outre, et clé du 409 qui
+#: le demande (l'intercepteur commun rejoue alors la requête avec le motif).
+CHAMP_MOTIF = 'motif_passe_outre'
+CLE_MOTIF_REQUIS = 'motif_requis'
+RAISON_MOTIF = (
+    "Passe-outre refusé : écrivez le motif de ce passe-outre. Il sera inscrit "
+    "au journal d'activité avec votre nom.")
 
 
 def est_directeur(user):
@@ -95,6 +102,34 @@ def accorde(request=None, user=None):
     journal a posée pour ce fil. ``user`` : à défaut, celui de la requête."""
     requete = _requete(request)
     return demande(requete) and est_directeur(_utilisateur(requete, user))
+
+
+def motif_ecrit(request=None):
+    """Le motif que le Directeur a écrit dans le dialogue (corps de la
+    requête, ``motif_passe_outre``), nettoyé ; vide s'il n'y en a pas."""
+    requete = _requete(request)
+    requete = getattr(requete, 'requete_drf', requete)
+    corps = getattr(requete, 'data', None)
+    if not hasattr(corps, 'get'):
+        return ''
+    valeur = corps.get(CHAMP_MOTIF)
+    return valeur.strip() if isinstance(valeur, str) else ''
+
+
+def exiger_motif(request=None, user=None, effet=None, champ=None):
+    """Le motif écrit du passe-outre, ou le 409 qui le demande.
+
+    Tout passe-outre d'un gel se MOTIVE (décision du 24/12/2026) : sans motif
+    non vide, le Directeur reçoit un 409 marqué qui porte ``motif_requis`` (le
+    champ à remplir) ; l'écran y répond par le motif écrit dans le dialogue,
+    sans seconde question. ``champ`` : range la phrase sous une clé de champ
+    (``statut``…) quand les refus voisins le font."""
+    motif = motif_ecrit(request)
+    if not motif:
+        corps = {champ: [RAISON_MOTIF]} if champ else {'detail': RAISON_MOTIF}
+        raise ConflitEtat({**marquer(corps, request, user, effet),
+                           CLE_MOTIF_REQUIS: CHAMP_MOTIF})
+    return motif
 
 
 def marquer(corps, request=None, user=None, effet=None):
@@ -150,3 +185,21 @@ def franchir(corps, *, request=None, user=None, objet=None, geste='',
     tracer(objet, geste, request=request, user=user,
            action=action, changes=changes, motif=motif)
     return True
+
+
+def franchir_motive(corps, *, request=None, user=None, objet=None, geste='',
+                    action='update', changes=None, code=None, effet=None,
+                    champ=None):
+    """``franchir`` pour un passe-outre MOTIVÉ — la seule fonction que lisent
+    les gels du chantier (champs gelés, suppression, réouverture, annulation).
+
+    Passe-outre non accordé : le 409 de ``corps``, marqué pour un Directeur.
+    Accordé sans motif écrit : le 409 ``motif_requis`` (``exiger_motif``).
+    Accordé et motivé : UNE ligne au journal, « … — motif : … », et rend le
+    motif."""
+    if not accorde(request, user):
+        raise refus(corps, request, user, code, effet)
+    motif = exiger_motif(request, user, effet, champ)
+    tracer(objet, geste, request=request, user=user,
+           action=action, changes=changes, motif=motif)
+    return motif

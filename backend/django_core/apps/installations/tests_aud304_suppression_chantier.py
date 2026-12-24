@@ -131,6 +131,8 @@ class SuppressionChantierGardeeTests(TestCase):
 # JAMAIS outre.
 
 ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+#: G1 — tout passe-outre se motive : le motif part dans le corps.
+MOTIF = {'motif_passe_outre': 'Chantier créé par erreur'}
 
 
 def _role(company, nom, permissions):
@@ -210,7 +212,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
         inst = self._chantier(Installation.Statut.CLOTURE)
         record = CommissioningRecord.objects.create(
             company=self.company, installation=inst)
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
         self.assertFalse(CommissioningRecord.objects.filter(
@@ -218,6 +220,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
         ligne = lignes_passe_outre().get()
         self.assertIn(inst.reference, ligne.detail)
         self.assertEqual(ligne.action, 'delete')
+        self.assertIn('— motif : Chantier créé par erreur', ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
         self.assertEqual(ligne.company, self.company)
 
@@ -252,7 +255,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
         self.assertEqual(abonnement.statut, 'actif')  # rien écrit au refus
         self.assertEqual(emis, [])
 
-        r = api.delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = api.delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
         abonnement.refresh_from_db()
@@ -273,7 +276,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
         r = api.delete(f'{BASE}/{inst.id}/')
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('supervision actif', r.data['passe_outre_effet'])
-        r = api.delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = api.delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         resilie.refresh_from_db()
         self.assertEqual(resilie.motif_resiliation or '', '')
@@ -290,9 +293,27 @@ class SuppressionChantierPasseOutreTests(TestCase):
         self.assertEqual(abonnement.motif_resiliation,
                          f'Chantier {inst.reference} supprimé')
 
+    def test_entete_sans_motif_409_motif_requis(self):
+        """G1 — l'en-tête seul ne suffit plus : sans motif écrit (absent ou
+        blanc), 409 marqué qui nomme le champ à remplir ; rien n'est supprimé,
+        rien n'est inscrit."""
+        inst = self._chantier()
+        api = auth(self.directeur)
+        for corps in (None, {'motif_passe_outre': '   '}):
+            with self.subTest(corps=corps):
+                r = api.delete(f'{BASE}/{inst.id}/', corps, format='json',
+                               **ENTETE)
+                self.assertEqual(r.status_code, 409, r.data)
+                self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+                self.assertEqual(r.data['passe_outre'], 'directeur')
+                self.assertIn('écrivez le motif', r.data['detail'])
+                self.assertIn(inst.reference, r.data['passe_outre_effet'])
+        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
+        self.assertFalse(lignes_passe_outre().exists())
+
     def test_entete_et_administrateur_toujours_refuse(self):
         inst = self._chantier()
-        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
@@ -301,7 +322,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
     def test_entete_et_responsable_refuse_par_la_permission(self):
         """`destroy` reste `IsAdminRole` : 403 avant toute garde de statut."""
         inst = self._chantier()
-        r = auth(self.responsable).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.responsable).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 403, r.data)
         self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
 
@@ -336,7 +357,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
             statut=RetourMateriel.Statut.VALIDE)
         RetourMaterielLigne.objects.create(
             retour=retour, produit=produit, quantite=Decimal('4'))
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
         self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
         # Le journal de stock garde ses mouvements.
@@ -352,7 +373,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
             prix_achat=0)
         Equipement.objects.create(
             company=self.company, installation=inst, produit=produit)
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertIn('équipement(s) du parc', r.data['detail'])
@@ -371,7 +392,7 @@ class SuppressionChantierPasseOutreTests(TestCase):
     def test_acte_emis_nomme_dans_le_refus_du_directeur(self):
         inst = self._chantier()
         acte = self._acte_emis(inst)
-        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', **ENTETE)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/', MOTIF, format='json', **ENTETE)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertNotIn('passe_outre', r.data)
         self.assertIn(acte.reference, r.data['detail'])

@@ -233,7 +233,7 @@ def supprimer_chantier(inst, request, raison, supprimer):
     try:
         with transaction.atomic():
             if raison:  # la ligne de journal vit et meurt avec la suppression
-                passe_outre.franchir(
+                passe_outre.franchir_motive(  # G1 — passe-outre motivé
                     {'detail': raison}, request=request, objet=inst,
                     action='delete', effet=effet,
                     geste=(f"Suppression du chantier {inst.reference} au statut "
