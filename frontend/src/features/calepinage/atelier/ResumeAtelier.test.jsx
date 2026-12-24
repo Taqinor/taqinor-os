@@ -29,7 +29,7 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
   it('toit 5 + sol 28 + ombrière 16 : « 49 panneaux · 34,79 kWc », jamais le pan seul', () => {
     render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
     expect(screen.getByTestId('cal-resume-panneaux')).toHaveTextContent('49 panneaux')
-    expect(screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')).toBe('34,79 kWc')
+    expect(screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')).toBe('34,79 kWc (estimation)')
   })
 
   it('P90-7 — une seule puissance : le kWc SERVI (celui de l’en-tête) passe devant le compte du document', () => {
@@ -67,7 +67,7 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
   it('UN-CHIFFRE-FORMAT — ouvert sur une scène déjà modifiée : « non enregistré » ; jamais sans scène modifiée ni pose lue', () => {
     const kwc = () => screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')
     render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
-    expect(kwc()).toBe('34,79 kWc')
+    expect(kwc()).toBe('34,79 kWc (estimation)')
     cleanup()
     sceneModifiee = true
     render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)
@@ -90,6 +90,16 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
     courant = avec(6.96)
     act(() => { vi.advanceTimersByTime(1100) })
     expect(kwc()).toBe('6,96 kWc (non enregistré)')
+  })
+
+  it('UN-CHIFFRE-FORMAT — résultat pas encore lu ou illisible : le kWc du document se dit « estimation »', () => {
+    const pan = { zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc: 8.605 } }] }
+    const kwc = () => screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')
+    const vue = render(<ResumeAtelier calepinageId={2} lireLayout={() => pan} />)
+    expect(kwc()).toBe('8,61 kWc (estimation)')
+    resultatServi = { pose: { total_modules: 12, kwc: 8.58 } }
+    vue.rerender(<ResumeAtelier calepinageId={2} lireLayout={() => pan} />)
+    expect(kwc()).toBe('8,58 kWc')
   })
 
   it('P95-11 — un P50 servi à 0 : « Production non calculée », jamais « P50 0 kWh »', () => {

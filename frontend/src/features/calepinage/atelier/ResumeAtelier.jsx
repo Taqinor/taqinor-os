@@ -62,6 +62,11 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
   const dit = (v) => (nombre(v) === null ? '' : formatNumber(v, { decimals: 2 }))
   const autreKwc = reference !== null && dit(kwc) !== dit(reference.kwc)
   const nonEnregistre = enregistres === null ? modifiee : vivant.panneaux !== enregistres || (modifiee && autreKwc)
+  // `resultat/` pas encore lu ou illisible (ou un kWc qui n'est pas le servi) : « estimation », les mots de l'étape Panneaux.
+  const estimation = !nonEnregistre && !modifiee && (reference === null ? !servie : autreKwc)
+  let mention = ''
+  if (nonEnregistre) mention = ' (non enregistré)'
+  else if (estimation) mention = ' (estimation)'
 
   // P95-11 — un P50 servi à 0 n'est pas une production : dit « non calculée », jamais « P50 0 kWh ».
   let production = '—'
@@ -73,7 +78,7 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
       </span>
       {' · '}
       <span data-testid="cal-resume-kwc">
-        {kwc === null ? '—' : `${formatNumber(kwc, { decimals: 2 })} kWc${nonEnregistre ? ' (non enregistré)' : ''}`}
+        {kwc === null ? '—' : `${formatNumber(kwc, { decimals: 2 })} kWc${mention}`}
       </span>
       {' · '}
       <span data-testid="cal-resume-production">{production}</span>
