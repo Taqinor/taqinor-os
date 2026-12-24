@@ -1,5 +1,19 @@
 # Chantiers L5, lot 3 — rapport du lot `journee` (Ma journée, téléphone 390×844)
 
+## Points ouverts (à inscrire au plan)
+
+- Serveur : `GET /api/django/parametres/` sert à tout rôle interne, Technicien compris, `prix_cible_kwc_defaut`, `remise_max_pct`, `discount_approval_threshold`, `bande_prix_kwc_ci`, `commission_mode`, `commission_valeur` (lu dans le code, pas rejoué) ; `parametres/tarification/` a la même ouverture.
+- Serveur : `demain.a_charger[]` de `ma-tournee` ne sert ni `unite` ni `etat` ; si la liste Matériel ne se lit pas, un article au mètre dont le nom ne dit pas « (au mètre) » reste sans unité.
+- Serveur : `demain` de `ma-tournee` ne lit que `technicien=` ; une sortie confiée à l'équipe seule n'apparaît pas dans « Ensuite ».
+- Serveur : aucune donnée ne porte l'heure de départ prévue du dépôt ; la ligne reste omise tant qu'elle n'existe pas (ACHT1515).
+- Texte de tâche : ACHT1517 dit « sans donnée, la ligne est omise » ; l'écran garde « prendre la photo » et « à renseigner ».
+- Réseau : si le téléphone se croit en ligne et qu'aucune lecture de la page n'a encore échoué, un appel du cadre de l'ERP peut lever « Connexion perdue ».
+- Interventions hors ligne, jamais ouverte : en-tête de l'ERP et bandeau orange, au lieu de l'habillage de « Ma journée ».
+- Deux arrêts et deux chantiers demain : le bas de la carte « Ensuite » demande de défiler ; « Voir la liste » est visible sans défiler.
+- Question à Reda : les positions GPS en attente du technicien précédent partent sous la session du suivant sur un téléphone partagé.
+- Question à Reda : garder ou retirer la mention « Suivi actif ».
+- Non vérifié ici : vraie pile, vrai téléphone, essais de bout en bout, tests serveur.
+
 Branche `lane/l5ch3-journee`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb). Tâches ACHT1341, ACHT1342, ACHT1521.
 Contrôles finaux (24/12, après le dernier commit) : `npx vitest run src/pages/interventions/ src/features/installations/terrain src/features/installations/TourneeStops.test.jsx src/features/installations/TourneeStopsDedup.test.mjs` → `Test Files 7 passed (7)`, `Tests 107 passed (107)` ; `npx eslint` sur mes six fichiers et le test → code de sortie 0, aucune ligne ; `python scripts/check_ownership.py` → `OK — 20591 fichiers`. `check_forme_code.py --base origin/main` : NON LANCÉ utilement (« clone superficiel : garde inopérante ») ; `MaJourneePage.jsx` fait 1 277 lignes (< 2 000).
 
