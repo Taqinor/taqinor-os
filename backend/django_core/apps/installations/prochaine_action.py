@@ -150,7 +150,9 @@ def _prochaine(installation, faits, montants, ecrire=False):
     elif cle in ('confirmer_pose', 'poser'):
         return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire)
     elif cle == 'terminer_pose':
-        libelle, geste = 'Terminer la pose', 'donner_nouvelles'
+        # Fini sur le toit, pas par un message : aucun geste de la liste fermée
+        # ne termine une pose, donc aucun bouton (l'écran dit qui agit).
+        libelle, geste = 'Terminer la pose', None
     elif cle == 'fixer_reception':
         libelle, geste = 'Fixer la réception avec le client', 'fixer_reception'
         if installation.date_reception:

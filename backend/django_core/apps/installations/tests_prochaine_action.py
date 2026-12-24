@@ -433,6 +433,8 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                 carte, fiche = self._carte_et_fiche(inst)
                 self.assertEqual(carte, {'niveau': niveau, 'libelle': phrase})
                 self.assertEqual(fiche['cle'], cle)
+                if cle == 'terminer_pose':  # jamais « Écrire sur WhatsApp » pour finir une pose
+                    self.assertIsNone(fiche['geste'])
                 if titre.endswith(' : '):  # suivi du libellé de la tranche
                     self.assertTrue(fiche['libelle'].startswith(titre), fiche)
                     self.assertEqual(fiche['detail'], 'Solde à encaisser.')
