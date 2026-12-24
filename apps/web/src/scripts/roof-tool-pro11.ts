@@ -2122,7 +2122,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     reporterContact(h.contact);
     // ACAL913 — document SANS aucun module : celui de départ (celui du devis s'il est au catalogue).
     // ACAL1273 — posé APRÈS le remplacement des pans par ceux du document (avant, il partait avec eux).
-    const poserDepart = () => poserModuleDeDepart(areas, layout?.zones, moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles), h.panelWatt));
+    const poserDepart = () => poserModuleDeDepart(areas, layout?.zones, moduleDeDepart(lireModulesDisponibles(opts.modulesDisponibles), h.panelWatt), layout);
     poserDepart();
     // Origine du design : reprise telle quelle dans l'export (meta de sérialisation).
     // ACAL31 — seulement quand le payload porte un id de devis : un calepinage sans devis

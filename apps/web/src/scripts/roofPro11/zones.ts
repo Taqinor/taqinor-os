@@ -358,12 +358,20 @@ function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels:
 }
 
 /** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
- *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel. */
+ *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
+ *  UN chiffre par valeur : quand le document DÉCLARE un module (un seul `modules[]`, au watt de `panelWatt`), c'est celui que
+ *  lisent Documents, rapport, schéma et devis ; il vaut pour tout pan non choisi, sans module ou désignant un absent. */
 export function poserModuleDeDepart(
   pans: AreaRecord[],
   zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
   depart: ModuleDocument | null,
+  documentRelu?: { modules?: unknown; panelWatt?: unknown } | null,
 ): void {
+  const modules = Array.isArray(documentRelu?.modules) ? documentRelu.modules as Array<Partial<ModuleDocument>> : [];
+  if (modules.length === 1 && modules[0].id && modules[0].pmaxWc === documentRelu?.panelWatt) {
+    for (const p of pans) if (!p.existant && !(p as { moduleChoisi?: boolean }).moduleChoisi) p.moduleId = modules[0].id;
+    return;
+  }
   if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
     // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
     // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
