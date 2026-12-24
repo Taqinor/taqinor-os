@@ -51,8 +51,11 @@ import { nombreErreursEmises } from '../../lib/toast'
 import { finDeCoupure } from '../../lib/apiError'
 
 const DETAIL = exempleContrat('calepinage', 'calepinage_detail')
-const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail',
+const DETAIL_SANS_PANNEAU = exempleContrat('calepinage', 'calepinage_detail',
   'exemple_vide')
+// Sans devis lié, mais un pan posé : ce que « Générer le devis » peut chiffrer (un calepinage sans panneau ne le peut pas).
+const DETAIL_VIDE = { ...DETAIL_SANS_PANNEAU,
+  surfaces_chiffrables: [{ ...DETAIL.surfaces_chiffrables[0], chiffree: null }] }
 // R13 — le corps que `core/idempotency.py::IdempotencyEnCours` sert À LA RACINE (`default_detail`), mot pour mot.
 const EN_COURS = { detail: 'Une requête identique est déjà en cours de traitement — réessayez dans quelques secondes.', code: 'idempotency_en_cours' }
 
@@ -248,6 +251,15 @@ describe('BoutonDevis (CAL38)', () => {
     rendre({ calepinageId: detail.id, detail })
     expect(await screen.findByTestId('cal-devis-refus-connu')).toHaveTextContent(motif)
     expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+  })
+
+  it('calepinage sans aucun panneau : bouton inactif, la raison et le geste dits, rien envoyé', async () => {
+    calepinageApi.calepinages.genererDevis.mockClear()
+    rendre({ calepinageId: DETAIL_SANS_PANNEAU.id, detail: DETAIL_SANS_PANNEAU })
+    expect(await screen.findByTestId('cal-devis-refus-connu')).toHaveTextContent('Aucun panneau posé : posez des panneaux')
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    await userEvent.click(screen.getByTestId('cal-generer-devis'))
+    expect(calepinageApi.calepinages.genererDevis).not.toHaveBeenCalled()
   })
 
   it('ACAL2140 — jumeau : une pose qui compte un panneau neuf (aucun refus servi) crée son devis comme avant', async () => {

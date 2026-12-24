@@ -43,6 +43,13 @@ const CTX_VIDE = exempleContrat('calepinage', 'calepinage_design_context',
 
 installerHooksCalepinage()
 
+// Un calepinage sans aucun panneau ne propose pas « Générer le devis » : ces cas portent un pan posé.
+const detailAvecUnPan = () => {
+  const r = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const [pan] = reponseContrat('calepinage', 'calepinage_detail').data.surfaces_chiffrables
+  return { ...r, data: { ...r.data, surfaces_chiffrables: [{ ...pan, chiffree: null }] } }
+}
+
 describe('ToitureDesign — mode calepinage (CAL37)', () => {
   // L'écran Documents est un chunk paresseux (`lazy(import('./panneauxAtelier'))`, un gros barrel) : sa première
   // transformation sous vitest dépasse les 15 s d'attente de ACAL1275 / ACAL1437 quand la machine est chargée (le
@@ -210,7 +217,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue(
       { data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
     rendreCalepinage(CTX.calepinage.id, '?onglet=documents')
     await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
     await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled())
@@ -256,7 +263,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue(
       { data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=documents')
     await screen.findByTestId('cal-generer-devis', {}, { timeout: 15_000 })
@@ -274,7 +281,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
       { data: { inchange: true, version: null } })
     let terminer
     calepinageApi.calepinages.genererDevis.mockImplementation(() => new Promise((r) => { terminer = r })) // ~22 s en vrai
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
@@ -302,7 +309,7 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockResolvedValue({ data: { devis: 43, reference: 'DEV-2611-0043', deduplique: false } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX.calepinage.id, '?onglet=panneaux')
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })

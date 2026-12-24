@@ -63,6 +63,13 @@ describe('ToitureDesign — mode calepinage (CAL37)', () => {
   })
 })
 
+// Un calepinage sans aucun panneau ne propose pas « Générer le devis » : ce cas porte un pan posé.
+const detailAvecUnPan = () => {
+  const r = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const [pan] = reponseContrat('calepinage', 'calepinage_detail').data.surfaces_chiffrables
+  return { ...r, data: { ...r.data, surfaces_chiffrables: [{ ...pan, chiffree: null }] } }
+}
+
 describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
   it('Revue ACAL1738 — « renseignez la facture » dite UNE fois : le bandeau se tait tant que le cadre de taille la dit', async () => {
     // Le 409 du contrat (motif `facture_absente`) : son `refus` EST `cible.refus` du design-context (services/devis.py).
@@ -75,7 +82,7 @@ describe('ToitureDesign — cible estimée vs cible vendue (ACAL195)', () => {
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockRejectedValue({ response: { status: 409, data: QUESTION } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(ctx.calepinage.id, '?onglet=documents')
     expect(await screen.findByTestId('acal-cible-estimee', {}, { timeout: 15_000 })).toHaveTextContent(QUESTION.refus)

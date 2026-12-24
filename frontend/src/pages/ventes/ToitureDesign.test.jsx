@@ -75,6 +75,13 @@ beforeEach(() => {
 const oublierBrouillons = () => Object.keys({ ...window.localStorage }).filter((cle) => cle.startsWith('calepinage_brouillon')).forEach((cle) => window.localStorage.removeItem(cle))
 afterEach(() => { cleanup(); oublierBrouillons(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false; isoler.ticBrouillon = null })
 
+// Un calepinage sans aucun panneau ne propose pas « Générer le devis » : ces cas portent un pan posé.
+const detailAvecUnPan = () => {
+  const r = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const [pan] = reponseContrat('calepinage', 'calepinage_detail').data.surfaces_chiffrables
+  return { ...r, data: { ...r.data, surfaces_chiffrables: [{ ...pan, chiffree: null }] } }
+}
+
 describe('ToitureDesign — mode devis (PV20)', () => {
   it('résout le calepinage lié puis boote sur SON design-context (ACAL37)', async () => {
     servirConceptionDevis()
@@ -1901,7 +1908,7 @@ describe('ACAL2078 — erreur de génération en français depuis le bouton du h
       { data: { inchange: true, version: null } })
     calepinageApi.calepinages.genererDevis.mockRejectedValue(
       { response: { status: 500, data: '<html><body>Internal Server Error</body></html>' } })
-    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    calepinageApi.calepinages.get.mockResolvedValue(detailAvecUnPan())
 
     rendreCalepinage(CTX_CAL.calepinage.id, recherche)
     const haut = await screen.findByTestId('cal-generer-devis-haut', {}, { timeout: 15_000 })
@@ -1928,7 +1935,7 @@ describe('ACAL2137 — « Générer le devis » reste occupé jusqu’à la rele
       { ...lie, data: { ...lie.data, calepinage: { ...lie.data.calepinage, devis_lie: null } } })
     calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue(
       { data: { inchange: true, version: null } })
-    const vide = reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+    const vide = detailAvecUnPan()
     calepinageApi.calepinages.get.mockResolvedValue(vide)
     let rendreRelecture
     calepinageApi.calepinages.genererDevis.mockImplementation(async () => {
@@ -1983,5 +1990,16 @@ describe('ACAL2112 — le refus « panneaux déjà en place » est dit avant tou
     await waitFor(() => expect(screen.getByTestId('cal-generer-devis')).toBeEnabled(), { timeout: 15_000 })
     expect(screen.queryByTestId('cal-devis-refus-connu')).toBeNull()
     act(() => publierPoseModifiee(CTX_CAL.calepinage.id, false))
+  }, 60000)
+
+  it('calepinage sans aucun panneau : les deux boutons inactifs dès l’ouverture, avec la raison et le geste', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(
+      reponseContrat('calepinage', 'calepinage_design_context'))
+    calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
+    rendreCalepinage(CTX_CAL.calepinage.id, '?onglet=documents')
+    expect(await screen.findByTestId('cal-devis-refus-connu', {}, { timeout: 15_000 })).toHaveTextContent('posez des panneaux')
+    expect(await screen.findByTestId('cal-devis-refus-connu-haut', {}, { timeout: 15_000 })).toHaveTextContent('posez des panneaux')
+    expect(screen.getByTestId('cal-generer-devis')).toBeDisabled()
+    expect(screen.getByTestId('cal-generer-devis-haut')).toBeDisabled()
   }, 60000)
 })
