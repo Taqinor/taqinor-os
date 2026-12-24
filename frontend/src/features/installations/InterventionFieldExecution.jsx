@@ -827,7 +827,7 @@ function PhotoThumb({ photo, onRemove, busy }) {
       <button type="button" onClick={() => setVue(true)} aria-label={`Voir la photo ${photo.filename ?? ''}`.trim()}>
         <ImageChantier src={photo.url} alt={photo.filename} loading="lazy"
           className="size-20 rounded border border-border object-cover"
-          classeRepli="flex size-20 items-center justify-center rounded border border-border bg-muted p-1 text-center text-[13px] leading-tight text-muted-foreground" />
+          classeRepli="flex size-20 items-center justify-center rounded border border-border bg-muted py-1 pl-1 pr-5 text-center text-[13px] leading-tight text-muted-foreground" />
       </button>
       <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
         onFermer={() => setVue(false)} />
