@@ -333,15 +333,17 @@ def pied_html(provenance, *, mentions=(), etat=None, reference=None):
         '<div>%s</div>' % escape(ligne) for ligne in lignes)
 
 
-def reference_du_dossier(calepinage, *, produit_le=None):
-    """La première ligne du pied : devis lié (sinon titre saisi) et date."""
+def reference_du_dossier(calepinage, *, produit_le=None, document=None):
+    """La première ligne du pied : devis lié (sinon titre saisi), date et
+    instant où la pose (``document``, sinon la courante) a été enregistrée."""
     from django.utils import timezone
 
     from ..rapport import _reference_du_pied
 
     produit_le = produit_le or timezone.localtime(
         timezone.now()).strftime('%d/%m/%Y')
-    return _reference_du_pied(calepinage, {'produit_le': produit_le})
+    return _reference_du_pied(calepinage, {'produit_le': produit_le},
+                              document=document)
 
 
 def titre_du_dossier(calepinage):
@@ -426,7 +428,11 @@ def document_html(corps, *, titre, styles=None, provenance=None, mentions=(),
     précéder tout contenu. ``css`` est la feuille propre à la pièce, ajoutée
     APRÈS celle du gabarit. ``etat`` (CALX325, ``etat_de_conception``) fait
     porter au pied de CHAQUE page la mention « verrouillée »/« archivée ».
+    D107-2 à 5 — le corps passe par ``sans_jargon_interne`` : aucune pièce
+    remise ne porte une note interne ni une date au format machine.
     """
+    from ..rapport.champs_lisibles import sans_jargon_interne
+
     styles = styles or _styles_vides()
     return ''.join([
         '<!doctype html><html lang="', escape(langue or 'fr', quote=True),
@@ -436,7 +442,7 @@ def document_html(corps, *, titre, styles=None, provenance=None, mentions=(),
         _entete_html(styles, titre=titre),
         pied_html(provenance, mentions=mentions, etat=etat,
                   reference=reference),
-        corps or '',
+        sans_jargon_interne(corps or ''),
         '</body></html>',
     ])
 
