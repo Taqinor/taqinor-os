@@ -72,6 +72,10 @@
   position: relative; overflow: hidden; padding: 0; border: 0; border-radius: 12px; background: var(--ch-surface-2);
 }
 .chantiers-v2 .ch-fin__photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Rejeu P4-1 (défaut 1) — image non chargée : dit en clair. */
+.chantiers-v2 .ch-fin__illisible {
+  position: absolute; inset: 6px 34px auto 8px; text-align: start; font-size: 13px; line-height: 15px; color: var(--ch-texte-2);
+}
 .chantiers-v2 .ch-fin__photo:is([data-etat='choisie'], [data-etat='relue'])::after {
   content: ''; position: absolute; inset: 0; border: 3px solid var(--ch-navy); border-radius: 12px;
 }

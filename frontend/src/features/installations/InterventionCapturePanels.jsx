@@ -21,7 +21,7 @@ import installationsApi from '../../api/installationsApi'
 import {
   Button, Badge, Spinner, Checkbox, Input, Textarea, toast, ErrorBoundary,
 } from '../../ui'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
@@ -787,7 +787,7 @@ export function SafetyPanel({ intervention, onChanged }) {
         </label>
       ))}
       {data.signe
-        ? <Badge tone="success">Signé par {data.signe_par_nom} le {formatDateTime(data.signe_le)}</Badge>
+        ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
         : <Button size="sm" disabled={busy || (data.items || []).some((it) => !it.coche)} onClick={sign}>Signer les consignes</Button>}
     </div>
     </ErrorBoundary>

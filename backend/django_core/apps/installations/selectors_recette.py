@@ -118,6 +118,27 @@ def _memo(memo):
             'transcription': texte if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None}
 
 
+def filtre_reserves_ouvertes():
+    """ACHT1528 — LA définition d'une réserve ouverte, partout : statut
+    « ouverte » ET non retirée (le retrait ne change pas le statut). Tout
+    lecteur (remise, réception, PV, portail, carte, compteur) passe par ici."""
+    from django.db.models import Q
+    from .models import Reserve
+    return Q(statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
+
+
+def refuser_reserve_retiree(reserve, geste):
+    """ACHT1528 — une réserve RETIRÉE n'est plus un travail en cours : 409 en
+    clair sur tout geste. Rend la réserve sinon."""
+    from django.utils import timezone
+    from core.conflit_etat import ConflitEtat
+    if reserve is not None and reserve.retiree_le:
+        raise ConflitEtat(
+            f'Réserve retirée le {timezone.localtime(reserve.retiree_le):%d/%m/%Y} '
+            f'(saisie par erreur) : {geste} impossible.')
+    return reserve
+
+
 def retrait_disponible():
     """ACHT1528 — ``Reserve`` porte-t-elle les trois champs du retrait
     (``retiree_le``, ``retiree_par``, ``motif_retrait``) ? Leur migration est
@@ -127,7 +148,7 @@ def retrait_disponible():
     return {'retiree_le', 'retiree_par', 'motif_retrait'} <= champs
 
 
-def _retrait(reserve):
+def retrait_reserve(reserve):
     """ACHT1528 — ``{le, par, motif}`` d'une réserve retirée, ``None`` pour
     une réserve en vigueur."""
     from django.utils import timezone
@@ -152,7 +173,7 @@ def ligne_reserve(reserve):
     from .services import reserve_contrat
     return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
             'photo': _piece(reserve.photo),
-            'memo': _memo(reserve.memo), 'retrait': _retrait(reserve)}
+            'memo': _memo(reserve.memo)}
 
 
 def reserves_de_reception(installation):

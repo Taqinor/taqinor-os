@@ -210,7 +210,7 @@ def _reserves_payload(intervention):
                          or None) if r.assignee_id else None,
             'resolution': r.resolution,
         }
-        for r in intervention.reserves.all()
+        for r in intervention.reserves.all() if r.retiree_le is None  # ACHT1528
     ]
 
 

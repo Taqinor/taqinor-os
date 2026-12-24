@@ -192,7 +192,7 @@ describe('InterventionsPage — ACHT65 ?installation=', () => {
 // SAV lié est résolu, sans retour) ; les autres statuts : appliqué + « Annuler ».
 describe('InterventionsPage — AERR29 statut depuis le kanban', () => {
   const INT = { id: 42, reference: 'INT-0042', installation_reference: 'CH-042',
-    client_nom: 'Client Quarante', type_intervention: 'pose', statut: 'sur_site' }
+    client_nom: 'Client Quarante', type_intervention: 'pose', statut: 'sur_site', peut_valider: true }
   const rendre = () => render(
     <MemoryRouter initialEntries={['/interventions']}>
       <ConfirmProvider><InterventionsPage /></ConfirmProvider>

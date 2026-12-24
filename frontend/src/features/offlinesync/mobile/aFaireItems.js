@@ -43,6 +43,7 @@ export function trierParUrgence(items, today = todayLocalIso()) {
 /** Normalise les quatre réponses brutes en items {id,kind,label,sublabel,date,to}. */
 export function construireItems({
   relances = [], approbations = [], interventions = [], factures = [],
+  peutApprouverAchats = true,
 } = {}) {
   const items = []
   for (const lead of relances) {
@@ -62,7 +63,11 @@ export function construireItems({
       label: ap.libelle || 'Demande à approuver',
       sublabel: 'Approbation en attente',
       date: ap.date || null,
-      to: '/approbations',
+      // Réquisition sans droit d'approuver : suivi de la demande, sans geste
+      // d'approbation.
+      to: ap.source === 'installations' && !peutApprouverAchats
+        ? `/chantiers/demandes-achat?da=${ap.id}`
+        : '/approbations',
     })
   }
   for (const iv of interventions) {
