@@ -3,14 +3,15 @@ charge (contrat ``contract_samples/chantiers_planning_semaine.json``). Lecture
 seule ; réutilise ``selectors.interventions_actives`` (même notion de « ressource
 occupée » que calendrier / plan de charge / conflits) et
 ``selectors.suggerer_creneau`` (remède). Indisponibilités d'équipe :
-``lire_indisponibilites`` (ACHT1900), lue aussi par « Aujourd'hui ». « À
+``lire_indisponibilites`` (ACHT1900), lue aussi par « Aujourd'hui ». Météo à
+risque : ``meteo_des_travaux`` (ACHT1901, cache seul, ``null`` sans prévision). « À
 confirmer par le client » : servi ``null`` (ACHT1902, autre lot)."""
 import datetime
 from collections import defaultdict
 
 from django.db.models import Exists, OuterRef, Q
 
-from . import selectors
+from . import selectors, weather
 from .models import Equipe, IndisponibiliteRessource, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe, position_du_site
@@ -152,6 +153,45 @@ def peut_saisir_indisponibilite(user):
     """ACHT1900 — qui pose une indisponibilité d'équipe : qui planifie (même
     garde que la route d'écriture des équipes), jamais le rôle Technicien."""
     return bool(peut_modifier_la_fiche(user) and getattr(user, 'is_responsable', False))
+
+
+def meteo_des_travaux(interventions, datees=None):
+    """ACHT1901 — risques météo des travaux datés (poses, électricité), lus
+    par le Planning et « Aujourd'hui » : ``(risques, connues)`` de
+    ``weather.risques_meteo`` (cache seul, aucun appel réseau). ``datees`` =
+    ``{jour: [chantier]}`` des poses datées sans intervention. Un site sans
+    position n'a pas de prévision : aucune entrée."""
+    travaux = []
+    for iv in interventions:
+        inst = iv.installation
+        latitude, longitude = position_du_site(inst)
+        travaux.append({'jour': iv.date_prevue, 'type': iv.type_intervention,
+                        'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
+                        'intervention_id': iv.id, 'client': _client(inst),
+                        'ville': inst.site_ville or None})
+    for jour, chantiers in (datees or {}).items():
+        for inst in chantiers:
+            latitude, longitude = position_du_site(inst)
+            travaux.append({'jour': jour, 'type': Intervention.Type.POSE.value,
+                            'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
+                            'intervention_id': None, 'client': _client(inst),
+                            'ville': inst.site_ville or None})
+    risques, connues = weather.risques_meteo(travaux)
+    risques.sort(key=lambda r: (r['jour'], r['installation_id'], r['intervention_id'] or 0))
+    return risques, connues
+
+
+def _meteo(interventions, datees):
+    """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
+    connue pour la semaine (jamais « pas de risque » par défaut)."""
+    risques, connues = meteo_des_travaux(interventions, datees)
+    if not connues:
+        return None
+    return {'seuil_pluie_mm': weather.SEUIL_PLUIE_MM, 'seuil_vent_kmh': weather.SEUIL_VENT_KMH,
+            'risques': [{'date': r['jour'].isoformat(), 'installation_id': r['installation_id'],
+                         'intervention_id': r['intervention_id'], 'client': r['client'],
+                         'ville': r['ville'], 'nature': r['nature'], 'causes': r['causes'],
+                         'texte': r['texte']} for r in risques]}
 
 
 def _client(inst):
@@ -416,5 +456,5 @@ def planning_semaine(company, installations, user, debut):
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
-            'meteo': None, 'a_confirmer_par_client': None,
+            'meteo': _meteo(ivs, sans_iv), 'a_confirmer_par_client': None,
             'legende': [{'cle': cle, 'libelle': libelle} for cle, libelle in LEGENDE]}

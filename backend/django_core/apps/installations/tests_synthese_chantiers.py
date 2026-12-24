@@ -575,3 +575,30 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual((par[cause.pk]['jours_retard'], par[cause.pk]['cause']),
                          (2, 'véhicule au garage'))
         self.assertIsNone(par[sans.pk]['cause'])
+
+    def test_acht1901_meteo_a_risque_pour_un_travail_electrique_des_7_jours(self):
+        """ACHT1901 — un raccordement de demain sous un vent annoncé au-dessus
+        du seuil est servi dans ``meteo_a_risque`` (forme du contrat) ; un
+        contrôle le même jour n'y entre pas ; sans prévision, liste vide."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        inst = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'))
+        for type_intervention in ('raccordement', 'controle'):
+            Intervention.objects.create(
+                company=self.company, installation=inst,
+                type_intervention=type_intervention, date_prevue=demain)
+        self.assertEqual(self._get('aujourdhui')['meteo_a_risque'], [])
+        cle = weather.cle_prevision(34.03, -5.0, demain)
+        cache.set(cle, {'precipitation_mm': 0.0, 'windgusts_kmh': 55.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        risques = self._get('aujourdhui')['meteo_a_risque']
+        self.assertEqual(len(risques), 1)
+        self.assertEqual(set(risques[0]), set(AUJOURDHUI['exemple']['meteo_a_risque'][0]))
+        self.assertEqual(
+            (risques[0]['jour'], risques[0]['ville'], risques[0]['installation_id'],
+             risques[0]['nature'], risques[0]['causes']),
+            (demain.isoformat(), 'Fès', inst.pk, 'electricite', ['vent']))
+        self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé '))

@@ -239,7 +239,7 @@
         "jour": "2026-12-22",
         "ville": "Fès",
         "installation_id": 103,
-        "texte": "Pluie annoncée mardi 22 à Fès : l'électricité du Riad Fassi est à revoir.",
+        "texte": "Pluie annoncée mardi 22 à Fès : électricité à revoir (Riad Fassi).",
         "nature": "electricite",
         "causes": [
           "pluie"

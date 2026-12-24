@@ -18,6 +18,7 @@ ACHT1900 — l'indisponibilité d'une équipe (``planning_semaine
 aujourd'hui est servie ``indisponible`` avec son motif et son « jusqu'au »,
 une ligne la dit dans les 7 jours, et le retard d'un chantier dont l'équipe de
 pose était absente à la date de fin prévue porte ce motif en ``cause``.
+ACHT1901 — ``meteo_a_risque`` : prévisions lues dans le seul cache.
 
 Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
 (aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
@@ -282,7 +283,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         'synthese': _public(donnees),
         'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
         'a_regler': a_regler, 'sur_le_terrain': terrain,
-        'meteo_a_risque': [], 'jours': jours,
+        'meteo_a_risque': _meteo_a_risque(interventions), 'jours': jours,
     }
 
 
@@ -317,6 +318,17 @@ def _equipes_sorties(interventions, du_jour, company, user):
                        'initiale': initiale_equipe(nom), 'statut': st,
                        'motif': None, 'jusquau': None})
     return detail
+
+
+def _meteo_a_risque(interventions):
+    """ACHT1901 — poses et travaux électriques des 7 jours dont la prévision
+    EN CACHE dépasse un seuil (``weather``, règle unique) ; la lecture du
+    Planning, aucun appel réseau. Sans prévision : aucune entrée."""
+    from .planning_semaine import meteo_des_travaux
+    risques, _connues = meteo_des_travaux(interventions)
+    return [{'jour': r['jour'].isoformat(), 'ville': r['ville'],
+             'installation_id': r['installation_id'], 'texte': r['texte'],
+             'nature': r['nature'], 'causes': r['causes']} for r in risques]
 
 
 def _absences_des_equipes(company, detail, jour):

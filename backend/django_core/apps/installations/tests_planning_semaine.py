@@ -399,3 +399,36 @@ class ContratLot3PlanningTests(TestCase):
         r = api.post(f'/api/django/installations/equipes/{self.equipe.pk}/indisponibilites/',
                      {'du': LUNDI.isoformat()}, format='json')
         self.assertEqual(r.status_code, 403, r.data)
+
+    def test_acht1901_meteo_null_sans_prevision_puis_risque_depuis_le_cache(self):
+        """ACHT1901 — sans prévision en cache : ``meteo`` ``null`` (jamais un
+        risque supposé) ; avec une pluie annoncée en cache : la pose porte sa
+        cause, et aucun appel réseau n'est fait par la requête."""
+        from decimal import Decimal
+        from unittest.mock import patch
+        from django.core.cache import cache
+        from apps.installations import weather
+        a = self._chantier('Riad Fassi', gps_lat=Decimal('34.033100'),
+                           gps_lng=Decimal('-5.000300'))
+        iv = self._interv(a, LUNDI)
+        calme = self._chantier('Usine', gps_lat=Decimal('33.570000'), gps_lng=Decimal('-7.590000'))
+        self._interv(calme, LUNDI, equipe=False)
+        with patch.object(weather, '_fetch_json', side_effect=AssertionError('réseau')) as reseau:
+            self.assertIsNone(self._get().data['meteo'])
+            for lat, lng, pluie in ((34.03, -5.0, 9.0), (33.57, -7.59, 0.0)):
+                cle = weather.cle_prevision(lat, lng, LUNDI)
+                cache.set(cle, {'precipitation_mm': pluie, 'windgusts_kmh': 12.0}, 60)
+                self.addCleanup(cache.delete, cle)
+            meteo = self._get().data['meteo']
+        reseau.assert_not_called()
+        self.assertEqual(set(meteo), set(CONTRAT['meteo']))
+        self.assertEqual((meteo['seuil_pluie_mm'], meteo['seuil_vent_kmh']), (5, 40))
+        self.assertEqual(len(meteo['risques']), 1)
+        risque = meteo['risques'][0]
+        self.assertEqual(set(risque), set(CONTRAT['meteo']['risques'][0]))
+        self.assertEqual(
+            (risque['date'], risque['installation_id'], risque['intervention_id'],
+             risque['nature'], risque['causes']),
+            (LUNDI.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
+        self.assertEqual(risque['texte'],
+                         'Pluie annoncée lundi 21 à Fès : pose à revoir (Riad Fassi).')
