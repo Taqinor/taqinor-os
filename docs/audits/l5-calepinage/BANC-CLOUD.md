@@ -1024,3 +1024,35 @@ Têtes jugées ci-dessous ; `cloud6b-suite` et `cloud7b-suite` ont avancé depui
 - Motif 3 LEVÉ : ACAL2162, ancien relevé retiré, la spec vérifie la cote et son trait de rappel (9 passés).
 - **Neuf** : 4 fichiers `.pdf.tmp` commités (`docs/audits/acceptation/ACAL/captures/ACAL2035-rapport-{apres-revision,deux,relu,un-seul}.pdf.tmp`, ≈ 951 Ko chacun) — à retirer. Optionnel : des cookies JWT de la pile locale dans les zips Playwright (dépôt public).
 - Aucun code produit ; aucun secret ni nom de client réel trouvé par sondage.
+
+## Rejugement des têtes neuves : `preuves-03`, `preuves-04`, `pose-en-l`, `cable-trace-devis-4` (juge Opus ; base 80b `c57e71df7d`)
+
+Aucune des quatre n'est ancêtre de `integration-81`, de 80b ni de `main`.
+
+### `lot69/preuves-03-defauts` @ `65e4c07426` — **NE PEUT PAS ENTRER** (la production annuelle change sans geste)
+
+- Motif (a) LEVÉ, rejoué par le vrai outil : 8,605 et 5,005 kWc, kWc et `layout_hash` identiques à 80b.
+- Motif (b) NON LEVÉ : `tests/estimatorRuntimePro10Pro11.test.ts` « l'exemple du contrat ressort identique », boot devis et boot lead, rouges (verts sur 80b) — `moduleId` attendu absent, obtenu « mod-1 » ; `annualKwh` 11 935 → 12 767,07 et 18 771 → 19 603,07. Cause : `zones.ts:380::poserModuleDeDepart` écrit le module déclaré sur un pan déjà posé. Ouvrir puis enregistrer sans geste change donc la production annuelle.
+- Reste aussi : un pan sans `moduleId`, posé à la puissance du module déclaré, change de `layout_hash` à l'ouverture (`3ae28a45b966` → `010c70cbe039`, kWc inchangé).
+- Fusionnée avec 81 : `langageVisuel.test.mjs` ACAL1312 rouge (`@media` dans `coque/telephone.css:2`). `VERSION_RENDU` 8 (81 : 7).
+
+### `lot69/preuves-04-defauts` @ `52b1c82d30` — **NE PEUT PAS ENTRER** (étude d'un devis ENVOYÉ réécrite)
+
+- (a) NON LEVÉ — sonde jetable (40 panneaux, onduleur 1 100 V, devis envoyé, étude rangée par 80b) : 80b 2/2 verts ; tête 2 échecs — empreinte `9ba7fdecc5cd` → `20672517f300`, étude 2 × 20 (1 078,8 V) réécrite en 4 × 10 (539,4 V). `organes_dc.py:11::pour_empreinte` toujours lu par `electrical_service.py:945::empreinte_entree`.
+- (b) PARTIEL : `_controler_chaine` corrigé et testé ; `moteur_ci/chaines_ci.py:46::_fenetre` rend encore (6, 20) quand l'étude plafonne à 18.
+- (c) NON LEVÉ : `CH_VOC_FROID_AU_DESSUS_ORGANES_DC` absent de `CODES_BLOQUANTS_DU_COUPLE` (`calepinage/services/devis.py:1368`) — le passe-outre du Directeur est refusé une 2ᵉ fois (lu, pas appelé en HTTP).
+- (d) LEVÉ : `check_forme_code` rc 0. (e) aucune décision fondateur trouvée.
+- Neuf : deux attentes de `PretAEnvoyer.test.jsx` passent de 1 à 2 relectures complètes, sans décision citée. Conflit avec 80b et 81 : `roofPro11/scene3d.ts` l. 58-64 (imports ; garder 80b). Django 11 modules → 427 tests, 0 échec.
+
+### `lot69/pose-en-l` @ `50d2cdd6b1` — **NE PEUT PAS ENTRER** (panneaux dans la marge, kWc en trop)
+
+- (a) NON LEVÉ : `lib/remplissageAiles.ts:137` (`u0 <= a1`, jamais borné à `uMax − lateralM`). L 14 × 11 m, 1,50 m demandé : plat mixte, bord droit à 0,500 m et 20 panneaux (80b : 1,937 m et 18) ; pente 0,613 m et 26 (80b : 24) ; **pose AUTOMATIQUE à plat : 26 panneaux, 18,72 kWc (80b : 24, 17,28)** ; L en miroir : 28 contre 24.
+- (b) NON LEVÉ : 40 L × 9 marges → 15 pertes de panneau en plat mixte et 1 en pente quand la marge diminue (80b : 0).
+- (c) `setbacksPV63` rouge (2 tests O106-3), avant comme après fusion de 80b.
+- **Test affaibli** : `01e51760eb` abaisse le seuil de gain de PV62 de 30 à 25 formes et remplace la forme D4, sans décision citée.
+
+### `lot69/cable-trace-devis-4` @ `7a478cdb8d` — **NE PEUT PAS ENTRER en l'état : un seul motif, mécanique**
+
+- (b) NON LEVÉ : `check_openapi_schema.py` rc 1 — `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest` absents de `docs/openapi-schema.yml`. Remède : `--write`, puis commit. **Cela fait, plus rien de bloquant.**
+- (a) LEVÉ : `test_devis_sent` et `test_payload_paliers_batterie` verts, aucun test sauté. (c) ne revient pas : `LongueurDeCableAuDevisTest` vert (cartes d'un devis parti lues sur `/proposal/<token>/`). Django 9 modules → 444 tests ; vitest 109 ; `check_forme_code` vert ; `VERSION_RENDU` 7 ; aucun conflit avec 80b ni 81.
+- **À faire confirmer par le fondateur** : `apps/ventes/domain/composition.py` et `composition_residentielle.py` (fichiers interdits à la campagne) diffèrent de 80b, par des commits antérieurs au premier refus. `cable_dc.py::refus_sur_place` permet de nouveau la correction sur place d'un devis envoyé sans longueur tracée (D-QJR5-5 citée, déjà sur `main`).
