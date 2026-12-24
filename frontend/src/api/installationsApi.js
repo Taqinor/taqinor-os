@@ -912,6 +912,10 @@ const installationsApi = {
   getHistoriqueMuet: (id) => api.get(`/installations/chantiers/${id}/historique/`, { suppressErrorToast: true }),
   getInterventionHistoriqueMuet: (id) =>
     api.get(`/installations/interventions/${id}/historique/`, { suppressErrorToast: true }),
+  // P45-03 — suppression par le Directeur : la fiche dit elle-même un refus ; le passe-outre
+  // (intervention signée ou validée) et son motif restent ceux de l'intercepteur commun.
+  supprimerIntervention: (id) =>
+    api.delete(`/installations/interventions/${id}/`, { suppressErrorToast: true }),
 }
 
 export default installationsApi
