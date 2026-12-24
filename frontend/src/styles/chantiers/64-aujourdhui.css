@@ -201,6 +201,7 @@
 .chantiers-v2 .ch-auj__gestes > .ch-auj__refus { flex: none; max-width: 193px; }
 /* AU6-3 — bouton inactif et son motif dessous (client opposé, pas de numéro). */
 .chantiers-v2 .ch-auj__refus { flex: 0 0 193px; display: flex; flex-direction: column; gap: 4px; }
+.chantiers-v2 .ch-auj__bouton--attente,
 .chantiers-v2 .ch-auj__refus > .ch-auj__bouton:disabled { opacity: .55; cursor: not-allowed; }
 .chantiers-v2 .ch-auj__motif { font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {

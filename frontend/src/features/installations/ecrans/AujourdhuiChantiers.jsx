@@ -155,24 +155,30 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
 const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
 const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
-function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
+// AU7-2 — pas de libellé provisoire : ce qui n'est pas encore su se dit, bouton inactif.
+const EnVerification = ({ className }) => <button type="button" className={`${className} ch-auj__bouton--attente`} disabled aria-busy="true">Vérification…</button>
+
+function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null, attente = false }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [motif, setMotif] = useState(null)
+  const [garde, setGarde] = useState(false)
   const idMotif = useId()
   const permis = responsable && gerer
   // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
-  // En échec elle ne dit rien : l'appui la refait, et dit alors son erreur.
+  // Tant qu'elle n'a pas répondu, « Vérification… » : jamais actif par défaut. En échec elle ne dit
+  // rien : l'appui la refait, et dit alors son erreur.
   useEffect(() => {
     if (!permis) return undefined
     let vivant = true
-    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, message))
+    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, ''))
       .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
       .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+      .finally(() => { if (vivant) setGarde(true) })
     return () => { vivant = false }
-  }, [permis, id, message])
+  }, [permis, id])
   if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
@@ -197,6 +203,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
+  if (attente || !garde) return <EnVerification className={className} />
   if (motif) return (
     <div className="ch-auj__refus">
       <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
@@ -267,7 +274,8 @@ function argentDu(donnees) {
 /* Verdict 3 (4) — le mot de la fiche : « Demander l'acompte » tant qu'il n'est pas facturé,
    « Relancer l'acompte » une fois facturé. La synthèse ne sert pas cet état : il est lu dans le
    bloc argent du chantier, dont la prochaine échéance est la première PAS ENCORE facturée.
-   `undefined` = pas lue ou illisible : « Demander », le mot du serveur. */
+   `undefined` = pas encore lue ; `ILLISIBLE` : « Demander », le mot du serveur. */
+const ILLISIBLE = {}
 const estAcompte = (t) => String(t.cle).split('#')[0] === 'acompte'
 // Montant non servi à ce lecteur : le libellé seul décide.
 const aFacturer = (e, t) => e?.a_facturer === true && e.libelle === t.libelle
@@ -278,8 +286,8 @@ function useProchaineEcheance(id) {
   useEffect(() => {
     let vivant = true
     Promise.resolve().then(() => installationsApi.getChantierArgent(id))
-      .then((r) => { if (vivant && r?.data) setEcheance(r.data.prochaine_echeance ?? null) })
-      .catch(() => {})
+      .then((r) => (r?.data ? r.data.prochaine_echeance ?? null : ILLISIBLE)).catch(() => ILLISIBLE)
+      .then((e) => { if (vivant) setEcheance(e) })
     return () => { vivant = false }
   }, [id])
   return echeance
@@ -287,12 +295,12 @@ function useProchaineEcheance(id) {
 
 function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
   const echeance = useProchaineEcheance(t.installation_id)
-  const facture = echeance !== undefined && !aFacturer(echeance, t)
+  const facture = echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
   const du = montant(t.montant_ttc)
   const verbe = facture ? 'Relancer' : 'Demander'
   const somme = du === null ? '' : ` (${du} DH TTC)`
   return (
-    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
+    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} attente={echeance === undefined} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
       titre={`${verbe} l’acompte : ${clientDe(t)}`} conseil="Relisez le message, puis envoyez-le dans WhatsApp."
       message={facture
         ? `Bonjour, l’acompte de votre installation solaire${somme} reste à régler. N’hésitez pas à nous répondre ici pour toute question.`
@@ -304,6 +312,7 @@ function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
 // cette tranche qui reste à facturer ; déjà facturée, ou état illisible, il ouvre la fiche.
 function LienTranche({ t, vers }) {
   const echeance = useProchaineEcheance(t.installation_id)
+  if (echeance === undefined) return <EnVerification className="ch-auj__bouton" />
   return <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">{aFacturer(echeance, t) ? 'Facturer sur la fiche' : 'Ouvrir la fiche'}</Link>
 }
 
