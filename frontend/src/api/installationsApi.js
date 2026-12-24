@@ -854,6 +854,12 @@ const installationsApi = {
     api.get(`/installations/chantiers/${id}/lien-whatsapp/`, { params: { message }, suppressErrorToast: true }),
   planifierPose: (id, corps) =>
     api.post(`/installations/chantiers/${id}/planifier-pose/`, corps, { suppressErrorToast: true }),
+  // ACHT1900 — indisponibilité d'ÉQUIPE saisie par le responsable (contrat
+  // chantiers_planning_semaine.json, bloc `saisie_indisponibilite`) ; l'écran dit le refus.
+  saisirIndisponibiliteEquipe: (equipeId, corps) =>
+    api.post(`/installations/equipes/${equipeId}/indisponibilites/`, corps, { suppressErrorToast: true }),
+  retirerIndisponibilitesEquipe: (equipeId, ids) =>
+    api.post(`/installations/equipes/${equipeId}/indisponibilites/retirer/`, { ids }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

@@ -110,6 +110,20 @@
 .chantiers-v2 .pl-case__alerte svg { flex: 0 0 auto; margin-top: 2px; }
 .chantiers-v2 .pl-case__alerte { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .pl-case__vide { padding: 4px; font-size: 12px; color: var(--ch-texte-3); }
+/* ACHT1900 — indisponibilité d'équipe dans la grille : hachures et étiquette de la
+   maquette (« Congé / Toute l'équipe ») ; une absence d'une seule personne garde un
+   fond uni, la ligne reste posable. */
+.chantiers-v2 .pl-indispo {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 10px;
+  border-radius: var(--ch-rayon-puce); border: 1px solid var(--ch-filet); color: var(--ch-texte-2);
+  background: repeating-linear-gradient(135deg, var(--ch-surface-2) 0 6px, var(--ch-fond) 6px 12px);
+}
+.chantiers-v2 .pl-indispo[data-toute='non'] { background: var(--ch-fond); border-style: dashed; }
+.chantiers-v2 .pl-indispo__libelle { max-width: 100%; padding: 2px 6px; border-radius: 6px; background: var(--ch-surface); font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ch-texte-1); overflow-wrap: anywhere; }
+.chantiers-v2 .pl-indispo__qui { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.chantiers-v2 .pl-indispo__retirer { min-height: var(--ch-cible); padding: 0 6px; margin: -6px 0 -8px -6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .pl-barre__geste { margin-left: auto; }
+.chantiers-v2 .pl-barre__geste + .pl-vues { margin-left: 0; }
 .chantiers-v2 .pl-carte {
   flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; min-height: var(--ch-cible); min-width: 0; overflow: hidden; hyphens: manual; padding: 6px 7px 7px 9px;
   border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy);

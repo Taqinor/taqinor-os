@@ -1082,6 +1082,74 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   )
 }
 
+// ACHT1900 (décision de Reda du 23/12) — le responsable SAISIT une indisponibilité
+// d'équipe : équipe, du, au, motif. Le serveur la pose sur chaque membre ; le refus
+// est dit avec son champ, tel que le serveur l'écrit.
+const TYPES_INDISPO = [['conge', 'Congé'], ['formation', 'Formation'], ['arret', 'Arrêt (maladie / panne)'], ['autre', 'Autre']]
+const CHAMPS_INDISPO = { du: 'Du', au: 'Au', motif: 'Motif', type: 'Type', equipe: 'Équipe' }
+function DialogueIndisponibilite({ equipes, depart, onFerme, onFait }) {
+  const [equipe, setEquipe] = useState(equipes.length === 1 ? String(equipes[0].equipe_id) : '')
+  const [du, setDu] = useState(depart || '')
+  const [au, setAu] = useState(depart || '')
+  const [type, setType] = useState('conge')
+  const [motif, setMotif] = useState('')
+  const [refus, setRefus] = useState(null)
+  const [envoi, setEnvoi] = useState(false)
+  const envoyer = async (e) => {
+    e.preventDefault()
+    if (!equipe) { setRefus('Équipe : choisissez l’équipe indisponible.'); return }
+    if (!du || !au) { setRefus(`${du ? 'Au' : 'Du'} : donnez le premier et le dernier jour.`); return }
+    setEnvoi(true); setRefus(null)
+    try {
+      await installationsApi.saisirIndisponibiliteEquipe(Number(equipe), { du, au, type, motif: motif.trim() })
+      toast.success('Indisponibilité enregistrée.')
+      onFait()
+    } catch (err) {
+      const d = err?.response?.data
+      const champ = d && typeof d === 'object' ? Object.keys(d).find((k) => k !== 'detail') : null
+      const texte = champ ? [].concat(d[champ]).join(' ') : (typeof d?.detail === 'string' ? d.detail : 'l’indisponibilité n’a pas été enregistrée, réessayez.')
+      setRefus(champ ? `${CHAMPS_INDISPO[champ] ?? champ} : ${texte}` : texte)
+    } finally { setEnvoi(false) }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onFerme() }}>
+      <DialogContent className="chantiers-v2 pl-dialogue">
+        <DialogHeader>
+          <DialogTitle>Équipe indisponible</DialogTitle>
+          <DialogDescription>Congé, formation, véhicule au garage : la grille hachure ces jours et les propositions de créneau les évitent.</DialogDescription>
+        </DialogHeader>
+        <form noValidate onSubmit={envoyer} className="pl-dialogue__form">
+          <label className="pl-dialogue__champ">Équipe
+            <select value={equipe} onChange={(e) => setEquipe(e.target.value)}>
+              <option value="">Choisir l’équipe</option>
+              {equipes.map((eq) => <option key={eq.equipe_id} value={eq.equipe_id}>{eq.nom}</option>)}
+            </select>
+          </label>
+          <label className="pl-dialogue__champ">Du
+            <input type="date" value={du} onChange={(e) => { setDu(e.target.value); if (!au || au < e.target.value) setAu(e.target.value) }} />
+          </label>
+          <label className="pl-dialogue__champ">Au
+            <input type="date" value={au} min={du || undefined} onChange={(e) => setAu(e.target.value)} />
+          </label>
+          <label className="pl-dialogue__champ">Type
+            <select value={type} onChange={(e) => setType(e.target.value)}>
+              {TYPES_INDISPO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <label className="pl-dialogue__champ">Motif
+            <input type="text" value={motif} maxLength={120} placeholder="véhicule au garage, congé annuel…" onChange={(e) => setMotif(e.target.value)} />
+          </label>
+          {refus && <p role="alert" className="pl-refus">{refus}</p>}
+          <div className="pl-dialogue__pied">
+            <button type="button" className="pl-bouton pl-bouton--doux" onClick={onFerme}>Annuler</button>
+            <button type="submit" className="pl-bouton" disabled={envoi}>Enregistrer l’indisponibilité</button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
 // le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
 // lien « Ouvrir le planning », qui dit ce qu'il fait — ou rien (`sansRepli`).
@@ -1219,6 +1287,9 @@ export function PlanningSemaine() {
   const [mois, setMois] = useState(null)
   const [recherche, setRecherche] = useState('')
   const [luA, setLuA] = useState(null)
+  // ACHT1900 — saisie (`indispo` = date de départ ou vrai) et retrait confirmé d'une indisponibilité.
+  const [indispo, setIndispo] = useState(null)
+  const [retrait, setRetrait] = useState(null)
   const plein = useCadrePlein()
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
@@ -1251,6 +1322,19 @@ export function PlanningSemaine() {
   const clientDe = (id) => toutes.find((c) => c.installation_id === id)?.client
   const remede = conflit?.remede
   const fini = () => { setCible(null); setTour((t) => t + 1) }
+  // ACHT1900 — indisponibilités SERVIES (liste, vide si aucune ; `null` avant le lot 3).
+  // Saisir et retirer : `peut_saisir_indisponibilite` servi, jamais au téléphone.
+  const indispos = data.indisponibilites ?? []
+  const peutSaisir = data.peut_saisir_indisponibilite === true && !isMobile
+  const equipesNommees = equipes.filter((e) => e.equipe_id != null)
+  const absencesDe = (eq, date) => (eq.equipe_id == null ? [] : indispos.filter((x) => x.equipe_id === eq.equipe_id && (x.jours ?? []).includes(date)))
+  const retirer = () => {
+    const x = retrait
+    setRetrait(null)
+    installationsApi.retirerIndisponibilitesEquipe(x.equipe_id, x.ids)
+      .then(() => { toast.success('Indisponibilité retirée.'); setTour((t) => t + 1) })
+      .catch((err) => toast.error(typeof err?.response?.data?.detail === 'string' ? err.response.data.detail : 'Retrait impossible, réessayez.'))
+  }
   // ACHT1404 (T1-5) — « À placer » se glisse sur un jour de la grille, comme la maquette :
   // le dépôt ouvre le MÊME dialogue, date du jour déposé pré-remplie (rien n'est écrit
   // avant « Planifier la pose »). La poignée reste un bouton : clavier et tablette.
@@ -1287,6 +1371,9 @@ export function PlanningSemaine() {
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} onClick={() => (mois ? setMois(moisVoisin(mois, 1)) : setDebut(decaler(data.debut, 7)))}><Fleche d="M9 18l6-6-6-6" /></button>
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
           {!mois && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipes.length} ${pluriel(equipes.length, 'équipe')}`}</span>}
+          {!mois && peutSaisir && equipesNommees.length > 0 && (
+            <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" onClick={() => setIndispo(true)}>Équipe indisponible</button>
+          )}
           <SelecteurAffichage affichage={mois ? 'mois' : 'semaine'} choisir={choisirAffichage} />
         </div>
         {mois && <PlanningMois key={mois} mois={mois} q={q} onSemaine={(lundi) => { setDebut(lundi); setMois(null) }} />}
@@ -1306,9 +1393,18 @@ export function PlanningSemaine() {
               const cle = `${eq.equipe_id}t${eq.technicien_id ?? ''}${j.date}`
               return (
                 <div key={cle} className="pl-case" data-conflit={double ? 'oui' : undefined} {...depot(cle, j.date)}>
+                  {absencesDe(eq, j.date).map((x) => (
+                    <div key={x.ids.join('-')} className="pl-indispo" data-toute={x.toute_l_equipe ? 'oui' : 'non'}>
+                      <span className="pl-indispo__libelle">{majuscule(x.libelle ?? x.type_libelle ?? 'Indisponible')}</span>
+                      <span className="pl-indispo__qui">{x.toute_l_equipe ? 'Toute l’équipe' : (x.personnes ?? []).join(', ')}</span>
+                      {peutSaisir && (
+                        <button type="button" className="pl-indispo__retirer" aria-label={`Retirer l’indisponibilité : ${x.libelle ?? x.type_libelle}, ${x.equipe_nom}`} onClick={() => setRetrait(x)}>Retirer</button>
+                      )}
+                    </div>
+                  ))}
                   {j.cartes.map((c) => <CartePlanning key={c.intervention_id ?? `inst-${c.installation_id}`} c={c} estompe={!correspond(q, c.client, c.ville, c.reference, eq.nom)} onPlanifier={peutPlanifier && c.peut_modifier !== false ? (carte) => viser(carte, j.date) : null} />)}
                   {double && <span className="pl-case__alerte"><Alerte />Deux chantiers le même jour</span>}
-                  {j.cartes.length === 0 && <span className="pl-case__vide">Libre</span>}
+                  {j.cartes.length === 0 && absencesDe(eq, j.date).length === 0 && <span className="pl-case__vide">Libre</span>}
                 </div>
               )
             }),
@@ -1421,6 +1517,21 @@ export function PlanningSemaine() {
         </section>
       </div>
       {cible && <DialoguePlanifier cible={cible} onFerme={() => setCible(null)} onFait={fini} />}
+      {indispo && <DialogueIndisponibilite equipes={equipesNommees} depart={typeof indispo === 'string' ? indispo : ''} onFerme={() => setIndispo(null)} onFait={() => { setIndispo(null); setTour((t) => t + 1) }} />}
+      <AlertDialog open={!!retrait} onOpenChange={(o) => { if (!o) setRetrait(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Retirer l’indisponibilité</AlertDialogTitle>
+            <AlertDialogDescription>
+              {retrait && `${majuscule(retrait.libelle ?? retrait.type_libelle ?? 'Indisponibilité')} · ${retrait.equipe_nom}, ${retrait.du === retrait.au ? `le ${dateLongue(retrait.du)}` : `du ${dateLongue(retrait.du)} au ${dateLongue(retrait.au)}`}. L’équipe redevient disponible ces jours-là.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={retirer}>Retirer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

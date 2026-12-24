@@ -13,7 +13,7 @@ import process from 'node:process'
    data-testid) ; (2) la synthèse coût/marge (admin-only) n'apparaît PAS pour
    un rôle non-admin. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier']))
+const api = await vi.hoisted(async () => (await import('../../test/planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -233,6 +233,75 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual([
       'Plein : confirmé', 'Contour pointillé : à confirmer par le client', 'Bleu nuit pointillé : proposé, à valider', 'Hachuré : indisponible'])
     expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+  })
+
+  it('ACHT1900 · la grille montre l’indisponibilité servie : hachures « Congé / Toute l’équipe », absence d’une personne nommée', async () => {
+    api.getPlanningSemaine.mockResolvedValue({ data: lot3() })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const blocs = [...document.querySelectorAll('.pl-indispo')]
+    expect(blocs).toHaveLength(3) // vendredi 25 (Youssef), mardi 22 et mercredi 23 (Hamza)
+    const conge = blocs.find((b) => b.getAttribute('data-toute') === 'oui')
+    expect(conge).toHaveTextContent('CongéToute l’équipe')
+    // La case d'une équipe indisponible ne se dit pas « Libre ».
+    expect(conge.closest('.pl-case').querySelector('.pl-case__vide')).toBeNull()
+    const garage = blocs.filter((b) => b.getAttribute('data-toute') === 'non')
+    expect(garage).toHaveLength(2)
+    expect(garage[0]).toHaveTextContent('Véhicule au garageOmar Idrissi')
+    // Mercredi 23 : la carte de Villa Bennani reste à côté de l'absence d'un poseur.
+    expect(garage[1].closest('.pl-case').querySelector('.pl-carte')).toHaveTextContent('Villa Bennani')
+  })
+
+  it('ACHT1900 · le responsable saisit une indisponibilité (équipe, du, au, motif) ; le refus est dit avec son champ', async () => {
+    api.getPlanningSemaine.mockResolvedValue({ data: lot3() })
+    api.saisirIndisponibiliteEquipe.mockRejectedValueOnce({ response: { status: 400, data: { au: ['La date de fin doit être postérieure ou égale à la date de début.'] } } })
+    api.saisirIndisponibiliteEquipe.mockResolvedValue({ data: {} })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Équipe indisponible' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’indisponibilité' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Équipe : choisissez l’équipe indisponible.')
+    expect(api.saisirIndisponibiliteEquipe).not.toHaveBeenCalled()
+    await userEvent.selectOptions(screen.getByLabelText('Équipe'), '8')
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-25' } })
+    expect(screen.getByLabelText('Au')).toHaveValue('2026-12-25')
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'arret')
+    await userEvent.type(screen.getByLabelText('Motif'), 'véhicule au garage')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’indisponibilité' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Au : La date de fin doit être postérieure ou égale à la date de début.')
+    expect(api.saisirIndisponibiliteEquipe).toHaveBeenCalledWith(8, { du: '2026-12-25', au: '2026-12-25', type: 'arret', motif: 'véhicule au garage' })
+    const lectures = api.getPlanningSemaine.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’indisponibilité' }))
+    await waitFor(() => expect(api.getPlanningSemaine.mock.calls.length).toBeGreaterThan(lectures))
+    await waitFor(() => expect(screen.queryByText('Équipe indisponible', { selector: 'h2' })).toBeNull())
+  })
+
+  it('ACHT1900 · retirer une indisponibilité passe par une confirmation puis la route de retrait', async () => {
+    api.getPlanningSemaine.mockResolvedValue({ data: lot3() })
+    api.retirerIndisponibilitesEquipe.mockResolvedValue({ status: 204 })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Retirer l’indisponibilité : Congé, Équipe Youssef' }))
+    expect(api.retirerIndisponibilitesEquipe).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Congé · Équipe Youssef, le vendredi 25 décembre\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(api.retirerIndisponibilitesEquipe).toHaveBeenCalledWith(8, [41, 42]))
+  })
+
+  it('ACHT1900 · sans `peut_saisir_indisponibilite` (ou clé absente) : ni saisie ni retrait, les hachures restent', async () => {
+    const d = lot3()
+    d.peut_saisir_indisponibilite = false
+    api.getPlanningSemaine.mockResolvedValue({ data: d })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.queryByRole('button', { name: 'Équipe indisponible' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Retirer l’indisponibilité/ })).toBeNull()
+    expect(document.querySelectorAll('.pl-indispo')).toHaveLength(3)
+    cleanup()
+    // Serveur d'avant le lot 3 : `indisponibilites: null`, aucune hachure, aucun geste.
+    api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(document.querySelector('.pl-indispo')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Équipe indisponible' })).toBeNull()
   })
 
   // Lot 2 cohérence 3 : chantier daté SANS intervention (intervention_id / jour_* à null).
