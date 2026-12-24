@@ -596,6 +596,18 @@ class ConsommationARenseignerTest(SimpleTestCase):
             facture, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
         self.assertEqual(facture['cible'], {'lead': 1742, 'champ': 'facture'})
 
+    def test_documents_lit_l_hypothese_de_consommation_dans_suppose(self):
+        """DOC-HYPOTHESES — l'étape Documents lit ``suppose[]`` comme Résultats ; pour information, sans retenir le dossier."""
+        from apps.calepinage.services.pret_a_envoyer import _hypotheses_conso
+        from apps.calepinage.services.suppositions import supposition_conso_du_lead
+
+        entree, = supposition_conso_du_lead({'courbe_origine': 'facture_lead', 'total_base_kwh': 9600.0},
+                                            SimpleNamespace(lead_id=None, company=None))
+        controle = _hypotheses_conso([{'code': 'allee_par_defaut', 'libelle': 'allée'}, entree])
+        self.assertEqual((controle['etat'], controle['valeur_texte'], controle['cause']),
+                         ('info', '1 hypothèse(s) à confirmer', entree['libelle']))
+        self.assertEqual(_hypotheses_conso([{'code': 'allee_par_defaut'}])['valeur_texte'], 'Aucune hypothèse servie')
+
     def test_rien_a_renseigner_la_raison_seule(self):
         from apps.calepinage.services.etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION
 

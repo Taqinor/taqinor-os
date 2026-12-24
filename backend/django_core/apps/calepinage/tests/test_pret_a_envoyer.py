@@ -850,25 +850,6 @@ class ControlesDuResultatTest(SimpleTestCase):
         self.assertEqual(self._controles()['ombrage_chiffre']['etat'], 'info')
         self.assertEqual(self._controles()['hypotheses_conso']['etat'], 'info')
 
-    def test_hypothese_de_consommation_lue_dans_suppose(self):
-        # DOC-HYPOTHESES — ``consommation`` ne porte pas de ``hypotheses`` : la seule
-        # source servie est ``suppose[]`` (la même que l'étape Résultats).
-        from apps.calepinage.services.suppositions import supposition_conso_du_lead
-
-        consommation = {'courbe_origine': 'facture_lead', 'total_base_kwh': 9600.0}
-        entree = supposition_conso_du_lead(consommation, _Calepinage(lead_id=None))[0]
-        controle = self._controles(consommation=consommation,
-                                   suppose=[{'code': 'allee_par_defaut', 'libelle': 'allée'}, entree]
-                                   )['hypotheses_conso']
-        self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], '1 hypothèse(s) à confirmer')
-        self.assertEqual(controle['cause'], entree['libelle'])
-        self.assertEqual(self._controles(suppose=[{'code': 'allee_par_defaut', 'libelle': 'allée'}]
-                                         )['hypotheses_conso']['etat'], 'info')
-
-    # Lot 69 (arrêt) — une table d'accès calculée pour une autre pose n'est
-    # pas comptée par la simulation : le devis ne part pas sans le dire.
-    @staticmethod
     def _pan(nom, valeurs, panneaux):
         geometrie = {'solarAccess': {'values': [1.0] * valeurs}}
         if panneaux is not None:

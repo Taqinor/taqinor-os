@@ -1114,7 +1114,8 @@ def _hypotheses_conso(suppose):
     if not hypotheses:
         return _controle('hypotheses_conso', libelle, 'info',
                          'Aucune hypothèse servie', cible=CIBLE_KWH)
-    return _controle('hypotheses_conso', libelle, 'a_regler',
+    # Pour information : la facture du lead est la source normale, elle ne retient pas le dossier (à confirmer).
+    return _controle('hypotheses_conso', libelle, 'info',
                      '%d hypothèse(s) à confirmer' % len(hypotheses),
                      cause=str(hypotheses[0]),
                      geste='Confirmer la consommation', cible=CIBLE_KWH)
