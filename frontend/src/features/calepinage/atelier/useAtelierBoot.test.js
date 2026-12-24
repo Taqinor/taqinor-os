@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createElement } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -11,6 +13,8 @@ import {
   demanderPlanSurfaceDepuis, // J1
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
+import ventesApi from '../../../api/ventesApi'
+import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
@@ -996,5 +1000,42 @@ describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le
     expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
     expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
+  })
+})
+
+describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL37)', () => {
+  const monter = (url = '/ventes/devis/7/design') => renderHook(() => useResolutionDevis(), {
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [url] },
+      createElement(Routes, null,
+        createElement(Route, { path: '/ventes/devis/:id/design', element: children }),
+        createElement(Route, { path: '/sans-devis', element: children }))),
+  })
+
+  it('aucun devis dans l’URL ⇒ le dit, sans appel', () => {
+    const { result } = monter('/sans-devis')
+    expect(result.current.resolution).toEqual({ calepinageId: null, erreur: 'Aucun devis indiqué.' })
+  })
+
+  it('résout le calepinage lié à CE devis', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.resolve({ data: { id: 31, devis: { id: 7 } } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 31, erreur: null }))
+    expect(result.current.devisId).toBe('7')
+    expect(calepinageApi.calepinages.depuisModele.mock.calls[0][0]).toEqual({ devis_id: 7 })
+  })
+
+  it('404 sans détail ⇒ « Devis introuvable. »', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution.erreur).toBe('Devis introuvable.'))
+  })
+
+  it('403 ⇒ le calepinage lu sur la fiche devis, en lecture seule', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    const lire = vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { calepinage: { id: 44 } } })
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
+    expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
+    lire.mockRestore()
   })
 })
