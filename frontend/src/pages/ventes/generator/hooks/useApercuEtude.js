@@ -266,6 +266,10 @@ export function useApercuEtude(ctx) {
   const verdictBatterieServeur = verdictOptionAvec(conceptionEcran.conception)
   const batterieInvendableServeur = verdictBatterieServeur
     ? !verdictBatterieServeur.vendable : false
+  // MAJEUR1f — le conseil « Auto » est l'option SERVIE (`livrabilite.option` : une batterie choisie dans la pose ou
+  // sur la fiche reste) ; `option` nulle (l'aperçu « avec » seul, non livrable, que personne n'a choisi) : « sans ».
+  const optionServie = conceptionEcran.conception?.livrabilite?.option
+  const conseilSansServi = optionServie ? optionServie === 'sans' : batterieInvendableServeur
   // E7d (CI e2e figures-parite) — les deux options montrées, la conception n'en sert
   // qu'une (nombre de panneaux imposé : le moteur chiffre une option) : l'option avec
   // batterie n'est pas chiffrée — l'écran le DIT, jamais les chiffres de l'option sans.
@@ -331,7 +335,7 @@ export function useApercuEtude(ctx) {
     etudeHoraireLignes, etudeHoraireSourceLabel, etudeHoraireFalaise, etudeHoraireGlitch,
     etudeHoraireEstimationConso, ligneStockageOuverte, setLigneStockageOuverte,
     apercuProductionKwh, apercuProductionKwhAvec, apercuEcoSans, verdictBatterieServeur,
-    batterieInvendableServeur, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
+    batterieInvendableServeur, conseilSansServi, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
     apercuAvecAbsent,
   }

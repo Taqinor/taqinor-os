@@ -509,6 +509,20 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     }
   }, 40000)
 
+  it('MAJEUR1f — le conseil automatique suit l’option SERVIE : batterie choisie dans la pose, gardée même non livrable', async () => {
+    ventesApi.getDevisById.mockResolvedValue(deuxOptions({}))
+    for (const [ecran, rendre] of [['édition', renderEdition], ['nouveau?lead=', renderNeuf]]) {
+      // `null` : l'aperçu « avec » imposé seul, non livrable et que personne n'a choisi.
+      for (const [option, conseil] of [['avec', CONSEIL_AVEC], ['sans', CONSEIL_SANS], [null, CONSEIL_SANS]]) {
+        servir({ ...REFUS_BATTERIE, option })
+        const { container, unmount } = rendre()
+        await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 8000 })
+        await waitFor(() => expect(badge(container), `${ecran} ${option}`).toEqual(conseil), { timeout: 5000 })
+        unmount()
+      }
+    }
+  }, 60000)
+
   it('MAJEUR1 — « Les deux » : l’écran affiche le verdict de l’aperçu « avec », jamais celui de l’aperçu « sans »', async () => {
     const devis = devisRouvert(RANGEE.lead)
     devis.data.etude_params = { scenario: 'Les deux' }

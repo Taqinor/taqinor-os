@@ -3,8 +3,8 @@
 Même règle que la fiche du lead et l'atelier (``livrabilite.livrabilite``), sur les études et les panneaux du
 devis lui-même : une batterie que le moteur dit non livrable à cette taille n'est jamais recommandée toute seule.
 Le devis garde ses deux options, leurs lignes et leurs prix ; seul ``etude_params.recommended_option`` est écrit,
-et seulement sur un brouillon résidentiel. Un choix du vendeur (une option choisie dans la pose ou sur la fiche,
-qui fait un devis à UNE option, ou l'option recommandée prise au menu du devis) n'est jamais défait.
+et seulement sur un brouillon résidentiel. Un choix du vendeur (la batterie choisie dans la pose ou sur la
+fiche, ou l'option recommandée prise au menu du devis) n'est jamais défait.
 
 MAJEUR1e — ce que le serveur range lui-même porte le marqueur ``recommended_option_auto`` et suit les études, dans
 les deux sens. Toute autre écriture de ``recommended_option`` retire ce marqueur (``etude_schema.fusionner``) : une
@@ -27,9 +27,20 @@ def _avec_ses_lignes(devis):
     return lu
 
 
+def _batterie_choisie(devis):
+    """MAJEUR1f — la batterie est-elle choisie dans la pose, sinon sur la fiche ? Le calepinage du devis, sinon celui
+    du lead : ce que lit l'aperçu de l'écran (``service.apercu_conception``)."""
+    from apps.calepinage.selectors import calepinage_du_devis
+    from apps.ventes.conception.pose_de_l_apercu import calepinage_lu
+    from apps.ventes.domain.geometrie import batterie_choisie
+
+    lu = calepinage_lu(devis.lead, devis.company, calepinage_du_devis(devis.pk, devis.company))
+    return batterie_choisie(getattr(lu, 'roof_layout', None), devis.lead)
+
+
 def recommandation_automatique(devis):
-    """``'Sans batterie'`` quand la batterie du devis n'est pas livrable à sa taille ; ``None`` sinon (la
-    recommandation par défaut du document reste), ou quand le moteur n'en dit rien."""
+    """``'Sans batterie'`` quand la batterie du devis n'est pas livrable à sa taille et que personne ne l'a choisie ;
+    ``None`` sinon (la recommandation par défaut du document reste), ou quand le moteur n'en dit rien."""
     from apps.ventes.conception.livrabilite import livrabilite
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues_de_l_option
     from apps.ventes.domain.scenario import SCENARIO_SANS_BATTERIE
@@ -48,7 +59,8 @@ def recommandation_automatique(devis):
         return None
     valeurs = {'sans': True, 'avec': {'nb_panneaux': {'valeur': panneaux},
                                       'puissance_kwc': {'valeur': panneaux * float(watt) / 1000}}}
-    verdict = livrabilite('complet', 'residentiel', 'avec', valeurs, devis.etude_params)
+    verdict = livrabilite('complet', 'residentiel', 'avec', valeurs, devis.etude_params,
+                          choisie=lambda: _batterie_choisie(devis))
     return SCENARIO_SANS_BATTERIE if verdict and verdict['option'] == 'sans' else None
 
 

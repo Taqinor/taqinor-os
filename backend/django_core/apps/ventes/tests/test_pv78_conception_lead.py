@@ -1481,3 +1481,18 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
                     self._facture(facture)
                     self._facture(corrigee)
                     self.assertEqual((_photo_devis(self.devis.pk), self._recommande()), (photo, document))
+
+    def test_majeur1f_auto_garde_la_batterie_choisie_dans_la_pose_ou_sur_la_fiche(self):
+        """MAJEUR1f — le document d'un devis laissé sur « Auto » dit l'option que l'aperçu sert à l'écran
+        (``livrabilite.livrabilite``) : la batterie choisie dans la pose, sinon sur la fiche, reste recommandée."""
+        self._devis_genere(self.NON_LIVRABLE)
+        neutre = type(self.lead).objects.filter(pk=self.lead.pk).values_list('batterie_souhaitee', flat=True).get()
+        for layout, souhait, attendu in (
+                ({'scenario': 'batterie'}, neutre, (None, self.AVEC)),
+                ({'scenario': 'les_deux'}, 'avec', (self.SANS, self.SANS)),
+                ({}, 'avec', (None, self.AVEC)), ({}, 'les_deux', (self.SANS, self.SANS))):
+            with self.subTest(layout=layout, souhait=souhait):
+                type(self.calepinage).objects.filter(pk=self.calepinage.pk).update(roof_layout=layout)
+                type(self.lead).objects.filter(pk=self.lead.pk).update(batterie_souhaitee=souhait)
+                self._enregistrer(self.AUTO)
+                self.assertEqual(self._recommande(), attendu)

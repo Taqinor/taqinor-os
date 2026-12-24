@@ -985,7 +985,7 @@ export default function DevisGenerator({
     etudeHoraireGlitch, etudeHoraireEstimationConso,
     ligneStockageOuverte, setLigneStockageOuverte,
     apercuProductionKwh, apercuProductionKwhAvec, apercuEcoSans,
-    verdictBatterieServeur, batterieInvendableServeur,
+    verdictBatterieServeur, batterieInvendableServeur, conseilSansServi,
     apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec,
     apercuPaybackSansJamais, apercuPaybackAvecJamais,
     signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent,
@@ -995,8 +995,8 @@ export default function DevisGenerator({
     leadId, modeInstallation, clientsConnus, clientId, confirm, editId, editDevis, fHiver, fEte,
     sizing, dispatchSizing, produits, monthly, realBillSaisi, distributeurChoisi, consoStockee, totals, showSans, showAvec, dirty,
   })
-  // MAJEUR1d — le conseil automatique ne retient jamais une batterie non livrable ; un choix explicite reste.
-  const conseilAuto = !showAvec || (showSans && batterieInvendableServeur) ? 'Sans batterie' : 'Avec batterie'
+  // MAJEUR1f — le conseil automatique est l'option SERVIE par le moteur (`livrabilite`) ; un choix explicite reste.
+  const conseilAuto = !showAvec || (showSans && conseilSansServi) ? 'Sans batterie' : 'Avec batterie'
   const recommended = recommendedChoice !== 'Auto' ? recommendedChoice : conseilAuto
   const sansRec = recommended === 'Sans batterie'
   const avecRec = recommended === 'Avec batterie'
