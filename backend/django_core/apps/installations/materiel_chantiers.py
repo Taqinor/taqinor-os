@@ -65,9 +65,6 @@ _ATTENTES = {'acompte': "attend l'acompte",
 #: Qui agit sur l'approvisionnement lit la vue entière ; les autres lecteurs du
 #: module (technicien, commercial) ne lisent que ``{date, a_charger}``.
 CODES_VUE_APPRO = ('stock_modifier', 'achats_commander')
-#: Rôles de devis (``core.product_roles.ROLES_DEVIS``) qui sont des
-#: prestations : rien à charger dans un camion, rien à commander.
-_ROLES_PRESTATION = ('installation', 'transport', 'suivi')
 
 
 def chantiers_en_manque(chantiers, materiel):
@@ -191,24 +188,10 @@ def _designations(inst, lignes=()):
 
 
 def _est_prestation(produit, nature=None):
-    """Une prestation ne se charge pas et ne se commande pas. La fiche d'abord :
-    nature gelée ou catégorie de type ``service``
-    (``services._nature_ligne_bom``), puis le rôle DÉCLARÉ ; le nom seulement
-    en dernier recours, par le classifieur du devis
-    (``core.product_roles.role_effectif``, comme ``entete_chantier._genre``)."""
-    from apps.ventes.selectors import classer_produit_nom
-    from core.product_roles import role_effectif
-
-    from .services import _nature_ligne_bom
-    if 'service' in (nature, _nature_ligne_bom(produit)):
-        return True
-    if produit is None:
-        return False
-    role, _source = role_effectif(
-        role_devis=produit.role_devis,
-        type_equipement=getattr(produit.categorie, 'type_equipement', None),
-        nom=produit.nom, classer_nom=classer_produit_nom)
-    return role in _ROLES_PRESTATION
+    """Une prestation ne se charge pas et ne se commande pas : LA définition
+    est celle du stock (``stock.selectors_prestation.est_prestation``)."""
+    from apps.stock.selectors_prestation import est_prestation
+    return est_prestation(produit, nature)
 
 
 def _produits(company, ids):
@@ -218,18 +201,6 @@ def _produits(company, ids):
         return {}
     return {p.pk: p for p in produits_qs(company)
             .filter(pk__in=ids).select_related('categorie')}
-
-
-def _prestations_des_appros(company, chantiers, appros):
-    """Les produits des lignes d'approvisionnement qui sont des prestations
-    (``_est_prestation``, nature gelée de la nomenclature comprise) : ils ne
-    sont nommés ni dans les manques ni dans les articles attendus."""
-    from .field_services import _bom_lines
-    geles = {li['produit_id'] for c in chantiers for li in _bom_lines(c)
-             if li['produit_id'] and li['nature'] == 'service'}
-    produits = _produits(company, {li['produit_id'] for appro in appros.values()
-                                   for li in appro['lignes'] if li['produit_id']})
-    return geles | {pk for pk, p in produits.items() if _est_prestation(p)}
 
 
 def _hors_stock(chantiers, restes):
@@ -253,16 +224,18 @@ def _hors_stock(chantiers, restes):
 
 
 def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=None,
-             note=None, prestations=frozenset(), tout_sorti=False):
+             note=None, tout_sorti=False):
     """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit.
     Matériel complet : « prêt à poser » n'est dit que si les autres points
     avant date (acompte, dossier 82-21) sont en règle, lus par
     ``selectors_lot.manques_avant_pose`` comme « À placer » du planning.
     MAT-1 — ``compte`` = celui de ``comptes_materiel`` ; les lignes
     d'approvisionnement ne servent qu'à NOMMER ce qui manque ou est attendu
-    (même règle, ``etat_de_ligne``), jamais une prestation (``prestations``).
+    (même règle, ``etat_de_ligne``), jamais une prestation (écartée à la source,
+    ``stock.services.compute_besoin_materiel``).
     ``tout_sorti`` = plus rien à sortir du stock, selon la lecture même de la
-    liste à charger (``_lignes_nomenclature``) : la ligne d'état le dit."""
+    liste à charger (``_lignes_nomenclature``) : la ligne d'état le dit, après
+    ce qui BLOQUE la pose (acompte, dossier)."""
     lignes = appro['lignes']
     etats = [etat_de_ligne(li['requis'], li['deja_sorti'], li['disponible'],
                            li.get('en_commande_envoye', 0)) for li in lignes]
@@ -278,10 +251,8 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         return dict(base, articles_ok=None, articles_total=None, manque=[],
                     etat='sans_nomenclature', geste=None,
                     ligne_etat='Nomenclature vide : à renseigner'), []
-    materiel = [(li, e) for li, e in zip(lignes, etats)
-                if li['produit_id'] not in prestations]
-    manques = [li for li, e in materiel if e == 'manque']
-    attente = [li for li, e in materiel if e == 'en_route']
+    manques = [li for li, e in zip(lignes, etats) if e == 'manque']
+    attente = [li for li, e in zip(lignes, etats) if e == 'en_route']
     nommes = [{'designation': li['designation'], 'quantite': li['manque'],
               'unite': unite(inst.company, li['produit_id'])} for li in manques]
     if compte['etat'] == 'a_commander':
@@ -295,13 +266,14 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
     else:
         etat, livraison = 'complet', None
         attend = [c for c in manques_avant_pose(preparation) if c in _ATTENTES] if preparation else []
-        if tout_sorti:
+        if attend:
+            # Lot 2, cohérence 1 : même lecture que « À placer » du planning. Le
+            # fait bloquant d'abord, même quand tout est déjà sorti du stock.
+            ligne, geste = f'Complet, {_ATTENTES[attend[0]]}', None
+        elif tout_sorti:
             # Une seule phrase : ce que dit ``a_charger.source`` = ``deja_sorti``.
             ligne = 'Complet, déjà sorti du stock'
             geste = None if date_pose and equipe else 'fixer_date_pose'
-        elif attend:
-            # Lot 2, cohérence 1 : même lecture que « À placer » du planning.
-            ligne, geste = f'Complet, {_ATTENTES[attend[0]]}', None
         elif not date_pose:
             ligne, geste = "Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'
         elif not equipe:  # Rejeu R2 : une date sans équipe n'est pas « prêt »
@@ -583,13 +555,12 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     demandes = _demandes_en_attente(company, ids)
     jours_pose = jours_de_pose_par_chantier(company, ids)  # une requête
     appros = {i.pk: approvisionnement_chantier(i, preparations[i.pk]) for i in a_venir}
-    prestations = _prestations_des_appros(company, a_venir, appros)
     tout_sorti = _lignes_nomenclature(company, a_venir)[1]  # la règle de « À charger »
     for inst in a_venir:
         ligne, manques = _evaluer(
             inst, appros[inst.pk], equipes_pose.get(inst.pk), unite, dites[inst.pk],
             preparations[inst.pk], comptes[inst.pk], notes.get(inst.pk),
-            prestations, inst.pk in tout_sorti)
+            inst.pk in tout_sorti)
         ligne['prochaine_journee'] = (
             prochaines[inst.pk].isoformat() if prochaines[inst.pk] else None)
         lignes_ch.append(ligne)

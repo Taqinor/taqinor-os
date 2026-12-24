@@ -26,6 +26,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations import confirmation_pose
 from apps.installations.models import Installation, Intervention, ReponseDatePose
+from apps.installations.models_equipe import Equipe
 from apps.installations.services import create_installation_from_devis
 from apps.records.models import Activity
 from apps.roles.models import Role
@@ -107,6 +108,21 @@ class SuiviClientTests(TestCase):
 
     def _personnel(self, user=None, inst=None):
         return _auth(user or self.directeur).get(f'{BASE}{(inst or self.inst).id}/suivi-client/')
+
+    def test_equipe_heritee_comme_au_planning_pose_sans_personne_et_date_seule(self):
+        """Pose sans équipe ni technicien, puis date saisie sans pose datée :
+        la page dit l'équipe que disent le planning et la fiche. Sans la
+        correction : ``{None, 0}`` puis ``None``."""
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Nord', chef=self.chef)
+        equipe.membres.add(self.chef, self.commercial)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, equipe_ref=equipe)
+        attendu = {'chef_prenom': 'Hamza', 'effectif': 2}
+        Intervention.objects.filter(pk=self.interv.pk).update(technicien=None)
+        self.assertEqual(self._personnel().json()['equipe'], attendu)
+        Intervention.objects.filter(pk=self.interv.pk).update(annulee=True)
+        self.assertEqual(self._personnel().json()['equipe'], attendu)
 
     def _public(self, token=None):
         return APIClient().get(f'{PUBLIC}{token or self.token}/')
