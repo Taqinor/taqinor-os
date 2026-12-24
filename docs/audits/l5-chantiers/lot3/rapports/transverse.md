@@ -245,3 +245,13 @@ Liste jouée en entier sur la branche, intégration fusionnée (`scripts/ci_guar
 | test node `LeadCardDensity.apx2.test.mjs` (job frontend, hors `stage-names`) | `63-tous-les-chantiers.css:266`, `var(--ch-surface, #fff)` : retirer le repli `#fff` | lot `chantiers` |
 
 Non jugés comme défauts : `test_nightly_qa_scripts` échoue ici faute de `pwsh` ; `lint-imports` n'est pas sur le PATH ici, lancé à part : 22 contrats tenus, 0 rompu.
+
+## ACHT1993 — reprise après le contre-jugement (PARTIELLE)
+
+Le « Then » de la tâche est tenu : `Response([carte(x) for x in qs])` rend la liste de la forme d'une carte, comme `list(map(carte, qs))`, `list(carte(x) for x in qs)` et la même liste posée d'abord dans une variable. Avant le correctif, le nouveau test échoue sur ses six écritures (`None != {'intervention_id': …}`).
+
+Restent hors contrôle, exprès : une liste complétée après coup (`append`) ou dont les éléments reçoivent une clé en boucle, une vue qui rend tantôt une liste, tantôt un objet, et une liste de listes.
+
+`docs/api-contracts.md` régénéré : 398 → 410 fonctions sous contrat, les nouvelles marquées `[liste]`, 0 dette, aucune forme mêlée. Entrées : comptes assignables (`crmApi`, `visitesApi`), checklist et documents échus de la GED, correspondances d'import, fournisseurs de supervision, comparaison de fournisseurs, lot à sortir d'abord, rapport de pertes, classement des créatifs, historique des entités et « mes entités ». Trois clés déjà suivies passent d'« inconnu » à « liste ».
+
+Un mock qui déclare un objet là où le serveur rend une liste nue rougit désormais ; l'enveloppe `{results}` reste tolérée.

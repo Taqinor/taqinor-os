@@ -100,7 +100,8 @@ from pathlib import Path
 
 import check_api_contract as contract
 from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
-    FormeDeVue, _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
+    FormeDeListe, FormeDeVue, element_de_liste, elements_modifies,
+    _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
     _nature_json, _sans_response, echantillons_importes,
     BOOLEEN, INCONNU, LISTE, NOMBRE, OBJET, TEXTE)
 import check_choices_declares as declares
@@ -223,7 +224,7 @@ class ShapeReader:
             if isinstance(node.func, ast.Name) and depth < MAX_DEPTH:
                 shape = self.shape_of_function(module, node.func.id, depth + 1)
                 if shape is not None:
-                    return OBJET
+                    return LISTE if isinstance(shape, FormeDeListe) else OBJET
         if isinstance(node, ast.IfExp) and depth < MAX_DEPTH:
             left = self.kind_of(node.body, module, depth + 1)
             right = self.kind_of(node.orelse, module, depth + 1)
@@ -304,6 +305,7 @@ class ShapeReader:
         assignments = _local_assignments(node)
         merged: dict[str, str] = FormeDeVue()
         seen = False
+        listes = set()            # ACHT1993 — nature (liste ?) des succes lus
         de_succes, de_refus = set(), set()
         for statement in _parcours_propre(node):
             if not isinstance(statement, ast.Return) or statement.value is None:
@@ -319,12 +321,18 @@ class ShapeReader:
             if shape is None:
                 return None
             seen = True
+            if not refus:
+                listes.add(isinstance(shape, FormeDeListe))
+                if len(listes) > 1:
+                    return None    # tantot une liste, tantot un objet
             (de_refus if refus else de_succes).update(shape)
             for field, kind in shape.items():
                 if field in merged and merged[field] != kind:
                     merged[field] = INCONNU
                 else:
                     merged.setdefault(field, kind)
+        if listes == {True}:
+            merged = FormeDeListe(merged)
         merged.cles_de_refus = frozenset(de_refus - de_succes)
         return merged if seen and merged else None
 
@@ -332,6 +340,19 @@ class ShapeReader:
                              fonction=None):
         if isinstance(expression, ast.Dict):
             return self.dict_shape(expression, module, depth)
+        element = element_de_liste(expression)
+        if element is not None:
+            # ACHT1993 — `Response([carte(x) for x in qs])` : liste de la forme
+            # de l'element. Un element lui-meme en liste reste incertain.
+            if depth >= MAX_DEPTH:
+                return None
+            valeur, lies = element
+            visibles = {k: v for k, v in assignments.items() if k not in lies}
+            forme = self._shape_of_expression(valeur, module, visibles,
+                                              depth + 1, fonction)
+            if not forme or isinstance(forme, FormeDeListe):
+                return None
+            return FormeDeListe(forme)
         if isinstance(expression, ast.Name) and expression.id in assignments:
             # PACT175 (b) — `data = selectors.foo(…)` puis `return
             # Response(data)` est la convention de TOUT le depot ; seul
@@ -340,7 +361,7 @@ class ShapeReader:
                 return None
             reste = {k: v for k, v in assignments.items() if k != expression.id}
             shape = self._shape_of_expression(
-                assignments[expression.id], module, reste, depth + 1)
+                assignments[expression.id], module, reste, depth + 1, fonction)
             if shape is None:
                 return None
             if fonction is None:
@@ -435,7 +456,9 @@ class ShapeReader:
         cle n'est pas litterale, ou un `.update(…)`, rend la forme incertaine :
         l'endpoint sort du contrat (un doute ne rougit jamais).
         """
-        enrichie = dict(shape)
+        if isinstance(shape, FormeDeListe) and elements_modifies(fonction, nom):
+            return None
+        enrichie = type(shape)(shape)
         for statement in _parcours_propre(fonction):
             if isinstance(statement, (ast.Assign, ast.AugAssign)):
                 cibles = (statement.targets if isinstance(statement, ast.Assign)
@@ -981,8 +1004,9 @@ def champs_fantomes(shapes):
                 continue
             route, forme = contrat
             for champ, ligne in sorted(_champs_lus(code, prefixe).items()):
-                if champ in forme:
-                    continue
+                if champ in forme or (isinstance(forme, FormeDeListe)
+                                      and champ in ENVELOPPE_PAGINATION):
+                    continue            # `r.data.results ?? r.data` : liste nue toleree
                 constats.append((
                     relatif, ligne, fonction, route, champ,
                     f"l'ecran lit '{champ}' sur la reponse de {fonction}() "
@@ -1956,6 +1980,12 @@ def analyse(shapes=None):
             if len(candidates) != 1:
                 continue
             route, real = candidates[0]
+            if isinstance(real, FormeDeListe):
+                if not set(mock) <= ENVELOPPE_PAGINATION:
+                    findings.append((relative, line, name, route, "<racine>",
+                                     "le serveur renvoie une LISTE, le mock "
+                                     "declare un objet"))
+                continue
             for field, kind in sorted(mock.items()):
                 if field not in real:
                     findings.append((relative, line, name, route, field,
@@ -2030,6 +2060,8 @@ def render_contract(shapes, serialiseurs=None) -> str:
     rows = []
     for (module, name), (route, shape) in shapes.items():
         champs = ", ".join(f"{field}:{kind}" for field, kind in sorted(shape.items()))
+        if isinstance(shape, FormeDeListe):
+            champs = f"[liste] {champs}"
         rows.append((Path(module).relative_to(ROOT).as_posix(), name, route, champs))
     for source, name, route, champs in sorted(rows):
         lines.append(f"- {source} :: {name} -> {route}")
