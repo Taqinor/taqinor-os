@@ -1478,3 +1478,35 @@ Les trois têtes ont avancé pendant le jugement ; ce sont les dernières vues q
 - Le commit ajouté `a47ef162fd` verdit bien `check_calepinage_ecrivains_layout` (1 → 0, sans toucher garde ni liste d'exceptions), mais en déplaçant `ecrireConception` dans **`frontend/src/pages/ventes/ToitureDesign.jsx`, qui passe de 1 550 à 1 562 lignes** (règle de la campagne : zéro ligne nette) ; et il entre en conflit avec `cloud-banc83` sur `ecritureConception.js`, qui corrige le même garde en laissant le fichier à 1 550 (`2a278fca4c`).
 - **Sortie** : retirer `a47ef162fd`, garder le reste (goldens, `FournisseursStock`, `DiagrammePertes.test.jsx:481` — `waitFor`, même assertion, pas affaibli), et prendre `2a278fca4c` + `a22066e6ca` du banc.
 - vitest 75 + 249 verts ; ne corrige pas l'instantané OpenAPI.
+
+## `preuves-03`, `preuves-05`, `cloud4b-suite`, `cloud6b-suite` (têtes neuves) — juge Opus ; base `integration-84` `1d4f4cfc11`
+
+Aucune n'entre telle quelle.
+
+### `lot69/preuves-03-defauts` @ `727d01942a` — **NE PEUT PAS ENTRER : 0 motif levé sur 4**
+
+- (i) contrat : `estimatorRuntimePro10Pro11.test.ts` 2 rouges (75/75 sur 84), test non modifié ; cause `moduleSelect.ts:293-300::poserModuleDeDepart`. (ii) ACAL1312 `langageVisuel.test.mjs:133` rouge — remède : déplacer le `@media` de `telephone.css` vers `56-coque-responsive.css`. (iii) deux kWc pour un même toit : 7 modules de 715 W + 5 sans fiche → `_pan_de_toit` 8,58, `kwc_vendu_du_layout` 8,605. (iv) 3,6 → 3,575 kWc sans décision.
+- 1 conflit (`test_acal_sld_conception_reelle.py`, garder les deux côtés). `VERSION_RENDU` 8 — **même numéro que `cloud7b-suite` à une tête antérieure : collision à prévoir**.
+
+### `lot69/preuves-05-defauts` @ `205f1c077e` — **NE PEUT PAS ENTRER** (tête dépassée : `532be8c25e`, rejugement lancé)
+
+- (i) aperçu : levé, **mais en supprimant le refus** — « Panneaux raccordés » passe de bloquant à « à régler » : `sync-devis` répond 200 avec 14 panneaux (rejugement : que voit l'utilisateur quand 6 sur 14 ne sont raccordés à rien ?).
+- (ii) NON LEVÉ : `_repli_sans_partition_egale` — 17 panneaux (32 A, 2 MPPT, 800 V) 1 × 14 → 2 × 8 ; 19 : → 2 × 9 ; 13 (600 V) : 1 × 11 → 2 × 6 ; 23 : 1 × 14 → 2 × 11 ; 29 (36 A, 600 V) : 2 × 11 → 4 × 7. Aucune décision.
+- (iii) à moitié : `.cal-resinc-tuile-valeur` encore à 28 px (`54-etape-resultats.css:259`), maquette 38 px.
+- Django 366, frontend 216, `node --test` 4 753 : 0 échec. Aucun conflit.
+
+### `lot69/cloud4b-suite` @ `64abec3435` — **NE PEUT PAS ENTRER : un défaut neuf (une ligne ou presque) + décisions à inscrire**
+
+- Levés : `_libelle_de_chaine` lit `numero_affiche` (test « fiche de pose = plan » vert) ; `VERSION_RENDU` 9, empreintes 3 à 7 identiques.
+- **Défaut neuf, exécuté** : `numerotation.ts:977::etiquettesPlan` n'a pas reçu `garder` (jumeau oublié de `etiquettes3d`) — pan câblé aux numéros 1, 2, 4, 5 : le plan 2D (`Vue2DPlan`) affiche 1, 2, 3, 4 ; la 3D, le survol et le serveur gardent 1, 2, 4, 5 ; 84 affiche 1, 2, 4, 5. Remède : `garder = numerosGardes(panId)` passé par `Vue2DPlan.jsx:95`, plus un test.
+- Pan NON câblé troué : 2, 3, 13, 24 s'impriment 1, 2, 3, 4, contre D-ACAL-341 (« Repères stables, sans renumérotation ») ; D-ACAL-361 et D-ACAL-341 sont de l'orchestrateur, « à confirmer par le fondateur » ; D-ACAL-315 (fondateur) ne vise que les chaînes.
+- Attendus retournés en citant D-ACAL-315, qui n'en parle pas : `test_acal_cle_de_pan_stable` (4), `test_cal234` (1) — « le panneau n°10 du pan… » → « un panneau retiré du pan… » : l'utilisateur ne sait plus lequel.
+- Django 263, web 189, frontend 109 : 0 échec. Aucun conflit contre 84.
+
+### `lot69/cloud6b-suite` @ `2de805a5f5` — **NE PEUT PAS ENTRER : il faut une décision ou un retrait, pas du code** (dépassée : `8097a8800e`)
+
+- (i) NON LEVÉ, rejoué : `composition.py::_completer_kit_residentiel` garde `ville=ville_du_lead(lead)` — Fès, Transport supprimé puis resynchronisation : **2 000,00 sur brouillon ET sur devis ENVOYÉ**, contre 1 000,00 avec le `composition.py` de 84. La branche ajoute un test qui FIGE 2 000. Aucune décision citée.
+- (iii) NON LEVÉ : « Appliquer » une taille remplace onduleur, batterie, structures et câbles — `plan_taille.py:3` invoque une « règle du fondateur » sans identifiant. Protections lues, tests verts : tailles d'avant la mise en service refusées jusqu'au recalcul, devis accepté intact, prix négociés gardés.
+- (ii) levé : 83 fusionnée ; 5 conflits restent contre 84, résolus et rejoués verts (524 tests sur l'arbre fusionné, les 4 pièges compris). Recette : `EtapeToit.jsx` — `CartePente` reçoit `raisonFermes` ET `fermeture`, bouton `disabled={Boolean(raisonFermes)} title={motif ?? raisonFermes}` ; `AvisSaisies.jsx` — `amenerDansLaVue` + `SORTIES_FERMETURE, fermetureAtelier`, sans les `RAISON_*` ; `EtapeElectrique.jsx`, `Raccordement.jsx`, `AffectationChaines.jsx` — `AlerteEcriture` de 84 + imports `conflitEcriture` de 6b (`motif={motif}` sur `NombreOnduleurs`).
+- Optionnel : `useAtelierBoot.test.js` passe en CRLF (à remettre en LF) ; `56-coque-responsive.css` 2 169 → 2 193, `scene3d.ts` 3 162 → 3 165, `BarreProjet.test.jsx` à 1 999.
+- **Cette branche est dans `integration-85` à la tête `4077069055`** : le prix du transport d'un devis envoyé y change donc (confirmation par le juge de la 85 en cours).
