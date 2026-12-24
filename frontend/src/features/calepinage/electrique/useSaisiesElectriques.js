@@ -13,31 +13,16 @@ import { useDirtyGuard } from '../../../ui/useDirtyGuard'
 import { estPanneReseau } from '../brouillon'
 import { lireConflit } from '../conflitEcriture'
 import { garderBrouillonSaisies, lireBrouillonSaisies } from './brouillonSaisies'
+import { configEcriture, ESSAIS, lireServeur, RELECTURE_EN_PANNE, SANS_REPONSE, SANS_RESEAU } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { corpsAuDepart, corpsModifie, depuisEntree, rapprocher } from './SaisiesElectriques.helpers'
 
 const NON_ACCEPTEE = 'Saisies non enregistrées : le serveur n’a pas accepté la saisie.'
-const RELECTURE_EN_PANNE = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs et n’ont pas pu être relus. Réessayez.'
-const SANS_RESEAU = 'Non enregistré : pas de réseau.'
-const SANS_REPONSE = 'Le serveur n’a pas répondu à temps : l’enregistrement n’est pas confirmé.'
 const MODIFIEES_AILLEURS = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs.'
 const ILLISIBLE = 'Pas encore enregistré : un nombre n’est pas lisible, corrigez-le.'
 const QUITTER = 'Des saisies électriques ne sont pas enregistrées. Restez sur la page pour les enregistrer.'
-/** Relectures sans conflit tentées de suite (d'autres cartes écrivent la même entrée) avant de rendre la main. */
-const ESSAIS = 3
 
 const VIDE = { entree: null, empreinte: null, saisie: null, conflit: null }
-
-const lireServeur = async (id) => {
-  const { data } = (await calepinageApi.calepinages.entreeElectrique(id, { suppressErrorToast: true })) ?? {}
-  return { entree: data?.entree ?? {}, empreinte: data?.empreinte ?? null }
-}
-
-/** Le refus est montré par l'écran, sous son champ ou en bandeau. Sans jeton servi, aucun en-tête : l'écriture reste acceptée. */
-const configEcriture = (empreinte) => ({
-  suppressErrorToast: true,
-  ...(empreinte ? { headers: { 'If-Match': `"${empreinte}"` } } : {}),
-})
 
 const resteAEnvoyer = ({ entree, saisie, conflit }) => (
   Boolean(saisie) && (Boolean(conflit) || Object.keys(corpsModifie(saisie, entree)).length > 0))
