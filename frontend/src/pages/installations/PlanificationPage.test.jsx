@@ -176,13 +176,20 @@ describe('VX251 · onglet dispatch (glisser-déposer)', () => {
 describe('PlanificationPage — droit de lecture du module (ADRG151)', () => {
   it('Commercial responsable : aucun GET calendrier, tournée ni plan de charge', async () => {
     renderPage('responsable', ['crm_voir', 'crm_modifier', 'ventes_voir', 'ventes_creer'])
-    await userEvent.click(screen.getByText('Ma tournée'))
-    await userEvent.click(screen.getByText('Plan de charge'))
-    await userEvent.click(screen.getByText('Calendrier techniciens'))
+    // P42-03 — les vues qui répondraient 403 ne sont plus proposées.
+    for (const nom of ['Ma tournée', 'Plan de charge', 'Calendrier techniciens', 'Camionnettes']) expect(screen.queryByText(nom)).toBeNull()
     expect(api.getCalendrierInterventions).not.toHaveBeenCalled()
     expect(api.getMaTournee).not.toHaveBeenCalled()
     expect(api.getPlanDeCharge).not.toHaveBeenCalled()
     expect(api.getPlanningSemaine).not.toHaveBeenCalled()
+  })
+
+  it('Admin Ventes : la semaine est lue, les vues d’interventions (403) ne sont pas proposées', async () => {
+    renderAvecAuth(<PlanificationPage />, { role: 'responsable', role_nom: 'Admin Ventes', permissions: ['ventes_voir', 'crm_voir', 'users_voir'] })
+    await waitFor(() => expect(api.getPlanningSemaine).toHaveBeenCalled())
+    expect(screen.queryByText('Ma tournée')).toBeNull()
+    expect(screen.getByText('Outils chantier')).toBeInTheDocument()
+    expect(api.getMaTournee).not.toHaveBeenCalled()
   })
 
   it('Technicien responsable : le calendrier est chargé', async () => {
