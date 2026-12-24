@@ -13,6 +13,20 @@ from collections import deque
 import check_api_contract as contract
 
 
+def _sans_response(expression):
+    """`Response(x, status=…)` -> `x`. Toute autre expression, inchangee.
+
+    Le deballage existait deja pour un `return Response(...)` de premier
+    niveau ; QJR228 en a besoin AUSSI a l'interieur d'une enveloppe
+    (`return _noindex(Response(payload))`).
+    """
+    if isinstance(expression, ast.Call) \
+            and contract._call_name(expression) == "Response" \
+            and expression.args:
+        return expression.args[0]
+    return expression
+
+
 class FormeDeVue(dict):
     """Forme d'une vue, plus les cles servies SEULEMENT par un refus.
 

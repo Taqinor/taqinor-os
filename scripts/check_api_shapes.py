@@ -100,7 +100,8 @@ from pathlib import Path
 
 import check_api_contract as contract
 from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
-    FormeDeVue, _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre)
+    FormeDeVue, _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
+    _sans_response)
 import check_choices_declares as declares
 from check_api_contract import (HOLE, ROOT, FRONT_SRC, RouteTrie, scan_js,
                                 resolve_template, normalise_call)
@@ -133,20 +134,6 @@ MUTATIONS_OPAQUES = ("update", "pop", "popitem", "clear", "setdefault")
 # ===========================================================================
 # 1. Forme renvoyee par une vue (lecture du code serveur)
 # ===========================================================================
-
-def _sans_response(expression):
-    """`Response(x, status=…)` -> `x`. Toute autre expression, inchangee.
-
-    Le deballage existait deja pour un `return Response(...)` de premier
-    niveau ; QJR228 en a besoin AUSSI a l'interieur d'une enveloppe
-    (`return _noindex(Response(payload))`).
-    """
-    if isinstance(expression, ast.Call) \
-            and contract._call_name(expression) == "Response" \
-            and expression.args:
-        return expression.args[0]
-    return expression
-
 
 class ShapeReader:
     """Lecteur AST d'une vue.
