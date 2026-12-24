@@ -7,7 +7,7 @@ l'utilisateur (la société et la portée sont déjà dans ``queryset``), jamais
 sur une page, avec un nombre constant de requêtes : un chargement des
 chantiers, puis les lectures groupées du matériel
 (``carte_chantier.resumes_materiel``) et des ventes
-(``etat_vente_map`` / ``chantiers_a_facturer``).
+(``_tranches_dues``).
 
 Le retard est CELUI de ``retard_chantier.retard_du_chantier`` (règle unique) ;
 rien n'est recalculé autrement. Ce que le serveur ne sait pas est servi
@@ -29,19 +29,27 @@ intervention SANS équipe compte, servie sous le nom de son technicien
 intervention du jour pas encore sur le terrain est servie dans ``jours`` à la
 date du jour ; l'arrivée enregistrée (``arrivee_site_le``, check-in en ligne
 qui ne change pas le statut) vaut « sur site ».
+
+ACHT1530 (décision du 24/12/2026, remplace sur ce point D-CHL5-11 « acompte et
+solde seulement ») — « À encaisser » : toute tranche exigible et NON PAYÉE
+(acompte, matériel, mise en service, solde), facturée ou non.
+``_tranches_dues`` est LA lecture ; la synthèse, « À régler » et
+``tranches_a_encaisser`` (carte, fiche) en partent toutes.
 """
+import re
 from datetime import timedelta
 from decimal import Decimal
 
 from django.apps import apps as django_apps
-from django.db.models import Max
+from django.db.models import Max, prefetch_related_objects
 from django.utils import timezone
 
 from core.dates import aujourd_hui_local
 
 from .carte_chantier import initiale_equipe, phrase_reception, position_du_site, resumes_materiel
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
-from .models import Equipe, Installation, Intervention
+from .jalon_reception import CLES_TRANCHE_PAR_PHASE
+from .models import Equipe, Installation, Intervention, JalonProjet
 from .nom_client import nom_personne
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
@@ -82,48 +90,173 @@ def _montant(valeur):
     return f"{valeur.quantize(Decimal('0.01'))}"
 
 
-def _a_encaisser(company, user, qs_ids, statut_de, devis_de):
-    """``(par_etape {cle: Decimal}, total Decimal|None, nb_etapes)``.
+#: ACHT1530 — phase du jalon → clés d'échéance qu'elle rend exigibles : celles
+#: d'ACHT1514, plus la mise en service (jalon posé à la main aujourd'hui).
+_CLES_PAR_PHASE = {**CLES_TRANCHE_PAR_PHASE, 'mes': ('mise_en_service',)}
+_TRANCHES_FACTURE = ('acompte', 'intermediaire', 'solde')
+#: Ce que lit ``Facture.montant_du`` (reste dû), préchargé en lot.
+_RELATIONS_FACTURE = (
+    'lignes', 'paiements', 'affectations_paiement__paiement', 'avoirs__lignes',
+    'notes_debit__lignes', 'retenues_subies__paiement')
 
-    Tranches DUES (jalon atteint, non facturées : ``chantiers_a_facturer``) ;
-    montant d'une tranche due = celui de SON échéance à venir dans l'état de
-    la vente (sa clé sans le suffixe ``#n`` ; jamais son ``type``, qui est le
-    type de FACTURE — ``materiel`` y vaut ``intermediaire`` — ACHT1991),
-    jamais celui de l'échéance de même rang (CRITIQUE I1).
-    Une tranche due sans échéance lisible (devis hors tête de chaîne, clé
-    d'un autre type) n'entre NI dans le montant NI dans ``nb_etapes`` : le
-    compte et la somme couvrent les mêmes étapes, rien n'est inventé."""
-    from .services import chantiers_a_facturer
-    from apps.ventes.selectors import etat_vente_map
-    dues = [d for d in chantiers_a_facturer(company, user)
-            if d['installation_id'] in qs_ids]
-    if not dues:
-        return {}, None, 0
-    devis = {}
-    for d in dues:
-        dv = devis_de(d['installation_id'])
-        if dv is not None:
-            devis[dv.pk] = dv
-    etats = etat_vente_map(list(devis.values()), user) if devis else {}
-    restantes = {}   # installation_id -> échéances non encore attribuées
-    par_etape, total, nb = {}, None, 0
-    for d in dues:
-        pk = d['installation_id']
-        if pk not in restantes:
-            dv = devis_de(pk)
-            restantes[pk] = list(((etats.get(dv.pk) or {}).get('prochaines_echeances') or [])
-                                 if dv is not None else [])
-        echeance = next((e for e in restantes[pk]
-                         if str(e.get('cle') or '').split('#')[0] == d['tranche']
-                         and e.get('montant_ttc') is not None), None)
-        if echeance is None:
+
+def _base(tranche):
+    """Clé d'échéance sans son suffixe ``#n``."""
+    return tranche['cle'].split('#')[0]
+
+
+def _tranches_de_la_vente(devis, etat):
+    """Tranches d'une vente ``[{cle, type, libelle, montant}]``, PAYÉES
+    comprises (``montant`` 0) pour qu'un jalon retrouve la sienne au lieu de
+    prendre la suivante : d'abord les factures de tranche de l'état (reste dû
+    = ``Facture.montant_du``), puis les échéances pas encore facturées.
+
+    ``montant`` ``None`` : facture d'une version antérieure du devis, dont ni
+    la clé ni le reste dû ne sont servis ; elle occupe sa tranche sans être
+    comptée. Facture complète, de BC ou consolidée : pas une tranche."""
+    siennes = {f.pk: f for f in devis.factures.all()}
+    tranches = []
+    for vue in sorted(etat.get('factures') or [], key=lambda v: v['id']):
+        if vue['nature'] not in _TRANCHES_FACTURE:
             continue
-        restantes[pk].remove(echeance)
-        montant = Decimal(str(echeance['montant_ttc']))
+        facture = siennes.get(vue['id'])
+        if facture is None:
+            tranches.append({'cle': vue['nature'], 'type': vue['nature'],
+                             'libelle': None, 'montant': None})
+            continue
+        # La facture dit « Acompte 30 % », l'échéancier « Acompte ».
+        libelle = re.sub(r'\s+\d+(?:[.,]\d+)?\s*%$', '', (facture.libelle or '').strip())
+        tranches.append({
+            'cle': facture.cle_tranche or vue['nature'], 'type': vue['nature'],
+            'libelle': libelle or str(facture.get_type_facture_display()),
+            'montant': Decimal('0') if vue['statut'] == 'payee' else facture.montant_du})
+    for e in etat.get('prochaines_echeances') or []:
+        montant = e.get('montant_ttc')
+        tranches.append({
+            'cle': str(e.get('cle') or ''), 'type': e.get('type'),
+            'libelle': str(e.get('libelle') or e.get('cle') or ''),
+            'montant': None if montant is None else Decimal(str(montant))})
+    return tranches
+
+
+def _tranche_du_jalon(nature, phase, tranches, prises):
+    """Rang de LA tranche qu'un jalon atteint rend exigible, ``None`` si
+    l'échéancier n'en a pas (rien n'est deviné).
+
+    Acompte, solde : sa clé, à défaut son type de facture (« commande »,
+    « reception_definitive »…), jamais la libération de retenue, due plus
+    tard. Intermédiaire : la clé de la PHASE du jalon, à défaut la première
+    tranche intermédiaire qui n'est pas celle d'une autre phase connue."""
+    if nature == 'intermediaire':
+        cles = _CLES_PAR_PHASE.get(phase, ())
+        exclues = {c for cs in _CLES_PAR_PHASE.values() for c in cs} if cles else set()
+    else:
+        cles, exclues = (nature,), {'liberation_retenue'}
+    libres = [(i, t) for i, t in enumerate(tranches) if i not in prises]
+    return next(
+        (i for i, t in libres if _base(t) in cles),
+        next((i for i, t in libres if t['type'] == nature and _base(t) not in exclues), None))
+
+
+def _tranches_dues(company, user, chantiers):
+    """ACHT1530 — ``{installation_id: [{cle, libelle, montant Decimal}]}`` :
+    LA lecture des tranches exigibles et non payées, facturées ou non.
+
+    Exigible = un jalon ATTEINT porte la tranche. L'acompte, qu'aucun jalon ne
+    porte tout seul, suit la règle de la carte (« Acompte attendu ») : exigible
+    dès que le chantier d'un devis accepté existe, tant qu'il n'est pas clôturé.
+
+    Une échéance n'est attribuée qu'UNE fois par VENTE (deux jalons, ou deux
+    chantiers du même devis, ne la comptent pas deux fois). Requêtes en nombre
+    constant : les jalons, les factures en lot, l'état des ventes en lot.
+    Aucun contrôle de droit ici : l'appelant masque."""
+    from apps.ventes.selectors import etat_vente_map
+    chantiers = [c for c in chantiers if c.company_id == company.pk and not c.annule]
+    if not chantiers:
+        return {}
+    jalons = {}
+    for pk, nature, phase in (
+            JalonProjet.objects
+            .filter(company=company, installation_id__in=[c.pk for c in chantiers],
+                    atteint=True, tranche_echeancier__in=_TRANCHES_FACTURE)
+            .order_by('installation_id', 'ordre', 'id')
+            .values_list('installation_id', 'tranche_echeancier', 'phase')):
+        jalons.setdefault(pk, []).append((nature, phase))
+    prefetch_related_objects(chantiers, 'devis')
+    demandes, avec_acompte = [], set()   # [(chantier, nature, phase)]
+    for c in chantiers:
+        if not c.devis_id or c.devis.company_id != company.pk:
+            continue
+        siens = jalons.get(c.pk, [])
+        if any(n == 'acompte' for n, _p in siens):
+            avec_acompte.add(c.devis_id)
+        demandes += [(c, n, p) for n, p in siens]
+    for c in chantiers:
+        if (c.devis_id and c.devis.company_id == company.pk and c.devis.statut == 'accepte'
+                and c.statut != Installation.Statut.CLOTURE and c.devis_id not in avec_acompte):
+            avec_acompte.add(c.devis_id)
+            demandes.append((c, 'acompte', None))
+    if not demandes:
+        return {}
+    # L'acompte d'abord, puis les jalons dont la phase nomme la tranche ; un
+    # jalon libre ne prend que ce qui reste.
+    demandes.sort(key=lambda d: (d[1] != 'acompte',
+                                 d[1] == 'intermediaire' and d[2] not in _CLES_PAR_PHASE))
+    concernes = list({c.pk: c for c, _n, _p in demandes}.values())
+    prefetch_related_objects(concernes, *(f'devis__factures__{r}' for r in _RELATIONS_FACTURE))
+    devis = {c.devis_id: c.devis for c in concernes}
+    etats = etat_vente_map(list(devis.values()), user)
+    ventes = {pk: _tranches_de_la_vente(d, etats.get(pk) or {}) for pk, d in devis.items()}
+    prises, dues = {}, {}
+    for c, nature, phase in demandes:
+        pris = prises.setdefault(c.devis_id, set())
+        rang = _tranche_du_jalon(nature, phase, ventes[c.devis_id], pris)
+        if rang is None:
+            continue
+        pris.add(rang)
+        tranche = ventes[c.devis_id][rang]
+        if tranche['montant'] is not None and tranche['montant'] > 0:
+            dues.setdefault(c.pk, []).append((rang, tranche))
+    # Un même ordre partout : acompte, intermédiaires, solde.
+    return {pk: [{'cle': t['cle'], 'libelle': t['libelle'], 'montant': t['montant']}
+                 for _r, t in sorted(lot, key=lambda x: (
+                     _TRANCHES_FACTURE.index(x[1]['type'])
+                     if x[1]['type'] in _TRANCHES_FACTURE else 1, x[0]))]
+            for pk, lot in dues.items()}
+
+
+def _servir(tranches, voit_montants):
+    return [{'cle': t['cle'], 'libelle': t['libelle'],
+             'montant_ttc': _montant(t['montant']) if voit_montants else None}
+            for t in tranches]
+
+
+def tranches_a_encaisser(company, user, chantiers):
+    """ACHT1530 — ``{installation_id: [{cle, libelle, montant_ttc|None}]}`` des
+    tranches exigibles et non payées, pour la carte et la fiche : la MÊME
+    lecture que « À encaisser » d'Aujourd'hui.
+
+    ``chantiers`` : objets ``Installation`` déjà dans la portée de ``user``
+    (la société est revérifiée ici) ; un chantier sans tranche due n'a pas de
+    clé. Sans ``ventes_voir`` : ``{}``, aucune requête. Sans
+    ``prix_vente_voir`` : ``montant_ttc`` ``None``. Requêtes constantes."""
+    if not a_le_droit(user, 'ventes_voir'):
+        return {}
+    voit = voit_montants_vente(user)
+    return {pk: _servir(t, voit)
+            for pk, t in _tranches_dues(company, user, list(chantiers)).items()}
+
+
+def _a_encaisser(dues, statut_de):
+    """``(par_etape {cle: Decimal}, total Decimal|None, nb_etapes)`` des
+    tranches de ``_tranches_dues`` : la somme et le compte couvrent les mêmes."""
+    par_etape, total, nb = {}, None, 0
+    for pk, tranches in dues.items():
         cle = Installation.canonical_statut(statut_de[pk])
-        par_etape[cle] = par_etape.get(cle, Decimal('0')) + montant
-        total = (total or Decimal('0')) + montant
-        nb += 1
+        for t in tranches:
+            par_etape[cle] = par_etape.get(cle, Decimal('0')) + t['montant']
+            total = (total or Decimal('0')) + t['montant']
+            nb += 1
     return par_etape, total, nb
 
 
@@ -133,7 +266,6 @@ def synthese(queryset, user, company, aujourd_hui=None):
     base = queryset.prefetch_related(None).filter(annule=False)
     tous = list(base.values_list('pk', 'statut'))
     statut_de = dict(tous)
-    qs_ids = set(statut_de)
     cloture = Installation.Statut.CLOTURE
     actifs = list(base.exclude(statut=cloture).select_related('client', 'devis').order_by('pk'))
 
@@ -165,14 +297,15 @@ def synthese(queryset, user, company, aujourd_hui=None):
 
     droit_ventes = a_le_droit(user, 'ventes_voir')
     voit_montants = voit_montants_vente(user)
-    devis_par_chantier = {c.pk: c.devis for c in actifs if c.devis_id}
-    par_etape_montant, total, nb_etapes = ({}, None, 0)
+    par_etape_montant, total, nb_etapes, argent = {}, None, 0, []
     if droit_ventes:
-        for c in base.filter(statut=cloture).select_related('devis'):
-            if c.devis_id:
-                devis_par_chantier[c.pk] = c.devis
-        par_etape_montant, total, nb_etapes = _a_encaisser(
-            company, user, qs_ids, statut_de, devis_par_chantier.get)
+        # Un chantier clôturé dont une tranche reste due compte toujours.
+        clotures = base.filter(statut=cloture, devis__isnull=False).select_related(
+            'client', 'devis').order_by('pk')
+        chantiers = actifs + list(clotures)
+        dues = _tranches_dues(company, user, chantiers)
+        par_etape_montant, total, nb_etapes = _a_encaisser(dues, statut_de)
+        argent = [(c, _servir(dues[c.pk], voit_montants)) for c in chantiers if c.pk in dues]
     libelles = dict(Installation.Statut.choices)
     nouvelles = dernieres_nouvelles(company, actifs)
     sans_nouvelle = sorted(
@@ -202,10 +335,12 @@ def synthese(queryset, user, company, aujourd_hui=None):
     if droit_ventes:
         out['a_encaisser'] = {
             'montant_ttc': _montant(total) if voit_montants and total is not None else None,
-            'nb_etapes': nb_etapes}
+            'nb_etapes': nb_etapes,
+            'tranches': [{'installation_id': c.pk, **t} for c, lot in argent for t in lot]}
     out['_manquants'] = manquants   # retiré par ``aujourdhui`` / la vue
     out['_actifs'] = actifs
     out['_materiel'] = materiel
+    out['_argent'] = argent
     return out
 
 
@@ -484,8 +619,24 @@ def _conflit_d_equipe(chantier_id, interventions, pris, jour):
     return ''
 
 
+def _ligne_argent(chantier, tranches):
+    """ACHT1530 — UNE ligne par chantier, qui nomme chaque tranche due (jamais
+    deux lignes du même chantier) ; montant dit seulement s'il est servi."""
+    from .fil_chantier import _en_dh
+    detail = ', '.join(
+        t['libelle'] + (f" ({_en_dh(t['montant_ttc'])})" if t['montant_ttc'] is not None else '')
+        for t in tranches)
+    acompte_seul = [t['cle'].split('#')[0] for t in tranches] == ['acompte']
+    return {
+        'genre': 'a_encaisser', 'installation_id': chantier.pk, 'reference': chantier.reference,
+        'titre': _titre(chantier), 'detail': f'À encaisser : {detail}.',
+        'bouton': "Demander l'acompte" if acompte_seul else "Voir l'argent",
+        'geste': 'demander_acompte' if acompte_seul else 'facturer_etape'}
+
+
 def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=()):
-    """Retards, manques de matériel et réceptions à fixer.
+    """Retards, manques de matériel, réceptions à fixer, tranches à encaisser
+    et clients sans nouvelle.
 
     Lot 2, cohérence 4 — un manque de matériel est TOUJOURS dit (Riad Fassi
     disparaissait pour qui n'a pas ``achats_commander``) : seul le bouton
@@ -517,6 +668,8 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions=())
                 # ACHT1512 — la phrase de la carte de « Par étape », une source.
                 'titre': _titre(c), 'detail': f'{phrase_reception(c, jour)}.',
                 'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
+    for c, tranches in donnees.get('_argent', ()):
+        a_regler.append(_ligne_argent(c, tranches))
     # ACHT1904 — client sans nouvelle : après les réceptions, jamais en
     # double d'un retard (sa ligne dit déjà « Replanifier et prévenir »).
     en_retard = {r['installation_id'] for r in donnees['retards']}

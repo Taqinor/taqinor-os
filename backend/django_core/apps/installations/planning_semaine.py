@@ -12,6 +12,7 @@ from collections import defaultdict
 from django.db.models import Exists, OuterRef, Q
 
 from . import selectors, weather
+from .indisponibilites import indisponibilites_actives
 from .models import Equipe, IndisponibiliteRessource, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe, position_du_site
@@ -69,7 +70,7 @@ def lire_indisponibilites(company, equipes, debut, fin):
     (bornes comprises), pour le Planning et « Aujourd'hui » : ``(lignes,
     pleins)``.
 
-    Seules les indisponibilités ACTIVES sont lues (``selectors
+    Seules les indisponibilités ACTIVES sont lues (``indisponibilites
     .indisponibilites_actives`` : une ligne retirée n'existe plus pour aucun
     écran). Deux formes : la ligne qui vise l'ÉQUIPE (elle vaut pour tous ses
     membres ; c'est celle que la saisie écrit) et les absences par personne
@@ -86,7 +87,7 @@ def lire_indisponibilites(company, equipes, debut, fin):
         return [], {}
     cibles = Q(technicien_id__in=ids) | Q(equipe_id__in=[e.id for e in equipes])
     par_personne, de_l_equipe = defaultdict(list), defaultdict(list)
-    for r in (selectors.indisponibilites_actives()
+    for r in (indisponibilites_actives()
               .filter(cibles, company=company, date_debut__lte=fin, date_fin__gte=debut)
               .order_by('date_debut', 'id')):
         if r.technicien_id:
@@ -127,10 +128,11 @@ def lire_indisponibilites(company, equipes, debut, fin):
         # « Jusqu'au » : on prolonge tant que le lendemain de la fin est plein.
         for jour, info in jours_pleins.items():
             jusquau = info['_fin']
-            suivant = jusquau + datetime.timedelta(days=1)
-            while suivant in jours_pleins and jours_pleins[suivant]['_fin'] > jusquau:
-                jusquau = jours_pleins[suivant]['_fin']
+            while jusquau < datetime.date.max:   # jamais au-delà du calendrier
                 suivant = jusquau + datetime.timedelta(days=1)
+                if suivant not in jours_pleins or jours_pleins[suivant]['_fin'] <= jusquau:
+                    break
+                jusquau = jours_pleins[suivant]['_fin']
             info['jusquau'] = jusquau
         for info in jours_pleins.values():
             del info['_fin']

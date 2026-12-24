@@ -11,10 +11,10 @@ elles doivent appartenir à la société de l'utilisateur.
 ACHT1900 — indisponibilité d'une ÉQUIPE (``indisponibilites/`` : lecture,
 saisie ; ``indisponibilites/retirer/``). Un geste écrit UNE ligne qui vise
 l'équipe (``IndisponibiliteRessource.equipe``) ; elle vaut pour chacun de ses
-membres partout où une absence est lue (``selectors.absences_des_personnes``).
+membres partout où une absence est lue (``indisponibilites.absences_des_personnes``).
 Retirer MARQUE la ligne (``retiree_le``, ``retiree_par``) : rien n'est
 supprimé, et une ligne retirée n'est plus lue par aucun écran
-(``selectors.indisponibilites_actives``). Lecture : ``planning_semaine
+(``indisponibilites.indisponibilites_actives``). Lecture : ``planning_semaine
 .lire_indisponibilites``, celle du Planning et d'« Aujourd'hui ». Saisie et
 retrait : qui planifie (écriture des équipes), jamais le rôle Technicien."""
 import datetime
@@ -38,7 +38,7 @@ from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 from ..models import Equipe, IndisponibiliteRessource
 from ..permissions import FicheReserveeAuBureau
 from ..planning_semaine import lire_indisponibilites
-from ..selectors import indisponibilites_actives
+from ..indisponibilites import indisponibilites_actives
 from ..serializers import EquipeSerializer
 from . import _openapi as oa
 
@@ -156,16 +156,29 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
     # ── ACHT1900 — indisponibilités de l'équipe ─────────────────────────────
 
     def _fenetre_indispo(self, request):
-        debut = date_ou_400(request.query_params.get('debut'), 'debut') or aujourd_hui_local()
-        fin = (date_ou_400(request.query_params.get('fin'), 'fin')
-               or debut + datetime.timedelta(days=FENETRE_INDISPO_JOURS))
+        """Fenêtre lue ``(debut, fin)`` : 60 jours quand une borne manque (à
+        partir d'aujourd'hui, de ``debut``, ou jusqu'à ``fin``). Une requête
+        bien formée ne reçoit jamais 400 : fenêtre inversée ⇒ ``None`` (liste
+        vide) ; fenêtre de plus d'un an ⇒ bornée à un an depuis ``debut``."""
+        soixante = datetime.timedelta(days=FENETRE_INDISPO_JOURS)
+        debut = date_ou_400(request.query_params.get('debut'), 'debut')
+        fin = date_ou_400(request.query_params.get('fin'), 'fin')
+        try:
+            if debut is None:
+                debut = fin - soixante if fin else aujourd_hui_local()
+            if fin is None:
+                fin = debut + soixante
+        except OverflowError:  # borne au bout du calendrier
+            debut, fin = debut or datetime.date.min, fin or datetime.date.max
         if fin < debut:
-            raise ValidationError({'fin': ['La date de fin doit être postérieure ou égale '
-                                           'à la date de début.']})
+            return None
+        # Lecture jour par jour : la fenêtre servie est bornée (un an), jamais refusée.
+        if (fin - debut).days > DUREE_INDISPO_MAX_JOURS:
+            fin = debut + datetime.timedelta(days=DUREE_INDISPO_MAX_JOURS)
         return debut, fin
 
     @oa.extend_schema(methods=['get'], parameters=[oa.qd('debut'), oa.qd('fin')],
-                      responses={200: oa.LIST, 400: oa.OBJ})
+                      responses={200: oa.LIST, 400: oa.OBJ, 404: oa.OBJ})
     @oa.extend_schema(methods=['post'], request={'application/json': CORPS_INDISPONIBILITE},
                       responses={201: oa.OBJ, 400: oa.OBJ, 403: oa.OBJ})
     @action(detail=True, methods=['get', 'post'], url_path='indisponibilites',
@@ -177,8 +190,10 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
         equipe = self.get_object()
         company = request.user.company
         if request.method == 'GET':
-            debut, fin = self._fenetre_indispo(request)
-            lignes, _pleins = lire_indisponibilites(company, [equipe], debut, fin)
+            fenetre = self._fenetre_indispo(request)
+            if fenetre is None:
+                return Response([])
+            lignes, _pleins = lire_indisponibilites(company, [equipe], *fenetre)
             return Response(lignes)
         corps = oa.corps_objet(request)
         du = date_ou_400(corps.get('du'), 'du')
