@@ -239,8 +239,9 @@ async function ouvrirNouveau(authState) {
   )
   openPicker()
   fireEvent.click(screen.getByTitle('Nouveau produit'))
-  // Le select Catégorie est toujours affiché (jamais requis) — attendre qu'il
-  // ait fini son chargement paresseux avant d'interagir avec le formulaire.
+  // Le select Catégorie est affiché dès l'ouverture, AVANT l'arrivée des
+  // catégories : un test qui en choisit une (ou juge la pré-sélection) doit
+  // attendre ses options.
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Catégorie' })).toBeInTheDocument())
 }
 
@@ -271,6 +272,7 @@ describe('ProduitPicker — STKCAT13 création rapide : catégorie optionnelle',
       data: { id: 102, nom: 'Avec Catégorie', prix_vente: 100, is_archived: false },
     })
     await ouvrirNouveau()
+    await screen.findByRole('option', { name: 'Onduleurs' })
     fireEvent.change(screen.getByRole('combobox', { name: 'Catégorie' }), { target: { value: '8' } })
     fireEvent.change(screen.getByLabelText(/Nom du produit/), { target: { value: 'Avec Catégorie' } })
     fireEvent.click(screen.getByRole('button', { name: /Créer et sélectionner/ }))
@@ -329,6 +331,8 @@ describe('ProduitPicker — STKCAT13 création rapide : catégorie optionnelle',
     openPicker()
     fireEvent.click(screen.getByTitle('Nouveau produit'))
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Catégorie' })).toBeInTheDocument())
+    // Sans ses deux options, « aucune pré-sélection » serait vrai à vide.
+    await screen.findByRole('option', { name: 'Structures alu' })
     fireEvent.change(screen.getByLabelText(/Nom du produit/), { target: { value: 'Ambigu' } })
     fireEvent.click(screen.getByRole('button', { name: /Créer et sélectionner/ }))
     await waitFor(() => expect(stockApi.createProduit).toHaveBeenCalled())
