@@ -807,3 +807,9 @@ Aux zooms 19-21, écart > 5 % : 7 cas sur 1 764 (tête) contre 175 à 178 (`main
 **Optionnel** : au doigt, double tape écartée de (16,-14) px → pas de `dblclick`, « Terminer » garde 5 coins (-4,4 % d'aire ; non comparé à `main`) ; un contour qui se croise à la fermeture est maintenant fermé en silence à 4 coins (`main` le refusait avec message, même aire finale).
 
 **Non vérifié** : suite web complète, vrai téléphone, arbre fusionné avec le nouveau `main`.
+
+## `lot69/cloud-banc79` @ `93661d04ed` — fusionnée avec `main` `c18d34dc4a` ; **ne pas la fusionner telle quelle : elle porte tout `integration-79`**
+
+- `main` `c18d34dc4a` (lot 78) contient la base `f778bdb634` ; fusionné dans la branche (`bcc82d575e`). Seul conflit : `test_calx297_rapport_etude.py`. Prendre tout le fichier de `main` retirait des tests d'`integration-79` (`SansNoteInterneTest`, `PublicsDesPiecesTest`, dates JJ/MM/AAAA) et laissait 1 erreur sur 151 ; la lane a donc fait une fusion à trois (`93661d04ed`) : seule la méthode en conflit suit `main`. Django `test_calx297` + `test_cal223_contrats` : 155 tests, OK. vitest 36 fichiers : 2 070/2 070 ; `npm run check` rc 0 ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` OK.
+- **Piège** : la branche est partie d'`integration-79` (`7bd4fa2bb4`, absent de `main`). Contre `main` elle apporte 122 fichiers (20 `apps/web`, 48 `backend/django_core`, 54 `frontend/src`). Les correctifs du banc proprement dits = 8 fichiers `apps/web`.
+- **Pour l'orchestrateur** : une branche étroite `lot69/cloud-toits-110-corrige` est en cours de fabrication — `toits-110` (`b056c2ed5b`) + les six commits du site public repris par `cherry-pick -x` (`e79213664f`, `e015741bbf`, `b66e3ce1a8`, `d26c6b3936`, `7de0a97f14`, `247bd8042e`), sans `cc3b16a59c`. C'est ELLE qu'il faudra reprendre à la place de `toits-110`.
