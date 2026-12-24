@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom'; // ACAL1420
 import { createZones } from './zones'; // ACAL1420
 import { type Ctx } from './context'; // ACAL1420
 import { modeDuBesoinApresChargement } from './besoinDuPanVu'; // lot 69 — « Voir » un pan
-import { avecPartiesCommunes, partieCommune, phraseSuperposition, sansInterdire, signalerSuperpositions, superpositions } from './recouvrementPans'; // P102-01
+import { avecPartiesCommunes, partieCommune, phraseSuperposition, sansInterdire, signalerSuperpositions, superpositions, zonesCommunes } from './recouvrementPans'; // P102-01
 import { montagePlat } from './montageOptimiseur.testutil'; // P102-01
 import { createOptimizer } from './optimizer'; // P102-01
 import { texteSurDevis } from './affichageErp'; // P102-07
@@ -460,6 +460,46 @@ describe('P102-01 — pans superposés', () => {
       expect(document.getElementById('rp9-superposition')).toBeNull();
       expect(poses['rp9-superposition'].features).toHaveLength(0);
     } finally { g.document = avant; }
+  });
+  // Jumeaux serveur : `test_six_geometries_…`, `test_un_trait_epais_…` et `test_un_etage_…` (mêmes contours, mêmes réponses).
+  const deuxPans = (a: LngLat[], b: LngLat[], batiments?: unknown, [batA, batB]: (string | undefined)[] = [], actif = 'b') => ({
+    ...ctxDeBase([panDeTest('a', { vertices: a, buildingId: batA }), panDeTest('b', { vertices: b, buildingId: batB })], actif), batiments, surfacesPose: [],
+  }) as unknown as Ctx;
+  it.each<[string, number[], number]>([
+    ['moitié du pan', [5, 0, 10, 4], 1],
+    ['petit pan posé dedans', [2, 1, 1, 1], 1],
+    ['arête commune à 5 cm près', [0, 3.95, 10, 4], 0],
+    ['arête commune à 9 cm près', [0, 3.91, 10, 4], 0],
+    ['au-delà de la tolérance', [0, 3.8, 10, 4], 1],
+    ['pans disjoints', [0, 9, 10, 4], 0],
+  ])('six géométries, seules les vraies superpositions sont dites : %s', (_nom, [x, y, l, h], n) => {
+    expect(superpositions(deuxPans(rect(0, 0, 10, 4), rect(x, y, l, h)))).toHaveLength(n);
+  });
+  it('vingt mètres d’arête commune à 5 cm près ne cachent pas un décroché de 1 m² qui mord vraiment', () => {
+    const bas = rect(0, 0, 20, 4);
+    expect(superpositions(deuxPans(bas, rect(0, 3.95, 20, 4.05)))).toHaveLength(0);
+    expect(superpositions(deuxPans(bas, contour([0, 3.95], [9, 3.95], [9, 3], [10, 3], [10, 3.95], [20, 3.95], [20, 8], [0, 8])))).toHaveLength(1);
+  });
+  it('un étage au-dessus d’un toit bas n’est pas une superposition ; le toit bas reste vide sous lui, l’étage se pave', () => {
+    const [toit, etage] = [rect(0, 0, 10, 10), rect(3, 3, 4, 4)];
+    const [bas, haut] = [{ id: 'bas', hauteurM: 3.1, source: 'plan' }, { id: 'haut', hauteurM: 6.2, source: 'mesurée' }];
+    const cas = (batiments: unknown, actif = 'b') => deuxPans(toit, etage, batiments, ['bas', 'haut'], actif);
+    expect(superpositions(cas([bas, haut]))).toHaveLength(0);
+    expect(superpositions(cas([bas, { ...haut, hauteurM: 3.1 }]))).toHaveLength(1);
+    expect(superpositions(cas([bas, { ...haut, hauteurM: 3.6 }]))).toHaveLength(1);
+    expect(superpositions(cas([bas, { ...haut, source: '' }]))).toHaveLength(1);
+    expect(superpositions(cas([bas, { id: 'haut' }]))).toHaveLength(1);
+    expect(superpositions(cas(undefined))).toHaveLength(1);
+    expect(superpositions(deuxPans(toit, etage, [{ ...bas, id: 'bat-sans-id' }, haut], [undefined, 'haut']))).toHaveLength(0);
+    expect(avecPartiesCommunes(cas([bas, haut], 'a'), []).length).toBeGreaterThan(0);
+    expect(avecPartiesCommunes(cas([bas, haut], 'b'), [])).toHaveLength(0);
+    // le moteur de calcul ne connaît pas les niveaux : il ne pose rien là où l'étage couvre le toit bas
+    expect(zonesCommunes(cas([bas, haut], 'a')).length).toBeGreaterThan(0);
+    // la hauteur saisie après coup fait taire l'avis : la recherche est refaite
+    const ctx = cas([bas]) as unknown as { batiments: unknown };
+    expect(superpositions(ctx as never)).toHaveLength(1);
+    ctx.batiments = [bas, haut];
+    expect(superpositions(ctx as never)).toHaveLength(0);
   });
   it('même règle pour un champ au sol sur un pan et pour deux champs ; une ombrière n’est pas comparée', () => {
     const sol = (id: string, vertices: LngLat[], kind = 'sol') => ({ kind, id, label: id, vertices });
