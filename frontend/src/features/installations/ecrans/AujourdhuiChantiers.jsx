@@ -212,6 +212,7 @@ const SANS_DROIT = {
   pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  dossier: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
@@ -367,6 +368,9 @@ function usePlanning(donnees, lisible) {
    S'ajoutent les conflits que seul le Planning donne. Un conflit = une ligne : même identité, ou déjà
    dit par la ligne de manque de l'un de ses chantiers. */
 const ROUGES = new Set(['pose_sans_equipe', 'conflit', 'pose_a_deplacer', 'acompte', 'retard', 'manque'])
+// AU6-1 — le niveau servi (celui de la carte et de la fiche) vaut le genre : un fait que cette liste
+// ne connaît pas encore est rouge dès que la carte le dit « à régler ».
+const estRouge = (l) => ROUGES.has(l.genre) || l.etat?.niveau === 'a_regler'
 const URGENTS = ['pose_sans_equipe', 'conflit', 'retard']
 const finie = (t) => (t.endsWith('.') ? t : `${t}.`)
 
@@ -402,7 +406,7 @@ function lignesARegler(donnees, conflits, argent) {
   const rang = (l) => {
     if (l.genre === 'pose_sans_equipe' || l.conflit) return 0
     if (l.genre === 'acompte' && duJour.has(l.installation_id)) return 1
-    return ROUGES.has(l.genre) ? 2 : 3
+    return estRouge(l) ? 2 : 3
   }
   return regrouper(lignes.sort((a, b) => rang(a) - rang(b))) // tri stable : l'ordre servi reste à rang égal
 }
@@ -425,13 +429,14 @@ function regrouper(lignes) {
 function toutEstDit(donnees, planning, argent, lignes) {
   if (!planning) return false
   if (!argent && (donnees.a_regler ?? []).some((l) => l.genre === 'a_encaisser')) return false
-  const de = (genres) => new Set(lignes.filter((l) => !genres || genres.includes(l.genre))
+  const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
+  const de = (genres, garde = (l) => !genres || genres.includes(l.genre)) => new Set(lignes.filter(garde)
     .flatMap((l) => [l.installation_id, ...(l.installation_ids ?? l.installations ?? [])]).filter(Boolean))
   const dits = de(null)
   const deplaces = de(['conflit', 'pose_a_deplacer', 'retard'])
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
-    && de(['manque', 'acompte', 'pose_sans_equipe']).size >= (donnees.synthese?.nb_a_regler ?? 0)
+    && de(null, aRegler).size >= (donnees.synthese?.nb_a_regler ?? 0)
 }
 
 function Gestes({ l, vers, cible, ...reste }) {
@@ -459,7 +464,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
         <ul className="ch-auj__liste">
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
-              <span className="ch-auj__point" data-genre={l.genre} aria-hidden="true" />
+              <span className="ch-auj__point" data-genre={l.genre} data-niveau={l.etat?.niveau} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}

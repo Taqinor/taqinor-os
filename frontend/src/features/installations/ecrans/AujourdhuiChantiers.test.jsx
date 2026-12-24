@@ -802,6 +802,17 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
 
+  it('AU6-1 — dossier réseau à renseigner, « à régler » sur la carte : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+    const d = exemple()
+    d.a_regler.push({ genre: 'dossier', installation_id: 101, reference: 'CHT-202612-0101', titre: 'Villa Bennani — Casablanca',
+      detail: 'Dossier réseau à renseigner.', etat: { niveau: 'a_regler', libelle: 'Dossier réseau à renseigner' }, bouton: null, geste: null })
+    rendre(d)
+    const ligne = within(regler()).getByText('Villa Bennani — Casablanca').closest('li')
+    expect(ligne.querySelector('.ch-auj__point').dataset.niveau).toBe('a_regler')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(genres().indexOf('dossier')).toBeLessThan(genres().indexOf('reception'))
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })

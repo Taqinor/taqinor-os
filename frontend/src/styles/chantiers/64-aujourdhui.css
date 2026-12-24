@@ -166,6 +166,7 @@
 .chantiers-v2 .ch-auj__point[data-genre='acompte'],
 .chantiers-v2 .ch-auj__point[data-genre='retard'],
 .chantiers-v2 .ch-auj__point[data-genre='conflit'],
+.chantiers-v2 .ch-auj__point[data-niveau='a_regler'],
 .chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
 .chantiers-v2 .ch-auj__ligne-texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__lien { font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
