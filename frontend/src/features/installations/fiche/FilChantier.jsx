@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { phraseDuTitre } from './phrases'
 
 /* ACHT1201 — « Le fil du chantier » (maquette Fiche). Présentation pure : rend
@@ -91,6 +92,7 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
 
 export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null, onSaisie, etat = 'pret', onReessayer }) {
   const [texte, setTexte] = useState('')
+  const isMobile = useIsMobile()
   const [envoi, setEnvoi] = useState(false)
   const [erreurNote, setErreurNote] = useState(null)
   // L'appelant sait qu'une note est en cours de frappe ; dernier rappel gardé
@@ -188,7 +190,7 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
               onDragLeave={onDeposer ? () => setSurvol(false) : undefined}
               onDrop={onDeposer ? deposer : undefined}>
           <input aria-label="Écrire une note sur ce chantier" style={styles.champ}
-                 placeholder={onDeposer ? 'Écrire une note, ou glisser une photo ou un document ici' : 'Écrire une note…'}
+                 placeholder={onDeposer && !isMobile ? 'Écrire une note, ou glisser une photo ou un document ici' : 'Écrire une note…'}
                  value={texte} onChange={(e) => setTexte(e.target.value)} />
           <button type="submit" className="ch-fil__noter" style={styles.noter} disabled={envoi || !texte.trim()}>Noter</button>
         </form>

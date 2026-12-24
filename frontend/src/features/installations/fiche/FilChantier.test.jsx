@@ -202,6 +202,15 @@ describe('ACHT1201 — FilChantier', () => {
     expect(screen.getByText(compte).style.color).toBe(couleur)
   })
 
+  it('au téléphone, l’invite de la note tient dans le champ', () => {
+    const mm = window.matchMedia
+    window.matchMedia = (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} })
+    try {
+      render(<FilChantier fil={fil} onNoter={vi.fn()} onDeposer={vi.fn()} />)
+      expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
+    } finally { window.matchMedia = mm }
+  })
+
   it.each([[0, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
     render(<FilChantier fil={{ entrees: [], compteurs: { photos } }} />)
     expect(screen.getByRole('button', { name: nom })).toBeInTheDocument()
