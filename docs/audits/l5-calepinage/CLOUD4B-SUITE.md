@@ -88,3 +88,37 @@ Restes : D-ACAL-315 écrite porte sur les numéros de CHAÎNES ; pour les pannea
 campagne (« la décision du fondateur est sans trou ») — à inscrire, et D-ACAL-341 (« repères stables », orchestrateur)
 à remplacer dans `decisions.yml` (hors de cette lane). L'export CSV de l'ombrage par module écrit encore les
 identifiants.
+
+## Tour 2 — après le refus du vérificateur à `9f86db2343`
+
+Refusion de `origin/lot69/integration-83` (conflits : `empreinte_livrable.py`, pris de l'intégration ;
+`alignementRangees.test.ts`, les deux côtés gardés).
+
+| Défaut | Commit | Preuve exécutée |
+|---|---|---|
+| (b) le document imprimé change sans monter la version | `dd49d4b7f7` | `VERSION_RENDU` 9 (7 = intégration, 8 pris ailleurs) ; `test_acal_empreinte_livrable` 12 verts |
+| (a) les documents du chantier impriment les anciens numéros | `481a92cd10` | rouge : « Chaîne 1 : 4 modules, n°2, n°3, n°13, n°24 du pan Sud » au lieu de « du n°1 au n°4 » ; lecteurs ramenés à `numeros_panneaux.py` : `selectors_chantier` (check-list), `AffectationChaines.jsx` (« Module le plus mal exposé »), `ParcoursDuPan.jsx` (« Module n° ») |
+| (c) un pan déjà câblé se renumérotait après un retrait | `a170ccaf45`, `2715291feb` | rouge puis vert, cas partagés (pan câblé avec retrait, pan non câblé avec retrait), parité atelier / serveur, Annuler / Rétablir ; empreinte de 9 refigée (`b59f2b98ec…`) |
+
+Phrase affichée dans la liste des chaînes (`cal234-numeros-gardes`) dès que les numéros d'un pan câblé ne sont pas
+exactement 1 à N : « Sur un pan câblé, les panneaux gardent leurs numéros : un panneau retiré laisse un numéro
+vide. » Le rouge du test d'écran de cette phrase n'a pas été vu.
+
+Exécuté à la tête assemblée (codes de retour 0) : 825 tests serveur ciblés sur la vraie base, flake8 des services et
+sélecteurs, `numerotation` + `cablageHooks2` 128 verts, `npm run check`, grille des chaînes 109 verts, `e2eHooks`
+3/3, `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` ; avant ces trois commits, à
+`dd49d4b7f7` : outil de toit + parcours 2 767 verts. Par la lane : `roofPro11` 2 674 verts. Seulement lu : aucun
+essai en navigateur, aucun PDF regardé, pas de build du frontend.
+
+**À PORTER AU FONDATEUR — ce que « sans trou » vaut encore.**
+- EFFET RÉEL de (c) : une conception normale avec chaînes a TOUS ses pans câblés ; « sans trou » ne s'y voit donc
+  plus (de même pour l'estimateur public et une table d'affectation non lue : numéros stockés). Sept attentes que la
+  branche avait passées en rangs sur des pans câblés (tableur, plan de câblage, DXF) sont revenues aux numéros
+  stockés. Un pan troué puis câblé repasse des rangs aux numéros stockés.
+- CONTRADICTION, mot pour mot : D-ACAL-341 (orchestrateur, à confirmer) — « Repères stables, sans renumérotation ;
+  la feuille du pan dit « N panneaux ; repères propres à ce pan » » — contre la consigne « sans trou » sur un pan NON
+  câblé avec retrait. Construit : « sans trou » sur le pan non câblé.
+- D-ACAL-315 (fondateur, 22/12) porte sur les CHAÎNES (« Chaînes d'un calepinage : numéroter sans trou à l'affichage,
+  ou garder les numéros servis ? »), pas sur les panneaux. D-ACAL-361 (orchestrateur) concorde avec (c).
+- Restes : DXF — une table vide y vaut « non lue » ; en recalcul, le DXF garde les numéros stockés quand le plan de
+  pose suit la table encore servie. `CheminementCables` non relancé après (c).
