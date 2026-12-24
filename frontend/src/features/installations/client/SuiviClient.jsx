@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import PiedContact, { Icone } from './PiedContact'
 
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844).
    Composant de PRÉSENTATION pur : `suivi` = réponse du contrat
@@ -170,11 +171,6 @@ function Puce({ etat }) {
   }
   return <span className="ch-suivi__puce" data-etat="a_venir" role="img" aria-label="à venir"><span /></span>
 }
-
-const Icone = ({ d, taille = 18, trait = 2 }) => (
-  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
-)
 
 /* ACHT1406 / ACHT1903 — « Dernières nouvelles » (clé `nouvelles`, au plus 8 lignes
    servies, de la plus récente à la plus ancienne). Une ligne `etape` porte les
@@ -587,26 +583,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
         )}
       </section>
 
-      {(nomContact || e164) && (
-        <footer className="ch-suivi__contact">
-          <span className="ch-suivi__qui">
-            {nomContact && <span className="ch-suivi__qui-nom">{nomContact}</span>}
-            {nomContact && <span className="ch-suivi__qui-role">{roleContact}</span>}
-          </span>
-          {e164 && (
-            <>
-              <a className="ch-suivi__appel" href={`https://wa.me/${e164}`} target="_blank" rel="noopener noreferrer">
-                <Icone d="M4 20l1.4-4.2A8 8 0 1112 20a8 8 0 01-3.6-.9z" />
-                WhatsApp
-              </a>
-              <a className="ch-suivi__appel" href={`tel:+${e164}`}>
-                <Icone d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2" />
-                Appeler
-              </a>
-            </>
-          )}
-        </footer>
-      )}
+      <PiedContact nom={nomContact} role={roleContact} e164={e164} />
     </div>
   )
 }

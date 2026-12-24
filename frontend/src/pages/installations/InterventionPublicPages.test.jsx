@@ -174,6 +174,21 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(document.body.textContent).not.toMatch(/notre côté|révoqué/)
   })
 
+  it('PC3-04 — marque et contact de la société si le serveur les sert ; sinon ni l’un ni l’autre', async () => {
+    const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
+    api.getInterventionRapportPublic.mockResolvedValue({ data: RAPPORT })
+    const sans = ouvre()
+    await screen.findByRole('heading', { level: 1 })
+    expect(sans.container.querySelector('footer')).toBeNull()
+    sans.unmount()
+    const societe = { nom: 'Atlas Solaire', telephone: '0522000000' }
+    api.getInterventionRapportPublic.mockResolvedValue({ data: { ...RAPPORT, societe } })
+    ouvre()
+    expect(await screen.findAllByText('Atlas Solaire')).toHaveLength(2) // en-tête et pied
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+212522000000')
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212522000000')
+  })
+
   it('équipe absente → « Non renseignée. », comme le PDF', async () => {
     api.getInterventionRapportPublic.mockResolvedValue({ data: { ...RAPPORT, equipe: [] } })
     renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token',
