@@ -1403,7 +1403,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             quantite_utilisee=qte, hors_nomenclature=True,
             justification=oa.texte_corps(request, 'justification'),
             ordre=cons.lignes.count())
-        return Response(ConsommationLigneSerializer(ligne).data,
+        return Response(ConsommationLigneSerializer(intervention_liens.ligne_ajoutee(ligne, request.user)).data,
                         status=status.HTTP_201_CREATED)
 
     @oa.extend_schema(
@@ -1464,7 +1464,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 status=status.HTTP_409_CONFLICT)
         # api-fuzz-full 27/10 (ENF11) : ligne inconnue → 404 (id entier) ;
         # ligne de la nomenclature = refus d'ÉTAT → 409 (les deux faisaient 400).
-        ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
+        ligne = intervention_liens.ligne_a_supprimer(cons, request)  # P49-02
         if ligne is None or not ligne.hors_nomenclature:
             return Response(
                 {'detail': 'Ligne inconnue.' if ligne is None else
