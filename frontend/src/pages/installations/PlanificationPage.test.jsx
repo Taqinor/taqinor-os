@@ -1549,6 +1549,70 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(await screen.findByText(/Ces chantiers ne bougent pas tout seuls : changez leur date\./)).toBeInTheDocument()
   })
 
+  // ── P43-03 · rejeu des droits ──
+  // Droits réels du rôle système (ADMIN_VENTES_PERMISSIONS) : aucun code des chantiers, `crm_creer`
+  // suffit pourtant au serveur pour servir `peut_saisir_indisponibilite: true`.
+  const VENTES = ['crm_voir', 'crm_creer', 'crm_modifier', 'ventes_voir', 'ventes_creer', 'stock_voir', 'stock_modifier', 'users_voir', 'reporting_export']
+  const ECRITURES = /^(Équipe indisponible|Indisponibilité|Changer la date|Planifier|Replanifier|Régler le conflit|Valider|Retirer|Générer)/
+
+  it('P43-03 · Admin Ventes : la semaine se lit, aucun geste d’écriture n’est offert', async () => {
+    const { data } = reponseContrat('installations', 'chantiers_planning_semaine')
+    expect(data.peut_saisir_indisponibilite).toBe(true)
+    // Témoin : le Responsable, lui, a ces gestes sur la même semaine.
+    const temoin = renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.getAllByRole('button', { name: ECRITURES }).length).toBeGreaterThan(2)
+    expect(document.querySelector('[draggable="true"]')).not.toBeNull()
+    temoin.unmount()
+    renderAvecAuth(<PlanificationPage />, { role: 'responsable', role_nom: 'Admin Ventes', permissions: VENTES })
+    await screen.findByText('Semaine du 21 décembre')
+    expect(screen.queryAllByRole('button', { name: ECRITURES })).toEqual([])
+    expect(document.querySelector('[draggable="true"]')).toBeNull()
+    await userEvent.click(screen.getByText('Outils chantier'))
+    await screen.findByTestId('outils-chantier')
+    expect(screen.queryAllByRole('button', { name: ECRITURES })).toEqual([])
+  })
+
+  it('P43-03 · Commercial et Technicien : aucun geste d’écriture, outils compris', async () => {
+    const commercial = renderAvecAuth(<PlanificationPage />, { role: 'normal', role_nom: 'Commercial', permissions: ['crm_voir', 'crm_creer', 'ventes_voir', 'ventes_creer'] })
+    await userEvent.click(screen.getByText('Outils chantier'))
+    await screen.findByTestId('outils-chantier')
+    expect(screen.queryAllByRole('button', { name: ECRITURES })).toEqual([])
+    commercial.unmount()
+    renderAvecAuth(<OutilsChantierTab />, { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] }, { routeur: false })
+    await screen.findByTestId('outils-chantier')
+    expect(screen.queryAllByRole('button', { name: ECRITURES })).toEqual([])
+  })
+
+  it('P43-03 · sans le droit d’affecter, la fenêtre change la date sans proposer de technicien', async () => {
+    renderPage('responsable', droits.filter((x) => x !== 'technicien_assign'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
+    const choix = within(await screen.findByLabelText('Technicien')).getAllByRole('option').map((o) => o.textContent)
+    expect(choix).toEqual(['Garder le technicien actuel'])
+  })
+
+  // Le corps exact d'un 403 : la phrase, le code machine, et l'enveloppe commune `error`.
+  const REFUS_403 = { response: { status: 403, data: { detail: 'Seul le bureau modifie la fiche du chantier.', code: 'droit_manquant', error: { code: 'permission_denied', message: 'Seul le bureau modifie la fiche du chantier.', fields: null, request_id: 'r1' } } } }
+  const sansPhrase = { response: { status: 403, data: { error: { code: 'permission_denied', message: 'Vous n’avez pas ce droit.', fields: null, request_id: 'r1' } } } }
+
+  it.each([['detail', REFUS_403, 'Seul le bureau modifie la fiche du chantier.'], ['enveloppe seule', sansPhrase, 'Vous n’avez pas ce droit.']])('P43-03 · un 403 (%s) se dit par la phrase du serveur, jamais « [object Object] »', async (_nom, refus, phrase) => {
+    api.saisirIndisponibiliteEquipe.mockRejectedValueOnce(refus)
+    const absence = renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: /^Équipe indisponible/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Équipe'), '7')
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-23' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’indisponibilité' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(phrase)
+    absence.unmount()
+    api.planifierPose.mockRejectedValueOnce(refus)
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
+    fireEvent.change(await screen.findByLabelText('Date de pose'), { target: { value: '2026-12-22' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(phrase)
+    expect(document.body.textContent).not.toMatch(/\[object|droit_manquant|permission_denied/)
+  })
+
   it('tour 3 (E6) · une absence de trois jours se dit une fois dans la charge, du premier au dernier jour', async () => {
     const d = lot3()
     const jours = ['2026-12-22', '2026-12-23', '2026-12-24']

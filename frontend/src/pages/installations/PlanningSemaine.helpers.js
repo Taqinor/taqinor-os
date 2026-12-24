@@ -1,7 +1,22 @@
 // Planning de la semaine (ACHT1331) — dates en français, recherche, rangement des cartes et
 // propositions. Fonctions PURES, sorties de PlanificationPage.jsx (moins de 2 000 lignes) :
 // aucun appel réseau, aucun rendu.
+import { getApiError } from '../../lib/apiError'
 import { deuxChiffres } from './PlanificationPage.helpers'
+
+// P43-03 — tout refus du serveur se dit par SA phrase (aide commune `getApiError`) : `detail`, puis
+// le premier champ refusé, puis l'enveloppe `error.message`. Jamais un objet ni un code à l'écran.
+const CLES_MACHINE = ['code', 'field', 'error', 'passe_outre', 'passe_outre_effet']
+export function refusServeur(err, repli, libelles = {}) {
+  const d = err?.response?.data
+  if (!d || typeof d !== 'object') return { texte: getApiError(err, repli).message }
+  if (typeof d.detail === 'string' && d.detail.trim()) return { champ: libelles[d.field], texte: d.detail }
+  const { message } = getApiError({ ...err, response: { ...err.response, data: Object.fromEntries(Object.entries(d).filter(([k]) => !CLES_MACHINE.includes(k))) } }, '')
+  const champ = Object.keys(libelles).find((k) => typeof [].concat(d[k])[0] === 'string')
+  if (champ) return { champ: libelles[champ], texte: [].concat(d[champ]).join(' ') }
+  const enveloppe = typeof d.error === 'string' ? d.error : d.error?.message
+  return { texte: message || (typeof enveloppe === 'string' && enveloppe.trim()) || repli }
+}
 
 const JOURS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
