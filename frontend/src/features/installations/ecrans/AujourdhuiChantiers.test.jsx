@@ -1094,7 +1094,7 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
-    expect(pied('Prêts à poser', d)).toBe('6 à poser, un point manque à chacun : acompte, matériel, date, client…')
+    expect(pied('Prêts à poser', d)).toBe('6 à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client')
     d.synthese.par_etape = []
     expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
   })

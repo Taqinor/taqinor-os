@@ -840,7 +840,9 @@ function phrasePrets(s) {
   if (s.prets_a_poser?.nombre !== 0) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
-  return `${avantPose} à poser, un point manque à chacun : acompte, matériel, date, client…`
+  // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
+  // tous les points de « Prêt à poser ? » sur la fiche.
+  return `${avantPose} à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
