@@ -20,7 +20,9 @@ import {
 import ChantierTimeline from './ChantierTimeline'
 import RecettePompageDialog from './RecettePompageDialog'
 import ReprendreValeursAttendues from './ReprendreValeursAttendues'
-import { RECETTE_TRI_ETAT, RECETTE_RESULTATS } from '../../features/installations/statuses'
+import {
+  RECETTE_TRI_ETAT, RECETTE_RESULTATS, estReserveOuverte, libelleRetrait,
+} from '../../features/installations/statuses'
 import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 
 /* ── WIR202/CH3 — fiche de recette IEC 62446-1 : formulaire de SAISIE ───────
@@ -215,7 +217,7 @@ const tousEssaisVrais = (etat) => SECTIONS.every(
   (s) => s.essais.every(([cle]) => etat[cle] === 'true'))
 
 const reserveRecetteOuverte = (reserves) => reserves.some(
-  (r) => r.statut === 'ouverte' && r.origine === 'recette')
+  (r) => estReserveOuverte(r) && r.origine === 'recette')
 
 // Les erreurs 400 DRF `{champ: [msg]}` se rangent sous le champ fautif.
 function erreursParChamp(data) {
@@ -315,30 +317,38 @@ function ReservesPanel({ installationId, reserves, ficheOuverte, onChange }) {
     }
   }
 
+  // ACHT1528 — une réserve retirée ne compte plus ; elle reste lisible, sans geste.
+  const enVigueur = reserves.filter((r) => !r.retrait)
+  const retirees = reserves.filter((r) => r.retrait)
+
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-border p-3"
              data-testid="recette-reserves">
       <h4 className="m-0 text-sm font-semibold">Réserves</h4>
-      {reserves.length === 0 && (
+      {enVigueur.length === 0 && (
         <p className="m-0 text-sm text-muted-foreground">Aucune réserve.</p>
       )}
       {reserves.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {reserves.map((r) => (
-            <li key={r.id} data-statut={r.statut}
+          {[...enVigueur, ...retirees].map((r) => (
+            <li key={r.id} data-statut={r.retrait ? 'retiree' : r.statut}
                 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium">{r.description}</span>
-              {r.bloquante && <Badge tone="danger">Bloquante</Badge>}
-              <Badge tone={r.statut === 'ouverte' ? 'warning' : 'success'}>
-                {r.statut === 'ouverte' ? 'Ouverte' : 'Levée'}
-              </Badge>
-              {r.date_echeance && (
+              {r.bloquante && !r.retrait && <Badge tone="danger">Bloquante</Badge>}
+              {r.retrait ? (
+                <span className="text-muted-foreground">{libelleRetrait(r.retrait)}</span>
+              ) : (
+                <Badge tone={r.statut === 'ouverte' ? 'warning' : 'success'}>
+                  {r.statut === 'ouverte' ? 'Ouverte' : 'Levée'}
+                </Badge>
+              )}
+              {r.date_echeance && !r.retrait && (
                 <span className="text-muted-foreground">échéance {r.date_echeance}</span>
               )}
               {r.responsable && (
                 <span className="text-muted-foreground">responsable {r.responsable}</span>
               )}
-              {r.statut === 'ouverte' && (
+              {estReserveOuverte(r) && (
                 <Button type="button" size="sm" variant="outline" disabled={busy}
                         aria-label={`Lever la réserve ${r.description}`}
                         onClick={() => lever(r.id)}>
