@@ -63,6 +63,43 @@ const APRES_LA_POSE = ['raccordement', 'mise_en_service']
 export const jalonsAvant = (lignes, jour) => lignes.filter((x) => APRES_LA_POSE.includes(x.type) && x.date && x.date < jour)
   .sort((a, b) => (a.date < b.date ? -1 : 1))
 
+// Les interventions d'un chantier, lues : les jours de pose qui bougent (pas commencés, dans l'ordre
+// où `planifier-pose` les prend) et ce qui suit la pose. UNE règle pour la proposition et pour la
+// fenêtre qui la valide (PLA6-M3) : la première ne promet rien que la seconde contredise.
+export const NON_COMMENCEES = ['a_preparer', 'prete']
+export const joursOuverts = (lignes) => lignes.filter((x) => x.type_intervention === 'pose' && x.date_prevue && NON_COMMENCEES.includes(x.statut))
+  .sort((a, b) => (a.date_prevue === b.date_prevue ? a.id - b.id : a.date_prevue < b.date_prevue ? -1 : 1))
+export const jalonsLus = (lignes, fin) => jalonsAvant(lignes.filter((x) => !['terminee', 'validee'].includes(x.statut))
+  .map((x) => ({ id: x.id, statut: x.statut, type: x.type_intervention, type_libelle: x.type_intervention_display, date: x.date_prevue })), fin)
+export const nomJalon = (x) => (x.type === 'raccordement' ? 'son raccordement' : 'sa mise en service')
+// Un remède jugé comme la fenêtre le jugera : ce qui suit la pose, et ce que l'équipe a déjà ces jours-là.
+export function jugerRemede(x, lignes, semaines, terrains) {
+  const dates = lignes ? joursOuverts(lignes).map((l) => l.date_prevue) : []
+  const jours = dates.length > 1 ? joursDeplaces(dates, x.date) : [x.date]
+  const pris = dejaPris(semaines, jours, { equipe: x.equipe_id, technicien: x.technicien_id, terrains }, x.installation_id)
+  return { ...x, jalon: lignes ? jalonsLus(lignes, jours[jours.length - 1])[0] : x.jalon, empeche: pris.length ? direPris(pris) : null }
+}
+// Où va un jalon quand la pose bouge : même écart après la fin de la pose, au plus tôt le lendemain.
+export function jalonDeplace(date, ancienneFin, fin) {
+  const vers = ancienneFin && ancienneFin < date ? joursDeplaces([ancienneFin, date], fin)[1] : fin
+  return vers > fin ? vers : decaler(fin, utc(fin).getUTCDay() === 6 ? 2 : 1)
+}
+
+// Décision du 24/12 (à confirmer par Reda) — le dossier réseau n'empêche pas de fixer une date : une
+// carte « À placer » n'attend que le reste. Le serveur ne le refuse pas (`planifier-pose`).
+const DOSSIER = 'dossier_82_21'
+export const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
+export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
+// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle ou « Non concerné »
+// (jamais un manque), sinon son état. `null` = lecture en échec, à vérifier.
+export function direDossier(chantier) {
+  if (!chantier) return 'Dossier réseau à vérifier'
+  const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
+  const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
+  if (point?.ok || (!etat && chantier.regime_8221 === 'non_concerne')) return null
+  return etat ? `Dossier réseau : ${minuscule(etat)}` : 'Dossier réseau à renseigner'
+}
+
 // « Proposé ici » : les remèdes servis, dans l'ordre des dates de leurs conflits. Un créneau (qui,
 // quel jour) ne se propose qu'UNE fois : le remède suivant qui le vise est `pris` (G4).
 export function remedesDe(semaines) {
@@ -233,8 +270,9 @@ export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
 
 // Décision du 24/12 — la bande météo ne disparaît jamais sans le dire, jour par jour : risque
-// annoncé, position à renseigner (jamais la météo d'une autre ville), prévision pas encore lue
-// (le serveur en lit huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
+// annoncé, météo inconnue dès qu'UN chantier du jour n'a pas de position (jamais la météo d'une
+// autre ville, jamais « aucun risque » pour un chantier qu'on n'a pas pu lire, PLA6-M1), prévision
+// pas encore lue (huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
 // de même état se rejoignent. Ni ciel ni température : le serveur ne les sert pas.
 export const JOURS_DE_PREVISION = 7
 const EXPOSES = ['pose', 'raccordement', 'mise_en_service', 'reverification_62446']
@@ -246,7 +284,7 @@ export function bandeMeteo(data, aujourdhui) {
     const chantiers = [...new Map(cartes.filter((c) => c.date === date).map((c) => [c.installation_id, c])).values()]
     const sans = chantiers.filter((c) => c.latitude === null || c.longitude === null)
     const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
-      : sans.length === chantiers.length ? 'sans' : data.meteo ? 'calme' : 'attente'
+      : sans.length ? 'sans' : data.meteo ? 'calme' : 'attente'
     const avant = l[l.length - 1]
     if (avant?.etat === etat && etat !== 'risque') {
       avant.fin = i

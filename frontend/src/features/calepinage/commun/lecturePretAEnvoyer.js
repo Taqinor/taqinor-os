@@ -172,6 +172,28 @@ export function attendreRelecture(calepinageId, rang, demandees = []) {
   })
 }
 
+/* Lot 69 — ce que la colonne « Prêt à envoyer ? » MONTÉE affiche (`attente`, `echec`, `lu` avec ses points bloquants),
+   pour les cartes de documents posées à côté d'elle : un seul calcul, le sien. La dernière colonne montée fait foi. */
+const colonnes = new Map() // id → [vue]
+
+/** La colonne signale ce qu'elle affiche ; rend le retrait de CE signalement. */
+export function signalerColonne(calepinageId, vue) {
+  if (calepinageId == null) return undefined
+  const cle = String(calepinageId)
+  colonnes.set(cle, [...(colonnes.get(cle) ?? []), vue])
+  notifier()
+  return () => {
+    colonnes.set(cle, (colonnes.get(cle) ?? []).filter((v) => v !== vue))
+    notifier()
+  }
+}
+
+/** `null` quand aucune colonne n'est montée pour ce calepinage. */
+export function useLectureDeLaColonne(calepinageId) {
+  const cle = calepinageId == null ? null : String(calepinageId)
+  return useSyncExternalStore(abonner, () => (cle ? colonnes.get(cle)?.at(-1) ?? null : null), () => null)
+}
+
 /* Lot 55 — le calcul de l'outil n'a pas pu être relu au retour du réseau, reprises épuisées (`useRelireAuRetour`) :
    « relecture impossible » et « Réessayer la lecture », comme une relecture d'après enregistrement en échec. */
 const calculsNonRelus = new Set()
