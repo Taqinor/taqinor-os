@@ -138,12 +138,34 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     dispatch({ type: 'SET_FIELD', key, value })
   }, [])
 
+  // MAJEUR2 — aucune relecture périmée n'écrase un état plus récent : toute écriture locale est comptée (départ ET
+  // retour), et une lecture croisée par une écriture est rejouée ; plus ancienne qu'une lecture déjà posée, elle est jetée.
+  const ecrituresRef = useRef(0)
+  const lecturesRef = useRef(0)    // numéro de la dernière relecture partie
+  const poseeRef = useRef(0)       // numéro de la dernière relecture posée
+  const ecrire = useCallback(async (id, corps) => {
+    ecrituresRef.current += 1
+    try { return (await crmApi.updateLead(id, corps)).data } finally { ecrituresRef.current += 1 }
+  }, [])
+  const relire = useCallback(async (id, ...options) => {
+    const numero = ++lecturesRef.current
+    for (let essai = 0; essai < 3; essai += 1) {   // borné : jamais une boucle de GET
+      const avant = ecrituresRef.current
+      const res = (await crmApi.getLead(id, ...options)).data
+      if (numero < poseeRef.current) return null
+      if (avant !== ecrituresRef.current) continue
+      poseeRef.current = numero
+      dispatch({ type: 'SET_SERVER', res })
+      return res
+    }
+    return null
+  }, [])
+
   // ── flush : le PATCH partiel (blueprint D2#3) ────────────────────────────
   const flightRef = useRef(null)
   // R43-7 — champs du dernier refus (400/409) : le succès SUIVANT efface aussi leur alerte, même si le champ n'est plus
   // envoyé (valeur remise à celle du serveur) — sinon « … plage de 0 h » survivait à l'enregistrement réussi.
   const refusesRef = useRef([])
-  const envoiRef = useRef(0)   // MAJEUR2 — seule la relecture du DERNIER envoi est posée
   const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
     let st = stateRef.current
     if (st.mode !== 'edit') return true          // création = pas d'autosave
@@ -186,9 +208,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     for (const k of keys) subset[k] = st.draft[k]
     const signature = signatureCharge(st)   // ALEA18 — charge telle que tentée
     dispatch({ type: 'FLUSH_START', keys })
-    const flight = crmApi.updateLead(st.leadId, toPayload(subset)).then((r) => r.data)
+    const flight = ecrire(st.leadId, toPayload(subset))
     flightRef.current = flight
-    const envoi = ++envoiRef.current
     try {
       const res = await flight
       dispatch({ type: 'FLUSH_SUCCESS', res })
@@ -204,8 +225,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         relireConceptionLead(st.leadId)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
         // MAJEUR2 — le PATCH n'embarque pas les blocs calculés (gardés à l'écran) : relus sans bloquer ni toaster.
         if (CLES_DETAIL_CALCULEES.some((c) => st.server && c in st.server && !(c in res))) {
-          crmApi.getLead(st.leadId, { suppressErrorToast: true })
-            .then((r) => { if (envoiRef.current === envoi) dispatch({ type: 'SET_SERVER', res: r.data }) })
+          relire(st.leadId, { suppressErrorToast: true })
             .catch(() => console.warn('useLeadDraft (flush) : relecture du détail impossible — valeurs gardées'))
         }
         onSavedRef.current?.(res)
@@ -240,7 +260,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     } finally {
       if (flightRef.current === flight) flightRef.current = null
     }
-  }, [])
+  }, [ecrire, relire])
 
   // « Réessayer » (bandeau d'erreur) et « Enregistrer quand même » (bandeau stale).
   const retry = useCallback(() => flush({ force: true }), [flush])
@@ -305,7 +325,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const corps = { stage: newStage }
       if (confirmeRecul) corps.confirme_recul = true
       if (parcRaison) corps.parc_raison = parcRaison
-      const res = (await crmApi.updateLead(st.leadId, corps)).data
+      const res = await ecrire(st.leadId, corps)
       dispatch({ type: 'SET_SERVER', res })
       if (res) setOpenedAt(res.id, res.date_modification)
       onSavedRef.current?.()
@@ -317,7 +337,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
         onUndo: async () => {
           try {
-            const r = (await crmApi.updateLead(st.leadId, { stage: prev, undo: true })).data
+            const r = await ecrire(st.leadId, { stage: prev, undo: true })
             dispatch({ type: 'SET_SERVER', res: r })
             if (r) setOpenedAt(r.id, r.date_modification)
             onSavedRef.current?.()
@@ -333,7 +353,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const detail = refusEtape(err?.response?.data)
       toast.error(detail || "Échec du changement d'étape — réessayez.")
     }
-  }, [flush])
+  }, [flush, ecrire])
 
   // LW25/LW24 — GET complet systématique à l'ouverture (skeleton pendant le
   // vol côté LeadWorkspace) ET rejoué en arrière-plan à chaque navigation
@@ -345,11 +365,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const loadFresh = useCallback(async (id) => {
     if (id == null) return
     try {
-      const res = (await crmApi.getLead(id)).data
-      dispatch({ type: 'SET_SERVER', res })
+      const res = await relire(id)
       if (res && res.id === id) setOpenedAt(id, res.date_modification)
     } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort — le premier rendu (ligne/cache) reste affiché') }
-  }, [])
+  }, [relire])
 
   // Recharge la vérité serveur sans toucher au draft (après devis/facture/fusion).
   const refreshServer = useCallback(async () => {
@@ -358,16 +377,18 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     try {
       // ACAL1243 — relecture best-effort (souvent après un envoi RÉUSSI) : un délai
       // dépassé ne doit pas toaster « La connexion a expiré » pour une action qui a abouti.
-      const res = (await crmApi.getLead(st.leadId, { suppressErrorToast: true })).data
-      dispatch({ type: 'SET_SERVER', res })
+      const res = await relire(st.leadId, { suppressErrorToast: true })
       if (res) setOpenedAt(res.id, res.date_modification)
       relireConceptionLead(st.leadId)  // R5A-N6 — devis/facture/fusion : la conception rangée a pu changer
       onSavedRef.current?.()
     } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort') }
-  }, [])
+  }, [relire])
 
   // Écriture ponctuelle générique (ex. StageControl/point-write d'un autre lane).
-  const patchServer = useCallback((res) => dispatch({ type: 'SET_SERVER', res }), [])
+  const patchServer = useCallback((res) => {
+    ecrituresRef.current += 1
+    dispatch({ type: 'SET_SERVER', res })
+  }, [])
 
   // LW12 — reset « créer un autre » : rebâtit les défauts VX93 frais (owner=moi,
   // dernière ville mémorisée) et vide le draft — customData inclus par

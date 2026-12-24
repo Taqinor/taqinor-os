@@ -14,6 +14,7 @@ import { useLeadDraft } from './useLeadDraft'
 vi.mock('../../../api/crmApi', () => ({
   default: {
     updateLead: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
+    getLead: vi.fn(),
   },
 }))
 // AERR119 — le toast « Annuler » est capturé (son `onUndo` est rejoué).
@@ -118,5 +119,62 @@ describe('changeStage — Annuler comme le kanban (AERR119)', () => {
     await act(async () => { await result.current.changeStage('NEW', { confirmeRecul: true }) })
     await act(async () => { await result.current.changeStage('COLD', { parcRaison: 'pas_interesse' }) })
     expect(undoToast.fn).not.toHaveBeenCalled()
+  })
+})
+
+// MAJEUR2 — une relecture partie AVANT une écriture locale, et revenue après, ne remet jamais l'ancienne valeur.
+describe('MAJEUR2 — aucune relecture périmée n’écrase un état plus récent', () => {
+  const LEAD = { id: 1, nom: 'Ali', stage: 'NEW', is_archived: false, conception: { kwc: 5 }, date_modification: 'a' }
+  const lu = (stage, kwc) => ({ data: { ...LEAD, stage, conception: { kwc } } })
+  const differe = () => { let r; const p = new Promise((x) => { r = x }); return [p, r] }
+  const ouvrir = () => {
+    crmApi.updateLead.mockImplementation((id, corps) => Promise.resolve({ data: { id: 1, stage: 'NEW', ...corps } }))
+    return renderHook(() => useLeadDraft(LEAD, { mode: 'edit', currentUserId: 42 })).result
+  }
+
+  it('changement d’étape pendant la relecture de l’autosauvegarde : la nouvelle étape reste, le détail est relu', async () => {
+    const [p, repondre] = differe()
+    crmApi.getLead.mockReturnValueOnce(p).mockResolvedValue(lu('CONTACTED', 7))
+    const hook = ouvrir()
+    act(() => { hook.current.setField('facture_hiver', '900') })
+    await act(async () => { await hook.current.changeStage('CONTACTED') })
+    await act(async () => { repondre(lu('NEW', 5)) })
+    expect(hook.current.state.server.stage).toBe('CONTACTED')
+    expect(hook.current.state.server.conception.kwc).toBe(7)
+  })
+
+  it('« Annuler » l’étape pendant une relecture : l’étape annulée ne revient pas', async () => {
+    const [p, repondre] = differe()
+    crmApi.getLead.mockReturnValueOnce(p).mockResolvedValue(lu('NEW', 5))
+    const hook = ouvrir()
+    await act(async () => { await hook.current.changeStage('CONTACTED') })
+    let relu
+    act(() => { relu = hook.current.refreshServer() })
+    await act(async () => { await undoToast.fn.mock.calls[0][0].onUndo() })
+    await act(async () => { repondre(lu('CONTACTED', 5)); await relu })
+    expect(hook.current.state.server.stage).toBe('NEW')
+  })
+
+  it('ouverture (loadFresh) en vol, puis point-write (patchServer) : la lecture d’avant ne l’écrase pas', async () => {
+    const [p, repondre] = differe()
+    crmApi.getLead.mockReturnValueOnce(p).mockResolvedValue(lu('CONTACTED', 5))
+    const hook = ouvrir()
+    let relu
+    act(() => { relu = hook.current.loadFresh(1) })
+    act(() => { hook.current.patchServer({ ...LEAD, stage: 'CONTACTED' }) })
+    await act(async () => { repondre(lu('NEW', 5)); await relu })
+    expect(hook.current.state.server.stage).toBe('CONTACTED')
+  })
+
+  it('deux relectures : la plus ancienne, revenue en dernier, est ignorée', async () => {
+    const [p, repondre] = differe()
+    crmApi.getLead.mockReturnValueOnce(p).mockResolvedValue(lu('CONTACTED', 7))
+    const hook = ouvrir()
+    let relu
+    act(() => { relu = hook.current.loadFresh(1) })
+    await act(async () => { await hook.current.refreshServer() })
+    await act(async () => { repondre(lu('NEW', 5)); await relu })
+    expect(hook.current.state.server.stage).toBe('CONTACTED')
+    expect(hook.current.state.server.conception.kwc).toBe(7)
   })
 })
