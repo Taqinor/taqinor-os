@@ -909,3 +909,14 @@ Fusion locale, jamais poussée. Aucun conflit (8 fichiers, +296 −24). Les fich
 - **L'atelier interne change aussi, voulu** : il partage `mapDraw.ts::addVertex` — un coin répété à moins de 1 cm n'y est plus posé, et Entrée deux fois annonce « Coin 4 placé » (`d569269f63`). `roof-tool-pro11.ts` lui-même ne change que par la constante `DOUBLE_TAP_PX` importée.
 - Optionnel : trois coins alignés puis « Terminer » affichent « Votre tracé se croise » (inexact : aire nulle) ; rien de faux n'est transmis.
 - Non vérifié : vrai navigateur et tactile sur cet arbre (carte factice) ; réception côté serveur ; suite entière sur 80b seule.
+
+## `lot69/cloud-banc80` @ `863c6f1fc2` — contre-vérifiée (Opus) : **PEUT ÊTRE REPRISE**, aucune correction
+
+- `8e362c4825` **BON — conforme à l'intention du garde, pas un contournement.** Le garde (ACAL317) vise un écran qui réécrirait tout `roof_layout` depuis une copie périmée et réserve ce droit à l'atelier, « qui porte l'empreinte et le verrou If-Match ». `ToitureDesign.jsx` décide toujours quoi et quand écrire (il sérialise, prend l'empreinte, construit `ecriture` l. 874, lance les deux seuls envois l. 882 et 1047). Précédent déjà sur `main` : `delaiReseau.js::ecrireOuRelire(ecrire, …)` reçoit l'écriture de la même façon. Un seul fournisseur de `ecrivain` (`ToitureDesign.jsx:874`), aucun chemin `undefined`. `ToitureDesign.jsx` : numstat `1 1`, 1 550 lignes avant et après.
+- `0da17c6384` **BON** : assertion `toEqual` exacte, avec une clé de plus (plus stricte). `silencieuxExpiration` ne coupe que la bulle de délai dépassé ; l'écran le dit lui-même (« La réponse n'est pas arrivée ; relu sur le serveur : votre saisie n'apparaît pas enregistrée. Réessayez. »).
+- `863c6f1fc2` **BON** : deux goldens, une ligne chacun ; retirer l'unique ` data-repete="0"` redonne l'ancien fichier à l'octet près.
+- Rejoué : vitest 27 fichiers 834/834 + 3 fichiers 283/283 ; `node --test` ciblé 172/172 ; `npm run lint`, garde, son test 5/5, `check_forme_code`, `check_test_placement` verts.
+- **Mutations** : appel direct remis → garde rouge ; `ecrivain` retiré de `ToitureDesign.jsx` → 32 tests rouges sur 178 (pas de trou de test).
+- **Optionnel (limite antérieure au lot)** : le garde ne voit que l'appel textuel `nom(` — un alias dans un fichier hors atelier le laisse vert. Le durcir (refuser toute RÉFÉRENCE à `enregistrerLayoutCalepinage…` hors atelier et `calepinageApi.js`) ne toucherait aucun code hors tests aujourd'hui.
+
+**Recette contre-vérifiée pour `integration-80b`** : `lot69/cloud-banc80` (3 rouges CI) + `lot69/cloud-toits-110-corrige` (tracé du site public). Le banc assemble les trois dans `lot69/cloud-assemble-80` et y rejoue la CI complète.
