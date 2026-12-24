@@ -243,7 +243,7 @@ def _boite_englobante(points):
 
 
 def _places_d_un_libelle(cadre, demi):
-    """Les places essayées, dans l'ordre : dessous, dessus, à droite, à gauche, puis un et deux crans plus loin."""
+    """Les places essayées, dans l'ordre : dessous, dessus, à droite, à gauche, plus loin, puis en glissant."""
     x0, y0, x1, y1 = cadre
     x, y = (x0 + x1) / 2.0, (y0 + y1) / 2.0
     for ecart in (0.0, 6.0, 12.0):
@@ -251,6 +251,14 @@ def _places_d_un_libelle(cadre, demi):
         yield x, y0 - 3.9 - ecart
         yield x1 + 1.0 + demi + ecart, y - 0.5
         yield x0 - 1.0 - demi - ecart, y - 0.5
+    # P3 — puis les mêmes côtés en glissant le long de l'obstacle, tant que le libellé le borde encore.
+    for pas in range(1, int((demi + (x1 - x0) / 2.0) // 4.0) + 1):
+        for dx in (-4.0 * pas, 4.0 * pas):
+            yield x + dx, y1 + 2.8
+            yield x + dx, y0 - 3.9
+    for dy in (-4.0, 4.0, -8.0, 8.0):
+        yield x1 + 1.0 + demi, y - 0.5 + dy
+        yield x0 - 1.0 - demi, y - 0.5 + dy
 
 
 def _noms_des_obstacles(obstacles, vers_feuille, modules=(), reserves=()):

@@ -1707,6 +1707,26 @@ class DegagementDesObstaclesTest(SimpleTestCase):
         # La planche d'implantation (remise avec le devis) ne change pas.
         self.assertNotIn('degagement', rendre_planche_svg(calepinage, moment=MOMENT))
 
+    def test_p3_le_nom_glisse_le_long_de_l_obstacle_pour_sortir_des_modules(self):
+        """P3 (relecture du PDF) — « Cheminée » passait sur le bord d'un module voisin alors qu'une place restait libre
+        à côté de l'obstacle : sous lui, un peu à gauche. Sans aucune place libre, il reste sous l'obstacle."""
+        from apps.calepinage.services.planche_mentions import _noms_des_obstacles
+
+        def bloc(x0, y0, x1, y1):
+            return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+        obstacle = {'type': 'cheminee', 'x': 100.0, 'y': 100.0, 'largeur': 10.0, 'hauteur': 10.0}
+        voisins = [bloc(60, 70, 160, 99), bloc(104, 111, 160, 140), bloc(111, 90, 160, 110), bloc(50, 90, 99, 110)]
+        _textes, ((x0, y0, x1, y1),) = _noms_des_obstacles([obstacle], lambda p: p, voisins)
+        for module in voisins:
+            (mx0, my0), (mx1, my1) = module[0], module[2]
+            self.assertFalse(x0 < mx1 and mx0 < x1 and y0 < my1 and my0 < y1, (x0, y0, x1, y1, module))
+        self.assertTrue(x0 < 110 and 100 < x1, 'le nom borde toujours son obstacle')
+        partout = [bloc(0, 0, 300, 300)]
+        _textes, ((x0, y0, x1, y1),) = _noms_des_obstacles([obstacle], lambda p: p, partout)
+        self.assertAlmostEqual((x0 + x1) / 2.0, 105.0)
+        self.assertGreater(y0, 109.9)
+
 
 class FlecheDuNordHorsDesModulesTest(SimpleTestCase):
     """G3 — quand le champ remplit la feuille, la flèche du nord du plan de pose ne se pose pas sur un module."""
