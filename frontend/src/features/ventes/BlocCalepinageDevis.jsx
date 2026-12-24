@@ -130,8 +130,15 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       // Rejeu 24 — l'écriture du devis peut dépasser 20 s : le délai des écritures lourdes de l'atelier (60 s).
       const corps = selectionDuDevis(devis)
       const res = await calepinageApi.calepinages.syncDevis(calepinage.id, corps, ECRITURE_LENTE)
+      const relu = await lire()
+      setDevis(relu)
+      // Rien d'écrit alors que le devis relu n'est toujours pas à jour (câble DC, production) : l'aperçu montre
+      // ce qui change et se confirme.
+      if (res?.data?.inchange && relu?.calepinage?.a_jour === false) {
+        await apercevoir({ ecartRelu: true })
+        return
+      }
       setRetour(res?.data?.inchange ? RESYNC_INCHANGEE : RESYNC_FAITE)
-      setDevis(await lire())
       onResynchronise?.()
     } catch (err) {
       if (demanderLeChoix(err?.response?.data)) return
@@ -154,7 +161,8 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   const relireDevis = async () => { setDevis(await lire()); onResynchronise?.() }
 
   // P98-03 — la mise à jour relancée après le choix : l'aperçu d'abord, rien n'est écrit sans confirmation.
-  const apercevoir = async () => {
+  // `ecartRelu` : le devis vient d'être relu « pas à jour » ; un aperçu vide ne permet pas de dire le contraire.
+  const apercevoir = async ({ ecartRelu = false } = {}) => {
     setEnCours(true)
     setRetour(null)
     setDemande(null)
@@ -163,7 +171,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       const res = await calepinageApi.calepinages.apercuResync(calepinage.id,
         { ...(choix ? { params: { surfaces: choix.join(',') } } : {}), suppressErrorToast: true })
       if (demanderLeChoix(res?.data?.refus_confirmation)) return
-      if (res?.data?.inchange) setRetour(RESYNC_INCHANGEE)
+      if (res?.data?.inchange) setRetour(ecartRelu ? RESYNC_REFUSEE : RESYNC_INCHANGEE)
       else setApercu(res?.data ?? null)
     } catch {
       setRetour(RESYNC_REFUSEE)

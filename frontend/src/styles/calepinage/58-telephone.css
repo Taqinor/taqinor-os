@@ -895,3 +895,9 @@
   .cal-coque.cal-coque .cal-coque-statut #rp9-status { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cal-coque.cal-coque .cal-coque-statut #rp9-jeu-reglages { flex: 0 10000 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ACAL1346 — un toast du haut recouvrait « Enregistrer le calepinage » et bloquait le doigt (390 × 844). L'atelier monté (repère ACAL2001), il
+   passe sous le bandeau du projet (bas mesuré : 162 px) ; ailleurs dans l'ERP, le Toaster partagé ne bouge pas. */
+@media (max-width: 640px) {
+  body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] { top: calc(env(safe-area-inset-top, 0px) + 176px); }
+}

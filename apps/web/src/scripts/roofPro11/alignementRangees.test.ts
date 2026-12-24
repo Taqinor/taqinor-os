@@ -3,7 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE, phraseRetraits, motsDuToit } from './alignementRangees';
+import { packConfig } from '../../lib/estimatorBrainV2';
+import { packFlushPlane } from '../../lib/estimatorBrainV3';
+import { cotesDePavage } from '../../lib/roofPro2';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type FreeGeom, panelCornersFor, type Vec2 } from '../../lib/freeLayout';
@@ -779,4 +782,33 @@ describe('Lot 69 — alignerRangees rapide rend la même pose que l’ancien, au
     expect(bougees).toBeGreaterThan(300); // le tirage exerce bien les glissements…
     expect(restees).toBeGreaterThan(15); // … et les refus
   }, 120_000);
+});
+
+// N2 — le pavage applique le PLUS GRAND de (latéral, acrotère), jamais la somme : l'écran dit ce chiffre-là.
+describe('N2 — la phrase des retraits dit la distance que le pavage applique', () => {
+  const M = (Math.PI / 180) * 6378137;
+  const at = (x: number, y: number): [number, number] => [-7.62 + x / (M * Math.cos((33.59 * Math.PI) / 180)), 33.59 + y / M];
+  const ring = [at(-10, -7), at(10, -7), at(10, 7), at(-10, 7)];
+  const retraits = { lateralM: 0.6, extremityM: 0.5, parapetM: 1, jointM: 0 };
+
+  it('0,6 m latéral et 1 m d’acrotère : le premier panneau est à 1,00 m du bord, plat comme en pente', () => {
+    const plat = packConfig(ring, 33.59, { family: 'south', tiltDeg: 13, setbacksM: retraits });
+    const pente = packFlushPlane({ ring, pitchDeg: 25, facingAzimuthDeg: 180, setbacksM: retraits });
+    for (const [pack, pose] of [[plat, plat.portrait], [pente, pente.portrait]] as const) {
+      const bord = Math.min(...pack.ringENU.map((p) => p[0]));
+      expect(Math.min(...pose.panels.map((p) => p.cx)) - cotesDePavage().courtM / 2 - bord).toBeCloseTo(1, 2);
+    }
+    const phrase = phraseRetraits(retraits);
+    expect(phrase).toContain('latéral 0,6 m (latéral ou acrotère, le plus grand des deux : 1 m au bord)');
+    expect(phrase).toContain('(ou acrotère, le plus grand des deux : 1 m au bord)');
+    expect(phrase).not.toMatch(/1,6|1,5|total rive|;|\d\.\d/);
+    expect(motsDuToit(phrase, 'pitched')).toContain('latéral ou pourtour');
+    expect(motsDuToit(phrase, 'pitched')).not.toContain('acrotère');
+  });
+
+  it('le joint s’ajoute à l’extrémité, puis le plus grand avec l’acrotère', () => {
+    expect(phraseRetraits({ lateralM: 1.2, extremityM: 1, parapetM: 0.5, jointM: 0.2 }))
+      .toContain('joint 0,2 m, extrémité et joint ensemble : 1,2 m (ou acrotère, le plus grand des deux : 1,2 m au bord)');
+    expect(phraseRetraits({ lateralM: 0.6, extremityM: 0.5, parapetM: 1, jointM: 0 })).not.toMatch(/soit 0,5 m en bout/); // rejeu 6 — « 0,5 m en bout » à côté de « 1 m au bord »
+  });
 });

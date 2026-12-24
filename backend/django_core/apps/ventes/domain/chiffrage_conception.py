@@ -21,6 +21,8 @@ MOTIF_AGRICOLE = 'le chiffrage agricole se lit au devis'
 MOTIF_SANS_LEAD = 'aucun lead lié : le chiffrage du devis ne peut pas être calculé'
 MOTIF_ECHEC = 'chiffrage indisponible : calcul du devis en échec'
 MOTIF_EN_COURS = 'premier calcul de la conception en cours'
+#: ACAL1314 — aucune version rangée et la mise en file a échoué : rien ne calcule (jamais « en cours »).
+MOTIF_NON_LANCE = 'le calcul de la conception n’a pas pu être lancé ; rouvrez l’écran dans un instant'
 SOURCE_POSE, SOURCE_VILLE, SOURCE_CONCEPTION = 'calepinage_enregistre', 'standard_ville', 'conception'
 #: ADEV155 (niveau 15) — la production du toit supposé : la conception rangée d'un lead sans
 #: toit tracé reste servie tant que l'empreinte ne bouge pas, calepinage ouvert sans pose compris.
@@ -111,8 +113,10 @@ def chiffrer_conception(*, calepinage, company):
             return _bloc(marche, regles, {}, motif=MOTIF_SANS_LEAD, etat='non_servi')
         from apps.ventes.conception.service import conception_ou_calcul
         conception, en_cours = conception_ou_calcul(company, calepinage.lead_id)
-        if conception is None:  # première conception en file (ou impossible) : jamais un zéro
-            return dict(_bloc(marche, regles, {}, motif=MOTIF_EN_COURS), recalcul_en_cours=bool(en_cours))
+        if conception is None:  # jamais un zéro : première conception en file, ou l'échec dit en clair (ACAL1314)
+            if not en_cours:
+                return _bloc(marche, regles, {}, motif=MOTIF_NON_LANCE, etat='indisponible')
+            return dict(_bloc(marche, regles, {}, motif=MOTIF_EN_COURS), recalcul_en_cours=True)
         return dict(_depuis_conception(conception, marche),
                     recalcul_en_cours=_recalcul_en_cours(company, calepinage.lead_id, conception))
     except Exception:  # noqa: BLE001 — lecture servie à l'atelier, jamais bloquante (D-ENF22-BLE001)

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 // aucun module n'existe à ombrer. Pour les cas qui le demandent (`banc.plan`), le banc mémorise le plan que l'optimiseur
 // REND à la scène — les quatre écritures que `scene3d.ts::renderScene` fait en tête d'un rendu de l'optimiseur, rien d'autre.
 // R26-4 — `banc.racine` : la racine Three est montée (onAdd sans moteur GL) pour lire le VRAI maillage des modules.
-const banc = { plan: false, racine: false, scenes: [] as Array<{ setCoucheElectrique(g: unknown): void }> };
+const banc = { plan: false, racine: false, rendus: [] as unknown[][], scenes: [] as Array<{ setCoucheElectrique(g: unknown): void }> };
 vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
   const reel = await orig<typeof import('../src/scripts/roofPro11/scene3d')>();
   type Scene = ReturnType<typeof reel.createScene3d>;
@@ -23,6 +23,7 @@ vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
     const rendre = scene.renderScene;
     scene.renderScene = (pack, grid, tiltDeg, family, maxCount, flush, occupe) => {
       if (banc.plan && !occupe) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush: !!flush }, layoutOptimalCount: Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))), layoutState: null, layoutSel: null });
+      banc.rendus.push([pack, grid, tiltDeg, maxCount, occupe && new Set(occupe)]); // Z2 — ce que la 3D a reçu
       rendre(pack, grid, tiltDeg, family, maxCount, flush, occupe);
     };
     return scene;
@@ -875,6 +876,66 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
   /** Le pan relu est repavé (re-clic sur la marge gardée, comme un réglage changé) : ce sont les retraits relus qui comptent. */
   const repaver = () => document.querySelector<HTMLButtonElement>('[data-margin="keep"]')!.click();
 
+  it('W3d — un clic d’orientation garde la marge montrée ; un retrait saisi la remet à « Garder »', async () => {
+    await bootSuite();
+    setBill('6000');
+    const marge = () => document.querySelector('[data-margin][aria-pressed="true"]')?.getAttribute('data-margin');
+    const clic = async (s: string) => { document.querySelector<HTMLButtonElement>(s)!.click(); await flush(); };
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12', '9', '0'].entries()) { champs[i].value = v; champs[i].dispatchEvent(new Event('input', { bubbles: true })); }
+    await clic('[data-rooftype="flat"]');
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    expect(marge(), 'le toit neuf est posé en pleine rive').toBe('remove');
+    for (const s of ['[data-family="eastwest"]', '[data-family="south"]', '[data-azimuth="aligned"]']) {
+      await clic(s);
+      expect(marge(), s).toBe('remove');
+    }
+    saisirRetraits('1');
+    await flush();
+    expect(marge(), 'en saisir un la choisit').toBe('keep');
+  }, 300000);
+
+  it('N1 — un retrait saisi est gardé, même égal au défaut (0,5 m) : jamais « Pleine rive » toute seule', async () => {
+    await bootSuite();
+    setBill('6000');
+    const marge = () => document.querySelector('[data-margin][aria-pressed="true"]')?.getAttribute('data-margin');
+    const cotes = document.getElementById('rp9-toit-cotes')!;
+    const champs = Array.from(cotes.querySelectorAll<HTMLInputElement>('input'));
+    for (const [i, v] of ['12', '9', '0'].entries()) { champs[i].value = v; champs[i].dispatchEvent(new Event('input', { bubbles: true })); }
+    document.querySelector<HTMLButtonElement>('[data-rooftype="flat"]')!.click();
+    Array.from(cotes.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Créer le toit')!.click();
+    await flush();
+    const lateral = async (v: string) => {
+      const champ = document.getElementById('rp9-setback-lateral') as HTMLInputElement;
+      champ.value = v;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    };
+    expect(marge()).toBe('remove');
+    await lateral('0,5');
+    expect(marge(), '0,5 tapé dès le départ').toBe('keep');
+    const garde = intOf('rp9-reco-panels');
+    await lateral('0,6');
+    await lateral('0,5');
+    expect(marge(), '0,6 puis 0,5').toBe('keep');
+    expect(intOf('rp9-reco-panels'), 'la pose de « Garder » à 0,5').toBe(garde);
+    const note = () => document.getElementById('rp9-setback-note')!;
+    expect(note().hidden).toBe(false);
+    document.querySelector<HTMLButtonElement>('[data-margin="remove"]')!.click();
+    await flush();
+    expect(document.getElementById('rp9-setback-marge')!.textContent).toContain('aucun retrait');
+    expect(note().hidden, 'jamais « Retraits appliqués » en pleine rive').toBe(true);
+    await lateral('0,5');
+    expect(marge(), 'retapé à l’identique en pleine rive').toBe('keep');
+    expect(note().hidden).toBe(false);
+    for (const [frappe, affiche] of [['0.3', '0,3'], [' 0.45 ', ' 0,45 '], ['abc.', 'abc.']]) { // N5 — à la validation, à la virgule
+      await lateral(frappe);
+      expect((document.getElementById('rp9-setback-lateral') as HTMLInputElement).value, frappe).toBe(affiche);
+    }
+  }, 300000);
+
   it('ACAL1902 — plat 10 × 7 m, retraits saisis à 2 m : moins de panneaux, document à 2 m, rouvert ⇒ mêmes comptes pose et balayage', async () => {
     const api = await bootSuite();
     setBill('3000');
@@ -910,6 +971,17 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
     expect(maxBalayage(), 'rouvert : même balayage').toBe(balayage);
     expect((rouvert().serializeLayout() as unknown as { setbacksM: unknown }).setbacksM).toEqual(doc.setbacksM);
   }, 300000);
+
+  it('W3b — les champs de retrait s’écrivent à la virgule, à l’ouverture comme à la réouverture', async () => {
+    const champ = (id: string) => (document.getElementById(`rp9-setback-${id}`) as HTMLInputElement).value;
+    const api = await bootSuite();
+    for (const id of ['lateral', 'extremity', 'parapet', 'joint']) expect(champ(id), id).not.toContain('.');
+    const doc = copie(api().serializeLayout() as Doc) as Doc & { setbacksM?: unknown };
+    doc.setbacksM = { lateralM: 1.25, extremityM: 0.6, parapetM: 0.6, jointM: 0 };
+    await bootSuite({ devis: { id: 23, geometrie: { roof_layout: doc }, cibleVendue: false } });
+    await flush();
+    expect([champ('lateral'), champ('extremity'), champ('parapet'), champ('joint')]).toEqual(['1,25', '0,6', '0,6', '0']);
+  }, 120000);
 });
 
 // ── Toit plat 10 × 7 m posé par « Créer le toit » (6 modules) : le document sérialisé sert de base aux cas ci-dessous.
@@ -1356,6 +1428,18 @@ describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne
     expect(txt('rp9-layout-count')).toBe(neuf);
   }, 120000);
 
+  it('W3c — « Effacer » vide les textes de la recommandation avec le toit', async () => {
+    const ids = ['rp9-reco-title', 'rp9-need-note', 'rp9-reco-kwc', 'rp9-reco-panels', 'rp9-reco-why'];
+    await bootSuite(undefined, { avantBoot: () => {} });
+    const vierges = ids.map(txt);
+    setBill('3000'); traceRoof(fakeMaps[0]); await flush();
+    expect(ids.map(txt).slice(0, 2)).not.toEqual(vierges.slice(0, 2));
+    effacer(); await flush();
+    expect(ids.map(txt)).toEqual(vierges);
+    traceRoof(fakeMaps[0]); await flush();
+    expect(txt('rp9-reco-title')).not.toBe(vierges[0]);
+  }, 120000);
+
   it('« Rétablir » après « Effacer » et un nouveau tracé ne ramène jamais le toit effacé', async () => {
     const api = await atelierLibre();
     clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus'); geste('annuler'); await flush();
@@ -1374,14 +1458,111 @@ describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne
     expect(txt('rp9-layout-count')).toBe(neuf);
   }, 120000);
 
-  it('« Annuler » juste après « Effacer » rend toujours le toit ET sa pose libre', async () => {
+  const zone0 = (api: () => Api) => (api().serializeLayout() as unknown as { zones: Array<Record<string, unknown> & { geometry?: { panels: unknown[]; mode?: string } }> }).zones[0];
+  const etat = (api: () => Api) => ({ libre: libre(), compte: txt('rp9-layout-count'), zones: (api().serializeLayout() as { zones: unknown[] }).zones });
+
+  it('« Annuler » juste après « Effacer » rend EXACTEMENT l’instant d’avant (toit fermé, pose libre), « Rétablir » ré-efface', async () => {
     const api = await atelierLibre();
     const neuf = txt('rp9-layout-count');
     clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus');
-    effacer(); geste('annuler'); await flush();
-    clic('rp9-finish'); await flush();
-    const z = (api().serializeLayout() as { zones: { geometry?: { panels: unknown[]; mode?: string } }[] }).zones[0];
-    expect(z.geometry?.mode).toBe('free');
-    expect(z.geometry?.panels.length).toBe(Number(neuf) - 1); // la photo d'avant le dernier geste, comme avant
+    const avant = etat(api);
+    effacer(); await flush();
+    const efface = zone0(api).vertices;
+    geste('annuler'); await flush();
+    expect((document.getElementById('rp9-finish') as HTMLButtonElement).disabled, 'le contour est fermé').toBe(true);
+    expect(zone0(api).geometry?.mode).toBe('free');
+    expect(zone0(api).geometry?.panels.length).toBe(Number(neuf) - 2);
+    geste('retablir'); await flush();
+    expect(zone0(api).vertices).toEqual(efface);
+    expect((document.getElementById('rp9-finish') as HTMLButtonElement).disabled).toBe(true);
+    geste('annuler'); await flush();
+    clic('rp9-layout-toggle');
+    expect(etat(api)).toEqual(avant);
   }, 120000);
+  it('en disposition calculée, avec un obstacle et deux panneaux retirés : « Annuler » après « Effacer » rend le même toit', async () => {
+    const api = await atelierLibre();
+    clic('rp9-obstacle');
+    const ici = { lngLat: { lng: -7.62, lat: 33.59 }, point: { x: 180, y: 180 } };
+    fakeMaps[0].fire('mousedown', ici); fakeMaps[0].fire('mouseup', ici); await flush();
+    clic('rp9-layout-minus'); clic('rp9-layout-minus'); await flush();
+    const avant = etat(api);
+    expect((zone0(api).obstacles as unknown[]).length).toBe(1);
+    effacer(); geste('annuler'); await flush();
+    clic('rp9-layout-toggle');
+    expect(etat(api)).toEqual(avant);
+  }, 120000);
+});
+
+describe('suite pro-11 — E110-10 : le plan dessine les mêmes panneaux que la vue 3D', () => {
+  beforeEach(() => { fakeMaps.length = 0; banc.plan = true; banc.racine = true; banc.scenes.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network')))); Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } }); });
+  afterEach(() => { banc.plan = false; banc.racine = false; vi.unstubAllGlobals(); vi.resetModules(); });
+  type Pose = { cx: number; cy: number };
+  type Rendu = [{ origin: [number, number]; azimuthDeg: number }, { panels: Pose[]; slopeLenM: number; rowWidthM: number }, number, number, Set<number> | undefined];
+
+  it('retirer le 3e panneau puis déplacer en pose libre : mêmes positions dans le plan et la 3D', async () => {
+    const api = await bootSuite(undefined, { avantBoot: () => { for (const e of Array.from(document.querySelectorAll('[id^=rp9-layout-]'))) e.remove(); } });
+    setBill('3000'); traceRoof(fakeMaps[0]); await flush();
+    document.getElementById('rp9-layout-toggle')!.click();
+    const { panelQuadsLngLat } = await import('../src/scripts/roofPro11/modulesGeo');
+    const { projectPlanView } = await import('../src/scripts/roofPro11/scene3d');
+    const troisD = () => {
+      const [pack, grid, tilt, maxCount, occupe] = banc.rendus.at(-1) as Rendu;
+      const poses = occupe ? grid.panels.filter((_, i) => occupe.has(i)) : grid.panels.slice(0, maxCount);
+      return { pack, grid, tilt, poses };
+    };
+    const planEtTroisD = () => {
+      const { pack, grid, tilt, poses } = troisD();
+      const ring = (api().serializeLayout() as Doc).zones[0].vertices as [number, number][];
+      const quads = panelQuadsLngLat(pack.origin, poses, grid.slopeLenM, grid.rowWidthM, tilt, pack.azimuthDeg);
+      expect(api().planView(800, 600)).toMatchObject(projectPlanView(ring, quads, { widthPx: 800, heightPx: 600, marginPx: 28 })!);
+      return poses.length;
+    };
+    /** Le point de carte du panneau de rang `k` de la 3D (la FakeMap déprojette ce qu'on lui dicte). */
+    const viser = (p: Pose, dx = 0) => {
+      const [lng0, lat0] = troisD().pack.origin;
+      const m = (Math.PI / 180) * 6378137;
+      fakeMaps[0].unproject = () => ({ lng: lng0 + (p.cx + dx) / (m * Math.cos((lat0 * Math.PI) / 180)), lat: lat0 + p.cy / m });
+    };
+    const point = (x: number) => ({ point: { x, y: 100 }, lngLat: { lng: 0, lat: 0 }, originalEvent: { altKey: true }, preventDefault() {} });
+    const altClic = () => { fakeMaps[0].fire('mousedown', point(100)); fakeMaps[0].fire('mouseup', point(100)); };
+
+    const pose = planEtTroisD();
+    const trou = troisD().poses[2];
+    viser(trou); altClic(); // le 3e panneau, au milieu du pavage
+    expect(planEtTroisD()).toBe(pose - 1);
+
+    document.getElementById('rp9-layout-mode-free')!.click();
+    const avant = troisD().poses.at(-1)!; // seul au bout de sa rangée : la place à sa droite est libre
+    viser(avant); fakeMaps[0].fire('mousedown', { ...point(100), originalEvent: {} });
+    viser(avant, 2.646); fakeMaps[0].fire('mousemove', point(160)); fakeMaps[0].fire('mouseup', point(160));
+    expect(troisD().poses.at(-1)!.cx).not.toBeCloseTo(avant.cx, 2);
+    planEtTroisD();
+  }, 120000);
+});
+
+// N3 — la bulle « Hauteur non enregistrée » s'efface dès que la provenance manquante est renseignée.
+describe('suite pro-11 — N3 : la bulle de refus de hauteur ne survit pas à la saisie acceptée', () => {
+  it('7 m sans provenance puis « plan architecte » : hauteur rangée, bulle effacée ; une autre bulle reste', async () => {
+    const { createShadingUi } = await import('../src/scripts/roofPro11/shadingUi');
+    document.body.innerHTML = '<p id="rp9-status"></p><div id="rp9-shade-batiment"><input id="rp9-shade-height"><p id="rp9-shade-height-note"></p></div>';
+    const zone = { id: 'z1', label: 'Pan', vertices: [], obstacles: [], buildingId: null };
+    const ctx = {
+      areas: [zone], activeAreaId: 'z1', vertices: [], closed: false, obstacles: [], batiments: [],
+      shadeObstructions: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+    };
+    const bulle = document.getElementById('rp9-status')!;
+    createShadingUi(ctx as never, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: (m) => { bulle.textContent = m; }, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    const saisir = (id: string, v: string) => {
+      const champ = document.getElementById(id) as HTMLInputElement;
+      champ.value = v;
+      champ.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    saisir('rp9-shade-height', '7');
+    expect(bulle.textContent).toContain('Hauteur non enregistrée');
+    saisir('rp11-bat-source', 'plan architecte');
+    expect(bulle.textContent).toBe('');
+    bulle.textContent = 'Toit créé.';
+    saisir('rp9-shade-height', '8');
+    expect(bulle.textContent).toBe('Toit créé.');
+  });
 });

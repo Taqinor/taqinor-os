@@ -1005,6 +1005,7 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, 
     retirees = set(classes_kit_retirees(devis))
     # Lot 49 (ACAL2136) — le couple se juge sur la pose du calepinage lié, par la porte de la génération.
     from apps.ventes.conception import porte_calepinage as porte
+    from apps.ventes.domain.cable_dc import pose_du_cable, pose_pour_le_kit
     pose = porte.cablage_de_la_pose_du_devis(devis, layout)
 
     for vue in _options_a_reparer(devis, lignes, kwc=kwc, watt=watt,
@@ -1049,7 +1050,9 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, 
             regles_2710=regles_au_moins(
                 devis, REGLES_CORRIGEES_2710),
             modules_affleurants=modules_affleurants,  # ACAL927
-            pose_cablee=pose if pose and pose.get('nb_panneaux') == vue['nb_panneaux'] else None,
+            pose_cablee=pose_pour_le_kit(
+                devis, pose if pose and pose.get('nb_panneaux') == vue['nb_panneaux'] else pose_du_cable(devis),
+                presentes),
             **_materiel_du_devis(lignes_vue, vue, phase),  # lot 50 — le panneau et l'onduleur VENDUS
         ))
         # ACAL927 — une classe attendue à 0 (pose affleurante) n'est ni ajoutée ni dite « absente ».

@@ -391,7 +391,7 @@
       "famille": "controle",
       "phrase": "Signale les suppositions faites sur la consommation du client quand elle n'est pas entièrement connue.",
       "valeurs": {},
-      "geste": "Si des suppositions restent : confirmez la consommation sur la fiche du lead.",
+      "geste": "Si des suppositions restent : affinez la consommation dans « Affiner ma consommation », à l'étape Panneaux.",
       "lexique": null,
       "ecrans": []
     },
@@ -506,9 +506,9 @@
     {
       "cle": "controle.taille_sans_facture",
       "famille": "controle",
-      "phrase": "Vérifie seulement qu'une facture du lead ou une taille souhaitée est renseignée ; il ne compare pas la taille posée à la consommation. Sans l'une ou l'autre, le toit est rempli sans tenir compte de la consommation.",
+      "phrase": "Vérifie seulement qu'une facture du lead ou une taille souhaitée est renseignée ; il ne compare pas la taille posée à la consommation. Sans l'une ni l'autre, la taille posée n'est pas vérifiée.",
       "valeurs": {},
-      "geste": "Si ce n'est pas bon : saisissez la facture du lead.",
+      "geste": "Si ce n'est pas bon : renseignez la facture d'électricité ou la taille souhaitée sur la fiche du lead.",
       "lexique": null,
       "ecrans": []
     },

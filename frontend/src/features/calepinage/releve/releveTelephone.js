@@ -283,7 +283,7 @@ export function penteDuPan(zone, pente = null) {
     const provenance = pente.capteur ? 'mesurée' : 'saisie à la main'
     return { valeur: `${degres(pente.degres)} · ${provenance}`, nombre: degres(pente.degres), provenance, aide: null, bouton: 'Mesurer encore' }
   }
-  if (zone?.roofType === 'flat') return { valeur: 'Toit plat', nombre: 'Toit plat', provenance: null, aide: null, bouton: 'Mesurer' }
+  if (zone?.roofType === 'flat') return { valeur: 'Toit plat', nombre: 'Toit plat', provenance: null, aide: 'Toit plat : ce pan n’a pas de pente à saisir.', bouton: 'Mesurer' }
   const deg = zone?.pitchDeg === null || zone?.pitchDeg === undefined ? NaN : Number(zone.pitchDeg)
   if (!Number.isFinite(deg)) return { valeur: null, nombre: null, provenance: null, aide: null, bouton: 'Mesurer' }
   const provenance = provenancePente(zone)

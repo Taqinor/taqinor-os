@@ -20,7 +20,9 @@ Run :
 """
 import copy
 import threading
+from contextlib import contextmanager
 from decimal import Decimal
+from functools import lru_cache
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
@@ -1108,3 +1110,764 @@ class PointPanneauxRaccordesTest(SimpleTestCase):
         for lignes, etat in (([{'chaine': 1}] * 8, 'ok'), ([{'chaine': None}] * 8, 'info'), ([], 'info')):
             controles = pret.ControlesElectriquesTest._controles(self, affectation=lignes)
             self.assertEqual(controles['panneaux_raccordes']['etat'], etat)
+
+
+class LongueurDeCableAuDevisTest(BaseApiCalepinage):
+    """Le câble solaire DC du devis suit la longueur de liaison du calepinage ; sans elle, la règle de
+    départ (30 m par sens et par entrée MPPT) reste, et elle est dite avec le champ à remplir."""
+
+    def setUp(self):
+        import datetime
+
+        from apps.stock.models import Produit
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+        from apps.ventes.tests.test_from_layout_endpoint import seed_catalogue
+
+        from .test_acal_cible_lead import ranger_conception
+
+        super().setUp()
+        # Les longueurs saisies comptent à partir de leur coupure, au calepinage comme au devis.
+        jour = mock.patch('django.utils.timezone.localdate',
+                          return_value=datetime.date(*COUPURE_LONGUEURS_SAISIES))
+        jour.start()
+        self.addCleanup(jour.stop)
+        seed_catalogue(self.company)
+        Produit.objects.create(
+            company=self.company, nom='Câble solaire Nexans 6 mm² (au mètre)', sku='CAB-DC-M',
+            prix_vente=Decimal('14.40'), prix_achat=Decimal('1'), quantite_stock=1000)
+        self.lead.taille_souhaitee_kwc = Decimal('5')
+        self.lead.save(update_fields=['taille_souhaitee_kwc'])
+        ranger_conception(lead=self.lead, nb=9)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Câble')
+        enregistrer_layout(self.calepinage, copy.deepcopy(TOIT), user=self.user)
+
+    def _saisir(self, **entree):
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(resultat={'entree_electrique': entree})
+
+    def _generer(self):
+        reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage.refresh_from_db()
+        return reponse.data['avertissements']
+
+    def _metres(self):
+        return int(Devis.objects.get(pk=self.calepinage.devis_id).lignes.get(
+            designation__startswith='Câble solaire').quantite)
+
+    def test_generation_chiffre_la_longueur_saisie(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        self._saisir(dc_m=41.2)
+        avertissements = self._generer()
+        # 42 m (mètre supérieur) x 2 sens, par entrée MPPT ; la règle de départ compte 60 m par entrée.
+        self.assertEqual(self._metres() % 84, 0, self._metres())
+        self.assertNotIn(PHRASE_LONGUEUR_DC_SUPPOSEE, avertissements)
+
+    def test_sans_longueur_ou_longueur_absurde_la_regle_de_depart_reste_dite(self):
+        from apps.calepinage.selectors_devis import longueurs_de_cable_du_calepinage
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        for absurde in (None, 0, -12, 1000.5, 'long', float('nan')):
+            with self.subTest(absurde=absurde):
+                self.calepinage.resultat = {'entree_electrique': {'dc_m': absurde, 'ac_m': absurde}}
+                self.assertIsNone(longueurs_de_cable_du_calepinage(self.calepinage))
+        self._saisir(dc_m=5000)
+        self.assertIn(PHRASE_LONGUEUR_DC_SUPPOSEE, self._generer())
+        self.assertEqual(self._metres() % 60, 0, self._metres())
+
+    def _apercu(self):
+        reponse = self.api.get(f'{url_detail(self.calepinage.pk)}apercu-resync/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _confirmer(self, jeton):
+        return self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/',
+                             {'apercu_confirme': True, 'jeton_apercu': jeton}, format='json')
+
+    def _resynchroniser(self):
+        reponse = self._confirmer(self._apercu()['jeton'])
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def test_longueur_changee_apres_l_apercu_la_confirmation_est_refusee(self):
+        self._saisir(dc_m=20)
+        self._generer()
+        depart = self._metres()
+        self._saisir(dc_m=41.2)
+        jeton = self._apercu()['jeton']
+        self._saisir(dc_m=600)
+        reponse = self._confirmer(jeton)
+        self.assertEqual((reponse.status_code, reponse.data.get('code')), (409, 'apercu_perime'), reponse.data)
+        self.assertEqual(self._metres(), depart)
+        self.assertEqual(self._confirmer(self._apercu()['jeton']).status_code, 200)
+        self.assertEqual(self._metres(), depart // 40 * 1200)
+
+    def _concordance(self):
+        from apps.ventes.selectors_calepinage import calepinage_du_devis
+
+        lu = calepinage_du_devis(Devis.objects.get(pk=self.calepinage.devis_id))
+        return lu['a_jour'], lu['ecart']
+
+    def test_longueur_seule_changee_le_devis_n_est_plus_a_jour_et_l_apercu_dit_pourquoi(self):
+        self._generer()
+        depart = self._metres()
+        self.assertEqual(self._concordance(), (True, None))
+        self._saisir(dc_m=41.2)
+        phrase = (f'Câble DC : {depart} m au devis, {depart // 60 * 84} m au calepinage '
+                  '(liaison de 41,2 m par sens).')
+        self.assertEqual(self._concordance(), (False, phrase))
+        apercu = self._apercu()
+        self.assertFalse(apercu['inchange'])
+        self.assertIn(phrase, apercu['avertissements'])
+        self._resynchroniser()
+        self.assertEqual(self._concordance(), (True, None))
+
+    def test_sans_apercu_confirme_le_cable_du_brouillon_ne_bouge_pas(self):
+        from apps.ventes.domain.cable_dc import PHRASE_CABLE_A_CONFIRMER
+
+        self._generer()
+        depart, total = self._metres(), Devis.objects.get(pk=self.calepinage.devis_id).total_ttc
+        self._saisir(dc_m=12)
+        for empreinte in (None, ''):  # même pose, puis pose à ranger de nouveau (le court-circuit ne joue plus)
+            with self.subTest(empreinte=empreinte):
+                if empreinte is not None:
+                    Devis.objects.filter(pk=self.calepinage.devis_id).update(layout_hash=empreinte)
+                reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(self._metres(), depart)
+                self.assertEqual(Devis.objects.get(pk=self.calepinage.devis_id).total_ttc, total)
+                self.assertIn(PHRASE_CABLE_A_CONFIRMER, reponse.data['avertissements'])
+                self.assertIs(self._concordance()[0], False)
+        self.assertNotIn(PHRASE_CABLE_A_CONFIRMER, self._apercu()['avertissements'])
+        self._resynchroniser()
+        self.assertEqual(self._metres(), depart // 60 * 24)
+
+    def test_longueur_inhabituelle_avertit_sans_bloquer(self):
+        def dits(avertissements):
+            return [a for a in avertissements if 'inhabituel' in a]
+
+        self._saisir(dc_m=99)
+        self.assertEqual(dits(self._generer()), [])
+        depart = self._metres()
+        self._saisir(dc_m=900)
+        (dit,) = dits(self._apercu()['avertissements'])
+        self.assertIn('900 m par sens', dit)
+        self.assertIn('« Longueur de liaison DC (m) »', dit)
+        self._resynchroniser()  # averti, jamais bloqué
+        self.assertEqual(self._metres(), depart // 198 * 1800)
+
+    def test_longueur_inhabituelle_est_dite_a_la_generation(self):
+        self._saisir(dc_m=100)
+        self.assertEqual(len([a for a in self._generer() if '100 m par sens' in a]), 1)
+        self.assertEqual(self._metres() % 200, 0)
+
+    def test_longueur_effacee_revient_a_la_regle_de_depart_et_le_dit(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        self._saisir(dc_m=41.2)
+        self._generer()
+        depart = self._metres()
+        self._saisir()
+        neuf = depart // 84 * 60  # ce qu'une génération neuve compte sans longueur
+        phrase = (f'Câble DC : {depart} m au devis, {neuf} m à 30 m par sens et par entrée MPPT '
+                  '(aucune longueur au calepinage).')
+        self.assertEqual(self._concordance(), (False, phrase))
+        avertissements = self._apercu()['avertissements']
+        self.assertIn(phrase, avertissements)
+        self.assertEqual(avertissements.count(PHRASE_LONGUEUR_DC_SUPPOSEE), 1)
+        self._resynchroniser()
+        self.assertEqual((self._metres(), self._concordance()), (neuf, (True, None)))
+
+    def test_les_variantes_de_taille_suivent_la_longueur_du_calepinage(self):
+        self._saisir(dc_m=12)
+        self._generer()
+        for longueur, par_paire, dit in ((12, 24, None), (120, 240, '120 m par sens'), (None, 60, '30 m par sens')):
+            with self.subTest(longueur=longueur):
+                self._saisir(**({'dc_m': longueur} if longueur else {}))
+                reponse = self.api.post(
+                    f'/api/django/ventes/devis/{self.calepinage.devis_id}/dupliquer-variante/',
+                    {'scales': [0.8, 1.25]}, format='json')
+                self.assertEqual(reponse.status_code, 201, reponse.content)
+                for rendue in reponse.data:
+                    copie = Devis.objects.get(pk=rendue['id'])
+                    metres = int(copie.lignes.get(designation__startswith='Câble solaire').quantite)
+                    self.assertIn(metres, (par_paire, 2 * par_paire))
+                    notes = ' '.join(copie.activites.values_list('body', flat=True))
+                    self.assertIn(dit or '', notes)
+
+    def test_resynchronisation_d_un_brouillon_porte_la_longueur_saisie_apres(self):
+        self._generer()
+        depart = self._metres()
+        total = Devis.objects.get(pk=self.calepinage.devis_id).total_ttc
+        self._saisir(dc_m=41.2)
+        apercu = self.api.get(f'{url_detail(self.calepinage.pk)}apercu-resync/')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertIn('Câble solaire', str(apercu.data))
+        self.assertEqual(self._metres(), depart)  # l'aperçu n'écrit rien
+        self._resynchroniser()
+        self.assertEqual(self._metres(), depart // 60 * 84)
+        self.assertGreater(Devis.objects.get(pk=self.calepinage.devis_id).total_ttc, total)
+        self.assertTrue(self._resynchroniser().get('inchange'))
+
+    def test_resynchronisation_sans_longueur_dit_la_regle_de_depart(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_SUPPOSEE
+
+        self._generer()
+        depart, devis = self._metres(), Devis.objects.get(pk=self.calepinage.devis_id)
+        # Un devis en retard sur la pose : moins de panneaux et moins de câble que le calepinage.
+        devis.lignes.filter(designation__icontains='panneau').update(quantite=2, quantite_manuelle=False)
+        devis.lignes.filter(designation__startswith='Câble solaire').update(quantite=10)
+        Devis.objects.filter(pk=devis.pk).update(layout_hash='')
+        self.assertIn(PHRASE_LONGUEUR_DC_SUPPOSEE, self._resynchroniser()['avertissements'])
+        self.assertEqual(self._metres(), depart)
+
+    def test_resynchronisation_garde_la_quantite_tapee_par_le_vendeur(self):
+        self._generer()
+        Devis.objects.get(pk=self.calepinage.devis_id).lignes.filter(
+            designation__startswith='Câble solaire').update(quantite=75, quantite_manuelle=True)
+        self._saisir(dc_m=41.2)
+        self._resynchroniser()
+        self.assertEqual(self._metres(), 75)
+
+    def _poser(self, panneaux):
+        pose = copy.deepcopy(TOIT)
+        pose['result']['panels'] = panneaux
+        self.calepinage.refresh_from_db()
+        enregistrer_layout(self.calepinage, pose, user=self.user)
+
+    def test_brouillon_une_longueur_inhabituelle_attend_l_apercu_confirme(self):
+        from apps.ventes.domain.cable_dc import PHRASE_RIEN_SANS_APERCU
+
+        def etat():
+            devis = Devis.objects.get(pk=self.calepinage.devis_id)
+            return (devis.total_ttc, devis.layout_hash, devis.etude_params, devis.regles_calcul,
+                    list(devis.lignes.order_by('pk').values()))
+
+        self._poser(14)
+        self._saisir(dc_m=12)
+        self._generer()
+        depart = etat()
+        for longueur in (100, 600):
+            with self.subTest(longueur=longueur):
+                self._poser(16)
+                self._saisir(dc_m=longueur)
+                reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertEqual((reponse.status_code, reponse.data['inchange']), (200, True), reponse.data)
+                self.assertEqual((reponse.data['lignes_modifiees'], reponse.data['lignes_ajoutees']), (0, 0))
+                self.assertIn(PHRASE_RIEN_SANS_APERCU, reponse.data['avertissements'])
+                self.assertTrue(any(f'{longueur} m par sens' in a for a in reponse.data['avertissements']))
+                self.assertEqual(etat(), depart)
+                self.assertIs(self._concordance()[0], False)
+        apercu = self._apercu()
+        self.assertNotIn(PHRASE_RIEN_SANS_APERCU, apercu['avertissements'])
+        self.assertEqual(self._confirmer(apercu['jeton']).status_code, 200)
+        self.assertEqual(apercu['totaux']['apres']['ttc'], str(etat()[0].quantize(Decimal('0.01'))))
+
+    def test_brouillon_rattache_une_longueur_inhabituelle_reste_a_confirmer(self):
+        import datetime
+
+        from apps.ventes.domain.cable_dc import PHRASE_RIEN_SANS_APERCU
+
+        self._poser(14)
+        self._saisir(dc_m=12)
+        self._generer()
+        devis = Devis.objects.get(pk=self.calepinage.devis_id)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+        # Un brouillon libre, né avant le calepinage.
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=self.calepinage.created_at - datetime.timedelta(days=1))
+        self._poser(16)
+        self._saisir(dc_m=600)
+        reponse = self.api.post(url_generer(self.calepinage.pk),
+                                {'rattacher_devis': devis.pk, 'confirmer_taille': True}, format='json')
+        self.assertIn(reponse.status_code, (200, 201), reponse.data)
+        self.assertIn(PHRASE_RIEN_SANS_APERCU, reponse.data['avertissements'])
+        self.calepinage.refresh_from_db()
+        relu = Devis.objects.get(pk=self.calepinage.devis_id)
+        # Rien d'écrit, et le devis ne se dit pas à la pose qu'il n'a pas reçue.
+        self.assertEqual((relu.pk, relu.total_ttc, relu.layout_hash), (devis.pk, devis.total_ttc, devis.layout_hash))
+        self.assertIs(self._concordance()[0], False)
+        apercu = self._apercu()
+        self.assertIs(apercu['inchange'], False, apercu)
+        self.assertEqual(self._confirmer(apercu['jeton']).status_code, 200)
+        self.assertEqual(apercu['totaux']['apres']['ttc'], str(
+            Devis.objects.get(pk=devis.pk).total_ttc.quantize(Decimal('0.01'))))
+
+    def test_brouillon_sous_le_seuil_ou_par_l_assistant_s_ecrit_comme_avant(self):
+        from apps.calepinage.services.devis import resynchroniser_devis
+
+        self._poser(14)
+        self._saisir(dc_m=12)
+        self._generer()
+        par_paire = self._metres() // 24
+        self._poser(16)
+        self._saisir(dc_m=99)
+        reponse = self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+        self.assertIs(reponse.data['inchange'], False, reponse.data)
+        self.assertEqual(self._metres(), par_paire * 198)
+        self._poser(14)
+        self._saisir(dc_m=600)  # l'assistant montre l'ancien et le nouveau total avant de publier
+        self.calepinage.refresh_from_db()
+        self.assertIs(resynchroniser_devis(self.calepinage, user=self.user, version_annoncee=True)['inchange'], False)
+        self.assertEqual(self._metres(), par_paire * 1200)
+
+    def test_devis_envoye_le_total_montre_est_le_total_ecrit_dans_la_version_suivante(self):
+        import datetime
+
+        envoi = datetime.datetime(2026, 12, 20, tzinfo=datetime.timezone.utc)
+        for avant, apres, panneaux in ((12, 12, 16), (12, 24, 16), (12, 120, 16), (12, 600, 16), (None, 80, 16),
+                                       (None, None, 16), (12, 600, 14), (12, None, 14), (12, 12, 14)):
+            with self.subTest(avant=avant, apres=apres, panneaux=panneaux):
+                Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
+                Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+                self._saisir(**({'dc_m': avant} if avant else {}))
+                self._poser(14)
+                self._saisir(**({'dc_m': avant} if avant else {}))
+                self._generer()
+                v1_id = self.calepinage.devis_id
+                Devis.objects.filter(pk=v1_id).update(statut='envoye', date_envoi=envoi)
+                v1 = Devis.objects.get(pk=v1_id)
+                recu = (v1.total_ttc, list(v1.lignes.order_by('pk').values()))
+                self._poser(panneaux)
+                self._saisir(**({'dc_m': apres} if apres else {}))
+                apercu = self._apercu()
+                self.calepinage.refresh_from_db()
+                self.assertEqual((self.calepinage.devis_id, apercu['devis_id']), (v1_id, v1_id))
+                change = panneaux != 14 or avant != apres
+                self.assertIs(apercu['inchange'], not change, apercu)
+                self.assertIs(bool(apercu['version_creee']), change)
+                self.assertEqual(any(a.startswith('Câble DC : ') for a in apercu['avertissements']), avant != apres)
+                if avant != apres:  # la ligne de câble est un CHANGEMENT de la ligne reçue, pas un ajout
+                    self.assertTrue(any(c['designation_apres'].startswith('Câble solaire')
+                                        for c in apercu['changements']), apercu['changements'])
+                reponse = self._confirmer(apercu['jeton'])
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(reponse.data['avertissements'], apercu['avertissements'])
+                self.calepinage.refresh_from_db()
+                self.assertIs(self.calepinage.devis_id != v1_id, change)
+                ecrit = Devis.objects.get(pk=self.calepinage.devis_id)
+                self.assertEqual(apercu['totaux']['apres']['ttc'], str(ecrit.total_ttc.quantize(Decimal('0.01'))))
+                v1 = Devis.objects.get(pk=v1_id)
+                self.assertEqual((v1.total_ttc, list(v1.lignes.order_by('pk').values())), recu)
+
+    def test_micro_onduleurs_seuls_la_longueur_ne_compte_ni_a_la_generation_ni_ensuite(self):
+        from apps.calepinage.services.pose_pour_moteur import micro_onduleurs_seuls
+        from apps.stock.models import FicheTechnique, Produit
+
+        micro = Produit.objects.create(company=self.company, nom='Micro 800', sku='MICRO-800',
+                                       prix_vente=Decimal('1500'), prix_achat=Decimal('1'), quantite_stock=100)
+        FicheTechnique.objects.create(
+            company=self.company, produit=micro, type_fiche='optimiseur', opt_ac_kw=0.8, opt_ac_tension_v=230.0,
+            opt_ac_i_max_a=3.5, opt_ac_unites_max_par_branche=7)
+        for longueur in (12, 600):
+            with self.subTest(longueur=longueur):
+                Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
+                Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+                self._saisir(dc_m=longueur, optimiseur_produit=micro.pk)
+                self.calepinage.refresh_from_db()
+                self.assertIs(micro_onduleurs_seuls(self.calepinage), True)
+                self._generer()
+                self.assertIs(micro_onduleurs_seuls(self.calepinage), True)
+                self.assertEqual(self._metres() % 60, 0, self._metres())
+                self.assertEqual(self._concordance(), (True, None))
+                apercu = self._apercu()
+                self.assertIs(apercu['inchange'], True, apercu)
+                self.assertEqual(apercu['totaux']['avant'], apercu['totaux']['apres'])
+
+    def test_devis_envoye_ou_accepte_garde_son_cable(self):
+        from apps.ventes.domain.cable_dc import liaison_dc_du_devis
+
+        self._generer()
+        depart, devis_id = self._metres(), self.calepinage.devis_id
+        self._saisir(dc_m=41.2)
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                Devis.objects.filter(pk=devis_id).update(statut=statut)
+                devis = Devis.objects.get(pk=devis_id)
+                self.assertIsNone(liaison_dc_du_devis(devis))
+                self.api.post(f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
+                self.assertEqual(int(devis.lignes.get(designation__startswith='Câble solaire').quantite), depart)
+
+    # ── Les gestes de Ventes qui recomposent un devis lié (taille, valeurs du lead) ──
+    def _chiffrer(self, longueur, panneaux=14, scenario=None):
+        """Un devis neuf généré à ``panneaux`` panneaux et ``longueur`` mètres par sens, étude horaire rangée."""
+        from apps.stock.models import Produit
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.serializers import _fallback_taux_tva
+        from apps.ventes.tests.test_composition_source_unique import CATALOGUE
+        from apps.ventes.tests.test_devis_auto import VILLE_ANCRE
+
+        connus = set(Produit.objects.filter(company=self.company).values_list('nom', flat=True))
+        for nom, sku, prix in CATALOGUE + [('Onduleur réseau Huawei 8kW Monophasé', 'R8', '17000'),
+                                           ('Onduleur hybride Deye 8kW Monophasé', 'H8', '20800')]:
+            if nom not in connus and '710W' not in nom:
+                Produit.objects.create(company=self.company, nom=nom, sku=f'C{sku}', prix_vente=Decimal(prix),
+                                       prix_achat=Decimal('1'), quantite_stock=1000)
+        Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=Decimal('2500'), ville=VILLE_ANCRE)
+        Devis.objects.filter(lead_id=self.lead.pk).update(is_active=False)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(devis=None)
+        self._poser_a(panneaux, scenario)
+        self._saisir(**({'dc_m': longueur} if longueur else {}))
+        reponse = self.api.post(url_generer(self.calepinage.pk),
+                                {'creer_autre_devis': True, 'confirmer_taille': True}, format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self.calepinage.refresh_from_db()
+        # Le taux de repli est relu en base des milliers de fois par étude : le même taux, lu une fois.
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')), \
+                mock.patch('apps.ventes.serializers._fallback_taux_tva', lru_cache(_fallback_taux_tva)):
+            rafraichir_etudes_du_devis(Devis.objects.get(pk=self.calepinage.devis_id), force=True)
+        return Devis.objects.get(pk=self.calepinage.devis_id)
+
+    def _poser_a(self, panneaux, scenario=None):
+        pose = copy.deepcopy(TOIT)
+        pose['result'].update(panels=panneaux, kwc=round(panneaux * .55, 3))
+        if scenario:
+            pose.update(scenario=scenario, scenarioSource='choix')
+        self.calepinage.refresh_from_db()
+        enregistrer_layout(self.calepinage, pose, user=self.user)
+
+    def _ecrit(self, devis):
+        relu = Devis.objects.get(pk=devis.pk)
+        return relu.total_ttc, relu.etude_params, list(relu.lignes.order_by('pk').values())
+
+    def _appliquer_la_taille(self, devis, panneaux, **corps):
+        from apps.ventes.offres_tailles import enregistrer_config
+
+        enregistrer_config(Devis.objects.get(pk=devis.pk), 'recommande', {'nb_panneaux': panneaux})
+        return self.api.post(f'/api/django/ventes/devis/{devis.pk}/offres-tailles/appliquer/',
+                             {'cle': 'recommande', **corps}, format='json')
+
+    def _reprendre_le_lead(self, devis, **corps):
+        """La facture du lead a changé : le moteur recommande un autre compte de panneaux."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            facture_hiver=Decimal('1900'), facture_ete=Decimal('2100'), ete_differente=True)
+        return self.api.post(f'/api/django/ventes/devis/{devis.pk}/reappliquer-lead/', corps, format='json')
+
+    def test_devis_envoye_chiffre_sur_une_longueur_tracee_aucun_geste_ne_le_recompose_sur_place(self):
+        from apps.ventes.domain.taille_assistant import TailleRefusee, mesurer
+
+        # (longueur vendue, longueur du calepinage au moment du geste)
+        for longueur, apres in ((600, 600), (12, 12), (None, 600), (600, None)):
+            devis = self._chiffrer(longueur)
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+            self._saisir(**({'dc_m': apres} if apres else {}))
+            recu = self._ecrit(devis)
+            with self.subTest(geste='taille', longueur=longueur):
+                reponse = self._appliquer_la_taille(devis, 16)
+                self.assertEqual((reponse.status_code, reponse.data.get('revision_possible')), (409, True),
+                                 reponse.data)
+                self.assertIn('nouvelle version', reponse.data['detail'])
+                self.assertEqual(self._ecrit(devis), recu)
+            with self.subTest(geste='lead', longueur=longueur):
+                reponse = self._reprendre_le_lead(devis)
+                self.assertEqual((reponse.status_code, reponse.data.get('code')), (409, 'devis_fige'), reponse.data)
+                self.assertIn('nouvelle version', reponse.data['detail'])
+                self.assertEqual(self._ecrit(devis), recu)
+            with self.subTest(geste='assistant', longueur=longueur):
+                with self.assertRaises(TailleRefusee) as refus:
+                    mesurer(Devis.objects.get(pk=devis.pk), 16, utilisateur=self.user)
+                self.assertEqual(refus.exception.corps['code'], 'revision_possible')
+                self.assertEqual(self._ecrit(devis), recu)
+
+    def test_refus_sur_place_nomme_le_champ_efface_et_dit_ce_que_lit_la_nouvelle_version(self):
+        from apps.ventes.domain.revision import relier_calepinage_de_la_revision
+
+        champ = '« Longueur de liaison DC (m) » à l’étape Électrique'
+        devis = self._chiffrer(600)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        dit = self._appliquer_la_taille(devis, 16).data['detail']
+        self.assertIn('elle relit la longueur de câble du calepinage (600 m par sens)', dit)
+        self.assertNotIn(champ, dit)  # rien à corriger au calepinage
+        self._saisir()
+        for geste, reponse in (('taille', self._appliquer_la_taille(devis, 16)),
+                               ('lead', self._reprendre_le_lead(devis))):
+            with self.subTest(geste=geste):
+                dit = reponse.data['detail']
+                self.assertIn(champ, dit)
+                self.assertIn('vendu avec 600 m de câble par sens', dit)
+                self.assertNotIn('garde la longueur', dit)
+        # Ce que le message annonce : la nouvelle version compte 30 m par sens, ou la longueur remplie de nouveau.
+        for longueur, par_paire in ((None, 60), (600, 1200)):
+            with self.subTest(longueur=longueur), transaction.atomic():
+                self._saisir(**({'dc_m': longueur} if longueur else {}))
+                revision = self.api.post(f'/api/django/ventes/devis/{devis.pk}/reviser/', {}, format='json')
+                self.assertIn(revision.status_code, (200, 201), revision.data)
+                version = Devis.objects.get(pk=revision.data['id'])
+                # Le même geste que l'abonné d'après commit, qui ne part pas dans un TestCase.
+                self.assertTrue(relier_calepinage_de_la_revision(
+                    Devis.objects.get(pk=devis.pk), version, user=self.user))
+                reponse = self._appliquer_la_taille(version, 16)
+                if reponse.status_code == 409:  # longueur inhabituelle : le nouveau total se confirme
+                    reponse = self._appliquer_la_taille(version, 16, total_confirme=reponse.data['nouveau_total_ttc'])
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                metres = int(version.lignes.get(designation__startswith='Câble solaire').quantite)
+                self.assertEqual(metres % par_paire, 0, metres)
+                self.assertLess(metres, 1200 if longueur is None else 100000)
+                transaction.set_rollback(True)
+
+    def test_devis_envoye_sans_longueur_tracee_se_corrige_sur_place(self):
+        """D-QJR5-5 : même lié à un calepinage, tant qu'aucune longueur ne changerait son métré de câble."""
+        for geste, longueur, tape in (('taille', None, False), ('taille', 30, False), ('taille', 600, True),
+                                      ('lead', None, False), ('assistant', None, False)):
+            with self.subTest(geste=geste, longueur=longueur, tape=tape):
+                Lead.objects.filter(pk=self.lead.pk).update(facture_ete=None, ete_differente=False)
+                devis = self._chiffrer(longueur)
+                if tape:
+                    devis.lignes.filter(designation__startswith='Câble solaire').update(
+                        quantite=75, quantite_manuelle=True)
+                Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+                avant = self._ecrit(devis)
+                if geste == 'assistant':
+                    from apps.ventes.domain.taille_assistant import mesurer
+                    mesurer(Devis.objects.get(pk=devis.pk), 16, utilisateur=self.user)
+                    continue
+                reponse = (self._appliquer_la_taille(devis, 16) if geste == 'taille'
+                           else self._reprendre_le_lead(devis))
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                apres = self._ecrit(devis)
+                self.assertNotEqual(apres[2], avant[2])
+                self.assertEqual(Devis.objects.get(pk=devis.pk).statut, 'envoye')
+                metres = self._metres()
+                self.assertTrue(metres == 75 if tape else metres % 60 == 0, metres)
+
+    def test_devis_envoye_corrige_par_la_route_ventes_garde_la_longueur_tracee(self):
+        from apps.calepinage.services.devis import resynchroniser_devis
+
+        devis = self._chiffrer(13)
+        par_paire = self._metres() // 26
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        self._poser_a(16)
+        self.calepinage.refresh_from_db()
+        resynchroniser_devis(self.calepinage, user=self.user, devis_id=devis.pk, version_si_envoye=False)
+        self.assertEqual(self._metres() % 26, 0, self._metres())
+        self.assertGreaterEqual(self._metres(), par_paire * 26)
+
+    # ── La page client d'un devis parti : ses cartes de taille et ses paliers de batterie ──
+    def _le(self, *jour):
+        import datetime
+
+        return mock.patch('django.utils.timezone.localdate', return_value=datetime.date(*jour))
+
+    def _cartes(self, devis):
+        """Les cartes de taille du moteur : la page client d'un brouillon n'existe pas."""
+        from apps.ventes.offres_tailles import deriver
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        return [(carte['cle'], carte['config']['nb_panneaux'], str(carte['sans']['prix_ttc']))
+                for carte in deriver(devis, build_quote_data(devis))['offres']]
+
+    def _prix_du_client(self, devis):
+        """Tous les prix des cartes de taille et des paliers de batterie que la page client montre."""
+        from django.core.cache import cache
+        from rest_framework.test import APIClient
+
+        from apps.ventes.models import ShareLink
+
+        lien, _neuf = ShareLink.objects.get_or_create(company=self.company, devis=devis)
+        cache.clear()
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+            reponse = APIClient().get(f'/api/django/ventes/proposal/{lien.token}/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        cartes = [(carte['cle'], carte['config']['nb_panneaux'],
+                   *(str((carte.get(option) or {}).get('prix_ttc')) for option in ('sans', 'avec')))
+                  for carte in reponse.data['offres_tailles']['offres']]
+        self.assertGreater(len(cartes), 1)
+        return cartes, [{cle: str(valeur) for cle, valeur in palier.items() if 'prix' in cle or 'ttc' in cle}
+                        for palier in reponse.data.get('paliers_batterie') or []]
+
+    def _faire_partir(self, devis, comment):
+        """``comment`` : le statut seul, l'envoi réel, ou l'envoi réel puis l'acceptation."""
+        from apps.ventes.domain.cycle_vie import accept_devis
+        from apps.ventes.domain.envoi import mark_devis_sent
+
+        devis = Devis.objects.get(pk=devis.pk)
+        if comment in ('envoye', 'accepte'):
+            Devis.objects.filter(pk=devis.pk).update(statut=comment)
+        else:
+            with mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau')):
+                if comment != 'signé sans envoi':
+                    mark_devis_sent(devis=devis, user=self.user)
+                if comment != 'envoi réel':
+                    accept_devis(devis=Devis.objects.get(pk=devis.pk), user=self.user, nom='Client')
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertNotEqual(devis.statut, 'brouillon')
+        return devis
+
+    @contextmanager
+    def _puis_annuler(self):
+        """Chaque façon de partir part du même brouillon."""
+        try:
+            with transaction.atomic():
+                yield
+                transaction.set_rollback(True)
+        finally:
+            self.calepinage.refresh_from_db()
+
+    PARTIR = ('envoye', 'accepte', 'envoi réel', 'envoi réel puis signé', 'signé sans envoi')
+
+    def _prix_apres_chaque_longueur(self, devis, attendus, *, vendue):
+        for longueur in {600, 12, None} - {vendue}:
+            self._saisir(**({'dc_m': longueur} if longueur else {}))
+            self.assertEqual(self._prix_du_client(Devis.objects.get(pk=devis.pk)), attendus, longueur)
+
+    def test_devis_parti_ses_cartes_ne_suivent_jamais_la_longueur_du_calepinage(self):
+        for longueur, facons in ((600, self.PARTIR), (12, ('envoye', 'envoi réel')), (41.2, ('envoi réel',)),
+                                 (None, ('envoye', 'envoi réel'))):
+            brouillon = self._chiffrer(longueur)
+            cartes = self._cartes(brouillon)
+            for comment in facons:
+                with self.subTest(longueur=longueur, comment=comment), self._puis_annuler():
+                    devis = self._faire_partir(brouillon, comment)
+                    self.assertEqual(self._cartes(devis), cartes)
+                    self._prix_apres_chaque_longueur(devis, self._prix_du_client(devis), vendue=longueur)
+
+    def test_devis_parti_avant_la_coupure_garde_ses_cartes_apres(self):
+        for scenario, facons in (('sans', self.PARTIR), ('les_deux', ('envoye', 'envoi réel'))):
+            with self._le(2026, 12, 25):
+                brouillon = self._chiffrer(600, scenario=scenario)
+            for comment in facons:
+                with self.subTest(comment=comment, scenario=scenario), self._puis_annuler():
+                    with self._le(2026, 12, 25):
+                        devis = self._faire_partir(brouillon, comment)
+                        recus = self._prix_du_client(devis)
+                    with self._le(2026, 12, 27):
+                        self.assertEqual(self._prix_du_client(devis), recus)
+                        self._prix_apres_chaque_longueur(devis, recus, vendue=600)
+
+    def test_devis_parti_avec_batterie_ses_paliers_ne_bougent_pas(self):
+        for scenario, longueur in (('les_deux', 600), ('les_deux', 12), ('avec_batterie', 600)):
+            brouillon = self._chiffrer(longueur, scenario=scenario)
+            for comment in ('envoye', 'envoi réel'):
+                with self.subTest(scenario=scenario, longueur=longueur, comment=comment), self._puis_annuler():
+                    devis = self._faire_partir(brouillon, comment)
+                    recus = self._prix_du_client(devis)
+                    self.assertTrue(recus[1], 'aucun palier de batterie')
+                    self._prix_apres_chaque_longueur(devis, recus, vendue=longueur)
+
+    def test_devis_parti_au_cable_tape_a_la_main_ses_cartes_ne_bougent_pas(self):
+        brouillon = self._chiffrer(12)
+        brouillon.lignes.filter(designation__startswith='Câble solaire').update(quantite=75, quantite_manuelle=True)
+        for comment in self.PARTIR:
+            with self.subTest(comment=comment), self._puis_annuler():
+                devis = self._faire_partir(brouillon, comment)
+                self.assertEqual(self._metres(), 75)
+                self._prix_apres_chaque_longueur(devis, self._prix_du_client(devis), vendue=12)
+
+    def test_brouillon_en_retard_sur_son_calepinage_part_a_la_longueur_de_sa_ligne(self):
+        brouillon = self._chiffrer(12)
+        with self._puis_annuler():
+            suivi = self._prix_du_client(self._faire_partir(brouillon, 'envoi réel'))
+        self._saisir(dc_m=600)  # saisie après la génération, jamais reportée au devis
+        devis = self._faire_partir(brouillon, 'envoi réel')
+        self.assertEqual(self._prix_du_client(devis), suivi)
+        self._prix_apres_chaque_longueur(devis, suivi, vendue=600)
+
+    def test_devis_parti_corrige_sur_place_ses_cartes_prennent_la_longueur_corrigee(self):
+        from apps.calepinage.services.devis import resynchroniser_devis
+        from apps.ventes.domain.cable_dc import longueur_vendue
+
+        devis = self._faire_partir(self._chiffrer(13), 'envoi réel')
+        self.assertEqual(longueur_vendue(devis), 13)
+        self._poser_a(16)
+        self._saisir(dc_m=20)
+        self.calepinage.refresh_from_db()
+        resynchroniser_devis(self.calepinage, user=self.user, devis_id=devis.pk, version_si_envoye=False)
+        self.assertEqual(self._metres() % 40, 0, self._metres())
+        self.assertEqual(longueur_vendue(Devis.objects.get(pk=devis.pk)), 20)
+
+    def _suivre_la_conception(self, devis, **corps):
+        """La conception du lead passe à 16 panneaux, puis « Mettre à jour » sur le brouillon."""
+        from apps.ventes.models import ConceptionLead
+
+        from .test_acal_cible_lead import ranger_conception
+
+        version = ConceptionLead.objects.filter(lead_id=self.lead.pk, courante=True).first()
+        if version.valeurs['sans']['nb_panneaux']['valeur'] != 16:
+            Devis.objects.filter(pk=devis.pk).update(conception_source={'version': version.version})
+            ranger_conception(lead=self.lead, nb=16)
+        return self.api.post(f'/api/django/ventes/devis/{devis.pk}/mettre-a-jour-conception/', corps, format='json')
+
+    def test_longueur_inhabituelle_un_geste_de_ventes_montre_le_total_avant_d_ecrire(self):
+        gestes = {'taille': lambda devis, **corps: self._appliquer_la_taille(devis, 16, **corps),
+                  'lead': self._reprendre_le_lead, 'conception': self._suivre_la_conception}
+        for nom, geste in gestes.items():
+            with self.subTest(geste=nom):
+                devis = self._chiffrer(12)
+                avant = self._ecrit(devis)[::2]
+                self._saisir(dc_m=600)
+                for corps in ({}, {'total_confirme': '1.00'}):
+                    reponse = geste(devis, **corps)
+                    self.assertEqual((reponse.status_code, reponse.data.get('code')), (409, 'apercu_a_confirmer'),
+                                     reponse.data)
+                    self.assertIn('600 m', reponse.data['detail'])
+                    self.assertEqual(Decimal(reponse.data['ancien_total_ttc']), avant[0])
+                    self.assertEqual(self._ecrit(devis)[::2], avant)
+                nouveau = reponse.data['nouveau_total_ttc']
+                reponse = geste(devis, total_confirme=nouveau)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(self._ecrit(devis)[0], Decimal(nouveau))
+                self.assertEqual(self._metres() % 1200, 0, self._metres())
+                if nom == 'taille':  # même pose, même longueur : le total d'un devis généré au calepinage
+                    self.assertEqual(self._chiffrer(600, 16).total_ttc, Decimal(nouveau))
+
+    def test_longueur_inhabituelle_le_brouillon_intact_est_propose_au_lieu_de_suivre_seul(self):
+        from apps.ventes.conception.brouillons import (
+            MOTIF_TOTAL_A_CONFIRMER, brouillons_a_mettre_a_jour, suivre_la_conception)
+
+        from .test_acal_cible_lead import ranger_conception
+
+        devis = self._chiffrer(12)
+        avant = self._ecrit(devis)
+        self._saisir(dc_m=600)
+        Devis.objects.filter(pk=devis.pk).update(conception_source={'version': 0})
+        version = ranger_conception(lead=self.lead, nb=16)
+        with self.assertLogs('apps.ventes.conception.brouillons', 'INFO') as journal:
+            self.assertEqual(suivre_la_conception(version), [])
+        self.assertIn('laissé tel quel', ' '.join(journal.output))
+        self.assertEqual(self._ecrit(devis), avant)
+        self.assertEqual(brouillons_a_mettre_a_jour(self.company.pk, self.lead.pk, version.version),
+                         [{'devis': devis.pk, 'reference': devis.reference, 'motif': MOTIF_TOTAL_A_CONFIRMER}])
+        # Une longueur ordinaire : le brouillon suit seul, à la longueur tracée même à un autre compte que la pose.
+        self._saisir(dc_m=13)
+        self.assertEqual(suivre_la_conception(version), [devis.pk])
+        self.assertEqual(self._metres() % 26, 0, self._metres())
+
+    def test_les_cartes_de_taille_montrent_le_prix_du_devis_genere_a_cette_taille(self):
+        from apps.ventes.offres_tailles import deriver, enregistrer_config
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        for longueur in (None, 12, 99, 600):
+            with self.subTest(longueur=longueur):
+                devis = self._chiffrer(longueur)
+                enregistrer_config(devis, 'max', {'nb_panneaux': 18})
+                devis = Devis.objects.get(pk=devis.pk)
+                cartes = {carte['cle']: carte for carte in deriver(devis, build_quote_data(devis))['offres']}
+                montre = Decimal(str(cartes['max']['sans']['prix_ttc']))
+                # Carte et devis arrondissent chacun à la centaine : 100 DH d'écart au plus, avec ou sans longueur.
+                self.assertAlmostEqual(montre, self._chiffrer(longueur, 18).total_ttc, delta=Decimal('100'))
+
+    def _composer_au_generateur(self, devis, panneaux):
+        return self.api.post('/api/django/ventes/devis/composition/', {
+            'nb_panneaux': panneaux, 'panel_watt': 550, 'scenario': 'sans', 'lead': self.lead.pk, 'devis': devis.pk,
+        }, format='json')
+
+    def test_le_generateur_compose_le_kit_du_calepinage_a_la_meme_longueur(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_INHABITUELLE
+
+        for panneaux, longueur in ((14, None), (14, 12), (14, 600), (22, 100), (8, 100)):
+            with self.subTest(panneaux=panneaux, longueur=longueur):
+                devis = self._chiffrer(longueur, panneaux)
+                reponse = self._composer_au_generateur(devis, panneaux)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(
+                    sorted((li['designation'], Decimal(li['quantite']), Decimal(li['prix_unitaire_ht']))
+                           for li in reponse.data['lignes']),
+                    sorted((li.designation, li.quantite, li.prix_unitaire) for li in devis.lignes.all()))
+                self.assertEqual(any(PHRASE_LONGUEUR_DC_INHABITUELLE.split('%')[0] in phrase
+                                     for phrase in reponse.data['avertissements']), (longueur or 0) >= 100)
+
+    def test_le_generateur_ne_lit_pas_le_devis_d_une_autre_societe(self):
+        devis = self._chiffrer(600)
+        Devis.objects.filter(pk=devis.pk).update(company=self.autre)
+        reponse = self._composer_au_generateur(devis, 14)
+        self.assertEqual((reponse.status_code, reponse.data['detail']), (404, 'Devis inconnu.'))
