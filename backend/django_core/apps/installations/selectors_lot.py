@@ -107,15 +107,18 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     (« Nomenclature vide » reste dite). ``preparation`` : déjà lue en lot.
 
     Critique C1 — un seul verdict, cohérent avec ses raisons : toute raison
-    bloque, sauf « Nomenclature vide », simple mention (la fiche tient un
-    chantier sans matériel pour complet, ACHT1425). Un manque compté ici
+    bloque, sauf deux mentions : « Nomenclature vide » (la fiche la dit « à
+    renseigner », sans bloquer, T7-5) et « Loi 82-21 : … » (le
+    dossier réseau avertit, il n'empêche pas « prêt »). Un manque compté ici
     (chantier « Installé » compris, que la fiche dit « posé ») n'est donc
     jamais « prêt »."""
     if preparation is None:
         from .prochaine_action import preparation_chantier
         preparation = preparation_chantier(installation, None)
     pret = preparation['pret_a_poser']
-    manquants = {p['cle']: p for p in pret['points'] if not p['ok']}
+    from .prochaine_action import liste_a_renseigner
+    manquants = {p['cle']: p for p in pret['points']
+                 if not p['ok'] and not liste_a_renseigner(p['cle'], p['valeur'])}
     raisons = ['Acompte non reçu'] if 'acompte' in manquants else []
     if not lignes:
         raisons.append('Nomenclature vide')
@@ -130,13 +133,16 @@ def raisons_pret_a_poser(installation, lignes, nb_manques, preparation=None):
     if 'dossier_82_21' in manquants:
         detail = manquants['dossier_82_21']['valeur'] or ''
         raisons.append(f'Loi 82-21 : {detail}'.rstrip())
-    bloquantes = [r for r in raisons if r != 'Nomenclature vide']
+    bloquantes = [r for r in raisons
+                  if r != 'Nomenclature vide' and not r.startswith('Loi 82-21')]
     return pret['ok'] and not bloquantes, raisons
 
 
 #: Points de « prêt à poser » hors date : ce qui manque encore pour poser une
 #: fois la date fixée (contrat ``chantiers_planning_semaine.json``, ``manques``).
-POINTS_AVANT_DATE = ('acompte', 'materiel', 'dossier_82_21')
+#: Le dossier réseau 82-21 n'y est pas : il avertit
+#: (``preparation['avertissement_dossier']``), il ne bloque jamais « prêt ».
+POINTS_AVANT_DATE = ('acompte', 'materiel')
 
 
 def statuts_avant_pose():
@@ -156,17 +162,21 @@ def manques_avant_pose(preparation):
     ``POINTS_AVANT_DATE``, lues dans la préparation de la fiche
     (``prochaine_action.preparations_chantiers``, LA définition). Une seule
     lecture pour « À placer » du planning (« Attend l'acompte ») et la ligne
-    d'état du Matériel : liste vide = prêt dès qu'une date est fixée."""
-    points = {p['cle']: p['ok'] for p in preparation['pret_a_poser']['points']}
+    d'état du Matériel : liste vide = prêt dès qu'une date est fixée. T7-5 —
+    une liste de matériel à renseigner n'est pas un article manquant."""
+    from .prochaine_action import liste_a_renseigner
+    points = {p['cle']: p['ok'] or liste_a_renseigner(p['cle'], p.get('valeur'))
+              for p in preparation['pret_a_poser']['points']}
     return [c for c in POINTS_AVANT_DATE if not points.get(c)]
 
 
 def verdict_de_pose(preparation):
     """LA lecture de « prêt », partagée par « À placer » du Planning (``prete``)
     et la synthèse d'« Aujourd'hui » : ``a_confirmer`` (le client n'a pas
-    confirmé la date), ``pret`` (prêt à poser), ``manque`` (acompte, matériel ou
-    dossier), ``a_dater`` (rien ne manque que la date de pose) ou
-    ``sans_equipe`` (daté, équipe à choisir)."""
+    confirmé la date), ``pret`` (prêt à poser), ``manque`` (acompte ou matériel),
+    ``a_dater`` (rien ne manque que la date de pose) ou ``sans_equipe`` (daté,
+    équipe à choisir). Le dossier réseau 82-21 ne change jamais ce verdict : il
+    est dit à part, dans ``preparation['avertissement_dossier']``."""
     if (preparation.get('prochaine_action') or {}).get('cle') == 'confirmer_pose':
         return 'a_confirmer'
     if preparation['pret_a_poser']['ok']:
@@ -237,3 +247,63 @@ def references_chantiers_par_devis(devis_ids, company):
     ).values_list('devis_id', 'reference'):
         out.setdefault(devis_id, reference)
     return out
+
+
+def debuts_reels_de_pose(company, installation_ids):
+    """``{installation_id: premier jour réel}`` de ``jours_reels_de_pose``."""
+    return {pk: jours[0] for pk, jours in jours_reels_de_pose(company, installation_ids).items()}
+
+
+def jours_reels_de_pose(company, installation_ids):
+    """``{installation_id: (premier, dernier)}`` — LA règle des jours RÉELS
+    d'une pose (carte, fiche, Matériel, actes et page du client). Le premier jour où la pose a
+    réellement commencé : parmi les interventions de pose non annulées, datées
+    ou non, l'arrivée sur site (jour local) ou la date réalisée, à défaut la
+    date prévue d'une journée Sur site, Terminée ou Validée ; à défaut de toute
+    journée faite, le DERNIER passage du chantier à « En cours » noté au
+    journal. Une date seulement prévue, même passée, n'est pas un début ;
+    jamais un jour futur. ``dernier`` = le dernier de ces jours faits, ``None``
+    quand seul le journal date le début. Un chantier sans fait réel est absent.
+
+    Requêtes : deux au plus pour tout le lot (poses, puis journal des seuls
+    chantiers sans journée faite) ; aucune sans id."""
+    from django.utils import timezone
+
+    from core.dates import aujourd_hui_local
+
+    from .models import Installation, InstallationActivity, Intervention
+    ids = list(installation_ids)
+    if not ids:
+        return {}
+    # « Prête » et « En route » ne sont pas encore la pose.
+    attestent = (Intervention.Statut.SUR_SITE, Intervention.Statut.TERMINEE,
+                 Intervention.Statut.VALIDEE)
+    jour = aujourd_hui_local()
+    debuts = {}
+    for inst_id, statut, prevue, realisee, arrivee in (
+            Intervention.objects
+            .filter(company=company, installation_id__in=ids,
+                    type_intervention=Intervention.Type.POSE, annulee=False)
+            .values_list('installation_id', 'statut', 'date_prevue', 'date_realisee',
+                         'arrivee_site_le')):
+        connus = [d for d in (timezone.localtime(arrivee).date() if arrivee else None, realisee) if d]
+        if not connus and prevue and statut in attestent:
+            connus = [prevue]
+        for d in connus:
+            if d <= jour:
+                premier, dernier = debuts.get(inst_id, (d, d))
+                debuts[inst_id] = (min(d, premier), max(d, dernier))
+    sans_fait = [i for i in ids if i not in debuts]
+    if not sans_fait:
+        return debuts
+    # Le journal stocke le libellé du statut (``activity._display``).
+    par_libelle = {str(lib): code for code, lib in Installation.Statut.choices}
+    for inst_id, valeur, quand in (
+            InstallationActivity.objects
+            .filter(company=company, installation_id__in=sans_fait, field='statut')
+            .order_by('created_at')
+            .values_list('installation_id', 'new_value', 'created_at')):
+        code = par_libelle.get(valeur)
+        if code and quand and Installation.canonical_statut(code) == Installation.Statut.EN_COURS:
+            debuts[inst_id] = (timezone.localtime(quand).date(), None)
+    return debuts

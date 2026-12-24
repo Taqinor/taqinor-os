@@ -490,10 +490,21 @@ describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres
       const { container } = render(<Vue items={[{ ...items[2], retard: null, sans_nouvelle_jours: null, etat_carte: { niveau: 'a_surveiller', libelle: 'Dossier réseau à renseigner', autres } }]}
         synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
       const etat = container.querySelector('.cte-etat')
-      expect(etat.querySelector('.cte-etat-texte [aria-hidden]').textContent.replaceAll('\u00a0', ' ').trim()).toBe(compte)
+      expect(etat.querySelector('.cte-autres').textContent.replaceAll('\u00a0', ' ')).toBe(compte)
       expect(etat).toHaveAttribute('title', ['Dossier réseau à renseigner', ...autres].join(' ; '))
       for (const a of autres) expect(etat).toHaveTextContent(a)
     })
+
+  it.each([
+    ['planifie', null, 'Dossier réseau à renseigner', true], ['planifie', '2026-12-28', 'Dossier réseau à renseigner', false],
+    ['planifie', undefined, 'Dossier réseau à renseigner', false], ['signe', null, 'Acompte attendu', false],
+    ['planifie', null, 'Acompte reçu, date de pose à fixer', false],
+  ])('%s, date servie %s, « %s » : « date à fixer » en seconde ligne = %s (tour 7, C6-2)', (statut, date_pose, libelle, dite) => {
+    const { container } = render(<Vue items={[{ ...items[2], statut, date_pose, date_pose_prevue: null, retard: null, sans_nouvelle_jours: null, reserves_ouvertes: 0, etat_carte: { niveau: 'a_surveiller', libelle } }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const lignes = [...container.querySelectorAll('.cte-etat')].map((e) => e.textContent)
+    expect(lignes.slice(1)).toEqual(dite ? ['à surveiller : Date de pose à fixer'] : [])
+  })
 
   it('une pose commencée se dit avec les mots du serveur, jamais « prévue » ajouté ici', () => {
     render(<Vue items={[{ ...items[2], retard: null, date_pose: '2026-12-21', etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose commencée' } }]}
@@ -545,6 +556,30 @@ describe('Tous les chantiers · verdict 1', () => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
     expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
   })
+
+  it('C7-2 (tour 7) — type long : une ligne, le type se coupe, jamais la puissance ; entier au survol', () => {
+    const { container } = etape([c(1, 'signe', { type_installation_display: 'Industriel / Commercial', puissance_kwc: 120 })])
+    const type = container.querySelector('.cte-type')
+    expect(type).toHaveAttribute('title', 'Industriel / Commercial · 120\u00a0kWc')
+    expect(type.querySelector('.cte-type-mot')).toHaveTextContent('Industriel / Commercial')
+    expect(type.querySelector('.cte-type-mot')).not.toHaveTextContent('kWc')
+    expect(type.querySelector('.cte-puissance').textContent.replaceAll('\u00a0', ' ')).toBe('120 kWc')
+  })
+
+  it.each([['par étape', (i, p) => etape(i, p)], ['liste', (i, p) => render(<ListeChantiers items={i} onOpen={vi.fn()} onVue={vi.fn()} {...p} />)]])(
+    '« Prêts à poser », %s : complet sans date compte, comme à l’accueil ; un chantier servi deux fois compte une fois', (_, vue) => {
+      const servi = (...ids) => ({ nombre: ids.length, chantiers: ids.map((installation_id) => ({ installation_id })) })
+      const items = [1, 2, 3].map((id) => c(id, 'planifie', { client_nom: `Client ${id}` }))
+      const synthese = { en_cours: 3, filtres: { tous: 3, prets_a_poser: 0 }, prets_a_poser: servi(), prets_a_dater: servi(1, 2) }
+      const { unmount } = vue(items, { synthese })
+      const pilule = screen.getByRole('button', { name: /^Prêts à poser/ })
+      expect(pilule).toHaveTextContent(/2$/)
+      fireEvent.click(pilule)
+      expect([1, 2, 3].filter((id) => screen.queryByText(`Client ${id}`))).toEqual([1, 2])
+      unmount()
+      vue(items, { synthese: { ...synthese, prets_a_poser: servi(1), prets_a_dater: servi(1, 2) } })
+      expect(screen.getByRole('button', { name: /^Prêts à poser/ })).toHaveTextContent(/2$/)
+    })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])

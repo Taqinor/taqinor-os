@@ -5,7 +5,7 @@
 // `useFieldOutbox` câble le flush automatique au retour du réseau.
 
 import installationsApi from '../../../api/installationsApi'
-import { apiErrorMessage } from '../../../lib/apiError'
+import { apiErrorMessage, premiereErreurDeLaCoupure } from '../../../lib/apiError'
 import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, estConflit, repliHorsLigne } from './outbox'
 import { notifyOfflineOutboxChange, purgeModuleOutboxes } from '../../../lib/offlineOutbox'
 import { createFieldOutboxStore, createBinaryOutboxStore } from './idbStore'
@@ -47,6 +47,12 @@ export const fieldOutbox = new FieldOutbox({
   store: createFieldOutboxStore(),
   sender,
 })
+
+/* Tour 7 — un geste que la file garde se dit lui-même « enregistré, synchro au retour du réseau » : la coupure est alors
+   déjà annoncée, et le message commun « Connexion perdue… réessayez » ne vient ni sur ce geste, ni sur les lectures de
+   l'écran suivant. La première réponse du serveur rend la parole au message commun (`finDeCoupure`). */
+const coupureDejaDite = () => { premiereErreurDeLaCoupure() }
+const horsLigne = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 /* Verdict du tour 6 — une écriture refusée en ligne n'est jamais montrée comme faite : elle est gardée dans la file,
    marquée refusée, avec son motif et l'heure du geste. La pastille la compte « en échec » et la réessaie. `cible` = ce
@@ -112,7 +118,20 @@ export async function laisserMot({ chantier, intervention, corps, cle }) {
 
 const _binaryStore = createBinaryOutboxStore()
 
+// Tour 8 — photos et mots refusés par une PANNE du serveur (5xx) : eux seuls repartent d'eux-mêmes, un vrai refus attend.
+const enPanne = new Set()
 async function binaryUploader(entry) {
+  try {
+    const r = await envoyerBinaire(entry)
+    enPanne.delete(entry.client_op_id)
+    return r
+  } catch (err) {
+    if (err?.response?.status >= 500) enPanne.add(entry.client_op_id)
+    else if (err?.response) enPanne.delete(entry.client_op_id)
+    throw err
+  }
+}
+async function envoyerBinaire(entry) {
   if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
     return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
   }
@@ -182,6 +201,7 @@ export async function queuePhoto(blob, { intervention, slot, geo, clientOpId }) 
     { bytes, name: blob.name || 'photo.jpg', type: blob.type || 'image/jpeg' },
     { clientOpId },
   )
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
   return id
@@ -209,6 +229,7 @@ export async function filerChoixPhotos(intervention, photos) {
   for (const op of (await binaryOutbox.pending()).filter(estChoixDe(intervention))) {
     if (op.client_op_id !== id) await binaryOutbox.discard(op.client_op_id)
   }
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }
@@ -218,11 +239,37 @@ export async function filerChoixPhotos(intervention, photos) {
 export async function filerMot({ cle, ...mot }) {
   await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
     { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' }, { clientOpId: cle })
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }
 
 export { OutboxQuotaError }
+
+/* Tour 8 — ce qui n'est pas parti en ligne repart seul, de plus en plus espacé, sans attendre que l'écran soit rouvert.
+   Une seule minuterie pour tous les compteurs montés. Ce que le serveur refuse encore après cinq essais attend le geste
+   « N en échec ». Hors ligne, rien : le retour du réseau vide déjà la file. */
+export const ATTENTES_REESSAI = [15, 30, 60, 120, 300]
+let essais = 0
+let minuterie = null
+async function reessayer() {
+  minuterie = null
+  if (horsLigne()) return
+  await binaryOutbox._mutate((cur) => cur.map(({ serverError, ...o }) => (
+    serverError && !enPanne.has(o.client_op_id) ? { ...o, serverError } : o)))
+  await fieldOutbox.flush()
+  await binaryOutbox.flush()
+  notifyOfflineOutboxChange()
+}
+/** `ops`, `photos` : le contenu des deux files, relu après chaque changement. */
+export function planifierReessai(ops, photos) {
+  const enAttente = [...ops, ...photos].some((o) => !o.serverError)
+  const refuse = ops.some((o) => o.serverError && !estConflit(o)) || photos.some((o) => enPanne.has(o.client_op_id))
+  if (!enAttente && !refuse) { clearTimeout(minuterie); minuterie = null; essais = 0; return }
+  if (minuterie || horsLigne() || (!enAttente && essais >= ATTENTES_REESSAI.length)) return
+  minuterie = setTimeout(() => { reessayer().catch(() => undefined) }, ATTENTES_REESSAI[Math.min(essais, ATTENTES_REESSAI.length - 1)] * 1000)
+  essais += 1
+}
 
 // LW45 — purge à la DÉCONNEXION : sur un terminal PARTAGÉ (atelier, camionnette),
 // les photos filées par le technicien A ne doivent pas partir sous le compte de
@@ -263,7 +310,8 @@ export async function withOfflineFallback(onlineCall, opType, payload, meta = {}
         // Téléphone hors ligne : l'appel échouerait à coup sûr, avec « réessayez » pour une saisie gardée.
         onlineCall: (clientOpId) => {
           cle = clientOpId
-          if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new Error('hors ligne'))
+          coupureDejaDite() // avant l'appel : sans réponse, il finit dans la file
+          if (horsLigne()) return Promise.reject(new Error('hors ligne'))
           return onlineCall(clientOpId)
         },
         outbox: fieldOutbox, opType, payload, meta,

@@ -406,3 +406,85 @@ Vu sur la pile ff56ad77f1, donc AVANT mon commit « toute chaîne de la réponse
 **Limites dites** : « N » est le rang de la réserve dans l'acte, pas un numéro enregistré (l'acte ne reçoit pas d'identifiant) ; une proposition sans séparateur (« Carrelage fendu retenue 900 DH ») part en entier, la ligne dit alors son numéro ; non vérifié à l'écran ni par la route d'émission.
 
 **Rappel de l'écran des droits (fiche 73, consignes et horaires)** : vu sur une pile antérieure à mes deux derniers commits ; la couverture par le point de passage de la vue est celle de la section précédente. Non rejoué par moi.
+
+## CI rouge (tête 656b1b544f) — suppression réservée au Directeur : appelants et test ancien
+
+**En tête : aucun appelant légitime du produit ne dépend d'une suppression par un autre profil.** Cherché par le code :
+- écran : `frontend/src/features/installations/fiche/GestesIntervention.jsx:32` n'offre « Supprimer » qu'au Directeur (`useEstDirecteur`) ; c'est le seul appelant de `installationsApi.supprimerIntervention`. `installationsApi.deleteIntervention` (l.194) n'a aucun appelant hors tests ;
+- assistant : aucune action de suppression d'intervention dans les `agent_actions.py` ;
+- synchro hors ligne : aucun type d'opération ne supprime une intervention (`field_sync.FIELD_OP_HANDLERS`) ;
+- serveur : aucun `Intervention…delete()` hors de la route.
+La suppression n'est donc laissée ouverte à aucun autre cas.
+
+**Test ancien adapté, sans l'affaiblir** — `apps/installations/tests.py::TestStatusAndMES.test_intervention_edit_and_delete_log_chantier_chatter` : garde la modification et sa ligne au fil ; ajoute le refus 403 `droit_manquant` du Responsable d'origine (rien supprimé, rien noté) ; puis la suppression par le Directeur et sa ligne « Intervention supprimée » au fil. L'intervention n'est ni signée ni validée : la règle n'exige ni en-tête ni motif dans ce cas (ils le sont pour une signée ou validée, test `test_t4_…` de `tests_critique_tour3.py`). **Non lancé ici** (base).
+**Autres tests qui suppriment une intervention** : `tests_aud302_destroy_garde.py` et `tests_critique_tour3.py`, déjà adaptés au tour de la règle. Mon premier grep avait manqué `tests.py` (appel écrit sur deux lignes) ; repassé avec un motif sur deux lignes : aucun autre.
+
+**Les deux tests de `tests_p45_montants_reserves` encore rouges sur 656b1b544f** : cette tête ne contenait PAS mes correctifs (vérifié : `git merge-base --is-ancestor` répond non pour les deux commits). `test_champs_libres_du_chantier` : commits 5876b158f4 (toute chaîne de la réponse) et 3857e16b1d (point de passage à la vue). `test_n11_…` : commit 5876b158f4 (ligne d'essai hors nomenclature). Test ancien de suppression : 5a97627a61. Ils sont sur la lane depuis ; à juger sur la tête suivante.
+
+## Rejeu des droits du tour 7 (P47-01, P47-04) — ce qui est déjà fermé, ce qui change, la fonction publique
+
+Le rejeu a été joué sur ff56ad77f1, sans mes commits postérieurs. Rien de ce qui suit n'a été rejoué à l'écran par moi ; les tests à base ne sont pas lancés ici.
+
+### Déjà fermé par des commits postérieurs à la pile (par le code)
+
+- **(1) carte client de la fiche, consignes d'accès** et **(2) onglet Trajet, horaires d'accès (cinq réponses)** : toute réponse JSON d'une vue de l'app des chantiers passe par le masque, sérialiseur ou non (5876b158f4 puis 3857e16b1d). **Réserve** : je n'ai pas la liste des cinq réponses ; si l'une d'elles est servie par une AUTRE app, elle n'est pas couverte.
+- **« Ma journée »** : deux routes portent ce nom. Celle de l'app des chantiers est couverte par le même point de passage. **Celle de `apps/visites` (`MaJourneeView`) ne l'est pas** : hors de mes fichiers ; une ligne suffit (voir « fonction publique »).
+
+### Changé ce tour — détecteur (`core/montants_ecrits.py`)
+
+- **(7) verbes d'argent** : payer / paie / payé, doit / devoir, encaisser, verser, régler, rembourser, facturer gouvernent DIRECTEMENT le nombre (rien entre eux, ou de petits mots : encore, déjà, nous, lui…). « Le client paie 12 000 en espèces », « Il doit encore 3 200 » sont pris ; « il doit revenir le 15 » ne l'est pas.
+- **P47-04, sur-masquage** : « avoir » n'est un mot d'argent que suivi de « de » (« un avoir de 300 ») — « Il faut avoir 3 câbles » reste lisible. Un nombre suivi d'un nom d'objet (mot au pluriel qui n'est ni un petit mot ni un participe d'argent, ou une liste d'objets au singulier) ou d'un mois n'est jamais un montant.
+- **La table de cas** : `core/tests/test_montants_ecrits_table.py`, UN test paramétré, **69 phrases** (37 masquées avec le texte exact lu, 32 lisibles), exemples des tours 5, 6 et 7 inclus. Exécutée ici : 0 écart.
+- **Limites dites** : un montant sans devise suivi d'un mot au pluriel inconnu de la liste des participes (« retenue de 900 appliqués ») serait pris pour une quantité, donc laissé lisible ; « 1 câble » au singulier n'est reconnu comme quantité que pour les objets de la liste ; un nombre seul sans devise ni mot ou verbe d'argent n'est jamais reconnu.
+
+### La fonction publique, pour « serveur terrain et client » (PDF) et « serveur fiche » (recherche)
+
+Tout est dans `core` (aucun import d'app, `lint-imports` vert, 22 contrats) :
+
+| Besoin | Appel | Mode |
+|---|---|---|
+| Un texte lu par un profil interne | `core.texte_libre.sans_montant(texte, user=None)` | LECTURE : seule l'expression du montant devient « [montant réservé au bureau] » |
+| Une réponse entière (objet ou liste imbriqués : résultats de recherche) | `core.texte_libre.lecture(donnees, user=None)` | LECTURE, sur toute chaîne ; liste blanche `PAS_DU_TEXTE_LIBRE` |
+| Une vue entière | hériter de `core.texte_libre.LectureSansMontantMixin` (ou `EcritureSansMentionMixin` : lecture + refus 409 d'un corps qui porte la mention) | LECTURE |
+| Un texte imprimé sur un DOCUMENT (PDF du rapport SAV, fiche, compte rendu) | `core.texte_libre.pour_document(texte, user=None, langue='fr')` | ACTE : jamais la mention interne ; pour un profil sans le droit, la ligne qui porte un montant devient la mention des actes |
+| Une réserve dans la version sans montant d'un acte | `apps.documents.contrats.faits_chantier.reserve_sans_montant(ligne, numero, langue)` | ACTE précisé : seule la proposition du montant part |
+| La règle nue | `core.montants_ecrits.portees(texte)`, `.sans_montant(texte, mention, expression=False)`, `.sans_proposition(texte)` | détection, deux modes |
+
+`user=None` : le lecteur de la requête en cours. Qui est masqué : `core.texte_libre.masque(user)` (compte interne connecté sans `ventes_voir` + `prix_vente_voir`). Rien n'est masqué hors requête, sans compte, ni pour le client du portail.
+
+### Non couvert, à porter par leurs propriétaires
+
+PDF du rapport SAV et fiche-pdf, ticket SAV et son historique, recherche globale, `MaJourneeView` des visites, commentaires génériques, GED, flux d'activité du reporting.
+
+## Critique adverse du tour 7 (`critique-masque-tour7.md`) et bloquant api-fuzz
+
+### EN TÊTE — ce que je n'ai PAS fermé
+
+1. **Le fuzz re-sélectionne le SAV.** B1 remet `apps/sav` dans mon diff : le défaut ancien de `PUT sav/tickets/{id}/` (route A du tour précédent) peut rougir `api-fuzz` de nouveau. Non rejoué ici (base). La route B (graines du harnais, 409 d'un équipement retiré) reste à faire par un lot SAV.
+2. **PDF du contrat de maintenance : `notes` imprimées en clair.** La session terrain avait masqué `apps/sav/pdf.py` de son côté (fonction `_lu`, mode LECTURE) ; à la fusion j'ai gardé SA version entière. Elle ne couvre pas les notes du contrat, ni cause / remède / catégorie. Les tests du PDF écrits par mon sous-agent sont retirés avec son code.
+3. **Coût du ticket dans l'historique du SAV** (`old_value` / `new_value` du champ `cout`, nombre nu) : lisible par un profil qui ne voit pas le coût sur le ticket. Fuite structurée, hors texte libre : à trancher.
+4. **Copies d'un texte vers une autre app** : réserve recopiée dans la note CLIENT du devis (`ventes/domain/gammes.py:304`, M3) ; description du ticket recopiée dans une note de lead (`creer_lead`) ; résumé d'activité recopié au journal du CRM. Non touchées : elles changent le contenu d'un document d'une autre app.
+5. **Lecteurs d'autres apps non couverts** : `reporting/calendar.py` (l.114, 406, 565) et `reporting/search.py` l.690 lisent `records.Activity` directement ; export de données personnelles du SAV (`dsr_provider.py`) ; exports fichier génériques ; `MaJourneeView` des visites ; GED.
+6. **Réponses d'erreur (4xx, 5xx) : plus jamais relues par le masque** (consigne du bloquant). Un refus qui recopierait un texte d'origine le servirait en clair ; le conflit de la synchro masque déjà le sien lui-même.
+7. **Deux limites connues du détecteur**, sans devise : « Payé 1200/2400 », « Il nous manque 900 balles » (listées dans le test avec leur raison).
+8. **Conséquence de G3 à connaître** : un Technicien qui écrit lui-même un montant dans son compte rendu ne peut plus modifier ce champ ensuite (il lui est servi masqué) ; le bureau le peut.
+9. Rien n'est rejoué à l'écran ; aucun test à base lancé ici. Sans base : 44 tests verts.
+
+### Bloquant api-fuzz — 500 au lieu de 401 (commit 1392c2da52)
+
+`LectureSansMontantMixin.finalize_response` n'authentifie plus : il lit le compte DÉJÀ résolu par DRF (`request._user`) ; non résolu ou réponse d'erreur → rien n'est touché. Une panne du masque rend le champ VIDE et trace l'erreur, jamais 500 ni l'original. Tests par la vraie `dispatch` (sans base), pour les deux mixins de vue, GET et POST : en-tête mal formé + suffixe → 404 ; sans suffixe → 401 ; anonyme → 401 ; compte résolu → masqué comme avant ; panne du masque → 200, champ vide ; garde : aucun mixin de vue ne lit `request.user` hors de `initial()`. **Prouvé** : ces tests échouent sur l'ancien code (1 échec, 5 erreurs), passent sur le nouveau.
+
+### Par point
+
+| Point | Commit | Fait |
+|---|---|---|
+| G1 détecteur | 3bd97289c3 | La table des 140 phrases, recopiée telle quelle, est le test `core/tests/test_montants_ecrits_critique.py` : 138 passent, 2 limites connues sans devise. (La tête jugée n'avait pas mon commit précédent : 29 écarts restaient, pas 53.) |
+| G3 écriture | 33ca1a2ca8 | Un champ servi masqué ne s'écrit pas du tout : jugé sur la valeur EN BASE (`core.texte_libre.refuser_ecriture`, `servi_masque`), dans tout sérialiseur masqué, dans `modifier-reserve`, et hors ligne (justification ignorée avec trace). Cinq retouches testées : toutes refusées. M2 : plus de réserve hors ligne créée vide (l'opération est en erreur). |
+| B3 + G4 PDF | b29e6be21e, 188eceef3e | Justification de consommation par `pour_document` ; réserves du PDF du compte rendu et du PV par `core.texte_libre.reserve_pour_document(texte, numero, user=None, langue='fr')` — la règle des actes, déplacée dans `core.montants_ecrits.reserve_sans_montant`. Ligne de la justification rendue identique à celle de la session terrain (aucun conflit). |
+| B1 SAV | f1e3d5c63b | Sérialiseurs (ticket, historique, intervention, garantie, problème, contrat…), vues, fiche de l'assistant. PDF : version de la session terrain (voir en tête, 2). La réserve recopiée dans le ticket reste entière en base ; elle est masquée à la lecture du ticket. |
+| G5 commentaires | 19b55364a5 | Commentaires et activités masqués à la lecture ; chaque notification masquée pour SON destinataire, avant la coupe à 200. |
+| Garde générique | a220e6e38b | `LecteursOubliesTests` : tout module qui fabrique un PDF (chantiers, SAV) appelle la règle ou figure dans une liste d'exceptions motivée ; tout sérialiseur du SAV et des commentaires qui sert un `TextField` porte le mixin. Guide de montage passé par la règle. |
+
+**Les autres sessions appellent bien ma fonction** (vérifié sur leurs branches) : `reporting/search.py` (serveur fiche) importe `core.texte_libre.sans_montant` ; `intervention_pdf.py` et `sav/pdf.py` (serveur terrain) aussi. Aucun second détecteur trouvé.
+
+Sous-agents : deux lanes légères (SAV, commentaires), relues par moi avant validation. Gardes au dernier commit : flake8 0, `lint-imports` 22/0, `check_forme_code` OK, `check_api_shapes` OK, `check_ownership` OK.

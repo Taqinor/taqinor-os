@@ -254,9 +254,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # CRITIQUE I3 — les lectures d'UNE fiche greffées (fil, suivi client,
         # argent) suivent la même portée que la fiche : 200 sur la fiche, pas
         # 404 sur son fil ; ``argent`` garde son 403 en clair (droit vente).
-        from django.db.models import Exists, OuterRef, Q
         from rest_framework.permissions import SAFE_METHODS
-        from core.scoping import visible_user_ids
         from ..selectors import scoper_chantiers
         user = self.request.user
         portee = scoper_chantiers(qs, user)
@@ -268,13 +266,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             from ..selectors import scoper_chantiers_etat
             portee = scoper_chantiers_etat(qs.prefetch_related(None), user)
         elif (self.request.method in SAFE_METHODS
-                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE
-                and visible_user_ids(user) is not None):
-            assignee = Intervention.objects.filter(
-                installation=OuterRef('pk'), technicien=user,
-                company_id=user.company_id)
-            portee = qs.filter(
-                Q(pk__in=portee.values('pk')) | Q(Exists(assignee)))
+                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE):
+            from ..selectors_portee import scoper_chantiers_lus
+            portee = scoper_chantiers_lus(qs, user)
         elif getattr(self, 'action', None) in _GESTES_DU_TECHNICIEN_AFFECTE:
             from ..selectors import scoper_chantiers_du_technicien
             portee = scoper_chantiers_du_technicien(qs, user)
@@ -523,7 +517,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         motif_derogation_8221 = (
             self.request.data.get('motif_derogation_8221') or '').strip()
         from ..date_de_pose import regler_patch
+        from ..dossier_reseau import regler_patch_dossier
         regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
+        regler_patch_dossier(serializer.validated_data, old)  # T7-4
         with transaction.atomic():
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur

@@ -17,6 +17,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -168,8 +169,8 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
 
     def test_en_pose_sans_pose_ce_jour_dit_la_date_de_pose(self):
-        """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-5
-        et J+2, aucune aujourd'hui ⇒ « jour à dater ». S3 (tour 4) : la date
+        """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-6
+        (faite) et J+2, aucune aujourd'hui ⇒ « jour à dater ». S3 (tour 4) : la date
         est le premier jour de la pose commencée (J-6, ``date_pose_prevue``),
         la journée qui vient (J+2) est servie à part ; ROUGE sans la
         correction : ``date_pose`` = J+2 et pas de ``prochaine_journee``."""
@@ -180,9 +181,11 @@ class MaterielChantiersTests(TestCase):
         inst = Installation.objects.create(
             company=self.company, reference='CH-M-N5', statut=Installation.Statut.EN_COURS,
             date_pose_prevue=today - timedelta(days=6), bom=self._bom())
-        for jour in (today - timedelta(days=5), today + timedelta(days=2)):
+        for jour, statut in ((today - timedelta(days=6), 'terminee'),
+                             (today + timedelta(days=2), 'a_preparer')):
             Intervention.objects.create(company=self.company, installation=inst,
-                                        type_intervention='pose', date_prevue=jour)
+                                        type_intervention='pose', date_prevue=jour,
+                                        statut=statut)
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual(set(pose), set(CONTRAT['exemple']['deja_sur_chantier'][0]))
         self.assertIsNone(pose['jour'])
@@ -200,10 +203,10 @@ class MaterielChantiersTests(TestCase):
         en_pose = self._chantier('CH-S3-P', self._bom(), pose=jour - timedelta(days=4),
                                  statut=Installation.Statut.EN_COURS)
         a_venir = self._chantier('CH-S3-V', self._bom(), pose=jour + timedelta(days=5))
-        for n in (-4, 3):
+        for n, statut in ((-4, 'terminee'), (3, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=en_pose, type_intervention='pose',
-                date_prevue=jour + timedelta(days=n))
+                date_prevue=jour + timedelta(days=n), statut=statut)
         data = self._get()
         servis = {c['installation_id']: (c['date_pose'], c['prochaine_journee'])
                   for c in data['chantiers'] + data['deja_sur_chantier']}
@@ -228,7 +231,7 @@ class MaterielChantiersTests(TestCase):
                 date_prevue=jour + timedelta(days=n))
         poses = self._get()['poses_7_jours']
         self.assertEqual(poses['par_jour'], [
-            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': 'pret'}
+            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': 'pret', 'manques': 0}
             for n in (1, 2, 3)])
 
     def test_n2b_prestation_ni_dans_les_manques_ni_a_commander(self):
@@ -332,10 +335,10 @@ class MaterielChantiersTests(TestCase):
         sans = materiel_chantiers._evaluer(inst, appro, None, unite, None, prep(False))[0]
         self.assertEqual(manques_avant_pose(prep(False)), ['acompte'])
         self.assertEqual((sans['ligne_etat'], sans['geste']), ("Complet, attend l'acompte", None))
-        dossier = materiel_chantiers._evaluer(inst, appro, None, unite, self.demain,
+        dossier = materiel_chantiers._evaluer(inst, appro, None, unite, None,
                                               prep(True, False))[0]
-        self.assertIn('82-21', dossier['ligne_etat'])
-        self.assertIsNone(dossier['geste'])
+        self.assertEqual((dossier['ligne_etat'], dossier['geste']),
+                         ("Complet, prêt à poser dès qu'une date est fixée", 'fixer_date_pose'))
         pret = materiel_chantiers._evaluer(inst, appro, None, unite, None, prep(True))[0]
         self.assertEqual(manques_avant_pose(prep(True)), [])
         self.assertEqual((pret['ligne_etat'], pret['geste']),
@@ -682,6 +685,7 @@ class CompteUniqueMaterielTests(TestCase):
     """MAT-1 — « Ferme Aït Lahcen » : 3/5 sur le Matériel, 5/5 sur la fiche."""
     setUp = MaterielChantiersTests.setUp
     _chantier = MaterielChantiersTests._chantier
+    _bom = MaterielChantiersTests._bom
     _get = MaterielChantiersTests._get
 
     def _cinq_lignes(self, ref, en_route=2, statut=Installation.Statut.SIGNE):
@@ -847,9 +851,88 @@ class CompteUniqueMaterielTests(TestCase):
                 date_prevue=jour + timedelta(days=n))
         poses = self._get()['poses_7_jours']
         self.assertEqual(poses['par_jour'], [
-            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': etat}
-            for n, etat in ((0, 'pret'), (1, 'pret'), (2, 'manque'))])
+            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': etat, 'manques': m}
+            for n, etat, m in ((0, 'pret', 0), (1, 'pret', 0), (2, 'manque', 1))])
         self.assertEqual((poses['jours'], poses['prets'], poses['avec_manque']), (3, 2, 1))
+
+    def test_bandeau_un_raccordement_avec_manque_n_est_pas_pret(self):
+        """« Dim ✓ prêt » quand le Planning disait « Raccordement · 2 manquent ».
+        ROUGE sans la correction : ``par_jour`` ne lisait que les poses, le jour
+        du raccordement n'y était pas. J+5, sans intervention, n'est pas servi ;
+        ni J+4 (contrôle d'un chantier sans nomenclature : rien à dire)."""
+        from core.dates import aujourd_hui_local
+        from apps.installations.models import Intervention
+        jour = aujourd_hui_local()
+        vis = Produit.objects.create(
+            company=self.company, nom='Vis inox', sku='VIS-J3',
+            prix_vente=Decimal('1'), prix_achat=Decimal('1'), quantite_stock=0)
+        fassi = self._chantier('CH-RAC', self._bom() + [
+            {'produit_id': vis.id, 'designation': 'Vis', 'quantite': 4.0}],
+            statut=Installation.Statut.EN_COURS)
+        vide = self._chantier('CH-CTL', [], statut=Installation.Statut.EN_COURS)
+        for inst, type_iv, n in ((fassi, 'raccordement', 3), (vide, 'controle', 4)):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention=type_iv,
+                date_prevue=jour + timedelta(days=n))
+        j3 = (jour + timedelta(days=3)).isoformat()
+        poses = self._get()['poses_7_jours']
+        self.assertEqual(poses['par_jour'], [{'date': j3, 'etat': 'manque', 'manques': 2}])
+        self.assertEqual((poses['jours'], poses['prets'], poses['avec_manque']), (1, 0, 1))
+        lundi = jour + timedelta(days=3)
+        lundi -= timedelta(days=lundi.weekday())
+        r = self.api.get('/api/django/installations/chantiers/planning-semaine/'
+                         f'?debut={lundi.isoformat()}')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        cartes = [c for ligne in r.data['equipes'] for j in ligne['jours']
+                  if j['date'] == j3 for c in j['cartes']]
+        self.assertEqual([(c['installation_id'], c['materiel_manques']) for c in cartes],
+                         [(fassi.pk, 2)])
+
+    def _complet_acompte_recu(self, ref, **champs):
+        """Chantier signé, matériel complet, sans date, acompte encaissé."""
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, Facture, Paiement
+        client = Client.objects.create(company=self.company, nom=ref)
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-{ref}', client=client,
+            statut=Devis.Statut.ACCEPTE)
+        facture = Facture.objects.create(
+            company=self.company, reference=f'FAC-{ref}', client=client, devis=devis,
+            statut=Facture.Statut.PAYEE, type_facture=Facture.TypeFacture.ACOMPTE,
+            montant_ttc=Decimal('1000'))
+        Paiement.objects.create(
+            company=self.company, facture=facture, montant=Decimal('1000'),
+            date_paiement=timezone.localdate(), mode=Paiement.Mode.VIREMENT)
+        return Installation.objects.create(
+            company=self.company, reference=ref, statut=Installation.Statut.SIGNE,
+            client=client, devis=devis,
+            bom=[{'produit_id': self.cable.id, 'designation': 'Câble', 'quantite': 10.0}],
+            **champs)
+
+    def test_dossier_non_approuve_avertit_sans_retirer_fixer_la_date(self):
+        """Villa Idrissi « attend le dossier réseau » sans « Fixer la date ».
+        ROUGE sans la correction : ``geste`` valait ``None``, la ligne disait
+        l'attente du dossier et la clé ``avertissement`` n'existait pas."""
+        depose = self._complet_acompte_recu(
+            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION_BT,
+            dossier_statut=Installation.DossierStatut.DEPOSE)
+        libre = self._complet_acompte_recu(
+            'CH-DOS-N', regime_8221=Installation.Regime8221.NON_CONCERNE,
+            dossier_statut=Installation.DossierStatut.NON_CONCERNE,
+            custom_data={'dossier_non_concerne': True})
+        vide = self._complet_acompte_recu('CH-DOS-V')  # T7-4 : personne n'a répondu
+        lignes = {c['installation_id']: c for c in self._get()['chantiers']}
+        for inst in (depose, libre, vide):
+            ligne = lignes[inst.pk]
+            self.assertEqual(
+                (ligne['etat'], ligne['ligne_etat'], ligne['geste']),
+                ('complet', "Complet, prêt à poser dès qu'une date est fixée",
+                 'fixer_date_pose'))
+        self.assertEqual(lignes[depose.pk]['avertissement'],
+                         'Loi 82-21 : Dossier requis non approuvé (Déposé).')
+        self.assertIsNone(lignes[libre.pk]['avertissement'])
+        self.assertEqual(lignes[vide.pk]['avertissement'],
+                         'Dossier réseau (loi 82-21) à renseigner')
 
     def test_n14_designations_cle_de_recherche(self):
         """ROUGE sans la correction : pas de clé ``designations`` ; chercher

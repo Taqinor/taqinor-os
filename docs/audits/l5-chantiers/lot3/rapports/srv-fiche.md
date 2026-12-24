@@ -154,3 +154,78 @@ Tests changés : `tests_suivi_client.py` (attente inversée, fichier du lot « s
 **ACHT1908, `statut_raison`** : clé racine de la réponse 201 de `POST /api/django/installations/chantiers/{id}/commander-besoin/`, à côté de `statut_chantier` ; texte, ou `null`. Elle n'est servie qu'à ce moment, sur aucune lecture : l'écran doit l'afficher au retour du geste (`ChantierApprovisionnement.jsx`, `MaterielChantiers.jsx`).
 
 Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 398 endpoint(s) » ; `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_forme_code`, `check_tests_source_regex` OK.
+
+## Rejeu des droits du tour 7 (24/12/2026)
+
+Aucun test Django lancé ici (ni Docker ni base) : ceux qui suivent sont écrits, « non lancés ».
+
+| Point | État | Détail |
+|---|---|---|
+| P47-03 recherche globale (MAJEUR) | CORRIGÉ, non lancé | Un résultat n'apparaît que si la route de détail l'ouvrirait à ce profil ; libellé et extrait de TOUS les groupes passent par `core.texte_libre.sans_montant`. L'extrait du ticket est masqué AVANT la coupe à 40 caractères (« 98765 DH » coupé en « 9876 » n'était plus reconnu). Tests : `reporting/tests_search_portee.py`. |
+| P47-05 SAV vide (moyen) | CORRIGÉ AU SERVEUR, non lancé | Clé `tickets_sav` du détail : `{nombre, visibles, code, motif}`, tous profils de la fiche complète. Admin Ventes : `code` = `droit_manquant`, `motif` = « 1 ticket — réservé au SAV ». Technicien qui ne suit pas le ticket : `code` = `hors_portee`. Tests : `tests_rejeu_droits_tour7.py`. |
+| P46-01 opposition au contact (MAJEUR) | CORRIGÉ AU SERVEUR, non lancé | `client_site.peut_appeler` (booléen) et `client_site.motif` (texte ou `null`), sans aucun droit du CRM, même sens que `contact_site` de « Ma journée ». Opposé : `peut_appeler` faux, `motif` rempli, même si le bureau lit encore `telephone`. |
+| « Planifié » deux fois au fil | CORRIGÉ, non lancé | Une entrée `statut`, la date dans `detail`. Vaut aussi pour les chantiers déjà passés. Le journal garde ses deux lignes, donc `historique/` les sert toujours. |
+| ACHT1520, date de création sous « Signé » | DÉJÀ FAIT (`b3bcbbe8a5`) | `_date_atteinte` rend `null` sans source ; `tests_suivi_client.py` corrigé. |
+| ACHT1908, `statut_raison` | DÉJÀ FAIT (`b3bcbbe8a5`) | Racine de la réponse 201 de `POST chantiers/{id}/commander-besoin/`, à côté de `statut_chantier` ; texte ou `null` ; nulle part ailleurs. |
+
+### Recherche globale, objet par objet
+
+| Objet | Dans la recherche ? | Portée : avant → après | Masque : avant → après |
+|---|---|---|---|
+| Tickets SAV | oui | non → oui | non → oui |
+| Chantiers et dossiers réglementaires | oui | non → oui | non → oui |
+| Interventions | non, aucun fournisseur | sans objet | sans objet |
+| Réserves | non, aucun fournisseur | sans objet | sans objet |
+| Mémos | non, aucun fournisseur | sans objet | sans objet |
+| Actes | non, aucun fournisseur | sans objet | sans objet |
+| Équipements | oui | non → oui | non → oui |
+| Clients (et suggestions de saisie) | oui | non → oui | non → oui (recherche seule) |
+| Devis, factures, bons de commande | oui | non → oui | non → oui |
+| Leads, visites, calepinages | oui | oui (déjà) | non → oui |
+| Contrats de maintenance, produits, campagnes | oui | leur liste n'a pas de portée : société seule | non → oui |
+
+`DeclarationDesPorteesTests` échoue si un groupe est ajouté sans dire sa portée.
+
+### À faire par l'écran
+- `InstallationDetail.jsx` (section « Tickets SAV », vers 1943) : écrire `tickets_sav.motif` quand il est rempli ; « Aucun ticket SAV sur ce chantier. » seulement si `tickets_sav.nombre` vaut 0. Aujourd'hui l'échec de lecture est avalé (vers 520).
+- `useContactClient.js` : lire `client_site.peut_appeler` et `client_site.motif`, sans second appel.
+
+### Restes et limites
+- Le Commercial lit la forme « état » de la fiche : ni téléphone, ni `client_site`, ni `tickets_sav`, comme décidé le 19/12.
+- Masque du ticket SAV : la liste et la fiche SAV elles-mêmes ne masquent pas les montants (retiré par `7b63ed519b`). Le Technicien lit donc encore le montant sur SON ticket ouvert dans le SAV, plus dans la recherche.
+- Un profil sans le droit des montants peut encore trouver SON ticket en tapant le chiffre exact ; le chiffre ne lui est pas montré.
+- `docs/openapi-schema.yml` à régénérer : `tickets_sav` s'ajoute au détail du chantier.
+
+## Tour 8 (24/12/2026)
+
+**Aucun test Django lancé ici** (Django absent) : les tests ci-dessous sont écrits, « non lancés ». La CI ou la pile doit les confirmer.
+
+| Point | État | Commit |
+|---|---|---|
+| (1) P47-03 recherche globale | DÉJÀ FAIT au tour 7 | `7f4fe1fb96` |
+| (2) P47-05 refus SAV servi en liste vide | DÉJÀ FAIT au serveur au tour 7 ; l'écran doit lire `tickets_sav.motif` | `76d84171d2` |
+| (3) « Planifié » écrit deux fois | CORRIGÉ à la source, non lancé | `8cbee6f1ff` |
+| (4) T7-4 et (a) dossier réseau | CORRIGÉ, non lancé | `4984836129` |
+| (5) T7-5 matériel sans liste | CORRIGÉ, non lancé | `c4dd3823b9` |
+| (b) période de pose | CORRIGÉ AU SERVEUR, non lancé | `dc9499a968` |
+| (6) ACHT1520 | clause fermée d'après le texte de la tâche, non lancé | `7bab3f70ee` |
+
+**(3)** Les deux émetteurs étaient dans `services.changer_statut_chantier` : `log_changes` (le changement), puis `log_passage_a_planifie` (une note). Le second complète maintenant la ligne du premier. Le journal, `historique/` et le fil en servent une. Les anciens couples de lignes restent fondus au fil ; `historique/` les montre encore pour ces chantiers.
+
+**(4) et (a)** `non_concerne` est aussi la valeur de départ : la donnée ne distinguait pas une réponse d'un vide. Un PATCH qui ENVOIE `dossier_statut` ou `regime_8221` à `non_concerne` retient la réponse (`custom_data`, clé interne non écrivable, sans migration) ; une autre valeur la retire. `carte_chantier.verdict_du_dossier` dit alors « Non concerné », acquis ; sinon « à renseigner ». Fiche, carte, Matériel, Planning, synthèse et pièce de la Réception lisent ce verdict ; docstring corrigée. Conséquence : tous les chantiers existants restés à « non concerné » passent à « à renseigner » jusqu'à ce que quelqu'un réponde, même si la valeur avait été choisie exprès. Les verrous d'étape ne changent pas. Une création de chantier par POST ne vaut pas réponse.
+
+**(5)** Sans article compté : `ok` faux, « Liste du matériel », « à renseigner » ; « Aucun matériel à livrer » coché si toute la liste est au catalogue (prestations). Ce manque avertit et baisse `nombre_ok`, sans rendre `pret_a_poser.ok` faux : la règle « Nomenclature vide ne bloque pas » est gardée. Aujourd'hui dit « Liste du matériel à renseigner, acompte reçu, … ».
+
+**(b)** `periode_pose.periode_de_pose` : pose finie = premier et dernier jour réellement faits. Nouvelle clé `periode` (« pose du 10 au 12 déc. », `null` avant la fin) dans `equipe_pose` et dans `suivi_client.pose`. Même source pour l'en-tête, la frise (mention « jusqu'au 12 déc. »), la carte, la Réception, l'aperçu et la page publique. Sans aucun fait enregistré, un chantier installé garde sa date prévue. Non touché : le Gantt (dates prévues) et les actes, qui impriment encore la dernière date prévue pour un chantier installé (`date_de_pose_pour_acte`).
+
+**(6)** Le texte du contre-jugement G n'est dans aucune branche lue (seuls les jugements A à E y sont, et B dit ACHT1520 TENUE). La clause fermée est donc déduite du texte de la tâche : l'étape passée « Pose planifiée » ne donnait aucune nouvelle. Elle donne « Votre pose est planifiée. », au jour noté au journal, si une date de pose existe. Le cas entier de la tâche (garantie, deux étapes, photo relue, puis rien) a son test par la page publique. À confronter au texte de G.
+
+### À faire par l'écran
+- `FicheChantier.jsx` (en-tête) : écrire `equipe_pose.periode` quand elle est remplie ; sinon il dira « pose le 10 ».
+- `SuiviClient.jsx` / `ApercuClient.jsx` : même lecture de `pose.periode`.
+- `PretAPoser.jsx::aTrancher` : à retirer. Il remet « à renseigner » un « Non concerné » que le serveur dit acquis, dès que `regime_suggere` diffère.
+- `InstallationDetail.jsx` (vers 1537) : offrir « Non concerné » comme choix explicite, distinct de « À renseigner ». Sans lui, on ne peut répondre qu'après être passé par une autre valeur.
+- `chantier_pret_a_poser.json`, `exemple_vide` : garde l'ancienne ligne « Matériel complet » sans valeur, car `PretAPoser.test.jsx` compte dessus ; à changer avec ce test.
+
+### Contrôles
+flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes`, `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_stages`, `check_tests_source_regex`, `check_forme_code` (bases `main` et lot 3) OK. `docs/openapi-schema.yml` à régénérer par l'orchestrateur.

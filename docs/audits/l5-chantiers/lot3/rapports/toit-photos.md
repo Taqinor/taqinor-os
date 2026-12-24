@@ -295,3 +295,53 @@ Test : un mot portant « 900 DH », première réponse perdue, est renvoyé avec
 - **ACHT1407** — Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.texteLibre.test.jsx` (vraie file et vrais panneaux, les autres tests de ces panneaux doublent la file)
 
 **Vérification** : 1 848 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `features/offlinesync`, `styles`, `api`), 4 759 tests `node --test` verts, eslint et gardes propres (`check_api_shapes.py` compris). Application bâtie et regardée à 390 × 844 dans un Chromium local, serveur simulé : photo prise, case refusée puis réessayée, mot à 900 DH, refus du retour, fin de journée hors ligne. Rien rejoué sur la pile réelle ni sur un téléphone.
+
+## Suite : verdict du tour 7 et garde des paramètres de requête
+
+La pile jugée ne contenait pas les correctifs du tour 6 ; ils ne sont pas refaits.
+
+| Point | État | Constat |
+|---|---|---|
+| T4-FIN-2 | corrigé après un geste gardé | Émetteur prouvé (vraie application, appels tracés) : `components/layout/UsageTracker.jsx:25`, premier appel non muet du cadre de l'ERP, suivi de treize autres ; message affiché par `api/axios.js`. Un geste mis en file déclare désormais la coupure déjà dite : ni ce geste ni l'écran suivant ne répètent « Connexion perdue ». La première réponse du serveur rend la parole au message commun |
+| T6-TOIT-2 | corrigé | Coche hors ligne : seulement « Hors ligne — enregistré, synchro au retour du réseau ». Vaut aussi quand le téléphone se croit en ligne sans réseau |
+| T6-TOIT-1, depuis la carte | couvert par `f5e5464456` | Vu sur la carte : la case revient à vide, « 1 en échec », puis l'appui réessaie |
+| T7-TOIT-1 | **serveur** | La ligne « Horaires » lit `horaires_acces` (`InterventionFieldExecution.jsx:604`). Cette clé manque dans `CLES` de `core/texte_libre.py`, où `acces_instructions` figure |
+| Retour sans réseau, page en anglais | **reproduit, hors lane** | `components/layout/Header.jsx:240` charge `BoutonTachesIci` à la demande, hors de toute barrière d'erreur : sans réseau, « Unexpected Application Error! » remplace l'application. Remède : une barrière au rendu vide autour de ce bouton |
+
+**Version installée** : le service worker garde les 666 fichiers de code de l'application (vérifié dans `sw.js` bâti) ; la page anglaise ne devrait donc pas y sortir. Lu, pas essayé.
+
+**Reste** : ouvrir « Ma journée » hors ligne SANS aucun geste gardé affiche encore « Connexion perdue » une fois. C'est l'affaire du cadre : rendre ses appels muets, ou ne pas afficher ce message dans `api/axios.js` quand `navigator.onLine === false`.
+
+**Garde `check_frontend_query_params.py`** : l'option muette est écrite à l'appel de la check-list ; garde verte.
+
+**Gardes rouges sur des fichiers que cette lane ne touche pas** : `check_forme_code.py` (`PlanificationPage.test.jsx`, 2 089 lignes) et `check_platform.py` (marque en dur dans `routes.meta.js`).
+
+Rouges aussi hors lane : `LeadCardDensity.apx2.test.mjs` (une couleur en dur dans la feuille de style du calepinage) et `check_test_placement.py`, qui attend au pli les tâches cochées citant les fichiers de test neufs. `check_openapi_schema.py` ne se joue pas ici (Django absent).
+
+**Vérification** : 1 903 tests vitest verts (périmètre chantiers), les quatre tests neufs du tour 7 rouges sans le correctif ; `node --test` : tout vert sauf le test de la carte de lead ci-dessus. Vu à 390 × 844 sur un serveur simulé ; pile réelle, version installée et téléphone non rejoués.
+
+## Suite : verdict du tour 8
+
+**Touché hors de mes fichiers**, à relire d'abord :
+- `frontend/src/api/axios.js`, une ligne : quand le téléphone se sait hors ligne, une LECTURE sans réponse ne lève plus « Connexion perdue ». Une écriture perdue se dit toujours. **Cela vaut pour tout l'ERP.**
+- `features/adminops/adminopsApi.js` (`trackerUsage`) et `api/crmApi.js` (`enregistrerNavigateurEquipe`) : ces deux envois de fond du cadre sont muets.
+- `terrain/saisiesEnAttente.js` et `offline/useFieldOutbox.js` : voir T8-TOIT-1 et T8-TOIT-2.
+
+La pile jugée (`6fbe5d202a`) ne contenait pas `723e357eb9`, le correctif du tour 7 pour T4-FIN-2.
+
+| Point | État | Constat |
+|---|---|---|
+| T4-FIN-2 | corrigé | Émetteur : `api/axios.js`, texte dans `lib/voice.js:37`, levé par les lectures du cadre de l'ERP et non par « Ma journée ». Le tour 7 couvrait l'écran ouvert après un geste gardé ; la ligne ci-dessus couvre aussi l'ouverture sans aucun geste |
+| T5-TOIT-3 | corrigé | Une photo prise compte tout de suite : « 1 à envoyer · 1 sur 4 », puis « 1 sur 4 » une fois partie |
+| T8-TOIT-1 | corrigé | Le message de refus d'une coche se retire quand le renvoi réussit, sur le toit comme dans la check-list (message et texte sous l'étape) |
+| T8-TOIT-2 | corrigé | Ce qui a été refusé repart seul après 15 s, 30 s, 1 min, 2 min puis 5 min, écran resté ouvert. Après cinq essais, « N en échec » attend un appui. Un conflit ne repart jamais seul ; une photo ou un mot ne repart seul que si la panne vient du serveur (5xx) |
+| Garde « MUET » | fermée | `9ba09259d3` ; garde verte |
+| `tour2.test.jsx:230` | corrigé à la cause probable | Le test attendait déjà avec `findBy…`. Si le réseau tombait entre le premier rendu et la pose de l'écouteur, l'événement était perdu : `useFieldOutbox` relit maintenant l'état du réseau en posant l'écouteur. Rouge de CI non reproduit ici ; six passages verts pendant que la suite entière tournait |
+
+**Limite de T8-TOIT-2** : la file des gestes ne garde pas le code du refus. Une coche refusée pour un vrai motif est donc aussi retentée, cinq fois au plus.
+
+**Tests changés de sens** : les tests de la check-list doublent maintenant `cocherChecklistMuet` ; l'un attend le message avec son identifiant.
+
+**Rouge venu de la branche commune, non touché** : `PlanificationPage.droits.test.jsx` (P45-02), rouge aussi sans mes changements.
+
+**Vérification**, après fusion de `dev-l5-chantiers-lot3` : vitest entier, 16 041 verts et 3 rouges, tous sur des fichiers d'autres lanes ; après une seconde fusion de la branche commune, périmètre chantiers, `src/api` et `src/lib` : 2 143 verts, 1 rouge (ci-dessus) ; `node --test`, 4 759 verts, 0 rouge ; eslint propre sur les chantiers, les interventions et `src/api` ; gardes vertes : paramètres de requête, contrat d'API, erreurs, propriété, étapes, plateforme, forme du code, doublons. `docs/api-contracts.md` régénéré (une entrée). Vu à 390 × 844 dans l'application bâtie, serveur simulé : photo prise, coche hors ligne, coche refusée puis renvoyée, renvoi seul après 15 s, fin de journée hors ligne puis « Ma journée ». Pile réelle et téléphone non rejoués.

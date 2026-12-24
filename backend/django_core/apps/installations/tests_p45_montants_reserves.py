@@ -181,6 +181,32 @@ class AutresLecteursTests(_Socle, TestCase):
             notes=TEXTE, acces_instructions=TEXTE)
         self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/')
 
+    def test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien(self):
+        """P47-01 — le PDF « Compte-rendu » téléchargé par le technicien : la
+        section « Accès au site » passe par le même point de masque que l'écran
+        (l'expression part, la phrase reste) ; le Directeur lit tout."""
+        from unittest import mock
+
+        from apps.installations import intervention_pdf
+        Installation.objects.filter(pk=self.inst.pk).update(
+            acces_instructions='Gardien 900 DH, reste 4 500 à encaisser au portail vert.')
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        url = f'{BASE}/interventions/{self.iv.id}/compte-rendu/'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            self.assertEqual(_api(self.tech).get(url).status_code, 200)
+            self.assertEqual(_api(self.directeur).get(url).status_code, 200)
+        technicien, directeur = rendus
+        self.assertNotIn('900 DH', technicien)
+        self.assertNotIn('4 500', technicien)
+        self.assertNotIn(CHIFFRE, technicien)
+        self.assertIn('portail vert', technicien)
+        self.assertIn('900 DH', directeur)
+        self.assertIn('4 500', directeur)
+
     def test_champs_libres_de_l_intervention(self):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
         self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')
@@ -195,11 +221,23 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertEqual(str(r.data['detail']), texte_libre.REFUS_REECRITURE)
         reserve.refresh_from_db()
         self.assertEqual(reserve.description, TEXTE)
-        # Sans la mention, le technicien modifie toujours sa réserve.
+        # G3 — mention effacée ou texte tout autre : le champ lui a été servi
+        # masqué, il ne l'écrit pas du tout ; l'original reste intact.
+        for envoi in ('Carrelage fendu.', 'Joint à refaire', ''):
+            r = _api(self.tech).post(
+                url, {'reserve': reserve.id, 'description': envoi}, format='json')
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['code'], 'montant_reserve_au_bureau')
+            reserve.refresh_from_db()
+            self.assertEqual(reserve.description, TEXTE)
+        # Une réserve SANS montant reste modifiable par le même profil.
+        Reserve.objects.filter(pk=reserve.pk).update(description='Goulotte à refixer')
         r = _api(self.tech).post(
             url, {'reserve': reserve.id, 'description': 'Joint à refaire'},
             format='json')
-        self.assertNotEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.status_code, 200, r.data)
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.description, 'Joint à refaire')
 
 
 class GelMenaceTests(_Socle, TestCase):
@@ -269,8 +307,22 @@ class GelMenaceTests(_Socle, TestCase):
         self.assertEqual(ligne.quantite_utilisee, 12)     # le reste est accepté
         trace = FieldOp.objects.get(client_op_id='p45-n11').result
         self.assertEqual(trace['champs_ignores'], ['justification'])
-        # Sans la mention, la justification s'écrit comme avant.
+        # G3 — mention effacée : l'élément est ACCEPTÉ, le seul champ servi
+        # masqué est ignoré avec trace, l'original intact, le reste écrit.
         op = {'client_op_id': 'p45-n11b', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'quantite_utilisee': '11', 'justification': 'Chute de 2 m'}}
+        retour = field_sync._apply_one(self.company, self.tech, op)
+        self.assertEqual(retour['status'], 'applied', retour)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, origine)
+        self.assertEqual(ligne.quantite_utilisee, 11)
+        trace = FieldOp.objects.get(client_op_id='p45-n11b').result
+        self.assertEqual(trace['champs_ignores'], ['justification'])
+        self.assertTrue(trace['motif_champs_ignores'])
+        # Une justification SANS montant s'écrit comme avant.
+        ConsommationLigne.objects.filter(pk=ligne.pk).update(justification='Câble court')
+        op = {'client_op_id': 'p45-n11c', 'op_type': 'intervention.consommation_ligne',
               'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
                           'justification': 'Chute de 2 m'}}
         self.assertEqual(field_sync._apply_one(self.company, self.tech, op)['status'], 'applied')

@@ -1,5 +1,5 @@
 // Nouveau fichier car : le vrai client HTTP et son message commun ; les autres tests de la page doublent l'API entière.
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -16,7 +16,8 @@ import api from '../../api/axios'
 import { finDeCoupure } from '../../lib/apiError'
 import { FinDeJourneePage } from './MaJourneePage'
 import { ConfirmContext } from '../../providers/confirm-context'
-import { binaryOutbox, fieldOutbox, FIELD_OPS } from '../../features/installations/offline/fieldOutbox'
+import { binaryOutbox, fieldOutbox, FIELD_OPS, queuePhoto, withOfflineFallback } from '../../features/installations/offline/fieldOutbox'
+import installationsApi from '../../api/installationsApi'
 import { readCache } from '../../features/offlinesync/readCache'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
@@ -55,4 +56,47 @@ it('T4-FIN-2 — terminer sans réseau, mot compris : gardé et dit ; « Connexi
   await waitFor(async () => expect((await fieldOutbox.pending()).map((o) => o.op_type)).toEqual([FIELD_OPS.RETOUR]))
   expect(await binaryOutbox.count()).toBe(1)
   expect(toasts).toEqual([])
+})
+
+describe('tour 7 — un geste gardé dans la file ne déclenche jamais « Connexion perdue »', () => {
+  const cocher = () => withOfflineFallback(() => installationsApi.cocherChecklist(12, { cle: 'a', fait: true }),
+    FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle: 'a', fait: true })
+  // Ce que le cadre de l'ERP lit en arrivant sur « Ma journée », sans rien demander de muet.
+  const lireLeCadre = () => Promise.allSettled([api.get('/notifications/attention-summary/'), api.get('/parametres/')])
+  let enLigne
+  beforeEach(() => { enLigne = vi.spyOn(window.navigator, 'onLine', 'get') })
+  afterEach(() => enLigne.mockRestore())
+
+  it.each([['téléphone hors ligne', false], ['réseau mort, téléphone « en ligne »', true]])('%s : coche puis écran suivant, aucun message', async (_nom, etat) => {
+    coupe = true
+    enLigne.mockReturnValue(etat)
+    expect(await cocher()).toMatchObject({ queued: true })
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+  })
+  it('photo prise hors ligne puis écran suivant : aucun message', async () => {
+    coupe = true
+    enLigne.mockReturnValue(false)
+    await queuePhoto(new File(['x'], 'p.jpg', { type: 'image/jpeg' }), { intervention: 4, slot: 'rails' })
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+  })
+  it('tour 8 — sans aucun geste, une lecture hors ligne ne dit rien ; une écriture perdue se dit', async () => {
+    coupe = true
+    enLigne.mockReturnValue(false)
+    await lireLeCadre()
+    expect(toasts).toEqual([])
+    await Promise.allSettled([api.post('/installations/essai/', {})])
+    expect(toasts).toHaveLength(1)
+  })
+  it('le réseau revenu, une nouvelle coupure sans geste est redite une fois', async () => {
+    coupe = true
+    await cocher()
+    coupe = false
+    await lireLeCadre()
+    coupe = true
+    await lireLeCadre()
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0]).toMatch(/Connexion perdue/)
+  })
 })
