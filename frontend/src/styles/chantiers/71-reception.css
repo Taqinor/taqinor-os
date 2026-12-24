@@ -177,7 +177,7 @@
 .chantiers-v2 .ch-reception__gauche > .ch-carte[data-courant='oui'],
 .chantiers-v2 .ch-reception__droite[data-courant='oui'] { box-shadow: 0 0 0 2px var(--ch-navy), var(--ch-ombre-posee); }
 .chantiers-v2 .ch-reception__pied {
-  margin-top: auto; padding-top: 12px; display: flex; align-items: center; gap: 12px;
+  margin-top: 12px; padding-top: 12px; display: flex; align-items: center; gap: 12px;
   border-top: 1px solid var(--ch-filet); font-size: 14px; color: var(--ch-texte-2);
 }
 .chantiers-v2 .ch-reception__pied span { flex: 1 1 auto; }
@@ -296,6 +296,8 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
   .chantiers-v2 .ch-reception__vide .ch-reception__note { flex: 1 1 auto; }
   .chantiers-v2 .ch-reception__reserves { flex: 1 1 0; min-height: 336px; }
   .chantiers-v2 .ch-reception__reserves > * { flex: none; }
+  .chantiers-v2 .ch-reception__reserves > .ch-reception__ajout { margin-bottom: 12px; }
+  .chantiers-v2 .ch-reception__reserves > .ch-reception__pied { margin-top: auto; }
   .chantiers-v2 .ch-reception__reserves > .ch-reception__liste { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   /* écart 2 — la colonne de droite ne défile plus : la signature (zone, bouton
      doré, paragraphe) garde toujours sa place en bas, jamais coupée ; seule la
