@@ -7,10 +7,8 @@ Le calepinage QA-CAL-RT : pan zA pavé (``geometry.count`` 30, un
 ``panelWatt`` de l'outil 720. Puis un champ au sol de 340 modules.
 
 Tous les lecteurs rendent le MÊME total, celui de
-``services/mesures.py:mesures_du_document`` : 30 modules, 21,6 kWc (zB : 0,
-motif « non pavé »), et 340 pour le champ au sol. Lot 69 : la puissance d'un
-pan posé est celle ENREGISTRÉE avec sa pose (ici 720 W), comme la lecture du
-devis ; la fiche (710 Wc) ne s'applique qu'à la repose.
+``services/mesures.py:mesures_du_document`` : 30 modules, 30 × 0,710 =
+21,3 kWc (zB : 0, motif « non pavé »), et 340 pour le champ au sol.
 
 Le résultat vient de la VRAIE chaîne : ``electrique.resultat_calepinage``
 (``GET resultat/``, bloc ``pose`` = ``chaines.bloc_pose``, fiche du module du
@@ -154,17 +152,17 @@ class PariteCompteModulesTest(SimpleTestCase):
     def test_meme_total_tous_lecteurs(self):
         servi = resultat_calepinage(_pivot(QA_CAL_RT), materiel=MATERIEL,
                                     reglages=REGLAGES)
-        # La vraie chaîne : 30 modules à la puissance enregistrée (720 W).
+        # La vraie chaîne : 30 modules à la fiche 710 Wc (jamais 720).
         self.assertEqual(servi['pose']['total_modules'], 30)
-        self.assertEqual(servi['pose']['kwc'], 21.6)
+        self.assertEqual(servi['pose']['kwc'], 21.3)
 
         mesures = mesures_du_document(QA_CAL_RT, servi)
-        self.assertEqual((mesures['modules'], mesures['kwc']), (30, 21.6))
+        self.assertEqual((mesures['modules'], mesures['kwc']), (30, 21.3))
         zb = next(p for p in mesures['pans'] if p['pan'] == 'zB')
         self.assertEqual((zb['modules'], zb['kwc'], zb['motif']),
                          (0, None, MOTIF_NON_PAVE))
 
-        self._verifier(_lecteurs(QA_CAL_RT, servi), 30, 21.6)
+        self._verifier(_lecteurs(QA_CAL_RT, servi), 30, 21.3)
 
     def test_champ_au_sol_340_partout(self):
         pivot = _pivot(SOL_340)
@@ -175,15 +173,13 @@ class PariteCompteModulesTest(SimpleTestCase):
         self._verifier(_lecteurs(SOL_340, resultat), 340, 241.4)
 
     def test_sans_resultat_jamais_le_wattage_de_l_outil(self):
-        # Pose SANS kWc enregistré ni fiche déclarée : le kWc n'est pas
-        # inventé (jamais 30 × 720 W d'outil).
-        sans_kwc = copy.deepcopy(QA_CAL_RT)
-        del sans_kwc['zones'][0]['geometry']['kwc']
-        mesures = mesures_du_document(sans_kwc)
+        # Document seul, sans fiche déclarée : le kWc n'est pas inventé
+        # (jamais 30 × 720 W, jamais geometry.kwc).
+        mesures = mesures_du_document(QA_CAL_RT)
         self.assertEqual(mesures['modules'], 30)
         self.assertIsNone(mesures['kwc'])
         # Fiche DÉCLARÉE par le document : modules × pmax de la fiche.
-        avec_fiche = copy.deepcopy(sans_kwc)
+        avec_fiche = copy.deepcopy(QA_CAL_RT)
         avec_fiche['modules'] = [{'id': 'm710', 'pmaxWc': 710}]
         avec_fiche['zones'][0]['geometry']['moduleId'] = 'm710'
         self.assertEqual(mesures_du_document(avec_fiche)['kwc'], 21.3)

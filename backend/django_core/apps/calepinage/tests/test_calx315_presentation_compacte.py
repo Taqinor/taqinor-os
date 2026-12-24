@@ -83,8 +83,8 @@ def presentation(**options):
 def _layout_avec_fiche():
     # ``LAYOUT`` (partagé avec ``test_cal171_planche``) ne déclare pas la
     # fiche de son module — ce module y ajoute ``modules[]`` (pmaxWc 710) et
-    # le renvoi du pan, plus le ``geometry.kwc`` ENREGISTRÉ avec la pose
-    # (2 modules à 720 W) : c'est lui que les lecteurs disent (Lot 69).
+    # le renvoi du pan, plus un ``geometry.kwc`` d'OUTIL (720 W) qui ne doit
+    # JAMAIS être lu (ACAL259).
     donnees = copy.deepcopy(LAYOUT)
     donnees['modules'] = [{'id': 'm710', 'pmaxWc': 710}]
     donnees['zones'][0]['geometry']['moduleId'] = 'm710'
@@ -94,14 +94,11 @@ def _layout_avec_fiche():
 
 class TotauxDePoseTest(unittest.TestCase):
     def test_lus_du_document_seul_aucune_simulation_requise(self):
-        # Lot 69 — un pan posé dit la puissance enregistrée avec la pose ;
-        # sans elle, modules × pmax de la FICHE du module du pan (ACAL259).
-        donnees = _layout_avec_fiche()
-        totaux = _totaux_de_pose(donnees)
+        # ACAL259 — kWc = modules × pmax de la FICHE du module du pan, jamais
+        # ``geometry.kwc`` (le wattage de l'outil).
+        totaux = _totaux_de_pose(_layout_avec_fiche())
         self.assertEqual(totaux['total_modules'], 2)
-        self.assertEqual(totaux['total_kwc'], 1.44)
-        del donnees['zones'][0]['geometry']['kwc']
-        self.assertEqual(_totaux_de_pose(donnees)['total_kwc'], 1.42)
+        self.assertEqual(totaux['total_kwc'], 1.42)
         self.assertGreaterEqual(totaux['nombre_pans'], 1)
 
     def test_sans_fiche_le_total_kwc_n_est_pas_invente(self):

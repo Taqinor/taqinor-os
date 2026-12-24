@@ -20,18 +20,17 @@ La règle
   posé (un pan non pavé vaut 0, avec son motif « non pavé ») ; un document
   dont AUCUN pan de toit n'est mesuré lit le résumé racine ``result``
   (même règle que ``ventes.lire_layout``, jamais additionné aux zones) ;
-* le kWc d'un pan posé est celui ENREGISTRÉ avec sa pose (lot 69,
-  ``puissance_posee``, comme la lecture du devis) ; à défaut ``modules ×
-  pmax`` de la fiche (le bloc ``pose`` du résultat servi quand il décrit CE
-  document, même compte, sinon ``modules[].pmaxWc`` / ``moduleWc`` du
-  document). JAMAIS ``panelWatt`` : sans rien de connu, le kWc vaut
-  ``None`` — jamais un nombre deviné.
+* le kWc est ``modules × pmax de la FICHE du module du pan`` — celui que
+  publie ``chaines.bloc_pose`` (fiche du stock) dans le bloc ``pose`` du
+  résultat servi quand il décrit CE document (même compte) ; à défaut, la
+  fiche que le document déclare (``modules[].pmaxWc``, ``moduleWc`` d'une
+  surface). JAMAIS ``panelWatt`` (wattage de l'outil) ni ``geometry.kwc`` :
+  sans fiche connue, le kWc vaut ``None`` — jamais un nombre deviné.
 
 Aucune écriture, aucune requête : lecture PURE.
 """
 from __future__ import annotations
 
-from .puissance_posee import wc_enregistres
 from .valeurs import nombre as _nombre
 
 __all__ = ['MOTIF_NON_PAVE', 'mesures_du_document']
@@ -95,7 +94,6 @@ def mesures_du_document(layout, resultat=None):
 
     layout = _dict(layout)
     pose = _pose_du_resultat(resultat)
-    wc_poses = wc_enregistres(layout)
     pans = []
     for pan in pans_du_document(layout):
         modules = int(pan.get('modules') or 0)
@@ -103,11 +101,9 @@ def mesures_du_document(layout, resultat=None):
             'pan': str(pan.get('libelle')),
             'kind': pan.get('kind') or 'toit',
             'modules': modules,
-            # La pose enregistrée, à défaut la fiche que le DOCUMENT
-            # déclare — jamais panelWatt.
-            'kwc': _kwc_de_fiche(modules, wc_poses.get(pan['cle'])
-                                 or pan.get('module_wc')),
-            '_wc': wc_poses.get(pan['cle']),
+            # La fiche que le DOCUMENT déclare — jamais panelWatt ni
+            # geometry.kwc (le wattage de l'outil).
+            'kwc': _kwc_de_fiche(modules, pan.get('module_wc')),
             'azimut_deg': _nombre(pan.get('azimut_deg')),
             'inclinaison_deg': _nombre(pan.get('inclinaison_deg')),
             'motif': (MOTIF_NON_PAVE if modules <= 0 else ''),
@@ -158,18 +154,8 @@ def mesures_du_document(layout, resultat=None):
             kwc = kwc_pose
         _kwc_par_pan_de_la_pose(pans, pose)
 
-    # La pose enregistrée l'emporte sur un bloc ``pose`` rangé avant elle.
-    enregistres = [p for p in pans if p['_wc']]
-    if enregistres:
-        for pan in enregistres:
-            pan['kwc'] = _kwc_de_fiche(pan['modules'], pan['_wc'])
-        somme = _somme_connue([p for p in pans if p['modules'] > 0])
-        if somme is not None and modules == sum(p['modules'] for p in pans):
-            kwc = somme
-
     for pan in pans:
         pan.pop('_mesure', None)
-        pan.pop('_wc', None)
     return {
         'modules': modules,
         'kwc': kwc if modules else None,
