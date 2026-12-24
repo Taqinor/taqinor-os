@@ -942,14 +942,14 @@ def _origine_de_l_onduleur(calepinage, resolu, provenance):
 
 
 def _panneaux_raccordes(resultat, hors_chaine, poses):
-    """P05-1 — des panneaux posés dans aucune chaîne BLOQUENT ; sans aucune chaîne par nature (micro-onduleurs,
+    """P05-1 — des panneaux posés dans aucune chaîne sont À RÉGLER ; sans aucune chaîne par nature (micro-onduleurs,
     conception non calculée) : information seulement."""
     from .agregation_electrique import phrase_aucune_chaine
 
     cible = {'etape': 'electrique', 'onglet': 'affectation', 'champ': ''}
     libelle = 'Panneaux raccordés'
     if hors_chaine:
-        return _elec('panneaux_raccordes', libelle, 'bloquant', phrase_aucune_chaine(hors_chaine, poses),
+        return _elec('panneaux_raccordes', libelle, 'a_regler', phrase_aucune_chaine(hors_chaine, poses),
                      geste='Raccorder les panneaux', cible=cible)
     table = (resultat.get('electrique') or {}).get('affectation') or ()
     if any(ligne.get('chaine') is not None for ligne in table):

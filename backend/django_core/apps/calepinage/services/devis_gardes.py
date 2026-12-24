@@ -1,4 +1,4 @@
-"""Les gardes électriques du pont devis (verdict bloquant, panneaux non raccordés) : elles refusent, n'écrivent rien.
+"""La garde électrique du pont devis (verdict bloquant) : elle refuse, n'écrit rien.
 
 Sorties de ``services/devis.py`` (mur de taille) ; ``devis`` est importé à l'appel, jamais au chargement."""
 
@@ -46,16 +46,3 @@ def _garde_electrique(calepinage, derogation, user, *, geste, couple_passe_outre
     except EntreeInvalide as refus:
         raise DevisRefuse(str(refus), champ=(
             refus.champ or CHAMP_DEROGATION_PUBLICATION)) from None
-
-
-def _refuser_panneaux_non_raccordes(calepinage):
-    """P05-1 — un devis ne se chiffre pas sur des panneaux posés que rien ne raccorde : refus nommé, rien d'écrit.
-    Aucune dérogation électrique ne le lève (la production ne les compte pas)."""
-    from .. import selectors
-    from .devis import DevisRefuse
-    from .agregation_electrique import panneaux_non_raccordes, phrase_aucune_chaine
-
-    nombre, poses = panneaux_non_raccordes(selectors.resultat_servi(calepinage))
-    if nombre:
-        raise DevisRefuse('%s : étape Électrique, Raccorder les panneaux.' % phrase_aucune_chaine(nombre, poses),
-                          champ='affectation', statut=422)

@@ -168,7 +168,7 @@ def panneaux_non_raccordes(resultat):
 
 
 def phrase_aucune_chaine(nombre, total):
-    """P05-1 — LA phrase du point bloquant et du refus du devis."""
+    """P05-1 — LA phrase du point « Panneaux raccordés »."""
     accord = 'panneau sur %d n’est raccordé' if nombre == 1 else 'panneaux sur %d ne sont raccordés'
     return '%d %s à aucune chaîne' % (nombre, accord % total)
 

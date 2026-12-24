@@ -91,19 +91,6 @@ class GenererDevisTest(BaseApiCalepinage):
         self.assertEqual(self.calepinage.devis_id, devis.pk)
         self.assertFalse(reponse.data['deduplique'])
 
-    def test_panneaux_non_raccordes_refusent_la_generation(self):
-        """P05-1 — un devis ne se chiffre pas sur 15 panneaux quand 8 produisent : refus nommé, rien écrit."""
-        lignes = [{'chaine': 1}] * 8 + [{'chaine': None}] * 7
-        with mock.patch('apps.calepinage.selectors.resultat_servi',
-                        return_value={'electrique': {'affectation': lignes}}), \
-                mock.patch('apps.ventes.services.build_devis_from_layout') as construire:
-            reponse = self.api.post(url_generer(self.calepinage.pk), {}, format='json')
-        self.assertEqual(reponse.status_code, 409, reponse.data)
-        self.assertIn('7 panneaux sur 15 ne sont raccordés à aucune chaîne', str(reponse.data.get('affectation')))
-        self.assertFalse(construire.called)
-        self.calepinage.refresh_from_db()
-        self.assertIsNone(self.calepinage.devis_id)
-
     def test_second_appel_rend_le_meme_devis(self):
         devis = self._devis_neuf()
         devis.layout_hash = self.calepinage.layout_hash
@@ -1089,8 +1076,8 @@ class VuesCalepinageOccupeTest(BaseApiCalepinage):
 class PointPanneauxRaccordesTest(SimpleTestCase):
     """P05-1 — le point « Panneaux raccordés » de « Prêt à envoyer ? », sur l'évaluation électrique servie."""
 
-    def test_panneaux_non_raccordes_bloquent_avec_le_seul_rapport_servi(self):
-        """P05-1 — 7 panneaux sur 15 hors chaîne : point bloquant qui le dit, et le rapport de puissance est celui
+    def test_panneaux_non_raccordes_a_regler_avec_le_seul_rapport_servi(self):
+        """P05-1 — 7 panneaux sur 15 hors chaîne : point à régler qui le dit, et le rapport de puissance est celui
         de l'évaluation électrique servie (0,57), celui que l'étape Électrique affiche."""
         servi = {'valeur': 0.57, 'borne': 1.35, 'seuil_alerte': None, 'dans_bornes': False,
                  'borne_source': 'seuil bas de la société', 'borne_reference': '',
@@ -1098,7 +1085,7 @@ class PointPanneauxRaccordesTest(SimpleTestCase):
         lignes = [{'chaine': 1}] * 8 + [{'chaine': None}] * 7
         controles = pret.ControlesElectriquesTest._controles(self, ratio=servi, affectation=lignes)
         point = controles['panneaux_raccordes']
-        self.assertEqual(point['etat'], 'bloquant')
+        self.assertEqual(point['etat'], 'a_regler')
         self.assertEqual(point['valeur_texte'], '7 panneaux sur 15 ne sont raccordés à aucune chaîne')
         self.assertEqual(point['geste'], 'Raccorder les panneaux')
         self.assertEqual(point['cible'], {'etape': 'electrique', 'onglet': 'affectation', 'champ': ''})

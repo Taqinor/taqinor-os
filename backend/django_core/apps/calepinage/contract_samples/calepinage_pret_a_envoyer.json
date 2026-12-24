@@ -13,7 +13,7 @@
     "tension_chaud": "T4-U4-012 (lit electrique.verdicts[vmp_hot_over_mppt_min], jumeau de tension_froid)",
     "courant_entree": "R5C-N3 (lit electrique.verdicts[courant_par_entree_mppt], jumeau de tension_chaud)",
     "orientation_mppt": "ACAL858",
-    "panneaux_raccordes": "P05-1 (lit electrique.affectation) — bloquant quand des panneaux posés ne sont dans aucune chaîne",
+    "panneaux_raccordes": "P05-1 (lit electrique.affectation) — à régler quand des panneaux posés ne sont dans aucune chaîne",
     "ratio_dc_ac": "ACAL858",
     "chutes_tension": "ACAL858",
     "terre_protections": "ACAL858",

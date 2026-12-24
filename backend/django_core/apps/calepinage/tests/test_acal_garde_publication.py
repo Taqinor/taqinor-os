@@ -121,6 +121,27 @@ class Garde(BaseApiCalepinage):
         with mock.patch('apps.calepinage.services.devis._couple_incompatible', return_value=None):
             return self._generer(self.api, self.calepinage)
 
+    def test_p05_des_panneaux_hors_chaine_ne_refusent_pas_le_devis(self):
+        """P05-1 (revue du vérificateur) — conception automatique d'un toit ordinaire dont des panneaux restent hors
+        chaîne : le devis se génère (201) et « Prêt à envoyer ? » le signale en point à régler."""
+        from apps.stock.management.commands.seed_catalogue import FICHES_TECHNIQUES
+
+        self.module = self._produit(nom='CS 710', **FICHES_TECHNIQUES['PAN-CS-710'])
+        for sku, pans in (('OND-H-DEY-20T', (8, 19)), ('OND-H-DEY-10M', (19,)), ('OND-R-HUA-20T', (6, 23))):
+            with self.subTest(sku=sku):
+                calepinage = self._calepinage(self._produit(nom=sku, **FICHES_TECHNIQUES[sku]))
+                calepinage.roof_layout = dict(LAYOUT, zones=[
+                    {'id': 'z%d' % rang, 'label': 'Pan %d' % rang, 'result': {'count': nombre},
+                     'facingAzimuthDeg': 90.0 + 180 * rang, 'pitchDeg': 15.0} for rang, nombre in enumerate(pans)])
+                calepinage.save(update_fields=['roof_layout'])
+                with mock.patch('apps.calepinage.services.devis._couple_incompatible', return_value=None):
+                    reponse, _ = self._generer(self.api, calepinage)
+                self.assertEqual(reponse.status_code, 201, reponse.data)
+                controles = self.api.get(_url(calepinage.pk, 'pret-a-envoyer')).data['controles']
+                point = next(c for c in controles if c['code'] == 'panneaux_raccordes')
+                self.assertEqual(point['etat'], 'a_regler', point)
+                self.assertIn('sur %d' % sum(pans), point['valeur_texte'])
+
     def test_generer_refuse_409_nomme_les_bloquants(self):
         reponse, construire = self._generer_sans_couple()
         self.assertEqual(reponse.status_code, 409, reponse.data)

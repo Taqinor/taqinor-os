@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 
-from .devis_gardes import _garde_electrique, _refuser_panneaux_non_raccordes
+from .devis_gardes import _garde_electrique
 from .devis_apercu import sans_onduleur_du_devis
 
 logger = logging.getLogger(__name__)
@@ -586,7 +586,6 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
     # (tension, courant des chaînes) : c'est le même fait ; tout autre bloquant reste refusé et nommé.
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='généré', couple_passe_outre=couple)
-    _refuser_panneaux_non_raccordes(calepinage)  # P05-1
     choix = _choix_de_generation(confirmer_taille, rattacher_devis,
                                  creer_autre_devis)
     _attendre_la_pose_simulee(calepinage, user)  # ACAL1239
@@ -1764,7 +1763,6 @@ def resynchroniser_devis(calepinage, *, user=None,
     # écriture (un devis ENVOYÉ suit le même refus).
     garde = _garde_electrique(calepinage, derogation_electrique, user,
                               geste='resynchronisé')
-    _refuser_panneaux_non_raccordes(calepinage)  # P05-1
     devis, layout = _devis_a_resynchroniser(calepinage, variante, layout, surfaces_chiffrees)
     if version_si_envoye:  # critique lot 69, point 6 : la route Ventes garde son comportement d'avant le lot
         _refuser_envoye_signe(devis)
