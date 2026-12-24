@@ -4,7 +4,7 @@ import { Anchor, ArrowDown, Cable, Check, FileText, Package, Printer, Search, Se
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
-import { ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
+import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, toast } from '../../../ui'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
@@ -336,7 +336,7 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
   const champ = { libelle: 'Rechercher un article, un chantier ou un fournisseur', placeholder: 'Article, chantier ou fournisseur' }
   // Plein cadre : LE champ du module (pastille « Ctrl K » qui y pose le curseur, ACHT1525).
   const recherche = !sansRecherche && (plein ? <div className="mat-champ"><ChampRechercheModule valeur={q} onChange={setQ} {...champ} /></div> : <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label={champ.libelle} placeholder={champ.placeholder} value={q} onChange={(e) => setQ(e.target.value)} /></label>)
-  const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+  const ajour = <AJourModule heure={a && a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} />
   if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
   return (
     <header className="mat-entete">

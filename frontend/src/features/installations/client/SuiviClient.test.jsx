@@ -106,17 +106,34 @@ describe('SuiviClient — ACHT1371', () => {
     expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
   })
 
-  it('ACHT1406 écart 1 — le pied suit le contenu : aucune marge automatique qui ouvre un vide avant lui', () => {
+  it('relecture 1 — pied en bas de l’écran, date jamais coupée, lien réduit à « Proposer une »', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
-    const regle = /\.ch-suivi__contact\s*\{([^}]*)\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))[1]
-    expect(regle).toMatch(/position:\s*sticky/)
-    expect(regle).toMatch(/margin:\s*0 -16px;/)
-    expect(regle).not.toMatch(/margin[^;]*auto/)
-    // le pied est le dernier bloc, juste après la dernière carte
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = (classe) => new RegExp(`\\.${classe}\\s*\\{([^}]*)\\}`).exec(css)[1]
+    expect(regle('ch-suivi__contact')).toMatch(/position:\s*sticky/)
+    expect(regle('ch-suivi__contact')).toMatch(/margin:\s*auto -16px 0;/)
+    expect(regle('ch-suivi__date')).toMatch(/display:\s*inline-block/)
+    expect(regle('ch-suivi__autre')).toMatch(/width:\s*min-content/)
     const { container } = render(<SuiviClient suivi={SUIVI} />)
-    const blocs = [...container.querySelector('.ch-suivi').children]
-    expect(blocs.at(-1)).toHaveClass('ch-suivi__contact')
-    expect(blocs.at(-2)).toHaveClass('ch-suivi__carte')
+    expect(container.querySelector('.ch-suivi').lastElementChild).toHaveClass('ch-suivi__contact')
+    expect(container.querySelector('.ch-suivi__date')).toHaveTextContent(/^mercredi 23\sdécembre$/)
+  })
+
+  it('relecture 1 — durée non servie : comptée du premier au dernier jour servis ; douteuse, elle est tue', () => {
+    const detail = (pose) => {
+      const { container } = render(<SuiviClient suivi={{ ...SUIVI, pose: { ...SUIVI.pose, duree_jours: null, ...pose } }} />)
+      const texte = container.querySelector('.ch-suivi__detail').textContent
+      cleanup()
+      return texte
+    }
+    expect(detail({ date_debut: '2026-12-28', date_fin: '2026-12-29' })).toContain('Trois personnes, pendant deux jours.')
+    expect(detail({ date_debut: '2026-12-28', date_fin: '2026-12-28' })).toContain('Trois personnes, pendant une journée.')
+    // samedi → lundi : un dimanche au milieu
+    expect(detail({ date_debut: '2026-12-26', date_fin: '2026-12-28' })).not.toContain('pendant')
+    expect(detail({ date_debut: '2026-12-28', date_fin: null })).not.toContain('pendant')
+    expect(detail({ date_debut: '2026-12-28', date_fin: '2026-12-27' })).not.toContain('pendant')
+    // la durée servie l'emporte
+    expect(detail({ duree_jours: 3 })).toContain('pendant trois jours')
   })
 
   it('documents : seulement ceux servis', () => {
@@ -454,6 +471,28 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     rendre()
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
     expect(screen.getByText('Taqinor Solar')).toBeInTheDocument()
+  })
+
+  it('D-CHL5-16 — onglet : neutre sur un lien refusé, une panne ou au chargement ; le suivi se nomme', async () => {
+    const avant = document.title
+    document.title = 'TAQINOR — ERP Agentique'
+    try {
+      api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
+      rendre()
+      expect(document.title).toBe('Suivi de votre intervention') // pendant le chargement
+      await screen.findByRole('alert')
+      expect(document.title).toBe('Suivi de votre intervention')
+      cleanup()
+      api.getInterventionPublique.mockRejectedValue({ response: { status: 500 } })
+      rendre()
+      await screen.findByRole('alert')
+      expect(document.title).toBe('Suivi de votre intervention')
+      cleanup()
+      api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
+      rendre()
+      await screen.findByRole('heading', { level: 1 })
+      expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`)
+    } finally { cleanup(); document.title = avant }
   })
 
   it('jeton invalide → le message neutre existant', async () => {

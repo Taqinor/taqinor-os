@@ -5,7 +5,7 @@ import installationsApi from '../../../api/installationsApi'
 import savApi from '../../../api/savApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
-import { ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
+import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { normalise } from '../../../lib/apps/appSearch'
 import { lireToutesLesPages } from '../../../utils/fetchAllPages'
@@ -457,12 +457,7 @@ function Recherche({ donnees, voirPlanning }) {
 function OutilsBandeau({ chargeA, donnees, voirPlanning }) {
   return (<>
     <Recherche donnees={donnees} voirPlanning={voirPlanning} />
-    {chargeA instanceof Date ? (
-      <span className="ch-auj__ajour">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 6L9 17l-5-5" /></svg>
-        {`Tout est à jour · ${chargeA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
-      </span>
-    ) : null}
+    <AJourModule heure={chargeA instanceof Date ? chargeA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null} />
   </>)
 }
 

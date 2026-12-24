@@ -385,10 +385,11 @@ def _empreinte_sorties(document):
 # Refigées après ca80dd0c3b et b6e1cf7c0e : seuls des textes de la planche changent (repères « Tn », réglages de pose,
 # mention du nord) ; tracés, polylignes du DXF et ligne du tableur identiques. Valeurs de la version de numpy épinglée
 # (1.26) : numpy 2 écrit « np.float64(…) » dans le ``repr`` des points du DXF, donc une autre empreinte sur ce poste.
+# 90 et 270 refigées : la légende écrit « vers l'est » / « vers l'ouest » (seul changement).
 EMPREINTES_AVANT_LOT25 = {
     180: '235abb19f8206220bc89f9d60cef8d6c8d15c6c02e4e3f8bfd18366ea406d022',
-    90: '118e006c184f9db764059fcdf99fb8314c8b79ce310153b74897c2445d9fc7fd',
-    270: '60f57ce0ac4aee99caac708a3b1244e22631363c9383a3777387ad4d9c1de301',
+    90: '21b3fe24dfb6b2a62a5538097fa0993cde644246ecac83c7051952e7967a0fde',
+    270: 'f21068bf1f0543692312a4cc4dfb538b5e0b51abfdb22e250f915bfb759d641e',
     135: '3052b9e7c90e6469117523f9297dc9c7638a08c222bbb1dbbd1c1a79fcf15f9d',
 }
 
@@ -502,15 +503,22 @@ class ChampTraceRepereTablesTest(SimpleTestCase):
 
         avant = EMPREINTES_AVANT_LOT25[180]
         self.assertEqual(_empreinte_sorties(champ_trace(180)), avant)
-        # P99-08 : la légende écrit l'azimut SAISI (absent : aucune ligne). Hors ces seules lignes de réglages,
-        # prises au plein sud, les sorties restent celles de 180.
+        # P99-08 : la légende écrit l'azimut saisi, ramené dans 0-360 (540 et −180 s'impriment « 180° »).
+        for az in (540, -180):
+            document = champ_trace(180)
+            document['poseSurfaces'][0]['rowAzimuthDeg'] = az
+            self.assertEqual(_empreinte_sorties(document), avant, az)
+        # Azimut absent : aucune ligne. Hors cette seule ligne, prise au plein sud, les sorties de 180.
         plein_sud = planche.reglages_de_terrain(champ_trace(180)['poseSurfaces'][0])
         with mock.patch.object(planche, 'reglages_de_terrain', return_value=plein_sud):
-            for az in (540, -180):
-                document = champ_trace(180)
-                document['poseSurfaces'][0]['rowAzimuthDeg'] = az
-                self.assertEqual(_empreinte_sorties(document), avant, az)
             self.assertEqual(_empreinte_sorties(champ_trace(180, azimut_saisi=False)), avant)
+
+    def test_reglages_de_terrain_en_francais_et_dans_0_360(self):
+        from apps.calepinage.services.planche import reglages_de_terrain
+
+        for saisi, dit in ((90, "vers l'est (90°)"), (270, "vers l'ouest (270°)"),
+                           (540, 'vers le sud (180°)'), (-180, 'vers le sud (180°)')):
+            self.assertEqual(reglages_de_terrain({'rowAzimuthDeg': saisi}), ['Modules tournés ' + dit])
 
     def test_marqueur_seule_valeur_exacte(self):
         """Une autre valeur que ``"rangees"`` ne tourne rien (le marqueur seul fait foi)."""

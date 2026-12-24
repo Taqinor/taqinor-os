@@ -21,6 +21,7 @@ export const ETAPE_DU_CODE = {
   conception_perimee: 'toit',
   pentes_confirmees: 'toit',
   obstacle_hors_pan: 'toit',
+  pans_superposes: 'toit',
   pans_vides: 'toit',
   kwc_coherent: 'panneaux',
   taille_sans_facture: 'panneaux',

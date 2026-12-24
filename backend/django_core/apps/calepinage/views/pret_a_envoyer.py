@@ -35,6 +35,7 @@ PRODUCTEURS = (
     controles.controle_taille_sans_facture,  # ACAL861
     controles.controle_kwc_coherent,  # ACAL862
     controles.controle_obstacle_hors_pan,  # ACAL863
+    controles.controle_pans_superposes,  # P102-01
     controles.controle_pans_vides,  # ACAL864
     controles.controle_un_seul_chiffre,  # ACAL1171
     controles.controle_compatibilite,  # ACAL906
@@ -47,6 +48,7 @@ PRODUCTEURS = (
 PRODUCTEURS_PAR_ETAPE = {
     'toit': (controles.controles_de_porte, controles.controle_pentes_confirmees,
              controles.controle_obstacle_hors_pan,
+             controles.controle_pans_superposes,
              controles.controle_pans_vides),
     'panneaux': (controles.controles_de_porte, controles.controles_du_resultat,
                  controles.controle_taille_sans_facture,

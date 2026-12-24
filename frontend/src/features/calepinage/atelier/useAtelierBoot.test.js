@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createElement } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { fallbackPerKwc } from '@rooflib/productionEngine'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -11,6 +13,8 @@ import {
   demanderPlanSurfaceDepuis, // J1
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
+import ventesApi from '../../../api/ventesApi'
+import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
@@ -243,6 +247,12 @@ describe('R2-03 / R2-20', () => {
     for (const code of [500, 502, 418]) expect(httpMessage(code, {})).not.toMatch(/\d/)
     expect(httpMessage(502, {})).toBe('Le serveur ne répond pas pour le moment : réessayez dans un instant.')
     expect(httpMessage(418, {})).toBe('Le devis n’a pas pu être créé : réessayez dans un instant.')
+  })
+
+  // R105-10 — une session expirée se dit, sans parler d’un devis ni d’un numéro.
+  it('httpMessage : un 401 dit la session expirée et le travail gardé', () => {
+    expect(httpMessage(401, { detail: 'Token is invalid or expired' }))
+      .toBe('Votre session a expiré : reconnectez-vous, votre travail est gardé.')
   })
 
   it('boot d’un calepinage : la ligne d’état d’un 404 ou d’un 500 ne porte aucun numéro', async () => {
@@ -867,9 +877,9 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     moduleLongM: 2.278, moduleCourtM: 1.134, moduleWc: 720, tiltDeg: 25, modulesParTable: 1,
   }
   const etendue = (points, i) => Math.max(...points.map((p) => p[i])) - Math.min(...points.map((p) => p[i]))
-  const demandePour = async (surface) => {
+  const demandePour = async (surface, partage) => {
     calepinageApi.moteur = { pose: vi.fn(() => Promise.resolve({ data: { total_modules: 1 } })) }
-    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface)
+    await demanderPlanSurfaceDepuis({ geometrie: { pin: { lat: 33.57 } } })(surface, partage)
     return calepinageApi.moteur.pose.mock.calls[0][0].demande
   }
 
@@ -888,6 +898,16 @@ describe('demanderPlanSurfaceDepuis — contour tracé tourné selon l’azimut 
     const ombriere = await demandePour({ ...CHAMP, kind: 'ombriere', modulesParTable: 2 })
     expect(ombriere.kits[0].modules_par_table).toBe(2)
     expect(ombriere.kits[0]).not.toHaveProperty('modules_par_rang')
+  })
+
+  it('P102-01 — la partie commune avec un pan part en zone interdite, tournée comme le contour', async () => {
+    const partage = { phrase: 'dite par l’atelier', morceauxM: [[[0, -5], [20, -5], [20, 5], [0, 5]]] }
+    const sud = await demandePour({ ...CHAMP, rowAzimuthDeg: 180 }, partage)
+    expect(sud.zones).toEqual([{ repere: 'PARTIE-COMMUNE-1', nature: 'INTERDITE', sommets: partage.morceauxM[0], hauteur_m: null, retrait_m: 0 }])
+    const est = await demandePour({ ...CHAMP, rowAzimuthDeg: 90 }, partage)
+    // la partie commune est la moitié est du champ : ses deux coins est restent ceux du contour tourné
+    expect(est.zones[0].sommets.slice(1, 3)).toEqual(est.contour.slice(1, 3))
+    expect((await demandePour({ ...CHAMP, rowAzimuthDeg: 90 })).zones).toEqual([])
   })
 
   it('plein sud (180°) : le contour tracé part tel quel', async () => {
@@ -980,5 +1000,42 @@ describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le
     expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
     expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
+  })
+})
+
+describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL37)', () => {
+  const monter = (url = '/ventes/devis/7/design') => renderHook(() => useResolutionDevis(), {
+    wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [url] },
+      createElement(Routes, null,
+        createElement(Route, { path: '/ventes/devis/:id/design', element: children }),
+        createElement(Route, { path: '/sans-devis', element: children }))),
+  })
+
+  it('aucun devis dans l’URL ⇒ le dit, sans appel', () => {
+    const { result } = monter('/sans-devis')
+    expect(result.current.resolution).toEqual({ calepinageId: null, erreur: 'Aucun devis indiqué.' })
+  })
+
+  it('résout le calepinage lié à CE devis', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.resolve({ data: { id: 31, devis: { id: 7 } } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 31, erreur: null }))
+    expect(result.current.devisId).toBe('7')
+    expect(calepinageApi.calepinages.depuisModele.mock.calls[0][0]).toEqual({ devis_id: 7 })
+  })
+
+  it('404 sans détail ⇒ « Devis introuvable. »', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution.erreur).toBe('Devis introuvable.'))
+  })
+
+  it('403 ⇒ le calepinage lu sur la fiche devis, en lecture seule', async () => {
+    calepinageApi.calepinages.depuisModele = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    const lire = vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { calepinage: { id: 44 } } })
+    const { result } = monter()
+    await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
+    expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
+    lire.mockRestore()
   })
 })

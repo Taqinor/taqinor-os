@@ -32,8 +32,9 @@ export const voice = {
   dealSigned: 'Affaire signée. Un toit de plus qui passe au solaire.',
   // 5) Chantier terminé / mis en service.
   chantierDone: 'Chantier livré. L’installation produit désormais ses kWh.',
-  // 6) Erreur réseau (honnête, rassurant, sans minimiser).
-  networkError: 'Connexion perdue. Vos saisies sont conservées et repartiront dès le retour du réseau.',
+  // 6) Erreur réseau : phrase de TOUTES les requêtes, donc sans promesse de renvoi. Les files hors ligne qui
+  //    renvoient vraiment (tâches, visites, chantiers, photos) portent leur propre message.
+  networkError: 'Connexion perdue. Vérifiez le réseau, puis réessayez.',
 }
 
 /* Les 6 clés de moment (dans l’ordre du guide) : sert de contrat testable —

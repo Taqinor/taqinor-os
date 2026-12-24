@@ -377,3 +377,67 @@ class ObstacleHorsPanTest(SimpleTestCase):
         self.assertEqual(self._controle(dedans, vertices=[])['etat'], 'info')
         sans_dimension = {'centerLat': 33.57005, 'centerLng': -7.58995}
         self.assertEqual(self._controle(sans_dimension)['etat'], 'info')
+
+
+class PansSuperposesTest(SimpleTestCase):
+    """P102-01 — deux tracés au même endroit bloquent l'envoi. Contours et aires du jumeau de l'atelier
+    (``roofPro11/zones.test.ts``, « pans superposés »)."""
+
+    @staticmethod
+    def _contour(*points):
+        from core.calepinage.geo import deprojeteur_local
+
+        vers_degres = deprojeteur_local((-7.6, 33.5))
+        return [list(vers_degres(point)) for point in points]
+
+    def _rect(self, x, y, largeur, hauteur):
+        return self._contour((x, y), (x + largeur, y), (x + largeur, y + hauteur), (x, y + hauteur))
+
+    def _controle(self, zones, surfaces=()):
+        from apps.calepinage.services.pret_a_envoyer import controle_pans_superposes
+
+        document = _Document([dict(zone, id=zone['label']) for zone in zones])
+        document.roof_layout['poseSurfaces'] = list(surfaces)
+        avant = copy.deepcopy(document.roof_layout)
+        controle = controle_pans_superposes(document)
+        _forme_du_contrat(self, [controle])
+        self.assertEqual(document.roof_layout, avant)
+        return controle
+
+    def test_aire_commune_et_contours_qui_se_touchent(self):
+        from core.calepinage.recouvrement import aire_commune_m2
+
+        en_l = self._contour((0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10))
+        carre = self._rect(0, 0, 10, 10)
+        for a, b, attendue in (
+                (carre, self._rect(6, 5, 10, 10), 20), (carre[::-1], self._rect(6, 5, 10, 10), 20),
+                (carre, self._rect(2, 2, 3, 3), 9), (en_l, self._rect(3, 3, 7, 7), 13), (en_l, en_l, 64),
+                (carre, self._rect(10, 0, 10, 10), 0), (carre, self._rect(10, 10, 5, 5), 0),
+                (en_l, self._rect(4, 4, 6, 6), 0), (carre, self._rect(9.95, 0, 10, 10), 0),
+                (carre, self._rect(9.8, 0, 10, 10), 2)):
+            with self.subTest(b=b, attendue=attendue):
+                self.assertAlmostEqual(aire_commune_m2(a, b), attendue, places=1)
+
+    def test_deux_pans_superposes_bloquent_et_sont_nommes(self):
+        controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
+                                   {'label': 'B', 'vertices': self._rect(6, 5, 10, 10)}])
+        self.assertEqual(controle['etat'], 'bloquant')
+        self.assertEqual(controle['valeur_texte'], 'Le pan B recouvre le pan A sur 20,0 m²')
+        self.assertEqual(controle['geste'], 'Corrigez le contour du pan B ou du pan A')
+
+    def test_faitage_partage_ok(self):
+        controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
+                                   {'label': 'B', 'vertices': self._rect(0, 10, 10, 10)}])
+        self.assertEqual(controle['etat'], 'ok')
+
+    def test_champs_au_sol_meme_regle_ombriere_exclue(self):
+        pan = {'label': 'A', 'vertices': self._rect(0, 0, 10, 10)}
+
+        def surface(nom, x, kind='sol'):
+            return {'kind': kind, 'id': nom, 'label': nom, 'vertices': self._rect(x, 0, 10, 10)}
+        self.assertEqual(self._controle([pan], [surface('Nord', 5)])['valeur_texte'],
+                         'Le champ au sol Nord recouvre le pan A sur 50,0 m²')
+        self.assertEqual(self._controle([], [surface('Nord', 50), surface('Sud', 55)])['etat'], 'bloquant')
+        self.assertEqual(self._controle([pan], [surface('Abri', 5, 'ombriere')])['etat'], 'ok')
+        sans_contour = {'kind': 'sol', 'id': 'S', 'label': 'S'}
+        self.assertEqual(self._controle([pan], [sans_contour])['etat'], 'info')

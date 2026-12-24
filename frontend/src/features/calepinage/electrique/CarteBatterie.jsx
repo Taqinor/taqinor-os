@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import calepinageApi from '../../../api/calepinageApi'
+import { AvisConflit } from './AvisSaisies'
 import { corpsSansBatterie, refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 
 /* D-ACAL-157 — DÉSIGNER UNE BATTERIE À L'ÉTAPE ÉLECTRIQUE (même famille de composants que la carte de l'onduleur).
    Le catalogue est celui de `GET entree-electrique/` (`candidats.batteries`, sans prix) ; la nature « hybride » de
@@ -14,7 +15,7 @@ import { corpsSansBatterie, refusParChamp } from './entreeElectrique'
    batterie est désignée : l'écran le DIT et propose de la retirer, il ne l'efface pas. */
 
 export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) {
-  const [enCours, setEnCours] = useState(false)
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
   const hybride = entree?.materiel?.onduleur?.hybride === true
   const stockee = entree?.entree?.batterie && typeof entree.entree.batterie === 'object' ? entree.entree.batterie : {}
@@ -28,22 +29,25 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
   const nom = (produit) => candidats.find((c) => c.id === produit)?.libelle ?? `produit n° ${produit}`
 
   const enregistrer = (batterie) => {
-    setEnCours(true)
     setRefus(null)
-    return calepinageApi.calepinages.enregistrerEntreeElectrique(id, { batterie })
-      .then(() => onApplique())
-      .catch((err) => {
+    return ecrire({
+      corps: { batterie },
+      lecture: entree,
+      apres: () => onApplique(),
+      refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
-        setRefus(parChamp['batterie.produit'] || parChamp.batterie || Object.values(parChamp)[0]
+        setRefus(phrase || parChamp['batterie.produit'] || parChamp.batterie || Object.values(parChamp)[0]
           || 'Batterie non enregistrée : le serveur a refusé ce choix.')
-      })
-      .finally(() => setEnCours(false))
+      },
+    })
   }
   const retirer = () => enregistrer(corpsSansBatterie(stockee))
   const choisir = (evenement) => (evenement.target.value === ''
     ? retirer()
     : enregistrer({ ...stockee, produit: Number(evenement.target.value), packs: packsStockes ?? 1 }))
   const regler = (nombre) => enregistrer({ ...stockee, packs: nombre })
+
+  const avis = <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
 
   if (!hybride) {
     if (choisie == null) return null
@@ -56,6 +60,7 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
         <button type="button" className="cel-lien" disabled={lectureSeule || enCours} onClick={retirer}>
           Retirer la batterie
         </button>
+        {avis}
         {refus && <p role="alert" className="cel-refus">{refus}</p>}
       </section>
     )
@@ -104,6 +109,7 @@ export default function CarteBatterie({ id, entree, lectureSeule, onApplique }) 
       {candidats.length === 0 && choisie == null && (
         <p className="cel-choix-ligne">Aucune batterie dans le catalogue de la société.</p>
       )}
+      {avis}
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
     </section>
   )

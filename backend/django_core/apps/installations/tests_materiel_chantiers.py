@@ -410,6 +410,50 @@ class ContratLot3MaterielTests(TestCase):
         self.assertEqual([(g['installation_id'], g['intervention_id']) for g in groupes],
                          [(partage.pk, mienne.pk)])
 
+    def test_acht1513_membre_de_l_equipe_lit_la_sortie_de_demain(self):
+        """Simple membre de l'équipe de la pose : ni chef, ni ``technicien`` de
+        l'intervention, ni responsable du chantier. Sans la correction : la
+        portée des interventions ne connaît que ``technicien`` et
+        ``created_by``, la sortie de SON équipe est écartée et l'écran dit
+        « Aucune équipe ne sort demain »."""
+        from apps.installations.models import Equipe, Intervention
+        membre = self._technicien('membre-1513')
+        chef = self._technicien('chef-1513c')
+        demain = date.today() + timedelta(days=1)
+        inst = self._chantier('CH-M-EQ', self._bom(), pose=demain,
+                              statut=Installation.Statut.EN_COURS)
+        inst.technicien_responsable = chef
+        inst.save(update_fields=['technicien_responsable'])
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza', chef=chef)
+        equipe.membres.add(membre)
+        interv = Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=demain, equipe_ref=equipe)
+        groupes = self._get_en_tant_que(membre)['a_charger']['equipes']
+        self.assertEqual([(g['installation_id'], g['intervention_id']) for g in groupes],
+                         [(inst.pk, interv.pk)])
+
+    def test_acht1513_membre_d_une_autre_equipe_ne_la_voit_pas(self):
+        """Chaque membre ne lit que la sortie de SON équipe, même sur un chantier
+        partagé. Sans la correction : les deux listes sont vides ; avec un
+        élargissement au chantier entier, chacun lirait les deux équipes."""
+        from apps.installations.models import Equipe, Intervention
+        demain = date.today() + timedelta(days=1)
+        inst = self._chantier('CH-M-2EQ', self._bom(), pose=demain,
+                              statut=Installation.Statut.EN_COURS)
+        lectures = []
+        for nom, username in (('Équipe A', 'membre-a'), ('Équipe B', 'membre-b')):
+            membre = self._technicien(username)
+            equipe = Equipe.objects.create(company=self.company, nom=nom)
+            equipe.membres.add(membre)
+            interv = Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=demain, equipe_ref=equipe)
+            lectures.append((membre, interv))
+        for membre, interv in lectures:
+            groupes = self._get_en_tant_que(membre)['a_charger']['equipes']
+            self.assertEqual([g['intervention_id'] for g in groupes], [interv.pk])
+
 
 class CompteUniqueMaterielTests(TestCase):
     """MAT-1 — « Ferme Aït Lahcen » : 3/5 sur le Matériel, 5/5 sur la fiche."""

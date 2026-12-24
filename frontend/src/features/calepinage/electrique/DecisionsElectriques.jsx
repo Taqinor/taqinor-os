@@ -4,7 +4,9 @@ import { ListChecks } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 
 /* ============================================================================
@@ -52,22 +54,22 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
-  const [entree, setEntree] = useState(null)
+  const [lecture, setLecture] = useState(null)
+  const entree = lecture?.entree ?? {}
   const [etat, setEtat] = useState(null)
   const [erreurLecture, setErreurLecture] = useState(null)
-  const [enregistrement, setEnregistrement] = useState(false)
   const [erreurs, setErreurs] = useState({})
 
   const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
     .then((res) => {
-      const lue = res?.data?.entree ?? {}
-      setEntree(lue)
-      setEtat(depuisEntree(lue))
+      setLecture(res?.data ?? {})
+      setEtat(depuisEntree(res?.data?.entree ?? {}))
       setErreurLecture(null)
     })
     .catch(() => setErreurLecture('Décisions électriques indisponibles.')), [id])
 
   useEffect(() => { lire() }, [lire])
+  const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lire })
 
   // ACAL1973 — les questions du dossier sont SERVIES (`protections.questions[]` de l'évaluation, corps vide : on lit ce
   // qui est enregistré) ; l'étiquette de l'arrêt rapide est la `question` dont le `champ` est celui de la réponse.
@@ -102,13 +104,14 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
 
   const enregistrer = (evenement) => {
     evenement.preventDefault()
-    setEnregistrement(true)
     setErreurs({})
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeDecisions(etat, entree))
-      .then(() => lire())
-      .then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
-      .catch((err) => setErreurs(messageErreur(err, 'Décisions non enregistrées : le serveur n’a pas accepté la saisie.')))
-      .finally(() => setEnregistrement(false))
+    ecrire({
+      corps: corpsDeDecisions(etat, entree),
+      depart: corpsDeDecisions(depuisEntree(entree), entree),
+      lecture,
+      apres: () => lire().then(() => surEnregistre?.()), // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      refus: (err, phrase) => setErreurs(messageErreur(err, phrase ?? 'Décisions non enregistrées : le serveur n’a pas accepté la saisie.')),
+    })
   }
 
   if (erreurLecture) {
@@ -171,6 +174,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             {erreurs.protections
               ? <p className="text-xs text-destructive" data-testid="acal154-erreur-protections">{erreurs.protections}</p>
               : null}
+            <fieldset className="contents" disabled={lectureSeule}>
             <ul className="flex flex-col gap-2">
               {etat.ecartes.map((l, i) => (
                 <Ligne key={`e${i}`} testid={`acal154-ecarte-${i}`} erreurs={ecart(l)} onRetirer={() => retirer('ecartes', i)}>
@@ -190,6 +194,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                 Écarter un organe
               </Button>
             </div>
+            </fieldset>
 
             {/* ACAL1550 — la réponse du dossier à l'arrêt rapide : le serveur en déduit l'organe et sa question. */}
             <div className="flex flex-col gap-1" data-testid="acal1550-arret-rapide">
@@ -216,6 +221,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             </div>
 
             <h3 className="mt-2 text-sm font-semibold">Protections — organes ajoutés (décision société)</h3>
+            <fieldset className="contents" disabled={lectureSeule}>
             <ul className="flex flex-col gap-2">
               {etat.ajouts.map((l, i) => (
                 <Ligne key={`a${i}`} testid={`acal154-ajout-${i}`} erreurs={ajout(l)} onRetirer={() => retirer('ajouts', i)}>
@@ -233,6 +239,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                 Ajouter un organe
               </Button>
             </div>
+            </fieldset>
           </section>
 
           <section className="flex flex-col gap-2" data-testid="acal154-terre">
@@ -240,7 +247,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             {Object.entries(erreurs)
               .filter(([cle]) => cle.startsWith('terre.') && !TERRE_CHAMPS.some((c) => cle === `terre.${c.cle}`))
               .map(([cle, m]) => <p key={cle} className="text-xs text-destructive">{m}</p>)}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <fieldset disabled={lectureSeule} className="grid gap-3 sm:grid-cols-2">
               {TERRE_CHAMPS.map(({ cle, libelle, genre }) => (
                 <div key={cle} className="flex flex-col gap-1">
                   {genre === 'bool'
@@ -273,7 +280,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                     : null}
                 </div>
               ))}
-            </div>
+            </fieldset>
           </section>
 
           <section className="flex flex-col gap-2" data-testid="acal154-polystring">
@@ -281,6 +288,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             {erreurs.groupes
               ? <p className="text-xs text-destructive" data-testid="acal154-erreur-groupes">{erreurs.groupes}</p>
               : null}
+            <fieldset className="contents" disabled={lectureSeule}>
             <ul className="flex flex-col gap-2">
               {etat.polystring.map((g, i) => (
                 <Ligne key={`p${i}`} testid={`acal154-groupe-${i}`} erreurs={groupe(i)} onRetirer={() => retirer('polystring', i)}>
@@ -300,8 +308,10 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
                 Regrouper des pans
               </Button>
             </div>
+            </fieldset>
           </section>
 
+          <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
             <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal154-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer les décisions'}

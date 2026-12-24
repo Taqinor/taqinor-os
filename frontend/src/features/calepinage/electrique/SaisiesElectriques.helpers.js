@@ -136,6 +136,78 @@ export function corpsDeSaisie(saisie, entree) {
   return corps
 }
 
+/**
+ * R105-7 — le corps réellement POSTÉ : les seules clés que l'utilisateur a changées depuis la lecture. La fusion du
+ * serveur se fait par clé de premier niveau : une clé non envoyée garde la valeur enregistrée, même changée ailleurs.
+ */
+export function corpsModifie(saisie, entree) {
+  const lu = corpsDeSaisie(depuisEntree(entree), entree)
+  return Object.fromEntries(Object.entries(corpsDeSaisie(saisie, entree))
+    .filter(([cle, valeur]) => JSON.stringify(valeur) !== JSON.stringify(lu[cle])))
+}
+
+/**
+ * R105-1 — ce qui peut partir au DÉPART d'un champ : le corps modifié sans les saisies à moitié faites, que le serveur
+ * refuserait en pleine frappe (une température sans l'autre, une grandeur du transformateur sans sa source). `attente` dit
+ * ce qui manque. Le bouton « Enregistrer », lui, envoie tout : le serveur juge.
+ */
+export function corpsAuDepart(saisie, entree) {
+  const corps = corpsModifie(saisie, entree)
+  const attente = []
+  const [min, max] = ['temperature_min_c', 'temperature_max_c']
+  if ((min in corps || max in corps) && (nombreOuNull(saisie[min]) === null) !== (nombreOuNull(saisie[max]) === null)) {
+    delete corps[min]
+    delete corps[max]
+    attente.push('saisissez les deux températures')
+  }
+  const partielle = (g) => Boolean(g) && (g.valeur === null || g.source === null)
+  if (corps.transformateur && GRANDEURS.some(({ cle }) => partielle(corps.transformateur[cle]))) {
+    delete corps.transformateur
+    attente.push('donnez la valeur et la source de chaque grandeur du transformateur')
+  }
+  return { corps, attente: attente.length ? `Pas encore enregistré : ${attente.join(' ; ')}.` : '' }
+}
+
+const avecUnite = ({ libelle, unite }) => (unite ? `${libelle} (${unite})` : libelle)
+
+/** Le libellé de chaque valeur du formulaire, par son chemin dans la saisie. */
+const LIBELLES = new Map([
+  ...CHAMPS.map((c) => [c.cle, avecUnite(c)]),
+  ...EXIGENCE.map((c) => [`exigence.${c.cle}`, c.libelle]),
+  ['transformateur.declare', 'Un transformateur est déclaré'],
+  ...GRANDEURS.flatMap((g) => [
+    [`transformateur.${g.cle}.valeur`, avecUnite(g)],
+    [`transformateur.${g.cle}.source`, `${g.libelle} : source`],
+    [`transformateur.${g.cle}.reference`, `${g.libelle} : référence`],
+  ]),
+])
+
+const memeValeur = (a, b) => {
+  const [x, y] = [String(a ?? '').trim(), String(b ?? '').trim()]
+  return x === y || (x !== '' && y !== '' && Number(x) === Number(y))
+}
+
+/**
+ * R105-7 — la saisie de l'écran posée sur une entrée RELUE. `entreeBase` est l'entrée d'où la saisie est partie : une
+ * valeur non touchée ici prend la valeur relue, une valeur touchée ici est gardée. `conflits` = les valeurs changées des
+ * DEUX côtés, différemment (`{chemin, libelle, enregistre, saisi}`) : c'est à l'utilisateur de choisir, jamais à l'écran.
+ */
+export function rapprocher(entreeBase, saisie, entreeLue) {
+  const conflits = []
+  const fusionner = (base, ici, lue, chemin) => {
+    if (estObjet(ici)) {
+      return Object.fromEntries(Object.keys(ici).map((cle) => (
+        [cle, fusionner(base?.[cle], ici[cle], lue?.[cle], chemin ? `${chemin}.${cle}` : cle)])))
+    }
+    if (memeValeur(ici, base)) return lue
+    if (!memeValeur(lue, base) && !memeValeur(lue, ici)) {
+      conflits.push({ chemin, libelle: LIBELLES.get(chemin) ?? 'Réglage', enregistre: lue, saisi: ici })
+    }
+    return ici
+  }
+  return { saisie: fusionner(depuisEntree(entreeBase), saisie, depuisEntree(entreeLue), ''), conflits }
+}
+
 /* ACAL974 — la proposition de températures lue sur `temperatures` de `evaluer-electrique/` (le
    serveur reste la seule règle : `temperatures_site`). `null` quand une saisie est enregistrée
    ou que rien n'a été servi ; `{ etat: 'non_etablie' }` quand le noyau est en repli (`source`

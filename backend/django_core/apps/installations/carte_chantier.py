@@ -15,6 +15,8 @@ non reçu sécurise un manque. ACHT1424 — le déjà sorti du chantier (vente
 soldée, consommation terrain) est retranché comme l'écran Matériel
 (``besoin − déjà sorti − disponible``), lu en lot (``_deja_sorties_en_lot``).
 """
+from datetime import date as date_iso
+
 from django.apps import apps as django_apps
 
 from .models import Installation, StockReservation
@@ -288,7 +290,8 @@ def etape_utile(chantier, faits):
     utile d'un chantier, appelée par la carte (``etat_et_action``) ET par la
     fiche (``prochaine_action``). Même jeu de ``faits`` des deux côtés
     (``faits_des_chantiers``), même ordre : acompte, matériel, dossier 82-21,
-    date et équipe de pose, pose, réception, argent, réserves, clôture.
+    date et équipe de pose, confirmation de la date par le client, pose,
+    réception, argent, réserves, clôture.
     ``cle`` est celle de ``prochaine_action`` (``None`` : clôturé, rien à
     faire). Aucun montant, aucun chiffre sans source."""
     from .entete_chantier import _jour
@@ -337,10 +340,21 @@ def _materiel_en_route(faits):
     return 'matériel en route' + (f', livraison {_jour(livraison)}' if livraison else '')
 
 
+def cle_de_pose(confirmation):
+    """ACHT1902 — ``confirmer_pose`` tant que le client n'a pas confirmé la date
+    (pas de réponse, ou une autre date proposée), sinon ``poser``.
+    ``confirmation`` : forme de ``confirmation_pose.confirmations_date_pose`` ;
+    ``None`` = rien à confirmer (date passée, pose commencée)."""
+    from .confirmation_pose import A_CONFIRMER, AUTRE_DATE_PROPOSEE
+    etat = (confirmation or {}).get('etat')
+    return 'confirmer_pose' if etat in (A_CONFIRMER, AUTRE_DATE_PROPOSEE) else 'poser'
+
+
 def _etape_avant_pose(faits):
     """Avant la pose : le premier point manquant de « Prêt à poser ? », dans
-    l'ordre de la fiche. Une pose déjà datée à qui il manque l'acompte, le
-    matériel ou le dossier est « à régler »."""
+    l'ordre de la fiche, puis la confirmation de la date par le client. Une
+    pose déjà datée à qui il manque l'acompte, le matériel ou le dossier est
+    « à régler » ; non confirmée, elle est « à surveiller »."""
     from .entete_chantier import _jour
     date, manques = faits['date'], faits['manques']
     pose = f'Pose prévue le {_jour(date)}' if date else ''
@@ -368,6 +382,14 @@ def _etape_avant_pose(faits):
         return 'fixer_date_pose', 'a_surveiller', libelle
     if not faits['equipe']:
         return 'fixer_date_pose', 'a_surveiller', f'{pose}, équipe à choisir'
+    confirmation = faits.get('confirmation')
+    if cle_de_pose(confirmation) == 'confirmer_pose':
+        proposee = confirmation.get('date_proposee')
+        attente = (f'le client propose plutôt le {_jour(date_iso.fromisoformat(proposee))}'
+                   if proposee else 'à confirmer avec le client')
+        # Le matériel encore en route reste dit.
+        reste = f', {_materiel_en_route(faits)}' if en_route else ''
+        return 'confirmer_pose', 'a_surveiller', f'{pose}, {attente}{reste}'
     if en_route:
         return 'poser', 'a_surveiller', _materiel_en_route(faits).capitalize()
     return 'poser', 'tout_va_bien', pose
@@ -441,11 +463,13 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
     ``resumes_materiel`` ; ``poses`` : ``poses_retenues`` ; ``etats`` :
     ``etat_vente_map`` déjà lu par l'appelant, sinon lu ici en un appel pour
     les seuls chantiers réceptionnés. Le reste à payer n'est gardé qu'en oui /
-    non : aucun montant ne sort d'ici."""
+    non : aucun montant ne sort d'ici. ``confirmation`` : la réponse du client
+    à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer."""
     from decimal import Decimal
 
     from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
 
+    from .confirmation_pose import confirmations_date_pose
     from .date_de_pose import date_retenue, equipe_de_pose
     chantiers = list(chantiers)
     devis = _devis_de_la_societe(chantiers)
@@ -457,6 +481,9 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
         dus = _devis_de_la_societe(recus)
         etats = etat_vente_map(dus) if dus else {}
     reserves = _reserves_ouvertes(recus) if recus else {}
+    # Deux requêtes pour toute la page (poses, réponses), jamais par carte.
+    confirmations = {f['installation']: f
+                     for f in confirmations_date_pose(chantiers, jour=jour)}
     faits = {}
     for c in chantiers:
         resume, pose = materiel.get(c.pk) or {}, poses.get(c.pk)
@@ -465,7 +492,8 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
             'jour': jour, 'acompte': bool(acomptes.get(c.devis_id, False)),
             'manques': resume.get('manques') or 0, 'etat_materiel': resume.get('etat'),
             'dossier_ok': dossier_ok, 'dossier_detail': dossier_detail,
-            'date': date_retenue(c, pose), 'equipe': equipe_de_pose(pose)}
+            'date': date_retenue(c, pose), 'equipe': equipe_de_pose(pose),
+            'confirmation': confirmations.get(c.pk)}
     for c in recus:
         etat = etats.get(c.devis_id) or {}
         faits[c.pk]['reste_a_payer'] = Decimal(etat.get('reste_a_payer_ttc') or 0) > 0
