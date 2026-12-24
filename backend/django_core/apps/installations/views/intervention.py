@@ -865,13 +865,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response(
                 {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
                 status=status.HTTP_409_CONFLICT)
-        from apps.ventes.services import public_url
         token = interv.ensure_lien_client_token()
         path = f'/intervention/{token}'
         return Response({
             'token': token,
             'path': path,
-            'url': public_url(path, request),  # AMSG69 — base publique
+            'url': field_services.url_page_client(path, request),  # adresse de l'écran
         })
 
     @oa.extend_schema(
