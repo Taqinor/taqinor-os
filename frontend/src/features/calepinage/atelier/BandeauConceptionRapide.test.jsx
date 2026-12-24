@@ -225,6 +225,30 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
     feuille.remove()
   })
 
+  // Devis envoyé : le brouillon, second dans la bande repliée (après « Devis envoyé »), attendait « En savoir plus » —
+  // l'utilisateur croyait son travail perdu. La VRAIE feuille 50.
+  it('bande repliée, l’alerte du devis avant : le brouillon proposé et ses deux boutons se lisent d’emblée', async () => {
+    const { BandeauAlertes } = await import('./coque/BandeauxCoque')
+    const { default: BandeauDevisLie } = await import('./coque/BandeauDevisLie')
+    const feuille = document.createElement('style')
+    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    document.head.appendChild(feuille)
+    const contexte = { calepinage: { devis_lie: { id: 9, reference: 'D-9', statut: 'envoye' } } }
+    render(
+      <MemoryRouter><div className="cal-coque"><BandeauAlertes>
+        <BandeauDevisLie contexte={contexte} />
+        <BandeauxAtelier status="Prêt" estCalepinage contexte={contexte}
+          brouillonPropose={{ layout: {}, horodatage: '2026-10-05T09:00:00.000Z' }} />
+      </BandeauAlertes></div></MemoryRouter>)
+    const vu = (id) => getComputedStyle(screen.getByTestId(id))
+    expect(vu('cal-devis-envoye').display).not.toBe('none')
+    expect(vu('cal-brouillon-bandeau').display).not.toBe('none')
+    for (const id of ['cal-brouillon-reprendre', 'cal-brouillon-ignorer']) expect(screen.getByTestId(id)).toBeVisible()
+    expect(vu('cal-brouillon-detail').whiteSpace).toBe('normal') // pas coupé par « … »
+    expect(screen.getAllByText(/Un brouillon non enregistré du/)).toHaveLength(1) // jamais doublé
+    feuille.remove()
+  })
+
   it('motif du serveur et révision offerte : le clic passe le devis lié', () => {
     const reviser = vi.fn()
     rendre({ estCalepinage: true, lectureSeule: true, reviser,

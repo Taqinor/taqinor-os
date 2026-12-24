@@ -9,7 +9,8 @@ import { ETAPES } from './parcoursGuide.js'
    R105-2 — un brouillon d'avant un enregistrement fait ailleurs (`brouillon.perime`) est proposé aussi : le bandeau dit
    « le dossier a été modifié depuis » et ses deux gestes deviennent « reprendre sur la nouvelle version » / « effacer ».
    R105-5 — le bandeau dit ce que le brouillon CONTIENT (date, panneaux posés, étape : `cal-brouillon-resume`) ; hors
-   téléphone son texte se lit en entier (`tablette.css`, plus de « … »). La confirmation d'« Effacer » vit dans `onEffacer`. */
+   téléphone son texte se lit en entier (`tablette.css`, plus de « … »). La confirmation d'« Effacer » vit dans `onEffacer`.
+   `cal-alerte-entiere` : derrière une autre alerte (« Devis envoyé »), la bande repliée ne le cache pas. */
 export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onEffacer }) {
   const [detailOuvert, setDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   if (!brouillon) return null
@@ -17,7 +18,7 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
   const perime = brouillon.perime === true
   const resume = resumerBrouillon(brouillon, ETAPES).texte
   return (
-    <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
+    <div className="cal-brouillon-bandeau cal-alerte-entiere rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
       data-testid="cal-brouillon-bandeau" data-perime={perime || undefined}>
       <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
         {titre}
