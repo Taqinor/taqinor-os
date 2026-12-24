@@ -105,7 +105,10 @@ class TestGammeEtapes(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertTrue(resp.data['fait'])
         self.assertEqual(resp.data['duree_reelle_min'], 18)
-        self.assertEqual(resp.data['fait_par_nom'], self.user.username)
+        # ACHT1503 (D-CHL5-25) — un NOM, plus jamais l'identifiant de connexion.
+        from apps.installations.nom_client import nom_personne
+        self.assertEqual(resp.data['fait_par_nom'], nom_personne(self.user))
+        self.assertNotEqual(resp.data['fait_par_nom'], self.user.username)
         self.assertIsNotNone(resp.data['fait_le'])
 
     def test_totaux_prevu_reel_sur_ordre(self):
@@ -182,7 +185,8 @@ class TestListeOrdresPrechargee(TestCase):
             self.assertEqual(row['temps_prevu_min'], 30)
             self.assertEqual(row['temps_reel_min'], 14)
             self.assertEqual(row['responsable'], self.user.id)
-            self.assertEqual(row['responsable_nom'], self.user.username)
+            self.assertNotEqual(row['responsable_nom'], self.user.username)  # ACHT1503
+            self.assertTrue(row['responsable_nom'])
             self.assertEqual(len(row['lignes']), 4)
 
     def test_totaux_unitaire_inchange(self):

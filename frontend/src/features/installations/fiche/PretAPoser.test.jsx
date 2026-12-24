@@ -67,4 +67,16 @@ describe('ACHT1202 — PretAPoser', () => {
     const second = render(<PretAPoser pretAPoser={reduit} />)
     expect(compteur(second.container)).toBe('2 sur 2')
   })
+
+  // ACHT1401 écart 2 — pas des lignes : 27 px dans la maquette (coche de 18 px
+  // + écart de 9 px). La ligne ne doit pas hériter de l'interligne 1.5 de la
+  // page (21 px, d'où 30 px mesurés au lot 2) : interligne explicite de 18 px.
+  it('pas de 27 px : interligne de 18 px sur la liste, écart de 9 px', () => {
+    render(<PretAPoser pretAPoser={exemple} />)
+    const liste = screen.getByRole('list')
+    expect(liste.style.lineHeight).toBe('18px')
+    expect(liste.style.gap).toBe('9px')
+    expect(parseInt(liste.style.lineHeight, 10) + parseInt(liste.style.gap, 10)).toBe(27)
+    expect(within(lignes()[0]).getByRole('img', { name: 'fait' }).getAttribute('height')).toBe('18')
+  })
 })

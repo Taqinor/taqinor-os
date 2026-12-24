@@ -179,6 +179,24 @@ function telHref(phone) {
   return cleaned ? `tel:${cleaned}` : null
 }
 
+/**
+ * ACHT1516 (lot 3) — contact du site d'un arrêt, lu dans la clé `contact_site`
+ * {nom, telephone, peut_appeler, motif} du contrat `ma_tournee_journee.json` :
+ *  - `href`   : lien `tel:` seulement si le serveur dit `peut_appeler` ;
+ *  - `motif`  : la phrase du refus, dite telle quelle (personne opposée) ;
+ *  - `manque` : un contact est connu mais sans téléphone (« à renseigner »).
+ * Clé absente (réponse d'avant le lot 3, cache hors ligne) : repli sur
+ * `contact_site_telephone`, que le serveur vide lui-même en cas de refus.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
+export function contactSite(stop) {
+  const c = stop?.contact_site
+  if (c === undefined) return { href: telHref(stop?.contact_site_telephone), motif: null, manque: false }
+  if (c === null) return { href: null, motif: null, manque: false }
+  const href = c.peut_appeler ? telHref(c.telephone) : null
+  return { href, motif: c.motif || null, manque: !href && !c.motif }
+}
+
 // VX42 — Navigation maps UNIVERSELLE : geo: sur Android (ouvre le choix
 // d'appli installée), repli Google Maps web partout ailleurs (iOS Safari, etc.
 // — aucune dépendance à une appli installée). Priorité aux coordonnées GPS du
@@ -242,25 +260,61 @@ function libelleJour(j) {
   return j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null
 }
 
+/**
+ * ACHT1521 (R5-3) — la journée de CET arrêt est-elle finie ? Même lecture que
+ * l'écran « Fin de journée » (`FinDeJournee.jsx`), pour que les deux écrans
+ * disent la même chose :
+ *  - 'finie'  : l'intervention est « Terminée » (ou au-delà), ou le retour au
+ *    dépôt est noté un jour intermédiaire (jour N sur M, N < M : la pose
+ *    reprend demain, « Terminée » n'est pas tenté) ;
+ *  - 'retour' : le retour au dépôt est noté mais l'intervention n'est pas
+ *    encore « Terminée » (dernier jour, refus du serveur…) : on ne dit pas
+ *    « Journée terminée », on dit ce qui est noté ;
+ *  - null     : la journée continue.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
+export function etatJournee(stop) {
+  if (!stop) return null
+  if (interventionStatusRank(stop.statut) >= interventionStatusRank('terminee')) return 'finie'
+  if (!stop.retour_depot_le) return null
+  const jc = stop.jour_chantier
+  return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
+}
+// ACHT1521 (lot 3) — le suivi GPS s'arrête quand `etatJournee` dit « finie » ; un
+// nouveau départ du dépôt APRÈS ce retour (même arrêt repris le lendemain) le relance.
+function suiviTermine(stop) {
+  const reparti = stop.depart_depot_le && stop.retour_depot_le
+    && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)
+  return etatJournee(stop) === 'finie' && !reparti
+}
+const PASTILLE_JOURNEE = { finie: 'Journée terminée', retour: 'Retour au dépôt noté' }
+
 function ChantierEnCours({ stop, onToit, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
-  const tel = telHref(stop.contact_site_telephone)
+  const contact = contactSite(stop)
+  const tel = contact.href
   const maps = stop.itineraire_url || mapsHref(stop)
   const surSite = stop.statut === 'sur_site'
-  const pastille = surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention'
-  const depuis = fr(surSite ? stop.arrivee_site_le : stop.depart_depot_le, { hour: '2-digit', minute: '2-digit' })
+  // ACHT1521 (R5-3) — journée finie : la pastille le dit, plus « Maintenant ».
+  const etat = etatJournee(stop)
+  const pastille = PASTILLE_JOURNEE[etat]
+    ?? (surSite || stop.statut === 'en_route' ? 'Maintenant' : 'Prochaine intervention')
+  const hm = { hour: '2-digit', minute: '2-digit' }
+  const depuis = fr(surSite ? stop.arrivee_site_le : stop.depart_depot_le, hm)
+  const retour = etat ? fr(stop.retour_depot_le, hm) : null
   const { checklist: ck, series, bilan_du_jour: bilan } = stop
   const restants = ck ? ck.total - ck.faits : null
   // NEUF-B (rejeu 4) — un seul compte fait foi : celui du chantier (`checklist`),
   // le même qu'Aujourd'hui, la feuille ouverte et le Responsable. Les points
   // cochés CE jour (`checklist_jour`, ACHT1416) se disent à part, sans « / total ».
   const ckJour = bilan?.checklist_jour
-  const duJour = ckJour?.faits > 0 ? ` · ${pluriel(ckJour.faits, 'point', 'coché')} aujourd’hui` : ''
+  // Lot 3 (écart 2) — une seule ligne, comme la maquette : libellé court.
+  const duJour = ckJour?.faits > 0 ? ` · ${pluriel(ckJour.faits, 'coché')} aujourd’hui` : ''
   // Valeur d'une ligne : le nombre en gras, l'unité en petit (maquette).
   const val = (n, unite, ton) => ({ n, unite, ton })
   const lignes = [
     { Icon: Camera, label: 'Photos du jour', tab: 'photos', valeur: bilan?.photos == null ? null : val(bilan.photos, bilan.photos > 1 ? 'prises' : 'prise') },
-    { Icon: ListChecks, label: 'Check-list du chantier', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
+    { Icon: ListChecks, label: 'Check-list', tab: 'checklist', valeur: !ck ? null : restants > 0 ? val(restants, pluriel(restants, 'point', 'restant').replace(/^\d+ /, ''), 'or') : val(null, 'Tout est fait', 'fait') },
     { Icon: ScanBarcode, label: 'Numéros de série', tab: 'serials', valeur: !series ? null : series.total != null ? val(series.faits, `sur ${series.total}`) : val(series.faits, series.faits > 1 ? 'saisis' : 'saisi') },
   ]
   return (
@@ -271,6 +325,8 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
           {pastille === 'Maintenant' && depuis && (
             <span className="ch-journee__depuis"><MapPin className="size-4" aria-hidden="true" />
               {surSite ? 'Sur site' : 'En route'} depuis {depuis}</span>)}
+          {etat === 'finie' && retour && (
+            <span className="ch-journee__depuis">Retour au dépôt à {retour}</span>)}
           {PRIORITE_BADGE[stop.priorite] && (
             <Badge tone={PRIORITE_BADGE[stop.priorite].tone}>{PRIORITE_BADGE[stop.priorite].label}</Badge>)}
         </div>
@@ -279,7 +335,7 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
         <h2 className="ch-journee__nom"><button type="button" onClick={() => onToit(stop)}>{nom}</button></h2>
         <p className="ch-journee__lieu">{[stop.site_ville, stop.type_intervention && [typeLabel(stop.type_intervention).toLowerCase(), libelleJour(stop.jour_chantier)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         <div className="ch-journee__ck">
-          <span>{`Check-list du chantier${duJour}`}</span>
+          <span className="ch-journee__ck-libelle">{`Check-list${duJour}`}</span>
           <span className="ch-journee__ck-val" data-vide={!ck || undefined}>
             {ck ? <span className="whitespace-nowrap"><strong>{ck.faits}</strong> <span>/ {ck.total}</span></span> : A_RENSEIGNER}</span>
         </div>
@@ -288,7 +344,7 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
             aria-valuemin={0} aria-valuemax={ck.total} aria-valuenow={ck.faits}>
             <span style={{ width: `${Math.round((ck.faits / ck.total) * 100)}%` }} />
           </div>)}
-        {(tel || maps) && (
+        {(tel || maps || contact.manque) && (
           <div className="ch-journee__liens">
             {maps && (
               <a href={maps} target="_blank" rel="noopener noreferrer"
@@ -299,7 +355,14 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
               <a href={tel} aria-label={`Appeler le client, ${nom}`}>
                 <Phone className="size-5" aria-hidden="true" /> Appeler le client
               </a>)}
+            {/* ACHT1516 — contact connu sans numéro : dit, jamais un bouton mort. */}
+            {contact.manque && (
+              <span className="ch-journee__liens-vide">
+                <Phone className="size-5" aria-hidden="true" /> Téléphone : {A_RENSEIGNER}
+              </span>)}
           </div>)}
+        {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
+        {contact.motif && <p className="ch-journee__contact-refus">{contact.motif}</p>}
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <h2 id="mj-afaire-titre" className="ch-journee__h2">À faire sur ce chantier</h2>
@@ -336,19 +399,43 @@ function resumeCharge(charge) {
   return reste > 0 ? `${tete} et ${pluriel(reste, 'autre')}` : tete
 }
 
+// Lot 3 (écart 4) — « Demain samedi 19 · Usine Atlas, jour 3 » sur UNE ligne
+// (maquette) : la date et le rang ne se coupent jamais, le nom du client prend
+// la place qui reste et finit par « … » ; le texte entier (avec « sur M ») reste
+// lisible par l'info-bulle et les lecteurs d'écran.
+function LigneDemain({ demain }) {
+  const quand = `Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`
+  const nom = demain.client_nom || demain.installation_reference || ''
+  const j = demain.jour_chantier
+  const rang = libelleJour(j)
+  const entier = `${quand} · ${[nom, rang].filter(Boolean).join(', ')}`
+  return (
+    <span className="ch-journee__demain" title={entier}>
+      <span className="ch-journee__demain-fixe">{quand}{nom || rang ? ' ·\u00a0' : ''}</span>
+      {nom && <span className="ch-journee__demain-nom">{nom}</span>}
+      {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}jour {j.n}</span>}
+    </span>
+  )
+}
+
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
-function Ensuite({ demain }) {
+// ACHT1341 (lot 3, écart 1) — `aCote` : la puce de suivi GPS, posée dans le rang
+// du titre (visible, figé 14) sans prendre de hauteur au premier écran.
+function Ensuite({ demain, aCote = null }) {
   const charge = demain?.a_charger
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
-      <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+      <div className="ch-journee__h2-rang">
+        <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+        {aCote}
+      </div>
       <div className="ch-journee__liste">
         <div className="ch-journee__ligne ch-journee__ligne--demain">
           <span className="ch-journee__tuile"><CalendarDays className="size-5" aria-hidden="true" /></span>
           <span className="ch-journee__libelle">
             {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
-              : `Demain ${jourLong(demain.date).replace(/ \S+$/, '')} · ${[demain.client_nom || demain.installation_reference, libelleJour(demain.jour_chantier)].filter(Boolean).join(', ')}`}
+              : <LigneDemain demain={demain} />}
             {demain?.heure_depart_depot && (
               <span className="ch-journee__petit">Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></span>)}
           </span>
@@ -364,9 +451,10 @@ function Ensuite({ demain }) {
               </span>
             </span>
             {/* ACHT1342 — « Voir la liste » : l'écran Matériel (liste à charger), route
-                déjà ouverte au technicien ; rien à ouvrir sans préparation. */}
-            {charge != null && (
-              <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>)}
+                déjà ouverte au technicien. Lot 3 (écart 6) — le lien est là comme
+                dans la maquette, même sans préparation : c'est l'écran Matériel
+                qui dit ce qu'il y a à charger (ou qu'il n'y a rien encore). */}
+            <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>
           </div>)}
       </div>
     </section>
@@ -570,12 +658,19 @@ export default function MaJourneePage() {
 
   // Revue chantier 26/10/2026 — l'intervention dont la session est OUVERTE
   // (en route / sur site) porte le suivi de position automatique.
-  const sessionGps = rows.find(
-    (r) => ['en_route', 'sur_site'].includes(r.statut) && !r.annulee) ?? null
+  // ACHT1521 (lot 3) — une session dont la journée est finie cède la place à la
+  // suivante ; seule, elle garde la puce, qui dit que le suivi est arrêté.
+  const sessions = rows.filter(
+    (r) => ['en_route', 'sur_site'].includes(r.statut) && !r.annulee)
+  const sessionGps = sessions.find((r) => !suiviTermine(r)) ?? sessions[0] ?? null
   // ACHT1341 — le chantier « Maintenant » : la session ouverte, sinon le premier
   // arrêt pas encore terminé. Les autres arrêts restent dans la liste du jour.
-  const courant = sessionGps ?? rows.find((r) => !r.annulee
-    && interventionStatusRank(r.statut) < interventionStatusRank('terminee')) ?? rows[0] ?? null
+  // ACHT1521 (R5-3) — un arrêt dont la journée est finie (retour au dépôt noté)
+  // cède la place au suivant ; il ne reste « courant » que s'il n'y a plus rien.
+  const courant = rows.find((r) => r === sessionGps && !etatJournee(r))
+    ?? rows.find((r) => !r.annulee && !etatJournee(r))
+    ?? sessionGps ?? rows[0] ?? null
+  const journeeFinie = etatJournee(courant)
   const autres = rows.filter((r) => r !== courant)
   const navigate = useNavigate()
 
@@ -592,6 +687,11 @@ export default function MaJourneePage() {
   }, [])
   // fix-tel S1 — « Carte et liste du jour » : fermé par défaut.
   const [jourOuvert, setJourOuvert] = useState(false)
+  // ACHT1341 (lot 3, écart 1) — sur téléphone le pli (absent de la maquette) ne
+  // prend plus de place au premier écran : « Plus » → « Carte et liste du jour »
+  // l'ouvre SOUS le chantier et y amène l'écran. Rien n'est retiré.
+  const jourRef = useRef(null)
+  const ouvrirJour = () => setJourOuvert(true)
   // fin-tel — la visite guidée ne s'impose plus : un lien la propose.
   const [visite, setVisite] = useState(0)
   const revoirVisite = () => {
@@ -601,6 +701,9 @@ export default function MaJourneePage() {
   // fin-tel — sur téléphone l'écran est plein (ni barre du haut ni barre
   // d'onglets de l'ERP, masquées en CSS) et porte sa propre barre du bas.
   const telephone = useEstTelephone()
+  useEffect(() => {
+    if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [telephone, jourOuvert])
   const finDeJournee = courant ? `/ma-journee/fin-de-journee/${courant.id}` : null
   // ACHT1342 (écart D) — la carte du pli lit `gps_lat`/`gps_lng` ; un arrêt de
   // « Ma tournée » porte le GPS du chantier en `site_lat`/`site_lng` (celui
@@ -660,23 +763,24 @@ export default function MaJourneePage() {
       <DonneesHorsLigneBanner cachedAt={cachedAt} />
 
       {courant && <ChantierEnCours stop={courant} onToit={versLeToit} onLigne={ouvrirLigne} />}
-      {!loading && <Ensuite demain={demain} />}
+      {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
+          COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
+          puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
+          ci-dessus). Rien hors session. ACHT1342 — la puce reste visible
+          (figé 14 : aucun suivi caché), à 13 px ; lot 3 (écart 1) — dans le
+          rang du titre « Ensuite » : elle ne prend plus de hauteur. */}
+      {!loading && (
+        <Ensuite demain={demain} aCote={sessionGps && (
+          <div className="ch-journee__gps">
+            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps}
+              journeeFinie={suiviTermine(sessionGps)} />
+          </div>)} />)}
       {courant && (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
         </button>
       )}
       {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
-      {/* Revue chantier 26/10/2026 — suivi de position de l'intervention EN
-          COURS (en route / sur site) : démarre seul ; fondateur 27/10/2026 —
-          puce discrète « ● Suivi actif » (l'accord est demandé en pleine page
-          ci-dessus). Rien hors session. ACHT1342 — la puce reste visible
-          (figé 14 : aucun suivi caché), à 13 px ; fid-tel-2 — sous les gestes
-          du chantier : elle ne décale plus la carte « Maintenant ». */}
-      {sessionGps && (
-        <div className="ch-journee__gps">
-          <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />
-        </div>)}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
       {courant && !telephone && (
@@ -741,7 +845,8 @@ export default function MaJourneePage() {
           le chantier en cours : rien n'est retiré, tout est rangé derrière UN
           accès (fix-tel S1 — plus de « seconde page » ni de visite guidée
           par-dessus l'écran du chantier). */}
-      <section className="ch-journee__jour" aria-labelledby="mj-jour-titre">
+      {(!telephone || jourOuvert) && (
+      <section ref={jourRef} className="ch-journee__jour" aria-labelledby="mj-jour-titre">
       <h2 id="mj-jour-titre" className="ch-journee__h2-plus">
         <button type="button" className="ch-journee__plus" aria-expanded={jourOuvert}
           aria-controls="mj-jour-contenu" onClick={() => setJourOuvert((o) => !o)}>
@@ -795,7 +900,7 @@ export default function MaJourneePage() {
         </div>
         <ol className="flex flex-col gap-2">
           {autres.map((interv) => {
-            const tel = telHref(interv.contact_site_telephone)
+            const tel = contactSite(interv).href
             // VX88 — un seul lien maps : l'itinéraire optimisé de « Ma tournée »
             // (`itineraire_url`, GPS du chantier) prime ; repli sur mapsHref
             // (GPS/ville) quand la tournée n'a pas pu le calculer.
@@ -885,6 +990,7 @@ export default function MaJourneePage() {
       </div>
       )}
       </section>
+      )}
 
       {/* ERR103 — dériver la fiche de l'état VIVANT (rows), pas du snapshot
           capturé au tap : les changements de statut/photos faits dans la fiche
@@ -903,16 +1009,26 @@ export default function MaJourneePage() {
       {/* ACHT1341 — l'UNIQUE bouton or, au pouce : la prochaine étape du flux.
           fin-tel — dans le flux, collé en bas : la liste s'arrête au-dessus de
           lui (jamais une ligne dessous), la barre du téléphone sous lui. */}
-      {(courant || telephone) && (
+      {(telephone || (courant && !journeeFinie)) && (
         <div className="ch-journee__zone-or">
-          {courant && (
+          {/* ACHT1521 (R5-3) — journée finie : plus de « Continuer le chantier »,
+              plus de bouton or ; au téléphone un accès neutre au bilan (au
+              bureau, le bouton « Fin de journée » est déjà là). */}
+          {courant && journeeFinie && (
+            <Link to={finDeJournee} className="ch-journee__bilan">
+              {journeeFinie === 'finie' ? 'Voir le bilan du jour' : 'Voir la fin de journée'}
+              <ArrowRight className="size-5" aria-hidden="true" />
+            </Link>)}
+          {courant && !journeeFinie && (
             <button type="button" className="ch-journee__or"
               onClick={() => navigate(`/ma-journee/sur-le-toit/${courant.id}`)}>
               Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
             </button>)}
           {telephone && (
-            <BarreJournee actions={courant
-              ? [{ to: finDeJournee, label: 'Fin de journée', icon: <MoonStar className="size-5" /> }] : []} />)}
+            <BarreJournee actions={[
+              ...(courant ? [{ to: finDeJournee, label: 'Fin de journée', icon: <MoonStar className="size-5" /> }] : []),
+              { label: 'Carte et liste du jour', icon: <MapIcon className="size-5" />, onClick: ouvrirJour },
+            ]} />)}
         </div>
       )}
     </div>

@@ -139,42 +139,52 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None):
                 geste=geste), manques
 
 
-def _a_charger(company, jour, qs_ids):
+def _a_charger(company, jour, chantiers):
+    """ACHT1513 — « À charger demain matin » : UNE lecture de « qui sort »
+    avec le Planning (``planning_semaine.sorties_du_jour``). Chaque sortie du
+    jour est servie, même sans liste de chargement préparée (``lignes`` vide :
+    l'écran dit « liste à préparer », jamais « Aucun chargement prévu » quand
+    une équipe sort). ``chantiers`` = queryset de la portée de l'appelant."""
     from collections import defaultdict
-    preps = (PreparationMaterielLigne.objects
-             .filter(preparation__intervention__company=company,
-                     preparation__intervention__date_prevue=jour,
-                     preparation__intervention__installation_id__in=qs_ids)
-             # Lot 2, cohérence 8 : une prestation (« installation et mise en
-             # service ») ne se charge pas dans un camion ; même règle de nature
-             # que ``services._nature_ligne_bom`` (type de catégorie « service »).
-             # Une ligne libre (sans produit) reste servie.
-             .exclude(produit__categorie__type_equipement=TYPE_SERVICE)
-             .select_related('preparation__intervention__equipe_ref',
-                             'preparation__intervention__installation__client', 'produit')
-             .order_by('preparation__intervention_id', 'ordre', 'id'))
-    groupes = OrderedDict()
-    for lp in preps:
-        interv = lp.preparation.intervention
-        eq = interv.equipe_ref
-        cle = (eq.pk if eq else None, interv.installation_id)
-        if cle not in groupes:
-            inst = interv.installation
-            nom_c = _client(inst)
-            ville = _ville(inst)
-            groupes[cle] = {
-                'equipe_id': eq.pk if eq else None, 'equipe': eq.nom if eq else None,
-                'initiale': initiale_equipe(eq.nom if eq else None),
-                'chantier': ' — '.join(p for p in (nom_c, ville) if p) or inst.reference,
-                'lignes': defaultdict(lambda: [0, 'u'])}
-        agg = groupes[cle]['lignes'][lp.designation]
-        agg[0] += lp.quantite_requise
-        agg[1] = (lp.produit.unite_stock if lp.produit_id and lp.produit.unite_stock else 'u')
+    from .date_de_pose import equipe_de_pose
+    from .planning_semaine import sorties_du_jour
+    sorties = sorties_du_jour(company, chantiers, jour)
+    par_intervention = defaultdict(list)
+    ids = [iv.pk for s in sorties for iv in s['interventions']]
+    if ids:
+        for lp in (PreparationMaterielLigne.objects
+                   .filter(preparation__intervention__company=company,
+                           preparation__intervention_id__in=ids)
+                   # Lot 2, cohérence 8 : une prestation (« installation et mise en
+                   # service ») ne se charge pas dans un camion ; même règle de nature
+                   # que ``services._nature_ligne_bom`` (type de catégorie « service »).
+                   # Une ligne libre (sans produit) reste servie.
+                   .exclude(produit__categorie__type_equipement=TYPE_SERVICE)
+                   .select_related('preparation', 'produit')
+                   .order_by('preparation__intervention_id', 'ordre', 'id')):
+            par_intervention[lp.preparation.intervention_id].append(lp)
     equipes = []
-    for g in groupes.values():
-        g['lignes'] = [{'designation': d, 'quantite': q, 'unite': u}
-                       for d, (q, u) in g['lignes'].items()]
-        equipes.append(g)
+    for s in sorties:
+        inst, eq = s['installation'], s['equipe']
+        premiere = s['interventions'][0] if s['interventions'] else None
+        # L'équipe de la sortie, à défaut son technicien (règle ``equipe_de_pose``).
+        nom = eq.nom if eq else equipe_de_pose(premiere)
+        lignes = OrderedDict()
+        for iv in s['interventions']:
+            for lp in par_intervention.get(iv.pk, ()):
+                agg = lignes.setdefault(lp.designation, [0, 'u'])
+                agg[0] += lp.quantite_requise
+                agg[1] = (lp.produit.unite_stock if lp.produit_id and lp.produit.unite_stock else 'u')
+        equipes.append({
+            'equipe_id': eq.pk if eq else None, 'equipe': nom,
+            'initiale': initiale_equipe(nom),
+            'chantier': ' — '.join(p for p in (_client(inst), _ville(inst)) if p) or inst.reference,
+            'installation_id': inst.pk,
+            'intervention_id': premiere.pk if premiere else None,
+            'type_libelle': s['type_libelle'],
+            'jour_rang': s['jour_rang'], 'jour_total': s['jour_total'],
+            'lignes': [{'designation': d, 'quantite': q, 'unite': u}
+                       for d, (q, u) in lignes.items()]})
     return {'jour': jour.isoformat(), 'equipes': equipes}
 
 
@@ -217,7 +227,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     demain = today + timedelta(days=1)
     if not voit_l_approvisionnement(user):
         return {'date': today.isoformat(),
-                'a_charger': _a_charger(company, demain, base.values('pk'))}
+                'a_charger': _a_charger(company, demain, base)}
     a_venir, total_a_venir = _borne(base.filter(statut__in=STATUTS_A_VENIR), PLAFOND_A_VENIR)
     en_pose, total_en_pose = _borne(base.filter(statut__in=STATUTS_EN_POSE), PLAFOND_EN_POSE)
     tronque = None
@@ -291,5 +301,5 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
         'tronque': tronque,
-        'a_charger': _a_charger(company, demain, base.values('pk')),
+        'a_charger': _a_charger(company, demain, base),
     }

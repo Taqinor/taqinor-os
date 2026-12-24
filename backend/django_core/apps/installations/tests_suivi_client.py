@@ -18,7 +18,7 @@ from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -165,3 +165,128 @@ class SuiviClientTests(TestCase):
             username=f'acht1370-{next(_seq)}', password='x', company=autre,
             role=Role.objects.get(company=autre, nom='Directeur'))
         self.assertEqual(self._personnel(user=intrus).status_code, 404)
+
+    # ── ACHT1519 — date de pose unique, chronologie, rien dans le passé ─────
+    def test_fin_de_pose_suit_la_regle_unique_pas_la_fin_prevue_brute(self):
+        """Un dernier jour de pose planifié APRÈS la fin prévue : c'est lui la
+        fin servie (``date_de_pose.fin_de_pose``). Mutant : relire
+        ``date_pose_fin_prevue`` seule ⇒ échec."""
+        dernier = date.today() + timedelta(days=6)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.chef,
+            date_prevue=dernier)
+        pose = self._personnel().json()['pose']
+        self.assertEqual(pose['date_debut'], (date.today() + timedelta(days=3)).isoformat())
+        self.assertEqual(pose['date_fin'], dernier.isoformat())
+        self.assertIs(pose['a_venir'], True)
+
+    def test_jamais_une_arrivee_prevue_dans_le_passe(self):
+        """Pose datée d'hier (lien encore servi) : ``a_venir`` faux, aucune
+        fenêtre d'arrivée, ni dans ``pose`` ni à la racine publique."""
+        hier = date.today() - timedelta(days=1)
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=hier)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_prevue=hier, date_pose_fin_prevue=None)
+        corps = self._public().json()
+        pose = corps['suivi_client']['pose']
+        self.assertEqual(pose['date_debut'], hier.isoformat())
+        self.assertIs(pose['a_venir'], False)
+        for bloc in (pose, corps):
+            self.assertIsNone(bloc['fenetre_debut'])
+            self.assertIsNone(bloc['fenetre_fin'])
+        self.assertIsNone(corps['eta_minutes'])
+
+    def test_arrivee_enregistree_plus_de_fenetre_prevue(self):
+        from django.utils import timezone
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=date.today(), arrivee_site_le=timezone.now())
+        corps = self._public().json()
+        self.assertIsNone(corps['fenetre_debut'])
+        self.assertIsNone(corps['suivi_client']['pose']['fenetre_debut'])
+        self.assertIs(corps['suivi_client']['pose']['a_venir'], True)
+
+    def test_chronologie_des_etapes_croissante_ou_date_omise(self):
+        """« Matériel commandé · 21 déc. » puis « Pose · 18 déc. » : la date
+        qui remonte le temps est omise ; celle d'une étape à venir aussi."""
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.EN_COURS, date_materiel_commande=date(2026, 12, 21),
+            date_pose_reelle=date(2026, 12, 18), date_reception=date(2026, 12, 30))
+        etapes = {e['cle']: e for e in self._personnel().json()['etapes']}
+        self.assertEqual(etapes['signe']['date'], '2026-12-01')
+        self.assertEqual(etapes['materiel_commande']['date'], '2026-12-21')
+        self.assertEqual(etapes['en_cours']['etat'], 'en_cours')
+        self.assertIsNone(etapes['en_cours']['date'])
+        self.assertEqual(etapes['receptionne']['etat'], 'a_venir')
+        self.assertIsNone(etapes['receptionne']['date'])
+        servies = [e['date'] for e in etapes.values() if e['date']]
+        self.assertEqual(servies, sorted(servies))
+
+    def test_technicien_nomme_au_client_jamais_un_compte(self):
+        """Racine publique ``technicien_nom`` : prénom et nom, sinon ``null`` ;
+        jamais l'identifiant, un courriel ni la raison sociale."""
+        self.assertEqual(self._public().json()['technicien_nom'], 'Hamza')
+        for champs in ({'first_name': '', 'last_name': ''},
+                       {'first_name': 'hamza.connexion', 'last_name': ''},
+                       {'first_name': 'hamza@example.invalid', 'last_name': ''},
+                       {'first_name': 'hamza', 'last_name': '', 'email': 'hamza@example.invalid'}):
+            User.objects.filter(pk=self.chef.pk).update(**champs)
+            self.assertIsNone(self._public().json()['technicien_nom'], champs)
+        User.objects.filter(pk=self.chef.pk).update(
+            first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
+        self.assertEqual(self._public().json()['technicien_nom'], 'Hamza Alami')
+
+
+def _contrat(nom):
+    return json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                       / nom).read_text(encoding='utf-8'))
+
+
+class ContratLot3FormeTests(SimpleTestCase):
+    """Lot 3 — forme des contrats écrits AVANT le code (ACHT1519, ACHT1520,
+    ACHT1902) : les écrans lisent ces exemples, ils ne dérivent pas."""
+
+    CLES_CONFIRMATION_CLIENT = {'etat', 'date', 'confirmee_le', 'canal', 'date_proposee'}
+    CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
+        'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
+
+    def test_suivi_client_cles_du_lot_3(self):
+        exemple = CONTRAT['exemple']
+        self.assertIn('garanties', exemple)
+        self.assertIs(exemple['pose']['a_venir'], True)
+        for cle in ('exemple_confirmation_confirmee', 'exemple_confirmation_autre_date'):
+            self.assertEqual(set(CONTRAT[cle]), self.CLES_CONFIRMATION_CLIENT, cle)
+        self.assertEqual(set(exemple['pose']['confirmation_client']), self.CLES_CONFIRMATION_CLIENT)
+        self.assertEqual(exemple['pose']['confirmation_client']['etat'], 'a_confirmer')
+        for nouvelle in exemple['nouvelles']:
+            self.assertEqual(set(nouvelle), {'type', 'date', 'texte', 'photo_url'})
+            self.assertIn(nouvelle['type'], ('etape', 'photo'))
+            self.assertEqual(nouvelle['photo_url'] is None, nouvelle['type'] == 'etape')
+        dates = [n['date'] for n in exemple['nouvelles']]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        for garantie in exemple['garanties']:
+            self.assertEqual(set(garantie), {'cle', 'libelle', 'duree_mois'})
+        self.assertEqual([g['cle'] for g in exemple['garanties']], ['installation', 'etancheite'])
+
+    def test_suivi_client_aucune_cle_interdite_dans_le_contrat(self):
+        for cle in _cles(CONTRAT['exemple']):
+            for mot in MOTS_INTERDITS:
+                self.assertNotIn(mot, cle.lower())
+
+    def test_confirmation_date_pose_forme_bureau_et_publique(self):
+        contrat = _contrat('chantier_confirmation_date_pose.json')
+        for cle in ('exemple', 'exemple_a_confirmer', 'exemple_autre_date', 'exemple_sans_objet'):
+            self.assertEqual(set(contrat[cle]), self.CLES_BUREAU, cle)
+        self.assertEqual(
+            [contrat[c]['etat'] for c in ('exemple', 'exemple_a_confirmer',
+                                          'exemple_autre_date', 'exemple_sans_objet')],
+            ['confirmee', 'a_confirmer', 'autre_date_proposee', 'sans_objet'])
+        self.assertEqual(set(contrat['exemple_lot']), {'confirmations'})
+        self.assertEqual(set(contrat['exemple_lot']['confirmations'][0]), self.CLES_BUREAU)
+        self.assertEqual(set(contrat['exemple_reponse_publique']['confirmation_client']),
+                         self.CLES_CONFIRMATION_CLIENT)
+        # Route publique : aucun champ libre, trois clés bornées au plus.
+        self.assertEqual(set(contrat['exemple_requete_publique_autre_date']),
+                         {'reponse', 'date', 'date_proposee'})
+        self.assertEqual(set(contrat['exemple_requete_publique_confirmer']), {'reponse', 'date'})
+        self.assertEqual(set(contrat['exemple_requete_telephone']), {'date'})

@@ -1,0 +1,39 @@
+# Lot 3, rapport `transverse` (24/12/2026)
+
+Branche `lane/l5ch3-transverse`. Les quatre tâches sont construites et poussées. Rien n'a été vu sur la pile de revue.
+
+| Tâche | Commits | Contrôle | Résultat |
+|---|---|---|---|
+| ACHT1525 coque | ee851fb05c | `npx vitest run src/features/installations src/pages/installations src/pages/interventions` ; eslint | 766 verts ; eslint 0. Nouveaux tests rouges sans le correctif (4) |
+| ACHT1523 pages « Plus » | 702328773a | même suite + monitoring et outillage ; clés de `ECRANS_PLEIN_ECRAN` comparées à `routesParModule()` | 808 verts ; 23 routes déclarées, 0 non visitée ; `vite build` 0 |
+| ACHT1524 `PoseReelle` | fa5f3d970b | 20 passages en boucle | 20 verts sur 20 (17 tests) ; le nouveau test est rouge 5 fois sur 5 avec l'ancien champ |
+| ACHT1993 garde des formes | 810165ccd6, abdc44f71d, 833953a290, c5a04009ed et suivants | `python scripts/check_api_shapes.py` ; `pytest scripts/tests/test_check_api_shapes.py` ; `check_forme_code.py --base origin/main` ; `check_ownership.py` | garde 0 écart ; 100 verts ; forme OK ; propriété OK |
+
+## ACHT1525
+- « Ctrl K » : la pastille est là et le raccourci pose le curseur dans la recherche ; une seconde frappe ouvre la recherche de tout l'ERP.
+- Icône de grille retirée de l'en-tête. La sortie « Toutes les applications » est la première ligne de « Plus » (plein cadre et fiche).
+- Place de la recherche : la largeur du bouton « Nouveau chantier » (non affiché, D-CHL5-12) reste réservée. Mesure statique à 1440 px, même police de repli : maquette x = 684, coque x = 711. La coche devant « Tout est à jour » (22 px) manque dans l'écran : lot `chantiers`. Hauteur du champ 44 px (cible tactile maison) contre 40.
+- Badge « Matériel » : une source, `manques_a_commander.chantiers` de `chantiers/materiel/`, lue par la coque et gardée une minute. Coût : un appel de plus par minute au plus, au bureau seulement. Lecteurs trouvés : `RailChantiers`, `FicheChantier` (par le contexte), `AujourdhuiChantiers` (passe `synthese.badge_materiel`, désormais ignoré), `MaterielChantiers`.
+- À dire au lot `srv-syntheses` : `synthese.badge_materiel` et `manques_a_commander.chantiers` sont deux calculs séparés au serveur ; le filtre « matériel manquant » de la synthèse peut donc différer du badge.
+
+## ACHT1523 : 17 routes passées en plein cadre
+`/chantiers/demandes-achat`, `/chantiers/approvisionnement`, `/chantiers/import`, `/interventions`, `/planification/suivi-gps`, `/ma-journee`, `/atelier`, `/atelier/kits`, `/outillage`, `/production` et ses sous-écrans `parc`, `analytique`, `garanties`, `co2`, `nettoyages`, `rapports`, `portail-client`.
+- Aucun fichier de page touché. Sous 768 px la coquille de l'app reste. Un test refuse une route plein cadre absente de `ECRANS_PLEIN_ECRAN`.
+- Non lancé : la fumée Playwright elle-même (elle demande un serveur).
+- Reste : `/production/abonnements`, ouvert par le bandeau Production, appartient à un autre module et garde la coquille de l'ERP.
+
+## ACHT1524
+La cause n'était pas la langue du poste mais une course : frappe reçue avant l'effet de montage du champ. Le champ est corrigé depuis le 21/12 (95c4810e). Je n'ai pas pu reproduire la panne d'origine (60 passages sous charge verts, dont 30 avec l'ancien code) ; le nouveau test force l'ordre fautif.
+
+## ACHT1993 : les 20 écarts
+- 14, `visites/calendrier_visite.json` (lead) : l'exemple décrit une ligne de `events`. Nouveau marqueur `forme_serveur: element`, posé dans ce fichier ; les exemples « partielle » restent comparés.
+- 1, `visites/delais.json` (lead) : `detail` n'est servi que par un refus ; la garde ne l'exige plus.
+- 1, `CalendarPage.test.jsx` : réglé par le même marqueur. 1, `VisitesDelaisPage.test.jsx` : importe déjà l'exemple ; la garde le reconnaît.
+- 3 vrais défauts, réponse retapée à la main : `ClientForm.audv22DoublonExact.test.jsx` (lead), `FournisseursStock.audv22DoublonExact.test.jsx` (stock), `FactureList.wir183.test.jsx` (facturation). Corrigés dans un commit séparé (833953a290), sans changer d'assertion ; 36 tests verts.
+- Nouveau fichier `scripts/api_shapes_lecture.py` (propriétaire `deploy`), sorti du gros fichier pour tenir la limite de taille.
+
+## À juger à l'écran
+Position de la recherche sur les cinq vues ; lisibilité de « Toutes les applications » dans « Plus » ; badge identique partout ; chaque page « Plus » en plein cadre, surtout Interventions (hauteur et défilement) et Ma journée au bureau.
+
+## Fichiers partagés ou hors liste touchés
+`frontend/e2e/helpers.js`, `docs/api-contracts.md` (régénéré, 369 à 390 routes lues), `calendrier_visite.json` et les trois tests ci-dessus.

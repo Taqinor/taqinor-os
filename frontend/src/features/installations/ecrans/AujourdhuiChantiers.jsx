@@ -152,13 +152,16 @@ function Equipe({ t }) {
   const etat = etatEquipe(t)
   const ck = t.checklist && entier(t.checklist.faits) && entier(t.checklist.total) && t.checklist.total > 0 ? t.checklist : null
   const series = t.series && entier(t.series.releves) && entier(t.series.attendues) ? t.series : null
-  // lot 2 — la barre et la ligne check-list / photos / séries sont TOUJOURS là
-  // (maquette) ; une clé non servie y dit « à renseigner », jamais un chiffre.
+  // lot 2 — équipe arrivée (sur site, rentrée) : la barre et la ligne check-list /
+  // photos / séries sont là (maquette, carte Hamza) ; une clé non servie y dit
+  // « à renseigner », jamais un chiffre. lot 3 (écart 7) — équipe pas encore arrivée
+  // et rien de mesuré : ni barre ni compteurs (maquette, carte Youssef « En route »).
+  const mesures = t.statut === 'sur_site' || t.statut === 'rentre' || Boolean(ck) || entier(t.photos) || Boolean(series)
   const vide = <strong className="ch-auj__a-renseigner">{A_RENSEIGNER}</strong>
   const faits = [
-    <span key="ck">Check-list {ck ? <strong>{ck.faits} / {ck.total}</strong> : vide}</span>,
-    <span key="ph">Photos {entier(t.photos) ? <strong>{t.photos}</strong> : vide}</span>,
-    <span key="se">Numéros de série {series ? <strong>{series.releves} / {series.attendues}</strong> : vide}</span>,
+    mesures && <span key="ck">Check-list {ck ? <strong>{ck.faits} / {ck.total}</strong> : vide}</span>,
+    mesures && <span key="ph">Photos {entier(t.photos) ? <strong>{t.photos}</strong> : vide}</span>,
+    mesures && <span key="se">Numéros de série {series ? <strong>{series.releves} / {series.attendues}</strong> : vide}</span>,
     t.client_prevenu_a && <span key="cp">Client prévenu à {t.client_prevenu_a}</span>,
     t.a_faire && <span key="af">{t.a_faire}</span>,
   ].filter(Boolean)
@@ -176,11 +179,16 @@ function Equipe({ t }) {
         <div className="ch-auj__progression" role="img" aria-label={`Check-list du jour : ${ck.faits} points sur ${ck.total}`}>
           <span style={{ width: `${Math.min(100, Math.round((ck.faits / ck.total) * 100))}%` }} />
         </div>
-      ) : <div className="ch-auj__progression ch-auj__progression--vide" role="img" aria-label="Check-list du jour : à renseigner" />}
-      <div className="ch-auj__faits">{faits}</div>
+      ) : mesures ? <div className="ch-auj__progression ch-auj__progression--vide" role="img" aria-label="Check-list du jour : à renseigner" /> : null}
+      {faits.length ? <div className="ch-auj__faits">{faits}</div> : null}
     </article>
   )
 }
+
+/* ACHT1901 (lot 3, contrat srv-syntheses) — `causes` ⊆ [pluie, vent] : un risque de vent
+   SEUL ne porte pas le nuage de pluie. La phrase (`texte`) est servie prête, jamais recomposée ;
+   `causes` absent (ancien contrat) = le pictogramme de la maquette. */
+const ventSeul = (m) => Array.isArray(m.causes) && m.causes.includes('vent') && !m.causes.includes('pluie')
 
 function Terrain({ terrain, equipes, meteo, voirPlanning }) {
   const dehors = new Set(terrain.map((t) => t.equipe))
@@ -209,9 +217,11 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
       {meteo.length ? (
         <div className="ch-auj__meteo-zone">
           {meteo.map((m) => (
-            <p key={`${m.jour}-${m.installation_id}`} className="ch-auj__meteo">
+            <p key={`${m.jour}-${m.installation_id}`} className="ch-auj__meteo" data-cause={ventSeul(m) ? 'vent' : 'pluie'}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /><path d="M9 21l1-2M13 21l1-2" />
+                {ventSeul(m)
+                  ? <path d="M12.8 19.6A2 2 0 1014 16H2M17.5 8a2.5 2.5 0 112 4H2M9.8 4.4A2 2 0 1111 8H2" />
+                  : <><path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /><path d="M9 21l1-2M13 21l1-2" /></>}
               </svg>
               {m.texte}
             </p>
