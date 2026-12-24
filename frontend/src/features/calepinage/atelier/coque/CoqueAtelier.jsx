@@ -603,7 +603,7 @@ export default function CoqueAtelier({
         {/* Un onglet ouvert par l'URL (`?onglet=`) : l'écran monté EST son panneau (`cal-onglet-panneau`,
             le hook du rail d'onglets, qui ne monte pas de panneau en guidé dans la coque). */}
         <div className="cal-coque-ecran-hote" data-testid={cleActive ? 'cal-onglet-panneau' : undefined}>
-          <Ecran {...ecranProps} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
+          <Ecran {...ecranProps} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} raisonDite={ecranProps.lectureSeule === true} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
             action={action} enregistreLe={derniereVersionLe || enregistreLe} enregistrementEnCours={enregistrement?.enCours === true}
             actionDevis={<span ref={setNoeudDevis} className="contents" />} />
         </div>

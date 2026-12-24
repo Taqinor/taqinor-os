@@ -1352,20 +1352,22 @@ describe('FERMETURE — en mode Guidé, sous le bandeau de la coque, les écrans
   const { variante } = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
   afterEach(cleanup)
 
+  const PHRASE = 'Devis DEV-A accepté : révisez-le.'
+
   it.each([
-    ['variantes', { modifiable: false, raison_lecture_seule: 'Devis DEV-A accepté : révisez-le.' }, 'Devis DEV-A accepté : révisez-le.'],
-    ['electrique', { modifiable: false, raison_lecture_seule: 'Devis DEV-A accepté : révisez-le.' }, 'Devis DEV-A accepté : révisez-le.'],
-  ])('« %s » : aucune seconde phrase sous le bandeau, les boutons fermés gardent l’infobulle', async (onglet, plus, phrase) => {
+    ['variantes', () => screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: 15_000 })],
+    ['raccordement', () => screen.findByTestId('cal-etape-electrique-ecran', {}, { timeout: 15_000 })],
+  ])('« %s » : aucune seconde phrase sous le bandeau de la coque', async (onglet, attendre) => {
     render(
       <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
         <Routes><Route path="/calepinage/:id" element={(
           <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={<div />}
-            ecranProps={{ contexte: { ...CTX, ...plus }, lectureSeule: true, outilsFermes: true }} />
+            ecranProps={{ contexte: { ...CTX, modifiable: false, raison_lecture_seule: PHRASE }, lectureSeule: true, outilsFermes: true }} />
         )} /></Routes>
       </MemoryRouter>,
     )
-    await screen.findAllByTitle((t) => t.startsWith(phrase), {}, { timeout: 8000 })
-    expect(screen.queryByText((t) => t.includes(phrase))).toBeNull() // le bandeau (hors de ce montage) est seul à la dire
+    await attendre()
+    expect(document.body.textContent).not.toContain(PHRASE) // le bandeau (hors de ce montage) est seul à la dire
   }, 20_000)
 
   it('« variantes » d’une variante : la phrase générique ne paraît pas', async () => {
