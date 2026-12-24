@@ -10,6 +10,10 @@ DOCUMENT du client : jamais la mention interne (``pour_document``).
 AUCUN chemin — sérialiseur masqué, vue, synchro hors ligne.
 
 La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique)."""
+import logging
+
+logger = logging.getLogger(__name__)
+
 MENTION = '[montant réservé au bureau]'
 
 REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
@@ -98,7 +102,13 @@ def _lecture(valeur, user, profondeur=0):
     demain, ou servi sous un autre nom, est couvert d'office. Une chaîne sans
     montant écrit (référence, date, libellé, adresse) ressort identique."""
     if isinstance(valeur, str):
-        return sans_montant(valeur, user)
+        try:
+            return sans_montant(valeur, user)
+        except Exception:
+            # Le masque ne casse jamais une réponse, et ne sert jamais
+            # l'original à sa place : champ rendu vide, panne tracée.
+            logger.exception('texte_libre : masque en échec, champ rendu vide')
+            return ''
     if profondeur > 8:
         return valeur
     if isinstance(valeur, dict):
@@ -201,9 +211,22 @@ class LectureSansMontantMixin:
     servie sans montant écrit. Un fichier (PDF, photo) n'est pas touché."""
 
     def finalize_response(self, request, response, *args, **kwargs):
+        # N'AUTHENTIFIE JAMAIS : lire ``request.user`` ici déclencherait
+        # l'authentification hors du circuit de DRF (un en-tête mal formé
+        # rendrait 500 au lieu de 401). On ne lit que le compte DÉJÀ résolu
+        # par ``initial()`` ; non résolu (404 de suffixe, 401…) ou réponse
+        # d'erreur : rien n'est touché.
+        user = getattr(request, '_user', None)
         donnees = getattr(response, 'data', None)
-        if isinstance(donnees, (dict, list)) and masque(getattr(request, 'user', None)):
-            _lecture(donnees, request.user)
+        if (user is not None and getattr(response, 'status_code', 500) < 400
+                and isinstance(donnees, (dict, list))):
+            try:
+                a_masquer = masque(user)
+            except Exception:
+                logger.exception('texte_libre : droit du lecteur illisible, réponse masquée')
+                a_masquer = getattr(user, 'is_authenticated', False) is True
+            if a_masquer:
+                _lecture(donnees, user)
         return super().finalize_response(request, response, *args, **kwargs)
 
 

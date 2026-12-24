@@ -181,7 +181,7 @@ class EcritureTests(SimpleTestCase):
         for user, attendu in ((TECH, f'9 h - 12 h, pourboire {T.MENTION}'), (BUREAU, None)):
             texte = '9 h - 12 h, pourboire 900 DH'
             reponse = Response({'acces': {'horaires': texte}, 'url': 'https://x/900 DH'})
-            requete = SimpleNamespace(user=user, accepted_renderer=None)
+            requete = SimpleNamespace(_user=user, accepted_renderer=None)
             with mock.patch.object(APIView, 'finalize_response', lambda self, rq, rp, *a, **k: rp):
                 donnees = Vue().finalize_response(requete, reponse).data
             self.assertEqual(donnees['acces']['horaires'], attendu or texte)
@@ -345,3 +345,91 @@ class LecteursOubliesTests(SimpleTestCase):
     #: Sérialiseurs à ``TextField`` qui ne servent AUCUN texte saisi par une
     #: personne (texte de système), et pourquoi.
     SANS_TEXTE_SAISI = {}
+
+
+class PassageSansAuthentifierTests(SimpleTestCase):
+    """CI rouge (api-fuzz, 500 au lieu de 401) — le passage des réponses
+    n'authentifie JAMAIS : il ne lit que le compte déjà résolu par DRF. Joué
+    par la vraie ``dispatch`` d'une vue qui porte chaque mixin de vue."""
+
+    def _vue(self, mixin, compte=None, refuse=False):
+        from rest_framework import authentication, exceptions, permissions
+        from rest_framework.response import Response
+        from rest_framework.views import APIView
+
+        class _Jeton(authentication.BaseAuthentication):
+            def authenticate_header(self, request):
+                return 'Bearer'
+
+            def authenticate(self, request):
+                if refuse:
+                    raise exceptions.AuthenticationFailed('En-tête Authorization mal formé')
+                return (compte, None) if compte is not None else None
+
+        class _Vue(mixin, APIView):
+            authentication_classes = [_Jeton]
+            permission_classes = [permissions.IsAuthenticated]
+
+            def get(self, request, *args, **kwargs):
+                return Response({'horaires': '9 h - 12 h, pourboire 900 DH'})
+
+            def post(self, request, *args, **kwargs):
+                return Response({'horaires': '9 h - 12 h, pourboire 900 DH'})
+        return _Vue.as_view()
+
+    def _requetes(self):
+        from rest_framework.test import APIRequestFactory
+        usine = APIRequestFactory()
+        return (usine.get('/x/', HTTP_AUTHORIZATION='Bearer'),
+                usine.post('/x/', {'note': 'texte'}, format='json', HTTP_AUTHORIZATION='Bearer'))
+
+    def test_en_tete_mal_forme_jamais_500(self):
+        for mixin in (T.LectureSansMontantMixin, T.EcritureSansMentionMixin):
+            for requete in self._requetes():
+                with self.subTest(mixin=mixin.__name__, verbe=requete.method):
+                    # Chemin à suffixe de format : le 404 précède l'authentification.
+                    self.assertEqual(self._vue(mixin, refuse=True)(requete, format='5').status_code, 404)
+            for requete in self._requetes():
+                with self.subTest(mixin=mixin.__name__, verbe=requete.method, chemin='sans suffixe'):
+                    self.assertEqual(self._vue(mixin, refuse=True)(requete).status_code, 401)
+
+    def test_anonyme_401_et_suffixe_404(self):
+        for mixin in (T.LectureSansMontantMixin, T.EcritureSansMentionMixin):
+            for requete in self._requetes():
+                with self.subTest(mixin=mixin.__name__, verbe=requete.method):
+                    self.assertEqual(self._vue(mixin)(requete).status_code, 401)
+            for requete in self._requetes():
+                self.assertEqual(self._vue(mixin, compte=TECH)(requete, format='5').status_code, 404)
+
+    def test_compte_resolu_masque_comme_avant(self):
+        for mixin in (T.LectureSansMontantMixin, T.EcritureSansMentionMixin):
+            for compte, attendu in ((TECH, f'9 h - 12 h, pourboire {T.MENTION}'),
+                                    (BUREAU, '9 h - 12 h, pourboire 900 DH')):
+                for requete in self._requetes():
+                    reponse = self._vue(mixin, compte=compte)(requete)
+                    self.assertEqual(reponse.status_code, 200)
+                    self.assertEqual(reponse.data['horaires'], attendu)
+
+    def test_masque_en_panne_ni_500_ni_texte_en_clair(self):
+        requete = self._requetes()[0]
+        with mock.patch.object(T, 'sans_montant', side_effect=RuntimeError('panne')), \
+                self.assertLogs('core.texte_libre', level='ERROR'):
+            reponse = self._vue(T.LectureSansMontantMixin, compte=TECH)(requete)
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.data['horaires'], '')
+
+    def test_aucun_mixin_de_vue_ne_lit_request_user_hors_de_initial(self):
+        import ast
+        import inspect
+        arbre = ast.parse(inspect.getsource(T))
+        fautifs = []
+        for classe in (n for n in arbre.body if isinstance(n, ast.ClassDef)):
+            for methode in (n for n in classe.body if isinstance(n, ast.FunctionDef)):
+                if methode.name == 'initial':
+                    continue
+                for noeud in ast.walk(methode):
+                    if (isinstance(noeud, ast.Attribute) and noeud.attr == 'user'
+                            and isinstance(noeud.value, ast.Name) and noeud.value.id == 'request'):
+                        fautifs.append(f'{classe.name}.{methode.name}')
+        self.assertEqual(fautifs, [])
+
