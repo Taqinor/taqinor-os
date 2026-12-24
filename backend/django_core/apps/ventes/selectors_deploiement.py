@@ -79,12 +79,15 @@ CLE_ETUDE_SANS_SAISIE = 'en-service:ventes.etude_sans_saisie'
 #: imprimée est celle des champs chiffrés de la fiche » : un devis accepté ou signé
 #: avant cet instant garde le texte qu'il a signé.
 CLE_GARANTIE_IMPRIMEE = 'en-service:ventes.garantie_imprimee'
+#: Le disjoncteur « sortie Onduleur … » n'est plus compté parmi les onduleurs — même
+#: mécanisme, clé PROPRE : un devis accepté ou signé avant garde son schéma à l'octet.
+CLE_ONDULEURS_FICHE = 'en-service:ventes.onduleurs_fiche_protection'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
                         CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE,
                         CLE_MISE_EN_AVANT_TTC, CLE_OPTION_NON_ACTIVEE,
                         CLE_SCHEMA_TEXTES_ENTIERS, CLE_ETUDE_SANS_SAISIE,
-                        CLE_GARANTIE_IMPRIMEE)
+                        CLE_GARANTIE_IMPRIMEE, CLE_ONDULEURS_FICHE)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -188,6 +191,12 @@ def instant_garantie_imprimee():
     """D-ACAL-356 — l'instant où la garantie imprimée depuis les champs chiffrés
     a commencé à servir, ou ``None`` si elle ne sert pas encore."""
     return _instant_en_service(CLE_GARANTIE_IMPRIMEE)
+
+
+def instant_onduleurs_fiche():
+    """L'instant où le compte des onduleurs a commencé à écarter les organes de
+    protection dits par la fiche, ou ``None`` s'il ne sert pas encore."""
+    return _instant_en_service(CLE_ONDULEURS_FICHE)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):

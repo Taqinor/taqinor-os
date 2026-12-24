@@ -96,6 +96,20 @@ def role_stocke(ligne, devis=None):
     return role_declare(brut)
 
 
+def role_au_compte(ligne):
+    """Le rôle sous lequel ``ligne`` se COMPTE parmi les onduleurs : « tableau » quand
+    la fiche de son produit dit un organe de protection (un devis C&I écrit avant a
+    rangé son disjoncteur « sortie Onduleur … » en onduleur), sinon le rôle rangé.
+    Rien ne change pour un devis accepté ou signé (``onduleurs_par_fiche_ouvert``)."""
+    from apps.ventes.domain.regles_calcul import onduleurs_par_fiche_ouvert
+    from apps.ventes.moteur_ci.composition import ROLES_TABLEAU_CI
+
+    if getattr(getattr(ligne, 'produit', None), 'role_ci', None) in ROLES_TABLEAU_CI:
+        if onduleurs_par_fiche_ouvert(devis_connu(ligne) or getattr(ligne, 'devis', None)):
+            return 'tableau'
+    return getattr(ligne, 'role_devis', None)
+
+
 def role_de_ligne(ligne, repli, *, devis=None):
     """Le rôle d'une ligne pour un lecteur qui raisonne en RÔLES : le rôle rangé,
     sinon ``repli()`` (le classifieur d'aujourd'hui, ``classer_produit``)."""

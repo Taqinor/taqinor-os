@@ -504,6 +504,23 @@ def instant_schema_textes_entiers():
     return lire()
 
 
+def instant_onduleurs_fiche():
+    """L'instant RÉEL de mise en service de :func:`onduleurs_par_fiche_ouvert`
+    (``apps.ventes.selectors_deploiement``, clé propre) ; ``None`` : pas encore
+    en service. Import local : ce module est importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_onduleurs_fiche as lire
+    return lire()
+
+
+def onduleurs_par_fiche_ouvert(devis) -> bool:
+    """Le compte des onduleurs de ce devis (schéma, annexe, page du client)
+    écarte-t-il les organes de protection dits par la fiche du produit
+    (``classe_ligne.role_au_compte``) ? Un devis accepté ou signé avant
+    :func:`instant_onduleurs_fiche` garde ce qu'il montrait (D-ACAL-194), par la
+    même règle que :func:`schema_textes_entiers_ouvert`."""
+    return _ouvert_apres_la_mise_en_service(devis, instant_onduleurs_fiche)
+
+
 def schema_textes_entiers_ouvert(devis) -> bool:
     """P102-12 — le schéma unifilaire de ce devis (page du client et annexe du
     PDF, ``electrical_service.rendre_schema_du_devis``) prend-il le dessin aux
@@ -512,11 +529,19 @@ def schema_textes_entiers_ouvert(devis) -> bool:
     qu'il a signé (D-ACAL-194). Tout autre devis, envoyé compris, prend le
     dessin du jour (D-ACAL-181) ; signé depuis, il garde ce qu'il a lu.
 
+    Le JOUR même de la mise en service : :func:`_ouvert_apres_la_mise_en_service`."""
+    return _ouvert_apres_la_mise_en_service(devis, instant_schema_textes_entiers)
+
+
+def _ouvert_apres_la_mise_en_service(devis, instant) -> bool:
+    """La règle des rendus REFAITS à chaque lecture : fermée pour un devis accepté
+    ou signé avant ``instant`` (une fonction qui lit la mise en service).
+
     ICI SEULEMENT, un devis accepté à la main (un jour, sans heure) le JOUR même
     de la mise en service compte comme « avant » : dans le doute, le dessin
     accepté ne change pas. Une signature électronique du même jour a une heure :
     elle décide, comme dans :func:`accepte_ou_signe_avant_retrait`."""
-    if accepte_ou_signe_avant_retrait(devis, instant_schema_textes_entiers):
+    if accepte_ou_signe_avant_retrait(devis, instant):
         return False
     if getattr(devis, 'statut', None) != 'accepte' or getattr(devis, 'signature', None) is not None:
         return True
@@ -524,7 +549,7 @@ def schema_textes_entiers_ouvert(devis) -> bool:
     accepte_le = devis.date_acceptation
     if isinstance(accepte_le, datetime):
         accepte_le = accepte_le.date()
-    return accepte_le > instant_schema_textes_entiers().astimezone(FUSEAU_SIGNATURE).date()
+    return accepte_le > instant().astimezone(FUSEAU_SIGNATURE).date()
 
 
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:
