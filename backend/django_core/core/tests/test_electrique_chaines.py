@@ -15,7 +15,9 @@ Aucune base de données : ``unittest`` pur.
 """
 
 import dataclasses
+import random
 import unittest
+from unittest import mock
 
 from core.electrique.chaines import (
     concevoir_chaines,
@@ -718,3 +720,45 @@ class ChainesInegalesEntreEntrees(unittest.TestCase):
                 with self.subTest(n_mppt=onduleur.n_mppt, n=nb_modules):
                     self.assertEqual(
                         self._concevoir(nb_modules, True, onduleur), avant)
+
+
+class RepliSansPartitionEgale(unittest.TestCase):
+    """P05-1 — nombre premier au-dessus de la plage : le repli pose les chaînes parallèles que l'entrée admet."""
+
+    MODULE = dict(vmp=40.0, voc=49.0, pmax=710.0, isc=18.59, imp=17.59)
+
+    def _concevoir(self, pans, **bornes):
+        onduleur = _onduleur(**{'mppt_min': 200.0, 'mppt_max': 650.0, 'v_max': 800.0, 'i_max': 36.0, **bornes})
+        entree = dataclasses.replace(
+            _entree(module=_module(**self.MODULE), onduleur=onduleur),
+            groupes=tuple(GroupePan('Pan %d' % i, n, 180.0, 15.0) for i, n in enumerate(pans)))
+        return concevoir_chaines(entree)
+
+    def _poses(self, resultat):
+        return [(p.nb_chaines, p.longueur_chaine, p.reste) for p in resultat.repartitions]
+
+    def test_deux_chaines_paralleles_quand_le_courant_le_permet(self):
+        resultat = self._concevoir((8, 19))
+        self.assertEqual(resultat.fenetre.longueur_max, 14)
+        self.assertEqual(self._poses(resultat), [(1, 8, 0), (2, 9, 1)])
+        self.assertEqual(sum(c.nb_modules for c in resultat.chaines), 26)
+
+    def test_courant_trop_faible_la_chaine_unique_reste(self):
+        self.assertEqual(self._poses(self._concevoir((8, 19), i_max=20.0)), [(1, 8, 0), (1, 14, 5)])
+
+    def test_un_dossier_entierement_raccorde_ne_change_pas(self):
+        def ancien_repli(nb_modules, entrees, fenetre, *_, **__):
+            longueur = max(1, min(nb_modules, fenetre.longueur_max))
+            nb_chaines = nb_modules // longueur
+            return (longueur, nb_chaines) if nb_chaines > 0 else (nb_modules, 1)
+
+        tirage, comparees = random.Random(5), 0
+        while comparees < 30:
+            pans = [tirage.randint(4, 40) for _ in range(tirage.randint(1, 3))]
+            bornes = {'n_mppt': tirage.randint(1, 4), 'i_max': tirage.choice((20.0, 26.0, 36.0, 40.0))}
+            with mock.patch('core.electrique.chaines._repli_sans_partition_egale', ancien_repli):
+                avant = self._concevoir(pans, **bornes)
+            if sum(c.nb_modules for c in avant.chaines) != sum(pans):
+                continue
+            comparees += 1
+            self.assertEqual(self._concevoir(pans, **bornes), avant, (pans, bornes))

@@ -613,6 +613,33 @@ def _entrees_hors_borne(comptes, module, onduleur):
     return isc, imp
 
 
+def _repli_sans_partition_egale(nb_modules, entrees, fenetre, module,
+                                onduleur, entrees_partagees=False):
+    """``(longueur, nb_chaines)`` d'un pan sans partition égale complète.
+
+    P05-1 — des chaînes plus courtes en parallèle ne remplacent la chaîne la
+    plus longue que si elles raccordent STRICTEMENT plus de modules, restent
+    dans la fenêtre et sous l'Isc / l'Imp de chaque entrée. Jamais sur une
+    entrée partagée avec un autre pan.
+    """
+    longueur = max(1, min(nb_modules, fenetre.longueur_max))
+    nb_chaines = nb_modules // longueur
+    if nb_chaines <= 0:
+        nb_chaines, longueur = 1, nb_modules
+    retenu = (longueur, nb_chaines)
+    if entrees_partagees:
+        return retenu
+    for nombre in range(2, nb_modules // max(1, fenetre.longueur_min) + 1):
+        essai = min(fenetre.longueur_max, nb_modules // nombre)
+        if essai < fenetre.longueur_min:
+            break
+        if essai * nombre > retenu[0] * retenu[1] and not any(
+                _entrees_hors_borne(_repartir(nombre, entrees), module,
+                                    onduleur)):
+            retenu = (essai, nombre)
+    return retenu
+
+
 def _ecart_de_la_partition_egale(nb_modules, entrees, fenetre, module,
                                  onduleur, longueur, nb_chaines):
     """``(isc, imp, reste)`` de la répartition ÉGALE telle que le moteur la pose.
@@ -622,10 +649,8 @@ def _ecart_de_la_partition_egale(nb_modules, entrees, fenetre, module,
     égale est évalué EXACTEMENT comme ``concevoir_chaines`` le pose.
     """
     if longueur <= 0 or nb_chaines <= 0:
-        longueur = max(1, min(nb_modules, fenetre.longueur_max))
-        nb_chaines = nb_modules // longueur
-        if nb_chaines <= 0:
-            nb_chaines, longueur = 1, nb_modules
+        longueur, nb_chaines = _repli_sans_partition_egale(
+            nb_modules, entrees, fenetre, module, onduleur)
     isc, imp = _entrees_hors_borne(_repartir(nb_chaines, entrees), module,
                                    onduleur)
     return isc, imp, nb_modules - nb_chaines * longueur
@@ -916,11 +941,9 @@ def concevoir_chaines(entree):
         if longueur <= 0 or nb_chaines <= 0:
             # Aucun découpage égal — repli borné par la plage, reste annoncé.
             homogene = False
-            longueur = max(1, min(nb_modules, fenetre.longueur_max))
-            nb_chaines = nb_modules // longueur
-            if nb_chaines <= 0:
-                nb_chaines = 1
-                longueur = nb_modules
+            longueur, nb_chaines = _repli_sans_partition_egale(
+                nb_modules, entrees, fenetre, module, onduleur,
+                entrees_partagees=len(groupes) > n_mppt)
             _verdict(
                 verdicts, "CH_PARTITION_NON_EGALE", NATURE_FONCTIONNELLE,
                 STATUT_ALERTE,
