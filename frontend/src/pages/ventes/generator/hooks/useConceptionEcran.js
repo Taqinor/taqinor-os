@@ -243,7 +243,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
         if (estDelaiDepasse(err)) {
           // La dernière réponse réussie (et sa clé) reste ; celle d'un autre lead n'est jamais reprise.
           setApercu((a) => ({ ...a, donnees: a.porteur === leadId ? a.donnees : null, chargement: false, champ: null,
-            erreur: MESSAGE_DELAI_DEPASSE, delai: true, cleErreur: cle }))
+            erreur: MESSAGE_DELAI_DEPASSE, delai: true, gardee: true, cleErreur: cle }))
           return
         }
         const detail = err?.response?.data?.detail
@@ -270,7 +270,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
     conception: refuse ? null : (apercu.donnees ?? servie), servie, chargement: apercu.chargement,
     apercuServi: !refuse && Boolean(cle) && Boolean(apercu.donnees),
     perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,
-    delai: retard,
+    delai: retard, gardee: Boolean(apercu.gardee),  // chiffres d'avant un délai, aussi pendant la relance
     erreur: apercu.erreur, champErreur: refuse ? (apercu.champ || null) : null, compteImpose: Boolean(impose),
     reessayer: echec ? () => { setApercu(enCours); setEssai((n) => n + 1) } : null,  // « en cours » dès le clic
     cleCourante: cle || (surRangee ? 'rangee' : null),

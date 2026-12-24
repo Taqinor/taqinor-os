@@ -60,6 +60,7 @@ export function refusAvecChamp(detail, champ, leadId) {
 const MESSAGE_MOTEUR_MUET = 'Le serveur n’a pas rendu le dimensionnement à temps : '
 const MESSAGE_ETUDE_EN_COURS = 'Dimensionnement en cours… le remplissage suivra dès qu’il est prêt.'
 const MESSAGE_LEAD_EN_COURS = 'Lead en cours de chargement — réessayez dans un instant.'
+const MESSAGE_LIGNE_PERIMEE = 'Pas à jour : cette ligne vient d’un ancien calcul, rien n’a été composé. « Réessayer » puis choisissez la taille.'
 
 export function useCompositionEcran(ctx) {
   const {
@@ -179,7 +180,7 @@ export function useCompositionEcran(ctx) {
   // affiché est réécrit, à chaque nouvelle donnée, par ce que le clic dirait MAINTENANT — jamais « n'a pas pu chiffrer » à côté
   // d'une taille retenable, et un clic arrivé avant les données dit « Dimensionnement prêt — réessayez » (jamais effacé en silence).
   const issueRecalcul = issueRecalculDimensionnement({
-    modeInstallation, scenario, marcheCi, etudeHoraireDonnees, etudeHoraireChargement, apercuCi,
+    modeInstallation, scenario, marcheCi, etudeHoraireDonnees: roi?.gardee ? null : etudeHoraireDonnees, etudeHoraireChargement, apercuCi,
   })
   const messageRecalcul = issueRecalcul.retenu ? DIMENSIONNEMENT_PRET : issueRecalcul.erreur
   useEffect(() => {
@@ -448,6 +449,7 @@ export function useCompositionEcran(ctx) {
 
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return
+    if (roi?.gardee) { setErrors(e => ({ ...e, autofill: MESSAGE_LIGNE_PERIMEE })); return }  // tableau d'avant le délai
     // QJR570 — confirmation (quantités figées seulement) AVANT la transition.
     avecQuantitesFigees(() => dispatchSizing({ type: 'TAILLE_APPLIQUEE', ligne }))
   }

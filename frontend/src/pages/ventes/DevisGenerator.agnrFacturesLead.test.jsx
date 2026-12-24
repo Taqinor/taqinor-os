@@ -209,3 +209,68 @@ describe('Auto-remplir retenu pendant un aperçu qui échoue', () => {
     expect(texte()).toContain('rien n’a été rempli')
   }, 90000)
 })
+
+// Une étude « pas à jour » (délai) ou une taille restée d'avant un calcul échoué
+// ne compose jamais de lignes : l'écran le dit et propose de réessayer.
+describe('Taille ou étude périmée : rien n’est composé', () => {
+  const LEAD_E = { ...LEAD, id: 85, nom: 'Lead', prenom: 'E', facture_hiver: '2000' }
+  const LEAD_F = { ...LEAD, id: 86, nom: 'Lead', prenom: 'F', facture_hiver: '900' }
+  const BASE = documentContrat('ventes', 'conception_lead').apercu.reponse
+  const reponse = (sans, avec) => ({ data: { ...BASE, blocs: { ...BASE.blocs, dimensionnement: {
+    recommandation: { panneaux: sans, kwc: sans * 0.71 },
+    recommandation_avec: { panneaux: avec, kwc: avec * 0.71, batterie_kwh: 5 },
+    tableau: [{ panneaux: avec, kwc: avec * 0.71 }],
+  } } } })
+  const DELAI = { code: 'ECONNABORTED' }
+  const texte = () => document.body.textContent
+  const boutons = () => [...document.querySelectorAll('button')]
+  const lien = () => boutons().find((b) => b.textContent === 'Réessayer' && b.className === 'underline')
+  const carte = () => boutons().find((b) => b.textContent === 'Réessayer' && b.className !== 'underline')
+  const auto = () => document.querySelector('[data-testid="btn-auto-remplir"]')
+  const recalculer = () => document.querySelector('[data-testid="btn-recalculer-dimensionnement"]')
+  const panneaux = () => [...document.querySelectorAll('label')]
+    .filter((l) => /Nombre de panneaux/.test(l.textContent))
+    .map((l) => document.getElementById(l.htmlFor))[0]?.value
+  const pasAJour = () => document.querySelector('[data-testid="apercu-pas-a-jour"]')
+
+  async function ouvrir(lead = LEAD_E) {
+    const appels = []
+    const vue = await monter(`/ventes/devis/nouveau?lead=${lead.id}`, { leads: [lead, LEAD_F], avant: ({ ventesApi }) => {
+      ventesApi.getConceptionLead.mockResolvedValue({ data: exempleContrat('ventes', 'conception_lead', 'exemple_aucune') })
+      ventesApi.apercuConception.mockImplementation(() => new Promise((resolve, reject) => { appels.push({ resolve, reject }) }))
+      ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
+    } })
+    const stable = () => attendreStable(vue.container, act)
+    await stable()
+    const clic = async (el) => { expect(el).toBeTruthy(); await act(async () => { fireEvent.click(el) }); await stable() }
+    const solder = async (geste) => { await act(async () => { geste(appels.at(-1)) }); await stable() }
+    const retaper = async (v) => { await taper(document.getElementById('gen-hiver'), v); await stable() }
+    const compose = vue.ventesApi.composerDevis
+    return { clic, solder, retaper, compose }
+  }
+  const rend = (sans, avec) => (a) => a.resolve(reponse(sans, avec))
+  const echoue = (erreur) => (a) => a.reject(erreur)
+
+  it('A1 — « Recalculer » et « Appliquer cette taille » ne composent pas sur une étude pas à jour', async () => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    expect(panneaux()).toBe('6')
+    await retaper('5000')
+    await solder(echoue(DELAI))
+    await clic(recalculer())
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain("Le moteur n'a pas pu chiffrer de recommandation")
+    expect(pasAJour()).not.toBeNull()
+    await clic(boutons().find((b) => /Appliquer cette taille/.test(b.textContent)))
+    expect(compose).not.toHaveBeenCalled()
+    expect(panneaux()).toBe('6')
+    // « Réessayer » de la carte : pendant le calcul, toujours rien sur l'ancienne étude.
+    await clic(carte())
+    await clic(recalculer())
+    expect(compose).not.toHaveBeenCalled()
+    await solder(rend(10, 12))
+    await clic(recalculer())
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+  }, 90000)
+})
