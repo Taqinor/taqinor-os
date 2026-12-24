@@ -52,8 +52,9 @@ lignes d'état quand deux faits sont « à surveiller », le pied avec le lien �
 
 ## Verdict 1 du relecteur (tête eea8a886a9), corrigé
 
-Travail fait d'après la liste reçue par message et les captures `preuve-1/`. `verdicts-1/Chantiers.md` n'était pas encore
-poussé : **E6 et E14 à E17, absents du message, n'ont pas été lus**.
+Verdict écrit lu depuis. E14 à E17 sont les clés serveur listées plus bas. **E6 gardé** : la recherche reste à 44 px
+(maquette 40), la cible tactile du module, et sa taille vient de la coque, hors de ce lot. Le badge « Nouveau » étiré de la
+Liste (E12) est réduit à son texte. Pas changé : le mot « entonnoir » du refus (G6).
 
 | Écart | Ce qui a changé |
 |---|---|
@@ -91,3 +92,51 @@ poussé : **E6 et E14 à E17, absents du message, n'ont pas été lus**.
   eslint 0 ; `check_ownership.py` OK. Un test par écart corrigé dans « Tous les chantiers · verdict 1 », sauf E1, E2, E3,
   E5, E10, G6 et G7, vus au navigateur ou à la capture seulement. Le mode sombre n'a pas été regardé.
 - À rejouer sur la pile réelle par un relecteur.
+
+## Garde `check_tests_source_regex.py`
+
+Le test du menu « Plus » lisait la feuille de style. Il est remplacé par `VueParEtape.menuPlus.test.jsx`, qui monte la coque,
+le rail et l'écran avec les vraies feuilles, ouvre le menu et compare son rang de peinture à celui de tout l'écran ; ses 11
+liens prennent le focus. Rouge si on retire la correction, vert avec. Le menu n'est pas passé dans un portail : `RailChantiers.jsx`
+n'est pas à ce lot, et le rang suffit (11 entrées sur 11 vues au premier plan au navigateur).
+
+## CI, garde des couches (`mobile-foundation.test.mjs`)
+
+Le rang du rail était écrit en dur (`2`). Il est ancré au barème : `calc(var(--z-base) + 2)`, même valeur, donc même
+empilement. `--z-dropdown` (1000) a été écarté : une carte qu'on glisse (999) serait passée sous le rail. Le test du menu
+« Plus » lit maintenant les jetons ; il est toujours rouge sans la règle.
+
+## Verdict 2 (relecteur neuf, pile réelle, tête f731ea1dc)
+
+Travail fait d'après la liste reçue par message : `verdicts-2/Chantiers.md` et `preuve-2/` n'étaient pas poussés à mon dernier
+fetch. Mesures au navigateur, réponses serveur simulées, 1440×900, à côté de `Chantiers.dc.html` ouvert dans le même navigateur.
+Captures : `lot3/preuves/chantiers-verdict2/`. Pas rejoué sur la pile réelle ; mode sombre non regardé.
+
+| Point | Ce qui a changé | Mesure (écran / maquette) |
+|---|---|---|
+| 1. Têtes et hauteur | interligne du compteur, pied de page à 20 px, marge basse du tableau retirée | titre y163 / 163 ; sous-titre et montant y183,8 / 183,8 ; colonnes 704 / 704 |
+| 2. Ombres | pastilles et bouton Clôturé à l'ombre fine de la maquette ; pastille active sans ombre ; vue active avec la sienne | valeurs de la maquette |
+| 3. Milliers | l'espace fine ne mesure que 1,2 px en Archivo 12 px, d'où « 82320 ». Espace insécable ordinaire, sur cet écran seulement (`lib/format.js` est commun, non touché) | 2,4 px |
+| 4. Type | « Professionnel » au lieu de « Ind. / Commerce », entier au survol. « Commerce » ou « Industrie » : le serveur ne sert qu'un type pour les deux | une ligne partout |
+| 4. Phrases | deux lignes au plus. Les tournures longues prennent les mots de la maquette (« Réception à faire, posé il y a 8 jours », « client à confirmer ») ; le texte servi reste entier au survol ; une phrase inconnue passe telle quelle, coupée à deux lignes | 13 cartes sur 13 sans coupure |
+| 4. Dates | jamais coupées ; jour de semaine quand `date_pose` ou `livraison_prevue` confirme la date (« Pose jeu. 24 déc. »), sinon la date seule | |
+| 4. Équipe | « Pose jour 2 sur 4 · Équipe Hamza » ; plus de rond vide une fois la pose faite, l'absence d'équipe reste dite au lecteur d'écran | |
+| 4. « Tableau complet » | GARDÉ, plus discret. Brief du lot, « Ta mission » : « l'ancien écran et ses gestes (Exporter Excel, Calendrier, Entonnoir) restent joignables (rien n'est supprimé) ». C'est leur seul accès | |
+| D2 | survol : « au-dessus de la colonne … » (et « dépôt impossible ») ; dépôt : « en cours d'enregistrement » ; puis l'issue réelle : passé, refusé ou annulé | |
+| D3 | une carte non modifiable est un bouton simple, sans `aria-disabled` | |
+| D4 | le montant reste sous un filtre ou une recherche. Il porte sur toute l'étape, donc il le dit : « 82 320 DH dus sur l'étape » | hauteur inchangée |
+| G6 (tour 1) | le mot « entonnoir » retiré du bandeau de refus | |
+
+**D1, non corrigé : hors de ce lot.** Le dialogue « Passer outre » est celui de tout l'ERP (`src/lib/passeOutre.js`). Il colle
+`detail` et `passe_outre_effet`, servis par `regles_etape.py`, puis sa règle fixe. La trace est dite deux fois : « le saut sera
+inscrit à l'historique du chantier » (serveur) et « Le geste sera inscrit au journal d'activité » (dialogue).
+Proposition : côté serveur, « Le chantier passera par : Matériel commandé, Planifié, En cours, Installé, avec les effets de chaque
+étape. » ; côté dialogue, ne garder que « Ce blocage est la règle de l'équipe. Votre passage outre sera inscrit au journal. »
+
+**Côté serveur, dit sans corriger** : « Mise en service aujourd'hui » (Agdal) ; réserve ouverte, numéro de série et CV non servis ;
+Omar Tazi rouge sur la carte et « À l'heure » sur sa fiche ; École Al Manar « Solde à encaisser » alors que l'échéance due est celle
+de la livraison ; un type distinct pour commerce et industrie.
+
+Contrôles : `src/pages/installations` + `src/features/installations` + `useStatutConfig` 1 062 verts, 0 échec ; après la dernière
+retouche (mot « entonnoir »), `src/pages/installations` rejoué seul, 0 échec ; `mobile-foundation` 15/15 ; eslint 0 ;
+`check_tests_source_regex` et `check_ownership` OK. Gestes rejoués au navigateur : menu « Plus » 11/11, pastilles immobiles, clavier, refus.

@@ -44,3 +44,30 @@ Contrôle commun, dernier état : `npx vitest run src/features/installations src
 - **Corrigé dans mes fichiers** : heures par `heureMaroc`, dates avec heure par `dateHeureMaroc` (Sur le toit, Trajet, photos, signature des consignes, Fin de journée), jour du mot par `fuseauMaroc`. Plus aucun formatage d'heure maison.
 - **Tests** : hiver 2026 (08:12), été 2026 encore à UTC+1 (09:12), été 2027 (08:12), sur les deux écrans. 74 verts sous UTC, Casablanca et Tokyo ; 6 échecs sur 6 sans le correctif (poste à l'heure de Paris). Ensemble : 500 tests verts, eslint, `check_forme_code.py` et `check_ownership.py` OK.
 - **Même défaut hors de mes fichiers, non touché** : `MaJourneePage.jsx` (`fr`, ligne 224 : « Sur site depuis », « Retour au dépôt à »). Même formatage au fuseau de l'appareil : `SignatureClientPanel.jsx:62`, `GpsTrackingToggle.jsx:414`, `SuiviGpsPage.jsx:49` et `:480`, `InterventionsPage.jsx:489`, `InterventionSuiviPublicPage.jsx:22` (page du client). À relire : `ecrans/AujourdhuiChantiers.jsx:319`, `ecrans/MaterielChantiers.jsx:233`, `InstallationsPage.jsx:45`, et `contrats/outils.js:30` (fuseau Casablanca demandé en dur, faux sur un navigateur à base ancienne).
+
+## Suite : défauts du jugement sur la pile réelle (tour 1)
+
+Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les étapes intermédiaires n'ont pas leurs tests. `verdicts-1/TelIntervention.md` et `TelPhotos.md` n'étaient pas sur la branche de campagne : travail fait d'après le message reçu.
+
+**À décider ou à fermer ailleurs, d'abord**
+- **Trou côté serveur, « Valider la consommation ».** L'écran ne l'offre plus si `peut_valider` vaut `false`. Mais, à la lecture du code (non rejoué), le serveur accepterait encore le Technicien : `valider-consommation` exige `IsResponsableOrAdmin` + `intervention_gerer`, que son rôle passe, et `_geste_du_bureau` ne couvre pas cette action. À fermer dans le lot serveur.
+- **`peut_valider` est la clé de « valider l'intervention »**, reprise ici faute d'une clé propre à la consommation.
+- **`MaJourneePage.jsx`** (autre lane) : « 6 prises » y compte toutes les photos. « Sur le toit » dit maintenant les deux faits, « 6 prises » et « 0 sur 6 » demandées.
+
+**Sur le toit**
+- Libellés : deux ou trois lignes, « (avant) » et « (après) » toujours lisibles. Même défaut corrigé sur les vignettes de Fin de journée.
+- « 96 / 222 appareils », pas « panneaux » : le total compte aussi les onduleurs. Quantités sans « .00 ». Le serveur ne sert pas d'unité pour les lignes de consommation : aucune inventée.
+- Étape cochée par erreur : la ligne « Check-list 6 / 11 » ouvre la liste entière, où elle se décoche.
+- Retour du téléphone : le détail est dans l'adresse (`?detail=`), le Retour revient à « Sur le toit ». Les volets du bas (Scanner, micro, check-list) ne sont pas dans l'adresse : le Retour y quitte encore l'écran.
+- Corbeilles 44 px (48 sur les photos), cases 48 px dans le détail, « Check-in » neutre après l'arrivée, sept phrases « Chargement… » corrigées, Scanner avec code-barres, tons de « suivante » et des étapes 4 et 5.
+- Trouvé en route : les photos sans créneau (`sans_creneau`) n'étaient affichées nulle part dans le détail ; elles le sont sous « Hors créneau ». La barre d'onglets du détail s'écrasait sur une longue page.
+
+**Fin de journée**
+- 844 px dans les deux états mesurés : tout fait, et chantier à nettoyer avec refus de la 4e photo. Mot, « Dicter », ligne du nettoyage et refus aux cotes de la maquette.
+- Pied : « Le client verra les photos relues par le bureau. » et non « Le client reçoit… » : rien ne part tout seul (D-CHL5-4). « L'intervention reste ouverte » est dit après « Terminer ».
+- G1 : le choix de photos n'a pas de file hors ligne ; il n'est pas mis en attente, l'écran le dit et demande de le refaire. Même vérité pour le mot, le lien du compte rendu, la signature des consignes, la fiche et les suppressions.
+- Trouvé en route : une photo ni envoyée ni mise en file était comptée « prise » ; elle ne l'est plus.
+
+**Reste faux, hors de mes fichiers** : le message général d'`api/axios.js` (« Connexion perdue. Vos saisies sont conservées… ») s'affiche encore une fois par coupure, en plus de la phrase vraie, pour les gestes sans file. Le choix des photos, lui, est déjà exclu.
+
+**Contrôles** : 1 164 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), eslint propre à chaque commit, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` OK. Sans les correctifs : 7 tests rouges sur « Sur le toit », 19 sur les panneaux, 14 sur Fin de journée. Hauteurs mesurées sur un rendu local 390 × 844 à données fictives. **Rien n'a été rejoué sur la pile réelle.**

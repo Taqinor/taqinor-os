@@ -646,27 +646,49 @@ CalepinageViewSet.manuel_proprietaire_pdf = manuel_proprietaire_pdf
 
 
 # ── CALX318 — le document as-built (prévu, posé, écarts, photos) ───────────
-@extend_schema(responses={(200, 'application/pdf'): OpenApiTypes.BINARY,
-                          409: REPONSE_REFUS_ETAT})
+@extend_schema(responses={
+    (200, 'application/pdf'): OpenApiTypes.BINARY,
+    202: inline_serializer('CalepinageAsBuiltEnCours', {
+        'etat': drf_serializers.CharField()}),
+    409: REPONSE_REFUS_ETAT})
 @action(detail=True, methods=['get'], url_path=r'document-asbuilt\.pdf',
         url_name='document-asbuilt-pdf',
         permission_classes=[PeutVoirCalepinage])
 def document_asbuilt_pdf(self, request, pk=None):
     """CALX318 — le document as-built : prévu, posé, écarts, photos de site.
 
-    * **200** — le PDF, nommé d'après le calepinage.
+    P102-18 — la mise en page dure : même préparation en tâche de fond que le
+    rapport d'étude (ACAL2174), à redemander jusqu'à l'issue.
 
-    Ce document ne refuse jamais : un pan sans relevé imprime sa mention
+    * **200** — le PDF, nommé d'après le calepinage ;
+    * **202** — EN COURS : ``{"etat": "en_cours"}`` ;
+    * **409** — la préparation a échoué, motif en français.
+
+    Aucune donnée manquante ne refuse ce document : un pan sans relevé imprime sa mention
     (``asbuilt.MENTION_SANS_SAISIE``), une conception absente laisse la
     planche « en regard » vide, et l'absence de photo est DITE — jamais un
     document manquant pour autant.
     """
-    from ..services.documents.document_asbuilt import rendre_document_asbuilt
+    from ..services.documents import preparation_rapport
     from ..services.planche import nom_de_fichier
     from .sorties import MIME_PDF, reponse_de_fichier
 
     calepinage = self.get_object()  # borné société par get_queryset
-    octets = rendre_document_asbuilt(calepinage, company=calepinage.company)
+    octets = None
+    # La REMISE (``remise_document``) attend les octets : rendu sur place.
+    if not getattr(request, 'rendu_immediat', False):
+        etat = preparation_rapport.etat_de_la_preparation(
+            calepinage, user=request.user, langue=None, langue_demandee='fr',
+            document=preparation_rapport.ASBUILT)
+        if etat is not None:
+            if etat['etat'] == preparation_rapport.EN_COURS:
+                return Response(etat, status=status.HTTP_202_ACCEPTED)
+            if etat['etat'] == preparation_rapport.ECHEC:
+                return Response({etat['champ']: etat['motif']},
+                                status=status.HTTP_409_CONFLICT)
+            octets = etat['octets']
+    octets = octets or preparation_rapport.octets_du_document(
+        calepinage, preparation_rapport.ASBUILT)
     return reponse_de_fichier(
         octets, mime=MIME_PDF,
         nom_fichier=nom_de_fichier(calepinage, 'document-asbuilt.pdf'))

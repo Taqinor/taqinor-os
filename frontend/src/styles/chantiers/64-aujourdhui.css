@@ -49,13 +49,20 @@
 .chantiers-v2 .ch-auj__rangee { display: flex; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-auj__rangee--haut { min-height: 176px; }
 .chantiers-v2 .ch-auj__rangee--bas { flex: 1 1 auto; min-height: 520px; }
-/* ACHT1402 (lot 3, écart 1) — maquette : la rangée basse descend jusqu'à 16 px du bas de la
-   fenêtre (y = 884 à 1440 × 900). En plein cadre, l'écran prend la hauteur de la fenêtre moins
-   l'en-tête du module (56 + écart 16 + marges 32 = 104 px, le même calcul que « Tous les
-   chantiers ») ; la rangée basse (flex 1) prend le reste. `min-height` : un contenu plus long
-   pousse toujours la page, rien n'est rogné. Sous 1100 px les panneaux s'empilent : sans objet. */
+/* ACHT1402 (lot 3, écart 1 ; verdict 2) — maquette : la page a la hauteur de la fenêtre et la
+   rangée basse descend à 16 px du bas. L'écran prend EXACTEMENT la fenêtre moins l'en-tête du
+   module (56 + écart 16 + marges 32 = 104 px) ; un panneau trop plein défile DANS son cadre.
+   Fenêtre très basse : la rangée garde 320 px et la page défile. Sous 1100 px : panneaux empilés. */
 @media (min-width: 1100px) {
-  .ch-coque[data-cadre='plein'] .ch-auj { min-height: calc(100vh - 104px); }
+  .ch-coque[data-cadre='plein'] .ch-auj { height: max(calc(100vh - 104px), 512px); }
+  .ch-coque[data-cadre='plein'] .ch-auj__rangee--haut { flex: none; }
+  .ch-coque[data-cadre='plein'] .ch-auj__rangee--bas { flex: 1 1 0; min-height: 0; }
+  /* La zone défile jusqu'aux bords du panneau : l'ombre du bouton doré n'est pas rognée. */
+  .ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes, .ch-auj__jours) {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-inline: -22px; padding-inline: 22px;
+  }
+  .ch-coque[data-cadre='plein'] :is(.ch-auj__tete, .ch-auj__note, .ch-auj__titre, .ch-auj__bouton--plein) { flex: none; }
+  .ch-coque[data-cadre='plein'] .ch-auj__meteo-zone { flex: 0 1 auto; min-height: 44px; max-height: 40%; overflow-y: auto; }
 }
 /* ACHT1402 (verdict 1, forme 4) — la coque est un enfant flex de #root, haut d'UNE fenêtre :
    étirée, elle s'arrêtait à 900 px et un contenu plus long en sortait (marge du bas perdue,
@@ -133,8 +140,18 @@
 .chantiers-v2 .ch-auj__liste,
 .chantiers-v2 .ch-auj__jours { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__ligne { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--ch-filet); }
+/* Lignes et cartes gardent leur hauteur : c'est la zone qui défile. */
+.chantiers-v2 :is(.ch-auj__ligne, .ch-auj__equipe, .ch-auj__jours > li) { flex: none; }
+.chantiers-v2 .ch-auj__cartes { display: flex; flex-direction: column; gap: 14px; }
+.chantiers-v2 .ch-auj__cartes:empty { display: none; }
+/* L'argent dû : une ligne, ses tranches dépliées dessous. */
+.chantiers-v2 .ch-auj__ligne--argent { flex-wrap: wrap; }
+.chantiers-v2 .ch-auj__ligne--argent > .ch-auj__ligne-texte { flex: 1 1 0; }
+.chantiers-v2 .ch-auj__tranches { flex: 1 1 100%; list-style: none; margin: 0; padding: 0 0 0 24px; }
+.chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--auj-ambre); }
 .chantiers-v2 .ch-auj__point[data-genre='retard'],
+.chantiers-v2 .ch-auj__point[data-genre='conflit'],
 .chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
 .chantiers-v2 .ch-auj__ligne-texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__lien { font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
@@ -195,6 +212,7 @@
 .chantiers-v2 .ch-auj__equipe--libre .ch-auj__initiale { background: var(--ch-surface-2); color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__etat { flex: none; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .ch-auj__etat[data-statut='en_route'] { color: var(--ch-or-texte); }
+.chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__progression { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
 .chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
@@ -299,16 +317,18 @@
   font: inherit; font-size: 13px; font-weight: 600; text-align: left; color: var(--ch-lien); cursor: pointer;
 }
 .chantiers-v2 .ch-auj__resultats :is(a, button):focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
-/* ACHT1402 (verdict 1, forme 3) — maquette à 1440 : champ de 380 × 40 px en x = 699, puis « Tout
-   est à jour », puis « Nouveau chantier » (non affiché, D-CHL5-12) dont la place fait 168 px.
+/* ACHT1402 (verdict 1, forme 3 ; verdict 2) — maquette à 1440 : champ de 380 × 40 px en x = 699.
+   La place de « Nouveau chantier » (non affiché, D-CHL5-12) ne reste plus vide : « Tout est à
+   jour » se cale à droite. Les outils finissent à x = 1400 : 1400 − 699 = 701 px.
    Pointeur fin seulement : au doigt, le champ garde la cible de 44 px. */
 @media (min-width: 1200px) {
-  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve { min-width: 168px; }
+  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils { width: 701px; }
+  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve { min-width: 0; }
+  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__ajour { margin-left: auto; min-width: 0; }
 }
 @media (min-width: 768px) and (pointer: fine) {
   .chantiers-v2 .ch-auj__cherche .ch-entete__champ { height: 40px; }
 }
-.chantiers-v2 .ch-auj__ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
 @media (max-width: 1099px) {
   .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__outils { min-width: 0; }
   .chantiers-v2 .ch-auj__cherche { flex: 1 1 auto; min-width: 0; display: flex; }

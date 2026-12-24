@@ -150,7 +150,8 @@ class ImporterLayoutTest(TestCase):
             importer_layout(self.calepinage, document)
         self.assertEqual(ctx.exception.champ, 'zones.0.pitchDeg')
         self.assertIn('« Pan Sud »', str(ctx.exception))
-        self.assertIn('200° n’est pas possible', str(ctx.exception))
+        self.assertIn('Pente de 200°', str(ctx.exception))
+        self.assertIn('degrés ou %. Une toiture va de 0 à 60°', str(ctx.exception))
 
     def test_retrait_negatif_refuse_en_clair_a_l_import_par_le_schema(self):
         """Lot 50 (suite) — l'import valide déjà le schéma v2 : même borne, dite en mots (aucun chemin pointé)."""

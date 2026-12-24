@@ -52,6 +52,7 @@ from apps.calepinage.services.modules_stock import (
 )
 from apps.calepinage.services.raccordement import bloc_raccordement
 from apps.calepinage.services.reglementaire import _composer_dossiers
+from apps.calepinage.services.resultat import empreinte_entree
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 ECHANTILLONS = RACINE / 'contract_samples'
@@ -1325,7 +1326,8 @@ class ClesServiesTest(unittest.TestCase):
         # CALX244 — ``bloc_raccordement`` est PUR : une conception absente,
         # aucun tronçon, aucun réglage, et les trois blocs sortent quand
         # même (les cinq verdicts omis en nommant ce qui manque).
-        servi = bloc_raccordement(None, {}, [], {})
+        # Lot 69 — la vue y ajoute le jeton de version de la saisie.
+        servi = dict(bloc_raccordement(None, {}, [], {}), empreinte=empreinte_entree(None))
         self._comparer('calepinage_raccordement.json', servi)
         self._comparer('calepinage_raccordement.json', servi, 'exemple_vide')
 

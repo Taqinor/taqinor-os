@@ -365,10 +365,11 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         Installation.objects.filter(pk=inst.pk).update(**champs)
         return inst
 
-    def test_parite_carte_fiche_neuf_cas(self):
-        """Échoue sans la correction : la carte ignorait le dossier 82-21 et
-        les factures impayées, la fiche ignorait les factures impayées et les
-        réserves ouvertes."""
+    def test_parite_carte_fiche(self):
+        """Échoue sans la correction : la carte ignorait le dossier 82-21, les
+        factures impayées et la confirmation du client (« tout va bien » quand
+        la fiche disait « confirmer la pose »), la fiche ignorait les factures
+        impayées et les réserves ouvertes."""
         from apps.installations.models import Reserve
         S = Installation.Statut
         demain = timezone.localdate() + datetime.timedelta(days=1)
@@ -383,19 +384,13 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         pret = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=demain)
         _pose_avec_technicien(self.company, pret, demain)
         # ACHT1902 — « poser » suppose la date confirmée par le client ; sans
-        # confirmation, la fiche dit « confirmer la pose » (cas du dessous).
+        # confirmation, carte et fiche disent « confirmer la pose ».
         from apps.installations import confirmation_pose
         from apps.installations.models import ReponseDatePose
         a_confirmer = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=demain)
         _pose_avec_technicien(self.company, a_confirmer, demain)
         confirmation_pose.enregistrer_reponse(
             pret, demain, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
-        carte, fiche = self._carte_et_fiche(a_confirmer)
-        self.assertEqual(carte, {'niveau': 'tout_va_bien', 'libelle': f'Pose prévue le {jour}'})
-        self.assertEqual(fiche['cle'], 'confirmer_pose')
-        self.assertTrue(fiche['libelle'].startswith('Confirmer la pose avec '), fiche)
-        self.assertIn("n'a pas encore confirmé", fiche['detail'])
-        non_facture = _receptionne_vendu(self.company, self.user)[0]
         impaye, devis, client = _receptionne_vendu(self.company, self.user)
         _facture_tout(self.company, devis, client)
         reserve, devis, client = _receptionne_vendu(self.company, self.user)
@@ -415,6 +410,9 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                               dossier_statut=Installation.DossierStatut.A_DEPOSER),
              'a_surveiller', 'Dossier réseau à faire avancer',
              'dossier_82_21', 'Faire avancer le dossier réseau'),
+            ('pose à confirmer', a_confirmer, 'a_surveiller',
+             f'Pose prévue le {jour}, à confirmer avec le client',
+             'confirmer_pose', 'Confirmer la pose avec Youssef Bennani'),
             ('prêt à poser', pret, 'tout_va_bien', f'Pose prévue le {jour}',
              'poser', f'Poser le {jour}'),
             ('en cours', self._avant_pose(True, statut=S.EN_COURS, date_pose_prevue=demain),
@@ -422,8 +420,6 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             ('installé sans réception', self._avant_pose(True, statut=S.INSTALLE),
              'a_surveiller', 'Installé, réception pas encore faite',
              'fixer_reception', 'Fixer la réception avec le client'),
-            ('solde dû non facturé', non_facture, 'a_surveiller', 'Solde à encaisser',
-             'facturer_etape', 'Facturer : '),
             ('solde facturé impayé', impaye, 'a_surveiller', 'Solde à encaisser',
              'facturer_etape', 'Solde à encaisser'),
             ('tout payé, réserve ouverte', reserve, 'a_surveiller', '1 réserve ouverte',
@@ -434,11 +430,202 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                 carte, fiche = self._carte_et_fiche(inst)
                 self.assertEqual(carte, {'niveau': niveau, 'libelle': phrase})
                 self.assertEqual(fiche['cle'], cle)
-                if titre.endswith(' : '):  # suivi du libellé de la tranche
-                    self.assertTrue(fiche['libelle'].startswith(titre), fiche)
-                    self.assertEqual(fiche['detail'], 'Solde à encaisser.')
-                else:
-                    self.assertEqual(fiche['libelle'], titre)
+                self.assertEqual(fiche['libelle'], titre)
+
+    def _etat_et_action(self, inst, user):
+        """Carte et fiche lues par leurs deux fonctions, pour ``user``."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.prochaine_action import preparation_chantier
+        carte = cartes_de_la_page([Installation.objects.get(pk=inst.pk)], user)
+        fiche = preparation_chantier(Installation.objects.get(pk=inst.pk), user)
+        return carte[inst.pk]['etat_carte'], fiche['prochaine_action']
+
+    def _facture_tranche(self, devis, client, cle, nature, statut):
+        """La facture de la tranche ``cle``, au montant de l'échéancier."""
+        from apps.ventes.selectors import etat_vente
+        e = next(x for x in etat_vente(Devis.objects.get(pk=devis.pk))['prochaines_echeances']
+                 if x['cle'] == cle)
+        ttc = Decimal(e['montant_ttc'])
+        ht = (ttc / Decimal('1.2')).quantize(Decimal('0.01'))
+        return Facture.objects.create(
+            company=self.company, devis=devis, client=client, type_facture=nature,
+            statut=statut, reference=f'FAC-S4-{next(_seq)}', cle_tranche=cle,
+            libelle=e['libelle'], taux_tva=Decimal('20'), montant_ht=ht,
+            montant_tva=ttc - ht, montant_ttc=ttc)
+
+    def test_livraison_due_carte_et_fiche_nomment_la_livraison_pas_le_solde(self):
+        """École Al Manar — acompte payé, jalon d'approvisionnement atteint :
+        l'échéance due est la livraison du matériel. Échoue sans la
+        correction : la carte disait « Solde à encaisser » quoi qu'il soit dû.
+        Facturée mais impayée : même phrase des deux côtés. Sans
+        ``ventes_voir`` : le mot général, aucune tranche nommée."""
+        from apps.installations.models import JalonProjet
+        from apps.roles.models import Role
+        inst, devis, client = _receptionne_vendu(self.company, self.user)
+        Type, Statut = Facture.TypeFacture, Facture.Statut
+        self._facture_tranche(devis, client, 'acompte', Type.ACOMPTE, Statut.PAYEE)
+        # Rien d'exigible encore : aucune tranche n'est inventée.
+        carte, _fiche = self._etat_et_action(inst, self.user)
+        self.assertEqual(carte['libelle'], 'Solde à encaisser')
+        JalonProjet.objects.create(
+            company=self.company, installation=inst, phase='appro', libelle='Appro',
+            tranche_echeancier='intermediaire', atteint=True)
+        phrase = 'Livraison du matériel à encaisser'
+        carte, fiche = self._etat_et_action(inst, self.user)
+        self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
+        self.assertEqual(fiche, {
+            'cle': 'facturer_etape', 'libelle': 'Facturer : Livraison du matériel',
+            'detail': f'{phrase}.', 'geste': 'facturer_etape'})
+        self._facture_tranche(devis, client, 'materiel', Type.INTERMEDIAIRE, Statut.EMISE)
+        carte, fiche = self._etat_et_action(inst, self.user)
+        self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
+        self.assertEqual((fiche['libelle'], fiche['detail']), (phrase, None))
+        sans_ventes = User.objects.create_user(
+            username=f'acht1512-sv-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Sans ventes',
+                                     permissions=['installation_voir']))
+        carte, _fiche = self._etat_et_action(inst, sans_ventes)
+        self.assertEqual(carte['libelle'], 'Solde à encaisser')
+
+    def test_mise_en_service_datee_dite_par_la_carte_et_la_fiche(self):
+        """Agdal — chantier installé, mise en service prévue aujourd'hui.
+        Échoue sans la correction : la carte disait « Installé, réception pas
+        encore faite ». Plus tard : « prévue le X ». Annulée, terminée, passée
+        ou déjà faite : la réception, comme avant."""
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.models import Intervention
+        aujourd_hui = timezone.localdate()
+        dans_3_jours = aujourd_hui + datetime.timedelta(days=3)
+        inst = self._avant_pose(True, statut=Installation.Statut.INSTALLE)
+        mes = Intervention.objects.create(
+            company=self.company, installation=inst, date_prevue=aujourd_hui,
+            type_intervention=Intervention.Type.MISE_EN_SERVICE)
+
+        def verifier(phrase, **champs):
+            Intervention.objects.filter(pk=mes.pk).update(**champs)
+            carte, fiche = self._carte_et_fiche(inst)
+            self.assertEqual(carte, {'niveau': 'tout_va_bien', 'libelle': phrase})
+            self.assertEqual(fiche, {'cle': 'mettre_en_service', 'libelle': phrase,
+                                     'detail': None, 'geste': 'ouvrir_planning'})
+
+        def verifier_reception():
+            carte, fiche = self._carte_et_fiche(inst)
+            self.assertEqual(carte['libelle'], 'Installé, réception pas encore faite')
+            self.assertEqual(fiche['cle'], 'fixer_reception')
+        verifier("Mise en service aujourd'hui")
+        verifier(f'Mise en service prévue le {_jour(dans_3_jours)}', date_prevue=dans_3_jours)
+        for champs in ({'annulee': True}, {'statut': Intervention.Statut.TERMINEE},
+                       {'date_prevue': aujourd_hui - datetime.timedelta(days=1)}):
+            with self.subTest(champs):
+                avant = Intervention.objects.filter(pk=mes.pk).values(*champs).get()
+                Intervention.objects.filter(pk=mes.pk).update(**champs)
+                verifier_reception()
+                Intervention.objects.filter(pk=mes.pk).update(**avant)
+        Installation.objects.filter(pk=inst.pk).update(date_mise_en_service=aujourd_hui)
+        verifier_reception()
+
+    def _cle_de_la_carte(self, inst):
+        """La clé d'action de la carte, avec les faits lus par sa page (la
+        liste sert la phrase et le niveau, pas la clé)."""
+        from unittest import mock
+
+        from apps.installations import carte_chantier
+        rendus = []
+        etape_utile = carte_chantier.etape_utile
+
+        def espion(chantier, faits):
+            rendus.append(etape_utile(chantier, faits))
+            return rendus[-1]
+        with mock.patch.object(carte_chantier, 'etape_utile', espion):
+            carte_chantier.cartes_de_la_page([Installation.objects.get(pk=inst.pk)])
+        self.assertEqual(len(rendus), 1)
+        return rendus[0][0]
+
+    def test_pose_non_confirmee_carte_et_fiche_disent_confirmer_la_pose(self):
+        """ACHT1902 — pose datée, équipe, acompte, matériel et dossier acquis,
+        date NON confirmée : même clé des deux côtés. Échoue sans la
+        correction : la carte rendait « poser », niveau « tout va bien »,
+        quand la fiche disait « confirmer la pose ». Le client propose une
+        autre date : toujours à confirmer. Confirmée : « poser » partout."""
+        from apps.installations import confirmation_pose
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.models import ReponseDatePose
+        Canal = ReponseDatePose.Canal
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        autre = demain + datetime.timedelta(days=5)
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau en stock', sku=f'S4-{next(_seq)}',
+            prix_vente=Decimal('100'), quantite_stock=5)
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain,
+            bom=[{'produit_id': produit.id, 'quantite': 1}])
+        _pose_avec_technicien(self.company, inst, demain)
+
+        def verifier(cle, niveau, phrase, detail):
+            carte, fiche = self._carte_et_fiche(inst)
+            self.assertEqual(carte, {'niveau': niveau, 'libelle': phrase})
+            self.assertEqual(fiche['cle'], cle)
+            self.assertEqual(self._cle_de_la_carte(inst), fiche['cle'])
+            self.assertEqual(fiche['detail'], detail)
+        self.assertTrue(self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']['ok'])
+        pose = f'Pose prévue le {_jour(demain)}'
+        verifier('confirmer_pose', 'a_surveiller', f'{pose}, à confirmer avec le client',
+                 f"Pose du {_jour(demain)} : le client n'a pas encore confirmé.")
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
+        verifier('confirmer_pose', 'a_surveiller',
+                 f'{pose}, le client propose plutôt le {_jour(autre)}',
+                 f'Pose du {_jour(demain)} : le client propose plutôt le {_jour(autre)}, '
+                 'à confirmer avec lui.')
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=Canal.TELEPHONE, par=self.user)
+        verifier('poser', 'tout_va_bien', pose, None)
+
+    def _membre(self, nom):
+        from apps.roles.models import Role
+        return User.objects.create_user(
+            username=f'acht1512-role-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def test_rappel_au_client_le_bureau_a_le_geste_et_la_route_le_technicien_ni_l_un_ni_l_autre(self):
+        """Pose datée, client à confirmer : le geste WhatsApp est servi à qui
+        la route ``lien-whatsapp`` répond, rôle par rôle. Échoue sans la
+        correction : geste nul pour tous, route 403 au Responsable."""
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        call_command('init_roles', verbosity=0)
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, inst, demain)
+        tech = self._membre('Technicien')
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+        bureau = [self.api] + [_auth(self._membre(nom)) for nom in (
+            'Directeur', 'Administrateur', 'Responsable')]
+
+        def verifier(geste):
+            for i, api in enumerate(bureau):
+                with self.subTest(bureau=i, geste=geste):
+                    _carte, fiche = self._carte_et_fiche(inst, api)
+                    self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', geste))
+                    r = api.get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+                    self.assertEqual(r.status_code, 200, r.content)
+            _carte, fiche = self._carte_et_fiche(inst, _auth(tech))
+            self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', None))
+            r = _auth(tech).get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+            self.assertEqual(r.status_code, 403, r.content)
+        verifier('envoyer_rappel_whatsapp')
+        # La règle, pour les rôles qui ne lisent pas ce chantier.
+        from apps.installations.permissions import peut_ecrire_au_client
+        self.assertTrue(peut_ecrire_au_client(self._membre('Technicien responsable')))
+        for nom in ('Technicien', 'Utilisateur', 'Viewer', 'Commercial'):
+            self.assertFalse(peut_ecrire_au_client(self._membre(nom)), nom)
+        self.assertFalse(peut_ecrire_au_client(None))
+        # Le client propose une autre date : replanifier, pas rappeler l'ancienne.
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=ReponseDatePose.Canal.LIEN_CLIENT,
+            date_proposee=demain + datetime.timedelta(days=5))
+        verifier('replanifier_prevenir')
 
     def test_facture_impaye_le_mot_pour_tous_le_geste_pour_la_vente(self):
         """Un technicien sans ``ventes_voir`` lit « Solde à encaisser », sans

@@ -48,3 +48,87 @@ Rouge sur la branche d'intégration, hors de mes fichiers, NON corrigé :
 - `AujourdhuiChantiers.test.jsx`, 2 échecs (ACHT1901, phrase météo reformulée au contrat ; ACHT1904, « Client sans nouvelle depuis 9 jours (attente de livraison). ») : lot `aujourdhui`.
 - `jetons-v2.test.mjs`, ACHT1100 : `71-reception.css` lit `--ch-reception-part`, posé en ligne par `ReceptionChantier.jsx` et absent des jetons : lot `reception`.
 - `check_api_contract.py` : la route publique `…/date-de-pose/` n'existe pas encore. Elle est dans 242e86b0 (`lane/l5ch3-srv-terrain`), pas plié. Le même commit porte `chantiers/confirmations-date-pose/`, que lit le Planning : tant qu'il n'est pas plié, aucune carte « Client à confirmer » ne s'affiche (lecture en échec prévue et testée). À plier AVANT de juger ACHT1902 à l'écran.
+
+## Tour 1 : réponse au verdict PROCHE (`verdicts-1/Planning.md`, 24/12/2026)
+
+Trois commits d'écran : 006eb455 et 5a2f8898 (défauts et forme), puis 712f62d2. Entre-temps srv-syntheses a servi les conflits de personnes, la réponse du client, le dimanche et d'autres clés (f87462d5, plié) : le dernier commit retire mes lectures de contournement (`conflits-affectation`, `confirmations-date-pose`, second appel du dimanche) et lit ce contrat.
+
+Contrôles sur 712f62d2 : `npx vitest run src/pages/installations` : 39 fichiers, 514 tests passés ; `src/features/installations` : 33 fichiers, 513 passés ; eslint sur ces deux dossiers : code 0 ; `node --test` (jetons-v2, structure, PlanificationGrilleContrat) : 16 passés, 0 échec ; `check_api_contract`, `check_api_shapes`, `check_ownership`, `check_stages`, `check_routes_appelees` : code 0. `check_tests_source_regex` : code 1, pour un seul fichier, `frontend/src/pages/installations/views/KanbanView.vx192.test.jsx` (lot chantiers, non corrigé ici). Sur 006eb455, dix tests de G2, G3, G4, G5, G7 et de la forme ont été lancés contre l'ancien écran : dix rouges. Les tests ajoutés ensuite n'ont pas été lancés contre l'ancien écran.
+
+Rien n'a été vu dans un navigateur (le brief borne les contrôles permis). Les hauteurs, positions et teintes viennent de la feuille de style : à mesurer sur la pile.
+
+| n° | Ce qui change | Test |
+|---|---|---|
+| G1 | C'était le SERVEUR : `chantiers/planning-semaine/` partait de la portée chantier (`technicien_responsable`, `created_by`) et perdait les poses d'un simple technicien. Corrigé par srv-syntheses. À l'écran : une ligne en `lecture_partielle` dit « Non visible » (cases) et « non visible » (charge), jamais « Libre » ni « 0 jour » | oui |
+| G2 | Une personne sur deux chantiers le même jour (`conflits[].genre: personne`) : ses deux cases, la vue Mois, la charge (« Jeudi en double ») et la carte de conflit, qui la nomme. Les conflits suivants s'ajoutent en « Aussi : … » | oui |
+| G3 | Pointillé sur tous les jours de la pose, en Semaine et en Mois ; la Carte l'écrit dans l'étiquette. Source unique : `cartes[].confirmation_client` | oui |
+| G4 | Le technicien promis est présélectionné par `remede.technicien_id`, à défaut par son nom complet. S'il est absent de la liste, l'écran demande un choix : « Garder le technicien actuel » n'est plus envoyé en silence | oui |
+| G5 | Dimanche travaillé : septième colonne, en Semaine et en Mois ; six colonnes sinon | oui |
+| G6 | Plan, liste des points et note se suivent sans se couvrir. Le bouton Carte reste une semaine sans position, et la vue le dit | oui |
+| G7 | Calendrier techniciens : le client d'abord, la référence sur sa propre ligne | oui |
+| G8 | « Glissez une carte… » seulement si une carte se glisse. Remplace « toujours dite » de l'écart 5 du lot 2 | oui |
+| G9 | Retirer le congé d'une personne la nomme, sans dire que l'équipe redevient disponible | oui |
+| G10 | Jours non contigus écrits un à un : « jeu. 24, sam. 26 » | oui |
+| G11 | EN PARTIE : le poste suit le nom dans la liste. Les comptes de bureau y restent, voir plus bas | oui |
+| Forme 1 | Chaque équipe a sa propre bande, haute comme son contenu ; au-delà de trois équipes, pastille à côté du nom | règles de la feuille |
+| Forme 2 | Une pose de plusieurs jours est UNE carte étirée (« jours 1 à 4 sur 4 ») ; les indisponibilités aussi | oui |
+| Forme 3, 4 | Barre sur une ligne ; bouton « Indisponibilité » (« Équipe indisponible » reste dans son nom accessible) ; pastille du sélecteur dessinée à 36 px dans une cible de 44 | en partie |
+| Forme 5 | Réserve vide de l'en-tête retirée sur cet écran, « Autres vues » à 168 px : recherche attendue vers x = 699 | non |
+| Forme 6, 7 | Légende au bas du panneau, plus collée ; la coque suit la hauteur de la page, donc le fond et le rail aussi | légende seule |
+| Forme 8 | Cartes au bleuté de la maquette, par mélange de jetons ; bouton du conflit fixé à 52 px. La feuille demandait DÉJÀ 52 et je n'ai pas trouvé ce qui donnait 44 : à remesurer | hauteur seule |
+| Écart 10 | « Proposé ici : <client> » sur la ligne et le jour du remède | oui |
+| Écart 11 | Panneaux sur la carte étirée, « 2 manquent », « En retard de 2 jours », raison d'une absence sous le nom de l'équipe (« … jusqu'au ven. 25 ») | oui |
+| 390 px | La barre passe à la ligne, seule la grille défile de côté | non |
+
+### Reste côté serveur
+
+- Ciel et température par jour (« Soleil · 19° ») : non servis. Le bandeau météo n'apparaît que si le cache de prévision est rempli.
+- `a_placer` n'a pas `nb_panneaux` : la maquette écrit « 10 panneaux · 5,8 kWc », l'écran dit la puissance seule.
+- `confirmation_client` est nul pour un lecteur « état seulement » (Commercial) comme pour une pose sans question. Il voit donc une carte pleine, que la légende dit « confirmé ». Il faudrait distinguer « non communiqué » de « rien à confirmer ».
+- G11 : `crm/assignable-users/?permission=intervention_gerer` rend aussi Directeur et Responsable, qui ont ce droit. Les retirer est une décision de métier (un responsable peut poser). Les prénoms seuls viennent de comptes sans nom de famille.
+- `getConfirmationsDatePose` (`installationsApi.js`) n'a plus d'appelant à l'écran ; laissé, la route existe.
+
+### Pour le lot transverse
+
+Deux corrections sont faites dans `66-planning.css`, pour cet écran seulement, alors que la cause est dans la coque : `.ch-entete__reserve` (189 px gardés pour un bouton absent) et `#root` borné à la fenêtre, qui arrête le fond et le rail à 900 px. Les autres écrans du module qui dépassent la fenêtre peuvent avoir le même défaut.
+
+### Lignes du rapport devenues fausses
+
+- srv-terrain est plié ; les rouges listés plus haut (`AujourdhuiChantiers`, `--ch-reception-part`, route `date-de-pose`) sont verts.
+- QJR239 (b4f7d627) : les tests du Planning lisent les styles calculés de l'écran rendu.
+- ACHT1902 se lit sur `planning-semaine`, plus sur `confirmations-date-pose`. Écart 3 : la légende n'est plus collée. Écart 5 : la phrase « Glissez… » n'est plus toujours dite. « Proposé ici », « 2 manquent », le retard et les panneaux ne sont plus « non servis ».
+
+### À juger à l'écran
+
+Les six équipes dans 900 px de haut, la carte étirée à côté d'une carte empilée, le glisser-déposer réel au-dessus d'une carte, le fond et le rail en bas de page, la vue Carte, le sélecteur à 390 px, une semaine à sept colonnes.
+
+## Tour 2 : réponse au second verdict PROCHE (24/12/2026)
+
+Commit d'écran : 8d3eee89, sur l'intégration 40f0268c. `verdicts-2/Planning.md` n'était pas encore poussé : j'ai travaillé sur le résumé reçu en message, sans les captures.
+
+Contrôles sur 8d3eee89 : `npx vitest run src/pages/installations` : 40 fichiers, 529 tests passés ; `src/features/installations` : 33 fichiers, 525 passés ; eslint : code 0 ; les six gardes `check_tests_source_regex`, `check_api_contract`, `check_api_shapes`, `check_ownership`, `check_stages`, `check_routes_appelees` : code 0. `node --test` (jetons-v2, structure, PlanificationGrilleContrat) : 15 passés, **1 échec qui n'est pas de ce lot** : `jetons-v2.test.mjs` refuse `--ch-fond` déclaré sous `body:has(.chantiers-v2.ch-coque)` dans `60-jetons-v2.css` (caca9d10, lot transverse). À régler côté transverse avant la CI.
+
+Les tests du tour 2 ont été lancés contre l'ancien écran : 15 rouges sur 70, dont tous les tests nommés « tour 2 ». Trois vérifications ajoutées après (date sous le nom au calendrier, phrase de l'acompte dans les deux cas) n'ont pas été lancées contre l'ancien écran. Rien n'a été vu dans un navigateur : les pixels sont à mesurer sur la pile.
+
+| n° | Ce qui change |
+|---|---|
+| 1 | Seules les équipes sont comptées ; une personne seule et « Sans équipe » ne le sont plus |
+| 2 | Pastille de 34 px au-dessus du nom de 14 px, quel que soit le nombre de lignes. Annule la forme 1 du tour 1 |
+| 3 | Le panneau fait la fenêtre ; la grille défile dedans, têtes de jour collées, légende toujours en vue. Remplace « rien ne défile à l'intérieur » (écart 3) |
+| 4 | Les cartes d'un jour s'empilent dans leur jour : la hauteur d'un autre jour ne les pousse plus. Le cadre serre ces cartes et l'alerte ; sur une carte étirée, il passe devant elle |
+| 5 | Titre météo sur une ligne ; carte étirée « Client — Ville » ; absence d'une personne hachurée comme celle d'une équipe |
+| 6 | « Proposé ici » : causes trouvées à la LECTURE du code, pas sur la pile. Une personne proposée sans équipe ni carte de la semaine n'a pas de ligne servie : l'écran lui en ajoute une. Un créneau proposé hors de la semaine affichée n'a pas de colonne : il s'écrit sous le nom de la ligne. La colonne de droite descend jusqu'au bas du panneau. Panneaux dans « À placer » : lus dès que le serveur les sert, il ne les sert pas |
+| 7 | La ligne d'une personne reprend les absences servies qui la nomment : case, raison sous le nom, charge |
+| 8 | Calendrier techniciens : la date passe sous le nom, qui tient sur deux lignes. Techniciens : le terrain d'abord, « Autres comptes autorisés » ensuite (tri sur le poste, personne n'est retiré). Après une pose replanifiée par « Régler le conflit », une ligne propose « Remettre au lun. 21 », jour et technicien d'avant présélectionnés, rien d'écrit avant la confirmation |
+| 9 | « Prévision possible pour 1 chantier sur N (les autres n'ont pas de position) : aucun risque annoncé là où elle est connue » |
+
+Trouvé en plus : le dialogue disait « l'acompte encaissé est exigé » aussi pour replanifier. C'est faux : `_garde_acompte` ne refuse que la PREMIÈRE date d'une pose. La phrase ne reste que pour une première planification.
+
+### Côté serveur, non corrigé ici
+
+- **G1, majeur** : `planification_pose.planifier_pose` ne lit aucune indisponibilité. Une pose est donc acceptée sur une équipe absente, sans refus ni avertissement.
+- **Acompte** : déplacer une pose déjà datée avec 0 DH encaissé est voulu par le code (« datée POUR LA PREMIÈRE FOIS »). À confirmer comme règle de métier.
+- `indisponibilites[].personnes` ne sert que des noms : deux homonymes seraient absents ensemble. Il faudrait les identifiants. Une personne sans équipe et absente n'est servie nulle part.
+- `meteo` ne sert pas le nombre de prévisions connues (`connues` est calculé puis jeté) : l'écran compte les positions, qui en sont le maximum.
+- `a_placer[].nb_panneaux` manque.
+- Retirer une pose tout juste placée, donc la rendre à « À placer », n'a pas de route : `planifier-pose` exige une date. L'écran propose « Changer la date ». Un jour déjà passé ne peut pas être remis non plus : le serveur le refuse, l'écran le dit.

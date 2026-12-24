@@ -72,6 +72,14 @@ class HtmlDeSectionTest(unittest.TestCase):
         self.assertIn('12', html)
         self.assertIn('Nombre de chaînes', html)
 
+    def test_p102_16_le_detail_d_un_onduleur_passe_a_la_ligne(self):
+        from apps.calepinage.services.rapport.electrique import CSS_SECTION
+
+        html = html_de_section(contexte({'pose': {'total_modules': 1, 'kwc': 0.72, 'pans': []}, 'electrique': {
+            'onduleurs': [{'reference': 'A', 'conforme': None, 'motif': 'Ratio DC/AC à confirmer'}]}}))
+        self.assertIn('<span class="detail">', html)
+        self.assertRegex(CSS_SECTION, r'\.electrique-onduleurs \.detail[^{}]*\{display:block;')
+
     def test_onduleurs_avec_ratio_dc_ac(self):
         resultat = {'electrique': {'chainage': {}, 'onduleurs': [{
             'reference': 'ONDULEUR-1', 'nombre': 1, 'puissance_dc_kwc': 8.64,

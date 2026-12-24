@@ -60,3 +60,90 @@ Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_interventio
 - Mon fichier `InterventionsPage.acht1529.test.jsx` était refusé aussi (id de tâche dans le nom) : ses dix tests sont dans `InterventionsPage.cht8.test.jsx`, 108 tests verts sur le dossier.
 - `check_forme_code` est ROUGE aussi, deux constats. (a) `srv-terrain`, `views/intervention_liens.py`, `MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU` est une façade. Supprimer l'alias et employer `MESSAGE_RESERVE_AU_BUREAU` partout, tests compris.
   (b) `backend/django_core/apps/installations/selectors.py` (3 760 lignes) grossit de 3 lignes logiques, budget 0 : en extraire autant vers un module voisin.
+
+## Ajout du 24/12 : fond, en-tête commun, « Préparer la commande »
+**Fond, deux causes, corrigées dans la coque (`61-coque.css`).**
+- `#root` est borné à la hauteur de la fenêtre et étirait la coque à cette hauteur : passé 900 px, son fond s'arrêtait et le rail collant partait avec elle. La coque suit maintenant son contenu.
+- La zone des vues gardait le gris-bleu des écrans de leads (`.lp-view-area`, rgb(238,241,248)) : c'est le bleuté de Tous les chantiers. Elle est transparente dans la coque. La page derrière la coque et la zone de contenu au téléphone prennent aussi le crème.
+
+**En-tête commun (`EnteteModule.jsx`)** : un champ de recherche, un « Tout est à jour » avec la coche, une place à droite pour le geste propre à l'écran. Quatre écrans posaient leur version, tous alignés :
+- Aujourd'hui (`AujourdhuiChantiers.jsx`) : « à jour » à lui. Sa nouvelle recherche (client, ville, équipe, n° de série) est gardée telle quelle : elle emploie déjà le champ commun.
+- Matériel (`MaterielChantiers.jsx`) : champ à lui, sans « Ctrl K ».
+- Tous les chantiers (`InstallationsPage.jsx`) : « à jour » sans coche.
+- Planning (`PlanificationPage.jsx`) : « à jour » à lui ; « Autres vues », rangé avec la recherche, la poussait à x = 548. Il est maintenant à droite, dans la place vide.
+- Parc posé (`/parc`) n'a pas de recherche dans l'en-tête, seulement celle de sa liste : inchangé.
+
+Feuilles touchées : `60-jetons-v2.css`, `61-coque.css`, `63-tous-les-chantiers.css`, `66-planning.css`.
+
+**« Préparer la commande »** est commune à Matériel et Aujourd'hui : la session Matériel l'a corrigée en même temps (`mat-dialogue`, bouton or). Sa version est gardée, la mienne retirée.
+
+**Mesuré** dans Chromium, page statique : vraie coque, vraies feuilles construites et vraies polices, avec un contenu factice de 1 800 px (ce ne sont pas les écrans réels).
+- 1440 × 900, à la souris : recherche à x = 699, 380 × 40, texte 14 px, identique sur les quatre écrans. Fond rgb(245,244,240) ; après 900 px de défilement, le rail reste à y = 16.
+- 390 px : fond de la page et de la zone de contenu rgb(245,244,240).
+
+**À savoir**
+- Écran tactile : le champ garde 44 px. Sous 768 px de large, rien ne change dans l'en-tête.
+- À droite, 168 px restent vides hors Planning : c'est la place du bouton « Nouveau chantier », volontairement absent (D-CHL5-12).
+- Au Planning, ouvrir une autre vue allonge le bouton (« Vue : … ») ; ces vues n'ont pas de recherche, rien ne bouge.
+
+**Contrôles** : `npx vitest run src/features/installations src/pages/installations src/pages/interventions src/router src/design` : 1052 verts, en deux passages parallèles. Un passage précédent en un seul bloc avait un rouge, `MaJourneePage.test.jsx` « lendemain, arrêt du jour sans retour : le suivi repart » (fichier non touché) ; seul, il passe avec et sans ce changement : test instable sous charge, à signaler au lot `terrain`. eslint 0, construction OK, formes d'API, propriété et étapes OK. `check_forme_code` et `check_test_placement` restent rouges sur les constats déjà décrits plus haut, aucun nouveau.
+
+**À juger à l'écran réel** : les cinq vues au défilement, thème sombre, Matériel à 390 px, fenêtre depuis Aujourd'hui.
+
+## Ajout du 24/12 (2) : fusion de l'intégration, réserves retirées
+**Fusion de `dev-l5-chantiers-lot3` (de917924a6)** : cinq fichiers en conflit. Le travail des sessions d'écran est gardé ; seuls leurs « Tout est à jour » cèdent la place à celui de la coque. Remesuré après fusion : recherche à x = 699, 380 × 40, sur les quatre écrans ; « Autres vues » large de 168 px, à droite ; rail et fond inchangés.
+- Règles devenues inutiles, laissées pour ne pas recréer de conflit (mêmes valeurs que la coque) : réserve de 168 px et champ de 40 px dans `64-aujourdhui.css` ; `.mat-champ` et l'ombre de 100vmax au téléphone dans `65-materiel.css` ; `align-self` et réserve dans `66-planning.css` ; `.lp-view-area` dans `63-tous-les-chantiers.css`.
+
+**ACHT1528, réserve retirée**
+- `ChantierGateTimeline.jsx` (recette) : elle ne rend plus « Conforme avec réserves » cochable ; ni « Ouverte », ni « Bloquante », ni « Lever ».
+- `InterventionCapturePanels.jsx` (Interventions, Ma journée, exécution terrain ; fichier d'un autre lot, touché pour ce seul changement) : ni pastille « Ouverte », ni « Résoudre ».
+- Dans les deux, elle passe après les autres et se lit « Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double ». Si toutes sont retirées, l'écran dit d'abord « Aucune réserve. »
+- Règle et phrase communes dans `features/installations/statuses.js`. La Réception garde sa propre phrase (date sans l'année), non touchée.
+- Un test par écran, sur l'exemple du contrat `chantier_reserve_retirer`.
+
+**Contrôles après fusion** : `src/features/installations` 517 verts ; `src/pages/installations` et `src/pages/interventions` : 617 verts sur 618, le rouge venait de mon nouveau test (corrigé, son fichier rejoué : 22 verts). eslint 0, construction OK, formes d'API, propriété et étapes OK.
+- `check_forme_code` est repassée VERTE avec l'intégration. `check_test_placement` est ROUGE sur 5 fichiers d'autres lots : les 3 déjà cités, plus `fiche/HistoriqueChantier.test.jsx` et `fiche/useConfirmationPose.test.jsx` (lot `fiche`), même remède sur leur tâche cochée.
+
+## Trois rouges de la CI de la PR (tête 40f0268c45)
+
+1. **e2e, `installations.spec.js` (E-INSTALL-2).** La spec vérifie d'abord le refus voulu (409, « aucun bon de
+   commande… », marqué `passe_outre: directeur`), puis avance avec l'en-tête du passe-outre : `demo_admin` est protégé
+   par `seed_demo`, donc Directeur par `init_roles`. Pas suivants relus dans `_raisons_transition` : aucune garde neuve
+   sur `planifie` à `cloture` pour un chantier vide (ACHT1532 ne vise que l'émission du PV, que la spec n'appelle pas).
+   **Non rejouée ici** (pas de serveur) : seule la CI le prouvera.
+2. **Jetons, `60-jetons-v2.css`.** Plus aucun `--ch-fond` sur `body`. Le crème part de la coque : fond en plein cadre,
+   ombre qui remplit le cadre de l'ERP au téléphone. Mesuré sur une page statique (CSS construit) : coque de
+   1440 × 1940 pour une fenêtre de 900 ; au téléphone (390) tout l'écran est crème. Reste : le rebond de défilement,
+   au-delà de la page, montre le fond de l'ERP.
+3. **ADOC38, `check_liste_page1.py`.** Recaler la clé sur `toutRetirer`, comme demandé, fait rougir `check_forme_code`
+   (BASELINE_GROSSIT, même job `stage-names`). À la place : `assignable_users` renvoie toujours une liste simple, donc
+   `InstallationsPage.jsx` lit `r.data` sans `.results`, et l'entrée est retirée du registre. La garde signalait aussi
+   un second site, absent de la demande : `AujourdhuiChantiers.jsx` (`useSources`) ne lisait que la première page du
+   parc. Vrai défaut, corrigé par `lireToutesLesPages`, avec un test sur un numéro de série rendu en page 2.
+
+**À traiter hors de ce lot.** Même garde ACHT1531, même 409 attendu (lu dans le code, non rejoué) dans des specs que la
+CI de la PR ne joue pas, mais que `release-verify.yml` joue : `ci-visite-chantier-reception.spec.js:219` et
+`agricole-chantier-recette.spec.js:202`. Idem pour l'acceptation : `chantiers.spec.js:432, 516, 707`,
+`asav.spec.js:447`, `aerr.spec.js:680`. Correction : l'en-tête `X-Taqinor-Passe-Outre: directeur` sur le seul pas
+`materiel_commande`.
+
+**Encore rouge dans `frontend-static`, hors de ce lot.** `src/mobile-foundation.test.mjs` (MB3, aucun `z-index` en dur)
+refuse `63-tous-les-chantiers.css:19` (`.ch-rail { z-index: 2; }`, commit c2c401b931, déjà dans l'intégration). Le test
+accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`. Fichier non modifié ici.
+
+**`check_test_placement`** reste rouge sur 6 fichiers d'autres lots : `tests_reserve_retiree.py`,
+`HistoriqueChantier.test.jsx`, `PhotosDuClient.test.jsx`, `useConfirmationPose.test.jsx`, `etatJournee.test.js`,
+`VueParEtape.menuPlus.test.jsx` (« Nouveau fichier car : » à porter sur une tâche cochée).
+
+## Suite Django, groupe 6 : empreinte de `assignable_users`
+
+- **Changement voulu.** Commit 346ddffb12 (ACHT1504) : seule différence de `crm/views.py` avec `main`. La réponse gagne
+  `last_name` et `nom` ; les cinq clés d'avant gardent la même valeur, la portée et l'ordre ne bougent pas.
+- **Autres lecteurs.** Un seul effet visible hors du Planning : `PlanifierVisiteModal.jsx` (planifier une visite depuis
+  le suivi commercial) écrivait déjà « prénom + nom » si le nom est servi ; sa liste montre donc maintenant le nom
+  complet au lieu du prénom seul. `InstallationDetail.jsx` et `kanbanAffectation.jsx` lisent `username` avant `nom` :
+  inchangés.
+- **Empreinte.** `golden/scission_crm/ast__views.py.json`, clé `assignable_users` seule. La commande documentée
+  (`UPDATE_GOLDEN=1 python manage.py test …`) demande Django et une base : recalcul hors Django, en exécutant les
+  fonctions du test elles-mêmes sous Python 3.11 (version de la CI). L'ancien corps redonne l'ancienne empreinte ; avant,
+  le seul écart est celui de la CI ; après, 165 symboles comparés, aucun écart. Le test Django n'a pas été lancé ici.

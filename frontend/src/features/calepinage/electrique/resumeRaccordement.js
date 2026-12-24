@@ -99,6 +99,33 @@ export function provenanceLiaisonDc(resultat) {
   return `La simulation ${verbe} ${metres(dc.valeur_m)} (${textes[source]})${parts.length ? ` : ${parts.join(' + ')}` : ''}`
 }
 
+/** P102-03 — les chutes de tension servies (`cables[]` de `GET resultat/`), chacune AVEC la longueur qui l'a donnée :
+    « Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm² ». Un câble sans longueur ou sans chute servie
+    est omis (jamais « 0,00 % »). `ecart` : au-dessus de la cible ou du maximum SERVIS, sinon `null`. */
+export function lignesChute(resultat) {
+  const cables = Array.isArray(resultat?.cables) ? resultat.cables : []
+  const juste = (v) => nb(v, Number.isInteger(v) ? 0 : 1)
+  const cote = (repere) => (/^W1/.test(repere) ? 'Courant continu (panneaux → onduleur)' : /^W2/.test(repere) ? 'Courant alternatif (onduleur → tableau)' : repere)
+  const retenus = cables.filter((c) => c?.repere && estNombre(c.longueur_m) && c.longueur_m > 0 && estNombre(c.chute_tension_pct))
+  return retenus.map((c) => {
+    const nom = cote(c.repere)
+    const plusieurs = retenus.filter((x) => cote(x.repere) === nom).length > 1 && nom !== c.repere
+    const seuil = estNombre(c.chute_max_pct) && c.chute_tension_pct > c.chute_max_pct ? `au-dessus du maximum de ${juste(c.chute_max_pct)} %`
+      : estNombre(c.chute_cible_pct) && c.chute_tension_pct > c.chute_cible_pct ? `au-dessus de la cible de ${juste(c.chute_cible_pct)} %` : null
+    return {
+      cle: c.repere,
+      texte: `${nom}${plusieurs ? ` ${c.repere}` : ''} : ${nb(c.chute_tension_pct, 2)} % sur ${juste(c.longueur_m)} m${estNombre(c.section_mm2) ? `, câble ${juste(c.section_mm2)} mm²` : ''}`,
+      ecart: seuil,
+    }
+  })
+}
+
+/** P102-03 — les longueurs saisies que ce calcul ne compte pas encore : la phrase SERVIE, avec la longueur utilisée. */
+export function saisiesNonComptees(resultat) {
+  const servies = resultat?.longueurs?.saisies_non_comptees
+  return Array.isArray(servies) ? servies.filter((s) => typeof s?.phrase === 'string' && s.phrase) : []
+}
+
 /** ACAL1317 — le libellé de la case du câble : la provenance du tracé de l'onduleur s'y range dessous. */
 export const CASE_CABLE = 'Câble côté panneaux'
 
