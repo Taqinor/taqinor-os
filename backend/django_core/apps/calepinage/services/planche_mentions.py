@@ -137,15 +137,38 @@ def _texte_de_degagement(obstacle):
     return 'dégagement %s' % texte_de_longueur(valeur) if valeur > 0 else ''
 
 
+def _contour_decale(forme, distance):
+    """Le pourtour à ``distance`` d'une forme RENTRANTE, creux compris : les côtés décalés et les arcs des coins
+    saillants, échantillonnés, sans les points tombés plus près de la forme (l'intérieur des creux)."""
+    from .planche_pan import _distance_au_segment
+
+    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(forme, forme[1:] + forme[:1])) < 0:
+        forme = forme[::-1]
+    aretes = list(zip(forme, forme[1:] + forme[:1]))
+    normales = [math.atan2(a[0] - b[0], b[1] - a[1]) for a, b in aretes]
+    points = []
+    for rang, ((ax, ay), (bx, by)) in enumerate(aretes):
+        angle = normales[rang]
+        points += [(ax + (bx - ax) * k / 48.0 + distance * math.cos(angle),
+                    ay + (by - ay) * k / 48.0 + distance * math.sin(angle)) for k in range(49)]
+        tour = (normales[(rang + 1) % len(aretes)] - angle) % (2 * math.pi)
+        if tour < math.pi:
+            pas = max(1, math.ceil(tour * _SOMMETS_D_UN_DISQUE / (2 * math.pi)))
+            points += [(bx + distance * math.cos(angle + tour * k / pas),
+                        by + distance * math.sin(angle + tour * k / pas)) for k in range(1, pas)]
+    return tuple(p for p in points if not point_dans_polygone(p, forme)
+                 and min(_distance_au_segment(p, a, b) for a, b in aretes) >= distance * (1 - 1e-6))
+
+
 def _coins_de_degagement(obstacle):
     """Le pourtour à ``degagement_m`` de la forme réelle (coins arrondis : la distance mesurée par la pose), ou ``()``.
-    Une forme rentrante ne se trace pas : son enveloppe mentirait dans le creux."""
+    Une forme rentrante suit ses creux : son enveloppe mentirait."""
     distance = obstacle.get('degagement_m') or 0
     if distance <= 0:
         return ()
     forme = _coins_d_obstacle(obstacle)
     if len(_enveloppe(forme)) != len(set(forme)):
-        return ()
+        return _contour_decale(tuple(forme), distance)
     angles = [2 * math.pi * i / _SOMMETS_D_UN_DISQUE for i in range(_SOMMETS_D_UN_DISQUE)]
     return _enveloppe([(x + distance * math.cos(a), y + distance * math.sin(a)) for x, y in forme for a in angles])
 

@@ -1727,6 +1727,24 @@ class DegagementDesObstaclesTest(SimpleTestCase):
         self.assertAlmostEqual((x0 + x1) / 2.0, 105.0)
         self.assertGreater(y0, 109.9)
 
+    def test_g2_un_obstacle_rentrant_a_aussi_son_pointille(self):
+        """Relecture du PDF — obstacle concave : la valeur du dégagement était écrite sans contour. Le pointillé suit
+        la forme à la distance posée, creux compris."""
+        from apps.calepinage.services.planche_mentions import _dessin_d_obstacle
+        from apps.calepinage.services.planche_pan import _distance_au_segment
+
+        forme = ((0.0, 0.0), (6.0, 0.0), (6.0, 2.0), (2.0, 2.0), (2.0, 6.0), (0.0, 6.0))
+        for contour in (forme, forme[::-1]):
+            svg = _dessin_d_obstacle({'contour_m': contour, 'degagement_m': 0.5}, lambda p: p, contour='#111111')
+            (points,) = re.findall(r'<polygon class="degagement" points="([^"]+)" [^>]*stroke-dasharray=', svg)
+            sommets = [tuple(map(float, c.split(','))) for c in points.split()]
+            for p in sommets:
+                ecart = min(_distance_au_segment(p, a, b) for a, b in zip(forme, forme[1:] + forme[:1]))
+                self.assertAlmostEqual(ecart, 0.5, delta=0.02, msg=p)
+            self.assertLess(max(math.dist(a, b) for a, b in zip(sommets, sommets[1:] + sommets[:1])), 0.2)
+            # Le creux du L est suivi (l'enveloppe convexe passerait loin du coin rentrant).
+            self.assertLess(min(math.dist(p, (2.5, 2.5)) for p in sommets), 0.1)
+
 
 class FlecheDuNordHorsDesModulesTest(SimpleTestCase):
     """G3 — quand le champ remplit la feuille, la flèche du nord du plan de pose ne se pose pas sur un module."""
