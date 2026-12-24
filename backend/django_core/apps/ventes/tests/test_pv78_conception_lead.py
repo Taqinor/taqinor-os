@@ -1347,6 +1347,7 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
 
     KWH = [105., 115., 145., 155., 170., 170., 178., 170., 150., 130., 105., 95.]
     LIVRABLE, NON_LIVRABLE = 1720, 2450
+    OMBRE = 0.6
     AUTO, SANS, AVEC = None, 'Sans batterie', 'Avec batterie'
 
     def setUp(self):
@@ -1496,3 +1497,74 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
                 type(self.lead).objects.filter(pk=self.lead.pk).update(batterie_souhaitee=souhait)
                 self._enregistrer(self.AUTO)
                 self.assertEqual(self._recommande(), attendu)
+                # MAJEUR1g — l'aperçu de l'écran et la fiche disent « avec » dans les mêmes cas, et le même verdict.
+                apercu = self.api.post('/api/django/ventes/conception/apercu/', {
+                    'lead': self.lead.pk, 'calepinage': self.calepinage.pk, 'entrees': {}, 'imposes': {}},
+                    format='json').json()['livrabilite']
+                for servi in (apercu, self._verdict()):
+                    self.assertEqual((servi['option'] == 'avec', servi['avec']['livrable']), (not attendu[0], False))
+
+    def _lead_devenu_non_livrable(self):
+        """La facture corrigée sur la fiche, sans le suivi de la conception : seul le geste testé relit le moteur."""
+        type(self.lead).objects.filter(pk=self.lead.pk).update(facture_hiver=self.NON_LIVRABLE)
+
+    def test_majeur1g_les_lignes_enregistrees_relisent_la_recommandation(self):
+        """``pipeline`` : ``replace-lines`` seul, sans ``etude-params`` derrière."""
+        self._devis_genere(self.LIVRABLE)
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+        self._lead_devenu_non_livrable()
+        lignes = self.api.get(self.url).json()['lignes']
+        reponse = self.api.post(self.url + 'replace-lines/', {'lignes': lignes}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+        self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+
+    def test_majeur1g_le_retour_a_auto_relit_la_recommandation(self):
+        """``etude-params`` seul : « Avec batterie » choisie, puis « Auto »."""
+        self._devis_genere(self.NON_LIVRABLE)
+        for option, attendu in ((self.AVEC, self.AVEC), (self.AUTO, self.SANS)):
+            reponse = self.api.patch(self.url + 'etude-params/', {'recommended_option': option}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+            self.assertEqual(self._recommande(), (attendu, attendu))
+
+    def test_majeur1g_la_resynchronisation_relit_la_recommandation(self):
+        """``resynchroniser_conception`` : la pose passe à 13 panneaux, la facture a changé entre-temps."""
+        from apps.ventes.domain.resynchronisation import resynchroniser_conception
+
+        self._devis_genere(self.LIVRABLE)
+        self._lead_devenu_non_livrable()
+        devis = Devis.objects.get(pk=self.devis.pk)
+        resultat = resynchroniser_conception(
+            devis, {'panelWatt': 550, 'result': {'panels': 13, 'kwc': 7.15}}, self.user, emettre=False)
+        self.assertFalse(resultat.get('inchange'))
+        self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+
+    def test_majeur1g_le_devis_automatique_nait_avec_sa_recommandation(self):
+        """``build_devis_auto`` sans calepinage, 6,6 kWc demandés : la recommandation est relue sur les études finales,
+        aussi quand l'étape 7 du pipeline (ses études et sa propre lecture) n'a rien pu écrire."""
+        from apps.ventes.domain import pipeline
+        from apps.ventes.services import build_devis_auto
+
+        for facture, etape_7, attendu in ((self.NON_LIVRABLE, pipeline.rafraichir_etudes, self.SANS),
+                                          (self.NON_LIVRABLE, lambda *a, **k: {}, self.SANS),
+                                          (1300, pipeline.rafraichir_etudes, None)):
+            with self.subTest(facture=facture, etape_7=etape_7.__name__), \
+                    mock.patch.object(pipeline, 'rafraichir_etudes', etape_7):
+                lead = Lead.objects.create(company=self.company, nom='Automatique', ville=self.modele.ville,
+                                           facture_hiver=facture)
+                devis = build_devis_auto(lead=lead, user=self.user, company=self.company, target_kwc=6.6)
+                self.assertEqual((Devis.objects.get(pk=devis.pk).etude_params or {}).get('recommended_option'),
+                                 attendu)
+
+    def test_majeur1g_generer_relit_la_recommandation_apres_le_lien(self):
+        """``generer_devis`` : la production de la pose (ombrée) n'entre qu'une fois le calepinage lié au devis ; la
+        batterie, livrable jusque-là, ne l'est plus : c'est la dernière lecture qui décide."""
+        from apps.calepinage.models import Calepinage
+
+        ombre = [mois * self.OMBRE for mois in self.KWH]
+        servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
+                 'kwh_kwc_annuel': sum(ombre), 'kwh_kwc_mensuel': ombre, 'complete': True,
+                 'pertes_et_ombrage_inclus': True}
+        with mock.patch('apps.calepinage.selectors_devis.productible_pose_servi', side_effect=lambda pk, *a, **k: (
+                dict(servi) if Calepinage.objects.filter(devis_id=pk).exists() else None)):
+            self._devis_genere(self.LIVRABLE)
+            self.assertEqual(self._recommande(), (self.SANS, self.SANS))
