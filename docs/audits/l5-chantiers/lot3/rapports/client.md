@@ -160,3 +160,20 @@ Essai du bloc complété, hors du dépôt (nginx local, application construite, 
 
 ### Preuve
 `src/features/installations`, `src/pages/installations`, `src/styles` : 1412 tests verts ; spec des tailles 21 verts sur l'application construite ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes` et PACT159 verts (les deux rouges du tour 4 ont disparu avec la fusion). Pile réelle : non rejouée ici.
+
+## Relecture 6 (tête 3d3e6c5a89, verdict PROCHE, aucun majeur) — suites du 24/12
+`verdicts-6/PageClient.md` lu à la dernière fusion et confronté : aucun point fermable à l'écran ne manque ci-dessous. Pile réelle non rejouée ici.
+
+| Point | Sort |
+|---|---|
+| PC5-02 | FAIT, 96dcd4eeb5. L'écran lit `pose.prochain_jour`, la clé servie ; `prochain_passage` (nom que j'avais proposé au tour 5) n'est plus lue. Test : trois liens de Kasbah et l'aperçu donnent la même carte, « Votre équipe revient dimanche 27 décembre. » ; Atlas dit « jour 2 sur 4 » ET « revient vendredi 25 décembre ». Un lien daté dans la pose n'annonce plus de « passage » en plus |
+| Garde des clés | FAITE, 96dcd4eeb5, dans `SuiviClient.test.jsx` : toute clé lue par la page doit exister dans l'exemple du contrat `chantier_suivi_client.json`. Essai : remettre `prochain_passage` la fait rougir en nommant la clé. `scripts/check_api_shapes.py` n'est pas à moi et reste inchangé |
+| PC5-04 | PARTIEL, 96dcd4eeb5. Le retour de l'équipe est dans l'aperçu (72). La visite HORS pose (75, 77 : contrôle) n'y est toujours pas : elle n'est servie qu'à la racine du lien public, pas dans `suivi_client`. Il manque au serveur, dans `suivi_client`, la date de la prochaine intervention hors pose |
+| PC6-01 | FAIT à l'écran, 7f995966d7. Date `null` ou absente : « Votre devis est signé » sans date, dans le titre, l'étape et les nouvelles. Aucune nouvelle datée : pas de bloc « Dernières nouvelles » ; une photo sans date le garde. Test avec `null`, clé absente et liste vide |
+| PC6-02 | FAIT à l'écran par une liste de mots, 7f995966d7 : « Maison », « Immeuble », « Dar »… donnent « Bonjour, ». La règle est au SERVEUR : `entete_chantier.salutation_client` rend le prénom de la fiche client tel quel. Un mot hors liste passe encore. `Client.type_client` (particulier / entreprise) existe et peut écarter les entreprises, mais pas un lieu saisi comme prénom d'un particulier |
+| PC3-04 | PAS FAIT côté serveur : `intervention_rapport_public_payload` (`selectors.py`) ne sert toujours pas `societe` `{nom, telephone}`. L'écran l'affiche dès qu'elle arrive (2bf78cb4e1, tour 5, avec test) |
+| PC5-05 | PAS FAIT : le titre d'avant chargement est écrit dans `frontend/index.html` / `frontend/nginx.conf` (propriétaire deploy, hors de mon brief). Question posée à Reda deux fois, sans réponse. Bloc prêt et essayé plus haut. Le titre demandé, « … — TAQINOR », serait aussi celui d'un lien expiré, que D-CHL5-16 veut sans marque : le bloc prêt dit « Votre installation solaire » |
+| PC4-05, PC4-08 | non touchés (attendent Reda) |
+
+### Preuve
+`npm run test:unit` complet : 1173 fichiers, 15782 tests verts, sur 7f995966d7 (avant la dernière fusion du lot) ; spec des tailles 21 verts sur l'application construite ; bas atteint et aucun débordement à 360 × 640 ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes`, PACT159 verts. Tests neufs rouges sur l'ancien code (PC6-01, PC6-02) ou sous la mutation de clé (PC5-02).
