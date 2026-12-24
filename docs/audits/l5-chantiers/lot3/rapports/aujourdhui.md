@@ -23,3 +23,18 @@ Lecteurs trouvés (grep `ch-auj`, `VueAujourdhui`, `AujourdhuiChantiers`, `Meteo
 À juger à l'écran (pile réelle) : les sept points ci-dessus. Mesure faite ici SANS serveur (rendu de l'exemple du contrat dans une page statique, 1440×900, avec les trois feuilles) : panneaux en y=280, hauteur 604, bas à 884, largeurs 500 / 484 / 300 ; lien rgb(31,79,216) ; boutons 600 14 px. Ce n'est pas la pile : l'en-tête et le rail y étaient des boîtes vides.
 
 Pas fait, et pourquoi : (a) texte de la recherche « Chantier, équipe, ville ou référence » au lieu de « Client, ville, référence ou numéro de série » : laissé, la recherche par numéro de série n'est pas servie (lot 2) et le bandeau relève d'ACHT1525 (lot transverse) ; la touche « Ctrl K » a encore un filet que la maquette n'a pas, même raison. (b) « 1 en retard » est orangé, la maquette est corail rgb(242,107,91) ; le point ambre est rgb(226,181,74), la maquette rgb(201,154,43) : aucun jeton `--ch-*` clair pour ces deux teintes, `60-jetons-v2.css` n'est pas à moi. (c) « Voir le planning » garde une hauteur de 44 px (cible tactile), la carte en pointillés fait 88 px contre 86.
+
+## Reprise du 24/12, après le pli des lots serveur
+
+Fusion de `origin/dev-l5-chantiers-lot3` (a69848bc) : 829c0612, sans conflit ni rebase. Cette section remplace ce qui est dit plus haut de l'exemple du contrat et de « Donner des nouvelles ».
+
+- **Deux tests rouges** (ACHT1901, ACHT1904) : ils recopiaient les phrases de l'ancien exemple. L'écran affichait déjà la phrase servie. Les tests lisent maintenant le texte dans le contrat (c73b2f32). Le contrat plié ne paraît pas faux : `detail`, `bouton` et `geste` de la ligne sont ceux qu'écrit `synthese_chantiers._a_regler`.
+- **« Donner des nouvelles »** (79b81ddc) : le bouton ouvrait seulement la fiche. Il propose maintenant le message WhatsApp prêt dans le dialogue commun, avec le lien bâti par le serveur (`chantiers/{id}/lien-whatsapp/`). Client opposé (409) : motif du serveur affiché, aucun lien. Pas de numéro : le dialogue le dit. Le message n'affirme rien sur le chantier, l'utilisateur le complète. Mêmes droits que la route (responsable ou administrateur, `installation_gerer`) ; sans eux, lien vers la fiche.
+- **Contrôles** : `AujourdhuiChantiers.test.jsx` 28 tests passés ; dossier `ecrans/` 63 passés (2 fichiers) ; eslint sortie 0. `check_forme_code.py` toujours inopérant ici (clone superficiel).
+
+**Reste, hors de mes fichiers :**
+1. La ligne « Client sans nouvelle » ne disparaît PAS après l'envoi : `lien-whatsapp` n'enregistre rien, et `dernieres_nouvelles` ne compte que ce qui est noté (activité WhatsApp, courriel ou appel du lead, visite, étape, livraison). La phrase de l'écran « Une ligne disparaît dès qu'elle est réglée » n'est donc pas tenue pour ce geste. Il faut un geste serveur qui note le message (lots srv-syntheses / srv-terrain).
+2. `FicheChantier.jsx` : `donner_nouvelles` et `envoyer_rappel_whatsapp` ouvrent un lien fabriqué par l'écran (`waHref`), qui ne passe pas par le refus « client opposé » (lot fiche).
+3. Deux gardes sont rouges, à l'identique sur `origin/dev-l5-chantiers-lot3` sans mes commits : `check_api_contract.py` (`installationsApi.js:861` appelle `/public/installations/intervention/{}/date-de-pose/`, sans route serveur) et `check_api_shapes.py` (`contract_samples/chantier_changer_statut.json` sans `endpoint` ou `exemple` valide).
+
+**À juger à l'écran** : le dialogue « Donner des nouvelles à … » et l'ouverture de WhatsApp.
