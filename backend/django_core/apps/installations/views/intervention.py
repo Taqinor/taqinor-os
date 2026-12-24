@@ -2486,8 +2486,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
               .prefetch_related(*dispatch_prefetches()))
         intervs = list(qs)
         if not intervs:
-            return Response({'date': jour, 'stops': [], 'demain': journee_terrain.demain(
-                company, request.user, jour)})
+            return Response({'date': jour, 'stops': [], 'fuseau': journee_terrain.FUSEAU,
+                             'demain': journee_terrain.demain(company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2537,8 +2537,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'site_lng': float(lng) if lng else None,
                 **complements[iv.pk],
             })
-        return Response({'date': jour, 'stops': stops, 'demain': journee_terrain.demain(
-            company, request.user, jour)})
+        return Response({'date': jour, 'stops': stops, 'fuseau': journee_terrain.FUSEAU,
+                         'demain': journee_terrain.demain(company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(
