@@ -23,18 +23,11 @@ from rest_framework import serializers as drf_serializers
 
 def _scope_chantier(qs, user):
     """ADOC69/ADOC196 — portée de LECTURE de la fiche chantier (retrieve de
-    ``InstallationViewSet``) : ``scoper_chantiers`` ∪ les chantiers d'une
-    intervention dont ``user`` est le technicien (ERR-CHT-TECH-CHANTIER-404).
-    Un document de chantier ne sort jamais vers un rôle qui ne voit pas la
-    fiche, et sort vers tout rôle qui la voit."""
-    from django.db.models import Q
-    from apps.installations.selectors import interventions_visibles, scoper_chantiers
-    from core.scoping import visible_user_ids
-    portee = scoper_chantiers(qs, user)
-    if visible_user_ids(user) is None:
-        return portee
-    assignees = interventions_visibles(user).filter(technicien=user).values('installation_id')
-    return qs.filter(Q(pk__in=portee.values('pk')) | Q(pk__in=assignees))
+    ``InstallationViewSet``), à sa source : ``chantiers_du_compte``. Un document
+    de chantier ne sort jamais vers un rôle qui ne voit pas la fiche, et sort
+    vers tout rôle qui la voit."""
+    from apps.installations.selectors_portee import chantiers_du_compte
+    return chantiers_du_compte(qs, user)
 
 
 def _get_chantier_or_404(request, pk):

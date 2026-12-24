@@ -682,12 +682,13 @@ def _libelle_jour(jour):
 
 def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     """Réponse de ``chantiers/aujourdhui/`` (contrat ``chantiers_aujourdhui.json``)."""
-    from .selectors import scoper_interventions
+    from .selectors import scoper_chantiers
+    from .selectors_portee import interventions_du_compte
     jour = aujourd_hui or aujourd_hui_local()
     donnees = synthese(queryset, user, company, jour)
     actifs, materiel = donnees['_actifs'], donnees['_materiel']
     ids = {c.pk for c in actifs} | {pk for pk in _pks_clotures(queryset)}
-    interventions = scoper_interventions(
+    interventions = interventions_du_compte(
         Intervention.objects.filter(company=company, installation_id__in=ids, annulee=False,
                                     date_prevue__gte=jour,
                                     date_prevue__lte=jour + timedelta(days=FENETRE_JOURS)),
@@ -704,7 +705,11 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     from .planning_semaine import _miennes, equipes_heritees, qui_sort
     fin = jour + timedelta(days=FENETRE_JOURS)
     portee = _miennes(company, user, jour, fin)
-    planifiees, datees = qui_sort(company, queryset, jour, fin, portee[0] if portee else ())
+    # Un compte borné : ses chantiers propres, PLUS ses interventions une à une
+    # (celles d'une autre équipe du même chantier ne sont pas les siennes).
+    planifiees, datees = qui_sort(
+        company, scoper_chantiers(queryset, user) if portee else queryset,
+        jour, fin, portee[0] if portee else ())
     # N3, N4 — UNE lecture de « qui pose » pour toutes les sections : « sur le
     # terrain », équipes sorties, absences, poses à déplacer, 7 jours.
     heritees = equipes_heritees(company, [*interventions, *planifiees], datees, jour)
@@ -746,7 +751,12 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         'synthese': _public(donnees),
         'equipes_sorties': {'sorties': sorties, 'total': _total_equipes(detail),
                             'detail': detail},
-        'a_regler': a_regler, 'sur_le_terrain': terrain,
+        'a_regler': a_regler,
+        # Deux unités pour « À régler » : la tuile compte des CHANTIERS
+        # (``synthese.nb_a_regler``), le panneau liste des FAITS (ses lignes,
+        # retards et clients sans nouvelle compris).
+        'a_regler_chantiers': donnees['nb_a_regler'], 'a_regler_faits': len(a_regler),
+        'sur_le_terrain': terrain,
         'meteo_a_risque': _meteo_a_risque(interventions, datees, user, jour), 'jours': jours,
     }
 
