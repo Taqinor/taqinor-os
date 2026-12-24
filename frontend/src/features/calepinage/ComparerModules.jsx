@@ -6,6 +6,7 @@ import { Button } from '../../ui'
 import { messageRefus } from './commun/refusServeur'
 import { ligneModule } from './atelier/coque/etapes/panneaux/formats'
 import { estDelaiDepasse } from './delaiReseau'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 
 /* ============================================================================
    ACAL600 — « COMPARER D'AUTRES MODULES » (étape Panneaux, niveau expert).
@@ -37,6 +38,7 @@ export default function ComparerModules({ calepinageId }) {
   const [envoi, setEnvoi] = useState(false)
   const [lent, setLent] = useState(false) // ACAL2075 : la lecture a expiré, le panneau le dit
   const [essai, setEssai] = useState(0) // ACAL2075 : « Réessayer » relance la lecture
+  const [echec, setEchec] = useState(false) // Lot 69 : un autre échec se dit aussi, le bloc ne disparaît pas
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -44,8 +46,13 @@ export default function ComparerModules({ calepinageId }) {
     // ACAL2075 : seule lecture propre à l'entrée Expert ; route vue au-delà de 20 s
     // (T4-B4-002) ⇒ même règle que resultat/ : pas de toast d'expiration, délai long.
     Promise.resolve(calepinageApi.calepinages.modulesDisponibles(calepinageId, LECTURE_LENTE)) // parametres-requete:
-      .then((res) => { if (!annule) { setServi(res?.data ?? null); setLent(false) } })
-      .catch((err) => { if (!annule) { setServi(null); setLent(estDelaiDepasse(err)) } })
+      .then((res) => { if (!annule) { setServi(res?.data ?? null); setLent(false); setEchec(false) } })
+      .catch((err) => {
+        if (annule) return
+        setServi(null)
+        setLent(estDelaiDepasse(err))
+        setEchec(!estDelaiDepasse(err))
+      })
     return () => { annule = true }
   }, [calepinageId, essai])
 
@@ -60,6 +67,12 @@ export default function ComparerModules({ calepinageId }) {
           Réessayer
         </button>
       </div>
+    )
+  }
+  if (!servi && echec) {
+    return (
+      <AvisLectureEnEchec testId="cal-comparer-modules-echec" message="La liste des modules à comparer n’a pas pu être lue."
+        onReessayer={() => { setEchec(false); setEssai((n) => n + 1) }} />
     )
   }
   if (!servi) return null
