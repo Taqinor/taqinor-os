@@ -267,6 +267,26 @@ describe('ACAL42 — bandeau de lecture seule', () => {
     expect(screen.queryByTestId('cal-devis-reviser-lecture-seule')).toBeNull()
   })
 
+  it('B2 — dossier archivé : « Restaurer le dossier », jamais « Réviser », puis le contexte est relu', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    calepinageApi.calepinages.restaurerCorbeille = vi.fn(() => Promise.resolve({ data: { archive: false } }))
+    const onRafraichir = vi.fn()
+    const onRecharger = vi.fn()
+    const contexte = {
+      ...CTX, archive: true, modifiable: false, revision_possible: false,
+      raison_lecture_seule: 'Calepinage archivé : restaurez-le avant toute modification.',
+    }
+    rendre({ contexte, lectureSeule: true, onRafraichir, onRecharger })
+
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('Dossier archivé')
+    expect(bandeau).not.toHaveTextContent(/Réviser|figée/)
+    await userEvent.click(within(bandeau).getByRole('button', { name: 'Restaurer le dossier' }))
+    await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.restaurerCorbeille).toHaveBeenCalledWith(CTX.calepinage.id)
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
   it('conception ouverte : aucun bandeau', async () => {
     rendre()
     await waitFor(() => expect(screen.getByTestId('cal-atelier-panneaux')).toBeTruthy())
