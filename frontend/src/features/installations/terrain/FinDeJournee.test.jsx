@@ -260,6 +260,16 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
 
+  it('rejeu P4-1 (défaut 12) — « 0 sur 17 numéros relevés » : un tiret, jamais une coche verte', () => {
+    const base = arret('exemple')
+    const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/numéros relevés/).closest('li')
+    expect(ligne).toHaveTextContent('Au total : 0 sur 17 numéros relevés')
+    expect(ligne).not.toHaveAttribute('data-fait')
+    expect(within(ligne).getByRole('img', { name: 'aucun numéro relevé' })).toHaveClass('lucide-minus')
+  })
+
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
     const base = arret('exemple')
     const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: null, series_jour: 0, checklist_jour: { faits: 0, total: 11 }, chantier_nettoye: undefined } }

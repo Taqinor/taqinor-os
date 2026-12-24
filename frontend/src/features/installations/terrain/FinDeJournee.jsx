@@ -38,11 +38,11 @@ function Chiffre({ valeur, libelle }) {
 /* lot 3 (ACHT1408 écart 5) — les lignes sont des CONSTATS, pas des tâches : une
    coche quand il y a quelque chose à constater, sinon un tiret neutre. Jamais un
    rond vide, qui se lisait comme une case à cocher. */
-function Ligne({ fait, children }) {
+function Ligne({ fait, vide = 'rien aujourd’hui', children }) {
   const Icone = fait ? Check : Minus
   return (
     <li className="ch-fin__ligne" data-fait={fait || undefined}>
-      <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : 'rien aujourd’hui'} />
+      <Icone className="size-[18px] shrink-0" role="img" aria-label={fait ? 'fait' : vide} />
       <span>{children}</span>
     </li>
   )
@@ -374,7 +374,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 la maquette omis : aucun compte de panneaux posés n'est servi.
                 lot 3 (écart 5) — le relevé du jour se dit sur la MÊME ligne (la
                 maquette n'a pas de ligne « relevés aujourd'hui » à part). */}
-            <Ligne fait={b.series_total != null && stop.series?.total != null}>
+            {/* Rejeu P4-1 (défaut 12) — « 0 sur 17 » n'est pas un relevé fait : tiret, pas de coche. */}
+            <Ligne fait={b.series_total > 0 && stop.series?.total != null}
+              vide={b.series_total > 0 ? 'total à renseigner' : 'aucun numéro relevé'}>
               {stop.series?.total != null
                 ? <>Au total : <strong>{b.series_total ?? A_RENSEIGNER}</strong> sur <strong>{stop.series.total}</strong> numéros relevés</>
                 : <><strong>{b.series_total ?? A_RENSEIGNER}</strong> numéros relevés · total <strong>{A_RENSEIGNER}</strong></>}
