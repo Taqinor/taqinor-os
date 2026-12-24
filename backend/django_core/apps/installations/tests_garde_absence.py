@@ -74,8 +74,59 @@ class RaisonSansBaseTests(SimpleTestCase):
         self.assertIn('Équipe Youssef', str(ctx.exception.detail['date_prevue'][0]))
         self.assertEqual(
             garder(True),
-            'Pose placée le 29/12/2026 sur Équipe Youssef, déclarée absente '
-            'ce jour-là')
+            'Pose placée le 29/12/2026 malgré une absence déclarée (Équipe '
+            "Youssef indisponible : véhicule au garage (jusqu'au 31/12/2026 "
+            'inclus))')
+
+    def test_une_personne_affectee_absente_refuse(self):
+        """Tour 3 (G1) : l'équipe d'arrivée est présente (ou absente de la
+        cible) mais la personne choisie est membre d'une équipe absente."""
+        hamza = SimpleNamespace(pk=7)
+        ligne = SimpleNamespace(
+            equipe_id=4, equipe=self.EQUIPE, type_indispo='autre',
+            motif='véhicule au garage', date_fin=self.JOUR)
+        with mock.patch.object(garde_absence, 'absence_de_l_equipe',
+                               return_value=None), \
+                mock.patch.object(garde_absence, 'absence_d_une_personne',
+                                  return_value=(hamza, ligne)), \
+                mock.patch('apps.installations.nom_client.nom_personne',
+                           return_value='Hamza Ouazzani'):
+            raison = garde_absence.raison_pose_equipe_absente(
+                object(), 'pose', None, self.JOUR, [hamza])
+        self.assertEqual(
+            raison,
+            'Pose refusée le 29/12/2026 : Hamza Ouazzani est membre de Équipe '
+            'Youssef indisponible : véhicule au garage. Choisissez une autre '
+            'date ou une autre personne.')
+
+
+class RemedesDistinctsTests(SimpleTestCase):
+    """Tour 3 du Planning (G4) — deux conflits de la semaine ne reçoivent
+    jamais le même créneau en remède."""
+
+    def _remede(self, pris, props):
+        from apps.installations import planning_semaine
+        iv = SimpleNamespace(
+            id=1, statut='a_preparer', installation_id=9,
+            type_intervention='pose',
+            installation=SimpleNamespace(reference='CH-9'))
+        with mock.patch.object(planning_semaine.selectors, 'suggerer_creneau',
+                               return_value={'propositions': props}) as lu:
+            remede = planning_semaine._remede(
+                object(), [iv], datetime.date(2026, 12, 28), pris)
+        return remede, lu
+
+    def test_le_second_conflit_prend_la_proposition_suivante(self):
+        props = [{'technicien_id': 3, 'nom': 'Karim', 'date': '2026-12-30'},
+                 {'technicien_id': 5, 'nom': 'Anas', 'date': '2026-12-30'}]
+        pris = set()
+        premier, _ = self._remede(pris, props[:1])
+        second, lu = self._remede(pris, props)
+        self.assertEqual((premier['technicien_id'], second['technicien_id']), (3, 5))
+        self.assertEqual(lu.call_args.kwargs['n'], 2)   # une de plus que les créneaux pris
+        # Plus aucun créneau libre : aucun remède plutôt qu'un doublon.
+        troisieme, _ = self._remede(pris, props)
+        self.assertIsNone(troisieme)
 
 
 class PoseSurEquipeAbsenteTests(TestCase):
@@ -129,7 +180,7 @@ class PoseSurEquipeAbsenteTests(TestCase):
         AuditLog = django_apps.get_model('audit', 'AuditLog')
         return AuditLog.objects.filter(
             detail__startswith='Passe-outre du directeur',
-            detail__contains='déclarée absente')
+            detail__contains='absence déclarée')
 
     # ── Chemin 1 : création d'une intervention ──────────────────────────────
 
@@ -189,6 +240,151 @@ class PoseSurEquipeAbsenteTests(TestCase):
         r = self.api.patch(f'{BASE}/{self.pose.id}/',
                            {'date_prevue': self.JOUR.isoformat()}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
+
+    # ── Tour 3 du Planning : la CIBLE est jugée ─────────────────────────────
+
+    def _hamza(self):
+        hamza = User.objects.create_user(
+            username='hamza-absence', password='x', company=self.company,
+            first_name='Hamza', last_name='Ouazzani', role_legacy='responsable')
+        self.equipe.membres.add(hamza)
+        return hamza
+
+    def test_g1_patch_confie_a_un_membre_de_l_equipe_absente_refuse(self):
+        """ROUGE AVANT (rejeu du tour 3) : pose d'une AUTRE équipe, confiée le
+        jour de l'absence à Hamza, membre de l'équipe absente : 200."""
+        hamza = self._hamza()
+        self.pose.equipe_ref = None
+        self.pose.date_prevue = self.JOUR
+        self.pose.save(update_fields=['equipe_ref', 'date_prevue'])
+        r = self.api.patch(f'{BASE}/{self.pose.id}/',
+                           {'technicien': hamza.id}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        texte = str(r.data['date_prevue'][0])
+        for attendu in ('Hamza Ouazzani', 'Équipe Youssef',
+                        f'{self.JOUR:%d/%m/%Y}', 'véhicule au garage'):
+            self.assertIn(attendu, texte)
+        self.pose.refresh_from_db()
+        self.assertIsNone(self.pose.technicien_id)
+
+    def test_g1_absence_propre_de_la_personne_refuse(self):
+        karim = User.objects.create_user(
+            username='karim-absence', password='x', company=self.company,
+            first_name='Karim', last_name='Alami', role_legacy='responsable')
+        IndisponibiliteRessource.objects.create(
+            company=self.company, technicien=karim, type_indispo='conge',
+            date_debut=self.JOUR, date_fin=self.JOUR, created_by=self.resp)
+        corps = {'installation': self.inst.id, 'type_intervention': 'pose',
+                 'technicien': karim.id, 'date_prevue': self.JOUR.isoformat()}
+        r = self.api.post(f'{BASE}/', corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('Karim Alami en congé', str(r.data['date_prevue'][0]))
+
+    def test_g1_planifier_pose_confiee_a_un_membre_absent_refuse(self):
+        """Le geste exact du rejeu : ``planifier-pose`` avec un technicien,
+        pose existante d'une autre équipe ; puis pose à CRÉER."""
+        hamza = self._hamza()
+        self.pose.equipe_ref = self.autre
+        self.pose.save(update_fields=['equipe_ref'])
+        url = f'/api/django/installations/chantiers/{self.inst.id}/planifier-pose/'
+        corps = {'date_pose_prevue': self.JOUR.isoformat(), 'technicien': hamza.id}
+        r = self.api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('Équipe Youssef', str(r.data['date_prevue'][0]))
+        self.pose.refresh_from_db()
+        self.assertEqual((self.pose.date_prevue, self.pose.equipe_ref_id),
+                         (self.LIBRE, self.autre.id))
+        # Pose à créer (aucune pose ouverte) : même refus, rien de créé.
+        Intervention.objects.filter(pk=self.pose.pk).delete()
+        r = self.api.post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertFalse(Intervention.objects.filter(
+            installation=self.inst).exists())
+
+    def test_g2_quitter_l_equipe_absente_n_est_jamais_refuse(self):
+        """Le remède de l'écran : la pose est sur l'équipe absente, ce jour-là
+        (passe-outre antérieur, ou absence saisie après) ; on change d'équipe."""
+        hamza = self._hamza()
+        self.pose.date_prevue = self.JOUR
+        self.pose.technicien = hamza
+        self.pose.save(update_fields=['date_prevue', 'technicien'])
+        r = self.api.patch(f'{BASE}/{self.pose.id}/',
+                           {'equipe_ref': self.autre.id}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.pose.refresh_from_db()
+        self.assertEqual(self.pose.equipe_ref_id, self.autre.id)
+        # Par « planifie la pose » : confiée à quelqu'un d'une équipe présente.
+        self.pose.equipe_ref = self.equipe
+        self.pose.save(update_fields=['equipe_ref'])
+        karim = User.objects.create_user(
+            username='karim-present', password='x', company=self.company,
+            first_name='Karim', last_name='Alami', role_legacy='responsable')
+        self.autre.membres.add(karim)
+        r = self.api.post(
+            f'/api/django/installations/chantiers/{self.inst.id}/planifier-pose/',
+            {'date_pose_prevue': self.JOUR.isoformat(), 'technicien': karim.id},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.pose.refresh_from_db()
+        # G3 — la pose va sur l'équipe de la personne choisie.
+        self.assertEqual((self.pose.technicien_id, self.pose.equipe_ref_id),
+                         (karim.id, self.autre.id))
+
+    def test_g3_pose_creee_sur_l_equipe_du_technicien_choisi(self):
+        karim = User.objects.create_user(
+            username='karim-g3', password='x', company=self.company,
+            first_name='Karim', last_name='Alami', role_legacy='responsable')
+        self.autre.membres.add(karim)
+        Intervention.objects.filter(pk=self.pose.pk).delete()
+        r = self.api.post(
+            f'/api/django/installations/chantiers/{self.inst.id}/planifier-pose/',
+            {'date_pose_prevue': self.LIBRE.isoformat(), 'technicien': karim.id},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        pose = Intervention.objects.get(installation=self.inst)
+        self.assertEqual((pose.technicien_id, pose.equipe_ref_id),
+                         (karim.id, self.autre.id))
+
+    def test_g5_saisir_une_absence_avertit_des_poses_touchees(self):
+        """ROUGE AVANT : 201 sans rien dire. L'absence est enregistrée ET la
+        réponse liste les poses touchées (avertissement, pas un refus)."""
+        hamza = self._hamza()
+        confiee = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='pose', created_by=self.resp,
+            technicien=hamza, date_prevue=self.LIBRE)
+        url = f'/api/django/installations/equipes/{self.equipe.id}/indisponibilites/'
+        r = self.api.post(url, {'du': self.LIBRE.isoformat(), 'type': 'conge'},
+                          format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(
+            [p['intervention_id'] for p in r.data['poses_touchees']],
+            [self.pose.id, confiee.id])
+        self.assertEqual(
+            set(r.data['poses_touchees'][0]),
+            {'intervention_id', 'installation_id', 'reference', 'client', 'date'})
+        self.assertIn('2 poses tombent sur cette absence', r.data['avertissement'])
+        self.assertTrue(IndisponibiliteRessource.objects.filter(
+            equipe=self.equipe, date_debut=self.LIBRE).exists())
+        # Sans pose touchée : les deux clés sont absentes (forme d'avant).
+        loin = self.LIBRE + datetime.timedelta(days=30)
+        r = self.api.post(url, {'du': loin.isoformat(), 'type': 'conge'},
+                          format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertNotIn('poses_touchees', r.data)
+        self.assertNotIn('avertissement', r.data)
+
+    def test_g3_le_chef_d_equipe_appartient_a_son_equipe(self):
+        chef = User.objects.create_user(
+            username='chef-absence', password='x', company=self.company,
+            first_name='Hamza', last_name='Chef', role_legacy='responsable')
+        self.autre.chef = chef
+        self.autre.save(update_fields=['chef'])
+        self.assertEqual(
+            garde_absence.equipe_du_technicien(self.company, chef), self.autre)
+        # Deux équipes : aucune n'est devinée.
+        self.equipe.membres.add(chef)
+        self.assertIsNone(garde_absence.equipe_du_technicien(self.company, chef))
 
     # ── Chemin 3 : confirmer-rdv ────────────────────────────────────────────
 
