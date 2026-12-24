@@ -914,7 +914,7 @@ class CompteUniqueMaterielTests(TestCase):
         ROUGE sans la correction : ``geste`` valait ``None``, la ligne disait
         l'attente du dossier et la clé ``avertissement`` n'existait pas."""
         depose = self._complet_acompte_recu(
-            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION,
+            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION_BT,
             dossier_statut=Installation.DossierStatut.DEPOSE)
         libre = self._complet_acompte_recu(
             'CH-DOS-N', regime_8221=Installation.Regime8221.NON_CONCERNE,
