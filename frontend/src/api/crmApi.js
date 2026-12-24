@@ -10,7 +10,7 @@ const crmApi = {
   searchClients: (q) => api.get('/crm/clients/search/', { params: { q } }),
   createClient: (data) => api.post('/crm/clients/', data),
   updateClient: (id, data) => api.put(`/crm/clients/${id}/`, data),
-  patchClient: (id, data) => api.patch(`/crm/clients/${id}/`, data),
+  patchClient: (id, data, config) => api.patch(`/crm/clients/${id}/`, data, config),
   deleteClient: (id) => api.delete(`/crm/clients/${id}/`),
   exportClientsXlsx: (ids) =>
     api.post('/crm/clients/export-xlsx/', { ids }, { responseType: 'blob' }),
