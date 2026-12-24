@@ -182,6 +182,15 @@ def _intervention_du_ping(request, points_rattrapage=None):
     return intervention
 
 
+def _refuser_journee_terminee(request, intervention, instants):
+    """409 en clair pour toute position relevée APRÈS la fin de journée du
+    technicien (retour au dépôt) ; un tampon d'avant la fin reste accepté."""
+    fin = gps_tracking_service.journee_terminee_le(
+        request.user.company, request.user, intervention)
+    if fin is not None and any(i > fin for i in instants):
+        raise ConflitEtat(gps_tracking_service.MESSAGE_JOURNEE_TERMINEE)
+
+
 @oa.listing(p0=oa.qi('technicien'))
 class GpsConsentRecordViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """XFSM23 — trace du consentement GPS déjà obtenu. Lecture/écriture
@@ -358,6 +367,8 @@ class PositionTechnicienViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnly
         self._garde_consentement(company, request.user)
         point = _point_valide(request.data)
         intervention = _intervention_du_ping(request)
+        _refuser_journee_terminee(
+            request, intervention, [point['captured_at'] or timezone.now()])
         position, alert = gps_tracking_service.enregistrer_position(
             company, request.user, point['lat'], point['lng'],
             intervention=intervention, accuracy_m=point['accuracy_m'],
@@ -420,6 +431,7 @@ class PositionTechnicienViewSet(oa.JsonOnlyMixin, TenantMixin, viewsets.ReadOnly
             raise ValidationError({
                 'captured_at': 'Chaque position du lot doit porter son heure de relevé.'})
         intervention = _intervention_du_ping(request, points_rattrapage=points)
+        _refuser_journee_terminee(request, intervention, [p['captured_at'] for p in points])
         creees, alertes, doublons = gps_tracking_service.enregistrer_lot_positions(
             company, request.user, intervention, points)
         return Response({
