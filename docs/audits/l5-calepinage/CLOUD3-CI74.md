@@ -72,6 +72,8 @@ Dans la première passe j'avais classé à tort ce rouge de temps comme du bruit
 
 ## Suite 2 : branche `lot69/cloud3-ci74c` (file permanente du 23/12)
 
+> **État au 24/12 :** le lot 74 est fusionné dans `main` (PR 1721) SANS cette branche : aucun des commits ci-dessous n'est dans `main` ni dans `origin/lot69/base-73b`. Ils sont à reprendre dans le lot 75. La base du lot 75 (1e42e5cf2f) est fusionnée dans la branche (ae9fd3a51f, sans conflit). La course de `BandeauxCoque.test.jsx` signalée par l'orchestrateur est déjà établie et corrigée ici (f81255b76b : défaut du produit, voir plus bas).
+
 Base : `origin/lot69/base-73b` à ffbd2de254.
 
 | Commit | Cause | Preuve |
