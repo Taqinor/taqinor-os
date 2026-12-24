@@ -1324,6 +1324,20 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(fenetre).toHaveClass('chantiers-v2', 'pl-dialogue')
   })
 
+  it('ACHT1527 · l’entrée « conflit » de la légende servie montre un cadre plein et le signe ⚠', async () => {
+    const d = lot3()
+    const libelle = 'Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour'
+    d.legende = [...d.legende.filter((l) => l.cle !== 'conflit'), { cle: 'conflit', libelle }]
+    servir(d)
+    renderPage('responsable', droits)
+    const entree = await screen.findByText(libelle)
+    appliquerFeuille()
+    const cadre = entree.querySelector('[data-forme="conflit"]')
+    expect([style(cadre).borderTopStyle, style(cadre).borderTopWidth]).toEqual(['solid', '2px'])
+    expect(entree.querySelector('.pl-legende__alerte svg')).not.toBeNull()
+    expect(document.querySelectorAll('.pl-legende__alerte')).toHaveLength(1)
+  })
+
   it('tour 3 (E6) · une absence de trois jours se dit une fois dans la charge, du premier au dernier jour', async () => {
     const d = lot3()
     const jours = ['2026-12-22', '2026-12-23', '2026-12-24']
