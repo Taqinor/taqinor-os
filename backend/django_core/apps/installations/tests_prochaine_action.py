@@ -20,6 +20,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations.entete_chantier import _jour
 from apps.installations.models import Installation
+from apps.installations.prochaine_action import LISTE_A_RENSEIGNER
 from apps.installations.services import create_installation_from_devis
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, Facture, LigneDevis, Paiement
@@ -188,7 +189,8 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(synthese['filtres']['prets_a_poser'], 1)
         for inst in (a_placer_pret, a_placer_non):
             manques = [p['cle'] for p in fiche[inst.pk]['points']
-                       if not p['ok'] and p['cle'] != 'date_equipe']
+                       if not p['ok'] and p['cle'] != 'date_equipe'
+                       and p['valeur'] != LISTE_A_RENSEIGNER]  # T7-5
             self.assertEqual(par_id[inst.pk]['manques'], manques, inst.pk)
             self.assertEqual(par_id[inst.pk]['prete'], not manques, inst.pk)
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
@@ -272,7 +274,7 @@ class ProchaineActionTests(TestCase):
         _acompte_paye(self.company, self.devis, self.client_)
         data = self._detail()
         pret = data['pret_a_poser']
-        self.assertEqual((pret['ok'], pret['nombre_ok']), (False, 3))
+        self.assertEqual((pret['ok'], pret['nombre_ok']), (False, 2))
         self.assertFalse(_point(pret, 'date_equipe')['ok'])
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], f'{_jour(_jour_de_pose())} · équipe à choisir')
         self.assertNotIn(self.user.username, _point(pret, 'date_equipe')['valeur'])
@@ -294,7 +296,11 @@ class ProchaineActionTests(TestCase):
             self.inst, jour, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
         data = self._detail()
         pret = data['pret_a_poser']
-        self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 5, 5))
+        self.assertEqual((pret['ok'], pret['nombre_ok'], pret['total']), (True, 4, 5))
+        # T7-5 — ce chantier n'a aucune liste de matériel : jamais une coche.
+        self.assertEqual(_point(pret, 'materiel'), {
+            'cle': 'materiel', 'ok': False, 'libelle': 'Liste du matériel',
+            'valeur': 'à renseigner'})
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], f'{_jour(jour)} · Karim Poseur')
@@ -888,7 +894,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                 self.assertEqual(pret['points'][-1], {
                     'cle': 'confirmation_client', 'ok': ok,
                     'libelle': 'Le client a confirmé', 'valeur': valeur})
-        verifier(4, False, None)
+        verifier(3, False, None)  # sans liste de matériel (T7-5)
         contrat = _contrat('chantier_pret_a_poser')['exemple_client_a_confirmer']
         fiche = self.api.get(f'{BASE}{inst.pk}/').data
         self.assertEqual([p['cle'] for p in fiche['pret_a_poser']['points']],
@@ -903,10 +909,10 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         Canal = ReponseDatePose.Canal
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)
-        verifier(4, False, f'propose le {_jour(autre)}')
+        verifier(3, False, f'propose le {_jour(autre)}')
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.TELEPHONE, par=self.user)
-        verifier(5, True, f'au téléphone · {_jour(jour)}')
+        verifier(4, True, f'au téléphone · {_jour(jour)}')
         self.assertTrue(dans_la_synthese())
 
     def test_une_seule_equipe_en_tete_dans_le_bloc_sur_la_carte_et_a_la_reception(self):

@@ -119,6 +119,26 @@ class RejeuDroitsTour7Tests(TestCase):
         self.assertIn(f'{PASSAGE_A_PLANIFIE}seule', [
             e['titre'] for e in self._fiche('Directeur', 'fil/')['entrees']])
 
+    # ── T7-5 — « Matériel complet » exige une liste de matériel ───────────
+    def test_materiel_sans_liste_a_renseigner(self):
+        """Mutant : cocher le point quand aucun article n'est compté ⇒ échec."""
+        from apps.stock.models import Produit
+        produit = Produit.objects.create(
+            company=self.company, nom='Câble', sku='T7-CABLE', prix_vente=10, quantite_stock=5)
+
+        def lire(bom):
+            Installation.objects.filter(pk=self.inst.pk).update(bom=bom)
+            point = next(p for p in self._fiche('Directeur')['pret_a_poser']['points']
+                         if p['cle'] == 'materiel')
+            return (point['ok'], point['libelle'], point['valeur'])
+        vide = (False, 'Liste du matériel', 'à renseigner')
+        self.assertEqual(lire([]), vide)
+        self.assertEqual(
+            lire([{'produit_id': None, 'designation': 'Rails', 'quantite': 2}]), vide)
+        self.assertEqual(
+            lire([{'produit_id': produit.pk, 'designation': 'Câble', 'quantite': 1}]),
+            (True, 'Matériel complet', '1 / 1'))
+
     # ── T7-4 — « Non concerné » dit par quelqu'un, ou rien de renseigné ────
     def test_dossier_reseau_a_renseigner_ou_non_concerne_dit(self):
         """Par les routes : fiche, Matériel, Planning. Mutant : lire la valeur
