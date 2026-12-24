@@ -32,6 +32,7 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
     : prop === 'modulesDisponibles' ? (...a) => mocks.modulesDisponibles(...a)
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
         : prop === 'get' ? (...a) => mocks.get(...a)
+        : prop === 'resultat' ? (...a) => mocks.resultat(...a)
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
         : prop === 'sorties' ? (...a) => mocks.sorties(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
@@ -43,7 +44,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    `AtelierPanneaux.test.jsx`). Sans lui, le panneau lève et le rail affiche
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
-  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
+  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), resultat: vi.fn(() => Promise.resolve({ data: {} })), modulesDisponibles: vi.fn(), simuler: vi.fn(),
   pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })), sorties: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
@@ -1432,6 +1433,31 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
     rerender(arbre('2026-11-23T12:41:30Z'))
     await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
     expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
+  }, 60_000)
+})
+
+/* N22 — après « Enregistrer », la lecture tenue par la coque est celle d'AVANT : tant que la relecture n'est pas là, le
+   bandeau ne dit pas « Simulation à jour » avec l'heure de l'ancien calcul. */
+describe('N22 — l’enregistrement périme la lecture tenue par la coque', () => {
+  it('N22 — « enregistré le » change, relecture encore en vol : plus de « Simulation à jour » du calcul d’avant', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    const lu = { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple'), simulation_perimee: false }
+    mocks.resultat.mockResolvedValue({ data: lu })
+    const arbre = (enregistreLe) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" enregistreLe={enregistreLe} retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe }} />
+        )} /></Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(arbre('2026-11-26T12:00:00Z'))
+    const etat = () => screen.getByTestId('cal-etat-enregistrement')
+    await waitFor(() => expect(etat()).toHaveTextContent('Simulation à jour'), { timeout: DELAI_PANNEAU })
+    mocks.resultat.mockReturnValue(new Promise(() => {}))
+    rerender(arbre('2026-11-26T12:41:30Z'))
+    expect(etat()).not.toHaveTextContent('Simulation à jour')
+    mocks.resultat.mockImplementation(() => Promise.resolve({ data: {} }))
   }, 60_000)
 })
 

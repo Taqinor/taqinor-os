@@ -142,14 +142,19 @@ const etatSimulation = (data) => (data?.calcule_le && mentionSimulation(data)
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */
 function useResultatServi(calepinageId, actif, relecture) {
   const [data, setData] = useState(null)
+  // N22 — l'enregistrement après lequel la lecture tenue a été faite : tant qu'il n'est pas le dernier, elle ne dit pas « à jour ».
+  const [lueA, setLueA] = useState(relecture)
+  const relectureCourante = useRef(relecture)
   useEffect(() => {
     if (!actif || !calepinageId) return undefined
     let vivant = true
+    relectureCourante.current = relecture
     Promise.resolve()
       .then(() => calepinageApi.calepinages.resultat(calepinageId))
       .then((rep) => {
         if (!vivant) return
         setData(rep?.data ?? null)
+        setLueA(relecture)
         // T4-X9-004 (rejeu R5B, 26/11) — relu à CHAQUE enregistrement : publié aux autres lecteurs du même résultat
         // (bandeau de provenance de l'Expert, résumé « Avancé »), qui gardaient sinon la lecture de l'ouverture — la
         // taille de pose d'avant (« Moteur du devis sur cette pose » à côté d'une pose de 5,68 kWc enregistrée).
@@ -160,7 +165,7 @@ function useResultatServi(calepinageId, actif, relecture) {
   }, [calepinageId, actif, relecture])
   // ACAL1653 (revue) — la fin d'une simulation, publiée par l'étape Résultats, remplace la lecture tenue ici : le bandeau
   // (`etatPropre`) dit « Simulation à jour · HH:MM » du calcul qui vient de finir, sans recharger, et jamais celui d'avant.
-  useEffect(() => (actif ? ecouterResultat(calepinageId, (resultat) => { if (resultat) setData(resultat) }) : undefined),
+  useEffect(() => (actif ? ecouterResultat(calepinageId, (resultat) => { if (resultat) { setData(resultat); setLueA(relectureCourante.current) } }) : undefined),
     [calepinageId, actif])
   // Lot 67 — tant que le serveur dit la conception EN RECALCUL (`conception.en_recalcul`), le résultat est relu de lui-même
   // (mêmes délais que le lot 58, jamais plus de 90 s) et publié : l'en-tête passe au nouvel onduleur sans autre geste. Une
@@ -180,7 +185,7 @@ function useResultatServi(calepinageId, actif, relecture) {
     })
     return () => { vivant = false; arreter() }
   }, [calepinageId, enRecalcul])
-  return actif ? data : null
+  return [actif ? data : null, lueA === relecture]
 }
 
 /** ACAL2177 — la plus récente des deux heures SERVIES (`null` ignorée) : jamais l'horloge du navigateur. */
@@ -508,14 +513,14 @@ export default function CoqueAtelier({
   useCarteSoleilALEntree(expert && !presentation && cleEtape === 'panneaux' && Boolean(builderApiCoque))
 
   // J1 — présentation : ni résultat ni détail pour le bandeau (masqué) — aucune lecture de plus devant le client.
-  const resultatServi = useResultatServi(calepinageId, !presentation, enregistreLe)
+  const [resultatServi, resultatAJour] = useResultatServi(calepinageId, !presentation, enregistreLe)
   // La ligne de pose du bandeau suit la pose de la carte tant que la scène est modifiée (module changé, retraits, remplissage).
   // T4-U4-016 / T4-U4-024 — avec le constructeur, à toute heure : le document (pans + sol + ombrières) prime sur le résultat
   // servi, qui retarde sur l'enregistrement ; un document encore vide (avant l'hydratation) ne dit pas « Aucun panneau ».
   const documentLisible = Boolean(builderApiCoque) && enregistrement?.hydratee === true // jamais avant l'hydratation (ACAL311)
   const poseLue = usePoseVivante(!presentation && (enregistrement?.modifiee === true || documentLisible),
     documentLisible ? builderApiCoque : null)
-  const etatPropre = cleEtape === 'resultats' && !expert ? etatSimulation(resultatServi) : null
+  const etatPropre = cleEtape === 'resultats' && !expert && resultatAJour ? etatSimulation(resultatServi) : null
   const detailServi = useDetailServi(presentation ? null : calepinageId, enregistreLe, enregistrement?.modifiee === true)
   const derniereVersionLe = detailServi.le
   // Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau, 5 posés d'eux-mêmes au rechargement : la scène était prise
@@ -590,7 +595,7 @@ export default function CoqueAtelier({
             le hook du rail d'onglets, qui ne monte pas de panneau en guidé dans la coque). */}
         <div className="cal-coque-ecran-hote" data-testid={cleActive ? 'cal-onglet-panneau' : undefined}>
           <Ecran {...ecranProps} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
-            action={action} enregistreLe={derniereVersionLe || enregistreLe}
+            action={action} enregistreLe={derniereVersionLe || enregistreLe} enregistrementEnCours={enregistrement?.enCours === true}
             actionDevis={<span ref={setNoeudDevis} className="contents" />} />
         </div>
       </Suspense>
