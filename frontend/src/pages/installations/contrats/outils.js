@@ -83,15 +83,25 @@ export function tonStatut(acte) {
   return 'neutral'
 }
 
-/**
- * Message d'un refus serveur `{detail, code}` — y compris quand la réponse est
- * un blob (téléchargement PDF refusé). Toujours le `detail` du serveur.
- */
-export async function detailErreur(err) {
-  let data = err?.response?.data
+/** Le corps d'un refus serveur — y compris quand la réponse est un blob
+ *  (téléchargement PDF refusé). */
+async function corpsErreur(err) {
+  const data = err?.response?.data
   if (data && typeof data.text === 'function') {
-    data = await data.text().then(JSON.parse).catch(() => null)
+    return data.text().then(JSON.parse).catch(() => null)
   }
+  return data
+}
+
+/** Le `code` d'un refus serveur `{detail, code}` (« chantier_annule »…), '' sinon. */
+export async function codeErreur(err) {
+  const data = await corpsErreur(err)
+  return typeof data?.code === 'string' ? data.code : ''
+}
+
+/** Message d'un refus serveur `{detail, code}` : toujours le `detail` du serveur. */
+export async function detailErreur(err) {
+  const data = await corpsErreur(err)
   if (typeof data?.detail === 'string' && data.detail) return data.detail
   if (data && typeof data === 'object') {
     const premier = Object.values(data).find((v) => typeof v === 'string' || Array.isArray(v))

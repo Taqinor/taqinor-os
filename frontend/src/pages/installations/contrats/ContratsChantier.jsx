@@ -15,7 +15,7 @@ import Confirmation from './Confirmation'
 import SignatureActeDialog from './SignatureActeDialog'
 import SignaturePapierDialog from './SignaturePapierDialog'
 import {
-  actionPrincipale, detailErreur, formaterDh, grouperParRang, idTitreActe,
+  actionPrincipale, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
 } from './outils'
 
 // Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp.
@@ -24,6 +24,10 @@ const DESCRIPTION_WA_A_SIGNER = 'Rien n’est encore envoyé : vérifiez le text
   + 'téléphone (son nom, sa signature au doigt). Il ne montre plus rien si l’acte est rouvert.'
 const DESCRIPTION_WA_REMIS = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
   + 'Le lien ouvre l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert.'
+
+// Dit par le dossier servi (`chantier.annule`) comme par son refus 409 `chantier_annule`.
+const BANDEAU_ANNULE = 'Ce chantier est annulé : les actes non signés sont annulés, aucun geste '
+  + 'n’est possible. Un acte déjà signé reste signé.'
 
 const REFUS_PROFIL = 'Dossier contractuel non accessible avec votre profil : '
   + 'demandez-le à votre responsable.'
@@ -59,7 +63,7 @@ export default function ContratsChantier({
   // gèle ; le serveur refuse, le dialogue commun (api/axios.js) lui demande.
   const estDirecteur = useEstDirecteur()
   const [dossier, setDossier] = useState(null)
-  const [etat, setEtat] = useState('chargement') // chargement | pret | erreur | refuse
+  const [etat, setEtat] = useState('chargement') // chargement | pret | erreur | refuse | annule
   const [erreurChargement, setErreurChargement] = useState('')
   const [cle, setCle] = useState(0)
   const [occupe, setOccupe] = useState(null) // id de l'acte en cours d'action
@@ -92,10 +96,12 @@ export default function ContratsChantier({
           setEtat('refuse')
           return
         }
-        const detail = await detailErreur(err)
+        // ACTR72 — 409 `chantier_annule` : un état, pas une panne. Le bandeau,
+        // sans « Réessayer » (qui rejouerait le même refus).
+        const [code, detail] = await Promise.all([codeErreur(err), detailErreur(err)])
         if (annule) return
         setErreurChargement(detail)
-        setEtat('erreur')
+        setEtat(code === 'chantier_annule' ? 'annule' : 'erreur')
       })
     return () => { annule = true }
   }, [chantierId, cle])
@@ -239,6 +245,14 @@ export default function ContratsChantier({
     )
   }
 
+  if (etat === 'annule') {
+    return (
+      <div className="contrats-chantier">
+        <p className="contrats-chantier__bandeau" role="status">{BANDEAU_ANNULE}</p>
+      </div>
+    )
+  }
+
   if (etat === 'erreur') {
     return (
       <div className="contrats-chantier">
@@ -271,10 +285,7 @@ export default function ContratsChantier({
   return (
     <div className="contrats-chantier">
       {annule && (
-        <p className="contrats-chantier__bandeau" role="status">
-          Ce chantier est annulé : les actes non signés sont annulés, aucun geste n’est possible.
-          Un acte déjà signé reste signé.
-        </p>
+        <p className="contrats-chantier__bandeau" role="status">{BANDEAU_ANNULE}</p>
       )}
       {sansDevis && !annule && (
         <p className="contrats-chantier__bandeau" role="status">

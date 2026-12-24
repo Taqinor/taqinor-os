@@ -292,6 +292,19 @@ describe('Onglet Contrats', () => {
     expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2)
   })
 
+  // ACTR72 — le serveur refuse le dossier d'un chantier annulé (409) : le bandeau, sans « Réessayer ».
+  it('409 chantier_annule : bandeau, sans Réessayer', async () => {
+    documentsApiMock.dossierContrats.mockRejectedValueOnce({
+      response: { status: 409, data: exempleContrat('documents', 'acte_contractuel', 'exemple_409_chantier_annule') },
+    })
+    monter()
+    expect(await screen.findByText(/Ce chantier est annulé : les actes non signés sont annulés/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Chargement du dossier contractuel/)).toBeNull()
+    expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(1)
+  })
+
   it.each([[403], [404]])('C7 — dossier refusé au profil (%s) : « non accessible avec votre profil », pas de chargement ni de Réessayer', async (status) => {
     documentsApiMock.dossierContrats.mockRejectedValueOnce({
       response: { status, data: { detail: 'Not found.' } },
