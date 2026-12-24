@@ -687,6 +687,18 @@ class CarteSansPrixTests(_BasePrixCarte):
         autre = Produit.objects.get(company=self.company, nom__startswith='Onduleur réseau Huawei 12kW')
         self._refus(devis, 12, 'une remise négociée', equipements={'onduleur_reseau': autre.pk})
 
+    def test_choisir_l_onduleur_deja_au_devis_garde_son_prix(self):
+        """« Remplacer X par X » n'efface aucun prix convenu : la ligne reste, la carte a son prix."""
+        for champs in ({'remise': Decimal('10')}, {'prix_unitaire': Decimal('11000'), 'prix_manuel': True}):
+            with self.subTest(**champs):
+                devis = self.dossier(12)
+                devis.lignes.filter(designation__startswith='Onduleur').update(**champs)
+                avant, ligne = self.totaux(devis), self.ligne(devis, 'Onduleur')
+                carte, total = self.carte_puis_devis(
+                    devis, 12, equipements={'onduleur_reseau': ligne.produit_id})
+                self.assertEqual((carte, total), (avant, avant))
+                self.assertEqual(self.ligne(devis, 'Onduleur').prix_unitaire, ligne.prix_unitaire)
+
     def test_taille_que_les_villas_ne_portent_pas(self):
         """Jamais une villa à 0 panneau : la plus grande ne peut pas rendre plus qu'elle n'a."""
         for scenario in SCENARIOS:

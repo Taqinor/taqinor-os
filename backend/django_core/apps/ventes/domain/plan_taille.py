@@ -444,6 +444,8 @@ class _Atelier:
         for role, produit in produits.items():
             for ligne in [li for li in self.lignes if self.role(li) == role]:
                 raison = _raison_du_prix(ligne) or (RAISON_REMISE if _decimal(ligne.remise) else '')
+                if raison and _pid(ligne) == produit.pk:
+                    continue  # la ligne vend déjà ce produit : elle garde le prix convenu
                 if raison:
                     self.plan.blocage = self.plan.blocage or MSG_SUBSTITUTION_NEGOCIEE % (
                         ligne.designation or 'sans nom', raison, getattr(produit, 'nom', '') or 'ce produit')
