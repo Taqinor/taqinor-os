@@ -388,8 +388,8 @@ function useSources(q) {
     if (!serie) return undefined
     let perime = false
     const minuteur = setTimeout(() => {
-      savApi.getEquipements({ search: serie, page_size: 200 })
-        .then((r) => { if (!perime) setParc({ q: serie, panne: false, lignes: (r.data?.results ?? r.data ?? []).filter((e) => e.installation && normalise(e.numero_serie).includes(normalise(serie))) }) })
+      lireToutesLesPages((p) => savApi.getEquipements({ search: serie, ...p }))
+        .then((lignes) => { if (!perime) setParc({ q: serie, panne: false, lignes: lignes.filter((e) => e.installation && normalise(e.numero_serie).includes(normalise(serie))) }) })
         .catch(() => { if (!perime) setParc({ q: serie, panne: true, lignes: [] }) })
     }, 250)
     return () => { perime = true; clearTimeout(minuteur) }

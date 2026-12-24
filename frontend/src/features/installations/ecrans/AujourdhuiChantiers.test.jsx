@@ -516,6 +516,15 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
     expect(zone.textContent).toContain('n° de série HW-7788A')
   })
 
+  it('numéro de série rangé au-delà de la première page du parc : toutes les pages sont lues', async () => {
+    const autres = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, numero_serie: `ZZ-${i}`, installation: 103, client_nom: 'Riad Fassi' }))
+    const cherche = { id: 201, numero_serie: 'HW-7788A', installation: 90, installation_reference: 'CHT-202610-0090', client_nom: 'Café Médina' }
+    savApi.getEquipements.mockImplementation(async ({ page }) => ({ data: { count: 201, results: page === 2 ? [cherche] : autres } }))
+    const { liens } = await chercher('hw-7788')
+    expect(savApi.getEquipements).toHaveBeenCalledWith(expect.objectContaining({ search: 'hw-7788', page: 2 }))
+    expect(liens()).toEqual(['/chantiers?id=90'])
+  })
+
   it('sans le droit de lire le parc : le champ ne promet pas le numéro de série et rien n\'est demandé', async () => {
     const { zone } = await chercher('hw-7788', { role: 'normal', permissions: ['installation_voir'] })
     expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou équipe')
