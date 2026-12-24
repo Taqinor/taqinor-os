@@ -130,7 +130,7 @@ function troncons(g: FreeGeom, uv: readonly Vec2[]): { rangee: number; idx: numb
 }
 
 /** Emprise (u, v) d'un polygone : [u min, u max, v min, v max]. */
-type Boite = [number, number, number, number];
+export type Boite = [number, number, number, number];
 function boiteDe(c: readonly Vec2[]): Boite {
   const b: Boite = [Infinity, -Infinity, Infinity, -Infinity];
   for (const [u, v] of c) {
@@ -209,6 +209,39 @@ function courseSure(m: Boite, sens: 1 | -1, ringUV: readonly Vec2[], murs: reado
   return libre;
 }
 
+/** Ce que l'alignement demande au reste du toit. Un tronçon (`sauf` = ses modules) ne glisse que le long de u. */
+export interface Voisinage {
+  /** Les modules hors de `sauf` qui peuvent recouvrir l'emprise `b`. */
+  voisins(b: Boite, sauf: ReadonlySet<number>): Vec2[][];
+  /** Parmi les places déjà retenues du tronçon, celles qui peuvent recouvrir `b`. */
+  parmi(places: Vec2[][], b: Boite): Vec2[][];
+  /** Par module du tronçon, la course qu'aucun contrôle ne peut refuser (0 : tout pas est essayé). */
+  coursesSures(idx: readonly number[], sauf: ReadonlySet<number>, sens: 1 | -1): Map<number, number>;
+  deplacer(k: number, p: Pose): void;
+}
+export type VoisinageDe = (g: FreeGeom, panels: readonly Pose[], ringUV: readonly Vec2[]) => Voisinage;
+
+/** ACAL890 / lot 69 — un module n'est comparé qu'à ceux dont l'emprise croise la sienne (deux emprises disjointes sont
+ *  séparées, test exact), et les pas libres sont sautés. Sans ce tri, 2 000 modules gelaient l'atelier (n² × pas). */
+const voisinageIndexe: VoisinageDe = (g, panels, ringUV) => {
+  const index = indexModules(g, panels);
+  const obstaclesUV = g.obstacles.filter((o) => o.ring.length >= 3).map((o): Boite => {
+    const b = boiteDe(o.ring.map(([x, y]) => toUV(g, x, y)));
+    const m = o.clearanceM + 1e-6;
+    return [b[0] - m, b[1] + m, b[2] - m, b[3] + m];
+  });
+  return {
+    voisins: index.voisins,
+    parmi: (places, b) => places.filter((o) => seCroisent(boiteDe(o), b)),
+    coursesSures(idx, sauf, sens) {
+      const emprises = idx.map((i) => index.boites[i]);
+      const murs = [...index.dansLaBande(Math.min(...emprises.map((b) => b[2])), Math.max(...emprises.map((b) => b[3])), sauf), ...obstaclesUV];
+      return new Map(idx.map((i) => [i, courseSure(index.boites[i], sens, ringUV, murs)]));
+    },
+    deplacer: index.deplacer,
+  };
+};
+
 /** Aligne les rangées de `panels` ; rend les nouvelles poses (même ordre, même compte) et
  *  les rangées restées en place avec leur motif. `retraitM` = retrait latéral gardé aux deux bouts.
  *  `azimutDeg` (azimut du pan) : un module sans étiquette prend la lettre que la numérotation du document lui donne. */
@@ -220,6 +253,7 @@ export function alignerRangees<T extends Pose>(
   azimutDeg?: number,
   /** `true` : rendre la main dès qu'un module a bougé (5 mm) — pour qui demande seulement « ce mode les bouge-t-il ? ». */
   arretSiBouge = false,
+  voisinageDe: VoisinageDe = voisinageIndexe,
 ): { panels: T[]; immobiles: { rangee: number; motif: string }[] } {
   const sortie = panels.map((p) => ({ ...p }));
   const immobiles: { rangee: number; motif: string }[] = [];
@@ -227,15 +261,7 @@ export function alignerRangees<T extends Pose>(
   const ringUV = g.ringENU.map(([x, y]) => toUV(g, x, y));
   const portee = Math.max(...ringUV.map(([u]) => u)) - Math.min(...ringUV.map(([u]) => u));
   const uv = panels.map((p) => toUV(g, p.cx, p.cy));
-  // ACAL890 / lot 69 — un module n'est comparé qu'à ceux dont l'emprise croise la sienne (deux emprises disjointes sont
-  // séparées, test exact). Sans ce tri, 2 000 modules gelaient l'atelier (n² × pas).
-  const index = indexModules(g, sortie);
-  const bandes = index.boites.map((b) => [b[2], b[3]]);
-  const obstaclesUV = g.obstacles.filter((o) => o.ring.length >= 3).map((o): Boite => {
-    const b = boiteDe(o.ring.map(([x, y]) => toUV(g, x, y)));
-    const m = o.clearanceM + 1e-6;
-    return [b[0] - m, b[1] + m, b[2] - m, b[3] + m];
-  });
+  const voisinage = voisinageDe(g, sortie, ringUV);
   // La lettre de rangée ÉCRITE au document (`rangeesDeModules`, celle de la numérotation), pour une pose sans étiquette.
   const lettres = new Map<T, string>();
   if (typeof azimutDeg === 'number') for (const r of rangeesDeModules(panels, azimutDeg)) for (const m of r.modules) lettres.set(m, r.nom);
@@ -249,7 +275,7 @@ export function alignerRangees<T extends Pose>(
       for (const i of sous) {
         if (sure && Math.abs(du) < sure.get(i)!) continue;
         const c = panelCornersUV(g, uv[i][0] + du, uv[i][1], panels[i].angleDeg ?? 0);
-        const autres = index.voisins(boiteDe(c), dans);
+        const autres = voisinage.voisins(boiteDe(c), dans);
         const v = violationsDures(g, ringUV, c, autres, [], du === 0 ? true : 'v'); // la pose ACTUELLE est tolérée à 1 mm ; un déplacement aussi, sur l'axe v seulement (arête haute/basse) — jamais hors du contour en u
         if (v.length) return v;
       }
@@ -260,10 +286,7 @@ export function alignerRangees<T extends Pose>(
       immobiles.push({ rangee, motif: `rangée ${nom} : ne peut pas bouger — ${MOTIF[refus[0]]}` });
       continue;
     }
-    const emprises = idx.map((i) => index.boites[i]);
-    const murs = [...index.dansLaBande(Math.min(...emprises.map((b) => b[2])), Math.max(...emprises.map((b) => b[3])), dans), ...obstaclesUV];
-    const suresDe = (sens: 1 | -1) => new Map(idx.map((i) => [i, courseSure(index.boites[i], sens, ringUV, murs)]));
-    sures = { [-1]: suresDe(-1), [1]: suresDe(1) } as Record<1 | -1, Map<number, number>>;
+    sures = { [-1]: voisinage.coursesSures(idx, dans, -1), [1]: voisinage.coursesSures(idx, dans, 1) } as Record<1 | -1, Map<number, number>>;
     // Course maximale d'un bloc dans un sens : pas grossier jusqu'au premier refus, puis dichotomie.
     const course = (sens: 1 | -1, sous: readonly number[] = idx): number => {
       let ok = 0;
@@ -319,7 +342,7 @@ export function alignerRangees<T extends Pose>(
     for (const { i, u } of poses) {
       const c = panelCornersUV(g, u, uv[i][1], panels[i].angleDeg ?? 0);
       const boite = boiteDe(c);
-      const v = violationsDures(g, ringUV, c, index.voisins(boite, dans), ctrl.filter((o) => seCroisent(boiteDe(o), boite)), true);
+      const v = violationsDures(g, ringUV, c, voisinage.voisins(boite, dans), voisinage.parmi(ctrl, boite), true);
       if (v.length) {
         motif = v[0];
         break;
@@ -342,7 +365,7 @@ export function alignerRangees<T extends Pose>(
       const [cx, cy] = toENU(g, u, uv[i][1]);
       sortie[i].cx = cx;
       sortie[i].cy = cy;
-      index.deplacer(i, sortie[i]);
+      voisinage.deplacer(i, sortie[i]);
     }
     if (arretSiBouge && idx.some((i) => Math.hypot(sortie[i].cx - panels[i].cx, sortie[i].cy - panels[i].cy) >= 0.005)) break;
   }
