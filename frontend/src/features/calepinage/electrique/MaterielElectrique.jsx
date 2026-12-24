@@ -5,7 +5,9 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
+import { AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
+import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu from './DevisRetenu'
@@ -35,13 +37,13 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
   const [erreurLecture, setErreurLecture] = useState(null)
   const [choix, setChoix] = useState(null)
   const [erreurs, setErreurs] = useState({})
-  const [enregistrement, setEnregistrement] = useState(false)
 
   const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
     .then((res) => { setBloc(res?.data ?? null); setChoix(null); setErreurLecture(null) })
     .catch(() => setErreurLecture('Matériel électrique indisponible.')), [id])
 
   useEffect(() => { lire() }, [lire])
+  const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lire })
 
   const valeur = (role, courant = choix) => {
     if (courant && role.champ in courant) return courant[role.champ]
@@ -53,20 +55,20 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
   // désigné »). Le bouton reste pour renvoyer la même désignation après un refus.
   const enregistrer = (evenement, courant = choix) => {
     evenement?.preventDefault?.()
-    setEnregistrement(true)
     setErreurs({})
-    const corps = {}
-    for (const role of ROLES) corps[role.champ] = valeur(role, courant)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corps)
-      .then(() => lire())
-      .then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
-      .catch((err) => {
+    const designations = (affiche) => Object.fromEntries(ROLES.map((role) => [role.champ, valeur(role, affiche)]))
+    ecrire({
+      corps: designations(courant),
+      depart: designations(null),
+      lecture: bloc,
+      apres: () => lire().then(() => surEnregistre?.()), // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      refus: (err, phrase) => {
         const parChamp = refusParChamp(err?.response?.data)
         setErreurs(Object.keys(parChamp).length
           ? parChamp
-          : { materiel: 'Matériel non enregistré : le serveur n’a pas accepté la désignation.' })
-      })
-      .finally(() => setEnregistrement(false))
+          : { materiel: phrase ?? 'Matériel non enregistré : le serveur n’a pas accepté la désignation.' })
+      },
+    })
   }
 
   // ACAL2177 — « Appliquer » de la comparaison a déjà écrit : il l'ANNONCE (le même toast que la carte de l'étape
@@ -182,11 +184,14 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
                     designations={Object.fromEntries(ROLES.map((r) => [r.champ, valeur(r)]))}
                     lectureSeule={lectureSeule}
                     apresApplication={apresApplication}
+                    lecture={bloc}
+                    surRecharger={lire}
                   />
                 )}
               </div>
             )
           })}
+          <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
             <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal149-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer le matériel'}
