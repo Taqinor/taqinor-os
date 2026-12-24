@@ -160,12 +160,15 @@ def _ce_qui_a_change(version):
     « champs modifiés : Facture hiver, Ville » (le genre des libellés n'est pas connu)."""
     from apps.ventes.conception.service import MOTIFS_ORIGINE, libelle_champ
 
-    champs = [c.get('champ') for c in (version.declencheur or {}).get('champs') or []]
+    # Lot 69 : la batterie est un effet du recalcul, pas un champ que quelqu'un a modifié.
+    champs = [c.get('champ') for c in (version.declencheur or {}).get('champs') or []
+              if c.get('champ') != CHAMP_BATTERIE]
     if champs:
         libelles = ', '.join(libelle_champ(version.lead, c) for c in champs)
         return ('champ modifié : %s' if len(champs) == 1 else 'champs modifiés : %s') % libelles
     return MOTIFS_ORIGINE.get((version.declencheur or {}).get('origine'), 'conception recalculée')
 
+    from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
 
 #: AGEN12 (constat en direct) — « Mettre à jour » emprunte le chemin réconcilier
 #: (``domain/resynchronisation.py``), qui parle du CALEPINAGE ; sur ce geste la cause
@@ -358,7 +361,8 @@ def _recomposer_residentiel(devis, version, user):
     imposition = _imposition_de_la_version(version, lead, company, devis, option=option)
     decision = decider_taille_residentielle(
         lead=lead, company=company, scenario=option or getattr(imposition, 'scenario', None), imposition=imposition,
-        plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version))
+        plafond_toit=None, dimensionner=R.dimensionneur_de_la_conception(version),
+        batterie_a_taille=R.batterie_de_la_conception(version))
     structure_produit_id, structure_type = verifier_composition_residentielle(
         decision, lead=lead, company=company, taux_tva=devis.taux_tva, imposition=imposition)
     intention = R.intention_auto_residentielle(

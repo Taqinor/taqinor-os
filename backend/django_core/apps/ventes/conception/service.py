@@ -137,7 +137,9 @@ def relancer(lead, *, company, declencheur, auteur=None, forcer=False, toit=None
             return Relance(courante, False, None)
         resultat = calculer_conception(lead, company, entrees=entrees, toit=toit, calepinage_id=calepinage_id,
                                        imposes=imposes, **({'souple': True} if souple else {}))
+    from apps.ventes.conception.batterie_dite import batterie_changee
     origine, champs = _pourquoi(courante, entrees, origine, champs)
+    champs = champs + batterie_changee(courante, resultat, company)  # lot 69 : ancienne → nouvelle, dite
     maintenant = timezone.now()
 
     def fiche_inchangee():  # ACAL2127 : la fiche relue donne-t-elle encore les entrées de CE calcul ?
@@ -546,6 +548,7 @@ def phrase_du_declencheur(lead, champs, origine, quand, company=None):
     """« Recalculé le 23/11 à 14 h 05 : Facture hiver 900 → 1 200 MAD » — date et
     heure locales, chaque champ changé sous le libellé que montrent la fiche et
     l'historique du lead (``crm.activity.TRACKED_FIELDS``), avant → après."""
+    from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
     from core.tz_display import to_company_tz
 
     # Heure de la SOCIÉTÉ (la même que l'arbre du lead), pas celle du serveur.
@@ -554,7 +557,10 @@ def phrase_du_declencheur(lead, champs, origine, quand, company=None):
     champs = _champs_dits(lead, champs)
     if not champs:
         return '%s : %s' % (debut, MOTIFS_ORIGINE[origine])
-    return '%s : %s' % (debut, ' ; '.join(_morceau(lead, c) for c in champs))
+    morceaux = [_morceau(lead, c) for c in champs]
+    if all(c['champ'] == CHAMP_BATTERIE for c in champs):  # lot 69 : la batterie est un effet, le motif se dit d'abord
+        morceaux.insert(0, MOTIFS_ORIGINE[origine])
+    return '%s : %s' % (debut, ' ; '.join(morceaux))
 
 
 HEURES = ('heure_debut', 'heure_fin')

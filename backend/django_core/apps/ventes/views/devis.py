@@ -707,6 +707,12 @@ class DevisViewSet(OrdreTotalMixin, DevisEditionActionsMixin,
                                  'count': imposition.nb_panneaux}],
                     'onduleur_impose': imposition.onduleur_impose,
                     'batterie_imposee': imposition.batterie_imposee}
+                if imposition.scenario == 'avec' and lead_obj is not None and imposition.batterie_imposee is None:
+                    # Lot 69 — la batterie que la création retiendra (règle U3 : même kit).
+                    from ..domain.taille import optimum_avec_a_taille
+                    dimensionnement_avec = optimum_avec_a_taille(
+                        lead=lead_obj, company=company, phase=phase, nb_panneaux=imposition.nb_panneaux,
+                        panel_watt=imposition.panel_watt, panneau_id=imposition.panneau_id) or dimensionnement_avec
             resultat = composer_devis_residentiel(
                 company=company,
                 kwc=float(kwc) if kwc is not None else 0,
