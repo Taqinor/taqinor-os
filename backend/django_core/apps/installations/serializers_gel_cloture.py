@@ -98,10 +98,10 @@ def verifier_gel_cloture(serializer, attrs):
     client qui renvoie la fiche complète avec les mêmes valeurs est
     accepté).
 
-    Directeur : refus marqué tant que le passe-outre n'est pas demandé, puis
-    409 ``motif_requis`` tant que le motif n'est pas écrit (G1) ; l'effet
-    annoncé nomme AUSSI la réouverture quand le même PATCH rouvre le chantier
-    (M3). Rien n'est inscrit ici : la vue écrit UNE ligne après l'écriture."""
+    Directeur : refus marqué tant que le passe-outre n'est pas demandé ;
+    l'effet annoncé nomme AUSSI la réouverture quand le même PATCH rouvre le
+    chantier (M3). Rien n'est inscrit ici : la vue écrit UNE ligne après
+    l'écriture, avec le motif s'il est écrit (G1 ; jamais exigé)."""
     from core import passe_outre
     instance = serializer.instance
     if instance is None or not instance.cloture_verrouillee:
@@ -129,7 +129,6 @@ def verifier_gel_cloture(serializer, attrs):
         effet += ' ' + _effet_reouverture(instance)
     if not passe_outre.accorde(request):
         raise passe_outre.refus(errors, request, effet=effet)
-    passe_outre.exiger_motif(request, effet=effet)
     serializer.passe_outre_gel_cloture = [
         {'field': champ, 'old': _valeur_journal(getattr(instance, champ)),
          'new': _valeur_journal(attrs[champ])}
@@ -138,7 +137,7 @@ def verifier_gel_cloture(serializer, attrs):
 
 def tracer_champs_geles(chantier, request, gel_franchi):
     """La ligne au journal des champs gelés modifiés sur passe-outre, avec le
-    motif écrit (exigé par ``verifier_gel_cloture``). Sans champ franchi :
+    motif du dialogue s'il est écrit (jamais exigé). Sans champ franchi :
     rien. À appeler APRÈS l'écriture, dans sa transaction."""
     from core import passe_outre
     if gel_franchi:
@@ -154,8 +153,8 @@ def garder_reouverture(avant, nouveau_statut, request, motif, gel_franchi=None):
     La règle vit dans ``services.verifier_reouverture_cloture``. Équipe avec
     motif : 403. Motif de réouverture absent : rien ici, le service de
     transition refuse en 409 (non marqué). Directeur avec ce motif :
-    passe-outre commun MOTIVÉ (409 marqué sans l'en-tête ; 409
-    ``motif_requis`` sans le motif du dialogue ; puis UNE ligne au journal).
+    passe-outre commun (409 marqué sans l'en-tête ; avec, UNE ligne au
+    journal, qui porte aussi le motif du dialogue s'il est écrit).
     ``gel_franchi`` : champs gelés modifiés par le même PATCH — la même ligne
     nomme les deux gestes (M3). Hors réouverture, ils gardent leur ligne."""
     from rest_framework.exceptions import PermissionDenied
@@ -177,9 +176,9 @@ def garder_reouverture(avant, nouveau_statut, request, motif, gel_franchi=None):
              f'réouverture : {motif})')
     if gel_franchi:
         geste += ' ; ' + GESTE_CHAMPS.format(reference=avant.reference)
-    passe_outre.franchir_motive(
+    passe_outre.franchir(
         {'detail': phrase, 'statut': [phrase]}, request=request, objet=avant,
-        geste=geste, effet=_effet_reouverture(avant), champ='statut',
+        geste=geste, effet=_effet_reouverture(avant),
         changes=[*(gel_franchi or []),
                  {'field': 'statut', 'old': avant.statut,
                   'new': str(nouveau_statut)}])
@@ -190,7 +189,8 @@ def garder_annulation(chantier, request, motif):
 
     La règle vit dans ``services.verifier_annulation_cloture``. Motif absent :
     400 ; équipe avec motif : 403 ; Directeur avec motif : passe-outre commun
-    MOTIVÉ (409 marqué, puis 409 ``motif_requis``, puis une ligne au journal).
+    (409 marqué, puis une ligne au journal, avec le motif du dialogue s'il
+    est écrit).
     Hors clôture, ou chantier déjà annulé (rien à refaire) : rien."""
     from rest_framework.exceptions import PermissionDenied
 
@@ -207,7 +207,7 @@ def garder_annulation(chantier, request, motif):
             == Installation.Statut.CLOTURE or chantier.cloture_verrouillee)
     if not clos or chantier.annule:
         return
-    passe_outre.franchir_motive(
+    passe_outre.franchir(
         {'detail': "Ce chantier est CLÔTURÉ : seul un Directeur peut "
                    "l'annuler."},
         request=request, objet=chantier,

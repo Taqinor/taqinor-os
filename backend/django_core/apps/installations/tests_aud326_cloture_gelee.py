@@ -129,21 +129,18 @@ class ClotureGeleeTests(TestCase):
         return auth(user).patch(
             f'{BASE}/{self.inst.id}/', corps, format='json', **entete)
 
-    def test_recul_directeur_entete_sans_motif_409_motif_requis(self):
-        """G1 — en-tête sans motif de passe-outre : 409 marqué qui nomme le
-        champ à remplir (rangé sous ``statut`` comme les refus voisins) ;
-        rien d'écrit, rien d'inscrit."""
-        for motif in (None, '  '):
-            with self.subTest(motif=motif):
-                r = self._rouvrir(self.directeur, motif, **self.ENTETE)
-                self.assertEqual(r.status_code, 409, r.data)
-                self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
-                self.assertEqual(r.data['passe_outre'], 'directeur')
-                self.assertIn('écrivez le motif', str(r.data['statut']))
+    def test_recul_directeur_entete_sans_motif_de_dialogue_passe(self):
+        """G1 — le motif du dialogue est tracé s'il est écrit, jamais exigé :
+        l'en-tête seul rouvre ; la ligne porte le motif de réouverture, sans
+        « — motif : »."""
+        r = self._rouvrir(self.directeur, **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('motif_requis', r.data)
         self.inst.refresh_from_db()
-        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
-        self.assertTrue(self.inst.cloture_verrouillee)
-        self.assertFalse(self._lignes().exists())
+        self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
+        ligne = self._lignes().get()
+        self.assertIn('motif de réouverture : Réserve du client', ligne.detail)
+        self.assertNotIn('— motif :', ligne.detail)
 
     def test_recul_directeur_sans_entete_409_marque(self):
         """APOD16 (D-CHL5-30) — le Directeur ne rouvre plus d'un geste : refus
@@ -309,22 +306,19 @@ class AnnulationChantierClotureTests(TestCase):
         self.assertFalse(self.inst.annule)
         self.assertFalse(self._lignes().exists())
 
-    def test_annulation_entete_sans_motif_409_motif_requis(self):
-        """G1 — en-tête sans motif de passe-outre : 409 marqué qui nomme le
-        champ à remplir ; rien d'annulé, rien d'inscrit."""
+    def test_annulation_entete_sans_motif_de_dialogue_passe(self):
+        """G1 — le motif du dialogue est tracé s'il est écrit, jamais exigé :
+        l'en-tête seul annule ; la ligne porte le motif d'annulation."""
         r = auth(self.directeur).post(
             f'{BASE}/{self.inst.id}/annuler/',
             {'motif': 'Sinistre — reprise intégrale'}, format='json',
             **self.ENTETE)
-        self.assertEqual(r.status_code, 409, r.data)
-        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
-        self.assertEqual(r.data['passe_outre'], 'directeur')
-        self.assertIn('écrivez le motif', r.data['detail'])
+        self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
-        self.assertFalse(self.inst.annule)
-        self.reservation.refresh_from_db()
-        self.assertTrue(self.reservation.active)
-        self.assertFalse(self._lignes().exists())
+        self.assertTrue(self.inst.annule)
+        ligne = self._lignes().get()
+        self.assertIn("motif d'annulation : Sinistre", ligne.detail)
+        self.assertNotIn('— motif :', ligne.detail)
 
     def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
         r = auth(self.directeur).post(
@@ -535,24 +529,21 @@ class ChampsGelesPasseOutreTests(TestCase):
         r = self._patch(self.directeur, {'puissance_installee_kwc': '7'})
         self.assertNotIn('Déjà remis', r.data['passe_outre_effet'])
 
-    def test_directeur_entete_sans_motif_409_motif_requis(self):
-        """G1 — champs gelés : l'en-tête sans motif écrit rend un 409 marqué
-        qui nomme le champ à remplir et rappelle l'effet ; rien d'écrit."""
+    def test_directeur_entete_sans_motif_passe_ligne_sans_motif(self):
+        """G1 — champs gelés : le motif est tracé s'il est écrit, jamais
+        exigé. L'en-tête seul (motif absent ou blanc) écrit ; la ligne au
+        journal n'a pas de motif."""
         from decimal import Decimal
-        for corps in ({}, {'motif_passe_outre': ' '}):
-            with self.subTest(corps=corps):
-                r = self._patch(
-                    self.directeur,
-                    {'puissance_installee_kwc': '7', **corps}, **self.ENTETE)
-                self.assertEqual(r.status_code, 409, r.data)
-                self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
-                self.assertEqual(r.data['passe_outre'], 'directeur')
-                self.assertIn('écrivez le motif', r.data['detail'])
-                self.assertIn('puissance installée',
-                              r.data['passe_outre_effet'])
+        r = self._patch(self.directeur,
+                        {'puissance_installee_kwc': '7',
+                         'motif_passe_outre': ' '}, **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('motif_requis', r.data)
         self.inst.refresh_from_db()
-        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('6.50'))
-        self.assertFalse(self._lignes().exists())
+        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('7'))
+        ligne = self._lignes().get()
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertNotIn('motif :', ligne.detail)
 
     def test_client_et_reouverture_un_seul_passe_outre_une_seule_ligne(self):
         """M3 — un PATCH qui change le client ET rouvre le chantier : le

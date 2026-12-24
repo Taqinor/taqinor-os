@@ -131,7 +131,7 @@ class SuppressionChantierGardeeTests(TestCase):
 # JAMAIS outre.
 
 ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
-#: G1 — tout passe-outre se motive : le motif part dans le corps.
+#: G1 — le motif écrit dans le dialogue part dans le corps ; il est tracé.
 MOTIF = {'motif_passe_outre': 'Chantier créé par erreur'}
 
 
@@ -293,23 +293,20 @@ class SuppressionChantierPasseOutreTests(TestCase):
         self.assertEqual(abonnement.motif_resiliation,
                          f'Chantier {inst.reference} supprimé')
 
-    def test_entete_sans_motif_409_motif_requis(self):
-        """G1 — l'en-tête seul ne suffit plus : sans motif écrit (absent ou
-        blanc), 409 marqué qui nomme le champ à remplir ; rien n'est supprimé,
-        rien n'est inscrit."""
-        inst = self._chantier()
-        api = auth(self.directeur)
+    def test_entete_sans_motif_passe_et_la_ligne_n_en_porte_pas(self):
+        """G1 — le motif est tracé s'il est écrit, jamais exigé : l'en-tête
+        seul (motif absent ou blanc) supprime, et la ligne n'a pas de motif."""
         for corps in (None, {'motif_passe_outre': '   '}):
             with self.subTest(corps=corps):
-                r = api.delete(f'{BASE}/{inst.id}/', corps, format='json',
-                               **ENTETE)
-                self.assertEqual(r.status_code, 409, r.data)
-                self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
-                self.assertEqual(r.data['passe_outre'], 'directeur')
-                self.assertIn('écrivez le motif', r.data['detail'])
-                self.assertIn(inst.reference, r.data['passe_outre_effet'])
-        self.assertTrue(Installation.objects.filter(pk=inst.pk).exists())
-        self.assertFalse(lignes_passe_outre().exists())
+                inst = self._chantier()
+                r = auth(self.directeur).delete(
+                    f'{BASE}/{inst.id}/', corps, format='json', **ENTETE)
+                self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+                self.assertFalse(
+                    Installation.objects.filter(pk=inst.pk).exists())
+                ligne = lignes_passe_outre().filter(
+                    detail__contains=inst.reference).get()
+                self.assertNotIn('motif :', ligne.detail)
 
     def test_entete_et_administrateur_toujours_refuse(self):
         inst = self._chantier()
