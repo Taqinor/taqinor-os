@@ -920,6 +920,34 @@ class PhotosClientTests(TestCase):
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
 
+    def test_photo_publique_meme_garde_que_la_page(self):
+        """Critique M2 — intervention annulée, lien du client coupé ou expiré :
+        la photo acceptée n'est plus servie (404 neutre), comme la page."""
+        from unittest import mock
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        self._choisir([a.pk])
+        pa = PhotoClient.objects.get(attachment=a)
+        self.assertEqual(self._relire(pa.pk, 'accepter').status_code, 200)
+        url = f'{self.PHOTO_PUBLIQUE}{pa.token}/'
+        neutre = {'detail': 'Lien invalide ou expiré.'}
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            self.assertEqual(APIClient().get(url).status_code, 200)
+            jeton = Intervention.objects.get(pk=self.interv.pk).lien_client_token
+            Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
+            r = APIClient().get(url)  # lien coupé
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                lien_client_token=jeton, date_prevue=date.today() - timedelta(days=3))
+            r = APIClient().get(url)  # lien expiré
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(
+                date_prevue=self.jour_pose, annulee=True)
+            r = APIClient().get(url)  # intervention annulée
+            self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Intervention.objects.filter(pk=self.interv.pk).update(annulee=False)
+            self.assertEqual(APIClient().get(url).status_code, 200)
+
     def test_jamais_plus_de_trois_photos_acceptees(self):
         """Critique du lot 3 : accepter A et B, retirer C, choisir D, accepter
         D puis C → la 4e acceptation est refusée en clair."""
