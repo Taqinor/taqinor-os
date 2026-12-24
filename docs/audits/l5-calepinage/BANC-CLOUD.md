@@ -168,3 +168,31 @@ Hérités de `main` sur ce banc ; « propres au banc » (polices, matplotlib) re
 Modules à deux fils joués : ventes `acompte_annulation`, `aud101_emission_unique`, `aud118_annuler_bc_facture`, `premium_security`, `qjr223_overrides_concurrence`, `avoirs` ; calepinage `acal_remise_document`, `acal_layout_section`, `acal_resultat_ecrivain_unique`, `api_generer_devis`, `acal_generer_devis_portes`, `acal_creation_porte_unique`, `moteur_async`, `variantes`, `acal_empreinte_simulation` ; crm `tests_webhook`, `tests_acrm_cadence_verrou` ; stock `astk_suppression_facture_fournisseur`, `zacc9_paiement_fournisseur_ecriture`, `reception_ap` ; facturation `afac_retour_client_avoir` ; installations `acht_reouverture_intervention`, `yserv4_event`, `xfsm18_reserve_devis`, `acht_livraison_transitions`, `ystck5_livraison_stock`, `ystck2_transfert_executer`.
 
 **À signaler** : des tests du dépôt tentent de joindre `re.jrc.ec.europa.eu` (PVGIS) et `graph.facebook.com` pendant les suites (33 tentatives refusées par le proxy sur ces deux groupes). En CI le réseau est ouvert : ces tests appellent donc un service réel. Recherche des fautifs en cours sur le banc.
+
+## Contre-vérification des quatre « peut entrer » (vérificateur Opus, effort high — règle B du 23/12)
+
+Les quatre premiers verdicts venaient de juges Sonnet. Relus par un vérificateur Opus chargé de chercher la raison de refuser :
+
+| Branche | Tête jugée | Verdict après contre-vérification |
+|---|---|---|
+| `lot69/cable-trace-devis` | `81b9ed1aaa` | **INFIRMÉ — NE PEUT PAS ENTRER** (chiffre vu par le client) |
+| `lot69/grande-toiture-74` | `2b5d40e5fd` | CONFIRMÉ PEUT ENTRER (cette tête est déjà ancêtre de la base) |
+| `lot69/cloud7-taches` | `e500dec2ca` | CONFIRMÉ PEUT ENTRER (D-ACAL-358 reste à confirmer par le fondateur) |
+| `lot69/cloud6-resultats-serveur` | `a7c87e393c` | CONFIRMÉ PEUT ENTRER |
+
+**Trois branches ont avancé depuis** (commits ajoutés pas encore jugés, rejeu en cours) : `grande-toiture-74` → `7f0013d2bc`, `cloud7-taches` → `1618696c50`, `cloud6-resultats-serveur` → `e5087597f8`.
+
+### `lot69/cable-trace-devis` @ `81b9ed1aaa` — le verdict « peut entrer » ci-dessus est RETIRÉ
+
+- **Défaut (change un prix montré au client)** : `backend/django_core/apps/ventes/domain/etape_composer.py:458-486`, `composer_sonde` ne transmet pas `pose_cablee`. Il est appelé par `apps/ventes/offres_tailles.py:675` (`_Contexte.composer`), publié par `offres_tailles_publique`. La branche a porté la longueur de câble aux variantes de taille (`variantes_taille.py`), pas à ce jumeau : les cartes Éco / Max de la page client restent chiffrées avec l'ancienne règle de 30 m par sens.
+- **Scénario exécuté** (sonde jetable : brouillon lié, 12 panneaux, câble à 14,40, taille Éco à 10 panneaux, liaison DC passée de « aucune » à 80 m) : devis, câble 60 → 160 m, total 50 400 → 52 200 ; bloc public, « Recommandé » 50 400 → 52 200 mais **Éco 31 000 inchangé**, son câble resté à 60 m au lieu de 160 m : carte sous-chiffrée de 100 m × 14,40 = 1 440 HT.
+- **Portée** : avant la branche, devis et cartes suivaient la même règle ; l'écart naît donc avec elle. Aucune ligne du devis lui-même n'est fausse. Lu, non exécuté : carte Max (même chemin) ; carte « Recommandé » ajustée ; `dimensionnement_balayage.py` et `domain/dimensionnement_devis.py` appellent aussi `composer_sonde`.
+- **À faire pour entrer** : porter la longueur dans `contexte_sonde_du_devis` puis `composer_sonde`, avec un test qui compare la carte Éco au devis réglé sur la même taille ; ou l'accepter par écrit comme limite connue.
+- Les trois points notés optionnels au premier verdict restent optionnels (aucun chiffre faux ; un devis envoyé n'est pas modifié, `_suit_les_paires` exige un brouillon).
+
+### Réponses de la contre-vérification pour les trois confirmées
+
+- `grande-toiture-74` : aucun chemin ne range un compte non borné (`resultat.blocs` n'est posé qu'à `ventes/conception/moteur.py:243`, après `preparer_imposition`) ; le plafond de 2 000 ne joue qu'au recalcul d'un brouillon, aucun devis stocké ou envoyé ne change.
+- `cloud7-taches` : le test instable est une fuite d'état entre tests (clé « poste » jamais retirée, pas de `localStorage.clear()`), pas une écriture en lecture seule ; déduit par lecture. D-ACAL-358 ajoute au rapport d'étude la ligne « CO₂ évité la première année », seulement si la société a réglé un facteur ET sa source.
+- `cloud6-resultats-serveur` : route `ne-plus-retenir` sous `PeutGererCalepinage`, objet filtré par société, verrou → 409 ; aucun GET n'écrit ; nouvelles clés sans prix ni marge ; contrat et instantané OpenAPI concordent avec ce que le front lit.
+- Non vérifié par ce passage : suites et gardes non rejouées ; page client non rendue.
