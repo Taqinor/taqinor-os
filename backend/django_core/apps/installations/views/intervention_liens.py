@@ -1,6 +1,8 @@
 """APUB6 — coupure du lien public du compte-rendu d'intervention, sortie de
-``intervention.py`` (fichier ≥ 2 000 lignes, C20). Porte aussi, hors du
-fichier-mur, la garde « le lien du rapport reste au bureau » (ACHT1906)."""
+``intervention.py`` (fichier ≥ 2 000 lignes, C20). Porte aussi deux compléments
+de la même vue posés hors du fichier-mur : la garde « le lien du rapport reste
+au bureau » (ACHT1906) et le « jour N sur M » de la fiche d'une intervention
+(ACHT1518)."""
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -32,7 +34,22 @@ class LienRapportAuBureauMixin:
         super().check_permissions(request)
 
 
-class CouperLienRapportMixin(LienRapportAuBureauMixin):
+class JourChantierMixin:
+    """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
+    valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
+    la règle unique), ``null`` hors pose. Une requête de plus, sur la fiche
+    seulement (jamais sur la liste)."""
+
+    def retrieve(self, request, *args, **kwargs):
+        from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+        interv = self.get_object()
+        data = dict(self.get_serializer(interv).data)
+        data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
+            interv.company, {interv.installation_id}))
+        return Response(data)
+
+
+class CouperLienRapportMixin(LienRapportAuBureauMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79

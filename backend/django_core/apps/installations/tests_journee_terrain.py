@@ -375,6 +375,24 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(data['stops'][0]['jour_chantier'], {'n': 2, 'total': 3})
         self.assertEqual(data['demain']['jour_chantier'], {'n': 3, 'total': 3})
 
+    def test_jour_chantier_servi_a_la_fiche_meme_valeur_que_ma_journee(self):
+        """ACHT1518 — ``GET interventions/<id>/`` : la valeur de l'arrêt."""
+        un = timedelta(days=1)
+        self._iv(jour=self.jour - un)
+        iv = self._iv()
+        self._iv(jour=self.jour + un)
+        controle = self._iv(jour=self.jour, type_intervention='controle')
+        base = '/api/django/installations/interventions/'
+        r = self.api.get(f'{base}{iv.pk}/')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(r.data['jour_chantier'], {'n': 2, 'total': 3})
+        arret = next(s for s in self._lire()['stops'] if s['id'] == iv.pk)
+        self.assertEqual(r.data['jour_chantier'], arret['jour_chantier'])
+        for cle in ('id', 'statut', 'installation', 'technicien', 'date_prevue'):
+            self.assertIn(cle, r.data)  # la fiche d'avant, aucune clé retirée
+        r = self.api.get(f'{base}{controle.pk}/')
+        self.assertIsNone(r.data['jour_chantier'])  # hors pose
+
     def test_jour_chantier_regle_unique_duree_prevue_et_jour_sans_pose(self):
         """Critique C4 — même scénario que planning et « Aujourd'hui » : pose
         prévue sur 3 jours dès J-2, poses J-2 et J (J-1 sans pose) → 2 sur 3."""
