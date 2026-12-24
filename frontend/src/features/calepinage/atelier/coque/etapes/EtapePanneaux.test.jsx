@@ -1387,7 +1387,7 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent('6 689'))
     expect(puce).toHaveTextContent('Production · estimation')
     expect(puce).toHaveTextContent('6 689 kWh / an · hors ombres proches')
-    expect(puce.textContent.split('estimation')).toHaveLength(2) // la mention du constructeur n'est pas dite deux fois
+    expect(puce.textContent.replace('kWc (estimation)', '').split('estimation')).toHaveLength(2) // la mention du constructeur n'est pas dite deux fois
     cleanup()
     document.getElementById('faux-constructeur').remove()
     monterConstructeur({ prod: '6 412 kWh/an · simulation', cover: '—' })
@@ -1396,7 +1396,7 @@ describe('étape Panneaux — sur la carte', () => {
     await waitFor(() => expect(puce).toHaveTextContent('6 412'))
     expect(puce).toHaveTextContent('Production · simulation')
     expect(puce).not.toHaveTextContent('hors ombres proches')
-    expect(puce).not.toHaveTextContent('estimation')
+    expect(puce.textContent.replace('kWc (estimation)', '')).not.toContain('estimation')
   })
 
   it('puce : les quatre chiffres lus ; un chiffre absent est omis', async () => {
@@ -1700,9 +1700,9 @@ describe('étape Panneaux — sur la carte', () => {
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     expect(puce).toHaveTextContent('Production')
     await waitFor(() => expect(puce).toHaveTextContent('au prochain enregistrement'))
-    expect(puce).not.toHaveTextContent('estimation')
+    expect(puce).not.toHaveTextContent('Production · estimation')
     expect(puce).not.toHaveTextContent('kWh')
-    expect(puce).toHaveTextContent('6,96 kWc') // seuls les panneaux et le kWc posés
+    expect(puce).toHaveTextContent('6,96 kWc (estimation)') // seuls les panneaux et le kWc posés, calculés à l’écran
     // Une valeur en lettres peut passer à la ligne entre ses mots (la valeur chiffrée reste insécable).
     expect(within(puce).getByText('au prochain enregistrement')).toHaveClass('cal-valeur-texte')
   })

@@ -997,6 +997,15 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     expect(bande() + max().textContent).not.toMatch(/8,64|13 000|71|non enregistré/)
   })
 
+  it.each(['chargement', 'échec'])('resultat/ en %s : la bande dit « estimation », comme la carte', async (mode) => {
+    const carte = monter({ lePlus: true, tiennent: 12, resultat: null })
+    calepinageApi.calepinages.resultat.mockImplementation(mode === 'échec'
+      ? () => Promise.reject(Object.assign(new Error('500'), { response: { status: 500 } })) : () => new Promise(() => {}))
+    relancer({ enregistreLe: 't2' })
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,61 kWc (estimation)'))
+    await waitFor(() => expect(carte.textContent.replace(/\s+/g, ' ')).toContain('Puissance8,61 kWc (estimation)'))
+  })
+
   it('« Total du site » : le kWc servi quand la scène est enregistrée, sinon le chiffre de l’écran est dit', async () => {
     // toit 12 × (8,61 kWc) + champ au sol de 18 modules : 30 panneaux, 21,39 kWc calculés à l’écran ; servi : 21,30 kWc
     const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { count: 12, kwc: 8.61 } }],
@@ -1004,7 +1013,7 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     const lu = (carte) => carte.textContent.replace(/\s+/g, ' ')
     const carte = monter({ resultat: enregistre({ total_modules: 30, kwc: 21.3 }, 'exemple_perime'), builderApi })
     await waitFor(() => expect(lu(carte)).toContain('30 panneaux · 21,30 kWc'))
-    expect(lu(carte)).not.toMatch(/21,39|estimation|non enregistré/)
+    expect(lu(carte)).not.toMatch(/21,39|non enregistré/) // « ce pan » (8,61, écran seul) reste dit « estimation »
     await bouger(true)
     await waitFor(() => expect(lu(carte)).toContain('30 panneaux · 21,39 kWc (non enregistré)'))
     await bouger(false)

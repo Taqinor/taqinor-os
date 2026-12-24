@@ -946,7 +946,7 @@ function SourcesDesChiffres({ lus }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, nonEnregistre = false }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, nonEnregistre = false, kwcServi = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
@@ -958,6 +958,9 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const servie = autrePan && !nonEnregistre && resultat?.pose?.total_modules === site.panneaux && resultat.pose.kwc > 0 ? fmtKwc(resultat.pose.kwc) : null
   const kwcSite = !site?.kwc || PUISSANCE_NULLE.test(site.kwc.trim()) ? null
     : servie ?? `${site.kwc} (${nonEnregistre ? 'non enregistré' : 'estimation'})`
+  // UN-CHIFFRE-PANNEAUX — le kWc que seul l'écran connaît se DIT, avec les mots de la carte et de l'en-tête.
+  const mention = nonEnregistre ? 'non enregistré' : kwcServi ? null : 'estimation'
+  const puissance = mention && KWC_CHIFFRE.test(figures.kwc ?? '') && kwcDuTexte(figures.kwc) > 0 ? `${figures.kwc} (${mention})` : figures.kwc
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
   // production publiée, celles de l'étape Résultats ; la pose du constructeur, celles de sa carte « Recommandation ».
   const indicateurs = publiee
@@ -970,8 +973,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     ]
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
-      // UN-CHIFFRE-PANNEAUX — le kWc d’une pose à l’écran non enregistrée se dit, avec les mots de l’en-tête.
-      [`Puissance${pan}`, nonEnregistre && KWC_CHIFFRE.test(figures.kwc ?? '') ? `${figures.kwc} (non enregistré)` : figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
+      [`Puissance${pan}`, puissance, <Pourquoi key="?" cle="toit.reco_puissance" />],
       ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, kwcSite].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
       // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
@@ -1250,7 +1252,7 @@ export default function EtapePanneaux({
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </CarteSoleil>
-        <PuceResume nonEnregistre={poseModifiee} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+        <PuceResume nonEnregistre={poseModifiee} kwcServi={estLEnregistree} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
           echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
