@@ -79,3 +79,7 @@ Au serveur ou à un autre lot, non corrigé :
 - `node --test jetons-v2.test.mjs` : 4 passés, 1 échec, hors de mon lot : `--ch-fond` déclaré sous `body:has(.chantiers-v2.ch-coque)` dans `60-jetons-v2.css`, refusé par la garde (l'échec `--ch-reception-part` d'hier a disparu).
 
 Preuves : `vitest run src/features/installations/ecrans` 109 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; eslint 0 ; `check_ownership.py` OK. Les 8 tests neufs sont rouges sur la version jugée, verts sur la nouvelle. Mesures faites sur un rendu statique avec la vraie feuille de style compilée, pas sur la pile : impression, équipe et nouvelles restent à rejouer avec le vrai serveur.
+
+### Garde ATST53 (`check_tests_source_regex.py`)
+
+Le test de l'écran lisait `65-materiel.css` et employait un motif : garde rouge. Les 9 tests de style et les assertions de style mêlées aux autres sont dans `frontend/src/styles/chantiers/materiel.test.mjs` (`node --test`, valeurs exactes, aucune entrée d'ALLOWLIST) ; `MaterielChantiers.test.jsx` ne juge plus que le rendu. Garde verte ; vitest de l'écran 51 passés ; `materiel.test.mjs` 7 passés, 4 rouges sur la feuille d'avant le verdict 2.
