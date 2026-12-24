@@ -14,6 +14,8 @@ vi.mock('../../../api/installationsApi', () => ({
     // ACHT1903 — sans réponse du serveur, « Pour le client » n'est pas rendu.
     getPhotosClient: vi.fn(() => Promise.reject(new Error('non servi'))),
     choisirPhotosClient: vi.fn(),
+    getHistorique: vi.fn(() => Promise.resolve({ data: [] })),
+    getInterventionHistorique: vi.fn(() => Promise.resolve({ data: [] })),
     getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
@@ -437,6 +439,31 @@ describe('FinDeJournee (ACHT1361)', () => {
     await userEvent.click(bouton)
     expect(installationsApi.retourDepot).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument()
+  })
+
+  describe('rejeu P4-1 (défaut 2) — rouverte après « Terminer » : le mot enregistré est relu dans l’historique du chantier', () => {
+    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00' })
+    const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
+    it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
+      installationsApi.getHistorique.mockResolvedValueOnce({ data: [
+        mot(4, '2026-12-18T17:40:00', 'Clés rendues au gardien.'),
+        mot(2, '2026-12-18T17:10:00', 'Un mot pour demain : Brouillon.'),
+        mot(3, '2026-12-18T17:29:00', 'Un mot pour demain : Reste la rangée nord.'),
+        mot(1, '2026-12-17T17:29:00', 'Un mot pour demain : La veille.')] })
+      render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText('Mot laissé pour demain : « Reste la rangée nord. »')).toBeInTheDocument()
+      expect(installationsApi.getHistorique).toHaveBeenCalledWith(12)
+      expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
+    })
+    it('historique relu sans mot : « Aucun mot laissé » ; relecture impossible : on ne l’affirme pas', async () => {
+      const vide = render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText('Aucun mot laissé pour demain.')).toBeInTheDocument()
+      vide.unmount()
+      installationsApi.getHistorique.mockRejectedValueOnce(new Error('réseau'))
+      render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
+      expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
+      expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
+    })
   })
 
   it('fix-tel S2 — « 148 numéros relevés · total à renseigner » (total null)', () => {

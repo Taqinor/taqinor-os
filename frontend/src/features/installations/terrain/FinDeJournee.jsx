@@ -165,6 +165,33 @@ function PourLeClient({ interventionId }) {
   )
 }
 
+/* Rejeu P4-1 (défaut 2) — le mot du soir n'a pas de clé à lui dans la tournée :
+   il vit dans l'historique du chantier (geste `noter`), préfixé par PREFIXE_MOT.
+   On relit donc cet historique : le dernier mot écrit le jour affiché ou le
+   jour du retour. `undefined` = pas encore relu, `null` = relu, aucun mot,
+   `false` = relecture impossible (on ne dit alors JAMAIS « aucun mot »). */
+const PREFIXE_MOT = 'Un mot pour demain : '
+const jourLocal = (d) => (d ? new Date(d).toLocaleDateString('fr-CA') : null)
+function useMotLaisse(stop, date, actif) {
+  const [mot, setMot] = useState(undefined)
+  const { id, installation, retour_depot_le: retour } = stop
+  useEffect(() => {
+    if (!actif) return undefined
+    let vivant = true
+    const lire = installation ? installationsApi.getHistorique(installation) : installationsApi.getInterventionHistorique(id)
+    Promise.resolve(lire).then((r) => {
+      if (!vivant) return
+      if (!Array.isArray(r?.data)) { setMot(false); return }
+      const jours = [date, jourLocal(retour)]
+      const mots = r.data.filter((a) => a.body?.startsWith(PREFIXE_MOT) && jours.includes(jourLocal(a.created_at)))
+        .sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
+      setMot(mots[0]?.body.slice(PREFIXE_MOT.length) ?? null)
+    }).catch(() => { if (vivant) setMot(false) })
+    return () => { vivant = false }
+  }, [id, installation, retour, date, actif])
+  return mot
+}
+
 function EtatEnvoi() {
   const { online, pending, pendingPhotos, failed, flushing } = useFieldOutbox()
   const n = pending + pendingPhotos
@@ -235,6 +262,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     && interventionStatusRank(stop.statut) < interventionStatusRank('terminee')
   const enSuspens = statutRefuse != null || nonTermineServeur
   const fini = !enSuspens && (termine || !!retourLe)
+  const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
   // La dérivation du statut compare AVANT/APRÈS : l'essai repart d'un arrêt sans retour.
   const avantRetour = { ...stop, retour_depot_le: null }
   const lireIssue = (issue) => {
@@ -253,7 +281,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     try {
       const texte = note.trim()
       if (texte) {
-        const corps = `Un mot pour demain : ${texte}`
+        const corps = `${PREFIXE_MOT}${texte}`
         try {
           await (stop.installation ? installationsApi.noter(stop.installation, corps) : installationsApi.noterIntervention(stop.id, corps))
           setMotGarde(texte)
@@ -375,8 +403,13 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
           {motGarde ? (
             <p className="ch-fin__echo">Votre mot pour demain&nbsp;: «&nbsp;{motGarde}&nbsp;»</p>
           ) : fini && !refus ? (
-            /* Rejeu 5 — journée terminée sans mot : plus de champ qui n'envoie rien. */
-            <p className="ch-fin__echo">Aucun mot laissé pour demain.</p>
+            /* Rejeu 5 — journée terminée : plus de champ qui n'envoie rien ; le mot relu, ou son absence PROUVÉE. */
+            <p className="ch-fin__echo">
+              {motLaisse ? <>Mot laissé pour demain&nbsp;: «&nbsp;{motLaisse}&nbsp;»</>
+                : motLaisse === null ? 'Aucun mot laissé pour demain.'
+                  : motLaisse === false ? 'Le mot pour demain n’a pas pu être relu. Il reste dans l’historique du chantier.'
+                    : 'Lecture du mot…'}
+            </p>
           ) : (
             <div className="ch-fin__saisie">
               <textarea aria-label="Note pour l'équipe de demain" rows={2} value={note}
