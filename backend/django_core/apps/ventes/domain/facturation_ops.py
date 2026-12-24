@@ -25,8 +25,6 @@ import logging
 
 from django.db import transaction
 
-from core.texte_libre import pour_document
-
 from .bornes import ecrire_facture_generee
 
 logger = logging.getLogger("apps.ventes.services")
@@ -1451,8 +1449,7 @@ def generer_facture_intervention(*, intervention, user):
                 continue
             lignes.append(dict(
                 produit=produit,
-                # Saisie INTERNE du chantier : jamais son montant écrit au client.
-                designation=pour_document(ligne.designation) or produit.nom,
+                designation=ligne.designation or produit.nom,
                 quantite=quantite,
                 prix_unitaire=Decimal(str(produit.prix_vente or 0)),
                 taux_tva=(produit.tva if produit.tva is not None
