@@ -225,14 +225,14 @@ describe('ACHT1380 — Réception avec le client', () => {
     const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
     expect(carte.querySelector('.ch-reception__compte').textContent).toBe('4 sur 4')
     const sansCase = (li) => li.textContent.replace(/^✓/, '')
-    const visibles = [...carte.querySelectorAll('.ch-reception__defile > .ch-reception__pieces > li')].map(sansCase)
+    const visibles = [...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces > li')].map(sansCase)
     // Durée de pose SERVIE par le chantier (36 mois) ; panneaux et onduleur : durée non servie.
     // Rejeu (2) puis G7 (tour 2) — UNE liste sans tiroir ; puis Y3 (tour 3) : puis RC4-6 (tour 4) : le compte suit les LIGNES obligatoires visibles (« 4 sur 4 » : trois garanties et le schéma), les facultatives sont dites à part.
     expect(visibles).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de pose3 ans', "Schéma de l'installation", 'Fiches techniques des équipementsfacultatif'])
     expect(carte.textContent).not.toMatch(/Manquant|Prêt\b/)
     // Les cases se LISENT (aucune route ne garde une coche) : pas de case à cocher morte.
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect([...carte.querySelectorAll('.ch-reception__defile > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓', ''])
+    expect([...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓', ''])
     // La pièce « monitoring » absente devient la carte de la maquette, sans bouton mort.
     expect(carte.querySelector('.ch-reception__facultatives').textContent).toBe('En plus, hors compte : 0 pièce facultative remise sur 2.')
     const identifiants = carte.querySelector('.ch-reception__identifiants')
@@ -454,7 +454,10 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(page).toMatch(/align-self: stretch/)
     // Tour 2 (E11, G6) — la section ne défile plus : seule la zone des lignes défile, le bouton du pack reste dessous.
     expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 1 auto; min-height: 0; overflow: hidden/)
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 0; overflow-y: auto/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 0;/)
+    // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
+    expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100cqh, 48px\); \}/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/min-height: 48px/)
     expect(tablette).toMatch(/\.ch-reception__separateur,\s*\.chantiers-v2 \.ch-reception__signature \{ flex: none; \}/)
     expect(feuille).not.toMatch(/ch-reception__autres/)
@@ -575,6 +578,19 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(installationsApi.retirerReserveChantier).toHaveBeenCalledWith(101, ouverte.id, 'saisie en double')
   })
 
+  // Tour 5, RC5-2 — responsable et délai : avant les boutons (plus sous « Ajouter »), avec un cadre.
+  it('tour 5 RC5-2 · les précisions d\'une réserve sont avant « Ajouter » et encadrées ; temps 3 courant : libellé court', async () => {
+    preparer()
+    monter()
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Ajouter une réserve' }), { target: { value: 'Trappe à refermer' } })
+    const responsable = screen.getByLabelText('Responsable')
+    const ajouter = screen.getByRole('button', { name: 'Ajouter' })
+    expect(responsable.compareDocumentPosition(ajouter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__ajout .ch-reception__precisions input')).toMatch(/border: 1px solid var\(--ch-filet-fort\)/)
+    // Le temps 3 garde le libellé de la maquette (« N sur M · … »), jamais « En cours · … » qui le coupait à 1180.
+    expect(document.querySelector('[data-etape="documents"] small').textContent).not.toMatch(/^En cours/)
+  })
+
   // Tour 2, G3 — chantier déjà « Réceptionné » sans procès-verbal signé : dit en clair, avec ce que fera le bouton.
   it('tour 2 G3 · chantier « Réceptionné » sans PV signé : l\'écran le dit et dit ce que fait le bouton', async () => {
     preparer({ inst: chantier({ statut: 'receptionne' }) })
@@ -679,7 +695,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(note.querySelector('[data-solde]').textContent).toMatch(/Reste à régler sur la vente : 43\s?400 DH/)
     expect(screen.getByRole('button', { name: 'Faire signer la réception' }).closest('.ch-reception__docs')).toBeNull()
     expect(regle(tablette, '.chantiers-v2 .ch-reception__droite')).toMatch(/overflow: hidden/)
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/overflow-y: auto/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
   })
 
   it('ACHT1405 écart 4 · en-tête : un seul tiret, « Tout est enregistré sur la tablette », « N à envoyer » seulement s\'il en reste', async () => {
