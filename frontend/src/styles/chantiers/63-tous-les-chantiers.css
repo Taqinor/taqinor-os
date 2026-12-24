@@ -217,7 +217,7 @@
 .chantiers-v2 .cte-carte {
   display: flex;
   flex-direction: column;
-  padding: 11px 10px 9px;
+  padding: 12px 12px 10px;
   border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
