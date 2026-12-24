@@ -31,7 +31,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { exempleContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
-import { avecJeton } from '../../../test/fixtures/serveurEntreeElectrique'
+import { avecJeton, JETON_LU } from '../../../test/fixtures/serveurEntreeElectrique'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -67,9 +67,6 @@ import {
 } from './VerdictElectrique.helpers'
 import LIBELLES_CODES from './libellesCodesVerdict.json'
 import { pointsServis } from '../commun/PretAEnvoyer.helpers'
-
-// L'exemple du contrat sert `empreinte` : chaque carte la renvoie dans `If-Match` (lot 69).
-const JETON_LU = exempleContrat('calepinage', 'calepinage_entree_electrique').empreinte
 
 const TERRE_SERVIE = 'prise de terre non fournie au marché : la justification de continuité de la terre existante reste à cocher'
 

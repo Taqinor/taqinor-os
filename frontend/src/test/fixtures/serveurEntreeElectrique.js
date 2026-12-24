@@ -27,5 +27,8 @@ const poser = (api, porte, exemple, entree) => {
 export const serveurEntree = (api, exemple, entree) => poser(api, ENTREE, exemple, entree)
 export const serveurRaccordement = (api, exemple, saisie) => poser(api, RACCORDEMENT, exemple, saisie)
 
+/** Le jeton que sert l'exemple du contrat : chaque carte le renvoie dans `If-Match`. */
+export const JETON_LU = exempleContrat('calepinage', 'calepinage_entree_electrique').empreinte
+
 /** Le troisième argument attendu d'une écriture faite avec le jeton `empreinte`. */
 export const avecJeton = (empreinte) => ({ headers: { 'If-Match': `"${empreinte}"` } })
