@@ -1268,7 +1268,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             serial.serie_ocr = False
             fields += ['numero_serie', 'serie_ocr']
         if 'designation' in request.data:
-            serial.designation = (request.data.get('designation') or '').strip()
+            serial.designation = intervention_liens.texte_garde(
+                serial, 'designation', (request.data.get('designation') or '').strip(), request)
             fields.append('designation')
         if 'caracteristiques' in request.data:
             propre, erreur = field_capture.valider_caracteristiques(
@@ -1342,7 +1343,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             ann.company = interv.company
         if isinstance(drawing, list):
             ann.drawing = drawing
-        ann.caption = request.data.get('caption', ann.caption) or ''
+        ann.caption = intervention_liens.texte_garde(
+            ann, 'caption', request.data.get('caption', ann.caption) or '', request)
         ann.probleme = bool(request.data.get('probleme', ann.probleme))
         ann.save()
         return Response(PhotoAnnotationSerializer(ann).data,
@@ -1435,7 +1437,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             ligne.quantite_utilisee = _quantite_f11(request)
             fields.append('quantite_utilisee')
         if 'justification' in request.data:
-            ligne.justification = (request.data.get('justification') or '').strip()
+            ligne.justification = intervention_liens.texte_garde(
+                ligne, 'justification', (request.data.get('justification') or '').strip(), request)
             fields.append('justification')
         if 'justification_memo' in request.data:
             memo = interv.voice_memos.filter(
@@ -1642,7 +1645,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response({'detail': 'Mémo inconnu.'},
                             status=oa.statut_inconnu(request.data.get('memo')))
         if 'transcript' in request.data:
-            memo.transcript = request.data.get('transcript') or ''
+            memo.transcript = intervention_liens.texte_garde(
+                memo, 'transcript', request.data.get('transcript') or '', request)
             memo.transcrit = True
             memo.save(update_fields=['transcript', 'transcrit'])
         return Response(VoiceMemoSerializer(
@@ -1718,7 +1722,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response({'detail': 'Champ de fiche inconnu.'},
                             status=oa.statut_inconnu(request.data.get('valeur_id')))
         try:  # ACSV15 — valeur contrôlée par type, saisie tracée au chatter
-            valeur_obj.valeur = field_services.normaliser_valeur_fiche(valeur_obj.champ, request.data.get('valeur'))
+            valeur_obj.valeur = intervention_liens.texte_garde(
+                valeur_obj, 'valeur', field_services.normaliser_valeur_fiche(
+                    valeur_obj.champ, request.data.get('valeur')), request)
         except ValueError as exc:
             return Response({'valeur': [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
         valeur_obj.renseigne_le = timezone.now()
@@ -1909,7 +1915,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if statut == Reserve.Statut.RESOLUE:  # ACSV40 — une seule porte de levée (auteur, chatter, 409)
             lever_reserve_chantier(reserve, request.user, resolution=resolution)
         else:
-            reserve.statut, reserve.resolution, reserve.resolue_le = statut, resolution, None
+            reserve.statut, reserve.resolue_le = statut, None
+            reserve.resolution = intervention_liens.texte_garde(reserve, 'resolution', resolution, request)
             reserve.save(update_fields=['statut', 'resolution', 'resolue_le'])
         return Response(ReserveSerializer(
             reserve, context={'request': request}).data)

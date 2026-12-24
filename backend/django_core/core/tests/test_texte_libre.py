@@ -209,6 +209,67 @@ class EcritureTests(SimpleTestCase):
                         getattr(cls(context={}), methode)(mock.MagicMock())
         self.assertGreaterEqual(redefinis, 1)
 
+    #: Écritures de TRANSITION, pas des retouches d'un texte servi : le champ
+    #: est posé (ou vidé) par le changement d'état lui-même, qui se refuse
+    #: quand l'état est déjà atteint. Une action ajoutée ici se justifie.
+    TRANSITIONS = {
+        ('InstallationViewSet', 'annuler'), ('InstallationViewSet', 'reactiver'),
+        ('InstallationViewSet', 'signer_client'), ('RetirerReserveView', 'post'),
+        ('EquipementViewSet', 'mettre_au_rebut'), ('EquipementViewSet', 'reactiver_rebut'),
+        ('TicketViewSet', '_annuler_ticket'), ('TicketViewSet', 'reactiver'), ('TicketViewSet', 'fusionner'),
+    }
+    PASSAGES = {'texte_garde', 'garder', 'ecrire', 'description_ecrite', 'ecrire_note', 'ecrire_valeurs',
+                'get_serializer', 'is_valid'}
+
+    def test_toute_action_qui_reecrit_un_texte_passe_par_la_regle(self):
+        """GARDE, par introspection du code compilé (aucun source lu) : une
+        action de vue des chantiers ou du SAV qui pose un champ de texte libre
+        d'un modèle appelle LA règle d'écriture (``garder`` / ``ecrire``) ou
+        un sérialiseur. Sinon un texte masqué renvoyé écraserait l'original."""
+        import dis
+        from django.apps import apps
+        from django.db import models
+        from django.urls import get_resolver
+
+        def vues(motifs):
+            for motif in motifs:
+                if hasattr(motif, 'url_patterns'):
+                    yield from vues(motif.url_patterns)
+                elif getattr(motif.callback, 'cls', None) is not None:
+                    yield motif.callback.cls
+        toutes = set(vues(get_resolver().url_patterns))
+        hors_regle, vues_lues = [], 0
+        for app in ('installations', 'sav'):
+            textes = {f.name for m in apps.get_app_config(app).get_models() for f in m._meta.concrete_fields
+                      if isinstance(f, models.TextField)
+                      or (isinstance(f, models.CharField) and not f.choices and (f.max_length or 0) >= 200)}
+            for vue in (v for v in toutes if v.__module__.startswith(f'apps.{app}.')):
+                vues_lues += 1
+                for nom, fonction in vars(vue).items():
+                    code = getattr(fonction, '__code__', None)
+                    if code is None or (vue.__name__, nom) in self.TRANSITIONS:
+                        continue
+                    poses = {i.argval for i in dis.get_instructions(code)
+                             if i.opname == 'STORE_ATTR' and i.argval in textes}
+                    if poses and not set(code.co_names) & self.PASSAGES:
+                        hors_regle.append(f'{vue.__name__}.{nom} : {sorted(poses)}')
+        self.assertGreaterEqual(vues_lues, 20)
+        self.assertEqual(hors_regle, [])
+
+    def test_une_action_par_la_regle_garde_l_original(self):
+        """Ce que la garde protège, exécuté : la mention renvoyée, un texte
+        vidé ou réécrit ne remplacent jamais la valeur en base ; le bureau
+        lui-même n'enregistre jamais la mention."""
+        ligne = _objet(justification='Câble abîmé, refacturé 900 DH')
+        for envoi in (f'Câble abîmé, refacturé {T.MENTION}', '', 'Autre'):
+            with self.subTest(envoi=envoi), mock.patch('core.audit_registry.record'):
+                self.assertEqual(T.garder(ligne, 'justification', envoi, TECH), ligne.justification)
+        with mock.patch('core.audit_registry.record'):
+            self.assertEqual(T.garder(ligne, 'justification', f'x {T.MENTION}', BUREAU), ligne.justification)
+        self.assertEqual(T.garder(ligne, 'justification', 'Refacturé 950 DH', BUREAU), 'Refacturé 950 DH')
+        sans = _objet(justification='Chute de 2 m')
+        self.assertEqual(T.garder(sans, 'justification', 'Chute de 3 m', TECH), 'Chute de 3 m')
+
     def test_toute_vue_du_chantier_porte_le_point_de_passage(self):
         """Lecture ET écriture : chaque vue interne de l'app des chantiers
         (sérialiseur ou réponse bâtie à la main) passe par ``core.texte_libre``.
@@ -322,6 +383,15 @@ class SerialiseurTests(SimpleTestCase):
                     self.assertEqual(dict(s.validated_data), {'priorite': 'haute'})
                     self.assertEqual(T.ignores(requete),
                                      [{'champ': 'description', 'motif': 'montant_reserve_au_bureau'}])
+        # Un champ en LECTURE SEULE renvoyé n'est pas « ignoré » : il n'était pas écrit.
+
+        class _Lu(T.SansMontantMixin, serializers.Serializer):
+            description = serializers.CharField(read_only=True)
+            priorite = serializers.CharField()
+        requete = SimpleNamespace(user=TECH)
+        s = _Lu(objet, data={'description': self.MASQUE, 'priorite': 'haute'}, context={'request': requete})
+        self.assertTrue(s.is_valid(), s.errors)
+        self.assertEqual(T.ignores(requete), [])
         # Sans montant en base, la validation habituelle joue : vide refusé.
         libre = _objet(description='Onduleur à refixer', priorite='normale')
         s = _Ticket(libre, data={'description': ''}, partial=True, context={'request': SimpleNamespace(user=TECH)})

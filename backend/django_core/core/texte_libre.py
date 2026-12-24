@@ -231,10 +231,23 @@ def ecrire(objet, champ, nouveau, user=None, request=None):
     écrit dans ``objet.champ`` ; ``False`` quand le champ est réservé pour
     ``user`` (``reserve``) : l'appelant n'écrit pas CE champ et enregistre le reste (ni
     refus ni erreur). L'ignoré est noté pour la réponse et le journal."""
-    if not reserve(objet, champ, user) or nouveau == getattr(objet, champ, None):
+    actuel = getattr(objet, champ, None)
+    if nouveau == actuel:
+        return True
+    # La mention de masque n'est JAMAIS enregistrée : un écran qui renvoie le
+    # texte tel qu'il l'a lu n'écrase pas l'original, quel que soit le profil.
+    renvoye = isinstance(nouveau, str) and MENTION in nouveau and getattr(objet, 'pk', True) is not None
+    if not (renvoye or reserve(objet, champ, user)):
         return True
     noter_ignore(champ, objet, request, lecteur(user))
     return False
+
+
+def garder(objet, champ, nouveau, user=None, request=None):
+    """PUBLIC — ce qu'une ACTION qui réécrit un texte existant doit poser dans
+    ``objet.champ`` : ``nouveau``, ou la valeur EN BASE quand le champ est
+    ignoré (``ecrire``). Jamais écrasé, jamais vidé."""
+    return nouveau if ecrire(objet, champ, nouveau, user, request) else getattr(objet, champ, None)
 
 
 def ignores(request=None):
@@ -284,7 +297,8 @@ class SansMontantMixin:
         repris, requete = [], self.context.get('request')
         for nom in list(self.fields):
             source = self._source(nom)
-            if source and nom in data and not ecrire(objet, source, data[nom], user, requete):
+            if (source and nom in data and not self.fields[nom].read_only
+                    and not ecrire(objet, source, data[nom], user, requete)):
                 if not repris:
                     data = data.copy()
                 data[nom] = getattr(objet, source)

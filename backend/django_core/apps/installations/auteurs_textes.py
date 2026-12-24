@@ -18,8 +18,9 @@ def _par_le_journal(modele_journal, lien):
 
 
 def _de_la_ligne(activite, champ):
-    """Une ligne du fil appartient à qui l'a écrite."""
-    return activite.user_id
+    """Une ligne du fil appartient à qui l'a écrite — sauf celle qui recopie
+    un autre texte (``field`` posé par ``log_note(cite=…)``) : à personne."""
+    return None if activite.field else activite.user_id
 
 
 def declarer():
