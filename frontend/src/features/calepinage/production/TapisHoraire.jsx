@@ -15,6 +15,7 @@ import { ChartEmpty, ChartFrame, ChartTooltip } from '../../../ui/charts'
 import {
   CHART_GRID_STYLE, CHART_TOKENS, animationDuration,
 } from '../../../ui/charts/chart-theme.js'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CALX64 — LE TAPIS DE CHALEUR JOUR × HEURE, ET LA JOURNÉE TYPE PAR MOIS.
@@ -163,6 +164,7 @@ export default function TapisHoraire({
 
   const [chargee, setChargee] = useState(null)
   const [refus, setRefus] = useState(null)
+  const [echec, setEchec] = useState('') // lot 69 — lecture en panne (réseau, 5xx), pas un refus du serveur
   const [enCours, setEnCours] = useState(!fournie && !perime)
   const [cleGrandeur, setCleGrandeur] = useState(GRANDEURS[0].cle)
   const [moisChoisi, setMoisChoisi] = useState(null)
@@ -205,11 +207,23 @@ export default function TapisHoraire({
     return Promise.resolve(calepinageApi.calepinages.exportCsv(
       id, 'horaire', COLONNES_HORAIRE, { suppressErrorToast: true }))
       .then(async (res) => setChargee(lireCsvHoraire(await texteDuFichier(res?.data))))
-      .catch(async (erreur) => setRefus(await motifDuRefus(erreur) || SANS_SERIE))
+      .catch(async (erreur) => {
+        const motif = await motifDuRefus(erreur)
+        const statut = erreur?.response?.status
+        if (statut >= 400 && statut < 500) setRefus(motif || SANS_SERIE)
+        else setEchec(motif || 'La série horaire n’a pas pu être lue.')
+      })
       .finally(() => setEnCours(false))
   }, [perime, fournie, id, geometriePresente])
 
   useEffect(() => { charger() }, [charger])
+
+  const reessayer = () => {
+    idDejaTente.current = null
+    setEchec('')
+    setEnCours(true)
+    charger()
+  }
 
   const serie = fournie || chargee
   const points = useMemo(
@@ -240,6 +254,14 @@ export default function TapisHoraire({
   }
 
   if (enCours) return <Spinner />
+
+  if (!points.length && echec) {
+    return (
+      <Card className="p-4">
+        <AvisLectureEnEchec message={echec} onReessayer={reessayer} testId="cal-tapis-echec" />
+      </Card>
+    )
+  }
 
   if (!points.length) {
     return (
