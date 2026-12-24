@@ -370,6 +370,9 @@ export default function InstallationsPage() {
 
   const texteCherche = filters.q?.trim() ?? ''
   const voitParc = useDroitMetier('equipement_voir')
+  // Le droit du PATCH d'un chantier (`installation_gerer`) ; la liste ne sert `peut_modifier` faux
+  // qu'au Technicien, pas à un rôle sans ce code (Admin Ventes).
+  const peutGerer = useDroitMetier('installation_gerer')
   const parSerie = useChantiersParSerie(voitParc && !vueEtat ? texteCherche : '')
   const filtered = useMemo(() => {
     // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
@@ -378,8 +381,10 @@ export default function InstallationsPage() {
       const trouves = new Set(filterInstallations(base.map(sansAccentsDe), { q: sansAccents(filters.q) }).map((it) => it.id))
       base = base.filter((it) => trouves.has(it.id) || parSerie.ids.includes(it.id))
     }
-    return filters.nouveaux ? base.filter((it) => nouveauxIds.has(it.id)) : base
-  }, [items, filters, texteCherche, parSerie.ids, nouveauxIds])
+    if (filters.nouveaux) base = base.filter((it) => nouveauxIds.has(it.id))
+    // Rejeu P43-03 — sans le droit de la route d'écriture, aucune carte n'est modifiable, dans aucune vue.
+    return peutGerer ? base : base.map((it) => ({ ...it, peut_modifier: false }))
+  }, [items, filters, texteCherche, parSerie.ids, nouveauxIds, peutGerer])
 
   // Rien trouvé dans les noms et le parc répond encore : « Chargement… », jamais « aucun chantier ».
   const serieEnCours = parSerie.enCours && filtered.length === 0
