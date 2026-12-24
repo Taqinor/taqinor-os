@@ -28,7 +28,7 @@ from . import selectors, weather
 from .date_de_pose import equipe_de_pose, est_estampillee, poses_retenues
 from .entete_chantier import equipes_des_chantiers
 from .indisponibilites import indisponibilites_actives
-from .models import Equipe, IndisponibiliteRessource, Intervention
+from .models import Equipe, IndisponibiliteRessource, Installation, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe, position_du_site, resumes_materiel
 from .nom_client import nom_personne
@@ -37,7 +37,7 @@ from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
     verdict_de_pose,
 )
-from .selectors_portee import equipes_du_compte, interventions_du_compte
+from .selectors_portee import chantiers_du_compte, equipes_du_compte, interventions_du_compte
 
 #: Lundi à samedi ; un 7e jour (dimanche) s'ajoute quand il porte une carte.
 NB_JOURS = 6
@@ -676,6 +676,11 @@ def planning_semaine(company, installations, user, debut):
         lignes.append((None, 'Sans équipe', None))
     rows, charge = [], []
     visibles = visible_user_ids(user)
+    # P49-05 — la portée « mes chantiers » de la synthèse et d'« Aujourd'hui »
+    # (responsable OU sien par une intervention OU par son équipe) : la grille
+    # reçoit ``installations``, plus étroit, qui rendait 0 au Technicien.
+    prets = installations if lit_seulement_l_etat(user) else chantiers_du_compte(
+        Installation.objects.filter(company=company), user)
     for eid, nom, nb in lignes:
         par_jour = par_equipe.get(eid, {})
         datees = datees_par_ligne.get(eid, {})
@@ -719,7 +724,7 @@ def planning_semaine(company, installations, user, debut):
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
-            'nb_prets_a_poser': nombre_prets_a_poser(installations, user),
+            'nb_prets_a_poser': nombre_prets_a_poser(prets, user),
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
             'meteo': _meteo(ivs, sans_iv, user), 'a_confirmer_par_client': None,
