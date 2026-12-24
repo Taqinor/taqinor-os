@@ -74,6 +74,16 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     await userEvent.clear(champ)
     await userEvent.type(champ, 'équipe hamza')
     expect(document.querySelector('.pl-carte[data-hors-recherche]')).toBeNull()
+    // PLA8-F1 — chaque mot est cherché séparément, dans le nom, la ville et l'équipe, sans accent ni casse.
+    for (const mots of ['fassi FES', 'fes riad', 'riad hamza']) {
+      await userEvent.clear(champ)
+      await userEvent.type(champ, mots)
+      expect(screen.getByText('Riad Fassi').closest('.pl-carte')).not.toHaveAttribute('data-hors-recherche')
+      expect(screen.queryByText(/^Aucun résultat cette semaine/)).toBeNull()
+    }
+    await userEvent.clear(champ)
+    await userEvent.type(champ, 'fassi agadir')
+    expect(screen.getByText('Riad Fassi').closest('.pl-carte')).toHaveAttribute('data-hors-recherche', 'oui')
   })
 
   it('plein cadre : « Autres vues » va à droite de l’en-tête, hors de la rangée de recherche', async () => {

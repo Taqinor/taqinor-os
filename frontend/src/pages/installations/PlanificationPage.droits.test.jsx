@@ -77,6 +77,9 @@ describe('PlanificationPage — Planning de la semaine : droits', () => {
     await screen.findByText('Semaine du 21 décembre')
     expect(screen.queryAllByRole('button', { name: ECRITURES })).toEqual([])
     expect(document.querySelector('[draggable="true"]')).toBeNull()
+    // PLA8-F3 — pas de poignée à glisser sans le droit de placer.
+    expect(document.querySelector('.pl-placer__item[data-prete="oui"]')).not.toBeNull()
+    expect(document.querySelector('.pl-placer__poignee')).toBeNull()
     await userEvent.click(screen.getByText('Outils chantier'))
     await screen.findByTestId('outils-chantier')
     expect(screen.queryAllByRole('button', { name: ECRITURES })).toEqual([])
