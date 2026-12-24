@@ -14,7 +14,8 @@ vi.mock('../../../api/calepinageApi', () => {
   const lecture = vi.fn()
   const ecriture = vi.fn()
   const evaluation = vi.fn()
-  return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation } } }
+  const resultat = vi.fn()
+  return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation, resultat } } }
 })
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -349,4 +350,40 @@ it('lecture seule (lot 69) : ni champ, ni ajout, ni retrait ; les décisions res
   for (const bouton of ['acal154-ajouter-ecarte', 'acal154-ajouter-ajout', 'acal154-ajouter-groupe']) {
     expect(screen.getByTestId(bouton)).toBeDisabled()
   }
+})
+
+/* Délai dépassé : l'écriture a pu aboutir côté serveur — l'écran RELIT l'entrée avant de dire quoi que ce soit. */
+describe('Décisions électriques : écriture restée sans réponse', () => {
+  const delai = Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+  const saisirEtEnregistrer = async (surEnregistre) => {
+    render(<MemoryRouter><DecisionsElectriques calepinageId={5} surEnregistre={surEnregistre} /></MemoryRouter>)
+    await userEvent.click(await screen.findByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), 'PAC1')
+    await userEvent.type(champ('ecarte-0-motif'), 'Liaison courte')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+  }
+
+  it('la relecture porte la saisie : réussi, aucun échec affiché', async () => {
+    let entree = VIDE.entree
+    calepinageApi.calepinages.entreeElectrique.mockImplementation(() => Promise.resolve({ data: { ...EXEMPLE, entree } }))
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockImplementation((id, corps) => {
+      entree = { ...entree, ...corps }
+      return Promise.reject(delai)
+    })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: {} })
+    const surEnregistre = vi.fn()
+    await saisirEtEnregistrer(surEnregistre)
+    await waitFor(() => expect(surEnregistre).toHaveBeenCalledTimes(1))
+    expect(document.body.textContent).not.toMatch(/n’est pas confirmé|non enregistré/i)
+  })
+
+  it('la relecture porte l’ancien état : l’échec est dit en clair', async () => {
+    servir(VIDE.entree)
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(delai)
+    const surEnregistre = vi.fn()
+    await saisirEtEnregistrer(surEnregistre)
+    await waitFor(() => expect(document.body.textContent).toMatch(/l’enregistrement n’est pas confirmé/), { timeout: 8000 })
+    expect(surEnregistre).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.entreeElectrique.mock.calls.length).toBeGreaterThan(1)
+  }, 15000)
 })

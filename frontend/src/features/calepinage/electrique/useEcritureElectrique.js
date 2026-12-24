@@ -1,10 +1,7 @@
 /* R105-7 — une carte de l'étape Électrique écrit avec le jeton de sa lecture (`ecritureElectrique.js`). Le conflit ouvert
    se montre par `<AvisConflit>` : « Garder ma saisie » (`garder`) ou « Recharger » (`recharger`). */
 import { useCallback, useRef, useState } from 'react'
-import { conflitsEnMots, ecrireAvecJeton, phraseSansReponse, PORTE_ENTREE } from './ecritureElectrique'
-
-/** L'écriture est faite mais ce qui la suit a échoué : l'écran ne dit pas « non enregistré ». */
-const PAS_RELU = 'Enregistré, mais l’écran n’a pas pu être mis à jour : rechargez la page.'
+import { conflitsEnMots, ecrireAvecJeton, PAS_RELU, phraseSansReponse, PORTE_ENTREE } from './ecritureElectrique'
 
 /* `vocabulaire` : { libelles, mots } propres à la carte (chemin → libellé, valeur codée → mot affiché). */
 export function useEcritureElectrique(id, { relire = null, porte = PORTE_ENTREE, vocabulaire } = {}) {

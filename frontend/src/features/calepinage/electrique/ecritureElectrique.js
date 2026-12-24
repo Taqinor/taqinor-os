@@ -5,12 +5,15 @@
 import calepinageApi from '../../../api/calepinageApi'
 import { estPanneReseau } from '../brouillon'
 import { lireConflit } from '../conflitEcriture'
+import { estDelaiDepasse, relireApresEcriture } from '../delaiReseau'
 import { TERRE_CHAMPS } from './DecisionsElectriques.helpers'
 import { ROLES } from './MaterielElectrique.helpers'
 
 export const RELECTURE_EN_PANNE = 'Saisies non enregistrées : ces réglages ont été modifiés ailleurs et n’ont pas pu être relus. Réessayez.'
 export const SANS_RESEAU = 'Non enregistré : pas de réseau.'
 export const SANS_REPONSE = 'Le serveur n’a pas répondu à temps : l’enregistrement n’est pas confirmé.'
+/** L'écriture est faite mais ce qui la suit a échoué : l'écran ne dit pas « non enregistré ». */
+export const PAS_RELU = 'Enregistré, mais l’écran n’a pas pu être mis à jour : rechargez la page.'
 /** Relectures sans conflit tentées de suite (d'autres cartes écrivent la même entrée) avant de rendre la main. */
 export const ESSAIS = 3
 
@@ -25,9 +28,11 @@ export const configEcriture = (empreinte) => ({
   ...(empreinte ? { headers: { 'If-Match': `"${empreinte}"` } } : {}),
 })
 
-/** Les deux documents à jeton de l'étape : l'entrée électrique, et le raccordement (sa propre clé stockée). */
+/** Les deux documents à jeton de l'étape : l'entrée électrique, et le raccordement (sa propre clé stockée).
+    `relu` : la réponse que le `POST` aurait rendue, relue quand il est resté sans réponse. */
 export const PORTE_ENTREE = {
   lire: lireServeur,
+  relu: (id) => calepinageApi.calepinages.resultat(id),
   ecrire: (id, ...reste) => calepinageApi.calepinages.enregistrerEntreeElectrique(id, ...reste),
 }
 export const PORTE_RACCORDEMENT = {
@@ -35,6 +40,7 @@ export const PORTE_RACCORDEMENT = {
     const { data } = (await calepinageApi.calepinages.raccordement(id)) ?? {}
     return { entree: data?.saisie ?? {}, empreinte: data?.empreinte ?? null }
   },
+  relu: (id) => calepinageApi.calepinages.raccordement(id),
   ecrire: (id, ...reste) => calepinageApi.calepinages.enregistrerRaccordement(id, ...reste),
 }
 
@@ -157,6 +163,23 @@ export const conflitsEnMots = (conflits, candidats, { libelles = {}, mots = {} }
   saisi: enMots(chemin, saisi, candidats, { ...MOTS, ...mots }),
 }))
 
+/** Vrai quand le serveur porte chaque réglage envoyé. */
+const porteLEnvoi = (entree, envoi) => Object.keys(envoi).every((cle) => memeReglage(entree?.[cle], envoi[cle]))
+
+/** Délai dépassé : le serveur a pu écrire. Relit l'état ; s'il porte l'envoi, rend la réponse relue, sinon `null`. */
+async function retrouverEcriture(id, porte, envoi) {
+  const lue = await relireApresEcriture(
+    () => porte.lire(id).catch(() => null),
+    (etat) => !!etat && porteLEnvoi(etat.entree, envoi),
+  )
+  if (!lue) return null
+  try {
+    return await porte.relu(id)
+  } catch {
+    throw Object.assign(new Error(PAS_RELU), { phrase: PAS_RELU })
+  }
+}
+
 /**
  * Écrit `corps` avec le jeton de `lecture`, et rejoue après rapprochement tant que rien ne se contredit. `propre` : ce que
  * cette carte a elle-même enregistré depuis cette lecture (on n'entre jamais en conflit avec soi-même).
@@ -172,6 +195,11 @@ export async function ecrireAvecJeton(id, porte, { corps, lecture, depart, geste
       const res = await (options ? porte.ecrire(id, envoi, options) : porte.ecrire(id, envoi))
       return { res, corps: envoi }
     } catch (err) {
+      if (estDelaiDepasse(err)) {
+        const res = await retrouverEcriture(id, porte, envoi)
+        if (res) return { res, corps: envoi }
+        throw err
+      }
       if (!lireConflit(err)?.documentModifie) throw err
       const lue = essai === ESSAIS ? null : await porte.lire(id).catch(() => null)
       if (!lue) throw Object.assign(new Error(RELECTURE_EN_PANNE), { phrase: RELECTURE_EN_PANNE })
