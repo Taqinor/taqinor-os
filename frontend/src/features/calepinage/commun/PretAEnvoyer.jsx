@@ -1,7 +1,7 @@
 import { useContext, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, useEtatLecturePret,
+  LIBELLE_LECTURE_PRET, inscrireRelecteur, publierLecturePret, signalerColonne, useEtatLecturePret,
 } from './lecturePretAEnvoyer'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -64,7 +64,7 @@ function pastille(controle) {
 function Ligne({ controle, onRegler, informatif = false }) {
   const marque = informatif ? null : pastille(controle)
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = !informatif && Boolean(TON[controle.etat]) && Boolean(cible?.onglet)
+  const aRegler = !informatif && Boolean(TON[controle.etat]) && Boolean(cible?.onglet || cible?.lead)
   const pastilleAffichee = Boolean(marque) && controle.etat !== 'ok'
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`}
@@ -158,6 +158,15 @@ export default function PretAEnvoyer({
   const data = typeof lue?.pret === 'boolean' && !loading ? lue : ((loading || lent) ? precedente?.data : lue)
   const lu = typeof data?.pret === 'boolean'
   const avis = lent ? <AvisLent lueA={lu ? precedente?.lueA : null} onReessayer={() => { refetch() }} /> : null
+  // Lot 69 — les cartes de documents voisines disent ce que CETTE colonne affiche : attente, échec ou contrôles lus.
+  const etatColonne = !loading && error && !(lent && lu) ? 'echec' : (lu ? 'lu' : 'attente')
+  useEffect(() => {
+    if (filtre) return undefined
+    return signalerColonne(calepinageId, {
+      etat: etatColonne, message: error, relire: refetch,
+      bloquants: (data?.controles ?? []).filter((c) => c.etat === 'bloquant'),
+    })
+  }, [calepinageId, filtre, etatColonne, data, error, refetch])
   if ((loading || lent) && !lu && (court || groupes)) {
     // Le titre est posé tout de suite ; seules les lignes encore en lecture sont grisées (ou l'avis
     // « plus de temps que prévu »). Le `pied` reste à l'écran.
@@ -191,7 +200,8 @@ export default function PretAEnvoyer({
     if (surRegler?.(cible) === true) return
     // ACAL1703 — `reglages` n'est pas un onglet de l'atelier : c'est la route nommée des réglages
     // (même lien que « Ce qui manque encore », `lienManque`), jamais `?onglet=reglages`.
-    if (cible.onglet === 'reglages') {
+    // Une cible qui porte un lead se règle sur SA fiche (`lienManque`).
+    if (cible.onglet === 'reglages' || cible.lead) {
       naviguer(lienManque(calepinageId, cible))
       return
     }

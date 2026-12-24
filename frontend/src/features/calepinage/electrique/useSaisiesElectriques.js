@@ -13,7 +13,10 @@ import { useDirtyGuard } from '../../../ui/useDirtyGuard'
 import { estPanneReseau } from '../brouillon'
 import { lireConflit } from '../conflitEcriture'
 import { garderBrouillonSaisies, lireBrouillonSaisies } from './brouillonSaisies'
-import { configEcriture, ESSAIS, lireServeur, RELECTURE_EN_PANNE, SANS_REPONSE, SANS_RESEAU } from './ecritureElectrique'
+import {
+  configEcriture, estEnregistre, ESSAIS, lireServeur, PAS_RETROUVE, phraseSansReponse, RELECTURE_EN_PANNE, RETROUVE,
+  sansRefus, SANS_REPONSE, SANS_RESEAU,
+} from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { corpsAuDepart, corpsModifie, depuisEntree, rapprocher } from './SaisiesElectriques.helpers'
 
@@ -101,6 +104,14 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
       try {
         await calepinageApi.calepinages.enregistrerEntreeElectrique(id, corps, configEcriture(empreinte))
       } catch (err) {
+        // Sans réponse ou 5xx : ce n'est pas un refus, le serveur est relu avant de dire quoi que ce soit.
+        const relu = sansRefus(err) ? await lireServeur(id).catch(() => null) : null
+        if (relu && estEnregistre(corps, relu.entree)) {
+          accueillir({ ...entree, ...corps }, relu)
+          setRetrouvees(false)
+          return [RETROUVE, attente].filter(Boolean).join(' ')
+        }
+        if (relu && !estPanneReseau(err)) err.phrase = PAS_RETROUVE
         if (!lireConflit(err)?.documentModifie || essai === ESSAIS) {
           corpsRefuse.current = err?.response ? JSON.stringify(corps) : ''
           throw err
@@ -142,18 +153,20 @@ export function useSaisiesElectriques(id, { lectureSeule = false } = {}) {
       setMessage((avant) => texte || (avant === ILLISIBLE ? '' : avant))
       if (courant.current.conflit) direSiParti(MODIFIEES_AILLEURS)
     } catch (err) {
-      const sansReponse = !err?.response && !err?.phrase
-      const coupure = sansReponse ? (estPanneReseau(err) ? SANS_RESEAU : SANS_REPONSE) : null
+      // Sans réponse (le bandeau « Réessayer » la porte) ; une erreur 5xx se dit sous la saisie.
+      const sansReponse = !err?.response
+      const coupure = sansReponse ? (err.phrase ?? (estPanneReseau(err) ? SANS_RESEAU : SANS_REPONSE)) : null
       setHorsLigne(coupure)
       if (coupure) {
         direSiParti(coupure)
         return
       }
       const conflit = lireConflit(err)?.documentModifie
-      const parChamp = err?.phrase || conflit ? {} : refusParChamp(err?.response?.data)
+      const phrase = err?.phrase ?? (conflit ? null : phraseSansReponse(err))
+      const parChamp = phrase || conflit ? {} : refusParChamp(err?.response?.data)
       const refus = Object.keys(parChamp).length
         ? parChamp
-        : { saisies: err?.phrase ?? (conflit ? RELECTURE_EN_PANNE : NON_ACCEPTEE) }
+        : { saisies: phrase ?? (conflit ? RELECTURE_EN_PANNE : NON_ACCEPTEE) }
       setErreurs(refus)
       direSiParti(refus.saisies ?? `Saisies non enregistrées : ${Object.values(refus).join(' ')}`)
     } finally {

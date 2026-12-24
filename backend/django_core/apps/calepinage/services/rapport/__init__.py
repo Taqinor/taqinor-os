@@ -599,18 +599,22 @@ def _codes_retenus(sections, declarees):
     return [s['code'] for s in declarees if s['code'] in demandes]
 
 
-def _reference_du_pied(calepinage, identite):
+def _reference_du_pied(calepinage, identite, *, langue='fr', document=None):
     """« DEV-… · 22/12/2026 » : le devis lié, sinon le nom du projet, et la date.
 
     Décision fondateur du 22/12/2026 — le rapport peut être remis au client :
     son pied ne porte aucun numéro interne. Un projet sans titre n'y met donc
-    que la date, jamais « Calepinage #N ».
+    que la date, jamais « Calepinage #N ». D107-14 — suivi de l'instant où la
+    pose (``document``, sinon la courante) a été enregistrée.
     """
     from ..equipements import reference_du_devis_lie
+    from ..versions import mention_de_version
 
     nom = (reference_du_devis_lie(calepinage)
            or str(getattr(calepinage, 'titre', '') or '').strip())
-    return ' · '.join(t for t in (nom, (identite or {}).get('produit_le')) if t)
+    return ' · '.join(t for t in (
+        nom, (identite or {}).get('produit_le'),
+        mention_de_version(calepinage, document, langue=langue)) if t)
 
 
 #: Le « projet » de la garde quand ni titre, ni devis, ni client ne le nomment.
@@ -658,6 +662,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         motif_schema: ACAL227 — pourquoi le schéma unifilaire n'est pas joint
             (dit dans la section « électrique ») ; ``''`` quand il l'est.
     """
+    from apps.parametres.selectors import facteur_co2_reseau
+
     from ... import selectors
     from ..documents.gabarit_document import (
         etat_de_conception, identite_du_calepinage, styles_de_societe,
@@ -737,7 +743,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         # lue par ``provenance_document`` : jamais une clé racine.
         'provenance': _provenance_de_simulation(resultat),
         'mentions': [m for m in pied if m],
-        'reference_pied': _reference_du_pied(calepinage, identite),
+        'reference_pied': _reference_du_pied(
+            calepinage, identite, langue=langue_servie),
         'etat': dict(etat or {}),
         'sections': lignes,
         'resultat': resultat,
@@ -748,6 +755,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'photos': list(photos or ()),
         'company_id': getattr(calepinage, 'company_id', None),
         'pompage': pompage,
+        # ACAL765 — le facteur CO₂ réglé par la société, ou ``None``.
+        'facteur_co2': facteur_co2_reseau(getattr(calepinage, 'company', None)),
         'sans_simulation': bool(pompage and sans_sim),
         'controles_bloquants': list(controles_bloquants or ()),
     }
@@ -771,6 +780,7 @@ def contexte_de_section(rapport, section):
         'photos': rapport.get('photos') or [],
         'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
+        'facteur_co2': rapport.get('facteur_co2'),
         'sans_simulation': bool(rapport.get('sans_simulation')),
         'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),

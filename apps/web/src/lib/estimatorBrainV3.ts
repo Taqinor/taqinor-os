@@ -40,8 +40,8 @@
  * JAMAIS un devis : une fourchette indicative. Voir apps/web/BRAIN_V3_NOTES.md.
  */
 import { distToBoundary, geodesicAreaM2, geodesicPerimeterM, pointInPolygon, type LngLat } from './roof';
-import { makeClearanceAt, makeHitsObstruction, makeCellInside, makeCellTests, latticeDims } from './estimatorBrainGeom';
-import { PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, extremityTotalM, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
+import { paverUniforme } from './phasePavage';
+import { PERIMETER_SETBACK_M, cotesDePavage, resolveSetbacks, type Panel2Module, type PerimeterSetbacks } from './roofPro2';
 import {
   PANEL2_WATT,
   REGIE_TARIFF,
@@ -68,7 +68,7 @@ export { PANEL2_WATT };
 
 const DEG2RAD = Math.PI / 180;
 import { WGS84_RADIUS } from './geo';
-import { projectRingENU, ringUVBounds, uvToENU } from './roofGrid';
+import { projectRingENU } from './roofGrid';
 import { grilleDesAiles } from './remplissageAiles';
 import { departageBase, packFlat, type EvalProduction } from './estimatorBrainCommun';
 const DEG2M = DEG2RAD * WGS84_RADIUS;
@@ -484,23 +484,6 @@ function packFlushCells(
   obstacleRule: ObstacleRule = 'footprint',
   clearancesM?: number[],
 ): { cx: number; cy: number }[] {
-  if (ringENU.length < 3) return [];
-  const azRad = azimuthDeg * DEG2RAD;
-  const f: [number, number] = [Math.sin(azRad), Math.cos(azRad)];
-  const s = f; // empilement des rangées vers le bas de la pente (la face)
-  const u: [number, number] = [-f[1], f[0]]; // axe long des rangées
-
-  const { uMin, uMax, vMin, vMax } = ringUVBounds(ringENU, u, s);
-
-  const colPitch = p.rowWidthM + PANEL_SIDE_GAP_M;
-  // W108 — débord : fenêtre de balayage étendue d'un nombre ENTIER de pas de chaque
-  // côté (phase du lattice inchangée → panneaux intérieurs identiques). overhangM=0
-  // → ohRows=ohCols=0 → calepinage identique à aujourd'hui.
-  const dims = latticeDims({ uMin, uMax, vMin, vMax }, p.rowPitchM, colPitch, overhangM, MAX_CELLS);
-  if (!dims) return [];
-  const { ohRows, ohCols, rows, cols } = dims;
-
-  const toENU = uvToENU(u, s);
   // PV60 — l'empreinte COMPLÈTE du panneau (ses 4 coins + son centre) est sondée contre
   // l'obstacle et son dégagement : un panneau à moitié dans la cheminée ne se pose plus.
   // `center` = ancienne règle (centre seul), gardée pour le diff de comptage des tests.
@@ -511,31 +494,11 @@ function packFlushCells(
   // → équivaut exactement à l'ancienne règle (dedans/pile-rive ET retrait).
   // PV63 — acrotère = distance minimale à toute rive (chaque coin) ; latéral/extrémité
   // décalent le départ du balayage. Trois valeurs égales → comportement historique.
-  const { hitsObstruction, cellInside } = makeCellTests(ringENU, obstructionsENU, clearancesM, clearanceM, setbacks.parapetM, overhangM, EDGE_EPS_M);
-
-  // CAL76 — total extrémité+joint (défaut joint=0 → identique au retrait d'extrémité seul,
-  // même discipline que estimatorBrainV2.ts).
-  const extremityTotal = extremityTotalM(setbacks);
-  const vStart = vMin + extremityTotal - ohRows * p.rowPitchM;
-  const uStart = uMin + setbacks.lateralM - ohCols * colPitch;
-  const panels: { cx: number; cy: number }[] = [];
-  for (let r = 0; r < rows; r++) {
-    const v0 = vStart + r * p.rowPitchM;
-    const v1 = v0 + p.panelPlanDepthM;
-    if (v1 > vMax - extremityTotal + overhangM + EDGE_EPS_M) break;
-    for (let c = 0; c < cols; c++) {
-      const u0 = uStart + c * colPitch;
-      const u1 = u0 + p.rowWidthM;
-      const corners: [number, number][] = [toENU(u0, v0), toENU(u1, v0), toENU(u1, v1), toENU(u0, v1)];
-      if (!cellInside(corners)) continue;
-      const center = toENU(u0 + p.rowWidthM / 2, v0 + p.panelPlanDepthM / 2);
-      // PV60 — la cellule EST l'empreinte du panneau en pose affleurante : on sonde ses
-      // 4 coins + son centre (règle `footprint`), ou le centre seul (règle `center`).
-      if (hitsObstruction(obstacleRule === 'center' ? [center] : [...corners, center])) continue;
-      panels.push({ cx: center[0], cy: center[1] });
-    }
-  }
-  return panels;
+  // O106-3 — le balayage vit dans `phasePavage.ts`, partagé avec le toit plat.
+  const cell = { panelDepthM: p.panelPlanDepthM, cellDepthM: p.panelPlanDepthM, pitchM: p.rowPitchM, rowWidthM: p.rowWidthM, panelsPerCell: 1, colGapM: PANEL_SIDE_GAP_M };
+  return paverUniforme({ ringENU, obstructionsENU, azimuthDeg, setbacks, cell, clearanceM, clearancesM, overhangM, centreSeul: obstacleRule === 'center', epsM: EDGE_EPS_M, maxCells: MAX_CELLS }).map(
+    ({ cx, cy }) => ({ cx, cy }),
+  );
 }
 
 /**

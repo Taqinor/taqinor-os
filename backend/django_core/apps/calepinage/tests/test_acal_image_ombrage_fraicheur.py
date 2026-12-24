@@ -35,6 +35,7 @@ from apps.roles.models import Role
 
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx317_rapport_ombrage import LAYOUT_OMBRAGE, MATRICE_12X24
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 

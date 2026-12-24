@@ -212,7 +212,7 @@ export const MAPLIBRE_LAYERS_PAR_CALQUE: Readonly<Record<string, readonly string
   photo: [UNDERLAY_PHOTO_LAYER_ID],
   plan: [UNDERLAY_PLAN_LAYER_ID],
   trace_client: ['rp9-ref-contour-fill', 'rp9-ref-contour-line'],
-  obstacles: ['rp9-obs', 'rp9-obs-outline', 'rp9-obs-label'],
+  obstacles: ['rp9-obs', 'rp9-obs-outline', 'rp9-obs-label', 'rp9-obs-degagement'],
   zones: ['rp9-zones', 'rp9-zones-outline', 'rp9-zones-label'],
   panneaux: [],
   ombres: [],

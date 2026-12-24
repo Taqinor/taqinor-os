@@ -14,6 +14,7 @@ import FicheCalepinage from './FicheCalepinage'
 // CAL38 — la SORTIE vers le devis (générer / resynchroniser). Elle se pose ici,
 // dans l'emplacement enregistré par CAL37 : l'atelier n'est pas rouvert.
 import BoutonDevis from './BoutonDevis'
+import useRestaurerDossier from './commun/useRestaurerDossier'
 import { redireSuccesDevis } from './commun/succesDevis'
 import { LienDevisAgricole } from './commun/OutilPosePompage'
 import { libellePasseOutreDevisFige, phraseDevisFige } from './atelier/coque/projet'
@@ -102,13 +103,31 @@ function valeur(brut, suffixe = '') {
    porte la mise à jour ; le devis déjà reçu par le client ne change pas — la phrase dit les deux. */
 const LIBELLES_DEVIS_FIGES = { accepte: 'accepté', refuse: 'refusé', expire: 'expiré' }
 const LIBELLE_DEVIS_ENVOYE_PERIME = 'Devis envoyé : « Resynchroniser le devis » montre d’abord ce qui change, '
-  + 'puis crée une version 2 ; le devis déjà reçu par le client ne change pas'
+  + 'puis crée une nouvelle version ; le devis déjà reçu par le client ne change pas'
 function libelleDevisPerime(statut) {
   if (statut === 'envoye') return LIBELLE_DEVIS_ENVOYE_PERIME
   if (LIBELLES_DEVIS_FIGES[statut]) {
     return `Devis ${LIBELLES_DEVIS_FIGES[statut]} : il ne sera pas modifié — créez une révision`
   }
   return 'Devis périmé — à resynchroniser'
+}
+
+/* Dossier archivé : « Réviser » y est impossible, le seul geste est la restauration. */
+function VerrouArchive({ raison, calepinageId, onRestaure = null }) {
+  const { restaurer, enCours, refus } = useRestaurerDossier(calepinageId, onRestaure)
+  return (
+    <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
+      <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Dossier archivé</p>
+      <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">
+        {raison || 'Dossier archivé : restaurez-le pour le modifier.'}
+      </p>
+      {refus && <p className="mt-1 text-sm text-destructive" role="alert">{refus}</p>}
+      <button type="button" onClick={restaurer} disabled={enCours}
+        className="mt-2 min-h-11 text-sm font-semibold text-primary-text underline">
+        {enCours ? 'Restauration…' : 'Restaurer le dossier'}
+      </button>
+    </div>
+  )
 }
 
 function BandeauVerrou({ raison, sansDroit = false }) {
@@ -288,8 +307,12 @@ export default function AtelierPanneaux({
       {expert && !enLectureSeule && calepinageId && <ComparerModules calepinageId={calepinageId} />}
 
       {/* ACAL42 — le bandeau de lecture seule : le motif du serveur. */}
-      {enLectureSeule && (
-        <BandeauVerrou raison={contexte?.raison_lecture_seule ?? ''} sansDroit={contexte?.permissions?.peut_modifier === false} />
+      {enLectureSeule && (contexte?.archive === true && contexte?.permissions?.peut_modifier !== false
+        ? (
+          <VerrouArchive raison={contexte?.raison_lecture_seule ?? ''} calepinageId={calepinageId}
+            onRestaure={onRafraichir ?? onRecharger} />
+        )
+        : <BandeauVerrou raison={contexte?.raison_lecture_seule ?? ''} sansDroit={contexte?.permissions?.peut_modifier === false} />
       )}
 
       {/* LA CIBLE, TELLE QUE LE SERVEUR LA SERT. `source` dit d'où elle vient
@@ -326,7 +349,8 @@ export default function AtelierPanneaux({
       {/* CAL17 — TOUT ce que le serveur publie sur ce calepinage, lu et rendu.
           Silencieuse tant que l'agrégat n'est pas arrivé : jamais une fiche de
           tirets qui aurait l'air de dire « rien à afficher ». */}
-      <FicheCalepinage detail={detail} onRelire={relire} />
+      <FicheCalepinage detail={detail} onRelire={relire}
+        archiveServie={contexte?.archive === true} onArchivage={onRafraichir} />
 
       {!cible && (
         <p className="mt-2 text-xs text-muted-foreground" role="status">

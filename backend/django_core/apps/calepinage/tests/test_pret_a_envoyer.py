@@ -783,13 +783,13 @@ class ControlesDuResultatTest(SimpleTestCase):
     """ACAL859 — écart PVGIS, ombrage, pièces : aucun seuil codé."""
 
     def _controles(self, *, validation=None, cascade=None, dossiers=(),
-                   consommation=None, roof_layout=None):
+                   consommation=None, suppose=(), roof_layout=None):
         from apps.calepinage.services.pret_a_envoyer import (
             controles_du_resultat,
         )
 
         resultat = {'validation': validation, 'cascade': cascade,
-                    'consommation': consommation}
+                    'consommation': consommation, 'suppose': list(suppose)}
         calepinage = _Calepinage()
         calepinage.roof_layout = roof_layout
         with mock.patch(SERVI, return_value=resultat), \
@@ -1114,9 +1114,10 @@ class TailleSansFactureTest(SimpleTestCase):
     def test_lead_sans_facture_ni_taille_a_regler(self):
         controle = self._controle(_cible('facture_absente', 'Facture absente.'))
         self.assertEqual(controle['etat'], 'a_regler')
-        self.assertEqual(controle['valeur_texte'], 'le toit est rempli : 131,04 kWc')
+        self.assertEqual(controle['valeur_texte'], 'taille non vérifiée faute de facture : 131,04 kWc posés')
         self.assertEqual(controle['geste'], 'Saisir la facture')
-        self.assertEqual(controle['cible']['champ'], 'facture')
+        # La facture se saisit sur la fiche du lead : la cible la nomme, l'écran y mène.
+        self.assertEqual((controle['cible']['champ'], controle['cible']['lead']), ('facture', 3))
 
     def test_lead_avec_facture_sans_consumption_ok(self):
         # Mutant « absence de consumption.courbe24 » ⇒ orange ici, échec.

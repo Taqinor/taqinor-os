@@ -142,6 +142,9 @@ const calepinageApi = {
     // T4-X9-010 — `config` (ex. `{ suppressErrorToast: true }`) : l'écran dit le refus sous « Retenir », le toast ne le répète pas.
     retenirVariante: (id, varianteId, config) =>
       api.post(`${pivot(id)}variantes/${varianteId}/retenir/`, undefined, config),
+    // R104-10 — l'inverse : la conception d'avant « Retenir » revient (contrat calepinage_variante_ne_plus_retenir.json).
+    nePlusRetenirVariante: (id, varianteId, config) =>
+      api.post(`${pivot(id)}variantes/${varianteId}/ne-plus-retenir/`, undefined, config),
 
     // CALX37 — créer une variante (`services.creer_variante`, déjà servi par
     // `POST variantes/`) : `corps` porte `nom`/`roof_layout`/`resultat`, un nom
@@ -162,7 +165,7 @@ const calepinageApi = {
     // CAL21 — comparatif des variantes, conforme à
     // `contract_samples/variantes_comparer.json`. Les ÉCARTS viennent du
     // serveur : un écran ne les recalcule jamais.
-    comparer: (id) => api.get(`${pivot(id)}comparer/`),
+    comparer: (id) => api.get(`${pivot(id)}comparer/`, { silencieuxExpiration: true, timeout: 60000 }), // l'écran dit lui-même l'échec
 
     // CAL243 — les équipements RETENUS et leur complétude de fiche
     // (`contract_samples/calepinage_equipements.json`). Lecture PURE : aucune
@@ -322,7 +325,7 @@ const calepinageApi = {
     // ACAL161 — l'ÉDITION du schéma unifilaire (libellés et repères par clef de bloc ;
     // `null` efface une rubrique). Le serveur fusionne clé par clé (ACAL160) et renvoie le
     // MÊME document que le GET `schemaUnifilaire`, édition appliquée.
-    enregistrerEditionSld: (id, edition) => api.post(`${pivot(id)}schema-unifilaire/`, edition),
+    enregistrerEditionSld: (id, edition, config) => api.post(`${pivot(id)}schema-unifilaire/`, edition, config),
 
     // ACAL222 — la REMISE explicite d'un document (`{code, langue}`) : 201
     // nouvelle version, 200 `deja_remise` (même empreinte des entrées), 400
@@ -333,7 +336,8 @@ const calepinageApi = {
     // ACAL223 — une pièce de méthode POST (dossier de fin de chantier) : l'`endpoint` vient
     // TOUJOURS de l'entrée servie ; `params` (ex. `{langue}`) voyagent en query.
     // chemins-requete: /calepinage/calepinages/{id}/dossier-fin-chantier/
-    declencherDocument: (endpoint, params) => api.post(endpoint, null, { params }), // ACAL
+    // parametres-requete: (aucun — la seule pièce POST est appelée sans `params` ; `options` est la config axios)
+    declencherDocument: (endpoint, params, options) => api.post(endpoint, null, { params, ...options }), // ACAL
     // ACAL223 — l'aperçu HTML EXACT d'une pièce (`apercu-document?code=&langue=`), texte brut.
     // Réponse text/html décrite par contract_samples/calepinage_apercu_document.json (ENF15).
     apercuDocument: (id, code, params) => api.get(`${pivot(id)}apercu-document/`, // ACAL
@@ -432,6 +436,11 @@ const calepinageApi = {
     // ACAL1434 — `{ suppressErrorToast: true }` : l'écran qui pose le refus
     // SOUS le champ coupe le toast de l'intercepteur (sinon dit deux fois).
     update: (corps, config) => api.put('/calepinage/parametres/', corps, config),
+
+    // D-ACAL-374 — le facteur d'émission du réseau (valeur, date, source) :
+    // contract_samples/calepinage_facteur_co2.json.
+    facteurCo2: () => api.get('/calepinage/parametres/facteur-co2/'),
+    enregistrerFacteurCo2: (corps, config) => api.put('/calepinage/parametres/facteur-co2/', corps, config),
 
     // ACAL960 — le catalogue du matériel de la société (modules, onduleurs,
     // optimiseurs ACTIFS, sans prix, favoris marqués) pour COCHER les favoris

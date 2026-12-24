@@ -47,14 +47,19 @@ LIBELLE_AVANT_RESTAURATION = 'Avant restauration de #{version}'
 #: ACAL117 — la conception d'origine d'une copie (``variantes.dupliquer``).
 LIBELLE_CONCEPTION_ORIGINE = "Conception d'origine (copie de #{source})"
 
+#: R104-10 — l'état d'avant « Retenir » et d'avant « ne plus retenir » (``services.variantes``).
+LIBELLE_AVANT_RETENUE = 'Avant de retenir « {nom} »'
+LIBELLE_AVANT_RETOUR = 'Avant de ne plus retenir « {nom} »'
+
 #: Les versions PIVOTS ne sont JAMAIS purgées (``purger_versions``) : la
 #: preuve de ce qui a été envoyé (ACAL92), le retour arrière d'une
-#: restauration (ACAL45), l'origine d'une copie (ACAL117). Préfixes tirés des
+#: restauration (ACAL45), l'origine d'une copie (ACAL117), ce que « Retenir »
+#: et « Revenir » défont (R104-10-d). Préfixes tirés des
 #: libellés ci-dessus — un seul endroit à tenir.
 PREFIXES_VERSIONS_PIVOTS = tuple(
     gabarit.split('{', 1)[0] for gabarit in (
         LIBELLE_VERSION_ENVOYEE, LIBELLE_AVANT_RESTAURATION,
-        LIBELLE_CONCEPTION_ORIGINE))
+        LIBELLE_CONCEPTION_ORIGINE, LIBELLE_AVANT_RETENUE, LIBELLE_AVANT_RETOUR))
 
 
 class VersionInvalide(ValueError):
@@ -79,6 +84,56 @@ def derniere_version(calepinage):
             .filter(calepinage=calepinage)
             .order_by('-created_at', '-id')
             .first())
+
+
+def instant_de_la_pose(calepinage, document=None):
+    """D107-14 — quand la pose dessinée a été enregistrée (heure du Maroc).
+
+    ``document`` est la conception réellement dessinée (l'as-built : celle que
+    le chantier a reçue) ; à défaut, la conception courante. C'est la PREMIÈRE
+    version de la dernière suite qui porte cette pose : la révision d'un devis
+    et le constat de pose en redéposent une copie, qui n'est pas un
+    enregistrement. ``None`` dès que la dernière version ne porte pas CETTE
+    pose : un instant qui n'est pas le sien n'est jamais imprimé.
+    """
+    from core.dates import TZ_METIER
+
+    from ..models import Calepinage, CalepinageVersion
+    from .layout import empreinte_document
+
+    if not isinstance(calepinage, Calepinage) or not calepinage.pk:
+        return None  # pivot d'essai ou de contrat : aucun historique
+    pose = calepinage.roof_layout if document is None else document
+    if not pose:
+        return None
+    empreinte = empreinte_document(pose)
+    instant = None
+    versions = (CalepinageVersion.objects.filter(calepinage=calepinage)
+                .order_by('-created_at', '-id')
+                .values_list('roof_layout', 'created_at'))
+    for dessin, cree_le in versions.iterator(chunk_size=10):
+        if empreinte_document(dessin) != empreinte:
+            break
+        instant = cree_le
+    return instant and instant.astimezone(TZ_METIER)
+
+
+def mention_de_version(calepinage, document=None, *, langue='fr',
+                       code='version_enregistree'):
+    """« Version enregistrée le 01/12/2026 à 10:05 », ``''`` sans instant."""
+    from .documents.libelles_document import libelle
+
+    instant = instant_de_la_pose(calepinage, document)
+    if instant is None:
+        return ''
+    return libelle(code, langue).format(
+        date=instant.strftime('%d/%m/%Y'), heure=instant.strftime('%H:%M'))
+
+
+def suffixe_de_version(calepinage, document=None):
+    """« -2026-12-01-10h05m00s » pour un nom de fichier, ``''`` sans instant."""
+    instant = instant_de_la_pose(calepinage, document)
+    return instant.strftime('-%Y-%m-%d-%Hh%Mm%Ss') if instant else ''
 
 
 #: CALX366 — marqueur « prendre le résultat du calepinage » (le défaut) : un

@@ -1003,8 +1003,8 @@ class PhotosSiteTest(unittest.TestCase):
     def test_deux_photos_deux_figures_dans_l_ordre_servi(self):
         page = self.html(self.DEUX)
         self.assertEqual(page.count('<figure class="photo-site">'), 2)
-        self.assertLess(page.index('Toiture nord — 2026-09-01'),
-                        page.index('sol — 2026-09-03'))
+        self.assertLess(page.index('Toiture nord — 01/09/2026'),
+                        page.index('sol — 03/09/2026'))
 
     def test_aucune_photo_dit_la_phrase(self):
         page = self.html([])
@@ -1031,8 +1031,14 @@ class AutoconsommationTest(unittest.TestCase):
         return autoconsommation.html_de_section({'resultat': res})
 
     def test_imprime_les_valeurs_de_l_exemple_du_contrat(self):
+        from apps.calepinage.services.etapes.autoconsommation import DEFINITION_TAUX
         from apps.calepinage.services.rapport import energie_kwh_fr
         res = resultat()
+        # L'échantillon est la réponse SERVIE (sans code de règle, N18) ; le
+        # rapport, lui, lit la valeur RANGÉE, qui le porte encore.
+        servie = res['autoconsommation']['definition']
+        self.assertEqual(DEFINITION_TAUX.replace(' (règle COUV-AUTO)', ''), servie)
+        res['autoconsommation']['definition'] = DEFINITION_TAUX
         page = self.section(res)
         for taux in ('62,0 %', '71,0 %', '58,0 %'):
             self.assertIn(taux, page)
@@ -1041,10 +1047,8 @@ class AutoconsommationTest(unittest.TestCase):
             self.assertIn('>%s<' % energie_kwh_fr(energie[cle]), page)
         from html import escape
         # Le code interne de la règle ne s'imprime jamais.
-        definition = res['autoconsommation']['definition']
-        self.assertIn('(règle COUV-AUTO)', definition)
-        self.assertIn(escape(definition.replace(' (règle COUV-AUTO)', '')),
-                      page)
+        self.assertIn('(règle COUV-AUTO)', DEFINITION_TAUX)
+        self.assertIn(escape(servie), page)
         self.assertNotIn('COUV-AUTO', page)
         self.assertIn('96', page)  # heures écrêtées du plafond
         total = res['batterie']['total']
@@ -1540,6 +1544,114 @@ class SyntheseTest(unittest.TestCase):
         res['electrique']['verdicts'][0]['conforme'] = False
         res['electrique']['verdicts'][0]['libelle'] = 'Voc trop haute'
         self.assertIn('Voc trop haute', self.synthese(res))
+
+
+class SansNoteInterneTest(unittest.TestCase):
+    def test_le_rapport_ne_porte_ni_date_iso_ni_code_interne(self):
+        # D107-5 : « mesure du 2026-11-20 » au pied de la note de validation.
+        texte = re.sub(r'<style.*?</style>|<[^>]+>', ' ', html_de_rapport(rapport()), flags=re.S)
+        self.assertIn('mesure du 20/11/2026', texte)
+        self.assertNotRegex(texte, r'\b20\d\d-\d\d-\d\d\b|fondateur|D-ACAL|CALX\d')
+
+    def test_toute_piece_au_gabarit_perd_ses_notes_internes(self):
+        # D107-2 à 5 : une seule porte, l'habillage commun des documents.
+        from apps.calepinage.services.documents.gabarit_document import document_html
+
+        html = document_html(
+            '<p title="2026-11-20">Tolérance : Décision fondateur 21/09/2026 — aucun verdict sans tolérance saisie</p>'
+            '<p>Valeur supposée de départ (D-ACAL-82) — https://exemple.org/2026-11-20/ — lu le 2026-11-20</p>'
+            '<p>plafond à 5 000 modules, mesuré par CALX389 ; plancher (décision fondateur 19/08/2026)</p>',
+            titre='Essai')
+        self.assertIn('Tolérance : aucun verdict sans tolérance saisie', html)
+        self.assertIn('<p title="2026-11-20">', html)
+        self.assertIn('Valeur supposée de départ — https://exemple.org/2026-11-20/ — lu le 20/11/2026', html)
+        self.assertIn('plafond à 5 000 modules ; plancher</p>', html)
+
+
+class PublicsDesPiecesTest(unittest.TestCase):
+    """D107-9 — une seule table des publics, et aucune note interne dehors."""
+
+    NOTE = 'Essai (D-ACAL-82) (décision fondateur 21/09/2026), mesuré par CALX389'
+
+    def test_la_table_servie_suit_la_liste_confirmee(self):
+        from apps.calepinage.services.publics_pieces import publics_servis
+
+        table = {p['cle']: set(p['codes']) for p in publics_servis()}
+        self.assertEqual(list(table), ['client', 'distributeur', 'pose',
+                                       'interne'])
+        self.assertEqual(table, {
+            'client': {'rapport_etude', 'manuel_proprietaire',
+                       'dossier_fin_chantier', 'pertes_en_postes', 'image_3d'},
+            'distributeur': {'plan_masse_pdf', 'note_calcul_pdf',
+                             'schema_unifilaire'},
+            'pose': {'plan_cablage', 'planche_pdf', 'plan_pose_pdf',
+                     'plan_toiture_pdf', 'pack_technique',
+                     'plan_lestage_pdf'},
+            'interne': {'rapport_ombrage', 'export_projet_json',
+                        'document_asbuilt', 'diagramme_pertes',
+                        'presentation_compacte', 'planche_svg', 'planche_png',
+                        'dxf', 'tableur_xlsx', 'tableur_csv', 'kml'},
+        })
+        codes = [c for codes in table.values() for c in codes]
+        self.assertEqual(len(codes), len(set(codes)))
+        servis = json.loads(
+            (RACINE_APP / 'contract_samples' / 'calepinage_documents.json')
+            .read_text(encoding='utf-8'))
+        for cle in ('exemple', 'exemple_vide', 'exemple_sans_calcul'):
+            self.assertEqual(servis[cle]['publics'], publics_servis())
+            self.assertLessEqual(
+                {d['code'] for d in servis[cle]['documents']}, set(codes))
+
+    def test_aucune_piece_client_ou_distributeur_ne_sort_une_note(self):
+        from apps.calepinage.services import planche, sld_export
+        from apps.calepinage.services.documents.manuel_proprietaire import (
+            _html_de_manuel,
+        )
+        from apps.calepinage.services.documents.pertes_en_postes import (
+            html_de_pertes_en_postes,
+        )
+        from apps.calepinage.services.note_calcul import (
+            _construire_note_calcul, _html_de_note_calcul,
+        )
+        from apps.calepinage.services.publics_pieces import publics_servis
+        from .test_calx316_manuel_proprietaire import manuel
+
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+               '<text>%s</text></svg>' % self.NOTE)
+
+        def le_manuel():
+            donnees = manuel()
+            donnees['sections'][0]['texte'] = self.NOTE
+            return _html_de_manuel(donnees)
+
+        def le_schema():
+            with mock.patch('core.electrique.schema_electrique.'
+                            'rendre_schema_electrique_svg', return_value=svg):
+                return sld_export._html_du_schema_pdf({}, {'client': self.NOTE})
+
+        pieces = {
+            'rapport_etude': lambda: html_de_rapport(rapport(
+                site=dict(SITE, ville=self.NOTE))),
+            'manuel_proprietaire': le_manuel,
+            'pertes_en_postes': lambda: html_de_pertes_en_postes(
+                NU, resultat=None, styles={}, provenance={}, etat={
+                    'libelle': self.NOTE}),
+            'schema_unifilaire': le_schema,
+            'note_calcul_pdf': lambda: _html_de_note_calcul(
+                _construire_note_calcul(resultat(), site=dict(
+                    SITE, ville=self.NOTE))),
+            'plan_masse_pdf': lambda: planche.html_de_planche(svg),
+        }
+        # Le dossier de fin de chantier fusionne des pièces rendues par ces
+        # mêmes portes ; l'image 3D est un PNG du navigateur, sans texte.
+        attendues = {c for p in publics_servis()
+                     if p['cle'] in ('client', 'distributeur')
+                     for c in p['codes']}
+        self.assertEqual(set(pieces) | {'dossier_fin_chantier', 'image_3d'},
+                         attendues)
+        for code, rendre in pieces.items():
+            with self.subTest(code):
+                self.assertNotRegex(rendre(), r'D-ACAL|fondateur|CALX\d')
 
 
 class MiseEnPageTest(unittest.TestCase):

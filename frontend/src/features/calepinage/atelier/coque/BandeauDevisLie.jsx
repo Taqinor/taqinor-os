@@ -10,7 +10,7 @@ import { libellePasseOutreDevisFige } from './projet'
 
 export default function BandeauDevisLie({ contexte, lectureSeule = false, onReviser = null, onPasserOutre = null }) {
   const lie = contexte?.calepinage?.devis_lie ?? null
-  if (lectureSeule || lie?.id == null) return null
+  if (lectureSeule || lie?.id == null || contexte.archive === true) return null // archivé : `BandeauArchive` le dit, seul
   const peutReviser = Boolean(onReviser) && contexte.revision_possible === true && contexte.permissions?.peut_modifier !== false
   const passerOutre = libellePasseOutreDevisFige(contexte)
   if (lie.statut === 'envoye') {
@@ -18,6 +18,9 @@ export default function BandeauDevisLie({ contexte, lectureSeule = false, onRevi
       <div className="cal-alerte-entiere" data-testid="cal-devis-envoye" data-ton="info" role="status">
         <p><strong>Devis envoyé</strong></p>
         <p>{`Le devis ${lie.reference ? `${lie.reference} ` : ''}est chez le client et ne change plus : vos changements n’y entrent que par une nouvelle version.`}</p>
+        {contexte.modifiable === true && contexte.permissions?.peut_modifier !== false && (
+          <p>Le toit, les panneaux et l’étude restent modifiables ici : ils s’enregistrent dans ce dossier.</p>
+        )}
       </div>
     )
   }

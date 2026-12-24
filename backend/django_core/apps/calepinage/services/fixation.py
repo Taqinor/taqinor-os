@@ -646,6 +646,11 @@ def _couverture_du_lead(company, calepinage):
     return str(getattr(lead, 'type_toiture', '') or '')
 
 
+def _noms_lisibles(systemes):
+    """D107-8 — les systèmes par leur NOM, jamais par leur identifiant."""
+    return ', '.join(f'« {s.libelle or s.code} »' for s in systemes)
+
+
 def _selon_la_couverture(actifs, couverture):
     """``(systeme | None, [refus] | None, source)`` d'après la couverture ;
     ``None`` en refus = aucune décision (la règle d'aujourd'hui s'applique)."""
@@ -655,8 +660,8 @@ def _selon_la_couverture(actifs, couverture):
     if len(declarants) > 1:
         return None, [_refus(
             "Plusieurs systèmes de fixation sont actifs ("
-            + ', '.join(f'« {s.code} »' for s in declarants)
-            + ") : choisissez celui de ce calepinage.")], None
+            + _noms_lisibles(declarants)
+            + ") : choisissez celui de ce calepinage dans l'onglet Fixation.")], None
     vides = [s for s in actifs if not s.couvertures]
     if len(vides) == 1 and len(actifs) > 1:
         return vides[0], [], SOURCE_PARAMETRE
@@ -706,8 +711,8 @@ def _resoudre_avec_source(company, demande=None, calepinage=None):
     if len(actifs) > 1:
         return None, [_refus(
             "Plusieurs systèmes de fixation sont actifs ("
-            + ', '.join(f'« {s.code} »' for s in actifs)
-            + ") : choisissez celui de ce calepinage.")], None
+            + _noms_lisibles(actifs)
+            + ") : choisissez celui de ce calepinage dans l'onglet Fixation.")], None
     return actifs[0], [], SOURCE_PARAMETRE
 
 

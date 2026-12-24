@@ -27,6 +27,7 @@ from apps.calepinage.tests._m0_en_attente import affirmer_non_servies, sans
 from apps.crm.models import Client, Lead
 from apps.ventes.models import Devis
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage, url_detail
 
 CONTRAT = json.loads(
@@ -224,6 +225,25 @@ class ContexteConceptionTest(BaseApiCalepinage):
             contexte = self._contexte(self.avec_devis)
         self.assertEqual(contexte['raison_lecture_seule'], phrase)
         self.assertFalse(contexte['modifiable'])
+
+    def test_un_calepinage_archive_s_ouvre_en_lecture_seule(self):
+        """L'archive se dit à l'OUVERTURE, avec le motif du refus d'écriture."""
+        from django.utils import timezone
+
+        from apps.calepinage.services.archivage import MESSAGE_ARCHIVE
+
+        self.assertIs(self._contexte(self.nu)['archive'], False)
+        for calepinage in (self.nu, self.avec_devis):
+            Calepinage.objects.filter(pk=calepinage.pk).update(
+                archive_le=timezone.now())
+            contexte = self._contexte(calepinage)
+            self.assertIs(contexte['archive'], True)
+            self.assertIs(contexte['modifiable'], False)
+            self.assertIs(contexte['revision_possible'], False)
+            self.assertEqual(contexte['raison_lecture_seule'], MESSAGE_ARCHIVE)
+        self.assertIs(
+            contexte['calepinage']['devis_lie']['conception_franchissable'],
+            False)
 
     def test_layout_sans_geometrie_retombe_sur_le_trace_du_client(self):
         """Le tracé du client ne se perd pas derrière un layout sans géométrie.

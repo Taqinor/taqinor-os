@@ -1050,7 +1050,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // l'ERP ne génère pas les classes arbitraires des scripts de apps/web.
     box.innerHTML = `<p>Appliquer le module, le type de toit, la pente et la face de ${esc(nom(source))} à :</p>`
       + '<div data-report-liste style="max-height: min(40vh, 18rem); overflow-y: auto; overscroll-behavior: contain;">'
-      + ctx.areas.filter((a) => a.id !== sourceId).map((a) => `<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value="${esc(a.id)}" />${esc(nom(a))}</label>`).join('')
+      + ctx.areas.filter((a) => a.id !== sourceId).map((a) => `<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value="${esc(a.id)}"${a.existant ? ' disabled' : ''} />${esc(motifPanExistant(a, ctx.areas.indexOf(a)) ?? nom(a))}</label>`).join('') // ACAL2088
       + '</div>'
       + '<p id="rp9-pan-report-note" role="status" class="text-alert-300"></p>'
       + '<button type="button" class="rp9-btn min-h-11" data-report="ok">Appliquer</button> <button type="button" class="rp9-btn min-h-11" data-report="non">Annuler</button>';
@@ -1061,7 +1061,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     box.querySelector('[data-report="non"]')!.addEventListener('click', () => box.remove());
     ok.addEventListener('click', () => {
       const ids = [...box.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
-      const cibles = ctx.areas.filter((a) => ids.includes(a.id));
+      const cibles = ctx.areas.filter((a) => ids.includes(a.id) && !a.existant); // ACAL2088
       const refus = refusModulePan(source) ?? (cibles.length ? null : 'Cochez au moins un pan.');
       if (refus || !deps.selectArea) { note.textContent = refus ?? 'Report indisponible ici.'; return; }
       const mains = pansReglesAMain(cibles);
