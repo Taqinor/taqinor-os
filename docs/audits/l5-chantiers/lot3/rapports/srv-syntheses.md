@@ -219,3 +219,9 @@ Aucun test Django lancé ; tests relus contre le code.
 - n° 7 : `par_jour` compte les jours de pose à venir des chantiers en cours. Les jours 2 et suivants d'un chantier À VENIR n'y sont pas.
 - n° 8, `note` : `Livraison.note` de la prochaine livraison ; le semis du dépôt ne crée aucune livraison. Rien d'inventé.
 - n° 14 : `designations` servi par chantier ; la recherche est côté écran. **Hors lot** : `MaterielChantiers.jsx` l.579-580, ajouter `designations` au filtre.
+
+## Rouge `test_receptionne_avec_reste_a_encaisser…` : la cause
+
+Ni la fonction d'état, ni le calendrier. `retard_chantier.retard_du_chantier` (l.25-27) rend « pas en retard » dès « Installé » : un chantier réceptionné n'est jamais en retard. Le test passait à `cartes_de_la_page` l'objet `du` gardé en mémoire, alors que `_receptionne_vendu` (`tests_prochaine_action.py:100`) pose « Réceptionné » par `.update()` en base : l'objet en mémoire portait encore son statut de création et sa date passée, d'où « En retard de 1 jour ». Corrigé au commit 29e8968bf0 : la carte est lue dans la liste servie (chantier relu en base), comme les deux autres du même test. L'attente n'a pas changé.
+
+Symboles renommés au tour 3, cités ou non dans `docs/plans` : `_conflit_d_equipe` (supprimé, remplacé par `_ligne_conflit` / `_a_deplacer`), `_conflits_de_la_semaine` → `_conflits_a_venir`. Ancres du plan vers mes trois fichiers revérifiées après ce tour.
