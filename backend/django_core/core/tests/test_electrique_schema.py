@@ -638,13 +638,13 @@ class LeTableauEstLaListeDesProtections(unittest.TestCase):
             for cable in resultat.cables:
                 self.assertIn(cable.repere, textes)
 
-    def test_une_longueur_inconnue_se_dit_non_calculee(self):
+    def test_une_longueur_inconnue_se_dit_a_mesurer(self):
         entree = dataclasses.replace(_mono_reseau(), dc_m=0.0, ac_m=0.0)
         resultat = concevoir(entree)
         self.assertTrue(resultat.cables)
         quantites = [ligne[3] for ligne in lignes_tableau(resultat)]
         self.assertEqual(quantites[-len(resultat.cables):],
-                         ["non calculée"] * len(resultat.cables))
+                         ["à mesurer à la visite"] * len(resultat.cables))
         self.assertNotIn("0,0 m", _textes(rendre_schema(entree, resultat)))
 
     def test_le_parafoudre_dc_sans_longueur_est_note_a_confirmer(self):

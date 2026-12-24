@@ -658,6 +658,26 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mes).not.toHaveAttribute('aria-busy')
   })
 
+  it('« Mes chantiers » vide puis « Tous » : le cadre reste, en squelette, jusqu’à la réponse (tour 6, C5-6)', async () => {
+    const inst = { id: 91, reference: 'CH-91', client_nom: 'Villa Cadre', statut: 'signe' }
+    const page = (results) => ({ data: { count: results.length, results } })
+    mocks.getInstallations.mockResolvedValue(page([inst]))
+    const { container } = renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Cadre')
+    mocks.getInstallations.mockResolvedValue(page([]))
+    fireEvent.click(screen.getByRole('button', { name: 'Mes chantiers' }))
+    await screen.findByText(/^Aucun chantier ne vous est confié/)
+    let repondre
+    mocks.getInstallations.mockReturnValue(new Promise((r) => { repondre = r }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tous/ }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Chargement…$/))
+    expect(container.querySelectorAll('.cte-squelette')).toHaveLength(6)
+    expect(screen.queryByText(/Aucun chantier/)).toBeNull()
+    await act(async () => { repondre(page([inst])) })
+    expect(await screen.findByText('Villa Cadre')).toBeInTheDocument()
+    expect(container.querySelector('.cte-squelette')).toBeNull()
+  })
+
   it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
     const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })

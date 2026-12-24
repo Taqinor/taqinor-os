@@ -880,3 +880,20 @@ describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
     expect(screen.getByRole('region', { name: 'À commander maintenant' }).textContent).toMatch(/Crochets de toit × 3.*demande à décider/)
   })
 })
+
+describe('MaterielChantiers — ACHT1403, verdict 6 du lot 3', () => {
+  it.each([
+    ['à venir', '2026-12-22', 'La livraison du matériel attendu est prévue le mardi 22 décembre.'],
+    ['passée', '2026-12-17', null],
+    ['non servie', null, null],
+  ])('r4 : « Donner des nouvelles », livraison %s', async (_, date, phrase) => {
+    mocks.lien.mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+    await rendre(reponse((d) => { d.chantiers.find((c) => c.installation_id === 107).livraison_prevue = date }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await screen.findByRole('dialog')
+    const [id, message] = mocks.lien.mock.calls.at(-1)
+    expect(id).toBe(107)
+    expect(message).toBe(['Bonjour, nous revenons vers vous au sujet de votre installation solaire.', phrase, 'N’hésitez pas à nous répondre ici pour toute question.'].filter(Boolean).join(' '))
+    expect(screen.getByRole('dialog').textContent).toContain(message)
+  })
+})

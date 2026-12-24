@@ -87,7 +87,7 @@ def _sorties_par_la_vente(lignes):
 
 def _journal(installation, user=None):
     from .services import _MARQUEUR_SOLDE_VENTE
-    from .texte_libre import sans_montant
+    from core.texte_libre import sans_montant
 
     def lu(texte):  # P45-01 : aucun montant écrit sans le droit
         return sans_montant(texte, user)

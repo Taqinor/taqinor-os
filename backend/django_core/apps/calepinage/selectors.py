@@ -19,6 +19,8 @@ import logging
 
 from django.db.models.signals import post_delete, post_save
 
+from .services import comparaison as _comparaison
+
 logger = logging.getLogger(__name__)
 
 #: CAL45 — les sections de réglages, dans l'ordre du contrat publié
@@ -120,7 +122,7 @@ def restreindre_aux_siens(lignes, user):
     from django.db.models import Q
 
     from core.permissions import _user_has_or_legacy
-    from core.scoping import scope_client_queryset, visible_user_ids
+    from core.scoping import visible_user_ids
 
     from .permissions import CAL_APPROUVER
 
@@ -134,12 +136,8 @@ def restreindre_aux_siens(lignes, user):
         # d'équipe (qui lui ouvrait les leads de ses pairs).
         return lignes.filter(_de_ses_visites(user))
     if visible_user_ids(user) is not None:  # ALEC29 (D-ALEC-4) — la portée du rôle suit la lecture
-        from apps.crm.selectors import client_base_qs, leads_visibles
-        company = getattr(user, 'company', None)
-        lignes = lignes.filter(
-            Q(lead_id__in=leads_visibles(user, company).values('id'))
-            | Q(lead_id__isnull=True, client__in=scope_client_queryset(client_base_qs(company), user))
-            | Q(responsable=user) | Q(cree_par=user) | _de_ses_visites(user))
+        from .selectors_portee import pks_des_siens
+        lignes = lignes.filter(pk__in=pks_des_siens(lignes.model, user, _de_ses_visites(user)))
     if not vue_restreinte_au_responsable(getattr(user, 'company', None)):
         return lignes
     return lignes.filter(Q(responsable=user) | Q(cree_par=user) | _de_ses_visites(user))
@@ -849,6 +847,7 @@ CLES_PRODUCTION = ('p50_kwh', 'p75_kwh', 'p90_kwh', 'performance_ratio',
                    'specific_yield_kwh_kwc', 'self_consumption_rate')
 
 
+@_comparaison.en_une_lecture
 def comparer_variantes(calepinage, user=None):
     """CAL21 — le comparatif des variantes, à la forme du contrat CAL3.
 
@@ -869,7 +868,7 @@ def comparer_variantes(calepinage, user=None):
     """
     from .services.comparaison import dernier_retour_servi, hypotheses_comparees, retour_possible_servi
 
-    lignes = list(variantes(calepinage))
+    lignes = _comparaison.rattachees(variantes(calepinage), calepinage)
     retenue = next((v for v in lignes if v.retenue), None)
     # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête. Les écarts
     # se lisent contre la retenue, sinon contre la courante.
@@ -877,13 +876,11 @@ def comparer_variantes(calepinage, user=None):
     colonnes = ([courante] if courante is not None else []) + lignes
     pivot = retenue if retenue is not None else courante
     reference = _mesures_variante(pivot) if pivot is not None else {}
-    # CAL145 — la RÉFÉRENCE de production se lit comme les autres lignes : une retenue
-    # périmée ne sert pas de référence, l'écart des autres vaut alors ``None``.
-    reference_p50 = None
-    if pivot is not None:
-        simulee_ref, production_ref, _ = _production_comparee(pivot)
-        if simulee_ref:
-            reference_p50 = production_ref.get('p50_kwh')
+    # CAL145 — la RÉFÉRENCE de production est calculée par le même chemin de
+    # lecture que les autres lignes : une retenue périmée ne sert donc pas de
+    # référence, et l'écart des autres vaut ``None`` plutôt qu'un écart
+    # mesuré contre un chiffre qui ne décrit plus ce toit.
+    reference_p50 = _comparaison.p50_de_reference(pivot, _production_comparee)
     return {
         'calepinage': getattr(calepinage, 'pk', None),
         'retenue_id': retenue.pk if retenue is not None else None,

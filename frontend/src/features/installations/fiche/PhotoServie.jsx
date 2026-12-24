@@ -18,8 +18,11 @@ export function VignettesServies({ vignettes, style, styleImage }) {
   return (
     <span className="ch-fil__vignettes" style={style}>
       {visibles.map((v) => (
-        <img key={v.id} src={v.url} alt={v.nom || 'Photo du chantier'} loading="lazy" style={styleImage}
-          onError={() => setRefusees((r) => [...r, v.url])} />
+        <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="ch-fil__vignette"
+          aria-label={`Voir en grand : ${v.nom || 'photo du chantier'}`}>
+          <img src={v.url} alt={v.nom || 'Photo du chantier'} loading="lazy" style={styleImage}
+            onError={() => setRefusees((r) => [...r, v.url])} />
+        </a>
       ))}
       {n > 0 && <span className="ch-photo-refusee">{n > 1 ? `${n} photos non accessibles` : 'Photo non accessible'}</span>}
     </span>

@@ -39,6 +39,7 @@ import re
 from decimal import Decimal
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -46,8 +47,12 @@ from django.test.utils import CaptureQueriesContext
 from apps.calepinage.models import Calepinage, CalepinageVersion
 from apps.calepinage.services.variantes import creer_variante
 from apps.calepinage.views.calepinages import CalepinageViewSet
+from apps.crm.models import Client, Lead
+from apps.roles.models import Role
+from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
 from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
+from apps.visites.models import VisiteTerrain
 from core.test_utils import AssertQueryBudgetMixin
 
 from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
@@ -132,7 +137,6 @@ def semer_file_simulee(test, devis):
     import copy
 
     from apps.calepinage.services.electrique import CLE_SIMULATION, enregistrer_fournisseur_temperatures
-    from apps.crm.models import Lead
 
     from .acal_livrables_helpers import LAYOUT_SIMULABLE, calepinage_simule_reel, patch_materiel
     from .test_acal_empreinte_simulation import _tmy_rejoue
@@ -1392,3 +1396,78 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         # La lecture écartée, puis _porteur et les désignations (le relevé, selon les règles) relisent.
         self.assertGreaterEqual(appels_avant, 3)
         self.assertGreaterEqual(lignes_avant, lignes + 1)
+
+
+class ListeRoleLimiteEnBaseTest(BaseApiCalepinage):
+    """C108-3 — la liste d'un rôle à portée « ses dossiers » : mêmes dossiers
+    qu'avant, une restriction en UNION, et un compte qui ignore la taille."""
+
+    def setUp(self):
+        super().setUp()
+        role = Role.objects.create(company=self.company, nom='Commercial C108',
+                                   permissions=list(COMMERCIAL_PERMISSIONS))
+        compte = get_user_model().objects.create_user
+        self.commercial = compte(username='c108-moi', password='x', company=self.company, role=role)
+        self.collegue = compte(username='c108-collegue', password='x', company=self.company, role=role)
+        self.api_commercial = self._client(self.commercial)
+
+    def _lead(self, owner):
+        return Lead.objects.create(company=self.company, nom='Lead C108', owner=owner)
+
+    def _dossier(self, titre, **champs):
+        champs.setdefault('company', self.company)
+        return Calepinage.objects.create(titre=titre, **champs)
+
+    def _semer_melange(self):
+        moi, lui = self.commercial, self.collegue
+        mon_client = Client.objects.create(company=self.company, nom='Client à moi', created_by=moi)
+        son_client = Client.objects.create(company=self.company, nom='Client à lui', created_by=lui)
+        visite = self._lead(lui)
+        VisiteTerrain.objects.create(company=self.company, lead=visite, commercial=moi)
+        siens = [
+            self._dossier('mon lead', lead_id=self._lead(moi).pk),
+            self._dossier('mon client sans lead', client=mon_client),
+            self._dossier('responsable', lead_id=self._lead(lui).pk, responsable=moi),
+            self._dossier('créé par moi', lead_id=self._lead(lui).pk, cree_par=moi),
+            self._dossier('ma visite', lead_id=visite.pk),
+        ]
+        self._dossier('lead du collègue', lead_id=self._lead(lui).pk, cree_par=lui)
+        self._dossier('lead du collègue, mon client', lead_id=self._lead(lui).pk, client=mon_client)
+        self._dossier('client du collègue', client=son_client)
+        self._dossier('autre société', company=self.autre, responsable=moi, cree_par=moi,
+                      client=Client.objects.create(company=self.autre, nom='Ailleurs', created_by=moi))
+        return {dossier.pk for dossier in siens}
+
+    def _lire(self):
+        with CaptureQueriesContext(connection) as capture:
+            reponse = self.api_commercial.get(LISTE + '?page_size=100')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data, [q['sql'] for q in capture.captured_queries]
+
+    def test_la_portee_ne_change_pas_d_un_dossier(self):
+        attendus = self._semer_melange()
+        donnees, _sql = self._lire()
+        self.assertEqual({ligne['id'] for ligne in donnees['results']}, attendus)
+        self.assertEqual(donnees['count'], len(attendus))
+
+    def test_la_restriction_est_une_union(self):
+        self._semer_melange()
+        _donnees, sql = self._lire()
+        self.assertTrue([q for q in sql if 'UNION' in q and 'calepinage' in q])
+
+    def test_le_compte_de_requetes_ignore_la_taille_de_la_liste(self):
+        self._semer_melange()
+        self._lire()  # à blanc : caches de processus
+        cache.clear()  # les deux mesures à froid : aucun résumé de ligne en cache
+        _donnees, avant = self._lire()
+        for _ in range(4):
+            self._semer_melange_de_plus()
+        cache.clear()
+        donnees, apres = self._lire()
+        self.assertEqual(donnees['count'], 25)
+        self.assertEqual(len(avant), len(apres), '\n'.join(q[:200] for q in apres))
+
+    def _semer_melange_de_plus(self):
+        for _ in range(5):
+            self._dossier('mon lead de plus', lead_id=self._lead(self.commercial).pk)
+            self._dossier('lead du collègue de plus', lead_id=self._lead(self.collegue).pk)

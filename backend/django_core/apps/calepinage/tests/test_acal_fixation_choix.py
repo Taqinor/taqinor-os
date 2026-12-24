@@ -150,9 +150,11 @@ class ChoixDuSystemeTest(BaseApiCalepinage):
         self.assertIsNone(bom.data['systeme'])
         message = bom.data['refus'][0]['message']
         self.assertIn('Plusieurs systèmes de fixation sont actifs', message)
-        self.assertIn('« s1 »', message)
-        self.assertIn('« s2 »', message)
-        self.assertNotIn('« s3 »', message)
+        # D107-8 : le nom du système, jamais son identifiant interne.
+        self.assertIn('« Système s1 »', message)
+        self.assertIn('« Système s2 »', message)
+        self.assertNotIn('s3', message)
+        self.assertNotIn('« s1 »', message)
 
     def test_un_declarant_et_un_vide_le_declarant_gagne(self):
         self._couvertures(self.s1, ['tuiles'])
