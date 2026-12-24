@@ -248,18 +248,29 @@ def remettre_au_portail(acte):
 def retirer_du_portail(acte):
     """Retire du portail client le PDF (français et arabe) d'un acte qui
     n'est plus en vigueur (rouvert, annulé) : le client ne voit jamais un
-    acte annulé ni deux livraisons contradictoires. Le document reste en GED
-    (l'historique ne se supprime pas). Best-effort."""
+    acte annulé ni deux livraisons contradictoires. Les DEUX versions du
+    document partent (avec et sans montant), quelle que soit celle que
+    l'acte porte aujourd'hui. Le document reste en GED (l'historique ne se
+    supprime pas). Best-effort."""
     for langue in T.LANGUES:
-        document = document_ged(acte, langue)
-        if document is None:
-            continue
-        try:
-            from apps.ged import services as ged_services
+        for sans_montant in (False, True):
+            _retirer_version_du_portail(acte, langue, sans_montant)
+
+
+def _retirer_version_du_portail(acte, langue, sans_montant):
+    """Retire du portail UNE version (avec ou sans montant) du PDF de
+    ``acte`` dans ``langue``. Best-effort."""
+    try:
+        from apps.ged import services as ged_services
+        document = ged_services.find_document_by_source(
+            acte.company,
+            source_type=source_ged(acte, langue, sans_montant=sans_montant),
+            source_id=acte.pk)
+        if document is not None:
             ged_services.retirer_partage_client_portail(document)
-        except Exception:  # noqa: BLE001 — partage best-effort
-            logger.exception('contrats : retrait du portail impossible '
-                             '(acte %s, %s)', acte.pk, langue)
+    except Exception:  # noqa: BLE001 — partage best-effort
+        logger.exception('contrats : retrait du portail impossible '
+                         '(acte %s, %s)', acte.pk, langue)
 
 
 # ── Gardes ──────────────────────────────────────────────────────────────────
@@ -828,12 +839,14 @@ def signer_a_distance(acte, *, signature_client, signataire_nom, langue='fr',
 
 # ── GED et portail ──────────────────────────────────────────────────────────
 
-def source_ged(acte, langue='fr'):
+def source_ged(acte, langue='fr', sans_montant=None):
     """La source GED du PDF figé. Version sans montant (D-CHL5-18) : un
     document à part, que ``ged.selectors`` montre à qui ne voit pas les prix
     de vente — ses versions n'ont jamais porté de montant."""
     gabarit = T.SOURCE_GED_AR if langue == 'ar' else T.SOURCE_GED
-    suffixe = T.SUFFIXE_SANS_MONTANT if acte.sans_montant else ''
+    if sans_montant is None:
+        sans_montant = acte.sans_montant
+    suffixe = T.SUFFIXE_SANS_MONTANT if sans_montant else ''
     return gabarit.format(type=acte.type) + suffixe
 
 
@@ -917,6 +930,9 @@ def _deposer_langue(acte, langue, contenu, pdf, user=None):
         return [f'Le PDF{suffixe} n\'a pas pu être rangé dans les documents '
                 f'du chantier : l\'acte reste '
                 f'{acte.get_statut_display().lower()}.']
+    # Une seule version en vigueur au portail : l'autre (avec ou sans
+    # montant) n'y reste jamais à côté de celle qu'on vient de ranger.
+    _retirer_version_du_portail(acte, langue, not acte.sans_montant)
     if chantier.client_id:
         try:
             ged_services.partager_document_avec_client_portail(

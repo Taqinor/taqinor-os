@@ -10,6 +10,7 @@ from unittest import mock
 from django.test import TestCase
 
 from apps.documents.contrats import liens as L
+from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import ACTE, api, figer
 from apps.documents.tests.test_contrats_dossier import (
@@ -200,3 +201,81 @@ class RienDInterneAuClientTests(TestCase):
                             json.dumps(etat.data, default=str,
                                        ensure_ascii=False),
                             f'la page publique ({langue})')
+
+
+class OppositionPorteeParLeChantierTests(TestCase):
+    def test_opposition_du_lead_du_chantier_seul_est_dite(self):
+        """Le lead n'est lié qu'au chantier (ni au devis, ni au client, et
+        sous un autre numéro) : l'opposition est dite quand même."""
+        from apps.crm.models import Lead
+
+        v = Vente(self)
+        acte = figer(v.acte(T.CONTRAT), T.EMIS)
+        lead = Lead.objects.create(
+            company=v.company, nom='AUTRE', prenom='Nom',
+            telephone='+212600000001', ne_plus_contacter=True)
+        type(v.chantier).objects.filter(pk=v.chantier.pk).update(lead=lead)
+        r = api(v.user).post(ACTE.format(acte.pk) + 'whatsapp/', {},
+                             format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIs(r.data['client_oppose'], True)
+
+
+class UneSeuleVersionAuPortailTests(TestCase):
+    """Le portail du client ne garde que la version en vigueur d'un acte :
+    jamais la version à montants à côté de la version sans montant, jamais
+    rien d'un acte annulé — même si un retrait passé a raté."""
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _partages(self, acte):
+        """Nombre de partages au client, par version et par langue."""
+        from apps.ged import services as ged
+        from apps.ged.models import AclGed
+        compte = {}
+        for sans in (False, True):
+            for langue in T.LANGUES:
+                document = ged.find_document_by_source(
+                    acte.company, source_id=acte.pk,
+                    source_type=S.source_ged(acte, langue, sans_montant=sans))
+                compte[sans, langue] = AclGed.objects.filter(
+                    document=document, client_id=self.v.client.pk,
+                ).count() if document else 0
+        return compte
+
+    def _repartager_tout(self, acte):
+        """Simule un retrait raté : les deux versions partagées à la fois."""
+        from apps.ged import services as ged
+        for sans in (False, True):
+            for langue in T.LANGUES:
+                ged.partager_document_avec_client_portail(
+                    ged.find_document_by_source(
+                        acte.company, source_id=acte.pk,
+                        source_type=S.source_ged(
+                            acte, langue, sans_montant=sans)),
+                    self.v.client.pk)
+
+    def test_version_remplacee_seule_la_derniere_reste(self):
+        acte, _ = S.emettre(self.v.acte(T.RECEPTION), self.v.user)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 1, (False, 'ar'): 1,
+            (True, 'fr'): 0, (True, 'ar'): 0})
+        acte, _ = S.regenerer(acte, self.v.user, sans_montant=True)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 0, (False, 'ar'): 0,
+            (True, 'fr'): 1, (True, 'ar'): 1})
+        self._repartager_tout(acte)
+        acte, _ = S.regenerer(acte, self.v.user)
+        self.assertEqual(self._partages(acte), {
+            (False, 'fr'): 1, (False, 'ar'): 1,
+            (True, 'fr'): 0, (True, 'ar'): 0})
+
+    def test_acte_annule_aucune_version_ne_reste(self):
+        acte, _ = S.emettre(self.v.acte(T.RECEPTION), self.v.user)
+        acte, _ = S.regenerer(acte, self.v.user, sans_montant=True)
+        self._repartager_tout(acte)
+        self.v.desaccepter()
+        acte.refresh_from_db()
+        self.assertEqual(acte.statut, T.ANNULE)
+        self.assertEqual(set(self._partages(acte).values()), {0})
