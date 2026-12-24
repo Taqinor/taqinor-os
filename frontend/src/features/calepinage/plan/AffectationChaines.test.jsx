@@ -1200,9 +1200,9 @@ function coucheEssai(equipements = []) {
   return couche
 }
 const ONDULEUR = { id: 'eqA', type: 'onduleur', label: 'Onduleur 1', lng: -7.6, lat: 33.5, source: 'saisie' }
-function BarreAvecOnduleur({ couche, lectureSeule = false, nombreAttendu = 1, enregistreLe = null, simulationExiste = false }) {
+function BarreAvecOnduleur({ couche, fermeture = null, lectureSeule = false, nombreAttendu = 1, enregistreLe = null, simulationExiste = false }) {
   const onduleur = useOnduleurSurCarte({ builderApi: couche ? { electrique: couche } : null, nombreAttendu, lectureSeule, enregistreLe, simulationExiste })
-  return <BarreRaccordement calepinageId={1} onRaccorde={() => {}} onModifier={() => {}} lectureSeule={lectureSeule} onduleur={onduleur} />
+  return <BarreRaccordement calepinageId={1} onRaccorde={() => {}} onModifier={() => {}} lectureSeule={lectureSeule} fermeture={fermeture} onduleur={onduleur} />
 }
 const GESTES_ECRITS = ['armerPose', 'armerDeplacement', 'pousser', 'retirerAvecTraces']
 
@@ -1265,11 +1265,12 @@ describe('BarreRaccordement (ACAL1317) — l’onduleur se place, se déplace et
 
   it('lecture seule : chaque geste est désactivé avec le motif, et rien n’est écrit', () => {
     const couche = coucheEssai([ONDULEUR])
-    render(<BarreAvecOnduleur couche={couche} lectureSeule />)
+    render(<BarreAvecOnduleur couche={couche} lectureSeule
+      fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} />)
     for (const nom of ['Déplacer l’onduleur', 'Retirer l’onduleur']) {
       const bouton = screen.getByRole('button', { name: nom })
       expect(bouton).toBeDisabled()
-      expect(bouton).toHaveAttribute('title', expect.stringContaining('Conception figée'))
+      expect(bouton).toHaveAttribute('title', 'Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
       fireEvent.click(bouton)
     }
     for (const geste of GESTES_ECRITS) expect(couche[geste]).not.toHaveBeenCalled()
@@ -1496,10 +1497,11 @@ describe('D-ACAL-315 — chaînes affichées sans trou', () => {
 
 describe('BarreRaccordement en lecture seule', () => {
   it('« Modifier une chaîne » est inactif avec sa raison', () => {
-    render(<MemoryRouter><BarreRaccordement calepinageId={7} lectureSeule onModifier={() => {}} /></MemoryRouter>)
+    render(<MemoryRouter><BarreRaccordement calepinageId={7} lectureSeule onModifier={() => {}}
+      fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
     const bouton = screen.getByRole('button', { name: 'Modifier une chaîne' })
     expect(bouton.disabled).toBe(true)
-    expect(bouton.title).toMatch(/révisez le devis/i)
+    expect(bouton.title).toBe('Devis accepté. « Réviser (nouvelle version) » rouvre l’écriture.')
   })
 })
 

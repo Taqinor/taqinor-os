@@ -2,7 +2,7 @@
 // plus « Onduleur à désigner » sans rien d'autre : elle dit que le calcul compte cet onduleur et qu'aucun modèle n'est désigné.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 vi.mock('../../../api/calepinageApi', () => ({ default: { calepinages: {} } }))
@@ -765,6 +765,17 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
     const avis = screen.getByTestId('elec-lecture-seule')
     phrases.forEach((phrase) => expect(avis).toHaveTextContent(phrase))
     expect(avis).not.toHaveTextContent(absente)
+  })
+
+  it('FERMETURE — les boutons fermés de la carte disent la raison de l’étape, pas « figée »', async () => {
+    servir()
+    const surCarte = document.body.appendChild(document.createElement('div'))
+    onTestFinished(() => surCarte.remove())
+    render(<MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte, panneau: null, pied: null }, prendrePied: () => () => {} }}>
+      <EtapeElectrique calepinageId={7} builderApi={null} lectureSeule contexte={{ raison_lecture_seule: '', permissions: DROIT, variante: { id: 3 } }} />
+    </ContexteCoque.Provider></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Modifier une chaîne' }))
+      .toHaveAttribute('title', 'Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
   })
 
   it('étape modifiable : aucun avis', async () => {
