@@ -1463,6 +1463,23 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(document.querySelector('[data-zone="designation-conception"]')).toBeNull()
   })
 
+  it('devis envoyé ET brouillon plus récent : « annonce » nomme l’envoyé avec son chiffre, le brouillon est dit à part (D-ACAL-275)', async () => {
+    const bloc = SERVI()
+    bloc.devis_envoye.production_annuelle_kwh = 9609
+    bloc.devis_lie = { devis: 999, reference: 'DEV-202612-0055', statut: 'brouillon', a_jour: true }
+    const d = { ...COMPLET(), conception: bloc }
+    d.ecart_devis = { devis: 999, reference: 'DEV-202612-0055', production_devis_kwh: 10570, p50_calepinage_kwh: 10570, ecart_pct: 0, mention: '' }
+    servir(d)
+    rendre()
+    await screen.findByTestId('cal-resultats-tuiles')
+    const nombre = (n) => formatNumber(n, { decimals: 0 }).replace(/\s+/g, ' ')
+    const ligne = screen.getByTestId('acal1638-devis-annonce')
+    expect(ligne).toHaveTextContent(`Le devis ${bloc.devis_envoye.reference} annonce : ${nombre(9609)} kWh/an`)
+    expect(ligne).not.toHaveTextContent(nombre(10570))
+    expect(screen.getByTestId('acal2015-brouillon-a-part')).toHaveTextContent(`Brouillon DEV-202612-0055 : ${nombre(10570)} kWh/an`)
+    expect(document.body).not.toHaveTextContent('Le devis annonce')
+  })
+
   it('brouillon lié (écart de l’atelier servi) : toujours UN seul chiffre, aucun bouton', async () => {
     const d = { ...COMPLET(), conception: sans() }
     d.ecart_devis = { devis: 412, reference: 'DEV-202610-0042', production_devis_kwh: 12600, p50_calepinage_kwh: 13000, ecart_pct: 3.2, mention: '' }
@@ -1954,13 +1971,16 @@ describe('Étape Résultats — un seul chiffre tant que le devis est un brouill
     expect(document.body.textContent).not.toMatch(/Le devis annonce/)
   })
 
-  it('devis envoyé ⇒ la ligne « Le devis annonce » est là', async () => {
+  it('devis envoyé ⇒ la ligne « Le devis annonce » est là, nommée par sa référence', async () => {
     const d = COMPLET()
-    d.ecart_devis = ECART_275
     d.conception = conceptionSans({})
+    const envoye = d.conception.devis_envoye
+    d.ecart_devis = { ...ECART_275, devis: envoye.devis, reference: envoye.reference }
     servir(d)
     rendre()
-    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an/)
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(`Le devis ${envoye.reference} annonce : `)
+    expect(screen.getByTestId('acal1638-devis-annonce')).toHaveTextContent(/: 12\s600 kWh\/an/)
+    expect(screen.queryByTestId('acal2015-brouillon-a-part')).toBeNull()
   })
 })
 

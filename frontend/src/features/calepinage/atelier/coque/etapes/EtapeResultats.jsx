@@ -363,16 +363,33 @@ function EntreeVersions({ calepinageId }) {
 
 /** ACAL1638 — « Le devis annonce » (ACAL995) à l'étape guidée : le chiffre IMPRIMÉ par le devis lié (`ecart_devis`
     servi, ACAL104) et l'écart avec l'étude technique TEL QUE SERVI ; l'écart est tu quand la simulation est incomplète
-    (un plafond n'est pas un chiffre à comparer). Sans devis lié ou sans chiffre servi : rien. */
-function DevisAnnonce({ ecart, complet }) {
-  const kwh = ecart?.production_devis_kwh
-  if (typeof kwh !== 'number') return null
-  const pct = complet && typeof ecart.ecart_pct === 'number' ? ecart.ecart_pct : null
+    (un plafond n'est pas un chiffre à comparer). Sans devis lié ou sans chiffre servi : rien.
+    ACAL2015 / D-ACAL-275 — un devis ENVOYÉ est servi (`conception.devis_envoye`) : « annonce » est à lui, nommé par sa
+    référence ; le devis lié plus récent (brouillon), si son chiffre diffère, est dit à part, jamais comme une annonce. */
+function DevisAnnonce({ ecart, complet, conception }) {
+  const envoye = conception?.devis_envoye
+  const autre = !!envoye && ecart?.devis != null && ecart.devis !== envoye.devis
+  const lu = typeof ecart?.production_devis_kwh === 'number' ? ecart.production_devis_kwh : null
+  const kwh = autre ? envoye.production_annuelle_kwh : lu
+  const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh/an`
+  const pct = !autre && complet && typeof ecart?.ecart_pct === 'number' ? ecart.ecart_pct : null
+  const apart = autre && lu !== null && (typeof kwh !== 'number' || Math.round(lu) !== Math.round(kwh))
+  const brouillon = [conception?.devis_lie, envoye?.version_plus_recente]
+    .find((d) => d?.devis === ecart?.devis)?.statut === 'brouillon'
   return (
-    <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
-      {`Le devis annonce : ${formatNumber(kwh, { decimals: 0 })} kWh/an`}
-      {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
-    </p>
+    <>
+      {typeof kwh === 'number' && (
+        <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
+          {`Le devis ${envoye?.reference ? `${envoye.reference} ` : ''}annonce : ${dit(kwh)}`}
+          {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
+        </p>
+      )}
+      {apart && (
+        <p className="cal-res-sourdine m-0" data-testid="acal2015-brouillon-a-part">
+          {`${brouillon ? 'Brouillon' : 'Devis non envoyé'} ${ecart.reference || 'sans référence'} : ${dit(lu)}`}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -805,7 +822,7 @@ export default function EtapeResultats({
             pose={data?.pose} />}
       {/* ACAL1638 / D-ACAL-203 — dès qu'un devis est lié, la ligne dit ce que le document imprime : le chiffre unique
           (ACAL2015) ne remplace que la production de la conception, jamais ce que le devis annonce. */}
-      {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} />}
+      {!uniqueChiffre && !brouillonLie && <DevisAnnonce ecart={data?.ecart_devis} complet={complet} conception={data?.conception} />}
       <DevisSansEcart data={data} />
     </>
   )
