@@ -58,8 +58,8 @@ export function BandeMeteo({ bande, jours, onPosition }) {
         </button>
       )
     }
-    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner par le bureau`
-    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner par le bureau (${g.sans.map((c) => c.client).join(', ')})`}</span></>
+    if (g.fin > g.debut) return `Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers`
+    return <><span aria-hidden="true">{`Inconnue pour ${combien}`}</span><span className="sr-only">{`Météo inconnue pour ${combien} : position à renseigner par un responsable des chantiers (${g.sans.map((c) => c.client).join(', ')})`}</span></>
   }
   return (<>
     <span className="pl-meteo__titre">Météo sur les sites</span>
@@ -162,7 +162,7 @@ export function PlanningCarte({ equipes, q, onPosition }) {
           </Suspense>
         )}
       {sansPosition > 0 && (
-        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par le bureau.'}`}</p>
+        <p className="pl-carte-vue__note">{`${sansPosition} ${pluriel(sansPosition, 'chantier')} sans position : ${sansPosition > 1 ? 'ils ne sont' : 'il n’est'} pas sur la carte.${aEcrire.length ? '' : ' Position à renseigner par un responsable des chantiers.'}`}</p>
       )}
       {aEcrire.length > 0 && <button type="button" className="pl-bouton" onClick={() => onPosition(aEcrire)}>{aEcrire.length > 1 ? `Renseigner la position de ces ${aEcrire.length} chantiers` : `Renseigner la position : ${aEcrire[0].client}`}</button>}
     </div>
