@@ -225,3 +225,27 @@ Pile relue : 5ff2fc0376. Le fichier `verdicts-5/Aujourdhui.md` n'était pas enco
 **Fichiers d'autres lanes touchés**, à la demande de l'orchestrateur, un commit chacun : `MaterielChantiers.jsx` (AU4-16), `ReceptionChantier.jsx` (AU4-17), `PlanificationPage.jsx` et `installationsApi.js` (AU5-1).
 
 **À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
+
+## Verdict 6 du relecteur neuf (24/12, PROCHE, aucun majeur)
+
+Pile relue : 3d3e6c5a89. `verdicts-6/Aujourdhui.md` pas encore poussé : travail fait sur le résumé de l'orchestrateur. Un commit par point.
+
+| Écart | Cause | Écran |
+|---|---|---|
+| AU6-1 | **serveur** | Prêt : toute ligne servie avec `etat.niveau` = `a_regler` est rouge et passe avant les ambre ; le genre `dossier` sans bouton mène à la fiche. La ligne n'apparaîtra qu'une fois servie. |
+| AU6-2 | **serveur** (jours manquants), écran (consigne) | Le technicien ne lit plus ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine. Conflits et absences restent dits. |
+| AU4-10 | **serveur** | Test du cas ajouté sur la forme attendue. Rien n'est additionné ici : le filtre de Chantiers lit la même liste et resterait sur l'autre nombre. |
+| AU6-3 | écran, fermé | L'écran lit `lien-whatsapp/` à l'affichage : en cas de 409, bouton inactif d'entrée et motif servi dessous (« Contact refusé : … »). Même chose sans numéro. |
+| AU6-4 | écran, fermé | « 6 à poser, aucun n'a tout : acompte, matériel, dossier réseau, date et équipe, accord du client ». Le nombre de points par chantier n'est pas servi : la phrase ne compte pas. |
+| Arrivée passée | écran, fermé | Heure dépassée à la lecture de la page : « arrivée prévue à 09:00 ». |
+| Date vide de « Replanifier » | écran, fermé | Le dialogue s'ouvre sur la journée de pose à venir affichée dans la semaine. Un retard sans journée à venir garde le champ vide : la date est à choisir, aucune n'est inventée. |
+
+**À router au serveur, `apps/installations/synthese_chantiers.py`**
+
+1. **AU6-1, `_a_regler`** : il ne connaît que retard, manque, réception, argent et client sans nouvelle. Un chantier que la carte dit `a_regler` pour son dossier réseau est compté dans `nb_a_regler`, mais n'a pas de ligne. Règle à tenir : tout chantier dont le niveau (`niveaux_des_chantiers`) est `a_regler` a au moins une ligne. Ligne attendue : `genre` `dossier`, `detail` et `etat` {niveau, libelle} avec les mots de `etape_utile`, `bouton` « Ouvrir la fiche », `geste` `voir_fiche` (l'écran connaît ces deux clés). Exemple à ajouter au contrat.
+2. **AU6-2, `aujourdhui()`** : `interventions` vient de `scoper_interventions` sur les chantiers de la portée ; `planifiees` vient de `qui_sort` avec `_miennes`, la lecture du Planning. Seule la première alimente `sur_le_terrain` et `jours` : le membre d'une équipe qui n'est pas le technicien désigné n'y voit pas ses poses. Les deux sections doivent partir de `planifiees`. Les tests à écrire : Omar Tazi aujourd'hui, Riad Fassi samedi et dimanche pour Hamza.
+3. **AU4-10, `_prets_a_poser` et `synthese()`** : le verdict `a_dater` (complet, sans date) sort dans `prets_a_dater`, à part. Il doit entrer dans `prets_a_poser` (`nombre`, `chantiers`), et `filtres.prets_a_poser` suivre. Le Planning dit déjà « Prête » par le même verdict.
+
+**Coût de AU6-3** : une lecture de plus par bouton WhatsApp affiché. Un motif servi sur la ligne d'`a_regler` l'éviterait.
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.

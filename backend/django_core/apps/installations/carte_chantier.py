@@ -477,6 +477,13 @@ def _pose_passee(poses, jour):
             any(p.statut not in _AVANT_DEPART for p in passees))
 
 
+def _ajouter_pose_passee(faits, chantiers, par, jour):
+    """Pose le fait ``pose_passee`` (``_pose_passee``) : LA même lecture pour
+    la carte et la fiche ; aucune requête."""
+    for c in chantiers:
+        faits[c.pk]['pose_passee'] = _pose_passee(par[c.pk], jour)
+
+
 #: Tour 5, N-1 — ni dossier réglementaire, ni statut saisi sur le chantier.
 DOSSIER_A_RENSEIGNER = 'à renseigner'
 
@@ -764,10 +771,10 @@ def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, 
     faits = faits_des_chantiers(chantiers, materiel, poses_retenues(chantiers, jour, par), jour,
                                 user=user, reserves=reserves)
     _ajouter_jours_de_pose(faits, chantiers, par, jour)
+    _ajouter_pose_passee(faits, chantiers, par, jour)
     etats = {}
     for c in chantiers:
         faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
-        faits[c.pk]['pose_passee'] = _pose_passee(par[c.pk], jour)
         etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
     return faits, etats
 

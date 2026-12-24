@@ -357,7 +357,7 @@
   .chantiers-v2.mat-feuille p { margin: 2pt 0 0; color: inherit; break-after: avoid; }
   .chantiers-v2.mat-feuille table { width: 100% !important; margin-top: 8pt; }
   .chantiers-v2.mat-feuille :is(th, td) { padding: 5pt 4pt; border-bottom: 1px solid CanvasText; background: transparent; color: inherit; text-align: left; font-size: 12pt; }
-  .chantiers-v2.mat-feuille :is(th, td):last-child { width: 90pt; text-align: right; font-weight: 700; }
+  .chantiers-v2.mat-feuille :is(th, td):last-child:not([colspan]) { width: 90pt; text-align: right; font-weight: 700; }
 }
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
@@ -439,7 +439,10 @@
 @container mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px) {
   .chantiers-v2 .mat-ligne { flex-wrap: wrap; row-gap: 8px; }
   .chantiers-v2 .mat-ligne__texte { flex-basis: calc(100% - 68px); }
-  .chantiers-v2 .mat-ligne > .mat-jauge { width: 150px; margin-left: 68px; }
+  /* Jauge, état et geste tiennent sur UN étage : 2 px de trop envoyaient le geste, même
+     vide, seul sur un troisième. */
+  .chantiers-v2 .mat-ligne > .mat-jauge { flex: 1 1 136px; max-width: 150px; margin-left: 68px; }
+  .chantiers-v2 .mat-geste--vide { display: none; }
 }
 @media (max-width: 767px) {
   /* Le beige du module jusqu'aux bords : au téléphone la coque est DANS le cadre

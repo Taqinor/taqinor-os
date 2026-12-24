@@ -15,7 +15,8 @@ from rest_framework.test import APIClient
 
 from authentication.models import Company
 
-from apps.installations import activity, intervention_activity, texte_libre
+from apps.installations import activity, intervention_activity
+from core import texte_libre
 from apps.installations.models import Equipe, Installation, Intervention, Reserve
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
@@ -35,10 +36,11 @@ def _compte(codes):
 
 
 class RegleSansBaseTests(SimpleTestCase):
-    def test_la_ligne_entiere_part_jamais_le_seul_mot(self):
+    def test_l_expression_part_le_reste_de_la_phrase_demeure(self):
         lu = texte_libre.sans_montant(TEXTE, _compte(TECHNICIEN_PERMISSIONS))
         self.assertEqual(
-            lu, f"Carrelage fendu à l'entrée.\n{texte_libre.MENTION}")
+            lu, "Carrelage fendu à l'entrée.\n"
+                f"Retenue de {texte_libre.MENTION} sur le solde.")
         self.assertNotIn(CHIFFRE, lu)
 
     def test_qui_voit_les_montants_lit_tout(self):
@@ -208,6 +210,77 @@ class AutresLecteursTests(_Socle, TestCase):
             url, {'reserve': reserve.id, 'description': 'Joint à refaire'},
             format='json')
         self.assertNotEqual(r.status_code, 409, r.data)
+
+
+class GelMenaceTests(_Socle, TestCase):
+    """N° 40 (vérité d'un document du client) et N° 11 (synchro terrain)."""
+
+    def test_n40_l_acte_part_du_texte_d_origine(self):
+        """PV demandé par un Technicien, trois réserves : jamais la mention
+        interne ; « prix » sans nombre et la réserve sans rien restent
+        entières. La version sans montant est faite par l'acte (mode ACTE)."""
+        from unittest import mock
+
+        from apps.documents.contrats import faits_chantier
+        from apps.installations.selectors_recette import reserves_pour_acte
+        from core import audit_registry
+        Reserve.objects.filter(installation=self.inst).delete()
+        textes = (f'Carrelage fendu, retenue de {CHIFFRE} DH',
+                  'Prix du câble à revoir, rangée 3 panneau 12',
+                  'Goulotte à refixer')
+        for texte in textes:
+            Reserve.objects.create(company=self.company, installation=self.inst,
+                                   origine='reception', description=texte)
+        with mock.patch.object(audit_registry, 'current_request',
+                               return_value=SimpleNamespace(user=self.tech)):
+            lignes, _ = reserves_pour_acte(self.inst)
+        self.assertEqual(len(lignes), 3)
+        for texte, ligne in zip(textes, lignes):
+            self.assertTrue(ligne.startswith(texte), ligne)
+            self.assertNotIn(texte_libre.MENTION, ligne)
+        sans = [faits_chantier.texte_sans_montant(ligne) for ligne in lignes]
+        self.assertEqual(sans[0], faits_chantier.MENTION_SANS_MONTANT['fr'])
+        self.assertEqual(sans[1:], lignes[1:])
+
+    def test_n40_compte_rendu_pdf_sans_mention_interne(self):
+        from unittest import mock
+
+        from apps.installations import intervention_pdf
+        from core import audit_registry
+        with mock.patch.object(audit_registry, 'current_request',
+                               return_value=SimpleNamespace(user=self.tech)):
+            charge = json.dumps(intervention_pdf._reserves_payload(self.iv),
+                                ensure_ascii=False)
+        self.assertNotIn(texte_libre.MENTION, charge)
+        self.assertNotIn(CHIFFRE, charge)
+        self.assertIn('Carrelage fendu', charge)
+
+    def test_n11_synchro_hors_ligne_n_ecrase_pas_la_justification(self):
+        from apps.installations import field_capture, field_sync
+        from apps.installations.models import ConsommationLigne, FieldOp
+        cons = field_capture.ensure_consommation(self.iv)
+        origine = f'Câble abîmé, refacturé {CHIFFRE} DH'
+        ligne = ConsommationLigne.objects.create(
+            company=self.company, consommation=cons, designation='Câble 6 mm²',
+            quantite_prevue=10, quantite_utilisee=10, justification=origine)
+        op = {'client_op_id': 'p45-n11', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'quantite_utilisee': '12',
+                          'justification': f'Câble abîmé, refacturé {texte_libre.MENTION}'}}
+        retour = field_sync._apply_one(self.company, self.tech, op)
+        self.assertEqual(retour['status'], 'applied', retour)
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, origine)   # jamais écrasée
+        self.assertEqual(ligne.quantite_utilisee, 12)     # le reste est accepté
+        trace = FieldOp.objects.get(client_op_id='p45-n11').result
+        self.assertEqual(trace['champs_ignores'], ['justification'])
+        # Sans la mention, la justification s'écrit comme avant.
+        op = {'client_op_id': 'p45-n11b', 'op_type': 'intervention.consommation_ligne',
+              'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
+                          'justification': 'Chute de 2 m'}}
+        self.assertEqual(field_sync._apply_one(self.company, self.tech, op)['status'], 'applied')
+        ligne.refresh_from_db()
+        self.assertEqual(ligne.justification, 'Chute de 2 m')
 
 
 class ListeDesEquipesTests(TestCase):

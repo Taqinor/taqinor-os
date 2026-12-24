@@ -1,9 +1,8 @@
-import { telHref, waHref } from '../../../lib/contactLinks'
-
 /* ACHT1204 — carte du client (maquette Fiche). Présentation pure : lit le
    détail existant du chantier (InstallationSerializer). Un champ non servi
    n'est pas rendu ; chaque bouton n'existe que si sa donnée existe ; aucun
-   prix. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi. */
+   prix. `contact` (useContactClient) : « Appeler » et « WhatsApp » viennent de la
+   réponse du serveur, fermés avec leur motif sinon, jamais bâtis ici depuis le numéro. `commercial_nom` (« suivi par ») n'est rendu que s'il est servi. */
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '') || null
 
@@ -35,7 +34,7 @@ function adresseSite(rue, ville) {
   return [rue, ville].filter(Boolean).join(', ') || null
 }
 
-export default function ClientChantier({ installation }) {
+export default function ClientChantier({ installation, contact = null }) {
   const i = installation || {}
   // `client_site` (contrat chantier_pret_a_poser) d'abord : le nom de la
   // personne, son adresse et l'accès servis ; sinon les champs du chantier.
@@ -45,12 +44,11 @@ export default function ClientChantier({ installation }) {
   const adresse = texte(site.adresse) || adresseSite(texte(i.site_adresse), texte(i.site_ville))
   const consignes = texte(site.acces)
     || [texte(i.acces_instructions), texte(i.horaires_acces)].filter(Boolean).join(' · ') || null
-  const tel = texte(site.telephone) || texte(i.contact_site_telephone)
   const liens = [
-    { libelle: 'Appeler', href: telHref(tel) },
-    { libelle: 'WhatsApp', href: waHref(tel), externe: true },
+    { libelle: 'Appeler', href: contact?.appeler, ferme: contact?.present },
+    { libelle: 'WhatsApp', href: contact?.whatsapp, externe: true, ferme: contact?.present },
     { libelle: 'Itinéraire', href: itineraire(i, adresse), externe: true },
-  ].filter((l) => l.href)
+  ].filter((l) => l.href || l.ferme)
 
   return (
     <section className="ch-carte ch-client" aria-label="Le client">
@@ -67,14 +65,18 @@ export default function ClientChantier({ installation }) {
       ) : null}
       {liens.length ? (
         <div style={styles.boutons}>
-          {liens.map((l) => (
+          {liens.map((l) => (!l.href ? (
+            <button key={l.libelle} type="button" disabled className="ch-client__bouton" style={styles.bouton}
+              aria-describedby={contact.motif ? 'ch-client-motif' : undefined}>{l.libelle}</button>
+          ) : (
             <a key={l.libelle} href={l.href} className="ch-client__bouton" style={styles.bouton}
                {...(l.externe ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
               {l.libelle}
             </a>
-          ))}
+          )))}
         </div>
       ) : null}
+      {contact?.motif ? <p id="ch-client-motif" role="status" className="ch-client__motif">{contact.motif}</p> : null}
     </section>
   )
 }

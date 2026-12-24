@@ -23,7 +23,7 @@ const PANNE = 'Le message n’a pas pu être préparé. Vérifiez la connexion p
 const derniereIntervention = (photos) => [...photos]
   .sort((a, b) => String(b.jour || '').localeCompare(String(a.jour || '')))[0]?.intervention ?? null
 
-export default function PhotosDuClient({ id, client = null, actif = true }) {
+export default function PhotosDuClient({ id, client = null, actif = true, refusContact = null }) {
   const [donnees, setDonnees] = useState(null)
   const [occupe, setOccupe] = useState(null)
   const [refus, setRefus] = useState(null)
@@ -93,7 +93,7 @@ export default function PhotosDuClient({ id, client = null, actif = true }) {
           {aRelire ? `${aRelire} à relire` : `${acceptees.length} visible${acceptees.length > 1 ? 's' : ''} par le client`}
         </span>
         {peutRelire && acceptees.length > 0 ? (
-          <button type="button" className="ch-photos-client__prevenir" disabled={occupe !== null} onClick={prevenir}>
+          <button type="button" className="ch-photos-client__prevenir" disabled={occupe !== null || Boolean(refusContact)} onClick={prevenir}>
             {occupe === 'message' ? 'Préparation du message…' : 'Prévenir le client'}
           </button>
         ) : null}
@@ -124,6 +124,7 @@ export default function PhotosDuClient({ id, client = null, actif = true }) {
           )
         })}
       </ul>
+      {peutRelire && acceptees.length > 0 && refusContact ? <p role="status" className="ch-client__motif">{refusContact}</p> : null}
       {refus ? <p role="alert" className="ch-fiche__refus">{refus}</p> : null}
       {apercu ? (
         <ApercuWhatsAppDialog apercu={apercu} titre={client ? `Prévenir ${client}` : 'Prévenir le client'}
