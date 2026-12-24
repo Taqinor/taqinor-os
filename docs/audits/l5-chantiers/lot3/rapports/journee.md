@@ -192,3 +192,43 @@ Commits : 7c0e6f967a (photos), 35deb800de (GPS), cdd9d66a5d (« Mes chantiers »
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
 
 **Après le pli de l'intégration (tour 3)** : conflit dans `InterventionFieldExecution.tour2.test.jsx` résolu en gardant les deux blocs (15 tests ici, 13 côté lot, 11 communs, 17 après). `src/features/installations` et `src/pages/interventions` : 814 verts. `src/pages/installations` : 590 verts, le test rouge du Planning signalé plus haut passe désormais.
+
+## Verdict du tour 4 — réponses
+D'après `verdicts-4/TelJournee.md`. Fait sans sous-agent, les points se partageant les mêmes fichiers.
+Commits : 5c7b2cfd73 (hors ligne), 1d69085088 (Ma journée), 441f437cd5 (Interventions), 5db6ed713d (Bienvenue), 7c4a0b6a62 (Rafale), eaf0bd3846 (barre du bas), 55085afd27 (point figé 14).
+
+| Point | Sort |
+|---|---|
+| T4-J1, application perdue hors ligne | fermé. **Ce que j'ai trouvé** : les deux liens étaient déjà des navigations internes. La recharge venait de `lib/journalProblemes.js` (`vite:preloadError`) : quand le code d'un écran ne se charge pas, l'application se recharge une fois, utile après un déploiement, destructeur sans réseau. Le défaut touchait donc TOUS les écrans pas encore ouverts (rejoué aussi sur « Interventions »). Corrigé : jamais de recharge hors ligne ; un écran dont le code manque dit « Hors ligne », avec « Revenir » et « Réessayer », et se charge au retour du réseau ; « Mes chantiers » et « Matériel » sont chargés d'avance depuis « Ma journée » et disent eux-mêmes « Hors ligne ». |
+| T4-J2, « à renseigner » | fermé : sans préparation, « Ma journée » lit `a_charger` de `chantiers/materiel/` (même jour, même chantier) : ses lignes, « Rien, tout est déjà sorti », ou « Aucun article listé ». Gardé pour la lecture hors ligne. La phrase du verdict (« Rien à charger, tout est déjà sorti du dépôt ») était coupée à 390 px. |
+| T4-J3, « Technicien » vide | fermé : nom en texte sur la carte et dans le détail tant que la liste des comptes n'est pas reçue ; menu inchangé pour les autres. |
+| T4-J4, second accord GPS | fermé : la tournée lue avant l'accord disait encore « à accepter ». L'accord lu ou donné l'emporte ; la page revient en haut ; le bouton de la carte d'accord fait 44 px. Ma première correction gardait l'accord sous une clé commune au téléphone : voir « Point figé 14 ». |
+| T4-J5, prestation proposée | fermé à l'écran, sur l'intitulé (installation, mise en service, pose, transport, livraison, main-d'œuvre, déplacement, étude). **Cause au serveur, pas corrigée** : `field_services._sync_materiel` n'écarte que la catégorie `service` (`_nature_ligne_bom`) ; `materiel_chantiers._est_prestation` lit aussi le rôle déclaré du produit. La préparation devrait appeler la seconde. |
+| T4-J6, « Bienvenue » | partiel. Rien n'efface la marque « déjà vu » à la déconnexion, mais elle vit dans le navigateur : un navigateur neuf (celui d'un relecteur) la perd. Corrigé : noté dès l'affichage, plus montré à un compte de plus de 30 jours (règle des visites guidées), « Plus tard » à 44 px. Un compte récent dans un navigateur neuf le reverra : l'éviter demande de le garder au serveur. |
+| T4-J7, « Rafale » | fermé : « 2 photos à vérifier » au lieu de « en attente » ; tourner et retirer sous la vignette, 44 × 48 px. Fermé aussi le défaut signalé au tour 3 : chaque photo garde l'emplacement choisi. |
+| T4-J8 et T3-J6 | fermés : au chargement de « Mes chantiers », plus d'ancienne barre ; les titres « Chantiers » et « Matériel » sont entiers (74 px), le code « FR » cède sa place, le globe reste. |
+| T3-J1, deuxième arrêt | pas touché : décision de Reda |
+
+### Point figé 14 — « jamais de GPS à l'insu » (téléphone partagé)
+Le vérificateur avait raison : mon commit 1d69085088 gardait l'accord sous une clé commune. **Une seconde porte existait avant lui** : le champ `gps_consentement` d'une tournée est l'accord du technicien de l'intervention, pas de la personne connectée, et la copie hors ligne de la tournée est commune au téléphone. Sans réseau, B ouvrait la tournée de A et était suivi.
+- Seul `mon-consentement`, ou un accord gardé au nom du compte, ouvre le suivi. La tournée ne suffit plus.
+- L'accord gardé (`taqinor.gps-accord.<compte>`) est vidé à chaque déconnexion, par `session-bridge.js`, même si « Ma journée » n'a pas été ouverte.
+- Tant que le serveur n'a pas répondu : aucun relevé. S'il ne répond pas et que rien n'est gardé au nom du compte : une carte dit que les conditions n'ont pas pu être chargées et que la position n'est pas relevée, avec « Réessayer ». Le TEXTE de la notice vient du serveur : il ne s'affiche en entier qu'à sa réponse (bouton, ou retour du réseau).
+- Dans cet état rare, la carte pousse l'écran : il dépasse 844 px et défile.
+- Six essais échouent sur l'ancien code. Au navigateur, position autorisée et `mon-consentement` en panne : 0 suivi, 0 envoi.
+
+**Pas corrigé, à trancher** (existait avant) : (1) les positions de A restées en attente sur le téléphone (`gps-tampon-<intervention>`) partent à l'ouverture suivante, même si c'est B qui est connecté : les vider à la déconnexion perdrait des relevés de A ; (2) les copies hors ligne de A (tournée, photos, check-list) restent lisibles par B.
+
+**Essai ACHT1521 instable** : il lisait `watchPosition` dès l'affichage de la puce, alors que React lance l'effet juste après. Reproduit : 1 échec sur 150 sous charge (« 0 appel »). Il attend maintenant l'effet, date figée et stockage vidé.
+
+**Trois passages de suite** (`src/pages/interventions src/features/installations`) : 908 verts, 908 verts, 908 verts, 0 rouge, après fusion de l'intégration. Autres dossiers touchés (composants, routeur, session, chantiers, hors ligne) : 1 389 verts ; `node --test` : 4 741 verts ; eslint, `check_ownership.py`, `check_duplicats_litteraux.py` : OK.
+
+**Mesures** (site construit, Chromium 390×844, API simulée, réseau coupé, sans service worker). Avant : « Mes chantiers », « Voir la liste » et « Interventions » finissent sur `chrome-error://`. Après : les trois restent dans l'application, et la liste arrive seule au retour du réseau. « Ma journée » tient en 844 px, bouton or 716-772, barre 780-844.
+
+**Tests** : 21 essais échouent sur l'ancien code et passent sur le nouveau.
+
+**Fichiers hors de mon brief** : `RouteErrorBoundary.jsx`, `EcranHorsLigne.jsx` (neuf), `PageErreurChargement.jsx`, `lib/journalProblemes.js`, `router/prefetchMap.js`, `MaterielChantiers.jsx`, `65-materiel.css`, `installationsApi.js`, `InterventionsPage.jsx`, `WelcomeMoment.jsx`, `InterventionFieldExecution.jsx`, `BottomTabBar.jsx`, `CoqueChantiers.jsx`, `providers/session-bridge.js`. Les trois premiers et `journalProblemes.js` servent toute l'application.
+
+**Reste possible** : si le téléphone se dit connecté alors que rien ne répond, et avant que le bandeau « Hors ligne » l'ait vu, la recharge peut encore partir.
+
+**Non vérifié** : pile réelle, vrai téléphone, service worker de production, e2e, tests serveur.

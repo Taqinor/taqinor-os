@@ -167,7 +167,7 @@ Fusion de `origin/dev-l5-chantiers-lot3` (ae2cef46ef), sans rebase. Code : commi
 | Écart | Sort | Ce que fait l'écran |
 |---|---|---|
 | AU4-1 Admin Ventes refusé | déjà corrigé par la session transverse (99e7e9a1c4), après la tête relue | La garde n'est pas dans mes fichiers. `moduleGating.test.js` : Admin Ventes admis sur `/chantiers/aujourdhui` et `/planification`. |
-| AU4-2 numéro du client | fermé ici, **reste au serveur** | Sans contact de site, l'écran prend `client_site.telephone`, le numéro de la fiche. Client opposé : le refus du serveur est dit, rien d'autre n'est cherché. Voir « À faire ailleurs », 1. |
+| AU4-2 numéro du client | **OUVERT, serveur** | Première version retirée : l'écran fabriquait le lien avec le numéro de la fiche, ce que `check_garde_contact.py` interdit. L'écran n'ouvre que le lien servi, dit « Ce chantier n'a pas de numéro de contact de site » et affiche le motif du serveur pour un client opposé. Voir « À faire ailleurs », 1. |
 | AU4-3 « pas encore facturées » | fermé | Recharger n'y changerait rien : le serveur compte les étapes dues et non payées, facturées ou non. Le texte dit « pas encore payées » (la maquette dit « facturées »). |
 | AU4-4 Coopérative Agdal | corrigé au serveur (6927f6606c), après la tête relue | La ligne dit « Mise en service aujourd'hui » et ouvre le planning. |
 | AU4-5 pose sans acompte | fermé pour qui voit les ventes, **reste au serveur** | L'écran absorbait ce fait dans la ligne de l'argent. Il a sa ligne rouge, avec les mots de la carte ; pose d'aujourd'hui : juste après les conflits. Voir « À faire ailleurs », 2. |
@@ -197,4 +197,4 @@ Fusion de `origin/dev-l5-chantiers-lot3` (ae2cef46ef), sans rebase. Code : commi
 
 **Contrôles.** `features/installations` et `pages/installations` : 1329 tests passés avant le dernier test ajouté, puis ceux de l'écran rejoués ; eslint 0 ; gardes de dates, propriété, API, doublons, routes, page 1 : OK.
 
-**À juger à l'écran** : page STATIQUE seulement (1440 × 900 : page de 900 px, 9 lignes, liste qui défile). Jamais vus sur la pile réelle : le numéro du client, le détail déplié et la ligne d'Omar Tazi.
+**À juger à l'écran** : page STATIQUE seulement (1440 × 900 : page de 900 px, 9 lignes, liste qui défile). Jamais vus sur la pile réelle : le détail déplié et la ligne d'Omar Tazi.
