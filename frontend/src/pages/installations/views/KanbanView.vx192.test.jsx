@@ -554,16 +554,14 @@ describe('Tous les chantiers · verdict 1', () => {
 
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
-    expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
+    expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
   })
 
-  it('C7-2 (tour 7) — type long : une ligne, le type se coupe, jamais la puissance ; entier au survol', () => {
-    const { container } = etape([c(1, 'signe', { type_installation_display: 'Industriel / Commercial', puissance_kwc: 120 })])
-    const type = container.querySelector('.cte-type')
-    expect(type).toHaveAttribute('title', 'Industriel / Commercial · 120\u00a0kWc')
-    expect(type.querySelector('.cte-type-mot')).toHaveTextContent('Industriel / Commercial')
-    expect(type.querySelector('.cte-type-mot')).not.toHaveTextContent('kWc')
-    expect(type.querySelector('.cte-puissance').textContent.replaceAll('\u00a0', ' ')).toBe('120 kWc')
+  it.each([
+    ['Industriel / Commercial', 'Mohammedia · 120 kWc', 'Industriel / Commercial'], ['Résidentiel', 'Mohammedia', 'Résidentiel · 120 kWc'],
+  ])('C7-2 (tour 8) — « %s » : jamais coupé, jamais deux lignes ; la puissance d’un type long suit la ville', (type, ville, ligne) => {
+    const { container } = etape([c(1, 'signe', { ville: 'Mohammedia', type_installation_display: type, puissance_kwc: 120 })])
+    expect(['.cte-ville', '.cte-type'].map((q) => container.querySelector(q).textContent.replaceAll('\u00a0', ' '))).toEqual([ville, ligne])
   })
 
   it.each([['par étape', (i, p) => etape(i, p)], ['liste', (i, p) => render(<ListeChantiers items={i} onOpen={vi.fn()} onVue={vi.fn()} {...p} />)]])(

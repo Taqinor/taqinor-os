@@ -508,17 +508,23 @@ export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée'
 
 // « type · puissance » servis ; rien de servi ⇒ omis. Tour 6 (C5-8) — les mots du type sont ceux de la
 // fiche (même libellé servi), jamais abrégés ici.
-export function TypePuissance({ inst }) {
+const puissanceDe = (inst) => {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
-  const type = inst.type_libelle ?? inst.type_installation_display
   // ACHT1400 écart 3 — le nombre et « kWc » ne se séparent jamais à la coupure de ligne.
-  const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
+  return kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
+}
+const typeDe = (inst) => inst.type_libelle ?? inst.type_installation_display
+// Tour 8 (C7-2) — « Industriel / Commercial » remplit seul la largeur d'une carte (153 px) : la puissance
+// passe alors à côté de la ville. Rien n'est coupé, rien ne prend une ligne de plus.
+const typeSeul = (inst) => (typeDe(inst) ?? '').length > 20
+
+export function TypePuissance({ inst, carte = false }) {
+  const type = typeDe(inst)
+  const puissance = carte && typeSeul(inst) ? null : puissanceDe(inst)
   if (!type && !puissance) return null
   return (
-    <span className="cte-type" title={[type, puissance].filter(Boolean).join(' · ')}>
-      {type && <span className="cte-type-mot">{type}</span>}
-      {type && puissance && <span className="cte-type-point">{' · '}</span>}
-      {puissance && <span className="cte-puissance">{puissance}</span>}
+    <span className="cte-type">
+      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
     </span>
   )
 }
@@ -527,8 +533,11 @@ function CarteEtape({ inst }) {
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
-      <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
-      <TypePuissance inst={inst} />
+      <span className="cte-ville">
+        {inst.ville || inst.site_ville || 'Ville à renseigner'}
+        {typeSeul(inst) && puissanceDe(inst) && <>{' · '}<span className="cte-puissance">{puissanceDe(inst)}</span></>}
+      </span>
+      <TypePuissance inst={inst} carte />
       <span className="sr-only">{inst.reference}</span>
       <EtatCarte inst={inst} carte />
       <span className="cte-pied">
