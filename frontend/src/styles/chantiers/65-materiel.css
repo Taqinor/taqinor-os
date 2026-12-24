@@ -430,6 +430,8 @@
   .chantiers-v2 .mat-ligne__texte p { white-space: normal; }
   .chantiers-v2 .mat-ligne > .mat-jauge { margin-left: 72px; }
   .chantiers-v2 .mat-geste { width: 100%; min-height: 48px; font-size: 14px; }
+  /* Tour 4 (T4-J1) — le message prend sa ligne, le bouton passe dessous. */
+  .chantiers-v2 .mat-erreur { flex-wrap: wrap; }
   .chantiers-v2 .mat-geste--vide { display: none; }
   .chantiers-v2 .mat-bouton-or { height: 56px; }
   .chantiers-v2 .mat-sept ul { flex-wrap: wrap; }

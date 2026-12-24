@@ -88,7 +88,7 @@ vi.mock('../../components/MapView', async (importOriginal) => {
 
 import InstallationsPage from './InstallationsPage'
 import savApi from '../../api/savApi'
-import { documentContrat } from '../../test/fixtures/contractSamples'
+import { documentContrat, registrePermissions } from '../../test/fixtures/contractSamples'
 
 function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
   return configureStore({
@@ -691,7 +691,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, coque)
     await screen.findByText('Villa Saut')
     expect(annonce()).not.toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
@@ -717,11 +717,30 @@ describe('InstallationsPage (CHT28)', () => {
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, coque)
     await screen.findByText('Villa Recul')
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(74, { statut: 'materiel_commande' }))
     expect(screen.queryByText(/Mouvement impossible/)).toBeNull()
+  })
+
+  // Rejeu P43-03 — les vrais droits de l'Admin Ventes (registre figé) : il lit, il ne déplace rien.
+  it.each([
+    ['Admin Ventes', false, 'etape'], ['Admin Ventes', false, 'kanban'],
+    ['Responsable', true, 'etape'], ['Directeur', true, 'kanban'],
+  ])('%s : carte déplaçable = %s (vue %s)', async (nom, deplacable, vue) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const permissions = Object.fromEntries(registrePermissions().registres_roles.CANONICAL_SYSTEM_ROLES)[nom]
+    const inst = { id: 79, reference: 'CH-79', client_nom: 'Villa Droits', statut: 'signe', peut_modifier: true }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: nom, permissions }, vue === 'etape' ? { plein: true } : null)
+    const carte = (await screen.findByText('Villa Droits')).closest('button')
+    expect(carte.hasAttribute('aria-roledescription')).toBe(deplacable)
+    expect(screen.queryByLabelText(/Changer le statut du chantier/) != null).toBe(deplacable && vue === 'kanban')
+    if (vue === 'etape') expect(screen.queryByText(/Glisser une carte/) != null).toBe(deplacable)
+    fireEvent.click(carte)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
   // Tour 4 (C4-2) — « Passer outre » confirmé, puis second refus (contrat, `saut_motive`) : jamais muet.
@@ -730,7 +749,7 @@ describe('InstallationsPage (CHT28)', () => {
     const refus = documentContrat('installations', 'chantier_changer_statut').saut_motive.exemple_409_sans_motif
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
     mocks.updateInstallation.mockRejectedValue({ config: { method: 'patch', _passeOutre: true }, response: { status: 409, data: refus } })
-    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, { plein: true })
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }, { plein: true })
     await screen.findByText('Villa Motif')
     await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'planifie' } }) })
     await waitFor(() => expect(container.querySelector('.kb-recul-msg')).toHaveTextContent(`Villa Motif reste à l’étape « Signé » : ${refus.detail}`))

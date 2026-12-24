@@ -372,62 +372,65 @@ describe('Vue par étape · ACHT1400 : pictogramme « Liste » de la maquette', 
   })
 })
 
-// ACHT1904 (D-CHL5-5) — `synthese.clients_sans_nouvelle` servi ; l'écran ne
+// ACHT1904 (D-CHL5-5) — `sans_nouvelle_jours` servi par chantier ; l'écran ne
 // calcule aucun nombre de jours.
 describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
   const chantier = { id: 107, statut: 'materiel_commande', client_nom: 'Ferme Aït Lahcen', reference: 'CHT-107' }
-  const liste = (jours) => ({ clients_sans_nouvelle: { seuil_jours: 7, chantiers: [{ installation_id: 107, jours, derniere_nouvelle: '2026-12-09' }] } })
   const rendus = [
-    ['carte', (inst, synthese) => <VueParEtape items={[inst]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />],
-    ['ligne', (inst, synthese) => <ListeChantiers items={[inst]} synthese={synthese} onOpen={vi.fn()} />],
+    ['carte', (inst) => <VueParEtape items={[inst]} synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />],
+    ['ligne', (inst) => <ListeChantiers items={[inst]} synthese={null} onOpen={vi.fn()} />],
   ]
   const phrase = /Client sans nouvelle depuis/
 
-  describe.each(rendus)('%s', (_, rendu) => {
+  describe.each(rendus)('%s', (vue, rendu) => {
     it.each([[9, 'Client sans nouvelle depuis 9 jours'], [1, 'Client sans nouvelle depuis 1 jour']])('%i : la phrase, au niveau « à surveiller »', (jours, texte) => {
-      render(rendu(chantier, liste(jours)))
+      render(rendu({ ...chantier, sans_nouvelle_jours: jours }))
       const etat = screen.getByText(texte).closest('.cte-etat')
       expect(etat).toHaveClass('cte-etat--a_surveiller')
-      expect(etat.textContent).toBe(`à surveiller : ${texte}`)
+      expect(etat.textContent.replaceAll('\u00a0', ' ')).toBe(`à surveiller : ${texte}`)
     })
 
+    // « Fini quand… signalé sur sa carte » : un « à régler » ne tait jamais le client sans nouvelle.
     it.each([
       ['retard servi', { retard: { en_retard: true, jours: 2 } }],
       ['état « à régler »', { etat_carte: { niveau: 'a_regler', libelle: 'Manque un onduleur' } }],
-    ])('%s : la ligne à régler reste seule', (__, extra) => {
-      const { container } = render(rendu({ ...chantier, ...extra }, liste(9)))
-      expect(container.querySelectorAll('.cte-etat--a_regler')).toHaveLength(1)
-      expect(screen.queryByText(phrase)).toBeNull()
+    ])('%s : les deux lignes quand le client est sans nouvelle, la ligne à régler seule sinon', (__, extra) => {
+      const { container, unmount } = render(rendu({ ...chantier, ...extra, sans_nouvelle_jours: 9 }))
+      const lignes = [...container.querySelectorAll('.cte-etat')]
+      expect(lignes.map((e) => e.className)).toEqual(['cte-etat cte-etat--a_regler', 'cte-etat cte-etat--a_surveiller'])
+      expect(lignes[1]).toHaveTextContent(vue === 'carte' ? /Sans nouvelle, 9 jours$/ : /Client sans nouvelle depuis 9 jours$/)
+      if (vue === 'carte') expect(lignes[1].title.replace('\u00a0', ' ')).toBe('Client sans nouvelle depuis 9 jours')
+      unmount()
+      const { container: apres } = render(rendu({ ...chantier, ...extra, sans_nouvelle_jours: null }))
+      expect(apres.querySelectorAll('.cte-etat')).toHaveLength(1)
+      expect(apres.querySelector('.cte-etat')).toHaveClass('cte-etat--a_regler')
     })
 
-    it('contrat plié : le chantier listé par `clients_sans_nouvelle` porte la phrase', () => {
-      render(rendu(chantier, reponseContrat('installations', 'chantiers_synthese').data))
-      expect(screen.getByText('Client sans nouvelle depuis 9 jours')).toBeInTheDocument()
+    it('contrat plié : `exemple_manque` (2 articles manquent, 8 jours) dit les deux faits', () => {
+      const { container } = render(rendu({ ...chantier, ...reponseContrat('installations', 'chantiers_liste_carte', 'exemple_manque').data }))
+      const textes = [...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' '))
+      expect(textes).toEqual([expect.stringMatching(/2 articles manquent/), expect.stringMatching(/sans nouvelle.* 8 jours$/i)])
     })
 
     it('la phrase utile « tout va bien » (ACHT1512) n’est pas effacée par la ligne sans nouvelle', () => {
-      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose prévue le 23 déc.' } }, liste(9)))
+      const { container } = render(rendu({ ...chantier, sans_nouvelle_jours: 9, etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose prévue le 23 déc.' } }))
       // la carte dit « Pose le », la ligne la phrase servie (verdict 2)
       expect([...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' ').replace('Pose prévue', 'Pose'))).toEqual(
         ['tout va bien : Pose le 23 déc.', 'à surveiller : Client sans nouvelle depuis 9 jours'])
     })
 
     it('autre fait « à surveiller » servi : les deux lignes restent', () => {
-      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'a_surveiller', libelle: 'Matériel en route, livraison 22 déc.' } }, liste(9)))
+      const { container } = render(rendu({ ...chantier, sans_nouvelle_jours: 9, etat_carte: { niveau: 'a_surveiller', libelle: 'Matériel en route, livraison 22 déc.' } }))
       expect(container.querySelectorAll('.cte-etat--a_surveiller')).toHaveLength(2)
     })
 
     it('la phrase servie dit déjà « sans nouvelle » : pas de doublon', () => {
-      render(rendu({ ...chantier, etat_carte: { niveau: 'a_surveiller', libelle: 'Client sans nouvelle depuis 9 jours' } }, liste(9)))
+      render(rendu({ ...chantier, sans_nouvelle_jours: 9, etat_carte: { niveau: 'a_surveiller', libelle: 'Client sans nouvelle depuis 9 jours' } }))
       expect(screen.getAllByText(phrase)).toHaveLength(1)
     })
 
-    it.each([
-      ['synthèse sans la clé', {}],
-      ['liste vide', { clients_sans_nouvelle: { seuil_jours: 7, chantiers: [] } }],
-      ['jours non entier', liste(null)],
-    ])('%s : rien d\'ajouté', (__, synthese) => {
-      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel complet' } }, synthese))
+    it.each([['clé absente', undefined], ['sous le seuil servi', null]])('%s : rien d\'ajouté', (__, sans_nouvelle_jours) => {
+      const { container } = render(rendu({ ...chantier, sans_nouvelle_jours, etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel complet' } }))
       expect(screen.queryByText(phrase)).toBeNull()
       expect(container.querySelectorAll('.cte-etat')).toHaveLength(1)
     })

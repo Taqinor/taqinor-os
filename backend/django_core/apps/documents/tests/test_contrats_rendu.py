@@ -491,6 +491,83 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                 K._date_de_pose_relue(livraison, object(), 'fr')
                 self.assertEqual(livraison['livraison']['suite'], apres)
 
+    def test_acte_de_livraison_dit_le_debut_reel_d_une_pose_commencee(self):
+        """Rejeu des droits P43-04 (chantier 73) — pose de plusieurs jours
+        commencée le 23/12 : l'acte dit « Pose commencée le 23 décembre 2026 »,
+        la valeur de la fiche et de la page du client, pas le jour suivant."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.installations import carte_chantier, date_de_pose, selectors_recette as SR
+        chantier = SimpleNamespace(pk=73, duree_pose_jours=3)
+        debut, lendemain = datetime.date(2026, 12, 23), datetime.date(2026, 12, 24)
+        with mock.patch.object(date_de_pose, 'date_de_pose', return_value=lendemain):
+            with mock.patch.object(carte_chantier, 'pose_commencee',
+                                   return_value={'debut_pose': debut}):
+                self.assertEqual(SR.date_de_pose_pour_acte(chantier), (debut, True))
+                self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'],
+                                 'Pose commencée le 23 décembre 2026')
+                arabe = K._livraison_defaut(chantier, 'ar')['suite']
+                self.assertTrue(arabe.startswith('بدأ التركيب يوم 23'), arabe)
+                self.assertTrue(arabe.startswith(K._POSE_DATEE))
+            with mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
+                self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'],
+                                 'Pose le 24 décembre 2026')
+        with mock.patch.object(date_de_pose, 'date_de_pose', return_value=None), \
+                mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
+            self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'], 'Date de pose à convenir')
+
+    def test_ligne_d_une_reserve_porte_echeance_et_responsable(self):
+        """Verdict Réception RC4-2 — par réserve, l'échéance et le responsable
+        quand ils existent (ce que l'écran affiche) ; rien d'inventé sinon."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.documents.contrats import contenu as K
+        from apps.installations import selectors_recette as SR, services
+        quand = timezone.make_aware(datetime.datetime(2026, 12, 23, 10, 0))
+
+        def reserve(pk, texte, echeance=None, responsable=''):
+            return SimpleNamespace(pk=pk, description=texte, date_creation=quand,
+                                   date_echeance=echeance, responsable=responsable)
+        with mock.patch.object(services, 'reserves_ouvertes', return_value=[
+                reserve(1, 'Goulotte à refixer', datetime.date(2027, 1, 5), 'Karim (équipe 2)'),
+                reserve(2, 'Étiquette manquante')]):
+            lignes, datees = SR.reserves_pour_acte(object())
+        self.assertEqual(lignes, [
+            'Goulotte à refixer (signalée le 23/12/2026 ; à lever avant le 05/01/2027 ; '
+            'responsable : Karim équipe 2)',
+            'Étiquette manquante (signalée le 23/12/2026)'])
+        self.assertIs(datees, False)
+        self.assertTrue(all(K._LIGNE_DU_CHANTIER.search(ligne) for ligne in lignes))
+
+    def test_frise_du_chantier_75_aux_montants_du_semis(self):
+        """Verdict Réception RC4-1 — prix 81 000, encaissé 56 700, reste
+        24 300 : la frise laissait 48 600 + 8 100 = 56 700 à payer. Quel que
+        soit le payé que l'acte rattache à ses tranches, la frise suit le
+        reste de la fiche : 16 200 + 8 100 = 24 300."""
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import situation
+        tranches = [
+            {'cle': c, 'key': k, 'libelle': k, 'montant': D(m), 'cible': D(cible), 'pourcentage': D(p)}
+            for c, k, m, cible, p in (('a', 'acompte', '24300', '24300', '30'),
+                                      ('b', 'materiel', '48600', '72900', '60'),
+                                      ('c', 'solde', '8100', '81000', '10'))]
+        for paye in ('56700', '24300'):
+            vente = {'prix_ttc': D('81000'), 'paye': D(paye), 'reste': D('24300'),
+                     'tranches': tranches, 'paiements': []}
+            etats, paiement = situation(T.RECEPTION, '', vente)
+            self.assertEqual([e['reste'] for e in etats], [D('0'), D('16200'), D('8100')], paye)
+            self.assertEqual(paiement['reste_a_regler'], '24300.00')
+            self.assertEqual(paiement['exigible_maintenant'], '24300.00')
+
     def test_sans_reserve_encadre_vide_et_case_sans_reserve(self):
         contenu = exemple('pv_reception')
         contenu['reserves'] = []
@@ -950,7 +1027,7 @@ class PorteeContratsParRoleTests(TestCase):
 # Rejeu 3, R1/R2 — D-ACAL-165 sur le RENDU des actes : rôle × sortie.
 def _pose_fixee(chantier):
     from apps.installations.selectors_recette import date_de_pose_pour_acte
-    return date_de_pose_pour_acte(chantier) is not None
+    return date_de_pose_pour_acte(chantier)[0] is not None
 
 
 class MontantsDesActesParRoleTests(TestCase):

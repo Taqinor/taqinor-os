@@ -45,7 +45,7 @@ vi.mock('../../../api/crmApi', () => ({
 import InstallationsPage from '../InstallationsPage'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 
-const rendre = (auth = { user: { id: 1 } }) => render(
+const rendre = (auth = { user: { id: 1 }, role: 'responsable' }) => render(
   <Provider store={configureStore({
     reducer: {
       installations: installationsReducer,
