@@ -177,10 +177,13 @@ export function TuilesClient({ tuiles, ville, bureau = false, lecture = 'ok', on
   }
   if (lecture === 'echec') {
     return (
-      <p className="cal-client-mention" role="status" data-zone="client-lecture">
-        {'Les chiffres de cette installation n’ont pas pu être lus. '}
-        <button type="button" className="cal-client-repli-reessayer" onClick={onReessayer}>Réessayer</button>
-      </p>
+      // La notice de la vue client, là où les chiffres s'afficheraient : au bureau, un simple paragraphe tombait sous la barre du soleil.
+      <div className="cal-client-marine-bloc">
+        <p className="cal-client-mention cal-client-repli-retard" role="status" data-zone="client-lecture">
+          {'Les chiffres de cette installation n’ont pas pu être lus. '}
+          <button type="button" className="cal-client-repli-reessayer" onClick={onReessayer}>Réessayer</button>
+        </p>
+      </div>
     )
   }
   const kwh = tuiles.find((t) => t.cle === 'kwh') ?? null

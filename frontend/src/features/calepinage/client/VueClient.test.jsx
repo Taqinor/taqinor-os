@@ -1027,6 +1027,25 @@ describe('UN-CHIFFRE-CLIENT — `resultat/` sans réponse : l’écran client le
   const ILLISIBLE = 'Les chiffres de cette installation n’ont pas pu être lus.'
   const ATTENTE = 'Lecture des chiffres de votre installation…'
   const ecran = () => screen.getByTestId('cal-vue-client').textContent
+  it('la panne de lecture se dit dans une notice lisible, à la place de la carte des chiffres', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '58-telephone.css', '56-coque-responsive.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      api.designContext.mockResolvedValue(contexteAvec(CHIFFRAGE))
+      api.resultat.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }))
+      rendre()
+      await waitFor(() => expect(ecran()).toContain(ILLISIBLE))
+      const notice = screen.getByTestId('cal-vue-client').querySelector('[data-zone="client-lecture"]')
+      expect(notice.className).toContain('cal-client-repli-retard')
+      expect(notice.parentElement.className).toBe('cal-client-marine-bloc')
+      expect(getComputedStyle(notice).position).toBe('static')
+    } finally {
+      style.remove()
+    }
+  })
   for (const [cas, chiffrage] of [['conception servie', CHIFFRAGE], ['sans conception', null]]) {
     it(`lecture en échec, ${cas} : la phrase et « Réessayer », qui relit ; jamais « à la mise à jour de la conception »`, async () => {
       api.designContext.mockResolvedValue(contexteAvec(chiffrage))

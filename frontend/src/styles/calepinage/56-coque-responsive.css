@@ -2063,3 +2063,6 @@
     content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
   }
 }
+
+/* UN-CHIFFRE-CLIENT — la panne de lecture dans la vue client : la notice existante, dans le flux du bloc des chiffres. */
+.cal-client-marine-bloc > .cal-client-repli-retard { position: static; }
