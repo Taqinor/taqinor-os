@@ -19,7 +19,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CalendarDays, MapPin, ChevronRight, ChevronDown, ClipboardList, Navigation, Camera,
   Tag, ScanBarcode, ListChecks, Mic, ShieldCheck, Wrench, AlertOctagon, CloudRain, Phone,
-  PenLine, RefreshCw, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
+  PenLine, RefreshCw, CircleCheck, Map as MapIcon, CloudUpload, PackageX, Package, ArrowRight, MoonStar,
 } from 'lucide-react'
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import installationsApi from '../../api/installationsApi'
@@ -287,7 +287,32 @@ function suiviTermine(stop) {
     && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)
   return etatJournee(stop) === 'finie' && !reparti
 }
+// Rejeu P4 n°1 (9) — un chantier est COMMENCÉ dès un départ ou une arrivée noté,
+// un statut « En route » ou au-delà, ou un jour de pose après le premier.
+function estCommence(stop) {
+  return !!(stop.depart_depot_le || stop.arrivee_site_le || stop.jour_chantier?.n > 1)
+    || interventionStatusRank(stop.statut) >= interventionStatusRank('en_route')
+}
 const PASTILLE_JOURNEE = { finie: 'Journée terminée', retour: 'Retour au dépôt noté' }
+
+// Rejeu P4 n°1 (9) — une journée déjà finie ne disparaît pas quand l'arrêt
+// suivant prend la carte : une ligne la dit et mène à son bilan.
+function JourneesFinies({ finis }) {
+  if (finis.length === 0) return null
+  const dernier = finis.at(-1)
+  const nom = dernier.client_nom || dernier.installation_reference || '—'
+  const etat = PASTILLE_JOURNEE[etatJournee(dernier)].toLowerCase()
+  const reste = finis.length > 1 ? ` (et ${pluriel(finis.length - 1, 'autre')})` : ''
+  return (
+    <Link to={`/ma-journee/fin-de-journee/${dernier.id}`} className="ch-journee__finie"
+      aria-label={`${nom} : ${etat}${reste}, voir la fin de journée`}>
+      <CircleCheck className="size-4" aria-hidden="true" />
+      <span className="ch-journee__finie-nom">{nom}</span>
+      <span>{` : ${etat}${reste}`}</span>
+      <ChevronRight className="size-4" aria-hidden="true" />
+    </Link>
+  )
+}
 
 function ChantierEnCours({ stop, onToit, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
@@ -575,7 +600,10 @@ export default function MaJourneePage() {
           const savedId = sessionStorage.getItem(SS_ACTIVE)
           if (savedId) {
             const found = stops.find((s) => String(s.id) === savedId)
-            if (found) {
+            // Rejeu P4 n°1 (11) — la fiche d'un arrêt fini ne se rouvre pas :
+            // elle cacherait le prochain arrêt.
+            if (found && etatJournee(found)) sessionStorage.removeItem(SS_ACTIVE)
+            else if (found) {
               setInitialTab(sessionStorage.getItem(SS_TAB) || 'prep')
               setActive(found)
             }
@@ -606,6 +634,13 @@ export default function MaJourneePage() {
       .catch(() => { setRows([]); setErreur(true); return [] }))
     .finally(() => setLoading(false))), [today, peutLire])
   useEffect(() => { load() }, [load])
+  // Rejeu P4 n°1 (11) — quitter l'écran (navigation dans l'app) oublie la fiche ;
+  // seul un rechargement subi (VX105, aucun démontage React) la rouvre. Avant la
+  // première lecture rien n'est oublié : la restauration n'a pas encore eu lieu.
+  useEffect(() => () => {
+    if (!restoredRef.current) return
+    try { sessionStorage.removeItem(SS_ACTIVE) } catch { console.warn('MaJourneePage (démontage) : stockage indisponible') }
+  }, [])
 
   // EZ6 — les HORODATAGES font le statut (crochet partagé avec la route Fin de journée).
   const { indiceStatut, setIndiceStatut, onFieldChanged } = useStatutAuto(load)
@@ -671,7 +706,13 @@ export default function MaJourneePage() {
     ?? rows.find((r) => !r.annulee && !etatJournee(r))
     ?? sessionGps ?? rows[0] ?? null
   const journeeFinie = etatJournee(courant)
-  const autres = rows.filter((r) => r !== courant)
+  // Rejeu P4 n°1 (9) — les autres arrêts dont la journée est finie, le plus récent
+  // retour en dernier ; « Fin de journée » vise le chantier commencé, sinon le
+  // dernier fini, jamais un chantier où rien n'a commencé.
+  const finis = rows.filter((r) => r !== courant && !r.annulee && etatJournee(r))
+    .sort((a, b) => String(a.retour_depot_le ?? '').localeCompare(String(b.retour_depot_le ?? '')))
+  const commence = !!courant && estCommence(courant)
+  const aFinir = commence || journeeFinie ? courant : finis.at(-1) ?? null
   const navigate = useNavigate()
 
   // Fondateur 27/10/2026 — `mon-consentement` (le serveur crée l'accord en
@@ -704,7 +745,7 @@ export default function MaJourneePage() {
   useEffect(() => {
     if (telephone && jourOuvert) jourRef.current?.scrollIntoView?.({ block: 'start' })
   }, [telephone, jourOuvert])
-  const finDeJournee = courant ? `/ma-journee/fin-de-journee/${courant.id}` : null
+  const finDeJournee = aFinir ? `/ma-journee/fin-de-journee/${aFinir.id}` : null
   // ACHT1342 (écart D) — la carte du pli lit `gps_lat`/`gps_lng` ; un arrêt de
   // « Ma tournée » porte le GPS du chantier en `site_lat`/`site_lng` (celui
   // qu'« Itinéraire » utilise) : même point, plus de « Aucun arrêt géolocalisé ».
@@ -723,7 +764,7 @@ export default function MaJourneePage() {
   const versLeToit = (stop) => navigate(`/ma-journee/sur-le-toit/${stop.id}`)
   const demanderMateriel = (stop) => {
     if (!stop.installation) {
-      setManqueInfo("Cette intervention n'est rattachée à aucun chantier : la demande de matériel se fait depuis un chantier. Prévenez votre responsable.")
+      setManqueInfo("Aucun chantier rattaché à cette intervention : prévenez votre responsable.")
       return
     }
     // fin-tel — feuille basse SUR l'écran (jamais la page bureau et ses
@@ -772,18 +813,26 @@ export default function MaJourneePage() {
       {!loading && (
         <Ensuite demain={demain} aCote={sessionGps && (
           <div className="ch-journee__gps">
-            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps}
+      {courant && <JourneesFinies finis={finis} />}
+            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} compact
               journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />)}
-      {courant && (
+      {/* Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE
+          du bouton, à la même hauteur : l'écran tient toujours en 844 px. */}
+      {courant && (manqueInfo ? (
+        <div className="ch-journee__manque-rang">
+          <p role="status" className="ch-journee__info" title={manqueInfo}><span>{manqueInfo}</span></p>
+          <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}
+            aria-label="Il me manque du matériel : autre demande">Autre demande</button>
+        </div>
+      ) : (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
           <PackageX className="size-5" aria-hidden="true" /> Il me manque du matériel
         </button>
-      )}
-      {courant && manqueInfo && <p role="status" className="ch-journee__info">{manqueInfo}</p>}
+      ))}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
-      {courant && !telephone && (
+      {finDeJournee && !telephone && (
         <button type="button" className="ch-journee__manque"
           onClick={() => navigate(finDeJournee)}>
           <MoonStar className="size-5" aria-hidden="true" /> Fin de journée
@@ -899,7 +948,10 @@ export default function MaJourneePage() {
             onStopClick={(stop) => openInterv(stop, 'trajet')} />
         </div>
         <ol className="flex flex-col gap-2">
-          {autres.map((interv) => {
+          {/* Rejeu P4 n°1 (10) — TOUS les arrêts du jour, l'arrêt en cours compris,
+              au rang de `rows` : le même que celui du repère sur la carte. */}
+          {rows.map((interv, i) => {
+            const fini = etatJournee(interv)
             const tel = contactSite(interv).href
             // VX88 — un seul lien maps : l'itinéraire optimisé de « Ma tournée »
             // (`itineraire_url`, GPS du chantier) prime ; repli sur mapsHref
@@ -914,12 +966,13 @@ export default function MaJourneePage() {
                   <button type="button" onClick={() => openInterv(interv, 'prep')}
                     className="flex w-full items-center gap-3 p-3 text-left active:bg-accent">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                      {rows.indexOf(interv) + 1}
+                      {i + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-medium">{interv.client_nom || interv.installation_reference || '—'}</span>
-                        <StatusPill status={interv.statut} label={interventionStatusLabel(interv.statut)} dot={false} />
+                        <StatusPill status={fini ? 'terminee' : interv.statut} dot={false}
+                          label={PASTILLE_JOURNEE[fini] ?? interventionStatusLabel(interv.statut)} />
                         {/* VX226(a) — puce distincte du rang de la liste : une
                             intervention urgente/haute reste identifiable même
                             après un tri/filtre. */}
@@ -1022,11 +1075,11 @@ export default function MaJourneePage() {
           {courant && !journeeFinie && (
             <button type="button" className="ch-journee__or"
               onClick={() => navigate(`/ma-journee/sur-le-toit/${courant.id}`)}>
-              Continuer le chantier <ArrowRight className="size-5" aria-hidden="true" />
+              {commence ? 'Continuer le chantier' : 'Commencer le chantier'} <ArrowRight className="size-5" aria-hidden="true" />
             </button>)}
           {telephone && (
             <BarreJournee actions={[
-              ...(courant ? [{ to: finDeJournee, label: 'Fin de journée', icon: <MoonStar className="size-5" /> }] : []),
+              ...(finDeJournee ? [{ to: finDeJournee, label: 'Fin de journée', icon: <MoonStar className="size-5" /> }] : []),
               { label: 'Carte et liste du jour', icon: <MapIcon className="size-5" />, onClick: ouvrirJour },
             ]} />)}
         </div>

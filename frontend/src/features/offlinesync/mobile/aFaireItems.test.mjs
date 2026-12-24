@@ -46,3 +46,24 @@ test('NTMOB19: ne casse pas sans aucune source', () => {
   assert.deepEqual(aFaireAujourdhui({}, TODAY), [])
   assert.deepEqual(aFaireAujourdhui(undefined, TODAY), [])
 })
+
+// Réquisition : sans le droit d'approuver, le lien mène au suivi de la demande.
+const DA = { approbations: [{ id: 12, source: 'installations', libelle: 'Réquisition DA-202612-0001' }] }
+
+test("réquisition : sans droit d'approbation, lien vers le suivi de la demande", () => {
+  const [item] = aFaireAujourdhui({ ...DA, peutApprouverAchats: false }, TODAY)
+  assert.equal(item.to, '/chantiers/demandes-achat?da=12')
+})
+
+test('réquisition : un approbateur (et le défaut) garde /approbations', () => {
+  assert.equal(construireItems({ ...DA, peutApprouverAchats: true })[0].to, '/approbations')
+  assert.equal(construireItems(DA)[0].to, '/approbations')
+})
+
+test("réquisition : une autre source garde /approbations, même sans droit d'achat", () => {
+  const [item] = construireItems({
+    approbations: [{ id: 7, source: 'ged', libelle: 'Document X' }],
+    peutApprouverAchats: false,
+  })
+  assert.equal(item.to, '/approbations')
+})
