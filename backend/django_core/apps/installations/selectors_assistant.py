@@ -27,6 +27,7 @@ import datetime
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
 
+from .date_de_pose import date_de_pose, dates_de_pose
 from .nom_client import nom_affiche_client, nom_personne
 
 #: Ensemble FERMÉ des « à faire » (fiche ET lignes ; une ligne de liste ne
@@ -184,7 +185,7 @@ def _pose_ligne(pose):
             'technicien_nom': _nom(pose.technicien if pose.technicien_id else None)}
 
 
-def ligne_chantier(inst, pose, blocages):
+def ligne_chantier(inst, pose, blocages, date_pose):
     """UNE ligne de ``assistant_chantiers.json`` (aussi celles du matin)."""
     from .models import Installation
     return {
@@ -192,7 +193,7 @@ def ligne_chantier(inst, pose, blocages):
         'reference': inst.reference,
         'client_nom': _client_nom(inst),
         'statut': Installation.canonical_statut(inst.statut),
-        'date_pose_prevue': _iso(inst.date_pose_prevue),
+        'date_pose_prevue': _iso(date_pose),  # la règle commune
         'technicien_nom': _nom(inst.technicien_responsable
                                if inst.technicien_responsable_id else None),
         'pose_intervention': _pose_ligne(pose),
@@ -276,8 +277,10 @@ def liste_chantiers(base, company, *, vue='en_cours', q='', lead=None,
         qs = _ordonner(qs)
         total, chantiers = qs.count(), list(qs[:limite])
     poses = poses_par_chantier(getattr(company, 'pk', None), [c.pk for c in chantiers])
+    dates = dates_de_pose(chantiers, aujourdhui)  # une requête pour la page
     lignes = [ligne_chantier(c, poses.get(c.pk), blocages_du_chantier(
-        c, poses.get(c.pk), aujourdhui, acomptes.bloque(c))) for c in chantiers]
+        c, poses.get(c.pk), aujourdhui, acomptes.bloque(c)), dates[c.pk])
+        for c in chantiers]
     return {
         'vue': vue,
         'total': total,
@@ -307,10 +310,10 @@ def _materiel(appro):
     }
 
 
-def _planning(inst, pose):
+def _planning(inst, pose, jour):
     tech = inst.technicien_responsable if inst.technicien_responsable_id else None
     return {
-        'date_pose_prevue': _iso(inst.date_pose_prevue),
+        'date_pose_prevue': _iso(date_de_pose(inst, jour)),
         'date_pose_fin_prevue': _iso(inst.date_pose_fin_prevue),
         'technicien': {'id': tech.pk, 'nom': _nom(tech)} if tech else None,
         'intervention_pose': None if pose is None else {
@@ -373,7 +376,7 @@ def etat_chantier(inst, aujourdhui=None):
         'statut_libelle': dict(Installation.Statut.choices).get(canon, canon),
         'annule': bool(inst.annule),
         'etape_courante': etape,
-        'planning': _planning(inst, pose),
+        'planning': _planning(inst, pose, aujourdhui),
         'pret_a_poser': bool(appro['resume']['pret_a_poser']),
         'raisons': list(appro['resume']['raisons']),
         'materiel': materiel,

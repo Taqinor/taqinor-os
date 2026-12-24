@@ -15,6 +15,11 @@ import { formatDateTime, formatNumber } from '../../lib/format'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
+import { avecHorsLigne, estHorsLigne, PHRASE_HORS_LIGNE, TITRE_HORS_LIGNE } from '../../features/installations/client/horsLigne'
+
+const lireSuivi = avecHorsLigne((token) => installationsApi.getInterventionPubliqueSilencieuse(token))
+// une visite déjà commencée ou finie n'est plus « prévue »
+const VISITE_ENTAMEE = new Set(['sur_site', 'terminee', 'validee'])
 
 // `formatDateTime` renvoie « — » sur une valeur vide/illisible : ici on veut
 // masquer la ligne, donc on distingue explicitement l'absence.
@@ -27,7 +32,7 @@ const fmtHeure = (iso) => {
 export default function InterventionSuiviPublicPage() {
   const { token } = useParams()
   // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
-  const { etat, data, panne, erreur } = usePagePublique(installationsApi.getInterventionPubliqueSilencieuse, token)
+  const { etat, data, panne, erreur } = usePagePublique(lireSuivi, token)
 
   // D-CHL5-16 — onglet neutre, sans marque ni « ERP » : chargement, lien refusé, panne,
   // intervention sans suivi. Le suivi servi nomme lui-même l'onglet (SuiviClient).
@@ -54,12 +59,13 @@ export default function InterventionSuiviPublicPage() {
   // fin-ecrans T2-2 — serveur injoignable ou 5xx : ce n'est PAS le lien qui est
   // en cause, on le dit simplement et on propose de réessayer.
   if (etat === 'invalide' && panne) {
+    const horsLigne = estHorsLigne(erreur) // PC4-06
     return (
       <div className="chantiers-v2 ch-suivi">
         <EnteteRefus marque={marque} />
         <section className="ch-suivi__carte" aria-label="Souci passager">
-          <h2 className="ch-suivi__h2">Un souci de notre côté</h2>
-          <p role="alert">Un souci de notre côté, réessayez dans un instant.</p>
+          <h2 className="ch-suivi__h2">{horsLigne ? TITRE_HORS_LIGNE : 'Un souci de notre côté'}</h2>
+          <p role="alert">{horsLigne ? PHRASE_HORS_LIGNE : 'Un souci de notre côté, réessayez dans un instant.'}</p>
           <p>Votre lien de suivi reste valable.</p>
           <button type="button" className="ch-suivi__reessayer" onClick={() => window.location.reload()}>
             Réessayer
@@ -102,7 +108,8 @@ export default function InterventionSuiviPublicPage() {
     return (
       <SuiviClient suivi={data.suivi_client}
         arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
-        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
+        intervention={VISITE_ENTAMEE.has(data.statut) ? null
+          : { date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
         onRepondre={repondre} />
     )
   }

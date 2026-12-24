@@ -95,4 +95,10 @@ En-tête
   `test_dates_estampillees_au_fil_des_pas`, `test_installe_rejoue_ne_ressort_rien`, `test_reservation_a_la_creation_sortie_a_installe`.
   Le recalage pose seulement l'aide `_bon_envoye()` (le bon envoyé que la règle exige désormais) ; AUCUNE valeur attendue n'est changée
   (`git diff origin/main --stat` : 14 insertions, 1 suppression ; vérifié par deux vérificateurs neufs, tours 2 et 3). `test_regime.py` : aucun changement.
-  Les 48 comportements gelés tiennent ; une session avait retiré l'estampille `date_pose_prevue` de « Planifié » (commit e53247c8b5) : remise à l'identique (d9a29567d8).
+  Les 48 comportements gelés : 0 cassé au contrôle du 24/12 (`lot3/critique/figes-48-tour4.md`). Une session avait retiré l'estampille
+  `date_pose_prevue` de « Planifié » (commit e53247c8b5) : la COLONNE est de nouveau écrite au clic (d9a29567d8, ce que le gel lit en base),
+  mais elle est marquée comme « jour du clic » et la fiche ne la SERT plus comme date de pose (la date de pose dite vient de l'intervention
+  de pose). Ce changement de ce qui est DIT n'a pas de décision nommée de Reda : à lui confirmer (rapport final).
+- 24/12/2026 (lot 3) — comportement gelé n° 8 (« un pas à la fois ») changé par décision : D-CHL5-21 (le Directeur saute des étapes par
+  « Passer outre ») ; ajoutés en cours de lot, par choix de l'orchestrateur à confirmer par Reda : le RECUL de plusieurs étapes du Directeur
+  par la même voie, et le MOTIF écrit obligatoire, journalisé (`regles_etape.py`). Tout autre profil garde le refus.
