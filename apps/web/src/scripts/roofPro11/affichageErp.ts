@@ -268,7 +268,8 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
   if (servie != null) return `${texteProductionServie(servie, chiffrage)}${texteSimulation(servie, chiffrage, kwc)}`;
-  return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
+  // TOIT-PLAT — des panneaux posés (kWc > 0) : le P50 à jour ou la raison vraie, même à calcul d'écran nul (0).
+  return annualKwh > 0 || (chiffrage != null && (kwc ?? 0) > 0) ? productionSansServie(chiffrage, kwc) : '—';
 }
 
 /** Le Total « Production estimée » est en grande police : seul le chiffre (avec son unité « kWh/an ») y reste ; le reste de la

@@ -324,10 +324,8 @@ describe('TOIT-PLAT — la carte du constructeur sur un toit plat', () => {
     expect(apres).toBe('—');
   });
 
-  // FAUTIF (latent) — le Total ne regarde `annualKwh` (calcul de l'écran) qu'APRÈS avoir écarté la conception : à 0, il rend
-  // « — » alors qu'un P50 à jour est servi à la puissance affichée ; la carte (`productionSansServie`) l'affiche, elle.
-  // Cause : `texteTotalProduction`, dernière ligne `annualKwh > 0 ? productionSansServie(…) : '—'`.
-  it.fails('Total à calcul d’écran nul (0) avec P50 à jour servi : le P50, comme la carte', () => {
+  // Le Total lit la production servie quel que soit le calcul d'écran (`annualKwh`, 0 compris), comme la carte.
+  it('Total à calcul d’écran nul (0) avec P50 à jour servi : le P50, comme la carte', () => {
     const chiffrage = { production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
     expect(texteTotalProduction(0, 11.36, true, chiffrage)).toBe(productionSansServie(chiffrage, 11.36));
   });
