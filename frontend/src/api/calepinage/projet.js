@@ -102,7 +102,7 @@ export const projet = {
     // POST `{creer_version: true}` gèle une version des écarts. Un refus 400
     // NOMME le champ (`pan`, `modules_poses`, `releve_le`, `creer_version`).
     poseReelle: (id) => api.get(`${pivot(id)}pose-reelle/`),
-    enregistrerPoseReelle: (id, corps) => api.post(`${pivot(id)}pose-reelle/`, corps),
+    enregistrerPoseReelle: (id, corps) => api.post(`${pivot(id)}pose-reelle/`, corps, { silencieuxExpiration: true }),
     creerVersionPoseReelle: (id) => api.post(`${pivot(id)}pose-reelle/`, { creer_version: true }),
     // ACAL846/847 — 12 consommations MESURÉES (jamais enregistrées) comparées au simulé (contrat
     // `contract_samples/calepinage_asbuilt_mesures.json`) ; droit `calepinage_approuver`. Un refus

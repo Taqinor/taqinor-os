@@ -61,6 +61,9 @@ const crud = makeResourceFactory(api, '/calepinage')
 // J3 — le DÉTAIL agrégé (22 à 42 s mesurés sous charge) est une lecture lente : délai de 60 s, sans
 // toast d'expiration (l'écran qui le lit dit lui-même qu'il attend). Remplace le `get` du CRUD partagé.
 const detailLent = { get: (id) => api.get(pivot(id), { silencieuxExpiration: true, timeout: 60000 }) }
+// `update` du CRUD partagé, plus une `config` axios facultative : l'écran qui RELIT après une réponse perdue y passe
+// `{ silencieuxExpiration: true }` et dit lui-même l'issue ; sans elle, le toast d'expiration reste.
+const majAvecConfig = { update: (id, corps, ...config) => api.patch(pivot(id), corps, ...config) }
 
 // CALX37 — corps du POST de duplication d'une variante : `nom` saisi prime ;
 // sans lui, un nom dérivé de la source évite un POST refusé pour nom vide.
@@ -85,6 +88,7 @@ const calepinageApi = {
     // supprime pas (DELETE/PUT ⇒ 405) — archiver est l'unique geste.
     ...(({ list, get, create, update }) => ({ list, get, create, update }))(crud('calepinages')),
     ...detailLent,
+    ...majAvecConfig,
 
     // CAL199/CAL246 — les calepinages marqués MODÈLE de la société (drapeau
     // `records.Tag`, jamais un champ propre). Lecture pure.
@@ -351,7 +355,8 @@ const calepinageApi = {
       // parametres-requete: (aucun — `config` est la config axios : délai, toast coupé ; jamais des paramètres de requête)
       `${pivot(id)}layout/`, corps, { ...jetonIfMatch(empreinte), ...config }),
     // ACAL23 — l'écriture d'UNE section (`{cle, valeur | zone_id + champs, base_empreinte}`).
-    enregistrerSectionLayout: (id, corps) => api.post(`${pivot(id)}layout/section/`, corps), // ACAL
+    // Réponse perdue : l'écran relit et parle seul (`useDocumentCalepinage.js`).
+    enregistrerSectionLayout: (id, corps) => api.post(`${pivot(id)}layout/section/`, corps, { silencieuxExpiration: true }), // ACAL
     // ACAL192 (D-ACAL-13, contrat calepinage_design_context.json › geometrie.derive) — le GPS
     // du lead a été corrigé après le tracé : le SERVEUR translate toute la géométrie (nouvelle
     // version) ou acquitte la dérive (`repereAcquitte`). Aucune translation côté navigateur.

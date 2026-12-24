@@ -492,7 +492,7 @@ describe('CALX33 — le nom de la fiche est éditable sur place', () => {
     await userEvent.click(screen.getByTestId('cal-fiche-nom-enregistrer'))
 
     await waitFor(() => expect(calepinageApi.calepinages.update)
-      .toHaveBeenCalledWith(DETAIL.id, { titre: 'Toiture atelier nord' }))
+      .toHaveBeenCalledWith(DETAIL.id, { titre: 'Toiture atelier nord' }, { silencieuxExpiration: true }))
     expect(await screen.findByTestId('cal-fiche-nom'))
       .toHaveTextContent('Toiture atelier nord')
     expect(screen.queryByTestId('cal-fiche-nom-champ')).toBeNull()
@@ -990,6 +990,8 @@ describe('FicheCalepinage — renommage resté sans réponse', () => {
     await renommer()
     expect(await screen.findByTestId('cal-fiche-nom')).toHaveTextContent('Toiture sud')
     expect(screen.queryByTestId('cal-fiche-nom-erreur')).toBeNull()
+    // L'écran parle seul : le toast global d'expiration ne contredit pas le succès retrouvé.
+    expect(calepinageApi.calepinages.update).toHaveBeenLastCalledWith(DETAIL.id, expect.anything(), { silencieuxExpiration: true })
   })
 
   it('la relecture montre l’ancien nom : l’échec est dit en clair', async () => {

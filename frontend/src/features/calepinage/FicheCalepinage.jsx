@@ -380,7 +380,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
     setRefusNom(null)
     try {
       await ecrireOuRetrouver(
-        async () => calepinageApi.calepinages.update(detail.id, { [CHAMP_NOM]: propre }),
+        async () => calepinageApi.calepinages.update(detail.id, { [CHAMP_NOM]: propre }, { silencieuxExpiration: true }),
         async () => calepinageApi.calepinages.get(detail.id),
         (lu) => lu[CHAMP_NOM] === propre,
       )

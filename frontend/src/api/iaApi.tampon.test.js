@@ -163,6 +163,36 @@ describe('calepinageApi — lectures lourdes qui expirent (ACAL1351)', () => {
   })
 })
 
+/* Ces écritures de l'atelier sont RELUES par leur écran quand la réponse se perd (`ecrireOuRetrouver`) : l'écran dit le
+   succès ou l'échec, le toast « La réponse n'est pas arrivée » ne le contredit pas. Un refus SERVI garde son toast. */
+describe('calepinageApi — écritures relues par leur écran', () => {
+  const appeler = async (appel, refus) => {
+    axios.defaults.adapter = (config) => Promise.reject(refus(config))
+    vi.resetModules()
+    const { default: calepinageApi } = await import('./calepinageApi')
+    const { toastError } = await import('../lib/toast')
+    await expect(appel(calepinageApi.calepinages)).rejects.toBeTruthy()
+    return toastError
+  }
+  const expiree = (config) => new axios.AxiosError('timeout', 'ECONNABORTED', config)
+  const refusee = (config) => new axios.AxiosError('refus', 'ERR_BAD_REQUEST', config, null,
+    { status: 400, data: { detail: 'Refusé.' }, headers: {}, config })
+
+  it.each([
+    ['section', (c) => c.enregistrerSectionLayout(1, {})],
+    ['pertes', (c) => c.enregistrerPertes(1, {})],
+    ['pose réelle', (c) => c.enregistrerPoseReelle(1, {})],
+    ['renommage', (c) => c.update(1, { titre: 'x' }, { silencieuxExpiration: true })],
+  ])('%s : aucun toast à l’expiration, le toast d’un refus servi reste', async (_nom, appel) => {
+    expect(await appeler(appel, expiree)).not.toHaveBeenCalled()
+    expect(await appeler(appel, refusee)).toHaveBeenCalledTimes(1)
+  })
+
+  it('une modification qui ne se relit pas garde le toast d’expiration', async () => {
+    expect(await appeler((c) => c.update(1, { titre: 'x' }), expiree)).toHaveBeenCalledTimes(1)
+  })
+})
+
 /* ACAL2075 — les lectures de l'ouverture d'Expert (`resultat/`, lecture partagée des onglets ; `modules-disponibles/`, avec
    `LECTURE_LENTE` comme `ComparerModules.jsx` la passe) : VRAI client sur un adaptateur qui fait expirer la lecture. Délai
    de 60 s, aucun toast « La connexion a expiré », et le journal des problèmes reçoit l'échec avec SA route. */
