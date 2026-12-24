@@ -83,3 +83,36 @@ Preuves : `vitest run src/features/installations/ecrans` 109 passés ; `coque` +
 ### Garde ATST53 (`check_tests_source_regex.py`)
 
 Le test de l'écran lisait `65-materiel.css` et employait un motif : garde rouge. Les 9 tests de style et les assertions de style mêlées aux autres sont dans `frontend/src/styles/chantiers/materiel.test.mjs` (`node --test`, valeurs exactes, aucune entrée d'ALLOWLIST) ; `MaterielChantiers.test.jsx` ne juge plus que le rendu. Garde verte ; vitest de l'écran 51 passés ; `materiel.test.mjs` 7 passés, 4 rouges sur la feuille d'avant le verdict 2.
+
+## Verdict 3 (tête 8a8f175c96) : PROCHE — reprise du 24/12/2026
+
+| N° | Sort |
+|---|---|
+| 2 | fermé côté écran : « liste à préparer » n'est plus écrit nulle part. Une sortie servie sans article dit « Pose, jour 3 sur 4 · aucun article listé », avec « Voir le matériel du chantier ». Le dialogue et la feuille s'appellent « Matériel du chantier », disent que c'est tout le chantier et pas seulement le chargement de tel jour, et « Tout est déjà sorti du dépôt » quand c'est le cas. Le Technicien a le même bouton (`approvisionnement/` est ouvert à tout rôle dans sa portée) ; un refus du serveur est dit. Pas de bouton pour le Commercial |
+| 3 | **à faire par `transverse`**, voir dessous. Écran prêt : test de rendu en Commercial (réponse réduite, aucun bouton, aucun montant) |
+| 4 | fermé côté écran : « 3 crochets de toit, demande de l'équipe ce matin ». Articles, quantités et heure lus sur la demande d'achat (`demandes-achat/?statut=soumise`, lue seulement si un chantier porte une demande). « demande du chantier » si elle ne vient pas de « Ma journée ». Illisible : « Demande de matériel du chantier », jamais le numéro interne |
+| 5 | fermé : « Voir la demande » ouvre cette demande (`/chantiers/demandes-achat?da=<id>`), à défaut la liste des demandes |
+| 9 | fermé : coffret, bobine et crochet dessinés avec les tracés de la maquette |
+| 10 | fermé : la tuile dit « pose / 27 », la date entière (« pose dim. 27 déc. ») passe à côté de l'équipe |
+
+### N° 3 — pour la session `transverse` (`frontend/src/features/installations/module.config.jsx`, son fichier)
+
+La garde est la route, ligne 161 (`roles: [...], perm: 'installation_voir', permRepliPalier: true`), et l'entrée de menu, ligne 129 (même `perm`). `roleLoader` renvoie à `/403` tout rôle fin sans `installation_voir`. Le serveur accepte davantage : `LectureDuModule` laisse lire `InstallationViewSet` avec `ventes_voir` (`OCTROIS_LECTURE`, `permissions_registre.py:803`), donc le Commercial et l'Administrateur des ventes.
+Correction proposée, la même déclaration que `/chantiers`, gardée par le même viewset :
+
+- ligne 129 : retirer `perm: 'installation_voir', permRepliPalier: true` ;
+- ligne 161 : retirer `roles`, `perm` et `permRepliPalier`, garder `plein: 'bureau'`.
+
+Essayée ici puis retirée : 363 tests passés, 2 rouges parce qu'ils figent l'ancienne règle, à mettre à jour avec elle : « commercial ou technicien : Chantiers reste au rail… » et « fin-ecrans — Matériel : route et entrée gardées par la lecture du module… ». Tant que ce n'est pas fait, le Commercial reste sur « Accès refusé ».
+
+### Au serveur ou à un autre lot, non corrigé
+
+- n° 1 : `a_charger.equipes[].lignes` vide. `_lignes_nomenclature` rend « requis moins déjà sorti » : sur un chantier dont tout est déjà sorti, il ne reste rien, d'où aucune ligne ni bouton d'impression.
+- n° 4, à la source : `terrain/ManqueMateriel.jsx:68` écrit l'objet « Besoin non prévu — intervention #… » ; il se lit encore sur la page des demandes et dans la fiche.
+- n° 6 : les crochets demandés (texte libre, sans produit) n'entrent pas dans « À commander » ni « Manques à commander ».
+- n° 7 : `poses_7_jours` oublie les jours de pose des chantiers en cours (25 et 27).
+- n° 8 : `note` nulle, donc pas de « · électricité mar. 22 » ; l'écran l'affiche dès qu'elle est servie.
+- n° 14 : « onduleur » ne trouve rien : l'écran ne cherche que dans ce qui est servi, et les articles déjà complets ne le sont pas.
+- « Installation × 1 » dans la liste d'un chantier : `approvisionnement/` sert la prestation sans dire que c'en est une ; l'écran ne la devine pas.
+
+Preuves : `vitest run src/features/installations/ecrans` 122 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; `materiel.test.mjs` 7 passés ; eslint 0 ; `check_tests_source_regex.py`, `check_ownership.py`, `check_api_shapes.py` OK. Sur l'écran jugé, 11 des tests neufs ou mis à jour sont rouges. Rien n'a été rejoué sur la pile : tuile, icônes, carte « À charger » et ouverture de la demande sont à juger à l'écran.
