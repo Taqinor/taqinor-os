@@ -1,5 +1,14 @@
 # Rapport du lot `srv-fiche` (24/12/2026, branche `lane/l5ch3-srv-fiche`)
 
+> **En tête, 24/12/2026 : date fausse du début de pose sur la page du client (régression du tour 8), corrigée, tests NON LANCÉS.** La fonction `debuts_reels_de_pose` venait du commit `fbe24b2dbb` (« Début réel de pose : la carte, la fiche et la page du client lisent la même fonction en lot ») ; corrigée ici à la demande de l'orchestrateur, règle dans `installations/jours_reels.py`.
+> - Cause, lue dans le code : sans journée faite, le début se repliait sur le jour du passage à « En cours » noté au journal. Repli supprimé, aussi dans `entete_chantier._date_atteinte`.
+> - Ordre : journée de pose réellement faite, sinon date de pose réelle saisie, sinon date prévue (jamais « a commencé » ; la frise dit « prévu 16 déc. »).
+> - **Écart avec la règle donnée** : le système remplit seul `date_pose_reelle` au clic « Installé » et `date_realisee` au clic « Terminée ». Une valeur égale au jour de ce clic au journal n'est donc pas retenue (`date_realisee` : seulement si elle suit le jour prévu et sans arrivée pointée). Limite : une vraie saisie faite le jour même du clic est écartée aussi, et la date prévue est dite.
+> - Test par les routes : `tests_suivi_client.py::test_pose_faite_il_y_a_huit_jours_statuts_cliques_aujourd_hui`.
+> - Les chantiers 74, 75 et 77 n'ont pas été relus : leurs données ne sont pas accessibles d'ici. À rejouer sur la pile.
+> - Écran à faire : `SuiviClient.jsx::avecLeJourDeLaPose` date l'étape « Pose » avec `pose.date_debut` même quand le serveur sert `date` à `null` ; il doit alors écrire « prévue ».
+> - Reste, non touché : pour le client, « mise en service », « réception » et « matériel commandé » sans date saisie prennent encore le jour du clic ; « Votre pose est planifiée. » est datée du passage au journal.
+
 **Aucun test Django n'a été lancé** (ni Django ni base dans cette session) : chaque test est écrit, « non lancé ». Contrôles relancés sur la branche entière, sorties : flake8 (120) et py_compile sans erreur ; `lint-imports` « Contracts: 22 kept, 0 broken » ; `check_forme_code --base origin/main` « OK — forme du code conforme (C20) » ; `check_ownership` « OK — 20595 fichiers » ; `check_api_shapes` « OK : 369 endpoint(s) » ; `check_tenant_isolation`, `check_fk_scoping`, `check_api_contract`, `check_action_permission_override` OK. `check_openapi_schema` : non exécutable ici (« No module named 'django' »).
 
 - **Contrats** : `6026f672` (premier commit), puis `093523d6` (retrait) et l'ajout photo / origine d'une réserve.

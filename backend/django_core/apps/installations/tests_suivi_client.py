@@ -27,7 +27,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations import confirmation_pose
 from apps.installations.models import (
-    Installation, InstallationActivity, Intervention, ReponseDatePose,
+    Installation, InstallationActivity, Intervention, InterventionActivity, ReponseDatePose,
 )
 from apps.installations.models_equipe import Equipe
 from apps.installations.services import create_installation_from_devis
@@ -346,18 +346,72 @@ class SuiviClientTests(TestCase):
             self.assertIsNone(etape['date'], statut)
             self.assertNotIn('La pose a commencé.', textes, statut)
 
-    def test_sans_journee_faite_le_passage_en_cours_au_journal_date_le_debut(self):
-        """Aucune journée marquée faite mais le chantier passé « En cours »
-        aujourd'hui : ce jour-là, pas la date prévue J-5 (sans la correction)."""
+    def test_passage_en_cours_en_retard_jamais_dit_debut_de_pose(self):
+        """Aucune journée marquée faite, chantier passé « En cours »
+        aujourd'hui : la date reste PRÉVUE, rien n'a « commencé » ; la date
+        réelle saisie J-5 fait foi. Sans la correction : aujourd'hui."""
         self._pose_passee(Installation.Statut.EN_COURS)
         InstallationActivity.objects.create(
             company=self.company, installation=self.inst,
             kind=InstallationActivity.Kind.MODIFICATION, field='statut',
             new_value=str(Installation.Statut.EN_COURS.label))
-        corps, etape, _textes = self._page()
-        aujourd_hui = timezone.localdate().isoformat()
+        aujourd_hui = timezone.localdate()
+        corps, etape, textes = self._page()
+        self.assertIs(corps['pose']['commencee'], False)
+        self.assertIsNone(etape['date'])
+        self.assertNotIn('La pose a commencé.', textes)
+        self.assertNotEqual(corps['pose']['date_debut'], aujourd_hui.isoformat())
+        posee = aujourd_hui - timedelta(days=5)
+        Installation.objects.filter(pk=self.inst.pk).update(date_pose_reelle=posee)
+        corps, etape, textes = self._page()
         self.assertIs(corps['pose']['commencee'], True)
-        self.assertEqual((corps['pose']['date_debut'], etape['date']), (aujourd_hui, aujourd_hui))
+        self.assertEqual((corps['pose']['date_debut'], etape['date']), (posee.isoformat(),) * 2)
+        self.assertIn('La pose a commencé.', textes)
+
+    def test_pose_faite_il_y_a_huit_jours_statuts_cliques_aujourd_hui(self):
+        """Le cas du rejeu (posé le 16, tout cliqué le 24), par les vraies
+        routes : fiche, carte, aperçu et page publique disent le jour de la
+        pose. Mutants : relire le journal, l'estampille ``date_realisee`` de
+        « Terminée » ou ``date_pose_reelle`` d'« Installé » ⇒ échec."""
+        aujourd_hui = timezone.localdate()
+        posee = aujourd_hui - timedelta(days=8)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=posee, statut=Intervention.Statut.TERMINEE, date_realisee=aujourd_hui)
+        InterventionActivity.objects.create(
+            company=self.company, intervention=self.interv, field='statut',
+            kind=InterventionActivity.Kind.MODIFICATION,
+            new_value=str(Intervention.Statut.TERMINEE.label))
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_prevue=posee, date_pose_fin_prevue=None, date_pose_reelle=None,
+            date_signature=posee - timedelta(days=20),
+            date_materiel_commande=posee - timedelta(days=10))
+
+        def passer(statut):
+            r = _auth(self.directeur).patch(
+                f'{BASE}{self.inst.pk}/', {'statut': statut}, format='json')
+            self.assertEqual(r.status_code, 200, r.content)
+
+        def lectures():
+            date_carte, fiche = self._bureau()
+            corps, etape, textes = self._page()
+            self.assertEqual(self._personnel().json()['pose'], corps['pose'])
+            frise = next(e for e in fiche['frise'] if e['cle'] == 'en_cours')
+            return ([date_carte, fiche['equipe_pose']['date_debut'], frise['date'],
+                     corps['pose']['date_debut'], etape['date']], 'La pose a commencé.' in textes)
+        passer('en_cours')
+        self.assertEqual(lectures(), ([posee.isoformat()] * 5, True))
+        passer('installe')
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.date_pose_reelle, aujourd_hui)  # l'estampille du clic
+        self.assertEqual(lectures(), ([posee.isoformat()] * 5, True))
+        # Sans aucune journée faite : l'estampille n'est pas un début, la date
+        # prévue est servie, dite « prévu » sur la frise, sans nouvelle.
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            statut=Intervention.Statut.A_PREPARER, date_realisee=None)
+        self.assertEqual(lectures(), (
+            [posee.isoformat(), posee.isoformat(), None, posee.isoformat(), None], False))
+        frise = next(e for e in self._bureau()[1]['frise'] if e['cle'] == 'en_cours')
+        self.assertTrue(frise['mention'].startswith('prévu '), frise['mention'])
 
     def _bureau(self):
         """``(date_pose de la carte, fiche)`` par les routes du bureau."""
@@ -372,8 +426,8 @@ class SuiviClientTests(TestCase):
         """Une valeur, une source : prévue J-5 sur trois jours, seule J-4 est
         faite ⇒ la carte, l'en-tête et la frise de la fiche et la page du
         client disent J-4. Sans la correction : le bureau disait J-5. Puis,
-        sans journée faite : le passage au journal date les quatre lectures ;
-        sans journal, le bureau ne dit plus « commencée »."""
+        sans journée faite : plus personne ne dit « commencée », le passage au
+        journal n'y change rien, la date réelle saisie date les six lectures."""
         prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
         Intervention.objects.filter(pk=journees[1].pk).update(
             statut=Intervention.Statut.TERMINEE, date_realisee=prevus[1])
@@ -401,8 +455,10 @@ class SuiviClientTests(TestCase):
             company=self.company, installation=self.inst,
             kind=InstallationActivity.Kind.MODIFICATION, field='statut',
             new_value=str(Installation.Statut.EN_COURS.label))
-        aujourd_hui = timezone.localdate().isoformat()
-        self.assertEqual(lectures(), ([aujourd_hui] * 6, (True, True)))
+        self.assertEqual(lectures()[1], (False, False))
+        saisie = prevus[2]
+        Installation.objects.filter(pk=self.inst.pk).update(date_pose_reelle=saisie)
+        self.assertEqual(lectures(), ([saisie.isoformat()] * 6, (True, True)))
 
     def test_pose_commencee_une_seule_date_de_pose_sur_la_page(self):
         """PC3-02 — pose commencée hier, encore un jour demain : le bloc
