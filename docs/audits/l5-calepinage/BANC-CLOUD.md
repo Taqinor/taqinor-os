@@ -1110,3 +1110,18 @@ Prendre les deux COMMITS `8e362c4825` et `863c6f1fc2`, pas la branche `cloud-ban
 - `Rail.usage.test.jsx` : les mêmes 6 échecs, branche seule (6 / 63) et fusionnée à 81 (6 / 376). `git diff f05e82e4af 058b6470c9 -- frontend` est VIDE : la relance n'a touché que le serveur. Correction inchangée : ajouter à `LECTURES_GUIDE` (`Rail.usage.test.jsx:267`) `Versions de la pose` et `Régler :`.
 - Serveur vert : Django 9 modules → 664 tests ; `test_aucune_route_get_ne_lance_ni_n_ecrit_en_lecture_seule` (plus de 80 routes, dossier archivé ou figé) vert.
 - Optionnel : `LECTURES_GUIDE` n'est ancrée qu'au début — un futur bouton « Ajuster la pose » passerait sans alerte.
+
+## `lot69/cloud-trace-main` @ `f9d485143d` — le correctif du tracé public, PARTI DE `main` (contre-vérification Opus en cours)
+
+`main` `6704bbaf48` + cinq des six commits de `lot69/cloud-toits-110-corrige`, repris par `cherry-pick -x` : `e063f0793e`→`1e8294a8fc`, `b8c8167f6a`→`5e00d9c182`, `eed3fc7835`→`e9ca6e4682`, `d569269f63`→`93723d6cb4`, `aa86d91b38`→`f9d485143d`. Le sixième (`86c094f7c6`, constante de projection) n'avait plus rien à appliquer — `main` l'a déjà par `dd75036ba8` — et a été sauté après résolution du seul conflit (`traceValide.ts` : import et nom de variable de `main` gardés, calcul identique).
+
+- **Apport** : 8 fichiers, tous sous `apps/web/` — `lib/roof.ts`, `scripts/roof-tool-pro11.ts`, et dans `scripts/roofPro11/` : `captureBoot.ts`, `captureBoot.multiPans.test.ts`, `clavier.test.ts`, `constants.ts`, `mapDraw.ts`, `traceValide.ts`. Le calque `rp9-obs-degagement` de `main` est conservé.
+- vitest 12 fichiers : 554/554 ; `npm run check` rc 0 ; `npm run build` rc 0 ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0.
+- Non vérifié par la lane : sondes du tracé sur CETTE branche, suite `apps/web` entière, navigateur — le vérificateur les joue, face à `main`.
+
+## `lot69/cloud-banc81` @ `76cf28d3e2` — `integration-81` + les deux bloquants + le tracé
+
+`integration-81` `d993254999` + `8e362c4825`→`2a278fca4c` (garde des écrivains du layout) + `863c6f1fc2`→`c11f67130a` (goldens, seul `data-repete="0"` ajouté) + fusion de `cloud-trace-main` (sans conflit ; `main` devient ancêtre). 12 fichiers apportés : les 8 du site, `ecritureConception.js`, `ToitureDesign.jsx` (numstat `1 1`), 2 goldens.
+
+- `check_calepinage_ecrivains_layout` rc 0 ; vitest frontend 16 fichiers 422/422 ; `npm run lint` rc 0 ; `node --test` 4 750, 0 échec ; vitest `apps/web` 12 fichiers 555/555 ; `npm run check` rc 0 ; trois gardes rc 0.
+- Reste hors de la branche : points 4 et 5 du verdict `integration-81` (kWc d'un document sans module ; « Dessiner un champ au sol » en lecture seule), l'empreinte `docs/CODEMAP.md`.
