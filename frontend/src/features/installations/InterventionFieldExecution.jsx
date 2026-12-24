@@ -523,7 +523,8 @@ export function TrajetPanel({ intervention, onChanged }) {
         <Button size="sm" variant="outline" onClick={stampDepart} disabled={busy}>
           <Truck className="size-4" aria-hidden="true" /> Départ dépôt
         </Button>
-        <Button size="sm" onClick={checkin} disabled={busy}>
+        {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
+        <Button size="sm" variant={intervention.arrivee_site_le ? 'outline' : undefined} onClick={checkin} disabled={busy}>
           <Navigation className="size-4" aria-hidden="true" /> Check-in (arrivée)
         </Button>
         <Button size="sm" variant="outline" onClick={stampRetour} disabled={busy}>
