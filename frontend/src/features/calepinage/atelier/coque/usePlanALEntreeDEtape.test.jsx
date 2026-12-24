@@ -393,4 +393,21 @@ describe('Lot 69 — téléphone : carte de chiffres et bandeau de brouillon ren
     const rangee = (s) => getComputedStyle(document.querySelector(s))
     for (const s of ['#a', '#b']) expect(rangee(s).gridRow || rangee(s).gridRowStart).toMatch(/^2/)
   })
+
+  it('360 à 479 px, brouillon et autre alerte : « En savoir plus » ne remonte pas sur « Voir le détail »', () => {
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/src/${f}`, 'utf8')
+    const aplatir = (f, media) => {
+      const feuille = poser(lire(f))
+      feuille.textContent = Array.from(feuille.sheet.cssRules).filter((r) => r.media?.mediaText === media)
+        .flatMap((r) => Array.from(r.cssRules).map((x) => x.cssText)).join('\n')
+    }
+    // La feuille du téléphone est posée la PREMIÈRE : elle doit l'emporter par sa priorité, pas par l'ordre d'import.
+    aplatir('features/calepinage/atelier/coque/telephone.css', '(max-width: 600px)')
+    aplatir('styles/calepinage/56-coque-responsive.css', '(min-width: 360px) and (max-width: 479px)')
+    document.body.innerHTML = `<div class="cal-coque" data-pl="1"><div class="cal-coque-alertes" data-deplie="0">
+      <div class="cal-coque-alertes-contenu"><div class="cal-brouillon-bandeau"><p class="cal-brouillon-titre">Brouillon</p>
+      <button data-testid="cal-brouillon-detail-toggle" aria-expanded="false">Voir le détail</button></div>
+      <p>Autre alerte</p></div><button class="cal-coque-alertes-plus">En savoir plus</button></div></div>`
+    expect(getComputedStyle(document.querySelector('.cal-coque-alertes-plus')).marginTop).toBe('0px')
+  })
 })
