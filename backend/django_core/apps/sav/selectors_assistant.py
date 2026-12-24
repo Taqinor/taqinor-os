@@ -18,6 +18,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from core.scoping import scope_client_queryset, scope_queryset, visible_user_ids
+from core.texte_libre import sans_montant
 
 from . import machine_etats
 from .models import ContratMaintenance, Ticket, TicketActivity
@@ -397,7 +398,7 @@ def nom_du_technicien(ticket):
     return (technicien.get_full_name() or '').strip() or None
 
 
-def _texte_activite(activite):
+def _texte_activite(activite, user=None):
     """Une ligne de chatter en une phrase bornée : la note ou le message tels
     qu'écrits ; un champ modifié « Priorité : Normale → Haute » (le CONTENU de
     la description n'est pas recopié)."""
@@ -408,10 +409,11 @@ def _texte_activite(activite):
     else:
         texte = (f'{activite.field_label or activite.field} : '
                  f'{activite.old_value or "—"} → {activite.new_value or "—"}')
-    return texte[:TEXTE_ACTIVITE_MAX]
+    # Masqué AVANT la coupe : un montant tronqué ne doit pas passer.
+    return sans_montant(texte, user)[:TEXTE_ACTIVITE_MAX]
 
 
-def dernieres_activites(ticket):
+def dernieres_activites(ticket, user=None):
     """Les ``NB_ACTIVITES`` dernières entrées du chatter, plus récente d'abord.
     Sont écartées : les lignes du COÛT (interne) et les notes VISIBLES du
     client (écrites pour lui, pas pour l'équipe)."""
@@ -421,7 +423,7 @@ def dernieres_activites(ticket):
         'type': a.kind,
         'le': a.created_at.isoformat(),
         'par': (a.user.get_full_name() or '').strip() if a.user_id else '',
-        'texte': _texte_activite(a),
+        'texte': _texte_activite(a, user),
     } for a in activites]
 
 

@@ -490,10 +490,21 @@ describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres
       const { container } = render(<Vue items={[{ ...items[2], retard: null, sans_nouvelle_jours: null, etat_carte: { niveau: 'a_surveiller', libelle: 'Dossier réseau à renseigner', autres } }]}
         synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
       const etat = container.querySelector('.cte-etat')
-      expect(etat.querySelector('.cte-etat-texte [aria-hidden]').textContent.replaceAll('\u00a0', ' ').trim()).toBe(compte)
+      expect(etat.querySelector('.cte-autres').textContent.replaceAll('\u00a0', ' ')).toBe(compte)
       expect(etat).toHaveAttribute('title', ['Dossier réseau à renseigner', ...autres].join(' ; '))
       for (const a of autres) expect(etat).toHaveTextContent(a)
     })
+
+  it.each([
+    ['planifie', null, 'Dossier réseau à renseigner', true], ['planifie', '2026-12-28', 'Dossier réseau à renseigner', false],
+    ['planifie', undefined, 'Dossier réseau à renseigner', false], ['signe', null, 'Acompte attendu', false],
+    ['planifie', null, 'Acompte reçu, date de pose à fixer', false],
+  ])('%s, date servie %s, « %s » : « date à fixer » en seconde ligne = %s (tour 7, C6-2)', (statut, date_pose, libelle, dite) => {
+    const { container } = render(<Vue items={[{ ...items[2], statut, date_pose, date_pose_prevue: null, retard: null, sans_nouvelle_jours: null, reserves_ouvertes: 0, etat_carte: { niveau: 'a_surveiller', libelle } }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const lignes = [...container.querySelectorAll('.cte-etat')].map((e) => e.textContent)
+    expect(lignes.slice(1)).toEqual(dite ? ['à surveiller : Date de pose à fixer'] : [])
+  })
 
   it('une pose commencée se dit avec les mots du serveur, jamais « prévue » ajouté ici', () => {
     render(<Vue items={[{ ...items[2], retard: null, date_pose: '2026-12-21', etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose commencée' } }]}
@@ -544,6 +555,15 @@ describe('Tous les chantiers · verdict 1', () => {
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
     expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
+  })
+
+  it('C7-2 (tour 7) — type long : une ligne, le type se coupe, jamais la puissance ; entier au survol', () => {
+    const { container } = etape([c(1, 'signe', { type_installation_display: 'Industriel / Commercial', puissance_kwc: 120 })])
+    const type = container.querySelector('.cte-type')
+    expect(type).toHaveAttribute('title', 'Industriel / Commercial · 120\u00a0kWc')
+    expect(type.querySelector('.cte-type-mot')).toHaveTextContent('Industriel / Commercial')
+    expect(type.querySelector('.cte-type-mot')).not.toHaveTextContent('kWc')
+    expect(type.querySelector('.cte-puissance').textContent.replaceAll('\u00a0', ' ')).toBe('120 kWc')
   })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {

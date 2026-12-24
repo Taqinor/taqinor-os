@@ -66,9 +66,17 @@ export const jalonsAvant = (lignes, jour) => lignes.filter((x) => APRES_LA_POSE.
 // Les interventions d'un chantier, lues : les jours de pose qui bougent (pas commencés, dans l'ordre
 // où `planifier-pose` les prend) et ce qui suit la pose. UNE règle pour la proposition et pour la
 // fenêtre qui la valide (PLA6-M3) : la première ne promet rien que la seconde contredise.
+const LUNDI = '2026-01-05'
 export const NON_COMMENCEES = ['a_preparer', 'prete']
 export const joursOuverts = (lignes) => lignes.filter((x) => x.type_intervention === 'pose' && x.date_prevue && NON_COMMENCEES.includes(x.statut))
   .sort((a, b) => (a.date_prevue === b.date_prevue ? a.id - b.id : a.date_prevue < b.date_prevue ? -1 : 1))
+// PLA7-F1 — une pose retirée du planning garde ses interventions, sans date : replacée, elle reprend
+// TOUS ses jours. Une seule suffit à `planifier-pose`, qui la date lui-même.
+export const joursSansDate = (lignes) => {
+  const l = lignes.filter((x) => x.type_intervention === 'pose' && !x.date_prevue && !x.annulee && NON_COMMENCEES.includes(x.statut)).sort((a, b) => a.id - b.id)
+  return l.length > 1 && !lignes.some((x) => x.type_intervention === 'pose' && x.date_prevue && !x.annulee) ? l : []
+}
+export const joursSuivis = (n, debut) => joursDeplaces(Array.from({ length: n }, (_, i) => decaler(LUNDI, i + Math.floor(i / 6))), debut)
 export const jalonsLus = (lignes, fin) => jalonsAvant(lignes.filter((x) => !['terminee', 'validee'].includes(x.statut))
   .map((x) => ({ id: x.id, statut: x.statut, type: x.type_intervention, type_libelle: x.type_intervention_display, date: x.date_prevue })), fin)
 export const nomJalon = (x) => (x.type === 'raccordement' ? 'son raccordement' : 'sa mise en service')
@@ -90,14 +98,15 @@ export function jalonDeplace(date, ancienneFin, fin) {
 const DOSSIER = 'dossier_82_21'
 export const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
 export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
-// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle ou « Non concerné »
-// (jamais un manque), sinon son état. `null` = lecture en échec, à vérifier.
+// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle, sinon la phrase de sa
+// fiche (`prochaine_action.py`). PLA7-F2 — « Non concerné » sans état n'est pas une réponse : la fiche
+// réclame le dossier, la carte aussi. `null` = lecture en échec, à vérifier.
 export function direDossier(chantier) {
   if (!chantier) return 'Dossier réseau à vérifier'
   const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
   const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
-  if (point?.ok || (!etat && chantier.regime_8221 === 'non_concerne')) return null
-  return etat ? `Dossier réseau : ${minuscule(etat)}` : 'Dossier réseau à renseigner'
+  if (point?.ok) return null
+  return etat ? `Faire avancer le dossier réseau : ${minuscule(etat)}` : 'Renseigner le dossier réseau'
 }
 
 // « Proposé ici » : les remèdes servis, dans l'ordre des dates de leurs conflits. Un créneau (qui,
@@ -168,6 +177,20 @@ export const place = (g) => (g.fin > g.debut ? { gridColumn: `${g.debut + 2} / $
 
 // Les absences d'une ligne. Celle d'une personne reprend les absences servies qui la nomment (le
 // serveur ne les sert que par équipe) : UNE lecture pour l'équipe et pour chacun de ses membres.
+// PLA7-F3 — un compte borné (au moins une ligne « Non visible ») : les absences des lignes qu'il ne lit
+// pas ne s'affichent pas, et celles de son équipe disent « Absent », jamais le motif.
+export function sansMotifs(sem) {
+  const lignes = sem?.equipes ?? []
+  if (!lignes.some((eq) => eq.lecture_partielle)) return sem
+  const lues = lignes.filter((eq) => !eq.lecture_partielle)
+  const memeLigne = (a, b) => (a.equipe_id ?? null) === (b.equipe_id ?? null) && (a.technicien_id ?? null) === (b.technicien_id ?? null)
+  return { ...sem,
+    indisponibilites: sem.indisponibilites?.filter((x) => lues.some((eq) => (eq.equipe_id != null ? eq.equipe_id === x.equipe_id : (x.personnes ?? []).some((n) => norme(n) === norme(eq.nom)))))
+      .map((x) => ({ ...x, libelle: x.toute_l_equipe ? 'Équipe absente' : 'Absent', type: null, type_libelle: null, motif: null })),
+    charge: sem.charge?.map((ch) => (lues.some((eq) => memeLigne(eq, ch))
+      ? { ...ch, raisons_indisponibles: ch.raisons_indisponibles?.map((x) => ({ ...x, libelle: ch.equipe_id != null ? 'absente' : 'absent' })) }
+      : { ...ch, raisons_indisponibles: [], jours_indisponibles: [] })) }
+}
 export function absencesDeLaLigne(indispos, eq) {
   if (eq.equipe_id != null) return indispos.filter((x) => x.equipe_id === eq.equipe_id)
   if (eq.technicien_id == null) return []
@@ -219,6 +242,30 @@ export const duAu = (jours) => (jours.length > 1 ? `du ${dateLongue(jours[0])} a
 
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
 export const ligneVisee = (eq) => (eq.equipe_id != null ? { equipe_id: eq.equipe_id, equipe_nom: eq.nom } : eq.technicien_id != null ? { technicien_id: eq.technicien_id, nom_personne: eq.nom } : {})
+
+// Ce qui vient d'être écrit se voit AUSSITÔT : le serveur met plusieurs secondes à resservir la semaine,
+// et la grille montrait encore l'ancienne date. `places` = { id, date, suit } par intervention écrite
+// (`date` nulle : retirée ; `suit` : garde sa ligne). La relecture remplace ensuite le tout ; d'ici là
+// ces cartes ne portent aucun geste, et rien n'est affirmé que l'écriture n'a pas dit.
+export function placerCartes(sem, { installation_id, places, ligne }, semaines = []) {
+  const vues = [...semaines, sem].flatMap((s) => (s.equipes ?? []).flatMap((eq) => (eq.jours ?? []).flatMap((j) => (j.cartes ?? []).map((carte) => ({ carte, cle: cleLigne(eq) })))))
+  const attente = (sem.a_placer ?? []).find((p) => p.installation_id === installation_id)
+  const ecrite = (c) => places.some((p) => p.id != null && p.id === c.intervention_id) || (c.intervention_id == null && c.installation_id === installation_id)
+  const datees = places.filter((p) => p.date)
+  const rang = datees.filter((p) => !p.suit)
+  const nouvelles = datees.flatMap((p) => {
+    const lue = vues.find((x) => p.id != null && x.carte.intervention_id === p.id)
+    const cle = !p.suit && ligne ? cleLigne(ligne) : lue?.cle
+    const carte = lue?.carte ?? (p.suit || !attente ? null : { type: 'pose', type_libelle: 'Pose', ...attente, intervention_id: p.id ?? null, jour_rang: rang.indexOf(p) + 1, jour_total: rang.length })
+    return carte && cle ? [{ cle, date: p.date, carte: { ...carte, conflit: false, peut_modifier: false } }] : []
+  })
+  const ids = places.map((p) => p.id)
+  return { ...sem,
+    equipes: (sem.equipes ?? []).map((eq) => ({ ...eq, jours: (eq.jours ?? []).map((j) => ({ ...j,
+      cartes: [...(j.cartes ?? []).filter((c) => !ecrite(c)), ...nouvelles.filter((n) => n.cle === cleLigne(eq) && n.date === j.date).map((n) => n.carte)] })) })),
+    conflits: (sem.conflits ?? []).filter((k) => !(k.cartes ?? []).some((id) => ids.includes(id))),
+    a_placer: rang.length > 0 ? (sem.a_placer ?? []).filter((p) => p !== attente) : sem.a_placer }
+}
 
 // Des jours d'absence, dits une fois par motif, du premier au dernier : « congé ven. 25 »,
 // « véhicule au garage jusqu'au mer. 30 » (depuis le premier jour affiché), « … mar. 22 au jeu. 24 ».

@@ -18,20 +18,25 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
   « Signé » l'acceptation du devis lié, à défaut la date du changement de
-  statut au journal (``InstallationActivity``) ; « En cours » : le premier jour
-  de pose (M3), à défaut le journal ; sans source, ``None`` (ACHT1520 : la
+  statut au journal (``InstallationActivity``) ; « En cours » : le début RÉEL
+  de la pose (``selectors_lot.debuts_reels_de_pose``) ; sans source, ``None`` (ACHT1520 : la
   création du chantier ne date jamais « Signé ») ; date
   PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
   règle unique) / ``date_pose_fin_prevue``.
-- ``equipe_pose`` : la date de ``date_de_pose`` (pose commencée : son premier
-  jour et le jour courant, ``carte_chantier.pose_commencee``) et l'équipe de
+- ``equipe_pose`` : la date PRÉVUE de ``date_de_pose`` (pose commencée : son
+  début réel et le jour courant, ``carte_chantier.pose_commencee`` ;
+  ``commencee`` faux sans fait réel) et l'équipe de
   ``equipes_des_chantiers`` (la même que « Date et équipe »).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
   avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
   portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
   (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
   sans commercial, et ``suivi_par_telephone`` (ACHT1502) le numéro de son
-  compte. Aucun montant, aucun GPS.
+  compte ; ``peut_appeler`` et ``motif`` (P46-01), même sens que
+  ``journee_terrain.contact_site``. Aucun montant, aucun GPS.
+- ``tickets_sav`` (P47-05) : ``sav.selectors_chantier.tickets_du_chantier``,
+  le nombre des tickets du chantier pour tous les profils ; un refus de droit
+  est dit (``code``, ``motif``), jamais servi comme une liste vide.
 - Page publique : ``salutation_client`` (ACHT1501) et
   ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
   (lot srv-terrain), qui ne lit pas le CRM lui-même.
@@ -251,8 +256,8 @@ def _date_atteinte(inst, statut, journal):
         # Chantier créé avant ou sans la date : l'acceptation du devis signé.
         date = getattr(inst.devis, 'date_acceptation', None)
     if statut == Installation.Statut.EN_COURS:
-        # M3 — le premier jour de pose connu, comme ``equipe_pose`` et la page
-        # du client ; le clic noté au journal seulement à défaut.
+        # M3 — le début RÉEL de la pose, comme ``equipe_pose`` et la page du
+        # client (le passage noté au journal en fait partie, à défaut).
         from .carte_chantier import premier_jour_de_pose
         date = premier_jour_de_pose(inst)
     return date or journal.get(statut)
@@ -345,9 +350,10 @@ def equipe_du_chantier(inst):
 def equipe_pose(inst):
     """``{equipe_nom, date_debut, date_fin, commencee, jour}`` de la pose,
     ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
-    commencée (« En cours ») : ``date_debut`` = son premier jour, jamais la
-    prochaine journée ; ``jour`` = ``{n, total}`` de la carte, ``None`` sans
-    pose aujourd'hui."""
+    commencée (« En cours » avec un fait réel) : ``date_debut`` = son début
+    réel, jamais la prochaine journée ; sans fait réel, ``date_debut`` reste la
+    date prévue et ``commencee`` est faux. ``jour`` = ``{n, total}`` de la
+    carte (jours prévus), ``None`` sans pose aujourd'hui."""
     from .carte_chantier import date_de_pose_dite, pose_commencee
     en_cours = pose_commencee(inst)
     debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(inst)})
@@ -356,7 +362,7 @@ def equipe_pose(inst):
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
             'date_fin': _iso(fin_de_pose(inst, debut)),
-            'commencee': bool(en_cours), 'jour': en_cours.get('pose_du_jour')}
+            'commencee': bool(en_cours.get('debut_pose')), 'jour': en_cours.get('pose_du_jour')}
 
 
 def _adresse(inst):
@@ -367,6 +373,7 @@ def _adresse(inst):
 
 
 def client_site(inst, user):
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
     adresse = _adresse(inst)
     acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
                                      _texte(inst.horaires_acces)])) or None
@@ -377,17 +384,26 @@ def client_site(inst, user):
     suivi = _suivi(inst)
     civilite = suivi['civilite']
     conseiller = _conseiller(suivi['commercial'])
+    # P46-01 — l'opposition au contact, lue par le selector du CRM et servie
+    # à TOUS les profils : elle ne dépend d'aucun droit. Le numéro peut rester
+    # affiché au bureau ; ``peut_appeler`` seul autorise le geste.
+    joignable = peut_contacter(inst)
+    tel = tel if pii else None
     return {'civilite': civilite, 'nom': _avec_civilite(inst, civilite),
             'suivi_par': conseiller and conseiller['nom'],
             'suivi_par_telephone': conseiller and conseiller['telephone'],
             'adresse': adresse,
-            'acces': acces, 'telephone': tel if pii else None,
+            'acces': acces, 'telephone': tel,
+            'peut_appeler': joignable and tel is not None,
+            'motif': None if joignable else MOTIF_CONTACT_REFUSE,
             'itineraire_possible': bool(adresse or (
                 inst.gps_lat is not None and inst.gps_lng is not None))}
 
 
 def complements_detail(inst, user):
+    from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
     etapes, rang = frise(inst)
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
             'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst),
-            'client_site': client_site(inst, user)}
+            'client_site': client_site(inst, user),
+            'tickets_sav': tickets_du_chantier(inst, user)}
