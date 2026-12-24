@@ -1158,3 +1158,31 @@ Prendre les deux COMMITS `8e362c4825` et `863c6f1fc2`, pas la branche `cloud-ban
 **Réseau** : les variables `HTTPS_PROXY` en majuscules ne suffisent pas, `https_proxy` en minuscules reste actif ; au premier lancement des tests Django ont visé graph.facebook.com (2 connexions, refusées 403 par le proxy). Suite tuée, toutes les variantes coupées, tout relancé de zéro. Les scripts `banc/d` ne coupaient aucun proxy : c'est l'origine des refus signalés plus haut dans ce rapport. Le défaut de fond reste : des tests Django tentent un appel réseau réel (voir `lot69/cloud-reseau-tests`).
 
 **Non couvert** : bandit et semgrep (absents), tests `pdf` et `slow`, e2e Playwright, fuzz API, audit des dépendances, images de prod, FastAPI et yanbow-web (aucun fichier changé).
+
+## `cloud6b-suite` et `cloud7b-suite`, têtes neuves, contre `integration-81` `d993254999` (juge Opus)
+
+Aucune des deux n'entre telle quelle ; chacune a une sortie courte. Conflits tous résolus et rejoués ; les deux arbres résolus fusionnent entre eux sans conflit supplémentaire (ordre conseillé : 6b, puis 7b).
+
+### `lot69/cloud6b-suite` @ `62ad96c4cf` — **NE PEUT PAS ENTRER : fichier interdit touché** (dépassée depuis : `4077069055`, à rejuger)
+
+- **Motif** : le commit `9a7210ec07`, ajouté après la tête jugée, modifie `apps/ventes/domain/composition.py::_completer_kit_residentiel` (~l. 1041, `ville=ville_du_lead(lead)`). Scénario mesuré (lead à Fès, catalogue 1 000, barème 2 000) : ligne Transport supprimée puis resynchronisation → elle revient à **2 000,00 au lieu de 1 000,00, y compris sur un devis ENVOYÉ**. Limites : geste explicite, jamais une lecture ; ligne présente : inchangée ; devis accepté : refusé. **Deux sorties** : l'accord explicite du fondateur sur ce commit, ou l'entrée sans lui (il ne contient que ce fichier et son test).
+- Tout le reste est vert après résolution : Django 9 modules → 162 tests ; vitest frontend 11 fichiers → 1 043 tests (1 choc de sens, corrigé par la recette) ; `apps/web` 132/132 ; `node --test` 4 753 ; `VERSION_RENDU` 7 inchangée ; gardes verts.
+- Fichiers ≥ 2 000 lignes qui grossissent (sans rouge du garde) : `56-coque-responsive.css` 2 169 → 2 193, `BoutonDevis.test.jsx` 2 286 → 2 287. `BarreProjet.test.jsx` arrive à 1 999, à une ligne du mur.
+- **17 conflits, recette** (HEAD = 81) :
+  1. `apps/web/src/scripts/roofPro11/zones.ts` ~678 : garder le libellé de 6b avec `panTourneAuNord(...)` ET `texteKwcZone(kwcPan, ctx.opts?.chiffrage !== undefined)` de 81.
+  2. `AtelierPanneaux.jsx` (3 blocs) : garder `VerrouArchive` de 81, retirer le `BandeauVerrou` local (6b l'a sorti dans `atelier/BandeauVerrou.jsx`) ; rendre `VerrouArchive` si `archive && peut_modifier !== false`, sinon `BandeauVerrou` ; `FicheCalepinage` reçoit `lectureSeule`, `archiveServie`, `onArchivage`.
+  3. `AtelierPanneaux.test.jsx`, `EtapeToit.toitVide.test.jsx`, `BarreProjet.test.jsx` : les deux côtés. Dans `BarreProjet.test.jsx`, retirer le second `import { readFileSync }` (**non signalé par git**).
+  4. `FicheCalepinage.jsx` : signature à cinq paramètres. `SchemaUnifilairePanel.jsx` : garder `editionEnregistree` ; `EditionSchema({ id, donnees, onPoste, lectureSeule = false, fermeture = null })`.
+  5. **`atelier/BandeauConceptionRapide.test.jsx` — choc de sens que git ne signale pas** : dans le test de 81 « bande repliée, une autre alerte avant… », `pv-sans-gps` devient `expect(screen.queryByTestId('pv-sans-gps')).toBeNull()` (6b, `cd57a62dfd`, masque cette alerte quand l'atelier est fermé).
+  6. `BandeauxAtelier.jsx` : retirer le bloc lecture seule du bas. `Rail.jsx` : les deux imports. `coque/BandeauArchive.jsx` : importer `useRestaurerDossier`, `fermetureAtelier`, `motifFermeture`.
+  7. `etapes/EtapePanneaux.jsx` (3 blocs) : signature de 81 + `nonEnregistre = false, kwcServi = false` ; un seul `usePublierResume(uneSeuleEstimation(resumeTiroir))` ; `{!dansTiroir && puce}` avec `nonEnregistre={poseModifiee} kwcServi={estLEnregistree}`.
+  8. `atelier/useAtelierBoot.test.js` : CRLF sur 6b, LF sur 81 — refaire la fusion en LF, garder les deux côtés.
+  9. `electrique/CheminementCables.jsx` : les deux imports. `production/DiagrammePertes.jsx`, `PanneauProduction.jsx` : `if (loading || error || depasse)`, `loading={loading || !error}`, `hauteurMin={HAUTEUR_RESERVEE}`. `56-coque-responsive.css` : les deux blocs, 81 d'abord.
+
+### `lot69/cloud7b-suite` @ `3512b60c4b` — **NE PEUT PAS ENTRER en l'état : garde de forme rouge une fois fusionnée** (dépassée depuis : `3dc2502697`, à rejuger)
+
+- **Motif** : `check_forme_code --base origin/main` → `tests/test_cal211_plan_pose.py` à 2 013 lignes après fusion (`main` 1 771, 81 1 835, branche 1 949). Chaque côté seul est vert. **Sortie prouvée** : déplacer `test_lot69_un_texte_sur_le_trait_du_cadre_s_ecarte_d_au_moins_3_mm` vers `test_acal_planche_module_document.py` (classe `SimpleTestCase`, `from .test_cal211_plan_pose import boites_de_textes`) → 1 997 lignes, gardes de forme et de placement verts, les 2 modules 124 tests OK.
+- **À mesurer** : `ci.yml:2475` ajoute `calepinage-mesures-hauteurs.spec.js` au fragment e2e de chaque PR (délais de 900, 600 et 600 s) — le temps ajouté n'est pas mesuré.
+- `VERSION_RENDU` arrive à 8 ; versions 3 à 7 identiques à 81. `garde_rendu.py` ne surveille pas `planche_pan.py` : seule la montée manuelle couvre ce changement d'imprimé. D-ACAL-365 « à confirmer par le fondateur ».
+- Django 8 modules → 426 tests ; vitest 404/404 et 238/238 ; `node --test` 4 754, 0 échec. Plan de pose plus lent mais acceptable (200 modules : 29/29/366 → 206/110/421 ms).
+- **4 conflits, recette** : (1) `services/empreinte_livrable.py` — garder l'historique 6 et 7 de 81, ajouter la ligne 8, `VERSION_RENDU = 8`, jeter l'empreinte 6 de 7b (`6f99fa…`), laisser `garde_rendu.py` écrire la 8 ; (2) `test_acal_empreinte_livrable.py` : attendu 8 ; (3) `decisions.yml` : D-ACAL-364 puis 365 ; (4) `coque/BandeauxCoque.test.jsx` : côté 81 — puis **reporter dans `coque/BarreProjet.test.jsx`** (fonction `ouvrir`, « feuille 42 ») le retrait de l'enveloppe `@layer base` et son `expect`, sinon 2 tests rougissent sans conflit signalé.
