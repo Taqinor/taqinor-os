@@ -3,6 +3,7 @@ import installationsApi from '../../../api/installationsApi'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../../ui/Dialog'
 import SuiviClient from '../client/SuiviClient'
 import { todayLocalIso } from '../../../lib/dateLocale'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 
 /* « Ce que voit le client » — aperçu EN LECTURE SEULE de la page de suivi du
    client, lu sur GET chantiers/{id}/suivi-client/ (contrat
@@ -17,8 +18,8 @@ import { todayLocalIso } from '../../../lib/dateLocale'
    ni commencée). Une visite illisible n'empêche jamais l'aperçu. */
 const A_VENIR = new Set(['a_preparer', 'prete', 'en_route'])
 const prochaineVisite = (id) => Promise.resolve()
-  .then(() => installationsApi.getInterventions({ installation: id, date_from: todayLocalIso() }))
-  .then((r) => (r?.data?.results ?? r?.data ?? [])
+  .then(() => lireToutesLesPages((p) => installationsApi.getInterventions({ installation: id, date_from: todayLocalIso(), ...p })))
+  .then((visites) => visites
     .filter((i) => i?.date_prevue >= todayLocalIso() && !i.annulee && !i.date_realisee && A_VENIR.has(i.statut))
     .sort((a, b) => a.date_prevue.localeCompare(b.date_prevue))[0] ?? null)
   .catch(() => null)
