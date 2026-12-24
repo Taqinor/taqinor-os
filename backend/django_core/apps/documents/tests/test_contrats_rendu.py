@@ -1137,6 +1137,20 @@ class MontantsDesActesParRoleTests(TestCase):
         tech, public = self._api(self.tech_resp), APIClient()
         reception = self.v.acte(T.RECEPTION)
         with mock.patch.object(S, '_deposer_langue', return_value=[]):
+            # ACHT1428 — avant l'étape « Installé », l'émission du PV de
+            # réception est refusée en mots clairs (jamais marquée passable
+            # outre pour un technicien) et l'acte reste un brouillon.
+            r = tech.post(ACTE.format(reception.pk) + 'emettre/')
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['code'], T.CODE_ETAT)
+            self.assertIn("le chantier est à l'étape « Signé »",
+                          r.data['detail'])
+            self.assertIn('« Installé »', r.data['detail'])
+            self.assertNotIn('passe_outre', r.data)
+            reception.refresh_from_db()
+            self.assertEqual(reception.statut, T.BROUILLON)
+            type(self.v.chantier).objects.filter(
+                pk=self.v.chantier.pk).update(statut='installe')
             r = tech.post(ACTE.format(reception.pk) + 'emettre/')
             self.assertEqual(r.status_code, 200, r.data)
             self.assertTrue(r.data['sans_montant'] and r.data['peut_envoyer'])

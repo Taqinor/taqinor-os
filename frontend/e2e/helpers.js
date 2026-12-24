@@ -384,6 +384,108 @@ export const ECRANS_PLEIN_ECRAN = {
       + '19/12/2026 : le module porte son rail et son en-tête, sans la coquille '
       + '(sous 768 px la coquille de l’app reste en place)',
   },
+  '/chantiers/demandes-achat': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Demandes d’achat) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/chantiers/approvisionnement': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Approvisionnement) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/chantiers/import': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Import & douane) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/interventions': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Interventions) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/planification/suivi-gps': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Suivi GPS) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/ma-journee': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Ma journée) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/atelier': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Atelier) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/atelier/kits': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Paramétrage des kits) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/parc': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, vue parc) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/analytique': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, analytique) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/garanties': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, garanties) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/co2': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, CO₂) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/nettoyages': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, nettoyages) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/rapports': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, rapports) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/production/portail-client': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Production, portail client) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
+  '/outillage': {
+    marqueur: '[data-testid="ch-entete-module"]',
+    raison: 'ACHT1523 — page « Plus » du module Chantiers (Outillage) en plein cadre, décision du '
+      + '23/12/2026 : une seule navigation, le rail et l’en-tête du module, sans la coquille '
+      + '(sous 768 px la coquille de l’app reste en place)',
+  },
   '/calepinage/reglages/demarrage-rapide': {
     marqueur: '[data-testid="cal-demarrage-rapide"]',
     raison: 'ACAL1826 — maquette v2 « Démarrage rapide » plein écran, sans coquille '

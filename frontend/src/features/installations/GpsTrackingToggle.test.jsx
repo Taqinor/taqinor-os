@@ -226,6 +226,43 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     expect(window.localStorage.getItem('gps-tampon-7')).toBeNull()
   })
 
+  it('ACHT1521 — journée finie : suivi coupé, aucune position envoyée, la puce le dit ; un nouveau départ le relance', async () => {
+    let rappel
+    watchPosition.mockImplementation((success) => { rappel = success; return 42 })
+    pingPosition.mockResolvedValue({ data: {} })
+    const surSite = interv({ statut: 'sur_site' })
+    const { rerender } = render(<GpsTrackingToggle intervention={surSite} />)
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+    expect(rappel).toBeTypeOf('function')
+
+    rerender(<GpsTrackingToggle intervention={surSite} journeeFinie />)
+    expect(clearWatch).toHaveBeenCalledWith(42)
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+    expect(pingPosition).not.toHaveBeenCalled()
+    const puce = screen.getByTestId('gps-suivi-puce')
+    expect(puce).toHaveTextContent('Suivi arrêté · journée terminée')
+    expect(puce).not.toHaveTextContent(/Suivi actif|interrompu/)
+
+    rerender(<GpsTrackingToggle intervention={surSite} />)
+    expect(watchPosition).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('gps-suivi-puce')).toHaveTextContent('Suivi actif')
+  })
+
+  it('ACHT1521 — journée finie hors ligne : les positions prises AVANT la fin partent au retour du réseau', async () => {
+    enLigne = false
+    let rappel
+    watchPosition.mockImplementation((success) => { rappel = success; return 3 })
+    pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
+    const { rerender } = render(<GpsTrackingToggle intervention={interv()} />)
+    act(() => { rappel(position) })
+    rerender(<GpsTrackingToggle intervention={interv()} journeeFinie />)
+    enLigne = true
+    act(() => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(pingPositionsBatch).toHaveBeenCalledTimes(1))
+    expect(pingPositionsBatch.mock.calls[0][1]).toHaveLength(1)
+    expect(pingPosition).not.toHaveBeenCalled()
+  })
+
   it('démonter arrête watchPosition (clearWatch)', () => {
     watchPosition.mockReturnValue(99)
     const { unmount } = render(<GpsTrackingToggle intervention={interv()} />)

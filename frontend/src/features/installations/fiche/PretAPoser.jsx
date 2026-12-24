@@ -8,7 +8,8 @@ import { formatNumber, toNumber } from '../../../lib/format'
    vrais sur les points servis). L'état ne passe jamais par la couleur seule :
    coche ou rond (forme différente, nommés « fait » / « à faire ») et, pour un
    point à faire sans valeur, le mot « en attente ». `valeur` nulle sur un point
-   fait (acompte masqué au technicien) : rien n'est affiché, aucun chiffre inventé. */
+   fait (acompte masqué au technicien) : rien n'est affiché, aucun chiffre inventé.
+   Pas des lignes : 27 px (maquette) = interligne explicite de 18 px + écart de 9 px. */
 
 const MONTANT = /^-?\d+(\.\d+)?$/
 
@@ -42,7 +43,7 @@ export default function PretAPoser({ pretAPoser = null }) {
       {points.length === 0 ? (
         <p style={{ margin: 0, fontSize: 14, color: 'var(--ch-texte-3)' }}>À renseigner</p>
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 9, fontSize: 14 }}>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 9, fontSize: 14, lineHeight: '18px' }}>
           {points.map((point, i) => {
             const ok = point?.ok === true
             const valeur = texteValeur(point?.valeur) ?? (ok ? null : 'en attente')

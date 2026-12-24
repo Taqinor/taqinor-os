@@ -285,3 +285,30 @@ class SeedDemoPortailSavQAH12Test(TestCase):
         self.assertEqual(Ticket.objects.filter(company=company).count(), 3)
         self.assertEqual(
             Equipement.objects.filter(company=company).count(), 2)
+
+
+class SeedDemoNomsDesComptesTest(TestCase):
+    """ACHT1506 — aucun compte de démonstration ne s'affiche par son adresse."""
+
+    COMPTES = ('demo_admin', 'demo_resp', 'demo_tech', 'demo_tech2', 'demo_portail')
+
+    def test_acht1506_chaque_compte_de_demo_a_un_nom_distinct(self):
+        call_command('seed_demo', verbosity=0)
+        noms = [CustomUser.objects.get(username=u).get_full_name() for u in self.COMPTES]
+        self.assertTrue(all(noms), noms)
+        self.assertEqual(len(set(noms)), len(noms), noms)
+
+    def test_acht1506_rejouer_ne_nomme_que_les_comptes_de_demo_sans_nom(self):
+        call_command('seed_demo', verbosity=0)
+        company = Company.objects.get(slug='taqinor-demo')
+        CustomUser.objects.filter(username='demo_admin').update(first_name='', last_name='')
+        CustomUser.objects.filter(username='demo_resp').update(first_name='Sara', last_name='')
+        autre = CustomUser.objects.create_user(
+            username='autre-1506', password='x', company=company)
+        call_command('seed_demo', verbosity=0)
+        self.assertEqual(
+            CustomUser.objects.get(username='demo_admin').get_full_name(), 'Nadia Berrada')
+        self.assertEqual(
+            CustomUser.objects.get(username='demo_resp').get_full_name(), 'Sara')
+        autre.refresh_from_db()
+        self.assertEqual(autre.get_full_name(), '')

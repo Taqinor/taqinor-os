@@ -56,7 +56,7 @@
   font-weight: 600;
   box-shadow: var(--ch-actif-ombre);
 }
-.ch-coque .ch-rail__vue[aria-current='page'] svg { stroke: var(--ch-actif-picto); }
+.ch-coque .ch-rail__vue[aria-current='page'] svg { stroke: var(--ch-actif-picto); stroke-width: 2; }
 .ch-coque .ch-rail__vue:focus-visible,
 .ch-coque .ch-rail__lien:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .ch-coque .ch-rail__badge {
@@ -101,6 +101,7 @@
   font-size: 14px;
   text-decoration: none;
 }
+.ch-coque .ch-rail__sortie { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--ch-filet); }
 .ch-coque .ch-rail__lien[aria-current='page'] { background: var(--ch-surface-2); font-weight: 600; }
 @media (hover: hover) {
   .ch-coque .ch-rail__vue:not([aria-current='page']):hover,
@@ -156,27 +157,25 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 10px 0 6px;
+  padding: 0 10px 0 18px;
   border-radius: var(--ch-rayon-entete);
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
   color: var(--ch-texte-1);
-}
-.ch-coque .ch-entete__apps {
-  width: var(--ch-cible);
-  height: var(--ch-cible);
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ch-rayon-puce);
-  color: var(--ch-texte-2);
 }
 .ch-coque .ch-entete__titre { font: 600 16px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; white-space: nowrap; }
 .ch-coque .ch-entete__date { font-size: 13px; color: var(--ch-texte-2); white-space: nowrap; }
 .ch-coque .ch-entete__espace { flex: 1 1 auto; }
 .ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
 .ch-coque .ch-entete__outils:empty { display: none; }
+/* ACHT1525 — place du bouton « Nouveau chantier » de la maquette (non affiché) : 189 px + l'écart
+   de 14 px ramènent la recherche de x = 903 à x = 700 sur 1440. L'état d'envoi s'y pose. */
+.ch-coque .ch-entete__reserve { display: flex; justify-content: flex-end; }
+.ch-coque .ch-entete__reserve:empty { display: none; }
+@media (min-width: 1200px) {
+  .ch-coque .ch-entete__reserve,
+  .ch-coque .ch-entete__reserve:empty { display: flex; min-width: 189px; }
+}
 .ch-coque .ch-entete__champ {
   width: 380px;
   height: var(--ch-cible);
@@ -200,11 +199,25 @@
   .ch-coque .ch-entete__outils .ch-auj__touche { display: none; }
 }
 .ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
-.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
-.ch-coque .ch-entete__apps:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
-@media (hover: hover) {
-  .ch-coque .ch-entete__apps:hover { background: var(--ch-surface-2); color: var(--ch-texte-1); }
+/* ACHT1525 — pastille « Ctrl K » de la maquette (22 px, fond de la surface, 12 px gras). */
+.ch-coque .ch-entete__touche {
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-3);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
+@media (max-width: 767px) {
+  .ch-coque .ch-entete__touche { display: none; }
+}
+.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */
 .chantiers-v2 .ch-bandeau {

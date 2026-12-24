@@ -2,17 +2,19 @@
 charge (contrat ``contract_samples/chantiers_planning_semaine.json``). Lecture
 seule ; réutilise ``selectors.interventions_actives`` (même notion de « ressource
 occupée » que calendrier / plan de charge / conflits) et
-``selectors.suggerer_creneau`` (remède). Indisponibilités, météo et « à confirmer
-par le client » : servis ``null`` (ACHT1900 à ACHT1902 non tranchées)."""
+``selectors.suggerer_creneau`` (remède). Indisponibilités d'équipe :
+``lire_indisponibilites`` (ACHT1900), lue aussi par « Aujourd'hui ». Météo à
+risque : ``meteo_des_travaux`` (ACHT1901, cache seul, ``null`` sans prévision). « À
+confirmer par le client » : servi ``null`` (ACHT1902, autre lot)."""
 import datetime
 from collections import defaultdict
 
 from django.db.models import Exists, OuterRef, Q
 
-from . import selectors
-from .models import Equipe, Intervention
+from . import selectors, weather
+from .models import Equipe, IndisponibiliteRessource, Intervention
 from .prochaine_action import preparations_chantiers
-from .carte_chantier import initiale_equipe
+from .carte_chantier import initiale_equipe, position_du_site
 from .permissions import peut_modifier_la_fiche
 from .selectors_lot import (
     jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose, statuts_avant_pose,
@@ -20,6 +22,176 @@ from .selectors_lot import (
 
 NB_JOURS = 6
 MAX_A_PLACER = 30
+#: ACHT1527 — la légende COMPLÈTE de la grille (les quatre entrées de la
+#: maquette, dans l'ordre) : une seule source, l'écran ne l'écrit plus.
+LEGENDE = (
+    ('confirmee', 'Plein : confirmé'),
+    ('a_confirmer', 'Contour pointillé : à confirmer par le client'),
+    ('propose', 'Bleu nuit pointillé : proposé, à valider'),
+    ('indisponible', 'Hachuré : indisponible'),
+)
+
+
+#: ACHT1900 — « Équipe Youssef en congé » : la tournure par type, une source.
+_TOURNURE_INDISPO = {'conge': 'en congé', 'formation': 'en formation',
+                     'arret': "à l'arrêt", 'autre': 'indisponible'}
+
+
+def phrase_indisponibilite(nom_equipe, type_indispo, motif):
+    """ACHT1900 — la phrase d'une équipe absente : « Équipe Karim indisponible :
+    véhicule au garage » quand un motif est saisi, sinon « Équipe Youssef en
+    congé » (tournure du type)."""
+    if motif:
+        return f'{nom_equipe} indisponible : {motif}'
+    return f"{nom_equipe} {_TOURNURE_INDISPO.get(type_indispo, 'indisponible')}"
+
+
+def _ligne_indisponibilite(equipe, membres, du, au, type_indispo, motif, paires, debut, fin):
+    """Une ligne du contrat (``indisponibilites[]``) : les enregistrements par
+    personne d'UN même geste (mêmes dates, type, motif), regroupés."""
+    from .nom_client import nom_personne
+    type_libelle = str(IndisponibiliteRessource.Type(type_indispo).label)
+    premier, dernier = max(du, debut), min(au, fin)
+    return {'ids': sorted({r.id for _m, r in paires}),
+            'equipe_id': equipe.id, 'equipe_nom': equipe.nom,
+            'toute_l_equipe': ({m.id for m, _r in paires if m is not None}
+                               == {m.id for m in membres}),
+            'personnes': [nom_personne(m) for m, _r in paires if m is not None],
+            'du': du.isoformat(), 'au': au.isoformat(),
+            'type': type_indispo, 'type_libelle': type_libelle,
+            'motif': motif or None, 'libelle': motif or type_libelle,
+            'jours': [(premier + datetime.timedelta(days=n)).isoformat()
+                      for n in range((dernier - premier).days + 1)]}
+
+
+def cible_equipe():
+    """ACHT1900 — ``True`` quand le modèle porte la cible ÉQUIPE (champ
+    ``equipe`` d'``IndisponibiliteRessource``, migration du lot ``srv-terrain``).
+    Tant qu'il manque, une indisponibilité d'équipe est l'absence de chacun de
+    ses membres (FG302, par personne) ; dès qu'il existe, la saisie écrit UNE
+    ligne par équipe et la lecture lit les deux formes."""
+    return any(f.name == 'equipe' for f in IndisponibiliteRessource._meta.get_fields())
+
+
+def lire_indisponibilites(company, equipes, debut, fin):
+    """ACHT1900 — LA lecture des indisponibilités d'équipe sur ``[debut, fin]``
+    (bornes comprises), pour le Planning et « Aujourd'hui » : ``(lignes,
+    pleins)``.
+
+    Deux formes lues (``cible_equipe``) : la ligne qui vise l'ÉQUIPE (elle vaut
+    pour tous ses membres) et, modèle FG302 par personne, les absences des
+    membres posées par un même geste (mêmes dates, même type, même motif) que
+    ``lignes`` regroupe (forme du contrat). ``pleins`` = ``{equipe_id: {jour: {...}}}`` des jours où TOUS
+    les membres sont absents (quelle que soit la saisie) : c'est lui qui hachure
+    une case et rend l'équipe « indisponible ». ``jusquau`` = dernier jour
+    d'absence CONTINUE de toute l'équipe à partir de ce jour.
+    ``equipes`` : membres préchargés. UNE requête, aucune par équipe."""
+    equipes = sorted(equipes, key=lambda e: (e.nom, e.id))
+    membres = {e.id: sorted(e.membres.all(), key=lambda m: m.id) for e in equipes}
+    ids = {m.id for ms in membres.values() for m in ms}
+    par_equipe = cible_equipe()
+    if not equipes or not (ids or par_equipe):
+        return [], {}
+    cibles = Q(technicien_id__in=ids)
+    if par_equipe:
+        cibles |= Q(equipe_id__in=[e.id for e in equipes])
+    par_personne, de_l_equipe = defaultdict(list), defaultdict(list)
+    for r in (IndisponibiliteRessource.objects
+              .filter(cibles, company=company, date_debut__lte=fin, date_fin__gte=debut)
+              .order_by('date_debut', 'id')):
+        if r.technicien_id:
+            par_personne[r.technicien_id].append(r)
+        else:
+            de_l_equipe[r.equipe_id].append(r)
+    lignes, pleins = [], {}
+    for equipe in equipes:
+        ms = membres[equipe.id]
+        gestes = defaultdict(list)
+        for r in de_l_equipe.get(equipe.id, ()):
+            cle = (r.date_debut, r.date_fin, r.type_indispo, (r.motif or '').strip())
+            lignes.append(_ligne_indisponibilite(
+                equipe, ms, cle[0], cle[1], cle[2], cle[3], [(m, r) for m in ms] or [(None, r)],
+                debut, fin))
+        for m in ms:
+            for r in par_personne.get(m.id, ()):
+                cle = (r.date_debut, r.date_fin, r.type_indispo, (r.motif or '').strip())
+                gestes[cle].append((m, r))
+        for (du, au, type_indispo, motif), paires in sorted(gestes.items()):
+            lignes.append(_ligne_indisponibilite(
+                equipe, ms, du, au, type_indispo, motif, paires, debut, fin))
+        jours_pleins = {}
+        for n in range((fin - debut).days + 1):
+            jour = debut + datetime.timedelta(days=n)
+            toute = [r for r in de_l_equipe.get(equipe.id, ()) if r.date_debut <= jour <= r.date_fin]
+            couvrant = [toute + [r for r in par_personne.get(m.id, ())
+                                 if r.date_debut <= jour <= r.date_fin] for m in ms] or [toute]
+            if not all(couvrant):
+                continue
+            ref = couvrant[0][0]
+            motif = (ref.motif or '').strip()
+            jours_pleins[jour] = {
+                'type': ref.type_indispo, 'motif': motif or None,
+                'libelle': motif or str(IndisponibiliteRessource.Type(ref.type_indispo).label),
+                'phrase': phrase_indisponibilite(equipe.nom, ref.type_indispo, motif),
+                '_fin': min(max(r.date_fin for r in rs) for rs in couvrant)}
+        # « Jusqu'au » : on prolonge tant que le lendemain de la fin est plein.
+        for jour, info in jours_pleins.items():
+            jusquau = info['_fin']
+            suivant = jusquau + datetime.timedelta(days=1)
+            while suivant in jours_pleins and jours_pleins[suivant]['_fin'] > jusquau:
+                jusquau = jours_pleins[suivant]['_fin']
+                suivant = jusquau + datetime.timedelta(days=1)
+            info['jusquau'] = jusquau
+        for info in jours_pleins.values():
+            del info['_fin']
+        if jours_pleins:
+            pleins[equipe.id] = jours_pleins
+    return lignes, pleins
+
+
+def peut_saisir_indisponibilite(user):
+    """ACHT1900 — qui pose une indisponibilité d'équipe : qui planifie (même
+    garde que la route d'écriture des équipes), jamais le rôle Technicien."""
+    return bool(peut_modifier_la_fiche(user) and getattr(user, 'is_responsable', False))
+
+
+def meteo_des_travaux(interventions, datees=None):
+    """ACHT1901 — risques météo des travaux datés (poses, électricité), lus
+    par le Planning et « Aujourd'hui » : ``(risques, connues)`` de
+    ``weather.risques_meteo`` (cache seul, aucun appel réseau). ``datees`` =
+    ``{jour: [chantier]}`` des poses datées sans intervention. Un site sans
+    position n'a pas de prévision : aucune entrée."""
+    travaux = []
+    for iv in interventions:
+        inst = iv.installation
+        latitude, longitude = position_du_site(inst)
+        travaux.append({'jour': iv.date_prevue, 'type': iv.type_intervention,
+                        'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
+                        'intervention_id': iv.id, 'client': _client(inst),
+                        'ville': inst.site_ville or None})
+    for jour, chantiers in (datees or {}).items():
+        for inst in chantiers:
+            latitude, longitude = position_du_site(inst)
+            travaux.append({'jour': jour, 'type': Intervention.Type.POSE.value,
+                            'lat': latitude, 'lng': longitude, 'installation_id': inst.id,
+                            'intervention_id': None, 'client': _client(inst),
+                            'ville': inst.site_ville or None})
+    risques, connues = weather.risques_meteo(travaux)
+    risques.sort(key=lambda r: (r['jour'], r['installation_id'], r['intervention_id'] or 0))
+    return risques, connues
+
+
+def _meteo(interventions, datees):
+    """Clé ``meteo`` du planning : ``null`` tant qu'aucune prévision n'est
+    connue pour la semaine (jamais « pas de risque » par défaut)."""
+    risques, connues = meteo_des_travaux(interventions, datees)
+    if not connues:
+        return None
+    return {'seuil_pluie_mm': weather.SEUIL_PLUIE_MM, 'seuil_vent_kmh': weather.SEUIL_VENT_KMH,
+            'risques': [{'date': r['jour'].isoformat(), 'installation_id': r['installation_id'],
+                         'intervention_id': r['intervention_id'], 'client': r['client'],
+                         'ville': r['ville'], 'nature': r['nature'], 'causes': r['causes'],
+                         'texte': r['texte']} for r in risques]}
 
 
 def _client(inst):
@@ -54,16 +226,59 @@ def _dates_sans_intervention(installations, debut, fin):
     return par_jour
 
 
+def qui_sort(company, installations, debut, fin):
+    """ACHT1513 — LA lecture de « qui pose quel jour », une seule pour la
+    grille du Planning et « À charger demain matin » du Matériel :
+    ``(interventions, datees)``. ``interventions`` = interventions non annulées
+    de la fenêtre (``selectors.interventions_actives``) sur les chantiers de la
+    portée, par date puis clé ; ``datees`` = ``{jour: [chantier]}`` des poses
+    datées sans intervention (``_dates_sans_intervention``). Deux requêtes."""
+    interventions = list(
+        selectors.interventions_actives(company, debut, fin)
+        .filter(installation__in=installations.values('pk'))
+        .select_related('installation', 'installation__client', 'equipe_ref', 'technicien')
+        .order_by('date_prevue', 'id'))
+    return interventions, _dates_sans_intervention(installations, debut, fin)
+
+
+def sorties_du_jour(company, installations, jour):
+    """ACHT1513 — qui sort le jour ``jour``, dans l'ordre de la grille : une
+    entrée par (équipe ou technicien, chantier) avec ses interventions, puis
+    les poses datées sans intervention (``interventions`` vide). Le Matériel y
+    accroche ses listes de chargement ; une sortie sans liste reste servie."""
+    interventions, datees = qui_sort(company, installations, jour, jour)
+    jours_pose = jours_de_pose_par_chantier(
+        company, {iv.installation_id for iv in interventions if iv.type_intervention == 'pose'})
+    sorties = {}
+    for iv in interventions:
+        cle = (_cle_ligne(iv), iv.installation_id)
+        if cle not in sorties:
+            rang = jour_sur_total(iv, jours_pose) or {}
+            sorties[cle] = {'equipe': iv.equipe_ref, 'technicien': iv.technicien,
+                            'installation': iv.installation, 'interventions': [],
+                            'type_libelle': iv.get_type_intervention_display(),
+                            'jour_rang': rang.get('n'), 'jour_total': rang.get('total')}
+        sorties[cle]['interventions'].append(iv)
+    resultat = list(sorties.values())
+    for inst in datees.get(jour, []):
+        resultat.append({'equipe': None, 'technicien': None, 'installation': inst,
+                         'interventions': [], 'type_libelle': Intervention.Type.POSE.label,
+                         'jour_rang': None, 'jour_total': None})
+    return resultat
+
+
 def _carte_sans_intervention(inst, peut_modifier):
     """Carte d'une pose datée sans intervention : ``intervention_id`` et
     « jour N sur M » ``null`` (rien à compter), jamais en conflit (pas d'équipe)."""
+    latitude, longitude = position_du_site(inst)
     return {'intervention_id': None, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
             'ville': inst.site_ville, 'type': Intervention.Type.POSE.value,
             'type_libelle': Intervention.Type.POSE.label,
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': None, 'jour_total': None, 'conflit': False,
-            'peut_modifier': peut_modifier}
+            'peut_modifier': peut_modifier,
+            'latitude': latitude, 'longitude': longitude}
 
 
 def _a_placer(installations, user, peut=True):
@@ -104,7 +319,32 @@ def _remede(company, conflit_ivs, jour):
     if not props:
         return None
     return {'installation_id': iv.installation_id, 'reference': iv.installation.reference,
-            'technicien_nom': props[0]['nom'], 'date': props[0]['date']}
+            'technicien_nom': props[0]['nom'], 'date': props[0]['date'],
+            # ACHT1527 — complétés en lot par ``_nommer_les_remedes``.
+            'nom_personne': None, 'equipe_nom': None,
+            '_technicien_id': props[0]['technicien_id']}
+
+
+def _nommer_les_remedes(company, conflits):
+    """ACHT1527 — un remède nomme une PERSONNE (prénom et nom, D-CHL5-25,
+    jamais un identifiant de compte) et son équipe quand elle en a une. Deux
+    requêtes pour tous les conflits de la semaine, aucune sans remède."""
+    from django.contrib.auth import get_user_model
+    from .nom_client import nom_personne
+    remedes = [(c['remede'], c['remede'].pop('_technicien_id'))
+               for c in conflits if c['remede']]
+    ids = {tech_id for _remede, tech_id in remedes}
+    if not ids:
+        return
+    personnes = {u.id: u for u in get_user_model().objects.filter(company=company, id__in=ids)}
+    equipes = {}
+    for membre_id, nom in (Equipe.objects.filter(company=company, actif=True, membres__in=ids)
+                           .order_by('nom', 'id').values_list('membres', 'nom')):
+        equipes.setdefault(membre_id, nom)
+    for remede, tech_id in remedes:
+        personne = personnes.get(tech_id)
+        remede['nom_personne'] = nom_personne(personne) if personne is not None else None
+        remede['equipe_nom'] = equipes.get(tech_id)
 
 
 def _cle_ligne(iv):
@@ -130,6 +370,7 @@ def _noms_techniciens(company, par_equipe):
 def _carte(iv, jours_pose, en_conflit, peut_modifier):
     inst = iv.installation
     jour = jour_sur_total(iv, jours_pose) or {}
+    latitude, longitude = position_du_site(inst)
     return {'intervention_id': iv.id, 'installation_id': inst.id,
             'reference': inst.reference, 'client': _client(inst),
             'ville': inst.site_ville, 'type': iv.type_intervention,
@@ -137,7 +378,8 @@ def _carte(iv, jours_pose, en_conflit, peut_modifier):
             'puissance_kwc': _kwc(inst), 'statut': 'confirmee',
             'jour_rang': jour.get('n'), 'jour_total': jour.get('total'),
             'conflit': iv.id in en_conflit,
-            'peut_modifier': peut_modifier}
+            'peut_modifier': peut_modifier,
+            'latitude': latitude, 'longitude': longitude}
 
 
 def planning_semaine(company, installations, user, debut):
@@ -146,10 +388,7 @@ def planning_semaine(company, installations, user, debut):
     peut = peut_modifier_la_fiche(user)
     fin = debut + datetime.timedelta(days=NB_JOURS - 1)
     jours = [debut + datetime.timedelta(days=i) for i in range(NB_JOURS)]
-    ivs = list(selectors.interventions_actives(company, debut, fin)
-               .filter(installation__in=installations.values('pk'))
-               .select_related('installation', 'installation__client')
-               .order_by('date_prevue', 'id'))
+    ivs, sans_iv = qui_sort(company, installations, debut, fin)
     # « Jour N sur M » : la règle unique (critique C4), poses seules.
     jours_pose = jours_de_pose_par_chantier(
         company, {iv.installation_id for iv in ivs if iv.type_intervention == 'pose'})
@@ -173,12 +412,13 @@ def planning_semaine(company, installations, user, debut):
                     'cartes': [iv.id for iv in cartes],
                     'remede': _remede(company, cartes, jour)})
 
+    _nommer_les_remedes(company, conflits)
+    indisponibilites, pleins = lire_indisponibilites(company, equipes, debut, fin)
     lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
     # ACHT1430 — une pose d'un technicien sans équipe : une ligne à SON nom.
     noms_tech = _noms_techniciens(company, par_equipe)
     lignes += [(k, noms_tech[k], None)
                for k in sorted(noms_tech, key=lambda k: (noms_tech[k], k))]
-    sans_iv = _dates_sans_intervention(installations, debut, fin)
     if None in par_equipe or sans_iv:
         lignes.append((None, 'Sans équipe', None))
     rows, charge = [], []
@@ -194,14 +434,27 @@ def planning_semaine(company, installations, user, debut):
                                            for iv in par_jour.get(j, [])]
                                 + [_carte_sans_intervention(i, peut) for i in datees.get(j, [])]}
                                for j in jours]})
+        occupes = sorted(set(par_jour) | set(datees))
+        chantiers = ({iv.installation_id for v in par_jour.values() for iv in v}
+                     | {i.id for v in datees.values() for i in v})
         charge.append({'equipe_id': eid, 'technicien_id': tech, 'nom': nom,
                        'nb_cartes': (sum(len(v) for v in par_jour.values())
                                      + sum(len(v) for v in datees.values())),
-                       'jours_occupes': len(set(par_jour) | set(datees)),
+                       # ACHT1527 — le NOMBRE de jours et leur étendue (« 4
+                       # jours · lun. 21 au jeu. 24 »), jamais « jours » seul.
+                       'jours_occupes': len(occupes),
+                       'nb_chantiers': len(chantiers),
+                       'premier_jour': occupes[0].isoformat() if occupes else None,
+                       'dernier_jour': occupes[-1].isoformat() if occupes else None,
+                       # ACHT1900 — jours où TOUTE l'équipe est absente (hachures).
+                       'jours_indisponibles': [j.isoformat() for j in sorted(pleins.get(eid, {}))],
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
                                            if eid is not None
                                            and len({iv.installation_id for iv in v}) >= 2]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
-            'indisponibilites': None, 'meteo': None, 'a_confirmer_par_client': None}
+            'indisponibilites': indisponibilites,
+            'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
+            'meteo': _meteo(ivs, sans_iv), 'a_confirmer_par_client': None,
+            'legende': [{'cle': cle, 'libelle': libelle} for cle, libelle in LEGENDE]}

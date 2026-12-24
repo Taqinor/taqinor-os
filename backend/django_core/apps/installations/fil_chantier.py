@@ -55,8 +55,42 @@ def _auteur_hors_corps(corps, user):
     return None if ' par ' in f' {corps or ""}' else _nom(user)
 
 
+def _sorties_par_la_vente(lignes):
+    """ACHT1505 — le journal garde une ligne par article (« Réservation
+    INST-STD soldée par DEV-… (1 déjà sorti(s) par la vente). ») ; le fil en
+    sert UNE par jour et par cause (vente, sens), en mots de tous les jours.
+    ``lignes`` du plus récent au plus ancien : la tête date l'entrée."""
+    groupes = {}
+    for a in lignes:
+        rendu = (a.new_value or '').partition(':')[2].startswith('-')
+        cle = (timezone.localdate(a.created_at), a.old_value or '', rendu)
+        groupes.setdefault(cle, []).append(a)
+    for (_, vente, rendu), lot in groupes.items():
+        n = len(lot)
+        pluriel = 's' if n > 1 else ''
+        par = f' par la vente {vente}' if vente else ' par la vente'
+        if rendu:
+            titre = f'Matériel rendu au stock : {n} ligne{pluriel}'
+            detail = f'Sortie faite{par} annulée : ces articles sont de nouveau réservés au chantier'
+        else:
+            titre = f'Matériel sorti du stock : {n} ligne{pluriel}'
+            reste = any(', reste ' in (a.body or '') for a in lot)
+            detail = f'Sortie faite{par} : ' + (
+                'le reste est encore réservé' if reste
+                else "rien d'autre à sortir du stock pour ces articles")
+        auteurs = {a.user_id for a in lot}
+        yield _entree(f'sortie-{lot[0].id}', 'materiel', lot[0].created_at, titre, detail,
+                      _nom(lot[0].user) if len(auteurs) == 1 else None)
+
+
 def _journal(installation):
-    for a in installation.activites.select_related('user').order_by('-created_at'):
+    from .services import _MARQUEUR_SOLDE_VENTE
+    activites = list(installation.activites.select_related('user').order_by('-created_at', '-id'))
+    yield from _sorties_par_la_vente(
+        [a for a in activites if a.field == _MARQUEUR_SOLDE_VENTE])
+    for a in activites:
+        if a.field == _MARQUEUR_SOLDE_VENTE:
+            continue
         if a.kind == 'note':
             yield _entree(f'note-{a.id}', 'note', a.created_at, a.body or 'Note',
                           auteur=_nom(a.user))

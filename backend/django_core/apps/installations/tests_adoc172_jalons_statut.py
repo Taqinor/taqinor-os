@@ -3,13 +3,16 @@ publie les jalons « Matériel » / « Installation » du suivi client (phases
 portail ``appro`` / ``pose``) via ``synchroniser_jalon_portail``."""
 import datetime
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
+from apps.installations.jalon_reception import tranche_exigible
 from apps.installations.models import Installation, JalonProjet
 from apps.installations.services import (
     changer_statut_chantier, create_installation_from_devis,
@@ -226,3 +229,98 @@ class JalonsStatutTests(TestCase):
         self.assertFalse(JalonProjet.objects.filter(
             installation=self.chantier, phase=JalonProjet.Phase.APPRO,
             atteint=True).exists())
+
+    # ── ACHT1514 (D-CHL5-23) — l'étape rend exigible la tranche qu'elle porte ──
+
+    def _ligne_de_vente(self):
+        from apps.stock.models import Produit
+        from apps.ventes.models import LigneDevis
+        produit = Produit.objects.create(
+            company=self.company, nom='Panneau ACHT1514', sku='PAN-ACHT1514',
+            prix_achat=0, prix_vente=1000)
+        LigneDevis.objects.create(
+            devis=self.devis, produit=produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'))
+
+    def _dus(self):
+        from apps.installations.services import chantiers_a_facturer
+        return [(c['tranche'], c['jalon_id'])
+                for c in chantiers_a_facturer(self.company)
+                if c['installation_id'] == self.chantier.pk]
+
+    def test_acht1514_materiel_commande_rend_la_tranche_materiel_exigible(self):
+        """« Matériel commandé » : le jalon ``appro`` est atteint ET porte la
+        tranche matériel de l'échéancier (une seule ligne « à facturer »).
+        ROUGE AVANT : jalon atteint sans tranche, rien à facturer."""
+        from apps.ventes.selectors import etat_vente
+        self._ligne_de_vente()
+        cles = [e['cle'] for e in etat_vente(self.devis)['prochaines_echeances']]
+        self.assertIn('materiel', cles)  # échéancier standard : tranche matériel
+        self.assertEqual(self._dus(), [])
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        jalon = JalonProjet.objects.get(
+            installation=self.chantier, phase=JalonProjet.Phase.APPRO)
+        self.assertTrue(jalon.atteint)
+        self.assertEqual(jalon.tranche_echeancier, 'intermediaire')
+        self.assertEqual(self._dus(), [('intermediaire', jalon.pk)])
+
+    def test_acht1514_installe_sans_tranche_pose_ne_rend_rien_exigible(self):
+        """« Installé » : le jalon ``pose`` est atteint ; l'échéancier standard
+        n'a AUCUNE tranche de pose, donc aucune tranche n'est inventée."""
+        self._ligne_de_vente()
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        self._passer(Installation.Statut.INSTALLE)
+        pose = JalonProjet.objects.get(
+            installation=self.chantier, phase=JalonProjet.Phase.POSE)
+        self.assertTrue(pose.atteint)
+        self.assertFalse(pose.tranche_echeancier)
+        self.assertEqual([t for t, _ in self._dus()], ['intermediaire'])
+
+    def test_acht1514_recul_puis_retour_une_seule_tranche_due(self):
+        """Recul à « Signé » : la tranche n'est plus exigible ; ré-avancer la
+        rend de nouveau exigible, sur le MÊME jalon (jamais deux lignes)."""
+        self._ligne_de_vente()
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        self._passer(Installation.Statut.SIGNE)
+        self.assertEqual(self._dus(), [])
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        self.assertEqual(len(self._dus()), 1)
+        self.assertEqual(JalonProjet.objects.filter(
+            installation=self.chantier, phase=JalonProjet.Phase.APPRO).count(), 1)
+
+
+class TrancheExigibleTests(SimpleTestCase):
+    """ACHT1514 — ``tranche_exigible`` lit les échéances À VENIR de la vente
+    (sans base : ``etat_vente`` est remplacé par ses échéances)."""
+
+    def _tranche(self, phase, echeances, devis_id=7):
+        chantier = SimpleNamespace(pk=1, devis_id=devis_id, devis=object())
+        with mock.patch('apps.ventes.selectors.etat_vente',
+                        return_value={'prochaines_echeances': echeances}):
+            return tranche_exigible(chantier, phase)
+
+    def test_tranche_materiel_a_venir(self):
+        echeances = [{'cle': 'materiel', 'type': 'intermediaire'},
+                     {'cle': 'solde', 'type': 'solde'}]
+        self.assertEqual(self._tranche('appro', echeances), 'intermediaire')
+        self.assertIsNone(self._tranche('pose', echeances))
+
+    def test_cle_repetee_et_cle_ci(self):
+        self.assertEqual(self._tranche('appro', [
+            {'cle': 'livraison_materiel#2', 'type': 'intermediaire'}]), 'intermediaire')
+        self.assertEqual(self._tranche('pose', [
+            {'cle': 'pose', 'type': 'intermediaire'}]), 'intermediaire')
+
+    def test_rien_si_deja_facturee_ou_acompte_ou_solde(self):
+        self.assertIsNone(self._tranche('appro', []))
+        self.assertIsNone(self._tranche('appro', [
+            {'cle': 'acompte', 'type': 'acompte'}, {'cle': 'solde', 'type': 'solde'}]))
+        self.assertIsNone(self._tranche('appro', [
+            {'cle': 'materiel', 'type': 'solde'}]))
+
+    def test_sans_devis_ou_lecture_en_echec(self):
+        self.assertIsNone(self._tranche('appro', [
+            {'cle': 'materiel', 'type': 'intermediaire'}], devis_id=None))
+        chantier = SimpleNamespace(pk=1, devis_id=7, devis=object())
+        with mock.patch('apps.ventes.selectors.etat_vente', side_effect=ValueError):
+            self.assertIsNone(tranche_exigible(chantier, 'appro'))
