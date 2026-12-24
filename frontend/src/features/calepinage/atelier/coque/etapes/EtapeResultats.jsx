@@ -368,25 +368,27 @@ function EntreeVersions({ calepinageId }) {
     référence ; le devis lié plus récent (brouillon), si son chiffre diffère, est dit à part, jamais comme une annonce. */
 function DevisAnnonce({ ecart, complet, conception }) {
   const envoye = conception?.devis_envoye
-  const autre = !!envoye && ecart?.devis != null && ecart.devis !== envoye.devis
+  const statutLu = [conception?.devis_lie, envoye?.version_plus_recente].find((d) => d?.devis === ecart?.devis)?.statut
+  // Un envoyé refusé ou expiré cède « annonce » au devis envoyé après lui.
+  const remplace = ['refuse', 'expire'].includes(envoye?.statut) && ['envoye', 'accepte'].includes(statutLu)
+  const autre = !!envoye && !remplace && ecart?.devis != null && ecart.devis !== envoye.devis
   const lu = typeof ecart?.production_devis_kwh === 'number' ? ecart.production_devis_kwh : null
   const kwh = autre ? envoye.production_annuelle_kwh : lu
   const dit = (n) => `${formatNumber(n, { decimals: 0 })} kWh/an`
   const pct = !autre && complet && typeof ecart?.ecart_pct === 'number' ? ecart.ecart_pct : null
   const apart = autre && lu !== null && (typeof kwh !== 'number' || Math.round(lu) !== Math.round(kwh))
-  const brouillon = [conception?.devis_lie, envoye?.version_plus_recente]
-    .find((d) => d?.devis === ecart?.devis)?.statut === 'brouillon'
+  const reference = remplace ? ecart?.reference : envoye?.reference
   return (
     <>
       {typeof kwh === 'number' && (
         <p className="cal-res-sourdine m-0" data-testid="acal1638-devis-annonce">
-          {`Le devis ${envoye?.reference ? `${envoye.reference} ` : ''}annonce : ${dit(kwh)}`}
+          {`Le devis ${reference ? `${reference} ` : ''}annonce : ${dit(kwh)}`}
           {pct !== null && ` (${ecartEstNul(pct) ? 'identique à l’étude technique' : `étude technique : ${formatEcartPct(pct)}`})`}
         </p>
       )}
       {apart && (
         <p className="cal-res-sourdine m-0" data-testid="acal2015-brouillon-a-part">
-          {`${brouillon ? 'Brouillon' : 'Devis non envoyé'} ${ecart.reference || 'sans référence'} : ${dit(lu)}`}
+          {`${statutLu === 'brouillon' ? 'Brouillon' : 'Devis non envoyé'} ${ecart.reference || 'sans référence'} : ${dit(lu)}`}
         </p>
       )}
     </>
