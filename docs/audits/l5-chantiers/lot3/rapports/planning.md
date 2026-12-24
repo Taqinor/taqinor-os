@@ -384,3 +384,5 @@ Le test P45-02 rouge après le pli : le correctif AU5-1 d'une autre session avai
 Corrigé : l'avertissement s'affiche tel que servi, sur une carte prête comme sur une carte qui attend, et la carte prête dit alors « Prête : matériel et acompte en règle ». « Dossier 82-21 en règle » ne s'écrit que si le serveur sert `avertissement_dossier: null` ; clé absente, la carte n'affirme rien. « Prête » vient de `prete` seul. La lecture de la fiche pour le dossier est retirée. Tests refaits sur l'échantillon du contrat : quatre rouges sur l'ancien code, verts ici.
 
 **Reste chez Matériel** : `sansBlocageDuDossier`, la lecture des fiches de `usePlanning` et les tests T7-2 de `MaterielChantiers` portent sur la même ancienne forme, donc du code mort avec le serveur actuel (`materiel_chantiers._avertissement_dossier` sert `avertissement`). `posable` et `direDossier` ne restent dans `PlanningSemaine.helpers.js` que pour lui : à retirer ensemble.
+
+Test P45-02 : son témoin est désormais un compte qui planifie, il tient donc que la lecture soit réservée ou non à ces comptes. L'Admin Ventes ne demande toujours pas la route et ne voit pas « Accès réservé ».
