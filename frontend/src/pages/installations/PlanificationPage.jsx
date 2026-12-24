@@ -46,7 +46,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossier, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossier, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
   refusServeur,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1176,7 +1176,9 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit }) {
       }
       jalonEnCours = null
       setEcrit(fait)
-      onEcrit?.()
+      const ligneEcrite = equipeVisee != null ? { equipe_id: equipeVisee } : Number(tech) ? { technicien_id: Number(tech) } : cible.ligne
+      onEcrit?.({ installation_id: cible.installation_id, ligne: ligneEcrite,
+        places: [...(plusieurs ? ouvertes.map((x, i) => ({ id: x.id, date: jours[i] })) : [{ id: pose, date }]), ...aSuivre.map((x) => ({ id: x.id, date: x.vers, suit: true })), ...rendus.map((x) => ({ id: x.id, date: x.date, suit: true }))] })
       // Sur le Planning le bandeau au-dessus de la grille le dit : l'avis du coin couvrait la charge.
       if (!onEcrit) toast.success(`Pose planifiée ${duAu(jours)}.`)
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
@@ -1409,6 +1411,8 @@ export function PlanningSemaine() {
   const [glisse, setGlisse] = useState(false)
   // Dernière pose placée d'ici : dite au-dessus de la grille, avec le geste qui la remet.
   const [placee, setPlacee] = useState(null)
+  // Une écriture vient de partir : la grille la montre déjà, le serveur n'a pas encore resservi la semaine.
+  const [enMaj, setEnMaj] = useState(false)
   const [avis, setAvis] = useState(null)
   // Semaines quittées : leurs propositions tombent souvent la semaine SUIVANTE, que le serveur
   // sert sans elles. Gardées, et relues après chaque écriture, elles y ont leur case pointillée (E5).
@@ -1439,7 +1443,7 @@ export function PlanningSemaine() {
       .then(({ data: d }) => {
         if (!vivant) return
         const h = new Date()
-        setData(sansMotifs(d)); setErreur(null); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
+        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
       })
       .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
     return () => { vivant = false }
@@ -1497,10 +1501,11 @@ export function PlanningSemaine() {
   // recalculées par le serveur, la case « Proposé ici » ne retombe pas sur « Libre ».
   const relire = () => {
     const lundis = quittees.map((s) => s.debut)
-    setQuittees([]); setTour((t) => t + 1)
+    setEnMaj(true); setQuittees([]); setTour((t) => t + 1)
     Promise.all(lundis.map(async (l) => { try { return sansMotifs((await installationsApi.getPlanningSemaine(l)).data) } catch { return null } }))
       .then((lues) => setQuittees((l) => [...lues.filter((s) => s && !l.some((x) => x.debut === s.debut)), ...l]))
   }
+  const poser = (ecrits) => { setData((d) => placerCartes(d, ecrits, quittees)); relire() }
   const fini = (fait, relu) => { setCible(null); setPlacee(fait ?? null); if (!relu) relire() }
   const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); setDebut(lundi) }
   // ACHT1900 — indisponibilités SERVIES (liste, vide si aucune ; `null` avant le lot 3).
@@ -1591,7 +1596,8 @@ export function PlanningSemaine() {
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} onClick={() => (mois ? setMois(moisVoisin(mois, -1)) : aller(decaler(data.debut, -7)))}><Fleche d="M15 18l-6-6 6-6" /></button>
           <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} onClick={() => (mois ? setMois(moisVoisin(mois, 1)) : aller(decaler(data.debut, 7)))}><Fleche d="M9 18l6-6-6-6" /></button>
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
-          {!mois && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
+          {!mois && enMaj && <span className="pl-barre__sous" role="status">Mise à jour de la semaine…</span>}
+          {!mois && !enMaj && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
           {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && (
             <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={() => setIndispo(true)}>Indisponibilité</button>
           )}
@@ -1772,7 +1778,7 @@ export function PlanningSemaine() {
           })}
         </section>
       </div>
-      {cible && <DialoguePlanifier cible={cible} onFerme={() => setCible(null)} onFait={fini} onEcrit={relire} />}
+      {cible && <DialoguePlanifier cible={cible} onFerme={() => setCible(null)} onFait={fini} onEcrit={poser} />}
       {indispo && <DialogueIndisponibilite equipes={equipesNommees} depart={typeof indispo === 'string' ? indispo : ''} onFerme={() => setIndispo(null)} onFait={(texte) => { setIndispo(null); setAvis(texte || null); relire() }} />}
       <AlertDialog open={!!retrait} onOpenChange={(o) => { if (!o) setRetrait(null) }}>
         <AlertDialogContent className="chantiers-v2 pl-dialogue">

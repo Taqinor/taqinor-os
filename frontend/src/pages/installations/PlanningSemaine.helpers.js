@@ -235,6 +235,30 @@ export const duAu = (jours) => (jours.length > 1 ? `du ${dateLongue(jours[0])} a
 export const cleLigne = (eq) => `e${eq.equipe_id ?? ''}t${eq.technicien_id ?? ''}`
 export const ligneVisee = (eq) => (eq.equipe_id != null ? { equipe_id: eq.equipe_id, equipe_nom: eq.nom } : eq.technicien_id != null ? { technicien_id: eq.technicien_id, nom_personne: eq.nom } : {})
 
+// Ce qui vient d'être écrit se voit AUSSITÔT : le serveur met plusieurs secondes à resservir la semaine,
+// et la grille montrait encore l'ancienne date. `places` = { id, date, suit } par intervention écrite
+// (`date` nulle : retirée ; `suit` : garde sa ligne). La relecture remplace ensuite le tout ; d'ici là
+// ces cartes ne portent aucun geste, et rien n'est affirmé que l'écriture n'a pas dit.
+export function placerCartes(sem, { installation_id, places, ligne }, semaines = []) {
+  const vues = [...semaines, sem].flatMap((s) => (s.equipes ?? []).flatMap((eq) => (eq.jours ?? []).flatMap((j) => (j.cartes ?? []).map((carte) => ({ carte, cle: cleLigne(eq) })))))
+  const attente = (sem.a_placer ?? []).find((p) => p.installation_id === installation_id)
+  const ecrite = (c) => places.some((p) => p.id != null && p.id === c.intervention_id) || (c.intervention_id == null && c.installation_id === installation_id)
+  const datees = places.filter((p) => p.date)
+  const rang = datees.filter((p) => !p.suit)
+  const nouvelles = datees.flatMap((p) => {
+    const lue = vues.find((x) => p.id != null && x.carte.intervention_id === p.id)
+    const cle = !p.suit && ligne ? cleLigne(ligne) : lue?.cle
+    const carte = lue?.carte ?? (p.suit || !attente ? null : { type: 'pose', type_libelle: 'Pose', ...attente, intervention_id: p.id ?? null, jour_rang: rang.indexOf(p) + 1, jour_total: rang.length })
+    return carte && cle ? [{ cle, date: p.date, carte: { ...carte, conflit: false, peut_modifier: false } }] : []
+  })
+  const ids = places.map((p) => p.id)
+  return { ...sem,
+    equipes: (sem.equipes ?? []).map((eq) => ({ ...eq, jours: (eq.jours ?? []).map((j) => ({ ...j,
+      cartes: [...(j.cartes ?? []).filter((c) => !ecrite(c)), ...nouvelles.filter((n) => n.cle === cleLigne(eq) && n.date === j.date).map((n) => n.carte)] })) })),
+    conflits: (sem.conflits ?? []).filter((k) => !(k.cartes ?? []).some((id) => ids.includes(id))),
+    a_placer: rang.length > 0 ? (sem.a_placer ?? []).filter((p) => p !== attente) : sem.a_placer }
+}
+
 // Des jours d'absence, dits une fois par motif, du premier au dernier : « congé ven. 25 »,
 // « véhicule au garage jusqu'au mer. 30 » (depuis le premier jour affiché), « … mar. 22 au jeu. 24 ».
 export function direAbsences(jours, absents, motifDe) {

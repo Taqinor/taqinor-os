@@ -268,6 +268,30 @@ describe('PlanificationPage — Planning de la semaine : report', () => {
     expect(api.updateIntervention.mock.calls[0][1]).not.toHaveProperty('technicien')
   })
 
+  it('tour 7 (forme) · la carte est à sa nouvelle date dès l’écriture, avant que le serveur resserve la semaine', async () => {
+    const d = sansConflit()
+    servir(d)
+    let resservir
+    api.planifierPose.mockResolvedValue({ data: { planning: { intervention_pose: { id: 302 } } } })
+    api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
+    fireEvent.change(await screen.findByLabelText('Date de pose'), { target: { value: '2026-12-26' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Replanifier la pose' })).toBeEnabled())
+    api.getPlanningSemaine.mockReturnValue(new Promise((r) => { resservir = r }))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(carteDe('Riad Fassi').closest('.pl-rang')).toHaveAttribute('data-du', '2026-12-26'))
+    expect(screen.getByText('Mise à jour de la semaine…')).toHaveAttribute('role', 'status')
+    // Rien ne se redate deux fois sur une grille pas encore relue.
+    expect(screen.queryByRole('button', { name: 'Changer la date : Riad Fassi' })).toBeNull()
+    d.equipes[0].jours[4].cartes = d.equipes[0].jours[0].cartes
+    d.equipes[0].jours[0].cartes = []
+    resservir({ data: d })
+    // La relecture fait foi, même quand elle dit autre chose.
+    await waitFor(() => expect(carteDe('Riad Fassi').closest('.pl-rang')).toHaveAttribute('data-du', '2026-12-25'))
+    expect(screen.queryByText('Mise à jour de la semaine…')).toBeNull()
+  })
+
   it('tour 5 (J1) · chantier en retard, pose commencée : le jour restant se reporte, par le bouton ou en le glissant', async () => {
     const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
     kasbah(['terminee', 'validee', 'a_preparer'])
