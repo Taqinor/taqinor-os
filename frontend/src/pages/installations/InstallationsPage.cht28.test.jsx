@@ -787,9 +787,12 @@ describe('InstallationsPage (CHT28)', () => {
       { id: 1, installation: 75, numero_serie: 'DEYE-2304-1182' },
       { id: 2, installation: 76, numero_serie: 'AUTRE-9', produit_nom: 'Modèle 2304' },
     ] } })
-    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
-      { id: 75, reference: 'CH-75', client_nom: 'Villa Série', statut: 'installe' }, { id: 76, reference: 'CH-76', client_nom: 'Villa Autre', statut: 'installe' },
-    ] } })
+    // Tour 5 (C5-1) — `chantiers/?search=` : le n° relevé sur le toit, pas encore au parc.
+    const [parc, autre, toit] = [[75, 'Villa Série'], [76, 'Villa Autre'], [77, 'Usine Toit']].map(([id, client_nom]) => ({ id, reference: `CH-${id}`, client_nom, statut: 'installe' }))
+    mocks.getInstallations.mockImplementation((p) => {
+      const results = p?.search ? (p.search === 'SN-ATLAS-0001' ? [toit] : []) : [parc, autre, toit]
+      return Promise.resolve({ data: { count: results.length, results } })
+    })
     mocks.getChantiersSynthese.mockResolvedValue({ data: null })
     const emplacement = document.createElement('div')
     document.body.append(emplacement)
@@ -804,6 +807,10 @@ describe('InstallationsPage (CHT28)', () => {
         expect(screen.queryByText(/ne correspond/)).toBeNull() // le parc répond encore
         expect(await screen.findByText('Villa Série')).toBeInTheDocument()
         expect(screen.queryByText('Villa Autre')).toBeNull()
+        lire.mockRejectedValue(new Error('parc en panne'))
+        fireEvent.change(champ, { target: { value: 'SN-ATLAS-0001' } })
+        expect(await screen.findByText('Usine Toit')).toBeInTheDocument()
+        expect(screen.queryByText('Villa Série')).toBeNull()
       } else {
         expect(screen.getByText(/ne correspond/)).toBeInTheDocument()
         expect(lire).not.toHaveBeenCalled()
