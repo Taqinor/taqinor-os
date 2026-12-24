@@ -554,16 +554,14 @@ describe('Tous les chantiers · verdict 1', () => {
 
   it.each(['Industriel / Commercial', 'Agricole (pompage)', 'Résidentiel'])('C5-8 (tour 6) — « %s » : les mots servis, comme la fiche', (type) => {
     const { container } = etape([c(1, 'signe', { type_installation_display: type, puissance_kwc: 16 })])
-    expect(container.querySelector('.cte-type').textContent.replaceAll('\u00a0', ' ')).toBe(`${type} · 16 kWc`)
+    expect(container.querySelector('.cte-type').textContent.split(' · ')[0]).toBe(type)
   })
 
-  it('C7-2 (tour 7) — type long : une ligne, le type se coupe, jamais la puissance ; entier au survol', () => {
-    const { container } = etape([c(1, 'signe', { type_installation_display: 'Industriel / Commercial', puissance_kwc: 120 })])
-    const type = container.querySelector('.cte-type')
-    expect(type).toHaveAttribute('title', 'Industriel / Commercial · 120\u00a0kWc')
-    expect(type.querySelector('.cte-type-mot')).toHaveTextContent('Industriel / Commercial')
-    expect(type.querySelector('.cte-type-mot')).not.toHaveTextContent('kWc')
-    expect(type.querySelector('.cte-puissance').textContent.replaceAll('\u00a0', ' ')).toBe('120 kWc')
+  it.each([
+    ['Industriel / Commercial', 'Mohammedia · 120 kWc', 'Industriel / Commercial'], ['Résidentiel', 'Mohammedia', 'Résidentiel · 120 kWc'],
+  ])('C7-2 (tour 8) — « %s » : jamais coupé, jamais deux lignes ; la puissance d’un type long suit la ville', (type, ville, ligne) => {
+    const { container } = etape([c(1, 'signe', { ville: 'Mohammedia', type_installation_display: type, puissance_kwc: 120 })])
+    expect(['.cte-ville', '.cte-type'].map((q) => container.querySelector(q).textContent.replaceAll('\u00a0', ' '))).toEqual([ville, ligne])
   })
 
   it.each([['par étape', (i, p) => etape(i, p)], ['liste', (i, p) => render(<ListeChantiers items={i} onOpen={vi.fn()} onVue={vi.fn()} {...p} />)]])(
@@ -580,6 +578,17 @@ describe('Tous les chantiers · verdict 1', () => {
       vue(items, { synthese: { ...synthese, prets_a_poser: servi(1), prets_a_dater: servi(1, 2) } })
       expect(screen.getByRole('button', { name: /^Prêts à poser/ })).toHaveTextContent(/2$/)
     })
+
+  it.each([
+    ['Pose prévue le 28 déc., à confirmer avec le client, dossier réseau à renseigner', 'a_surveiller', ['Pose lun. 28 déc., client à confirmer', 'Dossier réseau à renseigner']],
+    ['Acompte reçu, matériel complet : date de pose à fixer, dossier réseau à renseigner', 'a_surveiller', ['Matériel complet, date de pose à fixer', 'Dossier réseau à renseigner']],
+    ['Pose prévue le 28 déc., dossier réseau non approuvé', 'a_surveiller', ['Pose lun. 28 déc.', 'Dossier réseau non approuvé']],
+    ['Dossier réseau à renseigner', 'a_surveiller', ['Dossier réseau à renseigner']],
+  ])('C8-2 (tour 8) — « %s » : le dossier réseau a sa ligne, rien n’est coupé', (libelle, niveau, attendu) => {
+    const { container } = etape([c(1, 'planifie', { date_pose: '2026-12-28', etat_carte: { niveau, libelle } })])
+    expect([...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(attendu)
+    expect(container.querySelector('.cte-etat')).toHaveAttribute('title', libelle)
+  })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
