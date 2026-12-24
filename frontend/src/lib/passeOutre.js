@@ -50,13 +50,13 @@ export function effetDuPasseOutre(error) {
 const enPhrase = (texte) => (/[.!?…]$/.test(texte) ? texte : `${texte}.`)
 
 /** Le texte du dialogue — une seule formulation pour tout l'ERP : la phrase
- *  du refus, la conséquence si le serveur en annonce une, puis la règle. */
+ *  du refus, la conséquence si le serveur en annonce une, et la trace, dite
+ *  une fois (C5-2 : l'effet servi dit souvent déjà où le geste est inscrit). */
 export function texteDuDialogue(message, effet = '') {
   return {
     title: 'Passer outre en tant que directeur ?',
-    description: `${enPhrase(message)} ${effet ? `${enPhrase(effet)} ` : ''}Ce blocage est la règle `
-      + "de l'équipe : vous pouvez le passer outre. Le geste sera inscrit au "
-      + "journal d'activité.",
+    description: [enPhrase(message), effet && enPhrase(effet),
+      !/\binscrite?s?\b/i.test(effet) && "Le geste sera inscrit au journal d'activité."].filter(Boolean).join(' '),
     // P42-05 — un passe-outre se motive : « Passer outre » reste inactif tant que le motif est vide.
     motif: true,
     confirmLabel: 'Passer outre',

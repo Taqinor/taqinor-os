@@ -531,6 +531,50 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                 F.date_de_pose_relue(livraison, K.Lecture(object()), 'fr')
                 self.assertEqual(livraison['livraison']['suite'], apres)
 
+    def test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier(self):
+        """Rejeu des droits P45-04 (chantier 73) — l'acte disait « Pose
+        commencée le 23 décembre 2026 » PUIS « La pose est programmée dès
+        l'encaissement ». Un cas par état du chantier : signé, planifié →
+        la pose reste à programmer ; en cours, installé, réceptionné,
+        clôturé → ni « programmée » ni « à convenir », dans les deux langues."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_dossier import LecturePure, acte_pur, vente_pure
+        from apps.installations import carte_chantier, selectors_recette as SR
+        from apps.installations.models import Installation
+        S = Installation.Statut
+        debut = datetime.date(2026, 12, 23)
+        etats = ((S.SIGNE, None, False), (S.MATERIEL_COMMANDE, None, False), (S.PLANIFIE, None, False),
+                 (S.PLANIFIE, debut, True),  # premier jour réel avant le changement de statut
+                 (S.EN_COURS, debut, True), (S.INSTALLE, None, True),
+                 (S.RECEPTIONNE, None, True), (S.CLOTURE, None, True))
+        for statut, premier_jour, lancee in etats:
+            with mock.patch.object(carte_chantier, 'pose_commencee',
+                                   return_value={'debut_pose': premier_jour}):
+                self.assertIs(SR.pose_lancee_pour_acte(SimpleNamespace(statut=statut)), lancee, statut)
+            for avec_date in (True, False):
+                acte = acte_pur(T.LIVRAISON, T.RESTE_A_REGLER)
+                lecture = LecturePure(acte.chantier, vente_pure(
+                    prix='81000', paiements=[('2026-12-02', '24300')]))
+                lecture._memo.update(pose_lancee=lancee, date_de_pose=(
+                    (debut if avec_date else None), bool(premier_jour) and avec_date))
+                cas = f'{statut} date={avec_date}'
+                fr = texte_html(html_de(K.construire_contenu(acte, 'fr', lecture)))
+                ar = texte_html(html_de(K.construire_contenu(acte, 'ar', lecture)))
+                self.assertEqual('La pose est programmée' in fr, not lancee, cas)
+                self.assertEqual('يُبرمَج التركيب' in ar, not lancee, cas)
+                if lancee:
+                    self.assertNotIn('à convenir', fr, cas)
+                    self.assertNotIn('يُحدَّد باتفاق لاحق', ar, cas)
+                    self.assertIn('Pose', fr, cas)
+                elif not avec_date:
+                    self.assertIn('Date de pose à convenir', fr, cas)
+                self.assertEqual('Pose commencée' in fr, bool(lancee and (premier_jour or not avec_date)), cas)
+
     def test_acte_de_livraison_dit_le_debut_reel_d_une_pose_commencee(self):
         """Rejeu des droits P43-04 (chantier 73) — pose de plusieurs jours
         commencée le 23/12 : l'acte dit « Pose commencée le 23 décembre 2026 »,
@@ -541,7 +585,7 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
 
         from apps.documents.contrats import contenu as K
         from apps.installations import carte_chantier, date_de_pose, selectors_recette as SR
-        chantier = SimpleNamespace(pk=73, duree_pose_jours=3)
+        chantier = SimpleNamespace(pk=73, duree_pose_jours=3, statut='planifie')
         debut, lendemain = datetime.date(2026, 12, 23), datetime.date(2026, 12, 24)
         with mock.patch.object(date_de_pose, 'date_de_pose', return_value=lendemain):
             with mock.patch.object(carte_chantier, 'pose_commencee',
@@ -801,6 +845,19 @@ class VersionSansMontantRenduTests(unittest.TestCase):
         for cle, langue, contenu in exemples_deux_langues():
             if contenu['type'] in ('pv_livraison', 'pv_reception'):
                 yield cle, langue, contenu, sans_montant(contenu)
+
+    def test_une_seule_regle_de_detection_d_un_montant_ecrit(self):
+        """Coordination (tour 5) — la règle qui reconnaît un montant dans un
+        texte libre est UNE fonction publique (``faits_chantier``), appelée
+        par la version sans montant des actes et par le masquage des réserves."""
+        for texte, attendu in (('Reste 8 100 DH à régler', True), ('remise de 500 dirhams', True),
+                               ('2 000,50 MAD', True), ('1500 درهم', True),
+                               ('Tableau AC à étiqueter (avant le 15/01/2027)', False),
+                               ('3 panneaux à refixer', False), ('', False), (None, False)):
+            self.assertIs(F.porte_un_montant(texte), attendu, texte)
+        self.assertEqual(F.texte_sans_montant('Goulotte à refixer\nGeste de 500 DH promis'),
+                         'Goulotte à refixer\n' + F.MENTION_SANS_MONTANT['fr'])
+        self.assertEqual(F.texte_sans_montant('Goulotte à refixer'), 'Goulotte à refixer')
 
     def test_phrase_libre_a_montant_retiree_en_entier_sur_tous_les_champs(self):
         """Critique tour 5 (S3) — « Retenue de 500 dirhams » ne devient pas

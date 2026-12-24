@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ETAPES } from '../parcoursGuide'
 import { decisionGesteTiroir } from './gesteTiroir'
 
@@ -81,12 +81,38 @@ function useGesteTiroir({ tiroir, deplie, onDeplier }) {
   }
 }
 
+/** TEL-COUCHE L3 — paysage court, le corps fait 200 px : un refus (`<id du champ>-refus`, écrit au `change` par le script)
+    ramène son champ et son motif dans la vue. Écoute native : la fiche est posée là par le constructeur, hors de React. */
+const PAYSAGE_COURT = '(orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px)'
+function useRefusEnVue() {
+  const ref = useRef(null)
+  useEffect(() => {
+    const corps = ref.current
+    const voir = ({ target }) => {
+      if (!window.matchMedia?.(PAYSAGE_COURT).matches) return
+      window.requestAnimationFrame(() => {
+        const refus = target.id && corps.querySelector(`#${target.id}-refus`)
+        if (!refus || refus.hidden || !refus.textContent) return
+        const vue = corps.getBoundingClientRect()
+        const haut = target.getBoundingClientRect().top
+        const bas = refus.getBoundingClientRect().bottom
+        if (haut < vue.top) corps.scrollTop -= vue.top - haut
+        else if (bas > vue.bottom) corps.scrollTop += Math.min(bas - vue.bottom, haut - vue.top)
+      })
+    }
+    corps?.addEventListener('change', voir)
+    return () => corps?.removeEventListener('change', voir)
+  }, [])
+  return ref
+}
+
 export default function PanneauEtape({
   numero = null, total = 5, titre, cache = false, refCorps, refPied, children, pied = null,
   tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {}, replie = false, onReplier = null,
   aRegler = 0, resume = null,
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
+  const corps = useRefusEnVue()
   const idARegler = useId()
   const idResume = useId()
   const decrit = [resume?.length > 0 && idResume, aRegler > 0 && idARegler].filter(Boolean).join(' ') || undefined
@@ -112,7 +138,8 @@ export default function PanneauEtape({
           {/* ACAL2138 — les trois valeurs de la carte résumé, telles qu'elle les affiche (court : par l'unité) ; nommées au lecteur d'écran. */}
           {resume?.length > 0 && (
             <span id={idResume} className="cal-tiroir-resume" data-testid="cal-tiroir-resume">
-              <span aria-hidden="true">{resume.map((v) => v.court ?? v.valeur).join(' · ')}</span>
+              <span aria-hidden="true">{resume.filter((v) => !v.phrase).map((v) => v.court ?? v.valeur).join(' · ')}</span>
+              {resume.filter((v) => v.phrase).map((v) => <span key={v.libelle} className="cal-tiroir-phrase" aria-hidden="true">{`${v.libelle} ${v.valeur}`}</span>)}
               <span className="sr-only">{resume.map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
             </span>
           )}
@@ -127,7 +154,7 @@ export default function PanneauEtape({
         </div>
       )}
       {tiroir && <div ref={refControle} className="cal-panneau-etape-controle" />}
-      <div className="cal-panneau-etape-corps">
+      <div ref={corps} className="cal-panneau-etape-corps">
         <div ref={refCorps} className="cal-panneau-etape-emplacement" />
         {children}
       </div>

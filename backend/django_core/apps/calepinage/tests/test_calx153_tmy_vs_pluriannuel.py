@@ -36,6 +36,7 @@ from apps.calepinage.services import chaine_pertes as cp
 from apps.calepinage.services import manquants_simulation as ms
 from apps.calepinage.services import parametres_cles
 from apps.calepinage.tasks import MOTIF_BALAYAGE_METEO, motif_refus_balayage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 FIXTURES = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
 

@@ -18,7 +18,8 @@ import logging
 
 # Noms ré-exportés volontairement (façade) : pas la surface complète du module.
 __all__ = [
-    'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis', 'acomptes_payes_par_devis',
+    'DECLENCHEUR_PEREMPTION_JOURS', '_absorber_arrondi', 'acompte_paye_pour_devis',
+    'acomptes_des_ventes', 'acomptes_payes_par_devis',
     'analyse_facturation', 'annotations_engagement_proposition', 'ca_devis_factures_par_clients',
     'calepinage_du_devis', 'carnet_commande_par_mois', 'classer_produit_nom',
     'comparaison_calepinage_devis', 'compatibilite_du_materiel', 'compatibilites_du_produit', 'comportement_paiement',
@@ -1837,6 +1838,7 @@ from .selectors_sorties_vente import sorties_de_la_vente  # noqa: E402,F401 — 
 # Exception C20 : FACADE backend/django_core/apps/ventes/selectors.py car :
 # frontière M3, lecture cross-app par `selectors`.
 from .vente_facturation import (  # noqa: E402 — ré-export (VNT23) (D-ENF22)
+    acomptes_des_ventes,
     etat_vente,
     etat_vente_map,
 )

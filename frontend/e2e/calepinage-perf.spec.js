@@ -86,6 +86,8 @@ function documentA500(nb = NB) {
     cx: g.centre(i)[0], cy: g.centre(i)[1], n: i + 1, rangee: rangee(Math.floor(i / g.cols)),
   })) }
   zone.neededPanels = nb
+  // ACAL1347 — le second pan de l'exemple est en MÈTRES, refusé depuis ACAL2167 (plus de 10 hectares) : en lng/lat.
+  doc.zones[1] = { ...doc.zones[1], vertices: doc.zones[1].vertices.map(([x, y]) => versLngLat(x, y)) }
   return doc
 }
 

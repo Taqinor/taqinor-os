@@ -463,6 +463,17 @@ describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres
     expect(screen.getByText('En retard de 2 jours').closest('.cte-etat')).toHaveClass('cte-etat--a_regler')
   })
 
+  // Tour 5 (C5-3, C5-4) — la réserve ouverte et la reprise se disent dès que le serveur les sert.
+  it.each([
+    ['En retard de 2 jours, reprise dim. 27 déc.', { en_retard: true, jours: 2 }], ['En retard de 2 jours, reprise dim. 27 déc.', null], ['1 réserve ouverte', null],
+  ])('phrase servie « %s » : entière, une seule fois, en rouge', (libelle, retard) => {
+    const { container } = render(<Vue items={[{ ...items[2], date_pose: '2026-12-27', retard, etat_carte: { niveau: 'a_regler', libelle } }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    const etats = [...container.querySelectorAll('.cte-etat')]
+    expect(etats.map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual([`à régler : ${libelle}`])
+    expect(etats[0]).toHaveClass('cte-etat--a_regler')
+  })
+
   it('une pose commencée se dit avec les mots du serveur, jamais « prévue » ajouté ici', () => {
     render(<Vue items={[{ ...items[2], retard: null, date_pose: '2026-12-21', etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose commencée' } }]}
       synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)

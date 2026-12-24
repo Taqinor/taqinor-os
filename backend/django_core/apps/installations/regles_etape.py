@@ -381,16 +381,30 @@ def refus_emission_pv_reception(installation, request=None):
     return raison, EFFET_PV_AVANT_INSTALLE
 
 
-def tracer_emission_pv_reception(installation, request=None):
+RAISON_MOTIF_PV = (
+    "Émission du PV de réception avant « Installé » refusée : écrivez le "
+    "motif de ce passe-outre. Il sera inscrit au journal avec votre nom.")
+
+
+def corps_motif_pv_reception(request, code):
+    """Tour 5, F-9 — le 409 qui demande au Directeur le motif de son
+    passe-outre (même clé ``motif_requis`` que le saut d'étapes)."""
+    from core import passe_outre
+    corps = passe_outre.marquer({'detail': RAISON_MOTIF_PV, 'code': code},
+                                request, effet=EFFET_PV_AVANT_INSTALLE)
+    return dict(corps, **{CLE_MOTIF_REQUIS: CHAMP_MOTIF_SAUT})
+
+
+def tracer_emission_pv_reception(installation, request=None, motif=''):
     """Après une émission RÉUSSIE du PV de réception : si elle a eu lieu avant
     « Installé » par passe-outre du Directeur, une ligne au journal
-    d'activité. Rend vrai quand la ligne est écrite."""
+    d'activité, avec son ``motif``. Rend vrai quand la ligne est écrite."""
     from core import passe_outre
     if (raison_pv_reception_avant_installe(installation) is None
             or not passe_outre.accorde(request)):
         return False
     passe_outre.tracer(installation, _geste_pv_avant_installe(installation),
-                       request=request)
+                       request=request, motif=motif or None)
     return True
 
 

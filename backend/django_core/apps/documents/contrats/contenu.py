@@ -191,6 +191,13 @@ class Lecture:
             return date_de_pose_pour_acte(self.chantier)
         return self._une_fois('date_de_pose', lire)
 
+    def pose_lancee(self):
+        """Vrai si la pose est commencée ou faite (état réel du chantier)."""
+        def lire():
+            from apps.installations.selectors_recette import pose_lancee_pour_acte
+            return pose_lancee_pour_acte(self.chantier)
+        return self._une_fois('pose_lancee', lire)
+
     def reserves_ouvertes(self):
         """``(lignes, datees)`` — les réserves OUVERTES du chantier telles
         qu'un procès-verbal de réception les imprime."""
@@ -1393,6 +1400,10 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
         # ici en lecture ; l'acte ne la règle plus — recette finale, S2).
         contenu['options']['reserve_propriete'] = (
             lecture.reserve_du_contrat() is not False)
+    if acte.type == T.LIVRAISON:
+        # P45-04 — pose commencée ou faite : l'article « Paiement » ne dit
+        # plus « La pose est programmée dès l'encaissement ».
+        contenu['options']['pose_lancee'] = lecture.pose_lancee()
     _sections_derivees(contenu, acte, lecture, vente, langue, date_fixee)
     textes = _textes(langue)
     _textes_par_defaut(contenu, textes, vente, langue)
@@ -1454,14 +1465,14 @@ def _livraison_defaut(lecture, langue):
     if langue == 'ar':
         suite = (f'{"بدأ التركيب يوم" if commencee else "التركيب يوم"} '
                  f'{C.date_longue(pose, langue="ar")}'
-                 if pose else 'تاريخ التركيب يُحدَّد باتفاق لاحق')
+                 if pose else F.POSE_SANS_DATE['ar'][lecture.pose_lancee()])
         # Accord du nom compté (1, 2, 3 à 10, 11 et plus).
         detail = ('المدة المتوقعة: ' + C._compte_ar(
             int(jours), 'يوم عمل واحد', 'يوما عمل', 'أيام عمل', 'يوم عمل')
             + '.') if jours else ''
     else:
         suite = (f'{"Pose commencée le" if commencee else "Pose le"} {C.date_longue(pose)}'
-                 if pose else 'Date de pose à convenir')
+                 if pose else F.POSE_SANS_DATE['fr'][lecture.pose_lancee()])
         detail = (f'Durée prévue : {jours} jour{"s" if jours > 1 else ""} '
                   f'ouvré{"s" if jours > 1 else ""}.' if jours else '')
     return {'date': None, 'suite': suite, 'suite_detail': detail,
@@ -1555,7 +1566,7 @@ def contenu_de(acte, langue='fr', lecture=None):
 
 def _sans_paragraphe_chiffre(paragraphes):
     return [p for p in paragraphes or []
-            if not (isinstance(p, str) and F.MONTANT_ECRIT.search(p))]
+            if not F.porte_un_montant(p)]
 
 
 def sans_montant(contenu):
