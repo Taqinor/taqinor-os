@@ -4,6 +4,7 @@ import { Button, FormField, Input } from '../../ui'
 import crmApi from '../../api/crmApi'
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import { useEstDirecteur } from '../../hooks/useHasPermission'
+import { frenchError } from '../../lib/frenchError'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { SelectClient } from '../ventes/ElementsListeVentes'
 
@@ -17,6 +18,7 @@ export default function ChampClientChantier({ installation, onSaved }) {
   const [clients, setClients] = useState([])
   const [choix, setChoix] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [refus, setRefus] = useState(null)
   useEffect(() => {
     if (offert) lireToutesLesPages((p) => crmApi.getClients(p)).then(setClients).catch(() => {})
   }, [offert])
@@ -34,15 +36,21 @@ export default function ChampClientChantier({ installation, onSaved }) {
     ? clients : [{ id: installation.client, nom: installation.client_nom ?? '—' }, ...clients]
   const enregistrer = async () => {
     setBusy(true)
+    setRefus(null)
     try {
       await dispatch(updateInstallation({ id: installation.id, data: { client: Number(valeur) } })).unwrap()
       setChoix(null)
       await onSaved?.()
-    } catch { /* refus dit par le dialogue commun ou le toast de l'intercepteur */ } finally { setBusy(false) }
+    } catch (err) {
+      // Refus du serveur dit ici, en français ; le choix saisi est gardé. Un 409 marqué
+      // n'arrive ici qu'après « Annuler » du dialogue commun : rien à dire (APOD12).
+      if (err?.passe_outre !== 'directeur') setRefus(frenchError(err, 'Changement de client impossible.'))
+    } finally { setBusy(false) }
   }
   return (
     <FormField label="Client" htmlFor="ch-cli" hint="Client modifiable par vous seul, en passe-outre inscrit au journal.">
       <SelectClient id="ch-cli" clients={liste} value={valeur} onValueChange={setChoix} disabled={busy} />
+      {refus && <p role="alert" className="mt-1 text-xs text-destructive">{refus}</p>}
       {valeur !== actuel && <Button size="sm" className="mt-2" loading={busy} onClick={enregistrer}>Enregistrer le client</Button>}
     </FormField>
   )
