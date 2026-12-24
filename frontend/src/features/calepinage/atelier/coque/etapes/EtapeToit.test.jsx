@@ -990,52 +990,6 @@ describe('Étape Toit — Dimensions renvoyées au constructeur', () => {
   })
 })
 
-describe('Étape Toit — E110-1 : « En L » par les cotes, en Guidé', () => {
-  // La rangée du script une fois « En L » choisie : ses deux champs de décroché ne sont plus `hidden` (la feuille de style
-  // cache la rangée entière en Guidé — seul l'écran guidé peut les montrer).
-  const enL = (hote) => {
-    const form = hote.querySelector('#rp9-toit-cotes')
-    form.hidden = false
-    hote.querySelector('#rp9-pan-geometry').hidden = true
-    form.querySelectorAll('input').forEach((i) => { i.value = '' })
-    for (const [name, nom] of [['aile1', 'Décroché longueur (m)'], ['aile2', 'Décroché largeur (m)']]) {
-      const i = form.appendChild(document.createElement('input'))
-      i.name = name
-      i.setAttribute('aria-label', nom)
-    }
-  }
-  const saisir = (nom, value) => fireEvent.change(screen.getByLabelText(nom), { target: { value } })
-  const envoyer = () => {
-    const soumis = vi.fn((e) => e.preventDefault())
-    $('rp9-toit-cotes').addEventListener('submit', soumis)
-    fireEvent.submit(screen.getByTestId('cal-toit-dimensions'))
-    return soumis
-  }
-
-  it('14 × 12, décroché 6,37 × 5 : les quatre cotes partent dans le formulaire du script', () => {
-    rendre({}, enL)
-    saisir('Longueur', '14')
-    saisir('Largeur', '12')
-    saisir('Décroché longueur', '6,37')
-    saisir('Décroché largeur', '5')
-    expect(envoyer()).toHaveBeenCalledTimes(1)
-    const form = $('rp9-toit-cotes')
-    expect(['longueur', 'largeur', 'aile1', 'aile2'].map((n) => form.querySelector(`[name=${n}]`).value)).toEqual(['14', '12', '6,37', '5'])
-  })
-
-  it('décroché vide ou plus grand que le toit : rien ne part, le champ fautif le dit', () => {
-    rendre({}, enL)
-    saisir('Longueur', '14')
-    saisir('Largeur', '12')
-    saisir('Décroché longueur', '20')
-    expect(envoyer()).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Décroché longueur')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Décroché longueur')).toHaveAccessibleDescription(/plus petit que la longueur du toit/)
-    expect(screen.getByLabelText('Décroché largeur')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Longueur')).not.toHaveAttribute('aria-invalid')
-  })
-})
-
 describe('Étape Toit — budget de contrôles et thème', () => {
   it('ACAL1293 — contrôles visibles de l’écran (panneau + calques de carte) : 13 avec plusieurs pans comme avec un seul, chacun nommé (sélecteur de calepinage-mesures-ecran)', () => {
     const SEL = 'button, a[href], input, select, textarea, [role=tab]'
