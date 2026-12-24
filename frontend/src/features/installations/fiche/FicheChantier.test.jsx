@@ -1,5 +1,6 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { act, render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
@@ -572,4 +573,43 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(lu.className).toBe(classe)
       expect(screen.queryByText("À l'heure")).toBeNull()
     })
+
+  // La vraie feuille est posée dans la page : on lit le style CALCULÉ des éléments rendus.
+  // jsdom n'applique ni `@media` ni `::before` : ombres de la colonne et cible de 44 px se jugent à l'écran.
+  describe('avec la feuille de la fiche', () => {
+    let feuille
+    beforeEach(() => {
+      feuille = document.createElement('style')
+      feuille.textContent = readFileSync('src/styles/chantiers/62-fiche.css', 'utf8')
+      document.head.append(feuille)
+    })
+    afterEach(() => feuille.remove())
+
+    it('T3-F1, T3-F4 : l’adresse longue du rappel se coupe et défile dans son cadre ; la fiche passe sous le voile', async () => {
+      const longue = `https://exemple.test/intervention/${'eyJhbGciOiJIUzI1NiJ9'.repeat(10)}`
+      api.getLienClientIntervention = vi.fn(() => Promise.resolve({ data: { token: 't', url: longue } }))
+      api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=x' } }))
+      ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [POSE] } })
+      await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+      const message = await screen.findByText((texte) => texte.includes(longue))
+      expect(getComputedStyle(message).overflowWrap).toBe('anywhere')
+      expect(getComputedStyle(message).overflowY).toBe('auto')
+      expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ne pas envoyer' })).toBeInTheDocument()
+      expect(getComputedStyle(document.querySelector('.ch-fiche-dialogue')).zIndex).toBe('var(--z-overlay)')
+    })
+
+    it('T3-F9 : la case de la liste de contrôle n’est pas étirée à la hauteur des boutons', async () => {
+      api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
+        { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, photos_count: 0 }] } }))
+      for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      const onglet = screen.getByRole('tab', { name: /^Jalons/ })
+      await userEvent.click(onglet)
+      expect(getComputedStyle(onglet).minHeight).toBe('var(--ch-cible)')
+      expect(getComputedStyle((await screen.findAllByRole('checkbox'))[0]).minHeight).not.toBe('var(--ch-cible)')
+    })
+  })
 })

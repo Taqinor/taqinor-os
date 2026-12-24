@@ -14,6 +14,13 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Garde ATST53 : `styles/chantiers/fiche.test.mjs` supprimé (24/12)
+Ce fichier lisait le texte de la feuille de style. Il est supprimé, sans exception ajoutée. Ses points passent dans un test de rendu EXISTANT, `features/installations/fiche/FicheChantier.test.jsx` (« avec la feuille de la fiche ») : la vraie feuille est posée dans la page, le style CALCULÉ des éléments est lu.
+
+- **Couvert** : T3-F1 (adresse longue, les deux boutons), T3-F4 (rang de la fiche sous le voile), T3-F9 (case non étirée). Deux tests, rouges quand les règles sont retirées.
+- **Plus couvert par un test** : ombres de la colonne (T3-F3, sous `@media`) et cible de 44 px (`::before`). jsdom n'applique ni l'un ni l'autre ; mesurés dans Chromium au tour 3, à rejuger à l'écran.
+- **« Nouveau fichier car »** : rien à citer, la branche n'ajoute plus aucun fichier de test.
+
 ## ACHT1512 : la fiche dit la phrase de la carte (24/12)
 Part de la fiche FAITE. L'en-tête affiche la ligne d'état de la carte elle-même (`EtatCarte`, `views/KanbanView.jsx`) à partir de `etat_fiche` : même phrase, même couleur, même forme. Avant, seul « à régler » était lu. « À l'heure » ne reste que si le serveur ne sert pas `etat_fiche`.
 
@@ -45,7 +52,7 @@ Part de la fiche FAITE. L'en-tête affiche la ligne d'état de la carte elle-mê
 **En plus, demandé par le contrat** : l'en-tête lit `etat_fiche`. Un chantier « à régler » (carte rouge) ne dit plus « À l'heure » mais sa raison. « À surveiller » garde « À l'heure », comme la maquette pour Bennani ; le contrat demande l'état dans tous les cas : à trancher.
 **Débordement de 4 px à droite** du détail à 1440 (barre des boutons) : corrigé.
 
-**Contrôles** : vitest 79 fichiers, 1 202 verts ; règles CSS (`fiche.test.mjs`, `node --test`) 4 verts ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 220 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, sans le rail, pas contre un vrai serveur.
+**Contrôles** : vitest 79 fichiers, 1 202 verts ; règles CSS 4 verts (fichier supprimé depuis, voir « Garde ATST53 ») ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 220 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, sans le rail, pas contre un vrai serveur.
 **Sous-agents** : aucun, presque toutes les corrections touchent les trois mêmes fichiers.
 
 ## Verdict du tour 2 (Fiche = PROCHE) : ce qui est fait (24/12)
