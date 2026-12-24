@@ -1,7 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -9,13 +9,14 @@ import { MemoryRouter } from 'react-router-dom'
 import config from '../module.config.jsx'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
+import { toast } from '../../../ui'
 import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
 
 /* ACHT1311 — la vue « Aujourd'hui » rend l'exemple du contrat
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn() } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
 const routesExistantes = new Set(config.routes.map((r) => r.path))
@@ -333,13 +334,53 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     expect(lignes.map((l) => l.getAttribute('data-cause'))).toEqual(['pluie', 'vent', 'pluie'])
     lignes.forEach((l) => expect(l.querySelector('svg')).toHaveAttribute('aria-hidden', 'true'))
   })
-  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » vers la fiche', () => {
-    rendre(exemple())
+  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » ; sans le droit d\'écrire au client, il mène à la fiche', () => {
+    rendre(exemple(), { role: 'normal', permissions: ['installation_voir'] })
     const regler = screen.getByRole('region', { name: 'À régler maintenant' })
     const servie = exemple().a_regler.find((l) => l.genre === 'client_sans_nouvelle')
     expect(servie.detail).toMatch(/^Client sans nouvelle depuis \d+ jours/)
     const ligne = within(regler).getByText(servie.detail).closest('li')
     expect(ligne.querySelector('.ch-auj__point')).toHaveAttribute('data-genre', 'client_sans_nouvelle')
     expect(within(ligne).getByRole('link', { name: 'Donner des nouvelles' })).toHaveAttribute('href', '/chantiers?id=107')
+  })
+
+  const donnerDesNouvelles = async () => {
+    rendre(exemple())
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const utilisateur = userEvent.setup()
+    await utilisateur.click(within(regler).getByRole('button', { name: 'Donner des nouvelles' }))
+    return utilisateur
+  }
+  it('ACHT1904 — « Donner des nouvelles » propose le message WhatsApp bâti par le serveur ; rien ne s\'ouvre avant le geste', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+      const utilisateur = await donnerDesNouvelles()
+      const dialogue = await screen.findByRole('dialog')
+      expect(within(dialogue).getByText('Donner des nouvelles à Ferme Aït Lahcen')).toBeInTheDocument()
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      expect(id).toBe(107)
+      expect(within(dialogue).getByText(message)).toBeInTheDocument()
+      expect(message).not.toMatch(/\d/) // ni date ni chiffre : l'écran n'affirme rien
+      expect(ouvrir).not.toHaveBeenCalled()
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
+      expect(ouvrir).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally { ouvrir.mockRestore() }
+  })
+  it('ACHT1904 — sans numéro au contact du chantier, le dialogue le dit', async () => {
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
+    await donnerDesNouvelles()
+    expect(within(await screen.findByRole('dialog')).getByText(/Aucun numéro de contact/)).toBeInTheDocument()
+  })
+  it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
+    const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    const dire = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+      await donnerDesNouvelles()
+      await waitFor(() => expect(dire).toHaveBeenCalledWith(motif))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally { dire.mockRestore() }
   })
 })
