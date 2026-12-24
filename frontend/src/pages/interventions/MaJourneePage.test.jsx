@@ -701,6 +701,67 @@ describe('MaJourneePage (ACHT1341)', () => {
     })
   })
 
+  // Rejeu P4 n°1 (9, 10, 11) — la journée du rejeu : Omar Tazi (sans GPS, jamais
+  // commencé) servi en premier, puis Atlas, dont la journée est finie.
+  const RETOUR_ATLAS = '2026-12-24T17:28:00Z'
+  const journeeRejeu = (atlas = { retour_depot_le: RETOUR_ATLAS }) => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const base = arret(data).stops[0]
+    const omar = { ...base, id: base.id + 1, client_nom: 'Omar Tazi', site_ville: 'Casablanca', statut: 'a_preparer',
+      jour_chantier: { n: 1, total: 1 }, depart_depot_le: null, arrivee_site_le: null, retour_depot_le: null,
+      gps_lat: null, gps_lng: null, site_lat: null, site_lng: null }
+    return { ...arret(data), stops: [omar, { ...base, ...atlas }] }
+  }
+  const monterTelephone = (data) => {
+    installationsApi.getMaTournee.mockResolvedValue({ data })
+    const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
+    return render(
+      <Provider store={configureStore({ reducer: { auth: (e = auth) => e } })}>
+        <MemoryRouter initialEntries={['/ma-journee']}><MaJourneePage /></MemoryRouter>
+      </Provider>)
+  }
+
+  describe('rejeu P4 n°1 (9) — après la fin de journée d’Atlas', () => {
+    beforeEach(() => useEstTelephone.mockReturnValue(true))
+    afterEach(() => { cleanup(); useEstTelephone.mockReturnValue(false) })
+
+    it('arrêt suivant jamais commencé : « Commencer le chantier », et la journée d’Atlas reste dite', async () => {
+      const data = journeeRejeu()
+      const { container } = monterTelephone(data)
+      expect(await screen.findByRole('region', { name: 'Prochaine intervention' })).toHaveTextContent('Omar Tazi')
+      expect(container.querySelector('.ch-journee__or')).toHaveAccessibleName('Commencer le chantier')
+      expect(screen.queryByText(/Continuer le chantier/)).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Usine Atlas Plast : journée terminée/ }))
+        .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[1].id}`)
+    })
+
+    it('« Plus → Fin de journée » ouvre celle d’Atlas, jamais celle du chantier non commencé', async () => {
+      const data = journeeRejeu()
+      monterTelephone(data)
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+      expect(await screen.findByRole('link', { name: /Fin de journée/ }))
+        .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[1].id}`)
+    })
+
+    it('rien de commencé ni de fini : aucune « Fin de journée » proposée', async () => {
+      const data = journeeRejeu()
+      monterTelephone({ ...data, stops: data.stops.slice(0, 1) })
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+      await screen.findByRole('button', { name: 'Carte et liste du jour' })
+      expect(screen.queryByRole('link', { name: /Fin de journée/ })).not.toBeInTheDocument()
+    })
+
+    it('pose de plusieurs jours reprise (jour 2, pas encore parti) : « Continuer le chantier »', async () => {
+      const data = journeeRejeu()
+      const { container } = monterTelephone({ ...data,
+        stops: [{ ...data.stops[0], jour_chantier: { n: 2, total: 4 } }] })
+      await screen.findByRole('region', { name: 'Prochaine intervention' })
+      expect(container.querySelector('.ch-journee__or')).toHaveAccessibleName('Continuer le chantier')
+    })
+  })
+
   // ACHT1521 (lot 3) — la journée finie arrête le suivi de position ; un nouveau
   // départ le lendemain le relance ; un arrêt fini ne prive pas le suivant du sien.
   describe('ACHT1521 — suivi GPS et journée finie', () => {
