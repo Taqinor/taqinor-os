@@ -156,20 +156,34 @@ def refus_sur_place(devis):
     """Pourquoi un geste de Ventes (appliquer une taille, reprendre les valeurs du lead, assistant) ne recompose pas
     ce devis sur place, sinon ``None`` : il est parti chez le client, et une longueur de câble (celle de son
     calepinage, ou celle à laquelle il a été vendu) donne un autre métré que la règle de départ. Sans longueur
-    tracée, ou au câble tapé à la main, la correction sur place reste permise. La nouvelle version, elle, garde le
-    calepinage et sa longueur. Le statut est lu, jamais écrit."""
+    tracée, ou au câble tapé à la main, la correction sur place reste permise. La nouvelle version, elle, relit le
+    calepinage (:func:`_ce_que_lit_la_nouvelle_version`). Le statut est lu, jamais écrit."""
     if devis.statut == 'brouillon':
         return None
     from .lignes import _lignes_produit
 
     depart = metre_cable_dc_par_paires(1)
-    longueurs = ((liaison_a_porter(devis) or {}).get('dc_m'), longueur_vendue(devis))
-    if all(metre_cable_dc_par_paires(1, longueur) == depart for longueur in longueurs) \
+    liaison, vendue = liaison_a_porter(devis), longueur_vendue(devis)
+    if all(metre_cable_dc_par_paires(1, longueur) == depart for longueur in ((liaison or {}).get('dc_m'), vendue)) \
             or not _cables_suivis(_lignes_produit(devis)):
         return None
-    return ('Le devis %s est déjà parti chez le client : ses panneaux et son câble ne changent plus sur place. '
-            'Créez une nouvelle version : elle garde la longueur de câble du calepinage, et vous relisez son total '
-            'avant de l’envoyer.' % devis.reference)
+    return ('Le devis %s est déjà parti chez le client : ses panneaux et son câble ne changent plus sur place. %s'
+            % (devis.reference, _ce_que_lit_la_nouvelle_version(liaison, vendue)))
+
+
+def _ce_que_lit_la_nouvelle_version(liaison, vendue):
+    """La suite de :func:`refus_sur_place` : la longueur que la nouvelle version relira au calepinage, ou le champ
+    à remplir quand cette longueur a été effacée depuis la vente."""
+    if liaison is None:
+        return ('Créez une nouvelle version. Il a été vendu avec %s m de câble par sens, mais aucun calepinage ne lui '
+                'est plus lié : relisez son câble et son total avant de l’envoyer.' % en_metres(vendue))
+    if liaison.get('dc_m') is not None:
+        return ('Créez une nouvelle version : elle relit la longueur de câble du calepinage (%s m par sens), et vous '
+                'relisez son total avant de l’envoyer.' % en_metres(liaison['dc_m']))
+    return ('Il a été vendu avec %(vendue)s m de câble par sens, et cette longueur n’est plus au calepinage. Créez une '
+            'nouvelle version : elle relit le calepinage. Pour qu’elle compte %(vendue)s m, remplissez d’abord '
+            '« Longueur de liaison DC (m) » à l’étape Électrique du calepinage ; sinon son câble est recompté à 30 m '
+            'par sens.' % {'vendue': en_metres(vendue)})
 
 
 def refus_du_geste_taille(devis):

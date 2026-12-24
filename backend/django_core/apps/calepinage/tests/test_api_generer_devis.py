@@ -1529,6 +1529,42 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                 self.assertEqual(refus.exception.corps['code'], 'revision_possible')
                 self.assertEqual(self._ecrit(devis), recu)
 
+    def test_refus_sur_place_nomme_le_champ_efface_et_dit_ce_que_lit_la_nouvelle_version(self):
+        from apps.ventes.domain.revision import relier_calepinage_de_la_revision
+
+        champ = '« Longueur de liaison DC (m) » à l’étape Électrique'
+        devis = self._chiffrer(600)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        dit = self._appliquer_la_taille(devis, 16).data['detail']
+        self.assertIn('elle relit la longueur de câble du calepinage (600 m par sens)', dit)
+        self.assertNotIn(champ, dit)  # rien à corriger au calepinage
+        self._saisir()
+        for geste, reponse in (('taille', self._appliquer_la_taille(devis, 16)),
+                               ('lead', self._reprendre_le_lead(devis))):
+            with self.subTest(geste=geste):
+                dit = reponse.data['detail']
+                self.assertIn(champ, dit)
+                self.assertIn('vendu avec 600 m de câble par sens', dit)
+                self.assertNotIn('garde la longueur', dit)
+        # Ce que le message annonce : la nouvelle version compte 30 m par sens, ou la longueur remplie de nouveau.
+        for longueur, par_paire in ((None, 60), (600, 1200)):
+            with self.subTest(longueur=longueur), transaction.atomic():
+                self._saisir(**({'dc_m': longueur} if longueur else {}))
+                revision = self.api.post(f'/api/django/ventes/devis/{devis.pk}/reviser/', {}, format='json')
+                self.assertIn(revision.status_code, (200, 201), revision.data)
+                version = Devis.objects.get(pk=revision.data['id'])
+                # Le même geste que l'abonné d'après commit, qui ne part pas dans un TestCase.
+                self.assertTrue(relier_calepinage_de_la_revision(
+                    Devis.objects.get(pk=devis.pk), version, user=self.user))
+                reponse = self._appliquer_la_taille(version, 16)
+                if reponse.status_code == 409:  # longueur inhabituelle : le nouveau total se confirme
+                    reponse = self._appliquer_la_taille(version, 16, total_confirme=reponse.data['nouveau_total_ttc'])
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                metres = int(version.lignes.get(designation__startswith='Câble solaire').quantite)
+                self.assertEqual(metres % par_paire, 0, metres)
+                self.assertLess(metres, 1200 if longueur is None else 100000)
+                transaction.set_rollback(True)
+
     def test_devis_envoye_sans_longueur_tracee_se_corrige_sur_place(self):
         """D-QJR5-5 : même lié à un calepinage, tant qu'aucune longueur ne changerait son métré de câble."""
         for geste, longueur, tape in (('taille', None, False), ('taille', 30, False), ('taille', 600, True),
