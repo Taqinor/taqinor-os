@@ -84,7 +84,8 @@ export default function BandeauxAtelier({
       </p>
     )}
 
-    {estCalepinage && <BandeauBrouillon brouillon={brouillonPropose} nom={nomUtilisateurCourant} onReprendre={reprendreBrouillon} onEffacer={ignorerBrouillon} />}
+    {/* FERMETURE (R5-2) — sur une variante, le brouillon est celui du calepinage principal : ni reprise ni effacement. */}
+    {estCalepinage && fermetureAtelier(contexte).etat !== 'variante' && <BandeauBrouillon brouillon={brouillonPropose} nom={nomUtilisateurCourant} onReprendre={reprendreBrouillon} onEffacer={ignorerBrouillon} />}
 
     {/* Correction fondateur 24/08 — discret, jamais bloquant : dit
         pourquoi la carte reste au niveau Maroc quand ni épingle ni GPS

@@ -340,7 +340,9 @@ export default function CoqueAtelier({
   ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
-  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true, raisonLectureSeule(ecranProps.contexte))
+  // FERMETURE (R5-2) — un atelier en lecture seule (variante comprise) ferme AUSSI les outils de dessin.
+  const outilsFermes = ecranProps.outilsFermes === true || ecranProps.lectureSeule === true
+  const groupeToit = useOutilsDessinInertes(outilsFermes, raisonLectureSeule(ecranProps.contexte))
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
@@ -609,7 +611,7 @@ export default function CoqueAtelier({
         {/* Un onglet ouvert par l'URL (`?onglet=`) : l'écran monté EST son panneau (`cal-onglet-panneau`,
             le hook du rail d'onglets, qui ne monte pas de panneau en guidé dans la coque). */}
         <div className="cal-coque-ecran-hote" data-testid={cleActive ? 'cal-onglet-panneau' : undefined}>
-          <Ecran {...ecranProps} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} raisonDite={ecranProps.lectureSeule === true} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
+          <Ecran {...ecranProps} outilsFermes={outilsFermes} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} raisonDite={ecranProps.lectureSeule === true} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
             action={action} enregistreLe={derniereVersionLe || enregistreLe} enregistrementEnCours={enregistrement?.enCours === true}
             actionDevis={<span ref={setNoeudDevis} className="contents" />} />
         </div>
@@ -624,7 +626,7 @@ export default function CoqueAtelier({
     <ContexteDevisSigne.Provider value={devisSigne}>
     <ContexteCoque.Provider value={valeurCoque}>
       <div className="rp9-host cal-coque" data-testid="cal-coque" data-etape={cleEtape} data-cadre={cadre}
-        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={ecranProps.outilsFermes === true ? '1' : undefined}
+        data-avance={expert ? '1' : '0'} data-expert={expert ? '1' : '0'} data-feuille={feuille ? '1' : undefined} data-lecture-seule={outilsFermes ? '1' : undefined}
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatDepasse ? null : resultatServi, resultatDepasse ? null : poseVivante,

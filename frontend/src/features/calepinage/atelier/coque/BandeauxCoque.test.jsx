@@ -1676,6 +1676,33 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
   })
 })
+describe('FERMETURE — variante : l’étape Toit n’a aucun geste d’écriture (R5-2)', () => {
+  // Les blocs voisins posent du DOM et des feuilles à la main : on repart d'une page vide.
+  const media = window.matchMedia // lu à la collecte : avant qu'un bloc voisin ne le remplace
+  beforeEach(() => { window.matchMedia = media; window.localStorage.clear(); window.sessionStorage.clear(); document.head.querySelectorAll('style').forEach((x) => x.remove()); document.body.innerHTML = '' })
+  it('atelier fermé par l’hôte (`ecranProps.lectureSeule`) sans `outilsFermes` : ni geste actif, ni bouton d’enregistrement', async () => {
+    const enregistrer = vi.fn()
+    const ecrire = vi.spyOn(calepinageApi.calepinages, 'enregistrerSectionLayout')
+    const variante = { id: 7, devis: 3 }
+    const contexte = { modifiable: true, permissions: { peut_modifier: true }, variante }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <AtelierCoque calepinageId={1} contexte={contexte} lectureSeule={false} proprietesBuilder={{}}
+          enregistrement={{ libelle: 'Enregistrer la conception', onEnregistrer: enregistrer, hydratee: true, modifiee: true }}
+          ecranProps={{ contexte, lectureSeule: true, outilsFermes: false }} />
+      </MemoryRouter>)
+    const barre = await screen.findByRole('toolbar', { name: 'Outils du plan' }, { timeout: 8000 })
+    const raison = 'Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.'
+    for (const nom of ['Ajouter un obstacle', 'Annuler', 'Rétablir']) {
+      expect(within(barre).getByRole('button', { name: nom })).toBeDisabled()
+      expect(within(barre).getByRole('button', { name: nom })).toHaveAttribute('title', raison)
+    }
+    expect(screen.getByTestId('cal-coque').closest('.cal-coque')).toHaveAttribute('data-lecture-seule', '1')
+    expect(document.querySelector('[data-zone="gestes-pose"]').hasAttribute('inert')).toBe(true)
+    expect(screen.queryByRole('button', { name: /Enregistrer|Générer le devis|Resynchroniser/ })).toBeNull()
+    expect([enregistrer.mock.calls.length, ecrire.mock.calls.length]).toEqual([0, 0])
+  })
+})
 describe('Lecture seule — la commande de pose fermée dit pourquoi et quoi faire', () => {
   const ACCEPTE = { modifiable: false, permissions: { peut_modifier: true },
     raison_lecture_seule: 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.' }
