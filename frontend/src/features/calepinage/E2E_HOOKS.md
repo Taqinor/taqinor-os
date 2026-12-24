@@ -740,6 +740,7 @@ retiré plus un hook ajouté.
 | `cal-doc-bouton-joindre-ombrage` | document bouton joindre ombrage. |
 | `cal-doc-bouton-joindre-pertes` | document bouton joindre pertes. |
 | `cal-doc-bouton-kml` | document bouton export pour Google Earth (ACAL536). |
+| `cal-doc-co2-omis` | panneau Documents : pourquoi la ligne CO₂ n'est pas écrite (motif servi par le serveur). |
 | `cal-doc-conception` | document conception. |
 | `cal-doc-conception-confirmation` | document conception confirmation. |
 | `cal-doc-conception-remplacement` | avis « ce fichier ne décrit aucun toit », rien d'écrit (T4-X5-009). |

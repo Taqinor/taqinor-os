@@ -616,6 +616,7 @@ export const ALL_HOOKS = [
   'cal-doc-bouton-joindre-ombrage',
   'cal-doc-bouton-joindre-pertes',
   'cal-doc-bouton-kml',
+  'cal-doc-co2-omis',
   'cal-doc-conception',
   'cal-doc-conception-confirmation',
   'cal-doc-conception-remplacement',
