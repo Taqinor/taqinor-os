@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
-import { rectRing } from './harnaisAtelier';
+import { ctxDeBase, panDeTest, rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { createOptimizer } from './optimizer';
 import { createZones } from './zones';
@@ -384,6 +384,21 @@ describe('UN-CHIFFRE-CONSTRUCTEUR — le kWc des zones à deux décimales, comme
     expect(r.kwc).toBe('14,20 kWc');
     expect(r.totalKwc).toBe(r.kwc);
     expect(r.ligne).toContain(`20 panneaux · ${r.kwc}`);
+  });
+  it('le tableau par pan dit « 14,20 » (deux décimales), comme la carte et le tableau Site', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    const doc = (g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document);
+    try {
+      // Le pan NON ouvert est lu sur son plan de rendu : 20 × 710 W.
+      const grid = { panels: Array.from({ length: 20 }, (_, i) => ({ cx: i, cy: 0 })), kwc: 14.2 };
+      const renderPlan = { pack: { origin: [-7.6, 33.59], azimuthDeg: 180 }, grid, tiltDeg: 13, family: 'south', flush: false, count: 20 } as never;
+      const areas = ['area-1', 'area-2'].map((id) => panDeTest(id, { renderPlan, roofType: 'flat', moduleId: 'produit-7' }));
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: { calepinage: 1, modules: [{ module: MODULE_710, selectionnable: true, champs_manquants: [], motif: null }], champs_requis: [], motif_liste_vide: null } },
+        activeArea: () => areas[0], closed: true, dom: { areasWindowEl: doc.getElementById('rp9-areas'), areasListEl: doc.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      expect(doc.querySelectorAll('[data-pan-stat="area-2"] td')[2]?.textContent).toBe('14,20');
+    } finally { g.document = avant; }
   });
   it('site public : le texte d’avant', () => {
     const r = composer(null, 20, 26000, 20);
