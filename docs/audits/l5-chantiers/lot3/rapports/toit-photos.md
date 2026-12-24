@@ -71,3 +71,10 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 **Reste faux, hors de mes fichiers** : le message général d'`api/axios.js` (« Connexion perdue. Vos saisies sont conservées… ») s'affiche encore une fois par coupure, en plus de la phrase vraie, pour les gestes sans file. Le choix des photos, lui, est déjà exclu.
 
 **Contrôles** : 1 164 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), eslint propre à chaque commit, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` OK. Sans les correctifs : 7 tests rouges sur « Sur le toit », 19 sur les panneaux, 14 sur Fin de journée. Hauteurs mesurées sur un rendu local 390 × 844 à données fictives. **Rien n'a été rejoué sur la pile réelle.**
+
+## Suite : verdict du tour 2
+
+**Qui a pris quoi, avec la session « écran Ma journée »** (écrit avant la suite du travail, pour éviter le double travail)
+- **Pris ici** : la page « Sur le toit » sans réseau (donc « Continuer le chantier » vu depuis Ma journée), les onglets Photos et Numéros de série sans réseau, les photos montrées deux fois (G1 à G4 de `verdicts-2/TelJournee.md`), et l'arrêt du relevé de position après « Terminer la journée ».
+- **Touché dans `MaJourneePage.jsx`** (fichier de l'autre lane) : trois endroits seulement. La règle « journée finie » vient maintenant de `terrain/etatJournee.js` (même nom, toujours exporté) ; le suivi s'arrête aussi quand le retour est noté sans « Terminée » ; la première lecture de la journée garde photos, sécurité et numéros de série de chaque arrêt (`terrain/copieTerrain.js`).
+- **Laissé à l'autre lane** : G5 à G10, les écarts E1 à E9, et tout le reste de `MaJourneePage.jsx`, `GpsTrackingToggle.jsx`, `readCache.js`, `saisiesEnAttente.js`.
