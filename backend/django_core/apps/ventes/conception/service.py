@@ -387,6 +387,8 @@ def _tailles_des_options(resultat):
     balayage, à cette seule taille (``etudes_lignes.lignes_aux_tailles``). Aperçu
     seulement : la version rangée n'est pas touchée."""
     from apps.ventes.conception.etudes_lignes import lignes_aux_tailles
+    from apps.ventes.conception.livrabilite import ligne_avec_la_batterie_du_devis
+    from apps.ventes.conception.valeurs import batteries_de_l_option
 
     bloc = (resultat.blocs or {}).get('dimensionnement')
     if resultat.etat != 'complet' or resultat.marche != 'residentiel' or not isinstance(bloc, dict) \
@@ -406,6 +408,10 @@ def _tailles_des_options(resultat):
     if manquantes:
         ajoutees = lignes_aux_tailles(resultat.lignes[0].devis, resultat.lignes, manquantes)
         tableau += [dict(li, taille_du_devis=tailles[li['panneaux']]) for li in ajoutees]
+    if 'avec' in resultat.valeurs:  # MAJEUR1c — à la taille du devis, les économies de SA batterie
+        batteries = batteries_de_l_option(resultat, 'avec')
+        tableau = [ligne_avec_la_batterie_du_devis(li, resultat.valeurs['avec'], batteries)
+                   if 'avec' in (li.get('taille_du_devis') or ()) else li for li in tableau]
     resultat.blocs = dict(resultat.blocs, dimensionnement=dict(
         bloc, tableau=sorted(tableau, key=lambda li: li.get('panneaux') or 0)))
 

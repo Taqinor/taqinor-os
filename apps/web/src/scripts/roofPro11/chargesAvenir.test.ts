@@ -180,7 +180,7 @@ describe('MAJEUR1b — la synthèse de la consommation lit l’économie servie'
   const ouvrir = (chiffrage: unknown, kwcPose: number | null) => {
     document.body.innerHTML = `<div id="w">${CONS_WINDOW_HTML}</div>`;
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
-    c.opts = { ...c.opts, chiffrage } as Ctx['opts'];
+    (c as { opts: Ctx['opts'] }).opts = { ...c.opts, chiffrage } as Ctx['opts'];
     const jour = Array.from({ length: 24 }, (_, h) => (h > 6 && h < 19 ? 3 : 0));
     c.prodScaled = { typicalDayByMonth: Array.from({ length: 12 }, () => jour) } as unknown as Ctx['prodScaled'];
     c.prodPanels = 8;

@@ -108,6 +108,15 @@ export function concordeAvecLesLignes(conception, composition) {
   return Object.entries(valeurs).every(([opt, table]) => memes(table, composition[opt]))
 }
 
+/** MAJEUR1c — les colonnes « avec batterie » d'une ligne du tableau des tailles : à la taille de l'option avec
+ *  batterie, elles viennent de l'aperçu qui l'a calculée (sa batterie, ses économies, son verdict). */
+const COLONNES_AVEC = ['batterie_disponible', 'batterie_kwh', 'economie_avec_mad', 'cout_avec_ttc',
+  'payback_avec_annees', 'taux_autoconso_avec', 'couverture_avec', 'residuel_avec_kwh_mois', 'residuel_kwh_mois',
+  'tranche_apres_avec', 'tranche_apres', 'remplissage', 'balayage_stockage', 'stockage_refuse',
+  'verdicts_bloquants_avec', 'lignes_avec']
+const colonnesAvec = (ligne) => (ligne.taille_du_devis?.includes('avec')
+  ? Object.fromEntries(COLONNES_AVEC.filter((c) => c in ligne).map((c) => [c, ligne[c]])) : {})
+
 /** Revue finale du lot — le tableau des tailles des DEUX aperçus imposés : chaque
  *  taille (panneaux) une fois — la ligne du premier aperçu qui la porte —, les
  *  options `taille_du_devis` des deux réunies, triées par taille. `null` sans
@@ -120,7 +129,7 @@ function reunirTableaux(tSans, tAvec) {
     if (!deja) { parTaille.set(ligne?.panneaux, ligne); continue }
     const options = [...(deja.taille_du_devis || []), ...(ligne.taille_du_devis || [])]
       .filter((o, i, liste) => liste.indexOf(o) === i)
-    if (options.length) parTaille.set(ligne.panneaux, { ...deja, taille_du_devis: options })
+    if (options.length) parTaille.set(ligne.panneaux, { ...deja, ...colonnesAvec(ligne), taille_du_devis: options })
   }
   return [...parTaille.values()].sort((a, b) => (Number(a?.panneaux) || 0) - (Number(b?.panneaux) || 0))
 }

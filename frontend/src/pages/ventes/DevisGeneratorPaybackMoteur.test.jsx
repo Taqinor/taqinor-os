@@ -425,4 +425,13 @@ describe('reunirOptions — le tableau des tailles réunit les deux aperçus imp
       apercu('avec', [{ panneaux: 6, kwc: 3.3, taille_du_devis: ['avec'] }])).blocs.dimensionnement.tableau
     expect(commun).toEqual([{ panneaux: 6, kwc: 3.3, taille_du_devis: ['sans', 'avec'] }])
   })
+  it('MAJEUR1c — à une taille commune, les économies avec batterie sont celles de l’aperçu « avec »', () => {
+    const sans = apercu('sans', [{ panneaux: 8, kwc: 5.72, taille_du_devis: ['sans'], economie_sans_mad: 9000,
+      batterie_disponible: true, economie_avec_mad: 12275, batterie_kwh: 5 }])
+    const avec = apercu('avec', [{ panneaux: 8, kwc: 5.72, taille_du_devis: ['avec'], economie_sans_mad: 8000,
+      batterie_disponible: true, economie_avec_mad: 12599, batterie_kwh: 10 }])
+    expect(reunirOptions(sans, avec).blocs.dimensionnement.tableau).toEqual([{ panneaux: 8, kwc: 5.72,
+      taille_du_devis: ['sans', 'avec'], economie_sans_mad: 9000,
+      batterie_disponible: true, economie_avec_mad: 12599, batterie_kwh: 10 }])
+  })
 })

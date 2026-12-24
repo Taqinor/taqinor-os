@@ -1198,10 +1198,10 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
         return (corps['livrabilite'] or {}).get('option', corps['option_retenue'])
 
     @staticmethod
-    def _ligne_du_devis(corps):
-        """La ligne du tableau des tailles à la taille de l'option avec batterie du devis."""
+    def _ligne_du_devis(corps, option='avec'):
+        """La ligne du tableau des tailles à la taille de l'option du devis (avec batterie par défaut)."""
         return next(li for li in corps['blocs']['dimensionnement']['tableau']
-                    if 'avec' in (li.get('taille_du_devis') or []))
+                    if option in (li.get('taille_du_devis') or []))
 
     def test_cinquante_leads_option_retenue_livrable_au_devis_memes_economies(self):
         """50 leads tirés (graine fixe), deux sur trois avec une pose. Mutant « la fiche lit ``option_retenue`` » :
@@ -1222,7 +1222,7 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
                       mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi())):
             patch.start()
             self.addCleanup(patch.stop)
-        verdicts = []
+        verdicts, meme_batterie = [], 0
         for rang in range(50):
             facture, panneaux = tirage.randrange(400, 3001, 50), tirage.randint(2, 16)
             lead = Lead.objects.create(company=company, nom=f'Lead {rang}', ville=modele.ville,
@@ -1241,11 +1241,23 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
                 verdicts.append(livrable)
                 self.assertEqual(self._retenue(fiche), 'avec' if livrable else 'sans')
                 self.assertEqual(self._retenue(devis), self._retenue(fiche))
+                if livrable:  # la batterie de la ligne est celle du devis : son palier dit les mêmes économies
+                    ligne = self._ligne_du_devis(devis)
+                    for palier in ligne['balayage_stockage']:
+                        if palier['capacite_kwh'] == ligne['batterie_kwh']:
+                            meme_batterie += 1
+                            self.assertEqual(round(palier['economie_mad']), round(ligne['economie_avec_mad']))
                 if not livrable:  # la même raison, des mêmes valeurs
                     self.assertFalse(fiche['livrabilite']['avec']['livrable'])
                     self.assertEqual(fiche['livrabilite'], devis['livrabilite'])
                 for option in ('sans', 'avec'):
                     self.assertEqual(*(round(corps['valeurs'][option]['economies_annuelles']['valeur'])
                                        for corps in (fiche, devis)))
+                    # MAJEUR1c — le tableau des tailles, à la taille du devis, dit les mêmes économies (jamais
+                    # celles d'une autre batterie du balayage).
+                    if option == 'sans' or livrable:
+                        self.assertEqual(round(self._ligne_du_devis(devis, option)['economie_%s_mad' % option]),
+                                         round(devis['valeurs'][option]['economies_annuelles']['valeur']))
         self.assertGreater(verdicts.count(False), 5)  # le tirage couvre les deux verdicts
         self.assertGreater(verdicts.count(True), 5)
+        self.assertGreater(meme_batterie, 5)
