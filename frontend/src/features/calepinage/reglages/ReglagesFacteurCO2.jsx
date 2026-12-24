@@ -3,6 +3,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { Card } from '../../../ui'
 import { refusServeur } from '../commun/refusServeur'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
+import PiedReglage from './PiedReglage'
 
 /* ============================================================================
    D-ACAL-374 — LE FACTEUR D'ÉMISSION DU RÉSEAU, SAISISSABLE.
@@ -109,27 +110,11 @@ export default function ReglagesFacteurCO2() {
           </label>
         ))}
       </div>
-      {peutGerer && (
-        <button
-          type="button"
-          disabled={!servi || enCours}
-          data-testid="facteur-co2-enregistrer"
-          className="mt-4 text-sm font-semibold underline"
-          onClick={enregistrer}
-        >
-          {enCours ? 'Enregistrement…' : 'Enregistrer le facteur d’émission'}
-        </button>
-      )}
-      {erreurs._general && (
-        <p role="alert" className="mt-2 text-xs text-destructive" data-testid="facteur-co2-erreur-generale">
-          {erreurs._general}
-        </p>
-      )}
-      {message && (
-        <p role="status" className="mt-3 text-sm text-muted-foreground" data-testid="facteur-co2-message">
-          {message}
-        </p>
-      )}
+      <PiedReglage
+        prefixe="facteur-co2" libelle="Enregistrer le facteur d’émission" desactive={!servi}
+        peutGerer={peutGerer} enCours={enCours} onEnregistrer={enregistrer}
+        erreur={erreurs._general} message={message}
+      />
     </Card>
   )
 }
