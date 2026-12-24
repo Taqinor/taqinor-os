@@ -1147,7 +1147,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit }) {
       setRefus({ champ: 'Date de pose', texte: `cette pose est déjà ${duAu(jours)}, rien n’a été changé. Choisissez un autre jour ou une autre personne.` })
       return
     }
-    const fait = aMoitie ? { ...aMoitie, date } : { jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
+    const fait = aMoitie ? { ...aMoitie, date, jours } : { jours, jalons_avant: aSuivre.length ? aSuivre.map(({ id, type, date: d }) => ({ id, type, date: d })) : undefined, jours_avant: ouvertes.map((x) => ({ id: x.id, date: x.date_prevue })), installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
     // Redonner sa pose à la même personne ne s'écrit pas : le serveur en ferait aussi le
     // responsable du chantier, à la place de celui qui l'est (relecture du tour 5).
     const aNommer = (x) => Number(tech) > 0 && Number(tech) !== (x?.technicien ?? null)
@@ -1177,7 +1177,8 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit }) {
       jalonEnCours = null
       setEcrit(fait)
       onEcrit?.()
-      toast.success(`Pose planifiée ${duAu(jours)}.`)
+      // Sur le Planning le bandeau au-dessus de la grille le dit : l'avis du coin couvrait la charge.
+      if (!onEcrit) toast.success(`Pose planifiée ${duAu(jours)}.`)
       // ACRM50 : le lien WhatsApp est bâti par le serveur, qui refuse un client opposé (409).
       const message = messagePose(jours)
       const lien = await installationsApi.getLienWhatsappChantier(cible.installation_id, message)
@@ -1307,9 +1308,8 @@ function DialogueIndisponibilite({ equipes, depart, onFerme, onFait }) {
     setEnvoi(true); setRefus(null)
     try {
       await installationsApi.saisirIndisponibiliteEquipe(Number(equipe), { du, au, type, motif: motif.trim() })
-      toast.success('Indisponibilité enregistrée.')
       const reste = await dejaPlaces(Number(equipe), du, au).then((x) => (x.liste.length ? direPlaces(x) : '')).catch(() => avis)
-      onFait(reste && `${equipes.find((x) => String(x.equipe_id) === equipe)?.nom ?? 'Équipe'} indisponible. ${reste}`)
+      onFait(`${equipes.find((x) => String(x.equipe_id) === equipe)?.nom ?? 'Équipe'} indisponible.${reste ? ` ${reste}` : ''}`)
     } catch (err) {
       const { champ, texte } = refusServeur(err, 'L’indisponibilité n’a pas été enregistrée, réessayez.', CHAMPS_INDISPO)
       setRefus(champ ? `${champ} : ${texte}` : texte)
@@ -1539,9 +1539,8 @@ export function PlanningSemaine() {
     const x = retrait
     setRetrait(null); setAvis('Retrait de l’indisponibilité en cours…')
     installationsApi.retirerIndisponibilitesEquipe(x.equipe_id, x.ids)
-      .then(() => { toast.success('Indisponibilité retirée.'); relire() })
-      .catch((err) => toast.error(refusServeur(err, 'Retrait impossible, réessayez.').texte))
-      .finally(() => setAvis(null))
+      .then(() => { setAvis('Indisponibilité retirée.'); relire() })
+      .catch((err) => setAvis(refusServeur(err, 'Retrait impossible, réessayez.').texte))
   }
   // ACHT1404 (T1-5) — « À placer » se glisse sur un jour de la grille, comme la maquette :
   // le dépôt ouvre le MÊME dialogue, date du jour déposé pré-remplie (rien n'est écrit
@@ -1600,7 +1599,7 @@ export function PlanningSemaine() {
         </div>
         {placee && (
           <div className="pl-placee" role="status">
-            <span>{`${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}</span>
+            <span>{`${placee.client} : pose ${placee.avant && placee.avant.date === placee.date ? 'gardée le' : placee.avant ? `déplacée du ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)} au` : 'placée le'} ${abrege(placee.date)} ${quantieme(placee.date)} ${moisFr(placee.date)}.`}{placee.avant && placee.avant.date !== placee.date && placee.avant.date < todayISO() ? ' L’ancien jour est passé.' : ''}{placee.jours?.length > 1 ? ` La pose finit le ${dateLongue(placee.jours[placee.jours.length - 1])}.` : ''}</span>
             {placee.avant && placee.avant.date >= todayISO()
               ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
               : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
