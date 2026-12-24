@@ -15,6 +15,8 @@ Run (sans base de données) :
     docker compose exec django_core python manage.py test \
         apps.ventes.tests.test_qjr118_garanties_derivees -v 2
 """
+import itertools
+import random
 import re
 from pathlib import Path
 from unittest import mock
@@ -25,6 +27,7 @@ from apps.ventes.quote_engine.commercial import (
     render as c_render, renderer as c_renderer, sample_data as c_sample)
 from apps.ventes.quote_engine.industriel import (
     render as i_render, renderer as i_renderer, sample_data as i_sample)
+from apps.ventes.quote_engine.lignes_classement import garantie_imprimee
 from apps.ventes.quote_engine.residential import theme
 from apps.ventes.quote_engine.residential import trust as r_trust
 
@@ -348,6 +351,161 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
                 with self.subTest(texte=texte, mois=mois, production=production, statut=statut):
                     self.assertEqual(self._item(statut, mois, production, texte)['garantie'], attendu)
                     self.assertEqual(self._item(statut, mois, production, attendu)['garantie'], attendu)
+
+    #: Un seul champ rempli (texte, champ produit 144 seul, champ performance 300
+    #: seul) ; ``None`` = le texte sort tel quel.
+    PHRASES = (
+        ('Garantie produit 15 ans et performance 30 ans',
+         '12 ans produit et performance 30 ans', 'Garantie produit 15 ans et 25 ans performance'),
+        ('Garantie 15 ans, puissance 30 ans',
+         '12 ans produit, puissance 30 ans', 'Garantie 15 ans, 25 ans performance'),
+        (TEXTE, None, '12 ans produit · 25 ans performance linéaire'),
+        ('Garantie produit 15 ans / performance 30 ans',
+         '12 ans produit / performance 30 ans', 'Garantie produit 15 ans / 25 ans performance'),
+        ('GARANTIE PRODUIT 15 ANS ; PERFORMANCE 30 ANS',
+         '12 ans produit ; PERFORMANCE 30 ANS', 'GARANTIE PRODUIT 15 ANS ; 25 ans performance'),
+        ('Garantie produit 15 ans - performance 30 ans',
+         '12 ans produit - performance 30 ans', 'Garantie produit 15 ans - 25 ans performance'),
+        ('Produit 15 ans · Puissance 30 ans',
+         '12 ans produit · Puissance 30 ans', 'Produit 15 ans · 25 ans performance'),
+        ('Garantie produit 15 ans. Garantie de puissance 30 ans',
+         '12 ans produit. Garantie de puissance 30 ans', 'Garantie produit 15 ans. 25 ans performance'),
+        ('Garantie produit 15 ans performance 30 ans',
+         '12 ans produit performance 30 ans', 'Garantie produit 15 ans 25 ans performance'),
+        ('Garantie produit de 15 ans et garantie de performance de 30 ans',
+         '12 ans produit et garantie de performance de 30 ans', 'Garantie produit de 15 ans et 25 ans performance'),
+        ('Garantie constructeur 15 ans et production linéaire 30 ans',
+         '12 ans produit et production linéaire 30 ans', 'Garantie constructeur 15 ans et 25 ans performance'),
+        ('15 ans matériel (hors pose), 30 ans puissance',
+         '12 ans produit, 30 ans puissance', '15 ans matériel (hors pose), 25 ans performance'),
+        ('15 ans produit et 30 ans de performance linéaire (≥ 87,4 %)',
+         '12 ans produit et 30 ans de performance linéaire (≥ 87,4 %)',
+         '15 ans produit et 25 ans de performance linéaire'),
+        ('Performance 30 ans et produit 15 ans',
+         'Performance 30 ans et 12 ans produit', '25 ans performance et produit 15 ans'),
+        ('15-year product warranty, 30-year power warranty',
+         '12 ans produit, 30-year power warranty', '15-year product warranty, 25 ans performance'),
+        ('15 ans produit · 10 ans connecteurs · 30 ans puissance',
+         '12 ans produit · 10 ans connecteurs · 30 ans puissance',
+         '15 ans produit · 10 ans connecteurs · 25 ans performance'),
+        ('Garantie panneau 15 ans, rendement 80 % à 30 ans',
+         '12 ans produit, rendement 80 % à 30 ans', 'Garantie panneau 15 ans, 25 ans performance'),
+        ('Garantie constructeur 10 ans', '12 ans produit', None),
+        ('Garantie 5 ans', '12 ans produit', None),
+        # Une garantie d'un autre objet n'est ni celle du produit ni celle de la performance.
+        ("Garantie fabricant main-d'œuvre 2 ans, performance 30 ans",
+         None, "Garantie fabricant main-d'œuvre 2 ans, 25 ans performance"),
+        ("Garantie fabricant main d'oeuvre 2 ans, performance 30 ans",
+         None, "Garantie fabricant main d'oeuvre 2 ans, 25 ans performance"),
+        ('Garantie constructeur connecteurs 10 ans, performance 30 ans',
+         None, 'Garantie constructeur connecteurs 10 ans, 25 ans performance'),
+        ("15 ans produit, 30 ans performance, main-d'œuvre 2 ans prise en charge 100 %",
+         "12 ans produit, 30 ans performance, main-d'œuvre 2 ans prise en charge 100 %",
+         "15 ans produit, 25 ans performance, main-d'œuvre 2 ans prise en charge 100 %"),
+        ('15 ans produit, 30 ans performance, onduleur 10 ans rendement 98 %',
+         '12 ans produit, 30 ans performance, onduleur 10 ans rendement 98 %',
+         '15 ans produit, 25 ans performance, onduleur 10 ans rendement 98 %'),
+        ('15 ans produit, 30 ans performance, puissance onduleur 10 ans',
+         '12 ans produit, 30 ans performance, puissance onduleur 10 ans',
+         '15 ans produit, 25 ans performance, puissance onduleur 10 ans'),
+        # La garantie de performance écrite entre parenthèses reste.
+        ('15 ans produit (30 ans à 87,4 %)',
+         '12 ans produit (30 ans à 87,4 %)', '15 ans produit (25 ans performance)'),
+        ('15 ans produit (87,4 % à 30 ans)',
+         '12 ans produit (87,4 % à 30 ans)', '15 ans produit (25 ans performance)'),
+        ('Garantie constructeur 15 ans (87,4 % à 30 ans)',
+         '12 ans produit (87,4 % à 30 ans)', 'Garantie constructeur 15 ans (25 ans performance)'),
+        ('Garantie produit 15 ans (puissance 87,4 % après 30 ans), connecteurs 10 ans',
+         '12 ans produit (puissance 87,4 % après 30 ans), connecteurs 10 ans',
+         'Garantie produit 15 ans (25 ans performance), connecteurs 10 ans'),
+        # La page unique dit la durée du champ, comme le badge du PDF complet.
+        ('Garantie (produit 15 ans, performance 30 ans)',
+         'Garantie (12 ans produit, performance 30 ans)', 'Garantie (produit 15 ans, 25 ans performance)'),
+        ('Garantie (15 ans produit, 30 ans performance)',
+         'Garantie (12 ans produit, 30 ans performance)', 'Garantie (15 ans produit, 25 ans performance)'),
+        ('Garantie produit 15 ans (connecteurs 10 ans)', '12 ans produit (connecteurs 10 ans)', None),
+        ('Onduleur (produit 10 ans, performance 98 %)', None, None),
+        # Dans le doute, rien n'est réécrit : objet entre parenthèses, objet inconnu, deux durées.
+        ('Garantie 20 ans (structure)', None, None),
+        ("Garantie 2 ans (main-d'œuvre), performance 30 ans",
+         None, "Garantie 2 ans (main-d'œuvre), 25 ans performance"),
+        ('Garantie fabricant boîte de jonction 10 ans, performance 30 ans',
+         None, 'Garantie fabricant boîte de jonction 10 ans, 25 ans performance'),
+        ('15 ans produit, 30 ans performance, remplacement 100 % pendant 2 ans',
+         '12 ans produit, 30 ans performance, remplacement 100 % pendant 2 ans',
+         '15 ans produit, 25 ans performance, remplacement 100 % pendant 2 ans'),
+        ('Panneau haute puissance garanti 15 ans', None, None),
+        ('Garantie 15 ans 98 % puissance 1ère année 87,4 % à 30 ans', None, None),
+        ('Garantie 15 ans performance 30 ans', None, None), ('15/30 ans', None, None),
+        ('15 / 30 ans produit / performance', None, None),
+        ('Garantie 25 ans produit et performance', None, 'Garantie 25 ans produit et 25 ans performance'),
+        ('Produit, 15 ans ; performance, 30 ans', None, None), ('Garantie 15 ans, garantie 30 ans', None, None),
+        ('Garantie 15 ans, performance linéaire (87,4 %)', None, None))
+
+    def test_un_seul_champ_rempli_ne_touche_que_sa_garantie(self):
+        """D-ACAL-356 : la durée d'un champ ne s'imprime jamais sur l'autre
+        garantie, et aucune garantie du champ vide ne disparaît."""
+        for texte, produit_seul, performance_seule in self.PHRASES:
+            for mois, production, attendu in (
+                    (None, None, texte), (144, None, produit_seul or texte), (None, 300, performance_seule or texte),
+                    (144, 300, '12 ans produit · 25 ans performance')):
+                for statut in ('brouillon', 'envoye'):
+                    with self.subTest(texte=texte, mois=mois, production=production, statut=statut):
+                        self.assertEqual(self._item(statut, mois, production, texte)['garantie'], attendu)
+                        # Relu après l'envoi, le texte figé ne bouge plus.
+                        self.assertEqual(self._item(statut, mois, production, attendu)['garantie'], attendu)
+                with self.subTest(texte=texte, garde='signé avant la règle, ou agricole envoyé'):
+                    self.assertEqual(self._item('accepte', mois, production, texte)['garantie'], texte)
+                    self.assertEqual(self._item('envoye', mois, production, texte, mode_installation='agricole')[
+                        'garantie'], texte)
+
+    PRODUIT = (
+        'Garantie produit 15 ans', '15 ans produit', 'produit : 15 ans', '15 years product warranty', 'matériel 15 ans',
+        'garantie constructeur 15 ans', '15 ans pièces', '15 ans produit (hors pose)', '15-year product')
+    PERFORMANCE = (
+        'performance 30 ans', '30 ans performance linéaire (87,4 %)', '30 ans de puissance garantie à 87,4 %',
+        '87,4 % à 30 ans', '30 years linear power output', 'production linéaire 30 ans', 'rendement 80 % à 30 ans',
+        'puissance ≥ 87,4 % après 30 ans')
+    AUTRE_OBJET = (
+        None, 'connecteurs 9 ans', "main-d'œuvre 9 ans", '9 ans structure', 'onduleur 9 ans (rendement 98 %)',
+        'garantie fabricant connecteurs 9 ans', "9 ans main-d'œuvre prise en charge à 100 %",
+        'matériel de fixation 9 ans')
+
+    def test_aucune_garantie_perdue_aucune_duree_sur_le_mauvais_objet(self):
+        """D-ACAL-356 : 4 000 phrases tirées (graine fixe) parmi 57 024 : une à trois
+        garanties, neuf séparateurs, tous les ordres. Le texte sort tel quel, ou seule
+        la garantie du champ rempli change ; relu, il ne bouge plus."""
+        cas = [
+            (separateur.join(dites[i] for i in ordre), dites, champ)
+            for produit, performance, autre, separateur in itertools.product(
+                self.PRODUIT, self.PERFORMANCE, self.AUTRE_OBJET,
+                (', ', ' · ', ' ; ', ' et ', ' / ', ' - ', '. ', '\n', ' + '))
+            for dites in [[produit, performance] + ([autre] if autre else [])]
+            for ordre in itertools.permutations(range(len(dites))) for champ in (0, 1)]
+        self.assertEqual(len(cas), 57024)
+        reecrits = 0
+        for texte, dites, champ in random.Random(356).sample(cas, 4000):
+            durees, neuve = ((144, None), '12 ans') if champ == 0 else ((None, 300), '25 ans')
+            imprimee = garantie_imprimee(texte, 'Panneau Jinko 710W', *durees)
+            with self.subTest(texte=texte, durees=durees, imprimee=imprimee):
+                self.assertEqual(garantie_imprimee(imprimee, 'Panneau Jinko 710W', *durees), imprimee)
+                if imprimee == texte:
+                    continue
+                reecrits += 1
+                for i, dite in enumerate(dites):
+                    (self.assertNotIn if i == champ else self.assertIn)(dite, imprimee)
+                self.assertEqual(len(re.findall(rf'\b{neuve}', imprimee)), 1)
+        # Garder tous les textes tels quels ne suffit pas : la durée du champ doit sortir.
+        self.assertGreater(reecrits, 3600)
+
+    def test_la_page_unique_dit_la_duree_du_badge(self):
+        """D-ACAL-356 : la page unique et le badge du PDF complet disent la même durée."""
+        for texte in ('Garantie 20 ans (produit)', 'Garantie (15 ans produit, 30 ans performance)'):
+            with self.subTest(texte=texte):
+                item = self._item('brouillon', 144, None, texte)
+                badges = theme.warranties_for({'deux_options': True, 'sans_items': [item], 'avec_items': [item]})
+                self.assertEqual([b[0] for b in badges if b[2] == 'Panneaux'], ['12'])
+                self.assertIn('12 ans produit', item['garantie'])
 
     def test_le_badge_onduleur_ne_lit_pas_le_texte_d_un_champ_rempli(self):
         """D-ACAL-356 : fiche à 6 mois, texte « 10 ans » : aucun badge « 10 ans »."""

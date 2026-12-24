@@ -79,6 +79,8 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
               {html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
+            {carte.sansApercu
+              ? <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-sans-apercu">{carte.sansApercu}</span> : null}
             {/* P101-15 — un Aperçu prend des secondes : l'attente se dit. */}
             {apercuEnVol ? <span className="cdoc-apercu-sous" role="status">Préparation de l’aperçu, patientez…</span> : null}
             {/* le motif SERVI en entier (la carte le coupe à une ligne) */}

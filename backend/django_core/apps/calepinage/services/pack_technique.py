@@ -506,7 +506,7 @@ DOSSIER_CHANTIER_GED = 'Dossiers de fin de chantier'
 #: chantier, jamais ici) ne conditionnent aucune d'entre elles.
 DOSSIER_FIN_CHANTIER = (
     ('plan_pose', 'Plan de pose', False),
-    ('document_asbuilt', 'Document as-built', False),
+    ('document_asbuilt', 'Plan de recollement (as-built)', False),
     ('plan_cablage', 'Plan de câblage', False),
     ('nomenclature', 'Nomenclature', False),
     ('manuel_proprietaire', 'Manuel du propriétaire', False),

@@ -45,6 +45,12 @@ describe('CAL84 — computePanStats', () => {
     expect(stats.pans[0].zeroReason).toBe('à calculer');
   });
 
+  it('E110-7 — un pan en pente tourné au nord sans résultat dit sa cause, pas « à calculer » ; est et ouest restent à calculer', () => {
+    const pan = (id: string, facingAzimuthDeg: number) => zone(id, { roofType: 'pitched', facingAzimuthDeg });
+    const stats = computePanStats([pan('n', 0), pan('e', 90), pan('o', 270)], () => null);
+    expect(stats.pans.map((p) => p.zeroReason)).toEqual(['aucune pose : pan tourné vers le nord', 'à calculer', 'à calculer']);
+  });
+
   it('totalise par bâtiment quand buildingId est renseigné', () => {
     const areas = [zone('a', { buildingId: 'bat-1' }), zone('b', { buildingId: 'bat-1' }), zone('c', { buildingId: 'bat-2' })];
     const stats = computePanStats(areas, () => RESULT_OK);

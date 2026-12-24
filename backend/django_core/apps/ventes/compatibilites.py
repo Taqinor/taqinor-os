@@ -315,14 +315,14 @@ def _detail_chaines(n, mod, inv, verdicts, temperatures=None):
             'Voc à froid %s %s la limite %s V'
             % (fr_v(tensions['voc_cold']),
                'sous' if controles.get('voc_cold_under_vmax', True)
-               else 'AU-DESSUS de',
+               else 'au-dessus de',
                _v_txt(inv['v_max'])))
         mppt_ok = (controles.get('vmp_cold_under_mppt_max', True)
                    and controles.get('vmp_hot_over_mppt_min', True))
         clauses.append(
             'plage MPPT %s-%s V %s'
             % (_v_txt(inv['v_mppt_min']), _v_txt(inv['v_mppt_max']),
-               'respectée' if mppt_ok else 'NON respectée'))
+               'respectée' if mppt_ok else 'non respectée'))
     imp = float(mod.get('imp_a') or 0.0)
     i_max = float(inv.get('i_max_mppt_a') or 0.0)
     if imp > 0 and i_max > 0:
@@ -333,7 +333,7 @@ def _detail_chaines(n, mod, inv, verdicts, temperatures=None):
         clauses.append(
             '%s par entrée MPPT %s %s admissibles'
             % (fr_a(par_entree),
-               'sous les' if par_entree <= i_max else 'AU-DESSUS des',
+               'sous les' if par_entree <= i_max else 'au-dessus des',
                fr_a(i_max)))
     entete = '%d chaîne(s) de %d' % (nb_chaines, longueur)
     return entete + (' — ' + ', '.join(clauses) if clauses else '')

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PARAM_CHAMP } from '../../ouvrirChamp'
 import { PARAM_ONGLET } from '../../onglets'
+import { separerRaison } from '../raisonValeur' // T109-1
 import SaisiePente from '../../../SaisiePente'
 import { destinationDuPanNomme, panParDefaut, sourceDePente, zonesDuDocument } from '../../../SaisiePente.helpers'
 import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, refusCote, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, refusAile, refusCote, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
@@ -77,18 +78,23 @@ function Dimensions({ cotes, relire, pans = null }) {
   const toitEntier = cotes.mode === 'pan' && pans > 1
   const valeurs = brouillon ?? cotes
   const desactive = cotes.mode === 'aucun' || cotes.desactive
-  const changer = (cle) => (e) => setBrouillon({ longueur: valeurs.longueur, largeur: valeurs.largeur, [cle]: e.target.value })
+  // E110-1 — les cotes d'aile d'un L ou d'un T à créer : la première entame la longueur, la seconde la largeur.
+  const ailes = (cotes.mode === 'creer' && cotes.ailes) || []
+  const lireAiles = (v) => Object.fromEntries(ailes.map(({ cle, valeur }) => [cle, v?.[cle] ?? valeur]))
+  const tout = () => ({ longueur: valeurs.longueur, largeur: valeurs.largeur, ...lireAiles(brouillon) })
+  const changer = (cle) => (e) => setBrouillon({ ...tout(), [cle]: e.target.value })
+  const fauteAile = (i, v, requis = tente) => refusAile(ailes[i].libelle, v[ailes[i].cle], ...(i ? ['largeur', valeurs.largeur] : ['longueur', valeurs.longueur]), requis)
   const appliquer = (e) => {
     e?.preventDefault?.()
-    const saisie = brouillon ?? { longueur: valeurs.longueur, largeur: valeurs.largeur }
-    if (!desactive && [saisie.longueur, saisie.largeur].some((v) => !String(v ?? '').trim()) && (brouillon || cotes.mode === 'creer')) {
+    const saisie = tout()
+    if (!desactive && Object.values(saisie).some((v) => !String(v ?? '').trim()) && (brouillon || cotes.mode === 'creer')) {
       setTente(true)
       return
     }
     if (!brouillon) return
     // M1 — une cote refusée reste dans son champ, sa phrase dessous : rien ne part au script.
-    if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur)) return
-    appliquerCotes(document, brouillon.longueur, brouillon.largeur)
+    if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur) || ailes.some((_, i) => fauteAile(i, saisie, false))) return
+    appliquerCotes(document, brouillon.longueur, brouillon.largeur, lireAiles(brouillon))
     setBrouillon(null)
     setTente(false)
     relire()
@@ -97,6 +103,7 @@ function Dimensions({ cotes, relire, pans = null }) {
   // Y3 — le bandeau nomme les champs refusés ; chacun porte sa phrase dessous.
   const fautifs = [['longueur', 'Longueur'], ['largeur', 'Largeur']]
     .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle], tente)).map(([, nom]) => nom)
+    .concat(ailes.filter((_, i) => !desactive && fauteAile(i, tout())).map((a) => a.libelle))
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
       onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
@@ -107,6 +114,9 @@ function Dimensions({ cotes, relire, pans = null }) {
         {fautifs.length > 0 && <p className="cal-toit-erreur" role="status">{`À corriger dans Dimensions : ${fautifs.join(' et ')}.`}</p>}
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
+          {ailes.map((a, i) => (
+            <Champ key={a.cle} id={`cal-toit-${a.cle}`} libelle={a.libelle} valeur={tout()[a.cle]} onChange={changer(a.cle)}
+              desactive={desactive} erreur={desactive ? '' : fauteAile(i, tout())} />))}
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
@@ -586,19 +596,21 @@ function besoinAffiche(facture) {
 
 function ResumeCarte({ surface, pans, besoin }) {
   if (!surface) return null
+  const refus = separerRaison('Surface du toit', surface) // T109-1
   const blocs = [
-    ['Surface du toit', surface],
+    ['Surface du toit', refus?.court ?? surface],
     pans ? ['Pans', String(pans)] : null,
     besoin ? ['Besoin d\'après la facture', besoin] : null,
   ].filter(Boolean)
   return (
-    <CarteFlottante className="cal-sur-carte-resume" data-testid="cal-sur-carte-resume">
+    <CarteFlottante className="cal-sur-carte-resume" data-testid="cal-sur-carte-resume" data-raison={refus ? '1' : undefined}>
       {blocs.map(([libelle, valeur], i) => (
         <div key={libelle} className="cal-sur-carte-resume-bloc">
           {i > 0 && <span className="cal-sur-carte-resume-filet" aria-hidden="true" />}
           <Indicateur libelle={libelle} valeur={typeof valeur === 'string' ? <ValeurUnite texte={valeur} /> : valeur} />
         </div>
       ))}
+      {refus && <p className="cal-raison-valeur">{refus.raison}</p>}
     </CarteFlottante>
   )
 }

@@ -15,6 +15,7 @@ import Pourquoi from '../commun/Pourquoi'
 import {
   CHAMPS, PLAGES_MAXIMUM, champExpertEnErreur, libelleDuRefus, TONS_STATUT, corpsDeSaisie, erreursParChamp, libelleStatut, limitesDistributeurSaisies, saisieVide,
 } from './Raccordement.helpers'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -57,6 +58,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
       {peutReprendre
         ? (
           <div>
+            <ZoneEcriture>
             <Button
               type="button"
               onClick={onReprendre}
@@ -66,6 +68,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
             >
               Reprendre les valeurs du lead
             </Button>
+            </ZoneEcriture>
             <span className="ml-2 text-xs text-muted-foreground">Rien n’est enregistré avant « Enregistrer ».</span>
           </div>
         )
@@ -194,7 +197,11 @@ function ChampRaccordement({ champ, saisie, bloc, erreurs, modifier }) {
 }
 
 /** Le bandeau qui NOMME les champs fautifs et y renvoie d'un clic. */
+const CLASSE_BANDEAU = 'border border-destructive/50 bg-destructive/5 px-3 py-2 text-sm text-destructive'
+
 function BandeauRefus({ erreurs }) {
+  // Lot 80 — `sansReponse` : le serveur n'a rien refusé (délai, relecture…) ; sa phrase se lit seule, aucun champ à corriger.
+  if (erreurs.sansReponse) return <p role="alert" data-testid="calx244-bandeau" className={CLASSE_BANDEAU}>{erreurs.sansReponse}</p>
   const cles = Object.keys(erreurs).filter((cle) => cle !== 'error') // `error` : l'enveloppe du serveur, pas un champ
   if (cles.length === 0) return null
   const libelleDe = libelleDuRefus
@@ -205,7 +212,7 @@ function BandeauRefus({ erreurs }) {
     <p
       role="alert"
       data-testid="calx244-bandeau"
-      className="border border-destructive/50 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      className={CLASSE_BANDEAU}
     >
       {'Raccordement non enregistré — à corriger : '}
       {nommes.map(({ cle, libelle }, index) => (
@@ -326,13 +333,17 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
       apres: (reponse) => {
         setBlocPoste(reponse?.data ?? null)
         setBrouillon(null)
+        return reponse ? undefined : refetch() // sans réponse, le bloc enregistré se relit
       },
       refus: (err, phrase) => {
         const donnees = err?.response?.data
         const parChamp = erreursParChamp(donnees)
-        setErreurs(Object.keys(parChamp).length > 0
-          ? parChamp
-          : { raccordement: phrase ?? 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
+        if (phrase) setErreurs({ sansReponse: phrase })
+        else {
+          setErreurs(Object.keys(parChamp).length > 0
+            ? parChamp
+            : { raccordement: 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
+        }
       },
     })
   }
@@ -391,6 +402,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             + 'Production signale un résultat périmé.'}
         </p>
 
+        <ZoneEcriture>
         <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="calx244-formulaire">
           <fieldset disabled={lectureSeule} className="grid gap-3 sm:grid-cols-2">
             {CHAMPS.filter((champ) => !champ.expert).map((champ) => (
@@ -422,6 +434,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             </Button>
           </div>
         </form>
+        </ZoneEcriture>
 
         <section className="flex flex-wrap gap-4 text-sm" data-testid="calx244-calcul">
           <span>
