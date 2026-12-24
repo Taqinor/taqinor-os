@@ -661,7 +661,7 @@ def planning_semaine(company, installations, user, debut):
             'remede': _remede(company, cartes, jour, pris)})
     conflits.sort(key=lambda c: c['date'])   # tri stable : l'équipe avant la personne
     # Identité stable, la même que sur « Aujourd'hui » : une seule fonction.
-    from .synthese_chantiers import conflit_id
+    from .synthese_chantiers import conflit_id, nombre_prets_a_poser
     for conflit in conflits:
         conflit['conflit_id'] = conflit_id(conflit)
 
@@ -719,6 +719,7 @@ def planning_semaine(company, installations, user, debut):
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
+            'nb_prets_a_poser': nombre_prets_a_poser(installations, user),
             'indisponibilites': indisponibilites,
             'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
             'meteo': _meteo(ivs, sans_iv, user), 'a_confirmer_par_client': None,

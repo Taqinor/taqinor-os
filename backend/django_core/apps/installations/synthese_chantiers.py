@@ -668,6 +668,16 @@ def _prets_a_poser(avant, user):
     return listes['pret'][0], a_confirmer, listes['a_dater'][0]
 
 
+def nombre_prets_a_poser(queryset, user):
+    """RF-2 — le nombre de « prêts à poser », datés (``prets_a_poser``) ou non
+    (``prets_a_dater``), pour le Planning : mêmes chantiers et même verdict que
+    ``synthese``, donc le nombre d'Aujourd'hui et de « Tous les chantiers »."""
+    prets, _a_confirmer, a_dater = _prets_a_poser(list(
+        queryset.prefetch_related(None).filter(annule=False, statut__in=statuts_avant_pose())
+        .select_related('client', 'devis', 'lead').order_by('pk')), user)
+    return len(prets) + len(a_dater)
+
+
 def _public(donnees):
     return {k: v for k, v in donnees.items() if not k.startswith('_')}
 

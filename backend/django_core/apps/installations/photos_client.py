@@ -12,6 +12,7 @@ RÈGLES
 """
 import secrets
 
+from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
@@ -28,6 +29,9 @@ MESSAGE_PHOTO_ETRANGERE = "Cette photo n'est pas une photo de cette intervention
 MESSAGE_ANNULEE = 'Intervention annulée : aucune photo à choisir.'
 TEXTE_NOUVELLE = 'Photo de votre chantier'
 URL_PUBLIQUE = '/api/django/public/installations/photo-client/{token}/'
+#: RF-1 — laissez-passer de l'APERÇU du bureau, lié à une photo et borné dans le temps.
+SEL_APERCU = 'installations.photo-client.apercu'
+DUREE_APERCU_SECONDES = 3600
 
 
 class ChoixRefuse(Exception):
@@ -185,19 +189,47 @@ def photo_de_l_intervention(intervention, attachment_id):
     return field_services.intervention_photos(intervention).filter(pk=attachment_id).first()
 
 
-def photo_publique(token):
+def signer_l_apercu(installation, nouvelles):
+    """RF-1 — les nouvelles de l'aperçu « Ce que voit le client ». Tant qu'aucun
+    lien du client n'est servi, l'adresse publique d'une photo rend 404 (M2) et
+    l'aperçu montrait une image cassée : la même adresse y porte ``?apercu=``,
+    signé pour CETTE photo. Lien servi : lignes inchangées, celles du client."""
+    if (not any(n.get('photo_url') for n in nouvelles)
+            or _lien_du_client_servi(installation)):
+        return nouvelles
+    return [{**n, 'photo_url': f"{n['photo_url']}?apercu={_signer(n['photo_url'])}"}
+            if n.get('photo_url') else n for n in nouvelles]
+
+
+def _signer(url):
+    token = url.rstrip('/').rsplit('/', 1)[-1]
+    return signing.dumps(token, salt=SEL_APERCU)
+
+
+def _apercu_valide(token, apercu):
+    if not apercu:
+        return False
+    try:
+        return signing.loads(apercu, salt=SEL_APERCU, max_age=DUREE_APERCU_SECONDES) == token
+    except signing.BadSignature:  # altéré ou expiré (``SignatureExpired``)
+        return False
+
+
+def photo_publique(token, apercu=None):
     """La pièce jointe d'une photo ACCEPTÉE servie au client par ``token``, ou
     ``None`` (jeton inconnu, photo non relue ou retirée, chantier annulé).
     Critique M2 — même garde que la liste de la page : intervention de la
     photo non annulée et datée, ET le chantier a encore un lien du client
-    servi (ni coupé, ni expiré) ; sinon ``None`` (404 neutre)."""
+    servi (ni coupé, ni expiré) ; sinon ``None`` (404 neutre). ``apercu``
+    (``signer_l_apercu``) ne remplace QUE cette dernière condition."""
     photo = (PhotoClient.objects
              .select_related('attachment', 'installation', 'intervention')
              .filter(token=token, etat=PhotoClient.Etat.ACCEPTEE).first())
     if (photo is None or photo.installation.annule
             or photo.intervention.annulee or photo.intervention.date_prevue is None
             or not (photo.attachment.mime or '').startswith('image/')
-            or not _lien_du_client_servi(photo.installation)):
+            or not (_apercu_valide(token, apercu)
+                    or _lien_du_client_servi(photo.installation))):
         return None
     return photo.attachment
 

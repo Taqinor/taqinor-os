@@ -41,6 +41,14 @@ ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'reception',
 
 
 class ChantierFicheMixin(EcritureSansMentionMixin):
+    def peut_lire_la_confirmation(self):
+        """RF-4 — ``peut_lire_confirmation`` du détail : les permissions de la
+        route ``confirmation-date-pose/`` elle-même, l'écran ne l'appelle pas
+        quand elle refusera (Admin Ventes, sans code du module)."""
+        from .confirmation_pose import ConfirmationDatePoseView
+        vue = ConfirmationDatePoseView()
+        return all(p.has_permission(self.request, vue) for p in vue.get_permissions())
+
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='argent',
             permission_classes=[LectureDuModule])
@@ -96,10 +104,14 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
             permission_classes=[LectureDuModule])
     def suivi_client(self, request, pk=None):
         """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
-        IDENTIQUE à la clé ``suivi_client`` du lien public ; autre société ou
-        hors portée ⇒ 404."""
+        IDENTIQUE à la clé ``suivi_client`` du lien public ; tant que ce lien
+        n'est pas servi, l'adresse des photos porte ``?apercu=`` (RF-1) ; autre
+        société ou hors portée ⇒ 404."""
+        from ..photos_client import signer_l_apercu
         from ..suivi_client import suivi_client
-        return Response(suivi_client(self.get_object(), request))
+        chantier = self.get_object()
+        donnees = suivi_client(chantier, request)
+        return Response({**donnees, 'nouvelles': signer_l_apercu(chantier, donnees['nouvelles'])})
 
     @oa.extend_schema(responses=oa.OBJ)
     @action(detail=True, methods=['get'], url_path='reception',

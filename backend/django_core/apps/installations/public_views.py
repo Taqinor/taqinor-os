@@ -241,7 +241,8 @@ DUREE_LIEN_RAPPORT_JOURS = 90
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
     """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
     servie au client par un jeton propre à la photo. Jeton inconnu, photo non
-    relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre."""
+    relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre.
+    ``?apercu=`` : signature de l'aperçu du bureau (``signer_l_apercu``)."""
     nosniff = True
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -254,7 +255,7 @@ class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
         from apps.records.storage import fetch_attachment
 
         from .photos_client import photo_publique
-        att = photo_publique(token)
+        att = photo_publique(token, request.query_params.get('apercu'))
         data = fetch_attachment(att.file_key)[0] if att is not None else None
         if not data:
             return Response({'detail': 'Lien invalide ou expiré.'},

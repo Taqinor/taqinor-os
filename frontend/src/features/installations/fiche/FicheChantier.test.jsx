@@ -435,6 +435,18 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
   })
 
+  it('RF-4 — sans le droit servi (`peut_lire_confirmation`), aucun appel à la confirmation ; avec, l’appel part', async () => {
+    api.getConfirmationDatePose = vi.fn(() => Promise.reject({ response: { status: 403 } }))
+    const attendre = () => act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+    ouvrir({ servi: { ...detail, peut_lire_confirmation: false } })
+    await screen.findByTestId('bloc-pret')
+    await attendre()
+    expect(api.getConfirmationDatePose).not.toHaveBeenCalled()
+    cleanup()
+    ouvrir({ servi: { ...detail, peut_lire_confirmation: true } })
+    await vi.waitFor(() => expect(api.getConfirmationDatePose).toHaveBeenCalledWith(101))
+  })
+
   it('« Terminer la pose » : l’écran dit qui agit, jamais un bouton WhatsApp', async () => {
     ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', detail: null, geste: null } } })
     expect(await screen.findByText('À faire sur place, par l’équipe de pose.')).toBeInTheDocument()

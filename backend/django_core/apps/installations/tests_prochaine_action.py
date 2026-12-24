@@ -180,7 +180,17 @@ class ProchaineActionTests(TestCase):
         synthese = self.api.get(f'{BASE}synthese/').data
         dans_synthese = {c['installation_id']
                          for c in synthese['prets_a_poser']['chantiers']}
-        planning = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+        reponse = self.api.get(f'{BASE}planning-semaine/').data
+        planning = reponse['a_placer']
+        # RF-2 — un seul nombre : le Planning, la synthèse de la liste et celle
+        # d'Aujourd'hui (les prêts datés et ceux à dater, une fois chacun).
+        du_jour = self.api.get(f'{BASE}aujourdhui/').data['synthese']
+        for source in (synthese, du_jour):
+            union = {c['installation_id'] for cle in ('prets_a_poser', 'prets_a_dater')
+                     for c in source[cle]['chantiers']}
+            self.assertEqual(union, {pret.pk, a_placer_pret.pk})
+        self.assertEqual(reponse['nb_prets_a_poser'], 2)
+        self.assertEqual(len(planning), 2)
         par_id = {x['installation_id']: x for x in planning}
 
         for inst in (pret, sans_acompte, a_placer_pret, a_placer_non):
