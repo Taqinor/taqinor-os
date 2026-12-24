@@ -19,6 +19,7 @@
  * DOM RESTENT dans l'entrée et appellent ces fonctions via l'objet renvoyé.
  * L'état partagé (sélection/verrous/affinages PVGIS/caches) passe par `ctx`.
  */
+import { accorderRecommandee, variantRowKey, VARIANT_TITLES } from './matrix';
 import {
   packConfig,
   productionKwh,
@@ -150,18 +151,6 @@ export interface VariantCard {
   row: MatrixEvalV6;
 }
 
-const VARIANT_TITLES: Record<VariantCardId, string> = {
-  'couvre-besoin': 'Couvre le besoin',
-  'south-max': 'Densité maximale (plein sud)',
-  eastwest: 'Est-Ouest dos à dos',
-  aligned: 'Aligné sur le toit',
-};
-
-/** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
-function variantRowKey(r: MatrixEvalV6): string {
-  return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg * 10)}|${r.orientation}|${r.margin}`;
-}
-
 /**
  * PV64 — extrait jusqu'à 3 variantes représentatives du balayage V6 DÉJÀ calculé.
  * PURE : ne pave rien, ne résout rien, ne touche pas au DOM. Une catégorie sans ligne
@@ -199,7 +188,7 @@ export function pickVariantCards(result: MatrixV6Result | null | undefined, cibl
     {
       id: 'south-max',
       // Densité = le plus de panneaux qui TIENNENT (fitCount, pas le nombre posé, plafonné au besoin). À égalité, le plus productif.
-      row: pick((r) => r.family === 'south', (r) => r.fitCount),
+      row: result?.maxInconnu ? null : pick((r) => r.family === 'south', (r) => r.fitCount), // lot 69 — sur un contour rentrant, aucune ligne n’est le maximum
       reason: (r) => phraseDensiteMax({ ...r, placedCount: r.fitCount }), // lot 66 — la carte dit et pose ce qui TIENT : un seul nombre (ACAL1919)
     },
     {
@@ -879,6 +868,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // que la pose ne les retienne ; sans seuil, `placedCount` vaut exactement
     // `placedFor(grid)` et `occupied` est absent — chiffres et 3D INCHANGÉS.
     const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
+    if (isReco) ctx.poseAuto = placedCount; // lot 69 (D4) — la pose automatique telle qu'elle est DESSINÉE
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
     renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
     majNoteChassis(pack, grid, poseDessineeDuPanActif(ctx) ?? placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan, comme renderConfig
@@ -1057,7 +1047,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     ctx.useRecommended = !hasLocks;
     mapWinnerToSel(res.winner);
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
+    const geometrieLibre = !(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin);
+    ctx.poseAuto = geometrieLibre ? res.winner.placedCount : res.globalWinner.placedCount; // lot 69 (D4)
     renderLiveWinner(res, !hasLocks); plusVivant = null;
+    accorderRecommandee(ctx);
     updateLiveBadges(res);
     syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé
@@ -1334,7 +1327,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const slopeLenM = fg.orientation === 'portrait' ? PANEL2_LONG_M : PANEL2_SHORT_M;
     const rowWidthM = fg.orientation === 'portrait' ? PANEL2_SHORT_M : PANEL2_LONG_M;
     return {
-      panelOrientation: fg.orientation,
+      panelOrientation: (fg.panels as PanelGrid['panels']).some((p) => p.orient) ? 'mixed' : fg.orientation, // lot 69 : pose par ailes
       count: fg.count,
       kwc: fg.kwc,
       rowPitchM: fg.rowPitchM,

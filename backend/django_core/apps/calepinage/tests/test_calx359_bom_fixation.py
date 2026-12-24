@@ -150,6 +150,27 @@ class GrandeursDuDocumentTest(SimpleTestCase):
         self.assertEqual(valeurs['extremites'], 4)
         self.assertAlmostEqual(valeurs['longueur_rangees_m'], 12.0, places=2)
 
+    def test_un_pan_portrait_et_paysage_se_metre_par_orientation(self):
+        # Lot 69 — deux ailes dans un pan : 2 x 6 en portrait, 2 x 3 en paysage.
+        portrait = [(1.323 * k, y) for y in (0.0, 2.404) for k in range(6)]
+        paysage = [(2.404 * k, y) for y in (10.0, 11.323) for k in range(3)]
+
+        def lire(panneaux, **kw):
+            document = layout(panneaux, **kw)
+            document['zones'][0]['porteeEntrePieds'] = {
+                'valeurM': 2.4, 'source': 'notice'}
+            return fixation._grandeurs_du_document(document)['valeurs']
+
+        seuls = [lire(portrait, pose='portrait'),
+                 lire(paysage, pose='landscape')]
+        ensemble = lire(portrait + paysage, pose='mixed',
+                        orients=['portrait'] * 12 + ['landscape'] * 6)
+        for base in ('rangees', 'jonctions', 'extremites',
+                     'longueur_rangees_m', 'pieds'):
+            self.assertAlmostEqual(
+                ensemble[base], sum(v[base] for v in seuls), places=2,
+                msg=base)
+
     def test_un_trou_coupe_la_rangee(self):
         panneaux = [(0.0, 1.0), (PAS, 1.0), (PAS * 3, 1.0), (PAS * 4, 1.0)]
         valeurs = fixation._grandeurs_du_document(layout(panneaux))['valeurs']
