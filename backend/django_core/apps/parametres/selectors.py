@@ -248,6 +248,19 @@ def facteur_co2_reseau(company) -> dict | None:
     }
 
 
+def facteur_co2_reseau_saisi(company) -> dict:
+    """D-ACAL-374 — ce que la société a SAISI, tel quel, même incomplet (pour
+    l'écran de réglage) : ``{g_kwh, source, date}``. Lecture pure ; les
+    documents, eux, lisent ``facteur_co2_reseau``."""
+    from apps.parametres.models import CompanyProfile
+    p = CompanyProfile.lire(company) if company is not None else None
+    return {
+        "g_kwh": getattr(p, "facteur_co2_reseau_g_kwh", None),
+        "source": str(getattr(p, "facteur_co2_reseau_source", "") or ""),
+        "date": getattr(p, "facteur_co2_reseau_date", None),
+    }
+
+
 def residential_tranches_for(company) -> dict | None:
     """Barème résidentiel ONEE (paliers TTC) RÉGLÉ par une société — ordre
     fondateur 19/08/2026 (« correct all prices and keep them changable in the

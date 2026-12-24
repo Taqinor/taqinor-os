@@ -12,8 +12,12 @@ import type { Obstacle } from '../../lib/obstacles';
 import { anneauObstacle, degagementObstacle, type LayoutPlan, type ObstacleEtendu } from './types';
 import { DEG2M, DEG2RAD } from './constants';
 import {
+  checkRect,
   geomAxes,
   freeStateFrom,
+  rectAt,
+  toENU,
+  toUV,
   type FreeGeom,
   type FreeMargins,
   type FreeLayoutState,
@@ -65,6 +69,53 @@ export const FREE_STEP_M = 0.01;
 /** Quantifie une coordonnée sur le pas de stabilité. */
 export function quantizeFree(v: number): number {
   return Math.round(v / FREE_STEP_M) * FREE_STEP_M;
+}
+
+/** Premier centre où un panneau de plus respecte TOUT (`checkRect`), ou `null`. */
+function premierePlace(st: FreeLayoutState, g: FreeGeom, m: FreeMargins): { cx: number; cy: number } | null {
+  const uv = g.ringENU.map(([x, y]) => toUV(g, x, y));
+  if (uv.length < 3) return null;
+  // Sur chaque axe : collé à un voisin ou à son alignement (le trou d'un panneau retiré), au ras du retrait, puis un
+  // balayage au pas de 10 cm. Le seul balayage ratait une place juste : son point tombait sur la limite, hors de la grille.
+  const axe = (k: 0 | 1, dim: number): number[] => {
+    const lo = Math.min(...uv.map((p) => p[k])) + dim / 2;
+    const hi = Math.max(...uv.map((p) => p[k])) - dim / 2;
+    const out = st.panels.flatMap((p) => { const c = toUV(g, p.cx, p.cy)[k]; return [c, c - dim - m.gapM, c + dim + m.gapM]; });
+    out.push(lo + m.setbackM, hi - m.setbackM);
+    const pas = Math.max(0.1, (hi - lo) / 400);
+    for (let v = lo; v <= hi; v += pas) out.push(v);
+    return [...new Set(out)];
+  };
+  const libre = (cx: number, cy: number) => checkRect(st, g, rectAt(g, ...toUV(g, cx, cy)), m).ok;
+  const us = axe(0, g.widthM);
+  for (const v of axe(1, g.depthM)) {
+    for (const u of us) {
+      if (!checkRect(st, g, rectAt(g, u, v), m).ok) continue;
+      const [x, y] = toENU(g, u, v);
+      // Au centimètre quand l'arrondi reste dans les clous, sinon la position juste telle quelle.
+      for (const dx of [0, -FREE_STEP_M, FREE_STEP_M]) {
+        for (const dy of [0, -FREE_STEP_M, FREE_STEP_M]) {
+          const cx = quantizeFree(x + dx);
+          const cy = quantizeFree(y + dy);
+          if (libre(cx, cy)) return { cx, cy };
+        }
+      }
+      return { cx: x, cy: y };
+    }
+  }
+  return null;
+}
+
+/** E110-12 — la place du bouton « + » en pose libre, ou la CAUSE réelle du refus, dite en clair. */
+export function chercherPlaceLibre(st: FreeLayoutState, g: FreeGeom, m: FreeMargins): { cx: number; cy: number } | { cause: string } {
+  const place = premierePlace(st, g, m);
+  if (place) return place;
+  const sansMarges: FreeMargins = { setbackM: 0, gapM: 0 };
+  const nu: FreeGeom = { ...g, obstacles: [] };
+  if (!premierePlace({ panels: [] }, nu, sansMarges)) return { cause: 'Aucune place : un panneau ne tient pas dans le contour de ce toit.' };
+  if (premierePlace(st, g, sansMarges)) return { cause: 'Plus de place avec le retrait de rive et l’écart choisis. Réduisez l’un des deux pour ajouter un panneau.' };
+  if (premierePlace(st, nu, sansMarges)) return { cause: 'Plus de place : les obstacles et leur dégagement occupent les derniers endroits libres.' };
+  return { cause: 'Plus de place : aucun endroit libre du toit n’est assez grand pour un panneau.' };
 }
 
 /** lng/lat → ENU (m) dans le repère d'origine donné — la même projection que partout

@@ -1807,8 +1807,8 @@ describe('parcours utilisateur pro-11 — lot 22 D4 : le statut ne contredit jam
     expect(txt('rp9-status')).toMatch(/^Calcul prêt/);
   }, 120000);
 
-  it('toit trop étroit (2,5 × 1,35 m) : aucun panneau, le statut nomme toujours la cause', async () => {
-    await tracerALaMain(2.5, 1.35);
+  it('toit trop étroit (2,3 × 1,35 m) : aucun panneau, le statut nomme toujours la cause', async () => {
+    await tracerALaMain(2.3, 1.35); // O106-3 — à 2,5 m un module paysage tient (2,384 × 1,298 m à 5°) ; à 2,3 m, aucun sens
     expect(intOf('rp9-reco-panels')).toBe(0);
     expect(txt('rp9-status')).toContain('Aucun module : le retrait de rive');
     expect(txt('rp9-status')).toContain('Élargissez le tracé.');

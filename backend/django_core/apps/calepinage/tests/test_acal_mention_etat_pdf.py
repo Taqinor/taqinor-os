@@ -38,6 +38,7 @@ from apps.calepinage.services.planche import (
 
 from .acal_livrables_helpers import LAYOUT_PLANCHE_SIMULABLE, patch_materiel
 from .test_cal173_empreinte import MOMENT
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECHANTILLON = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'

@@ -221,3 +221,36 @@ Compte : 13 FAIT, 3 PARTIEL, 5 OUVERT (4 hors de mes fichiers ou sans route, 1 n
 Aussi changé à ce tour (Y2 du tour 3) : quand la lecture de la réception est refusée au profil, l'en-tête dit « pose et équipe : non disponibles » au lieu de ne rien dire.
 
 Contrôles : `npx vitest run src/features/installations/reception` → 43 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 5 passés ; `check_api_shapes.py` → OK ; `check_api_contract.py` → OK (2427 appels). Rien vu à l'écran : positions, hauteurs à 390 px et place de la liste sont à rejouer.
+
+## Tour 5 : reprises
+
+**`lot3/verdicts-5/Reception.md` n'est pas sur `origin/dev-l5-chantiers-lot3`** (vérifié après `git fetch` et fusion ; `verdicts-4/` y est, lu en entier). Ce tour suit donc le message reçu : RC5-9 à RC5-17 sont traités d'après leur résumé d'une ligne, sans leurs mesures. À relire contre le fichier quand il sera poussé.
+
+Deux commits et non un par point : RC5-1 seul (83814b2b9b), puis tout le reste ensemble (le commit qui porte ce paragraphe), parce que les points se croisent dans les mêmes lignes de la feuille et de l'écran. Aucun sous-agent, même raison (trois fichiers).
+
+| point | sort | détail |
+|---|---|---|
+| RC5-1 « Lever » et « Retirer » muets | FAIT, 83814b2b9b | La réserve change d'état AVANT la réponse du serveur, avec « Réserve levée. » ou « Réserve retirée. » ; refus : elle revient et la phrase du serveur se lit. Deux tests (serveur qui ne répond pas encore, puis qui refuse). |
+| RC5-2 champs sans cadre, sous « Ajouter » | FAIT | Cause du cadre absent : une règle plus bas dans la feuille (`.ch-reception__ajout input`, sans bordure) gagnait. Les deux champs sont maintenant AVANT les boutons : texte sur toute la ligne, précisions dessous, boutons à droite. |
+| RC5-3 pas de « Modifier » | BLOQUÉ, serveur | Aucune route ne modifie une réserve de chantier. Il faut par exemple `PATCH chantiers/<pk>/reserves/<rid>/` acceptant `description`, `date_echeance`, `responsable` (mêmes clés que l'ajout, `views/installation.py` ligne 1789), avec son contrat. Dès qu'elle existe, « Modifier » se pose en un commit. |
+| RC5-4 liste coupée en pleine ligne | FAIT, à voir à l'écran | La vue qui défile s'arrête sur un multiple de 48 px (hauteur d'une ligne) : `max-height: round(down, 100cqh, 48px)`. Sans navigateur ici, c'est la reprise la moins sûre du tour. |
+| RC5-5 la fiche s'ouvre sur « Aperçu » | BLOQUÉ, lot fiche | La fiche ne lit aucun paramètre d'adresse pour choisir son onglet (recherché dans `pages/installations` et `features/installations`). Il faut qu'elle en lise un ; le lien de cet écran le portera aussitôt. |
+| RC5-8, RC5-6 le PV affirme ce qui n'est pas enregistré | serveur, à router | Trois endroits, tous dans `backend/django_core/apps/documents/contrats/` : `textes.py` ligne 324 (« …notices et les fiches techniques sont remises au Client ce jour »), `textes.py` ligne 441 (« J'ai **reçu les notices et les fiches techniques** de mon… »), `rendu/libelles.py` ligne 164 (« Les travaux sont terminés et votre installation fonctionne. »), à côté de `rendu/libelles.py` ligne 91 (`'date_a_porter': 'Date à porter'`). |
+| Cases « Remis au client » inertes | BLOQUÉ, serveur | Aucune route ne garde une coche de remise : les pièces viennent de `services.assemble_handover_pieces` (clé `present`, calculée). Pour de vraies cases il faut une route qui enregistre « remis au client » par pièce et la serve ; je n'invente pas la clé. |
+| Étape 3 coupée, barre grise | FAIT | Libellé court de la maquette (« 0 sur 4 · 4 manquent », sans « En cours · ») ; quand le temps 3 est courant, la part non remise de la barre est bleu nuit. |
+| « Ajouter une photo » déborde à 390 | FAIT | Sous 480 px la place de la photo ne montre que son pictogramme (le nom reste lu par le lecteur d'écran). |
+| « Ajouter » seul sur sa ligne | FAIT | Sous 480 px « Photo » devient un pictogramme de 48 px : champ, photo et « Ajouter » tiennent sur une ligne. |
+| Coche au bord | FAIT | Sous 480 px l'état d'enregistrement passe sur sa ligne, aligné sous le titre. |
+| Point orphelin côté technicien | FAIT | « Version sans montant » et les liens sont séparés par un espace, plus par un point. |
+| « (Recette) » au journal | GARDÉ, raison dans le code | Le serveur accepte `origine: 'reception'`, mais `services.recette_a_reserve_ouverte` exige une réserve d'origine `recette` pour « Conforme avec réserves » : changer la valeur ici casserait cette règle. À changer côté serveur (libellé ou règle). |
+| « Signer ici » 7 à 8 px trop bas | FAIT, à mesurer | Remonté de 8 px. |
+| Rayon 11 au lieu de 12 | FAIT | Boutons de cet écran à 12 px (le jeton commun reste à 11, pas mon fichier). |
+| « M. » et amorce du champ | PARTIEL | Amorce : je remets « Ajouter une réserve : ce qui reste à faire » ? Non fait : elle était coupée à 390 (RC4-11), les deux demandes se contredisent sans le fichier. « M. » : la civilité n'est pas servie (`client_site.nom` seul) ; l'inventer serait deviner. |
+| E4, E16 | GARDÉS | Raison écrite dans le code, près de chaque choix. |
+| RC4-3 | PARTIEL | Ajout fait et encadré ; édition = RC5-3. |
+| RC4-7, RC4-11, RC4-12 | FAIT, à voir | RC5-4 ; photo et bouton en pictogramme à 390. |
+| RC5-7, 18, 19, 20, 21 | non touchés | Attendent Reda. |
+
+Des 10 non faits du tour 2 : E12, E13, G12 étaient déjà repris au tour 4 (commit f94535cbff, dans la tête jugée : si le relecteur les voit encore non faits, dites-moi la mesure) ; E4, E16 gardés ; E3, E5, E10 attendent Reda ; E7 (notice, numéros de série), E9 (cases), G2, G9, G11 demandent le serveur ou la fiche, détail ci-dessus.
+
+Contrôles : vitest → 46 passés ; eslint → 0 ; jetons → 5 passés ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_garde_contact.py`, `check_liste_page1.py`, `check_api_contract.py` → OK. **`check_tests_source_regex.py` → ROUGE, pas de mon fait** : il rougit aussi sans mes changements, sur `apps/documents/tests/test_contrats_rendu.py::ReservesDuPvDeReceptionHtmlTests.test_avertissement_et_encadre_disent_la_meme_somme_avec_un_avoir` (arrivé par la fusion de `dev-l5-chantiers-lot3`).

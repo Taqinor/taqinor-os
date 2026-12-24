@@ -55,6 +55,7 @@ import {
   appliquerPropositionOsm,
   appliquerSaisie,
   batimentPourId,
+  metresDuChamp,
   hauteurExtrusion,
   idBatimentDuPan,
   mentionEtages,
@@ -849,12 +850,16 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   /** Hauteur EFFECTIVE (m) de la zone active — saisie si présente, sinon l'hypothèse.
    *  CALX115 — une SEULE règle de hauteur, partagée avec l'optimiseur. */
   const roofHeightM = (): number => hauteurToitPourOmbrageM(ctx.batiments, ctx.activeArea()?.buildingId);
+  let hauteurRefusee: { cle: string; texte: string } | null = null;
   function syncHeightUi() {
     const bat = batimentActif();
     const lu = hauteurExtrusion(bat);
     const override = lu.origine === 'saisie' ? lu.hauteurM : null;
-    if (heightEl && document.activeElement !== heightEl) heightEl.value = override != null ? fmt1(override) : '';
-    if (heightNoteEl) heightNoteEl.textContent = lu.mention;
+    // BAT-HAUTEURS — une hauteur refusée (sans provenance) RESTE dans son champ, la phrase dessous.
+    const refusee = hauteurRefusee?.cle === buildingKey() ? hauteurRefusee.texte : null;
+    if (heightEl && document.activeElement !== heightEl) heightEl.value = refusee ?? (override != null ? metresDuChamp(override) : '');
+    if (heightNoteEl) heightNoteEl.textContent = refusee == null ? lu.mention
+      : 'Hauteur gardée ici, pas encore enregistrée : dites d’où elle vient dans « Provenance de la hauteur ».';
     syncPanneauBatiment(bat);
   }
 
@@ -886,9 +891,10 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const box = document.createElement('div');
     box.id = 'rp11-batiment';
     box.className = 'mt-2 space-y-1 text-xs text-lune-soft';
-    const champ = (id: string, label: string, aide: string, type = 'number', step = '0.1') =>
+    // BAT-HAUTEURS — les mètres en champ TEXTE : un champ « number » vide « 2,8 », qui y est remis.
+    const champ = (id: string, label: string, aide: string, type = 'decimal', step = '1') =>
       `<label class="block"><span class="text-lune-faint">${esc(label)}</span>
-        <input id="${id}" type="${type}"${type === 'number' ? ` step="${step}" min="0"` : ''}
+        <input id="${id}" type="${type === 'number' ? type : 'text'}"${type === 'number' ? ` step="${step}" min="0"` : type === 'decimal' ? ' inputmode="decimal"' : ''}
           class="mt-0.5 w-full rounded border border-white/20 bg-nuit-900/60 px-2 py-1 text-xs text-lune-soft"
           placeholder="${esc(aide)}" /></label>`;
     box.innerHTML = [
@@ -915,7 +921,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!panneauBatiment) return;
     const poser = (el: HTMLInputElement | null, v: number | null | undefined, entier = false) => {
       if (!el || document.activeElement === el) return;
-      el.value = typeof v === 'number' && Number.isFinite(v) && v > 0 ? (entier ? String(Math.round(v)) : fmt1(v)) : '';
+      el.value = typeof v === 'number' && Number.isFinite(v) && v > 0 ? (entier ? String(Math.round(v)) : metresDuChamp(v)) : '';
     };
     poser(batEtagesEl, bat?.etages, true);
     poser(batHauteurEtageEl, bat?.hauteurEtageM);
@@ -954,6 +960,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const res = appliquerPropositionOsm(ctx.batiments, buildingKey(), propositionOsmCourante);
     ctx.pushWorkshopHistory?.(); // CAL100 — annulable comme toute saisie de bâtiment
     ctx.batiments = res.batiments;
+    hauteurRefusee = null;
     if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
     syncHeightUi();
     recalcDisplays();
@@ -974,20 +981,23 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
    * Un refus n'efface rien en silence : il s'affiche SOUS le champ fautif et le bandeau
    * le NOMME (règle fondateur 08/09), la valeur d'avant restant en place.
    */
-  function appliquerSaisieBatiment() {
-    const res = appliquerSaisie(ctx.batiments, buildingKey(), {
-      hauteurM: nombreSaisi(heightEl),
-      etages: nombreSaisi(batEtagesEl),
-      hauteurEtageM: nombreSaisi(batHauteurEtageEl),
-      hauteurAcrotereM: nombreSaisi(batAcrotereEl),
-      source: batSourceEl?.value ?? null,
-    });
+  function appliquerSaisieBatiment(saisi: HTMLInputElement) {
+    // E110-9 — SEUL le champ saisi s'écrit : les autres peuvent montrer un autre bâtiment (pan réaffecté) et l'effaceraient.
+    // La hauteur et sa provenance vont ensemble.
+    const provenance = saisi === heightEl || saisi === batSourceEl;
+    const res = appliquerSaisie(ctx.batiments, buildingKey(), provenance
+      ? { hauteurM: nombreSaisi(heightEl), source: batSourceEl?.value ?? null }
+      : { [saisi === batEtagesEl ? 'etages' : saisi === batAcrotereEl ? 'hauteurAcrotereM' : 'hauteurEtageM']: nombreSaisi(saisi) });
     ctx.pushWorkshopHistory?.(); // CAL100 — la saisie du bâtiment s'annule comme le reste
     ctx.batiments = res.batiments;
-    if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
-    if (res.refus.length) {
-      setStatus('Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.');
-      batSourceEl?.focus?.();
+    if (provenance) {
+      if (batErreurEl) batErreurEl.textContent = res.refus.map((r) => r.message).join(' ');
+      if (res.refus.length) {
+        setStatus('Hauteur non enregistrée — champ « Provenance de la hauteur » à renseigner.');
+        batSourceEl?.focus?.();
+      }
+      hauteurRefusee = res.refus.length && nombreSaisi(heightEl) !== (batimentActif()?.hauteurM ?? null)
+        ? { cle: buildingKey(), texte: heightEl?.value ?? '' } : null;
     }
     syncHeightUi();
     recalcDisplays(); // la 3D extrude désormais cette hauteur : elle doit se re-dessiner
@@ -1293,7 +1303,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     // table figée au plan de l'allumage teintait les nouveaux modules avec les valeurs d'autres cellules.
     let cle: [readonly HeatmapPoint[], number, number] | null = null;
     let access: number[] = [];
-    return (cellIndex: number) => {
+    const couleur = (cellIndex: number) => {
       const cells = ctx.vertices.length >= 3 ? cellulesRendues() : [];
       const empreinte = cells.reduce((s, p, i) => s + p.cx * (i + 1) + p.cy * (i + 7), 0);
       if (!cle || cle[0] !== cells || cle[1] !== cells.length || cle[2] !== empreinte) { cle = [cells, cells.length, empreinte]; access = heatmapAccessValues(ctx.centroidLat, enu, prod, cells, heatmapMonth); }
@@ -1302,6 +1312,17 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
       if (heatmapOn) publierTeintePosee(true);
       return couleurAccesActive(access[cellIndex]);
     };
+    // ACAL1984 — « chaque panneau » : un pan NON actif, sur SA grille rendue (origine, obstacles et hauteur de son pan).
+    couleur.pan = (panId: string) => {
+      const pan = ctx.areas.find((a) => a.id === panId);
+      const plan = pan?.renderPlan;
+      if (!plan) return null;
+      const origine = plan.pack.origin;
+      const siennes = unifiedShadeEntries(ctx.shadeObstructions, obstaclesDuPan(ctx, panId), ctx.environment, origine, hauteurToitPourOmbrageM(ctx.batiments, pan!.buildingId));
+      const acces = heatmapAccessValues(origine[1], siennes, prod, plan.grid.panels, heatmapMonth);
+      return (i: number) => (i >= 0 && i < acces.length ? couleurAccesActive(acces[i]) : { ...TEINTE_OMBRAGE_NON_CALCULE });
+    };
+    return couleur;
   }
 
   /** ACAL717 — courbe « direct perdu » du mois de la date choisie, sous la barre du soleil (expert). */
@@ -1843,7 +1864,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   // EFFACÉ (non renseigné), jamais mis à 0, et la 3D repart sur sa hauteur de dessin
   // annoncée. La valeur part dans `buildings[]` du document, avec sa provenance.
   for (const el of [heightEl, batEtagesEl, batHauteurEtageEl, batSourceEl, batAcrotereEl]) {
-    el?.addEventListener('change', () => appliquerSaisieBatiment());
+    el?.addEventListener('change', () => appliquerSaisieBatiment(el));
   }
   syncHeightUi();
 

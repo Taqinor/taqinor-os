@@ -34,6 +34,7 @@ from .test_calx205_contrat_raccordement import RACCORDEMENT
 from .test_calx5_simulation import (
     LAYOUT, MATERIEL, REGLAGES, _ClientRejoue,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SAISIE = {
     'cos_phi_impose': 0.9, 'source_cos_phi': 'contrat',

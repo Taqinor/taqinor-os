@@ -277,17 +277,27 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     expect(carte()).not.toHaveTextContent(/jour 1|Fin de la pose/)
   }))
 
-  it('PC4-03 — pose interrompue : le retour de l’équipe ; sans passage servi, la fin prévue ; après la fin, un passage', () => le24(() => {
+  it('PC5-02, PC5-04 — `prochain_passage` servi : une seule date de retour, quel que soit le lien, et dans l’aperçu', () => le24(() => {
     const pose = { date_debut: '2026-12-19', date_fin: '2026-12-28', duree_jours: 10, commencee: true, jour: null }
-    const rendu = (intervention) => {
-      render(<SuiviClient suivi={chantier(4, pose)} intervention={intervention} />)
+    const rendu = (intervention, plus = {}) => {
+      render(<SuiviClient suivi={{ ...chantier(4, pose), ...plus }} intervention={intervention} />)
       const t = carte().textContent.replace(/\s/g, ' ')
       cleanup()
       return t
     }
-    expect(rendu({ date_prevue: '2026-12-27' })).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\./)
-    expect(rendu({ date_prevue: '2026-12-27' })).not.toMatch(/Fin de la pose|Passage/)
-    expect(rendu({ date_prevue: '2026-12-27', fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }))
+    const passage = (p = {}) => ({ prochain_passage: { date: '2026-12-27', fenetre_debut: null, fenetre_fin: null, type: 'pose', ...p } })
+    // le lien du 27, celui du 28 et l'aperçu (sans lien) : mot pour mot la même carte
+    const [a27, a28, apercu] = ['2026-12-27', '2026-12-28', null].map((d) => rendu(d && { date_prevue: d }, passage()))
+    expect(a27).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\./)
+    expect(a27).not.toMatch(/Fin de la pose|Passage/)
+    expect([a28, apercu]).toEqual([a27, a27])
+    expect(rendu({ date_prevue: '2026-12-28' }, passage({ type: 'controle', date: '2026-12-30' }))).toMatch(/Contrôle prévu mercredi 30 décembre\./)
+    expect(rendu({ date_prevue: '2026-12-27' }, { prochain_passage: null })).not.toMatch(/revient|Passage/)
+    // clé non servie : aucun lien n'annonce un « retour », la fin de pose est la même partout
+    expect(rendu({ date_prevue: '2026-12-27' })).toMatch(/Fin de la pose prévue lundi 28 décembre\..*Passage prévu dimanche 27 décembre\./)
+    expect(rendu({ date_prevue: '2026-12-28' })).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
+    expect(rendu({ date_prevue: '2026-12-28' })).not.toMatch(/revient|Passage/)
+    expect(rendu(null, passage({ fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' })))
       .toMatch(/revient dimanche 27 décembre, entre 8 h et 9 h\.(?!.*Arrivée prévue)/)
     expect(rendu(null)).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
     expect(rendu(null)).toMatch(/Trois personnes\.$/) // jamais « pendant dix jours » : l'interruption n'est pas du travail

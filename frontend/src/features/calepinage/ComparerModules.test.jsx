@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 /* ============================================================================
@@ -205,9 +205,9 @@ describe('ACAL1298 — l’étape Panneaux guidée n’affiche aucune clé techn
 
 /* Étape Panneaux remontée sur une pose enregistrée (« Le plus de panneaux ») : le DOM du constructeur (ids `rp9-*`) et les
    réponses servies (design-context, cible des factures). EtapePanneaux.test.jsx dépasse 2 000 lignes : les cas vont ici. */
-function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax } = {}) {
+function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}, partFacture, partMax, resultat } = {}) {
   // ACAL1917 — la pose du constructeur au montage : par défaut « Le plus de panneaux » enregistrée (20 × 710 W).
-  const { besoin = '400', lePlus = true, panneaux = 20, kwc = '14,20 kWc', cover = '105 %' } = pose
+  const { besoin = '400', lePlus = true, panneaux = 20, kwc = '14,20 kWc', cover = '105 %', prod = '23 100 kWh/an' } = pose
   mocks.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 }, consommation_lead: { facture_mensuelle_mad: 900, motif: '' } } })
   // ACAL1917 — la part de chaque carte, SERVIE à sa taille : `cible_factures.couverture_pct` et `couverture/?kwc=`.
   mocks.cibleFactures.mockResolvedValue({ data: { cible_factures: { panneaux: 12, kwc: 8.52, module_wc: 710,
@@ -215,14 +215,15 @@ function monterPoseEnregistree({ chiffrage, carte = false, builderApi, pose = {}
   mocks.couverture.mockResolvedValue({ data: partMax ?? { couverture_pct: null, motif: '' } })
   mocks.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
   mocks.entreeElectrique.mockResolvedValue({ data: { materiel: { module: null, modules_par_pan: [] } } })
-  mocks.resultat.mockResolvedValue(reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
+  mocks.resultat.mockResolvedValue(resultat ? { data: resultat }
+    : reponseContrat('calepinage', 'calepinage_resultat', 'exemple_vide')) // contrat servi : `simule: false`
   mocks.explications.mockResolvedValue({ data: { entrees: [] } })
   const racine = document.createElement('div')
   racine.id = 'faux-constructeur'
   racine.innerHTML = `
     <input id="rp9-need-input" value="${besoin}"${lePlus ? ' data-le-plus="1"' : ''}><p id="rp9-need-note" data-tiennent="20">${panneaux} posés — tout ce qui tient.</p>
     <p id="rp9-reco-panels">${panneaux} × 710 W</p><p id="rp9-reco-kwc">${kwc}</p>
-    <p id="rp9-reco-prod">23 100 kWh/an</p><p id="rp9-reco-cover">${cover}</p>
+    <p id="rp9-reco-prod">${prod}</p><p id="rp9-reco-cover">${cover}</p>
     ${['auto', 'portrait', 'landscape'].map((v) => `<button data-orient="${v}" aria-pressed="${v === 'auto'}">${v}</button>`).join('')}
     <select id="rp9-pan-module-select"><option value="">Module par défaut</option></select>
     <span id="rp9-pan-module-mention"></span><span id="rp9-pan-module-erreur" hidden></span>
@@ -268,7 +269,7 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     const max = screen.getByTestId('cal-panneaux-option-max')
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc · Factures du lead · ≈ 63 % de la consommation'))
     expect(max).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 91 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 91 % de la consommation20 panneaux · 14,20 kWc$/))
     expect(mocks.couverture).toHaveBeenCalledWith(7, 14.2)
     expect(max).not.toHaveTextContent('105')
   })
@@ -281,7 +282,7 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     await waitFor(() => expect(facture).toHaveTextContent('12 panneaux · 8,52 kWc · Factures du lead · ≈ 63 % de la consommation'))
     expect(facture).toHaveAttribute('aria-pressed', 'true')
     expect(max).toHaveAttribute('aria-pressed', 'false')
-    await waitFor(() => expect(max).toHaveTextContent('20 panneaux · 14,20 kWc · ≈ 91 % de la consommation'))
+    await waitFor(() => expect(max).toHaveTextContent(/^Le plus de panneaux≈ 91 % de la consommation20 panneaux · 14,20 kWc$/))
     expect(mocks.couverture).toHaveBeenCalledWith(7, 14.2)
   })
 
@@ -295,6 +296,28 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
       expect(carte).not.toHaveTextContent('77 %') // `chiffrage.couverture_pct` (la conception) n'est la part d'aucune carte
       expect(carte).not.toHaveTextContent('à recalculer')
     }
+  })
+})
+
+/* X1 (cloud4) — « au prochain enregistrement » restait après enregistrement ET réouverture : la simulation attendait une
+   donnée (mode météo). La bande dit la condition SERVIE, la même que les cartes et l'étape Résultats. */
+describe('X1 — production de la bande quand la simulation attend', () => {
+  afterEach(nettoyerPose)
+  const prod = '<span aria-hidden="true">—</span><span>production au prochain enregistrement</span>' // `peindreTotalProduction`
+  const motif = 'Choisissez le mode météo : année type ou plusieurs années'
+  const servi = (simulation_automatique) => ({ ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'), simulation_automatique })
+  const bande = () => within(document.getElementById('faux-noeud-carte')).getByTestId('cal-sur-carte-resume')
+
+  it.each([
+    ['une donnée manque', { en_cours: false, manquants: [{ champ: 'meteo.mode', motif, cible: null }] }, 'simulation en attente',
+      `Production non calculée : la simulation attend ceci — ${motif}`],
+    ['la simulation tourne', { en_cours: true, manquants: [] }, 'simulation en cours',
+      'Production en attente de la simulation en cours : elle s’affiche à sa fin.'],
+  ])('%s : la condition vraie, jamais « au prochain enregistrement »', async (_cas, auto, court, phrase) => {
+    monterPoseEnregistree({ pose: { prod }, resultat: servi(auto) })
+    await waitFor(() => expect(bande()).toHaveTextContent(court))
+    expect(bande()).toHaveTextContent(phrase)
+    expect(bande()).not.toHaveTextContent('au prochain enregistrement')
   })
 })
 
