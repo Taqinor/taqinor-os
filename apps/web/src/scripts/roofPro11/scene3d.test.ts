@@ -51,7 +51,7 @@ import { buildAreasFromShape } from './zones';
 import { coinLePlusProche, positionsPoignees, projeterPoignees } from './poigneesSommets3d'; // ACAL1185
 import { DEG2M } from './constants'; // ACAL1185
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945 (revue)
-import { decouperContour, monterFormesToit } from './formesToit';
+import { decouperContour, formeDuToit, monterFormesToit } from './formesToit';
 import { geodesicAreaM2, type LngLat } from '../../lib/roof';
 import { rectRing } from './harnaisAtelier';
 import { modulesDuDocument, panelQuadsLngLat } from './modulesGeo'; // ACAL528
@@ -96,8 +96,28 @@ describe('CAL56 — generateRoofShapePans', () => {
     const pans = generateRoofShapePans(ring, 'hip');
     expect(pans).toHaveLength(4); // un pan par arête du contour à 4 sommets
     expect(sumAreaM2(pans)).toBeCloseTo(geodesicAreaM2(ring), 2);
-    // Chaque pan est un triangle cohérent (3 sommets).
-    for (const p of pans) expect(p.vertices).toHaveLength(3);
+    // E110-6 — un rectangle non carré : deux croupes triangulaires et deux longs pans trapézoïdaux.
+    expect(pans.map((p) => p.vertices.length).sort()).toEqual([3, 3, 4, 4]);
+  });
+
+  it('E110-6 — 14 × 9 m : un faîtage de 5 m, la même profondeur (4,5 m) et une face sortante par pan', () => {
+    const lat0 = 33.5;
+    const k = 111320 * Math.cos((lat0 * Math.PI) / 180);
+    const pans = generateRoofShapePans(rectRing(14, 9), 'hip');
+    const enM = pans.map((p) => p.vertices.map(([lng, lat]): [number, number] => [(lng + 7.6) * k, (lat - lat0) * 111320]));
+    const longs = enM.filter((v) => v.length === 4);
+    const faitage = longs[0].filter(([x, y]) => longs[1].some(([u, w]) => Math.hypot(x - u, y - w) < 0.01));
+    expect(faitage).toHaveLength(2);
+    expect(Math.hypot(faitage[0][0] - faitage[1][0], faitage[0][1] - faitage[1][1])).toBeCloseTo(5, 1);
+    for (const [i, v] of enM.entries()) {
+      // La profondeur de chaque pan, mesurée dans le sens de sa face : la même pente donne la même hauteur.
+      const az = (pans[i].facingAzimuthDeg * Math.PI) / 180;
+      const s = v.map(([x, y]) => x * Math.sin(az) + y * Math.cos(az));
+      expect(Math.max(...s) - Math.min(...s)).toBeCloseTo(4.5, 1);
+    }
+    expect(pans.map((p) => Math.round(p.facingAzimuthDeg) % 360).sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
+    const v = decouperContour(rectRing(14, 9), 'hip', 22, []);
+    expect(v.ok && formeDuToit(v.pans)).toBe('hip'); // la tuile « 4 pans » d'un toit rouvert
   });
 
   it('2 pans (gable) : deux pans qui se font face, faîtière centrale — aire conservée', () => {
@@ -114,7 +134,10 @@ describe('CAL56 — generateRoofShapePans', () => {
   it('un contour carré redécoupé en 4 pans reste cohérent (surfaces positives, aucun pan dégénéré)', () => {
     const ring = rectRing(6, 6);
     const pans = generateRoofShapePans(ring, 'hip');
-    for (const p of pans) expect(geodesicAreaM2(p.vertices)).toBeGreaterThan(0);
+    for (const p of pans) {
+      expect(geodesicAreaM2(p.vertices)).toBeGreaterThan(0);
+      expect(p.vertices).toHaveLength(3); // carré : pyramide, pas de faîtage
+    }
     expect(sumAreaM2(pans)).toBeCloseTo(geodesicAreaM2(ring), 2);
   });
 });

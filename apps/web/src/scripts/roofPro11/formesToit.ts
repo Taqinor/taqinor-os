@@ -84,6 +84,13 @@ export function formeDuToit(pans: readonly PanForme[]): RoofShapePreset | null {
     const centre = traces[0].sommets.find((c) => traces.every((p) => p.sommets.some((q) => memePoint(c, q))));
     if (centre) return 'hip';
   }
+  // E110-6 — croupes à faîtage : deux trapèzes qui partagent le faîtage, un triangle à chacun de ses bouts.
+  const triangles = traces.filter((p) => p.sommets.length === 3);
+  const trapezes = traces.filter((p) => p.sommets.length === 4);
+  if (triangles.length === 2 && trapezes.length === 2) {
+    const faitage = trapezes[0].sommets.filter((p) => trapezes[1].sommets.some((q) => memePoint(p, q)));
+    if (faitage.length === 2 && faitage.every((f) => triangles.some((t) => t.sommets.some((q) => memePoint(f, q))))) return 'hip';
+  }
   return null;
 }
 
