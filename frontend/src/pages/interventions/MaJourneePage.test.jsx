@@ -18,7 +18,7 @@ vi.mock('../../hooks/useEstTelephone', () => ({ default: vi.fn(() => false) }))
 // ACHT1342 — l'arrêt du contrat se place sur la carte (site_lat) : la carte
 // Leaflet (thème, tuiles) est remplacée par un témoin qui compte ses repères.
 vi.mock('../../components/MapView', () => ({
-  default: ({ markers }) => <div data-testid="carte-tournee">{markers.length} repère(s)</div>,
+  default: ({ markers }) => <div data-testid="carte-tournee" data-numeros={markers.map((m) => m.badge).join()}>{markers.length} repère(s)</div>,
 }))
 
 // jsdom n'implémente pas ResizeObserver (mesuré par certains primitifs UI) —
@@ -760,6 +760,22 @@ describe('MaJourneePage (ACHT1341)', () => {
       await screen.findByRole('region', { name: 'Prochaine intervention' })
       expect(container.querySelector('.ch-journee__or')).toHaveAccessibleName('Continuer le chantier')
     })
+  })
+
+  it('rejeu P4 n°1 (10) — la liste du jour : TOUS les arrêts, au numéro du repère, l’arrêt fini dit fini', async () => {
+    const { container } = (installationsApi.getMaTournee.mockResolvedValue({ data: journeeRejeu() }),
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>))
+    await screen.findByRole('region', { name: 'Prochaine intervention' })
+    await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+    const lignes = [...container.querySelectorAll('.ch-journee__jour-contenu ol > li')].map((li) => li.textContent)
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0]).toMatch(/^1Omar Tazi/)
+    expect(lignes[1]).toMatch(/^2Usine Atlas PlastJournée terminée/)
+    expect(lignes[1]).not.toMatch(/Sur site/)
+    // Seul Atlas est géolocalisé : son repère porte le même « 2 ».
+    expect(await screen.findByTestId('carte-tournee')).toHaveAttribute('data-numeros', '2')
+    // Le repli clavier de la carte ne montre pas son titre interne, sauf au focus.
+    expect(css).toMatch(/\.ch-journee__carte \.mapview-keyboard-list:not\(:focus-within\) \{[^}]*clip-path: inset\(50%\)/)
   })
 
   // ACHT1521 (lot 3) — la journée finie arrête le suivi de position ; un nouveau

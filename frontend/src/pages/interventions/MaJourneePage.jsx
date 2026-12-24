@@ -938,7 +938,10 @@ export default function MaJourneePage() {
             onStopClick={(stop) => openInterv(stop, 'trajet')} />
         </div>
         <ol className="flex flex-col gap-2">
-          {autres.map((interv) => {
+          {/* Rejeu P4 n°1 (10) — TOUS les arrêts du jour, l'arrêt en cours compris,
+              au rang de `rows` : le même que celui du repère sur la carte. */}
+          {rows.map((interv, i) => {
+            const fini = etatJournee(interv)
             const tel = contactSite(interv).href
             // VX88 — un seul lien maps : l'itinéraire optimisé de « Ma tournée »
             // (`itineraire_url`, GPS du chantier) prime ; repli sur mapsHref
@@ -953,12 +956,13 @@ export default function MaJourneePage() {
                   <button type="button" onClick={() => openInterv(interv, 'prep')}
                     className="flex w-full items-center gap-3 p-3 text-left active:bg-accent">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                      {rows.indexOf(interv) + 1}
+                      {i + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-medium">{interv.client_nom || interv.installation_reference || '—'}</span>
-                        <StatusPill status={interv.statut} label={interventionStatusLabel(interv.statut)} dot={false} />
+                        <StatusPill status={fini ? 'terminee' : interv.statut} dot={false}
+                          label={PASTILLE_JOURNEE[fini] ?? interventionStatusLabel(interv.statut)} />
                         {/* VX226(a) — puce distincte du rang de la liste : une
                             intervention urgente/haute reste identifiable même
                             après un tri/filtre. */}

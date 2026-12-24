@@ -252,7 +252,12 @@
 .chantiers-v2 .ch-journee__cible { min-height: 48px; }
 /* La carte (Leaflet) garde ses calques dans son propre empilement : la zone or
    collante reste au-dessus sans z-index. */
-.chantiers-v2 .ch-journee__carte { isolation: isolate; }
+.chantiers-v2 .ch-journee__carte { position: relative; isolation: isolate; }
+/* Rejeu P4 n°1 (10) — « Liste des points de la carte (accès clavier) » : la liste
+   du jour est juste dessous ; ce repli ne s'affiche qu'au focus clavier. */
+.chantiers-v2 .ch-journee__carte .mapview-keyboard-list:not(:focus-within) {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 
 /* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
 .chantiers-v2 .ch-journee__zone-or {
