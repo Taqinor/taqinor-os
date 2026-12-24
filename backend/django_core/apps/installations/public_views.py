@@ -297,8 +297,14 @@ class InterventionRapportPublicView(_EntetesPublicsMixin, APIView):
             return Response(
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
+        from . import intervention_pdf
         from .selectors import intervention_rapport_public_payload
-        return Response(intervention_rapport_public_payload(interv, request))
+        payload = intervention_rapport_public_payload(interv, request)
+        # Critique M1 (choix du lot 3, 24/12) — par la porte publique du
+        # client, les intervenants sont nommés par leur PRÉNOM seul.
+        payload['equipe'] = intervention_pdf._equipe_payload(interv, prenoms=True)
+        payload['reserves'] = intervention_pdf._reserves_payload(interv, prenoms=True)
+        return Response(payload)
 
 
 class InterventionRapportPhotoPublicView(_EntetesPublicsMixin, APIView):
@@ -364,7 +370,7 @@ class InterventionRapportPdfPublicView(_EntetesPublicsMixin, APIView):
         from django.http import HttpResponse
 
         from . import intervention_pdf
-        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv)
+        pdf_bytes = intervention_pdf.compte_rendu_pdf(interv, prenoms=True)
         resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'inline; filename="compte-rendu-intervention-{interv.id}.pdf"')
