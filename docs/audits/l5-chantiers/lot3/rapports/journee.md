@@ -349,7 +349,8 @@ par rôle : `prix_cible_kwc_defaut`, `remise_max_pct`, `discount_approval_thresh
 `commission_valeur`. Même ouverture pour `GET /api/django/parametres/tarification/` (`views_tariff.get_tariff_settings`),
 qui porte les tarifs d'électricité.
 
-**Rouge trouvé, pas à moi.** `MaterielChantiers.test.jsx`, « T7-2 : dossier réseau « Non concerné » sans état » échoue sur
+**Rouge trouvé, pas à moi.** `MaterielChantiers.test.jsx`, « T7-2 : dossier réseau « Non concerné » sans état » échouait sur
 l'intégration : l'essai attend une phrase, `direDossier` (`PlanningSemaine.helpers`) rend maintenant `null`.
+Réparé sur l'intégration depuis (vert après la fusion e2ade24625).
 
 Fichiers hors de mon brief : `libelleArticle.js` (neuf), `MaterielChantiers.jsx` (déplacement seul).
