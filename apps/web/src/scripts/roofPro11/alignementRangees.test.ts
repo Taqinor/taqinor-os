@@ -732,7 +732,7 @@ describe('N2 — la phrase des retraits dit la distance que le pavage applique',
     }
     const phrase = phraseRetraits(retraits);
     expect(phrase).toContain('latéral 0,6 m (latéral ou acrotère, le plus grand des deux : 1 m au bord)');
-    expect(phrase).toContain('(extrémité ou acrotère, le plus grand des deux : 1 m au bord)');
+    expect(phrase).toContain('(ou acrotère, le plus grand des deux : 1 m au bord)');
     expect(phrase).not.toMatch(/1,6|1,5|total rive|;|\d\.\d/);
     expect(motsDuToit(phrase, 'pitched')).toContain('latéral ou pourtour');
     expect(motsDuToit(phrase, 'pitched')).not.toContain('acrotère');
@@ -740,6 +740,7 @@ describe('N2 — la phrase des retraits dit la distance que le pavage applique',
 
   it('le joint s’ajoute à l’extrémité, puis le plus grand avec l’acrotère', () => {
     expect(phraseRetraits({ lateralM: 1.2, extremityM: 1, parapetM: 0.5, jointM: 0.2 }))
-      .toContain('joint 0,2 m, soit 1,2 m en bout (extrémité ou acrotère, le plus grand des deux : 1,2 m au bord)');
+      .toContain('joint 0,2 m, extrémité et joint ensemble : 1,2 m (ou acrotère, le plus grand des deux : 1,2 m au bord)');
+    expect(phraseRetraits({ lateralM: 0.6, extremityM: 0.5, parapetM: 1, jointM: 0 })).not.toMatch(/soit 0,5 m en bout/); // rejeu 6 — « 0,5 m en bout » à côté de « 1 m au bord »
   });
 });

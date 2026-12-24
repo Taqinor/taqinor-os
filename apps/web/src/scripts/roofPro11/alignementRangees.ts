@@ -92,8 +92,8 @@ export function phraseRetraits(s: PerimeterSetbacks): string {
   const bout = extremityTotalM(s);
   return (
     `Retraits appliqués : latéral ${m(s.lateralM)} m (latéral ou acrotère, ${bord(s.lateralM)}) · ` +
-    `extrémité ${m(s.extremityM)} m · acrotère ${m(s.parapetM)} m · joint ${m(s.jointM)} m, soit ${m(bout)} m en bout ` +
-    `(extrémité ou acrotère, ${bord(bout)}).`
+    `extrémité ${m(s.extremityM)} m · acrotère ${m(s.parapetM)} m · joint ${m(s.jointM)} m, extrémité et joint ensemble : ${m(bout)} m ` +
+    `(ou acrotère, ${bord(bout)}).`
   );
 }
 
