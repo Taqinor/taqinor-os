@@ -92,7 +92,27 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(par['planifie'], 60)
         self.assertEqual(par['cloture'], 1)
         self.assertEqual(data['en_cours'], 60)
-        self.assertEqual(data['en_cours'], data['a_l_heure'] + data['en_retard'])
+        self.assertEqual(data['en_cours'],
+                         data['a_l_heure'] + data['en_retard'] + data['nb_a_regler'])
+
+    def test_carte_fiche_et_aujourdhui_disent_le_meme_etat(self):
+        """Pose dans 5 jours sans acompte : carte rouge « à régler », même état
+        pour la fiche, et Aujourd'hui ne compte pas ce chantier « à l'heure ».
+        Échoue sans la correction : ``a_l_heure`` valait ``en_cours`` moins les
+        retards (2 ici) et ``nb_a_regler`` n'existait pas. Un chantier en
+        retard, rouge lui aussi, n'est compté que dans les retards."""
+        from apps.installations.carte_chantier import cartes_de_la_page, etat_de_la_fiche
+        inst = self._chantier(date_pose_prevue=self.jour + timedelta(days=5))
+        self._chantier()  # sans date : « à surveiller », donc à l'heure
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=2))  # en retard
+        inst = Installation.objects.get(pk=inst.pk)
+        carte = cartes_de_la_page([inst], self.user)[inst.pk]['etat_carte']
+        self.assertEqual(carte['niveau'], 'a_regler')
+        self.assertEqual(etat_de_la_fiche(inst, self.user), carte)
+        for data in (self._get('synthese'), self._get('aujourdhui')['synthese']):
+            self.assertEqual(
+                (data['en_cours'], data['a_l_heure'], data['en_retard'], data['nb_a_regler']),
+                (3, 1, 1, 1))
 
     def test_retard_est_la_regle_unique(self):
         hier = self.jour - timedelta(days=1)
@@ -126,6 +146,22 @@ class SyntheseChantiersTests(TestCase):
         data = self._get('synthese')
         self.assertEqual(data['filtres']['materiel_manquant'], 1)
         self.assertEqual(data['badge_materiel'], 1)
+
+    def test_badge_materiel_ne_compte_que_les_chantiers_a_venir(self):
+        """Le badge et le filtre lisent ``chantiers_en_manque``, la source de
+        l'écran Matériel. Échoue sans la correction : un chantier « En cours »
+        avec un manque comptait 1 au badge, et l'écran ouvert était vide. Son
+        manque reste dit dans « À régler »."""
+        bom = [{'produit_id': self.produit.id, 'designation': 'P', 'quantite': 500}]
+        en_pose = self._chantier(Installation.Statut.EN_COURS, bom=bom)
+        data = self._get('aujourdhui')
+        self.assertEqual((data['synthese']['badge_materiel'],
+                          data['synthese']['filtres']['materiel_manquant']), (0, 0))
+        self.assertIn(('manque', en_pose.pk),
+                      [(x['genre'], x['installation_id']) for x in data['a_regler']])
+        self._chantier(bom=bom)
+        data = self._get('synthese')
+        self.assertEqual((data['badge_materiel'], data['filtres']['materiel_manquant']), (1, 1))
 
     def test_a_encaisser_absent_sans_ventes_voir(self):
         from apps.roles.models import Role
@@ -538,10 +574,10 @@ class AEncaisserParTrancheTests(TestCase):
 
     STANDARD = (('acompte', 'acompte'), ('materiel', 'intermediaire'), ('solde', 'solde'))
 
-    def _cle(self, nature, phase, cles=STANDARD, prises=()):
+    def _cle(self, nature, phase, cles=STANDARD, prises=(), **kw):
         from apps.installations.synthese_chantiers import _tranche_du_jalon
         tranches = [{'cle': c, 'type': t} for c, t in cles]
-        rang = _tranche_du_jalon(nature, phase, tranches, set(prises))
+        rang = _tranche_du_jalon(nature, phase, tranches, set(prises), **kw)
         return None if rang is None else tranches[rang]['cle']
 
     def test_chaque_jalon_prend_sa_tranche(self):
@@ -566,6 +602,27 @@ class AEncaisserParTrancheTests(TestCase):
 
     def test_une_tranche_prise_ne_l_est_plus(self):
         self.assertIsNone(self._cle('intermediaire', None, prises=(1,)))
+
+    def test_la_cle_portee_par_le_jalon_decide_seule(self):
+        """« À facturer » lit ``JalonProjet.cle_echeance`` : « À encaisser »
+        désigne la même tranche. Échoue sans la correction : le jalon libre
+        prenait la première intermédiaire, la livraison. Clé absente de la
+        vente : la règle de la phase. Déjà prise : rien d'autre."""
+        cles = (('livraison_materiel', 'intermediaire'), ('mise_en_service', 'intermediaire'))
+        self.assertEqual(self._cle('intermediaire', None, cles, cle='mise_en_service'),
+                         'mise_en_service')
+        self.assertEqual(self._cle('intermediaire', None, cles, cle='inconnue'),
+                         'livraison_materiel')
+        self.assertIsNone(self._cle('intermediaire', None, cles, prises=(1,),
+                                    cle='mise_en_service'))
+
+    def test_statut_seul_ne_prend_jamais_une_tranche_par_son_type(self):
+        """Déduite du statut, une tranche doit porter une clé connue : une
+        intermédiaire au nom inconnu n'est pas supposée due. Échoue sans
+        ``stricte`` : elle serait prise par son seul type."""
+        cles = (('etude_execution', 'intermediaire'), ('solde', 'solde'))
+        self.assertIsNone(self._cle('intermediaire', 'appro', cles, stricte=True))
+        self.assertEqual(self._cle('solde', 'reception', cles, stricte=True), 'solde')
 
 
 class ToutesTranchesExigiblesTests(TestCase):
@@ -640,7 +697,8 @@ class ToutesTranchesExigiblesTests(TestCase):
 
     def test_mise_en_service_exigible_comptee(self):
         """Échoue sans ACHT1530 : aucune règle ne reliait la phase « mes » à
-        sa tranche. L'état de la vente est simulé (échéancier C&I)."""
+        sa tranche. L'état de la vente est simulé (échéancier C&I). La
+        livraison est due aussi : le chantier est à « Matériel commandé »."""
         from unittest import mock
         self._jalon('intermediaire', 'mes')
         etat = {'factures': [], 'prochaines_echeances': [
@@ -651,6 +709,8 @@ class ToutesTranchesExigiblesTests(TestCase):
         with mock.patch('apps.ventes.selectors.etat_vente_map',
                         return_value={self.devis.pk: etat}):
             self.assertEqual(self._tranches(), [
+                {'installation_id': self.inst.pk, 'cle': 'livraison_materiel',
+                 'libelle': 'Livraison du matériel', 'montant_ttc': '5000.00'},
                 {'installation_id': self.inst.pk, 'cle': 'mise_en_service',
                  'libelle': 'Mise en service', 'montant_ttc': '2000.00'}])
 
@@ -682,16 +742,47 @@ class ToutesTranchesExigiblesTests(TestCase):
         self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
 
     def test_jalon_non_atteint_et_chantier_cloture(self):
-        """Un jalon défait n'est plus exigible ; un chantier clôturé garde la
-        tranche d'un jalon atteint, sans acompte supposé."""
+        """Un jalon défait ne rend rien exigible (le matériel l'est par le
+        statut) ; un chantier clôturé garde ses tranches dues, sans acompte
+        supposé."""
         jalon = self._jalon('solde', 'reception')
         type(jalon).objects.filter(pk=jalon.pk).update(atteint=False)
-        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte'])
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
         type(jalon).objects.filter(pk=jalon.pk).update(atteint=True)
         Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.CLOTURE)
-        self.assertEqual([t['cle'] for t in self._tranches()], ['solde'])
+        self.assertEqual([t['cle'] for t in self._tranches()], ['materiel', 'solde'])
         self.assertEqual([x['installation_id'] for x in self._get('aujourdhui')['a_regler']
                           if x['genre'] == 'a_encaisser'], [self.inst.pk])
+
+    def test_statut_atteint_sans_jalon_rend_la_tranche_exigible(self):
+        """Un chantier « à l'ancienne » (statut posé directement, aucun jalon)
+        doit sa livraison dès « Matériel commandé ». Échoue sans la correction :
+        seul l'acompte était dû. Rien n'est écrit ; avec le jalon, la même
+        liste sans doublon ; statut pas atteint, chantier annulé ou devis non
+        accepté : rien de plus."""
+        from apps.installations.models import JalonProjet
+        S = Installation.Statut
+        du = self._echeance('materiel')
+        self.assertIn({'installation_id': self.inst.pk, 'cle': 'materiel',
+                       'libelle': du['libelle'],
+                       'montant_ttc': f"{Decimal(du['montant_ttc']):.2f}"}, self._tranches())
+        self.assertFalse(JalonProjet.objects.filter(installation=self.inst).exists())
+        for statut, cles in ((S.SIGNE, ['acompte']),
+                             (S.MATERIEL_COMMANDE, ['acompte', 'materiel']),
+                             (S.EN_COURS, ['acompte', 'materiel']),
+                             (S.INSTALLE, ['acompte', 'materiel']),
+                             (S.RECEPTIONNE, ['acompte', 'materiel', 'solde'])):
+            with self.subTest(statut=statut):
+                Installation.objects.filter(pk=self.inst.pk).update(statut=statut)
+                self.assertEqual([t['cle'] for t in self._tranches()], cles)
+        self._jalon('intermediaire', 'appro')
+        self._jalon('solde', 'reception')
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel', 'solde'])
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        self.assertEqual(self._tranches(), [])
+        _inst, devis = self._vente()
+        type(devis).objects.filter(pk=devis.pk).update(statut='envoye')
+        self.assertEqual(self._tranches(), [])
 
     def test_a_regler_une_ligne_par_chantier_meme_source(self):
         """Échoue sans ACHT1530 : « À régler » n'avait aucune ligne d'argent."""
@@ -778,6 +869,26 @@ class ToutesTranchesExigiblesTests(TestCase):
             self._jalon('intermediaire', 'appro', inst)
             self._facture('materiel', 'intermediaire')
         self.devis = premier
+        self.assertEqual(mesure(), (7, un))
+
+    def test_nombre_de_requetes_constant_sans_jalon(self):
+        """La tranche déduite du statut ne coûte aucune requête par vente.
+        Échoue sans la correction : la livraison n'était pas dans la liste."""
+        from apps.installations import synthese_chantiers as sc
+
+        def mesure():
+            chantiers = list(Installation.objects.filter(company=self.company)
+                             .select_related('client', 'devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                servi = sc.tranches_a_encaisser(self.company, self.user, chantiers)
+            self.assertEqual({tuple(t['cle'] for t in lot) for lot in servi.values()},
+                             {('acompte', 'materiel')})
+            return len(servi), len(ctx)
+        mesure()  # caches chauds
+        nb, un = mesure()
+        self.assertEqual(nb, 1)
+        for _ in range(6):
+            self._vente()
         self.assertEqual(mesure(), (7, un))
 
 
@@ -1038,6 +1149,46 @@ class ContratLot3SyntheseTests(TestCase):
         Intervention.objects.filter(pk=seuls[0].pk).update(statut='en_route')
         bloc = self._get('aujourdhui')['equipes_sorties']
         self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (1, 4, 5))
+
+    def test_equipier_non_designe_voit_son_equipe_sortie(self):
+        """L'équipe est sur site, le chef est le technicien désigné : son
+        équipier la voit sortie. Échoue sans la correction : seules les
+        interventions dont il est le technicien étaient lues, son équipe était
+        « dispo ». L'équipe d'un autre ne lui est pas montrée."""
+        from apps.installations.models import Equipe, Intervention
+        chef, equipier = self._profil('Technicien'), self._profil('Technicien')
+        hamza = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        hamza.membres.set([chef, equipier])
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        for equipe, tech in ((hamza, chef), (karim, self._profil('Technicien'))):
+            Intervention.objects.create(
+                company=self.company, installation=self._chantier(), type_intervention='pose',
+                date_prevue=self.jour, equipe_ref=equipe, technicien=tech, statut='sur_site')
+        bloc = self._get('aujourdhui', _api(equipier))['equipes_sorties']
+        self.assertEqual([(d['equipe_id'], d['statut']) for d in bloc['detail']],
+                         [(hamza.pk, 'sur_site')])
+        self.assertEqual((bloc['sorties'], bloc['total']), (1, 1))
+
+    def test_a_deplacer_pose_et_raccordement_de_la_meme_equipe(self):
+        """Une équipe attendue le même jour en pose chez l'un et en
+        raccordement chez l'autre : les deux lignes sont « à déplacer ». Échoue
+        sans la correction : seules les poses étaient comptées. Un contrôle
+        n'est pas un travail à déplacer."""
+        from apps.installations.models import Equipe, Intervention
+        demain = self.jour + timedelta(days=1)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        types = {}
+        for type_intervention in ('pose', 'raccordement', 'controle'):
+            inst = self._chantier()
+            types[inst.pk] = type_intervention
+            Intervention.objects.create(
+                company=self.company, installation=inst, date_prevue=demain,
+                type_intervention=type_intervention, equipe_ref=equipe)
+        jour = next(j for j in self._get('aujourdhui')['jours']
+                    if j['date'] == demain.isoformat())
+        self.assertEqual(
+            {types[x['installation_id']]: x['a_deplacer'] for x in jour['lignes']},
+            {'pose': True, 'raccordement': True, 'controle': False})
 
     def test_terrain_arrivee_prevue_et_reste_a_faire_servis(self):
         """Les clés étaient ``null`` en dur : ``arrivee_prevue`` vient de la

@@ -189,11 +189,12 @@ def _prochaine(installation, faits, montants, ecrire=False):
             detail = f'Réception notée le {_jour(installation.date_reception)}.'
     elif cle == 'facturer_etape':
         # La tranche vraiment due, celle de la carte ; à défaut la première
-        # échéance. Déjà facturée mais pas payée : la phrase de la carte.
+        # échéance. « À facturer » et « à encaisser » se comparent par la CLÉ
+        # de l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
         echeances = faits['echeances']
-        tranche = faits.get('tranche_due') or (echeances[0] if echeances else None)
-        a_facturer = tranche in echeances
-        libelle = f'Facturer : {tranche}' if a_facturer else phrase
+        cle_due = faits.get('tranche_due_cle') or (echeances[0]['cle'] if echeances else None)
+        a_facturer = next((e['libelle'] for e in echeances if e['cle'] == cle_due), None)
+        libelle = f'Facturer : {a_facturer}' if a_facturer else phrase
         detail, geste = f'{phrase}.' if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0

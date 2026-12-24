@@ -68,8 +68,8 @@ def _lectures_groupees(chantiers, produit_ids):
     """Stock, réservations, assemblage et commandes envoyées : 4 requêtes."""
     societes = {c.company_id for c in chantiers}
     ids_chantiers = [c.pk for c in chantiers]
-    produit = django_apps.get_model('stock', 'Produit')
-    stock = dict(produit.objects.filter(
+    from apps.stock.selectors import produits_qs
+    stock = dict(produits_qs().filter(
         company_id__in=societes, id__in=produit_ids,
     ).values_list('id', 'quantite_stock'))
     reservations = list(StockReservation.objects.filter(
@@ -500,7 +500,7 @@ def _mises_en_service_prevues(chantiers, jour):
 
 
 def _tranches_dues_en_lot(chantiers, user):
-    """``{pk: libellé}`` de la PREMIÈRE tranche exigible et non payée : la
+    """``{pk: {cle, libelle, …}}`` de la PREMIÈRE tranche exigible et non payée : la
     lecture de « À encaisser » (``synthese_chantiers.tranches_a_encaisser``,
     ACHT1530), une fois par société. Vide sans ``ventes_voir``."""
     # Import local : ``synthese_chantiers`` importe ce module.
@@ -510,7 +510,7 @@ def _tranches_dues_en_lot(chantiers, user):
     par_societe = {}
     for c in chantiers:
         par_societe.setdefault(c.company_id, []).append(c)
-    return {pk: tranches[0]['libelle']
+    return {pk: tranches[0]
             for lot in par_societe.values()
             for pk, tranches in tranches_a_encaisser(lot[0].company, user, lot).items()
             if tranches}
@@ -532,14 +532,16 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     non : aucun montant ne sort d'ici. ``confirmation`` : la réponse du client
     à la date de pose (ACHT1902), ``None`` quand rien n'est à confirmer.
     ``user`` : qui regarde, pour nommer la tranche due (``tranche_due``) à qui
-    voit les ventes ; ``reserves`` : ``_reserves_ouvertes`` déjà lu."""
+    voit les ventes, et sa clé d'échéancier (``tranche_due_cle``), comparée
+    aux clés d'``echeances`` ; ``reserves`` : ``_reserves_ouvertes`` déjà lu."""
     from decimal import Decimal
 
-    from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
+    from apps.ventes.selectors import acomptes_payes_par_devis
 
     from .confirmation_pose import confirmations_date_pose
     from .date_de_pose import date_retenue
     from .entete_chantier import equipes_des_chantiers
+    from .synthese_chantiers import _etats_des_ventes
     chantiers = list(chantiers)
     devis = _devis_de_la_societe(chantiers)
     acomptes = acomptes_payes_par_devis(devis) if devis else {}
@@ -548,7 +550,7 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
              and Installation.canonical_statut(c.statut) == Installation.Statut.RECEPTIONNE]
     if etats is None:
         dus = _devis_de_la_societe(recus)
-        etats = etat_vente_map(dus) if dus else {}
+        etats = _etats_des_ventes(dus, None) if dus else {}
     if reserves is None:
         reserves = _reserves_ouvertes(recus) if recus else {}
     mises_en_service = _mises_en_service_prevues(chantiers, jour)
@@ -571,12 +573,13 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
         etat = etats.get(c.devis_id) or {}
         faits[c.pk]['reste_a_payer'] = Decimal(etat.get('reste_a_payer_ttc') or 0) > 0
         faits[c.pk]['echeances'] = [
-            e['libelle'] for e in etat.get('prochaines_echeances') or ()]
+            {'cle': e.get('cle'), 'libelle': e['libelle']}
+            for e in etat.get('prochaines_echeances') or ()]
         faits[c.pk]['reserves_ouvertes'] = reserves.get(c.pk, 0)
     tranches = _tranches_dues_en_lot(
         [c for c in recus if faits[c.pk]['reste_a_payer']], user)
-    for pk, libelle in tranches.items():
-        faits[pk]['tranche_due'] = libelle
+    for pk, tranche in tranches.items():
+        faits[pk].update(tranche_due=tranche['libelle'], tranche_due_cle=tranche['cle'])
     return faits
 
 
@@ -616,35 +619,55 @@ def etat_et_action(chantier, retard, faits):
     return {'niveau': niveau, 'libelle': libelle}, action
 
 
+def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, reserves=None):
+    """``(faits, {pk: (etat_carte, action)})`` : LE calcul de l'état d'un lot de
+    chantiers. La carte, la fiche (``etat_de_la_fiche``) et « à l'heure »
+    d'Aujourd'hui (``niveaux_des_chantiers``) en partent toutes les trois."""
+    from .date_de_pose import poses_retenues
+    from .retard_chantier import retard_du_chantier
+    faits = faits_des_chantiers(chantiers, materiel, poses_retenues(chantiers, jour, par), jour,
+                                user=user, reserves=reserves)
+    _ajouter_jours_de_pose(faits, chantiers, par, jour)
+    etats = {}
+    for c in chantiers:
+        faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
+        etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
+    return faits, etats
+
+
+def niveaux_des_chantiers(chantiers, jour, materiel, par):
+    """``{pk: niveau}`` de la carte (``a_regler``, ``a_surveiller``,
+    ``tout_va_bien``) pour un lot, sans carte à construire : requêtes en nombre
+    constant. ``materiel`` : ``resumes_materiel`` ; ``par`` :
+    ``poses_par_chantier``. Un chantier annulé n'a pas de clé."""
+    _faits, etats = _faits_et_etats(chantiers, jour, materiel, par)
+    return {pk: etat['niveau'] for pk, (etat, _action) in etats.items() if etat}
+
+
 def cartes_de_la_page(chantiers, user=None):
     """``{pk: {equipe_nom, equipe_initiale, materiel_resume, …}}`` pour une page
     de chantiers (instances), en nombre constant de requêtes. ``user`` : qui
     regarde ; sans lui, la tranche due n'est pas nommée (« Solde à
     encaisser »)."""
     from core.dates import aujourd_hui_local
-    from .date_de_pose import poses_par_chantier, poses_retenues
-    from .retard_chantier import retard_du_chantier
+    from .date_de_pose import poses_par_chantier
     chantiers = list(chantiers)
     materiel = resumes_materiel(chantiers)
     aujourd_hui = aujourd_hui_local()
     # Rejeu R2/R5 — la pose retenue (une requête) donne la date ET l'équipe,
     # comme « Date et équipe » de la fiche ; l'acompte est lu en lot.
     par = poses_par_chantier(chantiers)  # N3 : le retard lit les mêmes poses
-    poses = poses_retenues(chantiers, aujourd_hui, par)
     livraisons = _livraisons_prevues(chantiers)  # une requête groupée
     actifs = [c for c in chantiers if not c.annule]
     reserves = _reserves_ouvertes(actifs) if actifs else {}
     series = _series_onduleur(chantiers)
-    faits = faits_des_chantiers(chantiers, materiel, poses, aujourd_hui,
-                                user=user, reserves=reserves)
-    _ajouter_jours_de_pose(faits, chantiers, par, aujourd_hui)
+    faits, etats = _faits_et_etats(
+        chantiers, aujourd_hui, materiel, par, livraisons, user, reserves)
     cartes = {}
     for chantier in chantiers:
         fait = faits[chantier.pk]
         equipe, pose, livraison = fait['equipe'], fait['date'], livraisons.get(chantier.pk)
-        fait['livraison'] = livraison
-        etat, action = etat_et_action(
-            chantier, retard_du_chantier(chantier, aujourd_hui, par[chantier.pk]), fait)
+        etat, action = etats[chantier.pk]
         cartes[chantier.pk] = {
             'equipe_nom': equipe, 'equipe_initiale': initiale_equipe(equipe),
             'materiel_resume': materiel[chantier.pk],
