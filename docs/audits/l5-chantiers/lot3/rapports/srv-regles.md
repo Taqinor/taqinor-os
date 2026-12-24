@@ -420,3 +420,38 @@ La suppression n'est donc laissée ouverte à aucun autre cas.
 **Autres tests qui suppriment une intervention** : `tests_aud302_destroy_garde.py` et `tests_critique_tour3.py`, déjà adaptés au tour de la règle. Mon premier grep avait manqué `tests.py` (appel écrit sur deux lignes) ; repassé avec un motif sur deux lignes : aucun autre.
 
 **Les deux tests de `tests_p45_montants_reserves` encore rouges sur 656b1b544f** : cette tête ne contenait PAS mes correctifs (vérifié : `git merge-base --is-ancestor` répond non pour les deux commits). `test_champs_libres_du_chantier` : commits 5876b158f4 (toute chaîne de la réponse) et 3857e16b1d (point de passage à la vue). `test_n11_…` : commit 5876b158f4 (ligne d'essai hors nomenclature). Test ancien de suppression : 5a97627a61. Ils sont sur la lane depuis ; à juger sur la tête suivante.
+
+## Rejeu des droits du tour 7 (P47-01, P47-04) — ce qui est déjà fermé, ce qui change, la fonction publique
+
+Le rejeu a été joué sur ff56ad77f1, sans mes commits postérieurs. Rien de ce qui suit n'a été rejoué à l'écran par moi ; les tests à base ne sont pas lancés ici.
+
+### Déjà fermé par des commits postérieurs à la pile (par le code)
+
+- **(1) carte client de la fiche, consignes d'accès** et **(2) onglet Trajet, horaires d'accès (cinq réponses)** : toute réponse JSON d'une vue de l'app des chantiers passe par le masque, sérialiseur ou non (5876b158f4 puis 3857e16b1d). **Réserve** : je n'ai pas la liste des cinq réponses ; si l'une d'elles est servie par une AUTRE app, elle n'est pas couverte.
+- **« Ma journée »** : deux routes portent ce nom. Celle de l'app des chantiers est couverte par le même point de passage. **Celle de `apps/visites` (`MaJourneeView`) ne l'est pas** : hors de mes fichiers ; une ligne suffit (voir « fonction publique »).
+
+### Changé ce tour — détecteur (`core/montants_ecrits.py`)
+
+- **(7) verbes d'argent** : payer / paie / payé, doit / devoir, encaisser, verser, régler, rembourser, facturer gouvernent DIRECTEMENT le nombre (rien entre eux, ou de petits mots : encore, déjà, nous, lui…). « Le client paie 12 000 en espèces », « Il doit encore 3 200 » sont pris ; « il doit revenir le 15 » ne l'est pas.
+- **P47-04, sur-masquage** : « avoir » n'est un mot d'argent que suivi de « de » (« un avoir de 300 ») — « Il faut avoir 3 câbles » reste lisible. Un nombre suivi d'un nom d'objet (mot au pluriel qui n'est ni un petit mot ni un participe d'argent, ou une liste d'objets au singulier) ou d'un mois n'est jamais un montant.
+- **La table de cas** : `core/tests/test_montants_ecrits_table.py`, UN test paramétré, **69 phrases** (37 masquées avec le texte exact lu, 32 lisibles), exemples des tours 5, 6 et 7 inclus. Exécutée ici : 0 écart.
+- **Limites dites** : un montant sans devise suivi d'un mot au pluriel inconnu de la liste des participes (« retenue de 900 appliqués ») serait pris pour une quantité, donc laissé lisible ; « 1 câble » au singulier n'est reconnu comme quantité que pour les objets de la liste ; un nombre seul sans devise ni mot ou verbe d'argent n'est jamais reconnu.
+
+### La fonction publique, pour « serveur terrain et client » (PDF) et « serveur fiche » (recherche)
+
+Tout est dans `core` (aucun import d'app, `lint-imports` vert, 22 contrats) :
+
+| Besoin | Appel | Mode |
+|---|---|---|
+| Un texte lu par un profil interne | `core.texte_libre.sans_montant(texte, user=None)` | LECTURE : seule l'expression du montant devient « [montant réservé au bureau] » |
+| Une réponse entière (objet ou liste imbriqués : résultats de recherche) | `core.texte_libre.lecture(donnees, user=None)` | LECTURE, sur toute chaîne ; liste blanche `PAS_DU_TEXTE_LIBRE` |
+| Une vue entière | hériter de `core.texte_libre.LectureSansMontantMixin` (ou `EcritureSansMentionMixin` : lecture + refus 409 d'un corps qui porte la mention) | LECTURE |
+| Un texte imprimé sur un DOCUMENT (PDF du rapport SAV, fiche, compte rendu) | `core.texte_libre.pour_document(texte, user=None, langue='fr')` | ACTE : jamais la mention interne ; pour un profil sans le droit, la ligne qui porte un montant devient la mention des actes |
+| Une réserve dans la version sans montant d'un acte | `apps.documents.contrats.faits_chantier.reserve_sans_montant(ligne, numero, langue)` | ACTE précisé : seule la proposition du montant part |
+| La règle nue | `core.montants_ecrits.portees(texte)`, `.sans_montant(texte, mention, expression=False)`, `.sans_proposition(texte)` | détection, deux modes |
+
+`user=None` : le lecteur de la requête en cours. Qui est masqué : `core.texte_libre.masque(user)` (compte interne connecté sans `ventes_voir` + `prix_vente_voir`). Rien n'est masqué hors requête, sans compte, ni pour le client du portail.
+
+### Non couvert, à porter par leurs propriétaires
+
+PDF du rapport SAV et fiche-pdf, ticket SAV et son historique, recherche globale, `MaJourneeView` des visites, commentaires génériques, GED, flux d'activité du reporting.

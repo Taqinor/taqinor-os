@@ -12,6 +12,8 @@ Ce qui est un montant :
   « DH 900 », « MAD 900 »), collés, avec tiret, points, saut de ligne, préfixe
   K, suffixe HT / TTC (« 5 KDH », « 900 D.H. », « 900-DH », « 900DHTTC ») ;
 - une somme en lettres (« cinq mille dirhams ») ou le mot de devise seul ;
+- un nombre NU qu'un VERBE d'argent gouverne directement (« paie 12 000 en
+  espèces », « doit encore 3 200 ») ;
 - un nombre NU que le mot d'argent INTRODUIT, à trois mots au plus et sans
   virgule entre eux (« retenue de 900 », « solde : 4 500 », « chèque de
   12 000 », « facture F-2026-0042 de 4 500 » : le numéro de facture reste) ;
@@ -19,7 +21,9 @@ Ce qui est un montant :
 - un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »).
 Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
-d'argent) ; un téléphone, même après « prix convenu » ; un nombre nu ailleurs
+d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
+« doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
+téléphone, même après « prix convenu » ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
 mot qui commence comme une devise (« européenne », « Eurotherm »)."""
 import re
@@ -45,19 +49,42 @@ AVEC_DEVISE = re.compile(
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
-#: Les mots d'argent : un nombre NU qui les suit dans la proposition est un montant.
+#: Les NOMS d'argent : un nombre NU qu'ils introduisent est un montant.
 _MOT_D_ARGENT = re.compile(
-    r"\b(?:retenues?|factur\w*|prix|montants?|acomptes?|soldes?|avoirs?"
+    r"\b(?:retenues?|factures?|prix|montants?|acomptes?|soldes?|avoirs?\s+d[e'’]"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
-    r"|co[uû]ts?|pay\w*|tranches?|devis\s+d[e'’]|ch[èe]ques?|virements?|esp[èe]ces"
-    r"|r[èe]glements?|encaiss\w*|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))", re.IGNORECASE)
+    r"|co[uû]ts?|tranches?|devis\s+d[e'’]|ch[èe]ques?|virements?|esp[èe]ces"
+    r"|r[èe]glements?|encaissements?|paiements?|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))",
+    re.IGNORECASE)
+#: Les VERBES d'argent (payer, devoir, encaisser, verser, régler, rembourser,
+#: facturer) : ils gouvernent DIRECTEMENT le nombre (« paie 12 000 », « doit
+#: encore 3 200 ») — jamais « doit revenir le 15 ».
+_VERBE_D_ARGENT = re.compile(
+    r"\b(?:pa(?:ie|y)\w*|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s?|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*)(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
 _A_PAYER = re.compile(r"[\s\u00a0\u202f]+[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)\b",
                       re.IGNORECASE)
-#: Ce qui sépare le mot d'argent du nombre qu'il INTRODUIT : trois mots au
+#: Ce qui sépare le NOM d'argent du nombre qu'il introduit : trois mots au
 #: plus, ni virgule ni parenthèse (« Prix du câble à revoir, rangée 3… » :
 #: rien n'est introduit).
 _INTRODUIT = re.compile(r"[\s:=]*(?:[^\s,()]+\s+){0,3}[:=]?\s*")
+#: Ce qui sépare le VERBE d'argent du nombre : rien, ou de petits mots.
+_GOUVERNE = re.compile(
+    r"[\s:=]*(?:(?:encore|toujours|d[ée]j[àa]|nous|vous|lui|leur|en|que|environ|bien|au\s+total|plus\s+de"
+    r"|de|d['’]|un|le|les|seulement|ici)\s+){0,3}", re.IGNORECASE)
+#: Après le nombre, un NOM D'OBJET en fait une quantité, jamais un montant
+#: (« 3 câbles », « 4 chevrons ») : un mot au pluriel qui n'est ni un petit
+#: mot ni un participe d'argent, ou un mois (« le 15 janvier »).
+_QUANTITE = re.compile(
+    r"[\s\u00a0\u202f]+(?!(?:sans|dans|mais|puis|vers|sous|plus|moins|alors|apr[èe]s|hors|toujours|jamais|nous|vous"
+    r"|tous|toutes|depuis|pr[èe]s|tr[èe]s|parfois|vers[ée]s|pay[ée]e?s|remis|re[çc]ue?s|dus|dues|encaiss[ée]e?s"
+    r"|r[ée]gl[ée]e?s|restante?s|nets|bruts|dirhams|euros|factur[ée]e?s|rembours[ée]e?s|convenue?s|pr[ée]vue?s"
+    r"|promise?s|comptants?)\b)"
+    r"(?:[^\W\d_]{3,}[sx]\b|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre"
+    r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
+    r"|disjoncteur|rang[ée]e|[ée]tage)\b",
+    re.IGNORECASE)
 #: Un téléphone n'est jamais un montant.
 _TELEPHONE = re.compile(r"(?:\+|00)?(?:212)?0?[5-8]\d{8}(?!\d)|0\d(?:[ .]\d\d){4}")
 _FIN_DE_PROPOSITION = re.compile(r"[;!?\n]|\.(?:\s|$)")
@@ -73,21 +100,27 @@ _NU = re.compile(
     re.IGNORECASE)
 
 
+def _est_une_somme(texte, nombre):
+    """Le nombre nu n'est ni un téléphone ni une quantité d'objets."""
+    return not (_TELEPHONE.match(texte, nombre.start())
+                or _QUANTITE.match(texte, nombre.end()))
+
+
 def portees(texte):
     """Les portées ``(début, fin)`` de chaque montant écrit de ``texte``,
     dans l'ordre, sans chevauchement."""
     if not isinstance(texte, str) or not texte:
         return []
     trouvees = [m.span() for m in AVEC_DEVISE.finditer(texte)]
-    for mot in _MOT_D_ARGENT.finditer(texte):
-        fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
-        borne = fin.start() if fin else len(texte)
-        for m in _NU.finditer(texte, mot.end(), borne):
-            if (_INTRODUIT.fullmatch(texte, mot.end(), m.start())
-                    and not _TELEPHONE.match(texte, m.start())):
-                trouvees.append(m.span())
+    for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
+        for mot in mots.finditer(texte):
+            fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
+            borne = fin.start() if fin else len(texte)
+            for m in _NU.finditer(texte, mot.end(), borne):
+                if lien.fullmatch(texte, mot.end(), m.start()) and _est_une_somme(texte, m):
+                    trouvees.append(m.span())
     trouvees += [m.span() for m in _NU.finditer(texte)
-                 if _A_PAYER.match(texte, m.end()) and not _TELEPHONE.match(texte, m.start())]
+                 if _A_PAYER.match(texte, m.end()) and _est_une_somme(texte, m)]
     sortie = []
     for debut, fin in sorted(set(trouvees)):
         if sortie and debut < sortie[-1][1]:
