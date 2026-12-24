@@ -150,7 +150,7 @@ accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`.
 
 ## Rejeu des droits des cinq profils (P42-01, 02, 03, 05, 07) — 24/12/2026
 
-`rejeu-p4-2/RAPPORT.md` n'est ni dans la tête intégrée ni dans une branche distante lue : travail fait depuis le texte de la demande.
+Détail lu : `rejeu-p4-2/RAPPORT.md`.
 
 **Comment la colonne « serveur » est établie.** `check_permissions` des vraies vues (`InstallationViewSet`, `InterventionViewSet`) exécuté en mémoire, sans base, avec les permissions de `CANONICAL_SYSTEM_ROLES` / `CANONICAL_DELEGUE_ROLES` et le périmètre `ventes` de l'Admin Ventes. Ce n'est pas un appel HTTP sur la pile de revue.
 
@@ -167,7 +167,7 @@ accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`.
 Technicien responsable = Responsable ; Commercial responsable = Commercial.
 
 - **P42-01, corrigé.** Le Commercial entre dans Matériel (route, menu, rail).
-- **P42-03, corrigé pour Aujourd'hui, Planning, Matériel ; NON ouvert pour Interventions et les écrans terrain.** La demande dit que l'API y répond 200 à l'Admin Ventes ; le code dit 403 : `OCTROIS_LECTURE` n'a aucune ligne pour `InterventionViewSet` et ce rôle ne porte aucun code du module. Les ouvrir rendrait l'écran plus ouvert que le serveur. Si « Admin Ventes garde tout » doit couvrir les interventions, c'est une ligne d'octroi au serveur (`permissions_registre.py`), puis `LECTURE_CHANTIERS` au lieu de `LECTURE_MODULE` sur ces routes.
+- **P42-03, corrigé pour Aujourd'hui, Planning, Matériel ; NON ouvert pour Interventions et les écrans terrain.** Le rejeu écrit que l'API y répond 200 à l'Admin Ventes ; `resultats.json` ne contient aucune trace de ce rôle, et le code dit 403 : `OCTROIS_LECTURE` n'a aucune ligne pour `InterventionViewSet` et ce rôle ne porte aucun code du module (`critique/droits-montants.md`, point 4, relève la même absence d'octroi hors `InstallationViewSet`). Les ouvrir rendrait l'écran plus ouvert que le serveur. Si « Admin Ventes garde tout » doit couvrir les interventions, c'est une ligne d'octroi au serveur (`permissions_registre.py`), puis `LECTURE_CHANTIERS` au lieu de `LECTURE_MODULE` sur ces routes.
 - Dans Planning, l'Admin Ventes voit la semaine et les outils ; les vues d'interventions (calendrier techniciens, tournée, charge, camionnettes) ne lui sont plus proposées.
 - **Où vit la règle :** `features/installations/gardesLecture.js` (quatre gardes, reprises par la route, le menu et le rail) ; `moduleGating.js::estAutoriseEntree` accepte `permRepliPalier: {octroi, nomsDeRole, repli}`. Test par rôle et par route : `router/moduleGating.test.js`, 9 routes × 7 rôles, permissions lues dans `registre_permissions.json`, table écrite à la main ; il joue la règle, pas le routeur monté.
 - **Limite.** `/auth/me/` ne sert pas le périmètre du rôle : l'écran reconnaît l'Admin Ventes à son NOM. Un rôle personnalisé créé par un Admin Ventes (il hérite du périmètre) resterait refusé à l'écran. Remède serveur : servir `perimetre`.
@@ -176,11 +176,9 @@ Technicien responsable = Responsable ; Commercial responsable = Commercial.
 **P42-02, corrigé.** La coque retirait elle-même rail et en-tête quand la vue servie est « etat ». Elle les garde ; pour le Commercial le rail offre Chantiers, Matériel et Parc posé, « Plus » suit la garde du menu. Le titre « Chantiers » n'est pas écrit deux fois dans le cadre plein.
 
 **P42-05, corrigé.** Le dialogue commun « Passer outre » a un champ « Motif (obligatoire) » ; le bouton est inactif tant qu'il est vide ou blanc. Clé attendue par le serveur : `motif_passe_outre`, dans le corps ; elle est dans la tête (`regles_etape.py::CHAMP_MOTIF_SAUT`).
-- Le motif n'est PAS envoyé d'emblée à toutes les routes : le PATCH d'un calepinage refuse toute clé inconnue (`calepinage/serializers.py`, « Champ inconnu »), le passe-outre du Directeur y serait donc cassé. Le premier rejeu porte l'en-tête ; si le serveur répond `motif_requis: <champ>`, un second rejeu part avec le motif dans ce champ, sans nouvelle question. Un saut d'étapes fait donc trois requêtes.
+- Le motif n'est PAS envoyé d'emblée à toutes les routes : le PATCH d'un calepinage refuse toute clé inconnue (`calepinage/serializers.py`, « Champ inconnu »), le passe-outre du Directeur y serait donc cassé. Le premier rejeu porte l'en-tête ; si le serveur répond `motif_requis: <champ>`, un second rejeu part avec le motif dans ce champ, sans nouvelle question. Si le serveur demande un motif jamais écrit, le dialogue s'ouvre avec sa phrase. Tests sur le vrai client `api/axios.js` et le vrai dialogue, réponses du contrat `chantier_changer_statut.json` : `ConfirmProvider.alternative.test.jsx`. Un saut d'étapes fait donc trois requêtes.
 - **Conséquence à trancher.** Partout ailleurs (factures, devis, avoirs, actes…) le motif est exigé à l'écran mais aucune route ne le lit : il n'est inscrit nulle part. Remède serveur : que ces routes le demandent aussi (`motif_requis`), ou que `core/passe_outre.py::tracer` le reçoive ; sinon, ne montrer le champ que pour le saut.
 
 **P42-07, corrigé.** Sur `/calendrier`, le Technicien ne peut plus glisser pose, mise en service ni intervention (les trois types du refus serveur) ; il garde le glisser de ses activités.
 
-**Vérifications.** @@VERIF@@
-
-**Rouge trouvé dans la tête intégrée, pas dans ce lot.** `PlanificationPage.test.jsx` « ACHT1527 · charge lue… légende servie » : `conflit: expected false to be true` ; rejoué sans mes changements, même échec. La légende sert une forme `conflit` qu'aucune règle de style ne dessine : à la lane du Planning.
+**Vérifications.** Après fusion de l'intégration (`5f8ff3793f`) : vitest entier 15 439 tests verts (1 162 fichiers), tests node 4 757 verts, eslint propre sur les dossiers touchés, `vite build` réussi ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1`, `check_forme_code` verts. `check_test_placement` ROUGE sur des fichiers de test neufs d'autres lots (aucun de celui-ci). Rien n'a été joué dans un navigateur : à rejouer sur la pile de revue.
