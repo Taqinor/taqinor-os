@@ -1138,3 +1138,17 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     expect(tuiles.compareDocumentPosition(screen.getByTestId('acal1638-devis-annonce')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — pose modifiée non enregistrée : le P50 se dit celui de la pose enregistrée', () => {
+  it('la mention suit le signal de l’en-tête, dans les deux sens', async () => {
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    servir()
+    rendre()
+    const ligne = await screen.findByTestId('calx65-simulation')
+    expect(ligne.textContent).not.toContain('non enregistrée')
+    act(() => publierPoseModifiee(1, true))
+    expect(ligne.textContent).toMatch(/Pose non enregistrée ; simulation de la pose enregistrée : P50 13.000 kWh\/an/)
+    act(() => publierPoseModifiee(1, false))
+    expect(ligne.textContent).toMatch(/— Simulation : P50 13.000 kWh\/an/)
+  })
+})

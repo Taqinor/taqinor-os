@@ -6,7 +6,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
+import { ecouterResultat, relireResultatPartage, usePoseModifiee } from '../atelier/simulationFraiche'
 import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
   abonnerPeremptionDatee, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
@@ -86,6 +86,8 @@ function useSourceCarte() {
     « à jour » : la ligne dit « Le devis annonce » sans nommer de devis, comme avant. */
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
+  // UN-CHIFFRE-CONSTRUCTEUR — pose à l'écran non enregistrée (le signal de l'en-tête) : le P50 est celui de l'enregistrée.
+  const nonEnregistree = usePoseModifiee(calepinageId)
   const { data: lu, loading: enLecture } = useResource(
     () => relireResultatPartage(calepinageId), calepinageId, // ACAL2075 — lecture partagée
     {
@@ -131,7 +133,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
           {productionNulleAvecPanneaux(data) && ` — Simulation : ${MOTIF_PRODUCTION_NULLE}`}
           {!productionNulleAvecPanneaux(data) && (sansProduction
             ? ' — Simulation : production non calculée'
-            : <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
+            : <>{nonEnregistree ? ' — Pose non enregistrée ; simulation de la pose enregistrée : P50 ' : ' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
           {borneHaute && <span data-testid="calx65-borne-haute">{` (${borneHaute})`}</span>}
           {', chaîne de pertes du '}
           {data?.calcule_le ? formatDate(data.calcule_le) : 'date non publiée'}
