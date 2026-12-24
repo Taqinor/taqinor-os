@@ -867,9 +867,20 @@ def comparer_variantes(calepinage):
     * aucune grandeur n'est recalculée ici : tout est LU dans le ``resultat``
       déposé par le moteur. Ce comparatif compare, il ne calcule pas.
     """
+    from .services.pret_a_envoyer import une_lecture
+
+    # Une lecture : la conception de chaque colonne, le lead et les réglages
+    # sont calculés UNE fois (le comparatif dépassait le délai de l'écran).
+    with une_lecture(), lignes_lues_une_fois():
+        return detail_lu_une_fois(_comparatif, calepinage)
+
+
+def _comparatif(calepinage):
     from .services.comparaison import hypotheses_comparees
 
     lignes = list(variantes(calepinage))
+    for variante in lignes:  # le parent DÉJÀ lu, pas une relecture par ligne
+        variante.calepinage = calepinage
     retenue = next((v for v in lignes if v.retenue), None)
     # ACAL978 — la CONCEPTION COURANTE est comparée d'office, en tête : un
     # calepinage à une seule variante montre deux colonnes. Les écarts se

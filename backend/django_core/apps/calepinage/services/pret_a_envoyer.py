@@ -13,6 +13,7 @@ Codes produits ici (``codes_produits`` du contrat) : ``visite_validee``,
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 from contextvars import ContextVar
@@ -36,6 +37,20 @@ def _partage(calepinage, cle, calcul):
     return memoire[cle]
 
 
+@contextlib.contextmanager
+def une_lecture():
+    """Une lecture PURE hors d'``agreger`` (le comparatif des variantes) : la
+    même mémoire, posée et retirée ici. Ré-entrant."""
+    if _LECTURE.get() is not None:
+        yield
+        return
+    jeton = _LECTURE.set({})
+    try:
+        yield
+    finally:
+        _LECTURE.reset(jeton)
+
+
 def _empreinte_de_lecture(calepinage, cle):
     """H5 — la clé d'``une_fois_par_lecture`` : tout ce dont le calcul dépend.
 
@@ -50,7 +65,7 @@ def _empreinte_de_lecture(calepinage, cle):
             getattr(calepinage, 'company_id', None))
 
 
-def une_fois_par_lecture(cle):
+def une_fois_par_lecture(cle, *, par_document=False):
     """H5 — décorateur : ``fonction(calepinage)`` calculée UNE fois par lecture.
 
     Seulement pendant une lecture d'``agreger`` (``_LECTURE`` posée) ET pour
@@ -63,6 +78,8 @@ def une_fois_par_lecture(cle):
     Le résultat gardé est PARTAGÉ : les appelants le lisent sans le modifier.
     Le calcul passe par ``enveloppe.__wrapped__`` (posé par ``wraps``) : un
     test peut l'espionner pour compter les calculs réels.
+    ``par_document`` : ``layout=`` (le document d'une variante) est admis lui
+    aussi, gardé document par document.
     """
     import functools
 
@@ -71,17 +88,21 @@ def une_fois_par_lecture(cle):
         def enveloppe(calepinage, *args, **options):
             calcul = enveloppe.__wrapped__
             memoire = _LECTURE.get()
-            if (memoire is None or args
-                    or any(v is not None for v in options.values())):
+            posees = {nom: v for nom, v in options.items() if v is not None}
+            document = posees.pop('layout', None) if par_document else None
+            if memoire is None or args or posees:
                 return calcul(calepinage, *args, **options)
-            empreinte = _empreinte_de_lecture(calepinage, cle)
+            if document is getattr(calepinage, 'roof_layout', None):
+                document = None
+            propre = {} if document is None else {'layout': document}
+            empreinte = _empreinte_de_lecture(calepinage, cle) + (id(document),)
             if empreinte not in memoire:
                 try:
-                    memoire[empreinte] = (True, calcul(calepinage))
+                    memoire[empreinte] = (True, calcul(calepinage, **propre), document)
                 except Exception as refus:  # le MÊME refus, relevé à chaque appel
                     logging.getLogger(__name__).debug('refus gardé pour la lecture', exc_info=True)
-                    memoire[empreinte] = (False, refus)
-            reussi, valeur = memoire[empreinte]
+                    memoire[empreinte] = (False, refus, document)
+            reussi, valeur = memoire[empreinte][:2]
             if not reussi:
                 raise valeur
             return valeur

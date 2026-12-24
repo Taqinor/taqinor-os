@@ -14,11 +14,20 @@ Tests PURS sur le service de lecture : aucune base, aucun réseau.
 """
 from __future__ import annotations
 
+import copy
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
+from django.test import SimpleTestCase
+
+from apps.calepinage import selectors
+from apps.calepinage.services import electrique
 from apps.calepinage.services.comparaison import (
     CLES_PRODUCTION, MOTIF_NON_SIMULEE, MOTIF_PERIMEE, colonnes_production,
 )
+
+from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
 
 EMPREINTE = 'a' * 64
 
@@ -389,3 +398,35 @@ class VarianteRangeeAvantR69Test(unittest.TestCase):
 
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()
+
+
+class UnCalculParColonneTest(SimpleTestCase):
+    """« Comparer les variantes » dépassait le délai de l'écran : la conception
+    électrique d'UNE colonne était refaite à chaque grandeur lue (péremption,
+    verdict, mesures) et chaque variante rechargeait son calepinage."""
+
+    def test_la_conception_de_chaque_colonne_est_calculee_une_fois(self):
+        pivot = calepinage_simule_reel()
+        pivot.pk = 1  # la « Conception courante » est la 4e colonne
+        variantes = [
+            SimpleNamespace(
+                pk=rang, nom=f'V{rang}', retenue=rang == 11,
+                roof_layout=copy.deepcopy(pivot.roof_layout),
+                resultat=copy.deepcopy(pivot.resultat),
+                layout_hash=pivot.layout_hash,
+                calepinage=copy.copy(pivot))  # une instance relue par ligne
+            for rang in (11, 12, 13)]
+        calculer = electrique.conception_du_calepinage.__wrapped__
+        with patch_materiel(), \
+                mock.patch.object(selectors, 'variantes',
+                                  return_value=variantes), \
+                mock.patch.object(electrique.conception_du_calepinage,
+                                  '__wrapped__', wraps=calculer) as calculs:
+            corps = selectors.comparer_variantes(pivot)
+        self.assertEqual(len(corps['lignes']), 4)
+        documents = [id(appel.kwargs.get('layout')) for appel in
+                     calculs.call_args_list]
+        self.assertEqual(len(documents), len(set(documents)), documents)
+        self.assertLessEqual(len(documents), 4)
+        for variante in variantes:
+            self.assertIs(variante.calepinage, pivot)
