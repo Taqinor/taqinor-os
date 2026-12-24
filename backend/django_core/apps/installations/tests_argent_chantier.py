@@ -166,6 +166,8 @@ _ROUTES = {
 _DETAIL = {'argent', 'fil', 'suivi_client', 'reception'}
 _RECEPTION = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                          / 'chantier_reception.json').read_text(encoding='utf-8'))
+_RETIRER = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                       / 'chantier_reserve_retirer.json').read_text(encoding='utf-8'))
 _MATERIEL = json.loads((Path(__file__).resolve().parent / 'contract_samples'
                         / 'chantiers_materiel.json').read_text(encoding='utf-8'))
 
@@ -296,3 +298,18 @@ class ReceptionChantierTests(TestCase):
         self.assertEqual(data['installation'], self.inst.id)
         self.assertIsNone(data['signature'])
         self.assertEqual(data['reserves'], [])
+
+    def test_acht1528_forme_d_une_reserve_et_du_retrait(self):
+        """Contrat du retrait : chaque ligne porte ``retrait`` (``null`` en
+        vigueur) ; la route d'écriture rend la MÊME ligne ; l'écran sait s'il
+        peut proposer le geste (``peut_retirer_reserve``)."""
+        from .models import Reserve
+        Reserve.objects.create(company=self.company, installation=self.inst,
+                               description='Goulotte à refixer', origine='reception')
+        data = self._reception()
+        modele = _RECEPTION['exemple']['reserves']
+        self.assertEqual(set(data['reserves'][0]), set(modele[0]))
+        self.assertEqual(set(modele[0]), set(_RETIRER['exemple']))
+        self.assertEqual(set(_RETIRER['exemple']['retrait']), {'le', 'par', 'motif'})
+        self.assertIsNone(data['reserves'][0]['retrait'])
+        self.assertIs(data['peut_retirer_reserve'], True)

@@ -1,0 +1,25 @@
+{
+  "endpoint": "POST /api/django/installations/chantiers/<int:pk>/reserves/<int:rid>/retirer/",
+  "forme_serveur": "partielle",
+  "pourquoi": "ACHT1528 (décision de Reda, nuit du 23 au 24/12/2026 : « retirer une réserve — oui, avec trace »). Retire une réserve saisie par erreur. Contrat écrit AVANT le code (lane srv-fiche) ; l'écran `ReceptionChantier.jsx` (lot reception) le lit. CORPS : {motif} — texte court obligatoire (1 à 200 caractères après nettoyage), sinon 400 {motif: …}. RÉPONSE 200 : la ligne de la réserve, mêmes clés qu'une ligne `reserves` de `chantier_reception.json`, `retrait` rempli. DROITS : le bureau qui écrit sur la Réception (rôle responsable ou administrateur, droit « Gérer les chantiers », chantier dans sa portée d'écriture) tant que le PV de réception n'est pas signé ; PV signé : 409 {verrouillee: …} pour tous, que le Directeur seul franchit par le passe-outre commun (`X-Taqinor-Passe-Outre: directeur`, ligne au journal d'activité, PV signé gardé tel quel) ; le Technicien ne retire jamais (403 « Seul le bureau modifie la fiche du chantier. », D-CHL5-19) ; le lecteur de l'état : 403 ; autre société, hors portée ou réserve d'un autre chantier : 404. Déjà retirée : 409 {detail: « Réserve déjà retirée le JJ/MM/AAAA. »}. EFFET : jamais un effacement en base — la réserve est MARQUÉE (`retiree_le`, `retiree_par`, `motif_retrait`) et une ligne est écrite au journal du chantier (« Réserve retirée (saisie par erreur) : <description> — motif : <motif> »). Une réserve retirée ne compte plus dans les réserves ouvertes ni dans le PV à émettre, reste lisible dans l'historique. PRÉALABLE : les trois champs n'existent pas sur `Reserve` au 24/12 (aucune migration dans le lot srv-fiche) ; tant que le lot srv-terrain ne les a pas ajoutés, la route répond 409 {detail: « Le retrait d'une réserve n'est pas encore disponible. »} et n'écrit rien.",
+  "corps": {
+    "motif": "Saisie en double"
+  },
+  "exemple": {
+    "id": 15,
+    "description": "Rayure sur le cadre du panneau 3",
+    "origine": "reception",
+    "bloquante": false,
+    "date_echeance": null,
+    "responsable": "",
+    "statut": "ouverte",
+    "levee_le": null,
+    "photo": null,
+    "memo": null,
+    "retrait": {
+      "le": "2026-12-23T11:40:00+01:00",
+      "par": "Nadia Berrada",
+      "motif": "Saisie en double"
+    }
+  }
+}
