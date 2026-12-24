@@ -71,3 +71,15 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 **Reste faux, hors de mes fichiers** : le message général d'`api/axios.js` (« Connexion perdue. Vos saisies sont conservées… ») s'affiche encore une fois par coupure, en plus de la phrase vraie, pour les gestes sans file. Le choix des photos, lui, est déjà exclu.
 
 **Contrôles** : 1 164 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `styles`), eslint propre à chaque commit, `check_forme_code.py`, `check_ownership.py`, `check_api_contract.py` OK. Sans les correctifs : 7 tests rouges sur « Sur le toit », 19 sur les panneaux, 14 sur Fin de journée. Hauteurs mesurées sur un rendu local 390 × 844 à données fictives. **Rien n'a été rejoué sur la pile réelle.**
+
+## Suite : verdict du tour 2
+
+**Qui a pris quoi, avec la session « écran Ma journée »** (écrit avant la suite du travail, pour éviter le double travail)
+- **Pris ici** : la page « Sur le toit » sans réseau (donc « Continuer le chantier » vu depuis Ma journée), les onglets Photos et Numéros de série sans réseau, les photos montrées deux fois (G1 à G4 de `verdicts-2/TelJournee.md`), et l'arrêt du relevé de position après « Terminer la journée ».
+- **Touché dans `MaJourneePage.jsx`** (fichier de l'autre lane) : la règle « journée finie » vient maintenant de `terrain/etatJournee.js` (même nom, toujours exporté), et le suivi s'arrête aussi quand le retour est noté sans « Terminée ».
+- **Laissé à l'autre lane** : G5 à G10, les écarts E1 à E9, et tout le reste de `MaJourneePage.jsx`, `GpsTrackingToggle.jsx`, `readCache.js`, `saisiesEnAttente.js`.
+
+**Fusion avec `lane/l5ch3-journee`** (conflit sur `MaJourneePage.jsx`)
+- **Gardé de l'autre lane** : sa garde d'avance des feuilles du jour (une fois par arrêt, sans message, reprise après un échec), la copie de « Demain », la fiche `series` = `{ lignes, attendus }`, le retrait de son groupe « Sans emplacement », la mise en forme.
+- **Gardé d'ici** : la règle commune de fin de journée et l'arrêt du suivi.
+- **Fondu en un** : ma propre garde d'avance est retirée. `terrain/copieTerrain.js` lit et met à jour ses fiches. Seul ajout : les consignes de sécurité (`securite`), donc cinq fiches par arrêt. La copie locale en garde 30 : au-delà de six arrêts par jour environ, les plus anciennes sortent.

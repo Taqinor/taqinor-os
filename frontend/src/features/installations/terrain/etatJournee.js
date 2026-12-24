@@ -1,6 +1,25 @@
 // Nouveau fichier car : règle partagée par deux écrans qui s'importent déjà l'un l'autre
 // (« Sur le toit » et « Fin de journée »).
+import { todayLocalIso } from '../../../lib/dateLocale'
 import { INTERVENTION_STATUSES, interventionStatusRank } from '../statuses'
+
+/* Verdict du tour 2 — « Terminer la journée » se note aussi sur le téléphone. Comparer des heures ne suffit pas : un
+   départ horodaté après le retour (horloge du téléphone ou du serveur décalée) faisait croire à une reprise, et la
+   position continuait d'être relevée ; sans réseau, le retour attend dans la file et la copie ne le connaît pas. La
+   note vaut pour CE jour et CE départ : un nouveau départ du dépôt rouvre la journée. */
+const CLE = 'taqinor.fin-journee.'
+export function noterJourneeTerminee(stop, mot = null) {
+  try {
+    localStorage.setItem(CLE + stop.id, JSON.stringify({ jour: todayLocalIso(), depart: stop.depart_depot_le ?? null, mot }))
+  } catch { console.warn('etatJournee : stockage indisponible') }
+}
+/** `{ jour, depart, mot }` si la journée de cet arrêt a été terminée sur ce téléphone, sinon `null`. */
+export function journeeTermineeIci(stop) {
+  try {
+    const n = JSON.parse(localStorage.getItem(CLE + stop.id) ?? 'null')
+    return n && n.jour === todayLocalIso() && n.depart === (stop.depart_depot_le ?? null) ? n : null
+  } catch { return null }
+}
 
 /* Rejeu P4-1 (défaut 8) — LA règle « la journée est-elle finie ? » d'un arrêt :
     - 'finie'  : intervention « Terminée », ou retour au dépôt noté un jour
@@ -8,13 +27,14 @@ import { INTERVENTION_STATUSES, interventionStatusRank } from '../statuses'
     - 'retour' : retour noté, mais l'intervention n'est pas « Terminée » (dernier
       jour, refus du serveur) : il reste des gestes à compléter ;
     - null     : la journée continue, ou a repris (départ du dépôt APRÈS le retour).
-   `etatJournee` de MaJourneePage dit la même chose hors reprise : un test les compare. */
+   Lue par « Ma journée », « Sur le toit » et « Fin de journée ». */
 export function etatJournee(stop) {
   if (!stop) return null
   // Un statut absent ou inconnu a le rang le plus haut : il ne finit pas une journée.
   if (INTERVENTION_STATUSES.includes(stop.statut) && interventionStatusRank(stop.statut) >= interventionStatusRank('terminee')) return 'finie'
-  if (!stop.retour_depot_le) return null
-  if (stop.depart_depot_le && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)) return null
+  const ici = journeeTermineeIci(stop)
+  if (!stop.retour_depot_le && !ici) return null
+  if (!ici && stop.depart_depot_le && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)) return null
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
 }

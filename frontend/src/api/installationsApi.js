@@ -342,7 +342,7 @@ const installationsApi = {
     api.post(`/installations/interventions/${id}/confirmer-tool-return/`, {}),
 
   // ── F18 — Consignes de sécurité (sign-off) ──
-  getSafety: (id) => api.get(`/installations/interventions/${id}/safety/`),
+  getSafety: (id, config) => api.get(`/installations/interventions/${id}/safety/`, config),
   cocherSafety: (id, cle, coche) =>
     api.post(`/installations/interventions/${id}/cocher-safety/`, { cle, coche }),
   signerSafety: (id) =>
