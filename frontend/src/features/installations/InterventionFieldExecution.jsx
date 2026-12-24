@@ -48,6 +48,7 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
+import { etatJournee } from './terrain/etatJournee'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne) :
 // elle se synchronisera toute seule au retour du réseau.
@@ -743,12 +744,13 @@ export function PhotosPanel({ intervention, onChanged }) {
             <span className="font-medium text-muted-foreground">{label}</span>
             {slots.map((slot) => (
               <div key={slot.cle} className="rounded border border-border p-2">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5">
+                {/* Rejeu P4-1 (défaut 7) — à 390 px, les trois gestes passent SOUS le nom, jamais hors de l'écran. */}
+                <div data-tete-creneau className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-wrap items-center gap-1.5">
                     {slot.libelle}
                     {slot.obligatoire && <Badge tone="danger">Obligatoire</Badge>}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Button size="sm" variant="outline" disabled={busy}
                       onClick={() => pick(slot.cle)}>
                       <Camera className="size-4" aria-hidden="true" /> Photo
@@ -808,6 +810,14 @@ export function PhotosPanel({ intervention, onChanged }) {
   )
 }
 
+// Rejeu P4-1 (défaut 1, côté écran) — une photo enregistrée dont l'image ne se
+// charge pas (404, réseau) se DIT en clair, jamais l'icône d'image cassée.
+export function ImageChantier({ src, alt = '', repli = 'Image non affichée', classeRepli = '', ...reste }) {
+  const [echec, setEchec] = useState(null)
+  if (echec === src) return <span className={classeRepli} data-image-illisible>{repli}</span>
+  return <img {...reste} src={src} alt={alt} onError={() => setEchec(src)} />
+}
+
 function PhotoThumb({ photo, onRemove, busy }) {
   // fin-tel B — la photo s'ouvre SUR PLACE (visionneuse plein écran), jamais
   // dans un nouvel onglet du navigateur hors de l'appli.
@@ -815,8 +825,9 @@ function PhotoThumb({ photo, onRemove, busy }) {
   return (
     <div className="relative">
       <button type="button" onClick={() => setVue(true)} aria-label={`Voir la photo ${photo.filename ?? ''}`.trim()}>
-        <img src={photo.url} alt={photo.filename} loading="lazy"
-          className="size-20 rounded border border-border object-cover" />
+        <ImageChantier src={photo.url} alt={photo.filename} loading="lazy"
+          className="size-20 rounded border border-border object-cover"
+          classeRepli="flex size-20 items-center justify-center rounded border border-border bg-muted py-1 pl-1 pr-5 text-center text-[13px] leading-tight text-muted-foreground" />
       </button>
       <VisionneusePhoto photo={vue ? { url: photo.url, libelle: photo.filename } : null}
         onFermer={() => setVue(false)} />
@@ -878,7 +889,9 @@ export function VisionneusePhoto({ photo, onFermer }) {
           <SheetTitle>{photo?.libelle || 'Photo'}</SheetTitle>
           <SheetDescription className="sr-only">Photo du chantier, en grand.</SheetDescription>
         </SheetHeader>
-        {photo && <img className="ch-visionneuse__image" src={photo.url} alt={photo.libelle || 'Photo du chantier'} />}
+        {photo && <ImageChantier className="ch-visionneuse__image" src={photo.url} alt={photo.libelle || 'Photo du chantier'}
+          classeRepli="ch-visionneuse__image ch-visionneuse__repli"
+          repli="La photo est enregistrée, mais son image ne s’affiche pas. Réessayez plus tard ; si cela dure, prévenez le bureau." />}
         <button type="button" className="ch-visionneuse__fermer" onClick={onFermer}>
           <X aria-hidden="true" /> Fermer</button>
       </SheetContent>
@@ -1027,18 +1040,31 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
   const retourLe = heureDe(stop.retour_depot_le)
+  // Rejeu P4-1 (défaut 8) — journée FINIE (même règle que Fin de journée) : plus
+  // aucun geste de travail. Les cinq temps se relisent avec ce qui a été fait et
+  // ce qui ne l'a pas été (« non signée »), et s'ouvrent encore pour corriger.
+  // Un retour noté sans « Terminée » (dernier jour) garde ses gestes : on revient
+  // ici pour compléter.
+  const journeeFinie = etatJournee(stop) === 'finie'
+  const bilan = journeeFinie ? [
+    { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
+    { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
+    { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} photos` : 'à renseigner' },
+    { fait: true, valeur: retourLe ?? 'faite' },
+  ] : []
+  const ouvrir = ['trajet', 'safety', 'photos']
   const ligne = (i) => {
-    const fini = i === 3 && !!retourLe
-    const fait = i < courant || fini
+    const fini = i === 3 && (!!retourLe || journeeFinie)
+    const fait = bilan[i]?.fait ?? (i < courant || fini)
     const contenu = (
       <>
         <span className="ch-toit__puce">{fait ? <Check aria-label="Fait" /> : i + 1}</span>
         <span className="ch-toit__ligne-texte">
           <span className="ch-toit__ligne-tete">
             <strong>{ETAPES_TOIT[i][0]}</strong>
-            <em>{fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir'}</em>
+            <em>{bilan[i]?.valeur ?? (fini ? retourLe : fait ? valeurs[i]?.[0] : 'à venir')}</em>
           </span>
-          <small>{fini ? 'Journée terminée, retour au dépôt noté' : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
+          <small>{fini ? (retourLe ? 'Journée terminée, retour au dépôt noté' : 'Journée terminée') : valeurs[i]?.[1] ?? ETAPES_TOIT[i][1]}</small>
         </span>
       </>
     )
@@ -1047,7 +1073,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         data-etat={fait ? 'fait' : 'a-venir'}>
         {i === 3
           ? <Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__ligne-lien">{contenu}</Link>
-          : i < courant && ROUVRIR[i] ? (
+          : journeeFinie && ouvrir[i] ? (
+            <button type="button" className="ch-toit__ligne-lien"
+              aria-label={`${ETAPES_TOIT[i][0]} : ${bilan[i].valeur}. Ouvrir`}
+              onClick={() => setDetail(ouvrir[i])}>{contenu}</button>
+          ) : i < courant && ROUVRIR[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]}, faite${valeurs[i]?.[0] ? ` : ${valeurs[i][0]}` : ''}. Rouvrir`}
               onClick={() => setDetail(ROUVRIR[i])}>{contenu}</button>
@@ -1068,7 +1098,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
             {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
                 blanche dans une pastille verte cerclée, en haut à droite. */}
-            <img src={s.photos[0].url} alt="" /><span>{s.libelle}</span>
+            <ImageChantier src={s.photos[0].url} classeRepli="ch-toit__illisible" /><span>{s.libelle}</span>
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (
@@ -1138,10 +1168,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <div className="ch-toit__progression">
           <div className="ch-toit__barres" aria-hidden="true">
             {ETAPES_TOIT.map(([nom], i) => (
-              <span key={nom} data-etat={i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
+              <span key={nom} data-etat={journeeFinie ? (bilan[i]?.fait ? 'fait' : 'a-venir')
+                : i < courant ? 'fait' : i === courant ? 'courant' : 'a-venir'} />))}
           </div>
-          <p className="ch-toit__compte"><b>{courant + 1}</b> sur 5 aujourd'hui</p>
+          <p className="ch-toit__compte">{journeeFinie ? <b>Journée terminée</b>
+            : <><b>{courant + 1}</b> sur 5 aujourd'hui</>}</p>
         </div>
+        {journeeFinie ? <ol className="ch-toit__liste">{[0, 1, 2, 3, 4].map(ligne)}</ol> : (<>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
         <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>
           <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}<small>En cours</small></h1>
@@ -1155,6 +1188,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {courant === 0 && (
           <button type="button" className="ch-toit__detail" onClick={() => setDetail('prep')}>Tout le détail de l’intervention</button>)}
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
+        </>)}
       </main>
       <footer className="ch-toit__pied">
         {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
@@ -1163,13 +1197,15 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <p><Smartphone aria-hidden="true" />{online
           ? 'Tout est gardé sur le téléphone, même sans réseau.'
           : 'Hors ligne : tout est gardé sur le téléphone. Note vocale au retour du réseau.'}</p>
-        <div>
+        {journeeFinie ? (
+          <div><Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__bilan">Voir le bilan du jour</Link></div>
+        ) : (<div>
           <button type="button" className="ch-toit__micro" disabled={!online}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
           <button type="button" className="ch-toit__or" disabled={busy} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
-        </div>
+        </div>)}
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       </footer>
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
