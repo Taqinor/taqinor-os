@@ -3,6 +3,7 @@ import { screen, cleanup, waitFor } from '@testing-library/react'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import userEvent from '@testing-library/user-event'
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 /* ============================================================================
    CHT22 — Un seul niveau de qualité pour changer le statut.
@@ -65,6 +66,51 @@ describe('InstallationDetail — statut bloqué : raisons visibles (CHT22)', () 
     expect(bloc).toHaveTextContent(RAISON)
     // Jamais le message brut générique EN PLUS du format à puces.
     expect(screen.queryByText('Enregistrement impossible.')).toBeNull()
+  })
+})
+
+/* ACHT1500 — refus du serveur côté fiche ; exemples du contrat chantier_changer_statut.json. */
+describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
+  const directeur = { role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir', 'installation_gerer'] }
+  const responsable = { ...directeur, role_nom: 'Commercial responsable', permissions: ['installation_gerer'] }
+  const etapes = () => [...screen.getByLabelText('Statut').options].map((o) => o.value).filter(Boolean)
+
+  it('Directeur : les étapes suivantes sont offertes et le saut part au serveur', async () => {
+    const user = userEvent.setup()
+    installationsApi.updateInstallation.mockResolvedValueOnce({ data: { id: 811, statut: 'installe' } })
+    renderInstallationDetail({ id: 811, reference: 'CH-811', statut: 'signe', annule: false }, directeur)
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'installe')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    await waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledWith(811, { statut: 'installe' }))
+  })
+
+  it('autre profil : un pas à la fois ; Directeur : jamais un recul de plus d’un pas', async () => {
+    const premier = renderInstallationDetail({ id: 812, reference: 'CH-812', statut: 'signe', annule: false }, responsable)
+    await screen.findByLabelText('Statut')
+    expect(etapes()).toEqual(['signe', 'materiel_commande'])
+    premier.unmount()
+    renderInstallationDetail({ id: 813, reference: 'CH-813', statut: 'en_cours', annule: false }, directeur)
+    await screen.findByLabelText('Statut')
+    expect(etapes()).toEqual(['planifie', 'en_cours', 'installe', 'receptionne', 'cloture'])
+  })
+
+  it('saut arrêté par une condition : la phrase du serveur est dite telle quelle', async () => {
+    const user = userEvent.setup()
+    const corps = exempleContrat('installations', 'chantier_changer_statut', 'exemple_409_saut_arrete_par_une_condition')
+    installationsApi.updateInstallation.mockRejectedValueOnce({ response: { status: 409, data: corps } })
+    renderInstallationDetail({ id: 814, reference: 'CH-814', statut: 'signe', annule: false }, directeur)
+    await user.selectOptions(await screen.findByLabelText('Statut'), 'installe')
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    expect(await screen.findByTestId('ch6-blocked-reasons')).toHaveTextContent(corps.statut[0])
+  })
+
+  it('« Marquer réceptionné » refusé : la phrase du serveur, pas un message générique', async () => {
+    const user = userEvent.setup()
+    installationsApi.updateInstallation.mockRejectedValueOnce({ response: { status: 409, data: { statut: [RAISON] } } })
+    renderInstallationDetail({ id: 815, reference: 'CH-815', statut: 'installe', annule: false })
+    await user.click(await screen.findByRole('button', { name: 'Marquer réceptionné' }))
+    expect(await screen.findByText(RAISON)).toBeInTheDocument()
+    expect(screen.queryByText(/Passage à « Réceptionné » impossible/)).toBeNull()
   })
 })
 
