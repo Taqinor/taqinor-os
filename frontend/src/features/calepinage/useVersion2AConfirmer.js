@@ -13,13 +13,20 @@ import { refusServeur } from './commun/refusServeur'
 export const CODE_VERSION_A_CONFIRMER = 'version_a_confirmer'
 const CODE_APERCU_PERIME = 'apercu_perime'
 export const CODE_CALEPINAGE_OCCUPE = 'calepinage_occupe'
-export const MESSAGE_CALEPINAGE_OCCUPE_VERSION = 'Une simulation est en cours sur ce calepinage : la version 2 n’a pas '
-  + 'été créée et rien n’a été écrit. Réessayez dans un instant avec « Créer la version 2 ».'
+/* ACAL2146 — le numéro est celui que le serveur SERT (`version_creee.version` : 2, puis 3…) ; sans numéro servi,
+   « une nouvelle version », jamais un 2 supposé. */
+const numeroServi = (version) => Number.isFinite(version)
+export const libelleBoutonVersion = (version) => (numeroServi(version)
+  ? `Créer la version ${version}` : 'Créer une nouvelle version')
+export const messageCalepinageOccupeVersion = (version) => 'Une simulation est en cours sur ce calepinage : '
+  + `${numeroServi(version) ? `la version ${version}` : 'la nouvelle version'} n’a pas été créée et rien n’a été écrit. `
+  + `Réessayez dans un instant avec « ${libelleBoutonVersion(version)} ».`
 export const MESSAGE_APERCU_RELU_VERSION = 'La conception ou le devis a changé depuis l’aperçu : voici ce que la '
   + 'mise à jour changera maintenant.'
 const MESSAGE_APERCU_ILLISIBLE = 'Le détail de la mise à jour n’a pas pu être lu. Rien n’a été écrit : réessayez.'
-export const MESSAGE_VERSION_NON_CONFIRMEE = 'Le serveur n’a pas répondu à temps et la nouvelle version du devis '
-  + 'n’apparaît pas encore. Patientez un instant, puis cliquez de nouveau sur « Créer la version 2 ».'
+const messageVersionNonConfirmee = (version) => 'Le serveur n’a pas répondu à temps et la nouvelle version du devis '
+  + `n’apparaît pas encore. Patientez un instant, puis cliquez de nouveau sur « ${libelleBoutonVersion(version)} ».`
+export const MESSAGE_VERSION_NON_CONFIRMEE = messageVersionNonConfirmee(2)
 
 /* Lot 69 (version2-duree) — créer une version 2 recompose le devis et recalcule ses études : la requête peut durer une
    minute et plus. Le délai de CE geste est celui du serveur (gunicorn et nginx coupent à 120 s), jamais les 60 s des
@@ -28,7 +35,8 @@ export const MESSAGE_VERSION_NON_CONFIRMEE = 'Le serveur n’a pas répondu à t
 export const DELAI_CREATION_VERSION_MS = 120000
 export const INTERVALLE_RELECTURE_VERSION_MS = 10000
 export const DUREE_RELECTURE_VERSION_MS = 180000
-export const libelleCreationVersion = (version) => `Création de la version ${version ?? 2}…`
+export const libelleCreationVersion = (version) => (numeroServi(version)
+  ? `Création de la version ${version}…` : 'Création d’une nouvelle version…')
 const attendreRelectureVersion = () => new Promise((resolve) => {
   globalThis.setTimeout(resolve, INTERVALLE_RELECTURE_VERSION_MS)
 })
@@ -117,6 +125,7 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
     const jeton = etat?.apercu?.jeton
     if (enVol.current || !jeton) return
     enVol.current = true // un seul envoi, même au double clic
+    const version = etat.apercu.version_creee?.version ?? etat.annonce?.version
     setEtat((avant) => ({ ...avant, enCours: true, refus: null, reessayer: false }))
     try {
       const res = await calepinageApi.calepinages.syncDevis(calepinageId,
@@ -136,14 +145,14 @@ export default function useVersion2AConfirmer({ calepinageId, onCreee } = {}) {
         // Lot 69 (version2-fin) — une simulation tient le calepinage : rien n'a été écrit. L'aperçu (et son jeton) reste :
         // « Créer la version 2 » est le « Réessayer » du même geste.
         setEtat((avant) => ({ ...avant, enCours: false, reessayer: true,
-          refus: (typeof donnees.detail === 'string' && donnees.detail.trim()) || MESSAGE_CALEPINAGE_OCCUPE_VERSION }))
+          refus: (typeof donnees.detail === 'string' && donnees.detail.trim()) || messageCalepinageOccupeVersion(version) }))
       } else if (!err?.response) {
         const creee = await relireVersionCreee(etat.annonce)
         if (creee) {
           setEtat({ creee, inchange: false, annonce: etat.annonce, apercu: null, refus: null, enCours: false })
           onCreee?.({ version_creee: creee })
         } else {
-          setEtat((avant) => ({ ...avant, enCours: false, refus: MESSAGE_VERSION_NON_CONFIRMEE }))
+          setEtat((avant) => ({ ...avant, enCours: false, refus: messageVersionNonConfirmee(version) }))
         }
       } else {
         // « Déjà remplacé » et tout autre refus : le texte du serveur, en clair, rien d'écrit.

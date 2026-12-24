@@ -29,6 +29,7 @@ from apps.calepinage.services.chaine_pertes import (
 )
 from apps.calepinage.services.pvgis_serie import ClientPvgis, _Cache
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage
 
 RACINE = pathlib.Path(__file__).resolve().parents[1]

@@ -531,7 +531,13 @@ def etat_du_parcours(calepinage):
             1 for c in controles if c['etat'] in ('bloquant', 'a_regler')))
     # ACAL1539 — l'étape Électrique compte les lignes de la pastille (mêmes
     # producteurs que ``?etape=electrique`` de « Prêt à envoyer ? »).
+    from .ombrage_chaines import motif_ombres_non_mesurees
+
+    layout = getattr(calepinage, 'roof_layout', None) or {}
     return {'etapes': etapes,
+            # OMB-PROCHES — des objets hauts sont posés : leur ombre reste à compter tant qu'aucun taux simulé
+            # n'est servi, même avant toute simulation (aucun avertissement n'en parle encore).
+            'ombres_a_compter': motif_ombres_non_mesurees(layout) is not None,
             'manque': regrouper_manque(
                 servi.get('avertissements'), controles_electriques=controles,
-                layout=getattr(calepinage, 'roof_layout', None) or {}, materiel=materiel)}
+                layout=layout, materiel=materiel)}

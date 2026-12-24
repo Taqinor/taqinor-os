@@ -633,8 +633,14 @@
             "citerne",
             "garde_corps",
             "joint_dilatation",
+            "fenetre_toit",
+            "chauffe_eau_solaire",
             "autre"
           ]
+        },
+        "degagementM": {
+          "description": "CALX104 — dégagement PROPRE de l'obstacle (m). OPTIONNEL : absent = règle du type ou de la société. La traduction vers le moteur ne l'applique qu'entre 0 et 5 m.",
+          "type": "number"
         },
         "heightM": {
           "description": "CAL66 — hauteur de l'obstacle (m), SAISIE. OPTIONNEL et additif : absent = obstacle PLAN, qui ne porte aucune ombre — exactement le comportement d'aujourd'hui. Aucun défaut n'est inventé : un `0` explicite signifierait « mesuré à ras », ce qui n'est pas la même chose qu'une hauteur non renseignée.",

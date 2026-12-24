@@ -87,6 +87,9 @@ SYNONYMES_PROVENANCE = {
     'MESURE_DOUTEUX': 'RELEVE_DOUTEUX',
 }
 
+#: Plus grand dégagement propre lu sur un obstacle (m) — la borne de la fiche.
+DEGAGEMENT_PROPRE_MAX_M = 5.0
+
 #: Types de l'atelier qui ont un ÉQUIVALENT EXACT dans l'énuméré du moteur.
 #: Les autres restent ``NATURE_INCONNUE`` : inventer une correspondance
 #: approximative ferait porter à l'obstacle le dégagement par défaut d'un
@@ -345,8 +348,27 @@ def _provenance(brut, champ):
             + " (les anciens termes de mesure restent acceptés).", f'{champ}.provenance')
 
 
+def _degagement_propre(brut):
+    """``(valeur, phrase)`` porté par l'obstacle (CALX104), sinon ``None``.
+
+    Une valeur illisible ou hors des bornes de la fiche (0 à 5 m) est ignorée :
+    la règle du type s'applique.
+    """
+    valeur = _nombre(brut.get('degagementM'))
+    if valeur is None or not 0 <= valeur <= DEGAGEMENT_PROPRE_MAX_M:
+        return None
+    source = str(brut.get('sourceDegagement') or '').strip()
+    if source in ('', 'saisi ici'):
+        origine = "saisi sur l'obstacle"
+    else:
+        origine = "porté par l'obstacle, source : %s" % source
+    return (valeur, "Dégagement propre : %.2f m (%s)" % (valeur, origine))
+
+
 def _degagement(brut, provenance, section, contraintes=None):
     """``(dégagement, phrase)`` — la règle société, RELEVÉE au plancher de provenance.
+
+    Un ``degagementM`` propre à l'obstacle remplace la règle de type/société.
 
     CAL71 : la valeur et sa justification viennent de ``services/degagements``
     — réglage de la société s'il existe, sinon la valeur de l'atelier annoncée
@@ -365,7 +387,8 @@ def _degagement(brut, provenance, section, contraintes=None):
 
     # CIQ136 — max(atelier/société, contrainte du PROJET), règle publiée.
     regle, phrase = degagement_effectif(brut.get('type'), section,
-                                        contraintes)
+                                        contraintes,
+                                        propre=_degagement_propre(brut))
     plancher = degagement_par_provenance(provenance)
     if plancher > regle:
         return (plancher,

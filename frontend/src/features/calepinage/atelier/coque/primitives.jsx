@@ -82,9 +82,9 @@ export function CarteFlottante({ children, className = '', ...props }) {
 }
 
 /** Un indicateur de la puce de carte : libellé 12 px au-dessus, valeur 20 px. */
-export function Indicateur({ libelle, valeur }) {
+export function Indicateur({ libelle, valeur, className = '' }) {
   return (
-    <div className="cal-indicateur">
+    <div className={`cal-indicateur ${className}`.trim()}>
       <span className="cal-indicateur-libelle">{libelle}</span>
       <span className="cal-indicateur-valeur">{valeur}</span>
     </div>

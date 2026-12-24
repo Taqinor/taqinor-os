@@ -71,7 +71,6 @@ import {
   addFreePanel,
   removeFreePanel, retirerPanneauxPoses,
   checkPanelAt,
-  findFreeSpot,
   copyFreeState,
   rotateFreePanels,
   snapCandidateForPanel,
@@ -98,10 +97,11 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
+const DISPOSITION_PAS_PRETE = 'La disposition n’est pas prête. Fermez puis rouvrez « Modifier la disposition ».';
 import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; import { avecAutresPans, direPartage, direPoseAuPlusPres, interdirePartieCommune, rapporterAuPavage } from './poseCommune'; // ACAL1521, P102-01
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
@@ -167,7 +167,7 @@ export interface LayoutEditor {
   reenterCustomLayout: (prevCenters: { cx: number; cy: number }[], origineAvant?: readonly [number, number], planAvant?: LayoutPlan | null) => void; // Lot 69 (reprise, Q5 ; R1)
   /** Lot 22 (reprise pose libre) — retire de l'éditeur un placement libre qui n'est pas celui du pan actif (à appeler
    *  dès que le pan actif change : « Voir », ajout, suppression d'un pan). */
-  poseLibreAuPanActif: () => void;
+  poseLibreAuPanActif: (oublier?: boolean) => void;
   /** PV25 — indices actuellement SÉLECTIONNÉS (sélection multiple), triés. */
   selection: () => number[];
   /** PV25 — remplace la sélection multiple (indices non occupés ignorés). */
@@ -607,15 +607,15 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   /** Lot 22 (reprise pose libre) — le placement libre appartient à SON pan : dès que le pan actif n'est plus celui-là,
    *  l'état libre (panneaux, historique, géométrie figée) quitte l'éditeur au lieu d'être reposé sur le pan suivant. La
    *  pose du pan quitté n'est pas perdue : elle a été enregistrée sur ce pan (`capturerGeometrieActive`) et revient
-   *  par `hydrateLayout` quand on y retourne. */
-  function poseLibreAuPanActif(): void {
-    const pan = ctx.activeAreaId ?? null;
+   *  par `hydrateLayout` quand on y retourne. E110-11 — `oublier` : le toit est effacé, la pose part même sous le même id. */
+  function poseLibreAuPanActif(oublier = false): void {
+    const pan = ctx.activeAreaId ?? null; if (oublier) workshopHistory.oublierRetablir(); // jamais « Rétablir » le toit effacé
     if (!ctx.freeMode && !ctx.freeState) { panPoseLibre = undefined; return; }
-    if (panPoseLibre === undefined) { panPoseLibre = pan; return; }
-    if (panPoseLibre === pan) return;
+    if (panPoseLibre === undefined && !oublier) { panPoseLibre = pan; return; }
+    if (panPoseLibre === pan && !oublier) return;
     ctx.freeMode = false;
     ctx.freeState = null;
-    if (ctx.poseLibreFigee && ctx.poseLibreFigee.areaId !== pan) ctx.poseLibreFigee = null;
+    if (ctx.poseLibreFigee && (oublier || ctx.poseLibreFigee.areaId !== pan)) ctx.poseLibreFigee = null;
     panPoseLibre = undefined;
     freeHistory.clear();
     setSelection([]);
@@ -786,12 +786,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   /** POSE un panneau au point ENU visé (clic après « Ajouter »). */
-  function freeAddAt(cx: number, cy: number): boolean {
+  function freeAddAt(cx: number, cy: number, arrondir = quantizeFree): boolean {
     const st = freeState();
     const g = freeGeom();
     if (!st || !g) return false;
     recordFreeHistory();
-    const res = addFreePanel(st, g, quantizeFree(cx), quantizeFree(cy), margins());
+    const res = addFreePanel(st, g, arrondir(cx), arrondir(cy), margins());
     showMeasure(res.check);
     if (!res.ok) {
       dropFreeHistory();
@@ -1211,8 +1211,8 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
    * absurde (et lent) de recalculer la fenêtre de production 60 fois par seconde.
    */
   /** ACAL1945 — l'étape Toit du Guidé (`EtapeToit.jsx` pose `data-pose-masquee` sur la coque) ne montre aucun panneau ; ce
-   *  drapeau est relu à chaque rendu, et un changement d'étape (`cal:pose-etape`) re-rend la scène : la pose revient à l'étape Panneaux. */
-  const poseMasquee = (): boolean => typeof document !== 'undefined' && !!document.querySelector('.cal-coque[data-pose-masquee]');
+   *  drapeau masque au DESSIN seul (`poseMasquee.ts`, lu par `buildZoneMeshes`) : la pose passée à la scène reste entière, sinon le
+   *  plan de rendu du pan retient 0 panneau. Un changement d'étape (`cal:pose-etape`) re-rend la scène. */
   if (typeof document !== 'undefined') document.addEventListener('cal:pose-etape', () => renderCustomLayout());
 
   function renderFreeScene() {
@@ -1220,7 +1220,6 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const st = ctx.freeState;
     const grid = { ...ctx.layoutPlan.grid, panels: st.panels.map((p) => ({ ...p })), count: st.panels.length };
     const all = new Set(st.panels.map((_, i) => i));
-    if (poseMasquee()) all.clear(); // ACAL1945 — étape Toit (Guidé) : aucun panneau sur la carte
     renderScene(ctx.layoutPlan.pack, grid, ctx.layoutPlan.tiltDeg, ctx.layoutPlan.family, all.size, ctx.layoutPlan.flush, all);
     // Re-rendre la scène reconstruit les instances (teintes remises à blanc) : on REPEINT
     // la sélection juste après, sinon elle disparaîtrait à chaque image de l'aperçu.
@@ -1250,8 +1249,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!ctx.layoutState) return;
     const occ = new Set(ctx.layoutState.occupied);
     const count = occ.size;
-    const vus = poseMasquee() ? new Set<number>() : occ; // ACAL1945 — étape Toit (Guidé) : la pose n'est pas montrée, ni modifiée
-    renderScene(ctx.layoutPlan.pack, ctx.layoutPlan.grid, ctx.layoutPlan.tiltDeg, ctx.layoutPlan.family, vus.size, ctx.layoutPlan.flush, vus);
+    renderScene(ctx.layoutPlan.pack, ctx.layoutPlan.grid, ctx.layoutPlan.tiltDeg, ctx.layoutPlan.family, occ.size, ctx.layoutPlan.flush, occ);
     // Recompute par COMPTAGE (jamais un rendement inventé) : on met prodPanels au nombre
     // posé et on laisse la fenêtre de production rescaler en kWc (linéaire) côté client.
     const cfg = prodConfigFromState();
@@ -1859,25 +1857,20 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
 
   // + / − : ajoute/retire un panneau (touch + mouvement réduit, sans glissé fin).
   layoutPlusEl?.addEventListener('click', () => {
-    if (!ctx.layoutMode || !ctx.layoutState) return;
+    if (!ctx.layoutMode) return;
     // PV30 — en libre, « + » pose un panneau au PREMIER endroit qui satisfait réellement
     // toutes les contraintes (jamais une position devinée) ; s'il n'y en a aucun aux marges
     // courantes, on le dit et on rappelle que les marges sont réglables.
     if (freeActive()) {
       const st = ctx.freeState!;
       const g = freeGeom();
-      const spot = g ? findFreeSpot(st, g, margins()) : null;
-      if (!spot) {
-        if (layoutNoteEl) {
-          layoutNoteEl.textContent =
-            'Aucune place pour un panneau de plus avec ces marges. Réduisez le retrait de rive ou l’écart entre panneaux, ou posez-le à la main avec « Ajouter un panneau ».';
-        }
-        renderLayoutPanel();
-        return;
-      }
-      freeAddAt(spot.cx, spot.cy);
+      const spot = g ? chercherPlaceLibre(st, g, margins()) : null;
+      if (spot && !('cause' in spot)) { freeAddAt(spot.cx, spot.cy, Number); return; } // E110-12 — déjà arrondie si possible
+      if (layoutNoteEl) layoutNoteEl.textContent = spot?.cause ?? DISPOSITION_PAS_PRETE;
+      renderLayoutPanel();
       return;
     }
+    if (!ctx.layoutState) { if (layoutNoteEl) layoutNoteEl.textContent = DISPOSITION_PAS_PRETE; return; }
     recordHistory(); // PV26
     const r = addFirstEmpty(ctx.layoutState, layoutCap());
     if (r.ok) {

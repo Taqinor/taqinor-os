@@ -29,9 +29,10 @@ def _aire_signee(points):
 
 
 def _est_oreille(points, i):
+    """Un sommet posé SUR la diagonale ``c -> a`` (creux d'un toit en L) retient l'oreille comme un sommet dedans."""
     a, b, c = points[i - 1], points[i], points[(i + 1) % len(points)]
     return _croix(a, b, c) > _EPSILON and not any(
-        _croix(a, b, q) > 0 and _croix(b, c, q) > 0 and _croix(c, a, q) > 0
+        _croix(a, b, q) > 0 and _croix(b, c, q) > 0 and _croix(c, a, q) >= -_EPSILON
         for q in points if q not in (a, b, c))
 
 
