@@ -143,6 +143,12 @@ def _froid(c):
     return c.get('_temp_froid_c', TEMP_FROID_DEFAUT_C)
 
 
+def _organes(c):
+    """Le matériel DC du catalogue porté par le candidat (l'orchestrateur le
+    pose), sinon ``()`` : le matériel courant, 1000 V."""
+    return c.get('tensions_organes_dc') or ()
+
+
 def _dc_max_fiche(c):
     """La puissance PV maximale lue sur la fiche du candidat (kWc, telle
     quelle), ou ``None`` ; seule une valeur > 0 compte comme publiée."""
@@ -170,7 +176,8 @@ def _capacite_kwc(c, borne_haute, module=None):
                                    hybride=bool(c.get('_fiche_fait_foi')))
     cable = None
     if module is not None and c.get('spec') is not None:
-        nb = capacite_modules(module, c['spec'], c.get('chaines_max_par_mppt'), _froid(c))
+        nb = capacite_modules(module, c['spec'], c.get('chaines_max_par_mppt'), _froid(c),
+                              _organes(c))
         try:
             cable = nb * float(module.pmax_wc) / 1000.0 if nb else None
         except (AttributeError, TypeError, ValueError):
@@ -294,7 +301,8 @@ def _repartir(nb_total, appareils, capacites):
 def _concevoir(module, c, nb):
     return concevoir_chaines_ci(
         module, c['spec'], nb, produit=c.get('produit'), nom=c.get('nom'),
-        chaines_max_par_mppt=c.get('chaines_max_par_mppt'), temp_froid_c=_froid(c))
+        chaines_max_par_mppt=c.get('chaines_max_par_mppt'), temp_froid_c=_froid(c),
+        tensions_organes_dc=_organes(c))
 
 
 def _rendre_cablable(parts, appareils, retenus, module):
@@ -312,7 +320,7 @@ def _rendre_cablable(parts, appareils, retenus, module):
             memo[cle] = res is not None and not res['bloquants']
         return memo[cle]
 
-    longueurs = [longueur_max_appareil(module, retenus[i]['spec'], _froid(retenus[i]))
+    longueurs = [longueur_max_appareil(module, retenus[i]['spec'], _froid(retenus[i]), _organes(retenus[i]))
                  for i in appareils]
     parts = list(parts)
     for _ in range(4 * len(parts)):
@@ -362,7 +370,8 @@ def _essayer_chaines(kwc, module, combinaison, retenus):
         return None, alertes, False
     appareils = [i for i, q in sorted(combinaison.items()) for _ in range(q)]
     capacites = [capacite_modules(module, retenus[i]['spec'],
-                                  retenus[i].get('chaines_max_par_mppt'), _froid(retenus[i]))
+                                  retenus[i].get('chaines_max_par_mppt'), _froid(retenus[i]),
+                                  _organes(retenus[i]))
                  for i in appareils]
     parts = _repartir(nb_total, [retenus[i]['kw_ac'] for i in appareils],
                       capacites)

@@ -298,6 +298,20 @@ class ControleChaineSansDessinTest(SimpleTestCase):
         self.assertNotIn('organes_dc',
                          [c['code'] for c in reponse['controles']])
 
+    def test_conception_c_i_et_controle_de_chaine_lisent_la_meme_borne(self):
+        """La conception C&I du devis (``moteur_ci``) et ce contrôle rendent la MÊME longueur maximale, matériel DC
+        courant ou 1500 V au catalogue. Test-du-test : la conception C&I sans la borne rend 20 là où il rend 18."""
+        from apps.calepinage.services.chaines import specs_module, specs_onduleur
+        from apps.calepinage.services.controle_chaine import _controler_chaine
+        from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
+
+        onduleur = dict(ONDULEUR, v_max_abs=1100.0, mppt_v_max=1000.0)
+        module, spec = specs_module(self.MODULE_22)[0], specs_onduleur(onduleur)[0]
+        for organes, attendue in (((), 18), ((('sectionneur', 1500.0), ('parafoudre', 1500.0)), 20)):
+            controle = _controler_chaine(self.MODULE_22, onduleur, 18, -5.0, 70.0, tensions_organes_dc=organes)
+            self.assertEqual(controle['longueur_max'], attendue)
+            self.assertEqual(longueur_max_appareil(module, spec, -5.0, organes), attendue)
+
     def test_fiche_incomplete_indeterminee(self):
         onduleur = {cle: v for cle, v in ONDULEUR.items()
                     if cle != 'v_max_abs'}

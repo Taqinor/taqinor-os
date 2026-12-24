@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 
 from core.electrique.chaines import LONGUEUR_MAX_NON_BORNEE, fenetre_admissible
+from core.electrique.tensions_dc import limites_du_materiel
 from core.electrique.types import TEMP_CHAUD_DEFAUT_C, TEMP_FROID_DEFAUT_C
 
 
@@ -43,14 +44,17 @@ def _chaines_par_entree(module, spec, chaines_max_par_mppt=None):
     return max(1, spm)
 
 
-def _fenetre(module, spec, temp_froid_c=TEMP_FROID_DEFAUT_C):
+def _fenetre(module, spec, temp_froid_c=TEMP_FROID_DEFAUT_C, tensions_organes_dc=()):
     """``(longueur_min, longueur_max, motif_trop_etroite)`` ou ``None`` quand
     aucune borne haute n'est vérifiable. ``temp_froid_c`` (ADEV122) : le froid
     de LA règle partagée (``core.electrique.types.froid_de_dimensionnement``)
-    fourni par l'appelant ; à défaut, −5 °C."""
+    fourni par l'appelant ; à défaut, −5 °C. ``tensions_organes_dc`` : le
+    matériel DC du catalogue ; la borne est celle de l'étude électrique et du
+    contrôle d'une chaîne (``limites_du_materiel``), 1000 V à défaut."""
     try:
         f = fenetre_admissible(module, spec, temp_froid_c,
-                               TEMP_CHAUD_DEFAUT_C)
+                               TEMP_CHAUD_DEFAUT_C,
+                               limites_organes=limites_du_materiel(tensions_organes_dc))
     except (AttributeError, TypeError, ValueError):
         return None
     if f.trop_etroite:
@@ -61,12 +65,12 @@ def _fenetre(module, spec, temp_froid_c=TEMP_FROID_DEFAUT_C):
 
 
 def capacite_modules(module, spec, chaines_max_par_mppt=None,
-                     temp_froid_c=TEMP_FROID_DEFAUT_C):
+                     temp_froid_c=TEMP_FROID_DEFAUT_C, tensions_organes_dc=()):
     """Nombre maxi de modules qu'un appareil raccorde (entrées × chaînes par
     entrée × longueur maxi) ; ``None`` quand la fiche ne permet pas de le dire
     ou que la fenêtre est vide."""
     spm = _chaines_par_entree(module, spec, chaines_max_par_mppt)
-    fen = _fenetre(module, spec, temp_froid_c)
+    fen = _fenetre(module, spec, temp_froid_c, tensions_organes_dc)
     if spm is None or fen is None or fen[2]:
         return None
     try:
@@ -90,20 +94,21 @@ def _decouper(n, spm, n_mppt, lmin, lmax):
     return None
 
 
-def longueur_max_appareil(module, spec, temp_froid_c=TEMP_FROID_DEFAUT_C):
+def longueur_max_appareil(module, spec, temp_froid_c=TEMP_FROID_DEFAUT_C, tensions_organes_dc=()):
     """Longueur maxi d'une chaîne (fenêtre de tension) ou ``None``."""
-    fen = _fenetre(module, spec, temp_froid_c)
+    fen = _fenetre(module, spec, temp_froid_c, tensions_organes_dc)
     return fen[1] if fen and not fen[2] else None
 
 
 def concevoir_chaines_ci(module, spec, nb_modules, *, produit=None, nom='',
-                         chaines_max_par_mppt=None, temp_froid_c=TEMP_FROID_DEFAUT_C):
+                         chaines_max_par_mppt=None, temp_froid_c=TEMP_FROID_DEFAUT_C,
+                         tensions_organes_dc=()):
     """Chaînes d'UN onduleur pour ``nb_modules`` modules : ``{produit,
     nb_modules, nb_chaines, bloquants, entrees:[{mppt, nb_chaines,
     longueur}]}`` — ``None`` si la fiche ne permet pas de concevoir (le
     parent dit « chaînes à vérifier »)."""
     spm = _chaines_par_entree(module, spec, chaines_max_par_mppt)
-    fen = _fenetre(module, spec, temp_froid_c)
+    fen = _fenetre(module, spec, temp_froid_c, tensions_organes_dc)
     sortie = {'produit': produit, 'nb_modules': nb_modules, 'nb_chaines': 0,
               'bloquants': [], 'entrees': [], 'coupe_impossible': False}
     if spm is None or fen is None:

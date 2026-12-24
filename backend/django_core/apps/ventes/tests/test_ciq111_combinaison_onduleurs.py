@@ -240,9 +240,19 @@ def _vivier_deye():
             _cand(12, 'Deye 20K', 20, '40000', d(20))]
 
 
+#: Un matériel DC 1500 V au catalogue : l'onduleur (1100 V) redevient la borne haute de la chaîne. Depuis f7f9ee12dd
+#: (une chaîne ne dépasse pas la tension du matériel DC), le matériel courant (1000 V) borne sinon ces chaînes.
+ORGANES_1500 = (('parafoudre', 1500.0), ('sectionneur', 1500.0))
+
+
+def _avec_organes_1500(vivier):
+    return [dict(c, tensions_organes_dc=ORGANES_1500) for c in vivier]
+
+
 class ChainesCiTests(TestCase):
     """CMP1 — chaînes conçues appareil par appareil (valeurs calculées par la
-    fenêtre ``fenetre_admissible`` : CS7N-710 → 6 à 21 modules sur Huawei)."""
+    fenêtre ``fenetre_admissible`` : CS7N-710 → 6 à 21 modules sur Huawei avec
+    un matériel DC 1500 V au catalogue, 6 à 19 sous le matériel courant 1000 V)."""
 
     def test_29_modules_sur_15ktl_deux_chaines_sans_reserve(self):
         from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
@@ -255,7 +265,8 @@ class ChainesCiTests(TestCase):
     def test_282_modules_sur_150k_mg0_deux_chaines_par_entree(self):
         from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
         module = _module_cs7n()
-        r = concevoir_chaines_ci(module, _vivier_huawei()[4]['spec'], 282)
+        r = concevoir_chaines_ci(module, _vivier_huawei()[4]['spec'], 282,
+                                 tensions_organes_dc=ORGANES_1500)
         self.assertEqual(r['bloquants'], [])
         self.assertEqual(r['nb_chaines'], 14)
         self.assertEqual(len(r['entrees']), 7)
@@ -264,6 +275,27 @@ class ChainesCiTests(TestCase):
             self.assertIn(e['longueur'], (20, 21))
             self.assertLessEqual(e['nb_chaines'] * module.imp_a, 48 + 1e-9)
         self.assertEqual(sum(e['nb_chaines'] * e['longueur'] for e in r['entrees']), 282)
+
+    def test_materiel_dc_courant_borne_la_chaine_et_la_capacite(self):
+        """f7f9ee12dd — Voc à froid 51,92 V : 19 modules (986,5 V) sous 1000 V, jamais 20 ni 21 ; l'appareil porte
+        14 × 19 = 266 modules. Test-du-test : ``_fenetre`` sans ``limites_organes`` rend (6, 21) et 294 modules."""
+        from apps.ventes.moteur_ci.chaines_ci import _fenetre, capacite_modules, concevoir_chaines_ci
+        module, spec = _module_cs7n(), _vivier_huawei()[4]['spec']
+        self.assertEqual(_fenetre(module, spec), (6, 19, ''))
+        self.assertEqual(_fenetre(module, spec, tensions_organes_dc=ORGANES_1500), (6, 21, ''))
+        self.assertEqual(capacite_modules(module, spec), 266)
+        self.assertTrue(concevoir_chaines_ci(module, spec, 282)['bloquants'])
+        pose = concevoir_chaines_ci(module, spec, 266)
+        self.assertEqual({(e['nb_chaines'], e['longueur']) for e in pose['entrees']}, {(2, 19)})
+
+        def appareils(vivier):
+            r = combiner_onduleurs(200, vivier, phase='tri', module=module)
+            return sum(x['quantite'] for x in r['combinaison']), max(
+                e['longueur'] for c in r['chaines'] for e in c['entrees'])
+        self.assertEqual(appareils(_avec_organes_1500(_vivier_huawei())), (1, 21))
+        nombre, longueur = appareils(_vivier_huawei())
+        self.assertEqual(nombre, 2)
+        self.assertLessEqual(longueur, 19)
 
     def test_champ_non_raccordable_bloquant_nomme_jamais_partiel(self):
         from apps.ventes.moteur_ci.chaines_ci import concevoir_chaines_ci
@@ -275,13 +307,14 @@ class ChainesCiTests(TestCase):
 
     def test_froid_du_site_borne_la_chaine_et_se_dit(self):
         # ADEV122 (D-ACAL-80) — 715 Wc sur Huawei 20 kW : 20 modules à −5 °C,
-        # 21 au minimum de l'année type de Casablanca (+4,18 °C).
+        # 21 au minimum de l'année type de Casablanca (+4,18 °C), sous un matériel DC 1500 V ; 18 sous le courant.
         from apps.ventes.moteur_ci.chaines_ci import longueur_max_appareil
         from core.electrique.types import froid_de_dimensionnement
         huawei = _vivier_huawei()[1]
-        self.assertEqual(longueur_max_appareil(_module_715(), huawei['spec']), 20)
+        self.assertEqual(longueur_max_appareil(_module_715(), huawei['spec']), 18)
+        self.assertEqual(longueur_max_appareil(_module_715(), huawei['spec'], tensions_organes_dc=ORGANES_1500), 20)
         self.assertEqual(longueur_max_appareil(
-            _module_715(), huawei['spec'], froid_de_dimensionnement(4.18).valeur_c), 21)
+            _module_715(), huawei['spec'], froid_de_dimensionnement(4.18).valeur_c, ORGANES_1500), 21)
 
         def froid_dit(froid):
             r = combiner_onduleurs(20.0, [huawei], phase='tri', module=_module_715(), froid=froid)
@@ -516,8 +549,8 @@ class BalayageCablageTests(TestCase):
 
     def test_champ_vraiment_infaisable_reste_bloquant(self):
         # 150K seul : 275 modules (impair) = 14 chaines -> 8 entrees > 7,
-        # aucune autre combinaison possible dans ce vivier.
-        cat = [c for c in _vivier_huawei_10_a_150() if c['kw_ac'] == 150]
+        # aucune autre combinaison possible dans ce vivier (chaînes jusqu'à 21 : matériel DC 1500 V).
+        cat = _avec_organes_1500([c for c in _vivier_huawei_10_a_150() if c['kw_ac'] == 150])
         r = combiner_onduleurs(195.25, cat, phase='tri', module=_module_cs7n(),
                                max_appareils=1)
         self.assertIsNotNone(r['combinaison'])

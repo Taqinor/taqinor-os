@@ -53,10 +53,8 @@ def _controler_chaine(module_specs, onduleur_specs, nombre_modules,
 
     ACAL1545 — ``chaud_par_defaut`` : le chaud vient du repli du noyau, et les
     contrôles qui le lisent le disent dans leur ``source``."""
-    from types import SimpleNamespace
-
     from core.electrique.chaines import fenetre_admissible
-    from core.electrique.tensions_dc import limites_des_organes
+    from core.electrique.tensions_dc import limites_du_materiel
 
     from .chaines import specs_module, specs_onduleur
 
@@ -70,9 +68,8 @@ def _controler_chaine(module_specs, onduleur_specs, nombre_modules,
                 'manquantes': manquantes}
     fenetre = fenetre_admissible(module, onduleur, temperature_min_c,
                                  temperature_max_c,
-                                 limites_organes=limites_des_organes(
-                                     SimpleNamespace(
-                                         tensions_organes_dc=tensions_organes_dc)))
+                                 limites_organes=limites_du_materiel(
+                                     tensions_organes_dc))
     n = nombre_modules
     demarrage = ("tension de démarrage de l'onduleur"
                  if onduleur.v_demarrage_v is not None

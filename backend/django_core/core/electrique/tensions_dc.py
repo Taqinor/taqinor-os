@@ -12,6 +12,7 @@ La tension jugée est ``Chaine.voc_froid_v`` : aucune autre n'est calculée ici.
 Module PUR (``core.electrique``) : ni base, ni catalogue, ni prix.
 """
 import math
+from types import SimpleNamespace
 
 from core.electrique.types import fr
 
@@ -43,6 +44,12 @@ def limites_des_organes(entree, parafoudre=True):
     organes = [SECTIONNEUR] + ([PARAFOUDRE] if parafoudre else []) + [FUSIBLE]
     return tuple((organe, _tensions_disponibles(entree, organe)[-1])
                  for organe in organes) + ((CABLE, TENSION_CABLE_DC_V),)
+
+
+def limites_du_materiel(tensions_organes_dc=()):
+    """:func:`limites_des_organes` pour qui juge une chaîne SANS étude (contrôle
+    d'une chaîne, conception C&I) : le seul matériel du catalogue suffit."""
+    return limites_des_organes(SimpleNamespace(tensions_organes_dc=tensions_organes_dc))
 
 
 def limite_toujours_exigee(limites):

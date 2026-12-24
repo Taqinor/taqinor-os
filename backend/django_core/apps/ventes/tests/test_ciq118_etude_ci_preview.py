@@ -681,6 +681,14 @@ class FroidDuSiteAdev122(_Base):
         FicheTechnique.objects.filter(company=self.co, pmax_wc=Decimal('710')).update(
             voc_v=Decimal('49.5'), temp_coeff_voc_pct_c=Decimal('-0.25'))
 
+    def _materiel_dc_1500(self, company):
+        """Le catalogue porte un sectionneur et un parafoudre DC 1500 V : la chaîne va jusqu'à la borne de
+        l'onduleur. Sans eux, le matériel courant (1000 V) la borne à 18 modules (f7f9ee12dd)."""
+        for organe in ('interrupteur', 'parafoudre'):
+            FicheTechnique.objects.create(
+                company=company, produit=self._produit(company, '%s DC 1500 V' % organe.capitalize()),
+                type_fiche='protection', prot_type=organe, prot_cote='dc', prot_tension_v=1500)
+
     def _etude(self, annee_type):
         self.annee_type.return_value = annee_type
         # 42 modules de 710 Wc : deux chaînes de 21 ou trois de 14.
@@ -697,6 +705,7 @@ class FroidDuSiteAdev122(_Base):
             self.assertEqual((lat, lon), (33.57, -7.59))
             return {'temperature_min_c': 4.18, 'temperature_max_c': 38.0, 'base': 'PVGIS-SARAH3'}
 
+        self._materiel_dc_1500(self.co)
         froid, longueurs, nb_chaines = self._etude(douce)
         self.assertEqual([(h['valeur'], h['statut']) for h in froid], [(4.18, 'source')])
         self.assertIn("minimum de l'année type du lieu", froid[0]['source'])  # la source dite en mots
@@ -708,6 +717,19 @@ class FroidDuSiteAdev122(_Base):
         self.assertTrue(longueurs and longueurs_repli)
         self.assertGreater(max(longueurs), max(longueurs_repli))
         self.assertLess(nb_chaines, nb_chaines_repli)
+
+    def test_materiel_dc_du_catalogue_de_la_societe_borne_les_chaines(self):
+        """La conception C&I lit la même borne que l'étude électrique : 1000 V (matériel courant), ou la tension du
+        matériel du catalogue de LA société — jamais celui d'une autre."""
+        def casa(lat, lon):
+            return {'temperature_min_c': 4.18, 'temperature_max_c': 38.0, 'base': 'PVGIS-SARAH3'}
+
+        self._materiel_dc_1500(self.autre)
+        _froid, longueurs, nb_chaines = self._etude(casa)
+        self.assertEqual((set(longueurs), nb_chaines), ({14}, 3))
+        self._materiel_dc_1500(self.co)
+        _froid, longueurs, nb_chaines = self._etude(casa)
+        self.assertEqual((set(longueurs), nb_chaines), ({21}, 2))
 
 
 class AnneeTypePvgisAmot99(TestCase):

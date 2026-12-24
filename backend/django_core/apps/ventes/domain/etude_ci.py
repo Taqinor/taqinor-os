@@ -769,6 +769,7 @@ def lire_catalogue_ci(company, panneau_defaut=None, alertes=None):
     from core.product_roles import ROLES_CI_BAREME_COFFRET, ROLES_ONDULEUR_CI
 
     from ..compatibilites import est_triphase_produit
+    from ..organes_dc import porter_sur_les_candidats
     from .catalogue import catalogue_de_la_societe
     from .etude_ci_module import module_ci_retenu
 
@@ -792,8 +793,7 @@ def lire_catalogue_ci(company, panneau_defaut=None, alertes=None):
 
     onduleurs = []
     for element in elements:
-        # ADEV86 (D-ACI-3=b) — triphasés ET monophasés : la combinaison ne
-        # garde que ceux de la phase du site.
+        # ADEV86 (D-ACI-3=b) — triphasés ET monophasés : la combinaison ne garde que ceux de la phase du site.
         if element.get('role_ci') not in ROLES_ONDULEUR_CI:
             continue
         produit = objets.get(element['id'])
@@ -831,9 +831,9 @@ def lire_catalogue_ci(company, panneau_defaut=None, alertes=None):
     prix_par_id = {e['id']: e['prix_vente_ht'] for e in elements if e.get('prix_vente_ht')}
     if module and module.get('prix_vente_ht'):
         prix_par_id[module['produit']] = module['prix_vente_ht']
-    return {'elements': elements, 'onduleurs': onduleurs, 'module': module,
-            'module_spec': module_spec, 'prix_par_id': prix_par_id,
-            'batterie': catalogue_batterie_ci(objets.values())}
+    return porter_sur_les_candidats(company, {
+        'elements': elements, 'onduleurs': onduleurs, 'module': module, 'module_spec': module_spec,
+        'prix_par_id': prix_par_id, 'batterie': catalogue_batterie_ci(objets.values())})
 
 
 def _reglages_societe(company):

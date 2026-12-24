@@ -39,3 +39,19 @@ def etude_d_avant(devis, hash_range, entree, source, lie, surcharges=None):
         return False
     avant = E.construire_entree_et_source(devis, None, avec_calepinage=False)[0]
     return hash_range in (E.empreinte_entree(devis, avant), E.empreinte_entree(devis, sans_la_regle(avant)))
+
+
+def porter_sur_les_candidats(company, catalogue):
+    """Pose ``tensions_organes_dc`` sur les onduleurs du catalogue C&I (réseau, hybrides basse et haute tension) qui
+    admettent plus que le matériel courant : ``moteur_ci`` borne alors leurs chaînes comme l'étude électrique. Aucune
+    lecture en base quand aucun onduleur ne dépasse ce matériel. Rend ``catalogue``."""
+    from apps.stock.selectors_organes_dc import tensions_organes_dc
+    from core.electrique.tensions_dc import TENSION_ORGANE_DC_V
+
+    batterie = catalogue["batterie"]
+    concernes = [c for c in catalogue["onduleurs"] + batterie["hybrides"] + batterie["ht"]["hybrides"]
+                 if (getattr(c.get("spec"), "v_max_abs", None) or 0) > TENSION_ORGANE_DC_V]
+    tensions = tensions_organes_dc(company) if concernes else ()
+    for candidat in concernes:
+        candidat["tensions_organes_dc"] = tensions
+    return catalogue
