@@ -293,7 +293,7 @@ export default function PanneauOptimiser({ calepinageId, builderApi = null, lect
       return
     }
     // Le mode Guidé ne montre pas l'onglet Terrain : on dit d'abord de choisir « Expert » (boutons « Guidé | Expert » de la barre, ou menu « Plus »).
-    const ouvrirTerrain = expert ? 'ouvrez l’étape Toit, onglet « Terrain »'
+    const ouvrirTerrain = expert ? 'ouvrez l’étape Toit, onglet « Terrain » (mode Expert)'
       : 'choisissez « Expert » (boutons « Guidé | Expert », en haut de l’écran ou dans le menu « Plus »), puis ouvrez l’étape Toit, onglet « Terrain »'
     const saisie = { ...saisieDepuisSurface(surface) }
     if (point.inclinaison_deg !== undefined) saisie.tiltDeg = String(point.inclinaison_deg)
