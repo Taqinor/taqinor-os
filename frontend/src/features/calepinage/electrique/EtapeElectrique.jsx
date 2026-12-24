@@ -20,15 +20,18 @@ import {
   DELAIS_RELECTURE_MS, PLAFOND_RECALCUL_MS, signalerPoseDifferente, suiteDeRelectures, usePhraseDuRefus,
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
+import { AvisConflit, AvisLectureSeule } from './AvisSaisies'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
-import DevisRetenu from './DevisRetenu'
+import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
 import { ligneCalculSansModele, refusParChamp } from './entreeElectrique'
 import { ROLES, libelleChampManquant } from './MaterielElectrique.helpers'
 import {
   CASE_CABLE, casesPastille, chainesServies, conceptionEnRecalcul, libelleChaine, provenanceLiaisonDc,
 } from './resumeRaccordement'
+import ChutesTension from './ChutesTension'
 import { useOnduleurSurCarte } from './onduleurSurCarte'
+import { useEcritureElectrique } from './useEcritureElectrique'
 
 /* ============================================================================
    ACAL1299 / ACAL1300 — L'ÉTAPE « ÉLECTRIQUE » DE LA COQUE (maquette `Electrique.dc.html`).
@@ -143,9 +146,49 @@ function ligneOnduleur(retenue, resultat, { aLaMain = false, phraseRefus = null,
   ].filter(Boolean).join(' · ')
 }
 
+/* P100-07 — le nombre d'onduleurs se SAISIT (`nombre_onduleurs` de l'entrée, mise à jour partielle) ; rien n'est arrondi
+   ni refusé ici (le serveur juge et nomme le champ) ; case vide = le calcul propose le nombre. */
+function NombreOnduleurs({ id, entree, lectureSeule, onApplique }) {
+  const enregistre = String(entree?.entree?.nombre_onduleurs ?? '')
+  // La frappe vaut pour l'entrée lue : une entrée relue reprend la parole.
+  const [frappe, setFrappe] = useState(null)
+  const [enCours, setEnCours] = useState(false)
+  const [refus, setRefus] = useState(null)
+  const texte = frappe != null && frappe.entree === entree ? frappe.texte : enregistre
+  const enregistrer = (evenement) => {
+    evenement.preventDefault()
+    const saisi = texte.trim()
+    const valeur = saisi === '' ? null : Number.isFinite(Number(saisi)) ? Number(saisi) : saisi
+    setEnCours(true)
+    setRefus(null)
+    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { nombre_onduleurs: valeur })
+      .then(() => { toastSuccess('Nombre d’onduleurs enregistré'); return onApplique() })
+      .catch((err) => {
+        const parChamp = refusParChamp(err?.response?.data)
+        setRefus(parChamp.nombre_onduleurs || Object.values(parChamp)[0]
+          || 'Nombre d’onduleurs non enregistré : le serveur a refusé ce choix.')
+      })
+      .finally(() => setEnCours(false))
+  }
+  return (
+    <form className="cel-nombre" noValidate onSubmit={enregistrer}>
+      <label htmlFor="cel-nombre-onduleurs" className="cel-libelle">Nombre d’onduleurs de ce modèle</label>
+      <div className="cel-nombre-ligne">
+        <input id="cel-nombre-onduleurs" data-testid="cal-elec-nombre-onduleurs" type="number" step="any" inputMode="numeric"
+          value={texte} placeholder="Proposé par le calcul" disabled={lectureSeule || enCours}
+          onChange={(e) => { setRefus(null); setFrappe({ entree, texte: e.target.value }) }} />
+        <button type="submit" className="cel-lien" disabled={lectureSeule || enCours || texte === enregistre}>
+          Enregistrer
+        </button>
+      </div>
+      {refus && <p role="alert" className="cel-refus">{refus}</p>}
+    </form>
+  )
+}
+
 export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat, lectureSeule, onApplique, perime = false, enRecalcul = false }) {
   const [comparer, setComparer] = useState(false)
-  const [enCours, setEnCours] = useState(false)
+  const { ecrire, enCours, conflits, garder, recharger } = useEcritureElectrique(id, { relire: onApplique })
   const [refus, setRefus] = useState(null)
   // Le modèle qui vient d'être enregistré reste affiché le temps que l'entrée soit relue (jamais l'ancien, jamais « à désigner »).
   // Valable pour l'entrée lue AVANT l'écriture seulement : dès qu'une nouvelle entrée arrive, c'est elle qui parle.
@@ -182,25 +225,24 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
   // de l'entrée, `onduleur_produit` remplacé ; l'écran relit ensuite ce que le serveur a stocké.
   const choisir = (evenement) => {
     const produit = evenement.target.value === '' ? null : Number(evenement.target.value)
-    setEnCours(true)
     setRefus(null)
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, { ...designations, onduleur_produit: produit })
-      .then(() => apresChoix(produit))
-      .catch((err) => surRefus(err))
-      .finally(() => setEnCours(false))
+    ecrire({
+      corps: { ...designations, onduleur_produit: produit }, depart: designations, lecture: entree,
+      apres: (res, retrouve) => apresChoix(produit, retrouve), refus: surRefus,
+    })
   }
   // Un seul chemin pour le sélecteur et pour « Appliquer » de la comparaison : l'enregistrement est ANNONCÉ (toast unique de
   // l'application) et le modèle choisi reste affiché ; un refus est dit sous le sélecteur, le choix affiché reste l'enregistré.
-  const apresChoix = (produit) => {
+  const apresChoix = (produit, retrouve = false) => {
     const c = candidats.find((x) => String(x.id) === String(produit))
     if (c) setPose({ entree, onduleur: { produit_id: c.id, designation: c.libelle, provenance: 'explicite' } })
-    toastSuccess('Onduleur enregistré')
+    if (!retrouve) toastSuccess('Onduleur enregistré') // retrouvé : le geste l'a déjà annoncé
     return onApplique()
   }
-  const surRefus = (err) => {
+  const surRefus = (err, phrase) => {
     const parChamp = refusParChamp(err?.response?.data)
     setPose(null)
-    setRefus(parChamp.onduleur_produit || Object.values(parChamp)[0]
+    setRefus(phrase || parChamp.onduleur_produit || Object.values(parChamp)[0]
       || 'Onduleur non enregistré : le serveur a refusé ce choix.')
   }
 
@@ -236,7 +278,9 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
           ))}
         </select>
       </div>
+      <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
       {refus && <p role="alert" className="cel-refus">{refus}</p>}
+      {entree && <NombreOnduleurs id={id} entree={entree} lectureSeule={lectureSeule} onApplique={onApplique} />}
       {proposeServi && (
         <p role="status" data-testid="cal-elec-onduleur-propose" className="cel-devis-retenu">{`proposé par le calcul : ${proposeServi}`}</p>
       )}
@@ -249,6 +293,10 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       {/* ACAL1952 — le devis dont vient l'onduleur, nommé ici : « Repris du devis DEV-… (option …) », avec l'écart d'une saisie contraire. */}
       {entree?.devis_retenu && (
         <DevisRetenu retenu={entree.devis_retenu} testId="cal-elec-devis-retenu" className="cel-devis-retenu" classeEcart="cel-devis-ecart" />
+      )}
+      {/* P102-04 — un seul écart à la fois : `devis_retenu` et `onduleur_non_repris` portent déjà le leur. */}
+      {entree && !perime && !enRecalcul && pose?.entree !== entree && !entree.devis_retenu && !entree.onduleur_non_repris?.length && (
+        <EcartOnduleurDuDevis id={id} entree={entree} />
       )}
       {/* ACAL2052 — l'onduleur de l'original non repris : la phrase servie par entree-electrique/ (relue à chaque GET),
           jugée sur la pose servie ⇒ muette quand elle a changé (R73-elec). */}
@@ -268,7 +316,8 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
       )}
       {comparer && !perime && (
         <ConfigurationsOnduleur calepinageId={id} designations={designations} lectureSeule={lectureSeule}
-          ouvertDOffice donneesInitiales={configs} apresApplication={apresChoix} surRefus={surRefus} />
+          ouvertDOffice donneesInitiales={configs} apresApplication={apresChoix} surRefus={surRefus}
+          lecture={entree} surRecharger={onApplique} />
       )}
     </section>
   )
@@ -465,7 +514,7 @@ export default function EtapeElectrique(props) {
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
       sansPanneau={sansPanneau} onAllerAuxPanneaux={allerAuxPanneaux}
-      atelier={{ enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
+      atelier={{ lecture: entree, enregistrerAvant, aDesRetouches, onOuvrirFiches: () => ouvrirOnglet('fiches') }} />
   )
 
   // ACAL1268 (D-ACAL-66 = outil_pose) — un pompage n'a ni onduleur ni batterie ni raccordement au réseau : l'étape ne les
@@ -483,6 +532,7 @@ export default function EtapeElectrique(props) {
     return (
       <div data-testid="cal-etape-electrique-ecran" className="cel-ecran">
         {calques}
+        {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
         <button type="button" className="cel-retour" onClick={() => { setEditeur(false); relire() }}>
           <Icone nom="retour" taille={18} epaisseur={2} />
           Raccordement
@@ -497,6 +547,7 @@ export default function EtapeElectrique(props) {
   return (
     <div data-testid="cal-etape-electrique-ecran" className="cel-ecran" ref={ecranRef}>
       {calques}
+      {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
       {perime && (
         <section className="cel-schema" style={{ order: 0 }} data-testid="cal-elec-pose-changee" role="status">
           <span className="cel-schema-texte">
@@ -546,6 +597,10 @@ export default function EtapeElectrique(props) {
         </span>
         <button type="button" className="cel-bouton-contour" onClick={() => ouvrirOnglet('schema')}>Voir</button>
       </section>
+      {!masque && (
+        <ChutesTension resultat={resultat} className="cel-schema flex-col" style={{ alignItems: 'stretch', gap: 4 }}
+          classeTitre="cel-schema-titre" classeLigne="cel-schema-detail" />
+      )}
       {/* Le sélecteur de batterie n'est pas dans la maquette : il garde sa fonction mais passe en zone secondaire,
           SOUS la carte Schéma et au-dessus des réglages avancés (question posée au fondateur). */}
       <CarteBatterie id={id} entree={entree} lectureSeule={lectureSeule} onApplique={relire} />

@@ -13,7 +13,7 @@ conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s
 | APOD13 (serveur) | FAIT | 3c2bcf25a | `tests_aud304_suppression_chantier.py::SuppressionChantierGardeeTests::test_liste_serveur_des_etapes_sans_gel_egale_le_contrat` |
 | APOD15 | FAIT | 6d2edd75b | `…::SuppressionChantierPasseOutreTests::test_abonnement_actif_resilie_et_annonce`, `::test_sans_abonnement_actif_effet_et_geste_inchanges`, `::test_abonnement_actif_resilie_aussi_en_deca_de_planifie` |
 | APOD14 | FAIT | ba3761e21 | `tests_aud326_cloture_gelee.py::ChampsGelesPasseOutreTests::test_client_change_l_effet_nomme_les_documents_remis`, `::test_client_change_sans_document_partage_phrase_absente` |
-| APOD16 | FAIT (annulation 0b412259a ; réouverture après D-CHL5-22, voir « Suite du 24/12 ») | 0b412259a + commit de réouverture | annulation : `…::AnnulationChantierClotureTests::test_annulation_directeur_sans_entete_409_marque`, `::test_annulation_equipe_refusee_meme_avec_l_entete`, `::test_annulation_directeur_motivee_passe_et_est_journalisee` ; réouverture : `…::ClotureGeleeTests::test_recul_directeur_sans_entete_409_marque`, `::test_recul_equipe_refuse_meme_avec_l_entete`, `::test_recul_directeur_motive_passe_et_est_journalise_distinctement` (réécrit avec l'en-tête) |
+| APOD16 | FAIT (annulation 0b412259a ; réouverture après D-CHL5-30, voir « Suite du 24/12 ») | 0b412259a + commit de réouverture | annulation : `…::AnnulationChantierClotureTests::test_annulation_directeur_sans_entete_409_marque`, `::test_annulation_equipe_refusee_meme_avec_l_entete`, `::test_annulation_directeur_motivee_passe_et_est_journalisee` ; réouverture : `…::ClotureGeleeTests::test_recul_directeur_sans_entete_409_marque`, `::test_recul_equipe_refuse_meme_avec_l_entete`, `::test_recul_directeur_motive_passe_et_est_journalise_distinctement` (réécrit avec l'en-tête) |
 
 - **APOD10** : `services.est_directeur` est maintenant l'import de `core.passe_outre.est_directeur` (nom gardé) ;
   `stage_config.IsDirecteur` et `views_contrats.EstDirecteur` rendent `passe_outre.est_directeur(request.user)`.
@@ -44,7 +44,7 @@ conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s
 - Sous-agents : aucun lancé. Les tâches partagent deux modules de test (aud304, aud326) et font moins de 30 lignes
   chacune : faites en direct, un commit par tâche.
 
-## Suite du 24/12 — D-CHL5-22 : la réouverture passe par le dialogue commun
+## Suite du 24/12 — D-CHL5-30 : la réouverture passe par le dialogue commun
 - Branche d'intégration fusionnée (`git merge --no-ff origin/dev-l5-chantiers-lot4`, ce7fe0116), puis le correctif
   `srv-directeur-apod16-reouverture.patch` appliqué tel quel : `serializers_gel_cloture.garder_reouverture`, appelée par
   `InstallationViewSet.perform_update` dans sa transaction (un 409 n'écrit aucun champ du PATCH). Équipe avec motif :

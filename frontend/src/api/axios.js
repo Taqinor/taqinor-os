@@ -28,7 +28,7 @@ import { signalerErreurRequete } from '../lib/journalProblemes'
 import { noterRequete } from '../lib/tamponDiagnostic'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
-  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable,
+  avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif,
   messageDuRefus,
 } from '../lib/passeOutre'
 
@@ -176,10 +176,18 @@ api.interceptors.response.use(
     // requête ; un « non » laisse le refus tel quel, sans second message
     // par-dessus le dialogue.
     if (estRefusFranchissable(error)) {
-      if (await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))) {
-        return api(avecPasseOutre(originalRequest))
-      }
+      const motif = await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))
+      if (motif) return api(avecPasseOutre(originalRequest, motif))
       return Promise.reject(error)
+    }
+    // P42-05 — le serveur demande le motif (`motif_requis`) : il vient d'être écrit
+    // dans le dialogue, il part dans le champ qu'il nomme, sans seconde question.
+    // Requête partie avec l'en-tête sans dialogue : il s'ouvre, avec la phrase du serveur.
+    if (motifDemande(error)) {
+      const motif = originalRequest._motifPasseOutre
+        || await demanderPasseOutre(messageDuRefus(error), effetDuPasseOutre(error))
+      const motive = motif && rejeuAvecMotif({ ...error, config: avecPasseOutre(originalRequest, motif) })
+      return motive ? api(motive) : Promise.reject(error)
     }
 
     // YJPB1 — JOURNAL DES PROBLÈMES VÉCUS. Jusqu'ici, une requête sans

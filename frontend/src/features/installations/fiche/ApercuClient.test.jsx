@@ -12,7 +12,7 @@ import ApercuClient from './ApercuClient'
 import SuiviClient from '../client/SuiviClient'
 import { dateLongue, heureParlee } from './dates'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); delete api.getInterventions })
 
 const suivi = reponseContrat('installations', 'chantier_suivi_client')
 
@@ -42,6 +42,39 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     cleanup()
     const { container } = render(<SuiviClient suivi={enPose} />)
     expect(apercu).toBe(container.querySelector('.ch-suivi').textContent)
+  })
+
+  it('PC5-04 — l’aperçu dit la prochaine visite comme son lien public (contrôle du 26, passage du jour) ; sans visite lisible, il reste entier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T10:00:00Z') })
+    const installe = { ...suivi.data, etape_courante: 5,
+      etapes: suivi.data.etapes.map((e, i) => ({ ...e, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir' })),
+      pose: { ...suivi.data.pose, date_debut: '2026-12-16', date_fin: '2026-12-17', a_venir: false, fenetre_debut: null, fenetre_fin: null, confirmation_client: null } }
+    const visite = (v) => ({ type_intervention: 'controle', statut: 'a_preparer', annulee: false, date_realisee: null, fenetre_debut: null, fenetre_fin: null, ...v })
+    const lire = async (reponse) => {
+      api.getSuiviClient = vi.fn(() => Promise.resolve({ data: installe }))
+      api.getInterventions = vi.fn(reponse)
+      render(<ApercuClient id={75} ouvert onFermer={() => {}} />)
+      const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
+      await within(boite).findByText('étape 5 sur 7')
+      const texte = boite.querySelector('.ch-suivi').textContent
+      cleanup()
+      return texte
+    }
+    const nbsp = (x) => x.replace(/\s/g, ' ')
+    const page = (...results) => () => Promise.resolve({ data: { results } })
+    const dit = await lire(page(visite({ date_prevue: '2026-12-30' }), visite({ date_prevue: '2026-12-26' }),
+      visite({ date_prevue: '2026-12-25', statut: 'terminee' }), visite({ date_prevue: '2026-12-25', annulee: true })))
+    expect(api.getInterventions).toHaveBeenCalledWith(expect.objectContaining({ installation: 75, date_from: '2026-12-24', page: 1 }))
+    expect(nbsp(dit)).toContain('Passage prévu samedi 26 décembre.')
+    const { container } = render(<SuiviClient suivi={installe} intervention={visite({ date_prevue: '2026-12-26' })} />)
+    expect(dit).toBe(container.querySelector('.ch-suivi').textContent)
+    cleanup()
+    expect(nbsp(await lire(page(visite({ date_prevue: '2026-12-24' }))))).toContain("Passage prévu aujourd'hui.")
+    // la visite la plus proche est sur la deuxième page de la liste : toutes les pages sont lues
+    const pages = { 1: { count: 2, next: 'x', results: [visite({ date_prevue: '2026-12-30' })] }, 2: { count: 2, next: null, results: [visite({ date_prevue: '2026-12-26' })] } }
+    expect(nbsp(await lire(({ page: n }) => Promise.resolve({ data: pages[n ?? 1] })))).toContain('Passage prévu samedi 26 décembre.')
+    expect(await lire(page())).not.toContain('Passage')
+    expect(await lire(() => Promise.reject(new Error('403')))).not.toContain('Passage')
   })
 
   it('ACHT1406 écart 1 — dans l’aperçu, la page du client prend la hauteur de son contenu (pas de vide sous le pied)', async () => {

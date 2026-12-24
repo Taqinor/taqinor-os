@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -116,5 +116,20 @@ describe('PhotosDuClient — prop actif', () => {
     rerender(<PhotosDuClient id={12} actif={false} />)
     expect(container).toBeEmptyDOMElement()
     expect(api.getPhotosClientChantier).toHaveBeenCalledTimes(1)
+  })
+
+  it('P45-06 — photo refusée : dite en mots, sans lien vers un refus', async () => {
+    servir([CHOISIE])
+    render(<PhotosDuClient id={12} />)
+    fireEvent.error(await screen.findByRole('img'))
+    expect(screen.getByText('Photo non accessible')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('client opposé : « Prévenir le client » fermé d’entrée, motif à côté', async () => {
+    servir([ACCEPTEE])
+    render(<PhotosDuClient id={12} refusContact="Contact refusé : essai" />)
+    expect(await screen.findByRole('button', { name: 'Prévenir le client' })).toBeDisabled()
+    expect(screen.getByText('Contact refusé : essai')).toBeInTheDocument()
   })
 })

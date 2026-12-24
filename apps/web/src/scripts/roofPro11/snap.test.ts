@@ -28,7 +28,10 @@ import {
   TOLERANCE_ANGLE_DEG,
 } from './snap';
 import { DEG2M, DEG2RAD, MOROCCO_CENTER, WGS84_RADIUS } from './constants';
-import { lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
+import { anneauEnForme, lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
+import { decouperContour, formeDuToit, monterFormesToit } from './formesToit';
+import { generateRoofShapePans } from './scene3d';
+import { type AreaRecord } from '../../lib/roofAreas';
 import { geodesicAreaM2 } from '../../lib/roof';
 import { type LngLat } from '../../lib/roof';
 
@@ -683,6 +686,22 @@ describe('ACAL422 — rectangle depuis cotes : aire 96 m², 4 angles droits, ori
   });
 });
 
+describe('M1 (lot 69) — une cote de toit est bornée à 1 000 m, champ nommé', () => {
+  it('« Créer le toit » : 5 000 m refusé, 1 000 m accepté', () => {
+    for (const [l, w, champ] of [['5000', '8', 'Longueur'], ['8', '1000,5', 'Largeur']]) {
+      const v = lireCotes(l, w, '');
+      expect(v.ok === false && v.motif).toContain(`${champ} : `);
+      expect(v.ok === false && v.motif).toContain('au maximum');
+    }
+    expect(lireCotes('1000', '8', '').ok).toBe(true);
+  });
+  it('recoter un pan : la même borne', () => {
+    const anneau = rectangleDepuisCotes(MOROCCO_CENTER as LngLat, 12, 8, 0);
+    const v = redimensionnerRectangle(anneau, 8, 5000);
+    expect(v.ok === false && v.motif).toContain('Longueur : ');
+  });
+});
+
 describe('ACAL2121 (R43-2) — la cote d’un obstacle évite son repère rouge', () => {
   it('ACAL2121 — la cote évite le repère de l’obstacle : posée sous lui à tout zoom', async () => {
     const { createExpression } = await import('@maplibre/maplibre-gl-style-spec');
@@ -931,4 +950,139 @@ describe('P93-01 — « Créer le toit » ne fige jamais le centre par défaut a
     expect(t.toit.creerDepuisSaisie('30', '20', '')).toBe(true);
     expect(t.crees).toHaveLength(1);
   });
+});
+
+describe('E110-1 — « En L » / « En T » puis « Créer le toit » : le contour choisi, aux cotes saisies', () => {
+  const C: LngLat = [-7.6, 33.5];
+  function monter(forme: 'l_gable' | 't_gable') {
+    document.body.innerHTML = '<div class="cal-coque"><button id="ancre"></button></div>';
+    let contour: LngLat[] = [];
+    const appliques: AreaRecord[][] = [];
+    const dites: string[] = [];
+    let toit: ReturnType<typeof monterToitParCotes> | null = null;
+    const formes = monterFormesToit({
+      ancre: document.getElementById('ancre'), contour: () => contour, pente: () => 22, existants: () => [], obstacles: () => 0,
+      appliquer: (pans) => void appliques.push(pans), setStatus: (m) => void dites.push(m), surChoix: () => toit?.rafraichir(),
+    });
+    toit = monterToitParCotes({
+      ancre: document.getElementById('ancre'), centre: () => C, vide: () => contour.length === 0, setStatus: (m) => void dites.push(m),
+      creer: (anneau) => { contour = anneau; formes.rafraichir(); toit?.rafraichir(); }, forme: () => formes.formeEnAttente(), // comme `apresRendu`
+    });
+    const champ = (nom: string) => document.querySelector(`#rp9-toit-cotes input[name="${nom}"]`) as HTMLInputElement;
+    const creer = (valeurs: Record<string, string>) => {
+      for (const [nom, v] of Object.entries(valeurs)) champ(nom).value = v;
+      (document.getElementById('rp9-toit-cotes') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+    (document.querySelector(`[data-forme="${forme}"]`) as HTMLButtonElement).click();
+    return { champ, creer, contour: () => contour, appliques, dites };
+  }
+  const cotes = (r: LngLat[]) => r.map((p, i) => Math.round(distanceEntreM(p, r[(i + 1) % r.length]) * 100) / 100);
+
+  it('« En L » 14 × 12, décroché 6,37 × 5 : six côtés au centimètre, découpé en pans ; sans décroché rien n’est créé', () => {
+    const m = monter('l_gable');
+    expect(m.champ('aile1').hidden).toBe(false);
+    m.creer({ longueur: '14', largeur: '12' });
+    expect(m.contour()).toHaveLength(0); // jamais un rectangle à la place du L
+    expect(m.dites.at(-1)).toContain('Décroché longueur');
+    m.creer({ aile1: '6,37', aile2: '5' });
+    expect(cotes(m.contour())).toEqual([7.63, 5, 6.37, 7, 14, 12]);
+    expect(m.appliques).toHaveLength(1);
+    expect(m.appliques[0].length).toBeGreaterThanOrEqual(4); // deux ailes, deux pans chacune
+    const aire = m.appliques[0].reduce((s, p) => s + geodesicAreaM2(p.vertices), 0);
+    expect(aire).toBeCloseTo(geodesicAreaM2(m.contour()), 1);
+    expect(m.champ('aile1').hidden).toBe(true);
+  });
+
+  it('« En T » 14 × 9, pied 4 × 3 : huit côtés au centimètre, découpé ; un pied plus large que le toit est refusé', () => {
+    const m = monter('t_gable');
+    m.creer({ longueur: '14', largeur: '9', aile1: '14', aile2: '3' });
+    expect(m.contour()).toHaveLength(0);
+    expect(m.dites.at(-1)).toContain('Pied largeur');
+    m.creer({ aile1: '4' });
+    expect(cotes(m.contour())).toEqual([14, 6, 5, 3, 4, 3, 5, 6]);
+    expect(m.appliques).toHaveLength(1);
+    const aire = m.appliques[0].reduce((s, p) => s + geodesicAreaM2(p.vertices), 0);
+    expect(aire).toBeCloseTo(geodesicAreaM2(m.contour()), 1);
+  });
+});
+
+describe('E110-6 — « 4 pans » : faîtage sur un rectangle, pyramide sur un carré', () => {
+  const harnais = () => import('./harnaisAtelier');
+  it('14 × 9 m : un faîtage de 5 m, la même profondeur (4,5 m) et une face sortante par pan', async () => {
+    const { rectRing } = await harnais();
+    const lat0 = 33.5;
+    const k = 111320 * Math.cos((lat0 * Math.PI) / 180);
+    const pans = generateRoofShapePans(rectRing(14, 9), 'hip');
+    const enM = pans.map((p) => p.vertices.map(([lng, lat]): [number, number] => [(lng + 7.6) * k, (lat - lat0) * 111320]));
+    const longs = enM.filter((v) => v.length === 4);
+    const faitage = longs[0].filter(([x, y]) => longs[1].some(([u, w]) => Math.hypot(x - u, y - w) < 0.01));
+    expect(faitage).toHaveLength(2);
+    expect(Math.hypot(faitage[0][0] - faitage[1][0], faitage[0][1] - faitage[1][1])).toBeCloseTo(5, 1);
+    for (const [i, v] of enM.entries()) {
+      // La profondeur de chaque pan, mesurée dans le sens de sa face : la même pente donne la même hauteur.
+      const az = (pans[i].facingAzimuthDeg * Math.PI) / 180;
+      const s = v.map(([x, y]) => x * Math.sin(az) + y * Math.cos(az));
+      expect(Math.max(...s) - Math.min(...s)).toBeCloseTo(4.5, 1);
+    }
+    expect(pans.map((p) => Math.round(p.facingAzimuthDeg) % 360).sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
+    const v = decouperContour(rectRing(14, 9), 'hip', 22, []);
+    expect(v.ok && formeDuToit(v.pans)).toBe('hip'); // la tuile « 4 pans » d'un toit rouvert
+  });
+
+  it('carré : quatre triangles, sans faîtage', async () => {
+    const { rectRing } = await harnais();
+    expect(generateRoofShapePans(rectRing(6, 6), 'hip').map((p) => p.vertices.length)).toEqual([3, 3, 3, 3]);
+  });
+});
+
+describe('E110-1 — 300 L et 300 T par leurs cotes : aucun pan vide, aires tenues, contours enregistrables', () => {
+  type P = [number, number];
+  const enM = (r: readonly LngLat[], o: LngLat): P[] => {
+    const k = 111320 * Math.cos((o[1] * Math.PI) / 180);
+    return r.map(([lng, lat]) => [(lng - o[0]) * k, (lat - o[1]) * 111320]);
+  };
+  const aire = (p: P[]): number => Math.abs(p.reduce((s, [x, y], i) => s + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0)) / 2;
+  // La règle du serveur (`core/calepinage/geometrie.py::est_polygone_simple`), sur les degrés du document, sans tolérance.
+  const signe = (a: P, b: P, c: P): number => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const dansBoite = (a: P, b: P, c: P): boolean =>
+    Math.min(a[0], b[0]) <= c[0] && c[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= c[1] && c[1] <= Math.max(a[1], b[1]);
+  const simple = (pts: P[]): boolean =>
+    pts.every((a, i) => pts.every((c, j) => {
+      const n = pts.length;
+      if (j <= i) return true;
+      const b = pts[(i + 1) % n];
+      const d = pts[(j + 1) % n];
+      if (j === i + 1 || (i === 0 && j === n - 1)) {
+        const [commun, u, v] = j === i + 1 ? [b, a, d] : [a, b, c];
+        return !(signe(u, commun, v) === 0 && (u[0] - commun[0]) * (v[0] - commun[0]) + (u[1] - commun[1]) * (v[1] - commun[1]) > 0);
+      }
+      const [o1, o2, o3, o4] = [signe(a, b, c), signe(a, b, d), signe(c, d, a), signe(c, d, b)];
+      if (o1 !== o2 && o3 !== o4 && ![o1, o2, o3, o4].includes(0)) return false;
+      return !((o1 === 0 && dansBoite(a, b, c)) || (o2 === 0 && dansBoite(a, b, d)) || (o3 === 0 && dansBoite(c, d, a)) || (o4 === 0 && dansBoite(c, d, b)));
+    }));
+  const fautes = (forme: 'l_gable' | 't_gable', cas: readonly (readonly number[])[]): string[] =>
+    cas.flatMap(([L, l, a, b, cap]) => {
+      const ring = anneauEnForme(forme, MOROCCO_CENTER, L, l, a, b, cap);
+      const pans = generateRoofShapePans(ring, forme).map((p) => p.vertices);
+      const aires = pans.map((p) => aire(enM(p, ring[0])));
+      const nom = `${forme} ${L} × ${l}, ${a} × ${b}, ${cap}°`;
+      if (aires.some((s) => s < 0.01)) return [`${nom} : pan vide ${aires.map((s) => s.toFixed(2)).join('/')}`];
+      if (Math.abs(aires.reduce((s, x) => s + x, 0) - aire(enM(ring, ring[0]))) >= 1e-4) return [`${nom} : aires`];
+      return pans.every((p) => simple(p.map(([x, y]): P => [x, y]))) ? [] : [`${nom} : contour croisé`];
+    });
+  const tirer = (graine: number): number[][] => {
+    let e = graine;
+    const u = (min: number, max: number): number => {
+      e = (e * 48271) % 2147483647;
+      return Math.round((min + (e / 2147483647) * (max - min)) * 100) / 100;
+    };
+    return Array.from({ length: 300 }, () => {
+      const [L, l] = [u(6, 20), u(6, 16)];
+      return [L, l, u(1, L - 1), u(1, l - 1), Math.round(u(0, 359))];
+    });
+  };
+  const releves = [[14, 9, 4, 3, 0], [12, 10, 4, 5, 0], [18, 14, 9, 10, 0]];
+
+  it('En T', () => expect(fautes('t_gable', [...releves, ...tirer(110)])).toEqual([]));
+  it('En L', () => expect(fautes('l_gable', tirer(111))).toEqual([]));
 });

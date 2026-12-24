@@ -13,6 +13,8 @@ Run :
     python manage.py test apps.calepinage.tests.test_acal_nom_de_fichier -v2
 """
 import copy
+import datetime
+from unittest import mock
 from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
@@ -20,7 +22,7 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.calepinage.models import Calepinage
+from apps.calepinage.models import Calepinage, CalepinageVersion
 from apps.calepinage.services.planche import nom_de_fichier
 from apps.calepinage.views.sorties import (
     MIME_PDF, en_tete_de_telechargement, nom_de_livrable, reponse_de_fichier,
@@ -31,6 +33,9 @@ from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
 from authentication.models import Company
 
 from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
+from .test_cal171_planche import LAYOUT
+from .test_cal176_note_calcul import resultat
 
 User = get_user_model()
 
@@ -156,3 +161,150 @@ class MemeFonctionPourLesExportsTest(TestCase):
         self.assertTrue(en_tete.startswith('attachment;'), en_tete)
         self.assertNotIn('=?utf-8?', en_tete.lower())
         self.assertTrue(_nom_annonce(en_tete).endswith('.pdf'))
+
+
+class DeuxVersionsSeDistinguentTest(TestCase):
+    """D107-14 — deux plans tirés de deux poses ne se confondent plus.
+
+    Le nom du fichier et le pied de la feuille disent l'instant (heure du
+    Maroc) où la pose dessinée a été enregistrée ; une pose qui n'est pas celle
+    de la dernière version ne reçoit aucun instant.
+    """
+
+    def setUp(self):
+        self.societe = Company.objects.create(nom='D107-14', slug='d107-14')
+        lead = Lead.objects.create(company=self.societe, nom='Toiture 107')
+        self.calepinage = Calepinage.objects.create(
+            company=self.societe, lead_id=lead.pk, titre='Villa Anfa',
+            roof_layout=copy.deepcopy(LAYOUT))
+
+    def _enregistrer(self, heure, minute, seconde=0):
+        """Une version de la pose courante, à cette heure (UTC) du 1er décembre."""
+        version = CalepinageVersion.objects.create(
+            company=self.societe, calepinage=self.calepinage,
+            roof_layout=copy.deepcopy(self.calepinage.roof_layout))
+        CalepinageVersion.objects.filter(pk=version.pk).update(
+            created_at=datetime.datetime(2026, 12, 1, heure, minute, seconde,
+                                         tzinfo=datetime.timezone.utc))
+
+    def _changer_la_pose(self):
+        self.calepinage.roof_layout = {
+            **self.calepinage.roof_layout, 'essai_d107': 'autre pose'}
+        self.calepinage.save()
+
+    def _heure(self, heure, minute):
+        from core.dates import TZ_METIER
+
+        return datetime.datetime(
+            2026, 12, 1, heure, minute,
+            tzinfo=datetime.timezone.utc).astimezone(TZ_METIER)
+
+    def test_le_nom_du_fichier_porte_l_instant_de_la_pose(self):
+        self._enregistrer(9, 5)
+        premier = nom_de_livrable(self.calepinage, 'plan-de-pose')
+        planche = nom_de_fichier(self.calepinage, 'pdf')
+        instant = self._heure(9, 5).strftime('%Y-%m-%d-%Hh%Mm%Ss')
+        self.assertEqual(premier, 'plan-de-pose-villa-anfa-%s.pdf' % instant)
+        self.assertEqual(planche, 'calepinage-%s-villa-anfa-%s.pdf'
+                         % (self.calepinage.pk, instant))
+        self._changer_la_pose()
+        self._enregistrer(9, 40)
+        self.assertNotEqual(
+            nom_de_livrable(self.calepinage, 'plan-de-pose'), premier)
+
+    def test_une_revision_a_pose_inchangee_garde_l_heure(self):
+        from apps.calepinage.services.versions import mention_de_version
+
+        self._enregistrer(9, 5)
+        nom = nom_de_livrable(self.calepinage, 'plan-de-pose')
+        mention = mention_de_version(self.calepinage)
+        # La révision d'un devis (et le constat de pose) dépose une version
+        # DE PLUS de la même pose : ce n'est pas un nouvel enregistrement.
+        self._enregistrer(23, 19)
+        self.assertEqual(mention_de_version(self.calepinage), mention)
+        self.assertEqual(
+            nom_de_livrable(self.calepinage, 'plan-de-pose'), nom)
+
+    def test_un_retour_a_la_pose_d_avant_dit_la_meme_heure_partout(self):
+        from apps.calepinage.services.empreinte_livrable import (
+            empreinte_des_entrees,
+        )
+        from apps.calepinage.services.versions import mention_de_version
+
+        pose_a = copy.deepcopy(self.calepinage.roof_layout)
+        self._enregistrer(9, 5)
+        remise = empreinte_des_entrees(self.calepinage)
+        self._changer_la_pose()
+        self._enregistrer(9, 20)
+        self.calepinage.roof_layout = pose_a
+        self.calepinage.save()
+        self._enregistrer(9, 40)
+        instant = self._heure(9, 40)
+        self.assertIn(instant.strftime('%H:%M'),
+                      mention_de_version(self.calepinage))
+        self.assertIn(instant.strftime('%Hh%Mm%Ss'),
+                      nom_de_livrable(self.calepinage, 'plan-de-pose'))
+        # La version rangée à 9 h 05 porte l'ancienne heure : elle n'est plus
+        # « à jour », le PDF est refait à l'heure que dit le nom.
+        self.assertNotEqual(empreinte_des_entrees(self.calepinage), remise)
+
+    def test_deux_enregistrements_dans_la_minute_font_deux_noms(self):
+        self._enregistrer(9, 5, 10)
+        premier = nom_de_livrable(self.calepinage, 'plan-de-pose')
+        self._changer_la_pose()
+        self._enregistrer(9, 5, 40)
+        self.assertNotEqual(
+            nom_de_livrable(self.calepinage, 'plan-de-pose'), premier)
+
+    def test_la_feuille_porte_l_instant_de_la_pose(self):
+        from apps.calepinage.services.documents.gabarit_document import (
+            reference_du_dossier,
+        )
+        from apps.calepinage.services.note_calcul import _pied_de_page
+        from apps.calepinage.services.planche import rendre_planche_svg
+        from apps.calepinage.services.rapport import _reference_du_pied
+        from apps.calepinage.services.sld import cartouche_du_calepinage
+        from apps.calepinage.services.versions import mention_de_version
+
+        self._enregistrer(9, 5)
+        heure = self._heure(9, 5).strftime('%H:%M')
+        mention = 'Version enregistrée le 01/12/2026 à %s' % heure
+        self.assertEqual(mention_de_version(self.calepinage), mention)
+        self.assertIn(mention, rendre_planche_svg(self.calepinage))
+        self.assertIn(mention, reference_du_dossier(self.calepinage))
+        self.assertIn('Version saved on 01/12/2026 at %s' % heure,
+                      _reference_du_pied(self.calepinage, {}, langue='en'))
+        self.assertIn(mention, _pied_de_page({}, version=mention))
+        self.assertEqual(cartouche_du_calepinage(self.calepinage)['indice'],
+                         'Version du 01/12/2026 à %s' % heure)
+
+    def test_la_note_de_calcul_porte_l_instant_de_la_pose(self):
+        from apps.calepinage.services import note_calcul
+
+        self._enregistrer(9, 5)
+        with mock.patch.object(
+                note_calcul, '_resultat_servi_et_stocke',
+                return_value=(resultat(), None)), \
+                mock.patch('core.pdf.render_pdf', return_value=b'%PDF') as moteur:
+            note_calcul.rendre_note_calcul(self.calepinage)
+        self.assertIn('Version enregistrée le 01/12/2026 à',
+                      moteur.call_args.kwargs['html'])
+
+    def test_une_pose_sans_version_a_elle_n_annonce_aucun_instant(self):
+        from apps.calepinage.services.planche import (
+            planche_svg_ou_vide, rendre_planche_svg,
+        )
+
+        self.assertEqual(nom_de_livrable(self.calepinage, 'plan-de-pose'),
+                         'plan-de-pose-villa-anfa.pdf')
+        self._enregistrer(9, 5)
+        ancienne = copy.deepcopy(self.calepinage.roof_layout)
+        self._changer_la_pose()
+        self.assertNotIn('Version enregistrée',
+                         rendre_planche_svg(self.calepinage))
+        self.assertEqual(nom_de_livrable(self.calepinage, 'plan-de-pose'),
+                         'plan-de-pose-villa-anfa.pdf')
+        # L'as-built dessine la conception REÇUE : son instant, pas un autre.
+        self._enregistrer(9, 40)
+        self.assertNotIn('Version enregistrée', planche_svg_ou_vide(
+            self.calepinage, roof_layout=ancienne))

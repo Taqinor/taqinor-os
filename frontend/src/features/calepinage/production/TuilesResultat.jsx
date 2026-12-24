@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ecartEstNul, formatNumber } from '../../../lib/format'
 import { lectureMensuelle } from './GraphiqueMensuel.helpers'
+import { lienManque } from './lienManque'
 import { lecturesSurLaDuree } from './lecturesSurLaDuree'
-import { MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux } from './chiffresServis'
+import { batterieDuDevis as lireBatterieDuDevis, champDeLaConsommation, MOTIF_PRODUCTION_NULLE, productionNulleAvecPanneaux, raisonPartAbsente } from './chiffresServis'
 
 /* LA RANGÉE DE QUATRE TUILES de l'étape Résultats (maquette v2 Resultats.dc.html) :
    « Production la première année » (héros bleu nuit à mini-barres mensuelles), « De la consommation » (anneau),
@@ -104,19 +106,42 @@ function Heros({ total, data, nom }) {
 const RAYON = 38
 const CIRCONFERENCE = 2 * Math.PI * RAYON
 
-function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimulee = null }) {
+function Consommation({ autoconsommation, phraseTailles = null, resultat = null, leadId = null }) {
   const [ouvert, setOuvert] = useState(false)
   const taux = autoconsommation?.taux_couverture
+  /* P94-02 — le devis lié vend une batterie que ce taux ne compte pas : la phrase et le geste SERVIS.
+     R104-11 — dits sur CHAQUE état de la tuile (anneau, phrase des deux tailles, « — »), jamais perdus en silence. */
+  const phraseBatterie = lireBatterieDuDevis(resultat)
+  const batterieDuDevis = phraseBatterie
+    ? <span className="cal-res-tuile-note" data-tuile="batterie-du-devis">{phraseBatterie}</span> : null
+  // R104-12 — la simulation et le devis n'ont pas lu la même consommation : la phrase SERVIE (les deux valeurs et leurs champs).
+  const autreConsommation = resultat?.consommation_autre_que_le_devis?.phrase
+  const notesDuDevis = (
+    <>
+      {batterieDuDevis}
+      {autreConsommation && <span className="cal-res-tuile-note" data-tuile="consommation-du-devis">{autreConsommation}</span>}
+    </>
+  )
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
   // `TuileCouverture` à défaut), jamais un 0 % ni une tuile qui disparaît en laissant un trou à droite.
   if (!nombre(taux)) {
-    const motif = typeof autoconsommation?.motif_absence === 'string' && autoconsommation.motif_absence
-      ? autoconsommation.motif_absence : 'Aucune consommation connue.'
+    // R104-3 — servie « à jour », la simulation n'est pas à relancer : le motif suit le verdict servi.
+    // R104-4 / R104-6 — la raison (bloc non servi, ou son motif) et le champ de la fiche qui débloque la valeur.
+    const motif = raisonPartAbsente(resultat ?? { autoconsommation })
+    const champ = champDeLaConsommation(resultat, leadId)
+    const lien = champ?.cible ? lienManque(resultat?.calepinage, champ.cible) : champ?.lien
     return (
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
         <span className="cal-res-tuile-corps"><span className="cal-res-tuile-valeur">—</span></span>
         <span className="cal-res-tuile-note">{motif}</span>
+        {champ && (
+          <span className="cal-res-tuile-note" data-tuile="champ-a-renseigner">
+            {champ.texte}
+            {lien && <>{' '}<Link to={lien} className="cal-res-lien-devis">{champ.libelle}</Link></>}
+          </span>
+        )}
+        {notesDuDevis}
       </div>
     )
   }
@@ -127,6 +152,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
       <div className="cal-res-tuile" data-tuile="couverture">
         <span className="cal-res-tuile-label">De la consommation</span>
         <p className="cal-res-tuile-note">{phraseTailles}</p>
+        {notesDuDevis}
       </div>
     )
   }
@@ -144,12 +170,7 @@ function Consommation({ autoconsommation, phraseTailles = null, batterieNonSimul
         </svg>
         <span className="cal-res-tuile-valeur"><GrosChiffre valeur={pct} decimals={0} unite="%" /></span>
       </span>
-      {/* P94-02 — le devis lié vend une batterie que ce taux ne compte pas : la phrase et le geste SERVIS. */}
-      {batterieNonSimulee?.phrase && (
-        <span className="cal-res-tuile-note" data-tuile="batterie-du-devis">
-          {[batterieNonSimulee.phrase, batterieNonSimulee.geste].filter(Boolean).join(' ')}
-        </span>
-      )}
+      {notesDuDevis}
       {definition && (
         <>
           <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start', minHeight: 0 }}
@@ -249,14 +270,14 @@ function EcartPvgis({ validation }) {
 
 /** `nomProduction` (relecture E5 M1) : le nom exact de la production du héros quand une AUTRE production est à
     l'écran (la conception) — `null` : le libellé historique. */
-export default function TuilesResultat({ data, nomProduction = null, phraseCouverture = null }) {
+export default function TuilesResultat({ data, nomProduction = null, phraseCouverture = null, leadId = null }) {
   // La tuile d'écart n'est rendue que si l'écart est servi : la grille suit le nombre de tuiles réellement rendues.
   const nbTuiles = nombre(data?.validation?.ecart_pct) ? 4 : 3
   return (
     <section className="cal-res-tuiles" data-tuiles={nbTuiles} data-testid="cal-resultats-tuiles" aria-label="Résultats en un coup d'œil">
       <Heros total={data?.production?.total} data={data} nom={nomProduction} />
       <Consommation autoconsommation={data?.autoconsommation} phraseTailles={phraseCouverture}
-        batterieNonSimulee={data?.batterie_du_devis_non_simulee} />
+        resultat={data} leadId={leadId} />
       <Pertes total={data?.production?.total} plages={data?.cascade?.plages} />
       <EcartPvgis validation={data?.validation} />
     </section>

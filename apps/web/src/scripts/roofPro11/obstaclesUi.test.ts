@@ -38,6 +38,7 @@ import {
   aireRetireeM2,
   anneauObstacle,
   champsFormeObstacle,
+  poserDegagementsSociete,
   clearanceForType,
   degagementObstacle,
   lireGabaritsObstacle,
@@ -66,17 +67,18 @@ import {
   modulesSurAllee,
   motifLargeurAllee,
   serializeExclusionZones,
-  titreZone, // ACAL2152
   type ModulePose,
 } from './zones';
 import { obstacleRing } from '../../lib/obstacles';
 import { viderObstaclesAnnulable, LIBELLE_EFFACER_OBSTACLES_DU_PAN, questionEffacer, demanderEffacer } from './bandeauAnnuler'; // ACAL413
 import { type LngLat } from '../../lib/roof';
 import { lignesObjetsSite, monterObjetsSite, ouvrirObjet } from './objetsSite'; // ACAL533, ACAL1409
-import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, panDuClic, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; Rejeu 32 ; D-ACAL-317
+import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, obstaclesDuPan } from './obstacleHorsToit'; // ACAL2143 ; D-ACAL-317
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
+import { TEINTES_PRESENTATION } from './jeuPresentation'; // ACAL1839
+import { poserPresentation } from './presentationCarte'; // ACAL1839
 import { serializeLayout } from './prefill'; // lot 65
 
 // Lot 65 — l'OUTIL monté (`initRoofToolPro8`, carte factice) : le `ctx` est pris à la construction de la scène (passe-plat).
@@ -1023,6 +1025,74 @@ describe('ACAL1441 — phrase de dégagement de la carte obstacle', () => {
   });
 });
 
+// OBS-DEGAGEMENT — le dégagement se règle dans la fiche (il devient celui de l'obstacle) et se dessine.
+describe('OBS-DEGAGEMENT — champ « Dégagement (m) » et pointillé sur le plan', () => {
+  const monter = () => {
+    document.body.innerHTML = '<div><button id="rp9-obstacle"></button></div><div id="rp9-obs-edit"><div><span id="rp9-obs-dims">—</span></div></div>';
+    const o = { id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 2, type: 'cheminee' };
+    const ctx = { obstacles: [o], selectedObsId: null, obstacleMode: false, environment: [], closed: false, vertices: [], activeAreaId: 'a1', areas: [] } as unknown as Ctx;
+    const sources = new Map<string, { data: any; setData(d: unknown): void }>();
+    const couches: any[] = [];
+    const source = () => ({ data: null as any, setData(d: unknown) { this.data = d; } });
+    sources.set('rp9-obs', source());
+    const map = { getSource: (id: string) => sources.get(id), addSource: (id: string) => sources.set(id, source()), getLayer: () => undefined, addLayer: (c: unknown) => couches.push(c), getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} });
+    ui.redrawObstacles();
+    ui.selectObstacle('obs-1');
+    const champ = () => document.getElementById('rp9-obs-degagement') as HTMLInputElement;
+    const source2 = () => document.getElementById('rp9-obs-degagement-source')?.textContent;
+    const saisir = (v: string) => { champ().value = v; champ().dispatchEvent(new window.Event('change')); };
+    /** Écart (m) entre le bord est de l'obstacle et le pointillé. */
+    const ecart = () => {
+      const c = sources.get('rp9-obs-degagement')!.data.features[0].geometry.coordinates as number[][];
+      return (Math.max(...c.map((p) => p[0])) + 7.6) * DEG2M * Math.cos(33.5 * DEG2RAD) - 1;
+    };
+    return { ctx, champ, source: source2, saisir, ecart, couches, redire: () => ui.selectObstacle('obs-1') };
+  };
+  it('prérempli de la valeur appliquée, source dite, contour pointillé à cette distance', () => {
+    const m = monter();
+    expect(m.champ().value).toBe('0,5');
+    expect(m.source()).toBe('valeur du type');
+    expect(m.couches.find((c) => c.id === 'rp9-obs-degagement')).toMatchObject({ id: 'rp9-obs-degagement', paint: { 'line-dasharray': [2, 2] } });
+    expect(m.ecart()).toBeCloseTo(0.5, 3);
+  });
+  it('une valeur réglée par la société est dite comme telle', () => {
+    const m = monter();
+    poserDegagementsSociete({ fenetre_toit: 0.8 }); // après le montage, qui lit la section de la page
+    m.ctx.obstacles[0].type = 'fenetre_toit';
+    m.redire();
+    expect(m.champ().value).toBe('0,8');
+    expect(m.source()).toBe('réglage de votre société');
+    poserDegagementsSociete(null);
+  });
+  it('une saisie valide devient le dégagement propre, et un champ vidé rend celui du type', () => {
+    const m = monter();
+    m.saisir('1,25');
+    expect(m.ctx.obstacles[0]).toMatchObject({ degagementM: 1.25, sourceDegagement: 'saisi ici' });
+    expect(m.source()).toBe('saisi ici');
+    expect(m.champ().value).toBe('1,25');
+    expect(m.ecart()).toBeCloseTo(1.25, 3);
+    expect(document.getElementById('rp9-obs-dims')!.textContent).toContain('Dégagement autour : 1,25 m(saisi ici)');
+    expect(champsFormeObstacle(m.ctx.obstacles[0])).toEqual({ degagementM: 1.25, sourceDegagement: 'saisi ici' });
+    m.saisir('');
+    expect(m.ctx.obstacles[0]).not.toHaveProperty('degagementM');
+    expect(m.source()).toBe('valeur du type');
+    expect(m.champ().value).toBe('0,5');
+  });
+  it('OBS-ROTATION — sans angle au document, la fiche renvoie au tracé polygonal par son vrai nom', () => {
+    monter();
+    expect(document.getElementById('rp9-obs-biais')!.textContent).toBe(`Obstacle de biais ? Tracez-le avec « ${document.getElementById('rp9-obs-polygone')!.textContent} ».`);
+  });
+  it.each(['-1', '80', 'abc'])('« %s » est refusé sous le champ, la valeur reste', (saisie) => {
+    const m = monter();
+    m.saisir(saisie);
+    const phrase = m.champ().parentElement!.querySelector('[role="alert"]')?.textContent;
+    expect(phrase).toContain('Le dégagement doit être entre 0 m et 5 m.');
+    expect(m.champ().value).toBe('0,5');
+    expect(m.ctx.obstacles[0]).not.toHaveProperty('degagementM');
+  });
+});
+
 // obstacle 3D — « l'obstacle qui flotte en 3D avec une étiquette doublée ». (1) Sur un pan en pente, la boîte (verticale, base
 // plate) était posée à la hauteur de la dalle en son CENTRE : côté égout, sa base restait en l'air de ½ longueur × tan(pente).
 // (2) En vue Plan, la carte pose déjà la cote « L × l m » (couche rp9-obs-label, ACAL2121) ; l'étiquette 3D de la boîte s'y
@@ -1148,7 +1218,7 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     scene.renderScene(packDe(A) as never, grille as never, A.tilt, 'south', 0, A.tilt > 0);
     const image = () => scene.customLayer.render({} as never, {} as never); // une image : ce que l'écran montre
     image();
-    return { ctx, racine: groupe.parent!, image, vue };
+    return { ctx, racine: groupe.parent!, image, vue, scene, map };
   }
   /** Dessus de la plus haute dalle (ShapeGeometry de la scène) au point (x, y) du repère de la scène ; NaN hors de toute dalle. */
   function dessus(racine: THREE.Object3D, x: number, y: number): number {
@@ -1333,6 +1403,26 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
       for (const d of dalles) expect(d.receiveShadow).toBe(true);
     });
   }
+  // ACAL1839 — l'habit client doit ARRIVER sur les panneaux de la scène (verre bleu nuit, cadre clair), pas seulement exister.
+  it.each([['atelier ERP puis « Présenter »', { productionAtelier: {} }], ['lien de confiance', { presentationClient: true }]] as const)(
+    'ACAL1839 (%s) — le panneau dessiné porte le verre et le cadre du jeu présentation ; l’atelier garde les siens', (nomJeu, opts) => {
+      const { racine, scene, map } = monter({ ring: S, az: 180, tilt: 0 }, null, opts);
+      const posee = { ...grille, count: 1, panels: [{ cx: 4, cy: 4 }] };
+      scene.renderScene(packDe({ ring: S, az: 180, tilt: 0 }) as never, posee as never, 0, 'south', 1, false);
+      const habit = () => {
+        let m: THREE.MeshStandardMaterial[] | undefined;
+        racine.traverse((o) => { const x = o as THREE.InstancedMesh; if (x.isInstancedMesh && Array.isArray(x.material) && x.material.length === 6) m = x.material as THREE.MeshStandardMaterial[]; });
+        return { cadre: m![0].color.getHex(), metal: m![0].metalness, verre: m![4].map!.colorSpace === THREE.SRGBColorSpace };
+      };
+      const client = { cadre: TEINTES_PRESENTATION.cadre, metal: 0.2, verre: true };
+      const atelier = { cadre: 0x9aa0aa, metal: 0.85, verre: false };
+      if (nomJeu === 'lien de confiance') return expect(habit()).toEqual(client);
+      expect(habit()).toEqual(atelier);
+      poserPresentation(map as never, true);
+      expect(habit()).toEqual(client);
+      poserPresentation(map as never, false);
+      expect(habit()).toEqual(atelier);
+    });
   // ACAL2143 (replay 18, décision de la mission) — un obstacle hors de TOUT pan n'a plus de boîte (elle flottait à côté du
   // bâtiment) : l'atelier le nomme « À régler » à la place. L'ancien test attendait une boîte « à côté du bâtiment ».
   it('ACAL2143 — hors de toute dalle (position hors contour), aucune boîte : rien ne flotte à côté du bâtiment', () => {
@@ -1759,24 +1849,135 @@ describe('Lot 65 — l’obstacle rejoint le pan qui contient son centre', () =>
 
 // Rejeu 32 — toit à deux pans fermé : un clic (souris, ou tap au doigt, même `click` de MapLibre) sur l'AUTRE pan ne le
 // choisissait pas — seul un obstacle se choisissait ; la zone active ne changeait qu'en y dessinant un obstacle.
-describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
-  const carre = (x0: number, y0: number): [number, number][] => [[x0, y0], [x0 + 1, y0], [x0 + 1, y0 + 1], [x0, y0 + 1]];
-  const atelier = { activeAreaId: 'z1', closed: true, vertices: carre(0, 0), areas: [{ id: 'z1', vertices: carre(0, 0) }, { id: 'z2', vertices: carre(0, 1) }, { id: 'z3', vertices: carre(2, 0), verrouille: true }] };
-  it('dans l’autre pan : son id ; dans le pan actif, hors de tout pan ou sur un obstacle : rien', () => {
-    expect(panDuClic([0.5, 1.5], atelier, false)).toBe('z2');
-    expect(panDuClic([0.5, 0.5], atelier, false)).toBeNull();
-    expect(panDuClic([5, 5], atelier, false)).toBeNull();
-    expect(panDuClic([0.5, 1.5], atelier, true)).toBeNull(); // le clic choisit l'obstacle, pas le pan
+// OBS-VAL — une cote absurde était REMPLACÉE sans un mot (500 m → 30, 0 → 0,5, hauteur négative → effacée).
+describe('OBS-VAL — une cote hors bornes est refusée et dite sous son champ', () => {
+  const champ = (id: string) => `<label class="block"><input type="text" id="${id}" /></label>`;
+  const monter = () => {
+    document.body.innerHTML = `<div><button id="rp9-obstacle"></button></div><div id="rp9-obs-edit">${champ('rp9-obs-length')}${champ('rp9-obs-width')}${champ('rp9-obs-height')}</div>`;
+    const o = { id: 'obs-1', centerLng: -7.6, centerLat: 33.5, lengthM: 2, widthM: 3, heightM: 1.2 };
+    const autre = { ...o, id: 'obs-2' };
+    const compte = { historique: 0, calculs: 0, statuts: [] as string[] };
+    const ctx = { obstacles: [o, autre], selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: false, vertices: [], activeAreaId: 'a1', areas: [], pushWorkshopHistory: () => { compte.historique += 1; } } as unknown as Ctx;
+    const clics: ((e: unknown) => void)[] = [];
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: (ev: string, fn: (e: unknown) => void) => { if (ev === 'click') clics.push(fn); }, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    const ui = createObstaclesUi(ctx, { map, recalc: () => { compte.calculs += 1; }, setStatus: (m: string) => compte.statuts.push(m), redrawTrace: () => {} });
+    const el = (id: string) => document.getElementById(id) as HTMLInputElement;
+    const saisir = (id: string, v: string) => { el(id).value = v; el(id).dispatchEvent(new window.Event('change')); };
+    const phrase = (id: string) => el(id).parentElement!.querySelector('[role="alert"]')?.textContent ?? '';
+    const cliquer = () => clics.forEach((f) => f({ lngLat: { lng: -7.6, lat: 33.5 } }));
+    return { ctx, ui, compte, el, saisir, phrase, cliquer };
+  };
+  it.each([
+    ['rp9-obs-length', '500', 'La longueur doit être entre 0,5 m et 30 m.', '2,0'],
+    ['rp9-obs-width', '0', 'La largeur doit être entre 0,5 m et 30 m.', '3,0'],
+    ['rp9-obs-width', '-2', 'La largeur doit être entre 0,5 m et 30 m.', '3,0'],
+    ['rp9-obs-length', '', 'La longueur doit être entre 0,5 m et 30 m.', '2,0'],
+    ['rp9-obs-height', '500', 'La hauteur doit être entre 0,1 m et 30 m.', '1,2'],
+    ['rp9-obs-height', '-1', 'La hauteur doit être entre 0,1 m et 30 m.', '1,2'],
+    ['rp9-obs-height', 'abc', 'La hauteur doit être entre 0,1 m et 30 m.', '1,2'],
+  ])('%s = « %s » : refusé, la valeur reste, rien n’est recalculé', (id, saisie, bornes, garde) => {
+    const { ctx, compte, el, saisir, phrase } = monter();
+    saisir(id, saisie);
+    expect(phrase(id)).toContain(bornes);
+    expect(phrase(id)).toContain('La valeur précédente est gardée.');
+    expect(el(id).value).toBe(garde);
+    expect(el(id).getAttribute('aria-invalid')).toBe('true');
+    expect(ctx.obstacles[0]).toMatchObject({ lengthM: 2, widthM: 3, heightM: 1.2 });
+    expect(compte).toMatchObject({ historique: 0, calculs: 0 });
   });
-  it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
-    expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
+  it('la phrase disparaît à la saisie valide suivante ; la hauteur vidée reste permise', () => {
+    const { ctx, saisir, phrase, el } = monter();
+    saisir('rp9-obs-length', '500');
+    saisir('rp9-obs-length', '4,5');
+    expect(phrase('rp9-obs-length')).toBe('');
+    expect(el('rp9-obs-length').hasAttribute('aria-invalid')).toBe(false);
+    expect(ctx.obstacles[0].lengthM).toBe(4.5);
+    saisir('rp9-obs-height', '');
+    expect(phrase('rp9-obs-height')).toBe('');
+    expect(ctx.obstacles[0].heightM).toBeUndefined();
+  });
+  it('choisir un autre obstacle efface la phrase', () => {
+    const { ui, saisir, phrase } = monter();
+    saisir('rp9-obs-width', '99');
+    ui.selectObstacle('obs-2');
+    expect(phrase('rp9-obs-width')).toBe('');
+  });
+  it('un rayon hors bornes ne pose rien et le dit sous le champ du rayon', () => {
+    const { ctx, ui, el, saisir, cliquer } = monter();
+    ui.armerTrace('cercle');
+    saisir('rp9-obs-rayon', '40');
+    cliquer();
+    expect(ctx.obstacles).toHaveLength(2);
+    const bloc = el('rp9-obs-rayon').closest('label')!.parentElement!;
+    expect(bloc.textContent).toContain('Le rayon doit être entre 0,25 m et 15 m.');
+    saisir('rp9-obs-rayon', '1');
+    expect(bloc.textContent).not.toContain('Le rayon doit être');
   });
 });
 
-describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot en majuscules', () => {
-  it('repère + nature en minuscules ; sans repère, la nature seule', () => {
-    expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
-    expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
-    expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
+// OBS-GRAND — un obstacle plus grand que le toit était accepté sans un mot.
+describe('OBS-GRAND — un obstacle plus grand que son pan est dit, ou refusé à la saisie', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const pan: LngLat[] = [pt(-2, -2), pt(2, -2), pt(2, 2), pt(-2, 2)]; // 4 m sur 4 m
+  const monter = (lengthM: number, widthM: number) => {
+    document.body.innerHTML = '<div id="rp9-obs-edit"><label class="block"><input id="rp9-obs-length" /></label><label class="block"><input id="rp9-obs-width" /></label></div>';
+    const [lng, lat] = pt(0, 0);
+    const ctx = { obstacles: [{ id: 'obs-1', centerLng: lng, centerLat: lat, lengthM, widthM }], selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: true, vertices: pan, activeAreaId: 'a1', areas: [] } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {} , redrawTrace: () => {} }).selectObstacle('obs-1');
+    const saisir = (id: string, v: string) => { const e = document.getElementById(id) as HTMLInputElement; e.value = v; e.dispatchEvent(new window.Event('change')); };
+    const avis = () => document.getElementById('rp9-obs-avis')?.textContent ?? '';
+    return { ctx, saisir, avis };
+  };
+  it('qui tient sur le pan : aucune phrase', () => {
+    expect(monter(1, 1).avis()).toBe('');
+  });
+  it('plus grand sur une seule dimension : accepté, et dit ; la phrase part quand la cote redevient juste', () => {
+    const { ctx, saisir, avis } = monter(1, 1);
+    saisir('rp9-obs-length', '6');
+    expect(ctx.obstacles[0].lengthM).toBe(6);
+    expect(avis()).toContain('Cet obstacle est plus grand que le pan');
+    saisir('rp9-obs-length', '1');
+    expect(avis()).toBe('');
+  });
+  it('plus grand sur les deux dimensions à la saisie : refusé sous le champ, la valeur reste', () => {
+    const { ctx, saisir } = monter(6, 1);
+    saisir('rp9-obs-width', '6');
+    expect(ctx.obstacles[0].widthM).toBe(1);
+    expect(document.getElementById('rp9-obs-width-refus')!.textContent).toContain('plus grand que le pan sur ses deux côtés');
+  });
+  it('dessiné sur tout le pan : « aucun panneau n’y tiendra », et on peut encore le réduire', () => {
+    const { ctx, saisir, avis } = monter(8, 8);
+    expect(avis()).toContain('Cet obstacle couvre tout le pan. Aucun panneau n’y tiendra.');
+    saisir('rp9-obs-width', '6');
+    expect(ctx.obstacles[0].widthM).toBe(6);
+  });
+});
+
+// OBS-CHEVAUCHE — deux obstacles superposés, ou un obstacle à cheval sur deux pans, étaient acceptés sans un mot.
+describe('OBS-CHEVAUCHE — un recouvrement ou un débord sur le pan voisin est dit', () => {
+  const cos = Math.cos(33.5 * DEG2RAD);
+  const pt = (x: number, y: number): LngLat => [-7.6 + x / (DEG2M * cos), 33.5 + y / DEG2M];
+  const pan = (x0: number, x1: number): LngLat[] => [pt(x0, -3), pt(x1, -3), pt(x1, 3), pt(x0, 3)];
+  const obs = (id: string, x: number) => ({ id, centerLng: pt(x, 0)[0], centerLat: pt(x, 0)[1], lengthM: 1, widthM: 1 });
+  const avis = (...xs: number[]) => {
+    document.body.innerHTML = '<div id="rp9-obs-edit"></div>';
+    const obstacles = xs.map((x, i) => obs(`obs-${i + 1}`, x));
+    const areas = [{ id: 'a1', vertices: pan(-6, 0), obstacles: [] }, { id: 'a2', vertices: pan(0, 6), obstacles: [] }];
+    const ctx = { obstacles, selectedObsId: 'obs-1', obstacleMode: false, environment: [], closed: true, vertices: pan(-6, 0), activeAreaId: 'a1', areas } as unknown as Ctx;
+    const map = { getSource: () => undefined, getLayer: () => undefined, getCanvas: () => ({ style: {} }), on: () => {}, dragPan: { enable() {}, disable() {} }, queryRenderedFeatures: () => [] } as never;
+    createObstaclesUi(ctx, { map, recalc: () => {}, setStatus: () => {}, redrawTrace: () => {} }).selectObstacle('obs-1');
+    return document.getElementById('rp9-obs-avis')?.textContent ?? '';
+  };
+  it('seuls et entiers sur leur pan : rien', () => {
+    expect(avis(-3, -1.5)).toBe('');
+  });
+  it('deux obstacles qui se recouvrent, même exactement superposés', () => {
+    expect(avis(-3, -2.5)).toBe('Cet obstacle en recouvre un autre.');
+    expect(avis(-3, -3)).toBe('Cet obstacle en recouvre un autre.');
+  });
+  it('à cheval sur deux pans : compté sur un seul, et c’est dit', () => {
+    expect(avis(-0.2)).toBe('Cet obstacle déborde sur le pan voisin. Il est compté sur ce pan seulement.');
   });
 });

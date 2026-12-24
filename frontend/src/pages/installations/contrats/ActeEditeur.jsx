@@ -9,7 +9,7 @@ import {
   Button, Input, Label, Textarea, Spinner, toast,
 } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
-import { dateLisible, detailErreur, formaterDh, formaterPourcent } from './outils'
+import { annoncerGeste, dateLisible, detailErreur, formaterDh, formaterPourcent } from './outils'
 import PiedDialogue from './PiedDialogue'
 import Confirmation from './Confirmation'
 import { useSoumission } from './useSoumission'
@@ -386,7 +386,7 @@ export default function ActeEditeur({
     await soumettre(async () => {
       const res = await documentsApi.modifierActe(acte.id, surcharges, langue)
       charger(res.data)
-      toast.success('Enregistré.', TOAST_HAUT)
+      annoncerGeste(res.data, 'Enregistré.', TOAST_HAUT)
       onSaved?.(res.data)
     })
   }
@@ -406,7 +406,7 @@ export default function ActeEditeur({
       setActe((a) => ({ ...a, ...detail }))
       setBase((b) => ({ ...b, [cle]: frais[cle] }))
       setBrouillon((b) => ({ ...b, [cle]: frais[cle] }))
-      toast.success('Texte par défaut rétabli.', TOAST_HAUT)
+      annoncerGeste(detail, 'Texte par défaut rétabli.', TOAST_HAUT)
       onSaved?.(detail)
     })
   }
@@ -552,7 +552,9 @@ export default function ActeEditeur({
           avant={(
             <>
               {acte && onApercu && (
-                <Button variant="ghost" className="contrats-acte__bouton" onClick={() => onApercu(langue)}>
+                <Button variant="ghost" className="contrats-acte__bouton" disabled={modifie}
+                        title={modifie ? 'Enregistrez d’abord vos modifications.' : undefined}
+                        onClick={() => onApercu(langue)}>
                   Aperçu (PDF)
                 </Button>
               )}

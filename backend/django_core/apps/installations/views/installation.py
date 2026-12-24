@@ -15,7 +15,7 @@ from .. import activity
 from ..models import Installation, Intervention, TypeIntervention, Reserve
 from ..permissions import ACTIONS_FICHE_DU_BUREAU, FicheReserveeAuBureau  # ACHT1426
 from ..permissions import (  # ACHT1427
-    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, LectureDeLEtatSeulement, lit_seulement_l_etat)
+    ACTIONS_DE_L_ETAT, ECRITURES_DE_L_ETAT, LECTURES_VENTES_CONSERVEES, GardesDEntree, lit_seulement_l_etat)
 from ..serializers import (
     InstallationSerializer,
     InterventionSerializer,
@@ -223,7 +223,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 for interv in chantier.interventions.all())
             # ACHT1300 — équipe + résumé matériel de la page, requêtes constantes.
             from ..carte_chantier import cartes_de_la_page
-            self._cartes_chantier = cartes_de_la_page(page)
+            self._cartes_chantier = cartes_de_la_page(page, self.request.user)
         return page
 
     def get_paginated_response(self, data):
@@ -254,9 +254,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # CRITIQUE I3 — les lectures d'UNE fiche greffées (fil, suivi client,
         # argent) suivent la même portée que la fiche : 200 sur la fiche, pas
         # 404 sur son fil ; ``argent`` garde son 403 en clair (droit vente).
-        from django.db.models import Exists, OuterRef, Q
         from rest_framework.permissions import SAFE_METHODS
-        from core.scoping import visible_user_ids
         from ..selectors import scoper_chantiers
         user = self.request.user
         portee = scoper_chantiers(qs, user)
@@ -268,13 +266,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             from ..selectors import scoper_chantiers_etat
             portee = scoper_chantiers_etat(qs.prefetch_related(None), user)
         elif (self.request.method in SAFE_METHODS
-                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE
-                and visible_user_ids(user) is not None):
-            assignee = Intervention.objects.filter(
-                installation=OuterRef('pk'), technicien=user,
-                company_id=user.company_id)
-            portee = qs.filter(
-                Q(pk__in=portee.values('pk')) | Q(Exists(assignee)))
+                and getattr(self, 'action', None) in _LECTURES_D_UNE_FICHE):
+            from ..selectors_portee import scoper_chantiers_lus
+            portee = scoper_chantiers_lus(qs, user)
         elif getattr(self, 'action', None) in _GESTES_DU_TECHNICIEN_AFFECTE:
             from ..selectors import scoper_chantiers_du_technicien
             portee = scoper_chantiers_du_technicien(qs, user)
@@ -324,7 +318,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # passe que list / retrieve ; sans effet pour tout autre compte. Posé
         # ici (et non dans get_permissions) pour que la permission déclarée de
         # chaque @action reste lisible par check_action_permission_override.
-        garde = LectureDeLEtatSeulement()
+        garde = GardesDEntree()  # lecteur de l'état, puis gestes du bureau
         if not garde.has_permission(request, self):
             self.permission_denied(request, message=garde.message)
         super().check_permissions(request)
@@ -394,7 +388,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         ]:
             return [LectureDuModule()]
         elif self.action in WRITE_ACTIONS + [
-            'noter', 'mise_en_service',
+            'noter', 'mise_en_service', 'lien_whatsapp',
             'annuler', 'reactiver', 'commander_besoin', 'cocher_checklist',
             # NTMOB11 — métadonnées (géoloc/horodatage) d'une photo de checklist.
             'checklist_photo',
@@ -521,11 +515,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # CIQ621 — dérogation Directeur (motif) aux travaux sans convention.
         motif_derogation_8221 = (
             self.request.data.get('motif_derogation_8221') or '').strip()
-        if 'custom_data' in serializer.validated_data:  # ACSV113
-            from ..jalon_reception import CLE_RECEPTION_DEFAITE as cle
-            cd = {k: v for k, v in (serializer.validated_data['custom_data'] or {}).items() if k != cle}
-            cd.update({k: v for k, v in (old.custom_data or {}).items() if k == cle})
-            serializer.validated_data['custom_data'] = cd
+        from ..date_de_pose import regler_patch
+        regler_patch(serializer.validated_data, old)  # ACSV113 + estampille
         with transaction.atomic():
             # ACNC31 — état « avant » relu SOUS VERROU (deux PATCH croisés : le
             # second voit la transition du premier) ; l'instance du sérialiseur
@@ -707,7 +698,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         ni le rappel de facturation du solde (YSERV7). Il délègue désormais à
         `services.changer_statut_chantier`, qui applique la chaîne intégrale.
         """
-        from ..services import TransitionRefusee, changer_statut_chantier
+        from ..regles_etape import avancer_par_etape
+        from ..services import TransitionRefusee
 
         inst = self.get_object()
         data = oa.corps_objet(request)  # ENF11 : `[]` en corps -> 400, jamais 500
@@ -730,9 +722,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         if data.get('mes_tension') not in (None, ''):
             champs['mes_tension'] = data['mes_tension']
         try:
-            changer_statut_chantier(
-                inst, Installation.Statut.RECEPTIONNE, request.user,
-                champs_supplementaires=champs)
+            avancer_par_etape(  # refus de rang marqué pour le Directeur
+                inst, Installation.Statut.RECEPTIONNE, request, champs_supplementaires=champs)
         except TransitionRefusee as exc:  # ERR-ENF11 : refus d'état = 409
             return Response(
                 {'detail': 'Étape bloquée par un gate.',
@@ -1413,20 +1404,20 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     @action(pagination_class=None, detail=False, methods=['get'], url_path='gantt',
             permission_classes=[IsAnyRole])
     def gantt(self, request):
-        """FG74 — vue Gantt multi-chantier : une ligne par chantier avec les barres
-        issues des jalons (date_signature → date_cloture). Lecture seule. Renvoie
-        chantiers actifs (non clôturés, non annulés) avec leurs jalons datés pour
-        un rendu recharts/Gantt côté frontend."""
-        # ACHT50 — part du queryset du viewset (société + portée de
-        # visibilité Feature F) ; les préchargements de la liste sont inutiles
-        # ici (lecture de colonnes à plat).
+        """FG74 — Gantt multi-chantier (lecture seule) : les jalons datés
+        (signature → clôture) des chantiers actifs (ni clôturés, ni annulés)."""
+        from ..date_de_pose import date_de_pose, fin_de_pose, poses_par_chantier
+        # ACHT50 — queryset du viewset (société + portée Feature F) ; les
+        # préchargements de la liste sont inutiles ici.
         qs = (self.get_queryset().prefetch_related(None)
               .filter(annule=False)
               .exclude(statut=Installation.Statut.CLOTURE)
               .select_related('client', 'technicien_responsable')
               .order_by('date_pose_prevue', 'date_creation'))
-        rows = []
+        rows, poses = [], poses_par_chantier(qs)  # une requête pour la liste
         for inst in qs:
+            debut = date_de_pose(inst, poses=poses[inst.pk])
+            fin = inst.date_pose_fin_prevue and fin_de_pose(inst, debut, poses[inst.pk])
             rows.append({
                 'id': inst.id,
                 'reference': inst.reference,
@@ -1437,8 +1428,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 'jalons': {
                     'signature': str(inst.date_signature) if inst.date_signature else None,
                     'materiel_commande': str(inst.date_materiel_commande) if inst.date_materiel_commande else None,
-                    'pose_prevue': str(inst.date_pose_prevue) if inst.date_pose_prevue else None,
-                    'pose_fin_prevue': str(inst.date_pose_fin_prevue) if inst.date_pose_fin_prevue else None,
+                    'pose_prevue': str(debut) if debut else None,
+                    'pose_fin_prevue': str(fin) if fin else None,
                     'pose_reelle': str(inst.date_pose_reelle) if inst.date_pose_reelle else None,
                     'mise_en_service': str(inst.date_mise_en_service) if inst.date_mise_en_service else None,
                     'reception': str(inst.date_reception) if inst.date_reception else None,
@@ -1853,7 +1844,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         inst = self.get_object()
         motif = oa.texte_corps(request, 'motif_derogation')  # ACSV35 (D-ACSV-1)
         if motif and not est_directeur(request.user):
-            return Response({'detail': 'Seul un Directeur peut déroger à la date prévue.'},
+            return Response({'detail': 'Seul un Directeur peut déroger à la date prévue.', 'code': 'droit_manquant'},
                             status=status.HTTP_403_FORBIDDEN)
         try:
             prononcer_reception_definitive(inst, request.user, motif_derogation=motif)
@@ -1953,7 +1944,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # `chantier_receptionne` (YSERV4 → NPS compta, contrat d'entretien sav,
         # baseline monitoring), ni `notifier_reception_solde_a_facturer`
         # (YSERV7), ni la note « Chantier réceptionné… ». Il délègue désormais.
-        from ..services import TransitionRefusee, changer_statut_chantier
+        from ..regles_etape import avancer_par_etape
+        from ..services import TransitionRefusee
         canon_old = Installation.canonical_statut(inst.statut)
         statut_cible = inst.statut
         if (cible.statut_legacy
@@ -1963,8 +1955,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         motif_override = (request.data.get('motif_override_acompte')
                           or '').strip()
         try:
-            changer_statut_chantier(
-                inst, statut_cible, request.user, etape=cible,
+            avancer_par_etape(  # ACHT1531 : même garde que le PATCH
+                inst, statut_cible, request, etape=cible,
                 motif_override_acompte=motif_override,
                 motif_derogation_8221=(
                     request.data.get('motif_derogation_8221') or '').strip())

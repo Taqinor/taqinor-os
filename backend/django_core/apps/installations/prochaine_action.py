@@ -6,6 +6,7 @@ Lecture seule. Les faits et l'étape viennent de ``carte_chantier``
 fiche, ACHT1512) ; ce module n'y ajoute que les titres et les gestes de la
 fiche. La vente se lit par la façade ``apps.ventes.selectors``. Une valeur
 sans source est ``None`` ; aucun montant sans ``ventes_voir``."""
+from core.texte_libre import voit_montants_vente
 
 _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
          'sept.', 'oct.', 'nov.', 'déc.')
@@ -13,19 +14,6 @@ _MOIS = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
 _GESTES_VENTE = {'demander_acompte', 'facturer_etape'}
 #: Rejeu R2 — ce qui manque quand la pose a une date mais personne pour poser.
 EQUIPE_A_CHOISIR = 'équipe à choisir'
-
-
-def voit_montants_vente(user):
-    """``ventes_voir`` ET ``prix_vente_voir`` ; un compte hérité sans rôle fin
-    garde l'accès historique (même repli que ``can_view_sale_prices``)."""
-    if user is None or not getattr(user, 'is_authenticated', False):
-        return False
-    if getattr(user, 'is_superuser', False):
-        return True
-    if not getattr(user, 'role_id', None):
-        return True
-    codes = user.role.permissions or []
-    return 'ventes_voir' in codes and 'prix_vente_voir' in codes
 
 
 def _jour(d):
@@ -40,81 +28,126 @@ def _action(cle, libelle, detail, geste, montants):
 def preparation_chantier(installation, user):
     """``{'pret_a_poser': {...}, 'prochaine_action': {...}|None}`` d'UN
     chantier : la variante en lot appliquée à une liste d'un élément, donc la
-    MÊME définition que la synthèse, le planning et la fiche."""
-    return preparations_chantiers([installation], user)[installation.pk]
+    MÊME définition que la synthèse, le planning et la fiche. La fiche compte
+    en plus la réponse du client (``_point_du_client``)."""
+    return preparations_chantiers([installation], user, fiche=True)[installation.pk]
 
 
-def preparations_chantiers(installations, user):
+def preparations_chantiers(installations, user, fiche=False):
     """LA définition de « prêt à poser » (critique I4) : ``{pk: préparation}``
     pour une liste de chantiers. Quatre points : acompte reçu
     (``acompte_paye_pour_devis``), matériel sans manque, dossier 82-21, date et
-    équipe de pose. Les faits sont ceux de la carte
+    équipe de pose. Le dossier 82-21 avertit sans bloquer : son point reste
+    « pas en règle », ``ok`` ne le lit pas, ``avertissement_dossier`` le dit
+    (phrase, ou ``None``). Les faits sont ceux de la carte
     (``carte_chantier.faits_des_chantiers``), lus EN LOT : le nombre de
     requêtes ne grandit pas avec la liste."""
-    from apps.ventes.selectors import etat_vente_map
+    from apps.ventes.selectors import acomptes_des_ventes, etat_vente_map
     from core.dates import aujourd_hui_local
     from .carte_chantier import (
-        _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
-    from .date_de_pose import poses_retenues
+        _ajouter_jours_de_pose, _ajouter_pose_passee, _devis_de_la_societe,
+        faits_des_chantiers, resumes_materiel)
+    from .date_de_pose import poses_par_chantier, poses_retenues
+    from .permissions import peut_ecrire_au_client
 
     installations = list(installations)
     jour = aujourd_hui_local()
-    montants = voit_montants_vente(user)
+    montants, ecrire = voit_montants_vente(user), peut_ecrire_au_client(user)
     resumes = resumes_materiel(installations)
     # Un devis d'une autre société n'est jamais lu.
     devis = _devis_de_la_societe(installations)
     etats = etat_vente_map(devis, user) if devis else {}
+    # Tour 5, F-2 — le montant de l'ACOMPTE, jamais le total encaissé ; lu pour
+    # la seule fiche, qui l'affiche à qui voit les prix de vente.
+    acomptes = acomptes_des_ventes(devis) if fiche and montants and devis else {}
+    par = poses_par_chantier(installations)
     faits = faits_des_chantiers(
-        installations, resumes, poses_retenues(installations, jour), jour, etats)
-    # ACHT1902 — confirmation de la date par le client, en lot (deux requêtes).
-    from .confirmation_pose import confirmations_date_pose
-    confirmations = {c['installation']: c for c in confirmations_date_pose(installations)}
-    return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
-                             faits[i.pk], montants, confirmations.get(i.pk))
+        installations, resumes, poses_retenues(installations, jour, par), jour, etats,
+        user=user)
+    _ajouter_pose_passee(faits, installations, par, jour)  # le fait de la carte
+    if fiche:   # pose commencée : son premier jour, pas la prochaine journée
+        _ajouter_jours_de_pose(faits, installations, par, jour)
+    return {i.pk: _assembler(i, resumes.get(i.pk), acomptes.get(i.devis_id),
+                             faits[i.pk], montants, ecrire, fiche)
             for i in installations}
 
 
-def _assembler(installation, resume, etat, faits, montants, confirmation=None):
+def _point_du_client(confirmation):
+    """La cinquième condition de la fiche, « Le client a confirmé » : la même
+    pour TOUS les rôles (ni montant ni coordonnée), sinon le Technicien lisait
+    « 4 sur 4 » et le bureau « 4 sur 5 ». ``None`` quand rien n'est à confirmer
+    (pas de date, pose commencée). Comptée, mais hors de ``ok``, qui dit ce qui
+    dépend de nous : la synthèse exige en plus cette confirmation
+    (``synthese_chantiers._prets_a_poser``)."""
+    if not confirmation:
+        return None
+    from datetime import date as _date, datetime as _datetime
+
+    from django.utils import timezone
+    recue = confirmation['etat'] == 'confirmee'
+    valeur = None
+    if recue:
+        canal = 'au téléphone' if confirmation['canal'] == 'telephone' else 'par son lien'
+        le = timezone.localtime(_datetime.fromisoformat(confirmation['confirmee_le']))
+        valeur = f'{canal} · {_jour(le)}'
+    elif confirmation.get('date_proposee'):
+        valeur = f"propose le {_jour(_date.fromisoformat(confirmation['date_proposee']))}"
+    return ('confirmation_client', recue, 'Le client a confirmé', valeur)
+
+
+def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
-    équipe (``date_de_pose.equipe_de_pose``) ; sans équipe, la valeur le dit."""
-    acompte, date, equipe = faits['acompte'], faits['date'], faits['equipe']
+    équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
+    from .carte_chantier import avertissement_dossier, date_de_pose_dite
+    acompte, equipe = faits['acompte'], faits['equipe']
+    date = date_de_pose_dite(faits)  # S3 — la date de la carte et de l'en-tête
     points = [
         ('acompte', acompte, 'Acompte reçu',
-         etat['paye_ttc'] if acompte and montants and etat else None),
+         montant_acompte if acompte and montants else None),
         # MAT-1 — « complet » = ni manque ni article encore en route (la même
         # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
         ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
-         f"{resume['lignes_ok']} / {resume['lignes_total']}" if resume else None),
+         f"{resume['lignes_ok']} / {resume['lignes_total']}"
+         if resume and resume['lignes_total'] else None),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
-    pret = {'ok': all(p[1] for p in points),
+    ok = all(p[1] for p in points if p[0] != 'dossier_82_21')
+    dossier = avertissement_dossier(faits)
+    du_client = _point_du_client(faits.get('confirmation')) if fiche else None
+    points += [du_client] if du_client else []
+    pret = {'ok': ok,
             'nombre_ok': sum(1 for p in points if p[1]), 'total': len(points),
             'points': [{'cle': c, 'ok': bool(ok), 'libelle': lib, 'valeur': val}
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
-            'prochaine_action': _prochaine(installation, faits, montants, confirmation)}
+            'avertissement_dossier': f'{dossier[0].upper()}{dossier[1:]}' if dossier else None,
+            'prochaine_action': _prochaine(installation, faits, montants, ecrire)}
 
 
-def _action_de_pose(installation, date, confirmation, montants):
-    """Tout est prêt : « poser », sauf si le client n'a pas encore confirmé la
-    date (``confirmation_pose``, la source unique) : « confirmer la pose »,
-    avec la raison en détail."""
-    etat = (confirmation or {}).get('etat')
-    if etat == 'a_confirmer':
-        return _action('confirmer_pose', _confirmer_avec(installation),
-                       f"Pose du {_jour(date)} : le client n'a pas encore confirmé.",
-                       None, montants)
-    if etat == 'autre_date_proposee':
+def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire=False):
+    """L'habillage de « poser » et de « confirmer la pose » (titre avec le nom,
+    raison en détail). ``cle`` est celle rendue par ``etape_utile`` ; absente,
+    la même règle (``carte_chantier.cle_de_pose``) la donne. ``ecrire`` : le
+    compte peut écrire au client (``permissions.peut_ecrire_au_client``, la
+    règle de la route ``lien-whatsapp``) ; sinon aucun geste. Le rappel porte
+    sur la date prévue : si le client en propose une autre, le geste est de
+    replanifier, pas de lui rappeler la date qu'il refuse."""
+    from .carte_chantier import cle_de_pose
+    if (cle or cle_de_pose(confirmation)) == 'poser':
+        return _action('poser', f'Poser le {_jour(date)}', None, 'ouvrir_planning', montants)
+    detail = f"Pose du {_jour(date)} : le client n'a pas encore confirmé."
+    geste = 'envoyer_rappel_whatsapp'
+    proposee = (confirmation or {}).get('date_proposee')
+    if proposee:
+        geste = 'replanifier_prevenir'
         from datetime import date as _date
-        proposee = _date.fromisoformat(confirmation['date_proposee'])
-        return _action('confirmer_pose', _confirmer_avec(installation),
-                       f'Pose du {_jour(date)} : le client propose plutôt le {_jour(proposee)}, '
-                       'à confirmer avec lui.',
-                       None, montants)
-    return _action('poser', f'Poser le {_jour(date)}', None, 'ouvrir_planning', montants)
+        detail = (f'Pose du {_jour(date)} : le client propose plutôt le '
+                  f'{_jour(_date.fromisoformat(proposee))}, à confirmer avec lui.')
+    return _action('confirmer_pose', _confirmer_avec(installation), detail,
+                   geste if ecrire else None, montants)
 
 
 def _confirmer_avec(installation):
@@ -124,10 +157,11 @@ def _confirmer_avec(installation):
     return f'Confirmer la pose avec {nom}' if nom else 'Confirmer la pose avec le client'
 
 
-def _prochaine(installation, faits, montants, confirmation=None):
+def _prochaine(installation, faits, montants, ecrire=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
-    from .carte_chantier import _pluriel, etape_utile
+    from .carte_chantier import (
+        DOSSIER_A_RENSEIGNER, _pluriel, avertissement_dossier, etape_utile, phrase_finie)
     if installation.annule:
         return None
     cle, _niveau, phrase = etape_utile(installation, faits)
@@ -142,24 +176,35 @@ def _prochaine(installation, faits, montants, confirmation=None):
     elif cle == 'dossier_82_21':
         libelle, geste = 'Faire avancer le dossier réseau', None
         detail = faits['dossier_detail']
+        if detail == DOSSIER_A_RENSEIGNER:
+            libelle, detail = 'Renseigner le dossier réseau', None
     elif cle == 'fixer_date_pose':
         libelle = "Choisir l'équipe de pose" if date else 'Fixer la date de pose'
         geste = 'fixer_date_pose'
-    elif cle == 'poser':
-        # ACHT1902 — tout est prêt : « poser », ou « confirmer la pose » tant
-        # que le client n'a pas confirmé la date (source : ``confirmation_pose``).
-        return _action_de_pose(installation, date, confirmation, montants)
+        dossier = avertissement_dossier(faits)
+        detail = phrase_finie(f'Attention : {dossier}') if dossier else None
+    elif cle in ('confirmer_pose', 'poser'):
+        return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire)
     elif cle == 'terminer_pose':
-        libelle, geste = 'Terminer la pose', 'donner_nouvelles'
+        # Fini sur le toit, pas par un message : aucun geste de la liste fermée
+        # ne termine une pose, donc aucun bouton (l'écran dit qui agit).
+        libelle, geste = 'Terminer la pose', None
+    elif cle == 'mettre_en_service':
+        libelle, geste = phrase, 'ouvrir_planning'
     elif cle == 'fixer_reception':
         libelle, geste = 'Fixer la réception avec le client', 'fixer_reception'
         if installation.date_reception:
-            detail = f'Réception notée le {_jour(installation.date_reception)}.'
+            detail = phrase_finie(f'Réception notée le {_jour(installation.date_reception)}')
     elif cle == 'facturer_etape':
-        # Tout est facturé mais pas payé : la phrase de la carte.
-        echeances = faits['echeances']
-        libelle = f'Facturer : {echeances[0]}' if echeances else phrase
-        detail, geste = f'{phrase}.' if echeances else None, 'facturer_etape'
+        # La tranche vraiment due, celle que la carte nomme, et elle seule :
+        # sans ``ventes_voir`` la carte n'en nomme aucune, la fiche non plus
+        # (S7). « À facturer » et « à encaisser » se comparent par la CLÉ de
+        # l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
+        cle_due = faits.get('tranche_due_cle')
+        a_facturer = next((e['libelle'] for e in faits['echeances']
+                           if cle_due and e['cle'] == cle_due), None)
+        libelle = f'Facturer : {a_facturer}' if a_facturer else phrase
+        detail, geste = phrase_finie(phrase) if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0
         libelle, geste = 'Clôturer le chantier', None

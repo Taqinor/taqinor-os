@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MOTIF_VERROU_PAR_DEFAUT, lireConflit } from './conflitEcriture'
+import { MOTIF_VERROU_PAR_DEFAUT, RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER, lireConflit, raisonLectureSeule } from './conflitEcriture'
 import { messageRefus, refusServeur } from './commun/refusServeur'
 
 /* Lot 2 critique #32 — le jeton périmé (`document_modifie`, 428) n'est JAMAIS
@@ -60,5 +60,14 @@ describe('refusServeur — formes du handler', () => {
     expect(refusServeur(refus({ error: enveloppe('x', 'Erreur serveur.') })).message).toBe('Erreur serveur.')
     expect(refusServeur(new Error('réseau'))).toEqual({ message: '', champs: {} })
     expect(messageRefus(new Error('réseau'), 'Impossible.')).toBe('Impossible.')
+  })
+})
+
+describe('raisonLectureSeule', () => {
+  it('le motif du serveur (il dit quoi faire) ; sans droit d’enregistrer, qui peut le faire ; sinon la phrase par défaut', () => {
+    const servi = 'Devis « Accepté » : utilisez « Réviser ».'
+    expect(raisonLectureSeule({ raison_lecture_seule: servi, permissions: { peut_modifier: true } })).toBe(servi)
+    expect(raisonLectureSeule({ raison_lecture_seule: servi, permissions: { peut_modifier: false } })).toBe(RAISON_SANS_DROIT_MODIFIER)
+    expect(raisonLectureSeule(null)).toBe(RAISON_LECTURE_SEULE)
   })
 })

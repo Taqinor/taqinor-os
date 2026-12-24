@@ -12,6 +12,7 @@ import itertools
 import json
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -167,6 +168,12 @@ class MatriceTransitionsTests(TestCase):
 # ─────────────────────────────────────────────────────────────────────────
 # 2. HTTP : refus, codes et textes ; réouverture du clôturé
 # ─────────────────────────────────────────────────────────────────────────
+def _bon_envoye():
+    """Le chantier a un bon de commande fournisseur envoyé (ACHT1531)."""
+    return mock.patch(
+        'apps.installations.regles_etape.bon_envoye_existe', return_value=True)
+
+
 class RefusHttpTests(TestCase):
     def setUp(self):
         self.company = _company()
@@ -189,7 +196,9 @@ class RefusHttpTests(TestCase):
         self.assertEqual(self.inst.statut, 'signe')
 
     def test_un_pas_en_avant_puis_recul_permis(self):
-        r = self._patch(self.resp, {'statut': 'materiel_commande'})
+        # ACHT1531 (Reda, 24/12/2026) : ce pas manuel exige un bon envoyé.
+        with _bon_envoye():
+            r = self._patch(self.resp, {'statut': 'materiel_commande'})
         self.assertEqual(r.status_code, 200, r.data)
         r = self._patch(self.resp, {'statut': 'signe'})
         self.assertEqual(r.status_code, 200, r.data)
@@ -220,9 +229,9 @@ class ReouvertureClotureTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
 
-    def _patch(self, user, corps):
+    def _patch(self, user, corps, **entete):
         return _api(user).patch(f'{BASE}/chantiers/{self.inst.id}/', corps,
-                                format='json')
+                                format='json', **entete)
 
     def test_verrou_pose_a_l_entree_et_date_cloture(self):
         self.assertTrue(self.inst.cloture_verrouillee)
@@ -245,7 +254,8 @@ class ReouvertureClotureTests(TestCase):
 
     def test_directeur_avec_motif_200_note_et_verrou_leve(self):
         r = self._patch(self.dir, {'statut': 'en_cours',
-                                   'motif_reouverture': 'Réserve client'})
+                                   'motif_reouverture': 'Réserve client'},
+                        HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, 'en_cours')
@@ -255,7 +265,8 @@ class ReouvertureClotureTests(TestCase):
 
     def test_reouverture_vers_n_importe_quel_rang(self):
         r = self._patch(self.dir, {'statut': 'signe',
-                                   'motif_reouverture': 'Erreur de saisie'})
+                                   'motif_reouverture': 'Erreur de saisie'},
+                        HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, 'signe')
@@ -449,6 +460,10 @@ class PasseOutreChampsGelesTests(TestCase):
 class EffetsDesPasTests(_ChantierDevis):
     def setUp(self):
         self._monter(statut=S.SIGNE)
+        # ACHT1531 (Reda, 24/12/2026) : le premier pas exige un bon envoyé.
+        bon = _bon_envoye()
+        bon.start()
+        self.addCleanup(bon.stop)
 
     def _pas(self, statut):
         r = self.api.patch(f'{BASE}/chantiers/{self.inst.id}/',

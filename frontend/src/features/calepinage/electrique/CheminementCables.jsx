@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber, formatPercent } from '../../../lib/format'
@@ -9,6 +9,8 @@ import { messageLectureSimulation } from '../delaiReseau'
 import { celluleLongueur, libelleChamp, libelleCote } from './CheminementCables.helpers'
 import ParcoursDuPan from './ParcoursDuPan'
 import Pourquoi from '../commun/Pourquoi'
+import { lienManque } from '../production/lienManque'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX229 — L'ONGLET « CHEMINEMENT & CÂBLES » DE L'ATELIER.
@@ -44,7 +46,7 @@ const CODE_INTROUVABLE = 'CALX229_INTROUVABLE'
 /** ACAL472 — « Proposer le tracé » : le plus court chemin le long des rangées et de la
     rive est calculé par la scène 3D (`builderApi.electrique.proposerCheminement`) ; ce
     panneau ne calcule rien. Un refus est affiché tel que la scène le nomme. */
-function ProposerTrace({ builderApi }) {
+function ProposerTrace({ builderApi, lectureSeule }) {
   const [cote, setCote] = useState('dc')
   const [de, setDe] = useState('')
   const [vers, setVers] = useState('')
@@ -67,6 +69,7 @@ function ProposerTrace({ builderApi }) {
       <select
         data-testid={`acal472-${id}`}
         value={valeur}
+        disabled={lectureSeule}
         onChange={(e) => set(e.target.value)}
         className="h-9 rounded border border-border bg-card px-2 text-sm text-foreground"
       >
@@ -78,19 +81,21 @@ function ProposerTrace({ builderApi }) {
     <option key={e.id} value={e.id}>{e.label || e.id}</option>
   ))]
   return (
+    <ZoneEcriture>
     <section className="flex flex-wrap items-end gap-3" data-testid="acal472-bloc">
       {champ('cote', cote, setCote, 'Côté', ['dc', 'ac', 'terre'].map((c) => (
         <option key={c} value={c}>{libelleCote(c)}</option>
       )))}
       {champ('de', de, setDe, 'De', organes)}
       {champ('vers', vers, setVers, 'Vers', organes)}
-      <Button type="button" onClick={proposer} data-testid="acal472-proposer">Proposer le tracé</Button>
+      <Button type="button" onClick={proposer} disabled={lectureSeule} data-testid="acal472-proposer">Proposer le tracé</Button>
       {resultat && <p className="w-full text-sm" data-testid="acal472-resultat">{resultat}</p>}
     </section>
+    </ZoneEcriture>
   )
 }
 
-export default function CheminementCables({ calepinageId, builderApi } = {}) {
+export default function CheminementCables({ calepinageId, builderApi, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -156,8 +161,8 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
         <header className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">Cheminement &amp; câbles</h2>
           <p className="text-sm text-muted-foreground">
-            Le métré et la chute de tension, tronçon par tronçon — recopiés du
-            serveur, aucun calcul refait côté écran.
+            La longueur des câbles et la tension perdue en route, pour chaque
+            partie du trajet.
           </p>
         </header>
 
@@ -176,10 +181,10 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
           </span>
         </div>
 
-        <ProposerTrace builderApi={builderApi} />
+        <ProposerTrace builderApi={builderApi} lectureSeule={lectureSeule} />
 
         {/* ACAL641 — motif de parcours et point de collecte, par pan (niveau expert). */}
-        <ParcoursDuPan calepinageId={id} troncons={troncons} onEnregistre={refetch} />
+        <ParcoursDuPan calepinageId={id} troncons={troncons} lectureSeule={lectureSeule} onEnregistre={refetch} />
 
         {troncons.length === 0
           ? (
@@ -187,6 +192,12 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
               data-testid="calx229-vide"
               title="Aucun tronçon mesurable"
               description="Aucun cheminement n’est tracé sur ce plan — tracez les liaisons dans l’atelier 3D, ou saisissez leurs longueurs."
+              action={(
+                // P102-03 — cet écran n'a aucun champ de longueur : le lien mène à la première des deux cases.
+                <Link className="underline" to={lienManque(id, { onglet: 'saisies-electriques', champ: 'acal153-champ-dc_m' })}>
+                  Saisir les longueurs
+                </Link>
+              )}
             />
           )
           : (
@@ -257,7 +268,7 @@ export default function CheminementCables({ calepinageId, builderApi } = {}) {
         {omissions.length > 0
           ? (
             <section className="flex flex-col gap-1" data-testid="calx229-omissions">
-              <p className="text-xs font-medium text-muted-foreground">Ce que le serveur n’a pas pu calculer</p>
+              <p className="text-xs font-medium text-muted-foreground">Ce qui n’a pas pu être calculé</p>
               <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
                 {omissions.map((o, index) => (
                   // Pas d'identifiant stable côté serveur pour une omission.

@@ -34,6 +34,7 @@ from .acal_livrables_helpers import patch_materiel
 from .test_api_liste import BaseApiCalepinage
 from .test_calx5_simulation import LAYOUT, MATERIEL, _ClientRejoue
 from .test_calx62_meteo_fichier import _csv, _instants
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 BASE = '/api/django/calepinage/calepinages/'
 CONTRAT = json.loads(

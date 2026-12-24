@@ -15,7 +15,7 @@ import { Label } from '../ui/Label'
 import api from '../api/axios'
 import { setCredentials, fetchMe, logout } from '../features/auth/store/authSlice'
 import {
-  SESSION_EXPIRED_EVENT, subscribeToSessionLogout, emitAuthLogout, prendreEcritureRefusee,
+  SESSION_EXPIRED_EVENT, subscribeToSessionLogout, emitAuthLogout, prendreEcritureRefusee, emitSessionRestored,
 } from './session-bridge'
 import { toastInfo } from '../lib/toast'
 import { isAnyFormDirty, confirmLeaveIfDirty, useConfirmationSortie } from '../ui/useDirtyGuard'
@@ -81,6 +81,7 @@ export function SessionProvider({ children }) {
       // portail déclencherait messages-accueil (403) et la bienvenue ERP.
       dispatch(fetchMe())
       dismiss()
+      emitSessionRestored() // les écrans ouverts retirent leur phrase « session expirée »
       // AERR51 — l'enregistrement refusé par l'expiration n'est pas parti.
       if (prendreEcritureRefusee()) {
         toastInfo("L'enregistrement interrompu n'est pas parti — cliquez à nouveau sur Enregistrer.")
@@ -105,7 +106,11 @@ export function SessionProvider({ children }) {
     confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => {
       if (!ok) return
       dismiss()
-      window.location.href = '/login'
+      // R105-11 — même `?next=` que les loaders du routeur (VX65) : Login y revient.
+      const { pathname, search, hash } = window.location
+      const retour = pathname + search + hash
+      window.location.href = retour === '/' || pathname === '/login'
+        ? '/login' : `/login?next=${encodeURIComponent(retour)}`
     })
   }, [dismiss])
 

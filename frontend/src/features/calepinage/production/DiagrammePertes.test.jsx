@@ -66,6 +66,7 @@ describe('DiagrammePertes (CAL143)', () => {
     rendre()
     const etat = screen.getByRole('status', { name: 'Chargement…' })
     expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
+    expect(etat.style.minHeight, 'la hauteur du contenu est réservée').toBe('720px')
     expect(screen.queryByTestId('cal143-cascade')).toBeNull()
 
     const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
@@ -826,6 +827,36 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     </MemoryRouter>,
   )
 
+  /* ACAL2144 — sans coefficient sur la fiche, le résultat incomplet NOMME le champ à remplir et « Renseigner » mène à la
+     fiche du panneau au catalogue (là où la valeur se saisit), pas à l'étape Panneaux qui n'a aucun champ de ce nom. */
+  it('ACAL2144 — une ligne de la fiche du panneau nomme le champ et « Renseigner » mène à la fiche au catalogue', () => {
+    const ligne = {
+      ...BORNE.cascade.a_renseigner.lignes[0], nature: 'fiche_panneau', motif: undefined, section: 'fiche_module',
+      cle: 'temp_coeff_pmax_pct_c', cible: { onglet: 'fiches', champ: 'temp_coeff_pmax_pct_c' },
+    }
+    const aRenseigner = { ...BORNE.cascade.a_renseigner, lignes: [ligne] }
+    const monter = (parcours) => render(
+      <MemoryRouter>
+        <ResultatIncomplet calepinageId={1} parcours={parcours}
+          data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />
+      </MemoryRouter>,
+    )
+    monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
+    expect(screen.getByTestId('acal700-ligne'))
+      .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
+    cleanup()
+    // Le produit servi sur la ligne elle-même passe avant celui du parcours.
+    aRenseigner.lignes = [{ ...ligne, cible: { ...ligne.cible, produit_id: 7 } }]
+    monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7')
+    cleanup()
+    aRenseigner.lignes = [ligne]
+    // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.
+    monter(null)
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock')
+  })
+
   /* L62A-G2-05 — le banc lisait 19 (« C'est un plafond »), 8 (« à renseigner ») et 7 (rapport, « Prêt à envoyer ? »)
      pour UN résultat. Le nombre servi est la longueur de `production.total.socle_manquant` : la phrase, le compteur et
      « et K autres » le disent tous ; une ligne hors socle est listée (on peut la renseigner) mais n'est pas comptée. */
@@ -1159,5 +1190,54 @@ describe('ResultatAvantSimulation — « Pour un résultat complet » à la maqu
     const norme = lignes.filter((l) => l.textContent.includes('Choisir la norme électrique'))
     expect(norme).toHaveLength(1)
     expect(within(norme[0]).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/calepinage/reglages#norme'])
+  })
+})
+
+/* P102-03 (reste) — une longueur SAISIE que le calcul ne compte pas encore n'est pas un tracé à compléter : la ligne dit
+   la phrase servie (`cables._saisies_non_comptees`), avec la date ou le geste qui la fera compter. */
+describe('Ce qui manque — une longueur saisie, pas encore comptée', () => {
+  const SAISIE = "liaison DC (panneaux → onduleur) — longueur saisie : 80,0 m ; longueur utilisée : aucune, la chute de tension n'est pas calculée. La longueur saisie ne compte pas encore : "
+
+  it.each([
+    'elle comptera pour tout calcul fait à partir du 24/12/2026.',
+    'la longueur du tracé comptera pour tout calcul fait à partir du 24/12/2026.',
+    'relancez le calcul pour la compter.',
+  ])('dit la phrase servie, jamais « le tracé des câbles » (%s)', async (suite) => {
+    const { manqueClair } = await import('./nomsPertes')
+    const lue = manqueClair({ code: 'chutes_tension', message: SAISIE + suite })
+    expect(lue.titre).toBe('Longueur de câble saisie, pas encore comptée')
+    expect(lue.ligne).toBe(SAISIE + suite)
+    expect(lue.technique).toBe('')
+  })
+
+  it('aucune longueur ni tracé : le tracé des câbles reste à compléter', async () => {
+    const { manqueClair } = await import('./nomsPertes')
+    expect(manqueClair({ code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan" }).titre).toBe('À compléter : le tracé des câbles')
+  })
+})
+
+// ACAL700 — sans simulation, l'avertissement du calcul et le contrôle électrique disent chacun « aucune norme » avec sa
+// phrase : le serveur en sert DEUX lignes `norme_absente` (il ne fond que les phrases identiques). Un geste : une ligne.
+describe('ResultatAvantSimulation — un même geste ne se liste qu’une fois (ACAL700)', () => {
+  const calcul = 'aucune norme électrique sélectionnée : les calculs qui en dépendent sont OMIS'
+  const controle = 'Aucune norme électrique n’est choisie : les câbles et les protections ne sont pas calculés.'
+
+  it('deux « norme_absente » vers le même champ : UNE ligne, les deux phrases servies restent lisibles', () => {
+    rendreAvant41([
+      ligne41('norme_absente', 'a_regler', calcul, 'reglages', 'norme'),
+      ligne41('norme_absente', 'a_regler', controle, 'reglages', 'norme'),
+    ])
+    const bloc = screen.getByTestId('cal-avant-liste')
+    expect(within(bloc).getAllByTestId('cal-avant-ligne')).toHaveLength(1)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    expect(within(bloc).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual([calcul, controle])
+  })
+
+  it('même titre, destinations différentes : les deux gestes restent', () => {
+    rendreAvant41([
+      ligne41('norme_absente', 'a_regler', calcul, 'reglages', 'norme'),
+      ligne41('terre_protections', 'a_regler', 'aucune norme pour la terre', 'decisions-electriques'),
+    ])
+    expect(within(screen.getByTestId('cal-avant-liste')).getAllByTestId('cal-avant-ligne')).toHaveLength(2)
   })
 })

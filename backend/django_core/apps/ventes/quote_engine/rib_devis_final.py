@@ -49,14 +49,16 @@ def drapeaux_rendu(devis, data) -> dict:
     (``regles_calcul.drapeaux_nouveaux_rendus``), celui du RIB et ceux du lot 22
     (garanties de l'option rendue), tous du cas OUVERT."""
     from apps.ventes.domain.regles_calcul import (
-        drapeau_note_ratio_conservee, drapeaux_nouveaux_rendus, signe_avant_retrait_reel)
+        drapeau_etude_sans_saisie, drapeau_note_ratio_conservee, drapeau_page_accord_d_avant, drapeaux_nouveaux_rendus,
+        signe_avant_retrait_reel)
     from .ci.onepage import drapeau_pdf_lot10_rendu  # ACAL1217 (reprise) : étude vide, sans coupure (D-ACAL-181)
     from .ci.onepage import drapeau_une_page_sans_economie  # ACAL1220 (D-AGNR-6)
     from .residential.theme import drapeau_garanties_option_rendue
     signe_avant = signe_avant_retrait_reel(devis)
     return {**drapeaux_nouveaux_rendus(devis), **drapeau_rib(devis, data), **drapeau_pdf_lot10_rendu(devis, data),
             **drapeau_garanties_option_rendue(data, signe_avant), **drapeau_une_page_sans_economie(devis, data),
-            **drapeau_note_ratio_conservee(devis, data.get("etude"))}
+            **drapeau_note_ratio_conservee(devis, data.get("etude")), **drapeau_etude_sans_saisie(devis, data),
+            **drapeau_page_accord_d_avant(devis)}
 
 
 def ligne_rib(d) -> str:

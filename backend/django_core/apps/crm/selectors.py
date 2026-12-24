@@ -320,3 +320,18 @@ def commercial_du_lead(company, lead_id):
     if owner is None:
         return None
     return (owner.get_full_name() or '').strip() or (owner.email or '').strip() or None
+
+
+def derniers_contacts_par_lead(company, lead_ids):
+    """ACHT1904 — ``{lead_id: horodatage}`` du dernier contact qui donne une
+    nouvelle au client (appel, WhatsApp ou courriel notés ; un appel « non
+    joint » n'en est pas une) pour les leads ``lead_ids`` de ``company``. Un
+    lead sans contact est absent. Lecture seule, une requête pour N leads."""
+    from django.db.models import Max
+    from .models import LeadActivity
+    genres = LeadActivity.Kind
+    return dict(LeadActivity.objects.filter(
+        company=company, lead_id__in=list(lead_ids),
+        kind__in=(genres.APPEL, genres.WHATSAPP, genres.EMAIL),
+    ).exclude(kind=genres.APPEL, outcome='non_joint').order_by()
+        .values_list('lead_id').annotate(d=Max('created_at')))

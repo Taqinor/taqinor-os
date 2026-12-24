@@ -254,3 +254,20 @@ def delais_visites(user, jours=PERIODE_DELAIS_DEFAUT_JOURS, *, aujourd_hui=None)
         'en_retard': retards[:LIMITE_LIGNES_EN_RETARD],
         'en_retard_total': len(retards),
     }
+
+
+def date_visite_faite_du_lead(company, lead_id):
+    """Jour (local) de la dernière visite technique RÉALISÉE du lead
+    ``lead_id`` de ``company`` (non annulée, ``date_realisee`` saisie), ou
+    ``None``. Lue par la page publique du chantier (« Dernières nouvelles ») :
+    une date, rien d'autre. Une requête, bornée par la société."""
+    from django.utils import timezone
+
+    from .models import VisiteTerrain
+    if not lead_id or company is None:
+        return None
+    quand = (VisiteTerrain.objects
+             .filter(company=company, lead_id=lead_id, date_realisee__isnull=False)
+             .exclude(statut=VisiteTerrain.Statut.ANNULEE)
+             .order_by('-date_realisee').values_list('date_realisee', flat=True).first())
+    return timezone.localtime(quand).date() if quand else None

@@ -20,6 +20,7 @@ import math
 from dataclasses import dataclass
 from typing import Tuple
 
+from core.electrique.protections import MENTION_A_CONFIRMER_VISITE
 from core.electrique.types import LigneNomenclature, fr, fr_a
 
 __all__ = [
@@ -27,11 +28,33 @@ __all__ = [
     "CATEGORIE_PAR_COTE", "REPERE_PAR_COTE", "LIBELLE_PAR_COTE",
     "ResultatNomenclature", "nomenclature", "nomenclature_dict",
     "SPEC_LONGUEUR_NON_CALCULEE", "MENTION_TRONCONS_A_MESURER",
-    "MENTION_CHUTE_NON_CALCULEE",
+    "MENTION_CHUTE_NON_CALCULEE", "A_MESURER_A_LA_VISITE", "metre_imprime",
 ]
+
+#: La quantité IMPRIMÉE d'un métré dont la longueur n'est pas connue.
+A_MESURER_A_LA_VISITE = "à mesurer à la visite"
+
+
+def metre_imprime(longueur_m, nb_conducteurs=1):
+    """D107-1 — le métré d'un câble tel que TOUT document l'imprime.
+
+    La seule décision « longueur connue ou non » du schéma, du bordereau et du
+    tableur : « 60,8 m », ou :data:`A_MESURER_A_LA_VISITE`, jamais « 0,0 m ».
+    """
+    total_m = (longueur_m or 0) * (nb_conducteurs or 1)
+    if round(total_m, 1) <= 0:
+        return A_MESURER_A_LA_VISITE
+    return "%s m" % fr(total_m, 1)
+
 
 #: Ce que dit la spécification d'un câble dont aucune longueur n'est connue.
 SPEC_LONGUEUR_NON_CALCULEE = "longueur non calculée"
+
+#: P102-10 — le coffret DC que le schéma dessine sans qu'aucun soit posé : une
+#: ligne sans quantité, jamais un organe absent du bordereau du même dossier.
+SPEC_COFFRET_DC_A_CONFIRMER = (
+    "%s — aucun coffret DC retenu dans le plan du schéma électrique"
+    % MENTION_A_CONFIRMER_VISITE)
 
 #: P95-13 — la chute d'un câble sans longueur : jamais « 0,00 % ».
 MENTION_CHUTE_NON_CALCULEE = (
@@ -287,6 +310,16 @@ def _ligne_de_metre(ajouter, ligne, cables, sans_quantite=False):
             repere=_par_cote(REPERE_PAR_COTE, cote, ""))
 
 
+def _departs_ac(resultat_coffret_ac):
+    """« 1 départ(s) — calibre de tête 20 A », ou ``""`` sans départ connu."""
+    if resultat_coffret_ac is None or not resultat_coffret_ac.departs:
+        return ""
+    tete = resultat_coffret_ac.calibre_tete_a
+    return "%d départ(s)%s" % (
+        resultat_coffret_ac.departs,
+        " — calibre de tête %s" % fr_a(tete, 0) if tete else "")
+
+
 def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
                  resultat_cables=None, resultat_coffrets_dc=None,
                  resultat_coffret_ac=None, regle_bom_structure=None,
@@ -308,7 +341,8 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     été mesuré : sa ligne sort avec ``quantite=None`` et le dit, jamais
     « 0 m ». De même la terre dès qu'une des longueurs de sa formule manque,
     et le câble de la batterie, dont la longueur n'est jamais relevée. Un
-    organe « à confirmer » (parafoudre DC sans longueur) y a aussi sa ligne.
+    organe « à confirmer » (parafoudre DC sans longueur, coffret DC dessiné
+    mais non posé) y a aussi sa ligne.
     Le calepinage le demande ; le devis garde sa forme numérique.
     """
     lignes = []
@@ -359,11 +393,18 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     # ── Protections, une ligne par organe RETENU par une règle ───────────────
     protections = (resultat_protections.protections
                    if resultat_protections else ())
+    # P102-10 — l'enveloppe ARM1 EST le coffret des départs AC : elle porte leur
+    # nombre et le calibre de tête, sans seconde ligne « Coffret de protection AC ».
+    departs_ac = _departs_ac(resultat_coffret_ac)
+    enveloppe_retenue = any(p.repere == "ARM1" for p in protections)
     for protection in protections:
+        calibre = protection.calibre
+        if departs_ac and protection.repere == "ARM1":
+            calibre = "%s ; côté AC : %s" % (calibre, departs_ac)
         ajouter(_categorie(protection.repere),
                 "%s — %s" % (protection.repere, protection.designation),
                 protection.quantite, "u",
-                "%s ; %s" % (protection.calibre, protection.regle_source),
+                "%s ; %s" % (calibre, protection.regle_source),
                 repere=protection.repere)
     if longueur_inconnue_sans_quantite and resultat_protections is not None:
         # Un organe que rien ne permet de trancher : nommé, sans quantité.
@@ -409,6 +450,9 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
         # ``coffrets_dc`` a tourné (equipements[] connu, éventuellement vide)
         # et n'a rien pu retenir : son propre motif est publié — jamais un
         # second motif inventé ici.
+        if longueur_inconnue_sans_quantite and resultat_coffrets_dc.omissions:
+            ajouter("Coffret", "Coffret DC", None, "u",
+                    SPEC_COFFRET_DC_A_CONFIRMER)
         alertes.extend(resultat_coffrets_dc.refus)
         alertes.extend(resultat_coffrets_dc.omissions)
 
@@ -416,15 +460,12 @@ def nomenclature(entree, resultat_chaines=None, resultat_protections=None,
     # ``resultat_coffret_ac`` (apps.calepinage.services.coffrets.coffret_ac)
     # est fourni ; comportement d'aujourd'hui préservé tant qu'il ne l'est
     # pas, pour qu'un appelant qui n'a pas encore câblé CALX232 ne voie rien
-    # changer.
+    # changer. P102-10 — la ligne ne sort que sans enveloppe ARM1 retenue :
+    # deux lignes compteraient deux fois le même coffret.
     if resultat_coffret_ac is not None:
-        if resultat_coffret_ac.departs:
-            tete_texte = (" — calibre de tête %s"
-                          % fr_a(resultat_coffret_ac.calibre_tete_a, 0)
-                          if resultat_coffret_ac.calibre_tete_a else "")
+        if departs_ac and not enveloppe_retenue:
             ajouter("Coffret",
-                    "Coffret de protection AC — %d départ(s)%s"
-                    % (resultat_coffret_ac.departs, tete_texte), 1, "u",
+                    "Coffret de protection AC — %s" % departs_ac, 1, "u",
                     "IP65, prêt à raccorder au tableau, %d organe(s) AC ; %s"
                     % (resultat_coffret_ac.organes,
                        resultat_coffret_ac.regle_source),

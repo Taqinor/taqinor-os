@@ -36,8 +36,9 @@ import {
   redimensionnerRectangle,
 } from './snap';
 import { memoriserSensDuPan } from './orientationDocument'; // lot 21
+import { mentionDoublons, signalerPansSuperposes } from './panneauxEnDouble'; // P102-01
 import { panDejaRange } from './epingleSite'; // lot 69 — un pan démesuré déjà rangé est gardé
-import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, type PanStat } from './panStats'; // CALX126, ACAL1431
+import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExistant,hasMultipleBuildings, htmlTableSite, libelleBatiment, panTourneAuNord, type PanStat } from './panStats'; // CALX126, ACAL1431
 // CALX109/CALX110 câblage — le catalogue de modules de la société et le module posé sur
 // CHAQUE pan. `moduleSelect.ts` est PUR (aucun DOM) : c'est ici, dans le panneau du pan, que
 // le choix devient visible, et c'est de là qu'il repart vers le pavage et le document.
@@ -582,6 +583,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   function renderAreasPanel() {
     syncAddAreaButton();
     syncBoutonDisposition(); // ACAL574 — à chaque redessin (changement de pan actif compris)
+    signalerPansSuperposes(ctx); // P102-01
     signalerPanActif(); // ACAL1523 - champs chassis, coupures et pieds relus a l'hydratation et au changement de pan
     const { areasWindowEl, areasListEl, areasTotalPanelsEl, areasTotalKwcEl, areasTotalProdEl, areasTotalSavingsEl } = ctx.dom;
     if (!areasWindowEl) return;
@@ -628,7 +630,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     }).filter((p) => p.r != null && p.r.panels > 0);
     const watts = new Set(poses.map((p) => (p.module ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc));
     const watt = watts.size > 1 ? null : watts.size ? [...watts][0] : MODULE_PAR_DEFAUT_ATELIER.pmaxWc;
-    if (areasTotalPanelsEl) areasTotalPanelsEl.textContent = watt ? `${fmt(total.panels)} × ${fmt(watt)} W` : `${fmt(total.panels)} panneaux`;
+    if (areasTotalPanelsEl) areasTotalPanelsEl.textContent = (watt ? `${fmt(total.panels)} × ${fmt(watt)} W` : `${fmt(total.panels)} panneaux`) + mentionDoublons(ctx);
     // W97 §2 — 2 décimales : la somme des zones affichées == le total affiché (cf. optimizer.ts).
     const kwcTotal = poses.some((p) => p.module) ? (poses.some((p) => p.kwc == null) ? null
       : poses.reduce((s, p) => s + (p.kwc as number), 0)) : total.kwc;
@@ -671,7 +673,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
-        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? 'non calculé' : 'à tracer';
+        const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
           : 'border-white/10 bg-nuit-900/40';
@@ -1048,7 +1050,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // l'ERP ne génère pas les classes arbitraires des scripts de apps/web.
     box.innerHTML = `<p>Appliquer le module, le type de toit, la pente et la face de ${esc(nom(source))} à :</p>`
       + '<div data-report-liste style="max-height: min(40vh, 18rem); overflow-y: auto; overscroll-behavior: contain;">'
-      + ctx.areas.filter((a) => a.id !== sourceId).map((a) => `<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value="${esc(a.id)}" />${esc(nom(a))}</label>`).join('')
+      + ctx.areas.filter((a) => a.id !== sourceId).map((a) => `<label class="flex min-h-11 items-center gap-2"><input type="checkbox" value="${esc(a.id)}"${a.existant ? ' disabled' : ''} />${esc(motifPanExistant(a, ctx.areas.indexOf(a)) ?? nom(a))}</label>`).join('') // ACAL2088
       + '</div>'
       + '<p id="rp9-pan-report-note" role="status" class="text-alert-300"></p>'
       + '<button type="button" class="rp9-btn min-h-11" data-report="ok">Appliquer</button> <button type="button" class="rp9-btn min-h-11" data-report="non">Annuler</button>';
@@ -1059,7 +1061,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     box.querySelector('[data-report="non"]')!.addEventListener('click', () => box.remove());
     ok.addEventListener('click', () => {
       const ids = [...box.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
-      const cibles = ctx.areas.filter((a) => ids.includes(a.id));
+      const cibles = ctx.areas.filter((a) => ids.includes(a.id) && !a.existant); // ACAL2088
       const refus = refusModulePan(source) ?? (cibles.length ? null : 'Cochez au moins un pan.');
       if (refus || !deps.selectArea) { note.textContent = refus ?? 'Report indisponible ici.'; return; }
       const mains = pansReglesAMain(cibles);

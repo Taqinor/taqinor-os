@@ -128,7 +128,7 @@ class ClotureGeleeTests(TestCase):
             format='json', **entete)
 
     def test_recul_directeur_sans_entete_409_marque(self):
-        """APOD16 (D-CHL5-22) — le Directeur ne rouvre plus d'un geste : refus
+        """APOD16 (D-CHL5-30) — le Directeur ne rouvre plus d'un geste : refus
         marqué du passe-outre commun, effet annoncé, rien d'écrit (ni le
         statut, ni un autre champ du même PATCH, ni le journal)."""
         notes_avant = self.inst.notes

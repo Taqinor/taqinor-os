@@ -60,12 +60,15 @@ vi.mock('../../pages/preferences/prefs', () => (
 ))
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('../../ui', async (importOriginal) => {
-  const actual = await importOriginal()
-  return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
-})
+vi.mock('../../ui', (importOriginal) => (
+  import('./InterventionCapturePanels.testkit.js').then((m) => m.uiMock(importOriginal, toasts))
+))
 
+import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { SerialsPanel, ConsommationPanel, FichePanel, ReservesPanel } from './InterventionCapturePanels'
+import { readCache } from '../offlinesync/readCache'
+
+beforeEach(() => readCache.vider())
 
 const INTERVENTION = { id: 42 }
 
@@ -106,7 +109,7 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledWith(
       'intervention.consommation_ligne',
       { intervention: 42, ligne: 5, quantite_utilisee: '12' },
-      { baseUpdatedAt: undefined },
+      { baseUpdatedAt: undefined, refus: { cible: 'conso:42:5:quantite', libelle: expect.stringMatching(/^Quantité utilisée, /) } },
     ))
     expect(toasts.success).toHaveBeenCalledWith(
       'Hors ligne — enregistré, synchro au retour du réseau.')
@@ -129,7 +132,7 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledWith(
       'intervention.consommation_ligne',
       { intervention: 42, ligne: 5, quantite_utilisee: '8' },
-      { baseUpdatedAt: '2026-09-30T16:00:00Z' },
+      expect.objectContaining({ baseUpdatedAt: '2026-09-30T16:00:00Z' }),
     ))
   })
 
@@ -166,6 +169,7 @@ describe('SerialsPanel — WIR210 hors-ligne (F9)', () => {
       // Revue chantier 26/10/2026 — la source de capture voyage aussi.
       { intervention: 42, designation: 'Onduleur', numero_serie: 'SN-1234',
         capture_source: 'saisie' },
+      { refus: { cible: 'serie:42:SN-1234', libelle: 'Numéro de série SN-1234', saisie: true } },
     ))
     expect(toasts.success).toHaveBeenCalledWith(
       'Hors ligne — enregistré, synchro au retour du réseau.')
@@ -220,11 +224,11 @@ describe('FichePanel', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
   })
 
-  it('aucun gabarit : panneau masqué', async () => {
+  // Comportement voulu changé (tour 2) : l'onglet vide dit désormais pourquoi.
+  it('aucun gabarit : la phrase le dit', async () => {
     api.getFiche.mockResolvedValue({ data: null })
-    const { container } = render(<FichePanel intervention={INTERVENTION} />)
-    await waitFor(() => expect(api.getFiche).toHaveBeenCalled())
-    expect(container.textContent).toBe('')
+    render(<FichePanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Aucune fiche à remplir pour ce type d\'intervention.')).toBeInTheDocument()
   })
 })
 
@@ -303,5 +307,24 @@ describe('ReservesPanel — AERR86 pas de toast local en double', () => {
     expect(toasts.error).not.toHaveBeenCalled()
     expect(outbox.enqueue).not.toHaveBeenCalled()
     expect(saisie).toHaveValue('Câble manquant')
+  })
+})
+
+describe('ReservesPanel — ACHT1528 réserve retirée', () => {
+  it('reste lisible « Retirée » (qui, quand, motif), sans « Résoudre » ; la réserve en vigueur garde le geste', async () => {
+    const retiree = { ...exempleContrat('installations', 'chantier_reserve_retirer'), statut_display: 'Ouverte' }
+    api.getReserves.mockResolvedValue({ data: [
+      retiree, { id: 16, description: 'Câble manquant', statut: 'ouverte', statut_display: 'Ouverte', retrait: null },
+    ] })
+    const { unmount } = render(<ReservesPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double')).toBeInTheDocument()
+    expect(screen.getByText(retiree.description)).toBeInTheDocument()
+    expect(screen.getAllByText('Ouverte')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Résoudre' })).toHaveLength(1)
+    unmount()
+    api.getReserves.mockResolvedValue({ data: [retiree] })
+    render(<ReservesPanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Aucune réserve.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Résoudre' })).toBeNull()
   })
 })

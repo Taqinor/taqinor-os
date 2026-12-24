@@ -11,7 +11,7 @@
    ========================================================================== */
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { gardeRaccourcis, RACCOURCIS_DE_LECTURE, ZONES_D_ECRITURE } from './lectureSeule';
+import { gardeApi, gardeRaccourcis, RACCOURCIS_DE_LECTURE, ZONES_D_ECRITURE } from './lectureSeule';
 import { fakeMaps, loadTool, setBill, setupDom, traceRoof } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import type { RoofToolApi } from './types';
@@ -526,7 +526,7 @@ describe('atelier en lecture seule — chaque commande d’écriture de l’outi
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
   /** Deux pans tracés au compte ordinaire ; les blocs portent les mêmes ids que l'écran. */
-  async function atelierTrace(): Promise<{ coque: HTMLElement; api: () => RoofToolApi }> {
+  async function atelierTrace(options: Record<string, unknown> = {}): Promise<{ coque: HTMLElement; api: () => RoofToolApi }> {
     const coque = document.createElement('div');
     coque.className = 'cal-coque';
     coque.append(...Array.from(document.body.childNodes));
@@ -540,12 +540,12 @@ describe('atelier en lecture seule — chaque commande d’écriture de l’outi
     ranger('rp9-config', '[data-rooftype], [data-margin], [data-orient]');
     const init = await loadTool();
     let api: RoofToolApi | null = null;
-    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; } });
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: createRoofTypeSelect(document), onApiReady: (a) => { api = a; }, ...options });
     fakeMaps[0].fire('load', {});
     setBill('3000');
     traceRoof(fakeMaps[0], 16);
     $('#rp9-add-area').click();
-    traceRoof(fakeMaps[0], 14);
+    traceRoof(fakeMaps[0], 14, -7.6197); // à côté du premier : deux pans superposés ne portent pas deux fois les panneaux (P102-01)
     return { coque, api: () => api! };
   }
 
@@ -585,6 +585,34 @@ describe('atelier en lecture seule — chaque commande d’écriture de l’outi
     coque.removeAttribute('data-lecture-seule'); // le directeur : l'écran ne pose pas l'attribut
     commande();
     expect(etat(api)).not.toBe(avant);
+  });
+
+  const VOISIN = [[-7.6190, 33.5890], [-7.6188, 33.5890], [-7.6188, 33.5891], [-7.6190, 33.5891]];
+  it.each<[string, (a: RoofToolApi) => unknown, unknown]>([
+    ['recommencer depuis le tracé client', (a) => a.recommencerDepuisTraceClient(), false],
+    ['ajouter un pan depuis un contour', (a) => a.ajouterPanDepuisContour(VOISIN).ok, false],
+    ['appliquer une section du document', (a) => a.appliquerSection('choixConception', { orient: 'landscape', epingles: ['orient'] }), undefined],
+  ])('l’écran hôte — %s : fermé en lecture seule, ouvert au compte qui passe outre', async (_nom, ecrire, refus) => {
+    const { coque, api } = await atelierTrace({ referenceContour: VOISIN.map(([lng, lat]) => ({ lng, lat })) });
+    const avant = etat(api);
+    coque.setAttribute('data-lecture-seule', '1');
+    expect(ecrire(api())).toBe(refus);
+    expect(etat(api)).toBe(avant);
+    coque.removeAttribute('data-lecture-seule');
+    ecrire(api());
+    expect(etat(api)).not.toBe(avant);
+  });
+
+  it('l’écran hôte — les refus d’un pan ou d’un obstacle disent la lecture seule, la lecture reste servie', () => {
+    const refus = { ok: false, motif: expect.stringMatching(/lecture seule/) };
+    const api = gardeApi({
+      ajouterPanDepuisContour: () => ({ ok: true }), ajouterObstacleDepuisContour: () => ({ ok: true }),
+      appliquerPlan: () => true, serializeLayout: () => 'document',
+    }, () => true);
+    expect(api.ajouterPanDepuisContour()).toEqual(refus);
+    expect(api.ajouterObstacleDepuisContour()).toEqual(refus);
+    expect(api.appliquerPlan()).toBe(false);
+    expect(api.serializeLayout()).toBe('document');
   });
 
   it.each(ZONES_D_ECRITURE)('zone d’écriture %s : aucun geste n’atteint ses gestionnaires', (selecteur) => {

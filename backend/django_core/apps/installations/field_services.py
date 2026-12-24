@@ -303,9 +303,9 @@ def _sync_materiel(prep):
                 for li in prep.materiel.all()}
     seen = set()
     from apps.stock.selectors import get_produit_scoped
+    from apps.stock.selectors_prestation import est_prestation
     from apps.stock.services import en_commande_chantier_par_statut
     from .selectors import quantites_deja_sorties_chantier, reservations_anterieures_map
-    from .services import _nature_ligne_bom
     anterieures = reservations_anterieures_map(installation)
     en_commande_envoye, _brouillon = en_commande_chantier_par_statut(
         installation)
@@ -318,10 +318,9 @@ def _sync_materiel(prep):
         if b['produit_id']:
             produit = get_produit_scoped(company, b['produit_id'])
         # Rejeu V2 — une PRESTATION ne se charge pas et ne « manque » pas
-        # (préparation, « Il me manque ») : même règle de nature que « À
-        # charger » (``materiel_chantiers._a_charger``), lue AUSSI sur la catégorie
-        # du jour (rejeu 3 : nature « materiel » gelée avant le classement).
-        if 'service' in (b.get('nature'), _nature_ligne_bom(produit)):
+        # (préparation, « Il me manque ») : LA définition du stock, celle
+        # du besoin et d'« À charger » ; une ligne libre se lit à sa désignation.
+        if est_prestation(produit, b.get('nature'), b['designation']):
             continue
         key = (produit.id if produit else None, b['designation'])
         seen.add(key)
@@ -454,6 +453,23 @@ def can_confirm_charge(prep):
 
 
 # ── F7/F8 — photos de l'intervention par créneau de shot list ────────────────
+def url_page_client(path, request=None):
+    """Adresse ABSOLUE d'une page publique donnée au client, sur l'ÉCRAN et
+    non sur le serveur d'API : ``PUBLIC_BASE_URL`` (le réglage qui porte
+    l'adresse publique de l'ERP) d'abord ; sans lui, l'origine de l'écran qui
+    appelle (en-tête ``Origin``, seulement si elle est une origine connue du
+    serveur) ; à défaut le constructeur commun (hôte de la requête)."""
+    from django.conf import settings
+
+    from apps.ventes.services import public_url
+    origine = (request.headers.get('Origin') or '').rstrip('/') if request is not None else ''
+    connues = {o.rstrip('/') for o in (*getattr(settings, 'CORS_ALLOWED_ORIGINS', ()),
+                                       *getattr(settings, 'CSRF_TRUSTED_ORIGINS', ()))}
+    if not getattr(settings, 'PUBLIC_BASE_URL', '') and origine and origine in connues:
+        return origine + path
+    return public_url(path, request)
+
+
 def url_photo(intervention_id, attachment_id):
     """Adresse du FICHIER d'une photo d'intervention, servie par le module
     (``views.photos_client.PhotoInterventionView``) dans la portée de

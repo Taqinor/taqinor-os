@@ -47,6 +47,25 @@ class TestCalendar(TestCase):
         self.assertEqual(poses[0]['link_id'], self._only_pk('CH-POSE'))
         self.assertTrue(poses[0]['editable'])
 
+    def test_pose_a_la_date_de_pose_pas_a_la_colonne(self):
+        """L'agenda suit la règle commune (intervention de pose, sinon date
+        saisie, jamais l'estampille). Échouerait sans la correction : la pose
+        serait à la date de la colonne et l'estampillé apparaîtrait."""
+        from apps.installations.models import Intervention
+        colonne = date.today() + timedelta(days=20)
+        pose = date.today() + timedelta(days=9)
+        inst = self._chantier(reference='CH-IV', date_pose_prevue=colonne)
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='pose', date_prevue=pose)
+        self._chantier(reference='CH-EST', date_pose_prevue=colonne,
+                       custom_data={'date_pose_estampillee': str(colonne)})
+        resp = self.api.get('/api/django/reporting/calendar/?types=pose')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [(e['link_id'], e['date']) for e in resp.data['events']],
+            [(inst.pk, pose.isoformat())])
+
     def _only_pk(self, ref):
         return Installation.objects.get(company=self.company,
                                         reference=ref).pk
@@ -70,6 +89,120 @@ class TestCalendar(TestCase):
         self.assertEqual(resp.status_code, 200)
         inst.refresh_from_db()
         self.assertEqual(inst.date_pose_prevue.isoformat(), new)
+
+    def _pose(self, inst, jours, **kw):
+        from apps.installations.models import Intervention
+        return Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            created_by=self.user, date_prevue=self._jour(jours), **kw)
+
+    def _jour(self, jours):
+        from core.dates import aujourd_hui_local
+        return aujourd_hui_local() + timedelta(days=jours)
+
+    def _glisser_pose(self, inst, jours):
+        return self.api.post(
+            '/api/django/reporting/calendar/reschedule/',
+            {'type': 'pose', 'id': inst.pk, 'date': self._jour(jours).isoformat()},
+            format='json')
+
+    def _poses_affichees(self, inst):
+        resp = self.api.get('/api/django/reporting/calendar/?types=pose')
+        self.assertEqual(resp.status_code, 200)
+        return [e['date'] for e in resp.data['events'] if e['obj_id'] == inst.pk]
+
+    def test_glisser_la_pose_deplace_l_intervention_qui_fait_foi(self):
+        """Le glisser de « pose » reporte l'intervention affichée. Échouerait
+        sans la correction : seule la colonne du chantier était écrite, « ok »
+        était répondu et la lecture suivante montrait encore J+3."""
+        from apps.installations.models import InterventionActivity
+        inst = self._chantier(reference='CH-GL', date_pose_prevue=self._jour(3))
+        pose = self._pose(inst, 3, rdv_confirme=True)
+        self.assertEqual(self._poses_affichees(inst), [self._jour(3).isoformat()])
+        resp = self._glisser_pose(inst, 6)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {'ok': True, 'date': self._jour(6).isoformat()})
+        pose.refresh_from_db()
+        inst.refresh_from_db()
+        self.assertEqual(pose.date_prevue, self._jour(6))
+        self.assertEqual(inst.date_pose_prevue, self._jour(6))
+        self.assertEqual(pose.rdv_reschedule_count, 1)
+        self.assertFalse(pose.rdv_confirme)
+        self.assertEqual(InterventionActivity.objects.filter(
+            intervention=pose, body__startswith='RDV reporté').count(), 1)
+        self.assertEqual(self._poses_affichees(inst), [self._jour(6).isoformat()])
+
+    def test_glisser_la_pose_sans_intervention_n_en_cree_aucune(self):
+        """Sans intervention de pose, la date saisie bouge par le service, avec
+        sa trace au fil. Échouerait sans la correction : aucune trace."""
+        from apps.installations.models import InstallationActivity
+        inst = self._chantier(reference='CH-SI', date_pose_prevue=self._jour(3))
+        resp = self._glisser_pose(inst, 6)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        inst.refresh_from_db()
+        self.assertEqual(inst.date_pose_prevue, self._jour(6))
+        self.assertFalse(inst.interventions.exists())
+        self.assertEqual(InstallationActivity.objects.filter(
+            installation=inst, field='date_pose_prevue').count(), 1)
+        self.assertEqual(self._poses_affichees(inst), [self._jour(6).isoformat()])
+
+    def test_glisser_une_pose_sur_plusieurs_jours(self):
+        """Seule la journée affichée bouge. Au-delà d'une autre journée de pose,
+        l'agenda montrerait cette autre : refus nommé, rien d'écrit. Échouerait
+        sans la correction : « ok » dans les deux cas, aucune pose déplacée."""
+        inst = self._chantier(reference='CH-PJ', date_pose_prevue=self._jour(3))
+        premiere, seconde = self._pose(inst, 3), self._pose(inst, 5)
+        resp = self._glisser_pose(inst, 6)
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(resp.data['code'], 'autre_journee_de_pose')
+        self.assertEqual(self._poses_affichees(inst), [self._jour(3).isoformat()])
+        self.assertEqual(self._glisser_pose(inst, 4).status_code, 200)
+        premiere.refresh_from_db()
+        seconde.refresh_from_db()
+        self.assertEqual((premiere.date_prevue, seconde.date_prevue),
+                         (self._jour(4), self._jour(5)))
+        self.assertEqual(self._poses_affichees(inst), [self._jour(4).isoformat()])
+
+    def test_glisser_la_pose_refusee_dit_la_raison_et_n_ecrit_rien(self):
+        """Pose commencée, chantier annulé, date passée : le 409 du service
+        avec sa raison. Échouerait sans la correction : 200 « ok » et la
+        colonne écrite."""
+        commencee = self._chantier(reference='CH-CO', date_pose_prevue=self._jour(3))
+        pose = self._pose(commencee, 3, statut='en_route')
+        annule = self._chantier(reference='CH-AN', date_pose_prevue=self._jour(3),
+                                annule=True)
+        ouvert = self._chantier(reference='CH-OU', date_pose_prevue=self._jour(3))
+        for inst, jours, code in ((commencee, 6, 'pose_commencee'),
+                                  (annule, 6, 'chantier_annule'),
+                                  (ouvert, -1, 'date_passee')):
+            resp = self._glisser_pose(inst, jours)
+            self.assertEqual(resp.status_code, 409, resp.data)
+            self.assertEqual(resp.data['code'], code)
+            self.assertTrue(resp.data['detail'])
+            inst.refresh_from_db()
+            self.assertEqual(inst.date_pose_prevue, self._jour(3))
+        pose.refresh_from_db()
+        self.assertEqual((pose.date_prevue, pose.rdv_reschedule_count),
+                         (self._jour(3), 0))
+
+    def test_glisser_la_pose_sur_une_absence_refuse_et_annule_tout(self):
+        """Le 409 de la garde d'absence sort tel quel, et la date du chantier
+        écrite juste avant est annulée avec lui. Échouerait sans la
+        correction : 200, la garde n'était pas appelée."""
+        from apps.installations.models import Equipe, IndisponibiliteRessource
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Nord')
+        IndisponibiliteRessource.objects.create(
+            company=self.company, equipe=equipe,
+            date_debut=self._jour(6), date_fin=self._jour(6))
+        inst = self._chantier(reference='CH-AB', date_pose_prevue=self._jour(3))
+        pose = self._pose(inst, 3, equipe_ref=equipe)
+        resp = self._glisser_pose(inst, 6)
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('Équipe Nord', str(resp.data['date_prevue']))
+        inst.refresh_from_db()
+        pose.refresh_from_db()
+        self.assertEqual((inst.date_pose_prevue, pose.date_prevue),
+                         (self._jour(3), self._jour(3)))
 
     def test_reschedule_rejects_computed_type(self):
         resp = self.api.post(
@@ -168,8 +301,10 @@ class TestCalendar(TestCase):
         self.assertEqual(vus(autre), set())
 
     def test_reschedule_hors_portee_404(self):
-        """ACHT137 (C-ACHT-VER4-032) — t1 déplace sa i1 ; i2 et la pose de C2
-        (hors portée) : 404, dates inchangées ; admin : 200 ; autre société : 404."""
+        """ACHT137 (C-ACHT-VER4-032) — hors portée : 404, dates inchangées ;
+        admin : 200 ; autre société : 404. ACHT1529 (24/12/2026, « planifier
+        est un geste du bureau », plus récente qu'ASEC11) : le Technicien t1 ne
+        redate plus rien par l'agenda, même sa i1 (403 en clair)."""
         from apps.roles.models import Role
         from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
         p = self._portee()
@@ -180,9 +315,12 @@ class TestCalendar(TestCase):
         def bouger(user, type_key, obj):
             return self._api_de(user).post(
                 url, {'type': type_key, 'id': obj.pk, 'date': cible}, format='json')
-        self.assertEqual(bouger(p['t1'], 'intervention', p['i1']).status_code, 200)
-        self.assertEqual(bouger(p['t1'], 'intervention', p['i2']).status_code, 404)
-        self.assertEqual(bouger(p['t1'], 'pose', p['c2']).status_code, 404)
+        jour_i1 = p['i1'].date_prevue
+        for type_key, obj in (('intervention', p['i1']), ('intervention', p['i2']),
+                              ('pose', p['c2']), ('mise_en_service', p['c2'])):
+            refus = bouger(p['t1'], type_key, obj)
+            self.assertEqual(refus.status_code, 403, refus.data)
+            self.assertIn('réservé au bureau', refus.data['detail'])
         commercial = User.objects.create_user(
             username='com-cal', password='x', company=self.company,
             role=Role.objects.create(company=self.company, nom='Commercial',
@@ -194,6 +332,9 @@ class TestCalendar(TestCase):
         for obj, champ in ((p['i2'], 'date_prevue'), (p['c2'], 'date_pose_prevue')):
             obj.refresh_from_db()
             self.assertEqual(getattr(obj, champ), jour)
+        p['i1'].refresh_from_db()
+        self.assertEqual(p['i1'].date_prevue, jour_i1)
+        self.assertEqual(bouger(p['admin'], 'intervention', p['i1']).status_code, 200)
         p['i1'].refresh_from_db()
         self.assertEqual(p['i1'].date_prevue.isoformat(), cible)
         self.assertEqual(bouger(p['admin'], 'pose', p['c2']).status_code, 200)

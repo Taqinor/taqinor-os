@@ -44,6 +44,10 @@
     buckets:inconnu, date:texte, granularity:inconnu, period:inconnu, total:inconnu
 - frontend/src/api/automationApi.js :: proposeDraft -> /api/django/agent/actions/automation-draft
     action_type:inconnu, detail:texte, enabled:inconnu, id:inconnu, nom:inconnu, trigger_type:inconnu
+- frontend/src/api/calepinageApi.js :: enregistrerFacteurCo2 -> /api/django/calepinage/parametres/facteur-co2
+    complet:booleen, date:inconnu, source:inconnu, valeur_kg_kwh:inconnu
+- frontend/src/api/calepinageApi.js :: facteurCo2 -> /api/django/calepinage/parametres/facteur-co2
+    complet:booleen, date:inconnu, source:inconnu, valeur_kg_kwh:inconnu
 - frontend/src/api/calepinageApi.js :: pose -> /api/django/calepinage/moteur/pose
     anti_ombrage:inconnu, engageable:inconnu, hash_entree:inconnu, kwc:inconnu, marges:inconnu, motifs_non_engageable:inconnu, plans:inconnu, preuve:inconnu, repere:inconnu, schema_version:inconnu, total_modules:inconnu, verdict:inconnu, version_moteur:inconnu
 - frontend/src/api/calepinageApi.js :: profilsTypes -> /api/django/calepinage/parametres/profils-types
@@ -86,6 +90,8 @@
     ics_url:inconnu, message:inconnu, wa_url:inconnu
 - frontend/src/api/crmApi.js :: convertirLeadEnClient -> /api/django/crm/leads/<>/convertir-client
     client:inconnu, detail:texte, mode:inconnu
+- frontend/src/api/crmApi.js :: getAssignableUsers -> /api/django/crm/assignable-users
+    [liste] avatar_url:inconnu, first_name:texte, id:inconnu, last_name:texte, nom:inconnu, poste:inconnu, username:inconnu
 - frontend/src/api/crmApi.js :: getAttributionLeads -> /api/django/crm/rapports/attribution
     par_commercial:inconnu, par_source:inconnu
 - frontend/src/api/crmApi.js :: getCadencesEchues -> /api/django/crm/relance-etapes/cadences-echues
@@ -173,7 +179,7 @@
 - frontend/src/api/documentsApi.js :: enregistrerModeleActe -> /api/django/documents/actes/<>/modele
     detail:inconnu
 - frontend/src/api/documentsApi.js :: whatsappActe -> /api/django/documents/actes/<>/whatsapp
-    code:inconnu, detail:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
+    client_oppose:inconnu, code:inconnu, detail:inconnu, duree_jours:inconnu, message:inconnu, phone:inconnu, signable:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/gedApi.js :: comparerVersions -> /api/django/ged/documents/<>/comparer
     detail:texte, diff_texte:liste, message:texte, metadonnees:inconnu, texte_disponible:booleen
 - frontend/src/api/gedApi.js :: deposerLotScansSepare -> /api/django/ged/documents/deposer-lot-scans-separe
@@ -184,6 +190,10 @@
     archive_le:inconnu, controles:liste, document:inconnu, hash_integrite_au_depot:inconnu, motif:inconnu
 - frontend/src/api/gedApi.js :: genererModele -> /api/django/ged/modeles-document/<>/generer
     created:inconnu, detail:texte, document:inconnu, document_nom:inconnu
+- frontend/src/api/gedApi.js :: getChecklist -> /api/django/ged/demandes-document/checklist
+    [liste] demande:inconnu, exigence:inconnu, folder:texte, statut:inconnu
+- frontend/src/api/gedApi.js :: getDocumentsEchus -> /api/django/ged/politiques-retention/echus
+    [liste] action_echeance:inconnu, document:inconnu, document_nom:inconnu, duree_conservation_jours:inconnu, jours_depasses:inconnu, politique:inconnu, politique_nom:inconnu
 - frontend/src/api/gedApi.js :: getMesFavoris -> /api/django/ged/mes-favoris
     documents:inconnu, dossiers:inconnu
 - frontend/src/api/gedApi.js :: getMesRecents -> /api/django/ged/mes-recents
@@ -233,10 +243,14 @@
 - frontend/src/api/identityApi.js :: posture -> /api/django/identity/posture
     active_sessions:inconnu, dormant_accounts:inconnu, expired_secrets:inconnu, ip_allowlist_active:inconnu, items_faibles:inconnu, mfa_pct:inconnu, overdue_review_campaigns:inconnu, score:inconnu, soc2_iso27001_ready:booleen, sod_open_violations:inconnu, sso_configured:inconnu
 - frontend/src/api/importApi.js :: getExportObjects -> /api/django/imports/export-objects
-    default_format:inconnu, formats:liste, objects:inconnu
+    default_format:inconnu, formats:liste, objects:liste
+- frontend/src/api/importApi.js :: getSavedMappings -> /api/django/imports/mappings
+    [liste] id:inconnu, mapping:inconnu, nom:inconnu, target:inconnu
 - frontend/src/api/installationsApi.js :: accepterConsentementGps -> /api/django/installations/gps-consentements/mon-consentement/accepter
     accepte_le:inconnu, actif:booleen, existe:booleen, notice:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: ajouterPhoto -> /api/django/installations/interventions/<>/ajouter-photo
+    accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, phase:inconnu, slot:inconnu, url:texte
+- frontend/src/api/installationsApi.js :: ajouterPhotoMuet -> /api/django/installations/interventions/<>/ajouter-photo
     accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, phase:inconnu, slot:inconnu, url:texte
 - frontend/src/api/installationsApi.js :: appliquerCoutStockDossier -> /api/django/installations/dossiers-import/<>/appliquer-cout-stock
     bon_commande_id:inconnu, detail:texte, lignes:inconnu, lignes_maj:inconnu
@@ -257,7 +271,7 @@
 - frontend/src/api/installationsApi.js :: getApprovisionnement -> /api/django/installations/chantiers/<>/approvisionnement
     bons_commande:inconnu, demandes_achat:inconnu, installation:inconnu, lignes:inconnu, reference:inconnu, reservations:inconnu, resume:objet, statut:inconnu
 - frontend/src/api/installationsApi.js :: getChantierArgent -> /api/django/installations/chantiers/<>/argent
-    cout:objet, encaisse_ttc:inconnu, installation:inconnu, prochaine_echeance:inconnu, reference:inconnu, reste_ttc:inconnu, vendu_ttc:inconnu
+    acompte_recu:inconnu, acompte_ttc:inconnu, cout:objet, encaisse_ttc:inconnu, installation:inconnu, prochaine_echeance:inconnu, reference:inconnu, reste_ttc:inconnu, vendu_ttc:inconnu
 - frontend/src/api/installationsApi.js :: getChantierCout -> /api/django/installations/chantiers/<>/cout
     devis_total_ht:inconnu, devis_total_ttc:inconnu, installation:inconnu, labour:objet, marge:inconnu, marge_taux:inconnu, materiel:objet, reference:inconnu
 - frontend/src/api/installationsApi.js :: getChantierFil -> /api/django/installations/chantiers/<>/fil
@@ -265,7 +279,7 @@
 - frontend/src/api/installationsApi.js :: getChantiersAujourdhui -> /api/django/installations/chantiers/aujourdhui
     a_regler:inconnu, date:texte, equipes_sorties:objet, jour_libelle:inconnu, jours:inconnu, meteo_a_risque:inconnu, sur_le_terrain:inconnu, synthese:inconnu
 - frontend/src/api/installationsApi.js :: getChantiersMateriel -> /api/django/installations/chantiers/materiel
-    a_charger:objet, a_commander:liste, chantiers:inconnu, complets:objet, date:texte, deja_sur_chantier:liste, en_attente_livraison:objet, manques_a_commander:objet, poses_7_jours:objet, tronque:inconnu
+    a_charger:objet, a_commander:liste, chantiers:inconnu, complets:objet, date:texte, deja_sur_chantier:liste, demandes_terrain:inconnu, en_attente_livraison:objet, manques_a_commander:objet, poses_7_jours:objet, tronque:inconnu
 - frontend/src/api/installationsApi.js :: getChecklist -> /api/django/installations/chantiers/<>/checklist
     completion:inconnu, installation:inconnu, items:inconnu
 - frontend/src/api/installationsApi.js :: getCode -> /api/django/installations/interventions/<>/code
@@ -289,11 +303,11 @@
 - frontend/src/api/installationsApi.js :: getLienClientIntervention -> /api/django/installations/interventions/<>/lien-client
     detail:inconnu, path:inconnu, token:inconnu, url:inconnu
 - frontend/src/api/installationsApi.js :: getLienRapportIntervention -> /api/django/installations/interventions/<>/lien-rapport
-    path:inconnu, token:inconnu, url:inconnu, wa_url:inconnu
+    motif:inconnu, path:inconnu, token:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/installationsApi.js :: getLienWhatsappChantier -> /api/django/installations/chantiers/<>/lien-whatsapp
     wa_url:inconnu
 - frontend/src/api/installationsApi.js :: getMaTournee -> /api/django/installations/interventions/ma-tournee
-    date:inconnu, demain:inconnu, stops:inconnu
+    date:inconnu, demain:inconnu, fuseau:inconnu, journee_terminee_le:inconnu, stops:inconnu
 - frontend/src/api/installationsApi.js :: getMonConsentementGps -> /api/django/installations/gps-consentements/mon-consentement
     accepte_le:inconnu, actif:booleen, existe:booleen, notice:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: getNivellementCharge -> /api/django/installations/interventions/nivellement-charge
@@ -339,7 +353,7 @@
 - frontend/src/api/installationsApi.js :: planifierPose -> /api/django/installations/chantiers/<>/planifier-pose
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: prononcerReceptionDefinitive -> /api/django/installations/chantiers/<>/reception-definitive
-    date_definitive_prevue:inconnu, date_reception_definitive:inconnu, date_reception_provisoire:inconnu, definitive_possible:booleen, detail:texte
+    code:texte, date_definitive_prevue:inconnu, date_reception_definitive:inconnu, date_reception_provisoire:inconnu, definitive_possible:booleen, detail:texte
 - frontend/src/api/installationsApi.js :: syncField -> /api/django/installations/sync
     applied:inconnu, detail:texte, errors:inconnu, replayed:inconnu, results:inconnu
 - frontend/src/api/monitoringApi.js :: emailOmReport -> /api/django/monitoring/configs/<>/email-om-report
@@ -356,6 +370,8 @@
     availability_pct:inconnu, degradation_pct_per_year:inconnu, expected_kwh:inconnu, installation:inconnu, monthly_pr:inconnu, pr_pct:inconnu, production_kwh:inconnu, soiling_suspected:inconnu, window_days:inconnu
 - frontend/src/api/monitoringApi.js :: getPertesCategorisees -> /api/django/monitoring/configs/<>/pertes
     curtailment_pct:inconnu, installation:inconnu, ombrage_pct:inconnu, panne_pct:inconnu, soiling_pct:inconnu, window_days:inconnu
+- frontend/src/api/monitoringApi.js :: getProviders -> /api/django/monitoring/configs/providers
+    [liste] disponible:inconnu, key:inconnu, label:inconnu
 - frontend/src/api/monitoringApi.js :: getSlaEcart -> /api/django/monitoring/sla-disponibilite/<>/ecart
     disponibilite_garantie_pct:inconnu, disponibilite_mesuree_pct:inconnu, ecart_pct:inconnu, has_sla:booleen, installation:inconnu, jours_indisponibilite_excedentaire:inconnu, libelle_indicateur:inconnu, penalite_mad:inconnu, sous_garantie:inconnu, window_days:inconnu
 - frontend/src/api/monitoringApi.js :: getSoiling -> /api/django/monitoring/configs/<>/soiling
@@ -550,6 +566,8 @@
     suivi:booleen
 - frontend/src/api/statuspageApi.js :: prefillIncident -> /api/django/statuspage/historique-statut/<>/prefill-incident
     composants:liste, debute_le:inconnu, region:inconnu, severite:inconnu, titre:texte
+- frontend/src/api/stockApi.js :: comparerFournisseurs -> /api/django/stock/produits/<>/comparer-fournisseurs
+    [liste] date_dernier_achat:inconnu, fournisseur_id:inconnu, fournisseur_nom:inconnu, prix_achat:texte
 - frontend/src/api/stockApi.js :: comparerTcoFournisseurs -> /api/django/stock/produits/<>/comparer-tco
     cout_rupture_jour:texte, fournisseurs:inconnu, produit:inconnu
 - frontend/src/api/stockApi.js :: deciderCandidatureFournisseur -> /api/django/stock/fournisseurs/<>/decider-candidature
@@ -578,6 +596,8 @@
     epingles:inconnu, produit_ids:inconnu, recents:inconnu
 - frontend/src/api/stockApi.js :: getKitDisponibilite -> /api/django/stock/kits/<>/disponibilite
     composants:inconnu, detail:texte, goulots:inconnu, kit_id:inconnu, kit_nom:inconnu, kits_assemblables:inconnu
+- frontend/src/api/stockApi.js :: getLotFefo -> /api/django/stock/lots-entrepot/fefo
+    [liste] date_peremption:inconnu, detail:texte, lot_id:inconnu, numero_lot:inconnu, quantite:inconnu
 - frontend/src/api/stockApi.js :: getOnboardingFournisseur -> /api/django/stock/fournisseurs/<>/onboarding
     dossier:inconnu, obligatoire:inconnu, progression:inconnu
 - frontend/src/api/stockApi.js :: getPanneauParDefaut -> /api/django/stock/panneau-par-defaut
@@ -588,6 +608,8 @@
     nb_obligatoires_manquants:inconnu, postes:inconnu, pret:booleen
 - frontend/src/api/stockApi.js :: getProduitUtiliseDans -> /api/django/stock/produits/<>/utilise-dans
     chantiers:inconnu, devis:inconnu, leads:inconnu, limite:inconnu
+- frontend/src/api/stockApi.js :: getRapportPertes -> /api/django/stock/produits/rapport-pertes
+    [liste] par_motif:inconnu, produit_id:inconnu, produit_nom:inconnu, quantite_totale:inconnu, valeur_totale:texte
 - frontend/src/api/stockApi.js :: getValorisationADate -> /api/django/stock/produits/valorisation-a-date
     date:texte, detail:texte, lignes:inconnu, total:inconnu
 - frontend/src/api/stockApi.js :: inventaire -> /api/django/stock/produits/inventaire
@@ -708,6 +730,8 @@
     detail:inconnu, message:inconnu, phone:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/ventesApi.js :: whatsappPreviewDevis -> /api/django/ventes/devis/<>/whatsapp-preview
     detail:texte, devis_statut:inconnu, gamme:inconnu, message:inconnu, message_relance:inconnu, phone:inconnu, preview:booleen, url:inconnu, wa_url:inconnu
+- frontend/src/api/visitesApi.js :: getAssignables -> /api/django/crm/assignable-users
+    [liste] avatar_url:inconnu, first_name:texte, id:inconnu, last_name:texte, nom:inconnu, poste:inconnu, username:inconnu
 - frontend/src/api/visitesApi.js :: getDelaisVisites -> /api/django/visites/visites/delais
     au:texte, detail:texte, du:texte, en_retard:inconnu, en_retard_total:nombre, etapes:inconnu, jours:inconnu, leads:nombre, par_commercial:inconnu, par_technicien:inconnu, seuils:objet
 - frontend/src/api/visitesApi.js :: getMaJournee -> /api/django/visites/ma-journee
@@ -738,6 +762,8 @@
     decision_log:inconnu, detail:texte, node:inconnu, validated:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: createEngagement -> /api/django/adsengine/audiences/engagement
     audience_id:texte, detail:texte, error:inconnu, preset:inconnu, retention_days:inconnu
+- frontend/src/features/adsengine/adsengineApi.js :: creativeRanking -> /api/django/adsengine/campaigns/creative-ranking
+    [liste] cout_mad:inconnu, detail:texte, id:inconnu, nom:inconnu, reponses_whatsapp:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: deliveryEstimate -> /api/django/adsengine/audiences/delivery-estimate
     detail:texte, error:inconnu, estimate:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: desactiverAutonomie -> /api/django/adsengine/plans-vol/autonomie/desactiver
@@ -747,7 +773,7 @@
 - frontend/src/features/adsengine/adsengineApi.js :: dryRun -> /api/django/adsengine/regles/dry-run
     detail:texte, objets_touches:inconnu, resume_fr:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: engagementPresets -> /api/django/adsengine/audiences/engagement
-    detail:texte, presets:inconnu
+    detail:texte, presets:liste
 - frontend/src/features/adsengine/adsengineApi.js :: fullBackfill -> /api/django/adsengine/campaigns/backfill-complet
     detail:texte, queued:booleen
 - frontend/src/features/adsengine/adsengineApi.js :: generateGroundedVariants -> /api/django/adsengine/generation/variantes-ancrees
@@ -757,7 +783,7 @@
 - frontend/src/features/adsengine/adsengineApi.js :: journal -> /api/django/adsengine/regles/journal
     detail:texte, results:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: mesures -> /api/django/adsengine/veille/decouvertes/<>/mesures
-    annonceurs_distincts:objet, appels_par_mot_cle:inconnu, decouverte_id:inconnu, doublons:objet, part_dropshipper:objet, part_par_classe:inconnu, part_pubs_actives_5_jours:inconnu, pubs_par_appel:objet, rappel_concurrents_nommes:objet, saturation:objet, taux_remplissage_domaine:objet
+    annonceurs_distincts:objet, appels_par_mot_cle:liste, decouverte_id:inconnu, doublons:objet, part_dropshipper:objet, part_par_classe:inconnu, part_pubs_actives_5_jours:inconnu, pubs_par_appel:objet, rappel_concurrents_nommes:objet, saturation:objet, taux_remplissage_domaine:objet
 - frontend/src/features/adsengine/adsengineApi.js :: preflight -> /api/django/adsengine/plans-vol/preflight
     detail:texte, portes:inconnu, pret:inconnu
 - frontend/src/features/adsengine/adsengineApi.js :: simulate -> /api/django/adsengine/plans-vol/simulate
@@ -770,6 +796,10 @@
     brief_material:inconnu, cadence:inconnu, finding:inconnu
 - frontend/src/features/entites/entitesApi.js :: groupe -> /api/django/entites/entites/groupe
     disponible:booleen, effectif_note:texte, entites:inconnu, total:objet
+- frontend/src/features/entites/entitesApi.js :: historique -> /api/django/entites/entites/<>/historique
+    [liste] body:inconnu, created_at:inconnu, created_by:inconnu, field_label:inconnu, id:inconnu, kind:inconnu, new_value:inconnu, old_value:inconnu
+- frontend/src/features/entites/entitesApi.js :: mesEntites -> /api/django/entites/entites/mes-entites
+    [liste] code:inconnu, id:inconnu, nom:inconnu
 - frontend/src/features/entites/entitesApi.js :: noter -> /api/django/entites/entites/<>/noter
     ok:booleen
 - frontend/src/features/stock/api/entrepotCasiersApi.js :: executerTache -> /api/django/stock/taches-reappro-interne/<>/executer

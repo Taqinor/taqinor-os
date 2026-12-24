@@ -113,3 +113,21 @@
   .cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden],
   .cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] { display: none !important; }
 }
+
+/* ACAL2166 — Expert hors téléphone : la bande « Terminer le tracé » / « Annuler le dernier point » reste au bas de la carte.
+   Les 136 px de 51-etape-toit (au-dessus de la pastille d'état du Guidé) la remontaient, sur une carte courte, jusque sur la
+   consigne du tracé, ou hors de la carte, sur le formulaire d'adresse. Le téléphone garde sa propre règle (ci-dessus). */
+@media (min-width: 640px) {
+  .cal-coque.cal-coque[data-expert='1'] .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) {
+    bottom: 12px;
+  }
+}
+
+/* ACAL2166 (reste) — bureau bas (mesuré à 1 100 × 650) : sous l'adresse (250 px) et les réglages du tracé (148 px), la carte
+   ne gardait que 68 px et « Annuler le dernier point » se posait sur la consigne. Elle garde 160 px (consigne 68 px, bande
+   56 px) et le centre défile ; au-dessus de 740 px de haut, rien ne change. */
+@media (min-width: 1024px) and (max-height: 740px) {
+  .cal-coque[data-etape='toit'][data-expert='1'] .cal-coque-centre { overflow-y: auto; }
+  .cal-coque[data-etape='toit'][data-expert='1'] .cal-coque-scene { flex: 1 0 auto; }
+  .cal-coque[data-etape='toit'][data-expert='1'] .cal-coque-scene .rp9-map-wrap:not([data-plein-ecran='1']) { min-height: 160px; }
+}

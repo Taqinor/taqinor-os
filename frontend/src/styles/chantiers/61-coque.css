@@ -14,6 +14,14 @@
   min-width: 0;
 }
 .ch-coque .ch-coque__ecran { flex: 1 1 auto; min-width: 0; }
+/* Un seul fond, celui de la maquette, sous TOUT le module. Plein cadre, la coque couvre déjà
+   la fenêtre et suit la hauteur de son contenu ; DANS le cadre de l'ERP (téléphone), son ombre
+   remplit les marges du cadre, qui la coupe à ses bords. Les jetons --ch-* n'existent que sous
+   .chantiers-v2 : le fond part donc de la coque, jamais de la page. La zone des vues perd le
+   gris-bleu des écrans de leads (.lp-view-area). */
+.chantiers-v2.ch-coque { background: var(--ch-fond); }
+.chantiers-v2.ch-coque:not([data-cadre='plein']) { box-shadow: 0 0 0 100vmax var(--ch-fond); }
+.chantiers-v2.ch-coque .lp-view-area { background: transparent; }
 
 .ch-coque .ch-rail {
   position: sticky;
@@ -121,7 +129,11 @@
   grid-template-rows: auto 1fr;
   align-items: start;
   gap: 16px;
+  /* #root est une ligne flex bornée à la fenêtre (01-base.css) : étirée, la coque s'arrêtait à
+     900 px, son fond et le rail collant avec elle. Alignée au début, elle suit son contenu. */
+  align-self: flex-start;
   min-height: 100vh;
+  min-height: 100dvh;
   box-sizing: border-box;
   padding: 16px;
   background: var(--ch-fond);
@@ -168,13 +180,14 @@
 .ch-coque .ch-entete__espace { flex: 1 1 auto; }
 .ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
 .ch-coque .ch-entete__outils:empty { display: none; }
-/* ACHT1525 — place du bouton « Nouveau chantier » de la maquette (non affiché) : 189 px + l'écart
-   de 14 px ramènent la recherche de x = 903 à x = 700 sur 1440. L'état d'envoi s'y pose. */
-.ch-coque .ch-entete__reserve { display: flex; justify-content: flex-end; }
-.ch-coque .ch-entete__reserve:empty { display: none; }
+/* ACHT1525 — place du bouton « Nouveau chantier » de la maquette (non affiché) : 168 px + l'écart
+   de 14 px, « Tout est à jour » compris (139 px), posent la recherche à x = 699 sur 1440. L'état d'envoi et le geste
+   propre à l'écran (« Autres vues ») s'y posent. */
+.ch-coque .ch-entete__reserve { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 @media (min-width: 1200px) {
-  .ch-coque .ch-entete__reserve,
-  .ch-coque .ch-entete__reserve:empty { display: flex; min-width: 189px; }
+  .ch-coque .ch-entete__reserve { min-width: 168px; }
+  /* Place tenue tant que l'heure n'est pas connue : la recherche ne saute pas. */
+  .ch-coque .ch-entete__ajour { min-width: 139px; }
 }
 .ch-coque .ch-entete__champ {
   width: 380px;
@@ -195,9 +208,14 @@
   .ch-coque .ch-entete { flex-wrap: wrap; row-gap: 8px; padding-block: 6px; }
   .ch-coque .ch-entete__outils { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
   .ch-coque .ch-entete__champ { width: auto; flex: 1 1 220px; min-width: 0; }
-  .ch-coque .ch-entete__outils .ch-auj__recherche { flex: 1 1 0; min-width: 0; }
-  .ch-coque .ch-entete__outils .ch-auj__touche { display: none; }
 }
+/* Souris : mesures exactes de la maquette (40 px, 14 px). Au doigt : 44 px, texte 16 px. */
+@media (hover: hover) and (pointer: fine) {
+  .ch-coque .ch-entete .ch-entete__champ { height: 40px; }
+  .chantiers-v2.ch-coque .ch-entete .ch-entete__champ input { min-height: 0; font-size: 14px; }
+}
+.ch-coque .ch-entete__ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ch-coque .ch-entete__ajour:empty { visibility: hidden; }
 .ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
 /* ACHT1525 — pastille « Ctrl K » de la maquette (22 px, fond de la surface, 12 px gras). */
 .ch-coque .ch-entete__touche {
@@ -217,7 +235,6 @@
 @media (max-width: 767px) {
   .ch-coque .ch-entete__touche { display: none; }
 }
-.ch-coque .ch-entete__outils .mat-recherche { margin-left: 0; }
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */
 .chantiers-v2 .ch-bandeau {
@@ -435,4 +452,13 @@
 @media (max-width: 767px) {
   .chantiers-v2 .ch-prochaine { padding: 18px; }
   .chantiers-v2 .ch-carte { padding: 16px; }
+}
+
+/* T6-J6 — au téléphone, sur les écrans qui portent la barre de « Ma journée », le titre se lit en entier.
+   Lui cèdent la place les seuls éléments que cette barre offre déjà : le menu (« Plus »), l'emblème
+   (« Toutes les apps » de « Plus ») et le fil d'Ariane (« Mes chantiers »). Un titre long passe à deux lignes. */
+body:has(> .ch-barre-ecran) .header { padding-inline: 12px; }
+body:has(> .ch-barre-ecran) :is(.header-menu-btn, .header-brand, .breadcrumbs) { display: none; }
+body:has(> .ch-barre-ecran) .header-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
 }

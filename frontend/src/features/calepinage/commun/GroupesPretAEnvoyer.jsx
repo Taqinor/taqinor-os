@@ -213,6 +213,8 @@ function ContenuPourquoi({ controle, calepinageId, cause, entree, gesteServi }) 
 const libelleBouton = (controle, etape) => {
   const geste = String(controle?.geste || '')
   if (/^Compléter la fiche/.test(geste) && geste.length <= 48) return geste
+  // La facture se saisit sur la fiche du lead : le bouton y mène et dit le geste servi.
+  if (controle?.cible?.lead && geste) return geste
   // ACAL1709 — « Resynchroniser le devis » est le geste servi ET le bouton qui l'exécute (étape Documents) : on le dit.
   if (geste === 'Resynchroniser le devis') return geste
   return etape ? `Régler dans ${etape}` : 'Régler'
@@ -295,7 +297,7 @@ export function RefusReplie({ texte, testId, classe = '', ...reste }) {
 
 function Ligne({ controle, onRegler }) {
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet)
+  const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const etape = libelleEtape(cible)
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne">
@@ -405,9 +407,17 @@ function messagePied(controles) {
    « N points à régler » et, DANS la carte (fond or pâle), le point à régler avec son « Régler » bleu nuit (le premier de
    la liste rangée ; les suivants, discrets) ; puis la section « Contrôles · N bons » REPLIÉE (coches vertes, « ? » rond).
    Tous les contrôles servis restent à l'écran (rien n'est retiré) ; aucun compte n'est calculé hors des états servis. */
+// M3 (lot 69) — le motif de « Terre et protections » se lit à côté de « Régler », pas seulement derrière le « ? » : ce qui manque,
+// qui le fait. Reconnu à la case que la cible servie vise (`terre.CIBLE_JUSTIFICATION_TERRE`).
+const MOTIF_EN_CLAIR = {
+  'acal154-champ-justification_continuite': 'Aucune prise de terre n’est au devis : il faut confirmer, après la visite, que la terre'
+    + ' existante est bonne, en cochant « Justification de la continuité de la terre existante ». Un approbateur peut déroger.',
+}
+
 function LigneCourte({ c, premierARegler, onRegler }) {
   const cible = cibleDuReglage(c) // T4-U4-007 — la cible du point servi
-  const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet)
+  const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
+  const motif = aRegler ? MOTIF_EN_CLAIR[cible.champ] : ''
   return (
     <li data-testid={`cal-pret-ligne-${c.code}`} data-etat={c.etat} className="cel-pret-ligne">
       {c.etat === 'ok'
@@ -429,6 +439,7 @@ function LigneCourte({ c, premierARegler, onRegler }) {
           Régler
         </button>
       )}
+      {motif && <p className="cel-pret-motif">{motif}</p>}
     </li>
   )
 }

@@ -30,6 +30,8 @@ LIBELLES = {
         'etat_exigible': 'À régler',
         'etat_a_venir': 'À venir',
         'regle_le': '{mot} le {date}',
+        'reste_de_tranche': '{mot} · reste {montant}',
+        'delai_de_levee_a_convenir': ' — délai de levée à convenir',
         # Parties.
         'installateur': "L'installateur",
         'le_client': 'Le client',
@@ -162,6 +164,9 @@ LIBELLES = {
             'Les travaux sont terminés et votre installation fonctionne. En '
             'signant, vous constatez avec {nom} que le travail prévu au '
             "contrat a été réalisé ; vos garanties commencent aujourd'hui."),
+        'chapeau_reception_sans_service': (
+            'En signant, vous constatez avec {nom} que le travail prévu au '
+            "contrat a été réalisé ; vos garanties commencent aujourd'hui."),
         'mise_en_service': 'Mise en service',
         'verifie_ensemble': 'Ce que nous avons vérifié ensemble',
         'la_reception': 'La réception',
@@ -241,6 +246,8 @@ LIBELLES = {
         'etat_exigible': 'واجبة الأداء',
         'etat_a_venir': 'لاحقة',
         'regle_le': '{mot} بتاريخ {date}',
+        'reste_de_tranche': '{mot} · الباقي {montant}',
+        'delai_de_levee_a_convenir': ' — أجل الرفع يُتفق عليه',
         'installateur': 'المُركِّب',
         'le_client': 'الزبون',
         'au_capital': 'رأسمالها {capital}',
@@ -358,6 +365,9 @@ LIBELLES = {
         'chapeau_reception': (
             'انتهت الأشغال ومنظومتكم تشتغل. بتوقيعكم، تعاينون مع {nom} أن '
             'العمل المنصوص عليه في العقد قد أُنجز؛ وتبدأ ضماناتكم اليوم.'),
+        'chapeau_reception_sans_service': (
+            'بتوقيعكم، تعاينون مع {nom} أن العمل المنصوص عليه في العقد قد '
+            'أُنجز؛ وتبدأ ضماناتكم اليوم.'),
         'mise_en_service': 'التشغيل',
         'verifie_ensemble': 'ما تحققنا منه معًا',
         'la_reception': 'التسلُّم',

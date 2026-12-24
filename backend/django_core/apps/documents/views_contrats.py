@@ -234,7 +234,8 @@ def _droits(request, chantier):
     return {'ecrire': ecrire,
             'enregistrer_modele': EstDirecteur().has_permission(
                 request, ActeModeleView()),
-            'voir_montants': voit_montants(request.user)}
+            'voir_montants': voit_montants(request.user),
+            'passe_outre': passe_outre.est_directeur(request.user)}
 
 
 def _detail(acte, langue='fr', avertissements=None, request=None):
@@ -242,7 +243,12 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
         acte, langue,
         droits=(_droits(request, acte.chantier) if request is not None
                 else None))
-    # D-ACAL-165 : les avertissements du dépôt citent des montants.
+    # ACTR71 : ce que CE geste a raté, à part du résumé permanent — servi à
+    # QUICONQUE fait le geste, technicien sans le droit des prix compris
+    # (D-CHL5-18) : ces phrases (PDF non produit, non rangé, non partagé —
+    # ``services.deposer_pdfs``) ne portent aucun montant.
+    donnees['avertissements_geste'] = list(avertissements or [])
+    # D-ACAL-165 : rien n'est ajouté au résumé de qui ne voit pas les prix.
     if avertissements and (request is None or voit_montants(request.user)):
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
@@ -311,15 +317,21 @@ class ActeDetailView(_ActePortee, APIView):
             return _corps_invalide(corps)
         acte = self.acte
         langue = corps.validated_data['langue']
-        try:
-            acte = services.modifier(acte, corps.validated_data['surcharges'],
-                                     request.user, langue,
-                                     passe_outre=passe_outre.accorde(request))
-        except services.ErreurActe as exc:
-            return _erreur(exc, request)
-        return _detail(acte, langue,
-                       getattr(acte, 'avertissements_depot', None),
-                       request=request)
+
+        def modifier():
+            try:
+                frais = services.modifier(
+                    acte, corps.validated_data['surcharges'], request.user,
+                    langue, passe_outre=passe_outre.accorde(request))
+            except services.ErreurActe as exc:
+                return _erreur(exc, request)
+            return _detail(frais, langue,
+                           getattr(frais, 'avertissements_depot', None),
+                           request=request)
+        # Modifier un acte ÉMIS le réémet : même garde d'étape (ACHT1428).
+        if acte.statut == T.EMIS:
+            return _emission_pv_gardee(request, acte, modifier)
+        return modifier()
 
 
 class ActePdfView(_ActePortee, APIView):
@@ -354,35 +366,49 @@ def _emission(request, acte, geste, **options):
     return _detail(acte, avertissements=avertissements, request=request)
 
 
+def _emission_pv_gardee(request, acte, lancer, motif_exige=False):
+    """ACHT1428 — pas de PV de réception (ré)émis avant l'étape « Installé » :
+    la règle (et le passe-outre du Directeur) vit côté chantiers. Vaut pour
+    TOUT geste qui (ré)émet : émettre, régénérer, modifier un acte déjà émis
+    (un chantier reculé d'étape ne réémet pas son PV en silence). Le
+    passe-outre n'est inscrit au journal qu'après une émission RÉUSSIE, dans
+    la même transaction. ``lancer()`` rend la réponse du geste.
+    ``motif_exige`` (tour 5, F-9 : l'émission) : le passe-outre sans motif
+    écrit reçoit un 409 qui le demande ; le motif va au journal."""
+    if acte.type != T.RECEPTION:
+        return lancer()
+    from django.db import transaction
+
+    from apps.installations import regles_etape
+    chantier = acte.chantier
+    refus = regles_etape.refus_emission_pv_reception(chantier, request)
+    if refus:
+        return _erreur(services.ErreurActe(
+            T.CODE_ETAT, refus[0], effet=refus[1]), request)
+    if not regles_etape.raison_pv_reception_avant_installe(chantier):
+        return lancer()
+    motif = regles_etape.motif_du_saut(request)
+    if motif_exige and not motif:
+        return Response(
+            regles_etape.corps_motif_pv_reception(request, T.CODE_ETAT),
+            status=status.HTTP_409_CONFLICT)
+    with transaction.atomic():  # émission par passe-outre
+        reponse = lancer()
+        if reponse.status_code == status.HTTP_200_OK:
+            regles_etape.tracer_emission_pv_reception(chantier, request, motif)
+    return reponse
+
+
 class ActeEmettreView(_ActeVue):
     """Fige le contenu (français et arabe) et les PDF ; statut « émis »."""
 
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
-        if self.acte.type == T.RECEPTION:
-            # ACHT1428 — pas de PV de réception avant l'étape « Installé » :
-            # la règle (et le passe-outre du Directeur) vit côté chantiers.
-            # Le passe-outre n'est inscrit au journal qu'après une émission
-            # RÉUSSIE, dans la même transaction.
-            from django.db import transaction
-
-            from apps.installations import regles_etape
-            chantier = self.acte.chantier
-            refus = regles_etape.refus_emission_pv_reception(chantier, request)
-            if refus:
-                return _erreur(services.ErreurActe(
-                    T.CODE_ETAT, refus[0], effet=refus[1]), request)
-            if regles_etape.raison_pv_reception_avant_installe(chantier):
-                with transaction.atomic():  # émission par passe-outre
-                    reponse = _emission(request, self.acte, services.emettre,
-                                        sans_montant=_sans_montant(request))
-                    if reponse.status_code == status.HTTP_200_OK:
-                        regles_etape.tracer_emission_pv_reception(
-                            chantier, request)
-                return reponse
-        return _emission(request, self.acte, services.emettre,
-                         sans_montant=_sans_montant(request))
+        acte = self.acte
+        return _emission_pv_gardee(request, acte, lambda: _emission(
+            request, acte, services.emettre,
+            sans_montant=_sans_montant(request)), motif_exige=True)
 
 
 class ActeRegenererView(_ActeVue):
@@ -393,9 +419,11 @@ class ActeRegenererView(_ActeVue):
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
-        return _emission(request, self.acte, services.regenerer,
-                         passe_outre=passe_outre.accorde(request),
-                         sans_montant=_sans_montant(request))
+        acte = self.acte
+        return _emission_pv_gardee(request, acte, lambda: _emission(
+            request, acte, services.regenerer,
+            passe_outre=passe_outre.accorde(request),
+            sans_montant=_sans_montant(request)))
 
 
 class ActeRouvrirView(_ActeVue):
@@ -527,4 +555,8 @@ class ActeWhatsappView(_ActeVue):
             f' ({T.TITRES[acte.type]}, version {acte.version}).')
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
-                         'signable': liens.signable_a_distance(acte)})
+                         'signable': liens.signable_a_distance(acte),
+                         'duree_jours': liens.DUREE_JOURS,
+                         # D-ACTR-12 : rien n'est refusé, l'écran avertit.
+                         'client_oppose': liens.client_oppose(
+                             acte.chantier, telephone)})

@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   simulerVariante: vi.fn(), resultatJob: vi.fn(),
   // ACAL878
   explications: vi.fn(),
+  // R104-10
+  nePlusRetenirVariante: vi.fn(),
 }))
 
 vi.mock('../../api/calepinageApi', () => ({
@@ -43,6 +45,7 @@ vi.mock('../../api/calepinageApi', () => ({
       supprimerVariante: mocks.supprimerVariante,
       simulerVariante: mocks.simulerVariante,
       explications: mocks.explications,
+      nePlusRetenirVariante: mocks.nePlusRetenirVariante,
     },
     moteur: { resultat: mocks.resultatJob },
   },
@@ -53,6 +56,8 @@ import { exempleContrat, fichierContrat } from '../../test/fixtures/contractSamp
 
 const CONTRAT = exempleContrat('calepinage', 'variantes_comparer')
 const CONTRAT_UNE_SEULE = exempleContrat('calepinage', 'variantes_comparer', 'exemple_vide')
+
+const NE_PLUS_RETENIR = exempleContrat('calepinage', 'calepinage_variante_ne_plus_retenir')
 
 const RETENUE = CONTRAT.lignes.find((l) => l.est_retenue)
 // ACAL978 — la conception courante (`courante: true`) n'est pas une variante.
@@ -71,8 +76,11 @@ const rendre = (props = {}) => render(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
+  mocks.layout.mockResolvedValue({ data: { roof_layout: null, layout_hash: null } })
   mocks.comparer.mockResolvedValue({ data: CONTRAT })
   mocks.retenirVariante.mockResolvedValue({ data: {} })
+  mocks.nePlusRetenirVariante.mockResolvedValue({ data: NE_PLUS_RETENIR })
 })
 
 describe('VariantesCompare (CAL42)', () => {
@@ -711,5 +719,194 @@ describe('VariantesCompare — clé d’idempotence de « Retenir » (lot 70)', 
     appuyer()
     await waitFor(() => expect(mocks.retenirVariante).toHaveBeenCalledTimes(3))
     expect(cleDe(2)).not.toBe(cleDe(1))
+  })
+})
+
+describe('VariantesCompare — revenir au choix précédent (R104-10)', () => {
+  const OFFRE = CONTRAT.retour_possible
+  const DERNIER = CONTRAT_UNE_SEULE.dernier_retour
+  const servir = (cles, retenueId = RETENUE.id) => ({
+    ...CONTRAT, retenue_id: retenueId, ...cles,
+    lignes: CONTRAT.lignes.map((l) => ({ ...l, est_retenue: l.id != null && l.id === retenueId })),
+  })
+  /** Le serveur : tant qu'on n'est pas revenu, il sert l'offre ; ensuite, le verdict du retour. */
+  const serveur = ({ offre = OFFRE, dernier = DERNIER, ensuite = OFFRE.precedente?.id ?? null } = {}) => {
+    const etat = { revenu: false }
+    mocks.comparer.mockImplementation(async () => ({
+      data: etat.revenu ? servir({ retour_possible: null, dernier_retour: dernier }, ensuite)
+        : servir({ retour_possible: offre, dernier_retour: null }),
+    }))
+    mocks.nePlusRetenirVariante.mockImplementation(async () => { etat.revenu = true; return { data: NE_PLUS_RETENIR } })
+    return etat
+  }
+  const NOM = 'Revenir à la pose précédente'
+  const boutonRetour = () => screen.findByRole('button', { name: NOM })
+  const zone = () => document.querySelector('[data-zone="retour-variante"]')
+
+  it('rien n’est proposé quand le serveur ne sert aucun retour', async () => {
+    mocks.comparer.mockResolvedValue({ data: servir({ retour_possible: null, dernier_retour: null }) })
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(screen.queryByRole('button', { name: NOM })).not.toBeInTheDocument()
+    expect(zone()).toBeNull()
+  })
+
+  it('l’offre vient du serveur dès l’ouverture (onglet neuf), nomme la variante d’avant et sert ses avertissements', async () => {
+    serveur()
+    rendre()
+    expect(await boutonRetour()).toBeInTheDocument()
+    expect(zone()).toHaveTextContent(`la variante retenue était « ${OFFRE.precedente.nom} »`)
+    for (const phrase of OFFRE.avertissements) expect(zone()).toHaveTextContent(phrase)
+  })
+
+  it('un geste que le serveur refuserait n’est pas offert : la raison est dite à la place du bouton', async () => {
+    const refus = 'Devis accepté : révisez-le'
+    serveur({ offre: { ...OFFRE, refus } })
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    expect(zone()).toHaveTextContent(refus)
+    expect(screen.queryByRole('button', { name: NOM })).not.toBeInTheDocument()
+    expect(zone()).not.toHaveTextContent('Revenir')
+  })
+
+  it('revenir appelle l’action du serveur, relit l’atelier et dit la pose exacte', async () => {
+    serveur()
+    const onRecharger = vi.fn().mockResolvedValue(undefined)
+    rendre({ onRecharger })
+    fireEvent.click(await boutonRetour())
+    await screen.findByTestId(`cal-retenue-${OFFRE.precedente.id}`)
+    expect(mocks.nePlusRetenirVariante).toHaveBeenCalledExactlyOnceWith('1', OFFRE.variante_id, AVEC_CLE)
+    expect(mocks.retenirVariante).not.toHaveBeenCalled()
+    await waitFor(() => expect(onRecharger).toHaveBeenCalledTimes(1))
+    expect(zone()).toHaveTextContent(`« ${OFFRE.precedente.nom} » est de nouveau retenue, avec exactement la pose d’avant.`)
+  })
+
+  it('le verdict survit au rechargement de la page, sans rien garder dans le navigateur', async () => {
+    serveur()
+    const { unmount } = rendre()
+    fireEvent.click(await boutonRetour())
+    await screen.findByText(/avec exactement la pose d’avant/)
+    unmount()
+    rendre()
+    expect(await screen.findByText(/avec exactement la pose d’avant/)).toBeInTheDocument()
+    expect(window.sessionStorage).toHaveLength(0)
+  })
+
+  it('aucune variante retenue avant : le bouton paraît, et le retour dit que plus aucune n’est retenue', async () => {
+    serveur({ offre: { ...OFFRE, precedente: null }, ensuite: null })
+    rendre()
+    const bouton = await boutonRetour()
+    expect(zone()).toHaveTextContent('aucune variante ne sera retenue')
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/Plus aucune variante n’est retenue, avec exactement la pose d’avant/)).toBeInTheDocument()
+  })
+
+  it('un refus du serveur est dit en clair, sans numéro d’erreur, et le retour reste possible', async () => {
+    serveur()
+    rendre()
+    mocks.nePlusRetenirVariante.mockRejectedValue({ response: { status: 409, data: { variante: 'Le devis lié est figé.' } } })
+    fireEvent.click(await boutonRetour())
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Le devis lié est figé.')
+    expect(alerte).not.toHaveTextContent('409')
+    await waitFor(async () => expect(await boutonRetour()).not.toBeDisabled())
+  })
+
+  it('une pose revenue DIFFÉRENTE de celle d’avant est dite, avec la version à restaurer', async () => {
+    serveur({ dernier: { ...DERNIER, exacte: false } })
+    rendre()
+    fireEvent.click(await boutonRetour())
+    expect(await screen.findByText(/n’est pas exactement celle d’avant/)).toHaveTextContent(DERNIER.version.libelle)
+    expect(screen.getByRole('link', { name: 'Ouvrir les versions' })).toHaveAttribute('href', expect.stringContaining('onglet=versions'))
+  })
+})
+
+describe('VariantesCompare — chaque « — » porte sa raison (R104-5)', () => {
+  const VIDE = {
+    role: '', statut: '', module: null, total_modules: null, total_optimal: null, kwc: null, orientation: null, marges: null,
+    methode: null, ecart_modules: null, ecart_kwc: null, ecart_p50_kwh: null,
+  }
+  const servir = (lignes) => mocks.comparer.mockResolvedValue({ data: { ...CONTRAT, lignes } })
+  const legende = () => document.querySelector('[data-zone="legende-absences"]')
+  const tirets = (racine) => [...racine.querySelectorAll('*')]
+    .filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim() === '—'))
+
+  it('au survol, en clair dans la cellule, et une seule fois dans la légende', async () => {
+    servir(CONTRAT.lignes.map((l) => (l.id === AUTRE.id ? { ...l, ...VIDE } : l)))
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    const vus = tirets(tableau)
+    expect(vus.length).toBeGreaterThanOrEqual(10)
+    for (const n of vus) {
+      const raison = n.getAttribute('title')
+      expect(raison).toBeTruthy()
+      expect(n).toHaveTextContent(raison)
+      expect(within(legende()).getAllByText(raison)).toHaveLength(1)
+    }
+    expect(screen.getByTestId(`cal-marges-${AUTRE.id}`)).toHaveTextContent('aucune marge mesurée sur cette pose')
+    expect(screen.getByTestId(`cal-ecart_kwc-${AUTRE.id}`)).toHaveTextContent('écart : valeur absente de cette colonne')
+  })
+
+  it('une référence sans valeur est nommée, une seule colonne aussi', async () => {
+    servir(CONTRAT.lignes.map((l) => (l.id === RETENUE.id ? { ...l, kwc: null, ecart_kwc: null } : { ...l, ecart_kwc: null })))
+    const { unmount } = rendre()
+    expect(await screen.findByTestId(`cal-ecart_kwc-${AUTRE.id}`))
+      .toHaveTextContent(`écart : valeur absente de « ${RETENUE.nom} »`)
+    unmount()
+    servir([{ ...RETENUE, ecart_modules: null, ecart_kwc: null }])
+    rendre()
+    expect(await screen.findByTestId(`cal-ecart_kwc-${RETENUE.id}`)).toHaveTextContent('écart : il faut deux colonnes')
+  })
+
+  it('côte à côte : P50, écart P50 et ombrage absents disent pourquoi, en clair', async () => {
+    servir(CONTRAT.lignes.filter((l) => l.id === RETENUE.id || l.id === AUTRE.id).map((l) => (l.id === AUTRE.id
+      ? { ...l, ...VIDE, production: { ...l.production, p50_kwh: null, performance_ratio: null, pertes_dominantes: [] } } : l)))
+    rendre()
+    const cote = await screen.findByTestId('cal-cote-a-cote')
+    for (const n of tirets(cote)) expect(n).toHaveTextContent(n.getAttribute('title') || 'raison manquante')
+    expect(cote).toHaveTextContent('ombrage absent des pertes servies')
+    expect(cote).toHaveTextContent('non servi par le calcul')
+    expect(screen.getByTestId(`cal-p50-${AUTRE.id}`)).toHaveTextContent('non servi par le calcul')
+  })
+
+  it('aucun « — » dans le tableau : aucune légende', async () => {
+    servir([RETENUE])
+    rendre()
+    const tableau = await screen.findByTestId('cal-tableau-variantes')
+    expect(tirets(tableau)).toHaveLength(0)
+    expect(legende()).toBeNull()
+  })
+})
+
+describe('VariantesCompare — le comparatif qui ne répond pas', () => {
+  const sansReponse = () => Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+
+  it('un délai dépassé se dit comme tel, et « Réessayer » recharge', async () => {
+    mocks.comparer.mockRejectedValueOnce(sansReponse()).mockResolvedValue({ data: CONTRAT })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('La réponse n’est pas arrivée à temps')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-tableau-variantes')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('un refus servi garde sa phrase, avec « Réessayer »', async () => {
+    mocks.comparer.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès refusé à ce dossier.' } } })
+    rendre()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Accès refusé à ce dossier.')
+    expect(alerte).not.toHaveTextContent('arrivée à temps')
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+
+  it('un rafraîchissement en échec ne vide jamais le comparatif affiché', async () => {
+    mocks.comparer.mockResolvedValueOnce({ data: CONTRAT }).mockRejectedValue(sansReponse())
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    const cellule = screen.getByTestId(`cal-ecart_modules-${AUTRE.id}`).closest('table')
+    fireEvent.click(within(cellule).getAllByRole('button', { name: 'Retenir' })[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas été actualisé')
+    expect(screen.getByTestId('cal-tableau-variantes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 })

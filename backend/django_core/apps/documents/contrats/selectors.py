@@ -21,7 +21,7 @@ def _iso_dt(valeur):
 #: Droits de l'utilisateur sur les gestes d'écriture (calculés par la vue
 #: avec les MÊMES permissions que ses routes d'écriture) ; sans vue : tout.
 DROITS_COMPLETS = {'ecrire': True, 'enregistrer_modele': True,
-                   'voir_montants': True}
+                   'voir_montants': True, 'passe_outre': True}
 
 
 def _voit_montants(droits):
@@ -47,6 +47,17 @@ def servi_sans_montant(acte, voit_montants):
         bool(acte.sans_montant) or not voit_montants)
 
 
+def _trop_tot(acte, droits):
+    """Tour 5, F-9 — le PV de réception ne s'émet qu'à partir de l'étape
+    « Installé » (ACHT1428, règle des chantiers, celle que la route applique) :
+    pas de bouton « Émettre » avant. Seul le Directeur le garde : la route lui
+    demande alors son passe-outre motivé, jamais une impasse."""
+    if acte.type != T.RECEPTION or droits.get('passe_outre'):
+        return False
+    from apps.installations.regles_etape import raison_pv_reception_avant_installe
+    return raison_pv_reception_avant_installe(acte.chantier) is not None
+
+
 def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
     """Les gestes possibles : état de l'acte ET droits de l'utilisateur —
     l'écran ne propose jamais un geste que le serveur refusera."""
@@ -62,7 +73,8 @@ def _drapeaux(acte, lecture, actes_du_chantier, droits=None):
     # D-CHL5-18 : sans les prix de vente, l'éditeur ne s'ouvre pas (il
     # réécrirait les articles de paiement de la version du bureau).
     modifiable = _voit_montants(droits)
-    if not annule and acte.statut == T.BROUILLON and not jumelle:
+    if (not annule and acte.statut == T.BROUILLON and not jumelle
+            and not _trop_tot(acte, droits)):
         # La règle même de l'émission : l'écran ne propose jamais un geste
         # que le serveur refusera.
         from .services import motif_refus_emission
@@ -218,6 +230,9 @@ def detail_acte(acte, langue='fr', *, droits=None):
             (droits or DROITS_COMPLETS).get('enregistrer_modele')),
         'chantier': {'id': acte.chantier_id,
                      'reference': acte.chantier.reference or ''},
+        # Les seuls avertissements du geste qui vient d'être fait : la vue
+        # les pose (``views_contrats._detail``) ; rien à la lecture.
+        'avertissements_geste': [],
         'langue': langue,
         'langues': list(T.LANGUES),
         'sections_personnalisees': K.sections_personnalisees(acte, langue),

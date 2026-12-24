@@ -20,6 +20,7 @@ import unittest
 from apps.calepinage.services.autoconsommation import (
     MOTIF_SANS_COURBE, BilanInvalide, bilan_autoconsommation,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_MODULE = pathlib.Path(__file__).resolve().parent.parent
 
@@ -301,6 +302,30 @@ class CibleDeCouvertureTest(unittest.TestCase):
         self.assertEqual(part({'taux_couverture': None, 'motif_absence': 'Motif servi.'}, 5.0),
                          dict(omis, motif='Motif servi.'))
         self.assertEqual(part(None, 5.0), dict(omis, motif='Aucune consommation horaire.'))
+
+    def test_lot69_un_pan_sans_module_lit_la_puissance_de_la_pose_simulee(self):
+        """R104-2 — des panneaux posés sur un pan qui ne désigne aucun module : la carte dit la part de la
+        pose que la simulation a jugée, jamais « puissance de la pose inconnue ». Une autre pose : inconnue."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage import selectors
+        from apps.calepinage.services.cible_couverture import MOTIF_KWC_POSE_INCONNU, couverture_a_la_taille
+
+        document = {'schema_version': 2, 'zones': [{'id': 'z1', 'vertices': [[0, 0], [10, 0], [10, 6]],
+                                                    'geometry': {'count': 10, 'panels': [{}] * 10}}]}
+        calepinage = SimpleNamespace(resultat={'serie_horaire': self._serie()}, roof_layout=document)
+
+        def part(pose):
+            servi = {'simule': True, 'simulation_perimee': False, 'pose': pose}
+            with mock.patch.object(selectors, 'resultat_servi', return_value=servi):
+                return couverture_a_la_taille(calepinage, 1.0)
+
+        self.assertEqual(part({'total_modules': 10, 'kwc': 5.0}),
+                         {'valeur': 40.0, 'unite': '%', 'etat': 'servi', 'motif': ''})
+        for autre in (None, {'total_modules': 8, 'kwc': 4.0}, {'total_modules': 10, 'kwc': None}):
+            with self.subTest(pose=autre):
+                self.assertEqual(part(autre)['motif'], MOTIF_KWC_POSE_INCONNU)
 
     def test_acal835_balayer_objectif_lit_la_simulation_stockee(self):
         from types import SimpleNamespace

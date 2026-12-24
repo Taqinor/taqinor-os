@@ -140,12 +140,40 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     expect(rendre('Non concerné.')).toBe('Non concerné')
   })
 
-  it('une date suivie d’une équipe reste intacte', () => {
-    expect(rendre('23 déc. · Équipe X')).toBe('23 déc. · Équipe X')
+  it.each([['28 déc. · Équipe Hamza', '28 déc. · Hamza'], ['28 déc. · Équipe 2', '28 déc. · Équipe 2'],
+    ['28 déc. · équipe à choisir', '28 déc. · équipe à choisir']])('date et équipe : « %s » se lit « %s »', (servi, lu) => {
+    expect(rendre(servi)).toBe(lu)
   })
 
   it.each(['janv.', 'févr.', 'avr.', 'juil.', 'sept.', 'oct.', 'nov.', 'déc.'])(
     'l’abréviation « %s » en fin de valeur garde son point', (mois) => {
       expect(rendre(`23 ${mois}`)).toBe(`23 ${mois}`)
     })
+
+  it.each([['declaration_bt', false], ['non_concerne', true], [null, true]])(
+    '« Non concerné » avec le régime suggéré %s : coché = %s', (code, coche) => {
+      const points = exemple.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: true, valeur: 'Non concerné.' } : p))
+      const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points }} regimeSuggere={code && { code, label: code }} />)
+      const ligne = container.querySelector('[data-cle="dossier_82_21"]')
+      expect(within(ligne).getByRole('img', { name: coche ? 'fait' : 'à faire' })).toBeInTheDocument()
+      expect(ligne).toHaveTextContent(coche ? 'Non concerné' : 'à renseigner')
+      expect(compteur(container)).toBe(`${exemple.nombre_ok - (coche ? 0 : 1)} sur ${exemple.total}`)
+    })
+
+  // T7-5 — aucun article compté par le serveur (acquis, sans nombre) : jamais « Matériel complet ».
+  it.each([
+    ['une prestation du catalogue', [{ produit_id: 7, designation: 'Entretien' }], 'Aucun matériel à livrer', 'fait'],
+    ['une liste vide', [], 'Liste du matériel', 'à faire'],
+    ['une ligne libre', [{ produit_id: null, designation: 'Câble' }], 'Liste du matériel', 'à faire'],
+    ['une liste non servie', null, 'Liste du matériel', 'à faire'],
+  ])('matériel sans article, %s', (_cas, bom, libelle, etat) => {
+    const points = exemple.points.map((p) => (p.cle === 'materiel' ? { ...p, ok: true, valeur: null } : p))
+    const nombre_ok = points.filter((p) => p.ok).length
+    const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points, nombre_ok }} bom={bom} />)
+    const ligne = container.querySelector('[data-cle="materiel"]')
+    expect(ligne).toHaveTextContent(libelle)
+    expect(ligne).not.toHaveTextContent('Matériel complet')
+    expect(within(ligne).getByRole('img', { name: etat })).toBeInTheDocument()
+    expect(compteur(container)).toBe(`${nombre_ok - (etat === 'fait' ? 0 : 1)} sur ${exemple.total}`)
+  })
 })

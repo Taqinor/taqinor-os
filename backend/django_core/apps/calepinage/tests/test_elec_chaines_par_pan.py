@@ -338,6 +338,46 @@ class OnduleursMinimumTest(SimpleTestCase):
         self.assertEqual(suggestion['motif'], '')
         self.assertEqual(suggestion['signaux_avec_1'], [])
 
+    def _terrasse(self, compte, *, entree=None, **onduleur):
+        from apps.calepinage.services.electrique import evaluation_electrique
+
+        fiche = dict({'n_mppt': 4, 'ac_kw': 28.0, 'i_max_mppt_a': 200.0, 'isc_max_mppt_a': 250.0}, **onduleur)
+        saisie = _CalepinageEssai(1).resultat['entree_electrique']
+        return evaluation_electrique(
+            _CalepinageEssai(compte), entree=dict(saisie, **(entree or {})),
+            materiel=_materiel_essai(**fiche))['onduleurs_suggeres']
+
+    def test_p100_07_un_seul_pan_demande_plusieurs_onduleurs_par_sa_puissance(self):
+        """250 panneaux de 710 W sur UN pan, onduleur de 28 kW (ratio 6,34, courants tenus) : cinq
+        onduleurs, sans qu'aucun second pan ne soit nécessaire au déclenchement."""
+        suggestion = self._terrasse(250)
+
+        self.assertEqual(suggestion['nombre'], 5)  # 177,5 / (28 × 1,35) = 4,70
+        self.assertEqual(suggestion['motif'], (
+            "5 onduleurs sont nécessaires : 177,5 kWc de panneaux pour 28,0 kW d'onduleur : "
+            "ratio 6,34 pour 1,35 au plus (règle du devis)"))
+        self.assertEqual(len(suggestion['signaux_avec_1']), 1)
+
+    def test_p100_07_un_nombre_deja_suffisant_ne_fait_rien_proposer(self):
+        self.assertEqual(self._terrasse(250, entree={'nombre_onduleurs': 5}),
+                         {'nombre': 1, 'motif': '', 'signaux_avec_1': []})
+        # Insuffisant (3 × 28 kW : ratio 2,11), le vrai besoin reste dit.
+        self.assertEqual(self._terrasse(250, entree={'nombre_onduleurs': 3})['nombre'], 5)
+
+    def test_p100_07_hybride_juge_a_sa_capacite_publiee(self):
+        """D-HYB-1 — dans la capacité PV publiée, aucun second onduleur ; au-delà, elle donne le nombre."""
+        hybride = {'bat_max_charge_kw': 10.0, 'bat_max_decharge_kw': 10.0}
+        self.assertEqual(self._terrasse(60, ac_kw=20.0, dc_max_kwc=45.0, **hybride)['nombre'], 1)  # 42,6 kWc
+        self.assertEqual(self._terrasse(120, ac_kw=20.0, dc_max_kwc=45.0, **hybride)['nombre'], 2)  # 85,2 kWc
+
+    def test_p100_07_courant_depasse_sur_un_seul_pan(self):
+        """La puissance tient (56,8 kWc pour 50 kW) mais les chaînes d'un pan surchargent les deux
+        entrées : le nombre d'onduleurs se cherche aussi sans second pan."""
+        suggestion = self._terrasse(80, n_mppt=2, ac_kw=50.0, i_max_mppt_a=40.0, isc_max_mppt_a=45.0)
+
+        self.assertGreater(suggestion['nombre'], 1)
+        self.assertIn('onduleurs sont nécessaires : ', suggestion['motif'])
+
 
 class Deye20kTrenteCinqModulesTest(SimpleTestCase):
     """Incident prod 26/11/2026 : 35 × 715 Wc, Deye 20 kW triphasé, 2 entrées

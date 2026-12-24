@@ -40,12 +40,16 @@ describe('ACHT1103 — FriseEtapes', () => {
     expect(screen.getByText(`étape 3 sur ${INSTALLATION_STATUSES.length}`)).toBeInTheDocument()
   })
 
-  it('sous chaque étape : date et mention servies, rien si absentes', () => {
-    const sansSignature = contrat.frise.map((e) => (e.cle === 'signe' ? { ...e, date: null, mention: null } : e))
+  it('sous chaque étape : date et mention servies ; étape faite sans l’une ni l’autre : « à renseigner » pour Signé, « date non notée » ailleurs', () => {
+    const sans = (cle) => contrat.frise.map((e) => (e.cle === cle ? { ...e, date: null, mention: null } : e))
+    const { unmount } = render(<FriseEtapes statut="planifie" frise={sans('materiel_commande')} />)
+    expect(etapes()[1].querySelector('.ch-frise__date').textContent).toBe('date non notée')
+    unmount()
+    const sansSignature = sans('signe')
     render(<FriseEtapes statut="planifie" frise={sansSignature} />)
     const dates = etapes().map((li) => li.querySelector('.ch-frise__date').textContent)
     const commande = contrat.frise.find((e) => e.cle === 'materiel_commande')
-    expect(dates[0]).toBe('')
+    expect(dates[0]).toBe('à renseigner')
     expect(dates[1]).toContain(commande.mention)
     expect(dates[1]).toMatch(new RegExp(`^${Number(commande.date.slice(8, 10))} `))
     const enCours = contrat.frise.find((e) => e.cle === 'en_cours')
@@ -68,5 +72,12 @@ describe('ACHT1103 — FriseEtapes', () => {
     render(<FriseEtapes statut="planifie" frise={contrat.frise} />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it.each([[null, 'date à fixer'], ['2026-12-28', 'à venir']])('F-12 — « Planifié » à venir n’est jamais nu (pose le %s : « %s »)', (date, attendu) => {
+    const frise = contrat.frise.map((e) => (e.cle === 'planifie' ? { ...e, etat: 'a_venir', date: null, mention: null }
+      : e.cle === 'en_cours' ? { ...e, date } : e))
+    render(<FriseEtapes statut="materiel_commande" frise={frise} />)
+    expect(etapes()[2].querySelector('.ch-frise__date').textContent).toBe(attendu)
   })
 })

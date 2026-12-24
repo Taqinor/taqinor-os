@@ -300,4 +300,20 @@ def enregistrer_reponse(installation, date, *, canal, par=None, date_proposee=No
             _clore_taches(installation)  # date confirmée : plus rien à rappeler
             ligne.tache = None
         ligne.save()
+        _noter_au_fil(installation, date, date_proposee, canal, par)
         return ligne
+
+
+def _noter_au_fil(installation, date, date_proposee, canal, par):
+    """Rejeu G1 — la réponse du client laisse une ligne lisible au fil du
+    chantier (journal d'activité) ; une réponse rejouée n'en écrit pas."""
+    from .activity import log_note
+    from .prochaine_action import _jour
+    par_telephone = canal == ReponseDatePose.Canal.TELEPHONE
+    if date_proposee:
+        texte = f'Le client propose le {_jour(date_proposee)} au lieu du {_jour(date)}.'
+    elif par_telephone:
+        texte = f'Le client a confirmé la pose du {_jour(date)} par téléphone.'
+    else:
+        texte = f'Le client a confirmé la pose du {_jour(date)}.'
+    log_note(installation, par if par_telephone else None, texte)

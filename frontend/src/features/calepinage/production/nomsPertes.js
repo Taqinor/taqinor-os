@@ -69,9 +69,13 @@ export const MANQUES_CLAIRS = {
     const quoi = module && onduleur ? 'le panneau et l’onduleur' : (onduleur ? 'l’onduleur' : 'le panneau')
     return { titre: `À compléter : ${quoi}`, ligne: `Choisissez-${module && onduleur ? 'les' : 'le'} dans « Matériel électrique » (étape Électrique).` }
   },
-  chutes_tension: (m) => (/cheminement|tracé|tronçon/i.test(m?.message || '')
-    ? { titre: 'À compléter : le tracé des câbles', ligne: 'Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite.' }
-    : { titre: 'À vérifier : les chutes de tension', ligne: 'À vérifier dans l’étape Électrique.' }),
+  chutes_tension: (m) => {
+    // P102-03 — la longueur EST saisie : la phrase servie la donne, avec la date ou le geste qui la fera compter.
+    if (/longueur saisie ne compte pas encore/i.test(m?.message || '')) return { titre: 'Longueur de câble saisie, pas encore comptée', ligne: m.message }
+    return /cheminement|tracé|tronçon/i.test(m?.message || '')
+      ? { titre: 'À compléter : le tracé des câbles', ligne: 'Tracez les liaisons dans l’atelier ou saisissez leurs longueurs : la chute de tension se calcule ensuite.' }
+      : { titre: 'À vérifier : les chutes de tension', ligne: 'À vérifier dans l’étape Électrique.' }
+  },
   terre_protections: (m) => (/norme/i.test(m?.message || '')
     ? { titre: 'Choisir la norme électrique de votre société', ligne: 'Sans elle, les câbles et les protections ne sont pas calculés.' }
     : { titre: 'À vérifier : la terre et les protections', ligne: 'À vérifier dans l’étape Électrique.' }),

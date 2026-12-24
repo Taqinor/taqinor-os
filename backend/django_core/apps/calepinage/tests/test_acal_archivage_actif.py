@@ -31,6 +31,7 @@ from apps.calepinage.services.verrou import VerrouilleRefuse
 from apps.trash.services import purger_expires
 from apps.ventes.models import Devis
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import URL, BaseApiCalepinage, url_detail
 
 DOCUMENT = {'version': 2, 'pin': {'lat': 33.57, 'lng': -7.59},
@@ -273,6 +274,16 @@ class ArchivageActifTest(BaseApiCalepinage):
         self.assertIn('Calepinage archivé : restaurez-le', MESSAGE_ARCHIVE)
         relu = Calepinage.objects.get(pk=self.calepinage.pk)
         self.assertEqual(relu.roof_layout, DOCUMENT)
+
+    def test_archive_s_ouvre_en_lecture_seule(self):
+        """Cycle 108 — l'écran apprend l'archivage À L'OUVERTURE (le motif
+        de la porte d'écriture, mot pour mot), pas au premier enregistrement."""
+        avant = self.api.get(f'{url_detail(self.calepinage.pk)}design-context/').json()
+        self.assertTrue(avant['modifiable'])
+        archiver(self.calepinage, user=self.user)
+        servi = self.api.get(f'{url_detail(self.calepinage.pk)}design-context/').json()
+        self.assertFalse(servi['modifiable'])
+        self.assertEqual(servi['raison_lecture_seule'], MESSAGE_ARCHIVE)
 
     def test_modele_archive_refuse(self):
         marquer_modele(self.calepinage, user=self.user)

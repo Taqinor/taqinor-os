@@ -305,6 +305,36 @@ class TestLienRapportToken(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'application/pdf')
 
+    def test_p47_02_pdf_public_sans_aucun_champ_interne_du_chantier(self):
+        """Rejeu des droits P47-02 — le PDF du compte rendu ouvert par le lien
+        public imprimait « Accès au site » : consignes d'accès internes et
+        leurs montants. Par la porte du client, la section n'existe pas ; le
+        bureau, par sa route, la lit toujours."""
+        from unittest import mock
+
+        from apps.installations import intervention_pdf
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            contact_site_nom='Gardien Ahmed', contact_site_telephone='0611223344',
+            horaires_acces='Clés chez la voisine, 8h-17h',
+            acces_instructions='gardien 900 DH ; retenue de 900 DH, reste 4 500 à encaisser')
+        token = self.interv.ensure_lien_rapport_token()
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            rep = APIClient().get(f'{PUBLIC_BASE}/intervention-rapport/{token}/pdf/')
+            self.assertEqual(rep.status_code, 200)
+            bureau = self.api.get(f'{BASE}/interventions/{self.interv.id}/compte-rendu/')
+            self.assertEqual(bureau.status_code, 200)
+        public, interne = rendus
+        for interdit in ('Accès au site', 'Gardien Ahmed', '0611223344', 'Clés chez la voisine',
+                         '900 DH', '4 500', 'gardien', 'encaisser'):
+            self.assertNotIn(interdit, public, interdit)
+        self.assertIn('Accès au site', interne)
+        self.assertIn('Gardien Ahmed', interne)
+
     def test_public_pdf_unknown_token_404(self):
         pub = APIClient()
         resp = pub.get(f'{PUBLIC_BASE}/intervention-rapport/nope/pdf/')

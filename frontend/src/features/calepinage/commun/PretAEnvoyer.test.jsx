@@ -30,6 +30,8 @@ import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
+import ColonneDocuments from '../documents/ColonneDocuments'
+import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import {
@@ -569,7 +571,7 @@ describe('PretAEnvoyer — lent n’est pas échoué (H3)', () => {
   // du rail, donc rangé par la table).
   const ETAPE_SERVIE = {
     visite_validee: 'documents', approbation_a_jour: 'documents', conception_perimee: 'documents',
-    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_vides: 'panneaux',
+    pentes_confirmees: 'toit', obstacle_hors_pan: 'toit', pans_superposes: 'toit', pans_vides: 'panneaux',
     kwc_coherent: 'panneaux', taille_sans_facture: 'toit', ombrage_chiffre: 'resultats', un_seul_chiffre: 'resultats',
     kwh_declare: 'resultats', hypotheses_conso: 'resultats',
     verdict_electrique: 'electrique', materiel_designe: 'electrique', tension_froid: 'electrique', tension_chaud: 'electrique',
@@ -827,12 +829,41 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
   })
 })
 
+/* N15-BOUTON — la facture servie sans onglet était le seul point sans bouton : il ouvre l'étape Panneaux. */
+describe('PretAEnvoyer — le point de la facture a son bouton (N15-BOUTON)', () => {
+  it('« Saisir la facture » : un bouton « Régler » qui ouvre l’étape Panneaux, dans les deux listes', async () => {
+    const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+    const OuEtat = () => <output data-testid="etat">{String(useLocation().state?.etapeChoisie === true)}</output>
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'taille_sans_facture'), geste: 'Saisir la facture',
+      cible: { etape: 'toit', onglet: '', champ: 'facture' },
+    }]))
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    for (const groupes of [false, true]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={['/calepinage/208']}>
+          <Routes>
+            <Route path="/calepinage/:id" element={<><PretAEnvoyer calepinageId={208} groupes={groupes} /><Ou /><OuEtat /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const bouton = await screen.findByTestId('cal-pret-regler-taille_sans_facture')
+      if (groupes) expect(bouton).toHaveTextContent('Régler dans Panneaux')
+      await userEvent.click(bouton)
+      expect(screen.getByTestId('ou')).toHaveTextContent(`/calepinage/208?onglet=${premierOngletEtape('panneaux')}`)
+      expect(screen.getByTestId('ou')).not.toHaveTextContent('champ=')
+      expect(screen.getByTestId('etat')).toHaveTextContent('true')
+      unmount()
+    }
+  })
+})
+
 /* T4-U4-014 — un calepinage SANS lead (créé depuis un client) : le « ? » de « Facture ou taille souhaitée renseignée »
    ne renvoie plus à « la facture du lead » qui n'existe pas ; le geste proposé est faisable. */
 describe('PretAEnvoyer — un calepinage sans lead ne parle pas du lead (T4-U4-014)', () => {
   const taille = {
     ...ligne(modeleARegler, 'taille_sans_facture'), libelle: 'Facture ou taille souhaitée renseignée',
-    valeur_texte: 'le toit est rempli : 9 kWc', cause: 'aucune facture ni taille souhaitée : le système n’est pas dimensionné sur la consommation',
+    valeur_texte: 'taille non vérifiée faute de facture : 9 kWc posés', cause: 'aucune facture ni taille souhaitée : le système n’est pas dimensionné sur la consommation',
     geste: 'Saisir la facture', cible: { etape: 'toit', onglet: '', champ: 'facture' },
   }
   const registreTaille = { entrees: [{ cle: 'controle.taille_sans_facture', phrase: 'Vérifie la facture du lead.', geste: 'Si ce n’est pas bon : saisissez la facture du lead.', valeurs: {} }] }
@@ -915,6 +946,40 @@ describe('PretAEnvoyer — le bouton d’une fiche incomplète (ACAL1983)', () =
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Compléter la fiche du module' }))
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/209?onglet=materiel-electrique')
+  })
+})
+
+describe('PretAEnvoyer — « Saisir la facture » a son bouton vers la fiche du lead', () => {
+  it('cible servie avec un lead : le bouton dit le geste et ouvre la fiche du lead', async () => {
+    const Ou = () => {
+      const lieu = useLocation()
+      return <output data-testid="ou">{`${lieu.pathname}${lieu.search}`}</output>
+    }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'taille_sans_facture'), libelle: 'Facture ou taille souhaitée renseignée',
+      valeur_texte: 'le toit est rempli : 9 kWc', geste: 'Saisir la facture',
+      cible: { etape: 'toit', onglet: '', champ: 'facture', lead: 4 },
+    }]))
+    render(
+      <MemoryRouter initialEntries={['/calepinage/210']}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<PretAEnvoyer calepinageId={210} groupes testIdCompte="compte" />} />
+          <Route path="*" element={<Ou />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const bouton = await screen.findByTestId('cal-pret-regler-taille_sans_facture')
+    expect(bouton).toHaveTextContent('Saisir la facture')
+    await userEvent.click(bouton)
+    expect(screen.getByTestId('ou')).toHaveTextContent('/crm/leads/4')
+  })
+
+  it('liste simple (sans groupes) : le même point a son « Régler »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([{
+      ...ligne(modeleARegler, 'taille_sans_facture'), cible: { etape: 'toit', onglet: '', champ: 'facture', lead: 4 },
+    }]))
+    monter({ calepinageId: 211 })
+    expect(await screen.findByTestId('cal-pret-regler-taille_sans_facture')).toBeInTheDocument()
   })
 })
 
@@ -1240,6 +1305,15 @@ describe('Rejeu 31 (2) — « Le devis portera » ne double pas le mot du rôle'
     expect(screen.getByText('Avec batterie : module Jinko 710 Wc · onduleur Huawei SUN2000-10KTL')).toBeTruthy()
     expect(screen.queryByText(/onduleur onduleur|module module/i)).toBeNull()
   })
+
+  it('lot 74 — le nombre d’onduleurs saisi à l’étape Électrique est dit à côté de l’onduleur', async () => {
+    const apercu = exempleContrat('calepinage', 'calepinage_apercu_devis')
+    const options = apercu.options.map((o, i) => (i === 0 ? { ...o, onduleur_nombre: 3 } : o))
+    calepinageApi.calepinages.apercuDevis.mockResolvedValue({ data: { ...apercu, options } })
+    render(<ApercuMaterielDevis calepinageId={7} />)
+    expect(await screen.findByText('Sans batterie : Module 710 Wc · 3 × Onduleur réseau 6 kW')).toBeTruthy()
+    expect(screen.getByText('Avec batterie : Module 710 Wc · Onduleur hybride 6 kW')).toBeTruthy()
+  })
 })
 
 /* Rejeu 31 (4) — « Le devis portera » n'est plus serré dans la colonne droite du pied (à côté de la légende) : il prend
@@ -1291,5 +1365,117 @@ describe('Prêt à envoyer ? sur un devis signé (P95-03)', () => {
     const carte = screen.getByTestId('cal-pret-a-envoyer')
     expect(carte).not.toHaveTextContent(/à régler|bloque/i)
     expect(within(carte).queryByRole('button', { name: /Régler/ })).toBeNull()
+  })
+})
+
+describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « Régler »', () => {
+  it('la ligne dit ce qui manque et qui le fait ; « Régler » vise la case', async () => {
+    const terre = { ...ligne(modeleBloquant, 'terre_protections'),
+      cible: { etape: 'electrique', onglet: 'decisions-electriques', champ: 'acal154-champ-justification_continuite' } }
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([terre]))
+    monter({ calepinageId: 101, filtre: 'electrique', court: true, unSeulPoint: true })
+    const li = await screen.findByTestId('cal-pret-ligne-terre_protections')
+    expect(li).toHaveTextContent('Aucune prise de terre n’est au devis')
+    expect(li).toHaveTextContent('Un approbateur peut déroger.')
+  })
+})
+
+describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contrôle bloque', () => {
+  const CARTE = {
+    cle: 'pose', code: 'plan_pose_pdf', titre: 'Plan de pose', description: 'Pour l’équipe.', vignette: 'pose',
+    disponible: true, entree: { format: 'PDF', disponible: true },
+  }
+  const BLOQUE = {
+    ...ligne(modeleBloquant, 'terre_protections'), etat: 'bloquant', libelle: 'Terre et protections',
+    cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+  }
+  const Onglet = () => <output data-testid="onglet">{new URLSearchParams(useLocation().search).get('onglet')}</output>
+  const monter = (id) => render(
+    <MemoryRouter>
+      <ColonneDocuments calepinageId={id} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+        onTelecharger={() => {}} onApercu={() => {}} />
+      <Onglet />
+    </MemoryRouter>,
+  )
+  const pastille = () => screen.getByTestId('cal-docs-pastille-pose')
+
+  it('dit le contrôle qui bloque et le geste qui le lève', async () => {
+    publierLecturePret(9101, null, [BLOQUE])
+    monter(9101)
+    expect(pastille().textContent).toBe('Bloqué : Terre et protections')
+    await userEvent.click(screen.getByTestId('cal-docs-lever'))
+    expect(screen.getByTestId('onglet').textContent).toBe('materiel-electrique')
+  })
+
+  it('contrôles tous passés : « Prêt », sans geste', () => {
+    publierLecturePret(9102, null, [ligne(modeleOk, 'tension_froid')])
+    monter(9102)
+    expect(pastille().textContent).toBe('Prêt · PDF')
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('pose changée : ni « Prêt » ni « Bloqué », les mots du reste de l’écran', () => {
+    publierLecturePret(9103, null, [BLOQUE])
+    signalerPoseDifferente(9103, true)
+    monter(9103)
+    expect(pastille().textContent).toBe(`Contrôles : ${LIBELLE_LECTURE_PRET.a_relire}`)
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+    signalerPoseDifferente(9103, false)
+  })
+
+  // La colonne « Prêt à envoyer ? » et les cartes montées ensemble, comme à l'écran Documents.
+  const monterEcran = (id, signe = false) => render(
+    <MemoryRouter>
+      <ContexteDevisSigne.Provider value={signe}>
+        <PretAEnvoyer calepinageId={id} testIdCompte="compte" groupes />
+        <ColonneDocuments calepinageId={id} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+          onTelecharger={() => {}} onApercu={() => {}} />
+      </ContexteDevisSigne.Provider>
+    </MemoryRouter>,
+  )
+
+  it('devis signé : la carte ne dit pas « Bloqué » quand la colonne dit « pour information »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([BLOQUE]))
+    monterEcran(9104, true)
+    expect(await screen.findByTestId('compte')).toHaveTextContent('à la signature, pour information')
+    expect(pastille().textContent).toBe('Prêt · PDF')
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('lecture pas encore arrivée : la carte le dit, ni « Prêt » ni « Bloqué »', () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockReturnValue(new Promise(() => {}))
+    monterEcran(9105)
+    expect(pastille().textContent).toBe(`Contrôles : ${LIBELLE_LECTURE_PRET.en_cours}`)
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('lecture en échec : la carte le dit et « Réessayer » relit le contrôle', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500 } }))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([BLOQUE]))
+    monterEcran(9106)
+    const carte = screen.getByTestId('cal-docs-carte')
+    expect(await within(carte).findByText(MESSAGE_ECHEC)).toBeTruthy()
+    expect(pastille().textContent).toBe('Contrôle non lu')
+    await userEvent.click(within(carte).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(pastille().textContent).toBe('Bloqué : Terre et protections'))
+  })
+})
+
+// ACAL1943 — le bouton or de la carte Documents : 52 px de haut (coque) et 24 px de marge de chaque côté (la coque en donne
+// 22 ; la feuille Documents, chargée après, l'emporte). Feuilles réelles, dans l'ordre de `index.css`.
+describe('ACAL1943 — la marge du bouton de la carte Documents', () => {
+  it('dans « .cdoc-devis », le bouton or a 24 px de marge et garde 52 px de haut', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['50-coque-atelier.css', '55-etape-documents.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      const { container } = render(
+        <div className="cal-coque"><div className="cdoc-devis"><button type="button" className="cal-bouton-or cal-bouton-or-grand">Générer le devis</button></div></div>,
+      )
+      const bouton = getComputedStyle(container.querySelector('button'))
+      expect([bouton.paddingLeft, bouton.paddingRight, bouton.height]).toEqual(['24px', '24px', '52px'])
+    } finally { style.remove() }
   })
 })

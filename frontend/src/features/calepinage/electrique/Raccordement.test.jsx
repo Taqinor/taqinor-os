@@ -14,10 +14,11 @@
         bandeau le nomme aussi (règle fondateur du 08/09/2026). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
-import { provenanceLiaisonDc } from './resumeRaccordement'
+import { lignesChute, provenanceLiaisonDc, saisiesNonComptees } from './resumeRaccordement'
 
 const CONTRAT = documentContrat('calepinage', 'calepinage_raccordement')
 
@@ -32,6 +33,7 @@ import Raccordement from './Raccordement'
 import { CHAMPS, corpsDeSaisie, erreursParChamp, libelleStatut } from './Raccordement.helpers'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 import { getApiError } from '../../../lib/apiError'
+import { serveurRaccordement } from '../../../test/fixtures/serveurEntreeElectrique'
 
 const servir = (data) => {
   calepinageApi.calepinages.raccordement.mockResolvedValue({ data })
@@ -51,6 +53,9 @@ describe('Raccordement (CALX244)', () => {
     rendre()
 
     await screen.findByTestId('calx244-panneau')
+    // Lot 69 (Y8) — des mots de vendeur, pas de développeur.
+    expect(document.body).toHaveTextContent('Ce que votre contrat avec le distributeur impose')
+    expect(document.body.textContent).not.toMatch(/côté écran|recopié/)
     expect(CHAMPS.map((c) => c.cle).sort())
       .toEqual(Object.keys(CONTRAT.exemple.saisie).sort())
     for (const { cle } of CHAMPS) {
@@ -570,7 +575,7 @@ describe('Raccordement — limites du distributeur (ACAL830)', () => {
 
   it('lot22 — un refus sans corps lisible dit la phrase générale dans le bandeau, sans « raccordement : »', async () => {
     servir(CONTRAT.exemple_vide)
-    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({ response: { status: 500 } })
+    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue({ response: { status: 400 } })
     rendre()
     await screen.findByTestId('calx244-formulaire')
     await userEvent.click(screen.getByTestId('calx244-enregistrer'))
@@ -776,4 +781,65 @@ describe('provenanceLiaisonDc — quelle longueur la simulation compte', () => {
     expect(provenanceLiaisonDc({ troncons: servi().troncons })).toBeNull()
     expect(provenanceLiaisonDc(null)).toBeNull()
   })
+})
+
+/* P102-03 — la chute de tension avec la longueur qui l'a donnée, et la longueur saisie qui ne compte pas encore. */
+describe('lignesChute / saisiesNonComptees — fragment committé `longueurs_saisies_non_comptees`', () => {
+  const servi = () => structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'longueurs_saisies_non_comptees'))
+
+  it('la chute, sa longueur, sa section, et le seuil servi dépassé', () => {
+    const r = servi()
+    expect(lignesChute(r)).toEqual([{ cle: 'W1', texte: 'Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm²',
+      ecart: 'au-dessus de la cible de 1,5 %' }])
+    r.cables[0].chute_tension_pct = 3.2
+    expect(lignesChute(r)[0].ecart).toBe('au-dessus du maximum de 3 %')
+    r.cables[0].chute_tension_pct = 1.5
+    expect(lignesChute(r)[0].ecart).toBeNull()
+  })
+
+  it('longueur inconnue ou rien de servi : aucune ligne, jamais « 0,00 % »', () => {
+    const r = servi()
+    Object.assign(r.cables[0], { longueur_m: 0, chute_tension_pct: 0 })
+    expect(lignesChute(r)).toEqual([])
+    expect(lignesChute(null)).toEqual([])
+    expect(saisiesNonComptees({ longueurs: {} })).toEqual([])
+  })
+
+  it('la longueur saisie et la longueur utilisée viennent de la phrase servie', () => {
+    expect(saisiesNonComptees(servi())[0].phrase).toContain('longueur saisie : 80,0 m ; longueur utilisée : aucune')
+  })
+})
+
+describe('Raccordement — deux onglets (lot 69)', () => {
+  const champ = (cle) => document.getElementById(`calx244-champ-${cle}`)
+  const ouvrir = async () => {
+    const serveur = serveurRaccordement(calepinageApi.calepinages, CONTRAT.exemple, CONTRAT.exemple.saisie)
+    rendre()
+    await screen.findByTestId('calx244-panneau')
+    return serveur
+  }
+
+  it('champs différents : la valeur de l’autre onglet reste, la mienne est enregistrée', async () => {
+    const { etat, ecrireAilleurs } = await ouvrir()
+    ecrireAilleurs({ puissance_souscrite_kva: 18 })
+    fireEvent.change(champ('tension_nominale_v'), { target: { value: '380' } })
+    fireEvent.click(screen.getByTestId('calx244-enregistrer'))
+    await waitFor(() => expect(String(etat.entree.tension_nominale_v)).toBe('380'))
+    expect(etat.entree.puissance_souscrite_kva).toBe(18)
+  })
+
+  it('le même champ : rien n’est écrasé, l’écran montre les deux valeurs', async () => {
+    const { etat, ecrireAilleurs } = await ouvrir()
+    ecrireAilleurs({ puissance_souscrite_kva: 18 })
+    fireEvent.change(champ('puissance_souscrite_kva'), { target: { value: '9' } })
+    fireEvent.click(screen.getByTestId('calx244-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('18 enregistré, 9 saisi ici')
+    expect(etat.entree.puissance_souscrite_kva).toBe(18)
+  })
+})
+
+it('lecture seule (lot 69) : aucun champ du raccordement ne se modifie, limites du distributeur comprises', async () => {
+  serveurRaccordement(calepinageApi.calepinages, CONTRAT.exemple, CONTRAT.exemple.saisie)
+  render(<MemoryRouter><Raccordement calepinageId={12} lectureSeule /></MemoryRouter>)
+  expect(champsOuverts(await screen.findByTestId('calx244-formulaire'))).toEqual([])
 })

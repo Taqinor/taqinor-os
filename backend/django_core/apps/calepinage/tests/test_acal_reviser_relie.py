@@ -28,6 +28,7 @@ from apps.ventes.models import Devis
 from core.events import layout_finalise
 
 from .test_api_liste import BaseApiCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 MOIS = timezone.now().strftime('%Y%m')
 

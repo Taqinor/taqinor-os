@@ -53,6 +53,7 @@ import { type Ctx } from './context';
 import { type EnvironmentObject } from './environment';
 import { type ExclusionZone } from './zones';
 import { type Measurement } from './mesureUi';
+import { type PavagePose, type ReglagesPose, copierReglages, photoPavage, photoReglages } from './reglagesPose';
 
 /**
  * PV30 — MÊME mécanique d'historique, pour un état qui n'est PAS une occupation de
@@ -70,6 +71,8 @@ export interface ValueHistory<T> {
   /** Jette la dernière photo (action finalement REFUSÉE) — cf. `LayoutHistory.drop`. */
   drop: () => boolean;
   clear: () => void;
+  /** E110-11 — jette seulement le « Rétablir » (le toit est effacé) ; « Annuler » reste. */
+  oublierRetablir: () => void;
   size: () => { undo: number; redo: number };
 }
 
@@ -104,6 +107,7 @@ export function createValueHistory<T>(copy: (v: T) => T, limit: number = LAYOUT_
       undoStack = [];
       redoStack = [];
     },
+    oublierRetablir() { redoStack = []; },
     size: () => ({ undo: undoStack.length, redo: redoStack.length }),
   };
 }
@@ -154,9 +158,24 @@ export interface WorkshopSnapshot {
   facingManual?: boolean;
   neededPanels?: number;
   neededAuto?: boolean;
+  /** R105-12 — les RÉGLAGES de pose (sens, marge, inclinaison, retraits, débord, écarts, priorité…), copiés en profondeur, et la
+   *  pose qu'ils ont donnée, gardée par référence (jamais modifiée en place). Absents = `ctx` qui ne les porte pas. */
+  reglages?: ReglagesPose;
+  pavage?: PavagePose;
 }
 
 const copieListe = <T>(l: readonly T[] | undefined): T[] | undefined => (l ? (JSON.parse(JSON.stringify(l)) as T[]) : undefined);
+
+/** Les réglages PROPRES à un pan qui sont des objets : copiés, sinon une saisie sur le pan vivant changerait la photo. */
+const REGLAGES_DU_PAN = ['pitchSource', 'edges', 'coupuresPavage', 'porteeEntrePieds', 'chassis', 'orientationChoisie', 'margeChoisie'] as const;
+/** Copie des pans : contour, obstacles et réglages en profondeur ; résultat, plan de rendu et géométrie enregistrée par référence. */
+export function copieAires(areas: readonly AreaRecord[]): AreaRecord[] {
+  return areas.map((a) => {
+    const c: AreaRecord = { ...a, vertices: a.vertices.map((v) => [v[0], v[1]] as LngLat), obstacles: a.obstacles.map((o) => ({ ...o })) };
+    for (const k of REGLAGES_DU_PAN) if (c[k]) (c as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(c[k]));
+    return c;
+  });
+}
 
 /** ACAL515 — photographie `ctx` (corps extrait de `layoutEditor.ts::snapshotWorkshop`). Un `ctx` de test/hôte
  *  antérieur peut ne PAS porter vertices/obstacles/areas : jamais lu en aveugle. */
@@ -164,9 +183,7 @@ export function photoAtelierDepuisCtx(ctx: Ctx): WorkshopSnapshot {
   return {
     vertices: Array.isArray(ctx.vertices) ? ctx.vertices.map((v) => [v[0], v[1]]) : [],
     obstacles: Array.isArray(ctx.obstacles) ? ctx.obstacles.map((o) => ({ ...o })) : [],
-    areas: Array.isArray(ctx.areas)
-      ? ctx.areas.map((a) => ({ ...a, vertices: a.vertices.map((v) => [v[0], v[1]]), obstacles: a.obstacles.map((o) => ({ ...o })) }))
-      : [],
+    areas: Array.isArray(ctx.areas) ? copieAires(ctx.areas) : [],
     roofType: ctx.roofType,
     pitchDeg: ctx.pitchDeg,
     facingAzimuthDeg: ctx.facingAzimuthDeg,
@@ -181,6 +198,8 @@ export function photoAtelierDepuisCtx(ctx: Ctx): WorkshopSnapshot {
     facingManual: ctx.facingManual,
     neededPanels: ctx.neededPanels,
     neededAuto: ctx.neededAuto,
+    reglages: photoReglages(ctx),
+    pavage: photoPavage(ctx),
   };
 }
 
@@ -207,11 +226,7 @@ export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
   return {
     vertices: s.vertices.map((v) => [v[0], v[1]] as LngLat),
     obstacles: s.obstacles.map((o) => ({ ...o })),
-    areas: s.areas.map((a) => ({
-      ...a,
-      vertices: a.vertices.map((v) => [v[0], v[1]] as LngLat),
-      obstacles: a.obstacles.map((o) => ({ ...o })),
-    })),
+    areas: copieAires(s.areas),
     roofType: s.roofType,
     pitchDeg: s.pitchDeg,
     facingAzimuthDeg: s.facingAzimuthDeg,
@@ -226,6 +241,8 @@ export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
     facingManual: s.facingManual,
     neededPanels: s.neededPanels,
     neededAuto: s.neededAuto,
+    reglages: copierReglages(s.reglages),
+    pavage: s.pavage,
   };
 }
 

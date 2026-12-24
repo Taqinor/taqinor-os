@@ -139,6 +139,10 @@ class TestLienClientToken(TestCase):
         self.interv.date_prevue = date.today() - timedelta(days=5)
         self.interv.save(update_fields=['date_prevue'])
         pub = APIClient()
+        # PC5-01 — chantier pas encore réceptionné : le lien reste servi.
+        self.assertEqual(pub.get(f'{PUBLIC_BASE}/intervention/{token}/').status_code, 200)
+        type(self.inst).objects.filter(pk=self.inst.pk).update(
+            statut='receptionne', date_reception=date.today() - timedelta(days=5))
         resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
         self.assertEqual(resp.status_code, 404)
 

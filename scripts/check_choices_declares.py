@@ -24,6 +24,11 @@ constantes), le marqueur porte le chemin de la constante :
 
     // source-choix: ao.fabrique.approvisionnement.GRAVITES
 
+Pour les codes d'un octroi de lecture (dictionnaire indexe par `(app, vue)`),
+le chemin de la constante est suivi de sa cle :
+
+    // source-choix: roles.permissions_registre.OCTROIS_LECTURE.installations.InstallationViewSet
+
 REGLE ABSOLUE : SEULES LES LISTES MARQUEES SONT VERIFIEES. Une liste sans
 marqueur n'est JAMAIS un rouge — c'est ce qui rend le taux de faux positifs nul
 par construction, et c'est ce qui remplace les ~80 promesses en PROSE du depot
@@ -214,6 +219,22 @@ def _resoudre_reference(noeud, modele: ast.ClassDef, arbre, constantes: dict,
     return _valeurs_de_textchoices(porteur)
 
 
+def _valeurs_d_entree(noeud, cle: tuple) -> set | None:
+    """`{('app', 'Vue'): frozenset({'code'})}` -> {'code'} pour cette cle ;
+    None si l'entree est absente ou n'est pas un ensemble litteral."""
+    if not isinstance(noeud, ast.Dict):
+        return None
+    for porte, valeur in zip(noeud.keys, noeud.values):
+        if not isinstance(porte, ast.Tuple) or tuple(
+                getattr(e, "value", None) for e in porte.elts) != cle:
+            continue
+        if (isinstance(valeur, ast.Call) and len(valeur.args) == 1
+                and getattr(valeur.func, "id", None) == "frozenset"):
+            valeur = valeur.args[0]
+        return _valeurs_de_liste(valeur)
+    return None
+
+
 def _constantes_de_module(arbre) -> dict:
     out = {}
     for item in arbre.body:
@@ -245,6 +266,10 @@ def _par_module_ou_modele(cible: str, parties: list):
     if len(parties) < 2:
         return None, f"cible `{cible}` illisible (attendu `app.Modele.champ`)"
 
+    # `roles.permissions_registre.OCTROIS_LECTURE.installations.InstallationViewSet`
+    cle = ()
+    if len(parties) >= 4 and _CONSTANTE.match(parties[-3]):
+        parties, cle = parties[:-2], tuple(parties[-2:])
     if _CONSTANTE.match(parties[-1]):
         # `ao.fabrique.approvisionnement.GRAVITES`
         # `core` n'est pas sous `apps/` : les deux racines sont essayees.
@@ -267,7 +292,10 @@ def _par_module_ou_modele(cible: str, parties: list):
         constante = constantes_module.get(parties[-1])
         if constante is None:
             return None, f"constante `{parties[-1]}` absente de {chemin.name}"
-        valeurs = _valeurs_de_liste(constante, constantes_module)
+        valeurs = (_valeurs_d_entree(constante, cle) if cle
+                   else _valeurs_de_liste(constante, constantes_module))
+        if valeurs is None and cle:
+            return None, f"entree {cle} absente ou illisible dans `{parties[-1]}`"
         if valeurs is None:
             return None, (f"constante `{parties[-1]}` de {chemin.name} n'est pas "
                           "une liste de valeurs litterales")

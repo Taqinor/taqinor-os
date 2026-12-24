@@ -296,7 +296,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
     const user = userEvent.setup()
     watchPosition.mockImplementation((_ok, echec) => { echec({ code: 1 }); return 8 })
     render(<GpsTrackingToggle intervention={interv()} compact />)
-    puceCompacte('GPS refusé, à autoriser', 'Suivi interrompu — autorisez la géolocalisation')
+    puceCompacte('GPS à autoriser', 'Suivi interrompu — autorisez la géolocalisation')
     await user.click(screen.getByRole('button', { name: /Pourquoi/ }))
     expect(await screen.findByRole('dialog')).toHaveTextContent(
       'Autorisez la géolocalisation pour ce site dans les réglages de votre navigateur.')
@@ -305,13 +305,22 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
   it('appareil sans GPS : texte court et libellé entier', () => {
     vi.stubGlobal('navigator', { onLine: true })
     render(<GpsTrackingToggle intervention={interv()} compact />)
-    puceCompacte('Pas de GPS sur cet appareil',
+    puceCompacte('Pas de GPS',
       'Suivi interrompu — géolocalisation indisponible sur cet appareil')
   })
 
-  it('journée finie : « Suivi arrêté », libellé entier conservé', () => {
+  it('tour 3 — journée finie : plus de suivi, plus de puce', () => {
     render(<GpsTrackingToggle intervention={interv()} journeeFinie compact />)
-    puceCompacte('Suivi arrêté', 'Suivi arrêté · journée terminée')
+    expect(screen.queryByTestId('gps-suivi-puce')).not.toBeInTheDocument()
+    expect(watchPosition).not.toHaveBeenCalled()
+  })
+
+  it('tour 3 (J4) — toute la puce est le bouton « Pourquoi ? », 44 px de large au moins', () => {
+    watchPosition.mockReturnValue(1)
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    const bouton = within(screen.getByTestId('gps-suivi-puce')).getByRole('button', { name: /Suivi actif.*Pourquoi/ })
+    expect(bouton).toHaveClass('min-w-11')
+    expect(bouton).toHaveTextContent('Suivi actif')
   })
 
   it('erreur serveur : aucune ligne sous la puce, message dans le title et le dialogue', async () => {
@@ -349,7 +358,8 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
     const ligne = screen.getByTestId('gps-non-active')
     expect(ligne).toHaveClass('whitespace-nowrap')
     expect(ligne.querySelector('.truncate'))
-      .toHaveTextContent('Suivi de position non activé pour vous')
+      .toHaveTextContent('Suivi GPS non activé')
+    expect(ligne.querySelector('.truncate')).toHaveAttribute('title', 'Suivi de position non activé pour vous')
   })
 
   it('sans « compact », le refus dit toujours le texte entier, sur le rendu actuel', () => {
@@ -360,7 +370,7 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
     expect(puce).not.toHaveClass('whitespace-nowrap')
     expect(puce.querySelector('.truncate, .sr-only')).toBeNull()
     expect(puce).toHaveTextContent('Suivi interrompu — autorisez la géolocalisation')
-    expect(puce).not.toHaveTextContent('GPS refusé')
+    expect(puce).not.toHaveTextContent('GPS à autoriser')
   })
 })
 

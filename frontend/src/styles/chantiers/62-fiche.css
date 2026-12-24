@@ -16,6 +16,9 @@
      sont en rem et ne bougent pas). */
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  /* Au rang des voiles : le voile d'une fenêtre ouverte ensuite (même rang, plus
+     loin dans la page) passe devant la fiche et l'assombrit. */
+  z-index: var(--z-overlay);
 }
 /* Pas de croix dans la fiche v2 (showClose) : le retour du bandeau, Échap et
    « Fermer » (barre de « Tout le détail ») ferment, garde comprise. */
@@ -35,14 +38,6 @@
 }
 .chantiers-v2 .ch-fiche__haut > .ch-frise { flex: 1 1 auto; min-width: 0; justify-content: space-between; border-radius: 0; box-shadow: none; }
 .chantiers-v2 .ch-fiche__haut > .ch-prochaine { flex: 0 0 430px; border-radius: 0; }
-/* Rejeu lot 2 R6 — chantier en pose : « Replanifier la pose » (même dialogue
-   que le Planning), geste secondaire en contour, jamais un second bouton or. */
-.chantiers-v2 .ch-fiche__replanifier {
-  align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--ch-cible); padding: 0 16px;
-  border: 1px solid var(--ch-filet-fort); border-radius: var(--ch-rayon-bouton); background: var(--ch-surface);
-  color: var(--ch-texte-1); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
-}
-.chantiers-v2 .ch-fiche__replanifier:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .ch-fiche__bas { display: flex; align-items: flex-start; gap: 16px; }
 .chantiers-v2 .ch-fiche__bas > .ch-fil { flex: 1 1 auto; min-width: 0; padding: 22px 24px 0; }
 .chantiers-v2 .ch-fiche__colonne { flex: 0 0 430px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -83,6 +78,9 @@
 .chantiers-v2 .ch-photos-client__liste > li { display: flex; flex-direction: column; gap: 6px; }
 .chantiers-v2 .ch-photos-client__liste img { display: block; width: 168px; height: 112px; object-fit: cover; border-radius: 8px; background: var(--ch-surface-2); }
 .chantiers-v2 .ch-photos-client__liste > li[data-etat='retiree'] img { opacity: 0.45; }
+.chantiers-v2 .ch-client__bouton:disabled { border: 0; font-family: inherit; opacity: 0.55; cursor: not-allowed; }
+.chantiers-v2 .ch-client__motif { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-photo-refusee { max-width: 92px; font-size: 12px; line-height: 1.3; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photos-client__etat { font-size: 12px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-photos-client__gestes { display: flex; gap: 6px; }
 @media (hover: hover) {
@@ -132,7 +130,7 @@
 }
 /* Déplié, l'ancien détail tient les mesures du bureau : cibles ≥ 44 px,
    texte ≥ 12 px (lettre d'avatar de la chaîne de responsabilité). */
-.chantiers-v2 .ch-fiche__detail :is(input:not([type='checkbox']):not([type='radio']), select, button, [role='combobox'], a[href]) { min-height: var(--ch-cible); }
+.chantiers-v2 .ch-fiche__detail :is(input:not([type='checkbox']):not([type='radio']), select, button:not([role='checkbox']), [role='combobox'], a[href]) { min-height: var(--ch-cible); }
 .chantiers-v2 .ch-fiche__detail [aria-label='Chaîne de responsabilité'] * { font-size: 12px; }
 /* N1 — ancre de la pastille « Plan de pose » : un peu d'air au-dessus après le défilement. */
 .chantiers-v2 .ch-fiche__plan-pose { scroll-margin-top: 16px; border-radius: var(--ch-rayon-tuile); }
@@ -154,10 +152,62 @@
   .chantiers-v2 .ch-fiche .ch-bandeau__retour::after,
   .chantiers-v2 .ch-fiche .ch-bandeau__bouton::after { content: ''; position: absolute; inset: -2px; }
 }
+/* T6-5 — au téléphone le « … » peut tomber à gauche de la rangée : le menu, calé sur
+   son bord droit, sortait de l'écran. Il prend la largeur de l'en-tête. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-fiche .ch-bandeau { position: relative; z-index: 1; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__autres { position: static; }
+  .chantiers-v2 .ch-fiche .ch-bandeau__menu { left: 8px; right: 8px; min-width: 0; }
+}
+/* T7-6 — interventions au téléphone : une carte par ligne, chaque valeur sous son titre. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-interv { overflow: visible; }
+  .chantiers-v2 .ch-interv thead { display: none; }
+  .chantiers-v2 .ch-interv :is(table, tbody, tr) { display: block; width: 100%; min-width: 0; }
+  .chantiers-v2 .ch-interv tr { padding: 8px 0; }
+  .chantiers-v2 .ch-interv td { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 12px; white-space: normal; overflow-wrap: anywhere; }
+  .chantiers-v2 .ch-interv td::before { content: attr(data-titre); font-size: 13px; color: var(--ch-texte-3); }
+  .chantiers-v2 .ch-interv td[data-titre='Gestes'] { display: block; }
+  .chantiers-v2 .ch-interv td[data-titre='Gestes']::before { content: none; }
+  .chantiers-v2 .ch-interv td[data-titre='Gestes'] > span { flex-wrap: wrap; }
+}
+.chantiers-v2 .ch-fil__vignette { display: block; border-radius: 8px; }
+.chantiers-v2 .ch-fil__vignette:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
+.chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }
+/* ACHT1512 — ligne d'état de la carte dans l'en-tête. L'ambre de la carte n'est
+   posé que sur `.cte-ecran` (63-tous-les-chantiers.css) : mêmes valeurs ici. */
+.chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: rgb(91 74 18); --cte-ambre: rgb(201 154 43); min-width: 0; font-size: 12px; font-weight: 500; }
+.dark .chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: var(--ch-or-texte); --cte-ambre: var(--ch-or); }
+.chantiers-v2 .ch-bandeau__etat .cte-etat { display: flex; gap: 6px; margin: 0; padding: 0; }
+/* Dialogues ouverts depuis la fiche (hors `.chantiers-v2`, en portail) :
+   `.safe-top` global ramenait leur marge haute à 0, titre collé au bord. */
+body:has(.ch-fiche-dialogue) :is([role='dialog'], [role='alertdialog']).safe-top:not(.ch-fiche-dialogue) { padding-top: max(20px, env(safe-area-inset-top)); }
 .chantiers-v2 .ch-fiche .ch-prochaine__bouton:disabled { opacity: 0.6; cursor: default; }
 /* La barre du détail est `sticky` dans le dialogue : elle descend de son
    padding (16 px à toutes les largeurs), sinon le contenu se voit dessous. */
-.chantiers-v2 .ch-fiche__actions { bottom: -16px; }
+.chantiers-v2 .ch-fiche__actions { bottom: -16px; margin-inline: -16px; }
+/* Message WhatsApp avant envoi : l'adresse de suivi, sans espace, élargissait la
+   fenêtre au-delà de l'écran. Elle se coupe ; un long message défile chez lui. */
+body:has(.ch-fiche-dialogue) [role='dialog']:not(.ch-fiche-dialogue) pre { min-width: 0; max-height: 45dvh; overflow-y: auto; overflow-wrap: anywhere; }
+/* Cases du détail : la hauteur de 44 px des boutons les étirait (24 × 44). La
+   case garde sa taille ; la cible de 44 × 44 px est portée par ::before. */
+.chantiers-v2 .ch-fiche__detail button[role='checkbox'] { position: relative; }
+.chantiers-v2 .ch-fiche__detail button[role='checkbox']::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: var(--ch-cible); height: var(--ch-cible); transform: translate(-50%, -50%);
+}
+/* Libellé qui porte une case (« Régularisation Article 33 ») : toute la ligne se touche. */
+.chantiers-v2 .ch-fiche__detail label:has(> button[role='checkbox']) { min-height: var(--ch-cible); padding-block: 0; }
+.chantiers-v2 .ch-fiche__liste-reserves { padding: 14px 16px; border-radius: 14px; background: var(--ch-surface-2); }
+.chantiers-v2 .ch-fiche__liste-reserves h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .ch-fiche__liste-reserves ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+.chantiers-v2 .ch-fiche__liste-reserves strong { display: block; font-weight: 600; }
+.chantiers-v2 .ch-fiche__liste-reserves span { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fil__erreur { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0; }
+.chantiers-v2 .ch-fiche__gestes { display: grid; gap: 8px; padding-top: 16px; }
+.chantiers-v2 .ch-fiche__reserves {
+  padding: 2px 8px; border-radius: var(--ch-rayon-puce); background: var(--ch-surface-2); color: var(--ch-refus);
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
 /* ACHT1401 — « à facturer » : lien bleu de la maquette ; zone de note : un
    fichier tenu au-dessus la cerne (geste de dépôt). */
 .chantiers-v2 .ch-argent__facturer { color: var(--ch-lien); font-weight: 600; text-decoration: none; }
@@ -181,7 +231,9 @@
   .chantiers-v2 .ch-fiche .ch-fiche__haut > .ch-prochaine > :has(+ .ch-prochaine__bouton) { margin-bottom: 12px; }
   .chantiers-v2 .ch-fiche__bas { flex: 1 1 auto; min-height: 0; align-items: stretch; }
   .chantiers-v2 .ch-fiche__bas > .ch-fil { overflow-y: auto; }
-  .chantiers-v2 .ch-fiche__colonne { min-height: 0; overflow-y: auto; }
+  /* La colonne défile, donc coupe ce qui dépasse : 16 px de marge intérieure,
+     repris à l'extérieur, laissent la place aux ombres des cartes. */
+  .chantiers-v2 .ch-fiche__colonne { flex-basis: 462px; min-height: 0; margin: -16px; padding: 16px; box-sizing: border-box; overflow-y: auto; }
   .chantiers-v2 .ch-fiche__colonne > .ch-client { display: flex; flex-direction: column; }
   /* La carte client ne s'étire jusqu'au bas (boutons en pied, maquette) que si
      la colonne porte ses trois blocs ; sans « L'argent » (technicien), elle
@@ -193,6 +245,8 @@
   .chantiers-v2 .ch-fiche__bas { flex-direction: column; align-items: stretch; }
   .chantiers-v2 .ch-fiche__haut > .ch-prochaine,
   .chantiers-v2 .ch-fiche__colonne { flex-basis: auto; }
+  /* Téléphone : la prochaine action d'abord, dans le premier écran. */
+  .chantiers-v2 .ch-fiche__haut > .ch-prochaine { order: -1; }
 }
 
 /* « Planifié  étape 3 sur 7 · pose le mercredi 23 décembre, Équipe Hamza » sur
@@ -235,4 +289,15 @@
 .chantiers-v2 .ch-apercu__documents a:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 @media (hover: hover) {
   .chantiers-v2 .ch-apercu__fermer:hover { background: var(--ch-surface-2); }
+}
+
+/* Téléphone : la frise en sept lignes serrées (état, étape, date), le fil arrive
+   plus tôt ; le pied du détail tient en une rangée de deux boutons. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-fiche .ch-frise__etapes { gap: 9px; }
+  .chantiers-v2 .ch-fiche .ch-frise__etape { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 10px; }
+  .chantiers-v2 .ch-fiche .ch-frise__barre { flex: 0 0 26px; height: 6px; }
+  .chantiers-v2 .ch-fiche .ch-frise__date { margin-inline-start: auto; min-height: 0; text-align: end; }
+  .chantiers-v2 .ch-fiche__actions { flex-direction: row-reverse; flex-wrap: wrap; }
+  .chantiers-v2 .ch-fiche__actions > button { flex: 1 1 0; }
 }
