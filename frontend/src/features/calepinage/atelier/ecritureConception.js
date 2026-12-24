@@ -1,7 +1,9 @@
 // Lot 69 — l'écriture de la conception par l'atelier (sorti de pages/ventes/ToitureDesign.jsx).
 import { useEffect, useEffectEvent, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
-import { ECRITURE_LENTE } from '../delaiReseau'
+import { estPanneReseau } from '../brouillon'
+import { empreinteSansVue } from '../brouillonServeur'
+import { ECRITURE_LENTE, ecrireOuRelire, estDelaiDepasse } from '../delaiReseau'
 
 /**
  * ACAL23 — le JETON d'écriture : l'empreinte « document » (contrat `calepinage_layout_section.json`, jamais `layout_hash`)
@@ -30,6 +32,65 @@ export function ecrireConception({ calepinageId, varianteId, layout, empreinte }
   return varianteId
     ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
     : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
+}
+
+const RELECTURE_MAX_MS = 5000
+
+/** Le document servi : `{ empreinte, contenu }`, ou `null` s'il ne se lit pas (réseau coupé, refus, trop lent). */
+async function lireDocumentServi(calepinageId) {
+  let minuterie
+  const tropLent = new Promise((ok) => { minuterie = globalThis.setTimeout(ok, RELECTURE_MAX_MS, null) })
+  try {
+    const res = await Promise.race([calepinageApi.calepinages.layout(calepinageId), tropLent])
+    const empreinte = res?.data?.empreinte_document
+    const contenu = res?.data?.roof_layout
+    return typeof empreinte === 'string' && empreinte && contenu != null ? { empreinte, contenu: empreinteSansVue(contenu) } : null
+  } catch {
+    return null
+  } finally {
+    globalThis.clearTimeout(minuterie)
+  }
+}
+
+/**
+ * Lot 69 — `ecrireConception`, quand la réponse peut se PERDRE après que le serveur a écrit. `sansReponse` (un `Set` tenu par
+ * l'écran) retient le contenu des écritures parties d'ici dont la réponse n'est pas revenue.
+ *  - Sans réponse : le document servi est relu ; s'il est celui qu'on vient d'envoyer, l'écriture est faite (sa réponse est
+ *    refaite avec l'empreinte servie) ; sinon l'erreur d'origine remonte.
+ *  - 409 « modifié ailleurs » alors qu'une réponse manque : même relecture. Le document servi est celui-ci ⇒ fait ; c'est une
+ *    écriture précédente de CET écran ⇒ celle-ci repart une fois sur son empreinte ; celui d'un autre ⇒ le refus reste.
+ * L'empreinte d'un document que cet écran n'a pas envoyé n'est jamais adoptée. Une variante n'a pas de jeton : rien à relire.
+ */
+export async function ecrireSansPerdreLaReponse(ecriture, sansReponse) {
+  if (ecriture.varianteId) return ecrireConception(ecriture)
+  const { calepinageId, layout, empreinte } = ecriture
+  const envoye = empreinteSansVue(layout)
+  const rendre = (res) => { sansReponse.clear(); return res }
+  const faite = (servi) => rendre({ data: { empreinte_document: servi.empreinte }, headers: {} })
+  const envoyer = async (jeton) => {
+    try {
+      // ACAL1905 — un délai dépassé a déjà sa relecture (`ecrireOuRelire`).
+      return rendre(await ecrireOuRelire(() => ecrireConception({ ...ecriture, empreinte: jeton }), calepinageId, jeton,
+        (relu) => relu != null && empreinteSansVue(relu) === envoye))
+    } catch (err) {
+      if (estDelaiDepasse(err)) sansReponse.add(envoye)
+      if (!estPanneReseau(err)) throw err
+      sansReponse.add(envoye)
+      const servi = await lireDocumentServi(calepinageId)
+      if (servi?.contenu === envoye && servi.empreinte !== jeton) return faite(servi)
+      throw err
+    }
+  }
+  try {
+    return await envoyer(empreinte)
+  } catch (err) {
+    const refus = err?.response
+    if (refus?.status !== 409 || refus.data?.code !== 'document_modifie' || sansReponse.size === 0) throw err
+    const servi = await lireDocumentServi(calepinageId)
+    if (servi?.contenu === envoye) return faite(servi)
+    if (servi && sansReponse.has(servi.contenu)) return envoyer(servi.empreinte)
+    throw err
+  }
 }
 
 /** ACAL945 — tant qu'une `ecriture` attend le réseau, l'événement `online` la confie à `renvoyer(ecriture)` ; `null` = aucune. */

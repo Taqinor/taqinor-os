@@ -417,6 +417,7 @@ function serveurDuDocument() {
   const serveur = { jeton: OUVERTURE, document: null, ecritures: 0 }
   calepinageApi.calepinages.get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
   calepinageApi.calepinages.designContext.mockImplementation(async () => contexteServi(serveur.jeton))
+  calepinageApi.calepinages.layout.mockImplementation(async () => ({ data: { roof_layout: serveur.document, empreinte_document: serveur.jeton } }))
   ecrire.mockReset()
   ecrire.mockImplementation(async (_id, layout, jeton) => {
     if (jeton !== serveur.jeton) {
@@ -628,6 +629,71 @@ describe('Lot 69 — le renvoi au retour du réseau', () => {
     expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, OUVERTURE, '1'.repeat(64)])
     expect(serveur.document).toEqual(poseDe(12))
     expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
+
+  // Relecture 3 — le serveur ÉCRIT, puis la réponse se perd ; `illisible` : la relecture immédiate échoue aussi (réseau coupé).
+  const ouvrirPuisReponsePerdue = async ({ illisible = true } = {}) => {
+    const { ecrire, serveur } = serveurDuDocument()
+    const regle = ecrire.getMockImplementation()
+    ecrire.mockImplementationOnce(async (...a) => {
+      await regle(...a)
+      if (illisible) calepinageApi.calepinages.layout.mockRejectedValueOnce(PANNE_RESEAU)
+      throw PANNE_RESEAU
+    })
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.ecritures).toBe(1))
+    return { ecrire, serveur, regle }
+  }
+  const ATTENTE = /envoi automatique au retour du réseau/
+
+  it('réponse perdue, le serveur relu porte CE document : l’écriture est tenue pour réussie, sans renvoi', async () => {
+    const { ecrire, serveur } = await ouvrirPuisReponsePerdue({ illisible: false })
+    await screen.findAllByText(/Conception enregistrée/)
+    expect(screen.queryByText(ATTENTE)).toBeNull()
+    await revenirEnLigne()
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.document).toEqual(poseDe(12)))
+    expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, '1'.repeat(64)])
+  }, 30_000)
+
+  it('réponse perdue, puis renvoi : son 409 vient de NOTRE écriture, il est tenu pour réussi et la suite s’enregistre', async () => {
+    const { ecrire, serveur } = await ouvrirPuisReponsePerdue()
+    await screen.findByText(ATTENTE)
+    await revenirEnLigne()
+    await screen.findAllByText(/enregistrée au retour du réseau/)
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.document).toEqual(poseDe(12)))
+    expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, OUVERTURE, '1'.repeat(64)])
+  }, 30_000)
+
+  it('réponse perdue, puis une AUTRE pose enregistrée à la main : elle s’écrit par-dessus la nôtre', async () => {
+    const { serveur } = await ouvrirPuisReponsePerdue()
+    await screen.findByText(ATTENTE)
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.document).toEqual(poseDe(12)))
+    await screen.findAllByText(/Conception enregistrée/)
+    expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
+
+  it('réponse perdue, puis un COLLÈGUE enregistre : renvoi et enregistrement refusés, son travail reste', async () => {
+    const { ecrire, serveur } = await ouvrirPuisReponsePerdue()
+    await screen.findByText(ATTENTE)
+    Object.assign(serveur, { jeton: DU_COLLEGUE, document: poseDe(20) })
+    await revenirEnLigne()
+    expect(await screen.findByTestId('cal-document-modifie')).toHaveTextContent(DETAIL_MODIFIE)
+    modifierLaPose(12)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(3))
+    expect(await screen.findByTestId('cal-document-modifie')).toBeInTheDocument()
+    expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, OUVERTURE, OUVERTURE])
+    expect(serveur.document).toEqual(poseDe(20))
   }, 30_000)
 })
 

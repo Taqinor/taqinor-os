@@ -62,7 +62,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 // bandeau de reprise. Logique pure, voir l'en-tête de ce module.
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
-import { MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
+import { MESSAGE_ENREGISTREMENT_EXPIRE, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
 import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
@@ -103,7 +103,7 @@ import {
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
 import { useGardeSortie, phraseDeSortie } from '../../features/calepinage/atelier/gardeSortie'
-import { ecrireConception, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
+import { ecrireSansPerdreLaReponse, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
@@ -357,6 +357,7 @@ function AtelierToiture({
   const [etapeAtelier, setEtapeAtelier] = useState(null)
   // ACAL945 — hors ligne : l'écriture (même document, même empreinte) attend l'événement `online`, UNE fois.
   const [renvoiReseau, setRenvoiReseau] = useState(null)
+  const sansReponseRef = useRef(new Set()) // lot 69 — les écritures d'ici dont la réponse n'est pas revenue
   // WIR227/QJ25 — contour OSM du bâtiment épinglé (mode lead uniquement) :
   // message serveur (« Aucun bâtiment trouvé… ») quand Overpass ne renvoie
   // rien, jamais rédigé ici. Le tracé manuel reste toujours disponible.
@@ -870,11 +871,8 @@ function AtelierToiture({
       try {
         // ACAL23 — l'écriture COMPLÈTE porte If-Match = l'empreinte « document »
         // lue au boot puis remplacée par celle de chaque réponse 2xx.
-        const res = varianteId
-          ? await ecrireConception(ecriture)
-          // ACAL1905 — réponse trop lente : l'écran RELIT l'empreinte du serveur (l'écriture a pu aboutir) avant de parler.
-          : await ecrireOuRelire(() => ecrireConception(ecriture), calepinageId, empreinteDocument,
-          (relu) => relu != null && empreinteSansVue(relu) === empreinteSansVue(layout)) // la NÔTRE, pas celle d'un autre onglet
+        // ACAL1905 / lot 69 — réponse lente ou perdue : l'écran RELIT le document servi (l'écriture a pu aboutir) avant de parler.
+        const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current)
         resultat = varianteId ? {} : (res?.data ?? {})
         heureReponse = res?.headers?.date || new Date().toISOString() // ACAL399
         passeOutre = res?.config?._passeOutre === true
@@ -1045,7 +1043,7 @@ function AtelierToiture({
     setRenvoiReseau(null)
     try {
       const aLEnvoi = gestionnaireBrouillonRef.current
-      const res = await ecrireConception(ecriture)
+      const res = await ecrireSansPerdreLaReponse(ecriture, sansReponseRef.current)
       aLEnvoi?.solderSiParti(sansVue(ecriture.layout))
       const nouvelle = ecriture.varianteId ? null : res?.data?.empreinte_document
       if (nouvelle) setEmpreinteEcrite(nouvelle)
