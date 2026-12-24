@@ -14,10 +14,11 @@ from core.parseurs import sans_nul
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import TypageStrictMixin
 from core.serializers import CompanyScopedRelationsMixin
-from core.texte_libre import SansMontantMixin
+from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
+from .textes_reserves import valeurs_lues
 from .models import (
     Equipement, Ticket, TicketActivity, PieceConsommee,
     SavSlaSettings, MaintenanceChecklistTemplate, MaintenanceChecklistItem,
@@ -232,6 +233,13 @@ class TicketActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     @extend_schema_field(serializers.CharField())
     def get_outcome_label(self, obj):
         return dict(TicketActivity.OUTCOMES).get(obj.outcome, '') or ''
+
+    def to_representation(self, instance):
+        donnees = super().to_representation(instance)
+        if instance.field == 'cout' and masque(self._lecteur()):
+            # Pas un texte : la valeur est retirée, même à son auteur.
+            donnees['old_value'] = donnees['new_value'] = None
+        return donnees
 
 
 # ── ZSAV3 — Activités planifiées à échéance sur le ticket ────────────────────
@@ -1249,7 +1257,7 @@ class CompatibilitePieceSerializer(SansMontantMixin,
 
 class _ChampsSansNul:
     """Corps d'une feuille type nettoyé avant validation. Placé APRÈS
-    ``SansMontantMixin``, dont le refus d'écriture reste le premier passage."""
+    ``SansMontantMixin``, qui écarte d'abord les champs réservés."""
 
     def to_internal_value(self, data):
         # ENF11 (api-fuzz-full) : le caractère nul et les substituts isolés,
@@ -1301,6 +1309,11 @@ class TicketWorksheetSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_champs_requis_manquants(self, obj):
         return obj.champs_requis_manquants()
+
+    def to_representation(self, instance):
+        donnees = super().to_representation(instance)
+        donnees['valeurs'] = valeurs_lues(instance, donnees.get('valeurs'), self._lecteur())
+        return donnees
 
 
 # ── NTSRV16 — Gestion Problème (Problem Management) ─────────────────────────

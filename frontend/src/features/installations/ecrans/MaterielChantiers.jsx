@@ -13,9 +13,10 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
-import { decaler, direDossier, lundiDe, minuscule, posable } from '../../../pages/installations/PlanningSemaine.helpers'
+import { decaler, lundiDe } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
+import { accord, de, deLigne, mesure, unite } from '../libelleArticle'
 
 /* ACHT1321 — vue « Matériel » de tous les chantiers (maquette Materiel.dc.html,
    contrat contract_samples/chantiers_materiel.json). AUCUN prix : seules des
@@ -28,34 +29,6 @@ import { useIsMobile } from '../../../ui/ResponsiveDialog'
 const Passe = ({ children }) => children
 const jour = (iso, o) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o })
 const maj = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-const minus = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
-// Un article vendu « (au mètre) » se compte en mètres (« 20 m de câble »), la
-// mention quitte alors la désignation. Une quantité à la pièce (« u », « unité »)
-// se dit sans unité, comme la maquette (« 1 coffret AC », « × 1 »). Seules la
-// quantité, l'unité et la désignation SERVIES sont lues.
-const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
-const EN_LETTRES = new Set(['unité', 'unite', 'unités', 'unites'])
-const mesure = (l) => {
-  const auMetre = AU_METRE.test(l.designation ?? '')
-  const designation = auMetre ? l.designation.replace(AU_METRE, '') : (l.designation ?? '')
-  const code = String(l.unite ?? '').trim()
-  const lettres = EN_LETTRES.has(code.toLowerCase())
-  if (auMetre && (!code || code === 'u' || lettres)) return { unite: 'm', designation }
-  if (!code || code === 'u' || lettres) return { unite: '', designation }
-  return { unite: code, designation }
-}
-const unite = (l) => { const u = mesure(l).unite; return u ? ` ${u}` : '' }
-const de = (l) => (unite(l) ? (/^[aeiouyéèêh]/i.test(mesure(l).designation) ? 'd’' : 'de ') : '')
-/* « 12 panneaux », « 2 onduleurs hybrides » : seuls ces noms (et l'adjectif qui les
-   suit) prennent le pluriel ; une marque ou un modèle n'est jamais accordé. */
-const NOM = 'panneau|tableau|coffret|rail|crochet|onduleur|batterie|connecteur|module|structure|support|fixation|disjoncteur|parafoudre|pompe|variateur'
-const ACCORD = new RegExp(`^((?:micro-)?(?:${NOM}))((?: (?:solaire|hybride|photovolta[iï]que|monophasé|triphasé))*)(?![\\p{L}-])`, 'iu')
-const accord = (l) => {
-  const nom = minus(mesure(l).designation)
-  if (!(Number(l.quantite) > 1) || unite(l)) return nom
-  return nom.replace(ACCORD, (_, n, adj) => `${n}${/eau$/i.test(n) ? 'x' : 's'}${adj.replace(/(\S)(?= |$)/g, '$1s')}`)
-}
-const deLigne = (l) => `${l.quantite}${unite(l)} ${de(l)}${accord(l)}`
 /* Un article sans stock n'est pas « à charger », il est MANQUANT, même commandé et
    en route : l'état de chaque ligne est SERVI (`a_charger.equipes[].lignes[].etat`),
    jamais recalculé ici ; la même lecture tient la carte, le papier et la vue réduite. */
@@ -364,6 +337,9 @@ function LigneChantier({ c, aujourdhui, onFait }) {
         {c.manque?.length > 0 && !sansListe
           ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
           : <p title={sansListe ? undefined : c.ligne_etat ?? undefined}>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
+        {/* Le dossier réseau avertit, il ne retire ni l'état ni le geste (phrase servie). Dit sur une
+            ligne complète ; ailleurs, ce qui manque passe d'abord. */}
+        {c.avertissement && c.etat === 'complet' && <p className="mat-avertissement">{c.avertissement}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
@@ -689,12 +665,10 @@ const PAUSE_REPRISE_MS = 15000
 const DELAI_REPRISE_MS = 60000
 const estLent = (e) => navigator.onLine !== false && (e?.code === 'ECONNABORTED' || e?.response?.status >= 500)
 
-/* Verdict 7 — LA source de « prêt » est le Planning : sa semaine est lue pour la fenêtre de
-   la bande (deux semaines au plus). Le compte servi ici ne lit que les jours de pose ; une
-   carte du même jour (raccordement compris) dont le matériel manque le rend « manque ».
-   Planning illisible : la réponse du Matériel reste affichée telle quelle. */
-function usePlanning(d, permis) {
-  const [lu, setLu] = useState({ cartes: [], aPlacer: [], fiches: {} })
+/* Le jour d'électricité (maquette) : la note servie, à défaut le raccordement à venir lu au
+   Planning, dans les semaines d'aujourd'hui à J+6. Planning illisible : la ligne reste telle quelle. */
+function useRaccordements(d, permis) {
+  const [lus, setLus] = useState([])
   const debut = permis && d?.poses_7_jours ? d.date : null
   useEffect(() => {
     if (!debut) return undefined
@@ -702,47 +676,15 @@ function usePlanning(d, permis) {
     const lire = async () => {
       const lundis = [...new Set([lundiDe(debut), lundiDe(decaler(debut, 6))])]
       const semaines = await Promise.all(lundis.map(async (l) => (await installationsApi.getPlanningSemaine(l)).data))
-      if (!vivant) return
-      const aPlacer = semaines[0].a_placer ?? []
-      setLu((avant) => ({
-        ...avant,
-        cartes: semaines.flatMap((s) => (s.equipes ?? []).flatMap((e) => (e.jours ?? []).flatMap((j) => (j.cartes ?? []).map((c) => ({ ...c, date: j.date }))))),
-        aPlacer,
-      }))
-      // Comme au Planning : ce que dit le dossier se lit sur la fiche, un chantier à la fois.
-      for (const p of aPlacer.filter((x) => posable(x) && !x.prete)) {
-        const r = await installationsApi.getInstallation(p.installation_id).catch(() => null)
-        if (!vivant) return
-        setLu((avant) => ({ ...avant, fiches: { ...avant.fiches, [p.installation_id]: r?.data ?? null } }))
-      }
+      if (vivant) setLus(semaines.flatMap((s) => (s.equipes ?? []).flatMap((e) => (e.jours ?? []).flatMap((j) => (j.cartes ?? []).filter((c) => c.type === 'raccordement').map((c) => ({ id: c.installation_id, date: j.date }))))))
     }
     lire().catch(() => {})
     return () => { vivant = false }
   }, [debut, d])
-  return lu
+  return lus
 }
-function selonLePlanning(p7, cartes) {
-  if (!p7) return p7
-  const manque = new Set(cartes.filter((c) => c.materiel_manques > 0).map((c) => c.date))
-  const par_jour = p7.par_jour.map((j) => (manque.has(j.date) ? { ...j, etat: 'manque' } : j))
-  const changes = p7.par_jour.filter((j, i) => j.etat !== par_jour[i].etat).length
-  return { ...p7, par_jour, avec_manque: p7.avec_manque + changes, prets: p7.prets - changes }
-}
-
-/* Le dossier réseau n'empêche pas de fixer une date (règle du Planning, `posable`) : la ligne
-   complète qui n'attend que lui propose « Fixer la date » et dit le dossier en avertissement,
-   avec les mots mêmes de la carte du Planning (`direDossier`), rien quand il est en règle. */
-function sansBlocageDuDossier(c, { aPlacer, fiches }) {
-  const p = c.etat === 'complet' && !c.geste && !c.date_pose ? aPlacer.find((x) => x.installation_id === c.installation_id) : null
-  if (!p || p.prete || !posable(p)) return c
-  const fiche8221 = fiches[c.installation_id]
-  const dossier = fiche8221 === undefined ? null : direDossier(fiche8221)
-  return { ...c, ligne_etat: dossier ? `Date à fixer · ${minuscule(dossier)}` : 'Complet, prêt à poser dès qu’une date est fixée', geste: p.peut_modifier === false ? null : 'fixer_date_pose' }
-}
-// Le jour d'électricité (maquette) : la note servie, à défaut le raccordement à venir du Planning.
-function completer(servi, planning, aujourdhui) {
-  const c = sansBlocageDuDossier(servi, planning)
-  const elec = c.note ? null : planning.cartes.filter((x) => x.type === 'raccordement' && x.installation_id === c.installation_id && x.date >= aujourdhui).map((x) => x.date).sort()[0]
+function avecElectricite(c, raccordements, aujourdhui) {
+  const elec = c.note ? null : raccordements.filter((x) => x.id === c.installation_id && x.date >= aujourdhui).map((x) => x.date).sort()[0]
   return elec ? { ...c, note: `électricité ${jour(elec, { weekday: 'short', day: 'numeric' })}` } : c
 }
 
@@ -794,7 +736,7 @@ export default function MaterielChantiers(props) {
   }, [avecDemande, d])
   // Le serveur dit l'objet de la plus récente ; la liste est servie dans cet ordre.
   const demandeDe = (p) => p.demande && demandes.find((x) => x.chantier === p.installation_id && ['', p.demande.libelle].includes((x.objet ?? '').trim()))
-  const planning = usePlanning(d, litDemandes)
+  const raccordements = useRaccordements(d, litDemandes)
   const t = norme(q)
   // MAT-3 : un article trouvé (nom ou fournisseur) amène aussi les chantiers qui le demandent.
   const parArticle = new Set(!t ? [] : [...(d?.a_commander ?? []), ...(d?.demandes_terrain ?? [])].filter((a) => filtre(t, article(a.designation), a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
@@ -804,7 +746,7 @@ export default function MaterielChantiers(props) {
   /* Articles demandés du terrain : listés, mais ni comptés ni commandés par le bouton
      or (`commander-besoin` ne connaît que la nomenclature) ; leur demande se décide. */
   const duTerrain = (d?.demandes_terrain ?? []).filter((a) => filtre(t, article(a.designation), a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
-  const p7 = selonLePlanning(d?.poses_7_jours, planning.cartes)
+  const p7 = d?.poses_7_jours
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
   const nbArticles = aCommander.length
@@ -846,7 +788,7 @@ export default function MaterielChantiers(props) {
                   liste, pas au-dessus des comptes (la maquette n'a rien là). */}
               {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
               <Defile repere=".mat-intertitre" libelle={enPose.length > 0 ? `Déjà sur le chantier : ${enPose.length}` : null}>
-                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={completer(c, planning, d.date)} aujourdhui={d.date} onFait={charger} />)}
+                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={avecElectricite(c, raccordements, d.date)} aujourdhui={d.date} onFait={charger} />)}
                 {chantiers.length === 0 && (!t || enPose.length === 0) && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
                 {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} litDemandes={litDemandes} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
