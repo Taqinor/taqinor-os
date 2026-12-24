@@ -29,13 +29,13 @@ import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import ResultatHeros from './ResultatHeros'
 import TuilesResultat from './TuilesResultat'
-import { sousTitrePose } from '../atelier/coque/projet'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
 import { chiffrageAvecSimulation, declarerSource, kwcFrais, p50Frais, publierResultat } from '../atelier/simulationFraiche'
 import EtapePanneaux from '../atelier/coque/etapes/EtapePanneaux'
 import ResumeAtelier from '../atelier/ResumeAtelier'
+import { sousTitrePose } from '../atelier/coque/projet'
 import { ContexteCoque } from '../atelier/coque/contexteCoque'
 import { peindreBande, peindreTotalProduction, productionSansServie, productionServie, texteProductionServie, texteTotalProduction } from '@roofpro/affichageErp'
 import { chiffresDeLaPose, texteChiffresVariante } from '@roofpro/chiffresVariante'
@@ -934,5 +934,17 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
   it('« Couvrir la facture », la pose enregistrée compte ce qui tient : son kWc servi', async () => {
     monter({ resultat: enregistre({ total_modules: 8, kwc: 4.58, puissance_module_wc: 580 }, 'exemple_perime'), panneaux: '8 × 580 W', kwc: '4,64 kWc', tiennent: 8 })
     await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,58 kWc · 12 cible'))
+  })
+
+  it.each(['exemple', 'exemple_perime'])('parité (%s) : l’en-tête et l’étape Panneaux disent le même kWc et le même compte', async (exemple) => {
+    const resultat = enregistre({}, exemple)
+    const entete = sousTitrePose(resultat, null)
+    const [kwc] = entete.match(/\d+,\d{2}\s*kWc/)
+    const carte = monter({ resultat, lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(max()).toHaveTextContent(`12 panneaux · ${kwc}`))
+    expect(entete).toContain('12 panneaux')
+    expect(carte.textContent).toContain(kwc) // la bande : « Puissance »
+    expect(document.body.textContent).not.toMatch(/estimation|non enregistré/)
+    expect(carte.textContent + screen.getByTestId('cal-panneaux-option-max').textContent).not.toContain('8,61')
   })
 })

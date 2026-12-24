@@ -1157,18 +1157,25 @@ export default function EtapePanneaux({
   // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
   let documentOutil = null
   try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
-  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site), pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
+  const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
+  // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
+  const poseModifiee = usePoseModifiee(calepinageId)
+  // UN-CHIFFRE-PANNEAUX — scène enregistrée, même compte : la puissance est LA servie (`resultat.pose`, celle de l'en-tête),
+  // jamais le produit panneaux × watt du document.
+  const figuresLues = sansPuissanceNulle(lu.figures, site)
+  const enr = servi.resultat?.pose
+  const estLEnregistree = !poseModifiee && enr?.total_modules > 0 && enr.kwc > 0 && figuresLues.panneaux === enr.total_modules
+    && (site?.panneaux ?? enr.total_modules) === enr.total_modules
+  const figures = estLEnregistree ? { ...figuresLues, kwc: fmtKwc(enr.kwc) } : figuresLues
+  const etat = { ...lu, figures, pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
   const solPose = estCalepinageAuSol(documentOutil) ? { panneaux: site?.panneaux ?? null } : null
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
   const g = Object.fromEntries(Object.entries(gestes).map(([nom, geste]) => [
     nom, (...args) => { geste(...args); rafraichir() },
   ]))
-  const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
   // Rejeu 24 (ACAL2028) — la part de la pose posée sans valeur : son motif servi par `couverture/?kwc=` (même lecture que les cartes).
-  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
+  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux ? kwcDuTexte(etat.figures.kwc) : null
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
-  // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
-  const poseModifiee = usePoseModifiee(calepinageId)
   const tablette = useTablette()
   useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
