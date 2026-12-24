@@ -87,6 +87,8 @@ vi.mock('../../components/MapView', async (importOriginal) => {
 })
 
 import InstallationsPage from './InstallationsPage'
+import savApi from '../../api/savApi'
+import { documentContrat } from '../../test/fixtures/contractSamples'
 
 function makeStore(auth = { user: { id: 1 }, role: 'admin' }) {
   return configureStore({
@@ -368,14 +370,14 @@ describe('InstallationsPage (CHT28)', () => {
 
   // ACHT1400 — en-tête du module (maquette Chantiers) : phrase de recherche honnête
   // (le numéro de série n'est pas cherché), « Tout est à jour » à l'heure réelle, onglet.
-  it('Par étape : en-tête « Tout est à jour · HH:MM », recherche sans numéro de série, onglet « Chantiers »', async () => {
+  it('Par étape : en-tête « Tout est à jour · HH:MM », recherche de la maquette, onglet « Chantiers »', async () => {
     mocks.getInstallations.mockResolvedValue({ data: { count: 0, results: [] } })
     const emplacement = document.createElement('div')
     document.body.appendChild(emplacement)
     try {
       renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: emplacement })
       expect(await within(emplacement).findByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
-      expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville ou référence')
+      expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou numéro de série')
       expect(document.title).toBe('Chantiers — Tous les chantiers')
     } finally { emplacement.remove() }
   })
@@ -700,18 +702,94 @@ describe('InstallationsPage (CHT28)', () => {
   it.each([
     ['cadre plein, « Par étape »', 'etape', { plein: true }],
     ['« Kanban »', 'kanban', null],
-  ])('%s : recul de deux étapes — même le Directeur : refus dit, aucune requête', async (_, vue, coque) => {
+  ])('%s : recul de deux étapes — Directeur : la requête part ; autre profil : refus dit, aucune requête', async (_, vue, coque) => {
     localStorage.setItem('taqinor.chantiers.view', vue)
     const inst = { id: 74, reference: 'CH-L5-074', client_nom: 'Villa Recul', statut: 'en_cours' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.updateInstallation.mockResolvedValue({ data: { ...inst, statut: 'materiel_commande' } })
     const glisser = { active: { id: 74, data: { current: { inst } } }, over: { id: 'materiel_commande' } }
 
-    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    renderPage('/chantiers', { user: { id: 3 }, role: 'responsable', role_nom: 'Commercial responsable', permissions: [] }, coque)
     await screen.findByText('Villa Recul')
     expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/reste à «/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
     expect(screen.getByText(/d'une étape à la fois\.$/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
+    cleanup()
+
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    await screen.findByText('Villa Recul')
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(74, { statut: 'materiel_commande' }))
+    expect(screen.queryByText(/Mouvement impossible/)).toBeNull()
+  })
+
+  // Tour 4 (C4-2) — « Passer outre » confirmé, puis second refus (contrat, `saut_motive`) : jamais muet.
+  it('second refus après « Passer outre » : la raison du serveur s’affiche et reste', async () => {
+    const inst = { id: 77, reference: 'CH-77', client_nom: 'Villa Motif', statut: 'signe' }
+    const refus = documentContrat('installations', 'chantier_changer_statut').saut_motive.exemple_409_sans_motif
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.updateInstallation.mockRejectedValue({ config: { method: 'patch', _passeOutre: true }, response: { status: 409, data: refus } })
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, { plein: true })
+    await screen.findByText('Villa Motif')
+    await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'planifie' } }) })
+    await waitFor(() => expect(container.querySelector('.kb-recul-msg')).toHaveTextContent(`Villa Motif reste à l’étape « Signé » : ${refus.detail}`))
+  })
+
+  // Tour 4 (C4-10) — entre l'écriture et la relecture : la carte dit qu'elle se met à jour, garde
+  // ses autres clés, et les totaux suivent la première synthèse reçue.
+  it.each([['relue', true], ['relecture en panne', false]])('après un glisser réussi (%s) : jamais de carte sans état', async (_, reussie) => {
+    const inst = { id: 78, reference: 'CH-78', client_nom: 'Villa État', ville: 'Fès', equipe_initiale: 'H', statut: 'signe', etat_carte: { niveau: 'a_regler', libelle: 'Acompte attendu' } }
+    const apres = { ...inst, statut: 'materiel_commande', etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel en route' } }
+    const synthese = (signe) => ({ data: { en_cours: 1, par_etape: [{ cle: 'signe', nombre: signe, a_encaisser_ttc: null }, { cle: 'materiel_commande', nombre: 1 - signe, a_encaisser_ttc: null }] } })
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue(synthese(1))
+    mocks.updateInstallation.mockResolvedValue({ data: { id: 78, reference: 'CH-78', client_nom: 'Villa État', statut: 'materiel_commande' } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Acompte attendu')
+    let relire
+    mocks.getInstallations.mockReturnValue(new Promise((ok, ko) => { relire = reussie ? () => ok({ data: { count: 1, results: [apres] } }) : () => ko(new Error('panne')) }))
+    mocks.getChantiersSynthese.mockResolvedValue(synthese(0))
+    await act(async () => { mocks.dnd.onDragEnd({ active: { data: { current: { inst } } }, over: { id: 'materiel_commande' } }) })
+    const colonne = screen.getByRole('region', { name: /^Matériel commandé/ })
+    expect(await within(colonne).findByText('Mise à jour…')).toBeInTheDocument()
+    expect(within(colonne).getByText('Fès')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('region', { name: /^Matériel commandé/ })).toHaveAccessibleName(/1/))
+    await act(async () => { relire() })
+    expect(await within(colonne).findByText(reussie ? 'Matériel en route' : 'État à relire')).toBeInTheDocument()
+    expect(screen.queryByText('Mise à jour…')).toBeNull()
+  })
+
+  it.each([
+    ['avec le droit de lire le parc', ['equipement_voir'], 'Client, ville, référence ou numéro de série'],
+    ['sans ce droit', [], 'Client, ville ou référence'],
+  ])('C4-7 — recherche par numéro de série, %s', async (_, permissions, invite) => {
+    const lire = vi.spyOn(savApi, 'getEquipements').mockResolvedValue({ data: { count: 2, results: [
+      { id: 1, installation: 75, numero_serie: 'DEYE-2304-1182' },
+      { id: 2, installation: 76, numero_serie: 'AUTRE-9', produit_nom: 'Modèle 2304' },
+    ] } })
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
+      { id: 75, reference: 'CH-75', client_nom: 'Villa Série', statut: 'installe' }, { id: 76, reference: 'CH-76', client_nom: 'Villa Autre', statut: 'installe' },
+    ] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: null })
+    const emplacement = document.createElement('div')
+    document.body.append(emplacement)
+    try {
+      renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Rôle', permissions }, { plein: true, emplacementRecherche: emplacement })
+      await screen.findByText('Villa Série')
+      const champ = within(emplacement).getByRole('searchbox')
+      expect(champ).toHaveAttribute('placeholder', invite)
+      fireEvent.change(champ, { target: { value: 'deye-2304' } })
+      await waitFor(() => expect(screen.queryByText('Villa Autre')).toBeNull())
+      if (permissions.length) {
+        expect(screen.queryByText(/ne correspond/)).toBeNull() // le parc répond encore
+        expect(await screen.findByText('Villa Série')).toBeInTheDocument()
+        expect(screen.queryByText('Villa Autre')).toBeNull()
+      } else {
+        expect(screen.getByText(/ne correspond/)).toBeInTheDocument()
+        expect(lire).not.toHaveBeenCalled()
+      }
+    } finally { emplacement.remove(); lire.mockRestore() }
   })
 })
 
