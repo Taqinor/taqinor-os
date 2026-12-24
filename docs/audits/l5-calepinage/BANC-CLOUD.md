@@ -838,3 +838,32 @@ Les points 4 et 5 ne rougissent PAS la CI : ils cassent le tracé du site public
 **Au fondateur** : D-ACAL-364 (une seule conception par lead quand on simule une variante) à confirmer ; point 1, si aucune correction du produit ne tient : admettre `ecritureConception.js` dans le garde (dont la liste « ne peut que rétrécir ») ou ramener l'appel dans `ToitureDesign.jsx`.
 
 **Non vérifié** : bandit, semgrep, e2e, api-fuzz, suites complètes, build `apps/web`, écran réel.
+
+## `cloud2-rapport`, `docs-107b` (tête neuve), `coches-79`, `preuves-04-defauts` (juge Opus ; base `f778bdb634`)
+
+### `lot69/cloud2-rapport` @ `4ffc9b4e3d` — **PEUT ENTRER**
+
+Tout l'effet net est UN fichier neuf, `docs/audits/l5-calepinage/lot73/CORRECTIONS-CLOUD2.md` (+775 lignes, journal de la session « cloud 2 »). Aucun code, aucun rendu, aucun fichier interdit ; ni secret, ni courriel, ni nom de client ; les 106 sha cités existent ; 12 gardes rc 0. Optionnel : des statuts datés s'y lisent comme actuels (« VERSION_RENDU 4 », branches « non fusionnées ») — une ligne « état au … » en tête. Non vérifié : l'exactitude des mesures racontées.
+
+### `lot69/docs-107b` @ `0c1ad6488a` — **PEUT ENTRER par `integration-80b`** ; pas seule
+
+- Seul rouge : `check_test_placement` rc 1 — `documents/PanneauDocuments.conception.test.jsx` est un fichier de test neuf sans « Nouveau fichier car : ». `integration-80b` l'a déjà rangé dans `PanneauDocuments.test.jsx` (`d601778b29`).
+- Une seule table des publics, `services/publics_pieces.py::_PUBLICS`, conforme à D-ACAL-372 ; `publics.js` supprimé. `VERSION_RENDU` 5 → 6, empreinte de la version 5 inchangée.
+- 2 conflits résolus par union (`ColonneDocuments.jsx`, `PanneauDocuments.jsx`). Django 17 modules → 534 tests, 0 échec ; vitest 189 ; `node --test` 4 748, 0 échec.
+
+### `lot69/coches-79` @ `0d1f1466c7` — **PEUT ENTRER** (déjà dans `integration-80b`)
+
+- 7 coches : ACAL938, ACAL549, ACAL726, ACAL1296 **VRAIES** (code et tests rejoués) ; ACAL1298, ACAL1301, ACAL1310 **VRAIES pour le code**, le « FIDÈLE » à la maquette n'est pas prouvé par le juge (captures hors dépôt). ACAL1310 : le titre est à 34 px (`57-liste.css:23`), le texte de la tâche dit 28.
+- Registre : 0 coche sans verdict ; mais `a-juger` rend les 7 « à (re)juger » (938 et 1296 : « la preuve stricte reste à faire » ; les 5 autres : « code changé »).
+- Conflit add/add sur `docs/audits/l5-calepinage/verdicts.jsonl` : garder les 101 lignes de la base PUIS les 27 de la branche (l'outil lit la dernière ligne par id).
+- Optionnel : la réserve ACAL1301 reste ouverte (le DXF porterait des sections que l'écran dit non calculées).
+
+### `lot69/preuves-04-defauts` @ `f7f9ee12dd` — **NE PEUT PAS ENTRER** (l'étude d'un devis ENVOYÉ change)
+
+Sonde jouée sur base et branche (40 panneaux, onduleur 1 100 V, 2 chaînes de 20 à 1 078,8 V) :
+- **Correction 1 — devis envoyé** : `ventes/electrical_service.py::empreinte_entree` ajoute `tensions_organes_dc` ; l'ancienne empreinte n'est plus reconnue et la protection ACAL165 de `build_electrical_design` saute. Un devis envoyé puis lié à un calepinage est recalculé et RÉENREGISTRÉ, de 2 × 20 à 4 × 10 (inchangé sur la base) ; même effet sans calepinage dès qu'un enregistrement rafraîchit les études. Aucune décision fondateur citée ni trouvée.
+- **Correction 2 — jumeaux oubliés** : `controle_chaine.py::_controler_chaine` dit « conforme, 20 modules » là où l'étude refuse 20 et plafonne à 18 ; `moteur_ci/chaines_ci.py::_fenetre` compose encore jusqu'à 20.
+- **Correction 3 (lue, non exécutée)** : `calepinage/services/devis.py:1366 CODES_BLOQUANTS_DU_COUPLE` ignore `CH_VOC_FROID_AU_DESSUS_ORGANES_DC` — le passe-outre du Directeur serait refusé une seconde fois.
+- **Garde** : `check_forme_code` rc 1, 4 fichiers au mur (`calepinage/services/chaines.py`, `calepinage/services/electrique.py`, `stock/selectors.py`, `ventes/electrical_service.py` 1 998 → 2 008).
+- **À trancher par le fondateur** : 7 onduleurs du catalogue semé admettent 1 100 V ; leurs chaînes entre 1 000 et 1 100 V seraient raccourcies ou bloquées.
+- Django 30 modules → 1 026 tests, 0 échec ; aucun conflit, aucune migration.
