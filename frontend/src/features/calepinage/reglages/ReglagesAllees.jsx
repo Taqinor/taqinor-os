@@ -5,6 +5,7 @@ import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,2 » perdu).
 import ChampDecimal from '../../../pages/ventes/generator/ChampDecimal'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    ACAL893 — « RÉGLAGES › CALEPINAGE › ALLÉES » : le défaut de la société.
@@ -46,20 +47,23 @@ export default function ReglagesAllees() {
   const [confirme, setConfirme] = useState(false)
   const [enregistrement, setEnregistrement] = useState(false)
   const [message, setMessage] = useState(null)
+  const [echecLecture, setEchecLecture] = useState(false)
+  const [essai, setEssai] = useState(0) // Lot 69 — « Réessayer » relit
 
   useEffect(() => {
     let annule = false
     Promise.resolve(calepinageApi.parametres.get()).then((res) => {
       if (annule) return
       const reglages = res?.data ?? null
+      setEchecLecture(false)
       setParametres(reglages)
       const actuelle = reglages?.degagements?.allee_technique_m
       setChamp(Number.isFinite(actuelle) ? String(actuelle) : '')
       setSource(typeof reglages?.degagements?.source === 'string' ? reglages.degagements.source : '')
       setCirculation(lignesCirculation(reglages?.degagements?.allees_circulation))
-    }).catch(() => { if (!annule) setMessage('Réglages indisponibles.') })
+    }).catch(() => { if (!annule) setEchecLecture(true) })
     return () => { annule = true }
-  }, [])
+  }, [essai])
 
   const enregistrer = () => {
     setEnregistrement(true)
@@ -102,6 +106,9 @@ export default function ReglagesAllees() {
         {!peutGerer && <LectureSeuleSociete />}
       </div>
       <Card className="p-4">
+        {echecLecture && (
+          <AvisLectureEnEchec message="Réglages indisponibles." onReessayer={() => setEssai((n) => n + 1)} />
+        )}
         <section data-testid="cal-allees-societe">
           <p className={CLASSE_ETIQUETTE}>Défaut de la société</p>
           <label className="mt-2 block max-w-xs" data-testid="cal-allees-champ">
@@ -159,7 +166,7 @@ export default function ReglagesAllees() {
           )}
           {peutGerer && (
             <div className="mt-3">
-              <button type="button" onClick={enregistrer} disabled={enregistrement || !confirme}
+              <button type="button" onClick={enregistrer} disabled={enregistrement || !confirme || echecLecture}
                 data-testid="cal-allees-enregistrer"
                 className="min-h-11 rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text disabled:opacity-60">
                 Enregistrer le défaut de la société
