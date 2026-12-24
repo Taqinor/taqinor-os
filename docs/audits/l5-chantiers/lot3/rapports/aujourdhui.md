@@ -83,3 +83,8 @@ Fusion de `origin/dev-l5-chantiers-lot3` (de917924a6), sans rebase. Cette sectio
 - **Limite** : l'ERP sait que WhatsApp a été ouvert, pas que le message est parti. Un message abandonné dans WhatsApp est quand même noté « Nouvelles données au client ».
 - **Même manque ailleurs, non touché (pas mes fichiers)** : `MaterielChantiers.jsx`, `GesteNouvelles` (l. 106-132) : le geste ouvre désormais WhatsApp, plus seulement la fiche, mais n'appelle pas `noterNouvelleDonnee` ; `FicheChantier.jsx`, `donner_nouvelles` (l. 55) : ouvre un lien fait par l'écran, sans enregistrer et sans le refus « client opposé ».
 - **AUJ-2 (403)** : `lien-whatsapp` est lu AVANT l'enregistrement ; un compte à qui il est refusé ne peut ni écrire ni noter. srv-syntheses ne reproduit pas le refus (cause probable : le rôle du compte du banc) ; à rejouer sur la pile.
+
+## Garde ADOC38 (CI, tête 40f0268c45) : numéros de série au-delà de la page 1
+
+- **Corrigé** : la recherche par numéro de série lit toutes les pages du parc (`lireToutesLesPages`) au lieu de la première (200 lignes). Aucune exception ajoutée. Test : un numéro rangé en page 2 est trouvé ; rouge sur l'ancienne lecture, vert sur la nouvelle. Dossiers `ecrans/` et `coque/` : 157 tests passés, eslint sortie 0.
+- **La garde reste ROUGE pour un autre fichier, qui n'est pas à moi** : `InstallationsPage.jsx:366` (liste des employés assignables). C'est le site déjà déclaré non paginé dans `scripts/liste_page1_non_paginees.txt` (l. 21), mais la garde l'attribue maintenant à `toutRetirer` au lieu de `InstallationsPage` : d'où un site « signalé » et une entrée « morte ». Rien n'est lu à moitié à cet endroit d'après la citation du registre (vue `@api_view` non paginée). À régler par la lane de cette page.
