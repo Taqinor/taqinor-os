@@ -6,10 +6,13 @@ import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
+import type { Ctx } from './context';
 import { createOptimizer } from './optimizer';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
 import { noteTailleAuto } from './tailleAuto';
+// @ts-ignore — LA fonction de l'ERP (injectée dans l'atelier par la page hôte), module JavaScript sans types
+import { productionHorsPose } from '../../../../../frontend/src/features/calepinage/productionDeLaPose';
 
 const fr = (n: number) => n.toLocaleString('fr-FR');
 const SIM_11_36 = { simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
@@ -287,7 +290,7 @@ describe('P08-1 — la production d’une conception plein sud n’est pas celle
     vi.useFakeTimers(); // inclinaison verrouillée : l’affinage PVGIS débattu ne part jamais
     const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
     try {
-      const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(source), rendementPvgis: null }, 8);
+      const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(source), jugerLaPose: productionHorsPose, rendementPvgis: null }, 8);
       Object.assign(ctx.sel, { family: famille, tilt: famille === 'eastwest' ? 10 : 'reco' });
       if (famille === 'eastwest') ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
       createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never).liveResolveFlat();
@@ -310,5 +313,54 @@ describe('P08-1 — la production d’une conception plein sud n’est pas celle
   });
   it('conception calculée sur la pose enregistrée : ses chiffres restent, Est-Ouest compris', () => {
     expect(ecran('eastwest', 'calepinage_enregistre').prod).toBe(`${fr(8919)} kWh/an · estimation`);
+  });
+});
+
+describe('P08-1 — les autres écarts de pose : inclinaison seule, pan de toit à l’est, une zone parmi plusieurs', () => {
+  const conception = (inclinaison: number) => ({ kwc: { valeur: 5.76, etat: 'servi' }, production_annuelle_kwh: { valeur: 8919, etat: 'servi', source: 'standard_ville' },
+    economie_annee1_mad: { valeur: 12599, etat: 'servi', option: 'sans_batterie' }, plan_conception: { inclinaison_deg: inclinaison, azimut_deg: 180 } });
+  const jouer = (inclinaison: number, preparer: (ctx: Ctx, o: ReturnType<typeof createOptimizer>) => void) => {
+    const g = globalThis as { document?: unknown };
+    const avant = g.document;
+    vi.useFakeTimers();
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    try {
+      const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(inclinaison), jugerLaPose: productionHorsPose, rendementPvgis: null }, 8);
+      Object.assign(ctx.sel, { family: 'south', tilt: 10 });
+      ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
+      preparer(ctx, createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never));
+      const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+      const relu = ctx.opts.chiffrage;
+      return { prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings'), total: texteTotalProduction(30000, 5.76, true, relu), servie: productionServie(relu, 5.76) };
+    } finally { vi.useRealTimers(); g.document = avant; }
+  };
+
+  it('même pose que la conception (10° plein sud) : le même chiffre qu’avant, sans phrase', () => {
+    const vu = jouer(10, (_ctx, o) => o.liveResolveFlat());
+    expect(vu).toEqual({ prod: `${fr(8919)} kWh/an · estimation`, eco: `${fmtMad(12599)}/an`, total: `${fr(8919)} kWh/an · estimation`, servie: 8919 });
+  });
+  it('inclinaison seule (10° posés, conception à 30°) : ni kWh ni MAD', () => {
+    const vu = jouer(30, (_ctx, o) => o.liveResolveFlat());
+    expect(vu.servie).toBeNull();
+    expect(vu.prod).toContain('plein sud (inclinaison 30°) ; votre pose plein sud 10° n’est pas encore simulée');
+    expect(vu.total).not.toContain(fr(8919));
+    expect(vu.eco).toBe('économie non calculée pour votre pose plein sud 10°');
+  });
+  it('toit en pente, pan orienté est à 25° : le chiffre plein sud n’est pas le sien', () => {
+    const vu = jouer(30, (ctx, o) => {
+      Object.assign(ctx, { roofType: 'pitched', pitchDeg: 25, facingAzimuthDeg: 90 });
+      o.majChiffrage(conception(30) as never);
+    });
+    expect(vu.servie).toBeNull();
+    expect(vu.total).toContain('votre pose orientée est 25°');
+  });
+  it('plusieurs zones dont une Est-Ouest : le Total n’additionne pas un chiffre plein sud pour elle', () => {
+    const vu = jouer(10, (ctx, o) => {
+      ctx.areas.push({ id: 'z2', geometrieEnregistree: { family: 'eastwest', tiltDeg: 10, azimuthDeg: 90, flush: false, count: 6 } } as never);
+      o.liveResolveFlat();
+    });
+    expect(vu.servie).toBeNull();
+    expect(vu.total).not.toContain(fr(8919));
+    expect(vu.total).toContain('votre pose Est-Ouest 10°');
   });
 });

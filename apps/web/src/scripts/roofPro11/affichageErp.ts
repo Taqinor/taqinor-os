@@ -3,6 +3,7 @@
 import { fmt, fmtMad } from './dom';
 import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
 import { type CardData, type ChiffrageAtelier } from './types';
+import { type Ctx } from './context';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
 import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // T4-X8-012 (une cible)
 
@@ -28,10 +29,9 @@ export function raisonSansValeur(chiffrage: ChiffrageAtelier | null | undefined,
   // T4-X9-007 — tailles différentes : la case d'un chiffre clé dit « — » ; la phrase se lit UNE fois, en texte courant,
   // sous les cartes qu'elle explique (`phraseTaillesDuChiffrage`).
   if (tailleDifferente(serviNb(chiffrage?.kwc), kwc)) return '—';
-  // P08-1 — la conception ne lit pas l'orientation de la pose affichée : ni son chiffre ni une promesse, le geste (simuler).
-  const non = (chiffrage as { poseNonSimulee?: { pose: string; hypothese: string } } | null | undefined)?.poseNonSimulee;
-  if (non) return grandeur === 'économie' ? `économie non calculée pour votre pose ${non.pose}`
-    : `estimation de la conception (${non.hypothese}) : votre pose ${non.pose} n’est pas encore simulée, lancez la simulation (étape Résultats)`;
+  // P08-1 — la conception n'est pas calculée pour la pose affichée : ni son chiffre ni une promesse, le geste (simuler).
+  const non = (chiffrage as { poseNonSimulee?: PoseNonSimulee } | null | undefined)?.poseNonSimulee;
+  if (non) return grandeur === 'économie' ? non.phraseEconomie : non.phrase;
   // Lot 69 (ACAL853) — la production affichée est le P50 du rapport : l'économie servie (calculée sur la production de la
   // conception) est retirée par la page hôte ; celle du P50 vient avec la mise à jour du devis, jamais calculée ici.
   if (grandeur === 'économie' && chiffrage?.economie_annee1_mad?.etat === ETAT_DEVIS_A_METTRE_A_JOUR) return ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS;
@@ -253,21 +253,37 @@ export function productionServie(chiffrage: ChiffrageAtelier | null | undefined,
 export const signatureDePose = (w: { family: string; tiltDeg: number; orientation?: string; azimuthDeg?: number } | null | undefined): string | null =>
   (w ? `${w.family}|${Math.round(w.tiltDeg)}|${w.orientation === 'aligned' && !(Math.abs((w.azimuthDeg ?? 0) - 180) <= 0.5) ? 'aligned' : 'south'}` : null);
 
-/** P08-1 — les sources SERVIES d'une production qui ne lit pas l'orientation de la pose dessinée : la conception du lead est
- *  estimée plein sud (ou sur un plan par défaut). « calepinage_enregistre » et « simulation » lisent la pose : ils restent. */
-const SOURCES_SANS_LA_POSE: Record<string, string> = { standard_ville: 'pose plein sud', plan_par_defaut: 'plan par défaut' };
 const POSE_NON_SIMULEE = 'pose_non_simulee';
 
-/** P08-1 — à l'écran une pose qui n'est pas plein sud (Est-Ouest, alignée au toit) : la production, l'économie et les parts
- *  d'une conception estimée sans cette orientation ne sont pas les siennes. Elles sont retirées ; le bloc dit la pose et
- *  l'hypothèse servie. Sinon `null`. */
-function poseNonSimulee(brut: ChiffrageAtelier, pose: string): ChiffrageAtelier | null {
-  const [famille, inclinaison, axe] = pose.split('|');
-  const hypothese = SOURCES_SANS_LA_POSE[brut.production_annuelle_kwh?.source ?? ''];
-  if (!hypothese || brut.production_annuelle_kwh?.etat !== 'servi' || (famille !== 'eastwest' && axe !== 'aligned')) return null;
-  const retire = { valeur: null, etat: POSE_NON_SIMULEE };
-  return { ...brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire,
-    poseNonSimulee: { pose: `${famille === 'eastwest' ? 'Est-Ouest' : 'alignée au toit'} ${inclinaison}°`, hypothese } } as ChiffrageAtelier;
+/** P08-1 — un plan POSÉ à l'écran (azimut boussole, 180 = sud ; `estOuest` : famille Est-Ouest). */
+export interface PlanDePose { azimutDeg: number; inclinaisonDeg: number; estOuest?: boolean }
+/** P08-1 — le verdict de la fonction UNIQUE de l'ERP (`frontend/.../productionDeLaPose.js`), injectée par la page hôte : `null`
+ *  quand la production servie est bien celle de la pose, sinon les phrases à dire à sa place. */
+export interface PoseNonSimulee { pose: string; phrase: string; phraseEconomie: string }
+export type JugeDeLaPose = (q: { chiffrage: ChiffrageAtelier; plans: PlanDePose[] }) => PoseNonSimulee | null;
+
+/** P08-1 — les plans POSÉS du dossier, zone par zone : la zone active à l'écran, les autres telles qu'elles ont été gardées
+ *  (document relu, sinon dernier rendu). Un pan existant (déjà construit) n'est pas la pose à estimer. */
+export function plansPoses(ctx: Pick<Ctx, 'areas' | 'activeAreaId' | 'closed' | 'roofType' | 'pitchDeg' | 'facingAzimuthDeg' | 'liveResult'>): PlanDePose[] {
+  const plans: PlanDePose[] = [];
+  const poser = (famille: string, inclinaisonDeg: number, azimutDeg: number) => {
+    if (famille !== 'eastwest') plans.push({ azimutDeg, inclinaisonDeg });
+    else for (const a of [90, 270]) plans.push({ azimutDeg: a, inclinaisonDeg, estOuest: true });
+  };
+  for (const a of ctx.areas) {
+    if (a.id === ctx.activeAreaId) {
+      const w = ctx.liveResult?.winner;
+      if (!ctx.closed) continue;
+      if (ctx.roofType === 'pitched') poser('south', ctx.pitchDeg, ctx.facingAzimuthDeg);
+      else if (w && w.placedCount > 0) poser(w.family, w.tiltDeg, w.orientation === 'aligned' ? w.azimuthDeg ?? 180 : 180);
+      continue;
+    }
+    if (a.existant) continue;
+    const g = a.geometrieEnregistree, r = a.renderPlan;
+    if (g && g.count > 0) poser(g.family, g.tiltDeg, g.azimuthDeg);
+    else if (r && r.count >= 1) poser(r.family, r.tiltDeg, r.flush ? a.facingAzimuthDeg : r.pack.azimuthDeg);
+  }
+  return plans;
 }
 
 /** Lot 64 (ACAL547) — le bloc servi est calculé pour UNE pose, celle qui était à l'écran quand il est arrivé (boot ou relecture
@@ -275,14 +291,18 @@ function poseNonSimulee(brut: ChiffrageAtelier, pose: string): ChiffrageAtelier 
  *  (inclinaison ou orientation changée, une carte de variante cliquée) ne reprend jamais ses chiffres : le kWc reste, production,
  *  économie, parts et simulation sont retirées et chaque case dit « au prochain enregistrement ». Rien n'est recalculé ici.
  *  `e.pose` : la pose du bloc (`adopter` : un bloc relu vient d'arriver) ; hors ligne, les valeurs gardées restent (ACAL2029).
- *  P08-1 — adopter la pose ne suffit pas quand la production servie ignore l'orientation (`poseNonSimulee`) : enregistrer
- *  n'y changera rien, la case le dit au lieu de promettre « au prochain enregistrement ». */
-export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: string | null; horsLigne: string }, pose: string | null, adopter: boolean): ChiffrageAtelier | null | undefined {
+ *  P08-1 — adopter la pose ne suffit pas quand la production servie n'est pas calculée pour elle (`juger`) : enregistrer n'y
+ *  changera rien, la case le dit au lieu de promettre « au prochain enregistrement ». */
+export function chiffrageDeLaPose(e: { brut?: ChiffrageAtelier | null; pose?: string | null; horsLigne: string }, pose: string | null, adopter: boolean, juger?: (brut: ChiffrageAtelier) => PoseNonSimulee | null): ChiffrageAtelier | null | undefined {
   if (adopter || e.pose == null) e.pose = pose;
-  if (!e.brut || pose == null) return e.brut;
-  const autre = !e.horsLigne && pose !== e.pose;
-  const sansOrientation = poseNonSimulee(e.brut, pose);
-  if (sansOrientation) return (autre ? { ...sansOrientation, simulation: null } : sansOrientation) as ChiffrageAtelier;
+  if (!e.brut) return e.brut;
+  const autre = pose != null && !e.horsLigne && pose !== e.pose;
+  const non = juger?.(e.brut) ?? null;
+  if (non) {
+    const retire = { valeur: null, etat: POSE_NON_SIMULEE };
+    return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire,
+      poseNonSimulee: non, ...(autre ? { simulation: null } : {}) } as ChiffrageAtelier;
+  }
   if (!autre) return e.brut;
   const retire = { valeur: null, etat: 'autre_pose' };
   return { ...e.brut, production_annuelle_kwh: retire, economie_annee1_mad: retire, couverture_pct: retire, autoconsommation_pct: retire, simulation: null } as ChiffrageAtelier;
