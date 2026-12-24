@@ -437,6 +437,39 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
   })
 })
 
+// Critique du tour 5 (S5) — pastille et filtre : la même règle servie, `materiel_manquant` (chantiers à venir),
+// jamais le compte de lignes de la carte (`materiel_resume.manques`, chantiers en cours compris).
+describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres servis · %s', (_, Vue) => {
+  const manque = (manques) => ({ etat: manques ? 'a_commander' : 'complet', manques, libelle: 'x' })
+  const items = [
+    { id: 1, reference: 'CH-1', client_nom: 'Pastille seule', statut: 'planifie', materiel_manquant: true, materiel_resume: manque(0) },
+    { id: 2, reference: 'CH-2', client_nom: 'Compte seul', statut: 'en_cours', materiel_manquant: false, materiel_resume: manque(2) },
+    { id: 3, reference: 'CH-3', client_nom: 'En retard servi', statut: 'en_cours', materiel_manquant: false,
+      retard: { en_retard: true, jours: 2 }, etat_carte: { niveau: 'a_regler', libelle: 'En retard de 2 jours' } },
+  ]
+  const noms = (filtre) => {
+    const { container } = render(<Vue items={items} synthese={{ en_cours: 3, filtres: { tous: 3, en_retard: 1, materiel_manquant: 1, prets_a_poser: 0 } }}
+      filtre={filtre} onFiltre={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} onVue={vi.fn()} />)
+    return [...container.querySelectorAll('.cte-nom')].map((e) => e.textContent)
+  }
+
+  it('« Matériel manquant » suit la pastille quand les deux clés diffèrent', () => {
+    expect(noms('materiel_manquant')).toEqual(['Pastille seule'])
+  })
+
+  it('« En retard » garde le chantier dont le retard est servi, dit une seule fois et en rouge', () => {
+    expect(noms('en_retard')).toEqual(['En retard servi'])
+    expect(screen.getByText('En retard de 2 jours').closest('.cte-etat')).toHaveClass('cte-etat--a_regler')
+  })
+
+  it('une pose commencée se dit avec les mots du serveur, jamais « prévue » ajouté ici', () => {
+    render(<Vue items={[{ ...items[2], retard: null, date_pose: '2026-12-21', etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose commencée' } }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect(screen.getByText('Pose commencée')).toBeInTheDocument()
+    expect(screen.queryByText(/prévue/)).toBeNull()
+  })
+})
+
 // Verdict 1 du lot 3 (relecteur neuf) — un test par écart fermé à l'écran.
 describe('Tous les chantiers · verdict 1', () => {
   const c = (id, statut, extra) => ({ id, reference: `CH-${id}`, client_nom: `Client ${id}`, statut, ...extra })
