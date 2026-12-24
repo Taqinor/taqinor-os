@@ -12,7 +12,9 @@ l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
 
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
-``date_pose_prevue``). Étape : celle du STATUT du chantier
+``date_pose_prevue``) ; dès l'étape « Pose », ``date_debut`` est le début RÉEL
+quand il est connu (``debut_reel_de_pose``), et « commencée » comme la date de
+l'étape ne viennent que de lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 (``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
 
 Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
@@ -52,6 +54,11 @@ NOUVELLE_D_ETAPE = {
     'cloture': 'Votre dossier est complet.',
 }
 MAX_NOUVELLES = 8
+
+#: Statuts d'une intervention de pose qui attestent que la journée a commencé
+#: (« Prête » et « En route » ne sont pas encore la pose).
+STATUTS_DE_POSE_COMMENCEE = (Intervention.Statut.SUR_SITE, Intervention.Statut.TERMINEE,
+                             Intervention.Statut.VALIDEE)
 
 #: ACHT1520 — garanties saisies sur le chantier (champ en mois, libellé client).
 GARANTIES = (
@@ -136,6 +143,30 @@ def _equipe_sur_place(installation):
     return False
 
 
+def debut_reel_de_pose(installation):
+    """Le premier jour où la pose a RÉELLEMENT commencé, ``None`` sans fait :
+    parmi les interventions de pose non annulées, l'arrivée sur site (jour
+    local) ou la date réalisée, à défaut la date prévue d'une journée dont le
+    statut atteste qu'elle a commencé ; à défaut de toute journée faite, le
+    passage du chantier à « En cours » noté au journal. Une date seulement
+    prévue, même passée, n'est pas un début ; jamais un jour futur."""
+    from .entete_chantier import _passages_au_journal
+    jour = aujourd_hui_local()
+    faits = []
+    for statut, prevue, realisee, arrivee in (
+            Intervention.objects
+            .filter(installation=installation, company_id=installation.company_id,
+                    type_intervention=Intervention.Type.POSE, annulee=False)
+            .values_list('statut', 'date_prevue', 'date_realisee', 'arrivee_site_le')):
+        connus = [d for d in (timezone.localtime(arrivee).date() if arrivee else None, realisee) if d]
+        if not connus and prevue and statut in STATUTS_DE_POSE_COMMENCEE:
+            connus = [prevue]
+        faits += [d for d in connus if d <= jour]
+    if faits:
+        return min(faits)
+    return _passages_au_journal(installation).get(Installation.Statut.EN_COURS)
+
+
 def _etapes(installation, debut_reel=None):
     # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
     # sinon acceptation du devis pour « signé », sinon passage noté au
@@ -151,8 +182,10 @@ def _etapes(installation, debut_reel=None):
         libelle, champ_date = MOTS_DU_CLIENT[cle]
         etat = 'fait' if i < rang or tout_fait else ('en_cours' if i == rang else 'a_venir')
         date = _date_atteinte(installation, cle, journal) if champ_date else None
-        if cle == 'en_cours' and debut_reel is not None and etat != 'a_venir':
-            date = debut_reel  # PC3-02 — même premier jour que le bloc « pose »
+        if cle == 'en_cours':
+            # PC3-02 — même premier jour que le bloc « pose » : le début RÉEL,
+            # sans lui aucune date (ni « La pose a commencé. »).
+            date = debut_reel if etat != 'a_venir' else None
         if cle == 'materiel_commande' and etat != 'a_venir':
             # Rejeu tour 2 — matériel entièrement reçu : la page le dit, avec
             # la date de réception (« reçu le 15 déc. »), plus la commande.
@@ -328,16 +361,18 @@ def suivi_client(installation, request=None):
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
 
-    # PC3-02 — UNE date de pose pour toute la page, celle de la fiche
-    # (``entete_chantier.equipe_pose``) : pose commencée = son premier jour
-    # réel, sinon la date de pose du chantier (règle du module).
-    from .carte_chantier import date_de_pose_dite, pose_commencee
-    en_cours = pose_commencee(installation)
-    etape_courante, etapes = _etapes(installation, en_cours.get('debut_pose'))
+    # PC3-02 — UNE date de pose pour toute la page : dès l'étape « Pose », le
+    # début réel quand il est connu ; sinon la date de pose du chantier (règle
+    # du module), qui n'est que prévue.
+    from .carte_chantier import pose_commencee
+    en_cours = pose_commencee(installation)  # {} hors « En cours » ou annulé
+    reel = debut_reel_de_pose(installation)
+    etape_courante, etapes = _etapes(installation, reel)
+    pose_atteinte = any(e['cle'] == 'en_cours' and e['etat'] != 'a_venir' for e in etapes)
     pose_interv = intervention_de_pose(installation)
-    # ACHT1519 — la fin suit la règle unique (``fin_de_pose``), plus la fin
-    # prévue brute ; ``a_venir`` et les fenêtres : jamais dans le passé.
-    debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(installation)})
+    debut = (reel if pose_atteinte else None) or date_de_pose(installation)
+    # ACHT1519 — la fin suit la règle unique (``fin_de_pose``), celle de la
+    # fiche ; ``a_venir`` et les fenêtres : jamais dans le passé.
     fin = fin_de_pose(installation, debut) if debut is not None else None
     a_venir = None if debut is None else debut >= aujourd_hui_local()
     fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
@@ -355,7 +390,7 @@ def suivi_client(installation, request=None):
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
-            'commencee': bool(en_cours.get('debut_pose')),
+            'commencee': bool(en_cours) and reel is not None,
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
             # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
             # prochain jour de pose planifié), le même quel que soit le lien.
