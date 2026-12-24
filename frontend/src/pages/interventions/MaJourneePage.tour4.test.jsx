@@ -134,7 +134,8 @@ describe('Ma journée — tour 4', () => {
       expect(screen.getAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1)
     })
     it('préparation du premier et seconde pose : le même article n’est pas additionné entre chantiers', async () => {
-      servir(deux({ a_charger: [{ designation: 'Panneau 550 Wc', quantite: 60 }] }), ATLAS, RIAD)
+      const prep = [{ designation: 'Panneau 550 Wc', quantite: 60 }]
+      servir(deux({ a_charger: prep }), { ...ATLAS, source: 'preparation', lignes: [{ ...prep[0], etat: 'a_charger' }] }, RIAD)
       rendre()
       await waitFor(async () => expect(await rangee(9)).toHaveTextContent('12 panneaux 550 Wc'))
       expect(await rangee(105)).toHaveTextContent('60 panneaux 550 Wc')
@@ -153,6 +154,48 @@ describe('Ma journée — tour 4', () => {
       rendre()
       await waitFor(async () => expect(await rangee(105)).toHaveTextContent('Liste non chargée'))
       expect(screen.getByRole('region', { name: 'Ensuite' })).toHaveTextContent('Demain aussi : 1 autre chantier')
+    })
+    it('article à stock 0 : « Manquant », jamais compté « à charger » — un et deux chantiers', async () => {
+      const lignes = [...RIAD.lignes, { designation: 'Batterie 5 kWh', quantite: 2, unite: 'u', etat: 'manquant' }]
+      servir(preparer({}, { installations: [105] }).date, { ...RIAD, installation_id: 105, lignes })
+      const { container } = rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent(/^12 panneaux 550 Wc, 1 onduleur 5 kW$/))
+      const ensuite = screen.getByRole('region', { name: 'Ensuite' })
+      expect(ensuite).toHaveTextContent('Manquant : 2 batteries 5 kWh — prévenez le bureau')
+      expect(container.querySelector('.ch-journee')).toHaveAttribute('data-serre')
+      cleanup()
+      servir(deux(), ATLAS, { ...RIAD, lignes })
+      rendre()
+      await waitFor(async () => expect(await rangee(9)).toHaveTextContent('Manquant : 2 batteries 5 kWh — prévenez le bureau'))
+      expect((await rangee(9)).querySelector('.ch-journee__charge')).not.toHaveTextContent('batterie')
+      expect(await rangee(105)).not.toHaveTextContent('Manquant')
+    })
+    it('tout manque : rien n’est dit « à charger »', async () => {
+      servir(preparer().date, { ...RIAD, installation_id: 105, lignes: RIAD.lignes.map((l) => ({ ...l, etat: 'manquant' })) })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent('Rien en stock'))
+      expect(screen.getByRole('region', { name: 'Ensuite' })).toHaveTextContent('Manquant : 12 panneaux 550 Wc, 1 onduleur 5 kW')
+    })
+    it('préparation : l’état vient de la liste du même chantier ; prestation écartée ; Matériel non lu : disponibilité inconnue', async () => {
+      const prep = [{ designation: 'Panneau 550 Wc', quantite: 12 }, { designation: 'Onduleur 5 kW', quantite: 1 }, { designation: 'Installation', quantite: 1 }]
+      const { date } = preparer({}, { a_charger: prep })
+      servir(date, { ...RIAD, installation_id: 105, source: 'preparation', lignes: [RIAD.lignes[0], { ...RIAD.lignes[1], etat: 'manquant' }] })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent(/^12 panneaux 550 Wc$/))
+      const ensuite = () => screen.getByRole('region', { name: 'Ensuite' })
+      expect(ensuite()).toHaveTextContent('Manquant : 1 onduleur 5 kW — prévenez le bureau')
+      expect(ensuite()).not.toHaveTextContent('Installation')
+      cleanup(); await readCache.vider()
+      installationsApi.getChantiersMateriel.mockRejectedValue(new Error('403'))
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent('Disponibilité à renseigner'))
+      expect(ensuite()).toHaveTextContent('12 panneaux 550 Wc, 1 onduleur 5 kW et 1 autre : disponibilité à renseigner')
+    })
+    it('deux équipes sur le même chantier : la nomenclature n’est comptée qu’une fois', async () => {
+      const e = { ...RIAD, installation_id: 105 }
+      servir(preparer().date, e, { ...e, equipe_id: 3 })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent('12 panneaux 550 Wc, 1 onduleur 5 kW'))
     })
     it('pendant la lecture : « Chargement… », jamais « à renseigner »', async () => {
       const d = preparer()

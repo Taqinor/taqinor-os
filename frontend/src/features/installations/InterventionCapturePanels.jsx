@@ -35,6 +35,35 @@ import { lireSecurite, lireSeries, lireSeriesAttendues } from './terrain/copieTe
 import { useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 
 // N91/F21 — message commun quand une action a été MISE EN FILE (hors-ligne).
+// Le serveur remplace un montant par cette mention pour un profil qui ne voit pas les prix (`texte_libre.py`).
+const MENTION_MONTANT = '[montant réservé au bureau]'
+const PHRASE_MONTANT = 'Ce texte contient un montant réservé au bureau : demandez au bureau de le modifier.'
+
+/** Tour 6 — texte libre enregistré en quittant le champ, SEULEMENT s'il a changé depuis la valeur chargée. Un texte
+    dont un montant est masqué ne se réécrit pas d'ici : le renvoyer écraserait l'original. `onEnregistrer` rend
+    `false` si l'écriture a échoué : quitter le champ de nouveau réessaie. */
+function TexteLibre({ valeur, onEnregistrer, ...reste }) {
+  const servie = valeur ?? ''
+  const envoyee = useRef(null)
+  if (servie.includes(MENTION_MONTANT)) {
+    return (
+      <>
+        <Textarea {...reste} readOnly value={servie} />
+        <p className="text-[13px] text-muted-foreground">{PHRASE_MONTANT}</p>
+      </>
+    )
+  }
+  const quitter = async (e) => {
+    const texte = e.target.value
+    // La valeur envoyée ne vaut que tant que l'écran n'en a pas relu une autre.
+    const connue = envoyee.current?.servie === servie ? envoyee.current.texte : servie
+    if (texte === connue) return
+    envoyee.current = { servie, texte }
+    if (await onEnregistrer(texte) === false && envoyee.current?.texte === texte) envoyee.current = { servie, texte: connue }
+  }
+  return <Textarea {...reste} defaultValue={servie} onBlur={quitter} />
+}
+
 const QUEUED_MSG = 'Hors ligne — enregistré, synchro au retour du réseau.'
 
 // Geste SANS file hors ligne : ne jamais promettre que la saisie repartira. Une écriture expirée a peut-être
@@ -264,7 +293,8 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
         // ADEP45 — la clé d'idempotence de l'appel en ligne est celle de l'op filée.
         (clientOpId) => installationsApi.ajouterSerial(id, {
           ...champs, file, client_op_id: clientOpId }),
-        FIELD_OPS.SERIAL, { intervention: id, ...champs })
+        FIELD_OPS.SERIAL, { intervention: id, ...champs },
+        { refus: { cible: `serie:${id}:${numero}`, libelle: `Numéro de série ${numero}`, saisie: true } })
       let photoFilee = true
       if (r.queued && file) {
         try {
@@ -510,7 +540,9 @@ export function ConsommationPanel({ intervention, onChanged }) {
       const r = await withOfflineFallback(
         () => installationsApi.modifierLigneConsommation(id, payload),
         FIELD_OPS.CONSOMMATION_LIGNE, { intervention: id, ...payload },
-        { baseUpdatedAt: li.date_modification })
+        { baseUpdatedAt: li.date_modification, refus: {
+          cible: `conso:${id}:${li.id}:${'justification' in payload ? 'justification' : 'quantite'}`,
+          libelle: `${'justification' in payload ? 'Justification' : 'Quantité utilisée'}, ${li.designation}` } })
       if (r.queued) toast.success(QUEUED_MSG)
       else await load()
       return r
@@ -619,9 +651,9 @@ export function ConsommationPanel({ intervention, onChanged }) {
             </div>
           )}
           {li.variance !== 0 && (
-            <Textarea className="mt-1.5" rows={2} placeholder="Justification de l'écart"
-              defaultValue={li.justification} disabled={data.valide || busy}
-              onBlur={(e) => patchLigne(li, { ligne: li.id, justification: e.target.value })} />
+            <TexteLibre className="mt-1.5" rows={2} placeholder="Justification de l'écart"
+              valeur={li.justification} disabled={data.valide || busy}
+              onEnregistrer={async (texte) => !!(await patchLigne(li, { ligne: li.id, justification: texte }))} />
           )}
         </div>
       ))}
@@ -718,8 +750,8 @@ export function MemosPanel({ intervention, onChanged }) {
     (mid, motif) => installationsApi.supprimerMemo(id, mid, motif), load)
   const remove = suppression.remove
   const saveTranscript = async (mid, transcript) => {
-    try { await suivreEnvoi(() => installationsApi.modifierMemo(id, mid, transcript)); await load() }
-    catch (err) { toastErreurNonAffichee(err, 'Édition impossible.') }
+    try { await suivreEnvoi(() => installationsApi.modifierMemo(id, mid, transcript)); await load(); return true }
+    catch (err) { toastErreurNonAffichee(err, 'Édition impossible.'); return false }
   }
 
   if (loading) return <PanelLoading label="des mémos vocaux" />
@@ -747,9 +779,9 @@ export function MemosPanel({ intervention, onChanged }) {
               </button>
             </div>
             {!m.transcrit && <Badge className="mt-1">Non transcrit</Badge>}
-            <Textarea className="mt-1.5" rows={2} defaultValue={m.transcript}
+            <TexteLibre className="mt-1.5" rows={2} valeur={m.transcript}
               placeholder="Transcription (éditable)"
-              onBlur={(e) => saveTranscript(m.id, e.target.value)} />
+              onEnregistrer={(texte) => saveTranscript(m.id, texte)} />
           </div>
         ))}
     </div>
@@ -920,7 +952,8 @@ export function SafetyPanel({ intervention, onChanged }) {
     try {
       const r = await withOfflineFallback(
         () => installationsApi.cocherSafety(id, cle, coche),
-        FIELD_OPS.COCHER_SAFETY, { intervention: id, cle, coche })
+        FIELD_OPS.COCHER_SAFETY, { intervention: id, cle, coche },
+        { refus: { cible: `consigne:${id}:${cle}`, libelle: data?.items?.find((it) => it.cle === cle)?.libelle } })
       if (r.queued) toast.success(QUEUED_MSG)
       await load()
     } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') } finally { poserGeste(cle) }
@@ -1009,10 +1042,11 @@ export function FichePanel({ intervention, onChanged }) {
           ) : (
             <label className="flex flex-col gap-1">
               <span>{v.champ_libelle}{v.champ_unite ? ` (${v.champ_unite})` : ''}{v.champ_obligatoire ? ' *' : ''}</span>
-              <Input value={brouillons[v.id] ?? v.valeur ?? ''}
+              <Input value={brouillons[v.id] ?? v.valeur ?? ''} readOnly={!!v.valeur?.includes?.(MENTION_MONTANT)}
                      inputMode={v.champ_type === 'texte' ? undefined : 'decimal'}
                      onChange={(e) => setBrouillons((b) => ({ ...b, [v.id]: e.target.value }))}
-                     onBlur={() => brouillons[v.id] !== undefined && envoyer(v, brouillons[v.id])} />
+                     onBlur={() => brouillons[v.id] !== undefined && brouillons[v.id] !== (v.valeur ?? '') && envoyer(v, brouillons[v.id])} />
+              {v.valeur?.includes?.(MENTION_MONTANT) && <span className="text-[13px] text-muted-foreground">{PHRASE_MONTANT}</span>}
             </label>
           )}
           {erreurs[v.id] && <p role="alert" className="text-[12px] text-destructive">{erreurs[v.id]}</p>}

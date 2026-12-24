@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import installationsApi from '../../../api/installationsApi'
-import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import { useEstTechnicien, useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import { telHref, waHref } from '../../../lib/contactLinks'
 import { errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier'
@@ -9,11 +9,13 @@ import useDroitMetier from '../../sav/useDroitMetier'
    du client, Aperçu, prochaine action, photos), et c'est celle du SERVEUR. Le bureau
    reçoit le numéro même quand la personne a demandé à ne plus être contactée : le
    numéro seul n'autorise donc rien, on attend le lien gardé (`lien-whatsapp`) ou son
-   refus (409, motif dit tel quel, Directeur compris : pas de passe-outre). Le terrain
-   (`peut_modifier: false`) ne reçoit le numéro que si la personne est joignable.
-   Sans réponse du serveur, aucun geste n'est offert. */
-export const SANS_VERIFICATION = 'Contactez ce client depuis sa fiche commerciale : elle dit s’il accepte d’être contacté.'
-export const PANNE_CONTACT = 'Contact non vérifié : la règle de contact n’a pas pu être lue. Rouvrez la fiche pour réessayer.'
+   refus (409, motif dit tel quel, Directeur compris : pas de passe-outre). Seul le
+   Technicien ne reçoit le numéro que si la personne est joignable (serveur :
+   `telephone_servi_au_terrain`, au NOM du rôle). `peut_modifier: false` ne le dit pas :
+   l'Admin Ventes l'a aussi, avec le numéro d'un client opposé.
+   Garde inconnue ou illisible : aucun geste n'est offert. */
+export const SANS_VERIFICATION = 'Vérification du contact impossible avec votre profil : passez par la fiche commerciale du client, elle dit s’il accepte d’être contacté.'
+export const PANNE_CONTACT = 'Vérification du contact impossible : rouvrez la fiche pour réessayer.'
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '') || null
 // Un fixe n'a pas WhatsApp mais se laisse appeler ; tout autre refus ferme les deux gestes.
@@ -25,7 +27,7 @@ export default function useContactClient(installation, actif = true) {
   const [reponse, setReponse] = useState(null)
   const id = installation?.id ?? null
   const tel = texte(installation?.client_site?.telephone) || texte(installation?.contact_site_telephone)
-  const terrain = installation?.peut_modifier === false
+  const terrain = useEstTechnicien()
   const demander = Boolean(actif && id && tel && !terrain && responsable && gerer)
   const cle = `${id}|${tel}`
 

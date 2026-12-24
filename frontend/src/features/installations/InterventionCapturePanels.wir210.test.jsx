@@ -109,7 +109,7 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledWith(
       'intervention.consommation_ligne',
       { intervention: 42, ligne: 5, quantite_utilisee: '12' },
-      { baseUpdatedAt: undefined },
+      { baseUpdatedAt: undefined, refus: { cible: 'conso:42:5:quantite', libelle: expect.stringMatching(/^Quantité utilisée, /) } },
     ))
     expect(toasts.success).toHaveBeenCalledWith(
       'Hors ligne — enregistré, synchro au retour du réseau.')
@@ -132,7 +132,7 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await waitFor(() => expect(outbox.enqueue).toHaveBeenCalledWith(
       'intervention.consommation_ligne',
       { intervention: 42, ligne: 5, quantite_utilisee: '8' },
-      { baseUpdatedAt: '2026-09-30T16:00:00Z' },
+      expect.objectContaining({ baseUpdatedAt: '2026-09-30T16:00:00Z' }),
     ))
   })
 
@@ -169,6 +169,7 @@ describe('SerialsPanel — WIR210 hors-ligne (F9)', () => {
       // Revue chantier 26/10/2026 — la source de capture voyage aussi.
       { intervention: 42, designation: 'Onduleur', numero_serie: 'SN-1234',
         capture_source: 'saisie' },
+      { refus: { cible: 'serie:42:SN-1234', libelle: 'Numéro de série SN-1234', saisie: true } },
     ))
     expect(toasts.success).toHaveBeenCalledWith(
       'Hors ligne — enregistré, synchro au retour du réseau.')

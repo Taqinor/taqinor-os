@@ -25,6 +25,17 @@ export function journeeTermineeIci(stop) {
   } catch { return null }
 }
 
+/* Tour 6 — le mot envoyé se retrouve au journal par son IDENTIFIANT, jamais par son texte : le serveur y masque les
+   montants pour le technicien. */
+const CLE_MOT = 'taqinor.mot-envoye.'
+export function noterMotEnvoye(intervention, id) {
+  if (id == null) return
+  try { localStorage.setItem(CLE_MOT + intervention, String(id)) } catch { console.warn('etatJournee : stockage indisponible') }
+}
+export function motEnvoyeId(intervention) {
+  try { return localStorage.getItem(CLE_MOT + intervention) } catch { return null }
+}
+
 /** Le mot pour demain écrit aujourd'hui et pas encore parti (brouillon de « Fin de journée »), sinon `null`. */
 export const cleBrouillonMot = (id) => `taqinor.fin-mot.${id}`
 export function brouillonDuMot(id, jour = todayLocalIso()) {
