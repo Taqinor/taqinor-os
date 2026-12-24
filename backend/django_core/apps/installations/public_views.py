@@ -221,6 +221,30 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
 DUREE_LIEN_RAPPORT_JOURS = 90
 
 
+class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):
+    """ACHT1903 (D-CHL5-4) — une photo du chantier ACCEPTÉE par le bureau,
+    servie au client par un jeton propre à la photo. Jeton inconnu, photo non
+    relue ou retirée, chantier annulé, fichier absent ⇒ le même 404 neutre."""
+    nosniff = True
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicPhotoThrottle]
+
+    @extend_schema(responses={(200, 'image/*'): OpenApiTypes.BINARY})
+    def get(self, request, token):
+        from django.http import HttpResponse
+
+        from apps.records.storage import fetch_attachment
+
+        from .photos_client import photo_publique
+        att = photo_publique(token)
+        data = fetch_attachment(att.file_key)[0] if att is not None else None
+        if not data:
+            return Response({'detail': 'Lien invalide ou expiré.'},
+                            status=status.HTTP_404_NOT_FOUND)
+        return HttpResponse(data, content_type=att.mime or 'image/jpeg')
+
+
 def _rapport_publiable(interv):
     """ACHT36 — le compte-rendu public n'est servi qu'en terminée/validée ;
     APUB7 — et au plus 90 jours après la clôture (``cloturee_notifiee_le``,
