@@ -117,6 +117,26 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(data['chantiers'][0]['livraison_prevue'], '2026-12-22')
         self.assertEqual(data['en_attente_livraison']['nombre'], 1)
 
+    def test_en_attente_de_livraison_client_oppose_sans_geste_de_contact(self):
+        """Client opposé au contact : l'attente est dite, « Donner des
+        nouvelles » n'est pas offert ; opposition levée : il l'est."""
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(
+            company=self.company, nom='Opposé', ne_plus_contacter=True)
+        c = self._chantier('CH-M-OPP', self._bom())
+        Installation.objects.filter(pk=c.pk).update(lead=lead)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference='BCF-M-OPP', fournisseur=self.four,
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=c)
+        LigneBonCommandeFournisseur.objects.create(
+            bon_commande=bon, produit=self.coffret, quantite=1,
+            prix_achat_unitaire=Decimal('500'))
+        ligne = self._get()['chantiers'][0]
+        self.assertEqual((ligne['etat'], ligne['geste']), ('en_route', None))
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=False)
+        ligne = self._get()['chantiers'][0]
+        self.assertEqual((ligne['etat'], ligne['geste']), ('en_route', 'donner_nouvelles'))
+
     def test_nomenclature_vide_est_dite_pas_complete(self):
         self._chantier('CH-M-3', [], pose=self.demain)
         data = self._get()
