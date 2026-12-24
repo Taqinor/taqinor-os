@@ -178,14 +178,14 @@ body:has(.chantiers-v2.ch-coque),
 .ch-coque .ch-entete__espace { flex: 1 1 auto; }
 .ch-coque .ch-entete__outils { display: flex; align-items: center; gap: 14px; }
 .ch-coque .ch-entete__outils:empty { display: none; }
-/* ACHT1525 — place du bouton « Nouveau chantier » de la maquette (non affiché) : 167 px + l'écart
-   de 14 px, « Tout est à jour » compris (140 px), posent la recherche à x = 699 sur 1440. L'état d'envoi et le geste
+/* ACHT1525 — place du bouton « Nouveau chantier » de la maquette (non affiché) : 168 px + l'écart
+   de 14 px, « Tout est à jour » compris (139 px), posent la recherche à x = 699 sur 1440. L'état d'envoi et le geste
    propre à l'écran (« Autres vues ») s'y posent. */
 .ch-coque .ch-entete__reserve { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 @media (min-width: 1200px) {
-  .ch-coque .ch-entete__reserve { min-width: 167px; }
+  .ch-coque .ch-entete__reserve { min-width: 168px; }
   /* Place tenue tant que l'heure n'est pas connue : la recherche ne saute pas. */
-  .ch-coque .ch-entete__ajour { min-width: 140px; }
+  .ch-coque .ch-entete__ajour { min-width: 139px; }
 }
 .ch-coque .ch-entete__champ {
   width: 380px;
@@ -212,14 +212,8 @@ body:has(.chantiers-v2.ch-coque),
   .ch-coque .ch-entete .ch-entete__champ { height: 40px; }
   .chantiers-v2.ch-coque .ch-entete .ch-entete__champ input { min-height: 0; font-size: 14px; }
 }
-.ch-coque .ch-entete__champ--bouton { border: 0; font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
-.ch-coque .ch-entete__champ--bouton:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
-.ch-coque .ch-entete__texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-coque .ch-entete__ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ch-coque .ch-entete__ajour:empty { visibility: hidden; }
-@media (hover: hover) {
-  .ch-coque .ch-entete__champ--bouton:hover { background: var(--ch-surface-2); }
-}
 .ch-coque .ch-entete__champ:focus-within { box-shadow: 0 0 0 2px var(--ch-texte-1); }
 /* ACHT1525 — pastille « Ctrl K » de la maquette (22 px, fond de la surface, 12 px gras). */
 .ch-coque .ch-entete__touche {
@@ -238,15 +232,6 @@ body:has(.chantiers-v2.ch-coque),
 }
 @media (max-width: 767px) {
   .ch-coque .ch-entete__touche { display: none; }
-}
-
-/* Fenêtre du module : `.safe-top` (02-coquille) ramène la marge haute à l'encart système,
-   0 au bureau, et le titre collait au bord ; le geste principal est navy, jamais plus pâle
-   qu'« Annuler ». */
-.chantiers-v2.ch-dialogue { padding-top: max(20px, env(safe-area-inset-top)); color: var(--ch-texte-1); }
-.chantiers-v2.ch-dialogue .ch-dialogue__action { background: var(--ch-actif); color: var(--ch-actif-texte); }
-@media (hover: hover) {
-  .chantiers-v2.ch-dialogue .ch-dialogue__action:hover { background: color-mix(in srgb, var(--ch-actif) 88%, var(--ch-actif-texte)); }
 }
 
 /* ACHT1102 — bandeau d'en-tête d'un chantier (maquette Fiche, cibles ≥ 44 px). */

@@ -12,7 +12,7 @@ import { estAutoriseEntree } from '../../../router/moduleGating'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RailChantiers from './RailChantiers'
 import CoqueChantiers from './CoqueChantiers'
-import { ActionEnteteModule, AJourModule, BoutonRechercheModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
+import { ActionEnteteModule, AJourModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import installationsApi from '../../../api/installationsApi'
 import { oublierBadgeMateriel } from './contexteCoque'
@@ -259,22 +259,15 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     expect(screen.queryByRole('searchbox', { name: 'Rechercher un chantier' })).toBeNull()
   })
 
-  it('en-tête commun : même champ (loupe, texte, Ctrl K), « Tout est à jour » avec sa coche, geste de l’écran à droite', () => {
+  it('en-tête commun : « Tout est à jour » avec sa coche, geste de l’écran à droite', () => {
     mockMatchMedia(false)
-    const ouvrir = vi.fn()
     const { container } = rendreCoque('/planification', (<>
       <ActionEnteteModule><button type="button">Autres vues</button></ActionEnteteModule>
       <DansEnteteModule>
-        <BoutonRechercheModule libelle="Rechercher (Ctrl K)" texte="Chantier ou ville" onOuvrir={ouvrir} />
         <AJourModule heure="08:41" />
       </DansEnteteModule>
     </>))
     const entete = container.querySelector('.ch-entete')
-    const bouton = within(entete).getByRole('button', { name: 'Rechercher (Ctrl K)' })
-    expect(bouton).toHaveClass('ch-entete__champ')
-    expect(bouton.querySelector('kbd.ch-entete__touche')).toHaveTextContent(/^Ctrl K$/)
-    fireEvent.click(bouton)
-    expect(ouvrir).toHaveBeenCalledTimes(1)
     const ajour = entete.querySelector('.ch-entete__ajour')
     expect(ajour).toHaveTextContent('Tout est à jour · 08:41')
     expect(ajour.querySelector('svg')).toHaveAttribute('width', '16')

@@ -308,6 +308,16 @@ export default function InstallationsPage() {
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // Verdict 1 (G4) — « Mes chantiers » relit le serveur : le dire jusqu'à la réponse.
+  const [attenteMine, setAttenteMine] = useState(false)
+  const basculerMine = () => {
+    setAttenteMine(true)
+    setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))
+  }
+  const toutRetirer = () => {
+    if (filters.mine !== EMPTY_FILTERS.mine) setAttenteMine(true)
+    setFilters(EMPTY_FILTERS)
+  }
   // Pastille du cadre (En retard…), gardée d'une vue de la maquette à l'autre.
   const [pastille, setPastille] = useState('tous')
   // ACHT1400 — les vues de la maquette partagent le cadre (sans l'ancien en-tête).
@@ -359,7 +369,10 @@ export default function InstallationsPage() {
     setVueChoisie(v)
     // Les vues de la maquette n'ont pas de filtre de statut visible : un statut
     // choisi en « Tableau » n'y cache jamais des chantiers en silence.
-    if (v === 'etape' || v === 'liste' || v === 'carte') setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
+    // Verdict 1 (G5) — l'ancien écran (Tableau, Kanban, Calendrier) s'ouvre pour la visite en
+    // cours ; seule une vue de la maquette est retenue pour la suivante.
+    if (v !== 'etape' && v !== 'liste' && v !== 'carte') return
+    setFilters((f) => (f.statut ? { ...f, statut: EMPTY_FILTERS.statut } : f))
     try { localStorage.setItem(VIEW_KEY, v) } catch { console.warn('InstallationsPage (InstallationsPage) : stockage indisponible') }
   }
 
@@ -459,6 +472,7 @@ export default function InstallationsPage() {
   useEffect(() => {
     Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
       .then((a) => { if (a && !a.error) setChargeA(new Date()) })
+      .finally(() => setAttenteMine(false))
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.
@@ -723,22 +737,22 @@ export default function InstallationsPage() {
         )}
         {!showSkeleton && enEtape && (
           <VueParEtape items={filtered} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
-            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+            mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
-            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
+            onMine={basculerMine} attente={attenteMine} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
-            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+            mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
+            onMine={basculerMine} attente={attenteMine} />
         )}
         {!showSkeleton && view === 'carte' && (
           <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
-            mine={filters.mine === 'only'} onVue={setView} onTous={() => setFilters(EMPTY_FILTERS)}
+            mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={() => setFilters((f) => ({ ...f, mine: f.mine === 'only' ? EMPTY_FILTERS.mine : 'only' }))} />
+            onMine={basculerMine} attente={attenteMine} />
         )}
         {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}

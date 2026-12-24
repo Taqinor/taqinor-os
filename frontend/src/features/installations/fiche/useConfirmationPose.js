@@ -9,12 +9,19 @@ import { dateLongue } from './dates'
    chantier_confirmation_date_pose.json), et la coche du responsable pour une
    réponse reçue par TÉLÉPHONE. Le serveur dit l'état, qui peut cocher
    (`peut_confirmer`) et refuse en clair (la date a changé) : rien n'est décidé
-   ici. Lecture refusée ou en panne : aucune ligne, jamais un état supposé. */
-export default function useConfirmationPose({ id, jourPose, onFait }) {
+   ici. Lecture refusée ou en panne : aucune ligne, jamais un état supposé.
+   `actif` faux (compte sans ce droit de lecture) : aucune lecture, rien. */
+export default function useConfirmationPose({ id, jourPose, onFait, actif = true }) {
   const { confirm } = useConfirmDialog()
   const [confirmation, setConfirmation] = useState(null)
   const [refus, setRefus] = useState(null)
   const [occupe, setOccupe] = useState(false)
+
+  // Désactivé : l'état affiché est effacé pendant le rendu.
+  if (!actif && (confirmation !== null || refus !== null)) {
+    setConfirmation(null)
+    setRefus(null)
+  }
 
   const lire = useCallback(() => Promise.resolve()
     .then(() => installationsApi.getConfirmationDatePose(id))
@@ -24,10 +31,11 @@ export default function useConfirmationPose({ id, jourPose, onFait }) {
   // `jourPose` : la date affichée par la fiche ; replanifiée, la réponse
   // donnée pour l'ancienne date ne compte plus, on relit.
   useEffect(() => {
+    if (!actif) return undefined
     let vivant = true
     lire().then((c) => { if (vivant) setConfirmation(c) })
     return () => { vivant = false }
-  }, [lire, jourPose])
+  }, [lire, jourPose, actif])
 
   const confirmer = async () => {
     const date = confirmation?.date
@@ -53,5 +61,5 @@ export default function useConfirmationPose({ id, jourPose, onFait }) {
     }
   }
 
-  return { confirmation, confirmer, refus, occupe }
+  return { confirmation: actif ? confirmation : null, confirmer, refus, occupe }
 }

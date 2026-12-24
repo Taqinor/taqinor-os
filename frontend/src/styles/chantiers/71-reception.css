@@ -104,7 +104,7 @@
 .chantiers-v2 .ch-reception__etapes strong,
 .chantiers-v2 .ch-reception__etapes small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] {
-  background: linear-gradient(90deg, var(--ch-or) 0 var(--ch-reception-part), var(--ch-a-venir) var(--ch-reception-part) 100%);
+  background: linear-gradient(90deg, var(--ch-or) 0 var(--reception-part), var(--ch-a-venir) var(--reception-part) 100%);
 }
 .chantiers-v2 .ch-reception__etapes li[data-etape='documents'][data-fait='non'] .ch-reception__barre[style] + span small { color: var(--ch-or-texte); font-weight: 600; }
 .chantiers-v2 .ch-reception__etapes strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }

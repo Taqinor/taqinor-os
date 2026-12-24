@@ -67,7 +67,7 @@ Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_interventio
 - La zone des vues gardait le gris-bleu des écrans de leads (`.lp-view-area`, rgb(238,241,248)) : c'est le bleuté de Tous les chantiers. Elle est transparente dans la coque. La page derrière la coque et la zone de contenu au téléphone prennent aussi le crème.
 
 **En-tête commun (`EnteteModule.jsx`)** : un champ de recherche, un « Tout est à jour » avec la coche, une place à droite pour le geste propre à l'écran. Quatre écrans posaient leur version, tous alignés :
-- Aujourd'hui (`AujourdhuiChantiers.jsx`) : bouton et « à jour » à lui. Il ouvre toujours la recherche de tout l'ERP.
+- Aujourd'hui (`AujourdhuiChantiers.jsx`) : « à jour » à lui. Sa nouvelle recherche (client, ville, équipe, n° de série) est gardée telle quelle : elle emploie déjà le champ commun.
 - Matériel (`MaterielChantiers.jsx`) : champ à lui, sans « Ctrl K ».
 - Tous les chantiers (`InstallationsPage.jsx`) : « à jour » sans coche.
 - Planning (`PlanificationPage.jsx`) : « à jour » à lui ; « Autres vues », rangé avec la recherche, la poussait à x = 548. Il est maintenant à droite, dans la place vide.
@@ -75,18 +75,30 @@ Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_interventio
 
 Feuilles touchées : `60-jetons-v2.css`, `61-coque.css`, `63-tous-les-chantiers.css`, `66-planning.css`.
 
-**« Préparer la commande »** est commune à Matériel et Aujourd'hui : marge haute 20 px, bouton principal navy (classes `ch-dialogue` et `ch-dialogue__action`, réutilisables).
+**« Préparer la commande »** est commune à Matériel et Aujourd'hui : la session Matériel l'a corrigée en même temps (`mat-dialogue`, bouton or). Sa version est gardée, la mienne retirée.
 
 **Mesuré** dans Chromium, page statique : vraie coque, vraies feuilles construites et vraies polices, avec un contenu factice de 1 800 px (ce ne sont pas les écrans réels).
 - 1440 × 900, à la souris : recherche à x = 699, 380 × 40, texte 14 px, identique sur les quatre écrans. Fond rgb(245,244,240) ; après 900 px de défilement, le rail reste à y = 16.
 - 390 px : fond de la page et de la zone de contenu rgb(245,244,240).
-- Fenêtre : marge haute 20 px, « Annuler » blanc, bouton principal rgb(12,19,53).
 
 **À savoir**
 - Écran tactile : le champ garde 44 px. Sous 768 px de large, rien ne change dans l'en-tête.
-- À droite, 167 px restent vides hors Planning : c'est la place du bouton « Nouveau chantier », volontairement absent (D-CHL5-12).
+- À droite, 168 px restent vides hors Planning : c'est la place du bouton « Nouveau chantier », volontairement absent (D-CHL5-12).
 - Au Planning, ouvrir une autre vue allonge le bouton (« Vue : … ») ; ces vues n'ont pas de recherche, rien ne bouge.
 
 **Contrôles** : `npx vitest run src/features/installations src/pages/installations src/pages/interventions src/router src/design` : 1052 verts, en deux passages parallèles. Un passage précédent en un seul bloc avait un rouge, `MaJourneePage.test.jsx` « lendemain, arrêt du jour sans retour : le suivi repart » (fichier non touché) ; seul, il passe avec et sans ce changement : test instable sous charge, à signaler au lot `terrain`. eslint 0, construction OK, formes d'API, propriété et étapes OK. `check_forme_code` et `check_test_placement` restent rouges sur les constats déjà décrits plus haut, aucun nouveau.
 
 **À juger à l'écran réel** : les cinq vues au défilement, thème sombre, Matériel à 390 px, fenêtre depuis Aujourd'hui.
+
+## Ajout du 24/12 (2) : fusion de l'intégration, réserves retirées
+**Fusion de `dev-l5-chantiers-lot3` (de917924a6)** : cinq fichiers en conflit. Le travail des sessions d'écran est gardé ; seuls leurs « Tout est à jour » cèdent la place à celui de la coque. Remesuré après fusion : recherche à x = 699, 380 × 40, sur les quatre écrans ; « Autres vues » large de 168 px, à droite ; rail et fond inchangés.
+- Règles devenues inutiles, laissées pour ne pas recréer de conflit (mêmes valeurs que la coque) : réserve de 168 px et champ de 40 px dans `64-aujourdhui.css` ; `.mat-champ` et l'ombre de 100vmax au téléphone dans `65-materiel.css` ; `align-self` et réserve dans `66-planning.css` ; `.lp-view-area` dans `63-tous-les-chantiers.css`.
+
+**ACHT1528, réserve retirée**
+- `ChantierGateTimeline.jsx` (recette) : elle ne rend plus « Conforme avec réserves » cochable ; ni « Ouverte », ni « Bloquante », ni « Lever ».
+- `InterventionCapturePanels.jsx` (Interventions, Ma journée, exécution terrain ; fichier d'un autre lot, touché pour ce seul changement) : ni pastille « Ouverte », ni « Résoudre ».
+- Dans les deux, elle passe après les autres et se lit « Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double ». Si toutes sont retirées, l'écran dit d'abord « Aucune réserve. »
+- Règle et phrase communes dans `features/installations/statuses.js`. La Réception garde sa propre phrase (date sans l'année), non touchée.
+- Un test par écran, sur l'exemple du contrat `chantier_reserve_retirer`.
+
+**Contrôles après fusion** : `src/features/installations` 517 verts ; `src/pages/installations` et `src/pages/interventions` : 617 verts sur 618, le rouge venait de mon nouveau test (corrigé, son fichier rejoué : 22 verts). eslint 0, construction OK, formes d'API, propriété et étapes OK.

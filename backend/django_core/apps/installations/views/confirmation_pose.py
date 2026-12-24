@@ -11,13 +11,13 @@ portée ⇒ 404). Le lecteur « état seulement » (Commercial) ⇒ 403 en clair
 Cocher = le droit de planifier la pose : écriture du module, « Gérer » les
 chantiers, et la fiche réservée au bureau (le Technicien non).
 """
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework import serializers
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin, LectureDuModule
-from core.champs_stricts import date_ou_400
 from core.conflit_etat import ConflitEtat
 
 from .. import confirmation_pose
@@ -26,6 +26,11 @@ from ..permissions import (
     FicheReserveeAuBureau, PHRASE_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
 )
 from . import _openapi as oa
+
+
+class ConfirmerDatePoseRequete(serializers.Serializer):
+    """Corps de la confirmation par téléphone : la date de pose lue à l'écran."""
+    date = serializers.DateField()
 
 
 class _DroitDeCocher:
@@ -57,11 +62,10 @@ class ConfirmationDatePoseView(_DroitDeCocher, oa.JsonOnlyMixin, APIView):
                     self.permission_denied(request, message=getattr(garde, 'message', None))
 
     def _chantier(self, request, pk):
-        from ..selectors import chantiers_visibles
         self._refuser_le_lecteur_de_l_etat(request)
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors borne : 404, jamais un 500 ORM
             raise NotFound('Chantier introuvable.')
-        installation = chantiers_visibles(request.user).filter(pk=pk).first()
+        installation = confirmation_pose.chantiers_lisibles(request).filter(pk=pk).first()
         if installation is None:
             raise NotFound('Chantier introuvable.')
         return installation
@@ -72,13 +76,11 @@ class ConfirmationDatePoseView(_DroitDeCocher, oa.JsonOnlyMixin, APIView):
         return Response(confirmation_pose.confirmation_date_pose(
             installation, peut_confirmer=self._peut_cocher(request)))
 
-    @oa.extend_schema(request=oa.OBJ, responses={200: oa.OBJ, 400: oa.OBJ, 409: oa.OBJ})
+    @oa.extend_schema(request=ConfirmerDatePoseRequete,
+                      responses={200: oa.OBJ, 400: oa.OBJ, 409: oa.OBJ})
     def post(self, request, pk):
         installation = self._chantier(request, pk)
-        corps = oa.corps_objet(request)
-        date = date_ou_400(corps.get('date'), 'date')
-        if date is None:
-            raise ValidationError({'date': ['La date de pose confirmée est obligatoire.']})
+        date = oa.corps_valide(ConfirmerDatePoseRequete, request)['date']
         try:
             confirmation_pose.enregistrer_reponse(
                 installation, date, canal=ReponseDatePose.Canal.TELEPHONE, par=request.user)

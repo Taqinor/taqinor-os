@@ -468,3 +468,278 @@ class ContratLot3PlanningTests(TestCase):
         # Pose terminée : plus de risque.
         Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
         self.assertEqual(self._get(debut=lundi).data['meteo']['risques'], [])
+
+
+class RelectureProduitPlanningTests(TestCase):
+    """Relecture du Planning sur le produit réel (24/12/2026) : G1 (le poseur
+    voit ses poses), G2 (une personne en double), G3 (réponse du client), G5
+    (dimanche) et les clés de carte sans source servie jusque-là."""
+    setUp = PlanningSemaineTests.setUp
+    _chantier = PlanningSemaineTests._chantier
+    _interv = PlanningSemaineTests._interv
+    _get = PlanningSemaineTests._get
+
+    def _technicien(self, prenom, nom):
+        return User.objects.create_user(
+            username=f'g1-{next(_seq)}', password='x', company=self.company,
+            first_name=prenom, last_name=nom,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+
+    def _api(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def _seul(self, inst, jour, technicien, **kw):
+        return Intervention.objects.create(
+            company=self.company, installation=inst, date_prevue=jour,
+            technicien=technicien, **{'type_intervention': 'pose', **kw})
+
+    @staticmethod
+    def _cartes(data):
+        """``{intervention_id: (nom de la ligne, carte)}``"""
+        return {c['intervention_id']: (e['nom'], c)
+                for e in data['equipes'] for j in e['jours'] for c in j['cartes']}
+
+    @staticmethod
+    def _lundi_a_venir():
+        from core.dates import aujourd_hui_local
+        auj = aujourd_hui_local()
+        return auj + datetime.timedelta(days=7 - auj.weekday())
+
+    # ── G1 ────────────────────────────────────────────────────────────────
+
+    def test_g1_technicien_affecte_voit_sa_pose_et_elle_seule(self):
+        """G1 — ``technicien`` d'une pose sur un chantier dont il n'est ni
+        responsable ni créateur. Échoue sans la correction : la grille ne lisait
+        que les chantiers de sa portée, aucune carte ne lui était servie."""
+        hamza = self._technicien('Hamza', 'Chef')
+        inst = self._chantier('Usine')
+        mienne = self._seul(inst, LUNDI, hamza)
+        self._interv(inst, LUNDI + datetime.timedelta(days=1))   # une autre équipe
+        data = self._get(self._api(hamza)).data
+        cartes = self._cartes(data)
+        self.assertEqual(set(cartes), {mienne.id})
+        ligne, carte = cartes[mienne.id]
+        self.assertEqual(ligne, 'Hamza Chef')
+        self.assertIs(carte['peut_modifier'], False)
+        self.assertIsNone(data['meteo'])
+        charge = next(c for c in data['charge'] if c['technicien_id'] == hamza.id)
+        self.assertEqual((charge['jours_occupes'], charge['nb_cartes']), (1, 1))
+        partielles = {e['nom']: e['lecture_partielle'] for e in data['equipes']}
+        self.assertEqual(partielles, {'Équipe Hamza': True, 'Hamza Chef': False})
+
+    def test_g1_membre_et_chef_voient_les_poses_de_leur_equipe(self):
+        """G1 — ni ``technicien`` ni créateur de l'intervention : membre ou chef
+        de l'équipe affectée. Échoue sans la correction : « Libre » et 0 jour,
+        ``scoper_interventions`` seul ne connaissant pas les équipes."""
+        membre, chef = self._technicien('Omar', 'Idrissi'), self._technicien('Hamza', 'Chef')
+        self.equipe.membres.set([membre])
+        self.equipe.chef = chef
+        self.equipe.save(update_fields=['chef'])
+        iv = self._interv(self._chantier('Usine'), LUNDI)
+        for compte in (membre, chef):
+            data = self._get(self._api(compte)).data
+            self.assertEqual({k: v[0] for k, v in self._cartes(data).items()},
+                             {iv.id: 'Équipe Hamza'})
+            charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.id)
+            self.assertEqual(charge['jours_occupes'], 1)
+            self.assertIs(data['equipes'][0]['lecture_partielle'], False)
+
+    def test_g1_technicien_etranger_ne_voit_rien_le_directeur_tout(self):
+        """G1 — l'élargissement ne fuit pas : un technicien sans lien
+        avec elles ne reçoit aucune carte et sa lecture est dite partielle
+        (échoue sans la correction : clé absente) ; le Directeur voit tout."""
+        etranger = self._technicien('Anas', 'Tahiri')
+        a = self._interv(self._chantier('Usine'), LUNDI)
+        b = self._seul(self._chantier('Riad'), LUNDI, self._technicien('Omar', 'Idrissi'))
+        data = self._get(self._api(etranger)).data
+        self.assertEqual(self._cartes(data), {})
+        self.assertEqual(data['conflits'], [])
+        self.assertTrue(all(e['lecture_partielle'] for e in data['equipes']))
+        data = self._get().data
+        self.assertEqual(set(self._cartes(data)), {a.id, b.id})
+        self.assertFalse(any(e['lecture_partielle'] for e in data['equipes']))
+
+    # ── G2 ────────────────────────────────────────────────────────────────
+
+    def test_g2_une_personne_sur_deux_lignes_le_meme_jour(self):
+        """G2 — Omar pose avec l'Équipe Hamza ET seul ailleurs le même jour.
+        Échoue sans la correction : le conflit n'était cherché que dans une
+        même ligne d'équipe."""
+        omar = self._technicien('Omar', 'Idrissi')
+        self.equipe.membres.set([omar, self._technicien('Anas', 'Tahiri')])
+        a = self._interv(self._chantier('Usine'), LUNDI)
+        b = self._seul(self._chantier('Riad'), LUNDI, omar)
+        data = self._get().data
+        self.assertEqual(len(data['conflits']), 1)
+        conflit = data['conflits'][0]
+        self.assertEqual(set(conflit), set(CONTRAT['conflits'][0]))
+        self.assertEqual(
+            (conflit['genre'], conflit['personnes'], conflit['equipe_id'], conflit['equipe_nom']),
+            ('personne', ['Omar Idrissi'], None, 'Omar Idrissi'))
+        self.assertEqual(set(conflit['cartes']), {a.id, b.id})
+        self.assertTrue(all(c['conflit'] for _n, c in self._cartes(data).values()))
+        self.assertEqual([c['jours_en_double'] for c in data['charge']],
+                         [[LUNDI.isoformat()], [LUNDI.isoformat()]])
+
+    def test_g2_technicien_seul_sur_deux_chantiers(self):
+        """G2 — deux chantiers le même jour pour un technicien sans équipe :
+        conflit (échoue sans la correction : une ligne de technicien était
+        écartée) ; deux interventions d'un MÊME chantier n'en font pas un."""
+        omar = self._technicien('Omar', 'Idrissi')
+        a, mardi = self._chantier('Usine'), LUNDI + datetime.timedelta(days=1)
+        self._seul(a, LUNDI, omar)
+        self._seul(self._chantier('Riad'), LUNDI, omar)
+        self._seul(a, mardi, omar)
+        self._seul(a, mardi, omar, type_intervention='controle')
+        data = self._get().data
+        self.assertEqual([(c['date'], c['personnes']) for c in data['conflits']],
+                         [(LUNDI.isoformat(), ['Omar Idrissi'])])
+        charge = next(c for c in data['charge'] if c['technicien_id'] == omar.id)
+        self.assertEqual(charge['jours_en_double'], [LUNDI.isoformat()])
+
+    def test_g2_le_conflit_d_equipe_n_est_pas_repete_par_membre(self):
+        """G2 — une équipe sur deux chantiers = UN conflit, pas un de plus pour
+        ses membres (échoue sans la correction : ``genre`` absent)."""
+        self.equipe.membres.set([self._technicien('Omar', 'Idrissi')])
+        self._interv(self._chantier('Usine'), LUNDI)
+        self._interv(self._chantier('Riad'), LUNDI)
+        self.assertEqual([(c['genre'], c['equipe_id'], c['personnes'])
+                          for c in self._get().data['conflits']],
+                         [('equipe', self.equipe.id, [])])
+
+    # ── G3 ────────────────────────────────────────────────────────────────
+
+    def test_g3_reponse_du_client_sur_tous_les_jours_de_la_pose(self):
+        """G3 — la réponse du client est servie sur CHAQUE jour de la pose, y
+        compris une pose datée sans intervention, jamais sur un contrôle.
+        Échoue sans la correction : la clé n'existait pas."""
+        from django.utils import timezone
+        from apps.installations.models import ReponseDatePose
+        lundi = self._lundi_a_venir()
+        mardi, propose = lundi + datetime.timedelta(days=1), lundi + datetime.timedelta(days=9)
+        a = self._chantier('Villa', statut='planifie')
+        jours = [self._interv(a, lundi), self._interv(a, mardi)]
+        controle = self._seul(a, mardi, None, type_intervention='controle')
+        b = self._chantier('Idrissi', statut='planifie', date_pose_prevue=lundi)
+        data = self._get(debut=lundi).data
+        cartes = self._cartes(data)
+        attendu = {'etat': 'a_confirmer', 'date': lundi.isoformat(), 'date_proposee': None}
+        for iv in jours:
+            self.assertEqual(cartes[iv.id][1]['confirmation_client'], attendu)
+        self.assertIsNone(cartes[controle.id][1]['confirmation_client'])
+        self.assertEqual((cartes[None][1]['installation_id'], cartes[None][1]['confirmation_client']),
+                         (b.id, attendu))
+        ReponseDatePose.objects.create(
+            company=self.company, installation=a, date_pose=lundi, reponse='autre_date',
+            canal='lien_client', date_proposee=propose, repondu_le=timezone.now())
+        cartes = self._cartes(self._get(debut=lundi).data)
+        for iv in jours:
+            self.assertEqual(cartes[iv.id][1]['confirmation_client'],
+                             {'etat': 'autre_date_proposee', 'date': lundi.isoformat(),
+                              'date_proposee': propose.isoformat()})
+
+    # ── G5 ────────────────────────────────────────────────────────────────
+
+    def test_g5_dimanche_servi_quand_il_porte_une_carte(self):
+        """G5 — une pose du dimanche 27 : 7e jour servi partout (grille, charge,
+        conflits, indisponibilités). Échoue sans la correction : six jours lus,
+        la pose n'était nulle part."""
+        from apps.installations.models import IndisponibiliteRessource
+        dimanche = LUNDI + datetime.timedelta(days=6)
+        IndisponibiliteRessource.objects.create(
+            company=self.company, equipe=self.equipe, type_indispo='arret',
+            date_debut=dimanche, date_fin=dimanche, motif='véhicule au garage')
+        self.assertEqual(len(self._get().data['jours']), 6)   # rien ce jour-là : inchangé
+        self._interv(self._chantier('Usine'), dimanche)
+        self._interv(self._chantier('Riad'), dimanche)
+        data = self._get().data
+        self.assertEqual([j['date'] for j in data['jours']][-1], dimanche.isoformat())
+        self.assertEqual((len(data['jours']), len(data['equipes'][0]['jours'])), (7, 7))
+        self.assertEqual(len(data['equipes'][0]['jours'][6]['cartes']), 2)
+        self.assertEqual([c['date'] for c in data['conflits']], [dimanche.isoformat()])
+        self.assertEqual(data['indisponibilites'][0]['jours'], [dimanche.isoformat()])
+        charge = data['charge'][0]
+        self.assertEqual((charge['dernier_jour'], charge['jours_indisponibles'],
+                          charge['jours_en_double']), (dimanche.isoformat(),) + ([dimanche.isoformat()],) * 2)
+
+    def test_g5_dimanche_d_une_pose_datee_sans_intervention(self):
+        """G5 — même règle pour la seule ``date_pose_prevue`` (échoue sans la
+        correction : ni dans la grille ni dans « À placer »)."""
+        inst = self._chantier('Idrissi', statut='planifie',
+                              date_pose_prevue=LUNDI + datetime.timedelta(days=6))
+        data = self._get().data
+        self.assertEqual(len(data['jours']), 7)
+        self.assertEqual(self._cartes(data)[None][1]['installation_id'], inst.id)
+
+    # ── Clés de carte ─────────────────────────────────────────────────────
+
+    def _bom(self):
+        from apps.stock.models import Produit
+        lignes = []
+        for nom, role, quantite in (('Panneau 580 W', 'panneau', 12), ('Rail alu', None, 8)):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'PL-{next(_seq)}', prix_vente=100,
+                quantite_stock=0, **({'role_devis': role} if role else {}))
+            lignes.append({'produit_id': produit.pk, 'designation': nom, 'quantite': quantite})
+        return lignes
+
+    def test_carte_panneaux_manques_et_retard_a_leur_source(self):
+        """« 12 panneaux », « 2 manquent », « En retard de 2 jours » : lus aux
+        règles des autres écrans ; ``null`` sans nomenclature ni retard. Échoue
+        sans la correction : les clés n'existaient pas."""
+        from core.dates import aujourd_hui_local
+        jour = aujourd_hui_local() - datetime.timedelta(days=2)
+        a = self._interv(self._chantier('Usine', statut='planifie', bom=self._bom()), jour)
+        b = self._interv(self._chantier('Riad', statut='installe'), jour + datetime.timedelta(days=1))
+        cartes = self._cartes(self._get(debut=jour).data)
+        cles = ('nb_panneaux', 'materiel_manques', 'retard_jours')
+        self.assertEqual([cartes[a.id][1][c] for c in cles], [12, 2, 2])
+        self.assertEqual([cartes[b.id][1][c] for c in cles], [None, None, None])
+
+    def test_raison_du_jour_hache_dans_la_charge(self):
+        """« Véhicule au garage » : la charge ne donnait que des dates (échoue
+        sans la correction), la raison et le dernier jour y sont."""
+        from apps.installations.models import IndisponibiliteRessource
+        IndisponibiliteRessource.objects.create(
+            company=self.company, equipe=self.equipe, type_indispo='arret',
+            date_debut=LUNDI, date_fin=LUNDI, motif='véhicule au garage')
+        raisons = self._get().data['charge'][0]['raisons_indisponibles']
+        self.assertEqual(raisons, [{
+            'date': LUNDI.isoformat(), 'libelle': 'véhicule au garage',
+            'phrase': 'Équipe Hamza indisponible : véhicule au garage',
+            'jusquau': LUNDI.isoformat()}])
+
+    def test_remede_designe_la_ligne_proposee(self):
+        """« Proposé ici » — le remède porte la ligne visée (équipe et
+        technicien). Échoue sans la correction : des noms seulement."""
+        from unittest import mock
+        youssef = self._technicien('Youssef', 'Alami')
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        karim.membres.add(youssef)
+        self._interv(self._chantier('Usine'), LUNDI)
+        self._interv(self._chantier('Riad'), LUNDI)
+        with mock.patch('apps.installations.selectors.suggerer_creneau', return_value={
+                'propositions': [{'technicien_id': youssef.id, 'nom': 'x', 'date': '2026-12-24'}]}):
+            remede = self._get().data['conflits'][0]['remede']
+        self.assertEqual((remede['equipe_id'], remede['technicien_id'], remede['date']),
+                         (karim.id, youssef.id, '2026-12-24'))
+
+    def test_nombre_de_requetes_constant(self):
+        """Les clés ajoutées sont lues EN LOT : 2 ou 6 chantiers, même nombre de
+        requêtes (échouerait avec une lecture par carte)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.installations import planning_semaine as module
+        qs = Installation.objects.filter(company=self.company)
+        mesures = []
+        for jours in (range(2), range(2, 6)):
+            for n in jours:
+                self._interv(self._chantier(f'C{n}', statut='planifie', bom=self._bom()),
+                             LUNDI + datetime.timedelta(days=n))
+            with CaptureQueriesContext(connection) as q:
+                data = module.planning_semaine(self.company, qs, self.user, LUNDI)
+            mesures.append((sum(c['nb_cartes'] for c in data['charge']), len(q)))
+        self.assertEqual([m[0] for m in mesures], [2, 6])
+        self.assertEqual(mesures[0][1], mesures[1][1])

@@ -71,24 +71,6 @@ export function AJourModule({ heure }) {
   )
 }
 
-const Loupe = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-    <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" />
-  </svg>
-)
-
-/* Même champ, pour l'écran qui n'a pas de filtre à lui (Aujourd'hui) : il ouvre la
-   recherche de tout l'ERP, que Ctrl K ouvre aussi. */
-export function BoutonRechercheModule({ libelle, texte, onOuvrir }) {
-  return (
-    <button type="button" className="ch-entete__champ ch-entete__champ--bouton" onClick={onOuvrir} aria-label={libelle} aria-keyshortcuts="Control+K">
-      <Loupe />
-      <span className="ch-entete__texte">{texte}</span>
-      <kbd className="ch-entete__touche">Ctrl K</kbd>
-    </button>
-  )
-}
-
 /* Champ de recherche de l'en-tête (maquette : 380 px, loupe, pastille « Ctrl K »).
    Contrôlé par l'écran. ACHT1525 — la pastille dit vrai : Ctrl K (ou ⌘ K) pose le
    curseur dans CE champ. Si le curseur y est déjà, le raccourci est laissé à la
@@ -111,7 +93,9 @@ export function ChampRechercheModule({ valeur, onChange, libelle, placeholder })
   }, [])
   return (
     <label className="ch-entete__champ">
-      <Loupe />
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+        <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" />
+      </svg>
       <input ref={champ} type="search" aria-label={libelle} aria-keyshortcuts="Control+K" placeholder={placeholder} value={valeur ?? ''} onChange={(e) => onChange(e.target.value)} />
       <kbd className="ch-entete__touche" aria-hidden="true">Ctrl K</kbd>
     </label>
