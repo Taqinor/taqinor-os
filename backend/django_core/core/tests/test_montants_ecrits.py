@@ -95,6 +95,34 @@ DEUX = [
 ]
 
 
+class ContreVerificationAdverseTests(SimpleTestCase):
+    """Les deux listes de la contre-vérification adverse du 24/12 : ce qui
+    était masqué à tort d'abord (ne cacher que les prix), puis les prix
+    manqués (« k », « million », « MDH », second nombre d'une paire)."""
+    SANS = ('Récupérer 1 échelle', 'Reste 150 ml', 'Facture de 2025', 'Facture de mars 2025',
+            'Reste 3 panneaux à poser', 'Reste 20 m de câble', 'Manque 4 crochets', 'Total 18 modules',
+            'Récupérer 2 clés chez le gardien', 'Reste 12 kg de visserie', 'Reste 2 jours de pose',
+            'Livraison de 2026', 'Vendu 3 panneaux', 'Donné 2 clés au gardien', 'Vendredi 12 à 9 h',
+            'Payer 1 ouvrier', 'Câble 10k ohm', 'Rendez-vous donné à 14 h', 'Négocié avec 2 voisins')
+    AVEC = (('négocié à 78k', '78k'), ('Budget client 90 000 maximum', '90 000'),
+            ('donné 300 au gardien', '300'), ('manque 1 800 sur le règlement', '1 800'),
+            ('Vendu 1,2 million de dirhams', '1,2 million de dirhams'), ('Vendu à 81 000', '81 000'),
+            ('1,2 MDH', '1,2 MDH'), ('Payé 40 000 / 81 000', '40 000 / 81 000'),
+            ('Reste 2 MDH à encaisser', '2 MDH'), ('Prix 1,5 million', '1,5 million'))
+
+    def test_rien_n_est_masque_a_tort(self):
+        for texte in self.SANS:
+            with self.subTest(texte=texte):
+                self.assertEqual(M.portees(texte), [])
+
+    def test_les_prix_sont_pris_en_entier(self):
+        for texte, somme in self.AVEC:
+            with self.subTest(texte=texte):
+                pris = ' '.join(texte[a:b] for a, b in M.portees(texte))
+                self.assertIn(somme, pris)
+        self.assertEqual([t for t in ('Payé 40 000 sur 81 000',) if len(M.portees(t)) != 2], [])
+
+
 class DatesTests(SimpleTestCase):
     """Une date n'est jamais un montant ; « dû » (accent) reste un mot d'argent."""
 

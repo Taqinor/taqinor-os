@@ -37,7 +37,7 @@ from decimal import Decimal
 _ESP = ' \u00a0\u202f'
 #: Un nombre écrit : chiffres, un seul séparateur entre deux groupes.
 _NOMBRE = rf"\d+(?:[{_ESP}.,']\d+)*"
-_DIRHAM = r"k?dhs?|k?d\.\s?h\.?|k?mad|dirhams?|drh|درهم|دراهم"
+_DIRHAM = r"[km]?dhs?|k?d\.\s?h\.?|k?mad|dirhams?|drh|درهم|دراهم"
 _DEVISE = rf"(?:{_DIRHAM}|euros?|eur|€|\$|usd|dollars?|riyals?|centimes)"
 _TAXE = r"(?:\s?(?:ht|ttc))?"
 _FIN = r"(?![^\W\d_])"          # la devise finit le mot (pas « Eurotherm »)
@@ -56,6 +56,8 @@ AVEC_DEVISE = re.compile(
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?)\b"
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
     rf"|(?<![\w/.,-])\d{{3,}}(?:[{_ESP}]\d{{3}})*\s+balles\b"      # argot : « 900 balles »
+    rf"|(?<![\w/.,-])\d+(?:[.,]\d+)?k\b(?!\s?(?:ohm|Ω|va|w|g|m|v)\b)"      # « négocié à 78k »
+    rf"|(?<![\w/.,-])\d+(?:[.,]\d+)?\s+(?:millions?|milliards?)\b(?:\s+d[e'’]\s*(?:dirhams?|dhs?|euros?))?"
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
@@ -63,7 +65,7 @@ AVEC_DEVISE = re.compile(
 _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
     r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers))"
-    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|suppl[ée]ments?|gestes?\s+commercia\w+"
+    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|budgets?|suppl[ée]ments?|gestes?\s+commercia\w+"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|tranches?|devis\s+(?:de\b|d['’]|[àa]\b)|ch[èe]ques?|virements?|esp[èe]ces"
     r"|r[èe]glements?|encaissements?|paiements?|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))",
@@ -75,18 +77,21 @@ _VERBE_D_ARGENT = re.compile(
     r"\b(?:pa(?:ie(?:nt|ra|s)?|y(?:e|é|ée|és|ées|er|ez|ons|ait|aient|ant|era|eront))|r[ée]cup[éè]r\w+"
     r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s|dûe?|due|encaiss\w+|vers(?:e|é|er)\w*"
     r"|ret(?:ien(?:t|s|nent|dra)|en(?:u|ue|us|ir|ait|ons|ez))|co[uû]t(?:e|ent|ait|era|[ée]|er)|r[ée]clam\w+"
-    r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*)(?![^\W\d_])", re.IGNORECASE)
+    r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*|n[ée]goci\w+|vend(?:u|ue|us|ues|re|s)?"
+    r"|donn(?:e|é|ée|er|ait|ons))(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
 _A_PAYER = re.compile(
     r"[\s\u00a0\u202f]+(?:[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)"
     r"|cash|comptant|(?:en\s+)?(?:esp[èe]ces|liquide)|en\s+ch[èe]que|par\s+(?:ch[èe]que|virement)|ttc|ht"
-    r"|(?:de\s+|d['’])(?:retenue|solde|acompte|remise|p[ée]nalit[ée]|caution|avoir|frais)s?)\b", re.IGNORECASE)
+    r"|(?:de\s+|d['’])(?:retenue|solde|acompte|remise|p[ée]nalit[ée]|caution|avoir|frais)s?"
+    r"|sur\s+l(?:e\s+|a\s+|['’])(?:r[èe]glement|solde|paiement|acompte|facture|prix|devis|total))\b", re.IGNORECASE)
 #: « Reste 7 500 à la livraison » : trois chiffres au moins, jamais « reste 2 à poser ».
 _RESTE = re.compile(rf"\breste(?:nt)?\s+(?:encore\s+)?(?=\d{{3}}|\d{{1,3}}[{_ESP}]\d{{3}})", re.IGNORECASE)
 #: « Payé 40 000 sur 81 000 » : le second nombre est une somme aussi.
 _SUR_TOTAL = re.compile(r"\s+sur\s+")
 #: « Payé 1200/2400 » : deux sommes, pas une date (trois chiffres au moins).
-_SUR = re.compile(r"\s*:?\s*(\d{3,}\s*/\s*\d{3,})(?!\d)")
+_GROS = rf"(?:\d{{1,3}}(?:[{_ESP}]\d{{3}})+|\d{{3,}})"
+_SUR = re.compile(rf"\s*:?\s*({_GROS}\s*/\s*{_GROS})(?!\d)")
 #: Un mot de MESURE dans la proposition : le nombre nu est un relevé
 #: (« Compteur total : 45872 », « Pression réglée : 3 »), jamais une somme.
 _MESURE = re.compile(
@@ -115,7 +120,7 @@ _INTRODUIT = re.compile(
 #: Ce qui sépare le VERBE d'argent du nombre : rien, ou de petits mots.
 _GOUVERNE = re.compile(
     r"[\s:=]*(?:(?:encore|toujours|d[ée]j[àa]|nous|vous|lui|leur|en|que|environ|bien|au\s+total|plus\s+de"
-    r"|de|d['’]|un|le|les|seulement|ici)\s+){0,3}", re.IGNORECASE)
+    r"|de|d['’]|un|le|les|seulement|ici|[àa]|client|clients)\s+){0,3}", re.IGNORECASE)
 #: Après le nombre, un NOM D'OBJET en fait une quantité, jamais un montant
 #: (« 3 câbles », « 4 chevrons ») : un mot au pluriel qui n'est ni un petit
 #: mot ni un participe d'argent, ou un mois (« le 15 janvier »).
@@ -138,9 +143,22 @@ _NU = re.compile(
     rf"(?:[{_ESP}]?(?:mille|k)\b)?"
     rf"(?![\w/°]|[.,]\d|-\d|[{_ESP}]\d|[{_ESP}]?%"
     rf"|[{_ESP}]?(?:jours?|j|h|heures?|min|mois|ans?|semaines?|fois|panneaux?|modules?"
-    rf"|onduleurs?|batteries?|mm|cm|m|km|kg|kw|kwc|kwh|kva|v|a|w|wc|°|e|er|[eè]me|pi[eè]ces?"
+    rf"|onduleurs?|batteries?|mm|cm|m|ml|m²|m2|m3|km|kg|g|l|litres?|kw|kwc|kwh|kva|v|a|ah|w|wc|°|e|er|[eè]me"
+    rf"|pouces?|bars?|ohms?|hz|pi[eè]ces?"
     rf"|unit[ée]s?|personnes?|r[ée]serves?|photos?)\b)",
     re.IGNORECASE)
+
+
+#: Après un PETIT nombre (un ou deux chiffres), un nom commun en fait une
+#: quantité (« Récupérer 1 échelle ») — sauf un mot d'argent.
+_OBJET = re.compile(
+    rf"[{_ESP}]+(?!(?:mille|millions?|milliards?|mdh|kdh|dhs?|mad|dirhams?|euros?|balles|briques?|cash|comptant|ttc|ht"
+    rf"|sur|pour|par|en|de|du|des|au|aux|et|ou|le|la|les|un|une|avant|apr[èe]s|maximum|minimum|max|min|environ"
+    rf"|net|nets|brut)\b)[^\W\d_]{{3,}}", re.IGNORECASE)
+#: Une ANNÉE après « de / en / depuis / fin / début » ou un mois.
+_ANNEE = re.compile(
+    r"(?:\b(?:de|d['’]|en|depuis|fin|d[ée]but|ann[ée]e|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t"
+    r"|septembre|octobre|novembre|d[ée]cembre)\s*)$", re.IGNORECASE)
 
 
 def _est_une_somme(texte, nombre):
@@ -150,6 +168,11 @@ def _est_une_somme(texte, nombre):
     if sigle and (_MOT_D_ARGENT.fullmatch(sigle.group(1)) or _VERBE_D_ARGENT.fullmatch(sigle.group(1))):
         sigle = None                     # « SOLDE 4 500 » : un mot d'argent crié, pas un sigle
     depart = max((m.end() for m in _DEBUT_DE_PROPOSITION.finditer(avant)), default=0)
+    chiffres = nombre.group().strip()
+    if chiffres.isdigit() and ((len(chiffres) <= 2 and _OBJET.match(texte, nombre.end()))
+                               or (len(chiffres) == 4 and chiffres[:2] in ('19', '20')
+                                   and _ANNEE.search(avant))):
+        return False
     return not (_TELEPHONE.match(texte, nombre.start())
                 or _QUANTITE.match(texte, nombre.end())
                 or _MESURE.search(avant, depart)
