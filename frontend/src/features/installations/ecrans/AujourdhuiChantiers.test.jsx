@@ -29,8 +29,8 @@ const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...RO
 
 function Ou() { const l = useLocation(); return <output data-testid="ou" data-retour={l.state?.retour}>{l.pathname}{l.search}</output> }
 
-function rendre(donnees, { role = 'admin', permissions = [], chargeA = null } = {}) {
-  const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
+function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = [], chargeA = null } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, role_nom: roleNom, permissions }) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
@@ -417,12 +417,12 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
       expect(installationsApi.getChantiersAujourdhui).toHaveBeenCalledTimes(1)
     })
   })
-  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le motif prend la place du bouton, aucun dialogue', async () => {
+  it('ACHT1904, verdict 5 — sans numéro au contact du chantier : le bouton est inactif, le motif dessous, aucun dialogue', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
     await donnerDesNouvelles()
     expect(await screen.findByText(/pas de contact de site sur ce chantier/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Donner des nouvelles' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Donner des nouvelles' })).toBeDisabled()
   })
   it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
@@ -683,7 +683,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
       await utilisateur.click(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' }))
       const dialogue = await screen.findByRole('dialog')
       expect(within(dialogue).getByText('Demander l’acompte : Riad Fassi')).toBeInTheDocument()
-      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls.findLast(([n]) => n === 103)
       expect(id).toBe(103)
       expect(message.replace(/\s/g, ' ')).toContain('(24 800 DH TTC)')
       expect(message).not.toContain('reste à régler')
@@ -721,16 +721,18 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, le motif remplace le bouton', async () => {
+  it('lien sans destinataire, ou lien nul avec son motif : rien ne s\'ouvre, bouton inactif et motif', async () => {
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     installationsApi.getInstallation.mockReset()
     try {
       for (const [data, texte] of [[{ wa_url: 'https://wa.me/?text=x' }, 'WhatsApp indisponible : pas de contact de site sur ce chantier.'], [{ wa_url: null, motif: 'Aucun téléphone au dossier.' }, 'Aucun téléphone au dossier.']]) {
         installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data })
-        await demander()
-        expect(await screen.findByText(texte)).toBeInTheDocument()
+        argentServi(NON_FACTURE)
+        const { lignes } = await deplier()
+        const acompte = within(lignes[0])
+        expect(await acompte.findByText(texte)).toBeInTheDocument()
         expect(screen.queryByRole('dialog')).toBeNull()
-        expect(screen.queryByRole('button', { name: 'Demander l’acompte' })).toBeNull()
+        expect(acompte.getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
         cleanup()
       }
       expect(ouvrir).not.toHaveBeenCalled()
@@ -738,13 +740,16 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     } finally { ouvrir.mockRestore() }
   })
 
-  it('client opposé : le motif du serveur remplace le bouton ; une panne, elle, laisse le bouton', async () => {
+  it('AU6-3 — client opposé : bouton inactif et motif du serveur sans aucun appui ; une panne, elle, laisse le bouton', async () => {
     const motif = 'Ce client a demandé à ne plus être contacté.'
     installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
     const erreur = vi.spyOn(toast, 'error').mockReturnValue(undefined)
     try {
-      await demander()
-      expect(await screen.findByText(motif)).toBeInTheDocument()
+      argentServi(NON_FACTURE)
+      const { lignes } = await deplier() // aucun appui sur « Demander l'acompte »
+      expect(await within(lignes[0]).findByText(motif)).toBeInTheDocument()
+      expect(within(lignes[0]).getByRole('button', { name: 'Demander l’acompte' })).toBeDisabled()
+      expect(within(lignes[0]).getByRole('button')).toHaveAccessibleDescription(motif)
       expect(erreur).not.toHaveBeenCalled()
       cleanup()
       installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue(new Error('réseau'))
@@ -800,6 +805,61 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(ligne.textContent.split('articles manquent')).toHaveLength(2) // dit une seule fois
     expect(within(ligne).getAllByRole('button')).toHaveLength(2)
     expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
+  })
+
+  it('AU6-1 — dossier réseau à renseigner, « à régler » sur la carte : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+    const d = exemple()
+    d.a_regler.push({ genre: 'dossier', installation_id: 101, reference: 'CHT-202612-0101', titre: 'Villa Bennani — Casablanca',
+      detail: 'Dossier réseau à renseigner.', etat: { niveau: 'a_regler', libelle: 'Dossier réseau à renseigner' }, bouton: null, geste: null })
+    rendre(d)
+    const ligne = within(regler()).getByText('Villa Bennani — Casablanca').closest('li')
+    expect(ligne.querySelector('.ch-auj__point').dataset.niveau).toBe('a_regler')
+    expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(genres().indexOf('dossier')).toBeLessThan(genres().indexOf('reception'))
+  })
+
+  it('AU6-2 — le technicien ne lit aucune consigne de re-datation ; le bureau, si', () => {
+    const d = exemple()
+    d.a_regler = [{ ...LIGNE('pose_a_deplacer'), bouton: null, geste: null }, LIGNE('conflit')]
+    d.jours = [{ date: '2026-12-21', lignes: [{ libelle: 'Usine Atlas Plast, Pose', installation_id: 105, equipe: 'Équipe Hamza', a_deplacer: true, jour_rang: null, jour_total: null }] }]
+    const bureau = rendre(d, { roleNom: 'Directeur' })
+    expect(bureau.container.textContent).toMatch(/à déplacer/)
+    bureau.unmount()
+    const { container } = rendre(d, { role: 'normal', roleNom: 'Technicien' })
+    expect(container.textContent).not.toMatch(/à déplacer/)
+    expect(container.querySelector('.ch-auj__semaine').textContent).toContain('Usine Atlas Plast, pose')
+    expect(genres()).toContain('conflit')
+  })
+
+  it('AU4-10 — chantier complet sans date : prêt à poser, compté et nommé comme au Planning', () => {
+    const d = exemple()
+    d.synthese.prets_a_poser = { nombre: 1, chantiers: d.synthese.prets_a_dater.chantiers }
+    rendre(d)
+    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
+    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
+  })
+
+  it('heure d\'arrivée passée : « arrivée prévue à », jamais « arrivée vers » une heure déjà dépassée', () => {
+    const etat = (chargeA) => { const v = rendre(exemple(), { chargeA }); const e = v.container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent; v.unmount(); return e }
+    expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
+    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · arrivée prévue à 09:20')
+  })
+
+  it('« Replanifier » s\'ouvre sur la journée à déplacer que la semaine affiche ; sans journée à venir, la date reste à choisir', async () => {
+    const d = exemple()
+    const ouvrir = async () => {
+      const v = rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Replanifier et prévenir' }))
+      const date = within(await screen.findByRole('dialog')).getByLabelText('Date de pose').value
+      v.unmount()
+      return date
+    }
+    d.jours = [{ date: '2026-12-21', lignes: [{ libelle: 'Hôtel Al Kasbah, Visite', installation_id: 104, a_deplacer: false }] },
+      { date: '2026-12-22', lignes: [{ libelle: 'Hôtel Al Kasbah, Pose', installation_id: 104, a_deplacer: true }] }]
+    expect(await ouvrir()).toBe('2026-12-22')
+    d.jours = []
+    expect(await ouvrir()).toBe('')
   })
 
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
@@ -1056,7 +1116,7 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     d.equipes_sorties = { sorties: 1, total: 1, detail: [{ equipe_id: 1, nom: 'Équipe Hamza', statut: 'sur_site' }] }
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
-    expect(pied('Prêts à poser', d)).toBe('6 à poser, un point manque à chacun : acompte, matériel, date, client…')
+    expect(pied('Prêts à poser', d)).toBe('6 à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client')
     d.synthese.par_etape = []
     expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
   })

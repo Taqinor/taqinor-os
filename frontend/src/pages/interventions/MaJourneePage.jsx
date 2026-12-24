@@ -322,7 +322,8 @@ function PuceEnvoi({ horsLigne }) {
 // ACHT1342 — « jour 2 sur 4 » : rang du jour de pose servi par le serveur
 // (`jour_chantier` {n, total}) ; absent ou null = rien d'affiché, jamais inventé.
 function libelleJour(j) {
-  return j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null
+  // T6-J3 — un chantier d'un seul jour n'a pas de rang à dire.
+  return j && j.n > 0 && j.total > 1 ? `jour ${j.n} sur ${j.total}` : null
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- la règle vit dans terrain/etatJournee.js ; même nom ici pour ses lecteurs
@@ -507,10 +508,11 @@ function arretsSuivants(rows, courant) {
     .sort((a, b) => String(a.fenetre_debut ?? '99').localeCompare(String(b.fenetre_debut ?? '99')))
 }
 const heureCourte = (h) => String(h).slice(0, 5)
-function LigneSuivante({ arret }) {
+// Tour 6 (T6-J4) — la ligne mène à « Sur le toit » de CET arrêt, comme le nom sur la carte.
+function LigneSuivante({ arret, onToit }) {
   const { fenetre_debut: debut, fenetre_fin: fin } = arret
   return (
-    <div className="ch-journee__ligne ch-journee__ligne--demain">
+    <button type="button" className="ch-journee__ligne ch-journee__ligne--demain" onClick={() => onToit(arret)}>
       <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
       <span className="ch-journee__libelle">
         <LigneArret arret={arret} quand="Aujourd’hui" heure={!!debut} />
@@ -518,69 +520,114 @@ function LigneSuivante({ arret }) {
           <span className="ch-journee__petit">{fin ? 'Attendu entre ' : 'Attendu à '}
             <strong>{heureCourte(debut)}</strong>{fin && <> et <strong>{heureCourte(fin)}</strong></>}</span>)}
       </span>
-    </div>
+      <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+    </button>
   )
 }
 
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
-/* Tours 4 et 5 (T4-J2, T5-J1) — « À charger demain matin » dit ce que dit l'écran Matériel :
-   TOUTES les sorties de demain servies par `a_charger.equipes`, pas seulement celle du premier
-   chantier. La préparation de ce premier chantier (`demain.a_charger`), quand elle existe, garde
-   la main pour lui : elle seule sait ce qui est déjà coché « chargé ». `data` null = pas lu. */
-function chargeDuMateriel(data, demain) {
-  const prep = demain.a_charger
-  if (!data && prep == null) return null
-  const sorties = (data?.a_charger?.jour === demain.date ? data.a_charger.equipes ?? [] : [])
-    .filter((e) => prep == null || e.installation_id !== demain.installation)
+/* Tours 4 à 6 (T4-J2, T5-J1, T6-J1) — « À charger » dit ce que dit l'écran Matériel, CHANTIER PAR
+   CHANTIER : `a_charger.equipes` porte une liste et un nom par chantier, on ne les mélange jamais.
+   `demain.installations` = les chantiers où ce technicien va demain. La préparation du premier
+   (`demain.a_charger`), quand elle existe, garde la main pour lui : elle seule sait ce qui est déjà
+   coché « chargé ». Rend `{ chantiers, reste }` ; `reste` = chantiers servis sans nom ni liste. */
+function chargeDe(sorties, prep) {
   const parArticle = new Map()
-  for (const l of [...(prep ?? []), ...sorties.flatMap((e) => e.lignes ?? [])]) {
+  for (const l of prep ?? sorties.flatMap((e) => e.lignes ?? [])) {
     const deja = parArticle.get(l.designation)
     parArticle.set(l.designation, { designation: l.designation, quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
   }
   if (parArticle.size) return { lignes: [...parArticle.values()] }
-  if (sorties.some((e) => e.source !== 'deja_sorti')) return { texte: 'Aucun article listé' }
   if (prep != null) return { texte: 'Tout est chargé' }
+  if (sorties.some((e) => e.source !== 'deja_sorti')) return { texte: 'Aucun article listé' }
   return sorties.length ? { texte: 'Rien, tout est déjà sorti' } : { texte: A_RENSEIGNER, vide: true }
 }
+const EN_LECTURE = { texte: 'Chargement…', vide: true, lit: true }
+const NON_LUE = { texte: 'Liste non chargée', vide: true }
+function chantiersDeDemain(data, demain, sansListe = NON_LUE) {
+  const premier = demain.installation
+  const ids = demain.installations
+  const sorties = data?.a_charger?.jour === demain.date ? data.a_charger.equipes ?? [] : []
+  const autres = [...new Set(sorties.map((e) => e.installation_id))]
+    .filter((id) => id !== premier && (!ids || ids.includes(id)))
+  const de = (id) => sorties.filter((e) => e.installation_id === id)
+  return {
+    chantiers: [
+      { id: premier, arret: demain,
+        charge: data || demain.a_charger != null ? chargeDe(de(premier), demain.a_charger) : sansListe },
+      ...autres.map((id) => {
+        const [e] = de(id)
+        return { id, charge: chargeDe(de(id)), arret: { date: demain.date, client_nom: e.chantier,
+          jour_chantier: e.jour_total ? { n: e.jour_rang, total: e.jour_total } : null } }
+      }),
+    ],
+    reste: (ids ?? []).filter((id) => id !== premier && !autres.includes(id)).length,
+  }
+}
 
-// `materiel` : undefined = en cours de lecture ; null = lecture impossible.
-function Ensuite({ demain, materiel, suivants }) {
-  const charge = materiel === undefined ? { texte: 'Chargement…', vide: true }
-    : materiel ?? { texte: 'Liste non chargée', vide: true }
+const Charge = ({ charge }) => (
+  <span className="ch-journee__charge" data-vide={charge.vide || undefined} aria-busy={charge.lit || undefined}
+    title={charge.lignes?.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')}>
+    {charge.lignes ? resumeCharge(charge.lignes) : charge.texte}
+  </span>)
+const VoirLaListe = () => <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>
+
+// `materiel` : undefined = en cours de lecture ; null = lecture impossible. `plusieurs` : deux
+// chantiers demain ou plus, une rangée par chantier avec SON matériel dessous.
+function Ensuite({ demain, materiel, suivants, onToit }) {
+  const { chantiers, reste } = !demain ? { chantiers: [], reste: 0 }
+    : materiel?.chantiers ? materiel : chantiersDeDemain(null, demain, materiel === undefined ? EN_LECTURE : NON_LUE)
+  const plusieurs = chantiers.length + reste > 1
+  // ACHT1515 — la ligne de la maquette est toujours là : une heure que personne n'a enregistrée se
+  // dit, elle ne disparaît pas.
+  const depart = demain && (
+    <span className="ch-journee__petit">{demain.heure_depart_depot
+      ? <>Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></>
+      : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
       <div className="ch-journee__liste">
-        {suivants.map((r) => <LigneSuivante key={r.id} arret={r} />)}
-        <div className="ch-journee__ligne ch-journee__ligne--demain">
-          <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
-          <span className="ch-journee__libelle">
-            {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
-              : <LigneDemain demain={demain} />}
-            {/* ACHT1515 — la ligne de la maquette est toujours là : une heure que personne n'a
-                enregistrée se dit, elle ne disparaît pas. */}
-            {demain && (
-              <span className="ch-journee__petit">{demain.heure_depart_depot
-                ? <>Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></>
-                : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)}
-          </span>
-        </div>
-        {demain && (
+        {suivants.map((r) => <LigneSuivante key={r.id} arret={r} onToit={onToit} />)}
+        {plusieurs && chantiers.map((c) => (
+          <div key={c.id} className="ch-journee__ligne ch-journee__ligne--demain" data-chantier={c.id}>
+            <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
+            <span className="ch-journee__libelle">
+              <LigneDemain demain={c.arret} />
+              <span className="ch-journee__a-charger"><span className="ch-journee__petit">À charger :</span><Charge charge={c.charge} /></span>
+            </span>
+          </div>))}
+        {plusieurs && (
+          <div className="ch-journee__ligne ch-journee__ligne--charge">
+            <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+              {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
+              {depart}
+            </span>
+            <VoirLaListe />
+          </div>)}
+        {!plusieurs && (
+          <div className="ch-journee__ligne ch-journee__ligne--demain">
+            <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
+            <span className="ch-journee__libelle">
+              {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
+                : <LigneDemain demain={demain} />}
+              {depart}
+            </span>
+          </div>)}
+        {demain && !plusieurs && (
           <div className="ch-journee__ligne ch-journee__ligne--charge">
             <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
               <span className="ch-journee__petit">À charger demain matin</span>
-              <span className="ch-journee__charge" data-vide={charge.vide || undefined}
-                aria-busy={materiel === undefined || undefined}>
-                {charge.lignes ? resumeCharge(charge.lignes) : charge.texte}
-              </span>
+              <Charge charge={chantiers[0].charge} />
             </span>
             {/* ACHT1342 — « Voir la liste » : l'écran Matériel (liste à charger), route
                 déjà ouverte au technicien. Lot 3 (écart 6) — le lien est là comme
                 dans la maquette, même sans préparation : c'est l'écran Matériel
                 qui dit ce qu'il y a à charger (ou qu'il n'y a rien encore). */}
-            <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>
+            <VoirLaListe />
           </div>)}
       </div>
     </section>
@@ -760,7 +807,7 @@ export default function MaJourneePage() {
           Promise.resolve(installationsApi.getChantiersMateriel?.({ suppressErrorToast: true }))
             .then((m) => m?.data ?? null, () => null)
             .then((m) => {
-              const materiel = chargeDuMateriel(m, d)
+              const materiel = m || d.a_charger != null ? chantiersDeDemain(m, d) : null
               // Une relecture ratée n'efface pas la liste déjà lue pour ce jour.
               setMaterielDemain((avant) => (m ? materiel : avant ?? materiel))
               if (m) return readCache.put('demain', today, { demain: d, materiel })
@@ -966,8 +1013,25 @@ export default function MaJourneePage() {
     )
   }
 
+  const suivants = arretsSuivants(rows, courant)
+  const demainPlusieurs = (materielDemain?.chantiers?.length ?? demain?.installations?.length ?? 0) > 1
+  // Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE du bouton, à la même
+  // hauteur : l'écran tient toujours en 844 px.
+  const besoin = courant && (manqueInfo ? (
+    <div className="ch-journee__manque-rang">
+      <p role="status" className="ch-journee__info" title={manqueInfo}><span>{manqueInfo}</span></p>
+      <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}
+        aria-label="Il me manque du matériel : autre demande">Autre demande</button>
+    </div>
+  ) : (
+    <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
+      <PictoManque /> Il me manque du matériel
+    </button>
+  ))
+
   return (
     <div
+      data-serre={suivants.length > 0 || demainPlusieurs || undefined}
       className="chantiers-v2 ch-journee mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       {...containerProps}
     >
@@ -1022,20 +1086,8 @@ export default function MaJourneePage() {
           (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
           rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
           demain), sans prendre de hauteur. */}
-      {!loading && <Ensuite demain={demain} materiel={materielDemain} suivants={arretsSuivants(rows, courant)} />}
-      {/* Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE
-          du bouton, à la même hauteur : l'écran tient toujours en 844 px. */}
-      {courant && (manqueInfo ? (
-        <div className="ch-journee__manque-rang">
-          <p role="status" className="ch-journee__info" title={manqueInfo}><span>{manqueInfo}</span></p>
-          <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}
-            aria-label="Il me manque du matériel : autre demande">Autre demande</button>
-        </div>
-      ) : (
-        <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
-          <PictoManque /> Il me manque du matériel
-        </button>
-      ))}
+      {!loading && <Ensuite demain={demain} materiel={materielDemain} suivants={suivants} onToit={versLeToit} />}
+      {!telephone && besoin}
       {/* ACHT1342 — sur téléphone, « Fin de journée » (absent de la maquette)
           passe dans « Plus » de la barre du bas : le geste reste joignable. */}
       {finDeJournee && !telephone && (
@@ -1273,6 +1325,9 @@ export default function MaJourneePage() {
           lui (jamais une ligne dessous), la barre du téléphone sous lui. */}
       {(telephone || (courant && !journeeFinie)) && (
         <div className="ch-journee__zone-or">
+          {/* T6-J2 — au téléphone, ce bouton vit dans le pied collant : entier à l'ouverture, quels
+              que soient le nombre d'arrêts et la taille de l'écran. */}
+          {telephone && besoin}
           {/* ACHT1521 (R5-3) — journée finie : plus de « Continuer le chantier »,
               plus de bouton or ; au téléphone un accès neutre au bilan (au
               bureau, le bouton « Fin de journée » est déjà là). */}
