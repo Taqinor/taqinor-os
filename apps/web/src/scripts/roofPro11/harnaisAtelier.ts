@@ -217,21 +217,3 @@ export function atelierPanneauBatiment(label: string): { ctx: Ctx; map: never } 
   } as unknown as Ctx;
   return { ctx, map: new Proxy({}, { get: () => () => undefined }) as never };
 }
-
-/** Monte l'atelier minimal sur `areas` (pan actif `area-1`), clique « Appliquer ces réglages à… »
- *  et rend la boîte ouverte (`null` si elle ne s'ouvre pas). `creerZones` est le `createZones` du
- *  test appelant ; `fen` est sa fenêtre JSDOM, déjà posée en `document` global. */
-export function ouvrirBoiteReport(
-  fen: { document: Document; MouseEvent: typeof MouseEvent },
-  areas: AreaRecord[],
-  creerZones: typeof import('./zones').createZones,
-): HTMLElement | null {
-  const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-  const ctx = { ...ctxDeBase(areas, 'area-1'), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
-  creerZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
-  const bouton = fen.document.createElement('button');
-  bouton.dataset.areaReport = 'area-1';
-  dom.areasListEl!.appendChild(bouton);
-  bouton.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
-  return fen.document.getElementById('rp9-pan-report');
-}

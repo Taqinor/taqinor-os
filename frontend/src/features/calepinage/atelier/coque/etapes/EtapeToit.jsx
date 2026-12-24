@@ -14,7 +14,7 @@ import {
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
-import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
+import { raisonLectureSeule } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -332,7 +332,7 @@ function Cadran({ azimut }) {
 
 /** Les obstacles du toit (lus dans le tableau « Objets du site » du script) ; un clic sur une ligne la
     sélectionne comme ce tableau le fait. Liste à une seule tabulation (flèches + Entrée). */
-function Obstacles({ obstacles, relire, ferme = false }) {
+function Obstacles({ obstacles, relire, ferme = false, raison }) {
   const [actif, setActif] = useState(0)
   const [choisi, setChoisi] = useState(null)
   // ACAL1971 — « Régler » sur « Obstacles dans leur pan » arrive avec `?champ=<id de l'obstacle fautif>` : l'état est
@@ -376,7 +376,7 @@ function Obstacles({ obstacles, relire, ferme = false }) {
     }
   }
   const ajouter = (
-    <button type="button" className="cal-lien-action" disabled={ferme} title={ferme ? RAISON_LECTURE_SEULE : undefined}
+    <button type="button" className="cal-lien-action" disabled={ferme} title={raison}
       onClick={() => { GESTES.obstacle(document); relire() }}>
       + Ajouter
     </button>
@@ -430,7 +430,7 @@ function useVuePlanALEntree(builderApi) {
 
 /** La barre d'outils flottante (bas, centrée) : 4 outils | annuler · rétablir | Plan · 3D. Le 2ᵉ outil dit ce
     qu'il fait : « Tracer un contour » sans toit (le tracé au clic est actif), « Ajouter un pan » avec un toit. */
-function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false }) {
+function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false, raison }) {
   const [vueChoisie, setVueChoisie] = useState('plan')
   const vueToucheeRef = useVuePlanALEntree(builderApi)
   const geste = (nom) => () => { GESTES[nom](document); relire() }
@@ -441,7 +441,7 @@ function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false
     builderApi?.appliquerVue?.(v === '3d' ? 'trois-quarts' : 'dessus')
   }
   const avecToit = outils.ferme || Boolean(ajout)
-  const raison = ferme ? RAISON_LECTURE_SEULE : undefined // P89-3 — regarder, mesurer et changer de vue restent ouverts
+  // P89-3 — en lecture seule (`ferme`, dit par `raison`), regarder, mesurer et changer de vue restent ouverts.
   return (
     <CarteFlottante role="toolbar" aria-label="Outils du plan" className="cal-barre-outils-carte"
       data-testid="cal-barre-outils-carte">
@@ -607,6 +607,7 @@ export default function EtapeToit({
   calepinageId, builderApi = null, documentVivant = null, lectureSeule = false, enregistreLe = null, contexte: servi = null, contexteEnCours = false,
   action = null, outilsFermes = false,
 }) {
+  const raisonFermes = outilsFermes ? raisonLectureSeule(servi) : undefined
   const [etat, relire] = useEtatToit()
   const doc = useDocumentCalepinage(calepinageId) // une seule lecture : la carte de pente et le repli du formulaire de toit
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Panneaux (trois états ; le design-context de
@@ -668,7 +669,7 @@ export default function EtapeToit({
             lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
-      <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} />
+      <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} raison={raisonFermes} />
       {motifPied && action && (
         <PiedEtape>
           <BoutonOr plein fleche disabled title={motifPied} aria-describedby="cal-toit-motif-pied" data-testid="cal-action-etape-suivante">
@@ -680,7 +681,7 @@ export default function EtapeToit({
       <SurCarte>
         {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={estAtelierPompage(servi) ? null : besoinAffiche(facture)} />}
         <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} refuse={etat.traceRefuse} />
-        <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} />
+        <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} raison={raisonFermes} />
         <BlocSoleil soleil={etat.soleil} />
       </SurCarte>
     </div>
