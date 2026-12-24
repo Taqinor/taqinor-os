@@ -1241,7 +1241,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       if (!copieDu) setPrises((l) => l.filter((p) => gardees.has(p.id) || prep.has(p.id) || p.rang > jusqua))
     })().catch(() => undefined),
     stop.installation && Promise.all([
-      lireAvecCopie('checklist', stop.installation, () => installationsApi.getChecklist(stop.installation, MUET)),
+      lireAvecCopie('checklist', stop.installation, () => installationsApi.getChecklist(stop.installation, { suppressErrorToast: true })),
       lireCoches(stop.installation),
     ])
       .then(([{ data }, coches]) => {
