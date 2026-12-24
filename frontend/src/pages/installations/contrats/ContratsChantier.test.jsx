@@ -483,6 +483,30 @@ describe('Onglet Contrats', () => {
     expect(ouvrirApercu.mock.calls[0][0]).toBe(`${acte.titre} — ${acte.reference} (brouillon — mention PROJET)`)
   })
 
+  // ACTR77 — le Directeur enregistre un acte figé : il redevient brouillon, l'aperçu le dit.
+  it('l’aperçu de l’éditeur suit le statut rendu par l’enregistrement', async () => {
+    const detail = structuredClone(exempleContrat('documents', 'acte_contractuel'))
+    const ligne = dossier().actes[0]
+    expect(ligne.statut).toBe('signe')
+    expect(detail.statut).toBe('brouillon')
+    documentsApiMock.acte.mockResolvedValue({ data: { ...detail, statut: ligne.statut } })
+    documentsApiMock.modifierActe.mockResolvedValue({ data: detail })
+    const ouvrirApercu = vi.fn()
+    const user = userEvent.setup()
+    monter({ ouvrirApercu }, DIRECTEUR)
+    await screen.findByText("Contrat d'installation")
+    await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Modifier' }))
+    const zone = await within(await screen.findByRole('group', { name: 'Conditions particulières' }))
+      .findByLabelText('Conditions particulières')
+    await user.type(zone, ' x')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(documentsApiMock.modifierActe).toHaveBeenCalled())
+    const apercu = within(screen.getByRole('dialog')).getByRole('button', { name: 'Aperçu (PDF)' })
+    await waitFor(() => expect(apercu).toBeEnabled())
+    await user.click(apercu)
+    expect(ouvrirApercu.mock.calls[0][0]).toBe(`${ligne.titre} — ${ligne.reference} (brouillon — mention PROJET)`)
+  })
+
   describe('Envoyer par WhatsApp', () => {
     const envoi = () => exempleContrat('documents', 'acte_contractuel', 'exemple_whatsapp')
     let ouvrir

@@ -462,7 +462,11 @@ function OngletContrats({
           open
           acteId={aModifier.id}
           onOpenChange={(o) => { if (!o) setAModifier(null) }}
-          onSaved={() => { recharger(); rechargerApercu?.() }}
+          onSaved={(detail) => {
+            // ACTR77 — l'aperçu s'intitule avec l'état RENDU par l'enregistrement.
+            setAModifier((a) => (a ? { ...a, ...detail } : a))
+            recharger(); rechargerApercu?.()
+          }}
           onApercu={(langue) => apercu(aModifier, langue)}
           estDirecteur={estDirecteur}
         />
