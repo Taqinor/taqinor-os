@@ -134,3 +134,23 @@ Contrats mis à jour : `chantier_argent.json` (dont `exemple_deux_paiements`), `
 Fichiers d'autres lots touchés : `ventes/vente_facturation.py`, `ventes/selectors.py`, `documents/contrats/selectors.py`, `documents/views_contrats.py`, `documents/tests/test_acht1428_pv_par_route.py`, `regles_etape.py`, `carte_chantier.py`, `prochaine_action.py`, `services.py`, `photos_client.py` et leurs tests.
 
 Contrôles sur l'arbre final : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 395 endpoint(s) » (`docs/api-contracts.md` régénéré par `--write`) ; `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_forme_code --base origin/main`, `check_tests_source_regex`, `check_stages` OK.
+
+### ACHT1520 : la création du chantier ne date plus « Signé » (24/12/2026)
+
+**Aucun test Django lancé** (Django absent) : la CI doit confirmer.
+
+`entete_chantier._date_atteinte` : date de signature, à défaut l'acceptation du devis, à défaut le passage au journal, sinon `None`. Le repli sur la création est supprimé.
+
+Lecteurs vérifiés dans le code :
+- `entete_chantier.frise` : fiche, et vue « état » des chantiers (`serializers_etat.py`) ; `None` y était déjà possible pour les autres étapes. L'écran (`FriseEtapes.jsx`) écrit alors « date non notée », et l'onglet Jalons « — » : ni l'un ni l'autre « à renseigner ». Écran non touché.
+- `suivi_client._etapes` : page du client et son aperçu. Sans date, l'étape reste « fait », sans jour, et ne donne aucune nouvelle ; le bloc disparaît quand il n'y a rien d'autre.
+- La carte (`carte_chantier.py`) et les actes (`apps/documents`) ne lisent pas cette fonction.
+- « Sans nouvelle » (`synthese_chantiers.dernieres_nouvelles`) lit la création elle-même : inchangé.
+
+Tests changés : `tests_suivi_client.py` (attente inversée, fichier du lot « serveur terrain et client », sur demande de l'orchestrateur) et deux tests de `tests_prochaine_action.py`, dont celui d'ACHT1510 qui figeait la création. Contrats `chantier_pret_a_poser.json` et `chantier_suivi_client.json` corrigés.
+
+**Reste possible, non changé** : un chantier ramené en arrière à « Signé » note ce retour au journal. Sans date de signature ni d'acceptation, ce jour-là sert encore de date « Signé ».
+
+**ACHT1908, `statut_raison`** : clé racine de la réponse 201 de `POST /api/django/installations/chantiers/{id}/commander-besoin/`, à côté de `statut_chantier` ; texte, ou `null`. Elle n'est servie qu'à ce moment, sur aucune lecture : l'écran doit l'afficher au retour du geste (`ChantierApprovisionnement.jsx`, `MaterielChantiers.jsx`).
+
+Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 398 endpoint(s) » ; `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_forme_code`, `check_tests_source_regex` OK.

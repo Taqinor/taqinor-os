@@ -69,21 +69,11 @@ export const BINARY_OPS = {
 /** Les types de cette file qui ne sont pas des photos : comptés comme des envois ordinaires. */
 export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN]
 
-/** Laisse le mot au journal du chantier (de l'intervention sans chantier). */
-export const laisserMot = ({ chantier, intervention, corps }) => (chantier
-  ? installationsApi.noterMuet(chantier, corps) : installationsApi.noterInterventionMuet(intervention, corps))
-
-/* Une réponse perdue n'est pas un échec : le mot est peut-être déjà au journal. On relit avant de renvoyer, avec dix
-   minutes de tolérance entre l'horloge du téléphone et celle du serveur. */
-const TOLERANCE_HORLOGE_MS = 10 * 60000
-async function rejouerMot(meta) {
-  const lu = await (meta.chantier ? installationsApi.getHistoriqueMuet(meta.chantier)
-    : installationsApi.getInterventionHistoriqueMuet(meta.intervention)).catch(() => null)
-  const depuis = new Date(meta.saisi_le).getTime() - TOLERANCE_HORLOGE_MS
-  const deja = Array.isArray(lu?.data)
-    && lu.data.some((a) => a.body === meta.corps && new Date(a.created_at).getTime() >= depuis)
-  return deja ? null : laisserMot(meta)
-}
+/** Laisse le mot au journal du chantier (de l'intervention sans chantier). Une réponse perdue n'est pas un échec : le
+    renvoi porte la même `cle`, et le serveur n'écrit qu'une note par clé. Jamais de comparaison de textes : le journal
+    relu masque les montants pour le technicien. */
+export const laisserMot = ({ chantier, intervention, corps, cle }) => (chantier
+  ? installationsApi.noterMuet(chantier, corps, cle) : installationsApi.noterInterventionMuet(intervention, corps, cle))
 
 const _binaryStore = createBinaryOutboxStore()
 
@@ -91,7 +81,7 @@ async function binaryUploader(entry) {
   if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
     return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
   }
-  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return rejouerMot(entry.meta)
+  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return laisserMot({ ...entry.meta, cle: entry.client_op_id })
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
@@ -188,10 +178,11 @@ export async function filerChoixPhotos(intervention, photos) {
   requestBackgroundSync()
 }
 
-/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, saisi_le }`. */
-export async function filerMot(mot) {
+/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, cle }` :
+    la clé du premier essai sert au renvoi. */
+export async function filerMot({ cle, ...mot }) {
   await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
-    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' })
+    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' }, { clientOpId: cle })
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }

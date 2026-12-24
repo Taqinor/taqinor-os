@@ -27,7 +27,7 @@ vi.mock('../../../api/installationsApi', () => ({
 vi.mock('../offline/fieldOutbox', () => ({
   FIELD_OPS: { RETOUR: 'intervention.retour' },
   BINARY_OPS: { CHOIX_PHOTOS_CLIENT: 'intervention.photos_client', MOT_POUR_DEMAIN: 'intervention.mot_demain' },
-  laisserMot: async ({ chantier, corps }) => (await import('../../../api/installationsApi')).default.noterMuet(chantier, corps),
+  laisserMot: async ({ chantier, corps, cle }) => (await import('../../../api/installationsApi')).default.noterMuet(chantier, corps, cle),
   filerMot: vi.fn(() => Promise.resolve()),
   filerChoixPhotos: vi.fn(() => Promise.resolve()),
   oublierChoixPhotos: vi.fn(() => Promise.resolve()),
@@ -126,7 +126,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Reste la rangée nord.')
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     await waitFor(() => expect(onTerminee).toHaveBeenCalledWith(stop))
-    expect(installationsApi.noterMuet).toHaveBeenCalledWith(12, 'Un mot pour demain : Reste la rangée nord.')
+    expect(installationsApi.noterMuet).toHaveBeenCalledWith(12, 'Un mot pour demain : Reste la rangée nord.', expect.any(String))
     expect(withOfflineFallback).toHaveBeenCalledWith(expect.any(Function), 'intervention.retour', { intervention: stop.id })
     expect(installationsApi.retourDepotMuet).toHaveBeenCalledWith(stop.id)
     // fin-tel — confirmation visible, qui n'a pas l'air d'un bouton ; le mot parti reste en écho.
@@ -476,7 +476,8 @@ describe('FinDeJournee (ACHT1361)', () => {
       await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Rangée nord')
       await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
       await waitFor(() => expect(filerMot).toHaveBeenCalledWith(expect.objectContaining({
-        chantier: 12, corps: 'Un mot pour demain : Rangée nord' })))
+        chantier: 12, corps: 'Un mot pour demain : Rangée nord', cle: installationsApi.noterMuet.mock.lastCall[2] })))
+      expect(installationsApi.noterMuet.mock.lastCall[2]).toEqual(expect.any(String))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 

@@ -14,9 +14,10 @@ from core.unicite import UniciteEn409Mixin
 from .models import (
     CommissioningRecord, CommissioningIVReading, HandoverPack, RecettePompage,
 )
+from .texte_libre import SansMontantMixin
 
 
-class CommissioningIVReadingSerializer(serializers.ModelSerializer):
+class CommissioningIVReadingSerializer(SansMontantMixin, serializers.ModelSerializer):
     class Meta:
         model = CommissioningIVReading
         fields = [
@@ -56,7 +57,8 @@ class _InstrumentsParEssaiSchema(OpenApiSerializerFieldExtension):
         return {'type': 'object', 'additionalProperties': detail}
 
 
-class CommissioningRecordSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsSansDecimalMixin,
+class CommissioningRecordSerializer(SansMontantMixin, IdInconnu404Mixin, UniciteEn409Mixin,
+                                    ChampsStrictsSansDecimalMixin,
                                     SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     # ACHT53 — FK inscriptibles bornées à la société.
     same_company_fields = ('installation',)
@@ -308,7 +310,7 @@ def comparaison_recette_pompage(recette):
     return comparer_recette_pompage(recette)
 
 
-class RecettePompageSerializer(serializers.ModelSerializer):
+class RecettePompageSerializer(SansMontantMixin, serializers.ModelSerializer):
     """AGR608 — fiche ``record`` du contrat ``recette_pompage.json`` (mêmes
     clés). ``installation``/``company`` jamais lus du corps ; le résultat
     est saisi par le technicien. ``vue_portail`` = liste blanche CLIENT :

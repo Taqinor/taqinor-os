@@ -36,8 +36,9 @@ export default function FriseEtapes({ statut, frise = [], annule = false, comple
           const e = servi[cle] || {}
           const date = etat === 'fait' ? dateCourte(e.date) : null
           const ligne = etat === 'ici' ? 'Vous êtes ici' : [date, e.mention].filter(Boolean).join(' · ')
-            // Étape passée que le serveur sert sans date ni mention (étape sautée) : c'est dit, pas laissé vide.
-            || (etat === 'fait' && servi[cle] ? 'date non notée' : '')
+            // Étape passée que le serveur sert sans date ni mention : c'est dit, pas laissé vide. « Signé » a
+            // toujours eu lieu, sa date manque (ACHT1510) ; une autre étape a pu être sautée.
+            || (etat === 'fait' && servi[cle] ? (cle === 'signe' ? 'à renseigner' : 'date non notée') : '')
           return (
             <li key={cle} className="ch-frise__etape" data-etat={etat} aria-current={etat === 'ici' ? 'step' : undefined}>
               <span className="ch-frise__barre" aria-hidden="true" />
