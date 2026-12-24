@@ -176,12 +176,15 @@ def _pan_de_toit(index, zone, watt_annonce, catalogue, toit_plat_corrige):
     module_id = geo.get('moduleId')
     modele = catalogue.get(module_id) if module_id is not None else None
     # Un pan sans ``moduleId`` d'un document qui ne déclare qu'UN module prend
-    # sa fiche (jamais une installation existante).
+    # sa fiche, à condition qu'elle soit à la puissance ``panelWatt`` du
+    # document (sinon le devis vendrait un autre panneau). Jamais une
+    # installation existante.
     fiche = modele
     if (module_id is None and len(catalogue) == 1
             and zone.get('existant') is not True):
         seul = next(iter(catalogue.values()))
-        fiche = seul if nombre_fini(seul.get('pmaxWc')) else None
+        fiche = (seul if watt_annonce
+                 and nombre_fini(seul.get('pmaxWc')) == watt_annonce else None)
     watt_pan = (nombre_fini(fiche.get('pmaxWc')) if fiche else None)
     # La puissance d'un pan = nombre × fiche du module posé, jamais le
     # ``geometry.kwc`` écrit par l'atelier ; lui seul à défaut de fiche.
