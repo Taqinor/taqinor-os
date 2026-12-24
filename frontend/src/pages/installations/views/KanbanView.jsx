@@ -462,23 +462,32 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
+  // Tour 6 (C6-2) — `etat_carte.autres` (phrases servies) : les autres manques sont comptés à l'écran et nommés
+  // au survol. Clé absente ⇒ rien : l'écran ne devine pas ce que le serveur ne dit pas.
+  const autres = Array.isArray(etat?.autres) ? etat.autres : []
   // Tour 6 (C5-3) — réserves ouvertes servies : seconde ligne, l'argent garde la première.
   const n = inst.reserves_ouvertes
   const reserves = n > 0 && !/réserves? ouverte/i.test(etat?.libelle ?? '') && `${n}\u00a0réserve${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
   return (<>
-    {phrase && <LigneEtat niveau={niveau} entiere={carte ? phrase : undefined}
+    {phrase && <LigneEtat niveau={niveau} entiere={autres.length ? [phrase, ...autres].join(' ; ') : carte ? phrase : undefined} autres={autres}
       phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
     {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}
   </>)
 }
 
-function LigneEtat({ niveau, phrase, entiere }) {
+function LigneEtat({ niveau, phrase, entiere, autres = [] }) {
   return (
     <span className={`cte-etat cte-etat--${niveau || 'neutre'}`} title={entiere}>
       <Forme niveau={niveau} />
       {NIVEAUX[niveau] && <span className="sr-only">{NIVEAUX[niveau]} : </span>}
-      <span className="cte-etat-texte">{phrase}</span>
+      <span className="cte-etat-texte">
+        {phrase}
+        {autres.length > 0 && <>
+          <span aria-hidden="true">{` + ${autres.length}\u00a0autre${autres.length > 1 ? 's' : ''}`}</span>
+          <span className="sr-only">{` ; ${autres.join(' ; ')}`}</span>
+        </>}
+      </span>
     </span>
   )
 }

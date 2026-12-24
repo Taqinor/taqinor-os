@@ -485,6 +485,16 @@ describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres
     expect([...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(attendu)
   })
 
+  it.each([[['Client à confirmer'], '+ 1 autre'], [['Client à confirmer', 'Date de pose à fixer'], '+ 2 autres']])(
+    'manques servis en plus %j : « %s », tous nommés (tour 6, C6-2)', (autres, compte) => {
+      const { container } = render(<Vue items={[{ ...items[2], retard: null, sans_nouvelle_jours: null, etat_carte: { niveau: 'a_surveiller', libelle: 'Dossier réseau à renseigner', autres } }]}
+        synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+      const etat = container.querySelector('.cte-etat')
+      expect(etat.querySelector('.cte-etat-texte [aria-hidden]').textContent.replaceAll('\u00a0', ' ').trim()).toBe(compte)
+      expect(etat).toHaveAttribute('title', ['Dossier réseau à renseigner', ...autres].join(' ; '))
+      for (const a of autres) expect(etat).toHaveTextContent(a)
+    })
+
   it('une pose commencée se dit avec les mots du serveur, jamais « prévue » ajouté ici', () => {
     render(<Vue items={[{ ...items[2], retard: null, date_pose: '2026-12-21', etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose commencée' } }]}
       synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
