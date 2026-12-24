@@ -213,7 +213,9 @@ function usePlacementTelephone(ref) {
       }
       const statut = pl.pieces.statut
       variable(scene, '--cal-statut-bande', `${statut.bande ? statut.hauteur : 0}px`)
-      variable(scene, '--cal-pl-dessous', `${Math.max(0, Math.round(rs.bottom - fin))}px`)
+      // PAGE-DEMESUREE — cette valeur devient la marge basse de la carte (feuille 56) : elle ne vaut que la part de la scène
+      // CACHÉE par le tiroir. Mesurée jusqu'au bas d'une scène qui défile (Expert), elle l'allongeait à chaque passe, sans fin.
+      variable(scene, '--cal-pl-dessous', `${Math.max(0, Math.round(Math.min(rs.bottom, tiroir?.height > 0 ? tiroir.bottom : rs.bottom) - fin))}px`)
       attribut('data-pl-libre', `${pl.libre.haut},${pl.libre.bas}`)
       attribut('data-pl-toit-min', pl.toitMinimal ? '1' : '0')
       attribut('data-pl', '1')

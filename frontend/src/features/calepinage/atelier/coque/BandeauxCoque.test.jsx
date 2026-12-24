@@ -748,6 +748,24 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.style.getPropertyValue('--cal-pl-corps')).toBe('')
   })
 
+  // PAGE-DEMESUREE (390 × 844, Expert, calepinage neuf) — la mesure `--cal-pl-dessous` devient la marge basse de la carte
+  // (feuille 56), donc allonge une scène qui défile : mesurée sur le bas de la SCÈNE, elle grandissait sans fin (186 629 px).
+  it('scène qui défile : --cal-pl-dessous reste la part cachée par le tiroir, deux passes rendent la même valeur', () => {
+    telephone(true)
+    const t = monterCoque()
+    const scene = t.scene
+    // Le formulaire d'adresse et les puces débordent de 341 px : la scène va sous le tiroir, et sa marge l'allonge d'autant.
+    scene.getBoundingClientRect = () => {
+      const bas = 586 + 341 + (parseFloat(scene.style.getPropertyValue('--cal-pl-dessous')) || 0)
+      return { left: 0, top: 100, right: 390, bottom: bas, width: 390, height: bas - 100, x: 0, y: 100 }
+    }
+    const passes = [0, 1, 2, 3].map(() => {
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      return scene.style.getPropertyValue('--cal-pl-dessous')
+    })
+    expect(passes).toEqual(['96px', '96px', '96px', '96px'])
+  })
+
   // Rejeu 16 (2030, 1980) — simulation PÉRIMÉE : le résumé gagne la ligne « Simulation à refaire… » et grandit ; le placement
   // prend sa hauteur MESURÉE et republie la zone libre dès que la pièce change de taille (pas seulement au changement d'étape).
   it('le résumé grandit (simulation périmée) : sa hauteur réelle est relue à son redimensionnement, la zone libre recule', async () => {
