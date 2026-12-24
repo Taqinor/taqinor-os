@@ -433,3 +433,24 @@ Sur la tête du banc : `check_frontend_query_params`, `check_api_shapes`, `check
 - Non vérifié : « ajouter une batterie ne retire jamais de panneaux » et capacité nominale, non sondées.
 
 **Commun** : `taches-76`, `cloud2-plan-grand` et `cloud2-batterie-par-role` refigent chacune la même ligne `EMPREINTE_DU_RENDU` — conflit entre elles, refiger après chaque entrée.
+
+## Tests qui joignent le réseau — branche du banc `lot69/cloud-reseau-tests` @ `95d08a7643` (PAS ENCORE VÉRIFIÉE, ne pas fusionner)
+
+**Constat mesuré (lane Sonnet, lanceur espion, sans `pdf`/`slow`)** : aucun garde réseau central n'existe pour les tests ; ~125 tentatives de connexion sortante par passage :
+
+| Suite | Tentatives | Vers |
+|---|---|---|
+| `apps.calepinage` (9 442 tests) | 97 | `re.jrc.ec.europa.eu` (PVGIS) — `regle_de_copie` 23, `moteur_async` 17, `remise_document` 12, `calx390_budgets` 10, `api_generer_devis` 9, `calx5_simulation` 7, `consommation_proposee` 5, 12 autres modules 1 à 2 |
+| `apps.ventes` (12 199 tests) | 18 tests | PVGIS (`devis_auto`, `err_autodevis_lent` ×4, `quote_engine_formats`, `payload_paliers`, `auto_pipeline`, `adev25`, `adev26`, …) |
+| `apps.crm` (5 980 tests) | 4 | PVGIS ×2, `graph.facebook.com` ×2 (`tests_xmkt32_meta_lead_ads`) |
+| autres apps (25 282 tests) | 10 | `graph.facebook.com` ×4 (adsengine), PVGIS ×3 (publicapi, reporting), `agenda.example` ×3 (taches) |
+| `apps/web` vitest | ~15 | `api.maptiler.com` (`captureBootW112.test.ts`) |
+
+Sur le banc le proxy les refuse toutes ; **en CI le réseau est ouvert : ces tests appellent des services réels** (c'est l'origine des refus PVGIS signalés par tous les juges de ce rapport).
+
+**Deux commits proposés, aucun chiffre client changé** :
+
+- `49c9697c4c` — `apps/web/tests/captureBootW112.test.ts` : `fetch` doublé dans les `beforeEach` ; 12/12 verts, 0 tentative après.
+- `95d08a7643` — `backend/django_core/core/test_runner.py` : le lanceur du projet refuse la résolution des noms publics et retire les variables de proxy ; un test ajouté. Après : 0 tentative sortie sur Django (263 tests des classes fautives verts, 92 essais arrêtés par le garde).
+
+**Réserves, à lever avant toute reprise** : le garde ne bloque ni une IP publique littérale, ni les sous-processus ; la lane a vu 21 échecs + 33 erreurs sur un lot « autres apps » joué avec garde + espion, puis 284 tests verts en relançant ces modules sans — cause non prouvée (elle l'attribue à la base réutilisée et à son espion). Un vérificateur Opus tranche en ce moment : hôtes de service de la CI, workers `--parallel`, tests verts aujourd'hui seulement parce que l'appel réel réussit. Verdict à suivre dans ce fichier.
