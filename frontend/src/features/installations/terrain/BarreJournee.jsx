@@ -13,7 +13,10 @@ import { VoletSurPlace } from '../InterventionFieldExecution'
    l'app et la sortie vers toutes les apps : rien n'est retiré.
    ACHT1342 — pictos de la maquette (soleil, colonnes), l'onglet courant porte
    sa pastille navy ; `actions` = gestes de l'écran rangés en tête de « Plus »
-   (« Fin de journée », absent de la maquette, y reste joignable). */
+   (« Fin de journée », absent de la maquette, y reste joignable).
+   ACHT1341 (lot 3, écart 1) — une action porte `to` (lien) OU `onClick` (geste
+   fait sur l'écran, ex. « Carte et liste du jour ») : la feuille se referme,
+   puis l'écran agit. */
 const JOURNEE = '/ma-journee'
 const CHANTIERS = '/chantiers'
 
@@ -43,10 +46,15 @@ export default function BarreJournee({ actions = [] }) {
         description={app?.label ? `Les autres écrans de ${app.label}.` : 'Les autres écrans.'}>
         <ul className="ch-barre__plus">
           {[...actions, ...autres].map((i) => (
-            <li key={i.to}>
-              <Link to={i.to} onClick={() => setPlus(false)}>
-                <span className="ch-barre__picto" aria-hidden="true">{i.icon}</span>{i.label}
-              </Link>
+            <li key={i.to ?? i.label}>
+              {i.to ? (
+                <Link to={i.to} onClick={() => setPlus(false)}>
+                  <span className="ch-barre__picto" aria-hidden="true">{i.icon}</span>{i.label}
+                </Link>
+              ) : (
+                <button type="button" onClick={() => { setPlus(false); i.onClick() }}>
+                  <span className="ch-barre__picto" aria-hidden="true">{i.icon}</span>{i.label}
+                </button>)}
             </li>))}
           <li>
             <Link to={HOME_MENU_PATH} onClick={() => setPlus(false)}>

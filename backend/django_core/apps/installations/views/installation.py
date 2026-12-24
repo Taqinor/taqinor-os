@@ -506,12 +506,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         PATCH écrits en base — le comportement d'avant, où les gates
         tournaient avant la sauvegarde."""
         from django.db import transaction
-        from core.conflit_etat import ConflitEtat
         from rest_framework.exceptions import PermissionDenied
-        from ..services import (
-            TransitionRefusee, changer_statut_chantier, est_directeur,
-            verifier_reouverture_cloture,
-        )
+        from ..services import est_directeur, verifier_reouverture_cloture
 
         old = Installation.objects.get(pk=serializer.instance.pk)
         # Le statut ne passe PAS par le serializer : il est retiré du payload
@@ -576,20 +572,16 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             if (raison_reouverture and motif_reouverture
                     and not est_directeur(self.request.user)):
                 raise PermissionDenied(raison_reouverture)
-            try:
-                changer_statut_chantier(
-                    inst, nouveau_statut, self.request.user,
-                    motif_override_acompte=motif_override,
-                    motif_reouverture=motif_reouverture,
-                    motif_derogation_8221=motif_derogation_8221,
-                    # Instantané d'AVANT la sauvegarde des autres champs : le
-                    # diff du chatter doit les voir, et les gates doivent
-                    # s'évaluer sur l'état d'avant (comportement historique).
-                    etat_avant=old)
-            except TransitionRefusee as exc:
-                # CI #997 api-fuzz : refus d'ÉTAT (machine d'états, gates,
-                # verrou) = 409, corps toujours rangé sous `statut`.
-                raise ConflitEtat({'statut': exc.raisons})
+            # ACHT1500 — un pas par le service, ou le saut du Directeur ;
+            # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
+            # `etat_avant` : instantané d'AVANT la sauvegarde des autres
+            # champs (diff du chatter, gates évaluées sur l'état d'avant).
+            from ..regles_etape import changer_ou_sauter
+            changer_ou_sauter(
+                inst, nouveau_statut, self.request, etat_avant=old,
+                motif_override_acompte=motif_override,
+                motif_reouverture=motif_reouverture,
+                motif_derogation_8221=motif_derogation_8221)
 
     @oa.extend_schema(
         request=oa.body('CreerChantierDepuisDevisRequete', devis=oa.idf(True)),
@@ -1295,8 +1287,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         commander que ceux-là). Renvoie ``{bons_commande: [BCF…],
         sans_fournisseur: [{produit_id, designation}], statut_chantier,
         statut_raison}`` en 201 ; 409 si rien n'est créé (aucun manque, BCF
-        ouvert qui couvre déjà tout, aucun fournisseur résolu). Un chantier
-        « Signé » avance à « Matériel commandé » par le service unique."""
+        ouvert qui couvre déjà tout, aucun fournisseur résolu). ACHT1908 : un
+        chantier « Signé » n'avance à « Matériel commandé » que si un bon de
+        ce chantier est déjà ENVOYÉ (``statut_raison`` dit pourquoi sinon)."""
         from apps.stock.selectors import get_fournisseur_by_id
         from apps.stock.services import draft_bcfs_for_shortfall
         from django.db import transaction
@@ -1360,18 +1353,12 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
 
     @staticmethod
     def _avancer_materiel_commande(inst, user):
-        """Chantier « Signé » → « Matériel commandé » par
-        ``changer_statut_chantier`` (gardes + cascade). Jamais d'exception :
-        renvoie la raison du refus (texte) ou None. Tentative au brouillon
-        (société sans étapes) ; sinon l'ENVOI des BCF fait avancer
-        (``services.avancer_materiel_commande_si_couvert``, la seule
-        implémentation)."""
-        from ..services import avancer_materiel_commande_si_couvert
-        _avance, raison = avancer_materiel_commande_si_couvert(
-            inst, user, exiger_couverture=False,
-            note=("Chantier passé à « Matériel commandé » (bons de commande "
-                  "fournisseur créés)."))
-        return raison
+        """ACHT1908 (D-CHL5-17) — chantier « Signé » → « Matériel commandé »
+        seulement si un bon de commande fournisseur du chantier est ENVOYÉ :
+        les brouillons créés ici ne suffisent plus. Jamais d'exception :
+        renvoie la raison (texte) ou None (``regles_etape``)."""
+        from ..regles_etape import avancer_apres_commande
+        return avancer_apres_commande(inst, user)
 
     @oa.extend_schema(
         parameters=[

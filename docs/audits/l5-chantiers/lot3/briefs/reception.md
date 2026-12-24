@@ -32,7 +32,7 @@ n'empêche pas de signer… »). « Remis au client » : les garanties avec leur
 renseigner »), la carte « Identifiants de l'application ». L'étape 1 sur une ligne. Rien n'est supprimé : « Générer le
 pack de remise » reste joignable.
 
-Aucune route ne supprime une réserve (non tranché par Reda) : ne construis pas de suppression.
+ACHT1528 (Reda, nuit du 23 au 24/12), temps B, contrat sur `lane/l5ch3-srv-fiche` : le bureau peut RETIRER une réserve saisie par erreur (confirmation en un geste, motif court), avant la signature du PV ; après signature le geste n'est offert qu'au Directeur ; le Technicien ne le voit pas. L'écran n'efface rien lui-même : il appelle la route servie.
 D-CHL5-18 tient : aucun montant pour un profil sans le droit.
 
 Temps B (contrat sur `lane/l5ch3-srv-fiche`) : date de pose et équipe dans l'en-tête, image de la signature après
