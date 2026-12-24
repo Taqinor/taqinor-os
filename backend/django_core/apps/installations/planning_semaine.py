@@ -2,15 +2,16 @@
 charge (contrat ``contract_samples/chantiers_planning_semaine.json``). Lecture
 seule ; réutilise ``selectors.interventions_actives`` (même notion de « ressource
 occupée » que calendrier / plan de charge / conflits) et
-``selectors.suggerer_creneau`` (remède). Indisponibilités, météo et « à confirmer
-par le client » : servis ``null`` (ACHT1900 à ACHT1902 non tranchées)."""
+``selectors.suggerer_creneau`` (remède). Indisponibilités d'équipe :
+``lire_indisponibilites`` (ACHT1900), lue aussi par « Aujourd'hui ». « À
+confirmer par le client » : servi ``null`` (ACHT1902, autre lot)."""
 import datetime
 from collections import defaultdict
 
 from django.db.models import Exists, OuterRef, Q
 
 from . import selectors
-from .models import Equipe, Intervention
+from .models import Equipe, IndisponibiliteRessource, Intervention
 from .prochaine_action import preparations_chantiers
 from .carte_chantier import initiale_equipe, position_du_site
 from .permissions import peut_modifier_la_fiche
@@ -28,6 +29,129 @@ LEGENDE = (
     ('propose', 'Bleu nuit pointillé : proposé, à valider'),
     ('indisponible', 'Hachuré : indisponible'),
 )
+
+
+#: ACHT1900 — « Équipe Youssef en congé » : la tournure par type, une source.
+_TOURNURE_INDISPO = {'conge': 'en congé', 'formation': 'en formation',
+                     'arret': "à l'arrêt", 'autre': 'indisponible'}
+
+
+def phrase_indisponibilite(nom_equipe, type_indispo, motif):
+    """ACHT1900 — la phrase d'une équipe absente : « Équipe Karim indisponible :
+    véhicule au garage » quand un motif est saisi, sinon « Équipe Youssef en
+    congé » (tournure du type)."""
+    if motif:
+        return f'{nom_equipe} indisponible : {motif}'
+    return f"{nom_equipe} {_TOURNURE_INDISPO.get(type_indispo, 'indisponible')}"
+
+
+def _ligne_indisponibilite(equipe, membres, du, au, type_indispo, motif, paires, debut, fin):
+    """Une ligne du contrat (``indisponibilites[]``) : les enregistrements par
+    personne d'UN même geste (mêmes dates, type, motif), regroupés."""
+    from .nom_client import nom_personne
+    type_libelle = str(IndisponibiliteRessource.Type(type_indispo).label)
+    premier, dernier = max(du, debut), min(au, fin)
+    return {'ids': sorted({r.id for _m, r in paires}),
+            'equipe_id': equipe.id, 'equipe_nom': equipe.nom,
+            'toute_l_equipe': ({m.id for m, _r in paires if m is not None}
+                               == {m.id for m in membres}),
+            'personnes': [nom_personne(m) for m, _r in paires if m is not None],
+            'du': du.isoformat(), 'au': au.isoformat(),
+            'type': type_indispo, 'type_libelle': type_libelle,
+            'motif': motif or None, 'libelle': motif or type_libelle,
+            'jours': [(premier + datetime.timedelta(days=n)).isoformat()
+                      for n in range((dernier - premier).days + 1)]}
+
+
+def cible_equipe():
+    """ACHT1900 — ``True`` quand le modèle porte la cible ÉQUIPE (champ
+    ``equipe`` d'``IndisponibiliteRessource``, migration du lot ``srv-terrain``).
+    Tant qu'il manque, une indisponibilité d'équipe est l'absence de chacun de
+    ses membres (FG302, par personne) ; dès qu'il existe, la saisie écrit UNE
+    ligne par équipe et la lecture lit les deux formes."""
+    return any(f.name == 'equipe' for f in IndisponibiliteRessource._meta.get_fields())
+
+
+def lire_indisponibilites(company, equipes, debut, fin):
+    """ACHT1900 — LA lecture des indisponibilités d'équipe sur ``[debut, fin]``
+    (bornes comprises), pour le Planning et « Aujourd'hui » : ``(lignes,
+    pleins)``.
+
+    Deux formes lues (``cible_equipe``) : la ligne qui vise l'ÉQUIPE (elle vaut
+    pour tous ses membres) et, modèle FG302 par personne, les absences des
+    membres posées par un même geste (mêmes dates, même type, même motif) que
+    ``lignes`` regroupe (forme du contrat). ``pleins`` = ``{equipe_id: {jour: {...}}}`` des jours où TOUS
+    les membres sont absents (quelle que soit la saisie) : c'est lui qui hachure
+    une case et rend l'équipe « indisponible ». ``jusquau`` = dernier jour
+    d'absence CONTINUE de toute l'équipe à partir de ce jour.
+    ``equipes`` : membres préchargés. UNE requête, aucune par équipe."""
+    equipes = sorted(equipes, key=lambda e: (e.nom, e.id))
+    membres = {e.id: sorted(e.membres.all(), key=lambda m: m.id) for e in equipes}
+    ids = {m.id for ms in membres.values() for m in ms}
+    par_equipe = cible_equipe()
+    if not equipes or not (ids or par_equipe):
+        return [], {}
+    cibles = Q(technicien_id__in=ids)
+    if par_equipe:
+        cibles |= Q(equipe_id__in=[e.id for e in equipes])
+    par_personne, de_l_equipe = defaultdict(list), defaultdict(list)
+    for r in (IndisponibiliteRessource.objects
+              .filter(cibles, company=company, date_debut__lte=fin, date_fin__gte=debut)
+              .order_by('date_debut', 'id')):
+        if r.technicien_id:
+            par_personne[r.technicien_id].append(r)
+        else:
+            de_l_equipe[r.equipe_id].append(r)
+    lignes, pleins = [], {}
+    for equipe in equipes:
+        ms = membres[equipe.id]
+        gestes = defaultdict(list)
+        for r in de_l_equipe.get(equipe.id, ()):
+            cle = (r.date_debut, r.date_fin, r.type_indispo, (r.motif or '').strip())
+            lignes.append(_ligne_indisponibilite(
+                equipe, ms, cle[0], cle[1], cle[2], cle[3], [(m, r) for m in ms] or [(None, r)],
+                debut, fin))
+        for m in ms:
+            for r in par_personne.get(m.id, ()):
+                cle = (r.date_debut, r.date_fin, r.type_indispo, (r.motif or '').strip())
+                gestes[cle].append((m, r))
+        for (du, au, type_indispo, motif), paires in sorted(gestes.items()):
+            lignes.append(_ligne_indisponibilite(
+                equipe, ms, du, au, type_indispo, motif, paires, debut, fin))
+        jours_pleins = {}
+        for n in range((fin - debut).days + 1):
+            jour = debut + datetime.timedelta(days=n)
+            toute = [r for r in de_l_equipe.get(equipe.id, ()) if r.date_debut <= jour <= r.date_fin]
+            couvrant = [toute + [r for r in par_personne.get(m.id, ())
+                                 if r.date_debut <= jour <= r.date_fin] for m in ms] or [toute]
+            if not all(couvrant):
+                continue
+            ref = couvrant[0][0]
+            motif = (ref.motif or '').strip()
+            jours_pleins[jour] = {
+                'type': ref.type_indispo, 'motif': motif or None,
+                'libelle': motif or str(IndisponibiliteRessource.Type(ref.type_indispo).label),
+                'phrase': phrase_indisponibilite(equipe.nom, ref.type_indispo, motif),
+                '_fin': min(max(r.date_fin for r in rs) for rs in couvrant)}
+        # « Jusqu'au » : on prolonge tant que le lendemain de la fin est plein.
+        for jour, info in jours_pleins.items():
+            jusquau = info['_fin']
+            suivant = jusquau + datetime.timedelta(days=1)
+            while suivant in jours_pleins and jours_pleins[suivant]['_fin'] > jusquau:
+                jusquau = jours_pleins[suivant]['_fin']
+                suivant = jusquau + datetime.timedelta(days=1)
+            info['jusquau'] = jusquau
+        for info in jours_pleins.values():
+            del info['_fin']
+        if jours_pleins:
+            pleins[equipe.id] = jours_pleins
+    return lignes, pleins
+
+
+def peut_saisir_indisponibilite(user):
+    """ACHT1900 — qui pose une indisponibilité d'équipe : qui planifie (même
+    garde que la route d'écriture des équipes), jamais le rôle Technicien."""
+    return bool(peut_modifier_la_fiche(user) and getattr(user, 'is_responsable', False))
 
 
 def _client(inst):
@@ -249,6 +373,7 @@ def planning_semaine(company, installations, user, debut):
                     'remede': _remede(company, cartes, jour)})
 
     _nommer_les_remedes(company, conflits)
+    indisponibilites, pleins = lire_indisponibilites(company, equipes, debut, fin)
     lignes = [(e.id, e.nom, len(e.membres.all())) for e in sorted(set(equipes), key=lambda e: e.nom)]
     # ACHT1430 — une pose d'un technicien sans équipe : une ligne à SON nom.
     noms_tech = _noms_techniciens(company, par_equipe)
@@ -281,13 +406,15 @@ def planning_semaine(company, installations, user, debut):
                        'nb_chantiers': len(chantiers),
                        'premier_jour': occupes[0].isoformat() if occupes else None,
                        'dernier_jour': occupes[-1].isoformat() if occupes else None,
-                       'jours_indisponibles': [],
+                       # ACHT1900 — jours où TOUTE l'équipe est absente (hachures).
+                       'jours_indisponibles': [j.isoformat() for j in sorted(pleins.get(eid, {}))],
                        'jours_en_double': [j.isoformat() for j, v in sorted(par_jour.items())
                                            if eid is not None
                                            and len({iv.installation_id for iv in v}) >= 2]})
     return {'debut': debut.isoformat(), 'jours': [{'date': j.isoformat()} for j in jours],
             'equipes': rows, 'conflits': conflits,
             'a_placer': _a_placer(installations, user, peut), 'charge': charge,
-            'indisponibilites': [], 'peut_saisir_indisponibilite': peut,
+            'indisponibilites': indisponibilites,
+            'peut_saisir_indisponibilite': peut_saisir_indisponibilite(user),
             'meteo': None, 'a_confirmer_par_client': None,
             'legende': [{'cle': cle, 'libelle': libelle} for cle, libelle in LEGENDE]}

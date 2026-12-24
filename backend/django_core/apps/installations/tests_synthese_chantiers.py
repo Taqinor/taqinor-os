@@ -511,3 +511,67 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual((par[avec.pk]['ville'], par[avec.pk]['statut']), ('Fès', 'planifie'))
         self.assertEqual((par[moitie.pk]['latitude'], par[moitie.pk]['longitude']), (None, None))
         self.assertNotIn(cloture.pk, par)
+
+    def _equipe_absente(self, nom, du, au, motif=None, type_indispo='conge'):
+        from apps.installations.models import Equipe, IndisponibiliteRessource
+        equipe = Equipe.objects.create(company=self.company, nom=nom)
+        membres = [User.objects.create_user(
+            username=f'acht1900-{next(_seq)}', password='x', company=self.company,
+            role_legacy='normal') for _ in range(2)]
+        equipe.membres.set(membres)
+        for m in membres:
+            IndisponibiliteRessource.objects.create(
+                company=self.company, technicien=m, type_indispo=type_indispo,
+                date_debut=du, date_fin=au, motif=motif)
+        return equipe
+
+    def test_acht1900_equipe_absente_dite_aujourdhui_avec_motif_et_fin(self):
+        """ACHT1900 — l'équipe entièrement absente est servie ``indisponible``
+        avec son motif et son « jusqu'au » ; les 7 jours portent sa ligne
+        (``installation_id`` ``null``) ; une autre société ne lit rien."""
+        apres = self.jour + timedelta(days=2)
+        karim = self._equipe_absente('Équipe Karim', self.jour, apres,
+                                     motif='véhicule au garage', type_indispo='arret')
+        self._equipe_absente('Équipe Youssef', apres, apres)
+        data = self._get('aujourdhui')
+        attendu = AUJOURDHUI['exemple']
+        detail = {d['nom']: d for d in data['equipes_sorties']['detail']}
+        self.assertEqual(set(detail['Équipe Karim']), set(attendu['equipes_sorties']['detail'][0]))
+        self.assertEqual(
+            (detail['Équipe Karim']['equipe_id'], detail['Équipe Karim']['statut'],
+             detail['Équipe Karim']['motif'], detail['Équipe Karim']['jusquau']),
+            (karim.pk, 'indisponible', 'véhicule au garage', apres.isoformat()))
+        self.assertEqual((detail['Équipe Youssef']['statut'], detail['Équipe Youssef']['motif']),
+                         ('dispo', None))
+        self.assertEqual(data['equipes_sorties']['sorties'], 0)
+        lignes = {j['date']: j['lignes'] for j in data['jours']}
+        self.assertEqual(len(lignes), 3)
+        self.assertEqual(lignes[self.jour.isoformat()], [{
+            'libelle': 'Équipe Karim indisponible : véhicule au garage',
+            'installation_id': None, 'equipe': 'Équipe Karim', 'a_deplacer': False}])
+        self.assertEqual([x['libelle'] for x in lignes[apres.isoformat()]],
+                         ['Équipe Karim indisponible : véhicule au garage',
+                          'Équipe Youssef en congé'])
+        ailleurs = self._get('aujourdhui', _api(User.objects.create_user(
+            username=f'acht1900-v-{next(_seq)}', password='x',
+            company=_societe('acht1900-autre'), role_legacy='responsable')))
+        self.assertEqual(ailleurs['jours'], [])
+        self.assertEqual(ailleurs['equipes_sorties']['detail'], [])
+
+    def test_acht1900_retard_porte_la_cause_quand_l_equipe_de_pose_etait_absente(self):
+        """ACHT1900 — ``retards[].cause`` = le motif de l'absence de l'équipe
+        de pose à la date de fin prévue ; ``null`` pour un autre retard."""
+        from apps.installations.models import Intervention
+        fin = self.jour - timedelta(days=2)
+        equipe = self._equipe_absente('Équipe Karim', fin, fin, motif='véhicule au garage',
+                                      type_indispo='arret')
+        cause = self._chantier()
+        Intervention.objects.create(
+            company=self.company, installation=cause, type_intervention='pose',
+            date_prevue=fin, equipe_ref=equipe)
+        sans = self._chantier(date_pose_prevue=self.jour - timedelta(days=5),
+                              date_pose_fin_prevue=self.jour - timedelta(days=3))
+        par = {r['installation_id']: r for r in self._get('synthese')['retards']}
+        self.assertEqual((par[cause.pk]['jours_retard'], par[cause.pk]['cause']),
+                         (2, 'véhicule au garage'))
+        self.assertIsNone(par[sans.pk]['cause'])

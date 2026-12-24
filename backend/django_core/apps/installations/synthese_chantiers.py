@@ -11,8 +11,13 @@ chantiers, puis les lectures groupées du matériel
 
 Le retard est CELUI de ``retard_chantier.retard_du_chantier`` (règle unique) ;
 rien n'est recalculé autrement. Ce que le serveur ne sait pas est servi
-``null`` ou liste vide (indisponibilité d'équipe, météo, « client sans
-nouvelle »). Aucun prix d'achat, aucune marge.
+``null`` ou liste vide. Aucun prix d'achat, aucune marge.
+
+ACHT1900 — l'indisponibilité d'une équipe (``planning_semaine
+.lire_indisponibilites``, LA lecture, celle du Planning) : l'équipe absente
+aujourd'hui est servie ``indisponible`` avec son motif et son « jusqu'au »,
+une ligne la dit dans les 7 jours, et le retard d'un chantier dont l'équipe de
+pose était absente à la date de fin prévue porte ce motif en ``cause``.
 
 Rejeu C9 — « Aujourd'hui » : la fenêtre est ``date_de_pose.dans_les_7_jours``
 (aujourd'hui et J+7 compris, la même que le bandeau du Matériel) ; une
@@ -133,6 +138,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
                 'fin_prevue': (jour - timedelta(days=r['jours'])).isoformat(),
                 'cause': None})
     retards.sort(key=lambda x: (-x['jours_retard'], x['installation_id']))
+    _causes_des_retards(company, retards, par, jour)
 
     avant = [c for c in actifs if Installation.canonical_statut(c.statut) in _AVANT_INSTALLE]
     materiel = resumes_materiel(avant)
@@ -178,6 +184,32 @@ def synthese(queryset, user, company, aujourd_hui=None):
     out['_actifs'] = actifs
     out['_materiel'] = materiel
     return out
+
+
+def _causes_des_retards(company, retards, par, jour):
+    """ACHT1900 — ``cause`` d'un retard : le motif de l'indisponibilité de
+    l'équipe de pose (toute l'équipe absente) à la date de fin prévue, le jour
+    où le chantier aurait dû finir. ``None`` sinon : rien n'est supposé.
+    Deux requêtes pour tous les retards, aucune sans retard."""
+    from .planning_semaine import lire_indisponibilites
+    equipe_de = {}
+    for r in retards:
+        fin = jour - timedelta(days=r['jours_retard'])
+        poses = [p for p in par.get(r['installation_id'], ()) if p.equipe_ref_id]
+        if poses:
+            pose = min(poses, key=lambda p: (abs((p.date_prevue - fin).days), p.pk))
+            equipe_de[r['installation_id']] = (pose.equipe_ref_id, fin)
+    if not equipe_de:
+        return
+    equipes = list(Equipe.objects.filter(
+        company=company, id__in={e for e, _f in equipe_de.values()}).prefetch_related('membres'))
+    _lignes, pleins = lire_indisponibilites(
+        company, equipes, min(f for _e, f in equipe_de.values()), jour)
+    for r in retards:
+        equipe_id, fin = equipe_de.get(r['installation_id'], (None, None))
+        info = pleins.get(equipe_id, {}).get(fin)
+        if info:
+            r['cause'] = info['libelle']
 
 
 def _position(chantier):
@@ -233,10 +265,18 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     du_jour = [i for i in interventions if i.date_prevue == jour]
 
     detail = _equipes_sorties(interventions, du_jour, company, user)
+    absences = _absences_des_equipes(company, detail, jour)
+    for d in detail:
+        info = absences.get(d['equipe_id'], {}).get(jour)
+        # Une équipe réellement partie reste « en route » / « sur site ».
+        if info and d['statut'] == 'dispo':
+            d.update(statut='indisponible', motif=info['libelle'],
+                     jusquau=info['jusquau'].isoformat())
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
     a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions)
     terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour)
-    jours = _sept_jours(interventions, sur_le_terrain_ids)
+    jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
+                        {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']})
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
         'synthese': _public(donnees),
@@ -277,6 +317,20 @@ def _equipes_sorties(interventions, du_jour, company, user):
                        'initiale': initiale_equipe(nom), 'statut': st,
                        'motif': None, 'jusquau': None})
     return detail
+
+
+def _absences_des_equipes(company, detail, jour):
+    """ACHT1900 — ``{equipe_id: {jour: info}}`` des jours où toute l'équipe est
+    absente, d'aujourd'hui à J+7, pour les équipes SERVIES à ce compte
+    (``detail``) : la lecture du Planning, deux requêtes."""
+    from .planning_semaine import lire_indisponibilites
+    ids = [d['equipe_id'] for d in detail if d['equipe_id']]
+    if not ids:
+        return {}
+    equipes = list(Equipe.objects.filter(company=company, id__in=ids).prefetch_related('membres'))
+    _lignes, pleins = lire_indisponibilites(
+        company, equipes, jour, jour + timedelta(days=FENETRE_JOURS))
+    return pleins
 
 
 def _poses_par_equipe(interventions):
@@ -375,22 +429,34 @@ def _sur_le_terrain(company, du_jour):
     return terrain, sur_le_terrain_ids
 
 
-def _sept_jours(interventions, sur_le_terrain_ids):
-    """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7."""
+def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=None):
+    """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
+
+    ACHT1900 — une équipe entièrement absente un jour y a SA ligne (« Équipe
+    Youssef en congé », ``installation_id`` ``null``), après les chantiers du
+    jour ; une pose prévue ce jour-là pour cette équipe est « à déplacer »."""
+    absences, noms_equipes = absences or {}, noms_equipes or {}
     lignes_par_jour = {}
     for i in interventions:
         if i.pk not in sur_le_terrain_ids:
             lignes_par_jour.setdefault(i.date_prevue, []).append(i)
+    absents_par_jour = {}
+    for equipe_id in sorted(absences, key=lambda e: (noms_equipes.get(e, ''), e)):
+        for d, info in absences[equipe_id].items():
+            absents_par_jour.setdefault(d, []).append({
+                'libelle': info['phrase'], 'installation_id': None,
+                'equipe': noms_equipes.get(equipe_id), 'a_deplacer': False})
     jours = []
     pris = _poses_par_equipe(i for lignes in lignes_par_jour.values() for i in lignes)
-    for d in sorted(lignes_par_jour):
+    for d in sorted(set(lignes_par_jour) | set(absents_par_jour)):
         jours.append({'date': d.isoformat(), 'lignes': [{
             'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
             'installation_id': i.installation_id,
             'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
             'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose'
-                               and len(pris.get((d, i.equipe_ref_id), ())) > 1),
-        } for i in lignes_par_jour[d]]})
+                               and (len(pris.get((d, i.equipe_ref_id), ())) > 1
+                                    or d in absences.get(i.equipe_ref_id, {}))),
+        } for i in lignes_par_jour.get(d, [])] + absents_par_jour.get(d, [])})
     return jours
 
 

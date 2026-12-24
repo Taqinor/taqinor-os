@@ -331,3 +331,71 @@ class ContratLot3PlanningTests(TestCase):
                          (0, None, None))
         self.assertEqual([x['cle'] for x in r.data['legende']],
                          ['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+
+    def _membres(self, *noms):
+        membres = []
+        for prenom, nom in noms:
+            membres.append(User.objects.create_user(
+                username=f'acht1900-{next(_seq)}', password='x', company=self.company,
+                first_name=prenom, last_name=nom,
+                role=Role.objects.get(company=self.company, nom='Technicien')))
+        self.equipe.membres.set(membres)
+        return membres
+
+    def test_acht1900_indisponibilite_d_equipe_saisie_puis_lue(self):
+        """ACHT1900 — le responsable pose l'absence de TOUTE l'équipe en un
+        geste ; le planning la relit (une ligne, la forme du contrat) et le jour
+        entre dans ``jours_indisponibles`` de la charge."""
+        self._membres(('Youssef', 'Amrani'), ('Anas', 'Tahiri'))
+        vendredi = LUNDI + datetime.timedelta(days=4)
+        url = f'/api/django/installations/equipes/{self.equipe.pk}/indisponibilites/'
+        r = self.api.post(url, {'du': vendredi.isoformat(), 'au': vendredi.isoformat(),
+                                'type': 'conge'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT['indisponibilites'][0]))
+        self.assertIs(r.data['toute_l_equipe'], True)
+        self.assertEqual(r.data['personnes'], ['Youssef Amrani', 'Anas Tahiri'])
+        self.assertEqual((r.data['libelle'], r.data['motif']), ('Congé', None))
+        self.assertEqual(r.data['jours'], [vendredi.isoformat()])
+        data = self._get().data
+        self.assertEqual(data['indisponibilites'], [r.data])
+        charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.pk)
+        self.assertEqual(charge['jours_indisponibles'], [vendredi.isoformat()])
+
+    def test_acht1900_un_seul_membre_absent_ne_hachure_pas_l_equipe(self):
+        """ACHT1900 — l'absence d'UN membre est dite (``toute_l_equipe`` faux)
+        mais l'équipe n'est pas « indisponible » ce jour-là ; une équipe d'une
+        autre société n'est jamais lue."""
+        from apps.installations.models import IndisponibiliteRessource
+        omar, _anas = self._membres(('Omar', 'Idrissi'), ('Anas', 'Tahiri'))
+        IndisponibiliteRessource.objects.create(
+            company=self.company, technicien=omar, type_indispo='arret',
+            date_debut=LUNDI, date_fin=LUNDI + datetime.timedelta(days=1),
+            motif='véhicule au garage')
+        IndisponibiliteRessource.objects.create(
+            company=_company(), technicien=omar, type_indispo='conge',
+            date_debut=LUNDI, date_fin=LUNDI)
+        data = self._get().data
+        self.assertEqual(len(data['indisponibilites']), 1)
+        ligne = data['indisponibilites'][0]
+        self.assertIs(ligne['toute_l_equipe'], False)
+        self.assertEqual((ligne['personnes'], ligne['libelle']),
+                         (['Omar Idrissi'], 'véhicule au garage'))
+        self.assertEqual(len(ligne['jours']), 2)
+        charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.pk)
+        self.assertEqual(charge['jours_indisponibles'], [])
+
+    def test_acht1900_le_technicien_ne_saisit_pas(self):
+        """ACHT1900 — qui planifie seulement : le Technicien lit le drapeau
+        ``peut_saisir_indisponibilite`` faux et la route lui répond 403."""
+        tech, = self._membres(('Omar', 'Idrissi'))
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        a = self._chantier('Usine')
+        a.technicien_responsable = tech
+        a.save(update_fields=['technicien_responsable'])
+        self._interv(a, LUNDI)
+        self.assertIs(self._get(api).data['peut_saisir_indisponibilite'], False)
+        r = api.post(f'/api/django/installations/equipes/{self.equipe.pk}/indisponibilites/',
+                     {'du': LUNDI.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 403, r.data)
