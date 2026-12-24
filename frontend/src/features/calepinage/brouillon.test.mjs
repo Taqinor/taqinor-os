@@ -19,7 +19,8 @@ import {
   brouillonPertinent, creerGestionnaireBrouillon,
   memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
-import { brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
+import { lireGardes, mettreDeCote, mettreEnAttente, ouvrirGarde, proteger, suivre } from './brouillonGarde.js'
+import { brouillonLocalLePlusRecent, brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
 import { resumerBrouillon } from './brouillonResume.js'
 import { nomDeCetAppareil } from './commun/appareil.js'
 import { baseServeur, brouillonEcritParCePoste, brouillonLocalAProposer, creerStockageMiroir, empreinteSansVue, lireBrouillonServeur, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, suivreGestes } from './brouillonServeur.js'
@@ -651,6 +652,90 @@ test('Constats 3 et 4 — stockage plein : le brouillon proposé ne peut pas êt
   assert.equal(gestionnaire.notifierGeste(), true)
   assert.equal(lireBrouillon(base, gestionnaire.cle).layout.zones[0].id, 'courant')
   assert.equal(dits.at(-1), null)
+})
+
+test('Lignée — la copie serveur EN RETARD du travail repris n’est ni rangée à part ni reproposée, et l’enregistrement ne laisse rien', () => {
+  const ids = { calepinageId: 51, utilisateurId: 7 }
+  const doc = (id) => ({ zones: [{ id }] })
+  const horloge = Date.now
+  const VraieDate = Date
+  let t = Date.parse('2026-12-24T09:00:00Z')
+  globalThis.Date = class extends VraieDate { constructor(...a) { if (a.length) super(...a); else super(t) } }
+  try {
+    for (const perime of [false, true]) {
+      const storage = stockageFactice()
+      const ouvrir = (hashBase, reprise) => {
+        ouvrirGarde(ids); suivre(ids, reprise)
+        const etat = { layout: doc('depart') }
+        const g = creerGestionnaireBrouillon({ storage, ...ids, hashBase, obtenirLayout: () => etat.layout, minuteur: minuteurFactice().minuteur, fenetre: null })
+        const ecrire = (id) => { t += 4000; etat.layout = doc(id); assert.equal(g.notifierGeste(), true); return lireBrouillon(storage, g.cle) }
+        return { g, ecrire }
+      }
+      const premiere = ouvrir('E1')
+      premiere.g.demarrer()
+      const serveur = premiere.ecrire('etat-5') // parti au serveur ; le suivant, écrit à la fermeture, n'y est jamais arrivé
+      premiere.ecrire('etat-6')
+      premiere.g.arreter()
+      const hashBase = perime ? 'E2' : 'E1'
+      const courant = brouillonPertinent({ storage, ...ids, hashBase })
+      const choisi = brouillonLocalLePlusRecent({ courant, storage, ...ids, hashBase })
+      assert.equal(choisi.layout.zones[0].id, 'etat-6')
+      if (perime) assert.equal(rebaserBrouillonPerime({ storage, ...ids, hashBase }, choisi), true)
+      const seconde = ouvrir(hashBase, choisi.horodatage)
+      mettreEnAttente(ids, serveur, storage) // la copie serveur arrive avant ou après le démarrage
+      seconde.g.demarrer()
+      mettreEnAttente(ids, serveur, storage)
+      seconde.ecrire('etat-7')
+      mettreEnAttente(ids, serveur, storage)
+      assert.equal(storage._donnees.size, 1, 'un seul brouillon : le travail en cours')
+      seconde.g.effacerEtAmorcer(doc('etat-7'))
+      assert.deepEqual([...storage._donnees.keys()], [], 'enregistré : plus rien à reproposer')
+      seconde.g.arreter()
+    }
+  } finally { globalThis.Date = VraieDate; assert.equal(Date.now, horloge) }
+})
+
+test('Lignée — non choisi : seul l’état le plus récent d’un même travail est gardé, un travail indépendant garde sa place', () => {
+  const ids = { calepinageId: 52, utilisateurId: 7 }
+  const storage = stockageFactice()
+  const cle = construireCle({ ...ids, hashBase: 'E1' })
+  const [t4, t5, t6] = [4, 5, 6].map((n) => `2026-12-24T0${n}:00:00.000Z`)
+  ecrireBrouillon(storage, cle, { zones: [{ id: 'etat-6' }] }, t6, '', [t5])
+  let layout = { zones: [] }
+  ouvrirGarde(ids)
+  mettreEnAttente(ids, { layout: { zones: [{ id: 'etat-5' }] }, horodatage: t5 }, storage)
+  mettreEnAttente(ids, { layout: { zones: [{ id: 'independant' }] }, horodatage: t4 }, storage)
+  const g = creerGestionnaireBrouillon({ storage, ...ids, hashBase: 'E1', obtenirLayout: () => layout, minuteur: minuteurFactice().minuteur, fenetre: null })
+  g.demarrer()
+  layout = { zones: [{ id: 'nouveau' }] }
+  assert.equal(g.notifierGeste(), true)
+  mettreEnAttente(ids, { layout: { zones: [{ id: 'etat-5' }] }, horodatage: t5 }, storage) // arrivée tardive
+  const ranges = () => [...storage._donnees.values()].map((v) => JSON.parse(v).layout.zones[0].id).sort()
+  assert.deepEqual(ranges(), ['etat-6', 'independant', 'nouveau'])
+  g.effacerEtAmorcer(layout)
+  assert.deepEqual(ranges(), ['etat-6', 'independant'], 'enregistrer n’efface pas ce qui n’a pas été choisi')
+  g.arreter()
+})
+
+test('Copies à part — trois au plus par calepinage et par compte : la plus ancienne part, jamais la plus récente, ni celle qu’on vient de ranger ou de proposer', () => {
+  const ids = { calepinageId: 53, utilisateurId: 7 }
+  const autre = { calepinageId: 53, utilisateurId: 8 }
+  const storage = stockageFactice()
+  const copie = (jour) => ({ layout: { zones: [{ id: `j${jour}` }] }, horodatage: `2026-12-0${jour}T09:00:00.000Z` })
+  const gardees = (de = ids) => lireGardes(storage, de).map((b) => b.layout.zones[0].id).sort()
+  ouvrirGarde(ids)
+  mettreDeCote(storage, autre, copie(1))
+  for (const jour of [2, 3, 4, 5, 6]) assert.equal(mettreDeCote(storage, ids, copie(jour)), true)
+  assert.deepEqual(gardees(), ['j4', 'j5', 'j6'])
+  // Plus ancienne que toutes, mais tout juste rangée : elle vaut un travail non choisi, elle reste.
+  mettreDeCote(storage, ids, copie(1))
+  assert.deepEqual(gardees(), ['j1', 'j5', 'j6'])
+  // Celle que le bandeau propose reste aussi, quoi qu'on range ensuite.
+  proteger(ids, copie(1).horodatage)
+  mettreDeCote(storage, ids, copie(7))
+  mettreDeCote(storage, ids, copie(8))
+  assert.deepEqual(gardees(), ['j1', 'j7', 'j8'])
+  assert.deepEqual(gardees(autre), ['j1'], 'un autre compte garde les siennes')
 })
 
 test('R105-2 — enregistrer dans un onglet n’efface pas le brouillon écrit par un AUTRE onglet (même navigateur, même clé)', () => {
@@ -1339,4 +1424,38 @@ test('R105-9 — « ce téléphone » ne se dit que sur un téléphone : ordinat
   assert.equal(nomDeCetAppareil({}), 'cet appareil')
   assert.equal(nomDeCetAppareil(null), 'cet appareil')
   assert.equal(nomDeCetAppareil({ matchMedia: () => { throw new Error('refusé') } }), 'cet ordinateur')
+})
+
+test('Lot 69 — écran quitté pendant l’enregistrement : sa réussite efface le brouillon identique (local, serveur, lignée), jamais un contenu différent', async () => {
+  const doc = (id) => ({ zones: [{ id }] })
+  for (const [calepinageId, apresLeClic] of [[61, null], [62, 'geste-apres-le-clic']]) {
+    const base = stockageFactice()
+    const appels = []
+    const storage = creerStockageMiroir({
+      base, calepinageId, envoyer: (_id, corps) => { appels.push(`PUT ${corps.layout.zones[0].id}`) }, effacer: () => { appels.push('DELETE') },
+    })
+    const { minuteur } = minuteurFactice()
+    let layout = doc('ouvert')
+    const gestionnaire = creerGestionnaireBrouillon({ storage, calepinageId, utilisateurId: 7, hashBase: 'E1', obtenirLayout: () => layout, minuteur, fenetre: null, enregistrementEnCours: () => true })
+    const ids = { calepinageId, utilisateurId: 7 }
+    mettreDeCote(base, ids, { layout: doc('etat-ancien'), horodatage: '2026-10-05T08:00:00.000Z' })
+    mettreDeCote(base, ids, { layout: doc('autre-travail'), horodatage: '2026-10-05T07:00:00.000Z' })
+    gestionnaire.demarrer()
+    gestionnaire.solderSiParti(doc('envoye'))
+    assert.equal(lireGardes(base, ids).length, 2, 'écran encore là : rien')
+    suivre(ids, '2026-10-05T08:00:00.000Z') // le travail en cours continue ce brouillon
+    layout = doc(apresLeClic ?? 'envoye')
+    gestionnaire.arreter() // l'écran part, envoi en vol : dernière écriture
+    ouvrirGarde(ids) // puis il a été rouvert : l'état d'ouverture du module est neuf
+    gestionnaire.solderSiParti(doc('envoye'))
+    await new Promise((r) => setTimeout(r, 0))
+    const restes = [...base._donnees].filter(([k]) => /^calepinage_brouillon(_garde)?:/.test(k)).map(([, v]) => v).map((v) => JSON.parse(v).layout.zones[0].id).sort()
+    if (apresLeClic) {
+      assert.deepEqual(restes, ['autre-travail', apresLeClic]) // 'etat-ancien' : remplacé par l'écriture elle-même
+      assert.ok(!appels.includes('DELETE'))
+    } else {
+      assert.deepEqual(restes, ['autre-travail'])
+      assert.equal(appels.at(-1), 'DELETE')
+    }
+  }
 })

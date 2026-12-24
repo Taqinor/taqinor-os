@@ -5,8 +5,8 @@ import crmApi from '../../../api/crmApi'
 import calepinageApi from '../../../api/calepinageApi'
 import { store } from '../../../store'
 import { normaliserTextureToit } from '../../crm/workspace/photoToit'
-import { construireCle, lireBrouillon, memoriserReprise } from '../brouillon'
-import { horodatagesSuivis, mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
+import { consommerReprise, construireCle, jetonVivant, lireBrouillon, memoriserReprise, poserJeton } from '../brouillon'
+import { datesDeLignee, horodatagesSuivis, mettreEnAttente, oublierEnAttente, rangerEnAttente, retirerCopies } from '../brouillonGarde.js'
 import { rebaserBrouillonPerime } from '../brouillonPerime.js'
 import { creerStockageMiroir, formaterDateHeureBrouillon } from '../brouillonServeur.js'
 import { resumerBrouillon } from '../brouillonResume.js'
@@ -57,6 +57,8 @@ export function useReprisesBrouillon({
     window.addEventListener(SESSION_RESTORED_EVENT, lever)
     return () => window.removeEventListener(SESSION_RESTORED_EVENT, lever)
   }, [setGenError])
+  // La reprise porte le jeton VIVANT du document (une section écrite l'avance sans changer la clé du brouillon en cours).
+  useEffect(() => { poserJeton(hashBaseBrouillon) }, [calepinageId, utilisateurCourantId, hashBaseBrouillon])
   const ids = { calepinageId, utilisateurId: utilisateurCourantId }
   const cleCourante = construireCle({ ...ids, hashBase: hashBaseBrouillon })
   const reprendreBrouillon = async () => {
@@ -72,8 +74,9 @@ export function useReprisesBrouillon({
       })
       if (!ok) return
     }
+    const vivant = jetonVivant(hashBaseBrouillon)
     const ok = memoriserReprise(stockageSessionLocal(), ids, brouillon.layout,
-      { base: hashBaseBrouillon, horodatage: brouillon.horodatage })
+      { base: vivant, horodatage: brouillon.horodatage, remplace: brouillon.remplace })
     if (!ok) {
       setGenError('Reprise impossible : le stockage local de ce navigateur est indisponible.')
       return
@@ -83,16 +86,17 @@ export function useReprisesBrouillon({
     // Constats 3 et 4 — jamais par-dessus le travail en cours déjà rangé là : il garde sa place, le brouillon repris la sienne.
     if (brouillon.perime) {
       const base = stockageBrouillonLocal()
-      const range = lireBrouillon(base, cleCourante)
+      const libre = [cleCourante, construireCle({ ...ids, hashBase: vivant })]
+        .every((cle) => [undefined, brouillon.horodatage].includes(lireBrouillon(base, cle)?.horodatage))
       oublierEnAttente(ids, brouillon.horodatage) // il va avoir sa place : pas de copie à part
-      if ((!range || range.horodatage === brouillon.horodatage) && rangerEnAttente(base, ids)) {
+      if (libre && rangerEnAttente(base, ids)) {
         rebaserBrouillonPerime({
-          storage: base, ...ids, hashBase: hashBaseBrouillon,
+          storage: base, ...ids, hashBase: vivant,
           miroir: creerStockageMiroir({ base, calepinageId, envoyer: calepinageApi.calepinages.envoyerBrouillon }),
         }, brouillon)
       }
       // La page qui se ferme écrit encore le travail en cours : le brouillon repris sera rangé à part avant.
-      mettreEnAttente(ids, { ...brouillon, base: hashBaseBrouillon })
+      mettreEnAttente(ids, { ...brouillon, base: vivant })
     }
     setBrouillonPropose(null)
     rechargerSansGarde() // déjà confirmé ci-dessus : le navigateur ne redemande pas
@@ -103,8 +107,9 @@ export function useReprisesBrouillon({
     let layout = null
     try { layout = builderApi.current?.serializeLayout?.() ?? null } catch { layout = null }
     // Constat 2 — le tracé est gardé pour la reprise : rien à demander. Sans cette copie, la garde du navigateur demande.
-    if (layout != null && memoriserReprise(stockageSessionLocal(), ids, layout,
-      { base: hashBaseBrouillon })) rechargerSansGarde()
+    if (layout != null && memoriserReprise(stockageSessionLocal(), ids, layout, {
+      base: jetonVivant(hashBaseBrouillon), horodatage: new Date().toISOString(), remplace: horodatagesSuivis(ids),
+    })) rechargerSansGarde()
     else window.location.reload()
   }
   const ignorerBrouillon = async () => {
@@ -124,12 +129,14 @@ export function useReprisesBrouillon({
     // ce navigateur (clé courante, R105-2 ancienne clé, rangée à part) et, ACAL400, la copie SERVEUR. Constats 3 et 4 — le
     // travail fait depuis l'ouverture porte une autre date : il reste rangé, ici et sur le serveur.
     const base = stockageBrouillonLocal()
-    retirerCopies(base, ids, [propose.horodatage])
-    oublierEnAttente(ids, propose.horodatage)
+    consommerReprise(stockageSessionLocal(), ids) // reprise écartée remise en attente faute de place : effacée aussi
+    const dates = datesDeLignee(propose) // lui et les états plus anciens du MÊME travail (copie serveur en retard)
+    retirerCopies(base, ids, dates)
+    dates.forEach((date) => oublierEnAttente(ids, date))
     setBrouillonPropose((actuel) => (actuel?.horodatage === propose.horodatage ? null : actuel))
     try {
       const auServeur = (await calepinageApi.calepinages.brouillon?.(calepinageId))?.data
-      if (auServeur && auServeur.horodatage !== propose.horodatage) return
+      if (auServeur && !dates.includes(auServeur.horodatage)) return
       await calepinageApi.calepinages.effacerBrouillon?.(calepinageId)
     } catch { return /* serveur injoignable : sa copie n'est pas touchée, le bandeau la proposera à nouveau */ }
     // Le travail en cours a pu partir entre la lecture et l'effacement : sa copie serveur est renvoyée.

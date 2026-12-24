@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { createElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -16,6 +16,8 @@ import {
 import ventesApi from '../../../api/ventesApi'
 import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
+import { useReprisesBrouillon } from './useAtelierAnnexes'
+import { appliquerSectionEcrite } from '../useDocumentCalepinage'
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
 
@@ -23,6 +25,8 @@ import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le 
 const { initRoofToolPro8 } = vi.hoisted(() => ({ initRoofToolPro8: vi.fn() }))
 vi.mock('@roofbuilder', () => ({ initRoofToolPro8 }))
 vi.mock('../../../api/axios', () => ({ default: { get: vi.fn() } }))
+const rechargerSansGardeMock = vi.hoisted(() => vi.fn()) // jsdom ne recharge pas : on observe l'appel
+vi.mock('../../../ui/useDirtyGuard', async (original) => ({ ...(await original()), rechargerSansGarde: rechargerSansGardeMock }))
 vi.mock('../../../api/calepinageApi', () => ({ default: { parametres: { get: vi.fn() }, calepinages: {} } }))
 vi.mock('../../../api/crmApi', () => ({ default: { getRoofFootprint: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
@@ -992,13 +996,20 @@ describe('ACAL2155 — raisonDeRelance : la cause servie de la simulation qui re
 describe('ACAL2155 — cartesGuide : la péremption de la simulation, lue sur le même signal que Résultats', () => {
   it('simulation en cours ⇒ « en_cours » ; conception du lead en recalcul seule ⇒ dite comme telle ; sinon « a_relancer » ; le plan de pose reste prêt', async () => {
     const { cartesGuide } = await import('../documents/cartesGuide')
-    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
-    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
-    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
-    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
-    const recalcul = par('en_recalcul')
-    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
-    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+    const motif = 'Note de calcul : simulation périmée : le matériel a changé depuis le calcul du 22/12/2026.'
+
+    const servi = [{ code: 'plan_pose_pdf', disponible: true, format: 'pdf' }, { code: 'note_calcul_pdf', disponible: false, motif_indisponible: motif, format: 'pdf' }, { code: 'dxf', disponible: true, format: 'dxf' }]
+
+    const docs = [{ code: 'plan_cablage', disponible: true }, { code: 'rapport_etude', disponible: false, manque: [{ libelle: 'Simulation à jour de la conception enregistrée' }] }]
+
+    const par = (cause, simulationEnCours = false) => Object.fromEntries(cartesGuide(docs, servi, { chainesDansLeDxf: false, enRecalcul: false, causeSansChaine: cause, simulationEnCours }).map((c) => [c.cle, c]))
+
+    const recalcul = par('en_recalcul')
+
+    expect([recalcul.schema.mention, recalcul.dxf.mention]).toEqual(['Provisoire — conception en recalcul', 'Provisoire — conception en recalcul'])
+
+    expect([recalcul.note_calcul.simulation, recalcul.rapport_etude.simulation]).toEqual(['conception_en_recalcul', 'conception_en_recalcul']); expect([par(null, true).note_calcul.simulation, par('en_recalcul', true).rapport_etude.simulation]).toEqual(['en_cours', 'en_cours'])
+
     expect([recalcul.plan_pose.mention, recalcul.plan_pose.simulation]).toEqual([undefined, undefined]); expect(par('sans_affectation').note_calcul.simulation).toBe('a_relancer')
   })
 })
@@ -1073,5 +1084,115 @@ describe('Bandeau de position — une fois le toit tracé, la phrase ne dit plus
       liste.remove()
       window.__taqinorRoofBooted = false
     }
+  })
+})
+
+/* « Reprendre » et « Réessayer » rechargent l'atelier : la reprise doit porter le jeton VIVANT du document. Une section écrite
+   (horizon, terrain, pente…) sur une scène modifiée l'avance sans changer la clé du brouillon. Vrais hooks, stockages jsdom. */
+describe('Reprise après une écriture de section', () => {
+  const [E1, E2, E3] = ['1', '2', '3'].map((c) => c.repeat(64))
+  const ids = { calepinageId: 2046, utilisateurCourantId: 7 }
+  const doc = (id) => ({ version: 2, zones: [{ id }] })
+  const T4 = '2026-12-24T04:00:00.000Z'
+  const cle = (hash) => `calepinage_brouillon:2046:7:${hash}`
+  const contenus = () => Object.entries({ ...window.localStorage }).filter(([k]) => /brouillon(_garde)?:/.test(k)).map(([, v]) => JSON.parse(v).layout.zones[0].id).sort()
+  const ecrireSectionSurSceneModifiee = (apres) => appliquerSectionEcrite(
+    { appliquerALaScene: () => {}, poserEmpreinte: () => {}, sceneModifiee: () => true, rebaserScene: () => {} }, 'horizonProfile', {}, apres)
+
+  const reprises = (brouillonPropose = null, scene = null, hashBaseBrouillon = E1) => renderHook(() => useReprisesBrouillon({
+    ...ids, hashBaseBrouillon, brouillonPropose, setBrouillonPropose: () => {}, setGenError: () => {},
+    builderApi: { current: { serializeLayout: () => scene } }, confirm: async () => true,
+  }))
+
+  /** Ouvre l'atelier sur le document servi (empreinte + dessin) : la scène chargée et le brouillon proposé. */
+  const ouvrir = async (empreinte, servi, auServeur = null) => {
+    initRoofToolPro8.mockClear()
+    calepinageApi.calepinages.designContext = vi.fn(() => Promise.resolve({ data: {
+      ...CTX, geometrie: { ...CTX.geometrie, roof_layout: servi, empreinte_document: empreinte }, carte: { available: true, maptilerKey: 'K' } } }))
+    calepinageApi.calepinages.modulesDisponibles = vi.fn(() => Promise.resolve({ data: null }))
+    calepinageApi.calepinages.brouillon = vi.fn(() => Promise.resolve({ data: auServeur }))
+    calepinageApi.parametres.get.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    window.__taqinorRoofBooted = false
+    const rien = () => {}
+    let propose = null
+    const { result, unmount } = renderHook(() => useAtelierBoot({
+      cibleId: '2046', ...ids, estCalepinage: true, builderApi: { current: null }, reducedMotion: false,
+      setBrouillonPropose: (v) => { propose = typeof v === 'function' ? v(propose) : v },
+      setBuilderApiActuel: rien, setBuilderReady: rien, setContexte: rien, setCatalogueIndisponible: rien, setContourMessage: rien,
+      setHashBaseBrouillon: rien, setLead: rien, setLoadError: rien, setStatus: rien, setSceneHydratee: rien, setRepereErreur: rien,
+    }))
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(result.current.brouillonEnLecture).toBe(false))
+    const hydrate = JSON.stringify(initRoofToolPro8.mock.calls[0][0].hydrate)
+    unmount(); window.__taqinorRoofBooted = false
+    return { hydrate, propose }
+  }
+
+  const propre = () => { window.localStorage.clear(); window.sessionStorage.clear(); rechargerSansGardeMock.mockClear() }
+  beforeEach(propre)
+  afterEach(propre)
+
+  it('« Réessayer » (catalogue) : la scène en cours est reprise sur le document que la section vient de faire avancer', async () => {
+    window.localStorage.setItem(cle(E1), JSON.stringify({ layout: doc('en-cours'), horodatage: T4 }))
+    const { result } = reprises(null, doc('en-cours'))
+    ecrireSectionSurSceneModifiee(E2)
+    result.current.reessayerCatalogue()
+    expect(rechargerSansGardeMock).toHaveBeenCalledTimes(1)
+    const { hydrate, propose } = await ouvrir(E2, doc('servi'))
+    expect(hydrate).toContain('en-cours')
+    expect(propose).toBeNull()
+  })
+
+  it.each([['daté', {}], ['périmé', { perime: true }]])('« Reprendre » un brouillon %s : lui est chargé, le travail en cours reste rangé', async (_nom, marque) => {
+    const choisi = { layout: doc('choisi'), horodatage: T4, ...marque }
+    window.localStorage.setItem(`calepinage_brouillon_garde:2046:7:${T4}`, JSON.stringify({ ...choisi, base: E1 }))
+    window.localStorage.setItem(cle(E1), JSON.stringify({ layout: doc('en-cours'), horodatage: '2026-12-24T05:00:00.000Z' }))
+    const { result } = reprises(choisi)
+    ecrireSectionSurSceneModifiee(E2)
+    await act(async () => { await result.current.reprendreBrouillon() })
+    const { hydrate, propose } = await ouvrir(E2, doc('servi'))
+    expect(hydrate).toContain('choisi')
+    expect(propose).toBeNull()
+    expect(contenus()).toEqual(['choisi', 'en-cours'])
+  })
+
+  it('un enregistrement change la clé : le jeton d’une section écrite AVANT lui ne sert plus', async () => {
+    const vue = renderHook(({ hashBaseBrouillon }) => useReprisesBrouillon({
+      ...ids, hashBaseBrouillon, brouillonPropose: null, setBrouillonPropose: () => {}, setGenError: () => {},
+      builderApi: { current: { serializeLayout: () => doc('en-cours') } },
+    }), { initialProps: { hashBaseBrouillon: E1 } })
+    ecrireSectionSurSceneModifiee(E2)
+    vue.rerender({ hashBaseBrouillon: E3 })
+    vue.result.current.reessayerCatalogue()
+    expect(JSON.parse(window.sessionStorage.getItem('calepinage_reprise:2046:7')).base).toBe(E3)
+  })
+
+  it('un enregistrement survenu entre-temps : la reprise est écartée, DITE, gardée et proposée devant une copie plus récente', async () => {
+    const { result } = reprises(null, doc('en-cours'))
+    result.current.reessayerCatalogue()
+    const collegue = { layout: doc('autre-appareil'), horodatage: '2099-01-01T00:00:00.000Z', base_empreinte: E1 }
+    const { hydrate, propose } = await ouvrir(E3, doc('collegue'), collegue)
+    expect(hydrate).toContain('collegue')
+    expect(hydrate).not.toContain('en-cours')
+    expect(propose).toMatchObject({ layout: doc('en-cours'), perime: true, repriseEcartee: true })
+    expect(contenus()).toContain('en-cours')
+    // Rechargé sans rien choisir : toujours proposé.
+    expect((await ouvrir(E3, doc('collegue'))).propose.layout).toEqual(doc('en-cours'))
+  })
+
+  it('le travail écarté a justement été enregistré (document servi identique) : rien à dire, rien à garder', async () => {
+    reprises(null, doc('en-cours')).result.current.reessayerCatalogue()
+    expect((await ouvrir(E3, doc('en-cours'))).propose).toBeNull()
+    expect(contenus()).toEqual([])
+  })
+
+  it('stockage local plein : la reprise écartée est remise en attente et proposée, jamais perdue', async () => {
+    reprises(null, doc('en-cours')).result.current.reessayerCatalogue()
+    const refus = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function poser(k, v) {
+      if (this === window.localStorage) throw new Error('QuotaExceededError')
+      Object.defineProperty(this, k, { value: String(v), configurable: true, enumerable: true, writable: true })
+    })
+    try { expect((await ouvrir(E3, doc('collegue'))).propose.layout).toEqual(doc('en-cours')) } finally { refus.mockRestore() }
+    expect(JSON.parse(window.sessionStorage.getItem('calepinage_reprise:2046:7')).layout).toEqual(doc('en-cours'))
   })
 })

@@ -75,6 +75,14 @@ import ReleveDeductionsTva from './ReleveDeductionsTva'
 
 const renderPage = (store = makeStore()) => renderStockPage(FournisseursStock, store)
 
+// La grille est montée AVANT ses lignes (`aria-rowcount` à 0 pendant le
+// chargement) : on attend les lignes, pas seulement la grille.
+async function grilleChargee(name) {
+  const grid = await screen.findByRole('grid', { name })
+  await waitFor(() => expect(Number(grid.getAttribute('aria-rowcount'))).toBeGreaterThan(0))
+  return grid
+}
+
 // ASTK184 — confirme le geste dans l'AlertDialog maison (jamais window.confirm).
 async function confirmer(libelle) {
   const dialog = await screen.findByRole('alertdialog')
@@ -84,7 +92,7 @@ async function confirmer(libelle) {
 describe('FournisseursStock — statut de blocage (WIR26) + fiche 360 (WIR27)', () => {
   it('affiche le statut de blocage de chaque fournisseur dans la liste', async () => {
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
 
     expect(within(grid).getByText('Actif SARL')).toBeInTheDocument()
     expect(within(grid).getByText('Bloqué (commandes)')).toBeInTheDocument()
@@ -92,7 +100,7 @@ describe('FournisseursStock — statut de blocage (WIR26) + fiche 360 (WIR27)', 
 
   it('le lien « Fiche 360 » pointe vers /stock/fournisseurs/<id>/360 pour chaque ligne', async () => {
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
 
     const links = within(grid).getAllByRole('link', { name: 'Fiche 360' })
     expect(links).toHaveLength(2)
@@ -103,7 +111,7 @@ describe('FournisseursStock — statut de blocage (WIR26) + fiche 360 (WIR27)', 
 
   it('éditer le fournisseur bloqué pré-remplit statut + motif_blocage', async () => {
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Bloqué Commandes SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Modifier' }))
@@ -116,7 +124,7 @@ describe('FournisseursStock — statut de blocage (WIR26) + fiche 360 (WIR27)', 
 
   it('rebasculer un fournisseur bloqué en actif envoie statut=actif au serveur', async () => {
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Bloqué Commandes SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Modifier' }))
@@ -139,10 +147,10 @@ describe('FournisseursStock — statut de blocage (WIR26) + fiche 360 (WIR27)', 
 describe('FournisseursStock — fournisseurs archivés (WIR190)', () => {
   it('le bouton « Archivés » charge et affiche la liste des fournisseurs archivés', async () => {
     renderPage()
-    await screen.findByRole('grid', { name: 'Fournisseurs' })
+    await grilleChargee('Fournisseurs')
 
     await userEvent.click(screen.getByRole('button', { name: /Archivés/ }))
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs archivés' })
+    const grid = await grilleChargee('Fournisseurs archivés')
     expect(grid).toBeInTheDocument()
     expect(stockApi.getAllFournisseursArchived).toHaveBeenCalled()
     // Le DataTable double chaque ligne (grille desktop + carte mobile) : on
@@ -152,9 +160,9 @@ describe('FournisseursStock — fournisseurs archivés (WIR190)', () => {
 
   it('« Réactiver » un fournisseur archivé appelle unarchiveFournisseur', async () => {
     renderPage()
-    await screen.findByRole('grid', { name: 'Fournisseurs' })
+    await grilleChargee('Fournisseurs')
     await userEvent.click(screen.getByRole('button', { name: /Archivés/ }))
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs archivés' })
+    const grid = await grilleChargee('Fournisseurs archivés')
     const row = within(grid).getByText('Archivé SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Réactiver' }))
@@ -164,9 +172,9 @@ describe('FournisseursStock — fournisseurs archivés (WIR190)', () => {
 
   it('« Supprimer définitivement » exige de taper le nom exact avant de confirmer', async () => {
     renderPage()
-    await screen.findByRole('grid', { name: 'Fournisseurs' })
+    await grilleChargee('Fournisseurs')
     await userEvent.click(screen.getByRole('button', { name: /Archivés/ }))
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs archivés' })
+    const grid = await grilleChargee('Fournisseurs archivés')
     const row = within(grid).getByText('Archivé SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Supprimer définitivement' }))
@@ -193,7 +201,7 @@ describe('FournisseursStock — confirmations maison (ASTK184)', () => {
     stockApi.deleteFournisseur.mockClear()
     stockApi.archiveFournisseur.mockClear()
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Actif SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Supprimer' }))
@@ -208,7 +216,7 @@ describe('FournisseursStock — confirmations maison (ASTK184)', () => {
   it('annuler l\'AlertDialog n\'archive rien', async () => {
     stockApi.archiveFournisseur.mockClear()
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Actif SARL').closest('tr')
     await userEvent.click(within(row).getByRole('button', { name: 'Supprimer' }))
     await confirmer('Annuler')
@@ -226,20 +234,20 @@ describe('FournisseursStock — confirmations maison (ASTK184)', () => {
       ],
     })
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     // 1. Décision de candidature.
     await userEvent.click(within(within(grid).getByText('Candidat SARL').closest('tr'))
       .getByRole('button', { name: 'Rejeter la candidature' }))
     await confirmer('Rejeter')
     await waitFor(() => expect(stockApi.deciderCandidatureFournisseur).toHaveBeenCalledWith(4, false))
     // 2. Supprimer (archive) un fournisseur.
-    const grid2 = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid2 = await grilleChargee('Fournisseurs')
     await userEvent.click(within(within(grid2).getByText('Actif SARL').closest('tr'))
       .getByRole('button', { name: 'Supprimer' }))
     await confirmer('Archiver')
     // 3. Désarchivage.
     await userEvent.click(screen.getByRole('button', { name: /Archivés/ }))
-    const archGrid = await screen.findByRole('grid', { name: 'Fournisseurs archivés' })
+    const archGrid = await grilleChargee('Fournisseurs archivés')
     await userEvent.click(within(within(archGrid).getByText('Archivé SARL').closest('tr'))
       .getByRole('button', { name: 'Réactiver' }))
     await confirmer('Désarchiver')
@@ -259,9 +267,9 @@ describe('FournisseursStock — confirmations maison (ASTK184)', () => {
   it('la suppression définitive exige le nom', async () => {
     stockApi.forceDeleteFournisseur.mockClear()
     renderPage()
-    await screen.findByRole('grid', { name: 'Fournisseurs' })
+    await grilleChargee('Fournisseurs')
     await userEvent.click(screen.getByRole('button', { name: /Archivés/ }))
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs archivés' })
+    const grid = await grilleChargee('Fournisseurs archivés')
     const row = within(grid).getByText('Archivé SARL').closest('tr')
     await userEvent.click(within(row).getByRole('button', { name: 'Supprimer définitivement' }))
     const dialog = await screen.findByRole('alertdialog')
@@ -276,7 +284,7 @@ describe('FournisseursStock — confirmations maison (ASTK184)', () => {
 describe('FournisseursStock — catégories fournisseur (WIR108)', () => {
   it('crée une catégorie depuis le gestionnaire « Catégories »', async () => {
     renderPage()
-    await screen.findByRole('grid', { name: 'Fournisseurs' })
+    await grilleChargee('Fournisseurs')
 
     await userEvent.click(screen.getByRole('button', { name: 'Catégories' }))
     const dialog = await screen.findByRole('dialog')
@@ -292,7 +300,7 @@ describe('FournisseursStock — catégories fournisseur (WIR108)', () => {
 
   it('ADRG106 — « Supprimer » une catégorie suit `stock_supprimer` : Admin Ventes oui, Responsable non', async () => {
     const ouvrir = async () => {
-      await screen.findByRole('grid', { name: 'Fournisseurs' })
+      await grilleChargee('Fournisseurs')
       await userEvent.click(screen.getByRole('button', { name: 'Catégories' }))
       const dialog = await screen.findByRole('dialog')
       await within(dialog).findByText('Panneaux')
@@ -307,7 +315,7 @@ describe('FournisseursStock — catégories fournisseur (WIR108)', () => {
 
   it('assigne une catégorie à un fournisseur depuis la fiche', async () => {
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Actif SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Modifier' }))
@@ -341,11 +349,11 @@ describe('FournisseursStock — candidatures fournisseur (WIR219)', () => {
   it('affiche le badge « En attente de validation » et le filtre « Candidatures en attente »', async () => {
     listeAvecCandidature()
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
 
     expect(within(grid).getByText('En attente de validation')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Candidatures en attente/ }))
-    const filtered = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const filtered = await grilleChargee('Fournisseurs')
     expect(within(filtered).getByText('Candidat SARL')).toBeInTheDocument()
     expect(within(filtered).queryByText('Actif SARL')).toBeNull()
   })
@@ -353,7 +361,7 @@ describe('FournisseursStock — candidatures fournisseur (WIR219)', () => {
   it('Admin : « Valider » appelle deciderCandidatureFournisseur(id, true) — la candidature rejoint le sourcing', async () => {
     listeAvecCandidature()
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Candidat SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Valider la candidature' }))
@@ -364,7 +372,7 @@ describe('FournisseursStock — candidatures fournisseur (WIR219)', () => {
   it('Admin : « Rejeter » appelle deciderCandidatureFournisseur(id, false)', async () => {
     listeAvecCandidature()
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Candidat SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Rejeter la candidature' }))
@@ -375,7 +383,7 @@ describe('FournisseursStock — candidatures fournisseur (WIR219)', () => {
   it('non-admin (responsable) : aucune action Valider/Rejeter n\'est visible', async () => {
     listeAvecCandidature()
     renderPage(makeStore({ role: 'responsable', permissions: [] }))
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Candidat SARL').closest('tr')
 
     expect(within(row).queryByRole('button', { name: 'Valider la candidature' })).toBeNull()
@@ -388,7 +396,7 @@ describe('FournisseursStock — candidatures fournisseur (WIR219)', () => {
       response: { status: 403, data: { detail: 'Réservé à l\'administrateur.' } },
     })
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     const row = within(grid).getByText('Candidat SARL').closest('tr')
 
     await userEvent.click(within(row).getByRole('button', { name: 'Valider la candidature' }))
@@ -413,7 +421,7 @@ describe('FournisseursStock — liste complète (ASTK185)', () => {
     const tous = Array.from({ length: 51 }, (_, i) => ({ id: 100 + i, nom: `Fournisseur ${i + 1}` }))
     stockApi.getAllFournisseurs.mockResolvedValueOnce({ data: tous })
     renderPage()
-    await screen.findByRole('grid', { name: 'Fournisseurs' })
+    await grilleChargee('Fournisseurs')
     expect(await screen.findByText('51 fournisseur(s)')).toBeInTheDocument()
     // (Au-delà de 50 lignes le DataTable se virtualise — jsdom sans hauteur
     // n'en rend aucune : le compteur d'en-tête est la preuve lisible ici.)
@@ -434,7 +442,7 @@ describe('FournisseursStock — identité légale (ASTK225)', () => {
     const corps = contrat.fournisseurs_conformite_champs.exemple_corps
     stockApi.updateFournisseur.mockResolvedValueOnce({ data: contrat.fournisseurs_conformite_champs.exemple })
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     await userEvent.click(within(within(grid).getByText('Actif SARL').closest('tr'))
       .getByRole('button', { name: 'Modifier' }))
     await screen.findByRole('dialog')
@@ -455,7 +463,7 @@ describe('FournisseursStock — identité légale (ASTK225)', () => {
       } },
     })
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     await userEvent.click(within(within(grid).getByText('Actif SARL').closest('tr'))
       .getByRole('button', { name: 'Modifier' }))
     await screen.findByRole('dialog')
@@ -468,7 +476,7 @@ describe('FournisseursStock — identité légale (ASTK225)', () => {
   it("affiche l'avertissement de doublon ICE renvoyé par le serveur", async () => {
     stockApi.updateFournisseur.mockResolvedValueOnce({ data: contrat.fournisseurs_ice_doublon.exemple })
     renderPage()
-    const grid = await screen.findByRole('grid', { name: 'Fournisseurs' })
+    const grid = await grilleChargee('Fournisseurs')
     await userEvent.click(within(within(grid).getByText('Actif SARL').closest('tr'))
       .getByRole('button', { name: 'Modifier' }))
     await screen.findByRole('dialog')
@@ -522,11 +530,11 @@ beforeEach(() => {
 describe('ConformiteFournisseurs (ENF15)', () => {
   it('liste les pièces qui expirent (horizon 30 j par défaut) et la conformité', async () => {
     renderStockPage(ConformiteFournisseurs, makeStore({ role: 'responsable', permissions: PERMS }))
-    const pieces = await screen.findByRole('grid', { name: 'Pièces fournisseur qui expirent' })
+    const pieces = await grilleChargee('Pièces fournisseur qui expirent')
     expect(within(pieces).getByText('Attestation ICE')).toBeInTheDocument()
     expect(within(pieces).getByText(/Expirée \(13 j\)/)).toBeInTheDocument()
     expect(stockApi.getDocumentsFournisseurExpirants).toHaveBeenCalledWith(30)
-    const conf = await screen.findByRole('grid', { name: 'Conformité des fournisseurs' })
+    const conf = await grilleChargee('Conformité des fournisseurs')
     expect(within(conf).getByText('Sunrak')).toBeInTheDocument()
     expect(within(conf).getByText(/12\s?500,00\s?MAD/)).toBeInTheDocument()
   })
@@ -536,7 +544,7 @@ describe('ConformiteFournisseurs (ENF15)', () => {
     const { montant_achete: _m, ...sansMontant } = CONFORMITE[0]
     stockApi.getConformiteFournisseurs.mockResolvedValue({ data: [sansMontant] })
     renderStockPage(ConformiteFournisseurs, makeStore({ role: 'responsable', permissions: ['stock_voir'] }))
-    const conf = await screen.findByRole('grid', { name: 'Conformité des fournisseurs' })
+    const conf = await grilleChargee('Conformité des fournisseurs')
     expect(within(conf).getByText('Sunrak')).toBeInTheDocument()
     expect(within(conf).queryByText(/Acheté/)).toBeNull()
     expect(within(conf).queryByText(/MAD/)).toBeNull()
@@ -546,7 +554,7 @@ describe('ConformiteFournisseurs (ENF15)', () => {
     stockApi.exportConformiteFournisseursXlsx.mockResolvedValue({ data: new Blob(['x']) })
     // ADRG24 — l'export serveur exige `stock_export`.
     renderStockPage(ConformiteFournisseurs, makeStore({ role: 'responsable', permissions: [...PERMS, 'stock_export'] }))
-    await screen.findByRole('grid', { name: 'Conformité des fournisseurs' })
+    await grilleChargee('Conformité des fournisseurs')
     await userEvent.type(screen.getByLabelText('Du'), '2026-01-01')
     await userEvent.click(screen.getByRole('button', { name: /Exporter en Excel/ }))
     await waitFor(() => expect(stockApi.exportConformiteFournisseursXlsx).toHaveBeenCalledWith({ debut: '2026-01-01' }))
@@ -560,7 +568,7 @@ describe('ConformiteFournisseurs (ENF15)', () => {
         utiliser_delai_reel: true, delai_retenu_jours: 15 },
     })
     renderStockPage(ConformiteFournisseurs, makeStore({ role: 'responsable', permissions: PERMS }))
-    await screen.findByRole('grid', { name: 'Conformité des fournisseurs' })
+    await grilleChargee('Conformité des fournisseurs')
     await userEvent.click(screen.getByRole('combobox', { name: 'Fournisseur' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Sunrak' }))
     await userEvent.click(screen.getByRole('button', { name: 'Mesurer' }))
@@ -570,7 +578,7 @@ describe('ConformiteFournisseurs (ENF15)', () => {
 
   it('cache la section délai à un compte non responsable', async () => {
     renderStockPage(ConformiteFournisseurs, makeStore({ role: 'normal' }))
-    await screen.findByRole('grid', { name: 'Conformité des fournisseurs' })
+    await grilleChargee('Conformité des fournisseurs')
     expect(screen.queryByRole('button', { name: 'Mesurer' })).toBeNull()
   })
 })

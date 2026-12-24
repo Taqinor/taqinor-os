@@ -31,6 +31,7 @@ import {
   type BatimentOsmServeur,
 } from './batiment';
 import { createShadingUi } from './shadingUi';
+import { createZones } from './zones';
 import { montrerSelonToit } from './alignementRangees';
 import { photoAtelierDepuisCtx } from './layoutHistory';
 import { serializeLayout } from './prefill';
@@ -589,6 +590,18 @@ describe('BAT-HAUTEURS — une saisie ne vide ni son champ ni celui d’à côt�
     expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurM: 6.5, source: 'mesurée au télémètre' }]);
     expect(document.getElementById('rp9-shade-height-note')?.textContent).toContain('Hauteur saisie');
   });
+
+  it('W1 — provenance sans hauteur : le champ le DIT sous lui au lieu de l’oublier en silence', () => {
+    const { ctx, ui } = monter();
+    const dessous = () => champ('rp11-bat-source').closest('label')!.nextElementSibling?.textContent;
+    saisir('rp11-bat-source', 'relevé sur place');
+    ui.syncHeightUi();
+    expect(dessous()).toBe('Saisissez la hauteur pour garder sa provenance.');
+    saisir('rp9-shade-height', '6,5');
+    ui.syncHeightUi();
+    expect(dessous()).toBe('');
+    expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurM: 6.5, source: 'relevé sur place' }]);
+  });
 });
 
 // E110-9 — « l'acrotère d'un toit plat est effacé par un geste voisin » : je règle le relevé, je fais le geste, il est toujours là.
@@ -671,6 +684,20 @@ describe('E110-9 — le relevé d’acrotère tient après un geste voisin', () 
     expect(champ('rp11-bat-acrotere').value).toBe('0,4');
   });
 
+  it('BATIMENT-AFFICHE — pan rattaché à un autre bâtiment : le panneau montre aussitôt les valeurs de CE bâtiment', () => {
+    const { ctx, ui } = monter('0,5');
+    ctx.batiments = [...ctx.batiments, { id: 'annexe', hauteurAcrotereM: 0.4 }];
+    const rien = () => {};
+    Object.assign(ctx, { dom: {} }); // la liste des pans n'est pas montée ici
+    const zones = createZones(ctx, { redrawTrace: rien, redrawObstacles: rien, recalc: rien, setStatus: rien, relireBatiment: () => ui.syncHeightUi() });
+    zones.setAreaBuilding('z1', 'annexe');
+    expect(champ('rp11-bat-acrotere').value).toBe('0,4');
+    zones.setAreaBuilding('z1', '');
+    expect(champ('rp11-bat-acrotere').value).toBe('0,5');
+    const entree = readFileSync(join(racineDepot(), 'apps/web/src/scripts/roof-tool-pro11.ts'), 'utf8');
+    expect(entree).toContain('relireBatiment: () => shadingUi.syncHeightUi()');
+  });
+
   it('hauteur refusée faute de provenance : une saisie voisine ne la vide pas', () => {
     const { ctx } = monter('0,5');
     saisir('rp9-shade-height', '6,5');
@@ -684,5 +711,13 @@ describe('E110-9 — le relevé d’acrotère tient après un geste voisin', () 
     const { ctx } = monter('0,5');
     expect(photoAtelierDepuisCtx(ctx)).not.toHaveProperty('batiments');
     expect(releve(ctx)).toBe(0.5);
+  });
+});
+
+// W3a — la phrase dit la valeur SAISIE (2 décimales utiles), et un total qui tombe juste avec elle.
+describe('W3a — la phrase des étages ne ré-arrondit pas la saisie', () => {
+  it('3 étages de 6,25 m = 18,75 m ; la hauteur saisie 6,25 m se dit « 6,25 »', () => {
+    expect(mentionEtages({ etages: 3, hauteurEtageM: 6.25 } as never)).toContain('3 étage(s) × 6,25 m = 18,75 m');
+    expect(hauteurExtrusion({ hauteurM: 6.25, source: 'relevé' } as never).mention).toBe('Hauteur saisie : 6,25 m (relevé).');
   });
 });

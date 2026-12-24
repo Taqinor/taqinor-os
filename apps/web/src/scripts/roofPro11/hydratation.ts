@@ -173,7 +173,7 @@ export function appliquerHydratationAuCtx(ctx: Ctx, h: HydratationAtelier): void
           for (const [cle, id] of CHAMPS_RETRAIT) {
             const champ = document.getElementById(id) as HTMLInputElement | null;
             const valeur = (ctx.setbacks as unknown as Record<string, unknown>)[cle];
-            if (champ && typeof valeur === 'number') champ.value = String(valeur);
+            if (champ && typeof valeur === 'number') champ.value = String(valeur).replace('.', ',');
           }
         }
       }
