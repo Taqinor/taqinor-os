@@ -864,10 +864,6 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(within(carte).getByTestId('cal-pret-autres')).toHaveTextContent('et 2 autres')
     const section = screen.getByTestId('cal-pret-bons')
     ;['deuxieme', 'troisieme', 'tension_froid'].forEach((code) => expect(within(section).getByTestId(`cal-pret-ligne-${code}`)).toBeTruthy())
-    const amener = vi.fn() // la section est déjà dépliée : le lien l'amène à l'écran
-    section.scrollIntoView = amener
-    fireEvent.click(within(carte).getByTestId('cal-pret-autres'))
-    expect(amener).toHaveBeenCalled()
     act(() => { section.open = false; section.dispatchEvent(new Event('toggle')) }) // la section se replie : le lien la redéplie
     fireEvent.click(within(carte).getByTestId('cal-pret-autres'))
     await waitFor(() => expect(section.open).toBe(true))

@@ -1546,3 +1546,18 @@ describe('« Régler » du ratio panneaux / onduleur', () => {
       .toEqual({ etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' })
   })
 })
+
+// La liste « Contrôles » est souvent déjà dépliée sous le pli : « et N autres » doit l'amener à l'écran, pas seulement la « déplier ».
+describe('« et N autres »', () => {
+  it('amène la liste à l’écran', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
+      ligne(modeleBloquant, 'terre_protections'), ligne(modeleARegler, 'chutes_tension'), ligne(modeleARegler, 'ratio_dc_ac'),
+    ]))
+    monter({ calepinageId: 731, filtre: 'electrique', court: true, unSeulPoint: true })
+    const lien = await screen.findByTestId('cal-pret-autres')
+    const amener = vi.fn()
+    screen.getByTestId('cal-pret-bons').scrollIntoView = amener
+    fireEvent.click(lien)
+    expect(amener).toHaveBeenCalled()
+  })
+})

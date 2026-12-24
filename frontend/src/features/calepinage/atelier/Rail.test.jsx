@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { lazy, useEffect, useState } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
@@ -1225,9 +1224,10 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
 
   // `scrollIntoView` fait défiler TOUS les conteneurs qui défilent, `overflow: hidden` compris : en Expert la coque
   // glissait et sa barre du haut sortait de l'écran. jsdom ne défile pas : la VRAIE feuille 50 doit l'interdire (`clip`).
-  it('la coque n’est pas un conteneur qui défile : amener un panneau ne peut pas déplacer sa barre du haut', () => {
+  it('la coque n’est pas un conteneur qui défile : amener un panneau ne peut pas déplacer sa barre du haut', async () => {
     const feuille = document.createElement('style')
-    feuille.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    const { readFile } = await import('node:fs/promises')
+    feuille.textContent = await readFile(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
     const coque = document.createElement('div')
     coque.className = 'rp9-host cal-coque'
     document.head.appendChild(feuille)
