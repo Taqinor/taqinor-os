@@ -598,6 +598,7 @@ export default function ReleveVisite() {
               <CarteMesure testId="releve-orientation" libelle="Le toit regarde vers"
                 valeur={direction || 'à relever'} provenance={direction && aMain ? 'saisie à la main' : null}
                 bouton="Boussole" icone={<PictoBoussole />} onBouton={mesurerAzimut}>
+                <p className="cal-tel-aide" data-testid="releve-azimut-aide">Posez le téléphone à plat sur le toit, le haut vers le faîte. La boussole peut dévier près du métal.</p>
                 {motifs.azimut && <p role="alert" className="cal-tel-aide">{motifs.azimut}</p>}
                 {manuel.azimut && (
                   <ChampDecimal id="releve-azimut-main" testId="releve-azimut-main" libelle="Orientation saisie à la main (0 = nord)" unite="°" compact

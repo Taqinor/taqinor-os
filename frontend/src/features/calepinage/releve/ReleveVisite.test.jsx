@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -132,6 +132,15 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     expect(screen.getByTestId('releve-photo-drone').querySelector('input[type="file"]')).toBeNull()
     expect(screen.queryByTestId('releve-hors-ligne')).toBeNull()
     expect(screen.queryByTestId('releve-note-hors-ligne')).toBeNull()
+  })
+
+  // Lot 69 — cap 160° enregistré « 340° » : le haut du téléphone vise le faîte et le pan regarde à l'opposé (ACAL516,
+  // convention de `SaisiePente`). L'écran ne disait pas comment tenir l'appareil.
+  it('« Le toit regarde vers » dit comment tenir le téléphone, comme la saisie de la pente', async () => {
+    rendre()
+    expect(await screen.findByTestId('releve-orientation'))
+      .toHaveTextContent('Posez le téléphone à plat sur le toit, le haut vers le faîte.')
+    expect(mesureDuCapteur({ betaDeg: 22, gammaDeg: 0 }, { azimutDeg: 160 }).azimutDeg).toBe(340)
   })
 
   it('la pastille « Hors ligne » et la note portent le compte RÉEL de la file', async () => {
