@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ecouterMateriel } from '../../../../api/calepinageMateriel'
@@ -440,7 +440,7 @@ export default function CoqueAtelier({
     setParametres(suivants, { state: { etapeChoisie: true } })
   }
   const choisirRef = useRef(choisirEtape)
-  useEffect(() => { choisirRef.current = choisirEtape })
+  useLayoutEffect(() => { choisirRef.current = choisirEtape }) // dès le commit : en effet passif, un clic lisait l'ancien refus
   const allerA = useCallback((cle) => choisirRef.current(cle), [])
   useEffect(() => { onEtape?.({ etape: cleEtape, expert, allerA }) }, [onEtape, cleEtape, expert, allerA])
   // ACAL1731 — l'étape où l'on s'arrête (choisie par l'URL) est mémorisée sur cet appareil : l'atelier y rouvre.
