@@ -204,3 +204,13 @@ Chaque page ouverte montre l'en-tête du module à son titre et le rail, qui off
 **Vu, non corrigé (hors de la demande).** C4-5, PLA4-F2, PLA4-F3 : titre collé en haut du dialogue « Passer outre » et texte long qui se répète (phrases servies par le serveur).
 
 **Vérifications.** Vitest entier 15 507 verts (1 168 fichiers) et 4 757 tests node verts après fusion de `ae2cef46ef` ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1` verts ; `check_test_placement` rouge sur 24 fichiers neufs, tous d'autres lots. L'intégration ayant avancé, seconde fusion avant la poussée : module, routeur, dialogue et calendrier rejoués. Pas de navigateur : à revoir sur la pile.
+
+## Garde des vocabulaires déclarés (PACT159) — 24/12/2026
+
+La promesse en prose de `moduleGating.js` est retirée. `gardesLecture.js` déclare sa source : `// source-choix: roles.permissions_registre.OCTROIS_LECTURE.installations.InstallationViewSet`.
+
+- `check_choices_declares.py` ne lisait que des listes ; `OCTROIS_LECTURE` est un dictionnaire par vue. La garde sait maintenant lire une entrée `(app, vue)`.
+- La garde ne refuse qu'un code inventé par l'écran. Son test ajoute l'égalité dans les deux sens. Contre-épreuves : code ajouté au registre du serveur → test rouge ; code remplacé → garde rouge.
+- Le rôle ouvert par son nom (Admin Ventes) est comparé à `SYSTEM_ROLE_PERIMETRES` du registre (`moduleGating.test.js`).
+- **Limite.** La réduction du Commercial à `materiel` (`LectureDeLEtatSeulement`, `apps/installations/permissions.py`) reste écrite à la main dans la table des tests d'écran : elle n'est pas comparée automatiquement au serveur.
+- Des trois lignes en suspens, une seule était de ce lot. Les deux autres étaient de simples phrases de test (« la copie de… ») prises pour des promesses : `InterventionFieldExecution.tour3.test.jsx` et `FinDeJournee.test.jsx`, commentaires reformulés, rien d'autre.

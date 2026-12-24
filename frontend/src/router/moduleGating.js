@@ -93,8 +93,8 @@ export function estAutoriseEntree(entree, tier, permissions, roleNom) {
     // (apps/ventes/gardes_lecture.py) — un rôle fin est jugé sur la SEULE
     // permission, un compte légacy garde le palier de l'entrée (`roles`),
     // comme le serveur qui le laisse lire.
-    // Forme objet `{octroi, nomsDeRole, repli}` : miroir de `OCTROIS_LECTURE` (codes d'un AUTRE
-    // module que le serveur accepte pour CETTE vue) et du rôle système distingué par son périmètre.
+    // Forme objet `{octroi, nomsDeRole, repli}` : codes d'un AUTRE module et rôles système que la vue
+    // du serveur laisse lire. L'entrée déclare ses listes, vérifiées à leur source (gardesLecture.js).
     const { octroi = [], nomsDeRole = [], repli: repliServi = entree.permRepliPalier } = Object(entree.permRepliPalier)
     const repli = repliServi === REPLI_ROLES ? roles : PALIERS_LEGACY
     return perms.length > 0
