@@ -903,6 +903,24 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(regle(".chantiers-v2 .ch-auj__etat[data-long='oui']")).toContain('flex: 1 0 100%')
   })
 
+  it('tour 9 (6) — « Replanifier » attend ses lectures, puis s\'ouvre une fois, complet', async () => {
+    let repondre
+    installationsApi.getInterventions = vi.fn(() => new Promise((ok) => { repondre = ok }))
+    try {
+      const d = exemple()
+      d.jours = []
+      rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Replanifier et prévenir' }))
+      expect(await within(regler()).findByRole('button', { name: 'Préparation…' })).toHaveAttribute('aria-busy', 'true')
+      await waitFor(() => expect(repondre).toBeTypeOf('function'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      repondre({ data: { results: [1, 2].map((id) => ({ id, type_intervention: 'pose', date_prevue: `2099-12-0${id}`, statut: 'a_preparer', installation: 104 })), next: null } })
+      const dialogue = await screen.findByRole('dialog')
+      expect(within(dialogue).getByText(/Premier jour de la pose/)).toBeInTheDocument() // les jours lus, dès l'ouverture
+      expect(screen.queryByText('Préparation…')).toBeNull()
+    } finally { delete installationsApi.getInterventions }
+  })
+
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
     expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
