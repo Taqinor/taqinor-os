@@ -157,6 +157,9 @@ const VARIANT_TITLES: Record<VariantCardId, string> = {
   aligned: 'Aligné sur le toit',
 };
 
+/** ACAL2164 — accord au singulier : « 1 panneau », « 4 panneaux ». */
+const motPanneaux = (n: number): string => (n === 1 ? 'panneau' : 'panneaux');
+
 /** Clé d'identité d'une ligne de balayage (dédoublonnage des cartes). */
 function variantRowKey(r: MatrixEvalV6): string {
   return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg * 10)}|${r.orientation}|${r.margin}`;
@@ -685,9 +688,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     } else if (capacite > ctx.neededPanels) {
       needNoteEl.textContent = ctx.devisMode
         ? `${surDevis(placed)} — il reste de la place sur le toit, laissée libre.`
-        : `${fmt(ctx.neededPanels)} couvrent votre facture (+10 %) — il reste de la place sur le toit, laissée libre.`;
+        : `${fmt(ctx.neededPanels)} ${ctx.neededPanels === 1 ? 'couvre' : 'couvrent'} votre facture (+10 %) — il reste de la place sur le toit, laissée libre.`;
     } else {
-      needNoteEl.textContent = ctx.devisMode ? `${surDevis(placed)}.` : `On pose ${fmt(placed)} panneaux.`;
+      needNoteEl.textContent = ctx.devisMode ? `${surDevis(placed)}.` : `On pose ${fmt(placed)} ${motPanneaux(placed)}.`;
     } needNoteEl.textContent = modeErp() && estLePlus(ctx.neededPanels) && !motif ? noteLePlus(placed, besoinFacture(), tient) : noteTailleAuto(ctx, placed, derniereCarte, needNoteEl.textContent ?? '', surDevis(placed)); // ACAL1331, T4-X8-012 — le choix dit en mots
   }
 
@@ -906,8 +909,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       : ctx.devisMode && ctx.cibleVendue && ctx.neededPanels <= 0
         ? `Ce devis ne porte aucun panneau — aucune pose proposée. Fixez un nombre (facture ou saisie) pour calepiner.`
         : isReco
-          ? `Meilleure combinaison pour votre facture : ${liveOrientationLabel(w)} à ${w.tiltDeg}°, ${placedCount} panneaux${couverture(target, cov)}. Touchez une option pour la verrouiller — le reste se re-résout.`
-          : `Vos choix sont tenus, le reste a été re-résolu : ${placedCount} panneaux${couverture(target, cov)}. Les badges « Recommandé » montrent l'option optimale de chaque groupe.`;
+          ? `Meilleure combinaison pour votre facture : ${liveOrientationLabel(w)} à ${w.tiltDeg}°, ${placedCount} ${motPanneaux(placedCount)}${couverture(target, cov)}. Touchez une option pour la verrouiller — le reste se re-résout.`
+          : `Vos choix sont tenus, le reste a été re-résolu : ${placedCount} ${motPanneaux(placedCount)}${couverture(target, cov)}. Les badges « Recommandé » montrent l'option optimale de chaque groupe.`;
     paintCard(
       {
         title: `${liveOrientationLabel(w)} ${w.tiltDeg}° · ${w.layoutLabel}`, sens: w.layout, // lot 51 (ACAL1618)
@@ -1158,7 +1161,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // T4-V2-021 — UNE définition (chiffresVariante.ts), relue telle quelle par la carte de la variante posée.
     const { kwc, watt, annualKwh: prodPose } = chiffresDeLaPose(d, moduleDuPanActif(), prodServieAuKwc, partRaccordee());
     set('rp9-reco-kwc', kwc == null ? '—' : `${fmtKwc(kwc)} kWc`);
-    set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} panneaux`);
+    set('rp9-reco-panels', watt ? `${fmt(d.count)} × ${fmt(watt)} W` : `${fmt(d.count)} ${motPanneaux(d.count)}`);
     // R2-17 — à kWc égal, la production SERVIE (celle du PDF) remplace l'estimation du navigateur (`prodServieAuKwc`).
     const pServie = modeErp() && prodServieAuKwc(kwc) != null ? prodPose : null, cServie /* lot 60 — à la taille POSÉE, jamais celle des valeurs gardées */ = modeErp() ? couvertureServie(etatEco(ctx).chiffrage, kwc) : null;
     // Lot 69 (D-ACAL-310) — la phrase de surplus et la note « couverture max » lisent la production AFFICHÉE (servie, sinon le
@@ -1368,9 +1371,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const cover = Math.round(ctx.pitchedRec.pctOfTarget);
     const head = `Pose affleurante sur la pente (~${Math.round(p.pitchDeg)}°, face ${facingLabel(ctx.facingAzimuthDeg)})`;
     if (ctx.pitchedRec.roofLimited) {
-      return `${head} : ${ctx.pitchedRec.totalPlacedCount} panneaux, ~${cover} % de votre consommation. Ce pan ne couvre pas tout le besoin.`;
+      return `${head} : ${ctx.pitchedRec.totalPlacedCount} ${motPanneaux(ctx.pitchedRec.totalPlacedCount)}, ~${cover} % de votre consommation. Ce pan ne couvre pas tout le besoin.`;
     }
-    return `${head} : dimensionné à votre besoin — ${ctx.pitchedRec.totalPlacedCount} panneaux, ~${cover} %. Inclinaison et azimut imposés par le toit.`;
+    return `${head} : dimensionné à votre besoin — ${ctx.pitchedRec.totalPlacedCount} ${motPanneaux(ctx.pitchedRec.totalPlacedCount)}, ~${cover} %. Inclinaison et azimut imposés par le toit.`;
   }
   function pitchedNote(motifPan: MotifPanVide | null = null): string {
     if (!ctx.pitchedRec) return '';
@@ -1494,8 +1497,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
         : ctx.devisMode && ctx.cibleVendue && ctx.neededPanels <= 0
           ? `Ce devis ne porte aucun panneau — aucune pose proposée sur ce pan. Fixez un nombre (facture ou saisie) pour calepiner.`
           : isReco
-            ? `Pose affleurante optimale : ${w.placedCount} panneaux (${w.layoutLabel}, ${w.marginLabel})${couverture(cible, cov)}. Inclinaison ${tiltTxt} = pente, azimut = face — imposés par la toiture, non optimisés.`
-            : `Vos choix sont tenus, le reste re-résolu : ${w.placedCount} panneaux${couverture(cible, cov)}. Les badges « Recommandé » montrent la pose/marge optimale.`;
+            ? `Pose affleurante optimale : ${w.placedCount} ${motPanneaux(w.placedCount)} (${w.layoutLabel}, ${w.marginLabel})${couverture(cible, cov)}. Inclinaison ${tiltTxt} = pente, azimut = face — imposés par la toiture, non optimisés.`
+            : `Vos choix sont tenus, le reste re-résolu : ${w.placedCount} ${motPanneaux(w.placedCount)}${couverture(cible, cov)}. Les badges « Recommandé » montrent la pose/marge optimale.`;
     paintCard(
       {
         title: `Toit en pente ~${tiltTxt} · face ${facingLabel(ctx.facingAzimuthDeg)} · ${w.layoutLabel}`, sens: w.layout, // lot 51 (ACAL1618)

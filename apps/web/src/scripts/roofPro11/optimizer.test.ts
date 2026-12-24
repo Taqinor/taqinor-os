@@ -2729,3 +2729,27 @@ describe('critique k B2 — le départage lit les obstacles avec la règle du pa
     expect(teste).toBeGreaterThan(0);
   });
 });
+
+// ACAL2164 — accords au singulier : la note du besoin et la raison de la carte, à UN seul panneau posé.
+describe('ACAL2164 — « 1 panneau », jamais « 1 panneaux »', () => {
+  const ids = ['rp9-need-note', 'rp9-pitched-note', 'rp9-reco-why', 'rp9-reco-panels', 'rp9-reco-title'];
+  const textes = (roofType: 'flat' | 'pitched', verrou: boolean) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM(`<!doctype html><body>${ids.map((id) => `<p id="${id}"></p>`).join('')}</body>`).window.document;
+    try {
+      const { ctx, deps } = montagePlat(rectRing(10, 8), {}, 1);
+      Object.assign(ctx, { devisMode: false, roofType, pitchDeg: 22, facingAzimuthDeg: 180, pitchedYieldCache: new Map(), pitchedLocks: {},
+        ...(roofType === 'pitched' ? { areas: [], activeArea: () => null } : {}) });
+      if (verrou) ctx.pinned.add('orient');
+      const opt = createOptimizer(ctx, { ...deps, factureCarte: () => 0 } as unknown as Parameters<typeof createOptimizer>[1]);
+      if (roofType === 'flat') opt.liveResolveFlat(); else opt.liveResolvePitched();
+      return ids.map((id) => g.document!.getElementById(id)!.textContent ?? '').join(' | ');
+    } finally { g.document = avant; }
+  };
+  it.each([['flat', false], ['flat', true], ['pitched', false], ['pitched', true]] as const)('toit %s, choix tenu : %s', (toit, verrou) => {
+    const lu = textes(toit, verrou);
+    expect(lu).toContain('1 panneau');
+    expect(lu).not.toMatch(/\b1 (panneaux|couvrent|posés)\b/);
+  });
+});
