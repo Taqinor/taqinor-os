@@ -97,7 +97,8 @@ class JourneeTerrainTests(TestCase):
         self._iv()
         data = self._lire()
         exemple = CONTRAT['exemple']
-        self.assertEqual(set(data), {'date', 'stops', 'demain', 'fuseau'})
+        self.assertEqual(set(data), {'date', 'stops', 'demain', 'fuseau', 'journee_terminee_le'})
+        self.assertIsNone(data['journee_terminee_le'])
         self.assertEqual(data['fuseau'], 'Africa/Casablanca')
         stop = data['stops'][0]
         for cle in exemple['stops'][0]:  # clés du contrat, dont les 4 neuves

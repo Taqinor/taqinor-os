@@ -108,6 +108,17 @@ def _attendus(company, interventions):
 FUSEAU = settings.TIME_ZONE
 
 
+def niveau_reponse(company, user, jour):
+    """``(fuseau, demain, journee_terminee_le)`` : les clés du niveau de la
+    réponse de « Ma journée », hors ``date`` et ``stops``. Le dernier = l'instant
+    où ce technicien a terminé sa journée (``None`` : pas terminée). Tout
+    appareil du technicien le lit à l'ouverture : le suivi GPS est arrêté."""
+    from .gps_tracking_service import journee_terminee_le
+    fin = journee_terminee_le(company, user, jour=jour)
+    return (FUSEAU, demain(company, user, jour),
+            timezone.localtime(fin).isoformat() if fin else None)
+
+
 def _duree_sur_site(iv, maintenant=None):
     """Minutes arrivée -> retour déclarés (check-in, retour dépôt). Arrivée
     faite AUJOURD'HUI sans retour encore déclaré : minutes écoulées depuis
