@@ -10,12 +10,10 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const read = (p) => readFileSync(join(HERE, p), 'utf8')
 
-const PARTAGE = read('TourneeStops.jsx')
 const HELPERS = read('TourneeStops.helpers.js')
 const PLANIF = read('../../pages/installations/PlanificationPage.jsx')
 const JOURNEE = read('../../pages/interventions/MaJourneePage.jsx')
 const MAPVIEW = read('../../components/MapView.jsx')
-const API = read('../../api/installationsApi.js')
 
 test('les DEUX écrans montent le composant de tournée partagé', () => {
   for (const [nom, src] of [['PlanificationPage', PLANIF], ['MaJourneePage', JOURNEE]]) {
@@ -33,17 +31,8 @@ test('la liste numérotée de la planification n’est plus dupliquée', () => {
   assert.match(tournee, /<TourneeStops stops=\{data\.stops\}/)
 })
 
-test('zéro endpoint nouveau : la tournée vient de getMaTournee, déjà appelé', () => {
-  assert.match(PLANIF, /installationsApi\.getMaTournee\(date\)/)
-  assert.match(JOURNEE, /getMaTournee\(today\)/)
-  // `config` optionnel (cache de lecture NTMOB27) : toujours le MEME
-  // endpoint, ce que ce test verifie reellement.
-  assert.match(API, /getMaTournee: \(date(?:, config)?\) =>/)
-  // Le composant partagé n'appelle AUCUNE API : il reçoit les arrêts en props
-  // (la seule occurrence du nom est le commentaire d'en-tête).
-  assert.equal(/^\s*import .*installationsApi/m.test(PARTAGE), false)
-  assert.equal(/installationsApi\.\w+\(/.test(PARTAGE), false)
-})
+// « Zéro endpoint nouveau » : prouvé en EXÉCUTANT les deux écrans, dans
+// TourneeStops.test.jsx (« la tournée vient d’un seul endpoint »).
 
 test('les arrêts sans GPS ne sont jamais posés à une position inventée', () => {
   assert.match(HELPERS, /const aGps = \(s\) => s\?\.gps_lat != null && s\?\.gps_lng != null/)
