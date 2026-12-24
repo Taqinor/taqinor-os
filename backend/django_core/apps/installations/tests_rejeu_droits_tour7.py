@@ -1,0 +1,70 @@
+"""Rejeu des droits du tour 7 à l'écran (chantiers L5, lot 3), côté serveur de
+la fiche. Chaque point est tenu par la ROUTE, un profil réel à la fois."""
+import json
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from authentication.models import Company
+from apps.crm.models import Client, Lead
+from apps.installations.models import Installation
+from apps.roles.models import Role
+from apps.sav.models import Ticket
+
+User = get_user_model()
+BASE = '/api/django/installations/chantiers/'
+CONTRAT = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                      / 'chantier_pret_a_poser.json').read_text(encoding='utf-8'))
+#: Les profils qui lisent la fiche complète (le Commercial lit la forme « état »).
+PROFILS = ('Directeur', 'Responsable', 'Technicien', 'Admin Ventes')
+
+
+class RejeuDroitsTour7Tests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(slug='rejeu-t7', nom='Rejeu T7')
+        call_command('init_roles', verbosity=0)
+        self.comptes = {nom: self._compte(nom) for nom in PROFILS}
+        self.lead = Lead.objects.create(company=self.company, nom='Opposée')
+        self.client_fiche = Client.objects.create(
+            company=self.company, nom='Opposée', telephone='0612345678')
+        self.inst = Installation.objects.create(
+            company=self.company, reference='CHT-T7', client=self.client_fiche,
+            lead=self.lead, created_by=self.comptes['Directeur'],
+            technicien_responsable=self.comptes['Technicien'])
+
+    def _compte(self, nom):
+        return User.objects.create_user(
+            username=f't7-{nom}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def _fiche(self, nom, suite=''):
+        api = APIClient()
+        api.force_authenticate(self.comptes[nom])
+        r = api.get(f'{BASE}{self.inst.pk}/{suite}')
+        self.assertEqual(r.status_code, 200, (nom, r.data))
+        return r.data
+
+    # ── P47-05 — un refus de droit n'est pas une liste vide ───────────────
+    def test_sans_ticket_zero_pour_tous(self):
+        for nom in PROFILS:
+            self.assertEqual(self._fiche(nom)['tickets_sav'],
+                             CONTRAT['exemple_vide']['tickets_sav'], nom)
+
+    def test_ticket_compte_pour_tous_et_refus_dit(self):
+        """Mutant : servir ``nombre`` = ``visibles`` ⇒ échec."""
+        Ticket.objects.create(
+            company=self.company, reference='SAV-T7-SECRET', client=self.client_fiche,
+            installation=self.inst, type=Ticket.Type.CORRECTIF,
+            description='Texte secret', created_by=self.comptes['Directeur'])
+        servi = {nom: self._fiche(nom)['tickets_sav'] for nom in PROFILS}
+        self.assertEqual(servi['Admin Ventes'], {
+            'nombre': 1, 'visibles': 0, 'code': 'droit_manquant',
+            'motif': '1 ticket — réservé au SAV'})
+        self.assertEqual(
+            servi['Technicien'],
+            CONTRAT['exemple_technicien_sans_ventes']['tickets_sav'])
+        self.assertEqual(servi['Directeur'], CONTRAT['exemple']['tickets_sav'])
+        self.assertNotIn('SECRET', json.dumps(servi).upper())

@@ -32,6 +32,9 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   (``crm.selectors.suivi_du_lead``, ``Lead.owner``), ``None`` sans lead ou
   sans commercial, et ``suivi_par_telephone`` (ACHT1502) le numéro de son
   compte. Aucun montant, aucun GPS.
+- ``tickets_sav`` (P47-05) : ``sav.selectors_chantier.tickets_du_chantier``,
+  le nombre des tickets du chantier pour tous les profils ; un refus de droit
+  est dit (``code``, ``motif``), jamais servi comme une liste vide.
 - Page publique : ``salutation_client`` (ACHT1501) et
   ``conseiller_du_chantier`` (ACHT1502) sont appelées par ``suivi_client.py``
   (lot srv-terrain), qui ne lit pas le CRM lui-même.
@@ -387,7 +390,9 @@ def client_site(inst, user):
 
 
 def complements_detail(inst, user):
+    from apps.sav.selectors_chantier import tickets_du_chantier  # P47-05
     etapes, rang = frise(inst)
     return {'entete': entete(inst), 'frise': etapes, 'etape_rang': rang,
             'etape_total': len(etapes), 'equipe_pose': equipe_pose(inst),
-            'client_site': client_site(inst, user)}
+            'client_site': client_site(inst, user),
+            'tickets_sav': tickets_du_chantier(inst, user)}
