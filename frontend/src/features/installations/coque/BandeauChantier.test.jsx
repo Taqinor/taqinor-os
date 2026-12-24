@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import BandeauChantier from './BandeauChantier'
@@ -31,10 +31,14 @@ describe('ACHT1102 — BandeauChantier', () => {
     expect(screen.queryByText("À l'heure")).toBeNull()
   })
 
-  it('état servi « à régler » (rouge sur la carte) : dit à la place de « À l’heure »', () => {
-    rendre({ entete: contrat.entete, retard: contrat.retard, etat: { ...contrat.etat_fiche, niveau: 'a_regler', libelle: 'Acompte attendu' } })
-    expect(screen.getByText('Acompte attendu')).toHaveAttribute('data-ton', 'retard')
+  it('ligne d’état fournie : elle remplace le délai ; « Annulé » passe devant', () => {
+    rendre({ entete: contrat.entete, retard: contrat.retard, etat: <span>Acompte attendu</span> })
+    expect(screen.getByText('Acompte attendu')).toBeInTheDocument()
     expect(screen.queryByText("À l'heure")).toBeNull()
+    cleanup()
+    rendre({ entete: contrat.entete, retard: contrat.retard, annule: true, etat: <span>Acompte attendu</span> })
+    expect(screen.getByText('Annulé')).toBeInTheDocument()
+    expect(screen.queryByText('Acompte attendu')).toBeNull()
   })
 
   it('sans retard servi ni en-tête : « à renseigner », jamais un état inventé', () => {

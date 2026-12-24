@@ -150,6 +150,11 @@
   .chantiers-v2 .ch-fiche .ch-bandeau__bouton::after { content: ''; position: absolute; inset: -2px; }
 }
 .chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }
+/* ACHT1512 — ligne d'état de la carte dans l'en-tête. L'ambre de la carte n'est
+   posé que sur `.cte-ecran` (63-tous-les-chantiers.css) : mêmes valeurs ici. */
+.chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: rgb(91 74 18); --cte-ambre: rgb(201 154 43); min-width: 0; font-size: 12px; font-weight: 500; }
+.dark .chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: var(--ch-or-texte); --cte-ambre: var(--ch-or); }
+.chantiers-v2 .ch-bandeau__etat .cte-etat { display: flex; gap: 6px; margin: 0; padding: 0; }
 /* Dialogues ouverts depuis la fiche (hors `.chantiers-v2`, en portail) :
    `.safe-top` global ramenait leur marge haute à 0, titre collé au bord. */
 body:has(.ch-fiche-dialogue) :is([role='dialog'], [role='alertdialog']).safe-top:not(.ch-fiche-dialogue) { padding-top: max(20px, env(safe-area-inset-top)); }
@@ -166,6 +171,15 @@ body:has(.ch-fiche-dialogue) [role='dialog']:not(.ch-fiche-dialogue) pre { min-w
 .chantiers-v2 .ch-fiche__detail button[role='checkbox']::before {
   content: ''; position: absolute; top: 50%; left: 50%; width: var(--ch-cible); height: var(--ch-cible); transform: translate(-50%, -50%);
 }
+/* Libellé qui porte une case (« Régularisation Article 33 ») : toute la ligne se touche. */
+.chantiers-v2 .ch-fiche__detail label:has(> button[role='checkbox']) { min-height: var(--ch-cible); padding-block: 0; }
+.chantiers-v2 .ch-fiche__liste-reserves { padding: 14px 16px; border-radius: 14px; background: var(--ch-surface-2); }
+.chantiers-v2 .ch-fiche__liste-reserves h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .ch-fiche__liste-reserves ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+.chantiers-v2 .ch-fiche__liste-reserves strong { display: block; font-weight: 600; }
+.chantiers-v2 .ch-fiche__liste-reserves span { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fil__erreur { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0; }
+.chantiers-v2 .ch-fiche__gestes { display: grid; gap: 8px; padding-top: 16px; }
 .chantiers-v2 .ch-fiche__reserves {
   padding: 2px 8px; border-radius: var(--ch-rayon-puce); background: var(--ch-surface-2); color: var(--ch-refus);
   font-size: 12px; font-weight: 600; white-space: nowrap;
@@ -251,4 +265,15 @@ body:has(.ch-fiche-dialogue) [role='dialog']:not(.ch-fiche-dialogue) pre { min-w
 .chantiers-v2 .ch-apercu__documents a:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 @media (hover: hover) {
   .chantiers-v2 .ch-apercu__fermer:hover { background: var(--ch-surface-2); }
+}
+
+/* Téléphone : la frise en sept lignes serrées (état, étape, date), le fil arrive
+   plus tôt ; le pied du détail tient en une rangée de deux boutons. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-fiche .ch-frise__etapes { gap: 9px; }
+  .chantiers-v2 .ch-fiche .ch-frise__etape { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 10px; }
+  .chantiers-v2 .ch-fiche .ch-frise__barre { flex: 0 0 26px; height: 6px; }
+  .chantiers-v2 .ch-fiche .ch-frise__date { margin-inline-start: auto; min-height: 0; text-align: end; }
+  .chantiers-v2 .ch-fiche__actions { flex-direction: row-reverse; flex-wrap: wrap; }
+  .chantiers-v2 .ch-fiche__actions > button { flex: 1 1 0; }
 }

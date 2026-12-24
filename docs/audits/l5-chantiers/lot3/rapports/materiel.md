@@ -116,3 +116,54 @@ Essayée ici puis retirée : 363 tests passés, 2 rouges parce qu'ils figent l'a
 - « Installation × 1 » dans la liste d'un chantier : `approvisionnement/` sert la prestation sans dire que c'en est une ; l'écran ne la devine pas.
 
 Preuves : `vitest run src/features/installations/ecrans` 122 passés ; `coque` + `ChantierApprovisionnement` 68 passés ; `materiel.test.mjs` 7 passés ; eslint 0 ; `check_tests_source_regex.py`, `check_ownership.py`, `check_api_shapes.py` OK. Sur l'écran jugé, 11 des tests neufs ou mis à jour sont rouges. Rien n'a été rejoué sur la pile : tuile, icônes, carte « À charger » et ouverture de la demande sont à juger à l'écran.
+
+## Quatre tests rouges après le pli du lot 3 (exemple de contrat changé, `11e7da6852`)
+
+Cause commune : les crochets demandés par le terrain ont quitté `a_commander[]` pour la nouvelle clé `demandes_terrain[]`. Le compteur « 2 articles » est JUSTE : `commander-besoin` ne sait pas commander une demande du terrain.
+
+| Test | Verdict |
+|---|---|
+| « un seul bouton or » | l'attente : le nombre était écrit en dur, il est maintenant tiré de l'exemple |
+| « commander-besoin, un appel par chantier » | l'attente : l'exemple n'a plus qu'un chantier avec des manques ; le test en ajoute un second pour prouver « un appel par chantier » |
+| « après une recherche » | ni l'un ni l'autre : la réponse simulée non consommée du test précédent y débordait ; ses nombres sont maintenant tirés de l'exemple |
+| « une icône par famille d'article » | l'ÉCRAN : les crochets avaient disparu de « À commander maintenant », car il ne lisait pas `demandes_terrain[]` |
+
+Écran corrigé : chaque article demandé du terrain est listé sous les manques, avec sa quantité, « demande à décider » et un lien vers sa demande ; il n'est ni compté ni commandé par le bouton or. Test neuf dédié.
+
+Servi maintenant, pas encore lu par l'écran (hors de cette demande, à confier si voulu) : `designations` (la recherche « onduleur », n° 14), `source: 'deja_sorti'` (l'écran dit « aucun article listé » au lieu de « déjà sorti du dépôt ») et `demande.designation / quantite` (l'écran les lit encore sur la demande d'achat).
+
+Rouge hors de mon lot, dans la branche d'intégration : `check_tests_source_regex.py` refuse `frontend/src/styles/chantiers/fiche.test.mjs` (lot fiche). `jetons-v2.test.mjs` est redevenu vert.
+
+Preuves : `vitest run src/features/installations/ecrans` 132 passés ; `coque` + `ChantierApprovisionnement` 69 passés ; `node --test src/styles/chantiers/*.test.mjs` 16 passés ; eslint 0 ; `check_ownership.py` et `check_api_shapes.py` OK.
+
+## Verdict 4 (pile 5f8ff3793f) : PROCHE — reprise du 24/12/2026
+
+Travaillé d'après le message (`verdicts-4/Materiel.md` pas encore poussé). Tout tient dans le même écran et sa feuille : aucun sous-agent.
+
+| Constat | Sort |
+|---|---|
+| M1 Commercial 403 | **à faire par `transverse`** : la garde est dans SON fichier (`module.config.jsx` lignes 129 et 161, brief `transverse.md`), je n'y ai pas touché. Correction exacte et les deux tests à mettre à jour : section « N° 3 » du verdict 3, plus haut |
+| m1 article sans stock | fermé pour la vue complète, écran et papier : « 12 panneaux » à charger, puis « Manquant : 1 coffret AC, 20 m de câble ». La liste d'un chantier a un groupe « Manquant, pas en stock » (requis − déjà sorti − disponible). Une quantité couverte en partie est partagée. Vue réduite du Technicien : attend le serveur (S1) |
+| m2 prestations | au serveur (S2) |
+| m3 recherche | fermé : désignations servies (`designations`), nom courant de la famille (« coffret » trouve « Tableau de protection »), sans accents ni pluriel |
+| m4 bouton coupé | fermé : seules les équipes défilent, le bouton reste entier. Deux chargements à 1440×900 : bouton 820–864, carte jusqu'à 884, aucun défilement. À 1366×768, les équipes défilent et la liste à commander garde un article visible |
+| m5 deux phrases d'état | au serveur (S3) |
+| m6 « 43 % » coupé | fermé : jauge de 150 px à 1024 et 1200 ; à 1280 la mention passe à la ligne, rien n'est masqué |
+| f1 | fermé : « Aucun chantier… » seulement quand rien ne correspond, ni à venir ni en pose |
+| f2 | fermé : « 12 panneaux », « 2 onduleurs hybrides » ; une marque n'est jamais accordée |
+| f3 | fermé : l'article et la quantité, jamais l'objet du document |
+| f4 note de Riad Fassi | au serveur (S4) : l'écran l'affiche dès qu'elle est servie |
+
+Aussi : `source: 'deja_sorti'` est lu (« déjà sorti du dépôt »).
+
+### À passer au serveur synthèses (champ, valeur)
+
+- **S1 (m1)** `GET chantiers/materiel/`, `a_charger.equipes[].lignes[]` : sert `{designation, quantite, unite}` sans dire le stock. Ajouter `produit_id` et `manquant` (nombre qui n'est ni sorti ni disponible au dépôt pour ce chantier, article en route compris). La vue complète croise aujourd'hui par désignation avec `chantiers[].manque` et `a_commander[]` ; un article en route n'y figure pas, et la vue réduite n'a ni l'un ni l'autre.
+- **S2 (m2)** trois endroits :
+  - `chantiers[].articles_ok` / `articles_total` : `carte_chantier.comptes_materiel` compte les prestations du catalogue (son commentaire le dit) ; les exclure, la carte et la fiche suivent ;
+  - `GET chantiers/<id>/approvisionnement/`, `lignes[]` : sert « Installation » et « Transport » sans les distinguer ; les retirer, ou servir `prestation: true` ;
+  - `a_charger.equipes[].lignes[]` : `_est_prestation` les exclut par nature, catégorie ou `role_devis`. Si « Installation » y passe encore, c'est que ce produit ne porte aucun des trois (données de la pile, non vérifié ici).
+- **S3 (m5)** `chantiers[].ligne_etat` = « Complet, rangé pour Équipe … » alors que `approvisionnement/` donne `deja_sorti == requis` sur toutes les lignes. Valeur attendue : « Complet, déjà sorti du dépôt ». L'écran ne peut pas le savoir : `chantiers[]` ne sert pas les sorties.
+- **S4 (f4)** `chantiers[].note` nul pour Riad Fassi : lu sur `Livraison.note`, sans livraison annotée sur la pile.
+
+Preuves : `vitest run src/features/installations/ecrans` 143 passés ; `coque` + `ChantierApprovisionnement` 72 passés ; `node --test src/styles/chantiers/*.test.mjs` 12 passés ; eslint 0 ; `check_tests_source_regex.py`, `check_ownership.py`, `check_api_shapes.py` OK. 12 tests rouges sur l'écran jugé. Mesures sur un rendu statique avec la vraie feuille compilée (Chromium), pas sur la pile : le papier et la recherche sur les vraies désignations restent à rejouer.

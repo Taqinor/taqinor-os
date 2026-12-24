@@ -145,6 +145,8 @@ class _RefusGenererBcf(Exception):
         self.response = response
 
 
+@oa.listing(p0=oa.qs('statut'), p1=oa.qi('chantier'), p2=oa.qi('programme'),
+            p3=oa.qs('archivees'))
 class DemandeAchatViewSet(oa.CorpsObjetMixin, oa.JsonOnlyMixin, ChatterViewSetMixin,
                           CompanyScopedModelViewSet):
     """FG310 — réquisitions d'achat. Lecture tout rôle, écriture

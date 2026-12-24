@@ -30,6 +30,11 @@
 /* fin-ecrans (dialogue) — `.safe-top` (deploy/02-coquille.css) ramène le padding-top à
    l'encart système (0 sur bureau) : le titre collait au bord. Marge de la maquette rendue. */
 .chantiers-v2.pl-dialogue { padding-top: max(20px, env(safe-area-inset-top)); }
+/* « Prévenir … » est une fenêtre commune : seul le titre donné par le Planning retrouve la marge. */
+.pl-prevenir { display: block; padding-top: 18px; }
+/* PLA4-J1 — le panneau du planning est collant (`sticky`), donc il forme son propre plan ; peint
+   après le rail, il couvrait son menu « Plus ». Même remède que « Tous les chantiers » (63). */
+.chantiers-v2.ch-coque:has(.pl-planning) .ch-rail { z-index: calc(var(--z-base) + 2); }
 
 /* ACHT1404 écart 4 — en-tête de la maquette : recherche, « Tout est à jour · heure »,
    puis l'accès aux autres vues (rangé en dernier). Sélecteur « Affichage » de la barre. */
@@ -119,7 +124,13 @@
 .chantiers-v2 .pl-cadre-haut { margin: 8px 4px 0; border: 2px solid var(--ch-refus); border-bottom: 0; border-radius: var(--ch-rayon-tuile) var(--ch-rayon-tuile) 0 0; pointer-events: none; }
 /* Geste discret sous une carte ou dans un dialogue (« Changer la date », « Valider »). */
 .chantiers-v2 .pl-lien { align-self: flex-start; min-height: var(--ch-cible); padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-align: left; text-decoration: underline; cursor: pointer; }
-.chantiers-v2 .pl-rang > .pl-lien { margin: -6px 0 -8px; }
+/* Sur UNE ligne dans une carte de 93 px : elle ne touche plus le contour pointillé. */
+.chantiers-v2 .pl-rang > .pl-lien { margin: -6px 0 -8px; padding: 0 0 0 2px; white-space: nowrap; }
+.chantiers-v2 .pl-ailleurs > .pl-lien { display: inline-flex; align-items: center; }
+/* Carte étirée : « Changer la date » est un signe de 44 px au bord droit de la carte. */
+.chantiers-v2 .pl-rang[data-etiree='oui'] { position: relative; }
+.chantiers-v2 .pl-rang[data-etiree='oui'] > .pl-carte { padding-right: 46px; }
+.chantiers-v2 .pl-carte__date { position: absolute; top: 2px; right: 2px; width: var(--ch-cible); height: var(--ch-cible); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--ch-rayon-bouton); background: transparent; color: var(--ch-texte-2); cursor: pointer; }
 .chantiers-v2 .pl-rang[draggable='true'] { cursor: grab; }
 /* Une carte trouvée par la recherche s'arrête sous les têtes de jour collées. */
 .chantiers-v2 .pl-grille .pl-carte { scroll-margin: 56px 0 16px; }
@@ -147,6 +158,7 @@
 .chantiers-v2 .pl-meteo__risque svg { flex: 0 0 auto; }
 .chantiers-v2 .pl-carte__alerte { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
 .chantiers-v2 .pl-equipe { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 8px 12px 0; border-bottom: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-equipe__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; max-width: 100%; }
 .chantiers-v2 .pl-equipe__initiale {
   flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ch-navy); color: var(--ch-or); font: 700 13px var(--ch-police-titre);
@@ -209,7 +221,7 @@
 .chantiers-v2 .pl-propose__titre, .chantiers-v2 .pl-propose__qui { display: block; }
 .chantiers-v2 .pl-propose__qui { margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--ch-texte-2); }
 /* Créneau proposé une autre semaine : même contour que sa case, il y mène. */
-.chantiers-v2 .pl-renvoi { box-sizing: border-box; min-height: var(--ch-cible); max-width: 100%; padding: 5px 7px; border: 2px dashed var(--ch-navy); border-radius: var(--ch-rayon-puce); background: var(--ch-fond); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--ch-texte-1); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.chantiers-v2 .pl-renvoi { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: var(--ch-cible); margin: -5px 0; max-width: 100%; padding: 2px 6px; white-space: nowrap; border: 2px dashed var(--ch-navy); border-radius: var(--ch-rayon-puce); background: var(--ch-fond); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--ch-texte-1); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .chantiers-v2 .pl-avis { margin: 0; padding: 10px 12px; border-radius: var(--ch-rayon-puce); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface)); font-size: 13px; line-height: 1.45; color: var(--ch-texte-1); }
 .chantiers-v2 .pl-placee { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); font-size: 13px; font-weight: 600; }
 .chantiers-v2 .pl-placee > span { flex: 1 1 auto; min-width: 0; }
@@ -223,7 +235,11 @@
 .chantiers-v2 .pl-legende__conflit { border: 2px solid var(--ch-refus); background: transparent; }
 /* ACHT1527 — les quatre formes de la légende servie (maquette) : plein, contour
    pointillé, bleu nuit pointillé, hachuré. Les mêmes dessins que dans la grille. */
-.chantiers-v2 .pl-legende { flex-wrap: wrap; row-gap: 4px; }
+.chantiers-v2 .pl-legende { flex-wrap: wrap; gap: 4px 16px; }
+.chantiers-v2 .pl-legende > span { white-space: nowrap; }
+/* Une ligne de 48 px (maquette) : l'entrée du conflit s'écrit « Conflit », sa phrase servie
+   reste dans l'infobulle et pour les lecteurs d'écran. */
+.chantiers-v2 .pl-legende__alerte::after { content: attr(data-court); margin-left: 6px; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-legende__forme { box-sizing: border-box; width: 22px; height: 14px; border-radius: 4px; }
 .chantiers-v2 .pl-legende__forme[data-forme='confirmee'] { background: var(--pl-carte-fond); border-left: 3px solid var(--ch-navy); }
 .chantiers-v2 .pl-legende__forme[data-forme='a_confirmer'] { border: 2px dashed var(--ch-texte-3); }
@@ -231,6 +247,8 @@
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'],
 .chantiers-v2 .pl-charge__barre [data-etat='indisponible'] { background: repeating-linear-gradient(135deg, var(--ch-filet-fort) 0 3px, var(--ch-fond) 3px 6px); }
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'] { border: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-legende__forme[data-forme='conflit'] { border-width: 2px; border-style: solid; border-color: var(--ch-refus); }
+.chantiers-v2 .pl-legende__alerte { display: inline-flex; align-items: center; color: var(--ch-refus); }
 
 .chantiers-v2 .pl-cote { flex: 0 0 340px; width: 340px; display: flex; flex-direction: column; gap: 16px; }
 .chantiers-v2 .pl-cote__titre { margin: 0 0 12px; font: 600 18px var(--ch-police-titre); }
@@ -294,6 +312,7 @@
 .chantiers-v2 .pl-charge__barre span { flex: 1; height: 8px; border-radius: 3px; background: var(--ch-surface-2); }
 .chantiers-v2 .pl-charge__barre [data-etat='occupe'] { background: var(--ch-navy); }
 .chantiers-v2 .pl-charge__barre [data-etat='double'] { background: var(--ch-refus); }
+.chantiers-v2 .pl-charge__barre [data-etat='absence'] { background: repeating-linear-gradient(135deg, var(--ch-refus) 0 3px, var(--ch-fond) 3px 6px); }
 .chantiers-v2 .pl-charge__double { font-size: 12px; font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .pl-charge__absence { font-size: 12px; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-refus { font-size: 13px; color: var(--ch-refus); }
@@ -314,6 +333,7 @@
   .chantiers-v2 .pl-mois__numero:hover,
   .chantiers-v2 .pl-bouton--doux:hover,
   .chantiers-v2 .pl-renvoi:hover,
+  .chantiers-v2 .pl-carte__date:hover,
   .chantiers-v2 .pl-autres__bouton:hover,
   .chantiers-v2 .pl-autres__choix:hover,
   .chantiers-v2 .pl-placer__poignee:hover { background: var(--ch-surface-2); }

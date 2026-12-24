@@ -122,6 +122,36 @@ def filtre_reserves_ouvertes():
     return Q(statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
 
 
+def date_de_pose_pour_acte(installation):
+    """La date de pose qu'un acte imprime : celle de la fiche et de la page du
+    client (``date_de_pose``), ``None`` quand aucune pose n'est fixée — jamais
+    l'estampille du passage à « Planifié »."""
+    from .date_de_pose import date_de_pose
+    return date_de_pose(installation)
+
+
+def reserves_pour_acte(installation):
+    """``(lignes, datees)`` — les réserves OUVERTES du chantier telles qu'un
+    acte les imprime (procès-verbal de réception), de la plus ancienne à la
+    plus récente (``filtre_reserves_ouvertes`` : ni levées ni retirées). Une
+    ligne = le libellé, puis entre parenthèses le jour du signalement et,
+    quand elle est saisie, l'échéance de levée. ``datees`` : toutes portent
+    une échéance. Ni photo, ni nom, ni montant."""
+    from django.utils import timezone
+
+    from .services import reserves_ouvertes
+    lignes, datees = [], True
+    for reserve in sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk)):
+        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
+        jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
+        if reserve.date_echeance:
+            jour += f' ; à lever avant le {reserve.date_echeance:%d/%m/%Y}'
+        else:
+            datees = False
+        lignes.append(f'{libelle} (signalée le {jour})')
+    return lignes, bool(lignes) and datees
+
+
 def refuser_reserve_retiree(reserve, geste):
     """ACHT1528 — une réserve RETIRÉE n'est plus un travail en cours : 409 en
     clair sur tout geste. Rend la réserve sinon."""

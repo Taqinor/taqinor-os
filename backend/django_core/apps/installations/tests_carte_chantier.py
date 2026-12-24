@@ -394,6 +394,78 @@ class PhraseDEtatUtileTests(TestCase):
         fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
         self.assertEqual(fiche['cle'], 'fixer_reception')
 
+    def _trois_lectures(self, pk, genre):
+        """``(carte de la liste, fiche, ligne d'Aujourd'hui)``. La fiche lit le
+        chantier RELU en base, jamais l'objet gardé en mémoire par le test."""
+        from apps.installations.carte_chantier import etat_de_la_fiche
+        carte = self._liste()[pk]['etat_carte']
+        fiche = etat_de_la_fiche(Installation.objects.get(pk=pk), self.user)
+        lignes = [a for a in self.api.get(f'{BASE}aujourdhui/').data['a_regler']
+                  if a['genre'] == genre and a['installation_id'] == pk]
+        self.assertEqual(len(lignes), 1)
+        return carte, fiche, lignes[0]
+
+    def test_manque_meme_phrase_carte_fiche_et_aujourdhui(self):
+        """ACHT1512 — un manque de matériel : mêmes mots sur la carte, la fiche
+        et la ligne d'Aujourd'hui. Échoue sans la correction : la ligne avait
+        son propre texte, « 1 article manque. », quand la carte disait « 1
+        article manque pour la pose du X », « Acompte reçu, matériel à
+        commander » ou « Pose en cours, 1 article manque »."""
+        from apps.installations.carte_chantier import phrase_finie
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.tests_prochaine_action import _acompte_paye, _chantier
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        jour = timezone.localdate() + datetime.timedelta(days=20)
+        S = Installation.Statut
+        for statut, date, phrase in (
+                (S.PLANIFIE, jour, f'1 article manque pour la pose du {_jour(jour)}'),
+                (S.PLANIFIE, None, 'Acompte reçu, matériel à commander'),
+                (S.EN_COURS, None, 'Pose en cours, 1 article manque')):
+            with self.subTest(phrase=phrase):
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=statut, date_pose_prevue=date,
+                    bom=[{'produit_id': self.produit.id, 'quantite': 8}])
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+                self.assertEqual(carte, {'niveau': 'a_regler', 'libelle': phrase})
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['detail'], phrase_finie(carte['libelle']))
+
+    def test_manque_garde_son_fait_quand_la_carte_dit_un_retard(self):
+        """ACHT1512 — la carte dit le plus urgent (le retard) ; la ligne du
+        manque garde son fait, avec les mots de la carte. Échoue sans la
+        correction : elle disait « 1 article manque. », sans la pose."""
+        from apps.installations.carte_chantier import phrase_finie
+        from apps.installations.entete_chantier import _jour
+        from apps.installations.tests_prochaine_action import _acompte_paye, _chantier
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        jour = timezone.localdate() - datetime.timedelta(days=4)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=jour, bom=[{'produit_id': self.produit.id, 'quantite': 8}])
+        carte, fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+        self.assertEqual(carte, {'niveau': 'a_regler', 'libelle': 'En retard de 4 jours'})
+        self.assertEqual(fiche, carte)
+        self.assertEqual(ligne['detail'],
+                         phrase_finie(f'1 article manque pour la pose du {_jour(jour)}'))
+
+    def test_tranche_due_meme_phrase_carte_fiche_et_aujourdhui(self):
+        """ACHT1512 — une tranche due : ``etat`` de la ligne d'Aujourd'hui =
+        l'état de la carte et de la fiche, sans montant. Échoue sans la
+        correction : la ligne n'avait pas d'``etat``, seulement son propre
+        texte (« À encaisser : Acompte (…). »)."""
+        inst, _devis, _client = self._receptionne()
+        S = Installation.Statut
+        for statut, phrase in ((S.RECEPTIONNE, 'Acompte à encaisser'),
+                               (S.PLANIFIE, 'Acompte attendu')):
+            with self.subTest(phrase=phrase):
+                Installation.objects.filter(pk=inst.pk).update(
+                    statut=statut, date_pose_prevue=None)
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'a_encaisser')
+                self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['etat'], carte)
+
     def test_signe_sans_date_dit_l_acompte_pas_la_colonne(self):
         inst = self._chantier(requis=3, statut=Installation.Statut.SIGNE)
         etat = self._liste()[inst.pk]['etat_carte']
@@ -416,6 +488,82 @@ class PhraseDEtatUtileTests(TestCase):
         etat, _action = etat_et_action(complet, None, faits)
         self.assertEqual(etat, {'niveau': 'a_surveiller',
                                 'libelle': 'Acompte reçu, matériel complet : date de pose à fixer'})
+
+    def test_m4_un_seul_point_final(self):
+        """M4 — « … pour la pose du 28 déc.. ». Échoue sans la correction :
+        chaque lecteur ajoutait un point après un mois abrégé. Toutes les
+        lignes d'« À régler » et la fiche passent par ``phrase_finie`` ; le
+        mois est figé à décembre, abrégé avec son point."""
+        from unittest import mock
+        from apps.installations import carte_chantier as cc
+        self.assertEqual(cc.phrase_finie('Pose du 28 déc.'), 'Pose du 28 déc.')
+        self.assertEqual(cc.phrase_finie('Pose à dater'), 'Pose à dater.')
+        jour = timezone.localdate() + datetime.timedelta(days=20)
+        inst = self._chantier(requis=8)
+        Installation.objects.filter(pk=inst.pk).update(date_pose_prevue=jour)
+        phrase = '1 article manque pour la pose du 28 déc.'
+        with mock.patch('apps.installations.synthese_chantiers.phrase_du_fait',
+                        return_value=('a_regler', phrase)):
+            _carte, _fiche, ligne = self._trois_lectures(inst.pk, 'manque')
+        self.assertEqual(ligne['detail'], phrase)
+
+    def test_s1_mise_en_service_datee_meme_phrase_et_meme_geste_partout(self):
+        """S1 — installé, mise en service datée. Échoue sans la correction : la
+        carte et la fiche disaient « Mise en service prévue le X », la ligne
+        d'Aujourd'hui « Installé, réception pas encore faite », bouton « Fixer
+        la réception ». Les mêmes faits, trois lecteurs, une phrase, un geste ;
+        sans mise en service, la réception est dite partout."""
+        from apps.installations.carte_chantier import phrase_finie
+        from apps.installations.prochaine_action import preparation_chantier
+        aujourd_hui = timezone.localdate()
+        inst = self._chantier(statut=Installation.Statut.INSTALLE)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_reelle=aujourd_hui - datetime.timedelta(days=9))
+        mes = Intervention.objects.create(
+            company=self.company, installation=inst, date_prevue=aujourd_hui,
+            type_intervention='mise_en_service')
+        for date, annulee, geste in (
+                (aujourd_hui, False, 'ouvrir_planning'),
+                (aujourd_hui + datetime.timedelta(days=3), False, 'ouvrir_planning'),
+                (aujourd_hui, True, 'fixer_reception')):
+            with self.subTest(date=date, annulee=annulee):
+                Intervention.objects.filter(pk=mes.pk).update(date_prevue=date, annulee=annulee)
+                carte, fiche, ligne = self._trois_lectures(inst.pk, 'reception')
+                self.assertEqual(fiche, carte)
+                self.assertEqual(ligne['detail'], phrase_finie(carte['libelle']))
+                self.assertEqual(carte['libelle'].startswith('Mise en service'), not annulee)
+                action = preparation_chantier(
+                    Installation.objects.get(pk=inst.pk), self.user)['prochaine_action']
+                self.assertEqual((action['geste'], ligne['geste']), (geste, geste))
+
+    def test_s3_date_de_pose_de_la_carte_est_celle_de_la_fiche(self):
+        """S3 — pose de trois jours commencée avant-hier. Échoue sans la
+        correction : la carte servait ``date_pose`` = aujourd'hui (la journée du
+        jour) et la fiche ``date_debut`` = avant-hier. La journée du jour reste
+        dite dans la phrase."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.entete_chantier import equipe_pose
+        aujourd_hui = timezone.localdate()
+        debut = aujourd_hui - datetime.timedelta(days=2)
+        commencee, a_venir = (self._chantier(statut=statut, bom=False) for statut in (
+            Installation.Statut.EN_COURS, Installation.Statut.PLANIFIE))
+        Installation.objects.filter(pk=commencee.pk).update(
+            date_pose_prevue=debut, duree_pose_jours=3)
+        for n in range(3):
+            Intervention.objects.create(
+                company=self.company, installation=commencee, type_intervention='pose',
+                date_prevue=debut + datetime.timedelta(days=n),
+                statut='terminee' if n < 2 else 'a_preparer')
+        Installation.objects.filter(pk=a_venir.pk).update(
+            date_pose_prevue=aujourd_hui + datetime.timedelta(days=5))
+        page = list(Installation.objects.filter(pk__in=[commencee.pk, a_venir.pk]))
+        cartes = cartes_de_la_page(page, self.user)
+        for inst in page:
+            servie = cartes[inst.pk]['date_pose']
+            self.assertEqual(getattr(servie, 'isoformat', lambda: servie)(),
+                             equipe_pose(inst)['date_debut'])
+        self.assertEqual(str(cartes[commencee.pk]['date_pose']), debut.isoformat())
+        self.assertEqual(cartes[commencee.pk]['etat_carte']['libelle'], 'Pose jour 3 sur 3')
 
     def _receptionne(self):
         """Chantier réceptionné dont le devis vaut 1 200 TTC."""
@@ -581,6 +729,44 @@ class PhraseDEtatUtileTests(TestCase):
         self.assertEqual(cartes[vide.pk]['series_onduleur'], [])
         contrat = CONTRAT['cles_calculees_a_exposer']['cles']
         self.assertEqual(set(contrat) - set(cartes[inst.pk]), set())
+
+    def test_retard_et_client_sans_nouvelle_dits_ensemble(self):
+        """ACHT1904 — un chantier en retard de trois jours dont le client est
+        sans nouvelle depuis huit : ``etat_carte`` garde le retard, et
+        ``sans_nouvelle_jours`` dit le second fait. Échoue sans la correction :
+        la clé n'existait pas. Autant de requêtes pour sept cartes que pour
+        une, et l'appel noté par une autre société ne compte pas."""
+        from apps.crm.models import Lead, LeadActivity
+        from apps.installations.carte_chantier import cartes_de_la_page
+
+        def vieux(jours):
+            inst = self._chantier(bom=False)
+            lead = Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+            LeadActivity.objects.create(
+                company=ailleurs, lead=lead, kind='appel', outcome='joint')
+            Installation.objects.filter(pk=inst.pk).update(
+                lead=lead,
+                date_creation=timezone.now() - datetime.timedelta(days=jours),
+                date_pose_prevue=timezone.localdate() - datetime.timedelta(days=3))
+            return inst.pk
+
+        def lire(*pks):
+            page = list(Installation.objects.filter(pk__in=pks)
+                        .select_related('devis').prefetch_related('interventions'))
+            with CaptureQueriesContext(connection) as ctx:
+                cartes = cartes_de_la_page(page, self.user)
+            return cartes, len(ctx)
+        ailleurs = _societe('acht1904-carte')
+        premier = vieux(8)
+        lire(premier)  # caches chauds
+        cartes, une = lire(premier)
+        self.assertEqual(cartes[premier]['etat_carte'],
+                         {'niveau': 'a_regler', 'libelle': 'En retard de 3 jours'})
+        self.assertEqual(cartes[premier]['sans_nouvelle_jours'], 8)
+        cartes, sept = lire(premier, *(vieux(9) for _ in range(6)))
+        self.assertEqual(sept, une)
+        self.assertEqual(sorted(c['sans_nouvelle_jours'] for c in cartes.values()),
+                         [8, 9, 9, 9, 9, 9, 9])
 
     def test_tranches_series_et_mises_en_service_lues_en_lot(self):
         """Mutant : une tranche due, une série ou une mise en service lue par
