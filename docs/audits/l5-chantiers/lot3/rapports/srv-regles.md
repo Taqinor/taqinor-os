@@ -23,6 +23,8 @@ Prouvé sans base par `SerialiseurTests.test_champ_obligatoire_reserve_renvoye_v
 
 Non lancé ici (pas de base) : les deux tests eux-mêmes ; la CI juge.
 
+**Garde rouge héritée de la branche d'intégration, pas de mon lot** : `check_forme_code` → `apps/documents/tests/test_contrats_api.py` : 2001 lignes, +17 lignes logiques nettes (fichier-mur). Vient du commit `228ab5b8b6` (« Acte par WhatsApp : 409 client_oppose », lane l5ch3-opposition), présent à la tête 98cc7dd362 ; ce fichier est identique dans ma branche et dans la tête. Non corrigé par moi (fichier d'un autre lot).
+
 ## « Pose du [montant réservé au bureau] déc. » — quelle cause (commit `fa22ca25cd`)
 
 **C'était la cause (2), le détecteur** : `backend/django_core/core/montants_ecrits.py:76` (liste des verbes d'argent) lisait « du » comme « dû », donc « du 24 » comme une somme due. Rejoué sur le détecteur de la pile du relecteur (a564847dcd) : « Pose du 24 déc. » → « 24 » pris. Ce point était déjà corrigé dans ma branche depuis `eaa1a0a84e` (« dû » avec accent seulement), pliée après le passage du relecteur (tête 477d2f7ec0) : à la tête actuelle, la phrase ressort intacte.
