@@ -138,6 +138,7 @@
 /* Tour 2 (forme) — 11 et 12 px au-dessus des titres, comme la maquette. */
 .chantiers-v2 .ch-journee__hero + .ch-journee__bloc { margin-top: 1px; }
 .chantiers-v2 .ch-journee__bloc + .ch-journee__bloc { margin-top: 2px; }
+.chantiers-v2 .ch-journee__squelette { display: flex; flex-direction: column; gap: 14px; }
 .chantiers-v2 .ch-journee__liste {
   display: flex; flex-direction: column; border-radius: 18px;
   background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);

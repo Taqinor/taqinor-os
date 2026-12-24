@@ -25,7 +25,7 @@ import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
 import {
-  Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
+  Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
   Tabs, TabsList, TabsTrigger, TabsContent,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -82,7 +82,6 @@ import {
 // EZ6 — toast « Annuler » 6 s (VX95 : l'effet a déjà eu lieu, l'undo l'inverse).
 import { toastWithUndo } from '../../lib/toast'
 // VX132 — anti-scintillement propagé (voir InstallationsPage.jsx).
-import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import useWakeLock from '../../hooks/useWakeLock'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
@@ -640,8 +639,6 @@ export default function MaJourneePage() {
   const peutLire = useDroitMetier('installation_voir')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(peutLire)
-  // VX132 — rien tant que l'attente reste imperceptible (< 300 ms).
-  const { showSpinner } = useDelayedLoading(loading)
   const [active, setActive] = useState(null)
   // NTMOB29 — une fiche d'intervention ouverte EST une session de capture
   // (checklist, photos, séries) : l'écran reste allumé tant qu'elle l'est.
@@ -1077,11 +1074,14 @@ export default function MaJourneePage() {
       {/* Chargement / tournée illisible / journée vide : toujours visibles
           (jamais rangés derrière l'accès « Carte et liste du jour »). */}
       {loading ? (
-        showSpinner && (
-          <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-            <Spinner className="size-4" /> Chargement de vos interventions…
-          </p>
-        )
+        /* Tour 5 (T5-J2) — la silhouette de l'écran dès la première image : l'attente ne se voyait
+           qu'entre 300 et 500 ms (`showSpinner` retombe quand la phase « squelette » commence). */
+        <div role="status" aria-busy="true" className="ch-journee__squelette">
+          <span className="sr-only">Chargement de vos interventions…</span>
+          <Skeleton className="h-[213px] rounded-[24px]" />
+          <Skeleton className="h-[206px] rounded-[18px]" />
+          <Skeleton className="h-[127px] rounded-[18px]" />
+        </div>
       ) : erreur && rows.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
