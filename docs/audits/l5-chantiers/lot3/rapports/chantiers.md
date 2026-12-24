@@ -49,3 +49,53 @@ lignes d'état quand deux faits sont « à surveiller », le pied avec le lien �
   fichiers : `PlanificationPage.test.jsx` (8), `AujourdhuiChantiers.test.jsx` (2, ACHT1901 et ACHT1904),
   `FinDeJournee.test.jsx` (1, ACHT1408 écart 5). Le lot `planning` a poussé 4ad28898e0, « tests du Planning alignés sur le
   contrat plié », pas encore plié (non essayé ici).
+
+## Verdict 1 du relecteur (tête eea8a886a9), corrigé
+
+Verdict écrit lu depuis. E14 à E17 sont les clés serveur listées plus bas. **E6 gardé** : la recherche reste à 44 px
+(maquette 40), la cible tactile du module, et sa taille vient de la coque, hors de ce lot. Le badge « Nouveau » étiré de la
+Liste (E12) est réduit à son texte. Pas changé : le mot « entonnoir » du refus (G6).
+
+| Écart | Ce qui a changé |
+|---|---|
+| G1 | Cause : le rail est « collant », il forme son propre plan, et les colonnes qui le suivent passaient devant son menu. Le rail a maintenant un rang au-dessus d'elles. |
+| E1, E2, E3 | Fond crème sur les trois vues ; ambre (91,74,18) et cercle (201,154,43) ; cartes de 177 px, ombre entière. |
+| E4 | « Ind. / Commerce · 16 kWc » sur une ligne, libellé entier au survol. Le serveur n'a qu'un type pour les deux : « Commerce » seul (maquette) n'est pas servi. |
+| E5, E10 | Coche rendue ; « Tableau complet » rangé après la phrase du pied, légende à droite comme la maquette. |
+| E7 | Signé avec un manque : « Matériel à commander ». Signé avec 5 / 5 : « Matériel en stock », sans vert. **Écart voulu** : 5 / 5 veut dire que tout est disponible en stock, « à commander » serait faux. |
+| E11 | « Équipe non renseignée » dès « Installé » ; « à choisir » avant. |
+| E12 | En-têtes, qui restent en haut quand les lignes défilent ; la date est dans sa colonne avec le jour (« jeu. 24 déc. ») et n'est plus répétée par la phrase ; le pied reste visible. |
+| E13 | Épingle à la couleur de l'état ; l'état est aussi écrit dans la liste des points. |
+| G2 | Entrée ouvre la fiche ; Espace saisit la carte, annoncé au lecteur d'écran. Vaut aussi pour l'ancien Kanban. |
+| G3 | Titre filtré « 3 affichés sur 13 », à la largeur du titre plein ; les messages se posent par-dessus le tableau. |
+| G4 | « Chargement… » et vue estompée jusqu'à la réponse ; plus de « aucun chantier » pendant l'attente. |
+| G5 | L'ancien écran s'ouvre pour la visite, il n'est plus mémorisé. Un choix « Tableau » déjà mémorisé reste lu jusqu'au prochain choix de vue. |
+| G6 | Le refus reste jusqu'à « Fermer » ou au glisser suivant. |
+| G7 | Bulle masquée (feuille de l'écran) : `MapView.jsx`, partagé, n'est pas à ce lot. |
+
+**Côté serveur, non corrigé ici**
+- E8 : les phrases de `etat_carte` (`carte_chantier.py`) ne portent ni jour de semaine ni nom d'équipe ; elles vont encore
+  jusqu'à 3 lignes sur une carte.
+- E9 : une réserve ouverte n'est dite que si aucun solde n'est à encaisser (`etape_utile`) ; « Mise en service
+  aujourd'hui » n'est servie par aucune clé.
+- Confirmation du client absente de la liste ; recherche par numéro de série ; puissance de pompe en CV ; montant à
+  encaisser pour Planifié et Installé (en construction chez `srv-syntheses` ; l'écran affiche déjà tout montant servi).
+- G8 : carte d'Omar Tazi « acompte non reçu » (`etat_et_action`) alors que sa fiche dit « À l'heure ». L'écran
+  affiche la phrase servie.
+
+**Contrôles**
+- Vrai navigateur (Chromium, 1440 × 900), vrai écran, **réponses serveur simulées** d'après les captures du relecteur :
+  menu « Plus » 11 entrées sur 11 au premier plan ; pastilles et tableau immobiles (0 px) avec filtre, résultat vide,
+  attente et refus ; Entrée ouvre, Espace saisit, Échap rend la carte ; refus encore lisible après 5,5 s, aucune requête.
+  À 390 px : aucun débordement. Fond de carte non chargé (réseau fermé). Captures : `preuves/chantiers-verdict1/`.
+- Tests : `src/pages/installations`, `src/features/installations`, `useStatutConfig` : 930 verts, 0 échec ; ShareLink 4 / 4 ;
+  eslint 0 ; `check_ownership.py` OK. Un test par écart corrigé dans « Tous les chantiers · verdict 1 », sauf E1, E2, E3,
+  E5, E10, G6 et G7, vus au navigateur ou à la capture seulement. Le mode sombre n'a pas été regardé.
+- À rejouer sur la pile réelle par un relecteur.
+
+## Garde `check_tests_source_regex.py`
+
+Le test du menu « Plus » lisait la feuille de style. Il est remplacé par `VueParEtape.menuPlus.test.jsx`, qui monte la coque,
+le rail et l'écran avec les vraies feuilles, ouvre le menu et compare son rang de peinture à celui de tout l'écran ; ses 11
+liens prennent le focus. Rouge si on retire la correction, vert avec. Le menu n'est pas passé dans un portail : `RailChantiers.jsx`
+n'est pas à ce lot, et le rang suffit (11 entrées sur 11 vues au premier plan au navigateur).

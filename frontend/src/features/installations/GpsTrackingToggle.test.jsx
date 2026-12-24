@@ -381,4 +381,15 @@ describe('MesPositionsDuJour (droit d\'accès)', () => {
     await waitFor(() => expect(getMesPositions).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/0\.005 km du chantier/)).toBeInTheDocument()
   })
+
+  it('heure du Maroc sur chaque position : UTC+0 en hiver, UTC+1 à l’été 2026', async () => {
+    getMesPositions.mockResolvedValue({ data: [
+      { id: 1, lat: 33.5, lng: -7.6, captured_at: '2026-12-24T08:12:00Z', distance_site_km: 1 },
+      { id: 2, lat: 33.5, lng: -7.6, captured_at: '2026-07-24T08:12:00Z', distance_site_km: 2 },
+    ] })
+    render(<MesPositionsDuJour />)
+    await userEvent.setup().click(screen.getByText('Mes positions du jour'))
+    expect(await screen.findByText(/^08:12 — 1 km/)).toBeInTheDocument()
+    expect(screen.getByText(/^09:12 — 2 km/)).toBeInTheDocument()
+  })
 })

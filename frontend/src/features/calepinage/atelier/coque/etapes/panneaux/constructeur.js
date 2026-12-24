@@ -402,6 +402,9 @@ export const gestes = {
     const champ = $('rp9-need-input')
     if (!champ || champ.disabled) return false
     poserEtDire(champ, n, 'input')
+    // « change » VALIDE la saisie : sans lui le script la croit en cours, les appuis suivants se fondent dans le même pas
+    // d'Annuler (et, l'historique vidé entre-temps, n'en ont aucun : Annuler reste grisé).
+    poserEtDire(champ, n, 'change')
     return true
   },
   /** T4-X7-012 (décision du 25/11 : « Add a button ») — un panneau de moins sur le pan : le besoin ramené à la pose

@@ -146,9 +146,9 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
         une transition a eu lieu.
 
         Revue chantier (F2) — un BCF d'un chantier (``chantier_origine``)
-        envoyé fait passer ce chantier « Signé » → « Matériel commandé » dès
-        que les commandes ENVOYÉES couvrent tout son manque (service de
-        l'app installations, import paresseux ; ne lève jamais)."""
+        envoyé fait passer ce chantier « Signé » → « Matériel commandé » :
+        UN bon envoyé suffit (ACHT1908, D-CHL5-17 — service de l'app
+        installations, import paresseux ; ne lève jamais)."""
         if bc.statut == BonCommandeFournisseur.Statut.BROUILLON:
             bc.statut = BonCommandeFournisseur.Statut.ENVOYE
             bc.save(update_fields=['statut'])
@@ -157,7 +157,8 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
                     avancer_materiel_commande_si_couvert,
                 )
                 avancer_materiel_commande_si_couvert(
-                    bc.chantier_origine, getattr(self.request, 'user', None))
+                    bc.chantier_origine, getattr(self.request, 'user', None),
+                    exiger_couverture=False)
             return True
         return False
 

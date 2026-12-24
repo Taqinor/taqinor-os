@@ -185,7 +185,9 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(data['jours'][0]['date'], demain.isoformat())
         lignes = data['jours'][0]['lignes']
         self.assertEqual([li['libelle'] for li in lignes],
-                         [f'{inst.reference}, Pose', f'{autre.reference}, Pose'])
+                         [f'{inst.reference}, jour 3', f'{autre.reference}, Pose'])
+        self.assertEqual([(li['jour_rang'], li['jour_total']) for li in lignes],
+                         [(3, 3), (None, None)])
         self.assertEqual([li['a_deplacer'] for li in lignes], [True, True])
         terrain = data['sur_le_terrain'][0]
         self.assertEqual(terrain['libelle'], 'Pose')
@@ -243,14 +245,15 @@ class SyntheseChantiersTests(TestCase):
         detail = {d['technicien_id']: d for d in data['equipes_sorties']['detail']}
         self.assertEqual(detail[tech.pk]['nom'], 'Hamza Alaoui')
         self.assertIsNone(detail[tech.pk]['equipe_id'])
-        self.assertEqual(data['equipes_sorties']['total'], 1)
+        # Pas encore parti : dans le détail, pas dans le nombre d'équipes.
+        self.assertEqual(data['equipes_sorties']['total'], 0)
         terrain = data['sur_le_terrain'][0]
         self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
                          (inst.pk, 'Hamza Alaoui', 'pas_parti'))
 
         Intervention.objects.filter(pk=interv.pk).update(arrivee_site_le=timezone.now())
         data = self._get('aujourdhui')
-        self.assertEqual(data['equipes_sorties']['sorties'], 1)
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 1))
         self.assertEqual(data['equipes_sorties']['detail'][0]['statut'], 'sur_site')
         terrain = data['sur_le_terrain'][0]
         self.assertEqual((terrain['installation_id'], terrain['equipe'], terrain['statut']),
@@ -323,12 +326,12 @@ class SyntheseChantiersTests(TestCase):
         for t in data['sur_le_terrain']:
             self.assertEqual(set(t), set(AUJOURDHUI['exemple']['sur_le_terrain'][0]))
         self.assertEqual(data['equipes_sorties']['sorties'], 0)
-        self.assertEqual(data['equipes_sorties']['total'], 2)
+        self.assertEqual(data['equipes_sorties']['total'], 1)  # la seule équipe
         self.assertEqual([j for j in data['jours'] if j['date'] == self.jour.isoformat()], [])
 
         Intervention.objects.filter(installation=inst).update(statut='en_route')
         data = self._get('aujourdhui')
-        self.assertEqual(data['equipes_sorties']['sorties'], 1)
+        self.assertEqual((data['equipes_sorties']['sorties'], data['equipes_sorties']['total']), (1, 2))
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
@@ -416,59 +419,236 @@ class SyntheseChantiersTests(TestCase):
 
 
 class AEncaisserParTrancheTests(TestCase):
-    """CRITIQUE I1 — le montant d'une tranche due est celui de SON échéance
-    (même tranche), jamais celui de l'échéance de même rang ; une tranche due
-    dont le montant n'est pas lisible n'entre ni dans le montant ni dans
-    ``nb_etapes`` (le compte et la somme couvrent les mêmes étapes)."""
+    """CRITIQUE I1, ACHT1991, ACHT1530 — un jalon prend SA tranche (clé, puis
+    phase), jamais celle de même rang ; rien n'est deviné. Sans base : les
+    tranches d'une vente sont données à ``_tranche_du_jalon``."""
 
-    def _calcul(self, dues, echeances_par_devis):
-        from types import SimpleNamespace
+    STANDARD = (('acompte', 'acompte'), ('materiel', 'intermediaire'), ('solde', 'solde'))
+
+    def _cle(self, nature, phase, cles=STANDARD, prises=()):
+        from apps.installations.synthese_chantiers import _tranche_du_jalon
+        tranches = [{'cle': c, 'type': t} for c, t in cles]
+        rang = _tranche_du_jalon(nature, phase, tranches, set(prises))
+        return None if rang is None else tranches[rang]['cle']
+
+    def test_chaque_jalon_prend_sa_tranche(self):
+        """Avant ACHT1530 un jalon « intermediaire » ne trouvait jamais la clé
+        ``materiel`` : la tranche matériel n'était jamais comptée."""
+        self.assertEqual(self._cle('acompte', None), 'acompte')
+        self.assertEqual(self._cle('solde', 'reception'), 'solde')
+        self.assertEqual(self._cle('intermediaire', 'appro'), 'materiel')
+        self.assertEqual(self._cle('intermediaire', None), 'materiel')
+
+    def test_mise_en_service_par_sa_phase_meme_derniere_tranche(self):
+        cles = (('commande', 'acompte'), ('livraison_materiel', 'intermediaire'),
+                ('mise_en_service', 'solde'))
+        self.assertEqual(self._cle('intermediaire', 'mes', cles), 'mise_en_service')
+        self.assertEqual(self._cle('acompte', None, cles), 'commande')
+
+    def test_jamais_la_tranche_d_une_autre_phase(self):
+        """Un jalon de pose sans tranche de pose ne prend pas le matériel."""
+        self.assertIsNone(self._cle('intermediaire', 'pose'))
+        self.assertIsNone(self._cle('solde', 'reception', self.STANDARD[:2]))
+        self.assertIsNone(self._cle('solde', 'reception', (('liberation_retenue', 'solde'),)))
+
+    def test_une_tranche_prise_ne_l_est_plus(self):
+        self.assertIsNone(self._cle('intermediaire', None, prises=(1,)))
+
+
+class ToutesTranchesExigiblesTests(TestCase):
+    """ACHT1530 — « À encaisser » : toute tranche exigible et non payée,
+    facturée ou non, sur de vraies ventes (échéancier 30 / 60 / 10)."""
+
+    _chantier = SyntheseChantiersTests._chantier
+    _get = SyntheseChantiersTests._get
+
+    def setUp(self):
+        SyntheseChantiersTests.setUp(self)
+        self.inst, self.devis = self._vente()
+
+    def _vente(self, company=None, statut=Installation.Statut.MATERIEL_COMMANDE):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+        company = company or self.company
+        n = next(_seq)
+        client = Client.objects.create(company=company, nom=f'Client {n}', prenom='ACHT1530')
+        devis = Devis.objects.create(
+            company=company, reference=f'DEV-ACHT1530-{n:04d}', client=client,
+            statut=Devis.Statut.ACCEPTE, date_acceptation=self.jour, taux_tva=Decimal('20'))
+        LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'))
+        return self._chantier(statut, company=company, client=client, devis=devis), devis
+
+    def _jalon(self, tranche, phase, inst=None):
+        from apps.installations.models import JalonProjet
+        inst = inst or self.inst
+        return JalonProjet.objects.create(
+            company=inst.company, installation=inst, phase=phase, libelle=phase or 'Libre',
+            tranche_echeancier=tranche, atteint=True)
+
+    def _facture(self, cle, nature, statut='emise'):
+        """Facture de la tranche ``cle`` au montant de l'échéancier."""
+        from apps.ventes.models import Facture
+        e = self._echeance(cle)
+        ttc = Decimal(e['montant_ttc'])
+        ht = (ttc / Decimal('1.2')).quantize(Decimal('0.01'))
+        return ttc, Facture.objects.create(
+            company=self.company, reference=f'FAC-ACHT1530-{next(_seq):04d}', devis=self.devis,
+            client=self.devis.client, type_facture=nature, statut=statut, cle_tranche=cle,
+            libelle=f"{e['libelle']} 60 %", taux_tva=Decimal('20'),
+            montant_ht=ht, montant_tva=ttc - ht, montant_ttc=ttc)
+
+    def _tranches(self, api=None):
+        return self._get('synthese', api)['a_encaisser']['tranches']
+
+    def _echeance(self, cle):
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import etat_vente
+        return next(x for x in etat_vente(Devis.objects.get(pk=self.devis.pk))['prochaines_echeances']
+                    if x['cle'] == cle)
+
+    def test_materiel_exigible_compte_avec_le_libelle_de_l_echeancier(self):
+        """Échoue sans ACHT1530 : le jalon « intermediaire » ne trouvait pas
+        la clé ``materiel`` et l'acompte sans jalon n'était pas compté."""
+        self._jalon('intermediaire', 'appro')
+        bloc = self._get('synthese')
+        tranches = bloc['a_encaisser']['tranches']
+        attendu = [self._echeance('acompte'), self._echeance('materiel')]
+        self.assertEqual(tranches, [
+            {'installation_id': self.inst.pk, 'cle': e['cle'], 'libelle': e['libelle'],
+             'montant_ttc': f"{Decimal(e['montant_ttc']):.2f}"} for e in attendu])
+        self.assertEqual(set(tranches[0]), set(SYNTHESE['exemple']['a_encaisser']['tranches'][0]))
+        total = f"{sum(Decimal(e['montant_ttc']) for e in attendu):.2f}"
+        self.assertEqual(bloc['a_encaisser']['montant_ttc'], total)
+        self.assertEqual(bloc['a_encaisser']['nb_etapes'], 2)
+        par = {e['cle']: e['a_encaisser_ttc'] for e in bloc['par_etape']}
+        self.assertEqual(par['materiel_commande'], total)
+
+    def test_mise_en_service_exigible_comptee(self):
+        """Échoue sans ACHT1530 : aucune règle ne reliait la phase « mes » à
+        sa tranche. L'état de la vente est simulé (échéancier C&I)."""
         from unittest import mock
-        from apps.installations.synthese_chantiers import _a_encaisser
-        devis = {pk: SimpleNamespace(pk=100 + pk) for pk in (1, 2, 3)}
-        etats = {100 + pk: {'prochaines_echeances': e} for pk, e in echeances_par_devis.items()}
-        with mock.patch('apps.installations.services.chantiers_a_facturer', return_value=dues), \
-                mock.patch('apps.ventes.selectors.etat_vente_map', return_value=etats):
-            return _a_encaisser(None, None, {1, 2, 3},
-                                {1: 'planifie', 2: 'planifie', 3: 'installe'}, devis.get)
+        self._jalon('intermediaire', 'mes')
+        etat = {'factures': [], 'prochaines_echeances': [
+            {'cle': 'livraison_materiel', 'libelle': 'Livraison du matériel',
+             'type': 'intermediaire', 'montant_ttc': '5000.00'},
+            {'cle': 'mise_en_service', 'libelle': 'Mise en service',
+             'type': 'intermediaire', 'montant_ttc': '2000.00'}]}
+        with mock.patch('apps.ventes.selectors.etat_vente_map',
+                        return_value={self.devis.pk: etat}):
+            self.assertEqual(self._tranches(), [
+                {'installation_id': self.inst.pk, 'cle': 'mise_en_service',
+                 'libelle': 'Mise en service', 'montant_ttc': '2000.00'}])
 
-    def test_le_solde_du_prend_le_montant_du_solde_pas_du_premier_rang(self):
-        dues = [{'installation_id': 1, 'tranche': 'solde'}]
-        par_etape, total, nb = self._calcul(dues, {1: [
-            {'cle': 'materiel', 'libelle': 'Matériel', 'montant_ttc': '40000.00'},
-            {'cle': 'solde', 'libelle': 'Solde', 'montant_ttc': '10000.00'}]})
-        self.assertEqual(total, Decimal('10000.00'))
-        self.assertEqual(par_etape, {'planifie': Decimal('10000.00')})
+    def test_facturee_impayee_comptee_puis_payee_absente(self):
+        """Échoue sans ACHT1530 : une tranche facturée sortait du compte dès
+        l'émission, payée ou non."""
+        self._jalon('intermediaire', 'appro')
+        ttc, facture = self._facture('materiel', 'intermediaire')
+        materiel = [t for t in self._tranches() if t['cle'] == 'materiel']
+        self.assertEqual(materiel, [{
+            'installation_id': self.inst.pk, 'cle': 'materiel',
+            'libelle': 'Livraison du matériel', 'montant_ttc': f'{ttc:.2f}'}])
+        type(facture).objects.filter(pk=facture.pk).update(statut='payee')
+        # Payée : absente, et le jalon ne prend pas une autre tranche.
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte'])
+
+    def test_brouillon_compte_encore(self):
+        self._jalon('intermediaire', 'appro')
+        self._facture('materiel', 'intermediaire', statut='brouillon')
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
+
+    def test_meme_tranche_jamais_deux_fois(self):
+        """Deux jalons pour la même tranche, un jalon d'acompte en plus de la
+        règle sans jalon, un second chantier du même devis : une fois."""
+        self._jalon('acompte', 'etude')
+        self._jalon('intermediaire', 'appro')
+        self._jalon('intermediaire', None)
+        self._chantier(Installation.Statut.SIGNE, client=self.devis.client, devis=self.devis)
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
+
+    def test_jalon_non_atteint_et_chantier_cloture(self):
+        """Un jalon défait n'est plus exigible ; un chantier clôturé garde la
+        tranche d'un jalon atteint, sans acompte supposé."""
+        jalon = self._jalon('solde', 'reception')
+        type(jalon).objects.filter(pk=jalon.pk).update(atteint=False)
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte'])
+        type(jalon).objects.filter(pk=jalon.pk).update(atteint=True)
+        Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.CLOTURE)
+        self.assertEqual([t['cle'] for t in self._tranches()], ['solde'])
+        self.assertEqual([x['installation_id'] for x in self._get('aujourdhui')['a_regler']
+                          if x['genre'] == 'a_encaisser'], [self.inst.pk])
+
+    def test_a_regler_une_ligne_par_chantier_meme_source(self):
+        """Échoue sans ACHT1530 : « À régler » n'avait aucune ligne d'argent."""
+        self._jalon('intermediaire', 'appro')
+        lignes = [x for x in self._get('aujourdhui')['a_regler'] if x['genre'] == 'a_encaisser']
+        self.assertEqual(len(lignes), 1)
+        self.assertEqual(set(lignes[0]), set(AUJOURDHUI['exemple_ligne_a_encaisser']))
+        self.assertEqual(lignes[0]['geste'], 'facturer_etape')
+        for libelle in ('Acompte (', 'Livraison du matériel ('):
+            self.assertIn(libelle, lignes[0]['detail'])
+
+    def _compte(self, *codes):
+        from apps.roles.models import Role
+        role = Role.objects.create(
+            company=self.company, nom=f'ACHT1530 {next(_seq)}', permissions=list(codes))
+        return User.objects.create_user(
+            username=f'acht1530-{next(_seq)}', password='x', company=self.company, role=role)
+
+    def test_sans_droit_aux_montants_aucun_montant(self):
+        """``ventes_voir`` seul : les tranches, sans aucun montant (ni clé, ni
+        texte d'« À régler ») ; sans ``ventes_voir`` : rien."""
+        from apps.installations import synthese_chantiers as sc
+        self._jalon('intermediaire', 'appro')
+        chantiers = Installation.objects.filter(company=self.company)
+        for codes, attendu in ((('installation_voir', 'ventes_voir'), 2),
+                               (('installation_voir',), 0)):
+            with self.subTest(codes=codes):
+                compte = self._compte(*codes)
+                servi = sc.tranches_a_encaisser(self.company, compte, chantiers)
+                self.assertEqual([t['montant_ttc'] for t in servi.get(self.inst.pk, [])],
+                                 [None] * attendu)
+                donnees = sc.aujourdhui(chantiers, compte, self.company, False)
+                lignes = [x for x in donnees['a_regler'] if x['genre'] == 'a_encaisser']
+                self.assertEqual(len(lignes), 1 if attendu else 0)
+                self.assertNotIn('DH', json.dumps(donnees['a_regler'], ensure_ascii=False))
+                self.assertEqual('a_encaisser' in donnees['synthese'], bool(attendu))
+                if attendu:
+                    bloc = donnees['synthese']['a_encaisser']
+                    self.assertIsNone(bloc['montant_ttc'])
+                    self.assertEqual([t['montant_ttc'] for t in bloc['tranches']], [None, None])
+
+    def test_autre_societe_rien(self):
+        from apps.installations import synthese_chantiers as sc
+        autre, _devis = self._vente(company=_societe('acht1530b'))
+        self._jalon('intermediaire', 'appro', autre)
+        self.assertNotIn(autre.pk, {t['installation_id'] for t in self._tranches()})
+        self.assertEqual(sc.tranches_a_encaisser(self.company, self.user, [autre]), {})
+
+    def test_nombre_de_requetes_constant(self):
+        """Autant de requêtes pour sept ventes que pour une."""
+        from apps.installations import synthese_chantiers as sc
+        self._jalon('intermediaire', 'appro')
+        self._facture('materiel', 'intermediaire')
+
+        def mesure():
+            chantiers = list(Installation.objects.filter(company=self.company)
+                             .select_related('client', 'devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                servi = sc.tranches_a_encaisser(self.company, self.user, chantiers)
+            return len(servi), len(ctx)
+        mesure()  # caches chauds
+        nb, un = mesure()
         self.assertEqual(nb, 1)
-
-    def test_tranche_sans_montant_lisible_hors_du_compte(self):
-        dues = [{'installation_id': 1, 'tranche': 'acompte'},
-                {'installation_id': 2, 'tranche': 'acompte'},     # devis hors tête : []
-                {'installation_id': 3, 'tranche': 'solde'}]       # aucune échéance « solde »
-        par_etape, total, nb = self._calcul(dues, {
-            1: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '30000.00'}],
-            2: [],
-            3: [{'cle': 'acompte', 'libelle': 'Acompte', 'montant_ttc': '5000.00'}]})
-        self.assertEqual(total, Decimal('30000.00'))
-        self.assertEqual(par_etape, {'planifie': Decimal('30000.00')})
-        self.assertEqual(nb, 1)
-
-    def test_rien_de_lisible_total_nul(self):
-        _p, total, nb = self._calcul([{'installation_id': 2, 'tranche': 'acompte'}], {2: []})
-        self.assertIsNone(total)
-        self.assertEqual(nb, 0)
-
-    def test_type_de_facture_servi_ne_masque_pas_la_cle(self):
-        """ACHT1991 — ``type`` est le type de FACTURE (``materiel`` y vaut
-        ``intermediaire``) : la tranche due se lit sur la clé, jamais sur lui."""
-        dues = [{'installation_id': 1, 'tranche': 'materiel'}]
-        par_etape, total, nb = self._calcul(dues, {1: [
-            {'cle': 'materiel', 'libelle': 'Matériel', 'type': 'intermediaire',
-             'montant_ttc': '40000.00'},
-            {'cle': 'solde', 'libelle': 'Solde', 'type': 'solde',
-             'montant_ttc': '10000.00'}]})
-        self.assertEqual(total, Decimal('40000.00'))
-        self.assertEqual(nb, 1)
+        premier = self.devis
+        for _ in range(6):
+            inst, self.devis = self._vente()
+            self._jalon('intermediaire', 'appro', inst)
+            self._facture('materiel', 'intermediaire')
+        self.devis = premier
+        self.assertEqual(mesure(), (7, un))
 
 
 class ContratLot3SyntheseTests(TestCase):
@@ -548,7 +728,8 @@ class ContratLot3SyntheseTests(TestCase):
         self.assertEqual(len(lignes), 3)
         self.assertEqual(lignes[self.jour.isoformat()], [{
             'libelle': 'Équipe Karim indisponible : véhicule au garage',
-            'installation_id': None, 'equipe': 'Équipe Karim', 'a_deplacer': False}])
+            'installation_id': None, 'equipe': 'Équipe Karim', 'a_deplacer': False,
+            'jour_rang': None, 'jour_total': None}])
         self.assertEqual([x['libelle'] for x in lignes[apres.isoformat()]],
                          ['Équipe Karim indisponible : véhicule au garage',
                           'Équipe Youssef en congé'])
@@ -602,6 +783,183 @@ class ContratLot3SyntheseTests(TestCase):
              risques[0]['nature'], risques[0]['causes']),
             (demain.isoformat(), 'Fès', inst.pk, 'electricite', ['vent']))
         self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé '))
+
+    def _technicien(self, inst):
+        from apps.roles.models import Role
+        tech = User.objects.create_user(
+            username=f'crit-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+        return tech
+
+    def test_acht1901_meteo_a_risque_bureau_seulement_et_pas_sur_un_travail_fini(self):
+        """Critique S1 et M1 — le rôle Technicien ne reçoit aucun risque météo
+        (D-CHL5-2, bureau seulement) ; un raccordement terminé n'est plus « à
+        revoir »."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        inst = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'))
+        iv = Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='raccordement', date_prevue=demain)
+        cle = weather.cle_prevision(34.03, -5.0, demain)
+        cache.set(cle, {'precipitation_mm': 0.0, 'windgusts_kmh': 55.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        self.assertEqual(len(self._get('aujourdhui')['meteo_a_risque']), 1)
+        tech = self._technicien(inst)
+        self.assertEqual(self._get('aujourdhui', _api(tech))['meteo_a_risque'], [])
+        Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
+        self.assertEqual(self._get('aujourdhui')['meteo_a_risque'], [])
+
+    def test_pose_datee_sans_intervention_dans_les_sept_jours(self):
+        """Critique S5 — une pose datée par la seule ``date_pose_prevue`` (aucune
+        intervention), que le Planning et le Matériel montrent, est aussi dans
+        les 7 jours d'« Aujourd'hui » et dans sa météo à risque."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        jeudi = self.jour + timedelta(days=3)
+        inst = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'), date_pose_prevue=jeudi)
+        cle = weather.cle_prevision(34.03, -5.0, jeudi)
+        cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 0.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        data = self._get('aujourdhui')
+        jour = next(j for j in data['jours'] if j['date'] == jeudi.isoformat())
+        ligne = next(li for li in jour['lignes'] if li['installation_id'] == inst.pk)
+        self.assertEqual(set(ligne), set(AUJOURDHUI['exemple']['jours'][0]['lignes'][0]))
+        self.assertEqual((ligne['jour_rang'], ligne['jour_total']), (None, None))
+        self.assertEqual((ligne['equipe'], ligne['a_deplacer']), (None, False))
+        self.assertTrue(ligne['libelle'].endswith(', Pose'))
+        self.assertEqual([r['installation_id'] for r in data['meteo_a_risque']], [inst.pk])
+
+    def test_acht1904_donner_des_nouvelles_retire_la_ligne(self):
+        """Critique S7 — « Donner des nouvelles » enregistre le geste au journal
+        du chantier : la ligne « sans nouvelle » disparaît. Jamais le rôle
+        Technicien (403) ; le chantier d'une autre société : 404."""
+        from apps.installations.models import InstallationActivity
+        muet = self._vieux_chantier(9, date_pose_prevue=self.jour + timedelta(days=20))
+        self.assertIn(muet.pk, self._sans_nouvelle())
+        url = f'{BASE}{muet.pk}/nouvelle-donnee/'
+        tech = self._technicien(muet)
+        self.assertEqual(_api(tech).post(url).status_code, 403)
+        self.assertIn(muet.pk, self._sans_nouvelle())
+        r = self.api.post(url)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data, {'installation_id': muet.pk,
+                                  'derniere_nouvelle': self.jour.isoformat()})
+        trace = InstallationActivity.objects.get(installation=muet, field='nouvelle_client')
+        self.assertEqual((trace.user_id, trace.company_id), (self.user.pk, self.company.pk))
+        self.assertNotIn(muet.pk, self._sans_nouvelle())
+        self.assertEqual([x for x in self._get('aujourdhui')['a_regler']
+                          if x['genre'] == 'client_sans_nouvelle'], [])
+        ailleurs = self._chantier(company=_societe('s7-autre'))
+        self.assertEqual(self.api.post(f'{BASE}{ailleurs.pk}/nouvelle-donnee/').status_code, 404)
+
+    def _profil(self, nom):
+        from apps.roles.models import Role
+        return User.objects.create_user(
+            username=f'auj2-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom=nom))
+
+    def test_nouvelle_donnee_par_profil_avec_les_roles_semes(self):
+        """AUJ-2 — « Donner des nouvelles » par profil, avec les rôles que sème
+        ``init_roles`` : Directeur et les deux responsables qui portent
+        ``installation_gerer`` 201 ; Technicien 403 (la fiche est au bureau) ;
+        les deux profils de vente, sans ce droit, 403 ; autre société 404. Les
+        gardes disaient déjà cela : ce test fige la règle (le seul test existant
+        passait par un compte hérité SANS rôle fin) et tomberait si une garde
+        refusait un responsable de chantier."""
+        inst = self._chantier()
+        ailleurs = self._chantier(company=_societe('auj2-autre'))
+        attendus = (('Directeur', 201), ('Responsable', 201), ('Technicien responsable', 201),
+                    ('Technicien', 403), ('Commercial', 403), ('Commercial responsable', 403))
+        for nom, attendu in attendus:
+            with self.subTest(role=nom):
+                compte = self._profil(nom)
+                self.assertEqual('installation_gerer' in compte.role.permissions,
+                                 not nom.startswith('Commercial'))
+                # Portée restreinte : le chantier est le sien.
+                Installation.objects.filter(pk=inst.pk).update(technicien_responsable=compte)
+                r = _api(compte).post(f'{BASE}{inst.pk}/nouvelle-donnee/')
+                self.assertEqual(r.status_code, attendu, r.data)
+                if attendu == 201:
+                    r = _api(compte).post(f'{BASE}{ailleurs.pk}/nouvelle-donnee/')
+                    self.assertEqual(r.status_code, 404)
+
+    def test_equipes_sorties_total_est_le_nombre_d_equipes(self):
+        """« Équipes sorties : N sur 5 » pour TROIS équipes : deux techniciens
+        seuls, pas partis, gonflaient le total (``len(detail)``). Le total est
+        le nombre d'équipes actives ; un technicien seul ne s'y ajoute que
+        lorsqu'il sort, dans ``sorties`` aussi ; il reste dans ``detail``."""
+        from apps.installations.models import Equipe, Intervention
+        for nom in ('Équipe Hamza', 'Équipe Karim', 'Équipe Youssef'):
+            Equipe.objects.create(company=self.company, nom=nom)
+        Equipe.objects.create(company=self.company, nom='Équipe dissoute', actif=False)
+        Equipe.objects.create(company=_societe('auj-eq'), nom='Équipe ailleurs')
+        seuls = [Intervention.objects.create(
+            company=self.company, installation=self._chantier(), type_intervention='controle',
+            date_prevue=self.jour, technicien=self._profil('Technicien'), statut='prete')
+            for _ in range(2)]
+        bloc = self._get('aujourdhui')['equipes_sorties']
+        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (0, 3, 5))
+        Intervention.objects.filter(pk=seuls[0].pk).update(statut='en_route')
+        bloc = self._get('aujourdhui')['equipes_sorties']
+        self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (1, 4, 5))
+
+    def test_terrain_arrivee_prevue_et_reste_a_faire_servis(self):
+        """Les clés étaient ``null`` en dur : ``arrivee_prevue`` vient de la
+        fenêtre promise (``fenetre_debut``), ``a_faire`` des points restants de
+        la check-list. Sans source : ``null``. ``client_prevenu_a`` reste
+        ``null`` : aucun envoi n'est horodaté."""
+        from datetime import time
+
+        from apps.installations.models import ChantierChecklistItem, Intervention
+        avec, sans, fini = self._chantier(), self._chantier(), self._chantier()
+        for inst, faits in ((avec, (True, False, False)), (fini, (True,))):
+            for n, fait in enumerate(faits):
+                ChantierChecklistItem.objects.create(
+                    company=self.company, installation=inst, cle=f'c{n}',
+                    libelle=f'Point {n}', ordre=n, fait=fait)
+        for inst, debut in ((avec, time(9, 20)), (sans, None), (fini, None)):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=self.jour, statut='en_route', fenetre_debut=debut)
+        par = {t['installation_id']: (t['arrivee_prevue'], t['a_faire'], t['client_prevenu_a'])
+               for t in self._get('aujourdhui')['sur_le_terrain']}
+        self.assertEqual(par, {avec.pk: ('09:20', '2 points à faire', None),
+                               sans.pk: (None, None, None), fini.pk: (None, None, None)})
+
+    def test_sept_jours_disent_le_rang_du_jour_de_pose(self):
+        """Maquette « Villa Bennani, pose » puis « Villa Bennani, jour 2 » : les
+        lignes disaient « Pose » chaque jour, sans rang. Le rang suit la règle
+        unique ``jour_sur_total`` ; un contrôle n'en a pas ; autant de requêtes
+        pour quatre chantiers que pour un."""
+        from apps.installations.models import Intervention
+
+        def deux_jours():
+            inst = self._chantier(duree_pose_jours=2)
+            for n, nature in ((2, 'pose'), (3, 'pose'), (4, 'controle')):
+                Intervention.objects.create(
+                    company=self.company, installation=inst, type_intervention=nature,
+                    date_prevue=self.jour + timedelta(days=n))
+            return inst
+        inst = deux_jours()
+        self._get('aujourdhui')  # caches chauds
+        with CaptureQueriesContext(connection) as un:
+            jours = self._get('aujourdhui')['jours']
+        lignes = [li for j in jours for li in j['lignes']]
+        self.assertEqual([(li['jour_rang'], li['jour_total']) for li in lignes],
+                         [(1, 2), (2, 2), (None, None)])
+        self.assertEqual([li['libelle'] for li in lignes[:2]],
+                         [f'{inst.reference}, Pose', f'{inst.reference}, jour 2'])
+        for _ in range(3):
+            deux_jours()
+        with CaptureQueriesContext(connection) as quatre:
+            self._get('aujourdhui')
+        self.assertEqual(len(quatre), len(un))
 
     def _vieux_chantier(self, jours, **kw):
         """Chantier créé il y a ``jours`` jours (``date_creation`` est posée

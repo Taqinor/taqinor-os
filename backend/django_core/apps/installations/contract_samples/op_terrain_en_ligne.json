@@ -73,6 +73,7 @@
       "date_echeance": null,
       "responsable": null,
       "levee_par": null,
+      "retrait": null,
       "replayed": false
     },
     "exemple_rejeu": {

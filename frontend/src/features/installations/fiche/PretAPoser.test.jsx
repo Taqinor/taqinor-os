@@ -129,3 +129,23 @@ describe('ACHT1902 — « Le client a confirmé »', () => {
     expect(compteur(container)).toBe(`${exemple.nombre_ok} sur 5`)
   })
 })
+
+describe('PretAPoser — point final d’une valeur texte', () => {
+  const rendre = (valeur) => {
+    render(<PretAPoser pretAPoser={{ ...exemple, points: [{ ...exemple.points[1], valeur }] }} />)
+    return lignes()[0].textContent.slice(exemple.points[1].libelle.length)
+  }
+
+  it('un seul point final est retiré', () => {
+    expect(rendre('Non concerné.')).toBe('Non concerné')
+  })
+
+  it('une date suivie d’une équipe reste intacte', () => {
+    expect(rendre('23 déc. · Équipe X')).toBe('23 déc. · Équipe X')
+  })
+
+  it.each(['janv.', 'févr.', 'avr.', 'juil.', 'sept.', 'oct.', 'nov.', 'déc.'])(
+    'l’abréviation « %s » en fin de valeur garde son point', (mois) => {
+      expect(rendre(`23 ${mois}`)).toBe(`23 ${mois}`)
+    })
+})

@@ -21,7 +21,8 @@ import installationsApi from '../../api/installationsApi'
 import {
   Button, Badge, Spinner, Checkbox, Input, Textarea, toast, ErrorBoundary,
 } from '../../ui'
-import { formatDateTime } from '../../lib/format'
+import { dateHeureMaroc } from '../../lib/format'
+import { libelleRetrait } from './statuses'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
@@ -654,6 +655,8 @@ export function ReservesPanel({ intervention, onChanged }) {
     catch (err) { toastErreurNonAffichee(err, 'Résolution impossible.') } finally { setBusy(false) }
   }
 
+  // ACHT1528 — une réserve retirée ne compte plus ; elle reste lisible, sans geste.
+  const enVigueur = rows.filter((r) => !r.retrait)
   if (loading) return <PanelLoading label="réserves" />
   if (echec) return <PanelUnavailable label="Réserves non chargées." onRetry={load} />
   return (
@@ -672,21 +675,21 @@ export function ReservesPanel({ intervention, onChanged }) {
         </label>
         <Button size="sm" disabled={busy} onClick={add}>Ajouter la réserve</Button>
       </div>
-      {rows.length === 0
-        ? <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>
-        : rows.map((r) => (
+      {enVigueur.length === 0 && <span className="text-[12px] text-muted-foreground">Aucune réserve.</span>}
+      {[...enVigueur, ...rows.filter((r) => r.retrait)].map((r) => (
           <div key={r.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
             <div className="min-w-0">
               <div className="truncate">{r.description}</div>
               <div className="text-[12px] text-muted-foreground">
-                <Badge tone={r.statut === 'resolue' ? 'success' : 'warning'}>{r.statut_display}</Badge>
+                {r.retrait ? libelleRetrait(r.retrait)
+                  : <Badge tone={r.statut === 'resolue' ? 'success' : 'warning'}>{r.statut_display}</Badge>}
                 {r.ticket && <span className="ml-1">· Ticket #{r.ticket}</span>}
               </div>
             </div>
-            {r.statut !== 'resolue' && (
+            {!r.retrait && r.statut !== 'resolue' && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve(r.id)}>Résoudre</Button>)}
           </div>
-        ))}
+      ))}
     </div>
     </ErrorBoundary>
   )
@@ -787,7 +790,7 @@ export function SafetyPanel({ intervention, onChanged }) {
         </label>
       ))}
       {data.signe
-        ? <Badge tone="success">Signé par {data.signe_par_nom} le {formatDateTime(data.signe_le)}</Badge>
+        ? <Badge tone="success">Signé par {data.signe_par_nom} le {dateHeureMaroc(data.signe_le)}</Badge>
         : <Button size="sm" disabled={busy || (data.items || []).some((it) => !it.coche)} onClick={sign}>Signer les consignes</Button>}
     </div>
     </ErrorBoundary>

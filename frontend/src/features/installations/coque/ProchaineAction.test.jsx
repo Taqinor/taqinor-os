@@ -63,6 +63,48 @@ describe('ACHT1104 — ProchaineAction', () => {
     expect(screen.getByText('À renseigner')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
   })
+
+  const aConfirmer = {
+    cle: 'confirmer_pose', libelle: 'Confirmer la pose avec M. Bennani',
+    detail: 'La phrase servie.', geste: 'confirmer_pose',
+  }
+
+  it('confirmer la pose : titre, phrase servie, bouton branché', async () => {
+    const onClick = vi.fn()
+    const gestes = {
+      confirmer_pose: { libelle: 'Envoyer le rappel par WhatsApp', onClick, icone: <svg data-testid="icone" /> },
+    }
+    render(<ProchaineAction action={aConfirmer} gestes={gestes} />)
+    expect(screen.getByText('Confirmer la pose avec M. Bennani')).toBeInTheDocument()
+    expect(screen.getByText('La phrase servie.')).toBeInTheDocument()
+    expect(screen.getByTestId('icone')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('confirmer la pose sans geste : le bloc dit que le bureau agit', () => {
+    render(<ProchaineAction action={aConfirmer} gestes={{}} />)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByText('À faire par le bureau : il appelle ou écrit au client.')).toBeInTheDocument()
+  })
+
+  it('refus annoncé avant le bouton ; occupé ⇒ bouton inactif', async () => {
+    const onClick = vi.fn()
+    const { rerender } = render(<ProchaineAction action={action} gestes={tableAvec(onClick)} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button')).toBeEnabled()
+    expect(screen.getByRole('button')).not.toHaveAttribute('aria-busy')
+    rerender(<ProchaineAction action={action} gestes={tableAvec(onClick)} refus="Envoi refusé." occupe />)
+    const alerte = screen.getByRole('alert')
+    const bouton = screen.getByRole('button')
+    expect(alerte).toHaveTextContent('Envoi refusé.')
+    expect(alerte).toHaveClass('ch-prochaine__detail')
+    expect(alerte.compareDocumentPosition(bouton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAttribute('aria-busy', 'true')
+    await userEvent.click(bouton)
+    expect(onClick).not.toHaveBeenCalled()
+  })
 })
 
 describe('ACHT1104 — Carte', () => {

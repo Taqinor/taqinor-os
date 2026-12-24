@@ -276,8 +276,58 @@ class SuiviClientTests(TestCase):
         servies = [e['date'] for e in etapes.values() if e['date']]
         self.assertEqual(servies, sorted(servies))
 
+    # ── rejeu de la page publique (C1, clés non servies) ─────────────────
+    def test_duree_comptee_du_debut_a_la_fin_quand_elle_n_est_pas_saisie(self):
+        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=None)
+        pose = self._public().json()['suivi_client']['pose']
+        self.assertEqual(pose['duree_jours'], 2)  # J+3 et J+4, les deux compris
+        Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=5)
+        self.assertEqual(self._public().json()['suivi_client']['pose']['duree_jours'], 5)
+
+    def test_date_de_signature_celle_de_la_fiche_meme_sans_jalon_saisi(self):
+        """Sans ``date_signature``, la page du client dit la même date que la
+        frise de la fiche (création du chantier), jamais ``null``."""
+        from django.utils import timezone
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_signature=None, date_materiel_commande=None)
+        self.inst.refresh_from_db()
+        etapes = {e['cle']: e for e in self._public().json()['suivi_client']['etapes']}
+        self.assertEqual(etapes['signe']['date'],
+                         timezone.localtime(self.inst.date_creation).date().isoformat())
+
+    def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
+        from django.utils import timezone
+        from apps.visites.models import VisiteTerrain
+        types = [n['type'] for n in self._public().json()['suivi_client']['nouvelles']]
+        self.assertNotIn('visite', types)
+        self.assertTrue(self.inst.lead_id)
+        VisiteTerrain.objects.create(
+            company=self.company, lead_id=self.inst.lead_id,
+            statut=VisiteTerrain.Statut.VALIDEE, date_realisee=timezone.now())
+        VisiteTerrain.objects.create(  # annulée : jamais dite au client
+            company=self.company, lead_id=self.inst.lead_id,
+            statut=VisiteTerrain.Statut.ANNULEE, date_realisee=timezone.now())
+        visites = [n for n in self._public().json()['suivi_client']['nouvelles']
+                   if n['type'] == 'visite']
+        self.assertEqual(len(visites), 1)
+        self.assertEqual(visites[0]['texte'], 'La visite technique est faite.')
+        self.assertEqual(visites[0]['date'], timezone.localdate().isoformat())
+
+    def test_civilite_et_telephone_du_conseiller_lus_du_lead(self):
+        """ACHT1501 / ACHT1502 — civilité saisie sur le lead ; conseiller = le
+        commercial du lead, avec son téléphone, ``null`` s'il n'est pas saisi."""
+        lead = Lead.objects.get(pk=self.inst.lead_id)
+        Lead.objects.filter(pk=lead.pk).update(civilite='M.', owner=self.commercial)
+        suivi = self._public().json()['suivi_client']
+        self.assertEqual(suivi['salutation_client']['civilite'], 'M.')
+        self.assertEqual(suivi['salutation_client']['appel'], 'M. Bennani')
+        self.assertEqual(suivi['conseiller'], {'prenom': 'Salma', 'telephone': None})
+        User.objects.filter(pk=self.commercial.pk).update(phone_number='0600000000')
+        self.assertEqual(self._public().json()['suivi_client']['conseiller'],
+                         {'prenom': 'Salma', 'telephone': '0600000000'})
+
     def test_technicien_nomme_au_client_jamais_un_compte(self):
-        """Racine publique ``technicien_nom`` : prénom et nom, sinon ``null`` ;
+        """Racine publique ``technicien_nom`` : le prénom SEUL, sinon ``null`` ;
         jamais l'identifiant, un courriel ni la raison sociale."""
         self.assertEqual(self._public().json()['technicien_nom'], 'Hamza')
         for champs in ({'first_name': '', 'last_name': ''},
@@ -288,7 +338,10 @@ class SuiviClientTests(TestCase):
             self.assertIsNone(self._public().json()['technicien_nom'], champs)
         User.objects.filter(pk=self.chef.pk).update(
             first_name='Hamza', last_name='Alami', email='h.alami@example.invalid')
-        self.assertEqual(self._public().json()['technicien_nom'], 'Hamza Alami')
+        # Rejeu C1 — jamais le nom de famille au public, nulle part.
+        corps = self._public()
+        self.assertEqual(corps.json()['technicien_nom'], 'Hamza')
+        self.assertNotIn('Alami', corps.content.decode())
 
 
 class ConfirmationDatePoseTests(TestCase):
@@ -372,6 +425,126 @@ class ConfirmationDatePoseTests(TestCase):
         self.inst.refresh_from_db()
         self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
         self.assertFalse(ReponseDatePose.objects.exists())
+
+    # ── rejeu G1 : la réponse du client laisse une ligne au fil ──────────
+    def _notes_du_fil(self):
+        from apps.installations.models import InstallationActivity
+        return list(InstallationActivity.objects.filter(
+            installation=self.inst, kind='note').order_by('id').values_list('body', flat=True))
+
+    def test_la_reponse_du_client_laisse_une_ligne_lisible_au_fil(self):
+        from apps.installations.prochaine_action import _jour
+        a = self.jour_pose
+        r = self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._notes_du_fil(), [f'Le client a confirmé la pose du {_jour(a)}.'])
+        # Rejouée : aucune ligne de plus.
+        self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(len(self._notes_du_fil()), 1)
+        b = a + timedelta(days=2)
+        r = self._repondre({'reponse': 'autre_date', 'date': a.isoformat(),
+                            'date_proposee': b.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._notes_du_fil()[-1],
+                         f'Le client propose le {_jour(b)} au lieu du {_jour(a)}.')
+        # Le fil servi au bureau la montre.
+        fil = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/fil/')
+        self.assertEqual(fil.status_code, 200, fil.content)
+        self.assertIn(f'Le client propose le {_jour(b)}', fil.content.decode())
+
+    # ── le technicien affecté lit, sans droit d'écrire ───────────────────
+    def test_le_technicien_affecte_lit_la_confirmation_sans_pouvoir_cocher(self):
+        r = _auth(self.technicien).get(self._url())
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['etat'], r.json()['peut_confirmer']), ('a_confirmer', False))
+        r = _auth(self.technicien).post(
+            self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertFalse(ReponseDatePose.objects.exists())
+
+    def test_le_technicien_affecte_lit_les_photos_du_chantier_sans_relire(self):
+        r = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/photos-client/')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['peut_relire'], r.json()['photos']), (False, []))
+
+    def test_un_technicien_sans_intervention_sur_le_chantier_recoit_404(self):
+        etranger = self._user('Technicien', 'Karim', 'Saidi')
+        self.assertEqual(_auth(etranger).get(self._url()).status_code, 404)
+
+    # ── prochaine action : confirmer la pose ─────────────────────────────
+    def test_prochaine_action_confirmer_la_pose_tant_que_le_client_n_a_pas_confirme(self):
+        from apps.installations.prochaine_action import _action_de_pose
+        jour = self.jour_pose
+        action = _action_de_pose(self.inst, jour, {'etat': 'a_confirmer'}, True)
+        self.assertEqual(action['cle'], 'confirmer_pose')
+        self.assertEqual(action['libelle'], 'Confirmer la pose avec Youssef Bennani')
+        self.assertIn("n'a pas encore confirmé", action['detail'])
+        proposee = jour + timedelta(days=5)
+        action = _action_de_pose(self.inst, jour, {
+            'etat': 'autre_date_proposee', 'date_proposee': proposee.isoformat()}, True)
+        self.assertEqual(action['cle'], 'confirmer_pose')
+        self.assertIn('le client propose plutôt le', action['detail'])
+        for confirmation in ({'etat': 'confirmee'}, None):
+            self.assertEqual(_action_de_pose(self.inst, jour, confirmation, True)['cle'], 'poser')
+
+    # ── critique du lot 3 ────────────────────────────────────────────────
+    def _etat(self):
+        return _auth(self.directeur).get(self._url()).json()['etat']
+
+    def test_revenir_a_l_ancienne_date_ne_fait_pas_revivre_la_confirmation(self):
+        """Date A confirmée, puis B, puis retour à A : à confirmer de nouveau."""
+        a, b = self.jour_pose, self.jour_pose + timedelta(days=4)
+        self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(self._etat(), 'confirmee')
+        for jour in (b, a):
+            self.interv.date_prevue = jour
+            self.interv.save()
+        ligne = ReponseDatePose.objects.get(installation=self.inst, date_pose=a)
+        self.assertIsNotNone(ligne.perimee_le)
+        self.assertEqual(self._etat(), 'a_confirmer')
+        self.assertEqual(self._suivi_public()['etat'], 'a_confirmer')
+        # Le client reconfirme la même date : la réponse revit, sans doublon.
+        r = self._repondre({'reponse': 'confirmer', 'date': a.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._etat(), 'confirmee')
+        self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst, date_pose=a).count(), 1)
+
+    def test_une_pose_partie_n_est_plus_a_confirmer(self):
+        Intervention.objects.filter(pk=self.interv.pk).update(statut=Intervention.Statut.SUR_SITE)
+        self.inst.refresh_from_db()
+        self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
+        self.assertEqual(self._etat(), 'sans_objet')
+
+    def test_au_deuxieme_jour_de_pose_plus_rien_n_est_a_confirmer(self):
+        """Le chantier n'est pas encore « en cours » mais le 1er jour est passé."""
+        aujourd_hui = date.today()
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=aujourd_hui - timedelta(days=1), statut=Intervention.Statut.TERMINEE)
+        Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=aujourd_hui)
+        self.inst.refresh_from_db()
+        self.assertIsNone(confirmation_pose.date_a_confirmer(self.inst))
+        self.assertEqual(self._etat(), 'sans_objet')
+        self.assertEqual(confirmation_pose.confirmations_date_pose([self.inst]), [])
+
+    def test_une_seule_tache_vivante_par_chantier_close_a_la_confirmation(self):
+        """Le client propose le 15, le 16, puis le 15 : une tâche ; il confirme
+        ensuite : plus aucune tâche ouverte."""
+        j15, j16 = self.jour_pose + timedelta(days=5), self.jour_pose + timedelta(days=6)
+        for proposee in (j15, j16, j15):
+            r = self._repondre({'reponse': 'autre_date', 'date': self.jour_pose.isoformat(),
+                                'date_proposee': proposee.isoformat()})
+            self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._taches().count(), 1)
+        tache = self._taches().get()
+        self.assertFalse(tache.done)
+        self.assertIn(f'{j15:%d/%m/%Y}', tache.note)
+        r = self._repondre({'reponse': 'confirmer', 'date': self.jour_pose.isoformat()})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(self._taches().filter(done=False).exists())
+        self.assertEqual(self._taches().count(), 1)  # rien n'est supprimé
 
     # ── le client répond par son lien ────────────────────────────────────
     def test_le_client_confirme_par_son_lien_et_le_rejeu_n_ecrit_rien_de_plus(self):
@@ -597,7 +770,8 @@ class PhotosClientTests(TestCase):
         self.assertEqual(r.status_code, 400, r.content)  # plus de 3 identifiants
         self.assertIn('photos', r.json())
         r = self._choisir([photos[0].pk, photos[0].pk])
-        self.assertEqual(r.status_code, 400, r.content)  # doublon
+        self.assertEqual(r.status_code, 200, r.content)  # citée deux fois = une fois
+        self.assertEqual(PhotoClient.objects.count(), 1)
         self.assertEqual(self._choisir([photos[0].pk]).status_code, 200)
         choisie = PhotoClient.objects.get()
         self.assertEqual(self._relire(choisie.pk, 'accepter').status_code, 200)
@@ -672,6 +846,29 @@ class PhotosClientTests(TestCase):
         # Une photo relue garde son état : le technicien ne la redemande pas.
         self._choisir([a.pk, b.pk])
         self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
+
+    def test_jamais_plus_de_trois_photos_acceptees(self):
+        """Critique du lot 3 : accepter A et B, retirer C, choisir D, accepter
+        D puis C → la 4e acceptation est refusée en clair."""
+        from apps.installations.models import PhotoClient
+        from apps.installations.photos_client import MESSAGE_MAX_ACCEPTEES
+        a, b, c, d = (self._photo(nom=f'{n}.jpg') for n in 'abcd')
+        self._choisir([a.pk, b.pk, c.pk])
+        ligne = {p.attachment_id: p for p in PhotoClient.objects.all()}
+        self.assertEqual(self._relire(ligne[a.pk].pk, 'accepter').status_code, 200)
+        self.assertEqual(self._relire(ligne[b.pk].pk, 'accepter').status_code, 200)
+        self.assertEqual(self._relire(ligne[c.pk].pk, 'retirer').status_code, 200)
+        self.assertEqual(self._choisir([d.pk]).status_code, 200)
+        pd = PhotoClient.objects.get(attachment=d)
+        self.assertEqual(self._relire(pd.pk, 'accepter').status_code, 200)
+        r = self._relire(ligne[c.pk].pk, 'accepter')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['detail'], MESSAGE_MAX_ACCEPTEES)
+        self.assertEqual(PhotoClient.objects.filter(etat='acceptee').count(), 3)
+        self.assertEqual(len(self._nouvelles_photo()), 3)
+        # Retirer une photo libère une place.
+        self.assertEqual(self._relire(pd.pk, 'retirer').status_code, 200)
+        self.assertEqual(self._relire(ligne[c.pk].pk, 'accepter').status_code, 200)
 
     def _fichier(self, user, att, interv=None):
         return _auth(user).get(

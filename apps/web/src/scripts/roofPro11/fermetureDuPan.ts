@@ -8,10 +8,11 @@
  * (calepinage 5 : 60 enregistrés, 55 à l'écran, un « Enregistrer » aurait écrit 55). Les pans neufs les reçoivent.
  */
 import { type Ctx } from './context';
+import { sansInterdire } from './recouvrementPans';
 import { poserRetraitsSurPanActif } from './retraitsSociete';
 
 export function poserRetraitsPuisRecalculer(ctx: Ctx, recalc: () => void, planRejoue = false): string | null {
   const info = planRejoue ? null : poserRetraitsSurPanActif(ctx);
-  recalc();
+  sansInterdire(ctx, planRejoue, recalc); // P102-01 — la pose enregistrée est rejouée telle quelle
   return info;
 }

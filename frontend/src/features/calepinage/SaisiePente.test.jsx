@@ -226,7 +226,7 @@ describe('ACAL1341 — pan plat : aucune pente écrite', () => {
   })
 })
 
-// Lot 50 (rejeu 18) — une pente hors des bornes du moteur (0° inclus à 90° exclu, en degrés comme en %)
+// Lot 50 (rejeu 18) — une pente hors des bornes du moteur (de 0 à 60°, en degrés comme en %)
 // est refusée EN CLAIR à l'enregistrement : le pan et le champ nommés, rien n'est envoyé.
 // Mutant : retirer le contrôle `refusPenteHorsBornes` d'`enregistrer` ⇒ 200° part au serveur, rouge.
 describe('Lot 50 — pente hors bornes refusée en clair', () => {
@@ -238,8 +238,8 @@ describe('Lot 50 — pente hors bornes refusée en clair', () => {
     fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
     const alerte = await screen.findByTestId('cal-pente-refus')
     expect(alerte).toHaveAttribute('role', 'alert')
-    expect(alerte).toHaveTextContent('La pente du pan « Pan A » (champ « Pente (°) ») doit être comprise entre 0 et 90°')
-    expect(alerte).toHaveTextContent('200° n’est pas possible')
+    expect(alerte).toHaveTextContent('sur le pan « Pan A » (champ « Pente (°) ») : vérifiez l’unité, degrés ou %')
+    expect(alerte).toHaveTextContent('Pente de 200°')
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
   })
 
@@ -254,10 +254,10 @@ describe('Lot 50 — pente hors bornes refusée en clair', () => {
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
   })
 
-  it('89,9° reste enregistrable', async () => {
+  it('60° reste enregistrable', async () => {
     render(<MemoryRouter><SaisiePente calepinageId={7} zoneInitiale="zA" /></MemoryRouter>)
     await waitFor(() => expect(screen.getByTestId('cal-pente-pan')).toHaveValue('zA'))
-    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '89.9' } })
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '60' } })
     fireEvent.click(screen.getByTestId('cal-pente-enregistrer'))
     await waitFor(() => expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1))
     expect(screen.queryByTestId('cal-pente-refus')).toBeNull()
@@ -286,7 +286,7 @@ describe('Lot 50 — rejeu 19 : pente hors bornes jamais affichée « retenue »
     expect(screen.getByTestId('cal-pente').textContent).not.toMatch(/36[.,]4/)
     const alerte = screen.getByTestId('cal-pente-refus')
     expect(alerte).toHaveAttribute('role', 'alert')
-    expect(alerte).toHaveTextContent('La pente du pan « Terrasse » (champ « Pente (°) ») doit être comprise entre 0 et 90° (90° exclu) : 200° n’est pas possible.')
+    expect(alerte).toHaveTextContent('Pente de 200° sur le pan « Terrasse » (champ « Pente (°) ») : vérifiez l’unité, degrés ou %. Une toiture va de 0 à 60°.')
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
   })
 
@@ -299,10 +299,10 @@ describe('Lot 50 — rejeu 19 : pente hors bornes jamais affichée « retenue »
       .toHaveTextContent('La pente du pan « Terrasse » (champ « Pente (%) ») ne peut pas être négative : -5 % n’est pas possible.')
   })
 
-  it('toit plat, 89,9° : retenue normale, sans refus', async () => {
+  it('toit plat, 60° : retenue normale, sans refus', async () => {
     await surToitPlat()
-    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '89.9' } })
-    expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent('89.9 °')
+    fireEvent.change(screen.getByLabelText(/Pente \(°\)/), { target: { value: '60' } })
+    expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent('60.0 °')
     expect(screen.getByTestId('cal-pente-valeur')).toHaveTextContent(/Pente retenue/i)
     expect(screen.getByTestId('cal-pente-equivalent')).toHaveTextContent('%')
     expect(screen.queryByTestId('cal-pente-refus')).toBeNull()

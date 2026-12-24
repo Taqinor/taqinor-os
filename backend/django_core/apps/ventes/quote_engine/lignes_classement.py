@@ -290,6 +290,43 @@ def garantie_concordante(texte, garantie_mois, garantie_production_mois) -> str:
     return aligne(garantie_production_mois, _GARANTIE_PERFORMANCE_RE, texte)
 
 
+#: R104-8 — les durées citées par un texte (« 10 ans », « 5-10 ans », « 24 mois »),
+#: lues pour VÉRIFIER le texte, jamais pour en tirer une garantie.
+_DUREE_CITEE_RE = re.compile(
+    r"(\d+)(?=\s*(?:(?:-|–|à|/)\s*\d+\s*)?(an|mois)(?:s|n[ée]es?)?\b)", re.IGNORECASE)
+
+
+def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_mois) -> str:
+    """R104-8 — la garantie imprimée d'une ligne : ses durées sont celles des
+    champs STRUCTURÉS de la fiche (les mêmes que les badges), jamais une durée
+    tirée du texte libre. Le texte reste, avec ce qu'il dit d'autre (taux,
+    cycles), seulement quand ses durées sont exactement celles des champs ;
+    sinon il est remplacé en entier par « 12 ans produit · 25 ans performance ».
+
+    Fiche dont un champ attendu est vide (la performance n'est attendue que
+    d'un panneau) : règle d'avant, :func:`garantie_concordante`."""
+    texte = texte or ""
+    if not garantie_mois or (not garantie_production_mois and _is_panel(produit_nom)):
+        return garantie_concordante(texte, garantie_mois, garantie_production_mois)
+
+    def duree(mois):
+        n, unite = (mois // 12, "an") if mois % 12 == 0 else (mois, "mois")
+        return f"{n} {unite}" + ("s" if unite == "an" and n > 1 else "")
+
+    citees = [int(n) * (12 if unite.lower() == "an" else 1) for n, unite in _DUREE_CITEE_RE.findall(texte)]
+    produit = duree(int(garantie_mois))
+    if not garantie_production_mois:
+        return texte if set(citees) <= {int(garantie_mois)} else produit
+    # Deux durées : laquelle est laquelle ne se devine pas, le texte doit être
+    # la phrase attendue (« linéaire » et le taux entre parenthèses admis).
+    performance = duree(int(garantie_production_mois))
+    attendue = (rf"{produit}\s+produit\s*[·,;/+-]\s*{performance}\s+(performance|production)"
+                r"(\s+linéaire)?(\s*\(\s*\d+([.,]\d+)?\s*%\s*\))?")
+    if not citees or re.fullmatch(attendue, texte.strip(), re.IGNORECASE):
+        return texte
+    return f"{produit} produit · {performance} performance"
+
+
 #: ADVS7 — les champs de fiche produit figés à l'envoi (ADVS2).
 _CHAMPS_FICHE_FIGEE = ("marque", "description", "garantie", "garantie_mois",
                        "garantie_production_mois")
@@ -468,16 +505,16 @@ def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
     (ADVS7) et, pour les nouveaux rendus, description prouvée par la fiche
     (T4-V2-010, ``regles_calcul.protection_fiche_ouverte``).
 
-    P94-03 — sur un BROUILLON, le texte de garantie suit les durées
-    structurées de la fiche (:func:`garantie_concordante`) ; un devis sorti du
-    brouillon garde le texte que son client a reçu (l'envoi fige désormais le
-    texte concordant, ``envoi.figer_reglages_rendu``)."""
+    P94-03, R104-8 — sur un BROUILLON, la garantie imprimée porte les durées
+    structurées de la fiche (:func:`garantie_imprimee`) ; un devis sorti du
+    brouillon garde le texte que son client a reçu (l'envoi fige celui du
+    brouillon, ``envoi.figer_reglages_rendu``)."""
     from apps.ventes.domain.regles_calcul import protection_fiche_ouverte
     item = _line_to_item(ligne, taux_tva, fiches_figees(devis),
                          protection_fiche=protection_fiche_ouverte(devis))
     if getattr(devis, "statut", "brouillon") == "brouillon":
-        item["garantie"] = garantie_concordante(
-            item["garantie"], item["garantie_mois"],
+        item["garantie"] = garantie_imprimee(
+            item["garantie"], item["_produit_nom"], item["garantie_mois"],
             item["garantie_production_mois"])
     return item
 

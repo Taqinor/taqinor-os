@@ -164,8 +164,8 @@ export default function ColonneDocuments({
       <Info size={18} aria-hidden="true" />
       <span>
         {peutDevis
-          ? 'Le devis remis au client ne se fait pas ici : il est créé à part, avec ses prix.'
-          : 'Le devis remis au client ne se fait pas ici.'}
+          ? 'Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.'
+          : 'Ces documents ne sont pas le devis remis au client.'}
       </span>
     </div>
   )

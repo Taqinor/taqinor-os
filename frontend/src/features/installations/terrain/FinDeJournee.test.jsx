@@ -198,7 +198,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('C8 — rouverte après un refus (retour noté, statut encore « À préparer ») : rien ne dit « terminée »', () => {
-    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00' }
+    const stop = { ...dernierJour(arret('exemple')), statut: 'a_preparer', retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     expect(screen.getByRole('alert')).toHaveTextContent(/Retour au dépôt noté à \d\d:\d\d\. L’intervention n’est pas passée à « Terminée » : elle est encore « À préparer »\./)
     expect(screen.queryByRole('button', { name: /Journée terminée/ })).not.toBeInTheDocument()
@@ -222,7 +222,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('NEUF-C — jour intermédiaire rouvert après le retour : rien ne dit « pas passée à Terminée »', () => {
-    const stop = { ...arret('exemple'), retour_depot_le: '2026-12-18T17:30:00' }
+    const stop = { ...arret('exemple'), retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
@@ -259,6 +259,17 @@ describe('FinDeJournee (ACHT1361)', () => {
     const ligne = within(auj).getByText(/numéros relevés/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['hiver, GMT', '2026-12-24T17:30:00Z', '17:30'],
+    ['été 2026, encore UTC+1', '2026-07-15T17:30:00Z', '18:30'],
+    ['été 2027, GMT toute l’année', '2027-07-15T17:30:00Z', '17:30'],
+  ])('heure du Maroc (%s) : la même sur tout téléphone', async (_cas, instant, attendu) => {
+    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: instant }
+    render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
+    expect(screen.getByText(`Retour au dépôt enregistré à ${attendu}.`)).toBeInTheDocument()
+    await screen.findByText('Aucun mot laissé pour demain.')
   })
 
   it('rejeu P4-1 (défaut 12) — « 0 sur 17 numéros relevés » : un tiret, jamais une coche verte', () => {
@@ -443,7 +454,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('ACHT1408 — rouverte une fois terminée (retour servi, statut « terminee ») : bouton éteint, aucun second retour', async () => {
-    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00' }
+    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     const bouton = screen.getByRole('button', { name: /Journée terminée/ })
     expect(bouton).toBeDisabled()
@@ -453,14 +464,14 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   describe('rejeu P4-1 (défaut 2) — rouverte après « Terminer » : le mot enregistré est relu dans l’historique du chantier', () => {
-    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00' })
+    const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z' })
     const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
     it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
       installationsApi.getHistorique.mockResolvedValueOnce({ data: [
-        mot(4, '2026-12-18T17:40:00', 'Clés rendues au gardien.'),
-        mot(2, '2026-12-18T17:10:00', 'Un mot pour demain : Brouillon.'),
-        mot(3, '2026-12-18T17:29:00', 'Un mot pour demain : Reste la rangée nord.'),
-        mot(1, '2026-12-17T17:29:00', 'Un mot pour demain : La veille.')] })
+        mot(4, '2026-12-18T17:40:00Z', 'Clés rendues au gardien.'),
+        mot(2, '2026-12-18T17:10:00Z', 'Un mot pour demain : Brouillon.'),
+        mot(3, '2026-12-18T17:29:00Z', 'Un mot pour demain : Reste la rangée nord.'),
+        mot(1, '2026-12-17T17:29:00Z', 'Un mot pour demain : La veille.')] })
       render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText('Mot laissé pour demain : « Reste la rangée nord. »')).toBeInTheDocument()
       expect(installationsApi.getHistorique).toHaveBeenCalledWith(12)
@@ -505,7 +516,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   ])('fix-tel S2 — compte rendu %s : message clair, jamais « undefined »', async (_cas, rep, attendu) => {
     if (rep.reject) installationsApi.getLienRapportIntervention.mockRejectedValue(rep.reject)
     else installationsApi.getLienRapportIntervention.mockResolvedValue(rep)
-    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00' }
+    const stop = { ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(attendu)

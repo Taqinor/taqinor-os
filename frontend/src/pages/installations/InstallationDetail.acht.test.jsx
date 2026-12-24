@@ -170,8 +170,44 @@ describe('InstallationDetail — ACHT3 gestes refusés masqués', () => {
       { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
     await screen.findByLabelText('Statut')
     await user.click(screen.getByRole('tab', { name: /Documents & historique/ }))
-    await screen.findByPlaceholderText('Écrire une note…')
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Écrire une note…')).toBeNull() // une saisie sans bouton se perdrait
     expect(screen.queryByRole('button', { name: /Noter/ })).toBeNull()
+  })
+
+  // Verdict 1 du lot 3, G1 — des cases sans bouton d'enregistrement : le relevé se perdait.
+  it('Technicien : aucune case de mise en service sans enregistrement, « Noter mes relevés » à la place', async () => {
+    const user = userEvent.setup()
+    rendre({ id: 15, reference: 'CH-15', statut: 'installe', annule: false, mes_tension: '412', peut_modifier: false, peut_remplir: true },
+      { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] })
+    await screen.findByLabelText('Statut')
+    await ouvrirJalons(user)
+    expect(await screen.findByRole('button', { name: 'Noter mes relevés' })).toBeInTheDocument()
+    expect(document.getElementById('mes-tension')).toBeNull()
+    expect(screen.getByText('412')).toBeInTheDocument()
+  })
+
+  // G2 (ACHT1529) — redater ou annuler une intervention : bureau seul.
+  it('interventions : « Éditer » et « Annuler l\'intervention » suivent les clés de droit servies', async () => {
+    const user = userEvent.setup()
+    const technicien = { role: 'normal', role_nom: 'Technicien', permissions: ['chantiers_voir', 'installation_gerer', 'intervention_gerer'] }
+    const interventions = [{ id: 5, type_intervention: 'pose', date_prevue: '2026-12-24' }]
+    const gestes = () => [screen.queryByRole('button', { name: 'Éditer' }), screen.queryByRole('button', { name: "Annuler l'intervention" })]
+    const ouvrirInterventions = async () => { await user.click(await screen.findByRole('tab', { name: /Interventions/ })); await screen.findByRole('button', { name: 'Ajouter' }) }
+    rendre({ id: 16, reference: 'CH-16', statut: 'planifie', annule: false, interventions, peut_modifier: false, peut_remplir: true }, technicien)
+    await ouvrirInterventions()
+    expect(gestes()).toEqual([null, null])
+    cleanup()
+    rendre({ id: 17, reference: 'CH-17', statut: 'planifie', annule: false, interventions, peut_modifier: true, peut_remplir: true })
+    await ouvrirInterventions()
+    gestes().forEach((b) => expect(b).toBeInTheDocument())
+    cleanup()
+    // Clés servies par ligne : elles priment.
+    rendre({ id: 18, reference: 'CH-18', statut: 'planifie', annule: false, peut_modifier: true, peut_remplir: true,
+      interventions: [{ ...interventions[0], peut_redater: true, peut_annuler: false }] })
+    await ouvrirInterventions()
+    expect(gestes()[0]).toBeInTheDocument()
+    expect(gestes()[1]).toBeNull()
   })
 
   // ADRG117 — les types d'intervention ne servent qu'au formulaire d'intervention (`intervention_gerer`).

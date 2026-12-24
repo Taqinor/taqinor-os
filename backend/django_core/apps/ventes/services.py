@@ -532,6 +532,14 @@ def suivre_le_calepinage(devis, elements):
     return suivre(devis, elements)
 
 
+def ligne_comparee_au_calepinage(devis, element, produit_id, nom):
+    """Lot 69 — l'identifiant de LA ligne du devis que la mise à jour compare à l'article désigné par le calepinage
+    (``onduleur`` ou ``batterie``) ; ``None`` sans ligne (``domain/choix_article.py``). Lecture seule."""
+    from apps.ventes.domain.choix_article import ligne_de_l_article
+
+    return getattr(ligne_de_l_article(devis, element, produit_id, nom), 'pk', None)
+
+
 def refus_choix_article(articles):
     """P98-03 — l'annonce, à l'aperçu, du refus que la mise à jour opposerait ; ``None`` sans écart."""
     from apps.ventes.domain.choix_article import CODE_CHOIX_ARTICLE, phrase_des_articles

@@ -311,6 +311,16 @@ def est_pompage(calepinage):
     return marche == 'agricole'
 
 
+def _marche_sans_pompe(calepinage, pompage):
+    """P102-14 — vrai quand la conception CONNAÎT un marché et que ce n'est pas le
+    pompage. Sans marché connu (dimensionnement saisi sans conception), faux."""
+    if pompage:
+        return False
+    from ..devis_retenu import conception_du_calepinage
+
+    return bool((conception_du_calepinage(calepinage) or {}).get('marche'))
+
+
 def _provenance_de_simulation(resultat):
     from ..provenance_document import provenance_de_simulation
 
@@ -693,6 +703,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
     for section in declarees:
         if section['code'] not in retenus:
             continue
+        if section['code'] == 'pompage' and _marche_sans_pompe(calepinage, pompage):
+            continue  # P102-14 — toit d'un autre marché : un pompage resté stocké ne s'imprime pas
         if pompage and section['code'] in SECTIONS_SANS_OBJET_POMPAGE:
             continue  # décision fondateur 6 — sans objet pour une pompe
         if pompage and sans_sim and section['code'] in SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION:
