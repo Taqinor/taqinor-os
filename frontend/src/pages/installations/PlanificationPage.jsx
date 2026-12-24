@@ -1378,7 +1378,7 @@ export function PlanningSemaine() {
   const [placee, setPlacee] = useState(null)
   const [avis, setAvis] = useState(null)
   // Semaines quittées : leurs propositions tombent souvent la semaine SUIVANTE, que le serveur
-  // sert sans elles. Gardées jusqu'à la prochaine écriture, elles y ont leur case pointillée (E5).
+  // sert sans elles. Gardées, et relues après chaque écriture, elles y ont leur case pointillée (E5).
   const [quittees, setQuittees] = useState([])
   const [panneaux, setPanneaux] = useState({})
   const cadre = useRef(null)
@@ -1440,7 +1440,14 @@ export function PlanningSemaine() {
   const conflits = conflitsDe(data)
   const conflit = conflits[0]
   const remede = remedesDe([data]).find((x) => x.conflit === conflit)
-  const relire = () => { setQuittees([]); setTour((t) => t + 1) }
+  // PLA5-M1 — après une écriture, les semaines quittées sont RELUES : leurs propositions sont
+  // recalculées par le serveur, la case « Proposé ici » ne retombe pas sur « Libre ».
+  const relire = () => {
+    const lundis = quittees.map((s) => s.debut)
+    setQuittees([]); setTour((t) => t + 1)
+    Promise.all(lundis.map(async (l) => { try { return (await installationsApi.getPlanningSemaine(l)).data } catch { return null } }))
+      .then((lues) => setQuittees((l) => [...lues.filter((s) => s && !l.some((x) => x.debut === s.debut)), ...l]))
+  }
   const fini = (fait) => { setCible(null); setPlacee(fait ?? null); relire() }
   const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); setDebut(lundi) }
   // ACHT1900 — indisponibilités SERVIES (liste, vide si aucune ; `null` avant le lot 3).

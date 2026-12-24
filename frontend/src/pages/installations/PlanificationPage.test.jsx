@@ -1658,6 +1658,24 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.querySelector('.pl-placee')).toBeNull()
   })
 
+  it('tour 5 (M1) · après un enregistrement, « Proposé ici » reste sur la semaine affichée, recalculé', async () => {
+    api.saisirIndisponibiliteEquipe.mockResolvedValue({ data: {} })
+    const d = lot3()
+    const suivante = deuxSemaines(d)
+    suivante.peut_saisir_indisponibilite = true
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Riad Fassi proposé ici le mar. 29 décembre' }))
+    await screen.findByText('Proposé ici : Riad Fassi')
+    // Le serveur recalcule : la proposition passe au mercredi 30.
+    d.conflits[0].remede.date = '2026-12-30'
+    await userEvent.click(screen.getByRole('button', { name: /^Équipe indisponible/ }))
+    fireEvent.change(screen.getByLabelText('Équipe'), { target: { value: String(d.equipes[1].equipe_id) } })
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-29' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’indisponibilité' }))
+    await waitFor(() => expect(document.querySelector('.pl-propose')).toHaveAttribute('data-du', '2026-12-30'))
+    expect(screen.getByText('Semaine du 28 décembre')).toBeInTheDocument()
+  })
+
   // Hôtel Al Kasbah : durée prévue 4 jours, TROIS journées de pose, fin prévue dépassée de 2 jours.
   const kasbah = (statuts) => {
     const d = sansConflit()
