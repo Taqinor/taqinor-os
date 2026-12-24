@@ -1,5 +1,17 @@
 # Rapport — lane `toit-photos` (« Sur le toit » et « Fin de journée », 390 × 844)
 
+## À écrire au plan : fichiers de test neufs (24/12)
+
+Trois fichiers neufs restent, contre quatorze. **Ces lignes remplacent toutes les lignes « Nouveau fichier car » écrites plus bas pour des tests** (tours 2 à 6) : ces anciens fichiers n'existent plus.
+
+- **ACHT1407** — Nouveau fichier car : ces tests jouent la vraie file d'envoi du téléphone, que `InterventionFieldExecution.materiel.test.jsx` remplace par une doublure pour tout le fichier — `frontend/src/features/installations/InterventionFieldExecution.horsLigne.test.jsx`
+- **ACHT1407** — Nouveau fichier car : les tests existants de ce dossier tournent sous `node --test`, qui ne peut pas monter un composant React — `frontend/src/features/installations/offline/gardeSurLeTelephone.test.jsx`
+- **ACHT1408** — Nouveau fichier car : la page est jouée avec le vrai client HTTP et son message commun, que les tests de « Ma journée » remplacent par une doublure — `frontend/src/pages/interventions/FinDeJourneePage.test.jsx`
+
+Le reste est rangé dans des fichiers déjà sur `main` : `InterventionCapturePanels.wir210.test.jsx` (trois fichiers) et `terrain/FinDeJournee.test.jsx` (trois fichiers, dont `etatJournee.test.js`, absent de la liste reçue mais refusé aussi par la garde).
+
+**Aucun test perdu** : 273 tests avant, 273 après, tous verts, mêmes titres (un seul raccourci de « tour 8 »). `check_test_placement.py` ne cite plus, pour cette lane, que les trois fichiers ci-dessus ; `check_forme_code.py` vert. `node --test` : 4 759 verts, 0 rouge. Périmètre chantiers, `src/api` et `src/lib` après fusion de la branche commune : 2 156 verts, 1 rouge hors lane (`MaterielChantiers.test.jsx`, T7-2 « Non concerné » sans état). La suite vitest entière n'a pas été rejouée après ce rangement.
+
 Contrôle commun, dernier état : `npx vitest run src/features/installations src/pages/interventions/MaJourneePage.test.jsx` → 30 fichiers, 344 tests verts ; `npx eslint src/features/installations src/api/installationsApi.js` → 0 erreur ; `check_forme_code.py --base origin/main` et `check_ownership.py` → OK. Tests des deux écrans : `InterventionFieldExecution.materiel.test.jsx` et `terrain/FinDeJournee.test.jsx`.
 
 **Fermés, « Sur le toit » (ACHT1407)**
