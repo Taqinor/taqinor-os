@@ -5,6 +5,7 @@ import { Button, Card } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    ACAL242 — « RÉGLAGES › CALEPINAGE › GABARITS » : LE DÉPÔT DES GABARITS.
@@ -369,7 +370,9 @@ export default function ReglagesGabarits() {
         {!peutGerer && <LectureSeuleSociete />}
       </div>
       <Card className="p-4">
-        {erreurChargement && <p className="text-sm text-destructive">{erreurChargement}</p>}
+        {erreurChargement && (
+          <AvisLectureEnEchec message={erreurChargement} perimee={gabarits !== null} onReessayer={charger} />
+        )}
         {gabarits && gabarits.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="acal242-vide">
             Aucun gabarit déposé pour cette société.

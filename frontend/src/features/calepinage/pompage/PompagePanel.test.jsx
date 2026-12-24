@@ -1054,3 +1054,19 @@ describe('P99-15 — l’atelier de pompage dit l’écart avec le devis', () =>
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('Lot 69 — un nouveau calcul en échec ne vide pas le résultat affiché', () => {
+  it('le résultat reste, dit « pas à jour », avec « Réessayer »', async () => {
+    pompage.mockResolvedValueOnce({ data: RESULTAT }).mockRejectedValueOnce(new Error('x'))
+      .mockResolvedValue({ data: RESULTAT })
+    rendre()
+    calculer()
+    await screen.findByText('Débit à cette HMT')
+    calculer()
+    const avis = await screen.findByTestId('cal-pompage-pas-a-jour')
+    expect(screen.getByText('Débit à cette HMT')).toBeInTheDocument()
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await vi.waitFor(() => expect(screen.queryByTestId('cal-pompage-pas-a-jour')).toBeNull())
+    expect(pompage).toHaveBeenCalledTimes(3)
+  })
+})

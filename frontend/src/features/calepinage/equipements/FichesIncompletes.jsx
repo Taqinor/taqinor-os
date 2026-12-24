@@ -6,6 +6,7 @@ import {
 } from '../../../pages/stock/ficheCompletude'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { impactChamp, libelleChamp } from './FichesIncompletes.helpers'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CAL121 — LE PANNEAU « FICHES INCOMPLÈTES » DU CALEPINAGE.
@@ -245,6 +246,7 @@ export default function FichesIncompletes({ calepinageId: idPropose }) {
 
   const [agregat, setAgregat] = useState(null)
   const [erreur, setErreur] = useState(null)
+  const [essai, setEssai] = useState(0) // Lot 69 — « Réessayer » relit
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -264,7 +266,7 @@ export default function FichesIncompletes({ calepinageId: idPropose }) {
           || 'Les équipements de ce calepinage n’ont pas pu être lus.')
       })
     return () => { annule = true }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   // ACAL264 — le matériel RÉSOLU du calcul. Son échec n'éteint pas le
   // panneau : le bloc ne s'affiche simplement pas.
@@ -285,9 +287,7 @@ export default function FichesIncompletes({ calepinageId: idPropose }) {
         <RetourAtelier calepinageId={calepinageId} />
         <div className="rounded-xl border border-border bg-card mt-6 p-6" data-testid="cal-fiches-incompletes">
           <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Fiches incomplètes</p>
-          <p className="mt-2 text-sm text-[color:var(--cal-refus)]" role="alert" data-testid="cal-fiches-erreur">
-            {erreur}
-          </p>
+          <AvisLectureEnEchec testId="cal-fiches-erreur" message={erreur} onReessayer={() => setEssai((n) => n + 1)} />
         </div>
       </>
     )

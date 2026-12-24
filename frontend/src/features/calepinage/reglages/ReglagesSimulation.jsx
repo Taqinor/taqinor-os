@@ -9,6 +9,7 @@ import { useFormSafety } from '../../../ui/useFormSafety'
 import ReglagesSite from './ReglagesSite'
 import ReglagesFacteurCO2 from './ReglagesFacteurCO2' // D-ACAL-374
 import ReglagesGabaritsObstacle from './ReglagesGabaritsObstacle'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import DemarrageRapide from './DemarrageRapide'
 import { referenceLisible } from './profilDepart'
 import ReglagesNorme from './ReglagesNorme'
@@ -594,6 +595,7 @@ export default function ReglagesSimulation() {
           )
           return
         }
+        setErreurChargement(null)
         setRegistres({ simulation, electrique_societe: electrique })
         setImagerie(data.imagerie && typeof data.imagerie === 'object' ? data.imagerie : null)
         setZonesTypes(data.zones_types && typeof data.zones_types === 'object' ? data.zones_types : {})
@@ -704,12 +706,12 @@ export default function ReglagesSimulation() {
   if (chargement) {
     return <div className="page" data-testid="calx69-ecran"><Spinner /></div>
   }
-  if (erreurChargement) {
+  const relire = () => setRelecture((n) => n + 1)
+  // Lot 69 — la page déjà lue ne disparaît jamais : sans registre seulement, l'erreur la remplace.
+  if (erreurChargement && !registres) {
     return (
       <div className="page" data-testid="calx69-ecran">
-        <p role="alert" className="text-sm text-destructive" data-testid="calx69-erreur-chargement">
-          {erreurChargement}
-        </p>
+        <AvisLectureEnEchec testId="calx69-erreur-chargement" message={erreurChargement} onReessayer={relire} />
       </div>
     )
   }
@@ -718,6 +720,7 @@ export default function ReglagesSimulation() {
 
   return (
     <div className="page" data-testid="calx69-ecran">
+      {erreurChargement && <AvisLectureEnEchec message={erreurChargement} perimee onReessayer={relire} />}
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-lg font-semibold text-foreground">
           Réglages de simulation et d’électrique

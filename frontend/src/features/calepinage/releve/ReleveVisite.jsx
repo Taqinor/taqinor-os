@@ -19,6 +19,7 @@ import {
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { MENTION_ELEMENT_ANCIEN } from '../fileEnvoiPhotos'
 import useReleveEnFile from './useReleveEnFile'
 import AnciennesEnFile from './AnciennesEnFile'
@@ -527,6 +528,11 @@ export default function ReleveVisite() {
         </button>
 
         <div className="cal-tel-corps">
+          {photos.echecLecture && (
+            <AvisLectureEnEchec testId="releve-photos-erreur" perimee={photos.photos.length > 0}
+              message="Les photos enregistrées n’ont pas pu être relues : une tuile vide ne veut pas dire que la photo est perdue."
+              onReessayer={photos.recharger} />
+          )}
           <TuilesPhotos photos={photos.photos} genresEnFile={photos.genresEnFile} genresEnvoyes={photos.genresEnvoyes} genresAnciens={photos.genresAnciens}
             genresRefuses={photos.genresRefuses} apercus={photos.apercus} enCours={photos.enCours}
             message={photos.message} onDeposer={deposer} />
