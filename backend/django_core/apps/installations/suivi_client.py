@@ -5,8 +5,10 @@ la clé ``suivi_client`` du lien public « technicien en route » (sans compte).
 
 LISTE BLANCHE : seules les clés de ``CLES`` sortent ; aucun prix, aucune marge,
 aucun montant, aucun produit, aucun identifiant de connexion. Lecture seule :
-aucun jeton n'est créé ici. Confirmation de date (ACHT1902) et nouvelles
-(ACHT1903) attendent une décision : servies ``None`` / ``[]``.
+aucun jeton n'est créé ici. ACHT1520 : ``garanties`` (durées saisies sur le
+chantier, sinon rien) et ``nouvelles`` (passages d'étape datés, en mots du
+client) ; ``salutation_client`` et ``conseiller`` lisent les sélecteurs de
+l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
 
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
@@ -35,8 +37,25 @@ MOTS_DU_CLIENT = {
     'cloture': ('Dossier complet et garanties', 'date_cloture'),
 }
 
-CLES = ('societe', 'client_nom', 'etape_courante', 'etapes', 'pose', 'equipe',
-        'nouvelles', 'documents', 'conseiller')
+CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
+        'pose', 'equipe', 'nouvelles', 'garanties', 'documents', 'conseiller')
+
+#: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
+NOUVELLE_D_ETAPE = {
+    'signe': 'Votre devis est signé.',
+    'materiel_commande': 'Votre matériel est commandé.',
+    'en_cours': 'La pose a commencé.',
+    'installe': 'Votre installation est mise en service.',
+    'receptionne': 'La réception est faite avec vous.',
+    'cloture': 'Votre dossier est complet.',
+}
+MAX_NOUVELLES = 8
+
+#: ACHT1520 — garanties saisies sur le chantier (champ en mois, libellé client).
+GARANTIES = (
+    ('installation', 'Garantie de pose', 'garantie_installation_mois'),
+    ('etancheite', "Garantie d'étanchéité", 'garantie_etancheite_mois'),
+)
 
 
 def _iso(valeur):
@@ -110,6 +129,56 @@ def _etapes(installation):
     return rang + 1, etapes
 
 
+def garanties(installation):
+    """ACHT1520 — les garanties RÉELLEMENT saisies sur le chantier ; une durée
+    vide ou nulle n'a pas de ligne (rien d'inventé, aucun nom de produit)."""
+    lignes = []
+    for cle, libelle, champ in GARANTIES:
+        mois = getattr(installation, champ, None)
+        if mois and mois > 0:
+            lignes.append({'cle': cle, 'libelle': libelle, 'duree_mois': int(mois)})
+    return lignes
+
+
+def nouvelles(etapes, photos=()):
+    """ACHT1520 — « Dernières nouvelles » : les passages d'étape ATTEINTS et
+    DATÉS (dates déjà filtrées par ``_etapes``), plus les ``photos`` relues
+    (lignes prêtes, ACHT1903) ; de la plus récente à la plus ancienne, au plus
+    ``MAX_NOUVELLES``. Une étape sans date ne produit aucune ligne."""
+    lignes = [{'type': 'etape', 'date': e['date'], 'texte': NOUVELLE_D_ETAPE[e['cle']],
+               'photo_url': None}
+              for e in etapes
+              if e['date'] and e['etat'] != 'a_venir' and e['cle'] in NOUVELLE_D_ETAPE]
+    lignes += list(photos)
+    # Tri stable : à date égale, l'étape la plus avancée d'abord.
+    lignes.reverse()
+    lignes.sort(key=lambda ligne: ligne['date'], reverse=True)
+    return lignes[:MAX_NOUVELLES]
+
+
+def _de_l_entete(nom, installation):
+    """Appelle un sélecteur de ``entete_chantier`` (source unique de la fiche
+    ET de la page publique : ``salutation_client``, ``conseiller_du_chantier``).
+    ``None`` tant que le sélecteur n'est pas livré dans cette base de code."""
+    from . import entete_chantier
+    selecteur = getattr(entete_chantier, nom, None)
+    return selecteur(installation) if selecteur is not None else None
+
+
+def _conseiller(installation):
+    """ACHT1502 — ``{prenom, telephone}`` du conseiller : le commercial du lead
+    (sélecteur de l'en-tête), à défaut le créateur du devis (prénom seul).
+    ``telephone`` ``None`` sans numéro saisi : l'écran garde celui de la
+    société. Jamais un identifiant ni un courriel ; ``None`` sans prénom."""
+    lu = _de_l_entete('conseiller_du_chantier', installation) or {}
+    prenom = (lu.get('prenom') or '').strip()
+    if prenom and '@' not in prenom:
+        return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
+    devis = installation.devis if installation.devis_id else None
+    prenom = _prenom(getattr(devis, 'created_by', None))
+    return {'prenom': prenom, 'telephone': None} if prenom else None
+
+
 def _documents(installation, request):
     """Seulement les comptes rendus dont le lien public EXISTE déjà et est
     servi aujourd'hui (même règle que la page publique du compte rendu)."""
@@ -140,6 +209,7 @@ def _societe(company):
 
 def suivi_client(installation, request=None):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
+    from .confirmation_pose import confirmation_client
     from .selectors import membres_intervention
 
     etape_courante, etapes = _etapes(installation)
@@ -150,12 +220,11 @@ def suivi_client(installation, request=None):
     fin = fin_de_pose(installation, debut) if debut is not None else None
     a_venir = None if debut is None else debut >= aujourd_hui_local()
     fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
-    devis = installation.devis if installation.devis_id else None
-    conseiller = _prenom(getattr(devis, 'created_by', None))
     client = installation.client if installation.client_id else None
     data = {
         'societe': _societe(installation.company),
         'client_nom': (getattr(client, 'nom', '') or '').strip() or None,
+        'salutation_client': _de_l_entete('salutation_client', installation),
         'etape_courante': etape_courante,
         'etapes': etapes,
         'pose': {
@@ -165,14 +234,16 @@ def suivi_client(installation, request=None):
             'fenetre_debut': _iso(getattr(fenetre, 'fenetre_debut', None)),
             'fenetre_fin': _iso(getattr(fenetre, 'fenetre_fin', None)),
             'a_venir': a_venir,
-            'confirmation_client': None,  # ACHT1902 — décision attendue.
+            # ACHT1902 — source unique ``confirmation_pose`` (forme réduite).
+            'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),
         },
         'equipe': ({'chef_prenom': _prenom(pose_interv.technicien),
                     'effectif': len(membres_intervention(pose_interv))}
                    if pose_interv is not None else None),
-        'nouvelles': [],  # ACHT1903 — décision attendue.
+        'nouvelles': nouvelles(etapes),
+        'garanties': garanties(installation),
         'documents': _documents(installation, request),
-        'conseiller': {'prenom': conseiller} if conseiller else None,
+        'conseiller': _conseiller(installation),
     }
     return {cle: data[cle] for cle in CLES}

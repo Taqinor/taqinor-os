@@ -12,6 +12,8 @@ vente. Dégrade proprement si XMFG14 (étapes) ou XMFG7 (séries) sont absents
 (aucune section vide affichée)."""
 from apps.ventes.utils.pdf import _company_context, _html_to_pdf, _render_html
 
+from .nom_client import nom_personne
+
 
 def _composants_payload(ordre):
     """Nomenclature à préparer — désignation, quantité, emplacement/dispo
@@ -79,8 +81,7 @@ def bon_assemblage_pdf(ordre):
         'kit_nom': ordre.kit.nom if ordre.kit_id else '—',
         'quantite': ordre.quantite,
         'date_prevue': getattr(ordre, 'date_prevue', None),
-        'responsable': getattr(
-            getattr(ordre, 'responsable', None), 'username', None),
+        'responsable': nom_personne(getattr(ordre, 'responsable', None)),
         'statut': ordre.get_statut_display(),
         'composants': _composants_payload(ordre),
         'etapes': _etapes_payload(ordre),

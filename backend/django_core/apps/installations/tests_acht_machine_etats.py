@@ -62,7 +62,7 @@ class ContratChangerStatutTests(SimpleTestCase):
     def test_refus_equipe_sans_marque_refus_directeur_marque(self):
         c = _contrat()
         equipe, directeur = (c['exemple_409_saut_equipe'],
-                             c['exemple_409_saut_directeur'])
+                             c['exemple'])
         self.assertEqual(set(equipe), {'detail', 'statut'})
         self.assertEqual(
             set(directeur),
@@ -133,7 +133,7 @@ class SautDEtapesReglesTests(SimpleTestCase):
         etapes = regles_etape.etapes_du_saut(self._chantier(), self.S.INSTALLE)
         self.assertEqual(
             regles_etape.effet_du_saut(etapes),
-            _contrat()['exemple_409_saut_directeur'][passe_outre.CLE_EFFET])
+            _contrat()['exemple'][passe_outre.CLE_EFFET])
 
     def test_sans_entete_refus_marque_pour_le_directeur_rien_saute(self):
         refus = TransitionRefusee(
@@ -147,7 +147,7 @@ class SautDEtapesReglesTests(SimpleTestCase):
         self.assertEqual(ecrit.call_count, 1)  # un seul appel : le pas refusé
         self.assertEqual(
             json.loads(json.dumps(ctx.exception.detail)),
-            _contrat()['exemple_409_saut_directeur'])
+            _contrat()['exemple'])
 
     def test_entete_d_un_non_directeur_ne_change_rien(self):
         requete = self._requete()
