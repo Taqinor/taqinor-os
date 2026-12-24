@@ -101,6 +101,29 @@ class AffectationCouleurs(unittest.TestCase):
         self.assertIn(ligne['couleur_chaine'], PALETTE_CHAINES)
         self.assertNotEqual(ligne['couleur_chaine'], COULEUR_NON_AFFECTE)
 
+    def test_le_seuil_manque_est_dit_demarrage_ou_bas_de_plage(self):
+        # ELEC-AFFECTATION — 177 V dépasse le démarrage (160 V) mais pas le bas
+        # de plage MPPT (200 V) : non conforme, et ce n'est pas le démarrage.
+        from types import SimpleNamespace
+
+        from apps.calepinage.services.tensions_chaines import _ligne
+
+        onduleur = SimpleNamespace(v_max_abs=600.0, mppt_v_min=200.0,
+                                   v_demarrage_v=160.0,
+                                   tension_demarrage_v=160.0)
+        modules = [{'pan': 'A', 'mppt': 1, 'source': 'automatique',
+                    'couleur_chaine': PALETTE_CHAINES[0],
+                    'couleur_mppt': PALETTE_CHAINES[0]}] * 10
+        for vmp, demarre, conforme in ((17.7, True, False),
+                                       (15.0, False, False),
+                                       (21.0, True, True)):
+            ligne = _ligne(1, modules, {'A': (40.0, vmp, 10.0)}, onduleur,
+                           None)
+            self.assertEqual(
+                (ligne['demarrage_conforme'], ligne['vmp_chaud_conforme'],
+                 ligne['mppt_min_v'], ligne['demarrage_v']),
+                (demarre, conforme, 200.0, 160.0), vmp)
+
     def test_svg_plan_cablage_inchange(self):
         sans = copy.deepcopy(AFFECTATION)
         avec = copy.deepcopy(AFFECTATION)

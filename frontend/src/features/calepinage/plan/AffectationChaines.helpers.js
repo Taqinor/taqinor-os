@@ -1,4 +1,5 @@
 // ENF22 — helpers extraits de AffectationChaines.jsx (react-refresh/only-export-components) : le fichier composant n'exporte plus que des composants.
+import { phraseChaine, volts } from '../electrique/tensionsChaines'
 
 /* ============================================================================
    CAL234 — AFFECTER LES CHAÎNES À LA MAIN, AVEC LE VERDICT EN DIRECT.
@@ -62,6 +63,19 @@ export function couleurServie(ligne, mode) {
   const couleur = mode === 'chaine' ? ligne.couleur_chaine : ligne.couleur_mppt
   return typeof couleur === 'string' && couleur ? couleur : null
 }
+
+/* ELEC-AFFECTATION — « 177 V < démarrage 160 V » : le serveur dit non conforme aussi sous le bas de plage MPPT. Quand le
+   démarrage est atteint (`demarrage_conforme`), la phrase nomme le seuil réellement manqué. */
+function phraseDuSeuil(c) {
+  const phrase = phraseChaine(c)
+  if (c.vmp_chaud_conforme !== false || c.demarrage_conforme !== true) return phrase
+  return phrase.replace(`< démarrage ${volts(c.demarrage_v)}`,
+    `< bas de plage MPPT ${volts(c.mppt_min_v)} (démarrage ${volts(c.demarrage_v)} atteint)`)
+}
+
+/** Les phrases des seules chaînes `numeros` (affectées dans la session), dans l'ordre du serveur. */
+export const phrasesAffectation = (chaines, numeros) => (Array.isArray(chaines) ? chaines : [])
+  .filter((c) => numeros.has(c.chaine)).map(phraseDuSeuil)
 
 /* ACAL725 — le drapeau « optimiseur » PAR MODULE (`affectation_manuelle[].optimiseur`, ACAL733) : vrai, faux,
    ou ABSENT (le module suit le produit déclaré pour le document) — jamais `null` envoyé. */

@@ -7,9 +7,8 @@ import RetourAtelier from '../atelier/RetourAtelier'
 import { phraseACompleter, useCompteACompleter } from '../atelier/parcoursGuide'
 import {
   affectationComplete, couleurParModule, drapeauOptimiseur, libelleGroupe, marquerModules, onduleursInexistants,
-  identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules,
+  identifiantDeNumero, numerosAffiches, renumeroter, grilleDesModules, positionsDesModules, phrasesAffectation,
 } from './AffectationChaines.helpers'
-import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
 import { AvisConflit } from '../electrique/AvisSaisies'
@@ -997,7 +996,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           )
           : null}
         {/* ACAL619 — la tension de chaque chaîne affectée dans cette session, d'après `chaines[]` servi. */}
-        {phrasesChaines(verdict?.chaines, new Set([...editions.values()].map((e) => e.chaine))).map((phrase) => (
+        {phrasesAffectation(verdict?.chaines, new Set([...editions.values()].map((e) => e.chaine))).map((phrase) => (
           <p key={phrase} role="status" className="text-sm text-foreground" data-testid="acal619-bulle">{phrase}</p>
         ))}
         {bloquantsVus.map((motif) => (

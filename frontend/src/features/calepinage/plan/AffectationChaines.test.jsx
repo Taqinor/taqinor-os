@@ -330,7 +330,10 @@ describe('AffectationChaines (ACAL619) — la tension des chaînes affectées', 
   })
 })
 
-describe('ELEC-AFFECTATION — la proposition se voit : verdict à l’écran', () => {
+describe('ELEC-AFFECTATION — la proposition se voit : phrase de tension, verdict à l’écran', () => {
+  const [LIGNE] = exempleContrat('calepinage', 'calepinage_evaluation_electrique').chaines
+  const servir = (chaines) => calepinageApi.calepinages.evaluerElectrique
+    .mockResolvedValue({ data: { ...VERDICT_CONFORME, chaines } })
   const affecter = (modules, numero) => {
     glisserSur(modules)
     saisir('chaine', numero)
@@ -338,6 +341,20 @@ describe('ELEC-AFFECTATION — la proposition se voit : verdict à l’écran', 
     saisir('onduleur', '1')
     fireEvent.click(screen.getByTestId('cal234-affecter'))
   }
+  it.each([
+    [177, 160, true, /Vmp à chaud 177 V < bas de plage MPPT 200 V \(démarrage 160 V atteint\)/],
+    [150, 160, false, /Vmp à chaud 150 V < démarrage 160 V/],
+  ])('Vmp à chaud %i V, démarrage %i V : la phrase compare au seuil réellement manqué', async (vmp, seuil, atteint, phrase) => {
+    servir([{ ...LIGNE, chaine: 2, vmp_chaud_v: vmp, demarrage_v: seuil, demarrage_conforme: atteint,
+      mppt_min_v: 200, vmp_chaud_conforme: false }])
+    rendre()
+    await screen.findByTestId('cal234-ecran')
+    affecter([B1, B2], '2')
+    const bulle = await screen.findByTestId('acal619-bulle')
+    expect(bulle).toHaveTextContent(phrase)
+    expect(bulle).not.toHaveTextContent('177 V < démarrage')
+  })
+
   it('à l’arrivée du verdict, il est amené à l’écran', async () => {
     const defiler = vi.fn()
     const avant = window.HTMLElement.prototype.scrollIntoView

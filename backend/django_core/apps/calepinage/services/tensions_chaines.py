@@ -2,7 +2,8 @@
 
 Le noyau ne juge que la plus longue et la plus courte chaîne ; l'atelier veut
 lire, chaîne par chaîne (automatique ou imposée à la main), N modules, la
-tension à froid et sa limite, la tension à chaud et la tension de démarrage.
+tension à froid et sa limite, la tension à chaud, la tension de démarrage et le
+bas de plage MPPT.
 
 Aucune règle neuve : la tension d'une chaîne = la somme des tensions UN module
 de chacun de ses modules, lues sur les chaînes conçues du MÊME pan ; les tests
@@ -54,6 +55,8 @@ def _ligne(numero, modules, unitaires, onduleur, temperatures):
         'temperature_chaude_c': getattr(temperatures, 'chaud_c', None),
         'demarrage_v': float(onduleur.tension_demarrage_v),
         'demarrage_source': demarrage_source,
+        'mppt_min_v': float(onduleur.mppt_v_min or 0) or None,
+        'demarrage_conforme': None,
         'vmp_chaud_conforme': None, 'isc_a': None,
         'temperature_source': getattr(temperatures, 'source', None),
         'indetermine': indetermine,
@@ -67,9 +70,12 @@ def _ligne(numero, modules, unitaires, onduleur, temperatures):
     ligne['isc_a'] = max(unitaires[m['pan']][2] for m in modules)
     if limite is not None:
         ligne['voc_froid_conforme'] = not voc > limite + _TOLERANCE
-    ligne['vmp_chaud_conforme'] = not (
-        vmp < float(onduleur.mppt_v_min) - _TOLERANCE
-        or vmp < float(onduleur.tension_demarrage_v) - _TOLERANCE)
+    # Deux seuils distincts : la phrase dit celui qui est réellement manqué.
+    ligne['demarrage_conforme'] = not (
+        vmp < float(onduleur.tension_demarrage_v) - _TOLERANCE)
+    ligne['vmp_chaud_conforme'] = (
+        ligne['demarrage_conforme']
+        and not vmp < float(onduleur.mppt_v_min) - _TOLERANCE)
     return ligne
 
 
