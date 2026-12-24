@@ -295,3 +295,27 @@ Test : un mot portant « 900 DH », première réponse perdue, est renvoyé avec
 - **ACHT1407** — Nouveau fichier car : `frontend/src/features/installations/InterventionCapturePanels.texteLibre.test.jsx` (vraie file et vrais panneaux, les autres tests de ces panneaux doublent la file)
 
 **Vérification** : 1 848 tests verts (`features/installations`, `pages/installations`, `pages/interventions`, `features/offlinesync`, `styles`, `api`), 4 759 tests `node --test` verts, eslint et gardes propres (`check_api_shapes.py` compris). Application bâtie et regardée à 390 × 844 dans un Chromium local, serveur simulé : photo prise, case refusée puis réessayée, mot à 900 DH, refus du retour, fin de journée hors ligne. Rien rejoué sur la pile réelle ni sur un téléphone.
+
+## Suite : verdict du tour 7 et garde des paramètres de requête
+
+La pile jugée ne contenait pas les correctifs du tour 6 ; ils ne sont pas refaits.
+
+| Point | État | Constat |
+|---|---|---|
+| T4-FIN-2 | corrigé après un geste gardé | Émetteur prouvé (vraie application, appels tracés) : `components/layout/UsageTracker.jsx:25`, premier appel non muet du cadre de l'ERP, suivi de treize autres ; message affiché par `api/axios.js`. Un geste mis en file déclare désormais la coupure déjà dite : ni ce geste ni l'écran suivant ne répètent « Connexion perdue ». La première réponse du serveur rend la parole au message commun |
+| T6-TOIT-2 | corrigé | Coche hors ligne : seulement « Hors ligne — enregistré, synchro au retour du réseau ». Vaut aussi quand le téléphone se croit en ligne sans réseau |
+| T6-TOIT-1, depuis la carte | couvert par `f5e5464456` | Vu sur la carte : la case revient à vide, « 1 en échec », puis l'appui réessaie |
+| T7-TOIT-1 | **serveur** | La ligne « Horaires » lit `horaires_acces` (`InterventionFieldExecution.jsx:604`). Cette clé manque dans `CLES` de `core/texte_libre.py`, où `acces_instructions` figure |
+| Retour sans réseau, page en anglais | **reproduit, hors lane** | `components/layout/Header.jsx:240` charge `BoutonTachesIci` à la demande, hors de toute barrière d'erreur : sans réseau, « Unexpected Application Error! » remplace l'application. Remède : une barrière au rendu vide autour de ce bouton |
+
+**Version installée** : le service worker garde les 666 fichiers de code de l'application (vérifié dans `sw.js` bâti) ; la page anglaise ne devrait donc pas y sortir. Lu, pas essayé.
+
+**Reste** : ouvrir « Ma journée » hors ligne SANS aucun geste gardé affiche encore « Connexion perdue » une fois. C'est l'affaire du cadre : rendre ses appels muets, ou ne pas afficher ce message dans `api/axios.js` quand `navigator.onLine === false`.
+
+**Garde `check_frontend_query_params.py`** : l'option muette est écrite à l'appel de la check-list ; garde verte.
+
+**Gardes rouges sur des fichiers que cette lane ne touche pas** : `check_forme_code.py` (`PlanificationPage.test.jsx`, 2 089 lignes) et `check_platform.py` (marque en dur dans `routes.meta.js`).
+
+Rouges aussi hors lane : `LeadCardDensity.apx2.test.mjs` (une couleur en dur dans la feuille de style du calepinage) et `check_test_placement.py`, qui attend au pli les tâches cochées citant les fichiers de test neufs. `check_openapi_schema.py` ne se joue pas ici (Django absent).
+
+**Vérification** : 1 903 tests vitest verts (périmètre chantiers), les quatre tests neufs du tour 7 rouges sans le correctif ; `node --test` : tout vert sauf le test de la carte de lead ci-dessus. Vu à 390 × 844 sur un serveur simulé ; pile réelle, version installée et téléphone non rejoués.

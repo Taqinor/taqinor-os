@@ -154,3 +154,44 @@ Tests changés : `tests_suivi_client.py` (attente inversée, fichier du lot « s
 **ACHT1908, `statut_raison`** : clé racine de la réponse 201 de `POST /api/django/installations/chantiers/{id}/commander-besoin/`, à côté de `statut_chantier` ; texte, ou `null`. Elle n'est servie qu'à ce moment, sur aucune lecture : l'écran doit l'afficher au retour du geste (`ChantierApprovisionnement.jsx`, `MaterielChantiers.jsx`).
 
 Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 398 endpoint(s) » ; `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_forme_code`, `check_tests_source_regex` OK.
+
+## Rejeu des droits du tour 7 (24/12/2026)
+
+Aucun test Django lancé ici (ni Docker ni base) : ceux qui suivent sont écrits, « non lancés ».
+
+| Point | État | Détail |
+|---|---|---|
+| P47-03 recherche globale (MAJEUR) | CORRIGÉ, non lancé | Un résultat n'apparaît que si la route de détail l'ouvrirait à ce profil ; libellé et extrait de TOUS les groupes passent par `core.texte_libre.sans_montant`. L'extrait du ticket est masqué AVANT la coupe à 40 caractères (« 98765 DH » coupé en « 9876 » n'était plus reconnu). Tests : `reporting/tests_search_portee.py`. |
+| P47-05 SAV vide (moyen) | CORRIGÉ AU SERVEUR, non lancé | Clé `tickets_sav` du détail : `{nombre, visibles, code, motif}`, tous profils de la fiche complète. Admin Ventes : `code` = `droit_manquant`, `motif` = « 1 ticket — réservé au SAV ». Technicien qui ne suit pas le ticket : `code` = `hors_portee`. Tests : `tests_rejeu_droits_tour7.py`. |
+| P46-01 opposition au contact (MAJEUR) | CORRIGÉ AU SERVEUR, non lancé | `client_site.peut_appeler` (booléen) et `client_site.motif` (texte ou `null`), sans aucun droit du CRM, même sens que `contact_site` de « Ma journée ». Opposé : `peut_appeler` faux, `motif` rempli, même si le bureau lit encore `telephone`. |
+| « Planifié » deux fois au fil | CORRIGÉ, non lancé | Une entrée `statut`, la date dans `detail`. Vaut aussi pour les chantiers déjà passés. Le journal garde ses deux lignes, donc `historique/` les sert toujours. |
+| ACHT1520, date de création sous « Signé » | DÉJÀ FAIT (`b3bcbbe8a5`) | `_date_atteinte` rend `null` sans source ; `tests_suivi_client.py` corrigé. |
+| ACHT1908, `statut_raison` | DÉJÀ FAIT (`b3bcbbe8a5`) | Racine de la réponse 201 de `POST chantiers/{id}/commander-besoin/`, à côté de `statut_chantier` ; texte ou `null` ; nulle part ailleurs. |
+
+### Recherche globale, objet par objet
+
+| Objet | Dans la recherche ? | Portée : avant → après | Masque : avant → après |
+|---|---|---|---|
+| Tickets SAV | oui | non → oui | non → oui |
+| Chantiers et dossiers réglementaires | oui | non → oui | non → oui |
+| Interventions | non, aucun fournisseur | sans objet | sans objet |
+| Réserves | non, aucun fournisseur | sans objet | sans objet |
+| Mémos | non, aucun fournisseur | sans objet | sans objet |
+| Actes | non, aucun fournisseur | sans objet | sans objet |
+| Équipements | oui | non → oui | non → oui |
+| Clients (et suggestions de saisie) | oui | non → oui | non → oui (recherche seule) |
+| Devis, factures, bons de commande | oui | non → oui | non → oui |
+| Leads, visites, calepinages | oui | oui (déjà) | non → oui |
+| Contrats de maintenance, produits, campagnes | oui | leur liste n'a pas de portée : société seule | non → oui |
+
+`DeclarationDesPorteesTests` échoue si un groupe est ajouté sans dire sa portée.
+
+### À faire par l'écran
+- `InstallationDetail.jsx` (section « Tickets SAV », vers 1943) : écrire `tickets_sav.motif` quand il est rempli ; « Aucun ticket SAV sur ce chantier. » seulement si `tickets_sav.nombre` vaut 0. Aujourd'hui l'échec de lecture est avalé (vers 520).
+- `useContactClient.js` : lire `client_site.peut_appeler` et `client_site.motif`, sans second appel.
+
+### Restes et limites
+- Le Commercial lit la forme « état » de la fiche : ni téléphone, ni `client_site`, ni `tickets_sav`, comme décidé le 19/12.
+- Masque du ticket SAV : la liste et la fiche SAV elles-mêmes ne masquent pas les montants (retiré par `7b63ed519b`). Le Technicien lit donc encore le montant sur SON ticket ouvert dans le SAV, plus dans la recherche.
+- Un profil sans le droit des montants peut encore trouver SON ticket en tapant le chiffre exact ; le chiffre ne lui est pas montré.
+- `docs/openapi-schema.yml` à régénérer : `tickets_sav` s'ajoute au détail du chantier.

@@ -128,7 +128,7 @@ def _payer(company, facture):
 
 
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
-               'client_site')
+               'client_site', 'tickets_sav')
 
 
 def _point(pret, cle):
@@ -931,7 +931,7 @@ class ComplementsDetailTests(TestCase):
         for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
             attendu = contrat[exemple]
             self.assertLessEqual(set(attendu), set(data), exemple)
-            for cle in ('entete', 'client_site', 'retard', 'etat_fiche'):
+            for cle in ('entete', 'client_site', 'retard', 'etat_fiche', 'tickets_sav'):
                 self.assertEqual(set(data[cle]), set(attendu[cle]), (exemple, cle))
             for etape, modele in zip(data['frise'], attendu['frise']):
                 self.assertEqual(set(etape), set(modele))

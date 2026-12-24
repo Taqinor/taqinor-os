@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
-import { api, preparer, appliquerFeuille, style, renderPage, droits, lot3, servir } from '../../test/planificationSemaineHarness'
+import { api, preparer, appliquerFeuille, style, renderPage, droits, lot3, servir, carteDe, bandeDe, sansConflit, sansPhrase } from '../../test/planificationSemaineHarness'
 import userEvent from '@testing-library/user-event'
+import { todayLocalIso } from '../../lib/dateLocale'
+import { decaler } from './PlanningSemaine.helpers'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* « Planning » (`/planification`) — les cartes « À placer » : ce qui se glisse, ce qui attend, ce qui avertit. */
@@ -91,9 +93,9 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
   const point = (valeur) => ({ pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur }] } })
 
   it.each([
-    ['« Non concerné » n’est jamais un manque', { regime_8221: 'non_concerne', ...point('à renseigner') }, null],
-    ['à renseigner', { regime_8221: 'declaration', ...point('à renseigner') }, 'Dossier réseau à renseigner'],
-    ['à déposer', { regime_8221: 'non_concerne', ...point('Dossier requis non approuvé (À déposer).') }, 'Dossier réseau : à déposer'],
+    ['« Non concerné » : la fiche le réclame, la carte aussi (PLA7-F2)', { regime_8221: 'non_concerne', ...point('à renseigner') }, 'Renseigner le dossier réseau'],
+    ['à renseigner', { regime_8221: 'declaration', ...point('à renseigner') }, 'Renseigner le dossier réseau'],
+    ['à déposer', { regime_8221: 'non_concerne', ...point('Dossier requis non approuvé (À déposer).') }, 'Faire avancer le dossier réseau : à déposer'],
   ])('tour 6 (M2) · dossier réseau %s : la carte « À placer » reste glissable', async (_nom, chantier, dit) => {
     const p = sansDossier(Promise.resolve({ data: chantier }))
     renderPage('responsable', droits)
@@ -104,10 +106,93 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(document.querySelector('.pl-placer__item')).toBe(carte)
     expect(document.querySelectorAll('.pl-placer__item')[1]).toHaveTextContent("Attend l'acompte")
     await waitFor(() => expect(api.getInstallation).toHaveBeenCalledTimes(2))
-    if (dit) expect(await within(carte).findByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
-    else expect(carte).not.toHaveTextContent('Dossier réseau')
+    expect(await within(carte).findByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
     fireEvent.drop(document.querySelector('.pl-case[data-jour="2026-12-26"]'), { dataTransfer: { getData: () => String(p.installation_id) } })
     expect(await screen.findByText(`Planifier la pose · ${p.client}`)).toBeInTheDocument()
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-26')
+  })
+
+  // ── Tour 7 (PLA7-F1) : une pose se retire du planning, sans rien supprimer ──
+  const pose = { type_intervention: 'pose', statut: 'a_preparer', technicien: 41, technicien_nom: 'Youssef', equipe_ref: 7 }
+  const boite = () => { const b = {}; return { setData: (k, v) => { b[k] = v }, getData: (k) => b[k] ?? '' } }
+  const versAPlacer = (client) => {
+    const dataTransfer = boite()
+    fireEvent.dragStart(carteDe(client).closest('.pl-rang'), { dataTransfer })
+    fireEvent.drop(screen.getByRole('region', { name: 'À placer' }), { dataTransfer })
+  }
+
+  it('tour 7 (PLA7-F1) · déposée sur « À placer », la pose perd sa date après confirmation, et se remet', async () => {
+    const d = sansConflit()
+    const c = d.equipes[0].jours[0].cartes[0]
+    const jour = decaler(todayLocalIso(), 3)
+    servir(d)
+    api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 302, date_prevue: jour }, { ...pose, id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', date_prevue: decaler(jour, 2) }] })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    versAPlacer('Riad Fassi')
+    const fenetre = await screen.findByRole('dialog', { name: 'Retirer du planning · Riad Fassi' })
+    expect(await within(fenetre).findByText(/^Son raccordement garde sa date/)).toBeInTheDocument()
+    expect(api.updateIntervention).not.toHaveBeenCalled()
+    api.getPlanningSemaine.mockReturnValue(new Promise(() => {}))
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Retirer du planning' }))
+    await waitFor(() => expect(api.retirerDatePose).toHaveBeenCalledWith(c.installation_id))
+    expect(api.updateIntervention.mock.calls).toEqual([[302, { date_prevue: null }, { suppressErrorToast: true }]])
+    // La grille ne montre plus la carte, sans attendre la relecture.
+    await waitFor(() => expect(screen.queryByText('Riad Fassi', { selector: '.pl-carte__client' })).toBeNull())
+    expect(document.querySelector('.pl-placee')).toHaveTextContent('Riad Fassi : pose retirée du')
+    await userEvent.click(screen.getByRole('button', { name: /^Remettre au/ }))
+    expect(await screen.findByLabelText('Date de pose')).toHaveValue(jour)
+  })
+
+  it('tour 7 (PLA7-F1) · au clavier : « Changer la date » mène au retrait ; une pose commencée ne se retire pas', async () => {
+    servir(sansConflit())
+    api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 301, statut: 'terminee', date_prevue: '2026-12-19' }, { ...pose, id: 302, date_prevue: '2026-12-21' }] })
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Retirer du planning' }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Retirer du planning · Riad Fassi' })
+    expect(await within(fenetre).findByRole('alert')).toHaveTextContent('Cette pose a déjà commencé (samedi 19 décembre)')
+    expect(within(fenetre).queryByRole('button', { name: 'Retirer du planning' })).toBeNull()
+    expect(api.updateIntervention).not.toHaveBeenCalled()
+    expect(api.retirerDatePose).not.toHaveBeenCalled()
+  })
+
+  it('tour 7 (PLA7-F1) · retrait coupé en route : dit, et le second essai ne reprend que ce qui manque', async () => {
+    servir(sansConflit())
+    api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 302, date_prevue: '2026-12-21' }] })
+    api.retirerDatePose.mockRejectedValueOnce(sansPhrase)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    versAPlacer('Riad Fassi')
+    const geste = await screen.findByRole('button', { name: 'Retirer du planning' })
+    await waitFor(() => expect(geste).toBeEnabled())
+    await userEvent.click(geste)
+    expect(await screen.findByRole('alert')).toHaveTextContent('La pose n’est retirée qu’en partie')
+    await userEvent.click(geste)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.updateIntervention).toHaveBeenCalledTimes(1)
+    expect(api.retirerDatePose).toHaveBeenCalledTimes(2)
+  })
+
+  it('tour 7 (PLA7-F1) · replacée, une pose de deux jours reprend ses deux jours et paraît aussitôt', async () => {
+    const d = lot3()
+    d.conflits = []
+    const p = d.a_placer.find((x) => x.prete)
+    servir(d)
+    api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 612, date_prevue: null }, { ...pose, id: 611, date_prevue: null }] })
+    api.planifierPose.mockResolvedValue({ data: { planning: { intervention_pose: { id: 611 } } } })
+    api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    const libre = d.equipes.find((e) => e.jours.every((j) => j.cartes.length === 0))
+    fireEvent.drop(bandeDe(libre.nom).querySelector('.pl-case[data-jour="2026-12-24"]'), { dataTransfer: { getData: () => String(p.installation_id) } })
+    expect(await screen.findByText('Pose de 2 jours, placée en entier : jeudi 24 décembre, vendredi 25 décembre.')).toBeInTheDocument()
+    api.getPlanningSemaine.mockReturnValue(new Promise(() => {}))
+    await userEvent.click(screen.getByRole('button', { name: 'Planifier la pose' }))
+    await waitFor(() => expect(carteDe(p.client).closest('.pl-bande')).toBe(bandeDe(libre.nom)))
+    expect(api.planifierPose.mock.calls[0][1]).toMatchObject({ date_pose_prevue: '2026-12-24', date_pose_fin_prevue: '2026-12-25' })
+    expect(api.updateIntervention).toHaveBeenCalledWith(612, expect.objectContaining({ date_prevue: '2026-12-25' }), { suppressErrorToast: true })
+    expect(carteDe(p.client).closest('.pl-rang')).toHaveAttribute('data-au', '2026-12-25')
+    expect(screen.queryByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).toBeNull()
   })
 })

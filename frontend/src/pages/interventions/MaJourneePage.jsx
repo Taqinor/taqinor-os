@@ -24,6 +24,7 @@ import {
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
+import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import {
   Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -489,7 +490,8 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
   const dit = heure && `${quand} · ${nom}, jour ${j?.n}`.length > 40 ? court : quand
   return (
     <span className="ch-journee__demain" title={entier} data-deux-lignes={!heure || undefined}>
-      <span className="ch-journee__demain-fixe">{dit}{nom || rang ? ' ·\u00a0' : ''}</span>
+      <span className="ch-journee__demain-fixe">{dit === quand ? dit
+        : <>{dit.split(' ')[0]}<span className="ch-journee__demain-date">{dit.slice(dit.indexOf(' '))}</span></>}{nom || rang ? ' ·\u00a0' : ''}</span>
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
       {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}{`jour\u00a0${j.n}`}</span>}
     </span>
@@ -613,7 +615,10 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
       : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
-      <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+      <div className="ch-journee__h2-rang">
+        <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+        {plusieurs && <VoirLaListe />}
+      </div>
       <div className="ch-journee__liste">
         {suivants.map((r) => <LigneSuivante key={r.id} arret={r} onToit={onToit} />)}
         {plusieurs && chantiers.map((c) => (
@@ -626,13 +631,9 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
             </span>
           </div>))}
         {plusieurs && (
-          <div className="ch-journee__ligne ch-journee__ligne--charge">
-            <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1">
-              {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
-              {depart}
-            </span>
-            <VoirLaListe />
+          <div className="ch-journee__ligne ch-journee__ligne--depart">
+            {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
+            {depart}
           </div>)}
         {!plusieurs && (
           <div className="ch-journee__ligne ch-journee__ligne--demain">
@@ -755,18 +756,27 @@ export default function MaJourneePage() {
   const [cachedAt, setCachedAt] = useState(null)
   // AERR36 — tournée illisible SANS cache : le dire, jamais une journée vide.
   const [erreur, setErreur] = useState(false)
+  // Tour 7 — lecture à refaire seule : pas de réponse, ou panne du serveur (jamais un refus 4xx).
+  const [aRelire, setARelire] = useState(false)
   const [demain, setDemain] = useState(undefined)
   // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`undefined` : pas
   // encore lu, jamais « à renseigner » ; `null` : lecture impossible).
   const [materielDemain, setMaterielDemain] = useState(undefined)
   const prenom = usePrenom()
   const horsLigne = !useOnlineStatus()
+  // Tour 7 (T4-FIN-2) — au retour de « Fin de journée », le cadre de l'ERP se remonte et relit ses
+  // cloches, l'entité, la maintenance, le thème : hors ligne, la première qui échouait levait
+  // « Connexion perdue » sur la journée terminée. Cet écran dit la coupure lui-même (« Hors ligne ·
+  // données de … ») : il la note dite, et la règle « une fois par coupure » fait le reste.
+  // Le téléphone se dit sans réseau avant que la sonde ne l'ait vérifié : c'est ce délai qui laissait passer le message.
+  useEffect(() => { if (horsLigne || navigator.onLine === false) premiereErreurDeLaCoupure() }, [horsLigne])
   // T4-J1 — « Mes chantiers » et « Voir la liste » : le code de ces deux écrans est chargé
   // tant qu'il y a du réseau ; hors ligne, ils s'ouvrent et disent eux-mêmes « Hors ligne ».
   useEffect(() => {
     if (loading || horsLigne) return
     prefetchRoute('/chantiers')
     prefetchRoute('/chantiers/materiel')
+    prefetchRoute('/interventions') // T7-J2
   }, [loading, horsLigne])
   // Verdict P4 n°1 (G2) — la check-list de chaque chantier du jour est gardée sur le
   // téléphone tant qu'il y a du réseau : elle s'ouvre ensuite sans réseau, même
@@ -826,6 +836,7 @@ export default function MaJourneePage() {
       // (jamais l'inverse : rien de ce cache ne repart vers le serveur).
       setCachedAt(null)
       setErreur(false)
+      setARelire(false)
       readCache.put('tournee', today, stops)
       // Tour 2 (G5) — « Demain » a sa copie, à part : la tournée gardée reste une liste.
       if (r.data && 'demain' in r.data) {
@@ -852,8 +863,10 @@ export default function MaJourneePage() {
     // NTMOB27 — réseau indisponible : on sert la dernière tournée mise en
     // cache (LECTURE SEULE) avec son bandeau d'ancienneté, au lieu d'un écran
     // vide « aucune intervention » qui ferait croire à une journée libre.
-    .catch(() => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
+    .catch((e) => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
       .then(([entree, garde]) => {
+        setARelire(!(e?.response?.status < 500))
+        if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
         setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : inconnu
         setMaterielDemain(garde?.data.materiel ?? null)
         if (!entree) { setRows([]); setErreur(true); return [] }
@@ -865,6 +878,17 @@ export default function MaJourneePage() {
       .catch(() => { setRows([]); setErreur(true); return [] }))
     .finally(() => setLoading(false))), [today, peutLire, garderFeuilles])
   useEffect(() => { load() }, [load])
+  // Tour 7 — « Tournée indisponible » avec du réseau restait affichée : l'écran relit seul toutes les
+  // 10 s tant que la lecture échoue, et dès le retour du réseau. Plus rien une fois lue.
+  const coupeRef = useRef(false)
+  useEffect(() => {
+    if (horsLigne) { coupeRef.current = true; return undefined }
+    if (!aRelire) return undefined
+    if (coupeRef.current) load()
+    coupeRef.current = false
+    const id = setInterval(load, 10_000)
+    return () => clearInterval(id)
+  }, [aRelire, horsLigne, load])
   // Verdict P4 n°1 (G3) — les comptes affichés comprennent ce qui attend sur le
   // téléphone ; une fois envoyé, la tournée est relue.
   const saisies = useSaisiesEnAttente(load)
@@ -1608,8 +1632,9 @@ export function FinDeJourneePage() {
         setNonLue(false); setRows(stops); return stops
       })
       // Une panne ne retire jamais ce qui est affiché.
-      .catch(() => readCache.get('tournee', today).catch(() => null)
+      .catch((e) => readCache.get('tournee', today).catch(() => null)
         .then((entree) => {
+          if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran : pas de second message au retour
           setNonLue(!entree)
           setRows((avant) => (avant?.length ? avant : entree?.data ?? []))
           return entree?.data ?? []
