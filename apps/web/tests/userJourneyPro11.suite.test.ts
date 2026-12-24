@@ -13,7 +13,7 @@ import * as THREE from 'three';
 // aucun module n'existe à ombrer. Pour les cas qui le demandent (`banc.plan`), le banc mémorise le plan que l'optimiseur
 // REND à la scène — les quatre écritures que `scene3d.ts::renderScene` fait en tête d'un rendu de l'optimiseur, rien d'autre.
 // R26-4 — `banc.racine` : la racine Three est montée (onAdd sans moteur GL) pour lire le VRAI maillage des modules.
-const banc = { plan: false, racine: false, scenes: [] as Array<{ setCoucheElectrique(g: unknown): void }> };
+const banc = { plan: false, racine: false, rendus: [] as unknown[][], scenes: [] as Array<{ setCoucheElectrique(g: unknown): void }> };
 vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
   const reel = await orig<typeof import('../src/scripts/roofPro11/scene3d')>();
   type Scene = ReturnType<typeof reel.createScene3d>;
@@ -23,6 +23,7 @@ vi.mock('../src/scripts/roofPro11/scene3d', async (orig) => {
     const rendre = scene.renderScene;
     scene.renderScene = (pack, grid, tiltDeg, family, maxCount, flush, occupe) => {
       if (banc.plan && !occupe) Object.assign(ctx, { layoutPlan: { pack, grid, tiltDeg, family, flush: !!flush }, layoutOptimalCount: Math.max(0, Math.min(grid.panels.length, Math.round(maxCount))), layoutState: null, layoutSel: null });
+      banc.rendus.push([pack, grid, tiltDeg, maxCount, occupe && new Set(occupe)]); // Z2 — ce que la 3D a reçu
       rendre(pack, grid, tiltDeg, family, maxCount, flush, occupe);
     };
     return scene;
@@ -1406,5 +1407,52 @@ describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne
     effacer(); geste('annuler'); await flush();
     clic('rp9-layout-toggle');
     expect(etat(api)).toEqual(avant);
+  }, 120000);
+});
+
+describe('suite pro-11 — E110-10 : le plan dessine les mêmes panneaux que la vue 3D', () => {
+  beforeEach(() => { fakeMaps.length = 0; banc.plan = true; banc.racine = true; banc.scenes.length = 0; setupDom(); vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no network')))); Object.assign(FakeMap.prototype, { resize() { return this; }, once() { return this; }, getCenter() { return { lng: -7.62, lat: 33.59 }; } }); });
+  afterEach(() => { banc.plan = false; banc.racine = false; vi.unstubAllGlobals(); vi.resetModules(); });
+  type Pose = { cx: number; cy: number };
+  type Rendu = [{ origin: [number, number]; azimuthDeg: number }, { panels: Pose[]; slopeLenM: number; rowWidthM: number }, number, number, Set<number> | undefined];
+
+  it('retirer le 3e panneau puis déplacer en pose libre : mêmes positions dans le plan et la 3D', async () => {
+    const api = await bootSuite(undefined, { avantBoot: () => { for (const e of Array.from(document.querySelectorAll('[id^=rp9-layout-]'))) e.remove(); } });
+    setBill('3000'); traceRoof(fakeMaps[0]); await flush();
+    document.getElementById('rp9-layout-toggle')!.click();
+    const { panelQuadsLngLat } = await import('../src/scripts/roofPro11/modulesGeo');
+    const { projectPlanView } = await import('../src/scripts/roofPro11/scene3d');
+    const troisD = () => {
+      const [pack, grid, tilt, maxCount, occupe] = banc.rendus.at(-1) as Rendu;
+      const poses = occupe ? grid.panels.filter((_, i) => occupe.has(i)) : grid.panels.slice(0, maxCount);
+      return { pack, grid, tilt, poses };
+    };
+    const planEtTroisD = () => {
+      const { pack, grid, tilt, poses } = troisD();
+      const ring = (api().serializeLayout() as Doc).zones[0].vertices as [number, number][];
+      const quads = panelQuadsLngLat(pack.origin, poses, grid.slopeLenM, grid.rowWidthM, tilt, pack.azimuthDeg);
+      expect(api().planView(800, 600)).toMatchObject(projectPlanView(ring, quads, { widthPx: 800, heightPx: 600, marginPx: 28 })!);
+      return poses.length;
+    };
+    /** Le point de carte du panneau de rang `k` de la 3D (la FakeMap déprojette ce qu'on lui dicte). */
+    const viser = (p: Pose, dx = 0) => {
+      const [lng0, lat0] = troisD().pack.origin;
+      const m = (Math.PI / 180) * 6378137;
+      fakeMaps[0].unproject = () => ({ lng: lng0 + (p.cx + dx) / (m * Math.cos((lat0 * Math.PI) / 180)), lat: lat0 + p.cy / m });
+    };
+    const point = (x: number) => ({ point: { x, y: 100 }, lngLat: { lng: 0, lat: 0 }, originalEvent: { altKey: true }, preventDefault() {} });
+    const altClic = () => { fakeMaps[0].fire('mousedown', point(100)); fakeMaps[0].fire('mouseup', point(100)); };
+
+    const pose = planEtTroisD();
+    const trou = troisD().poses[2];
+    viser(trou); altClic(); // le 3e panneau, au milieu du pavage
+    expect(planEtTroisD()).toBe(pose - 1);
+
+    document.getElementById('rp9-layout-mode-free')!.click();
+    const avant = troisD().poses.at(-1)!; // seul au bout de sa rangée : la place à sa droite est libre
+    viser(avant); fakeMaps[0].fire('mousedown', { ...point(100), originalEvent: {} });
+    viser(avant, 2.646); fakeMaps[0].fire('mousemove', point(160)); fakeMaps[0].fire('mouseup', point(160));
+    expect(troisD().poses.at(-1)!.cx).not.toBeCloseTo(avant.cx, 2);
+    planEtTroisD();
   }, 120000);
 });

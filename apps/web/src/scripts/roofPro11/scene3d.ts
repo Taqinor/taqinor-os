@@ -2719,7 +2719,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     // W-MULTI : mémorise le plan de re-rendu de la zone ACTIVE pour que les AUTRES
     // zones puissent être re-dessinées (subduées) à leur vraie position relative.
     const aRec = ctx.activeArea();
-    if (aRec) aRec.renderPlan = { pack, grid, tiltDeg, family, flush, count: drawnPanels.length, obstacles: ctx.obstacles.map((o) => ({ ...o })) };
+    if (aRec) aRec.renderPlan = { pack, grid: occupiedSet ? { ...grid, panels: drawnPanels, count: drawnPanels.length, kwc: grid.panels.length ? (grid.kwc * drawnPanels.length) / grid.panels.length : 0 } : grid, tiltDeg, family, flush, count: drawnPanels.length, obstacles: ctx.obstacles.map((o) => ({ ...o })) }; // E110-10 — les cellules DESSINÉES, pas les N premières
 
     // — Soleil d'affichage (matin clair, élévation liée à la latitude) —
     // Bornes d'ombre = enveloppe de TOUTES les zones rendues (active + autres), pour que
