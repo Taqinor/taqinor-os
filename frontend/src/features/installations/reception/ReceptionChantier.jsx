@@ -248,9 +248,13 @@ export default function ReceptionChantier() {
   const lignes = [...remis.principales, ...remis.autres]
   // Rejeu G7 — UNE lecture : le compte est celui des PIÈCES servies par le pack (les garanties
   // sont une pièce, lue en trois lignes), moins celles que le serveur dit « Non concerné ».
-  const comptees = pieces.filter((p) => !horsCompte(p))
+  // Tour 3 (Y3) — seules les pièces OBLIGATOIRES comptent (une facultative absente n'est pas un
+  // manque) ; les facultatives sont dites à part, sous la liste.
+  const comptees = pieces.filter((p) => !horsCompte(p) && p.obligatoire !== false)
   const totalLignes = comptees.length
   const remises = comptees.filter((p) => p.present).length
+  const facultatives = pieces.filter((p) => !horsCompte(p) && p.obligatoire === false)
+  const facultativesRemises = facultatives.filter((p) => p.present).length
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
@@ -325,7 +329,7 @@ export default function ReceptionChantier() {
     juges.length === 0 ? "Aucun essai n'est saisi pour ce chantier." : null,
     reservesInconnues ? 'Les réserves ne sont pas disponibles pour votre compte.' : null,
     ouvertes.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} : ${ouvertes.length > 1 ? 'elles restent' : 'elle reste'} à lever après la signature.` : null,
-    pieces.length && manquantes ? `${manquantes} pièce${manquantes > 1 ? 's' : ''} du dossier ${manquantes > 1 ? 'manquent' : 'manque'} encore.` : null,
+    pieces.length && manquantes ? `${manquantes} pièce${manquantes > 1 ? 's' : ''} obligatoire${manquantes > 1 ? 's' : ''} du dossier ${manquantes > 1 ? 'manquent' : 'manque'} encore.` : null,
   ].filter(Boolean)
   const etapes = [
     ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
@@ -558,8 +562,10 @@ export default function ReceptionChantier() {
               <div className="ch-reception__defile" role="group" aria-label="Pièces remises" tabIndex={0}>
                 <ul className="ch-reception__pieces">{lignes.map(lignePiece)}</ul>
                 {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
-                {identifiantsManquants}
+                {facultatives.length ? <p className="ch-reception__note ch-reception__facultatives">{`En plus, hors compte : ${facultativesRemises} pièce${facultativesRemises > 1 ? 's' : ''} facultative${facultativesRemises > 1 ? 's' : ''} remise${facultativesRemises > 1 ? 's' : ''} sur ${facultatives.length}.`}</p> : null}
               </div>
+              {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
+              {identifiantsManquants}
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
           {pack && !pack.persiste && (
