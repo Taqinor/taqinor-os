@@ -1,7 +1,7 @@
 /* ACHT1371 — « Suivi du client » (maquette TelClient.dc.html, 390 × 844) : page
    publique à jeton et aperçu interne. Jetons --ch- seulement (mélanges par
-   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » suit
-   le contenu et colle au bas de l'écran quand la page défile. Texte ≥ 13 px, cibles ≥ 48 px. */
+   color-mix) ; aucune couleur ni z-index en dur ; le bas « à qui parler » est
+   collé au bas de l'écran, que la page soit courte ou longue. Texte ≥ 13 px, cibles ≥ 48 px. */
 .chantiers-v2.ch-suivi {
   box-sizing: border-box;
   display: flex;
@@ -41,7 +41,7 @@
 .chantiers-v2 .ch-suivi__une {
   position: relative;
   overflow: hidden;
-  padding: 16px 18px 18px;
+  padding: 16px 18px;
   border-radius: var(--ch-rayon-carte);
   background:
     radial-gradient(circle at 96% 0%, color-mix(in srgb, var(--ch-or) 34%, transparent) 0,
@@ -58,7 +58,8 @@
   font: 600 26px/1.12 var(--ch-police-titre);
   letter-spacing: -0.02em;
 }
-.chantiers-v2 .ch-suivi__date { color: color-mix(in srgb, var(--ch-or) 60%, var(--ch-navy-texte)); }
+/* la date passe ENTIÈRE à la ligne suivante, jamais coupée après le jour */
+.chantiers-v2 .ch-suivi__date { display: inline-block; color: color-mix(in srgb, var(--ch-or) 60%, var(--ch-navy-texte)); }
 .chantiers-v2 .ch-suivi__detail {
   margin: 6px 0 0;
   font-size: 14px;
@@ -98,7 +99,8 @@
 }
 .chantiers-v2 .ch-suivi__autre {
   flex: none;
-  max-width: 7.5em;
+  /* juste la largeur de « Proposer une » : le reste va au bouton or */
+  width: min-content;
   min-height: 52px;
   padding: 0;
   border: 0;
@@ -111,7 +113,8 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { max-width: none; }
+.chantiers-v2 .ch-suivi__autre > span { white-space: nowrap; }
+.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { width: auto; }
 .chantiers-v2 .ch-suivi__confirmer:disabled,
 .chantiers-v2 .ch-suivi__autre:disabled { cursor: default; opacity: 0.6; }
 .chantiers-v2 .ch-suivi__proposer { display: flex; flex-direction: column; gap: 10px; }
@@ -278,13 +281,12 @@
   align-items: flex-start;
   gap: 8px;
   box-sizing: border-box;
-  /* ACHT1406 écart 1 — le pied SUIT le contenu : plus de grand vide entre la
-     dernière carte et lui sur une page courte (un bloc non servi est omis et le
-     pied remonte). Il garde sa hauteur (68 px) et, sur une page longue, reste
-     collé au bas de l'écran (sticky). */
+  /* Relecture 1 — le pied est EN BAS de l'écran (maquette : 776 à 844) : la marge
+     automatique l'y pose sur une page courte, sticky l'y garde sur une page
+     longue. Il garde sa hauteur (68 px). */
   flex: none;
   min-height: 68px;
-  margin: 0 -16px;
+  margin: auto -16px 0;
   padding: 10px 16px;
   background: var(--ch-surface);
   box-shadow: 0 -1px 0 var(--ch-filet), 0 -8px 24px color-mix(in srgb, var(--ch-navy) 6%, transparent);

@@ -78,3 +78,18 @@ Contrôles sur l'ensemble : `flake8`, `check_openapi_shapes`, `lint-imports` (22
 - **Écart restant, dit** : la CARTE d'un chantier prêt mais non confirmé dit toujours « Pose prévue le … » (`carte_chantier.etape_utile`, lot srv-syntheses, non touché) ; seule la FICHE dit « confirmer la pose ». Même étape, deux formulations : à décider si la carte doit le dire aussi.
 - **Alias** : `MESSAGE_INTERVENTION_AU_BUREAU` n'existe plus (retiré au commit d'avant). `python scripts/check_forme_code.py --base origin/main` → « OK — forme du code conforme (C20) » (le constat sur `selectors.py` a disparu avec cette intégration).
 - Contrôles sur l'ensemble après la fusion : `flake8`, `check_openapi_shapes`, `check_api_shapes` (395 routes), `lint-imports` (22 tenus), `makemigrations --check`, `check_platform`, `check_except_larges`, `check_ownership`, `check_action_permission_override` → OK. `check_test_placement` → ÉCHEC sur deux fichiers de test d'écran d'autres lots (`PhotosDuClient.test.jsx`, `etatJournee.test.js`).
+
+## Rejeu de la page publique du client (suite)
+
+Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base lancé ; les tests ajoutés sont dans `tests_suivi_client.py`.
+
+- **C1, nom de famille** : `technicien_nom` = le prénom seul (`suivi_client.nom_public`). Test : la réponse JSON entière ne contient plus le nom de famille. Joué hors base : « Hamza Ouazzani » → « Hamza ».
+- **`duree_jours`** : durée saisie, sinon comptée du début à la fin servis. Joué hors base : 28 → 29 déc. = 2 ; sans dates = `null`.
+- **Date de signature** : même règle que la frise de la fiche (`entete_chantier._date_atteinte` : jalon saisi, sinon journal, sinon création). Une requête de plus par page (lecture du journal).
+- **Visite technique** : ligne « La visite technique est faite. » dans `nouvelles` si une visite réalisée, non annulée, existe sur le lead ; sinon omise. Sélecteur ajouté HORS de mon lot : `apps/visites/selectors_delais.py::date_visite_faite_du_lead` (`visites/selectors.py` est à 1 999 lignes, je n'y ai rien ajouté).
+- **Garanties** : inchangé. La clé `garanties` porte les durées saisies sur le chantier (pose, étanchéité) et reste vide sinon ; je n'ai pas ajouté de ligne de nouvelles, faute de date de départ de garantie à dire. Non vérifié : si le jeu de démonstration en a de saisies.
+- **Civilité et conseiller** : aucun changement de code. `salutation_client.civilite` vient du lead, `null` si elle n'y est pas saisie ; le conseiller est le commercial du lead, `telephone` = le numéro de son compte, `null` s'il n'en a pas. Si la pile montre « Responsable » sans téléphone, c'est la donnée (prénom du compte, numéro non saisi), pas la règle — non vérifié sur la pile, je n'y ai pas accès. Test ajouté sur les deux.
+- **G1** : la réponse du client écrit une note au journal du chantier, donc au fil : « Le client a confirmé la pose du 28 déc. », « Le client propose le 30 déc. au lieu du 28 déc. », « … par téléphone » quand le bureau coche. Rejouée : rien de plus. La ligne du client n'a pas d'auteur (compte nul) : le fil l'affiche avec son libellé neutre d'auteur.
+- **Documents** : le devis signé n'est PAS servi sur la page publique (il porte des prix). `documents` ne contient que les comptes rendus d'intervention publiés ; vide sinon. Dit au contrat.
+
+Contrôles après ces commits : `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_forme_code --base origin/main`, `check_ownership`, `check_platform` → OK.
