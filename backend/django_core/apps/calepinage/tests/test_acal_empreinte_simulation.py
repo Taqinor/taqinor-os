@@ -688,3 +688,65 @@ class MemoireVingtSimulationsTest(SimpleTestCase):
         self.assertEqual(
             json.dumps(sans_compteurs(neuve), sort_keys=True, default=str),
             json.dumps(sans_compteurs(evincee), sort_keys=True, default=str))
+
+
+class ResultatDUnAncienRaccordementTest(SimpleTestCase):
+    """P05-1 — un résultat rangé qui comptait plus de panneaux hors chaîne que le concepteur d'aujourd'hui est
+    périmé ; Deye 20T, 8 + 19 panneaux de 710 W."""
+
+    def setUp(self):
+        from apps.stock.management.commands.seed_catalogue import FICHES_TECHNIQUES
+
+        fiche, onduleur = FICHES_TECHNIQUES['PAN-CS-710'], FICHES_TECHNIQUES['OND-H-DEY-20T']
+        self.materiel = copy.deepcopy(MATERIEL)
+        self.materiel['module'].update({c: fiche[c] for c in self.materiel['module'] if fiche.get(c) is not None})
+        self.materiel['onduleur'].update({c: onduleur['ond_' + c] for c in self.materiel['onduleur']
+                                          if onduleur.get('ond_' + c) is not None})
+        resolu = mock.patch('apps.calepinage.services.electrique.resoudre_materiel',
+                            side_effect=lambda *a, **k: copy.deepcopy(self.materiel))
+        resolu.start()
+        self.addCleanup(resolu.stop)
+
+    def _pose(self, premier, second):
+        layout = copy.deepcopy(LAYOUT)
+        zone = layout['zones'][0]
+        zone['geometry'].update(count=premier, azimuthDeg=90.0)
+        autre = copy.deepcopy(zone)
+        autre.update(id='b', label='PAN-B')
+        autre['geometry'].update(count=second, azimuthDeg=270.0)
+        layout['zones'].append(autre)
+        return _Calepinage(layout=layout)
+
+    def _range_avant(self, pivot):
+        """Simulé avec le moteur d'avant : la chaîne la plus longue, sans chaînes parallèles plus courtes."""
+        def avant(nombre, entrees, fenetre, *reste, **mots):
+            longueur = max(1, min(nombre, fenetre.longueur_max))
+            return longueur, nombre // longueur
+
+        with mock.patch('core.electrique.chaines._repli_sans_partition_egale', side_effect=avant):
+            _simuler(pivot, materiel=self.materiel)
+            return _servi(pivot, materiel=self.materiel)
+
+    def test_perime_puis_recalcule_a_la_relance_non_forcee(self):
+        pivot = self._pose(8, 19)
+        avant = self._range_avant(pivot)
+        self.assertEqual(avant['production']['hors_chaine']['modules'], 5)
+        servi = _servi(pivot, materiel=self.materiel)
+        self.assertIs(servi['simulation_perimee'], True)
+        self.assertIn('raccordement', servi['motif'])
+        _simuler(pivot, materiel=self.materiel)
+        apres = _servi(pivot, materiel=self.materiel)
+        self.assertIs(apres['simulation_perimee'], False, apres['motif'])
+        self.assertEqual(apres['production']['hors_chaine']['modules'], 1)
+        self.assertGreater(apres['production']['total']['p50_kwh'], avant['production']['total']['p50_kwh'])
+
+    def test_un_dossier_complet_ou_garde_par_son_devis_reste_servi(self):
+        complet = self._pose(8, 18)
+        self.assertEqual(self._range_avant(complet)['production']['hors_chaine']['modules'], 0)
+        self.assertIs(_servi(complet, materiel=self.materiel)['simulation_perimee'], False)
+        envoye = self._pose(8, 19)
+        self._range_avant(envoye)
+        with mock.patch('apps.calepinage.services.verrou.devis_garde_le_resultat', return_value=True):
+            servi = _servi(envoye, materiel=self.materiel)
+        self.assertIs(servi['simulation_perimee'], False, servi['motif'])
+        self.assertEqual(servi['production']['hors_chaine']['modules'], 5)

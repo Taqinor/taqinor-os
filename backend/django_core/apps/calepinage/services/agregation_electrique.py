@@ -185,6 +185,36 @@ def non_raccordes_servis(production):
     return {'modules': nombre, 'phrase': phrase_non_raccordes(nombre)}
 
 
+MOTIF_RACCORDEMENT_A_RELANCER = (
+    "Le raccordement des panneaux a changé depuis ce calcul : relancez la simulation.")
+
+
+def motif_raccordement_change(resultat, document, porteur=None):
+    """P05-1 — le motif de péremption d'un résultat rangé avec un autre nombre de panneaux hors chaîne que celui
+    d'aujourd'hui, ``''`` sinon.
+
+    Le nombre du jour est compté comme le rangé (``agregation_production``) : la relance le reproduit, le résultat
+    n'est donc jamais redemandé deux fois. Seul un résultat qui comptait des panneaux hors chaîne est relu. Un
+    résultat gardé par son devis (déjà reçu par le client) n'est jamais périmé ici."""
+    production = (resultat or {}).get('production')
+    servis = non_raccordes_servis(production)
+    if not servis or porteur is None:
+        return ''
+    from .electrique import TemperaturesInvalides, conception_du_calepinage
+
+    try:
+        conception, _materiel, donnees, _document = conception_du_calepinage(
+            getattr(porteur, 'calepinage', None) or porteur, layout=document)
+    except TemperaturesInvalides:
+        return ''
+    jour = agregation_production(production, affectation_du_calepinage(conception, donnees)['affectation'])
+    if jour['motif'] or jour['hors_chaine']['modules'] == servis['modules']:
+        return ''
+    from .verrou import devis_garde_le_resultat
+
+    return '' if devis_garde_le_resultat(porteur) else MOTIF_RACCORDEMENT_A_RELANCER
+
+
 def plans_raccordes(plans, affectation):
     """ACAL1602 — ``(plans, nombre, avertissement)`` : chaque pan réduit à
     ses modules RACCORDÉS (``chaine`` non nulle dans la table ;
