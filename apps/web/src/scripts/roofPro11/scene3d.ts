@@ -55,7 +55,7 @@ import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
 import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
-import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
+import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
@@ -617,42 +617,6 @@ function splitIntoConvexWings(poly: readonly [number, number][], depth = 0): [nu
   return [Array.from(poly)];
 }
 
-/** E110-6 — les croupes d'un contour RECTANGULAIRE non carré : faîtage dans le grand axe, en retrait d'une
- *  demi-largeur de chaque petit côté. Deux triangles (petits côtés) et deux trapèzes (longs côtés), tous de
- *  profondeur W/2 : la même pente arrive au même faîtage. `null` (éventail depuis le centre : la pyramide
- *  d'un carré) pour un carré à 10 cm près ou tout autre contour. */
-function croupesEnu(
-  enu: readonly [number, number][],
-): { anneau: [number, number][]; a: [number, number]; b: [number, number] }[] | null {
-  if (enu.length !== 4) return null;
-  const cotes = enu.map((a, i) => {
-    const b = enu[(i + 1) % 4];
-    return { a, b, dx: b[0] - a[0], dy: b[1] - a[1], l: Math.hypot(b[0] - a[0], b[1] - a[1]) };
-  });
-  // Angles droits à 5° près.
-  const droit = cotes.every((c, i) => {
-    const d = cotes[(i + 1) % 4];
-    return c.l > 0 && d.l > 0 && Math.abs(c.dx * d.dx + c.dy * d.dy) / (c.l * d.l) < 0.087;
-  });
-  if (!droit) return null;
-  const pairs = (cotes[0].l + cotes[2].l) / 2;
-  const impairs = (cotes[1].l + cotes[3].l) / 2;
-  if (Math.abs(pairs - impairs) < 0.1) return null;
-  const k = pairs < impairs ? 0 : 1; // le premier PETIT côté
-  const milieu = (i: number): [number, number] => [(cotes[i].a[0] + cotes[i].b[0]) / 2, (cotes[i].a[1] + cotes[i].b[1]) / 2];
-  const m1 = milieu(k);
-  const m2 = milieu(k + 2);
-  const retrait = Math.min(pairs, impairs) / 2 / Math.hypot(m2[0] - m1[0], m2[1] - m1[1]); // W/2, en fraction de l'axe
-  const vers = (t: number): [number, number] => [m1[0] + (m2[0] - m1[0]) * t, m1[1] + (m2[1] - m1[1]) * t];
-  const f1 = vers(retrait);
-  const f2 = vers(1 - retrait);
-  return cotes.map(({ a, b }, i) => ({
-    a,
-    b,
-    anneau: i === k ? [a, b, f1] : i === k + 2 ? [a, b, f2] : i === (k + 1) % 4 ? [a, b, f2, f1] : [a, b, f1, f2],
-  }));
-}
-
 /**
  * CAL56 — génère les pans d'un préré de forme depuis le contour FERMÉ tracé (≥ 3 sommets).
  * PUR : aucune dimension inventée, seule la géométrie du tracé (+ la pente saisie, laissée
@@ -661,7 +625,7 @@ function croupesEnu(
  *  - 'gable' (2 pans) : coupe le long de l'arête la plus longue (axe de faîtière), à la
  *    moitié de la profondeur perpendiculaire — deux pans qui se font face, faîtière commune
  *    (`computeRidgeLifts` les aligne au rendu).
- *  - 'hip' : un rectangle non carré a un faîtage (`croupesEnu`) ; sinon 4 pans pour un contour à 4
+ *  - 'hip' : un rectangle non carré a un faîtage (`croupes.ts`) ; sinon 4 pans pour un contour à 4
  *    sommets, N pans pour un contour à N sommets, en éventail depuis le centre — chaque arête devient la base d'un pan, l'aire totale est
  *    EXACTEMENT conservée (identité shoelace : la somme des aires signées des triangles
  *    (centre, sommet_i, sommet_i+1) vaut l'aire du polygone, quel que soit le point centre).
@@ -696,24 +660,10 @@ export function generateRoofShapePans(ring: LngLat[], shape: RoofShapePreset): R
   const enu = ring.map((p) => shapeToEnu(p, origin));
   const center = enuVertexAverage(enu);
   if (shape === 'hip') {
-    const faitage = croupesEnu(enu);
-    if (faitage) {
-      return faitage.map(({ anneau, a, b }) => ({
-        vertices: anneau.map((p) => shapeFromEnu(p, origin)),
-        facingAzimuthDeg: outwardEdgeAzimuthDeg(a, b, center),
-      }));
-    }
-    const pans: RoofShapePan[] = [];
-    for (let i = 0; i < enu.length; i++) {
-      const a = enu[i];
-      const b = enu[(i + 1) % enu.length];
-      const triEnu: [number, number][] = [center, a, b];
-      pans.push({
-        vertices: triEnu.map((p) => shapeFromEnu(p, origin)),
-        facingAzimuthDeg: outwardEdgeAzimuthDeg(a, b, center),
-      });
-    }
-    return pans;
+    return decoupeCroupes(enu, center).map(({ anneau, a, b }) => ({
+      vertices: anneau.map((p) => shapeFromEnu(p, origin)),
+      facingAzimuthDeg: outwardEdgeAzimuthDeg(a, b, center),
+    }));
   }
   if (shape === 'l_gable' || shape === 't_gable') {
     if (findReflexVertexIndex(enu) < 0) {
