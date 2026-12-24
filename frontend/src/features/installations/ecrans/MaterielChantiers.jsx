@@ -396,7 +396,7 @@ function texteDemande(demande, da, aujourdhui) {
   return `${articles}, demande ${/Ma journée/.test(da.note ?? '') ? 'de l’équipe' : 'du chantier'}${quandDemandee(da.date_creation, aujourdhui)}`
 }
 
-function LigneEnPose({ p, da, demandeId, aujourdhui }) {
+function LigneEnPose({ p, da, demandeId, litDemandes, aujourdhui }) {
   const s = p.series
   // La tuile dit le jour seul (56 px) ; la date entière est dans le détail.
   const pose = !Number.isInteger(p.jour) && p.date_pose ? `pose ${jour(p.date_pose, { weekday: 'short', day: 'numeric', month: 'short' })}` : null
@@ -411,7 +411,7 @@ function LigneEnPose({ p, da, demandeId, aujourdhui }) {
       </div>
       <Jauge fait={s?.releves} total={s?.attendues} etat="pose" suffixe={`posés${Number.isInteger(p.pourcentage) ? ` · ${p.pourcentage} %` : ''}`} libelle={`${s?.releves} panneaux posés sur ${s?.attendues}`} />
       {p.demande ? <Pastille etat="demande" libelle="Demande" /> : <span className="mat-pastille mat-pastille--vide" />}
-      {p.demande ? <Link className="mat-geste" to={`/chantiers/demandes-achat${demandeId ? `?da=${demandeId}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
+      {p.demande && litDemandes ? <Link className="mat-geste" to={`/chantiers/demandes-achat${demandeId ? `?da=${demandeId}` : ''}`}>Voir la demande</Link> : <span className="mat-geste mat-geste--vide" />}
     </li>
   )
 }
@@ -580,7 +580,9 @@ function Reste({ dessous, haut, aller }) {
   return <button type="button" className="mat-reste" onClick={aller}>{dessous > 0 ? <>{dessous} de plus<ArrowDown size={14} aria-hidden="true" /></> : <>Revenir au début<ArrowUp size={14} aria-hidden="true" /></>}</button>
 }
 
-function SectionCharger({ a_charger, clients }) {
+/* `reduite` (Technicien, Commercial) : le serveur borne la liste aux chantiers de la
+   personne ; vide, elle ne dit rien des autres équipes, et l'écran le dit. */
+function SectionCharger({ a_charger, clients, reduite }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
   const litChantiers = useLitChantiers()
@@ -598,7 +600,7 @@ function SectionCharger({ a_charger, clients }) {
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span><Reste {...reste} /></div>
-      <div className="mat-charger__equipes" {...zone}>{equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
+      <div className="mat-charger__equipes" {...zone}>{equipes.length === 0 ? <p className="mat-vide">{reduite ? 'Rien à charger demain sur les chantiers ouverts à votre profil. Les sorties des autres équipes ne sont pas montrées ici.' : 'Aucune équipe ne sort demain.'}</p> : equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
           <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id)?.client ?? e.chantier}</strong>
             {e.lignes?.length > 0
@@ -690,7 +692,9 @@ export default function MaterielChantiers(props) {
   // Les demandes d'achat à décider, lues seulement quand un chantier en porte une :
   // leurs articles et leur lien. Illisibles, la ligne garde son texte et mène à la liste.
   const [demandes, setDemandes] = useState([])
-  const avecDemande = Boolean(d?.deja_sur_chantier?.some((p) => p.demande))
+  // Leur route demande un code du module : l'Admin Ventes lit cet écran sans y avoir droit (403).
+  const litDemandes = useDroitMetier('installation_voir')
+  const avecDemande = litDemandes && Boolean(d?.deja_sur_chantier?.some((p) => p.demande))
   useEffect(() => {
     if (!avecDemande) return undefined
     let vivant = true
@@ -723,7 +727,7 @@ export default function MaterielChantiers(props) {
         {!d && !etat.erreur && <p role="status" className="mat-carte">Chargement du matériel des chantiers…</p>}
         {d && !d.poses_7_jours && (<>
           <p role="note" className="mat-note">Vous voyez le chargement du lendemain ; le reste du matériel est réservé aux personnes qui gèrent l’approvisionnement.</p>
-          <SectionCharger a_charger={d.a_charger} />
+          <SectionCharger a_charger={d.a_charger} reduite />
         </>)}
         {d && d.poses_7_jours && (<>
           <div className="mat-rangee">
@@ -754,7 +758,7 @@ export default function MaterielChantiers(props) {
                 {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} onFait={charger} />)}
                 {chantiers.length === 0 && (!t || enPose.length === 0) && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
-                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
+                {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} litDemandes={litDemandes} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
               </Defile>
               <p className="mat-pied"><FileText size={16} aria-hidden="true" />La liste de chaque chantier vient du devis signé. Rien n&apos;est à ressaisir.</p>
             </section>
@@ -768,7 +772,7 @@ export default function MaterielChantiers(props) {
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{duTerrain.map((a, i) => (
                   <li key={`terrain-${a.demande_id}-${i}`}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong><Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
+                    <div><strong>{litDemandes ? <Link to={`/chantiers/demandes-achat?da=${a.demande_id}`}>{mesure(a).designation}</Link> : mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), 'demande à décider'].join(' · ')}</span></div>
                     {a.stock_total != null && <span className="mat-stock">en stock : {a.stock_total}</span>}</li>
                 ))}{aCommander.length + duTerrain.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>

@@ -849,4 +849,23 @@ describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
     expect(container.querySelector('.mat-sept__jour strong').textContent).toBe(date)
     expect(Boolean(container.querySelector('.mat-sept__serre'))).toBe(n > 5)
   })
+
+  it('Commercial, Technicien : aucune sortie dans leur portée ≠ « aucune équipe ne sort »', async () => {
+    mocks.peutAcheter = false; mocks.peutEcrire = false; mocks.peutLire = false
+    const r = structuredClone(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
+    r.data.a_charger.equipes = []
+    mocks.get.mockResolvedValue(r)
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    expect(await screen.findByText(/^Rien à charger demain sur les chantiers ouverts à votre profil/)).toBeTruthy()
+    expect(screen.queryByText(/Aucune équipe ne sort demain/)).toBeNull()
+  })
+
+  it('Admin Ventes (vue entière, sans code du module) : ni lecture des demandes d’achat, ni lien vers leur écran', async () => {
+    mocks.peutAcheter = false; mocks.peutLire = false
+    const { container } = await rendre()
+    expect(screen.getByText('3 crochets de toit, demande du chantier')).toBeTruthy()
+    expect(mocks.demandes).not.toHaveBeenCalled()
+    expect(container.querySelector('a[href*="demandes-achat"]')).toBeNull()
+    expect(screen.getByRole('region', { name: 'À commander maintenant' }).textContent).toMatch(/Crochets de toit × 3.*demande à décider/)
+  })
 })
