@@ -132,11 +132,23 @@ Base `54d65502cb` fusionnée (elle contient `1e42e5cf2f`). Sous-agents selon les
 
 **Choix à confirmer par le fondateur** : l'hypothèse de consommation tirée de la facture du lead est dite pour information et ne retire pas « Prêt à envoyer » (aucun changement d'état par rapport à la base, vérifié par le relecteur) ; chaque « Retenir » ou « Revenir » ajoute une version jamais purgée (croissance sans plafond, environ une par geste).
 
-### Contrôles (tête `491bd0306a`)
+### Second rejeu dans un navigateur (tête `9563119768`) et ses corrections
 
-- Vitest `src/features/calepinage` : 127 fichiers, 4 200 tests verts (avant les trois derniers commits, tous serveur). Tout `frontend` : 1 150 fichiers, 14 762 tests verts (lancé sur `27ff79e3f1` ; les commits suivants sont tous serveur).
-- Node : `e2eHooks`, `themeAtelier`, garde VX75, clés d'API, APX2 : 177 verts.
-- Django, onze modules touchés : 573 tests verts (schéma depuis les modèles) ; `lint-imports` : 22 contrats tenus ; flake8 (120) propre sur le Python modifié.
+Même pile locale, avec un worker de simulation lancé pour le rejeu. Les dix points passent : N12 en Guidé (20 781 kWh à l'écran pour 20 781 servis) et en Expert (22 973 pour 22 972,8), restauration d'une version, étape d'origine allumée, phrase de l'onduleur sans devis, aucun code de règle, « Revenir » offert puis refusé avec sa raison sur un calepinage archivé, points à régler des Documents, bascule « Année / Journée type », 390 px sans défilement horizontal. Réserve : le refus de « Revenir » sur un devis ACCEPTÉ n'est pas joué (créer ce devis déclenche courriels et notifications).
+
+Constats neufs corrigés ensuite (non rejoués dans un navigateur) :
+
+- N25 : « Comparer les variantes » relit `comparer/` quand la simulation relancée finit : `75cc61bc78`.
+- N26 : en lecture seule (archivé), aucun geste d'écriture n'est offert sur les variantes : `1770c556da`.
+- N23, N22 en partie : pendant l'enregistrement, « Enregistrez la pose, puis relancez… » ne s'affiche plus à côté de « repartie d'elle-même » ; la coque ne dit plus « Simulation à jour » sur la lecture d'avant : `2929eefc5e`, `127878a28f`.
+- N24 : après une restauration, l'étape d'origine reste allumée : `e7119b5540`.
+- N27 : les deux bulles d'aide suivent les lignes corrigées : `2f33d04461`.
+
+### Contrôles (tête `127878a28f`)
+
+- Vitest `src/features/calepinage` : 127 fichiers, 4 208 tests verts. Une première passe a montré un rouge dans `DiagrammePertes.test.jsx` (« simulation périmée (CALX70), sans poste saisi »), non reproduit seul (3 passes) ni au second passage du dossier : instable sous charge, cause non élucidée. Tout `frontend` : 1 150 fichiers, 14 762 tests verts (lancé sur `27ff79e3f1`, non relancé après les derniers commits d'écran).
+- Node : `e2eHooks`, `themeAtelier`, garde VX75, clés d'API : 164 verts (APX2 : vert sur `491bd0306a`).
+- Django, onze modules touchés : 573 tests verts sur `491bd0306a`, puis 222 sur les modules de la dernière lane (schéma depuis les modèles) ; `lint-imports` : 22 contrats tenus ; flake8 (120) propre sur le Python modifié.
 - `check_api_shapes`, `check_services_appeles`, `check_frontend_errors`, `check_forme_code --base origin/main`, `check_test_placement --base origin/main`, `check_openapi_schema` : OK.
 - Playwright de la CI (pile complète locale, sans Celery) : 9 cas sur 10 verts ; CALX386 rouge à l'identique sur la base (simulation jamais finie sans worker). Aucune spec jouée ne mesure Résultats ou Documents à 390 px.
 
@@ -145,7 +157,8 @@ Base `54d65502cb` fusionnée (elle contient `1e42e5cf2f`). Sous-agents selon les
 - **Serveur, non fait ici** : clé `public` servie par `documents/` et `sorties/` ; heure d'enregistrement de la pose par version ; `versions[]` du plan de pose ; le contrat `calepinage_documents.json` liste v1 puis v2 alors que le serveur sert la plus récente d'abord.
 - **Constats du rejeu non corrigés** : « Devis à jour » en vert alors que l'Expert dit calepinage et devis différents sur la batterie (concordance : autre lane) ; septembre vaut 1 037 kWh page 12 et 1 036 page 14 du rapport d'étude (rendu : autre lane) ; « Journée type » déborde de sa carte à 1 440 px ; en-tête et bandeau fixes prennent encore 275 à 295 px sur 844 au téléphone ; le point « facture ou taille » n'a pas de lien direct vers la fiche du lead (la cible servie ne porte pas le lead) ; deux bulles d'aide de `data/explications.json` (`controle.taille_sans_facture`, `controle.hypotheses_conso`) ne suivent pas les lignes corrigées.
 - **Autres écrans qui peuvent garder un chiffre ancien après un enregistrement** (lus dans le code, hors du périmètre Résultats et Documents, non prouvés) : `atelier/PanneauBatterie.jsx:648`, `economie/PanneauEconomie.jsx:349`, `atelier/coque/etapes/EtapeSchema.jsx:167`, `client/vueClient.helpers.js:302` (tuiles montrées au client, cache de 15 s), et côté électrique `EtapeElectrique.jsx:405`, `VerdictElectrique.jsx:222`, `CarteChaineOmbragee.jsx:22`, `plan/AffectationChaines.jsx:303`.
-- **Non rejoué dans un navigateur depuis leur correction** : N2, N3, N7, N18, R104-10-a, les points à régler de Documents, le mode Expert de N12. Un fichier vide `/x` créé par erreur à la racine de la machine du rejeu n'a pas pu être supprimé (refus du contrôle automatique).
+- **Constats du second rejeu non corrigés** (hors du périmètre Résultats et Documents, ou diagnostic seul) : en Expert à l'étape Panneaux, avec des panneaux non raccordés, « 17 003 kWh/an · simulation » contre 20 781 ailleurs (un retrait compté deux fois, selon le rejeu) ; sur téléphone en Expert, toucher Résultats ou Documents laisse la carte à l'écran, et la hauteur de défilement grandit seule ; l'en-tête revient environ 1,7 s à l'ancien nombre de panneaux après un enregistrement (`sousTitrePose`) ; la bulle du point « facture ou taille » montre le geste servi « Saisir la facture » alors que le bouton dit « Régler dans Panneaux » ; « 367 jour(s) » sur la série horaire de 2020 (à vérifier).
+- **Non rejoué dans un navigateur depuis leur correction** : N25, N26, N23, N24, N27 ; le refus de « Revenir » sur un devis accepté ; « Remettre » un document et un dépôt réussi du dossier de fin de chantier (pas de stockage local). Un fichier vide `/x` créé par erreur à la racine de la machine du rejeu n'a pas pu être supprimé (refus du contrôle automatique).
 - **Baselines d'écran** (`calepinage-mesures-ecran.baseline.json`) dépassées pour ACAL385 et ACAL478, déjà sur la base : à confirmer sur la vraie pile.
 - La lecture de `resultat/` par l'étape Documents peut lever un toast global en Expert (lecture partagée avec la coque, non changée).
 - Un `V1` reçu dont le brouillon `V2` est lié est dit « non lié » sur Documents.
