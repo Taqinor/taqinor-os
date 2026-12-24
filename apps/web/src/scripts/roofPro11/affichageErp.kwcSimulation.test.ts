@@ -291,8 +291,8 @@ describe('P08-1 — la production d’une conception plein sud n’est pas celle
     const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
     try {
       const { ctx, deps } = montagePlat(rectRing(12, 9), { chiffrage: conception(source), jugerLaPose: productionHorsPose, rendementPvgis: null }, 8);
-      Object.assign(ctx.sel, { family: famille, tilt: famille === 'eastwest' ? 10 : 'reco' });
-      if (famille === 'eastwest') ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
+      Object.assign(ctx.sel, { family: famille, tilt: famille === 'eastwest' ? 10 : 20 }); // aucun plan servi : 20° plein sud est la pose du défaut
+      ['family', 'tilt'].forEach((k) => ctx.pinned.add(k as never));
       createOptimizer(ctx, { ...deps, monthlyBill: () => 800 } as never).liveResolveFlat();
       const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
       return { kwc: texte('rp9-reco-kwc'), prod: texte('rp9-reco-prod'), eco: texte('rp9-reco-savings') };
