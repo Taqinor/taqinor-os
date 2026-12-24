@@ -176,7 +176,7 @@ import { reinitialiserDepuisTraceClient } from './roofPro11/edges'; // ACAL78
 import { appliquerObjectifsConserves, besoinAutoRelu, repartirCibleVendue } from './roofPro11/cible'; import { heriterDuPanDecoupe, tailleAutoPermise } from './roofPro11/tailleAuto'; // ACAL99, ACAL367, ACAL1448, lot 18
 import { createConsumption } from './roofPro11/consumption';
 import { createProdWindow } from './roofPro11/prodWindow';
-import { createMatrix } from './roofPro11/matrix';
+import { createMatrix, estLigneRecommandee } from './roofPro11/matrix';
 import { createLayoutEditor, resnapEnMasse } from './roofPro11/layoutEditor';
 import { creerBandeauDuPlan, modulesAnnoncesParLePlan, phrasePlanApplique } from './roofPro11/layoutResnap'; // R75 — le bandeau d'« Appliquer ce plan »
 import { pointsProches, DECALAGE_COTE_OBSTACLE } from './roofPro11/snap'; // ACAL926 ; ACAL2121
@@ -2406,7 +2406,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   function renderMatrixOptimumCard() {
     if (!optimumCard || !matrixResult) return;
     const w = matrixResult.winner;
-    optimumCard.hidden = false;
+    optimumCard.hidden = !estLigneRecommandee(ctx, w.placedCount); // lot 69 (D4)
     if (optimumLabelEl) optimumLabelEl.textContent = matrixResult.optimumRow.label;
     if (optimumSourceEl) optimumSourceEl.textContent = matrixResult.yieldSource === 'pvgis' ? 'PVGIS · GPS exact' : 'estimé · table committée';
     if (optimumKwcEl) optimumKwcEl.textContent = w.kwc > 0 ? fmt(Math.round(w.kwc * 100) / 100) : '—';

@@ -19,6 +19,7 @@
  * DOM RESTENT dans l'entrée et appellent ces fonctions via l'objet renvoyé.
  * L'état partagé (sélection/verrous/affinages PVGIS/caches) passe par `ctx`.
  */
+import { accorderRecommandee } from './matrix';
 import {
   packConfig,
   productionKwh,
@@ -879,6 +880,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     // que la pose ne les retienne ; sans seuil, `placedCount` vaut exactement
     // `placedFor(grid)` et `occupied` est absent — chiffres et 3D INCHANGÉS.
     const { placed: placedCount, grille, ecartes } = poseSousSeuil(grid);
+    if (isReco) ctx.poseAuto = placedCount; // lot 69 (D4) — la pose automatique telle qu'elle est DESSINÉE
     const gapScale = w.placedCount > 0 ? placedCount / w.placedCount : placedCount > 0 ? 1 : 0;
     renderScene(pack, grille ?? grid, w.tiltDeg, w.family, placedCount, false); // lot 13 — la grille retenue (plan, compte, état = la pose dessinée)
     majNoteChassis(pack, grid, poseDessineeDuPanActif(ctx) ?? placedCount); // ACAL1523 ; lot 22 — le nombre POSÉ (la pose DESSINÉE en disposition personnalisée, comme `syncNeedControl`), jamais la capacité du pan, comme renderConfig
@@ -1057,7 +1059,10 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     ctx.useRecommended = !hasLocks;
     mapWinnerToSel(res.winner);
     if (azimuthGroup) azimuthGroup.hidden = !res.hasAlignedChoice;
+    const geometrieLibre = !(locks.orientation || locks.tiltDeg != null || locks.layout || locks.margin);
+    ctx.poseAuto = geometrieLibre ? res.winner.placedCount : res.globalWinner.placedCount; // lot 69 (D4)
     renderLiveWinner(res, !hasLocks); plusVivant = null;
+    accorderRecommandee(ctx);
     updateLiveBadges(res);
     syncChips(); peindreMargeAppliquee(document, ctx.sel.margin, keepSetbacks()); // lot 64 (ACAL547) — les retraits disent la marge posée
     marquerSensDePose(ctx.pinned.has('orient') && ctx.sel.orient !== 'auto' ? ctx.sel.orient : null, ctx.sel.orient); // lot 20 — « Au mieux » reste le choix enfoncé

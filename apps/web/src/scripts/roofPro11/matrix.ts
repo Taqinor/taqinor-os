@@ -93,6 +93,9 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     setbacksM: deps.setbacksOf?.(),
   });
 
+  /** Lot 69 (D4) — le gagnant, ET seulement s'il pose ce que le remplissage automatique pose. */
+  const estRecommandee = (r: MatrixEvalV6) => isMatrixWinner(r) && estLigneRecommandee(ctx, r.placedCount);
+
   function matrixRowKey(r: MatrixEvalV6): string {
     return `${r.family}|${r.tiltDeg}|${Math.round(r.azimuthDeg)}|${r.orientation}|${r.margin}`;
   }
@@ -229,11 +232,12 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       const key = matrixRowKey(r);
       tr.dataset.id = key;
       const win = isMatrixWinner(r);
+      const cache = estLigneRecommandee(ctx, r.placedCount) ? '' : ' hidden';
       const cover = target > 0 ? `${Math.round(r.pctOfTarget)} %` : '—'; // ACAL1525 — sans cible, aucun pourcentage
       // CALX114 — la ligne « Recommandé » dit SELON QUOI elle l'est : le classement
       // n'est plus un objectif implicite qu'il fallait connaître pour lire le tableau.
       const badge = win
-        ? ` <span style="color:var(--color-brass-300)">✓ Recommandé · ${esc(libelleCible(matrixResult.cible.appliquee).toLowerCase())}</span>`
+        ? ` <span class="rp9-reco-ligne"${cache} style="color:var(--color-brass-300)">✓ Recommandé · ${esc(libelleCible(matrixResult.cible.appliquee).toLowerCase())}</span>`
         : '';
       tr.innerHTML =
         `<td>${r.label}${badge}</td>` +
@@ -265,11 +269,13 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
       family: r.family,
       tiltDeg: r.tiltDeg,
       azimuthDeg: pack.azimuthDeg,
-      isReco: isMatrixWinner(r),
-      title: `${r.label}${isMatrixWinner(r) ? '  ·  ✓ recommandé' : ''}`,
-      why: isMatrixWinner(r)
+      isReco: estRecommandee(r),
+      title: `${r.label}${estRecommandee(r) ? '  ·  ✓ recommandé' : ''}`,
+      why: estRecommandee(r)
         ? matrixResult?.optimumRow.reason ?? ''
-        : 'Vous explorez une configuration de la matrice. La ligne « Recommandé » reste le meilleur compromis pour votre facture.',
+        : matrixResult && estLigneRecommandee(ctx, matrixResult.winner.placedCount)
+          ? 'Vous explorez une configuration de la matrice. La ligne « Recommandé » reste le meilleur compromis pour votre facture.'
+          : 'Vous explorez une configuration de la matrice.',
       sourceLabel: matrixResult?.yieldSource === 'pvgis' ? '(production affinée via PVGIS au GPS exact)' : '(production estimée — table par latitude)',
       rowId: matrixRowKey(r),
       setbackM, // ACAL549 — le retrait uniforme réellement passé à `packConfig` ci-dessus
@@ -305,6 +311,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     // CALX114 — le MÊME objectif saisi que l'affinage PVGIS (`optimizer.buildMatrix`) :
     // la ligne badgée et la carte reco ne peuvent pas classer sur deux objectifs.
     // ACAL1505 — cible du balayage = facture saisie, sinon celle du lead (mode calepinage : aucun champ `rp9-bill`).
+    ctx.poseAuto = undefined; // un autre toit : la pose automatique n'est pas encore résolue
     ctx.matrixResult = fineGridMatrixV6(ring, ctx.centroidLat, factureCarteDe(monthlyBill(), ctx.opts?.factureMensuelleMad), obstructionRings(), {
       yieldFn: matrixYieldFn,
       ...toitDuBalayage(), // demande croisée — le même toit que buildMatrix et le solveur vivant
@@ -325,4 +332,21 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
   }
 
   return { paintComparison, renderMatrixRow, highlightRow, recomputeMatrix, setMatrixSort };
+}
+
+/** Lot 69 (D4) — un seul chiffre : « Recommandé » seulement sur un nombre égal à la pose automatique. Tant qu'elle n'est
+ *  pas résolue, un contour rentrant (`maxInconnu` : les ailes peuvent loger plus) n'a aucun badge. */
+export function estLigneRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>, poses: number): boolean {
+  return ctx.poseAuto != null ? poses === ctx.poseAuto : !ctx.matrixResult?.maxInconnu;
+}
+
+/** Après la résolution vivante : retire (ou rend) le badge sans repeindre le tableau, et tait la carte « Optimum »
+ *  qui annoncerait un autre nombre. */
+export function accorderRecommandee(ctx: Pick<Ctx, 'poseAuto' | 'matrixResult'>): void {
+  const gagnant = ctx.matrixResult?.winner;
+  if (!gagnant) return;
+  const ok = estLigneRecommandee(ctx, gagnant.placedCount);
+  for (const e of Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-ligne'))) e.hidden = !ok;
+  const carte = document.getElementById('rp9-optimum-card');
+  if (carte && !ok) carte.hidden = true;
 }

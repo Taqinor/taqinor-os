@@ -15,6 +15,7 @@ import { billToAnnualKwh, viderCacheRecouvrement } from '../../lib/estimatorBrai
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
 import { rectRing } from './harnaisAtelier';
+import { WGS84_RADIUS } from '../../lib/geo';
 import { PERIMETER_SETBACK_M, uniformSetbacks } from '../../lib/roofPro2'; // demande croisée (balayage)
 // Lot 64 — espion de l'appel COÛTEUX : sur le chemin du pavage, `ringBBox` n'est appelé que par la grille 110 × 110 de
 // `estimatorBrainV2::obstructionOverlapM2`, une fois par grille réellement calculée (vi.mock partiel : la vraie fonction derrière).
@@ -624,4 +625,30 @@ describe('Lot 65 — le pré-test par boîte englobante ne change aucun chiffre 
     expect(avec.distances).toBeLessThan(sans.distances);
     expect(avec.r).toStrictEqual(sans.r);
   });
+});
+
+// Lot 69 (D4) — un seul chiffre : sur un L, la pose par ailes loge plus que la meilleure ligne du tableau.
+describe('« Recommandé » ne contredit jamais la pose automatique', () => {
+  it('L où les ailes gagnent : aucune ligne « Recommandé » (ni phrase) ne porte moins que ce qui est posé', async () => {
+    const m = (Math.PI / 180) * WGS84_RADIUS;
+    const l = [[0, 0], [16, 0], [16, 7], [9, 7], [9, 12], [0, 12]].map(([x, y]) => [-7.6 + x / (m * Math.cos((LAT * Math.PI) / 180)), LAT + y / m] as LngLat);
+    document.body.innerHTML = '<table><tbody id="rp9-compare"></tbody></table>';
+    const pan = { id: 'z1', label: 'Pan A', vertices: l, obstacles: [], roofType: 'flat', neededPanels: 0, neededAuto: true };
+    const ctx = {
+      ...makeCtx(), vertices: l, matrixResult: null, rec: { targetAnnualKwh: 1e6 }, areas: [pan], activeAreaId: 'z1', activeArea: () => pan,
+      opts: { rendementPvgis: null }, dom: {}, centroid: l[0], pinned: new Set(), overhangM: 0, documentRelu: null,
+      sel: { family: 'south', tilt: 'reco', orient: 'auto', azimuth: 'south', margin: 'keep' }, batiments: [], environment: [],
+      shadeObstructions: [], obstacles: [], neededAuto: true, neededPanels: 0, layoutPlan: null,
+    } as unknown as Ctx;
+    let posee = 0;
+    const tableau = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => 100000, obstructionRings: () => [] });
+    const deps = {
+      renderScene: (...a: unknown[]) => { posee = a[4] as number; }, paintComparison: tableau.paintComparison, highlightRow: () => {}, syncProductionWindow: () => {},
+      prefillLead: () => {}, syncChips: () => {}, renderMatrixOptimumCard: () => {}, monthlyBill: () => 100000, factureCarte: () => 100000,
+      obstructionRings: () => [], setStatus: () => {},
+    };
+    await createOptimizer(ctx, deps as unknown as Parameters<typeof createOptimizer>[1]).computeMatrixPvgis();
+    expect(posee, 'les ailes doivent gagner sur ce L').toBeGreaterThan(ctx.matrixResult!.winner.placedCount);
+    expect(Array.from(document.querySelectorAll<HTMLElement>('.rp9-reco-ligne')).filter((e) => !e.hidden)).toHaveLength(0);
+  }, 120000);
 });
