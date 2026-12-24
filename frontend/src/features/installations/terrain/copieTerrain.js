@@ -22,13 +22,30 @@ export async function lireAvecCopie(type, id, appel) {
   }
 }
 
-export const lirePhotos = (id) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id))
-export const lireSecurite = (id) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id))
-export const lireSeries = (id) => lireAvecCopie('series', id, () => installationsApi.getSerials(id))
-export const lireSeriesAttendues = (id) => lireAvecCopie('series-attendues', id, () => installationsApi.getSerialsAttendus(id))
+const MUET = { suppressErrorToast: true } // l'écran dit lui-même ce qui n'a pas pu être lu
+export const lirePhotos = (id) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET))
+export const lireSecurite = (id) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET))
 
-/** Avec du réseau, garde d'avance ce qu'il faut pour travailler sur le toit de chaque arrêt du jour. */
-export function garderCopiesTerrain(stops) {
-  return Promise.allSettled((stops ?? []).flatMap((s) => [lirePhotos, lireSecurite, lireSeries, lireSeriesAttendues]
-    .map((lire) => lire(s.id))))
+/* Numéros relevés et attendus partagent UNE fiche `{ lignes, attendus }`, gardée d'avance par « Ma journée » (la copie
+   locale est limitée à 30 fiches). Les écritures passent l'une après l'autre pour ne pas s'effacer. */
+let ecritures = Promise.resolve()
+const garderSeries = (id, partie) => {
+  ecritures = ecritures.then(async () => {
+    const copie = await readCache.get('series', id)
+    await readCache.put('series', id, { lignes: [], attendus: null, ...copie?.data, ...partie })
+  }).catch(() => undefined)
 }
+async function lirePartie(id, partie, appel) {
+  try {
+    const data = (await appel())?.data
+    garderSeries(id, { [partie]: data })
+    return { data, copieDu: null }
+  } catch (err) {
+    if (REFUS.includes(err?.response?.status)) throw err
+    const copie = await Promise.resolve(readCache.get('series', id)).catch(() => null)
+    if (!copie?.data?.[partie]) throw err
+    return { data: copie.data[partie], copieDu: copie.cachedAt }
+  }
+}
+export const lireSeries = (id) => lirePartie(id, 'lignes', () => installationsApi.getSerials(id, MUET))
+export const lireSeriesAttendues = (id) => lirePartie(id, 'attendus', () => installationsApi.getSerialsAttendus(id, MUET))

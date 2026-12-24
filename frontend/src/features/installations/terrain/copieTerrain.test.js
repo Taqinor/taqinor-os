@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { readCache } from '../../offlinesync/readCache'
-import { lireAvecCopie } from './copieTerrain'
+import installationsApi from '../../../api/installationsApi'
+import { lireAvecCopie, lireSeries, lireSeriesAttendues } from './copieTerrain'
 
 afterEach(() => vi.restoreAllMocks())
 const copie = (valeur) => {
@@ -25,5 +26,17 @@ describe('copieTerrain — la dernière copie gardée, jamais un écran vidé (v
     copie({ data: { a: 1 }, cachedAt: 99 })
     const refus = Object.assign(new Error('refus'), { response: { status } })
     await expect(lireAvecCopie('photos', '4', () => Promise.reject(refus))).rejects.toBe(refus)
+  })
+  it('numéros relevés et attendus : une seule fiche gardée, aucune partie n’efface l’autre', async () => {
+    let fiche = null
+    vi.spyOn(readCache, 'get').mockImplementation(async () => (fiche ? { data: fiche, cachedAt: 99 } : null))
+    vi.spyOn(readCache, 'put').mockImplementation(async (_type, _id, data) => { fiche = data })
+    const lignes = vi.spyOn(installationsApi, 'getSerials').mockResolvedValue({ data: [{ id: 1 }] })
+    const attendus = vi.spyOn(installationsApi, 'getSerialsAttendus').mockResolvedValue({ data: { produits: [] } })
+    await Promise.all([lireSeries('4'), lireSeriesAttendues('4')])
+    await vi.waitFor(() => expect(fiche).toEqual({ lignes: [{ id: 1 }], attendus: { produits: [] } }))
+    lignes.mockRejectedValue(new Error('Network Error')); attendus.mockRejectedValue(new Error('Network Error'))
+    expect(await lireSeries('4')).toEqual({ data: [{ id: 1 }], copieDu: 99 })
+    expect(await lireSeriesAttendues('4')).toEqual({ data: { produits: [] }, copieDu: 99 })
   })
 })
