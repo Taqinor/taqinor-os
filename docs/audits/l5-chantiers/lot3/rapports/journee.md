@@ -221,7 +221,7 @@ Le vérificateur avait raison : mon commit 1d69085088 gardait l'accord sous une 
 
 **Essai ACHT1521 instable** : il lisait `watchPosition` dès l'affichage de la puce, alors que React lance l'effet juste après. Reproduit : 1 échec sur 150 sous charge (« 0 appel »). Il attend maintenant l'effet, date figée et stockage vidé.
 
-**Trois passages de suite** (`src/pages/interventions src/features/installations`) : en cours au moment de ce commit, résultats au commit suivant.
+**Trois passages de suite** (`src/pages/interventions src/features/installations`) : 908 verts, 908 verts, 908 verts, 0 rouge, après fusion de l'intégration. Autres dossiers touchés (composants, routeur, session, chantiers, hors ligne) : 1 389 verts ; `node --test` : 4 741 verts ; eslint, `check_ownership.py`, `check_duplicats_litteraux.py` : OK.
 
 **Mesures** (site construit, Chromium 390×844, API simulée, réseau coupé, sans service worker). Avant : « Mes chantiers », « Voir la liste » et « Interventions » finissent sur `chrome-error://`. Après : les trois restent dans l'application, et la liste arrive seule au retour du réseau. « Ma journée » tient en 844 px, bouton or 716-772, barre 780-844.
 
