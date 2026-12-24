@@ -21,6 +21,7 @@ Run :
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -34,6 +35,7 @@ from apps.calepinage.services.rapport.production import (
     _ligne_co2, facteur_co2_imprimable,
 )
 from apps.parametres.models_audit import SettingsAuditLog
+from apps.parametres.models_company import CompanyProfile
 from apps.parametres.selectors import facteur_co2_reseau
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
@@ -337,6 +339,7 @@ class DecisionACAL61Test(TestCase):
 
 
 URL_CO2 = f'{URL}facteur-co2/'
+URL_PROFIL = '/api/django/parametres/update/'
 
 #: Valeurs d'ESSAI (aucune n'est un facteur publié ni un défaut).
 SAISIE_CO2 = {'valeur_kg_kwh': '0.5', 'date': '2026-01-15',
@@ -412,6 +415,43 @@ class FacteurCo2SaisissableTest(TestCase):
                 self.assertEqual(reponse.status_code, 400, reponse.data)
                 self.assertIn(champ, reponse.data)
                 self.assertIsNone(facteur_co2_reseau(self.company))
+
+    def test_une_seule_validation_pour_les_deux_routes(self):
+        demain = (timezone.localdate() + timedelta(days=1)).isoformat()
+        complet = {'facteur_co2_reseau_g_kwh': '500.00',
+                   'facteur_co2_reseau_date': '2026-01-15',
+                   'facteur_co2_reseau_source': 'Source d’essai'}
+        for champ, kg, champ_profil, valeur in (
+                ('valeur_kg_kwh', '0', 'facteur_co2_reseau_g_kwh', '0'),
+                ('valeur_kg_kwh', '500', 'facteur_co2_reseau_g_kwh',
+                 '50000'),
+                ('date', demain, 'facteur_co2_reseau_date', demain),
+                ('source', '   ', 'facteur_co2_reseau_source', '   ')):
+            with self.subTest(champ=champ, valeur=valeur):
+                calepinage = self.api_dir.put(
+                    URL_CO2, dict(SAISIE_CO2, **{champ: kg}), format='json')
+                self.assertEqual(calepinage.status_code, 400)
+                self.assertIn(champ, calepinage.data)
+                profil = self.api_dir.patch(
+                    URL_PROFIL, dict(complet, **{champ_profil: valeur}),
+                    format='json')
+                self.assertEqual(profil.status_code, 409, profil.data)
+                self.assertIn(champ_profil, profil.data)
+                self.assertIsNone(facteur_co2_reseau(self.company))
+
+    def test_une_valeur_ancienne_invalide_ne_bloque_pas_le_reste(self):
+        profil = CompanyProfile.get(company=self.company)
+        profil.facteur_co2_reseau_g_kwh = Decimal('50000.00')
+        profil.facteur_co2_reseau_source = ''
+        profil.save()
+        for corps in ({'rib': 'RIB-1'},
+                      {'rib': 'RIB-2',
+                       'facteur_co2_reseau_g_kwh': '50000.00',
+                       'facteur_co2_reseau_source': ''}):
+            reponse = self.api_dir.patch(URL_PROFIL, corps, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+        profil.refresh_from_db()
+        self.assertEqual(profil.rib, 'RIB-2')
 
     def test_meme_droit_que_les_autres_reglages(self):
         reponse = self.api_resp.put(URL_CO2, SAISIE_CO2, format='json')

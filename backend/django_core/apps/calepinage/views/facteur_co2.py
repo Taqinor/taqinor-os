@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -20,6 +19,9 @@ from rest_framework.views import APIView
 
 from apps.parametres.selectors import facteur_co2_reseau_saisi
 from apps.parametres.services import enregistrer_facteur_co2
+from apps.parametres.validateurs_co2 import (
+    DATE_FUTURE, MAXI_G, MINI_G, SOURCE_MANQUANTE, refus_facteur_co2,
+)
 from core.parseurs import PARSEURS_JSON
 from core.permissions import ScopedPermission
 
@@ -28,10 +30,10 @@ from ..serializers import _SchemaCorpsObligatoire
 
 __all__ = ['FacteurCo2View']
 
-#: Bornes de PLAUSIBILITÉ en kg CO₂ par kWh (un refus, jamais une valeur
-#: proposée) : au-dessus, la saisie est presque sûrement en grammes.
-MINI_KG = Decimal('0.01')
-MAXI_KG = Decimal('2')
+#: Les bornes de ``apps.parametres``, en kg CO₂ par kWh (publiées au schéma) :
+#: au-dessus, la saisie est presque sûrement en grammes.
+MINI_KG = MINI_G / 1000
+MAXI_KG = MAXI_G / 1000
 
 _HORS_BORNES = ('Le facteur se saisit en kg de CO₂ par kWh, entre 0,01 et 2 '
                 '(une valeur en grammes se divise par 1000).')
@@ -39,7 +41,13 @@ _ILLISIBLE = 'Saisissez un nombre, avec au plus 5 décimales.'
 _MANQUE = {
     'valeur_kg_kwh': 'Indiquez la valeur du facteur (kg CO₂ par kWh).',
     'date': 'Indiquez la date de la valeur.',
-    'source': 'Indiquez la source de la valeur.',
+    'source': SOURCE_MANQUANTE,
+}
+#: Champ du profil société → champ de cette route, et son message ici.
+_CHAMP = {
+    'facteur_co2_reseau_g_kwh': ('valeur_kg_kwh', _HORS_BORNES),
+    'facteur_co2_reseau_date': ('date', DATE_FUTURE),
+    'facteur_co2_reseau_source': ('source', SOURCE_MANQUANTE),
 }
 
 
@@ -61,18 +69,19 @@ class FacteurCo2Serializer(serializers.Serializer):
         max_length=200, allow_blank=True,
         error_messages={'max_length': 'La source tient en 200 caractères.'})
 
-    def validate_date(self, valeur):
-        if valeur and valeur > timezone.localdate():
-            raise serializers.ValidationError(
-                'La date de la valeur ne peut pas être dans le futur.')
-        return valeur
-
     def validate(self, donnees):
+        kg = donnees.get('valeur_kg_kwh')
+        refus = {
+            _CHAMP[champ][0]: [_CHAMP[champ][1]]
+            for champ in refus_facteur_co2(
+                None if kg is None else kg * 1000,
+                donnees.get('date'), donnees.get('source'))}
         vides = [champ for champ in _MANQUE
                  if donnees.get(champ) in (None, '')]
-        if vides and len(vides) < len(_MANQUE):
-            raise serializers.ValidationError(
-                {champ: [_MANQUE[champ]] for champ in vides})
+        if len(vides) < len(_MANQUE):
+            refus.update({champ: [_MANQUE[champ]] for champ in vides})
+        if refus:
+            raise serializers.ValidationError(refus)
         return donnees
 
 
