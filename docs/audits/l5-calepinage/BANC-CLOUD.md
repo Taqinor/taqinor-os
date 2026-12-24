@@ -1125,3 +1125,36 @@ Prendre les deux COMMITS `8e362c4825` et `863c6f1fc2`, pas la branche `cloud-ban
 
 - `check_calepinage_ecrivains_layout` rc 0 ; vitest frontend 16 fichiers 422/422 ; `npm run lint` rc 0 ; `node --test` 4 750, 0 échec ; vitest `apps/web` 12 fichiers 555/555 ; `npm run check` rc 0 ; trois gardes rc 0.
 - Reste hors de la branche : points 4 et 5 du verdict `integration-81` (kWc d'un document sans module ; « Dessiner un champ au sol » en lecture seule), l'empreinte `docs/CODEMAP.md`.
+
+## Base `f778bdb634` fusionnée dans le banc (`6a29906077`)
+
+`origin/lot69/base-73b` `f778bdb634` fusionnée dans `lot69/cloud-banc74`, sans conflit : un seul fichier de plus que `b8fbad3093` (`frontend/e2e/calepinage-parcours.spec.js`, +3 −4, test de bout en bout non jouable ici). Cette base est ancêtre d'`integration-81` : le passage complet qui la couvre tourne sur `lot69/cloud-banc81` @ `76cf28d3e2` (journaux `banc/f`).
+
+## CI complète sur `lot69/cloud-assemble-80` @ `f46ec60c74` — **0 rouge apporté, 0 hérité de `main`, 3 propres au banc** (vérificateur Opus)
+
+`cloud-assemble-80` = `integration-80b` + `cloud-banc80` + `cloud-toits-110-corrige` + `main` `c18d34dc4a`. Tête dépassée depuis par `integration-81` ; ce passage prouve que les correctifs du banc ne cassent rien.
+
+| Commande | rc | Comptes |
+|---|---|---|
+| Django, 8 fragments (`--parallel 2`) | 0 sauf fragment 4 | **53 054 tests, 1 échec** |
+| RLS (`POSTGRES_RLS_ENABLED=1`) | 0 | 10 |
+| `ci_guards backend-lint-fast` | 0 | 59 / 59 |
+| `ci_guards stage-names` | 1 | 197 verts, 1 échec (pwsh) |
+| OpenAPI `--strict`, ses tests, `settings.prod` | 0 | 0 avertissement ; 35 ; 4 |
+| `lint-imports`, `makemigrations --check` | 0 | 22 contrats ; aucun changement |
+| `check_calepinage_ecrivains_layout`, `garde_rendu` | 0 | `VERSION_RENDU` 7 |
+| eslint, hex, contexte Docker, no-alert | 0 | |
+| `node --test` | 0 | 4 749 verts, 3 sautés |
+| vitest frontend | 0 | 1 150 fichiers / 14 966 tests |
+| build frontend, budgets | 0 | 4 374 / 6 000 Ko |
+| web check, web build | 0 | |
+| vitest web, 1ᵉʳ passage | 1 | 2 tests rouges (délai de 30 s) ; 11 726 verts |
+| vitest web, rejeu complet `--maxWorkers=2` | 0 | 366 fichiers / 11 728 tests |
+
+**Les 3 rouges, tous propres au banc** : (1) `test_split_devis_solar…test_empreintes_html_identiques` — même échec et mêmes empreintes sur `main` ; (2) `test_nightly_qa_scripts` — pwsh absent, même échec sur `main` ; (3) `allerRetourDocument.test.ts` l. 389, 2 tests « Test timed out in 30000ms » (31,7 s et 51,9 s), aucune assertion en cause ; fichier rejoué seul 58/58 sur les deux arbres, temps CPU comparable à `main`.
+
+**Fragilité à connaître (optionnel)** : `allerRetourDocument.test.ts` prend 18 à 27 s par test pour une borne de 30 s, `main` compris — il peut rougir sur un runner chargé.
+
+**Réseau** : les variables `HTTPS_PROXY` en majuscules ne suffisent pas, `https_proxy` en minuscules reste actif ; au premier lancement des tests Django ont visé graph.facebook.com (2 connexions, refusées 403 par le proxy). Suite tuée, toutes les variantes coupées, tout relancé de zéro. Les scripts `banc/d` ne coupaient aucun proxy : c'est l'origine des refus signalés plus haut dans ce rapport. Le défaut de fond reste : des tests Django tentent un appel réseau réel (voir `lot69/cloud-reseau-tests`).
+
+**Non couvert** : bandit et semgrep (absents), tests `pdf` et `slow`, e2e Playwright, fuzz API, audit des dépendances, images de prod, FastAPI et yanbow-web (aucun fichier changé).
