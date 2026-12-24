@@ -76,5 +76,10 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 
 **Qui a pris quoi, avec la session « écran Ma journée »** (écrit avant la suite du travail, pour éviter le double travail)
 - **Pris ici** : la page « Sur le toit » sans réseau (donc « Continuer le chantier » vu depuis Ma journée), les onglets Photos et Numéros de série sans réseau, les photos montrées deux fois (G1 à G4 de `verdicts-2/TelJournee.md`), et l'arrêt du relevé de position après « Terminer la journée ».
-- **Touché dans `MaJourneePage.jsx`** (fichier de l'autre lane) : trois endroits seulement. La règle « journée finie » vient maintenant de `terrain/etatJournee.js` (même nom, toujours exporté) ; le suivi s'arrête aussi quand le retour est noté sans « Terminée » ; la première lecture de la journée garde photos, sécurité et numéros de série de chaque arrêt (`terrain/copieTerrain.js`).
+- **Touché dans `MaJourneePage.jsx`** (fichier de l'autre lane) : la règle « journée finie » vient maintenant de `terrain/etatJournee.js` (même nom, toujours exporté), et le suivi s'arrête aussi quand le retour est noté sans « Terminée ».
 - **Laissé à l'autre lane** : G5 à G10, les écarts E1 à E9, et tout le reste de `MaJourneePage.jsx`, `GpsTrackingToggle.jsx`, `readCache.js`, `saisiesEnAttente.js`.
+
+**Fusion avec `lane/l5ch3-journee`** (conflit sur `MaJourneePage.jsx`)
+- **Gardé de l'autre lane** : sa garde d'avance des feuilles du jour (une fois par arrêt, sans message, reprise après un échec), la copie de « Demain », la fiche `series` = `{ lignes, attendus }`, le retrait de son groupe « Sans emplacement », la mise en forme.
+- **Gardé d'ici** : la règle commune de fin de journée et l'arrêt du suivi.
+- **Fondu en un** : ma propre garde d'avance est retirée. `terrain/copieTerrain.js` lit et met à jour ses fiches. Seul ajout : les consignes de sécurité (`securite`), donc cinq fiches par arrêt. La copie locale en garde 30 : au-delà de six arrêts par jour environ, les plus anciennes sortent.
