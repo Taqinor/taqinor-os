@@ -185,6 +185,40 @@ describe('ACAL2088 — teinte étalée sur la plage réelle des panneaux', () =>
     } finally { choisirPaletteAcces('site'); }
   });
 
+  it('changer de mois : la légende porte le min et le max des panneaux DE CE MOIS', () => {
+    const panels = [{ cx: 0, cy: 0 }, { cx: 40, cy: 0 }];
+    try {
+      choisirPaletteAcces('atelier');
+      document.body.innerHTML = '<div><button id="rp9-heatmap-toggle"></button><p id="rp9-heatmap-note"></p></div>';
+      const ctx = ctxChemineeAuSud(panels);
+      // Comme la scène : la teinte est demandée pour chaque module dès qu'elle est appliquée.
+      const applyHeatmap = (f: ((i: number) => unknown) | null) => { panels.forEach((_, i) => f?.(i)); };
+      createShadingUi(ctx, { map: new Proxy({}, { get: () => () => undefined }) as never, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap });
+      document.getElementById('rp9-heatmap-toggle')!.click();
+      const enu = unifiedShadeEntries([], ctx.obstacles, [], ORIGIN, 0);
+      const borne = (v: number) => `${Math.round(v * 100) >= 100 ? 'plein soleil' : 'accès solaire'} ${Math.round(v * 100)} %`;
+      const vues = new Set<string>();
+      for (const mois of [11, 2, null]) {
+        const select = document.getElementById('rp9-heatmap-month') as HTMLSelectElement;
+        select.value = mois == null ? '' : String(mois);
+        select.dispatchEvent(new Event('change'));
+        const acces = heatmapAccessValues(LAT, enu, fallbackPerKwc(), panels, mois);
+        const attendu = `<span>${borne(Math.min(...acces))}</span><span>${borne(Math.max(...acces))}</span>`;
+        expect(document.getElementById('rp9-heatmap-legend')!.innerHTML).toContain(attendu);
+        vues.add(attendu);
+      }
+      expect(vues.size).toBe(3); // trois périodes, trois paires de bornes : une légende en retard se voit
+    } finally { choisirPaletteAcces('site'); }
+  });
+
+  it('bornes égales, ou écrites pareil : la teinte de la valeur brute, jamais une division par zéro', () => {
+    try {
+      choisirPaletteAcces('atelier');
+      expect(couleurSurPlage(0.93, { min: 0.93, max: 0.93 })).toEqual(couleurAccesActive(0.93));
+      expect(couleurSurPlage(0.931, { min: 0.93, max: 0.931 })).toEqual(couleurAccesActive(0.931));
+    } finally { choisirPaletteAcces('site'); }
+  });
+
   it('tous les panneaux égaux : une seule teinte, sans division par zéro, et une légende à une seule valeur', () => {
     try {
       const fn = monter('atelier', [{ cx: 40, cy: 0 }, { cx: 40, cy: 0 }]);

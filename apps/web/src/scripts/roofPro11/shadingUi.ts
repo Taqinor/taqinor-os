@@ -1369,9 +1369,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
   function refreshHeatmap() {
     rafraichirCourbeDirectPerdu();
     rafraichirAccesPublie(); // ACAL1620
-    if (!heatmapOn) return;
-    applyHeatmap(buildHeatmapColorFn());
-    syncHeatmapNote(); // ACAL1984 — la légende nomme « ombrage non calculé » selon les modules rendus après ce re-rendu
+    if (heatmapOn) peindreCarte(); // ACAL1984 — la légende nomme « ombrage non calculé » selon les modules rendus après ce re-rendu
   }
   /** ACAL1984 — un module RENDU est-il hors de la table d'accès (`buildHeatmapColorFn` lui donne la teinte neutre) ? */
   function modulesNonCalcules(): boolean {
@@ -1667,9 +1665,10 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     heatmapOn = on;
     if (heatmapBtn) heatmapBtn.setAttribute('aria-pressed', String(on));
     publierTeintePosee(false); // R26-4 — remis à « oui » par la seule écriture réelle d'une teinte
-    applyHeatmap(on ? buildHeatmapColorFn() : null);
-    syncHeatmapNote(); // ACAL2088 — après la teinte : la légende lit la plage publiée
+    peindreCarte();
   }
+  /** ACAL2088 — seule écriture de la carte : la teinte PUIS la légende, qui lit la plage que la teinte publie. */
+  function peindreCarte() { applyHeatmap(heatmapOn ? buildHeatmapColorFn() : null); syncHeatmapNote(); }
 
   /** CAL95 — légende de la carte : la même lecture honnête qu'avant, avec la PÉRIODE
    *  évaluée nommée (année entière par défaut, ou le mois choisi). */
@@ -1859,8 +1858,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const raw = heatmapMonthEl.value;
     const v = raw === '' ? null : Number(raw);
     heatmapMonth = v != null && Number.isInteger(v) && v >= 0 && v <= 11 ? v : null;
-    syncHeatmapNote();
-    if (heatmapOn) applyHeatmap(buildHeatmapColorFn());
+    if (heatmapOn) peindreCarte();
     renderSolarAccess(); // CAL97 — le chiffre publié porte la période choisie
   });
 
