@@ -295,6 +295,58 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual(data['poses_7_jours']['avec_manque'], 2)
 
 
+class SourcesUniquesMaterielTests(TestCase):
+    """Badge « Matériel » (S4) et équipe d'un chantier (M3)."""
+    setUp = MaterielChantiersTests.setUp
+    _chantier = MaterielChantiersTests._chantier
+    _bom = MaterielChantiersTests._bom
+    _get = MaterielChantiersTests._get
+
+    def test_badge_materiel_une_seule_source_des_chantiers_en_manque(self):
+        """S4 — le badge du menu et l'écran Matériel comptent les mêmes
+        chantiers : un « En cours » avec manque n'est pas « à commander avant
+        la pose ». ROUGE sans la correction : ``chantiers_en_manque`` n'existait
+        pas et Aujourd'hui comptait aussi l'« En cours » (2 contre 1 ici)."""
+        from apps.installations.carte_chantier import resumes_materiel
+        a_venir = self._chantier('CH-S4-V', self._bom())
+        en_cours = self._chantier('CH-S4-C', self._bom(),
+                                  statut=Installation.Statut.EN_COURS)
+        complet = self._chantier('CH-S4-OK', self._bom(coffret=0))
+        chantiers = [a_venir, en_cours, complet]
+        materiel = resumes_materiel(chantiers)
+        self.assertEqual([materiel[c.pk]['etat'] for c in chantiers],
+                         ['a_commander', 'a_commander', 'complet'])
+        with self.assertNumQueries(0):
+            en_manque = materiel_chantiers.chantiers_en_manque(chantiers, materiel)
+        self.assertEqual(en_manque, [a_venir])
+        manques = self._get()['manques_a_commander']
+        self.assertEqual(manques['chantiers'], 1)
+        self.assertEqual([m['installation_id'] for m in manques['par_chantier']],
+                         [a_venir.pk])
+
+    def test_equipe_jamais_celle_d_une_intervention_annulee(self):
+        """M3 — en pose, la première intervention (équipe A) est annulée, la
+        suivante (équipe B) tient : l'équipe est B, que B soit une pose (pose
+        retenue) ou un autre passage (repli). ROUGE sans la correction :
+        « Équipe A »."""
+        from apps.installations.models import Equipe, Intervention
+        a = Equipe.objects.create(company=self.company, nom='Équipe A')
+        b = Equipe.objects.create(company=self.company, nom='Équipe B')
+        today = date.today()
+        for ref, type_b in (('CH-M3-POSE', Intervention.Type.POSE),
+                            ('CH-M3-AUTRE', Intervention.Type.CONTROLE)):
+            inst = self._chantier(ref, self._bom(), statut=Installation.Statut.EN_COURS)
+            Intervention.objects.create(
+                company=self.company, installation=inst, equipe_ref=a, annulee=True,
+                type_intervention=Intervention.Type.POSE,
+                date_prevue=today - timedelta(days=5))
+            Intervention.objects.create(
+                company=self.company, installation=inst, equipe_ref=b,
+                type_intervention=type_b, date_prevue=today - timedelta(days=3))
+        self.assertEqual([c['equipe'] for c in self._get()['deja_sur_chantier']],
+                         ['Équipe B', 'Équipe B'])
+
+
 class ContratLot3MaterielTests(TestCase):
     """Lot 3 — ACHT1513 : forme de ``a_charger`` (une sortie de demain sans
     liste de chargement préparée est servie, chargée d'après la
