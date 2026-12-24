@@ -120,7 +120,7 @@ def restreindre_aux_siens(lignes, user):
     from django.db.models import Q
 
     from core.permissions import _user_has_or_legacy
-    from core.scoping import scope_client_queryset, visible_user_ids
+    from core.scoping import visible_user_ids
 
     from .permissions import CAL_APPROUVER
 
@@ -134,20 +134,8 @@ def restreindre_aux_siens(lignes, user):
         # d'équipe (qui lui ouvrait les leads de ses pairs).
         return lignes.filter(_de_ses_visites(user))
     if visible_user_ids(user) is not None:  # ALEC29 (D-ALEC-4) — la portée du rôle suit la lecture
-        from apps.crm.selectors import client_base_qs, leads_visibles
-        company = getattr(user, 'company', None)
-        leads = leads_visibles(user, company).values('id')
-        # C108-3 — une UNION et non un OU de sous-requêtes : sous un OU, PostgreSQL
-        # ne peut en joindre aucune (mêmes dossiers, chaque voie planifiée seule).
-        siens = lignes.model.objects.filter(company=company).order_by()
-        sans_lead = siens.filter(lead_id__isnull=True)
-        clients = scope_client_queryset(
-            client_base_qs(company).filter(pk__in=sans_lead.values('client_id')), user)
-        voies = (siens.filter(lead_id__in=leads), sans_lead.filter(client__in=clients),
-                 siens.filter(Q(responsable=user) | Q(cree_par=user)),
-                 siens.filter(_de_ses_visites(user)))
-        premiere, *autres = [voie.values('pk') for voie in voies]
-        lignes = lignes.filter(pk__in=premiere.union(*autres))
+        from .selectors_portee import pks_des_siens
+        lignes = lignes.filter(pk__in=pks_des_siens(lignes.model, user, _de_ses_visites(user)))
     if not vue_restreinte_au_responsable(getattr(user, 'company', None)):
         return lignes
     return lignes.filter(Q(responsable=user) | Q(cree_par=user) | _de_ses_visites(user))
