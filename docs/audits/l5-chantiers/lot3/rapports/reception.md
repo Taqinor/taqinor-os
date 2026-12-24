@@ -281,3 +281,23 @@ Contrôles : vitest → 46 passés ; eslint → 0 ; jetons → 5 passés ; `chec
 | RC6-1, RC6-4 | serveur | Pas à moi. |
 
 Restes du tour 5 : RC5-3 = RC6-2 ; RC5-5 = RC6-3 ; RC5-6 = RC6-5 (fait) ; RC5-7 = RC6-6 ; RC5-8 serveur ; RC5-14 = RC6-9 ; RC5-17 = RC6-10 ; RC5-18 à 21 = RC6-11 à 14.
+
+Contrôles du tour 6 (après fusion de `origin/dev-l5-chantiers-lot3`) : `npm run test:unit` → 1173 fichiers, 15 780 tests passés ; écran Réception → 47 passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_liste_page1`, `check_tests_source_regex`, `check_api_contract` → tous OK. Rien vu à l'écran.
+
+## Tour 7 : une ligne par point
+
+`lot3/verdicts-7/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` (vérifié après fusion) ; `verdicts-6/` y est. Un commit de code pour le tour (039a8fa649) : les points touchent les mêmes lignes. Aucun sous-agent, même raison. Je n'ai pas fait tourner chaque test « avant » la correction : les tests de feuille ci-dessous lisent des règles qui n'existaient pas, ils auraient échoué ; je ne l'ai pas exécuté pour le prouver.
+
+| point | sort | preuve ou raison |
+|---|---|---|
+| RC7-2 liste VIDE à 1180 (régression de RC6-7) | FAIT, 039a8fa649, à voir à l'écran | Cause : au tour 6 la carte des documents prenait la hauteur de son contenu, où la liste comptait pour 0. Elle reprend la place libre, ne descend plus sous son contenu, et la liste y compte pour 144 px (trois lignes) au moins ; si un bandeau serre, le volet défile. Test « rejeu (1) et G1 » (règles `min-height: 144px`, `min-height: auto; overflow: visible`). C'est ma faute du tour 6, faite sans navigateur ; celle-ci non plus n'est pas vue à l'écran. |
+| RC7-3 « Modifier » une réserve | PAS FAIT | Vérifié de nouveau après fusion : `apps/installations/urls.py` n'a toujours que `reserves/<rid>/retirer/` et `reserves/<rid>/photo/` pour une réserve de chantier. La route `modifier-reserve` est celle d'une intervention, ne trouve pas une réserve posée sur le chantier, et n'accepte ni date ni responsable (détail au tour 6). Ce qu'il faut au serveur : une route de chantier qui modifie texte, `date_echeance`, `responsable`, écrit au fil, refuse si l'acte est signé, et un droit servi (comme `peut_retirer_reserve`) pour que l'écran sache à qui l'offrir. Le bouton se pose dès qu'elle existe. |
+| RC7-4 la fiche s'ouvre sur l'aperçu | PAS FAIT (hors de mes fichiers) | Mon lien porte `onglet=jalons` depuis le tour 6. `pages/installations/InstallationsPage.jsx` (lot « chantiers ») ne lit toujours pas ce paramètre (recherché après fusion : aucune occurrence) ; `InstallationDetail` accepte déjà la propriété `onglet`. |
+| RC7-5 la page remonte, annonce hors de vue | FAIT, 039a8fa649, à voir au téléphone | À l'ouverture de la confirmation l'écran retient la position (fenêtre et conteneurs défilés) et la rend à la fermeture, annulation comprise ; l'annonce « Réserve levée. » est amenée à la vue et reste collée en bas de la carte. Test « tour 7 RC7-5 ». Je n'ai pas établi ce qui remontait la page (sans doute la fenêtre de confirmation, composant commun) : je corrige l'effet, pas la cause. |
+| RC7-6 le bureau invité à « demander au bureau » | FAIT, 039a8fa649 | La phrase ne le dit plus qu'au profil terrain (acte servi sans montant). Tests « tour 7 RC7-6 » et « écart 6 ». |
+| RC7-7 une ligne coupée sur 74 | FAIT, 039a8fa649, à voir à l'écran | Sur tablette chaque ligne fait 48 px exactement (détail long abrégé) et la vue ne contient plus que les lignes : elle tombe toujours entre deux lignes. |
+| RC7-8 « (Recette) » | PAS FAIT | Libellé du serveur (`services.py`, `get_origine_display()`) ; changer l'origine envoyée casserait « Conforme avec réserves ». |
+| RC7-9 « M. » | PAS FAIT | Civilité non servie. |
+| 8 points du tour 2 | inchangés | E3, E5, E10, E14 (texte) : chez Reda. E7, E9 (vraie écriture), G2, G9, G11 : serveur ou fiche, raisons aux tours 5 et 6. G4 : ajout fait, édition = RC7-3. |
+
+Contrôles : écran Réception → 49 tests passés ; eslint → 0 ; `test_check_choices_declares` et les six gardes → OK. `node --test "src/**/*.test.mjs"` → 4 758 passés, **1 rouge qui n'est pas de mon fait** : `LeadCardDensity.apx2.test.mjs` (« tons de signaux »), sur `--auj-receptionne` dans `styles/chantiers/64-aujourdhui.css` (commit 6c77f92a7f, lot « Aujourd'hui », déjà sur `dev-l5-chantiers-lot3`). La suite vitest complète n'a pas été rejouée à ce tour (seulement l'écran).

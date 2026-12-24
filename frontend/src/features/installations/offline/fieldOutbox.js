@@ -5,10 +5,12 @@
 // `useFieldOutbox` câble le flush automatique au retour du réseau.
 
 import installationsApi from '../../../api/installationsApi'
-import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, repliHorsLigne } from './outbox'
+import { apiErrorMessage } from '../../../lib/apiError'
+import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, estConflit, repliHorsLigne } from './outbox'
 import { notifyOfflineOutboxChange, purgeModuleOutboxes } from '../../../lib/offlineOutbox'
 import { createFieldOutboxStore, createBinaryOutboxStore } from './idbStore'
 import { suivreEnvoi } from './envoisEnCours'
+import { noterMotEnvoye } from '../terrain/etatJournee'
 
 // Types d'opérations — DOIVENT correspondre aux clés de FIELD_OP_HANDLERS du
 // backend (apps/installations/field_sync.py). Centralisés ici pour éviter les
@@ -29,7 +31,13 @@ export const FIELD_OPS = {
 
 // `sender` : envoie un paquet au point de synchro et renvoie {results}.
 async function sender(ops) {
-  const r = await installationsApi.syncField(ops)
+  // `cible` et `libelle` ne servent qu'au téléphone.
+  const r = await installationsApi.syncField(ops.map((op) => {
+    const envoi = { ...op }
+    delete envoi.cible
+    delete envoi.libelle
+    return envoi
+  }))
   // ACHT33 — une op `conflit` reste EN FILE (valeur serveur visible), elle
   // n'est jamais comptée comme appliquée.
   return conflitEnErreur(r.data)
@@ -39,6 +47,29 @@ export const fieldOutbox = new FieldOutbox({
   store: createFieldOutboxStore(),
   sender,
 })
+
+/* Verdict du tour 6 — une écriture refusée en ligne n'est jamais montrée comme faite : elle est gardée dans la file,
+   marquée refusée, avec son motif et l'heure du geste. La pastille la compte « en échec » et la réessaie. `cible` = ce
+   que l'écriture vise : un nouvel essai sur la même cible remplace le refus gardé. */
+async function oublierRefus(cible) {
+  const gardes = (await fieldOutbox.pending()).filter((o) => o.cible === cible && o.serverError)
+  for (const o of gardes) await fieldOutbox.discard(o.client_op_id)
+  if (gardes.length) notifyOfflineOutboxChange()
+}
+async function garderRefus({ cible, libelle, opType, payload, clientOpId, clientTs, baseUpdatedAt, err }) {
+  await fieldOutbox._mutate((cur) => [...cur, { client_op_id: clientOpId, op_type: opType, client_ts: clientTs, payload,
+    ...(baseUpdatedAt && { base_updated_at: baseUpdatedAt }), cible, libelle, attempts: 1, serverError: apiErrorMessage(err, 'refusé par le serveur') }])
+  notifyOfflineOutboxChange()
+}
+
+/** Remet en file tout ce que le serveur a refusé, sauf un conflit : le rejouer écraserait la valeur du bureau, cela se
+    décide ligne par ligne. L'appelant vide la file ensuite. */
+export async function remettreRefus() {
+  for (const o of await fieldOutbox.failed()) if (!estConflit(o)) await fieldOutbox.rejouer(o.client_op_id)
+  // La clé est partagée avec les photos de calepinage : elles gardent leur propre rejeu.
+  await binaryOutbox._mutate((cur) => cur.map(({ serverError, ...o }) => (
+    serverError && !Object.values(BINARY_OPS).includes(o.op_type) ? { ...o, serverError } : o)))
+}
 
 // Ops actuellement en erreur serveur (message + compteur de tentatives) —
 // jamais retirées silencieusement, voir `Outbox.flush()` (VX119).
@@ -72,8 +103,12 @@ export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_D
 /** Laisse le mot au journal du chantier (de l'intervention sans chantier). Une réponse perdue n'est pas un échec : le
     renvoi porte la même `cle`, et le serveur n'écrit qu'une note par clé. Jamais de comparaison de textes : le journal
     relu masque les montants pour le technicien. */
-export const laisserMot = ({ chantier, intervention, corps, cle }) => (chantier
-  ? installationsApi.noterMuet(chantier, corps, cle) : installationsApi.noterInterventionMuet(intervention, corps, cle))
+export async function laisserMot({ chantier, intervention, corps, cle }) {
+  const r = await (chantier ? installationsApi.noterMuet(chantier, corps, cle)
+    : installationsApi.noterInterventionMuet(intervention, corps, cle))
+  noterMotEnvoye(intervention, r?.data?.id)
+  return r
+}
 
 const _binaryStore = createBinaryOutboxStore()
 
@@ -212,20 +247,43 @@ if (typeof window !== 'undefined') {
 // ACHT33 — l'op filée est horodatée à la SAISIE (`client_ts`, pris AVANT
 // l'appel en ligne : un timeout de 20 s ne décale pas l'instant du geste) ;
 // `meta.baseUpdatedAt` = `date_modification` de l'enregistrement chargé, pour
-// la détection de conflit côté serveur.
+// la détection de conflit côté serveur. `meta.refus` = `{ cible, libelle, saisie }` :
+// un refus du serveur est gardé (voir `garderRefus`), puis relancé tel quel.
 export async function withOfflineFallback(onlineCall, opType, payload, meta = {}) {
   // ADEP45 — `onlineCall(clientOpId)` reçoit la clé d'idempotence, réutilisée
   // pour la mise en file (voir `repliHorsLigne`). Les appels qui ne l'utilisent
   // pas (last-write-wins) l'ignorent : comportement inchangé.
-  return suivreEnvoi(() => repliHorsLigne({
-    outbox: fieldOutbox, onlineCall, opType, payload, meta,
-    apresMiseEnFile: () => {
-      // NTMOB24 — le badge d'en-tête ET les badges de liste se rafraîchissent
-      // aussitôt (l'utilisateur voit sa modification « en attente » sur la ligne).
-      notifyOfflineOutboxChange()
-      requestBackgroundSync()
-    },
-  }))
+  const { refus } = meta
+  const clientTs = new Date().toISOString()
+  let cle
+  return suivreEnvoi(async () => {
+    if (refus) await oublierRefus(refus.cible).catch(() => undefined)
+    try {
+      return await repliHorsLigne({
+        // Téléphone hors ligne : l'appel échouerait à coup sûr, avec « réessayez » pour une saisie gardée.
+        onlineCall: (clientOpId) => {
+          cle = clientOpId
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new Error('hors ligne'))
+          return onlineCall(clientOpId)
+        },
+        outbox: fieldOutbox, opType, payload, meta,
+        apresMiseEnFile: () => {
+          // NTMOB24 — le badge d'en-tête ET les badges de liste se rafraîchissent
+          // aussitôt (l'utilisateur voit sa modification « en attente » sur la ligne).
+          notifyOfflineOutboxChange()
+          requestBackgroundSync()
+        },
+      })
+    } catch (err) {
+      // Une session expirée (401) se reconnecte : ce n'est pas un refus de la saisie.
+      // `saisie` : le formulaire garde le texte et dit le refus sous le champ ; seule une panne du serveur est gardée.
+      const statut = err?.response?.status
+      if (refus && statut && statut !== 401 && (!refus.saisie || statut >= 500)) {
+        await garderRefus({ ...refus, opType, payload, clientOpId: cle, clientTs, baseUpdatedAt: meta.baseUpdatedAt, err }).catch(() => undefined)
+      }
+      throw err
+    }
+  })
 }
 
 // Demande au navigateur une Background Sync : il rejouera l'outbox au retour du
