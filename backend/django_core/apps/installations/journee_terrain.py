@@ -161,7 +161,8 @@ def telephone_servi_au_terrain(installation, user, telephone):
     compte du bureau (``peut_modifier_la_fiche``), qui garde le numéro. Sans
     compte connu (document imprimé) : traité comme le terrain. Lecteurs : la
     fiche (``entete_chantier.client_site``), toute lecture d'une intervention
-    (``masquer_contact_refuse``), le compte rendu PDF."""
+    (``masquer_contact_refuse``), le compte rendu et le rapport de production
+    (PDF)."""
     from apps.crm.selectors import peut_contacter
 
     from .permissions import peut_modifier_la_fiche
