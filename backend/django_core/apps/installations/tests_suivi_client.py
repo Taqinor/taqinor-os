@@ -586,11 +586,21 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual((bureau['etat'], bureau['date_proposee'], bureau['tache']),
                          ('autre_date_proposee', proposee.isoformat(), tache.pk))
         self.assertIsNone(bureau['par'])
-        # Une AUTRE date proposée : la réponse suit, une tâche de plus (une par date).
-        corps['date_proposee'] = (proposee + timedelta(days=1)).isoformat()
+        # Une AUTRE date proposée : la réponse suit et la MÊME tâche vivante
+        # porte la dernière date proposée (critique du lot 3 : une seule tâche).
+        autre = proposee + timedelta(days=1)
+        corps['date_proposee'] = autre.isoformat()
         self.assertEqual(self._repondre(corps).status_code, 200)
-        self.assertEqual(self._taches().count(), 2)
+        self.assertEqual(self._taches().count(), 1)
+        suivie = self._taches().get()
+        self.assertEqual(suivie.pk, tache.pk)
+        self.assertIn(autre.strftime('%d/%m/%Y'), suivie.note)
+        self.assertNotIn(proposee.strftime('%d/%m/%Y'), suivie.note)
         self.assertEqual(ReponseDatePose.objects.filter(installation=self.inst).count(), 1)
+        # Le planning n'est toujours pas touché.
+        self.interv.refresh_from_db()
+        self.assertEqual(self.interv.date_prevue, self.jour_pose)
+        self.assertEqual(Intervention.objects.filter(installation=self.inst).count(), 1)
 
     def test_corps_public_borne_aucun_champ_libre(self):
         j = self.jour_pose.isoformat()
