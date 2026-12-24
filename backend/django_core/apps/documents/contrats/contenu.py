@@ -439,19 +439,27 @@ def situation(type_acte, variante, vente):
     for p in sorted(vente['paiements'], key=lambda x: x['date'] or ''):
         cumul += _d(p['montant']) or ZERO
         datés.append((cumul, p['date']))
-    etats, exigible_pose = [], False
-    for i, t in enumerate(tranches):
-        if effectif >= t['cible']:
-            regle_le = next((d for c, d in datés if c >= t['cible']), None)
-            etats.append({'statut': 'regle', 'regle_le': regle_le})
-        elif horizon is not None and i <= horizon and not exigible_pose:
-            exigible_pose = True
-            etats.append({'statut': 'exigible', 'regle_le': None})
-        else:
-            etats.append({'statut': 'a_venir', 'regle_le': None})
-    cible = tranches[horizon]['cible'] if tranches else prix
+    # Contre-vérification du tour 3 (chantier 75) — la frise et l'encadré
+    # lisent le MÊME dû : ce qui est ``couvert`` (payé, ou soldé sans paiement
+    # : avoir, retenue, abandon) règle les tranches dans l'ordre, et chaque
+    # tranche porte ce qu'il en ``reste`` ; la somme des restes = le reste.
     reste = max(ZERO, prix - effectif - deduit)
-    exigible = min(max(ZERO, cible - effectif), reste)
+    couvert = prix - reste
+    etats = []
+    for i, t in enumerate(tranches):
+        du = max(ZERO, min(t['montant'], t['cible'] - couvert))
+        if couvert >= t['cible']:
+            regle_le = next((d for c, d in datés if c >= t['cible']), None)
+            etats.append({'statut': 'regle', 'regle_le': regle_le, 'reste': ZERO})
+        elif horizon is not None and i <= horizon:
+            etats.append({'statut': 'exigible', 'regle_le': None, 'reste': du})
+        else:
+            etats.append({'statut': 'a_venir', 'regle_le': None, 'reste': du})
+    cible = tranches[horizon]['cible'] if tranches else prix
+    # Critique tour 4 — l'encadré = la somme des tranches « à régler » de la
+    # frise : le dû de l'étape se lit sur le COUVERT (un avoir compte), et
+    # toute tranche non couverte jusqu'à l'étape est « à régler ».
+    exigible = min(max(ZERO, cible - couvert), reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -661,6 +669,7 @@ def _echeancier(vente, etats, langue):
             'libelle': libelle,
             'pourcentage': _pct(t['pourcentage']),
             'montant_ttc': _s(t['montant']),
+            'reste_ttc': _s(etat.get('reste', t['montant'])),
             'exigibilite': _EXIGIBILITE[langue].get(t['key'], libelle),
             'statut': etat['statut'],
             'regle_le': etat['regle_le'],
@@ -1386,6 +1395,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
         _faits_du_francais(contenu, acte.surcharges or {},
                            acte.surcharges_ar or {})
     _reserves_du_chantier(contenu, chantier)
+    _date_de_pose_relue(contenu, chantier, langue)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).
@@ -1418,17 +1428,21 @@ def _livraison_defaut(chantier, langue):
     # pose datée, date fixée par quelqu'un) : jamais l'estampille du clic
     # « Planifié ». Sans pose fixée : « Date de pose à convenir ».
     from apps.installations.selectors_recette import date_de_pose_pour_acte
-    pose = date_de_pose_pour_acte(chantier)
+    # Pose de plusieurs jours déjà commencée : son DÉBUT RÉEL (rejeu des
+    # droits, P43-04), jamais le jour suivant.
+    pose, commencee = date_de_pose_pour_acte(chantier)
     jours = chantier.duree_pose_jours
     if langue == 'ar':
-        suite = (f'التركيب يوم {C.date_longue(pose, langue="ar")}'
+        suite = (f'{"بدأ التركيب يوم" if commencee else "التركيب يوم"} '
+                 f'{C.date_longue(pose, langue="ar")}'
                  if pose else 'تاريخ التركيب يُحدَّد باتفاق لاحق')
         # Accord du nom compté (1, 2, 3 à 10, 11 et plus).
         detail = ('المدة المتوقعة: ' + C._compte_ar(
             int(jours), 'يوم عمل واحد', 'يوما عمل', 'أيام عمل', 'يوم عمل')
             + '.') if jours else ''
     else:
-        suite = f'Pose le {C.date_longue(pose)}' if pose else 'Date de pose à convenir'
+        suite = (f'{"Pose commencée le" if commencee else "Pose le"} {C.date_longue(pose)}'
+                 if pose else 'Date de pose à convenir')
         detail = (f'Durée prévue : {jours} jour{"s" if jours > 1 else ""} '
                   f'ouvré{"s" if jours > 1 else ""}.' if jours else '')
     return {'date': None, 'suite': suite, 'suite_detail': detail,
@@ -1479,6 +1493,23 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             f'retenue à la source ou abandon de créance.')
 
 
+#: Une ligne recopiée d'une réserve du chantier, même corrigée ou traduite :
+#: elle finit par la date de signalement entre parenthèses.
+_LIGNE_DU_CHANTIER = re.compile(r'\([^()]*\d{2}/\d{2}/\d{4}[^()]*\)\s*$')
+_POSE_DATEE = ('Pose le ', 'Pose commencée le ', 'Date de pose à convenir',
+               'التركيب يوم ', 'بدأ التركيب يوم ', 'تاريخ التركيب يُحدَّد')
+
+
+def _date_de_pose_relue(contenu, chantier, langue):
+    """Acte de LIVRAISON, contenu vivant : une phrase de pose DATÉE gardée par
+    une personnalisation de la section (« Pose le X ») est relue à chaque
+    construction — une replanification ne laisse pas l'ancienne date. Une
+    phrase écrite autrement à la main n'est pas touchée."""
+    bloc = contenu.get('livraison') if contenu.get('type') == T.LIVRAISON else None
+    if bloc and str(bloc.get('suite') or '').startswith(_POSE_DATEE):
+        bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
+
+
 def _reserves_du_chantier(contenu, chantier):
     """Procès-verbal de RÉCEPTION, contenu VIVANT (un acte émis ou signé
     garde son contenu figé) : les réserves OUVERTES du chantier sont RELUES à
@@ -1491,13 +1522,18 @@ def _reserves_du_chantier(contenu, chantier):
     if contenu.get('type') != T.RECEPTION:
         return
     from apps.installations.selectors_recette import reserves_pour_acte
-    ouvertes, connues = reserves_pour_acte(chantier)
-    ecrites = [r for r in contenu.get('reserves') or [] if r not in connues]
+    ouvertes, datees = reserves_pour_acte(chantier)
+    # Une ligne recopiée du chantier se reconnaît à sa FORME (la date de
+    # signalement en fin de ligne), pas à son texte : corrigée, traduite ou
+    # levée depuis, elle ne s'imprime ni en double ni après sa levée.
+    ecrites = [r for r in contenu.get('reserves') or []
+               if not (isinstance(r, str) and _LIGNE_DU_CHANTIER.search(r))]
     contenu['reserves_chantier'] = ouvertes
     contenu['reserves_ecrites'] = ecrites
     contenu['reserves'] = ouvertes + ecrites
     if ouvertes:
         contenu['reception']['avec_reserves'] = True
+        contenu['reception']['reserves_datees'] = datees
 
 
 def _textes_par_defaut(contenu, textes, vente, langue):

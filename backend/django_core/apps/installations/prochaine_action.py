@@ -103,15 +103,17 @@ def _point_du_client(confirmation):
 def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
+    from .carte_chantier import date_de_pose_dite
     acompte, equipe = faits['acompte'], faits['equipe']
-    date = faits.get('debut_pose') or faits['date']
+    date = date_de_pose_dite(faits)  # S3 — la date de la carte et de l'en-tête
     points = [
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
         # MAT-1 — « complet » = ni manque ni article encore en route (la même
         # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
         ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
-         f"{resume['lignes_ok']} / {resume['lignes_total']}" if resume else None),
+         f"{resume['lignes_ok']} / {resume['lignes_total']}"
+         if resume and resume['lignes_total'] else None),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
