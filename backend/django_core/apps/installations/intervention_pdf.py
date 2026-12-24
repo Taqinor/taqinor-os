@@ -202,7 +202,7 @@ def _consommation_payload(intervention):
             'quantite_prevue': li.quantite_prevue,
             'quantite_utilisee': li.quantite_utilisee,
             'variance': li.variance,
-            'justification': pour_document(li.justification),  # B3 : comme le JSON
+            'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
         for li in cons.lignes.all()
