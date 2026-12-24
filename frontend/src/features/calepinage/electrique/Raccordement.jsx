@@ -326,6 +326,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
       apres: (reponse) => {
         setBlocPoste(reponse?.data ?? null)
         setBrouillon(null)
+        return reponse ? undefined : refetch() // sans réponse, le bloc enregistré se relit
       },
       refus: (err, phrase) => {
         const donnees = err?.response?.data

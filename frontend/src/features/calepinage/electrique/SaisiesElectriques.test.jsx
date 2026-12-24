@@ -124,7 +124,7 @@ describe('SaisiesElectriques (ACAL153)', () => {
     const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValueOnce({
       response: { status: 400, data: { regle_inconnue: 'Cette saisie est refusée.', error: enveloppe } },
-    }).mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    }).mockRejectedValueOnce({ response: { status: 403, data: {} } })
 
     rendre()
     await screen.findByTestId('acal153-formulaire')
@@ -463,13 +463,14 @@ describe('R105-8 : sans réseau, l’écran dit que rien n’est enregistré et 
     expect(etat.entree.dc_m).toBe(40)
   })
 
-  it('délai dépassé alors que le serveur avait écrit : l’écran dit « pas confirmé », « Réessayer » le confirme', async () => {
+  it('délai dépassé alors que le serveur avait écrit : l’écran relit, puis « Réessayer » le confirme', async () => {
     const { etat, ecrireAilleurs } = serveur(ENTREE)
     await ouvrir()
     couper(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
     await remplacer('dc_m', '33')
     await userEvent.tab()
-    expect(await screen.findByTestId('acal153-reseau')).toHaveTextContent('n’est pas confirmé')
+    // Relu juste après la coupure, le serveur ne l'avait pas encore.
+    expect(await screen.findByTestId('acal153-reseau')).toHaveTextContent('n’apparaît pas enregistrée')
     ecrireAilleurs({ dc_m: 33 })
     await cliquer('acal153-reessayer')
 

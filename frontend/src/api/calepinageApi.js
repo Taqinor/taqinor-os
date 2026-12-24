@@ -322,7 +322,7 @@ const calepinageApi = {
     // ACAL161 — l'ÉDITION du schéma unifilaire (libellés et repères par clef de bloc ;
     // `null` efface une rubrique). Le serveur fusionne clé par clé (ACAL160) et renvoie le
     // MÊME document que le GET `schemaUnifilaire`, édition appliquée.
-    enregistrerEditionSld: (id, edition) => api.post(`${pivot(id)}schema-unifilaire/`, edition),
+    enregistrerEditionSld: (id, edition, config) => api.post(`${pivot(id)}schema-unifilaire/`, edition, config),
 
     // ACAL222 — la REMISE explicite d'un document (`{code, langue}`) : 201
     // nouvelle version, 200 `deja_remise` (même empreinte des entrées), 400
