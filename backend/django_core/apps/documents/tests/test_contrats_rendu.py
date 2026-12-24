@@ -395,6 +395,179 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         self.assertIn('Étiquette manquante (signalée le 24/12/2026)', html)
         self.assertEqual((sans, avec), (False, True))
 
+    def test_delai_de_levee_imprime_ou_a_convenir_jamais_vide(self):
+        """Contre-vérification du tour 3 (4) — des réserves sont portées : le
+        délai connu est imprimé, sinon « un délai à convenir »."""
+        contenu = exemple('pv_reception')
+        contenu['reserves'] = ['Goulotte à refixer (signalée le 23/12/2026)']
+        contenu['reception']['delai_levee_reserves'] = ''
+        self.assertIn('délai de levée à convenir', html_de(contenu))
+        contenu['reception']['reserves_datees'] = True  # échéance sur chaque ligne
+        self.assertNotIn('à convenir', html_de(contenu))
+        contenu['reception']['reserves_datees'] = False
+        contenu['reception']['delai_levee_reserves'] = '15 jours'
+        html = html_de(contenu)
+        self.assertIn('à lever sous 15 jours', html)
+        self.assertNotIn('à convenir', html)
+        contenu['reserves'] = []
+        contenu['reception']['delai_levee_reserves'] = ''
+        self.assertNotIn('à convenir', html_de(contenu))
+
+    def test_frise_et_encadre_lisent_le_meme_du(self):
+        """Contre-vérification du tour 3 (1), chantier 75 — une part du prix
+        soldée SANS paiement (avoir, retenue) : la frise laissait 48 600 +
+        8 100 à payer à côté d'un solde de 24 300. La somme des restes des
+        tranches = le reste à régler, pour la réception ET la livraison."""
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import situation
+        from apps.documents.contrats.rendu import composants as c
+        tranches = [
+            {'cle': 'a', 'key': 'acompte', 'libelle': 'Acompte', 'montant': D('24300'),
+             'cible': D('24300'), 'pourcentage': D('30')},
+            {'cle': 'b', 'key': 'materiel', 'libelle': 'Matériel', 'montant': D('48600'),
+             'cible': D('72900'), 'pourcentage': D('60')},
+            {'cle': 'c', 'key': 'solde', 'libelle': 'Solde', 'montant': D('8100'),
+             'cible': D('81000'), 'pourcentage': D('10')}]
+        vente = {'prix_ttc': D('81000'), 'paye': D('24300'), 'reste': D('24300'),
+                 'tranches': tranches, 'paiements': []}
+
+        def lire(type_acte, variante=''):
+            etats, paiement = situation(type_acte, variante, vente)
+            a_regler = sum(e['reste'] for e in etats if e['statut'] == 'exigible')
+            # L'encadré = la somme des tranches « à régler » de la frise.
+            self.assertEqual(a_regler, D(paiement['exigible_maintenant']))
+            self.assertEqual(sum(e['reste'] for e in etats), D(paiement['reste_a_regler']))
+            return [e['statut'] for e in etats], [e['reste'] for e in etats], a_regler
+        self.assertEqual(lire(T.RECEPTION), (
+            ['regle', 'exigible', 'exigible'], [D('0'), D('16200'), D('8100')], D('24300')))
+        self.assertEqual(lire(T.LIVRAISON, T.RESTE_A_REGLER), (
+            ['regle', 'exigible', 'a_venir'], [D('0'), D('16200'), D('8100')], D('16200')))
+        # Critique tour 4 — avoir de 8 100 : prix 81 000, payé 24 300, reste
+        # 48 600. Frise et encadré : 40 500 à la livraison, 48 600 à la réception.
+        vente['reste'] = D('48600')
+        self.assertEqual(lire(T.LIVRAISON, T.RESTE_A_REGLER)[1:], (
+            [D('0'), D('40500'), D('8100')], D('40500')))
+        self.assertEqual(lire(T.RECEPTION)[2], D('48600'))
+        # Sans part soldée hors paiement : rien ne change (tranche entière due).
+        vente['reste'] = D('56700')
+        self.assertEqual([e['reste'] for e in situation(T.RECEPTION, '', vente)[0]],
+                         [D('0'), D('48600'), D('8100')])
+        frise = c.frise([{'libelle': 'Matériel', 'montant_ttc': '48600.00', 'reste_ttc': '16200.00',
+                          'statut': 'exigible', 'pourcentage': '60.0', 'exigibilite': 'x'},
+                         {'libelle': 'Solde', 'montant_ttc': '8100.00', 'reste_ttc': '8100.00',
+                          'statut': 'a_venir', 'pourcentage': '10.0', 'exigibilite': 'y'}],
+                        avec_etats=True)
+        self.assertEqual(frise.count('· reste'), 1)
+        self.assertIn('16', frise.split('· reste')[1][:12])
+
+    def test_ligne_recopiee_du_chantier_reconnue_a_sa_forme_et_date_de_pose_relue(self):
+        """Critique tour 4 — une ligne recopiée d'une réserve du chantier
+        (corrigée, traduite, levée depuis) n'est pas un texte écrit ; l'acte
+        de livraison relit une phrase de pose datée, pas une phrase libre."""
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
+        from apps.installations import selectors_recette as SR
+        ouvertes = ['Goulotte à refixer au nord (signalée le 23/12/2026 ; à lever avant le 05/01/2027)']
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': [
+            'Goulotte à refixer (signalée le 23/12/2026)',      # texte corrigé depuis
+            'ملاحظة مترجمة (سُجّلت في 23/12/2026)',               # traduite
+            'Tuile remplacée (signalée le 20/12/2026)',          # levée depuis
+            'Nettoyage du local à finir']}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=(ouvertes, True)):
+            K._reserves_du_chantier(acte, object())
+        self.assertEqual(acte['reserves_ecrites'], ['Nettoyage du local à finir'])
+        self.assertEqual(acte['reserves'], ouvertes + ['Nettoyage du local à finir'])
+        self.assertIs(acte['reception']['reserves_datees'], True)
+        neuve = {'suite': 'Pose le 30 décembre 2026', 'suite_detail': ''}
+        with mock.patch.object(K, '_livraison_defaut', return_value=neuve):
+            for avant, apres in (('Pose le 24 décembre 2026', neuve['suite']),
+                                 ('Date de pose à convenir', neuve['suite']),
+                                 ('Pose après accord du syndic', 'Pose après accord du syndic')):
+                livraison = {'type': T.LIVRAISON, 'livraison': {'suite': avant}}
+                K._date_de_pose_relue(livraison, object(), 'fr')
+                self.assertEqual(livraison['livraison']['suite'], apres)
+
+    def test_acte_de_livraison_dit_le_debut_reel_d_une_pose_commencee(self):
+        """Rejeu des droits P43-04 (chantier 73) — pose de plusieurs jours
+        commencée le 23/12 : l'acte dit « Pose commencée le 23 décembre 2026 »,
+        la valeur de la fiche et de la page du client, pas le jour suivant."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.installations import carte_chantier, date_de_pose, selectors_recette as SR
+        chantier = SimpleNamespace(pk=73, duree_pose_jours=3)
+        debut, lendemain = datetime.date(2026, 12, 23), datetime.date(2026, 12, 24)
+        with mock.patch.object(date_de_pose, 'date_de_pose', return_value=lendemain):
+            with mock.patch.object(carte_chantier, 'pose_commencee',
+                                   return_value={'debut_pose': debut}):
+                self.assertEqual(SR.date_de_pose_pour_acte(chantier), (debut, True))
+                self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'],
+                                 'Pose commencée le 23 décembre 2026')
+                arabe = K._livraison_defaut(chantier, 'ar')['suite']
+                self.assertTrue(arabe.startswith('بدأ التركيب يوم 23'), arabe)
+                self.assertTrue(arabe.startswith(K._POSE_DATEE))
+            with mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
+                self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'],
+                                 'Pose le 24 décembre 2026')
+        with mock.patch.object(date_de_pose, 'date_de_pose', return_value=None), \
+                mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
+            self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'], 'Date de pose à convenir')
+
+    def test_ligne_d_une_reserve_porte_echeance_et_responsable(self):
+        """Verdict Réception RC4-2 — par réserve, l'échéance et le responsable
+        quand ils existent (ce que l'écran affiche) ; rien d'inventé sinon."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.documents.contrats import contenu as K
+        from apps.installations import selectors_recette as SR, services
+        quand = timezone.make_aware(datetime.datetime(2026, 12, 23, 10, 0))
+
+        def reserve(pk, texte, echeance=None, responsable=''):
+            return SimpleNamespace(pk=pk, description=texte, date_creation=quand,
+                                   date_echeance=echeance, responsable=responsable)
+        with mock.patch.object(services, 'reserves_ouvertes', return_value=[
+                reserve(1, 'Goulotte à refixer', datetime.date(2027, 1, 5), 'Karim (équipe 2)'),
+                reserve(2, 'Étiquette manquante')]):
+            lignes, datees = SR.reserves_pour_acte(object())
+        self.assertEqual(lignes, [
+            'Goulotte à refixer (signalée le 23/12/2026 ; à lever avant le 05/01/2027 ; '
+            'responsable : Karim équipe 2)',
+            'Étiquette manquante (signalée le 23/12/2026)'])
+        self.assertIs(datees, False)
+        self.assertTrue(all(K._LIGNE_DU_CHANTIER.search(ligne) for ligne in lignes))
+
+    def test_frise_du_chantier_75_aux_montants_du_semis(self):
+        """Verdict Réception RC4-1 — prix 81 000, encaissé 56 700, reste
+        24 300 : la frise laissait 48 600 + 8 100 = 56 700 à payer. Quel que
+        soit le payé que l'acte rattache à ses tranches, la frise suit le
+        reste de la fiche : 16 200 + 8 100 = 24 300."""
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import situation
+        tranches = [
+            {'cle': c, 'key': k, 'libelle': k, 'montant': D(m), 'cible': D(cible), 'pourcentage': D(p)}
+            for c, k, m, cible, p in (('a', 'acompte', '24300', '24300', '30'),
+                                      ('b', 'materiel', '48600', '72900', '60'),
+                                      ('c', 'solde', '8100', '81000', '10'))]
+        for paye in ('56700', '24300'):
+            vente = {'prix_ttc': D('81000'), 'paye': D(paye), 'reste': D('24300'),
+                     'tranches': tranches, 'paiements': []}
+            etats, paiement = situation(T.RECEPTION, '', vente)
+            self.assertEqual([e['reste'] for e in etats], [D('0'), D('16200'), D('8100')], paye)
+            self.assertEqual(paiement['reste_a_regler'], '24300.00')
+            self.assertEqual(paiement['exigible_maintenant'], '24300.00')
+
     def test_sans_reserve_encadre_vide_et_case_sans_reserve(self):
         contenu = exemple('pv_reception')
         contenu['reserves'] = []
@@ -854,7 +1027,7 @@ class PorteeContratsParRoleTests(TestCase):
 # Rejeu 3, R1/R2 — D-ACAL-165 sur le RENDU des actes : rôle × sortie.
 def _pose_fixee(chantier):
     from apps.installations.selectors_recette import date_de_pose_pour_acte
-    return date_de_pose_pour_acte(chantier) is not None
+    return date_de_pose_pour_acte(chantier)[0] is not None
 
 
 class MontantsDesActesParRoleTests(TestCase):
@@ -940,6 +1113,7 @@ class MontantsDesActesParRoleTests(TestCase):
         acte.refresh_from_db()
         relu = construire_contenu(acte)
         self.assertEqual(len(relu['reserves_chantier']), 1, relu)
+        self.assertIs(relu['reception']['reserves_datees'], False)
         self.assertTrue(relu['reserves_chantier'][0].startswith('Étiquette du coffret'))
         self.assertEqual(relu['reserves_ecrites'], ['Nettoyage du local à finir'])
         self.assertEqual(relu['reserves'], relu['reserves_chantier'] + relu['reserves_ecrites'])

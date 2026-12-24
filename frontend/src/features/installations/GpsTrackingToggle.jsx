@@ -190,7 +190,7 @@ function CarteAccord({ onAccepte }) {
       </p>
       <NoticeGeoloc notice={notice} />
       {erreur && <p className="text-[12px] text-warning" role="alert">{erreur}</p>}
-      <Button size="sm" onClick={accepter} loading={busy} disabled={busy}>
+      <Button className="min-h-11" onClick={accepter} loading={busy} disabled={busy}>
         J&apos;ai lu et j&apos;accepte
       </Button>
     </div>

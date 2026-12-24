@@ -89,7 +89,9 @@ def nom_public(user):
     interdits = {(getattr(user, 'username', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
-    if not est_un_prenom(nom) or nom.lower() in interdits - {''}:
+    identifiant = (getattr(user, 'username', '') or '').strip().lower()
+    if not est_un_prenom(nom) or nom.lower() in interdits - {''} or (
+            nom.islower() and identifiant.startswith(nom)):
         return None
     return nom
 
@@ -231,7 +233,9 @@ def _conseiller(installation):
     identifiant ni un courriel."""
     lu = _de_l_entete('conseiller_du_chantier', installation) or {}
     prenom = (lu.get('prenom') or '').strip()
-    if est_un_prenom(prenom):
+    # Tout en minuscules : un début d'identifiant (« hkarim »), pas un prénom
+    # — l'écran dit alors « votre conseiller ».
+    if est_un_prenom(prenom) and not prenom.islower():
         return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
     return None
 
