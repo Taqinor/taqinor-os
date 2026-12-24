@@ -14,6 +14,14 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Rejeu des droits du tour 6 : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| P46-01 client opposé (MAJEUR) | FERMÉ (`b8eb911985`) | Voir T6-1 : la pile relue (`3d3e6c5a89`) est antérieure à ce commit. |
+| P46-05 onglet Photos, Admin Ventes | FERMÉ | Sans code du module Chantiers (même règle que le serveur, `module_refuse`), l'onglet dit à qui demander les photos et n'appelle plus la route. Vaut aussi pour le Commercial. |
+| P45-07 « Ouvrir le planning » | FERMÉ SUR LA FICHE | Il faut aussi `installation_gerer` et `intervention_gerer`, comme pour planifier : ni bouton de la prochaine action, ni « Ouvrir la planification » sinon. Le bouton des CONFLITS est sur « Aujourd'hui » (`AujourdhuiChantiers.jsx`, vers 340 et 634), pas à cette lane. |
+| P43-07 prestation sous « Le matériel livré » | PAS À CETTE LANE | Procès-verbal de livraison (PDF du serveur). |
+
 ## Tour 6 (Fiche PROCHE) : ce qui est fait (24/12)
 | Point | État | Détail |
 |---|---|---|
@@ -32,7 +40,7 @@ ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantie
 3. `sans_nouvelle_jours` : dans `serializers.py`, la passer de `_CLES_LISTE_SEULEMENT` à `_CLES_DETAIL_ET_LISTE`.
 4. Doublon : `services.py` vers 6097, `activity.log_changes` écrit le changement de statut, puis `activity.log_passage_a_planifie` écrit la même chose en note.
 
-**Contrôles** : lot fusionné, vitest chantiers + styles + api 1 662 verts, eslint sans erreur, `InstallationDetail.jsx` à 2 235 lignes, rendu Chromium à 360, 390 et 1440 sur données d'exemple. `npm run test:unit` : SUITE_COMPLETE
+**Contrôles** : lot fusionné, vitest chantiers + styles + api 1 662 verts, eslint sans erreur, `InstallationDetail.jsx` à 2 235 lignes, rendu Chromium à 360, 390 et 1440 sur données d'exemple. `npm run test:unit` : relancé sur l'état final, résultat donné dans le message de fin de tour (une première passe, coupée par la fusion du lot, ne compte pas).
 
 ## Réserves du cochage à l'aveugle (ACHT1503, ACHT1510) : ce qui est fait (24/12)
 | Réserve | État | Détail |
