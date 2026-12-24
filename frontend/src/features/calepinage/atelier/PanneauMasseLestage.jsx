@@ -3,7 +3,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Card, Spinner } from '../../../ui'
-import { chargeParPointDeFixation, provenanceEntree } from './PanneauMasseLestage.helpers'
+import { chargeParPointDeFixation, enClair, libelleDe, provenanceEntree } from './PanneauMasseLestage.helpers'
 
 /* ============================================================================
    CALX17 — LE PANNEAU « MASSE & LESTAGE » DE L'ATELIER.
@@ -145,9 +145,8 @@ function LigneFeuille({ ligne, parametres }) {
     <li className="border-t border-border py-2" data-testid={`calx17-ligne-${ligne.code}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="flex items-baseline gap-2">
-          <span className="font-mono text-xs text-muted-foreground" data-testid={`calx362-code-${ligne.code}`}>
-            {ligne.code}
-          </span>
+          {/* P100-14 — le code de ligne est une clé interne : porté pour les outils, jamais affiché. */}
+          <span hidden data-testid={`calx362-code-${ligne.code}`}>{ligne.code}</span>
           <span className="text-sm font-medium">{ligne.libelle}</span>
         </span>
         <span className="text-sm" data-testid={`calx17-valeur-${ligne.code}`}>
@@ -185,7 +184,7 @@ function LigneFeuille({ ligne, parametres }) {
       ) : null}
       {omise && (
         <p className="mt-1 text-xs text-destructive" data-testid={`calx17-manque-${ligne.code}`}>
-          {ligne.mention || `Champs manquants : ${manquants.join(', ')}.`}
+          {ligne.mention ? enClair(ligne.mention) : `Données manquantes : ${manquants.map(libelleDe).join(', ')}.`}
         </p>
       )}
     </li>
