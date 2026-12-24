@@ -1916,7 +1916,7 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
     servir(d)
     rendre()
     const ligne = await screen.findByTestId('acal1638-devis-annonce')
-    expect(ligne).toHaveTextContent(/^Le devis DEV-\d{6}-\d{4} annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
+    expect(ligne).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
   it('sans devis lié, ou écart non servi ⇒ aucune ligne ; sans écart servi, le chiffre seul', async () => {
@@ -1929,7 +1929,7 @@ describe('Étape Résultats — « Le devis annonce » (ACAL1638)', () => {
     d.ecart_devis = { ...ECART, ecart_pct: null }
     servir(d)
     rendre()
-    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis DEV-\d{6}-\d{4} annonce : 12\s600 kWh\/an$/)
+    expect(await screen.findByTestId('acal1638-devis-annonce')).toHaveTextContent(/^Le devis DEV-202610-0042 annonce : 12\s600 kWh\/an$/)
   })
 })
 
