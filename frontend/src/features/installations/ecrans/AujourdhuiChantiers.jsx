@@ -249,7 +249,7 @@ const SANS_DROIT = {
   pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
   pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
-  dossier: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+  acompte_attendu: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
 }
 const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
@@ -295,7 +295,8 @@ function useProchaineEcheance(id) {
 
 function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
   const echeance = useProchaineEcheance(t.installation_id)
-  const facture = echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
+  // `attendu` : aucune tranche servie, donc rien ne dit qu'il est facturé : « Demander ».
+  const facture = !t.attendu && echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
   const du = montant(t.montant_ttc)
   const verbe = facture ? 'Relancer' : 'Demander'
   const somme = du === null ? '' : ` (${du} DH TTC)`
@@ -417,7 +418,7 @@ function ligneAcompte(l, donnees) {
   const t = donnees.synthese?.a_encaisser?.tranches?.find((x) => x.installation_id === l.installation_id && estAcompte(x))
   return {
     ...l, genre: 'acompte', detail: finie(l.etat.libelle), bouton: 'Demander l’acompte', geste: 'demander_acompte',
-    tranche: { cle: 'acompte', libelle: 'Acompte', montant_ttc: null, ...t, installation_id: l.installation_id, reference: l.reference, titre: l.titre },
+    tranche: { cle: 'acompte', libelle: 'Acompte', montant_ttc: null, attendu: !t, ...t, installation_id: l.installation_id, reference: l.reference, titre: l.titre },
   }
 }
 
@@ -431,6 +432,8 @@ function lignesARegler(donnees, conflits, argent) {
       vus.add('argent')
       continue
     }
+    // Acompte attendu sans tranche servie : le même geste, sans montant ; sans le droit, la fiche.
+    if (l.genre === 'acompte_attendu' && l.bouton) { lignes.push(ligneAcompte(l, donnees)); continue }
     const cle = l.conflit ? cleConflit(l.conflit) : null
     if (cle && vus.has(cle)) continue
     vus.add(cle)

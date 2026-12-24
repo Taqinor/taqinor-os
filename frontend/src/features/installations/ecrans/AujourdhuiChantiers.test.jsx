@@ -823,15 +823,27 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
 
-  it('AU6-1 — dossier réseau à renseigner, « à régler » sur la carte : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+  it('AU6-1 — acompte attendu servi : sa ligne rouge et « Demander l\'acompte », le compte est couvert', async () => {
+    argentServi(null)
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
     const d = exemple()
-    d.a_regler.push({ genre: 'dossier', installation_id: 101, reference: 'CHT-202612-0101', titre: 'Villa Bennani — Casablanca',
-      detail: 'Dossier réseau à renseigner.', etat: { niveau: 'a_regler', libelle: 'Dossier réseau à renseigner' }, bouton: null, geste: null })
+    d.a_regler = [LIGNE('manque_a_regler'), LIGNE('acompte_attendu')]
+    d.synthese.nb_a_regler = 2
+    rendre(d)
+    expect(genres()).toEqual(expect.arrayContaining(['manque', 'acompte']))
+    expect(await within(regler()).findByRole('button', { name: 'Demander l’acompte' })).toBeEnabled()
+    expect(within(regler()).getByText('Pose prévue le 23 déc., acompte non reçu.')).toBeInTheDocument()
+    expect(regler().querySelector('.ch-auj__autres')).toBeNull()
+  })
+
+  it('AU6-1 — acompte attendu, sans le droit aux montants : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+    const d = exemple()
+    d.a_regler.push({ ...LIGNE('acompte_attendu'), bouton: null, geste: null })
     rendre(d)
     const ligne = within(regler()).getByText('Villa Bennani — Casablanca').closest('li')
     expect(ligne.querySelector('.ch-auj__point').dataset.niveau).toBe('a_regler')
     expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=101')
-    expect(genres().indexOf('dossier')).toBeLessThan(genres().indexOf('reception'))
+    expect(genres().indexOf('acompte_attendu')).toBeLessThan(genres().indexOf('reception'))
   })
 
   it('AU6-2 — le technicien ne lit aucune consigne de re-datation ; le bureau, si', () => {
