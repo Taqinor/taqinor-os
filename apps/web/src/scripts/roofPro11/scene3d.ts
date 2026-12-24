@@ -56,7 +56,7 @@ import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // 
 import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu';
-import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran, type ChaineAPoser } from './electrique3d'; // ACAL1944 ; T4-X7-015
+import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { CAP_TROIS_QUARTS_DEG } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
@@ -90,6 +90,7 @@ import { creerCanalTeinte, type CouleurDe } from './canalTeinte'; // ACAL1621
 import { appliquerCiel, cielSuitLeSoleil } from './ciel'; // ACAL431 ; lot 8
 import { creerRelancePhoto } from './relancePhoto'; // lot 8
 import { porteeAppliquee, poserTrianglesDeRangee } from './piedsChassis'; // ACAL579 — boucle des tronçons sortie
+import { chainesDesPans, teinteDesPans, type PosePan } from './posesPans'; // lot 69
 import { affectationGroupKey, affectationGroupLabel, identifiantsModulesParCellule, libelleModuleAffecte } from './libellesAffectation'; // ACAL729
 
 /** Dépendances injectées (carte + capacités de l'appareil, figées au boot). */
@@ -1460,9 +1461,6 @@ export function projectPlanView(
   };
 }
 
-
-/** Lot 69 — la pose rendue d'un pan : son maillage, la cellule de chaque instance et le centre de chaque module. */
-interface PosePan { mesh: THREE.InstancedMesh | null; cellules: readonly number[]; modules: readonly { cx: number; cy: number }[] }
 
 export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   const { map, lowEnd, shadowSize } = deps;
@@ -2858,38 +2856,21 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   let derniereChaines: CouleurDe = null; // ACAL1944
   /** Lot 69 — les modules rendus de chaque pan NON actif (atelier) : la chaîne les teinte et les nomme comme ceux du pan actif. */
   const autresPoses = new Map<string, PosePan>();
+  const clePanActif = () => clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId);
   let groupeChaines: THREE.Group | null = null;
   /** ACAL1944 — « Chaîne n » au-dessus de chaque chaîne SERVIE (tous pans, lot 69), tant que sa teinte est montrée (atelier). */
   function poserEtiquettesChaines(montrer: boolean) {
     if (groupeChaines) { groupeChaines.removeFromParent(); groupeChaines.traverse(disposeObject); groupeChaines = null; }
     const col = ctx.affectationColoration;
     if (!montrer || !col || !sceneRoot || jeuScene() !== 'atelier' || !montreALEtape(map, 'electrique') || !calqueElectriqueVisible(groupeElectrique)) return; // T4-X7-015 — case Électrique décochée : pas d'étiquette // suites v2 — maquette Électrique
-    const poses = [
-      { mesh: ctx.activePanelMesh, cellules: ctx.activePanelCellIndex, ids: identifiantsModulesParCellule(ctx.activePanelCellIndex, clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId)) },
-      ...[...autresPoses].map(([id, p]) => ({ ...p, ids: identifiantsModulesParCellule(p.cellules, clePanAffectation({ id }), p.modules) })),
-    ];
-    const parChaine = new Map<string, ChaineAPoser & { points: [number, number, number][] }>();
-    const m = new THREE.Matrix4();
-    const v = new THREE.Vector3();
-    for (const { mesh, cellules, ids } of poses) if (mesh) cellules.forEach((cellule, i) => {
-      const id = ids[cellule];
-      const libelle = id ? col.labelByModule.get(id) : null;
-      const couleur = id ? col.colorByModule.get(id) : null;
-      if (!libelle || !couleur) return;
-      const nom = libelle.charAt(0).toUpperCase() + libelle.slice(1);
-      mesh.getMatrixAt(i, m);
-      v.setFromMatrixPosition(m);
-      if (!parChaine.has(nom)) parChaine.set(nom, { libelle: nom, couleur, points: [] });
-      parChaine.get(nom)!.points.push([v.x, v.y, v.z]);
-    });
-    groupeChaines = etiquettesChaines([...parChaine.values()]);
+    const actif = [clePanActif(), { mesh: ctx.activePanelMesh, cellules: ctx.activePanelCellIndex }] as const;
+    groupeChaines = etiquettesChaines(chainesDesPans(col, [actif, ...autresPoses]));
     sceneRoot.add(groupeChaines);
   }
-  const couleurAffectation = () => {
-    const col = ctx.affectationColoration;
-    const actif = jeuScene() === 'presentation' || !calqueElectriqueVisible(groupeElectrique) ? null : couleurParAffectation(col, ctx.activePanelCellIndex, clePanAffectation(ctx.areas.find((a) => a.id === ctx.activeAreaId), ctx.activeAreaId)); // ACAL1516
-    const pan = (id: string): CouleurDe => { const p = autresPoses.get(id); return p ? couleurParAffectation(col, p.cellules, clePanAffectation({ id }), p.modules) : null; };
-    return (derniereChaines = actif && Object.assign(actif, { pan })); // lot 69 — chaque pan par SES modules
+  const couleurAffectation = () => { // ACAL1516 ; lot 69 — chaque pan par SES modules
+    const teinte = (cellules: readonly number[], pan: string, modules?: PosePan['modules']) => couleurParAffectation(ctx.affectationColoration, cellules, pan, modules);
+    const montree = jeuScene() !== 'presentation' && calqueElectriqueVisible(groupeElectrique);
+    return (derniereChaines = teinteDesPans(montree ? teinte(ctx.activePanelCellIndex, clePanActif()) : null, autresPoses, teinte));
   };
   /** WJ21 — teinte les instances de panneaux de la zone active par leur accès solaire ; `null` l'éteint (la teinte par
    *  chaîne revient, sinon la teinte d'origine). Réutilise le buffer instanceColor. */

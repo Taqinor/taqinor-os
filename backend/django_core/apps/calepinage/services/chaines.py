@@ -49,7 +49,7 @@ from core.electrique.types import (
     COEFFICIENTS_TEMPERATURE, EntreeElectrique, GroupePan, SpecModule,
     SpecOnduleur, fr, fr_v, onduleur_et_entree,
 )
-from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
+from .bornes_affectation import causes_materiel_dc, controle_numeros, refus_numeros  # Lot 50 — borne UNIQUE
 from .libelle_materiel import libelle_marque_nom
 from .numeros_chaines import numeros_affichage, numeroter
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
@@ -2018,7 +2018,7 @@ def _hors_fenetre(conception, pans, nombre):
     froid, chaud = fr(fenetre.temp_froid_c, 0), fr(fenetre.temp_chaud_c, 0)
     causes = []
     if nombre > fenetre.longueur_max and not fenetre.plafond_non_verifiable:
-        borne = 'maximum %d' % fenetre.longueur_max
+        borne, causes = 'maximum %d' % fenetre.longueur_max, causes_materiel_dc(fenetre, nombre)
         if fenetre.max_par_voc is not None and nombre > fenetre.max_par_voc:
             causes.append(
                 "la tension à froid de la chaîne (Voc %s à %s °C) dépasse la "
@@ -2031,12 +2031,6 @@ def _hors_fenetre(conception, pans, nombre):
                 "le haut de plage MPPT %s (%d modules au plus)"
                 % (fr_v(fenetre.vmp_froid_unitaire_v * nombre), froid,
                    fr_v(onduleur.mppt_v_max), fenetre.max_par_mppt))
-        if fenetre.max_par_organe is not None and nombre > fenetre.max_par_organe:
-            causes.append(
-                "la tension à froid de la chaîne (Voc %s à %s °C) dépasse les %s "
-                "du matériel DC disponible (%d modules au plus)"
-                % (fr_v(fenetre.voc_froid_unitaire_v * nombre), froid,
-                   fr_v(fenetre.limite_organes_v), fenetre.max_par_organe))
     elif nombre < fenetre.longueur_min:
         borne = 'minimum %d' % fenetre.longueur_min
         vmp = fr_v(fenetre.vmp_chaud_unitaire_v * nombre)

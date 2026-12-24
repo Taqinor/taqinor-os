@@ -50,11 +50,11 @@ def specs_for_produit(produit):
 
 
 def tensions_organes_dc(company, onduleur_specs):
-    """:func:`apps.stock.selectors.tensions_organes_dc`, lu seulement quand l'onduleur admet plus que le matériel
-    DC courant (en dessous, aucune chaîne ne peut le dépasser), une fois par page et par société."""
+    """:func:`apps.stock.selectors_organes_dc.tensions_organes_dc`, lu seulement quand l'onduleur admet plus que le
+    matériel DC courant (en dessous, aucune chaîne ne peut le dépasser), une fois par page et par société."""
     from core.electrique.tensions_dc import TENSION_ORGANE_DC_V
 
-    from apps.stock import selectors as stock
+    from apps.stock import selectors_organes_dc as stock
 
     from ..selectors import lu_pour_la_page
     from .chaines import specs_onduleur

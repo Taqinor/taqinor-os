@@ -34,6 +34,8 @@ import hashlib
 import json
 import logging
 
+from apps.ventes import organes_dc as _organes_dc
+
 logger = logging.getLogger(__name__)
 
 __all__ = ["build_electrical_design", "conception_electrique_stockee",
@@ -805,13 +807,11 @@ def construire_entree_et_source(devis, overrides=None, *,
         EntreeElectrique, REGIME_TT, REGIMES_CONNUS,
         TEMP_CHAUD_DEFAUT_C, TEMP_FROID_DEFAUT_C)
 
-    from apps.stock.selectors import tensions_organes_dc
     from apps.ventes.domain.regles_calcul import chaines_inegales_ouvertes
 
     reglages = {clef: valeur for clef, valeur in (overrides or {}).items()
                 if clef in OVERRIDES_CONNUS}
-    site = _site_du_calepinage(devis) if avec_calepinage else None
-    site = site or {}
+    site = (_site_du_calepinage(devis) if avec_calepinage else None) or {}
     temperatures_site = site.get("temperatures") or {}
 
     variante = _option_choisie(devis)[1]
@@ -894,7 +894,7 @@ def construire_entree_et_source(devis, overrides=None, *,
         # LA porte unique : devis automatique ET moteur du lead passent ICI.
         # Hors de ``empreinte_entree``, qui énumère ses clés.
         chaines_inegales_sur_bloquant_seul=chaines_inegales_ouvertes(devis),
-        tensions_organes_dc=tensions_organes_dc(getattr(devis, "company", None)),
+        tensions_organes_dc=_organes_dc.tensions_du_devis(devis),
     )
 
     dc_m = saisies.get("dc_m") or site.get("dc_m") or DC_M_PAR_DEFAUT
@@ -918,7 +918,6 @@ def empreinte_entree(devis, entree, source=None):
     """
     import dataclasses
 
-    from core.electrique.tensions_dc import TENSION_ORGANE_DC_V
     from core.electrique.types import spec_onduleur_pour_empreinte
 
     charge = {
@@ -943,14 +942,8 @@ def empreinte_entree(devis, entree, source=None):
         "longueur_chaine_forcee": entree.longueur_chaine_forcee,
         "zone_keraunique": entree.zone_keraunique,
         "inclure_prise_terre": entree.inclure_prise_terre,
+        **_organes_dc.pour_empreinte(entree),
     }
-    plus_grand_pan = max((groupe.nb_modules for groupe in entree.groupes), default=0)
-    if (entree.chaines_inegales_sur_bloquant_seul
-            and min(entree.onduleur.v_max_abs or 0,
-                    plus_grand_pan * entree.module.tension_voc_a(entree.temp_froid_c)) > TENSION_ORGANE_DC_V):
-        # Une chaîne de ce champ peut dépasser le matériel DC courant : l'étude rangée
-        # d'un devis ouvert est relue ; toute autre empreinte reste celle d'avant.
-        charge["tensions_organes_dc"] = [list(couple) for couple in entree.tensions_organes_dc]
     if source is not None:
         # ACAL165 — devis LIÉ à un calepinage : la provenance entre dans
         # l'empreinte. Un devis sans calepinage garde son empreinte d'avant,
