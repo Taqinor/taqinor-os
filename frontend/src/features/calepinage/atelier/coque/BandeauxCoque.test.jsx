@@ -1675,3 +1675,39 @@ describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées'
     expect(vu('.cal-projet-titre').whiteSpace).toBe('normal')
   })
 })
+
+describe('T109-9 — au téléphone, date du soleil entière, liens de 44 px ; couché, la pile de zoom tient', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const poser = (texte) => { const s = document.createElement('style'); s.textContent = texte; document.head.appendChild(s); return s }
+  const appliquer = (medias) => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css', '58-telephone.css']
+      .map((f) => poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')))
+    poser(posees.flatMap((s) => [...s.sheet.cssRules]).filter((r) => medias.includes(r.media?.mediaText))
+      .flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+  }
+  const vu = (s) => getComputedStyle(document.querySelector(s))
+
+  it('390 px : la date du curseur prend sa propre ligne, les deux liens font 44 px', () => {
+    appliquer(['(max-width: 639px)', 'all and (max-width: 639px)', 'all and (max-width: 639px), all and (pointer: coarse)'])
+    document.body.innerHTML = `<div class="rp9-host cal-coque"><div class="cal-pan-curseur-tete"><span>8 h</span>
+      <strong>21 décembre · 12 h</strong><span>16 h</span></div><p><a class="cal-pan-lien">Renseigner la facture du lead</a></p>
+      <details class="cal-pan-section"><summary class="cal-pan-titre">Personnaliser la disposition</summary></details></div>`
+    expect(vu('.cal-pan-curseur-tete').flexWrap).toBe('wrap')
+    expect(vu('.cal-pan-curseur-tete > strong').whiteSpace).toBe('normal')
+    expect(vu('.cal-pan-curseur-tete > strong').flexBasis).toBe('100%')
+    expect(vu('a.cal-pan-lien').minHeight).toBe('44px')
+    expect(vu('summary.cal-pan-titre').minHeight).toBe('44px')
+  })
+
+  it('844 × 390 : + et − côte à côte, plein écran à leur gauche, la carte « Soleil » se tait', () => {
+    appliquer(['all and (min-width: 640px) and (max-width: 1279px) and (max-height: 520px)'])
+    document.body.innerHTML = `<div class="rp9-host cal-coque" data-avance="0"><div class="rp9-map-wrap">
+      <div class="maplibregl-ctrl-top-right"><div class="maplibregl-ctrl maplibregl-ctrl-group"><button></button><button></button></div></div>
+      <button class="rp9-chip rp9-carte-puce cal-carte-plein-ecran"></button></div>
+      <div class="cal-coque-sur-carte"><div class="cal-toit-soleil"></div></div></div>`
+    expect(vu('.maplibregl-ctrl-group').display).toBe('flex')
+    expect(vu('.cal-carte-plein-ecran').right).toContain('96px')
+    expect(vu('.cal-carte-plein-ecran').top).not.toContain('89px')
+    expect(vu('.cal-toit-soleil').display).toBe('none')
+  })
+})

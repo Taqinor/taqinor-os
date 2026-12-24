@@ -1839,3 +1839,33 @@
     white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25;
   }
 }
+
+/* T109-9 (390 px) — la date du curseur du soleil était coupée (« 21 déce… ») : elle prend sa propre ligne, entière, les
+   bornes « 8 h » / « 16 h » restent dessous. */
+@media all and (max-width: 639px) {
+  .rp9-host.cal-coque .cal-pan-curseur-tete { flex-wrap: wrap; row-gap: 0; }
+  .rp9-host.cal-coque .cal-pan-curseur-tete > strong { order: -1; flex: 0 0 100%; white-space: normal; overflow: visible; text-align: center; }
+}
+
+/* T109-9 — « Renseigner la facture du lead » (16 px de haut) et « Personnaliser la disposition » (17 px) : 44 px au doigt. */
+@media all and (max-width: 639px), all and (pointer: coarse) {
+  .rp9-host.cal-coque .cal-pan-lien { display: inline-flex; align-items: center; min-height: 44px; }
+  .rp9-host.cal-coque summary.cal-pan-titre { box-sizing: border-box; min-height: 44px; padding-block: 13px; }
+}
+
+/* T109-9 (844 × 390) — la pile verticale + / − / plein écran (132 px) passait sous la barre d'outils et sous la feuille :
+   + et − côte à côte, plein écran à leur gauche, sur la même ligne ; la carte « Soleil » se tait (comme au téléphone). */
+@media all and (min-width: 640px) and (max-width: 1279px) and (max-height: 520px) {
+  .rp9-host.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .maplibregl-ctrl-top-right .maplibregl-ctrl-group:first-child {
+    display: flex; border-radius: var(--cal-rayon-pile); border-bottom: 1px solid var(--cal-flottante-filet);
+  }
+  .rp9-host.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .maplibregl-ctrl-top-right .maplibregl-ctrl-group button + button {
+    border-top: 0; border-left: 1px solid var(--cal-filet-fort);
+  }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-avance='0'] .rp9-map-wrap:not([data-plein-ecran='1']) .rp9-chip.rp9-carte-puce.cal-carte-plein-ecran {
+    top: max(calc(var(--cal-libre-haut) + 74px), var(--cal-pile-haut, 0px));
+    right: calc(var(--cal-libre-droite, 0px) + 16px + 96px);
+    border-radius: var(--cal-rayon-pile);
+  }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-toit-soleil { display: none; }
+}
