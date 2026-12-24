@@ -3901,7 +3901,8 @@ class PariteDevisDepuisConceptionTests(_emprunt(RelanceConceptionTests, '_relanc
         nouveau = self._devis_auto(company, lead, user)
         from apps.ventes.models import ConceptionLead
         self.assertTrue(ConceptionLead.objects.get(lead=lead, courante=True).declencheur['raison'].endswith(
-            ' : Facture hiver 1 800 → 2 500 MAD'))
+            ' : Facture hiver 1 800 → 2 500 MAD'
+            ' ; Batterie 10 kWh utiles pour 15 panneaux → 5 kWh utiles pour 18 panneaux'))
         ancien = self._ancien_chemin(company, lead, user)
         self.assertEqual(_ecarts_figeage(_photo_du_devis(ancien), _photo_du_devis(nouveau)), [])
         rendus = []
