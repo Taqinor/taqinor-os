@@ -414,6 +414,22 @@ describe('P102-01 — pans superposés', () => {
     }
   });
 
+  it('le creux sur la diagonale tient aussi une fois le toit tourné (sommet à peine négatif après projection)', () => {
+    // Jumeau serveur : `test_le_creux_sur_la_diagonale_tient_aussi_en_coordonnees_gps_et_tourne`.
+    const l: [number, number][] = [[0, 8], [-8, 8], [-8, -8], [0, -8], [0, 0], [8, 0], [8, 8]];
+    const v: [number, number][] = [[1, -7], [7, -7], [7, -1], [1, -1]];
+    const faux: string[] = [];
+    for (let degres = 0; degres < 360; degres += 3) {
+      const a = (degres * Math.PI) / 180;
+      const tourne = (p: [number, number][]) => contour(...p.map(([x, y]): [number, number] => (
+        [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)])));
+      for (let depart = 0; depart < l.length; depart += 1) {
+        if (partieCommune(tourne([...l.slice(depart), ...l.slice(0, depart)]), tourne(v))) faux.push(`${depart}/${degres}`);
+      }
+    }
+    expect(faux).toEqual([]);
+  });
+
   const atelier = (vertices: LngLat[], ferme: boolean, surfacesPose: unknown[] = []) => ({
     ...ctxDeBase([panDeTest('a', { vertices: rect(0, 0, 10, 10) }), panDeTest('b', { vertices: [] })], 'b'),
     vertices, closed: ferme, surfacesPose,

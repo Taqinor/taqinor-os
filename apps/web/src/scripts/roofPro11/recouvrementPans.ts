@@ -38,7 +38,7 @@ function trianguler(contour: readonly Point[]): Anneau[] {
   const triangles: Anneau[] = [];
   // Un sommet posé SUR la diagonale c → a (creux d'un toit en L) retient l'oreille comme un sommet dedans.
   const estOreille = (a: Point, b: Point, c: Point) => croix(a, b, c) > 1e-12
-    && !p.some((q) => q !== a && q !== b && q !== c && croix(a, b, q) > 0 && croix(b, c, q) > 0 && croix(c, a, q) >= 0);
+    && !p.some((q) => q !== a && q !== b && q !== c && croix(a, b, q) > 0 && croix(b, c, q) > 0 && croix(c, a, q) >= -1e-12);
   while (p.length > 3) {
     const n = p.length;
     let i = p.findIndex((b, k) => Math.abs(croix(p[(k + n - 1) % n], b, p[(k + 1) % n])) <= 1e-12); // sommet aligné : retiré, sans triangle

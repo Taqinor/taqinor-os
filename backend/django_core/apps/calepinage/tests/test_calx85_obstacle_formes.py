@@ -430,6 +430,24 @@ class PansSuperposesTest(SimpleTestCase):
                     triangles = recouvrement._trianguler(contour)
                     self.assertAlmostEqual(sum(recouvrement._aire_signee(t) for t in triangles), 192.0, places=9)
 
+    def test_le_creux_sur_la_diagonale_tient_aussi_en_coordonnees_gps_et_tourne(self):
+        """Après projection, le sommet du creux sort à peine négatif de la diagonale : sans tolérance, un L tourné
+        de 3° « recouvrait » de 6,3 m² le pan logé dans son creux (alerte bloquante fausse)."""
+        import math
+
+        from core.calepinage import recouvrement
+
+        en_l = [(0, 8), (-8, 8), (-8, -8), (0, -8), (0, 0), (8, 0), (8, 8)]
+        voisin = [(1, -7), (7, -7), (7, -1), (1, -1)]
+
+        def gps(points, degres):
+            a = math.radians(degres)
+            return [[-7.6 + (x * math.cos(a) - y * math.sin(a)) / (111320 * math.cos(math.radians(33.5))),
+                     33.5 + (x * math.sin(a) + y * math.cos(a)) / 110540] for x, y in points]
+        faux = [(depart, degres) for depart in range(len(en_l)) for degres in range(0, 360, 3)
+                if recouvrement.aire_commune_m2(gps(en_l[depart:] + en_l[:depart], degres), gps(voisin, degres)) > 0]
+        self.assertEqual(faux, [])
+
     def test_deux_pans_superposes_bloquent_et_sont_nommes(self):
         controle = self._controle([{'label': 'A', 'vertices': self._rect(0, 0, 10, 10)},
                                    {'label': 'B', 'vertices': self._rect(6, 5, 10, 10)}])
