@@ -445,19 +445,21 @@ def situation(type_acte, variante, vente):
     # tranche porte ce qu'il en ``reste`` ; la somme des restes = le reste.
     reste = max(ZERO, prix - effectif - deduit)
     couvert = prix - reste
-    etats, exigible_pose = [], False
+    etats = []
     for i, t in enumerate(tranches):
         du = max(ZERO, min(t['montant'], t['cible'] - couvert))
         if couvert >= t['cible']:
             regle_le = next((d for c, d in datés if c >= t['cible']), None)
             etats.append({'statut': 'regle', 'regle_le': regle_le, 'reste': ZERO})
-        elif horizon is not None and i <= horizon and not exigible_pose:
-            exigible_pose = True
+        elif horizon is not None and i <= horizon:
             etats.append({'statut': 'exigible', 'regle_le': None, 'reste': du})
         else:
             etats.append({'statut': 'a_venir', 'regle_le': None, 'reste': du})
     cible = tranches[horizon]['cible'] if tranches else prix
-    exigible = min(max(ZERO, cible - effectif), reste)
+    # Critique tour 4 — l'encadré = la somme des tranches « à régler » de la
+    # frise : le dû de l'étape se lit sur le COUVERT (un avoir compte), et
+    # toute tranche non couverte jusqu'à l'étape est « à régler ».
+    exigible = min(max(ZERO, cible - couvert), reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -1393,6 +1395,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
         _faits_du_francais(contenu, acte.surcharges or {},
                            acte.surcharges_ar or {})
     _reserves_du_chantier(contenu, chantier)
+    _date_de_pose_relue(contenu, chantier, langue)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).
@@ -1486,6 +1489,22 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             f'retenue à la source ou abandon de créance.')
 
 
+#: Une ligne recopiée d'une réserve du chantier, même corrigée ou traduite :
+#: elle finit par la date de signalement entre parenthèses.
+_LIGNE_DU_CHANTIER = re.compile(r'\([^()]*\d{2}/\d{2}/\d{4}[^()]*\)\s*$')
+_POSE_DATEE = ('Pose le ', 'Date de pose à convenir', 'التركيب يوم ', 'تاريخ التركيب يُحدَّد')
+
+
+def _date_de_pose_relue(contenu, chantier, langue):
+    """Acte de LIVRAISON, contenu vivant : une phrase de pose DATÉE gardée par
+    une personnalisation de la section (« Pose le X ») est relue à chaque
+    construction — une replanification ne laisse pas l'ancienne date. Une
+    phrase écrite autrement à la main n'est pas touchée."""
+    bloc = contenu.get('livraison') if contenu.get('type') == T.LIVRAISON else None
+    if bloc and str(bloc.get('suite') or '').startswith(_POSE_DATEE):
+        bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
+
+
 def _reserves_du_chantier(contenu, chantier):
     """Procès-verbal de RÉCEPTION, contenu VIVANT (un acte émis ou signé
     garde son contenu figé) : les réserves OUVERTES du chantier sont RELUES à
@@ -1498,13 +1517,18 @@ def _reserves_du_chantier(contenu, chantier):
     if contenu.get('type') != T.RECEPTION:
         return
     from apps.installations.selectors_recette import reserves_pour_acte
-    ouvertes, connues = reserves_pour_acte(chantier)
-    ecrites = [r for r in contenu.get('reserves') or [] if r not in connues]
+    ouvertes, datees = reserves_pour_acte(chantier)
+    # Une ligne recopiée du chantier se reconnaît à sa FORME (la date de
+    # signalement en fin de ligne), pas à son texte : corrigée, traduite ou
+    # levée depuis, elle ne s'imprime ni en double ni après sa levée.
+    ecrites = [r for r in contenu.get('reserves') or []
+               if not (isinstance(r, str) and _LIGNE_DU_CHANTIER.search(r))]
     contenu['reserves_chantier'] = ouvertes
     contenu['reserves_ecrites'] = ecrites
     contenu['reserves'] = ouvertes + ecrites
     if ouvertes:
         contenu['reception']['avec_reserves'] = True
+        contenu['reception']['reserves_datees'] = datees
 
 
 def _textes_par_defaut(contenu, textes, vente, langue):
