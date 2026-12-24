@@ -114,3 +114,16 @@ Une section par branche, ajoutée à chaque verdict.
 - **Rouges apportés par les tests** : aucun — aucun test de la branche ne couvre le cas ci-dessus.
 - **Mineur (lu)** : `brouillonPerime.js::effacerBrouillonsPerimes` retire TOUS les brouillons périmés alors qu'un seul est montré, ce qui contredit « les autres restent rangés » du même module.
 - **Non vérifié** : suite `apps/web` complète, Playwright, rendu du bandeau à l'écran.
+
+### `lot69/cloud4-obstacles` @ `8d071653b3`, fusionnée sur `ffbd2de254` — **NE PEUT PAS ENTRER** (sauf acceptation explicite de la lenteur)
+
+- **Raison** : le pavage devient ≈ 3,5 fois plus lent (O106-3). `apps/web` `matrix.test.ts` « Lot 64 … Zone 1 → Zone 2 → Zone 1 » (30 obstacles, borne 30 s), joué seul en passes alternées : base 2,7 s et 2,5 s, branche 9,0 s et 9,7 s. Sur les 25 tests « Lot 64/65 » communs, même commande, même charge : base 221 s (max 15,4 s), branche 437 s (max 47,9 s) ; « obstacle dessiné dans le pan NON actif » 15,4 → 33,8 s, au-delà de la borne. Hors vitest, `packConfig` (5 appels) : toit 10×8 m 8 → 25 ms ; 20×14 m 6 → 13 ms ; 60×40 m et 30 obstacles 33 → 110 ms. C'est le gel d'écran que les lots 64/65 corrigeaient.
+- **Cause probable, lue, non profilée** : `apps/web/src/lib/departRangees.ts:17` essaie un départ de rangée tous les 5 cm (`phasePavage.ts:153-193`) pour un gain de 1 à 8 panneaux sur ces trois toits.
+- **Conflits** : 2, mécaniques — `apps/web/src/scripts/roof-tool-pro11.ts` (imports : ligne `recouvrementPans` + `poseCommune` de la base et ligne `alignementRangees` de la branche) ; `empreinte_livrable.py` (base, puis `garde_rendu.py` → `VERSION_RENDU 4 : 5cac5050037c…`).
+- **Migrations** : aucune.
+- **Tests rejoués** : 38 modules Django (36 calepinage + 2 ventes) → 841 tests, 0 rouge ; `apps/web` vitest 111 fichiers, 3 746 tests, 19 échecs par DÉLAI de 30 s sous charge (18 `obstaclesUi.test.ts` « Lot 65 / ACAL2167 », 1 `matrix.test.ts`), les 2 fichiers seuls : 221/221 ; vitest `frontend` 15 fichiers, 972 tests, 1 échec instable sous charge (`ToitureDesign.calepinage.test.jsx` « ACAL945 réseau coupé », 98/98 seul sur fusion et base, fichier non touché par la branche) ; `node --test` 4 737, 0 échec ; `npm run check`, eslint et tous les gardes verts.
+- **À trancher (non bloquant)** : `planche.py`, `planche_mentions.py:100-122` et `planche_pan.py` changent le plan imprimé sans monter `VERSION_RENDU` (`empreinte_livrable.py:84`, déjà 4 sur `origin/main`) : une version remise avec ce code pourrait être resservie sans les noms et cotes d'obstacles.
+- **Lecture** : pas de `prix_achat`, aucun test sauté ; les tests modifiés (`obstacleCommitClampW81`, `userJourney` 6,6 → 6,5 m, toit 24 → 26 m de `obstacleTypesPV61`) suivent un changement voulu et expliqué.
+- **Non vérifié** : durée réelle dans un navigateur et en CI ; les 255 autres fichiers vitest d'`apps/web` ; rendu visuel du plan de pose.
+
+**Remarque commune aux juges** : `frontend/src/pages/ventes/ToitureDesign.calepinage.test.jsx` a été vu instable sous charge par deux juges indépendants (tests « lecture seule → aucun brouillon » et « ACAL945 réseau coupé »), vert seul sur la base : instabilité de la base, pas des branches.
