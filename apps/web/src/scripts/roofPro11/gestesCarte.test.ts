@@ -1,7 +1,9 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { geleDefilementPendantGeste, optionsGestesCarte, poserGardeDeuxDoigts, type GlisseTactile } from './gestesCarte';
 import { reafficherEpingleApresEffacement } from './repriseEpingle'; // ACAL1423
 import { masquerMarqueur } from './epingleClient';
+import { peindreAvis } from './obstacleSaisie'; // D-D
 
 describe('ACAL952 — gestes de la carte au toucher', () => {
   it('pointeur tactile : gestes coopératifs et libellé français', () => {
@@ -105,5 +107,15 @@ describe('P101-00 — un second doigt ne déplace jamais un sommet', () => {
     const obstacle = banc({ moveObs: { startLng: 1, startLat: 2, moved: true } });
     obstacle.ecouteurs.touchstart({ points: [{}, {}] });
     expect(obstacle.reprises.obstacle).toHaveBeenCalledWith([1, 2]);
+  });
+});
+
+describe('D-D : l’avis d’un obstacle se dit sous ses cotes, pas au bas de la fiche', () => {
+  it('« en recouvre un autre » suit la rangée Longueur / Largeur', () => {
+    document.body.innerHTML = '<div id="rp9-obs-edit"><p>Titre</p><div id="cotes"><label><input id="rp9-obs-length"></label><label><input id="rp9-obs-width"></label></div><button id="bas"></button></div>';
+    const o = { id: 'a', centerLng: -7.6, centerLat: 33.5, lengthM: 1, widthM: 1 };
+    const hote = document.getElementById('rp9-obs-edit');
+    peindreAvis(hote, o as never, { obstacles: [o, { ...o, id: 'b' }] } as never);
+    expect(document.getElementById('cotes')?.nextElementSibling?.textContent).toBe('Cet obstacle en recouvre un autre.');
   });
 });

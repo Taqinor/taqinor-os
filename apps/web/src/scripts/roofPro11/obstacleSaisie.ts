@@ -95,7 +95,7 @@ export function avisObstacle(o: Obstacle, atelier: Atelier): string[] {
   ].filter((p): p is string => p !== null);
 }
 
-/** Les phrases d'information de l'obstacle choisi, au bas de son panneau d'édition. */
+/** Les phrases d'information de l'obstacle choisi, sous ses champs de cotes. */
 export function peindreAvis(hote: HTMLElement | null, o: Obstacle | null, toit: Atelier): void {
   if (!hote) return;
   const phrases = o ? avisObstacle(o, toit) : [];
@@ -104,9 +104,12 @@ export function peindreAvis(hote: HTMLElement | null, o: Obstacle | null, toit: 
     if (!phrases.length) return;
     el = hote.ownerDocument.createElement('p');
     el.id = 'rp9-obs-avis';
-    el.className = 'text-xs text-alert-300';
+    el.className = 'mt-2 text-xs text-alert-300';
     el.setAttribute('role', 'status');
-    hote.appendChild(el);
+    // D-D : sous la rangée des cotes (la règle : une erreur se dit sous le champ fautif), au bas de la fiche à défaut.
+    const cotes = hote.querySelector('#rp9-obs-length')?.closest('label')?.parentElement;
+    if (cotes && cotes !== hote) cotes.after(el);
+    else hote.appendChild(el);
   }
   el.textContent = phrases.join(' ');
   el.hidden = !phrases.length;
