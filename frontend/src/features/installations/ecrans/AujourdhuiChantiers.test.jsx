@@ -846,6 +846,22 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · arrivée prévue à 09:20')
   })
 
+  it('« Replanifier » s\'ouvre sur la journée à déplacer que la semaine affiche ; sans journée à venir, la date reste à choisir', async () => {
+    const d = exemple()
+    const ouvrir = async () => {
+      const v = rendre(d)
+      await userEvent.setup().click(within(regler()).getByRole('button', { name: 'Replanifier et prévenir' }))
+      const date = within(await screen.findByRole('dialog')).getByLabelText('Date de pose').value
+      v.unmount()
+      return date
+    }
+    d.jours = [{ date: '2026-12-21', lignes: [{ libelle: 'Hôtel Al Kasbah, Visite', installation_id: 104, a_deplacer: false }] },
+      { date: '2026-12-22', lignes: [{ libelle: 'Hôtel Al Kasbah, Pose', installation_id: 104, a_deplacer: true }] }]
+    expect(await ouvrir()).toBe('2026-12-22')
+    d.jours = []
+    expect(await ouvrir()).toBe('')
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })
