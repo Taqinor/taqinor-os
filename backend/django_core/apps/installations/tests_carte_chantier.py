@@ -707,6 +707,7 @@ class PhraseDEtatUtileTests(TestCase):
             Intervention.objects.create(
                 company=self.company, installation=commencee, type_intervention='pose',
                 date_prevue=debut + datetime.timedelta(days=n),
+                arrivee_site_le=timezone.now() - datetime.timedelta(days=2 - n) if n < 2 else None,
                 statut='terminee' if n < 2 else 'a_preparer')
         Installation.objects.filter(pk=a_venir.pk).update(
             date_pose_prevue=aujourd_hui + datetime.timedelta(days=5))
@@ -732,7 +733,8 @@ class PhraseDEtatUtileTests(TestCase):
             faite = d == prevus[1]
             Intervention.objects.create(
                 company=self.company, installation=inst, type_intervention='pose',
-                date_prevue=d, date_realisee=d if faite else None,
+                date_prevue=d,
+                arrivee_site_le=timezone.now() - datetime.timedelta(days=4) if faite else None,
                 statut='terminee' if faite else 'a_preparer')
         debut = prevus[1].isoformat()
         self.assertEqual(self._liste()[inst.pk]['date_pose'], debut)
@@ -751,7 +753,8 @@ class PhraseDEtatUtileTests(TestCase):
                for _ in range(4)]
         Intervention.objects.create(
             company=self.company, installation_id=pks[0], type_intervention='pose',
-            date_prevue=hier, statut='sur_site')
+            date_prevue=hier, statut='sur_site',
+            arrivee_site_le=timezone.now() - datetime.timedelta(days=1))
         with self.assertNumQueries(2):
             self.assertEqual(debuts_reels_de_pose(self.company.pk, pks), {pks[0]: hier})
 

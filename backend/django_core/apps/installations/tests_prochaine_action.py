@@ -1086,9 +1086,10 @@ class ComplementsDetailTests(TestCase):
         j = [jour + datetime.timedelta(days=n) for n in (-1, 0, 1, 2)]
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.EN_COURS, date_pose_prevue=j[0], date_pose_fin_prevue=None)
-        # Le premier jour est réellement fait : c'est lui le début servi.
+        # L'arrivée du premier jour est pointée : c'est lui le début servi.
         poses = [Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
+            arrivee_site_le=timezone.now() - datetime.timedelta(days=1) if d == j[0] else None,
             date_prevue=d, statut='terminee' if d == j[0] else 'a_preparer') for d in j]
 
         def lire():
@@ -1131,7 +1132,8 @@ class ComplementsDetailTests(TestCase):
         premier, dernier = jours[0].isoformat(), jours[2].isoformat()
         poses = [Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
-            date_prevue=d, date_realisee=d, statut='terminee') for d in jours]
+            arrivee_site_le=timezone.now() - (jour - d),
+            date_prevue=d, statut='terminee') for d in jours]
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.INSTALLE, date_pose_prevue=jours[0], duree_pose_jours=2,
             date_pose_fin_prevue=jours[2] + datetime.timedelta(days=4), date_pose_reelle=jour)
@@ -1182,6 +1184,7 @@ class ComplementsDetailTests(TestCase):
         for date, statut in ((premier, 'terminee'), (jour, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=self.inst, type_intervention='pose',
+                arrivee_site_le=timezone.now() - (jour - date) if statut == 'terminee' else None,
                 date_prevue=date, statut=statut)
         InstallationActivity.objects.create(
             company=self.company, installation=self.inst,
