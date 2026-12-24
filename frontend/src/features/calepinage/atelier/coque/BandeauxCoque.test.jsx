@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { Combobox } from '../../../../ui/Combobox'
+import BandeauDevisLie from './BandeauDevisLie'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
@@ -1699,5 +1700,21 @@ describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la
     await act(async () => { fireEvent.click(screen.getByText('Ouvrir un dialogue')) })
     await passer(1600)
     expect(feuille()).toBeNull()
+  })
+})
+
+describe('Devis envoyé — le bandeau dit aussi ce qui reste modifiable', () => {
+  const ENVOYE = { modifiable: true, permissions: { peut_modifier: true }, calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } } }
+
+  it('dossier modifiable : l’envoi, et ce qui se modifie encore', () => {
+    render(<BandeauDevisLie contexte={ENVOYE} />)
+    const bandeau = screen.getByTestId('cal-devis-envoye')
+    expect(bandeau).toHaveTextContent('Le devis DEV-1 est chez le client et ne change plus')
+    expect(bandeau).toHaveTextContent('Le toit, les panneaux et l’étude restent modifiables ici')
+  })
+
+  it('conception figée par le serveur : rien n’est annoncé modifiable', () => {
+    render(<BandeauDevisLie contexte={{ ...ENVOYE, modifiable: false }} />)
+    expect(screen.getByTestId('cal-devis-envoye')).not.toHaveTextContent('modifiables')
   })
 })
