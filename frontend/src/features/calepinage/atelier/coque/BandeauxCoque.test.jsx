@@ -1758,6 +1758,50 @@ describe('TEL-COUCHE L3 bis — paysage court : le champ saisi et son refus rest
   })
 })
 
+describe('M3 — au téléphone, toucher un obstacle sur la carte ouvre le panneau sur sa fiche', () => {
+  afterEach(() => { document.body.innerHTML = ''; vi.useRealTimers(); vi.unstubAllGlobals() })
+  const geste = (el, type, x) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 100 }))
+  const monter = async (props) => {
+    const { default: PanneauEtape } = await import('./PanneauEtape')
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.useFakeTimers()
+    const carte = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rp9-map' }))
+    const { container } = render(<PanneauEtape titre="Le toit" refCorps={() => {}} refPied={() => {}} {...props}>
+      <div id="rp9-obs-edit" hidden><span /></div>
+    </PanneauEtape>)
+    const fiche = container.querySelector('#rp9-obs-edit')
+    const toucher = async (choisit, glisse = 0) => {
+      geste(carte, 'pointerdown', 100)
+      if (choisit) { fiche.hidden = false; fiche.firstChild.textContent = 'Cheminée' }
+      geste(carte, 'pointerup', 100 + glisse)
+      await act(async () => { await vi.advanceTimersByTimeAsync(800) })
+    }
+    return { fiche, toucher, corps: container.querySelector('.cal-panneau-etape-corps') }
+  }
+
+  it('tiroir (debout) : ouvert et défilé jusqu’à la fiche ; ni un toucher à côté ni un glissé ne l’ouvrent', async () => {
+    const onDeplier = vi.fn()
+    const { fiche, toucher, corps } = await monter({ tiroir: true, onDeplier })
+    corps.getBoundingClientRect = () => ({ top: 500 })
+    fiche.getBoundingClientRect = () => ({ top: 861 })
+    await toucher(false)
+    await toucher(true, 40)
+    expect(onDeplier).not.toHaveBeenCalled()
+    await toucher(false) // la fiche reste affichée : un toucher à côté n’ouvre rien
+    expect(onDeplier).not.toHaveBeenCalled()
+    await toucher(true) // toucher de l’obstacle déjà choisi : l’outil réécrit sa fiche
+    expect(onDeplier).toHaveBeenCalledExactlyOnceWith(true)
+    expect(corps.scrollTop).toBe(361)
+  })
+
+  it('panneau replié (couché) : rouvert', async () => {
+    const onReplier = vi.fn()
+    const { toucher } = await monter({ replie: true, onReplier })
+    await toucher(true)
+    expect(onReplier).toHaveBeenCalledExactlyOnceWith(false)
+  })
+})
+
 describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
   it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
     const { default: PanneauEtape } = await import('./PanneauEtape')

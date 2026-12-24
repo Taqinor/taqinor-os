@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { ETAPES } from '../parcoursGuide'
 import { decisionGesteTiroir } from './gesteTiroir'
+import { useFicheObstacleEnVue } from './ficheObstacleEnVue' // M3
 
 /* Coque — le panneau d'étape de droite (maquette v2 Main : 384 px, flottant au bureau).
    En-tête : cinq traits de progression (ACAL1803), « Étape N sur 5 » (12 px), titre Archivo 24 px ;
@@ -113,6 +114,9 @@ export default function PanneauEtape({
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
   const corps = useRefusEnVue()
+  const ouvrirFiche = useRef(null)
+  useEffect(() => { ouvrirFiche.current = () => (tiroir ? onDeplier?.(true) : onReplier?.(false)) })
+  useFicheObstacleEnVue(corps, ouvrirFiche)
   const idARegler = useId()
   const idResume = useId()
   const decrit = [resume?.length > 0 && idResume, aRegler > 0 && idARegler].filter(Boolean).join(' ') || undefined
