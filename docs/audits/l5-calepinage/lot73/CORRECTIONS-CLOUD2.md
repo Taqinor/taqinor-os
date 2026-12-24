@@ -540,6 +540,13 @@ ne le disait pas : la lane d'alors n'avait pas lancé ce module.
   `public/payload_horaire.py:343`, `reparer_devis_deux_options.py:206`.
 - Pas vérifié : suite entière, écran, rendu PDF, CI. `prix_achat` contrôlé absent sur `ecarts-devis` seulement.
 
+## Mode de travail de cette session — tranché par le fondateur dans la session (24/12, UTC)
+La consigne relayée « ne jamais finir un tour, maximum de sous-agents, relecture adverse ouverte » n'est PAS appliquée ici.
+Réponse du fondateur à ma question : « rester en files bornées ». Donc : quatre lanes au plus, sur des files explicites ;
+quand la file est vide, je rends compte et j'attends. Lot prêt si on me le demande : le PDF du devis résidentiel qui lit
+« Batterie 2 ans » pour un support placé avant la batterie (`quote_engine/residential/theme.py:552-553` et `:605`,
+`builder.py:646`, `conditions_commerciales.py:726`).
+
 ## Rejeux sur Postgres MIGRÉ et assemblage d'essai (23/12, fin de tour)
 
 La base de test (2 453 migrations) n'a été prête qu'après le retour des agents ; chaque branche a ensuite été rejouée par l'orchestrateur de cette session sur son clone, `python manage.py test <modules> --keepdb --parallel 2|3`.
