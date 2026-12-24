@@ -54,7 +54,7 @@ import {
   catalogueAvecModulesDuDocument,
   kwcDuPan,
   MODULE_PAR_DEFAUT_ATELIER,
-  moduleEffectifDuPan,
+  moduleEffectifDuPan, moduleIdDuPan,
   type ModuleDocument,
 } from './moduleSelect';
 import { type Panel2Module } from '../../lib/roofPro2';
@@ -470,7 +470,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   };
   /** ACAL851 — le module CHOISI du pan actif (même résolution que ses cotes), `null` sans choix. */
   const moduleDuPanActif = (): ModuleDocument | null => {
-    const moduleId = ctx.activeArea()?.moduleId;
+    const moduleId = moduleIdDuPan(ctx.activeArea(), ctx.modulesDuDocument);
     if (!moduleId) return null;
     const module = moduleEffectifDuPan(catalogueModules, ctx.modulesDuDocument, moduleId); // Lot 22 (reprise) — la résolution de la ligne, du total et du tableau
     return estRefus(module) ? null : module;

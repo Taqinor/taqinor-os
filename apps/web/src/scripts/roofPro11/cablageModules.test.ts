@@ -577,6 +577,52 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
   });
 });
 
+// Un seul chiffre par valeur : nombre × fiche du module posé ; un pan sans `moduleId` d'un dossier à UN module prend sa fiche.
+describe('853 — un pan sans module dans un dossier à un seul module', () => {
+  const m715 = { id: 'produit-8', produitId: 8, libelle: 'Module 715 W', longueurMm: 2384, largeurMm: 1303, epaisseurMm: 33, poidsKg: 38, pmaxWc: 715, source: 'fiche' };
+  const pan = (id: string, count: number, watt: number, ring: unknown, moduleId?: string) => ({ id, label: id, vertices: ring,
+    obstacles: [], roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false, neededPanels: count, neededAuto: false,
+    geometry: { azimuthDeg: 180, tiltDeg: 15, family: 'south', flush: false, kwc: (count * watt) / 1000, count, origin: [-7.6, 33.5],
+      panels: Array.from({ length: count }, (_, i) => ({ cx: i * 1.4 - 4, cy: 0 })), ...(moduleId ? { moduleId } : {}) } });
+  const ouvrir = () => {
+    const doc = { version: 2, activeAreaId: 'a', modules: [m715], panelWatt: 715, result: { panels: 12, kwc: 8.605 },
+      zones: [pan('a', 7, 715, rectRing(14, 8), 'produit-8'), pan('b', 5, 720, rectRing(12, 6, -7.5995, 33.5004))] };
+    const lu = hydrateFromDevis({ id: null, geometrie: { roof_layout: doc } as never, cibleVendue: false });
+    const areas = lu.zones as AreaRecord[];
+    poserModuleDeDepart(areas, doc.zones, null, doc);
+    areas.push(panDeTest('c')); // le pan actif est vide : les deux pans posés se lisent sur leur pose enregistrée
+    document.body.innerHTML = '<div id="rp9-areas"><ul id="liste"></ul></div>';
+    const ctx = { ...ctxDeBase(areas, 'c'), activeArea: () => areas[2], closed: true, surfacesPose: [], documentRelu: lu.documentRelu,
+      modulesDuDocument: lu.modulesDuDocument, dom: { areasWindowEl: document.getElementById('rp9-areas'),
+        areasListEl: document.getElementById('liste'), areasTotalKwcEl: document.createElement('span'),
+        areasTotalPanelsEl: document.createElement('span') } } as unknown as Ctx;
+    return { ctx, areas };
+  };
+
+  it('ouverture : 8,58 à l’écran, l’avis le dit, et le document n’est pas réécrit', () => {
+    const { ctx, areas } = ouvrir();
+    createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+    expect(ctx.dom.areasTotalKwcEl?.textContent).toBe('8,58 kWc');
+    expect(ctx.dom.areasTotalPanelsEl?.textContent).toBe('12 × 715 W');
+    expect(document.querySelector('[data-site-resume]')?.textContent).toContain('8,58');
+    expect(document.getElementById('rp9-pan-module-ecart')?.textContent)
+      .toContain('Zone 2 : enregistré à 720 W, affiché selon le panneau du dossier, 715 W.');
+    expect(areas[1].moduleId).toBeUndefined();
+    const enregistre = serializeLayout(ctx);
+    expect(enregistre.zones[1].geometry?.kwc).toBe(3.6);
+    expect(enregistre.zones[1].geometry?.moduleId).toBeUndefined();
+    expect(enregistre.result?.kwc).toBeCloseTo(8.605, 9);
+  });
+
+  it('pose recalculée puis enregistrée : le pan sans module s’écrit à la fiche du dossier', () => {
+    const { ctx, areas } = ouvrir();
+    areas[1].renderPlan = { pack: { azimuthDeg: 180, origin: [-7.6, 33.5] }, tiltDeg: 15, family: 'south', flush: false, count: 5,
+      grid: { panels: Array.from({ length: 5 }, (_, i) => ({ cx: i * 1.4 - 4, cy: 0 })), kwc: 3.6 } } as unknown as AreaRecord['renderPlan'];
+    delete areas[1].geometrieEnregistree;
+    expect(serializeLayout(ctx).zones[1].geometry?.kwc).toBeCloseTo(3.575, 9);
+  });
+});
+
 // ACAL574 — un pan « existant » refuse le changement de module : le sélecteur réaffiche le module RÉEL du pan.
 describe('ACAL574 — sélecteur « Module du pan » après un refus', () => {
   it('pan existant : le choix refusé ne reste pas affiché, même sélecteur au focus', () => {

@@ -675,7 +675,7 @@ describe('poserModuleDeDepart — le module déclaré au document', () => {
 
   it('l’avis lit la puissance ENREGISTRÉE avec la pose : 710 absent du stock ou sans id, jamais « 720 W »', () => {
     const pose = (moduleId?: string) => ({ id: 'a', label: 'Toit nord', moduleId, geometrieEnregistree: { count: 5, kwc: 3.55 } });
-    const atelier = () => ({ ...m710Document, pmaxWc: 720 }); // le module par défaut, faute de résoudre celui du pan
+    const atelier = () => MODULE_PAR_DEFAUT_ATELIER; // faute de résoudre celui du pan
     for (const id of ['produit-7', undefined]) {
       expect(avisModuleDesPans([pose(id)], { modules: [m715], panelWatt: 715 }, atelier).texte)
         .toBe('Toit nord est posé en 710 W, le dossier déclare 715 W.');

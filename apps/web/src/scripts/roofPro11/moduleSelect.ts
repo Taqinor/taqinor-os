@@ -263,6 +263,20 @@ export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | 
   return m?.id && m.pmaxWc === doc?.panelWatt ? m as ModuleDocument : null;
 }
 
+/**
+ * Le module d'un pan pour sa PUISSANCE : le sien ; un pan sans `moduleId`, dans un document qui ne déclare qu'UN module,
+ * prend celui-là (la règle du lecteur serveur `core/calepinage/pans_poses.py`). Jamais pour une installation existante.
+ * N'écrit rien sur le pan.
+ */
+export function moduleIdDuPan(
+  pan: { moduleId?: string | null; existant?: boolean } | null | undefined,
+  modulesDuDocument: readonly unknown[] | null | undefined,
+): string | undefined {
+  if (pan?.moduleId) return pan.moduleId;
+  const seul = !pan?.existant && modulesDuDocument?.length === 1 ? modulesDuDocument[0] as Partial<ModuleDocument> : null;
+  return seul?.id && positif(seul.pmaxWc) ? seul.id : undefined;
+}
+
 /** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
  *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
  *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
@@ -308,7 +322,8 @@ export function poserModuleDeDepart(
 /**
  * Ce que l'écran doit DIRE des pans DÉJÀ posés, qu'on n'a pas touchés à l'ouverture : un panneau autre que celui que le
  * dossier déclare (`ids` = ceux qu'un geste peut reposer), ou un panneau supposé quand le dossier n'en déclare aucun.
- * La puissance dite est celle ENREGISTRÉE avec la pose (`kwc / count`) ; `panneauDe` ne sert qu'à défaut. PURE.
+ * La puissance « enregistrée » est celle de la pose (`kwc / count`) ; `panneauDe` rend le panneau à la fiche duquel
+ * l'écran AFFICHE le pan, et quand les deux diffèrent l'avis dit les deux. PURE.
  */
 export function avisModuleDesPans(
   pans: readonly { id: string; label?: string; moduleId?: string; moduleChoisi?: boolean; existant?: boolean;
@@ -325,9 +340,14 @@ export function avisModuleDesPans(
     const kwc = Number(p.geometrieEnregistree?.kwc);
     const watt = kwc > 0 ? Math.round((kwc * 1000) / Number(p.geometrieEnregistree?.count)) : panneauDe(p).pmaxWc ?? 0;
     const nom = p.label || `Pan ${i + 1}`;
+    const affiche = panneauDe(p);
+    const autre = affiche.id !== ID_MODULE_PAR_DEFAUT && positif(affiche.pmaxWc) && !(Math.abs(watt - (affiche.pmaxWc as number)) < 2.5);
+    const dit = `${nom} : enregistré à ${watt} W, affiché selon le panneau du dossier, ${affiche.pmaxWc} W.`;
     if (declare && !(Math.abs(watt - (declare.pmaxWc ?? 0)) < 2.5)) {
       ids.push(p.id);
-      lignes.push(`${nom} est posé en ${watt} W, le dossier déclare ${declare.pmaxWc} W.`);
+      lignes.push(autre ? dit : `${nom} est posé en ${watt} W, le dossier déclare ${declare.pmaxWc} W.`);
+    } else if (autre) {
+      lignes.push(dit);
     } else if (!declare && !(zones.some((z) => z.id === p.id) ? zones.find((z) => z.id === p.id)?.geometry?.moduleId : p.moduleId)) {
       lignes.push(`${nom} : le dossier ne précise pas le panneau, ${watt} W supposé.`);
     }

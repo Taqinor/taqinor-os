@@ -44,7 +44,7 @@ import { celluleSurfaceDuPan, computePanStats, computeSiteStats, etiquettePanExi
 // le choix devient visible, et c'est de là qu'il repart vers le pavage et le document.
 import {
   MENTION_MODULE_DE_DEPART,
-  MODULE_PAR_DEFAUT_ATELIER,
+  MODULE_PAR_DEFAUT_ATELIER, ID_MODULE_PAR_DEFAUT, moduleIdDuPan,
   cotesDeModule,
   estRefus,
   kwcDuPan,
@@ -1223,7 +1223,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   /**
    * CALX109/CALX110 — le module RÉSOLU d'un pan, pour `computePanStats`.
    *
-   * Un pan SANS choix rend `null` — et pas le module par défaut : c'est ce qui garantit que
+   * Un pan SANS choix (ni module unique au dossier) rend `null`, pas le module par défaut : c'est ce qui garantit que
    * tant que personne n'a choisi, le tableau par pan affiche exactement les chiffres
    * d'aujourd'hui (kWc du résultat de zone, empreinte de l'étude), octet pour octet. Un
    * `moduleId` devenu introuvable rend `null` aussi : on n'invente pas une cote à sa place
@@ -1234,9 +1234,8 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
    * `computePanStats` ne mesure l'empreinte que sur des cotes présentes.
    */
   function moduleDuPan(a: AreaRecord): ModuleDocument | null {
-    if (!a.moduleId) return null;
-    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, a.moduleId);
-    return estRefus(module) ? null : module;
+    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, moduleIdDuPan(a, ctx.modulesDuDocument));
+    return estRefus(module) || module.id === ID_MODULE_PAR_DEFAUT ? null : module;
   }
 
   /** ACAL574 — après un refus, le sélecteur réaffiche le module RÉEL du pan (la garde de focus de `syncModulePicker` l'en empêche). */

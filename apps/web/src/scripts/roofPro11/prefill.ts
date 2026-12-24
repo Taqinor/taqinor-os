@@ -48,7 +48,7 @@ import {
   kwcDuPan,
   lireModulesDisponibles,
   MODULE_PAR_DEFAUT_ATELIER,
-  moduleEffectifDuPan,
+  moduleEffectifDuPan, moduleIdDuPan,
   type AffectationModules,
   type ModuleDocument,
 } from './moduleSelect';
@@ -937,7 +937,7 @@ export class ErreurDocumentAtelier extends Error {
  *  pas, c'est le module par défaut : celui avec lequel l'optimiseur pave alors (`optimizer.ts::cotesDuPanActif`).
  *  Jamais le watt du devis ni le watt majoritaire du site, qui ne sont pas forcément celui de ce pan. */
 function kwcDeLaPoseDuPan(ctx: Ctx, a: AreaRecord, posed: number): number {
-  const resolu = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, a.moduleId);
+  const resolu = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, moduleIdDuPan(a, ctx.modulesDuDocument));
   const module = estRefus(resolu) || estRefus(cotesDeModule(resolu)) ? MODULE_PAR_DEFAUT_ATELIER : resolu;
   return kwcDuPan(posed, module) ?? 0;
 }
@@ -1092,7 +1092,7 @@ export function serializeLayout(ctx: Ctx, billKwh: number | null = null, meta?: 
         // Reprise lot 22 — grille vide : la puissance de `posed` modules ; 0 panneau → 0. Critique A-3 : au module DU PAN
         // (`kwcDeLaPoseDuPan`, la résolution de l'écran), comme la grille pleine (`roofPro2.ts`, `panels × moduleP.watt`),
         // jamais au `panelWatt` racine (watt du devis ou watt majoritaire du site).
-        kwc: g.grid.panels.length > 0 ? (g.grid.kwc * posed) / g.grid.panels.length : kwcDeLaPoseDuPan(ctx, a, posed),
+        kwc: g.grid.panels.length > 0 && moduleIdDuPan(a, ctx.modulesDuDocument) === a.moduleId ? (g.grid.kwc * posed) / g.grid.panels.length : kwcDeLaPoseDuPan(ctx, a, posed),
         count: posed,
         // Relecture E6 M2 — la marque « ajustée à la main » (placement libre, ou occupation vivante
         // ≠ les `count` premières cellules) ; un pan figé exporte les `count` premières : false.
