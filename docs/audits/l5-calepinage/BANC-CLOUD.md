@@ -1831,3 +1831,19 @@ Jumeaux qui comptent encore le disjoncteur après cette branche : `arbitrage_dev
 **Non bloquant, mais à refaire avant de cocher** : 53 captures JPG sur 101 sont entièrement BLANCHES (`docs/qa-explorer/captures/2026-12-24` : 44 ; `2026-12-23` : 9), dont beaucoup citées comme preuve « PASS » dans `2026-12-24-b8fbad309.md`.
 
 **À trancher par le fondateur** : D-ACAL-365 (« prise par l'orchestrateur, à confirmer ») ; 79,3 Mo de preuves dans le dépôt.
+
+## Corrections du banc : `lot69/cloud-restes-90-corrige` @ `8bd5598b33` et `lot69/cloud-restes-87-corrige` @ `07d9db2243` (contre-vérification Opus lancée ; ne pas reprendre avant)
+
+### `cloud-restes-90-corrige` (= `restes-90` `2b75a1ce73` + 1 commit) — « Auto-remplir » ne reste plus bloqué
+
+- Le remède du juge ne suffisait pas ; trois endroits de `frontend/src/pages/ventes/generator/hooks/` : `useApercuEtude.js` ~199 (hors délai, données nulles) ; `useCompositionEcran.js:197` (une étude « pas à jour » servait encore une taille) ; `useConceptionEcran.js` ~27 et ~275 (**second défaut : le « Réessayer » du clic retenu ne remplissait jamais**).
+- Tests : 6 rouges / 8 verts sur le code de départ → 14/14 ; voisins 86/86 ; `node --test` 90/90 ; gardes verts ; aucun conflit avec `integration-85`.
+- **Observé par la lane, non corrigé ni testé** : ancienne taille encore à l'écran + moteur en panne → le clic compose l'ancienne taille. À qualifier (hérité ou non) par la contre-vérification.
+- `restes-90` a depuis avancé à `6ffb9d7dfd` (rejugement en cours).
+
+### `cloud-restes-87-corrige` (= `restes-87` `744084efb1` + fusion de 85 `f78e8e23f9` + 1 commit) — le bandeau « Lecture seule » ne se replie plus au téléphone
+
+- `BandeauxCoque.jsx` ~297-298 : `.cal-bandeau-fermeture` ET le bandeau « Dossier archivé » (`cal-dossier-archive`, « Restaurer », qui se repliait aussi et n'a pas la classe) ajoutés à `JAMAIS_REPLIEE`. 3 tests neufs (lecture seule, devis figé directeur, dossier archivé) : 3 rouges → 9/9.
+- Fusion : `BandeauxAtelier.jsx` (bloc « Lecture seule » à la place de 85), `lectureUnique.test.jsx` (deux côtés gardés). 7 fichiers 592/598, les 6 rouges étant ceux de `Rail.usage` hérités de 85.
+- `56-coque-responsive.css` : 2 193 lignes sur 85, 2 202 sur `restes-87`, **2 226 sur la fusion** ; la correction n'en ajoute aucune — mais le fichier grossit du fait de `restes-87`.
+- Non vérifié : rien au navigateur ; sous 600 px le bandeau gardé passe en disposition « côte à côte » avec le bouton « +1 alerte » — lisibilité à 390 px demandée à la contre-vérification (mesure dans Chromium).
