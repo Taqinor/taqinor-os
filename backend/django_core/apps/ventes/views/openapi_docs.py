@@ -457,6 +457,24 @@ ErreurDevisFige = _ser('DevisErreurFige', {
     'detail': s.CharField(required=False),
     'code': s.CharField(required=False),
 })
+#: Une longueur de câble inhabituelle entre dans le nouveau total : l'écran montre les deux totaux du 409
+#: ``apercu_a_confirmer``, puis rejoue l'appel avec le total confirmé (``domain/cable_dc.exiger_total_confirme``).
+_TOTAUX_A_CONFIRMER = {
+    'ancien_total_ttc': s.CharField(required=False),
+    'nouveau_total_ttc': s.CharField(required=False),
+}
+
+
+def _total_confirme():
+    return DecimalSouple(max_digits=14, decimal_places=2, required=False, allow_null=True)
+
+
+TotalConfirmeRequest = _ser('DevisTotalConfirmeRequest', {'total_confirme': _total_confirme()})
+ErreurFigeOuTotal = _ser('DevisErreurFigeOuTotal', {
+    'detail': s.CharField(required=False), 'code': s.CharField(required=False), **_TOTAUX_A_CONFIRMER})
+ErreurTailleOuTotal = _ser('DevisErreurTailleOuTotal', {
+    'detail': s.CharField(required=False), 'code': s.CharField(required=False),
+    'revision_possible': s.BooleanField(required=False), **_TOTAUX_A_CONFIRMER})
 ErreurGarde = _ser('DevisErreurGarde', {
     'detail': s.CharField(),
     'champ': s.CharField(required=False),
@@ -1828,6 +1846,7 @@ OffreTailleAppliquerRequest = _ser('DevisOffreTailleAppliquerRequest', {
                           'montrée au client à côté de l\'offre officielle.'}),
     'expected_updated_at': ChaineStricte(required=False, allow_blank=True,
                                          allow_null=True),
+    'total_confirme': _total_confirme(),
 })
 OffreTailleConfigRequest = {
     'application/json': {

@@ -1752,7 +1752,8 @@ class ApplicationImpossible(Exception):
         self.revision_possible = revision_possible
 
 
-def appliquer_au_devis(devis, cle, *, utilisateur=None):
+def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
+                       total_montre=False):
     """APPLIQUE la configuration « Recommandé » AU DEVIS LUI-MÊME.
 
     LE TROU QUE CECI BOUCHE (ordre fondateur, 29/08/2026). Éco et Max sont des
@@ -1806,6 +1807,10 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
       substitution touche TOUTES les lignes du rôle, pas la première.
     * **Tout ou rien.** Le tout tient dans une transaction : un refus tardif
       (substitution en conflit) annule la resynchronisation déjà faite.
+    * **Une longueur de câble inhabituelle se confirme sur son total.** Le
+      nouveau total n'a pas été montré : ``ApercuAConfirmer``, rien n'est écrit
+      (``domain/cable_dc.exiger_total_confirme`` : ``total_confirme``,
+      ``total_montre``).
     * **La configuration est CONSOMMÉE.** Le devis EST désormais la vérité :
       laisser un marqueur « Ajusté » sur « Recommandé » ferait mentir la carte
       (elle serait redérivée par le moteur au lieu d'être reprise du devis) et
@@ -1818,7 +1823,7 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
 
     from apps.ventes.domain.modifiabilite import (
         TAILLE, debut_de_geste_devis, fin_de_geste_devis,
-        passe_outre_deja_accorde, verdict)
+        passe_outre_deja_accorde, ttc_du_devis, verdict)
     from apps.ventes.domain.pipeline import (
         MODE_RECONCILIER, ORIGINE_RESYNCHRONISATION, IntentionDevis, appliquer)
     from apps.ventes.models import DevisActivity
@@ -1836,7 +1841,8 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
         raise ApplicationImpossible(
             garde['raison_non_modifiable'] + '.',
             revision_possible=garde['revision_possible'])
-    from apps.ventes.domain.cable_dc import refus_sur_place
+    from apps.ventes.domain.cable_dc import (
+        exiger_total_confirme, refus_sur_place)
     parti = refus_sur_place(devis)
     if parti:
         raise ApplicationImpossible(parti, revision_possible=True)
@@ -1891,6 +1897,7 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
     panneaux_avant = _compter_panneaux_du_devis(devis)
     modules = int(_num(config.get('batterie_nb_modules'), 0))
     equipements = config.get('equipements') or {}
+    ttc_avant = ttc_du_devis(devis)
 
     with transaction.atomic():
         # QJR557 — sur un ENVOYÉ, l'état vu par le client est capturé AVANT la
@@ -1959,6 +1966,9 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None):
         # changé ; marqueur ``resync_apres_envoi`` ; statut jamais écrit).
         fin_de_geste_devis(devis, utilisateur, avant=avant_geste,
                            objet='taille')
+        exiger_total_confirme(devis, ttc_avant=ttc_avant,
+                              total_confirme=total_confirme,
+                              total_montre=total_montre)
 
     logger.info(
         'TAILLES: « Recommandé » appliquée au devis %s (%s → %s panneaux, '

@@ -52,6 +52,24 @@ describe('QJR589 — bannière de dérive lead → devis', () => {
     expect(ventesApi.acquitterDeriveDevis).not.toHaveBeenCalled()
   })
 
+  it('longueur de câble inhabituelle : les deux totaux sont montrés, rien ne se passe sans confirmation', async () => {
+    const refus = exempleContrat('ventes', 'devis_reappliquer_lead', 'exemple_409_total')
+    const dialogue = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    ventesApi.reappliquerLeadDevis.mockImplementation((id, corps) => (corps
+      ? Promise.resolve({ data: REPRIS }) : Promise.reject({ response: { status: 409, data: refus } })))
+    const onResolu = vi.fn()
+    render(<BandeauDeriveLead devisId={413} statut="brouillon" champs={['facture_hiver']} onResolu={onResolu} />)
+    const reprendre = () => screen.getByRole('button', { name: 'Reprendre les valeurs du lead' })
+    await userEvent.click(reprendre())
+    const texte = String(dialogue.mock.calls[0][0]).replace(/\s/g, ' ')
+    expect(texte).toMatch(/Total actuel : 66 900,00 MAD TTC\. Nouveau total : 111 800,00 MAD TTC\./)
+    expect(ventesApi.reappliquerLeadDevis).toHaveBeenCalledTimes(1)
+    expect(onResolu).not.toHaveBeenCalled()
+    await userEvent.click(reprendre())
+    await waitFor(() => expect(onResolu).toHaveBeenCalledWith(REPRIS))
+    expect(ventesApi.reappliquerLeadDevis).toHaveBeenLastCalledWith(413, { total_confirme: refus.nouveau_total_ttc })
+  })
+
   it('« Garder » appelle acquitter-derive', async () => {
     render(<BandeauDeriveLead devisId={413} statut="brouillon" champs={['facture_hiver']} />)
     await userEvent.click(screen.getByRole('button', { name: 'Garder les valeurs du devis' }))

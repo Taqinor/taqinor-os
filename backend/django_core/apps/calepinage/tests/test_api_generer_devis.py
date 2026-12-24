@@ -1530,3 +1530,60 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
         resynchroniser_devis(self.calepinage, user=self.user, devis_id=devis.pk, version_si_envoye=False)
         self.assertEqual(self._metres() % 26, 0, self._metres())
         self.assertGreaterEqual(self._metres(), par_paire * 26)
+
+    def _suivre_la_conception(self, devis, **corps):
+        """La conception du lead passe à 16 panneaux, puis « Mettre à jour » sur le brouillon."""
+        from apps.ventes.models import ConceptionLead
+
+        from .test_acal_cible_lead import ranger_conception
+
+        version = ConceptionLead.objects.filter(lead_id=self.lead.pk, courante=True).first()
+        if version.valeurs['sans']['nb_panneaux']['valeur'] != 16:
+            Devis.objects.filter(pk=devis.pk).update(conception_source={'version': version.version})
+            ranger_conception(lead=self.lead, nb=16)
+        return self.api.post(f'/api/django/ventes/devis/{devis.pk}/mettre-a-jour-conception/', corps, format='json')
+
+    def test_longueur_inhabituelle_un_geste_de_ventes_montre_le_total_avant_d_ecrire(self):
+        gestes = {'taille': lambda devis, **corps: self._appliquer_la_taille(devis, 16, **corps),
+                  'lead': self._reprendre_le_lead, 'conception': self._suivre_la_conception}
+        for nom, geste in gestes.items():
+            with self.subTest(geste=nom):
+                devis = self._chiffrer(12)
+                avant = self._ecrit(devis)[::2]
+                self._saisir(dc_m=600)
+                for corps in ({}, {'total_confirme': '1.00'}):
+                    reponse = geste(devis, **corps)
+                    self.assertEqual((reponse.status_code, reponse.data.get('code')), (409, 'apercu_a_confirmer'),
+                                     reponse.data)
+                    self.assertIn('600 m', reponse.data['detail'])
+                    self.assertEqual(Decimal(reponse.data['ancien_total_ttc']), avant[0])
+                    self.assertEqual(self._ecrit(devis)[::2], avant)
+                nouveau = reponse.data['nouveau_total_ttc']
+                reponse = geste(devis, total_confirme=nouveau)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(self._ecrit(devis)[0], Decimal(nouveau))
+                self.assertEqual(self._metres() % 1200, 0, self._metres())
+                if nom == 'taille':  # même pose, même longueur : le total d'un devis généré au calepinage
+                    self.assertEqual(self._chiffrer(600, 16).total_ttc, Decimal(nouveau))
+
+    def test_longueur_inhabituelle_le_brouillon_intact_est_propose_au_lieu_de_suivre_seul(self):
+        from apps.ventes.conception.brouillons import (
+            MOTIF_TOTAL_A_CONFIRMER, brouillons_a_mettre_a_jour, suivre_la_conception)
+
+        from .test_acal_cible_lead import ranger_conception
+
+        devis = self._chiffrer(12)
+        avant = self._ecrit(devis)
+        self._saisir(dc_m=600)
+        Devis.objects.filter(pk=devis.pk).update(conception_source={'version': 0})
+        version = ranger_conception(lead=self.lead, nb=16)
+        with self.assertLogs('apps.ventes.conception.brouillons', 'INFO') as journal:
+            self.assertEqual(suivre_la_conception(version), [])
+        self.assertIn('laissé tel quel', ' '.join(journal.output))
+        self.assertEqual(self._ecrit(devis), avant)
+        self.assertEqual(brouillons_a_mettre_a_jour(self.company.pk, self.lead.pk, version.version),
+                         [{'devis': devis.pk, 'reference': devis.reference, 'motif': MOTIF_TOTAL_A_CONFIRMER}])
+        # Une longueur ordinaire : le brouillon suit seul, à la longueur tracée même à un autre compte que la pose.
+        self._saisir(dc_m=13)
+        self.assertEqual(suivre_la_conception(version), [devis.pk])
+        self.assertEqual(self._metres() % 26, 0, self._metres())

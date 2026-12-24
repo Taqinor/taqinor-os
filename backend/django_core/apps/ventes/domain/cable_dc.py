@@ -69,6 +69,14 @@ def liaison_a_porter(devis, layout=None):
     return None if longueurs is None else {'dc_m': longueurs.get('dc_m'), 'si_panneaux': True}
 
 
+def pose_du_cable(devis):
+    """Ce qu'une composition faite pour ce devis à un AUTRE compte de panneaux que sa pose garde du calepinage lié :
+    la longueur de liaison DC seule (``pose_cablee`` d'une composition : sans compte de panneaux, la pose ne juge
+    pas le couple). ``None`` sans longueur, ou pour un devis aux règles d'avant le 27/10/2026."""
+    longueur = (liaison_a_porter(devis) or {}).get('dc_m')
+    return None if longueur is None else {'longueur_dc_m': longueur}
+
+
 def refus_sur_place(devis):
     """Pourquoi un geste de Ventes (appliquer une taille, reprendre les valeurs du lead, assistant) ne recompose pas
     ce devis sur place, sinon ``None`` : il est parti chez le client et il est lié à un calepinage. La nouvelle
@@ -92,19 +100,57 @@ def _cables_suivis(lignes):
             and _classe_ligne(li, lambda nom: _is_cable_dc(nom) and _est_au_metre(nom))]
 
 
+def longueur_a_montrer(devis, layout=None):
+    """La longueur de liaison DC inhabituelle (``catalogue.LONGUEUR_DC_INHABITUELLE_M`` par sens ou plus) qui entre
+    dans le prix de ce devis : aucun geste ne le recompose sans que son nouveau total ait été montré ; sinon
+    ``None``."""
+    from .lignes import _lignes_produit
+
+    longueur = (liaison_a_porter(devis, layout) or {}).get('dc_m')
+    if longueur is None or longueur < LONGUEUR_DC_INHABITUELLE_M or not _cables_suivis(_lignes_produit(devis)):
+        return None
+    return longueur
+
+
+class ApercuAConfirmer(Exception):
+    """Le geste changerait le total d'un devis où entre une longueur inhabituelle, et ce total n'a pas été montré :
+    l'appelant annule tout. ``corps`` : la réponse 409, avec les deux totaux que l'écran fait confirmer."""
+
+    def __init__(self, longueur, ancien, nouveau):
+        detail = '%s Rien n’a été écrit : confirmez le nouveau total.' % ' '.join(
+            avertissements_de_longueur_dc(longueur))
+        super().__init__(detail)
+        self.corps = {'detail': detail, 'code': 'apercu_a_confirmer',
+                      'ancien_total_ttc': str(ancien), 'nouveau_total_ttc': str(nouveau)}
+
+
+def exiger_total_confirme(devis, *, ttc_avant, total_confirme=None, total_montre=False):
+    """Lue à la FIN d'un geste de Ventes, sous sa transaction : lève :class:`ApercuAConfirmer` quand une longueur
+    inhabituelle entre dans un total qui change, sauf si ``total_confirme`` est ce nouveau total ou si l'appelant
+    montre les deux totaux avant d'écrire (``total_montre`` : l'assistant)."""
+    from core.money import quantize_mad
+
+    from .modifiabilite import ttc_du_devis
+
+    longueur = None if total_montre else longueur_a_montrer(devis)
+    if longueur is None:
+        return
+    ancien, nouveau = quantize_mad(ttc_avant), quantize_mad(ttc_du_devis(devis))
+    if nouveau != ancien and (total_confirme is None or quantize_mad(total_confirme) != nouveau):
+        raise ApercuAConfirmer(longueur, ancien, nouveau)
+
+
 def attente_de_l_apercu(devis, layout, designations, resultat):
     """La réponse « rien n'est écrit » d'une resynchronisation où entre une longueur inhabituelle
     (``catalogue.LONGUEUR_DC_INHABITUELLE_M`` par sens ou plus) sans que ses totaux aient été montrés ; sinon
     ``None``, l'écriture suit son cours. ``designations`` : ``apercu_confirme``, ou ``total_montre`` (l'assistant,
     qui affiche l'ancien et le nouveau total avant de publier). ``resultat`` : ce que la resynchronisation vient
     d'écrire, que l'appelant défait."""
-    from .lignes import _lignes_produit
-
     vus = designations or {}
     if vus.get('apercu_confirme') or vus.get('total_montre') or resultat.get('inchange'):
         return None
-    longueur = (liaison_a_porter(devis, layout) or {}).get('dc_m')
-    if longueur is None or longueur < LONGUEUR_DC_INHABITUELLE_M or not _cables_suivis(_lignes_produit(devis)):
+    longueur = longueur_a_montrer(devis, layout)
+    if longueur is None:
         return None
     return {**resultat, 'inchange': True, 'lignes_modifiees': 0, 'lignes_ajoutees': 0,
             'avertissements': [*avertissements_de_longueur_dc(longueur), PHRASE_RIEN_SANS_APERCU]}

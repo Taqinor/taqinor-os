@@ -114,7 +114,9 @@ def _appliquer_taille_offerte(devis, nb_panneaux, modules, utilisateur):
     enregistrer_config(devis, 'recommande', config, utilisateur=utilisateur)
     effacer_marqueur(devis)
     try:
-        return appliquer_au_devis(devis, 'recommande', utilisateur=utilisateur)
+        # :func:`mesurer` montre l'ancien et le nouveau total avant d'écrire.
+        return appliquer_au_devis(devis, 'recommande', utilisateur=utilisateur,
+                                  total_montre=True)
     except ApplicationImpossible as erreur:
         if erreur.revision_possible:
             raise TailleRefusee(erreur.detail, field='statut',
