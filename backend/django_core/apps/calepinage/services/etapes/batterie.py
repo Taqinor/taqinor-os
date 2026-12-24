@@ -154,7 +154,7 @@ MOTIF_TARIF_PAS_NON_HORAIRE = (
 
 MENTION_PLAFOND_AU_COMPTEUR = (
     'Stratégie « plafond d’injection » : la batterie ne stocke que le surplus '
-    'AU-DESSUS du plafond saisi au raccordement ; ce qui reste au-dessus est '
+    'au-dessus du plafond saisi au raccordement ; ce qui reste au-dessus est '
     'écrêté et publié par le bloc « autoconsommation » (CALX190), sur la '
     'série après batterie — une seule fonction d’écrêtage, un seul endroit.')
 

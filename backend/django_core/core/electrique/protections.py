@@ -370,7 +370,7 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
             ))
     elif nb_chaines:
         justifications.append(
-            "fusibles de chaîne NON exigés : %d chaîne(s) en parallèle au "
+            "fusibles de chaîne non exigés : %d chaîne(s) en parallèle au "
             "maximum, le seuil est de %d (IEC 62548 §7.3.3)"
             % (paralleles, SEUIL_CHAINES_PARALLELES_FUSIBLE))
 
@@ -439,7 +439,7 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
         if nb_onduleurs > 1:
             alertes.append(
                 "%d onduleurs : le calibre ci-dessus est celui de la protection "
-                "de TÊTE ; chaque onduleur garde en outre son propre organe de "
+                "de tête ; chaque onduleur garde en outre son propre organe de "
                 "sectionnement AC" % nb_onduleurs)
 
     # ── 5. Parafoudre AC Type 2 ──────────────────────────────────────────────
