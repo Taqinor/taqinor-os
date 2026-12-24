@@ -539,6 +539,155 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual(lignes[0], seule)  # même source, même valeur
 
 
+class PhotosClientTests(TestCase):
+    """ACHT1903 (D-CHL5-4) — trois photos pour le client : le technicien
+    choisit, le bureau relit, seules les acceptées paraissent sur la page
+    publique (contrat ``contract_samples/intervention_photos_client.json``)."""
+    setUp = ConfirmationDatePoseTests.setUp
+    _user = ConfirmationDatePoseTests._user
+    _chantier = ConfirmationDatePoseTests._chantier
+    INTERVENTIONS = '/api/django/installations/interventions/'
+    PHOTO_PUBLIQUE = '/api/django/public/installations/photo-client/'
+
+    def _photo(self, interv=None, nom='slot:panneaux_en_pose|a.jpg', mime='image/jpeg'):
+        from apps.records.models import Attachment
+        interv = interv or self.interv
+        return Attachment.objects.create(
+            company=interv.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=interv.pk, file_key=f'k/{next(_seq)}', filename=nom, mime=mime)
+
+    def _choisir(self, ids, user=None, interv=None):
+        return _auth(user or self.technicien).post(
+            f'{self.INTERVENTIONS}{(interv or self.interv).pk}/photos-client/',
+            {'photos': ids}, format='json')
+
+    def _relire(self, photo_id, decision, user=None, inst=None):
+        return _auth(user or self.directeur).post(
+            f'{BASE}{(inst or self.inst).pk}/photos-client/{photo_id}/relire/',
+            {'decision': decision}, format='json')
+
+    def _nouvelles_photo(self):
+        corps = APIClient().get(f'{PUBLIC}{self.token}/').json()['suivi_client']
+        return [n for n in corps['nouvelles'] if n['type'] == 'photo']
+
+    def test_le_technicien_choisit_et_remplace_son_choix_en_attente(self):
+        from apps.installations.models import PhotoClient
+        contrat = _contrat('intervention_photos_client.json')
+        a, b, c = self._photo(), self._photo(nom='b.jpg'), self._photo(nom='c.jpg')
+        r = self._choisir([a.pk, b.pk])
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertEqual(set(corps), set(contrat['exemple']))
+        self.assertEqual(set(corps['photos'][0]), set(contrat['exemple']['photos'][0]))
+        self.assertEqual((corps['max'], corps['peut_choisir']), (3, True))
+        etats = {p['id']: p['etat'] for p in corps['photos']}
+        self.assertEqual(etats, {a.pk: 'choisie', b.pk: 'choisie', c.pk: None})
+        self.assertEqual({p['id']: p['creneau'] for p in corps['photos']}[a.pk], 'panneaux_en_pose')
+        self.assertEqual(self._choisir([a.pk, b.pk]).status_code, 200)  # rejeu
+        self.assertEqual(PhotoClient.objects.count(), 2)
+        r = self._choisir([c.pk])  # remplace le choix en attente
+        self.assertEqual({p['id']: p['etat'] for p in r.json()['photos']},
+                         {a.pk: None, b.pk: None, c.pk: 'choisie'})
+        self.assertEqual(self._nouvelles_photo(), [])  # rien de relu : rien au client
+
+    def test_au_plus_trois_photos_et_seulement_celles_de_l_intervention(self):
+        from apps.installations.models import PhotoClient
+        photos = [self._photo(nom=f'{i}.jpg') for i in range(4)]
+        r = self._choisir([p.pk for p in photos])
+        self.assertEqual(r.status_code, 400, r.content)  # plus de 3 identifiants
+        self.assertIn('photos', r.json())
+        r = self._choisir([photos[0].pk, photos[0].pk])
+        self.assertEqual(r.status_code, 400, r.content)  # doublon
+        self.assertEqual(self._choisir([photos[0].pk]).status_code, 200)
+        choisie = PhotoClient.objects.get()
+        self.assertEqual(self._relire(choisie.pk, 'accepter').status_code, 200)
+        # 1 acceptée + 3 en attente = 4 : refusé, rien n'est écrit.
+        r = self._choisir([p.pk for p in photos[1:]])
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['detail'], 'Au plus 3 photos pour le client.')
+        self.assertEqual(PhotoClient.objects.count(), 1)
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, technicien=self.technicien,
+            date_prevue=self.jour_pose + timedelta(days=1))
+        etrangere = self._photo(interv=autre)
+        pdf = self._photo(nom='plan.pdf', mime='application/pdf')
+        for pk in (etrangere.pk, pdf.pk):
+            r = self._choisir([pk])
+            self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(PhotoClient.objects.count(), 1)
+
+    def test_seule_l_equipe_de_l_intervention_ou_le_bureau_choisit(self):
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        autre_tech = self._user('Technicien', 'Karim', 'Saidi')
+        r = self._choisir([a.pk], user=autre_tech)
+        self.assertIn(r.status_code, (403, 404), r.content)  # hors équipe (ou hors portée)
+        self.assertFalse(PhotoClient.objects.exists())
+        self.assertEqual(self._choisir([a.pk], user=self.directeur).status_code, 200)
+        Intervention.objects.filter(pk=self.interv.pk).update(annulee=True)
+        r = self._choisir([], user=self.directeur)
+        self.assertIn(r.status_code, (404, 409), r.content)  # annulée : plus de choix
+        self.assertEqual(PhotoClient.objects.count(), 1)
+
+    def test_le_bureau_relit_et_seule_l_acceptee_parait_chez_le_client(self):
+        from unittest import mock
+
+        from apps.installations.models import PhotoClient
+        contrat = _contrat('intervention_photos_client.json')
+        a, b = self._photo(), self._photo(nom='b.jpg')
+        self._choisir([a.pk, b.pk])
+        r = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/photos-client/')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = r.json()
+        self.assertEqual(set(corps), set(contrat['exemple_bureau']))
+        self.assertEqual(set(corps['photos'][0]), set(contrat['exemple_bureau']['photos'][0]))
+        self.assertIs(corps['peut_relire'], True)
+        self.assertEqual({p['choisie_par'] for p in corps['photos']}, {'Hamza Alami'})
+        pa = PhotoClient.objects.get(attachment=a)
+        pb = PhotoClient.objects.get(attachment=b)
+        r = self._relire(pa.pk, 'accepter')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['etat'], r.json()['relue_par']), ('acceptee', 'Salma Idrissi'))
+        self.assertEqual(self._relire(pb.pk, 'retirer').json()['etat'], 'retiree')
+        nouvelles = self._nouvelles_photo()
+        self.assertEqual(nouvelles, [{
+            'type': 'photo', 'date': self.jour_pose.isoformat(),
+            'texte': 'Photo de votre chantier',
+            'photo_url': f'{self.PHOTO_PUBLIQUE}{pa.token}/'}])
+        texte = json.dumps(nouvelles)
+        self.assertNotIn(str(a.pk), texte.replace(pa.token, ''))  # jamais l'id de la pièce
+        self.assertNotIn('a.jpg', texte)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'image', None)):
+            ok = APIClient().get(f'{self.PHOTO_PUBLIQUE}{pa.token}/')
+            self.assertEqual((ok.status_code, ok.content), (200, b'image'))
+            for token in (pb.token, 'inconnu-xyz'):  # retirée, inconnue : 404 neutre
+                r = APIClient().get(f'{self.PHOTO_PUBLIQUE}{token}/')
+                self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+            # Le bureau revient sur sa décision : la photo quitte la page aussitôt.
+            self.assertEqual(self._relire(pa.pk, 'retirer').json()['etat'], 'retiree')
+            r = APIClient().get(f'{self.PHOTO_PUBLIQUE}{pa.token}/')
+            self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+        self.assertEqual(self._nouvelles_photo(), [])
+        # Une photo relue garde son état : le technicien ne la redemande pas.
+        self._choisir([a.pk, b.pk])
+        self.assertEqual(set(PhotoClient.objects.values_list('etat', flat=True)), {'retiree'})
+
+    def test_relire_reserve_au_bureau_et_borne_au_chantier(self):
+        from apps.installations.models import PhotoClient
+        a = self._photo()
+        self._choisir([a.pk])
+        photo = PhotoClient.objects.get()
+        r = self._relire(photo.pk, 'accepter', user=self.technicien)
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(self._relire(photo.pk, 'peut-etre').status_code, 400)
+        autre = self._chantier(self.company, self.directeur)
+        self.assertEqual(self._relire(photo.pk, 'accepter', inst=autre).status_code, 404)
+        photo.refresh_from_db()
+        self.assertEqual(photo.etat, 'choisie')
+        self.assertIsNone(photo.relue_le)
+
+
 def _contrat(nom):
     return json.loads((Path(__file__).resolve().parent / 'contract_samples'
                        / nom).read_text(encoding='utf-8'))
