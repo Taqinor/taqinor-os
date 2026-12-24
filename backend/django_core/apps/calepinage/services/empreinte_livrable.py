@@ -83,6 +83,8 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: manque, et un métré partiel dit les tronçons à mesurer.
 #: 5 (24/12/2026) : les notes internes ne sortent que des pièces internes ; les
 #: documents et leurs noms disent l'heure d'enregistrement de la pose dessinée.
+#: 5 aussi : le schéma porte la référence du devis lié et la date d'édition ;
+#: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
 VERSION_RENDU = 5
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
@@ -91,7 +93,7 @@ VERSION_RENDU = 5
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    5: '2162568576584919492266fa5836b8bbd75d4bf4c6f34a0038e0430c6556fb89',
+    5: '289df3f1ee82fc5b74b7ecce5c7486fdb6e7a41591127e3f13714387a3947487',
     4: '39bdbb17d7e0db34a536dba4c11a7704607dd73675317210ae02ca938a9b5ec5',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
 }

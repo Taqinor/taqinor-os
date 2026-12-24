@@ -972,9 +972,8 @@ def cartouche_du_calepinage(calepinage):
 
     ``rendre_schema`` n'accepte aucun autre champ, et aucun montant n'y a sa
     place — c'est une pièce qui part au bureau de contrôle, pas une offre
-    (D-CALX 5). La date est celle de CRÉATION telle qu'elle est stockée,
-    jamais une date de rendu : deux impressions du même dossier portent le
-    même cartouche.
+    (D-CALX 5). D107-10 — la référence est celle du devis lié (sinon le titre)
+    et la date celle de l'édition, comme au pied des autres pièces.
 
     Lot 69 — tant que la conception est en recalcul
     (``equipements.conception_en_recalcul``, la seule source), la référence
@@ -984,11 +983,15 @@ def cartouche_du_calepinage(calepinage):
     D107-14 — ``indice`` dit la version dessinée (l'instant où la pose a été
     enregistrée) ; absent quand cet instant n'est pas connu.
     """
-    from .equipements import MENTION_EN_RECALCUL, conception_en_recalcul
+    from django.utils import timezone
+
+    from .equipements import (
+        MENTION_EN_RECALCUL, conception_en_recalcul, reference_du_devis_lie,
+    )
     from .versions import mention_de_version
 
-    cree_le = getattr(calepinage, 'created_at', None)
-    reference = getattr(calepinage, 'titre', '') or ''
+    reference = (reference_du_devis_lie(calepinage)
+                 or getattr(calepinage, 'titre', '') or '')
     if conception_en_recalcul(calepinage):
         reference = ('%s — %s' % (reference, MENTION_EN_RECALCUL)
                      if reference else MENTION_EN_RECALCUL)
@@ -997,7 +1000,7 @@ def cartouche_du_calepinage(calepinage):
         **({'indice': indice} if indice else {}),
         'client': _nom_du_client_ou_du_lead(calepinage),
         'reference': reference,
-        'date': cree_le.strftime('%d/%m/%Y') if cree_le else '',
+        'date': timezone.localtime(timezone.now()).strftime('%d/%m/%Y'),
     }
 
 
