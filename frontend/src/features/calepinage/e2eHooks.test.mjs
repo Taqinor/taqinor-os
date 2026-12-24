@@ -861,6 +861,14 @@ export const ALL_HOOKS = [
   // ── AtelierPanneaux.jsx (complément L5) ──
   'cal-conception-auto',
   'cal-conception-auto-message',
+  // ── atelier/BandeauBrouillon.jsx (R105-2 — sorti de pages/ventes/ToitureDesign.jsx) ──
+  'cal-brouillon-bandeau',
+  'cal-brouillon-detail',
+  'cal-brouillon-detail-toggle',
+  'cal-brouillon-ignorer',
+  'cal-brouillon-perime',
+  'cal-brouillon-reprendre',
+  'cal-brouillon-resume',
   // ── atelier/BandeauConceptionRapide.jsx (ACAL1007) ──
   'cal-conception-rapide',
   'cal-conception-rapide-verifier',
@@ -907,6 +915,9 @@ export const ALL_HOOKS = [
   'cal-document-modifie',
   'cal-document-modifie-recharger',
   'cal-conflit-lecture-seule',
+  // ── atelier/BandeauxAtelier.jsx (déplacés de pages/ventes/ToitureDesign.jsx) ──
+  'cal-erreur-chargement',
+  'cal-reessayer-chargement',
   // ── atelier/coque/** + écrans d'étape (refonte maquettes 22/11, enregistrés par L0) ──
   'cal-coque',
   'cal-barre-projet',
@@ -969,7 +980,7 @@ export const ALL_HOOKS = [
   'cal-elec-onduleur-annuler',
   'cal-elec-onduleur-choix',
   'cal-elec-onduleur-message',
-  'cal-elec-onduleur-non-repris', 'cal-elec-onduleur-propose',
+  'cal-elec-onduleur-non-repris', 'cal-elec-onduleur-propose', 'cal-elec-nombre-onduleurs',
   'cal-panneaux-part-omise',
   'cal-elec-cable-provenance',
   'cal-elec-cable-simulation',

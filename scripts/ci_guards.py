@@ -439,7 +439,7 @@ GARDES = {
         ('Tests registre des invariants : fichier absent = rouge (ADCG81)',
          'python -m unittest scripts.tests.test_check_invariants -v',
          '.'),
-        ('Tests des baux plan_claims : aucun bail perdu en silence (ADCG85, ADCG86)',
+        ('Tests des baux plan_claims (ADCG85, ADCG86), du crochet garde_agents et du registre des verdicts',
          'python -m unittest scripts.tests.test_plan_claims -v',
          '.'),
         ('Check CODEMAP structural fingerprint',

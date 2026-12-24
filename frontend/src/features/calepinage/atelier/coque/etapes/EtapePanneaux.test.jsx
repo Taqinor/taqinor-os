@@ -205,12 +205,12 @@ describe('étape Panneaux — panneau de droite', () => {
     document.getElementById('faux-constructeur').insertAdjacentHTML('beforeend', '<div id="rp9-pan-module" hidden></div>')
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeDisabled()
+    expect(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ })).toBeDisabled()
     expect(within(carte).getByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeInTheDocument()
     expect(carte.querySelector('[data-zone="aucun-module"]')).toBeNull()
     // Un pan sélectionné : à la relecture suivante du constructeur, le sélecteur s'ouvre, la phrase s'éteint.
     document.getElementById('rp9-pan-module').hidden = false
-    await waitFor(() => expect(within(carte).getByRole('button', { name: /Module par défaut/ })).toBeEnabled())
+    await waitFor(() => expect(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ })).toBeEnabled())
     expect(within(carte).queryByText('Sélectionnez un pan sur la carte pour choisir son module.')).toBeNull()
   })
 
@@ -220,7 +220,7 @@ describe('étape Panneaux — panneau de droite', () => {
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
     expect(within(carte).getByText('module de départ, à confirmer')).toBeInTheDocument()
-    fireEvent.click(within(carte).getByRole('button', { name: /Module par défaut/ }))
+    fireEvent.click(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ }))
     const options = within(carte).getAllByRole('option')
     expect(options).toHaveLength(3)
     // la fiche incomplète reste visible, grisée, avec son motif servi
@@ -238,7 +238,7 @@ describe('étape Panneaux — panneau de droite', () => {
     })
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    fireEvent.click(within(carte).getByRole('button', { name: /Module par défaut/ }))
+    fireEvent.click(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ }))
     await waitFor(() => expect(within(carte).getAllByRole('option')[1]).toHaveTextContent('En stock · 580 Wc · 2,28 × 1,13 m'))
     expect(within(carte).getAllByRole('option')[2]).not.toHaveTextContent(/stock/i)
   })
@@ -250,7 +250,7 @@ describe('étape Panneaux — panneau de droite', () => {
     })
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    fireEvent.click(within(carte).getByRole('button', { name: /Module par défaut/ }))
+    fireEvent.click(within(carte).getByRole('button', { name: /Modèle des panneaux posés non choisi/ }))
     await waitFor(() => expect(within(within(carte).getAllByRole('option')[1]).getByTestId('cal-pan-par-defaut')).toHaveTextContent('Par défaut'))
     expect(within(carte).getAllByTestId('cal-pan-par-defaut')).toHaveLength(1)
     expect(within(carte).getAllByRole('option')[2]).not.toHaveTextContent('Par défaut')
@@ -1000,11 +1000,9 @@ describe('étape Panneaux — panneau de droite', () => {
     expect(calepinageApi.calepinages.cibleFactures).toHaveBeenCalledTimes(1)
   })
 
-  it('module : pans sans module mais étude électrique qui en désigne un → état honnête, jamais le défaut du script', async () => {
-    servir({ materiel: { module: null, modules_par_pan: [
-      { pan: 'A', designation: 'Canadien Solar 710 Wc', produit_id: 1 }, { pan: 'B', designation: 'Canadien Solar 710 Wc', produit_id: 1 },
-    ] } })
-    const { racine } = monterConstructeur()
+  it('module : rien de posé, étude électrique qui en désigne un → état honnête, jamais le défaut du script', async () => {
+    servir({ materiel: { module: null, modules_par_pan: [{ pan: 'A', designation: 'Canadien Solar 710 Wc', produit_id: 1 }] } })
+    const { racine } = monterConstructeur({ panneaux: '0 × 720 W', kwc: '0 kWc' })
     racine.querySelector('#rp9-pan-module-mention').textContent =
       `${MODULE_PAR_DEFAUT_ATELIER.libelle} — aucun module du catalogue n’est posé sur ce site.`
     rendre()
@@ -1030,8 +1028,8 @@ describe('étape Panneaux — panneau de droite', () => {
     monterConstructeur()
     rendre()
     const carte = screen.getByTestId('cal-panneaux-module')
-    await waitFor(() => expect(carte.querySelector('[data-zone="module-etude"]'))
-      .toHaveTextContent('L’étude électrique utilise : 2 modèles (Canadien Solar 710 Wc · Jinko 580 Wc).'))
+    await waitFor(() => expect(carte.querySelector('.cal-pan-module-nom')).toHaveTextContent('2 modèles'))
+    expect(carte.querySelector('.cal-pan-module-ligne')).toHaveTextContent('Canadien Solar 710 Wc · Jinko 580 Wc')
     document.getElementById('rp9-pan-module-select').value = 'produit-1'
     await waitFor(() => expect(carte.querySelector('.cal-pan-module-nom')).toHaveTextContent('Jinko Tiger Neo 580 Wc'), { timeout: 3000 })
     expect(carte.querySelector('[data-zone="aucun-module"]')).toBeNull()
@@ -2155,7 +2153,7 @@ describe('ACAL1829 — l’étape Panneaux à sa maquette v2', () => {
   it('modèle : vignette du panneau à gauche du nom, carte de 64 px', async () => {
     monterConstructeur()
     rendre()
-    const bouton = screen.getByRole('button', { name: /Module par défaut|Panneau/ })
+    const bouton = screen.getByRole('button', { name: /Panneau Modèle/ })
     const vignette = bouton.querySelector('.cal-pan-vignette')
     expect(vignette).not.toBeNull()
     expect(vignette.compareDocumentPosition(bouton.querySelector('.cal-pan-module-texte')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -2244,13 +2242,13 @@ describe('en-tête de pose — suit la pose affichée tant que la scène n’est
 describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
   it('renvoie au script la pose − 1', () => {
     const { espion } = monterConstructeur({ besoin: '12', panneaux: '12 × 580 W', kwc: '6,96 kWc' })
-    const surInput = espion('#rp9-need-input', 'input')
+    const surInput = espion('#rp9-need-input', 'input'), surChange = espion('#rp9-need-input', 'change')
     rendre()
     const bouton = within(ouvrirDisposition()).getByTestId('cal-panneaux-retirer-un')
     expect(bouton).toHaveTextContent('Retirer un panneau')
     expect(bouton).toBeEnabled()
     fireEvent.click(bouton)
-    expect(surInput).toHaveBeenCalledTimes(1)
+    expect(surInput).toHaveBeenCalledTimes(1); expect(surChange).toHaveBeenCalledTimes(1) // saisie validée : ce geste a son propre pas d'Annuler
     expect(document.getElementById('rp9-need-input').value).toBe('11')
   })
 

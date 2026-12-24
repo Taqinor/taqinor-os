@@ -10,12 +10,14 @@
    (CALX70) affiche le même bandeau de péremption que les autres panneaux. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
+import { champsOuverts } from '../../../test/fixtures/lectureSeule'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import userEvent from '@testing-library/user-event'
 import { formatNumber } from '../../../lib/format'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 import { chiffresSansGrandeur } from '../commun/useExplications'
 
 vi.mock('../../../api/calepinageApi', () => ({
@@ -293,6 +295,18 @@ describe('PanneauBatterie — déclarer la batterie (ACAL167)', () => {
     expect(champ('strategie')).toHaveValue('autoconso')
     expect(champ('packs')).toHaveValue(2)
     expect(calepinageApi.calepinages.entreeElectrique).toHaveBeenCalledTimes(2)
+  })
+
+  it('lot 69 — la batterie changée dans un autre onglet n’est pas remplacée en silence', async () => {
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, VIDE, VIDE.entree)
+    rendre()
+    await screen.findByTestId('acal167-declaration')
+    ecrireAilleurs({ batterie: { strategie: 'secours', packs: 4 } })
+    fireEvent.change(champ('strategie'), { target: { value: 'autoconso' } })
+    fireEvent.change(champ('packs'), { target: { value: '2' } })
+    fireEvent.click(screen.getByTestId('acal167-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
+    expect(etat.entree.batterie).toEqual({ strategie: 'secours', packs: 4 })
   })
 
   it('paramètre de stratégie manquant refusé sous son champ', async () => {
@@ -1748,4 +1762,12 @@ describe('PanneauBatterie — champs lisibles et refus en mots (ACAL1644)', () =
       }
     })
   })
+})
+
+it('lecture seule (lot 69) : la déclaration de batterie se lit, rien ne se modifie ni ne s’enregistre', async () => {
+  servir('exemple')
+  render(<MemoryRouter><PanneauBatterie calepinageId={1} lectureSeule /></MemoryRouter>)
+  expect(champsOuverts(await screen.findByTestId('acal167-declaration'))).toEqual([])
+  expect(screen.getByTestId('acal167-enregistrer')).toBeDisabled()
+  expect(screen.getByTestId('acal167-enregistrer-relancer')).toBeDisabled()
 })
