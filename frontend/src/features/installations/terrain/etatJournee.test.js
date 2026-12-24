@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { etatJournee, finDeJourneeLe, journeeTermineeIci, noterJourneeTerminee } from './etatJournee'
 import { etatJournee as deMaJournee } from '../../../pages/interventions/MaJourneePage'
 
@@ -45,5 +45,17 @@ describe('etatJournee — une seule réponse pour tous les écrans du téléphon
     expect(finDeJourneeLe({ ...stop, retour_depot_le: RETOUR })).toBe(RETOUR)
     expect(finDeJourneeLe({ ...stop, id: 5 })).toBeNull()
     expect(etatJournee({ ...stop, depart_depot_le: '2026-12-19T07:30:00' })).toBeNull()
+  })
+})
+
+describe('tour 3 — un autre téléphone, sans la note locale', () => {
+  beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-24T05:30:00Z')) })
+  afterEach(() => vi.useRealTimers())
+  const arret = { id: 4, statut: 'sur_site', jour_chantier: { n: 2, total: 4 }, retour_depot_le: '2026-12-24T05:20:00Z' }
+  it('un départ encore à venir ne rouvre pas la journée', () => {
+    expect(etatJournee({ ...arret, depart_depot_le: '2026-12-24T07:40:00Z' })).toBe('finie')
+  })
+  it('un vrai départ après le retour la rouvre', () => {
+    expect(etatJournee({ ...arret, depart_depot_le: '2026-12-24T05:25:00Z' })).toBeNull()
   })
 })

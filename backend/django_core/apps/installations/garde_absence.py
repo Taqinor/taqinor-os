@@ -108,12 +108,11 @@ def garder_pose(company, type_intervention, equipe, jour, request=None,
 
 
 def personnes_de(intervention, technicien=None):
-    """Les personnes AFFECTÉES à une intervention : son technicien, et les
-    membres choisis à la main quand aucune équipe n'est nommée (avec une
-    équipe nommée, c'est elle qui est jugée)."""
+    """Les personnes AFFECTÉES à une intervention : son technicien et chaque
+    membre choisi à la main (critique tour 3 : aussi quand une équipe est
+    nommée — l'équipe nommée est jugée en plus, par l'appelant)."""
     personnes = [technicien or getattr(intervention, 'technicien', None)]
-    if getattr(intervention, 'equipe_ref_id', None) is None and getattr(
-            intervention, 'pk', None):
+    if getattr(intervention, 'pk', None):
         personnes.extend(intervention.equipe.all())
     return [p for p in personnes if p is not None]
 
@@ -178,6 +177,63 @@ def avertissement_poses_touchees(poses):
             "pour chacune. L'absence est enregistrée.")
 
 
+def affecter_installateur(intervention, installateur, request=None):
+    """Critique tour 3 — l'installateur du chantier donné par défaut à une
+    intervention créée sans personne : affecté D'ABORD, jugé ENSUITE (une pose
+    ne lui revient pas le jour où il est absent : 409, la création — atomique —
+    est annulée ; passe-outre du Directeur inscrit)."""
+    if installateur is None:
+        return
+    intervention.equipe.add(installateur)
+    tracer(intervention, garder_pose(
+        intervention.company, intervention.type_intervention, None,
+        intervention.date_prevue, request, [installateur]), request)
+
+
+def creer_depuis_ticket(user, **champs):
+    """Critique tour 3 — l'intervention née d'un ticket SAV passe les gardes
+    de la création à l'écran : une POSE n'est pas créée par le rôle Technicien
+    (403), ni sur une personne absente (409, passable outre par le Directeur),
+    ni datée avant l'acompte quand la société l'exige (409)."""
+    from core.conflit_etat import ConflitEtat
+
+    from .droits_intervention import refuser_pose_au_technicien
+    from .models import Intervention
+    from .services import verifier_gate_acompte_planification
+    genre, jour = champs.get('type_intervention'), champs.get('date_prevue')
+    refuser_pose_au_technicien(user, genre)
+    franchi = garder_pose(champs.get('company'), genre, None, jour,
+                          personnes=[champs.get('technicien')])
+    if genre == Intervention.Type.POSE and jour:
+        chantier = Intervention(installation_id=champs['installation_id']).installation
+        raison = verifier_gate_acompte_planification(chantier)
+        if raison:
+            raise ConflitEtat({'date_prevue': [raison]})
+    intervention = Intervention.objects.create(created_by=user, **champs)
+    tracer(intervention, franchi)
+    return intervention
+
+
+def creer_depuis_recurrence(**champs):
+    """Critique tour 3 — l'occurrence d'une récurrence est créée par une tâche
+    planifiée (personne à qui refuser) : quand le technicien par défaut est
+    absent ce jour-là, la pose est créée SANS lui et le dit dans son
+    historique, pour que le bureau la réaffecte. Rend l'intervention."""
+    from . import intervention_activity
+    from .models import Intervention
+    raison = raison_pose_equipe_absente(
+        champs.get('company'), champs.get('type_intervention'), None,
+        champs.get('date_prevue'), [champs.get('technicien')])
+    if raison is None:
+        return Intervention.objects.create(**champs)
+    cause = raison.split(' : ', 1)[1].split('. Choisissez', 1)[0]
+    intervention = Intervention.objects.create(**dict(champs, technicien=None))
+    intervention_activity.log_note(
+        intervention, None,
+        f"Créée par la récurrence sans technicien : {cause}. À affecter.")
+    return intervention
+
+
 def tracer(intervention, geste, request=None):
     """Inscrit le passe-outre (journal d'activité + historique de
     l'intervention) ; ne fait rien sans ``geste``."""
@@ -221,7 +277,7 @@ class PoseEquipePresenteMixin:
             deja = set() if tout or avant is None else set(
                 avant.equipe.values_list('pk', flat=True))
             personnes.extend(m for m in attrs['equipe'] if m.pk not in deja)
-        elif tout and avant is not None and apres('equipe_ref') is None:
+        elif tout and avant is not None:  # membres à la main, équipe nommée ou non
             personnes.extend(avant.equipe.all())
         if equipe is None and not any(personnes):
             return attrs

@@ -4,7 +4,7 @@
 // statut (optimistic) ; cette vue ne mute rien directement.
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
@@ -32,6 +32,7 @@ import {
   SelectItem,
 } from '../../../ui'
 import { formatDate, formatNumber } from '../../../lib/format'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { ColonneStatut, SelectReaffectation } from '../../../ui/kanbanAffectation'
 
@@ -577,7 +578,7 @@ const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoVie
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
 // sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
-export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, aucun = null, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
   const filtre = filtreImpose ?? filtreLocal
@@ -639,7 +640,10 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
       {/* Verdict 1 (G3) — messages posés PAR-DESSUS le tableau (63-tous-les-chantiers.css) : il ne descend plus. */}
       <div className="cte-corps" aria-busy={attente || undefined}>
         {children({ colonnes, actif, sansNouvelle })}
-        {actif && !attente && affiches === 0 && (
+        {aucun && !attente && (
+          <p className="cte-vide cte-vide--filtre cte-vide--aucun" role="status">{aucun}</p>
+        )}
+        {!aucun && actif && !attente && affiches === 0 && (
           <p className="cte-vide cte-vide--filtre" role="status">
             Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
           </p>
@@ -660,10 +664,21 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, sautDirecteur = false, filtre, onFiltre }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg, issue, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
+  // Tour 3 — au téléphone, le tableau s'ouvre sur la première étape qui a des chantiers.
+  const telephone = useEstTelephone()
+  const boardRef = useRef(null)
+  const amene = useRef(false)
+  useEffect(() => {
+    const board = boardRef.current
+    if (!telephone || amene.current || !board || !items?.length) return
+    amene.current = true
+    const col = board.querySelector('.cte-col:not(.cte-col--sans-carte)')
+    if (col) board.scrollLeft += col.getBoundingClientRect().left - board.getBoundingClientRect().left
+  }, [telephone, items])
   const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
     <span>
       Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
@@ -671,7 +686,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
   )
   return (
     <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine} filtre={filtre} onFiltre={onFiltre}
-      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} bandeau={<BandeauRefus msg={refusMsg} issue={issue} onFermer={fermerRefus} />} aide={aide}>
+      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} aucun={aucun} bandeau={<BandeauRefus msg={refusMsg} issue={issue} onFermer={fermerRefus} />} aide={aide}>
       {({ colonnes, actif, sansNouvelle }) => {
         const comptes = actif ? comptesAffiches(colonnes, synthese?.par_etape) : null
         const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
@@ -687,7 +702,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
             </nav>
           )}
           <DndContext {...dndProps}>
-            <div className="cte-board">
+            <div className="cte-board" ref={boardRef}>
               {INSTALLATION_STATUSES.map((cle) => (
                 <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
                   replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}

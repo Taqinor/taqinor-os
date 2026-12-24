@@ -40,7 +40,27 @@ def avec_chiffrage(contexte, calepinage, user=None):
     # La saisie du dernier pompage enregistré : le panneau la recharge.
     servi['pompage_saisie'] = _saisie_du_pompage(getattr(calepinage, 'resultat', None))
     servi['permissions'] = _droits(user)
+    servi = _avec_archive(servi, calepinage)
     return servi if _nomme_les_devis(user) else _sans_devis_nomme(servi)
+
+
+def _avec_archive(contexte, calepinage):
+    """La clé ``archive`` (toujours servie). Un calepinage ARCHIVÉ s'ouvre en
+    lecture seule avec le motif que l'écriture rendrait (409) : on le lit à
+    l'ouverture, pas après avoir dessiné. Personne ne passe outre : le geste
+    est « Restaurer »."""
+    from ..services.archivage import MESSAGE_ARCHIVE, est_archive
+
+    if not est_archive(calepinage):
+        return dict(contexte, archive=False)
+    servi = dict(contexte, archive=True, modifiable=False,
+                 raison_lecture_seule=MESSAGE_ARCHIVE, revision_possible=False)
+    entete = contexte.get('calepinage')
+    lie = entete.get('devis_lie') if isinstance(entete, dict) else None
+    if isinstance(lie, dict) and 'conception_franchissable' in lie:
+        servi['calepinage'] = dict(
+            entete, devis_lie=dict(lie, conception_franchissable=False))
+    return servi
 
 
 def _saisie_du_pompage(resultat):

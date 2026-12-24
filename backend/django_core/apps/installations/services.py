@@ -5200,14 +5200,14 @@ def creer_intervention_depuis_ticket(*, ticket, user, company,
         raise ChantierAnnuleError(
             'Ce chantier est annulé — impossible de créer une nouvelle intervention.')
 
-    interv = Intervention.objects.create(
+    interv = garde_absence.creer_depuis_ticket(  # gardes de la création à l'écran
+        user,
         company=company,
         installation_id=ticket.installation_id,
         ticket=ticket,
         type_intervention=type_intervention or Intervention.Type.DEPANNAGE,
         technicien=ticket.technicien_responsable,
         date_prevue=ticket.date_tournee,
-        created_by=user,
     )
     _notifier_intervention_assignee(interv, user)  # ACSV69 — effet de la porte principale (CHT9)
     return interv
@@ -7133,7 +7133,7 @@ def generer_interventions_recurrentes(company, *, aujourd_hui=None):
 
     from django.db import transaction
 
-    from .models import Intervention, RecurrenceIntervention
+    from .models import RecurrenceIntervention
 
     if aujourd_hui is None:
         aujourd_hui = _date.today()
@@ -7165,7 +7165,7 @@ def generer_interventions_recurrentes(company, *, aujourd_hui=None):
                     rec.save(update_fields=['actif'])
                     break
 
-                interv = Intervention.objects.create(
+                interv = garde_absence.creer_depuis_recurrence(
                     company=rec.company,
                     installation=rec.installation,
                     type_intervention=rec.type_intervention,
