@@ -32,9 +32,10 @@ def _absents_sans_mode_meteo(agricole=False):
 
 def _recommandee(conception, blocs):
     """MAJEUR1d (D-ACAL-366) — ce que le devis généré range en plus des études de ``conception`` : la recommandation
-    « Sans batterie » quand la source unique (``livrabilite``) dit la batterie non livrable ; rien sinon."""
+    « Sans batterie », marquée automatique (MAJEUR1e), quand la source unique (``livrabilite``) dit la batterie non
+    livrable ; rien sinon."""
     from apps.ventes.conception.livrabilite import livrabilite
 
     verdict = livrabilite(conception.etat, conception.marche, conception.option_retenue, conception.valeurs, blocs)
     ecartee = bool(verdict) and conception.option_retenue == 'avec' and verdict['option'] == 'sans'
-    return {'recommended_option': 'Sans batterie'} if ecartee else {}
+    return {'recommended_option': 'Sans batterie', 'recommended_option_auto': True} if ecartee else {}

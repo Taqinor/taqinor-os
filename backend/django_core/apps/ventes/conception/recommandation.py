@@ -3,10 +3,13 @@
 Même règle que la fiche du lead et l'atelier (``livrabilite.livrabilite``), sur les études et les panneaux du
 devis lui-même : une batterie que le moteur dit non livrable à cette taille n'est jamais recommandée toute seule.
 Le devis garde ses deux options, leurs lignes et leurs prix ; seul ``etude_params.recommended_option`` est écrit,
-et seulement sur un brouillon résidentiel. Un choix du vendeur (« Avec batterie » rangé, ou une option choisie
-dans la pose ou sur la fiche, qui fait un devis à UNE option) n'est jamais défait.
+et seulement sur un brouillon résidentiel. Un choix du vendeur (une option choisie dans la pose ou sur la fiche,
+qui fait un devis à UNE option, ou l'option recommandée prise au menu du devis) n'est jamais défait.
+
+MAJEUR1e — ce que le serveur range lui-même porte le marqueur ``recommended_option_auto`` et suit les études, dans
+les deux sens. Toute autre écriture de ``recommended_option`` retire ce marqueur (``etude_schema.fusionner``) : une
+option sans marqueur est un choix. L'écran sur « Auto » envoie ``null``, jamais le conseil qu'il affiche.
 """
-from contextlib import contextmanager
 from copy import copy
 
 
@@ -49,30 +52,19 @@ def recommandation_automatique(devis):
     return SCENARIO_SANS_BATTERIE if verdict and verdict['option'] == 'sans' else None
 
 
-def _rangee(devis):
-    return (devis.etude_params or {}).get('recommended_option') or None
-
-
-def recommander_l_option_livrable(devis, *, refaire=False):
-    """Range la recommandation automatique du BROUILLON ``devis``. Une recommandation déjà rangée reste ;
-    ``refaire`` : elle est automatique elle aussi, donc refaite. Rend l'option rangée, ou ``None``."""
-    from apps.ventes.domain.etude_schema import ecrire
+def recommander_l_option_livrable(devis):
+    """Range (ou retire) la recommandation automatique du BROUILLON ``devis``, marquée ``recommended_option_auto``.
+    Une option rangée sans le marqueur est un choix du vendeur : elle reste. Rend l'option rangée, ou ``None``."""
+    from apps.ventes.domain.etude_schema import PIPELINE, ecrire
     from apps.ventes.models import Devis
 
-    rangee = _rangee(devis)
-    if getattr(devis, 'statut', None) != Devis.Statut.BROUILLON or (rangee and not refaire):
+    etude = devis.etude_params or {}
+    rangee = etude.get('recommended_option') or None
+    if getattr(devis, 'statut', None) != Devis.Statut.BROUILLON \
+            or (rangee and not etude.get('recommended_option_auto')):
         return rangee
     option = recommandation_automatique(devis)
     if option != rangee:
-        ecrire(devis, recommended_option=option)
+        ecrire(devis, proprietaire=PIPELINE, recommended_option=option,
+               recommended_option_auto=True if option else None)
     return option
-
-
-@contextmanager
-def recommandation_suivie(devis):
-    """Autour d'une mise à jour SANS clic d'un brouillon : la recommandation que le serveur avait rangée suit les
-    nouvelles études ; une autre (le vendeur l'a écrite) reste."""
-    automatique = _rangee(devis) == recommandation_automatique(devis)
-    yield
-    devis.refresh_from_db()
-    recommander_l_option_livrable(devis, refaire=automatique)

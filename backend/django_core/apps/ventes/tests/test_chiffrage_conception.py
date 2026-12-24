@@ -382,11 +382,12 @@ class ACAL1239AtelierPuisDevisEnBaseTest(
 
         _atelier, devis, _rendu, _relus = self._atelier_puis_devis(scenario=None)
         etude = dict(Devis.objects.get(pk=devis.pk).etude_params)
-        etude.pop('recommended_option', None)  # un devis d'avant : aucune recommandation rangée
+        for cle in ('recommended_option', 'recommended_option_auto'):  # un devis d'avant : aucune recommandation
+            etude.pop(cle, None)
         for statut in ('envoye', 'accepte', 'refuse', 'expire'):
             Devis.objects.filter(pk=devis.pk).update(statut=statut, etude_params=etude)
             photo = _tcl._photo_devis(devis.pk)
-            services.recommander_l_option_livrable(Devis.objects.get(pk=devis.pk), refaire=True)
+            services.recommander_l_option_livrable(Devis.objects.get(pk=devis.pk))
             self.assertEqual(_tcl._photo_devis(devis.pk), photo, statut)
         choisi = dict(etude, recommended_option='Avec batterie')
         Devis.objects.filter(pk=devis.pk).update(statut='brouillon', etude_params=choisi)

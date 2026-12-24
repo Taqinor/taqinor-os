@@ -101,6 +101,9 @@ export function useChargeurEdition(ctx) {
                      // « Batteries au départ » et sa case « une seule batterie » lisent
                      // l'état ENREGISTRÉ du devis (options, banque, prix calculé).
                      etude_params: etudeParamsBatteries(d.etude_params),
+                     // MAJEUR1e — le devis porte-t-il une option CHOISIE (et non rangée par le serveur) ?
+                     option_choisie: Boolean(d.etude_params?.recommended_option)
+                       && !d.etude_params.recommended_option_auto,
                      // ADEV123/ADEV125 — les suppositions DITES à la création du
                      // devis automatique (contrat devis_journal_auto.json).
                      // Lot 69 : suivies de la ville de production supposée, servie par le serveur.

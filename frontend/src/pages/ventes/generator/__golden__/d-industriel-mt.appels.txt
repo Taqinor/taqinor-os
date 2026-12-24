@@ -75,7 +75,7 @@
         },
         "etude_params": {
           "scenario": "Sans batterie",
-          "recommended_option": "Sans batterie",
+          "recommended_option": null,
           "nombre_proprietes": null
         }
       }
@@ -87,7 +87,7 @@
       32,
       {
         "scenario": "Sans batterie",
-        "recommended_option": "Sans batterie",
+        "recommended_option": null,
         "nombre_proprietes": null,
         "mode": "industriel",
         "site": {

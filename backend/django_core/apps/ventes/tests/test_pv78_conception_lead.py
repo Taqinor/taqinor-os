@@ -1337,3 +1337,147 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
             attente = demander()
         self.assertEqual((attente['etat'], attente['sur_la_pose']), ('complet', False))
         self.assertIn('pose_pas_encore_simulee', [s['code'] for s in attente['suppositions']])
+
+
+class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
+    """MAJEUR1e (D-ACAL-366) — par l'API réelle, sur un devis généré à deux options (12 panneaux) dont la batterie est
+    livrable à 1 720 MAD d'hiver et ne l'est plus à 2 450 : une recommandation SUIVIE se distingue, en base, d'un
+    choix du vendeur. Sans choix elle suit le moteur dans les deux sens ; un choix explicite reste, et le verdict du
+    moteur est servi à côté."""
+
+    KWH = [105., 115., 145., 155., 170., 170., 178., 170., 150., 130., 105., 95.]
+    LIVRABLE, NON_LIVRABLE = 1720, 2450
+    AUTO, SANS, AVEC = None, 'Sans batterie', 'Avec batterie'
+
+    def setUp(self):
+        super().setUp()
+        from apps.ventes import tasks
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.tests import test_conception_lead as c
+
+        self.company, self.modele = self._cas('res_facture_dirhams')
+        c._reglages_de_la_societe(self.company)
+        self.user = self._utilisateur(self.company)
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+        servi = {'perime': False, 'motif': '', 'source': 'calepinage_enregistre', 'kwc_simule': None,
+                 'kwh_kwc_annuel': sum(self.KWH), 'kwh_kwc_mensuel': list(self.KWH), 'complete': True,
+                 'pertes_et_ombrage_inclus': True}
+        lecture = 'apps.calepinage.selectors_devis.productible_pose_'
+        for patch in (mock.patch.object(P, 'pose_du_calepinage', side_effect=lambda *a, **k: dict(self._pose(12))),
+                      mock.patch(lecture + 'du_calepinage', return_value=servi),
+                      mock.patch(lecture + 'servi', return_value=servi),
+                      mock.patch.object(tasks.task_suivre_la_conception, 'apply_async')):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def _devis_genere(self, facture, **lead):
+        """Le lead, son calepinage de 12 panneaux, puis « Générer le devis »."""
+        from apps.calepinage.models import Calepinage
+        from apps.calepinage.services.devis import generer_devis
+        from apps.ventes.domain.geometrie import layout_hash
+        from apps.ventes.tests.test_conception_lead import _declencheur
+
+        layout = {'panelWatt': 550, 'result': {'panels': 12, 'kwc': 6.6}}
+        self.lead = Lead.objects.create(company=self.company, nom='Recommandation', ville=self.modele.ville,
+                                        facture_hiver=facture, **lead)
+        self.calepinage = Calepinage.objects.create(company=self.company, lead_id=self.lead.pk, titre='Toit',
+                                                    roof_layout=layout, layout_hash=layout_hash(layout))
+        self._relancer(self.lead, self.company, _declencheur('pose_enregistree'), calepinage_id=self.calepinage.pk)
+        with self.captureOnCommitCallbacks(execute=False):
+            self.devis = generer_devis(self.calepinage, user=self.user, confirmer_taille=True)[0]
+        self.url = '/api/django/ventes/devis/%d/' % self.devis.pk
+
+    def _enregistrer(self, option, **etude):
+        """L'enregistrement de l'écran : les lignes et ses choix, puis les mêmes choix par ``etude-params``
+        (``usePersistanceDevis``) ; ``None`` = le menu est resté sur « Auto »."""
+        choix = {'scenario': 'Les deux (Sans + Avec)', 'recommended_option': option, 'nombre_proprietes': None}
+        lignes = self.api.get(self.url).json()['lignes']
+        for reponse in (self.api.post(self.url + 'replace-lines/', {'lignes': lignes, 'etude_params': choix},
+                                      format='json'),
+                        self.api.patch(self.url + 'etude-params/', dict(choix, **etude), format='json')):
+            self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+
+    def _facture(self, montant):
+        """La facture du lead corrigée, la version suivante de sa conception, puis le suivi de ses brouillons."""
+        from decimal import Decimal
+
+        from apps.ventes.conception.brouillons import suivre_la_conception
+        from apps.ventes.tests.test_conception_lead import _declencheur
+
+        avant = Lead.objects.get(pk=self.lead.pk).facture_hiver
+        Lead.objects.filter(pk=self.lead.pk).update(facture_hiver=montant)
+        self.lead.refresh_from_db()
+        suivre_la_conception(self._relancer(self.lead, self.company, _declencheur(
+            'lead_entrees_modifiees', facture_hiver=(avant, Decimal(montant))),
+            calepinage_id=self.calepinage.pk).conception)
+
+    def _recommande(self):
+        """(l'option rangée, celle du document du client)."""
+        from apps.ventes.coherence.contexte import rendu_sans_reseau
+        from apps.ventes.quote_engine.builder import build_quote_data
+
+        relu = Devis.objects.get(pk=self.devis.pk)
+        with rendu_sans_reseau():
+            return (relu.etude_params or {}).get('recommended_option'), build_quote_data(relu, {})['recommended']
+
+    def _verdict(self):
+        reponse = self.api.get('/api/django/ventes/conception/%d/' % self.lead.pk)
+        self.assertEqual(reponse.status_code, 200, reponse.content[:400])
+        return reponse.json()['livrabilite']
+
+    def test_majeur1e_enregistre_sans_choix_la_recommandation_suit_la_facture(self):
+        """La sonde du juge : enregistré sans toucher au menu, puis la facture corrigée ⇒ la batterie devenue non
+        livrable n'est plus recommandée ; elle redevient livrable ⇒ le conseil par défaut revient."""
+        self._devis_genere(self.LIVRABLE)
+        self._enregistrer(self.AUTO)
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+        self._facture(self.NON_LIVRABLE)
+        self.assertIs(self._verdict()['avec']['livrable'], False)
+        self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+        self._facture(self.LIVRABLE)
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+
+    def test_majeur1e_enregistrer_sans_choix_garde_la_recommandation_du_serveur(self):
+        """Batterie non livrable dès la création : un enregistrement sans choix n'efface pas « Sans batterie » et ne
+        la fige pas non plus."""
+        self._devis_genere(self.NON_LIVRABLE)
+        self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+        self._enregistrer(self.AUTO)
+        self.assertEqual(self._recommande(), (self.SANS, self.SANS))
+        self._facture(self.LIVRABLE)
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+
+    def test_majeur1e_un_choix_explicite_reste_et_le_verdict_est_servi(self):
+        """Le vendeur a choisi, dans un sens ou dans l'autre : aucune facture ne défait son choix, y compris quand il
+        est le même que le conseil du moment ; revenir à « Auto » le rend au moteur."""
+        for option, facture, corrigee in ((self.AVEC, self.LIVRABLE, self.NON_LIVRABLE),
+                                          (self.AVEC, self.NON_LIVRABLE, self.LIVRABLE),
+                                          (self.SANS, self.NON_LIVRABLE, self.LIVRABLE),
+                                          (self.SANS, self.LIVRABLE, self.NON_LIVRABLE)):
+            with self.subTest(option=option, facture=facture):
+                self._devis_genere(facture)
+                self._enregistrer(option)
+                self.assertEqual(self._recommande(), (option, option))
+                self._facture(corrigee)
+                self.assertEqual(self._recommande(), (option, option))
+                self.assertIs(self._verdict()['avec']['livrable'], corrigee == self.LIVRABLE)
+        self._enregistrer(self.AUTO)  # dernier cas : batterie non livrable, conseil du moteur
+        self._facture(self.LIVRABLE)
+        self.assertEqual(self._recommande(), (None, self.AVEC))
+
+    def test_majeur1e_un_devis_parti_garde_sa_recommandation(self):
+        """Envoyé, accepté, refusé ou expiré : la facture corrigée ne change ni l'option rangée ni le document."""
+        from apps.ventes.tests.test_conception_lead import _photo_devis
+
+        for facture, corrigee in ((self.LIVRABLE, self.NON_LIVRABLE), (self.NON_LIVRABLE, self.LIVRABLE)):
+            self._devis_genere(facture)
+            self._enregistrer(self.AUTO)
+            for statut in ('envoye', 'accepte', 'refuse', 'expire'):
+                with self.subTest(facture=facture, statut=statut):
+                    Devis.objects.filter(pk=self.devis.pk).update(statut=statut)
+                    photo, document = _photo_devis(self.devis.pk), self._recommande()
+                    self._facture(corrigee)
+                    self._facture(facture)
+                    self._facture(corrigee)
+                    self.assertEqual((_photo_devis(self.devis.pk), self._recommande()), (photo, document))
