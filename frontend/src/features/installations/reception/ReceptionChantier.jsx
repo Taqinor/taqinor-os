@@ -171,10 +171,27 @@ export default function ReceptionChantier() {
     for (let el = depuis?.parentElement; el; el = el.parentElement) if (el.scrollTop || el.scrollLeft) liste.push([el, el.scrollLeft, el.scrollTop])
     positions.current = liste
   }
-  const revenirPosition = () => requestAnimationFrame(() => {
-    positions.current.forEach(([el, x, y]) => (el ? el.scrollTo?.(x, y) : window.scrollTo?.(x, y)))
-    annonce.current?.scrollIntoView?.({ block: 'nearest' })
-  })
+  // Tour 8 — un seul retour (au premier rafraîchissement) ne suffisait pas : la fenêtre de confirmation rend le
+  // défilement de la page APRÈS s'être fermée, et la page repartait en haut. On tient donc la position pendant
+  // la fermeture (une quarantaine d'images, moins d'une seconde), sauf si la personne fait défiler elle-même.
+  const revenirPosition = () => {
+    let reste = 45
+    let lache = false
+    const lacher = () => { lache = true }
+    window.addEventListener('wheel', lacher, { once: true, passive: true })
+    window.addEventListener('touchmove', lacher, { once: true, passive: true })
+    const tenir = () => {
+      if (lache) return
+      positions.current.forEach(([el, x, y]) => {
+        if (el ? el.scrollTop !== y : window.scrollY !== y) (el ?? window).scrollTo?.(x, y)
+      })
+      reste -= 1
+      if (reste > 0) { requestAnimationFrame(tenir); return }
+      window.removeEventListener('wheel', lacher); window.removeEventListener('touchmove', lacher)
+      annonce.current?.scrollIntoView?.({ block: 'nearest' }) // l'annonce du geste, une fois la page stable
+    }
+    requestAnimationFrame(tenir)
+  }
   const gesteReserve = async (r, etat, phrase, appel) => {
     const oublier = () => setOptimiste((o) => Object.fromEntries(Object.entries(o).filter(([cle]) => cle !== String(r.id))))
     setOptimiste((o) => ({ ...o, [r.id]: etat }))
