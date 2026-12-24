@@ -1637,4 +1637,13 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(bloc).toContain("[data-repli='brouillon']")
     expect(bloc).toContain("[data-repli='cote']")
   })
+
+  it('feuilles : en scène courte, un bandeau de fermeture sans bouton (lien ou texte) ne passe pas sur une ligne', () => {
+    // Mesuré dans Chromium : sur une ligne, « Ouvrir le calepinage principal » sortait de l'écran à 360 et 390 px.
+    expect(FEUILLE_COQUE()).toContain(":not([role='alert']):not(:has(button)):not(.cal-bandeau-fermeture) {\n    flex-direction: row;")
+    // Au-delà du téléphone, le bandeau d'une variante garde la hauteur de son lien (44 px, pas 56).
+    expect(FEUILLE_COQUE()).toContain('padding-block: var(--cal-fermeture-retrait, 6px);')
+    const atelier = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
+    expect(atelier).toContain("[data-testid='cal-bandeau-lecture-seule']:has(> a) { --cal-fermeture-retrait: 0px; }")
+  })
 })
