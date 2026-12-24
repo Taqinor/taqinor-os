@@ -105,12 +105,13 @@ Base : `origin/lot69/base-73b` à ffbd2de254.
 | 18e5b4ae39 | `perf.test.ts` (`serializeLayout`, borne 300 ms inchangée) : une seule passe à froid, 354 à 508 ms sous charge (4 échecs sur 20) pour ~20 ms à chaud. Meilleure de 5 passes, registre de numérotation oublié avant chacune. À VALIDER par l'orchestrateur : la borne n'est pas relevée, mais la mesure n'est plus celle de la passe à froid. | 20/20 sous charge. |
 | 42c7e87a87 | `estimatorPreviewPro11` « reenterCustomLayout » : l'import de l'éditeur était payé dans le corps du test (2,8 à 12 s). Imports remontés en tête. | 0,14 s seul, 92/92. |
 | b33552be2e | `usePlanALEntreeDEtape` ACAL1832 : première transformation du chunk paresseux payée dans le test (2 à 10 s). Amorçage en `beforeAll`. | 0,2 s seul, 13/13. |
+| f81255b76b | Rouge `frontend-vitest-shard (3)` du run 51464971777 (`BandeauxCoque.test.jsx`, « calepinage neuf : le rail refuse Panneaux… ») : défaut du PRODUIT. `CoqueAtelier.jsx` mettait à jour la fonction de changement d'étape dans un effet passif ; un clic tombé entre la disparition du refus et cet effet lisait l'ancien refus et l'étape restait « toit ». Passé en `useLayoutEffect`. | Test déterministe neuf rouge 3 fois sur 3 sans la correction, vert avec ; 30 rejeux de suite sous charge ; 699 tests du dossier `atelier/coque` verts. La course d'origine n'a pas été revue d'elle-même en local : le lien avec la CI repose sur le symptôme identique. |
 
 Reste non expliqué : sous charge extrême (8 boucles de calcul plus les autres agents), `ToitureDesign.cibleServie.test.jsx` a échoué sur ACAL1816 et ACAL1738 (délais de 20 s dépassés) ; cause non établie.
 
 Revue des tests du lot : aucun test affaibli trouvé (aucun `skip`, aucune borne relevée, aucun fichier de dette grossi).
 
-Run 51464971777 (tête e363d16df1) : `frontend-vitest-shard (3)` rouge sur `BandeauxCoque.test.jsx` (« calepinage neuf : le rail refuse Panneaux… », 10,7 s puis `data-etape` resté à `toit`) ; vert 3 fois sur 3 en local, course en cours d'analyse sur `lot69/cloud3-ci74c-coque` ; `frontend-lint` rouge par ricochet.
+Run 51464971777 (tête e363d16df1) : `frontend-vitest-shard (3)` rouge sur `BandeauxCoque.test.jsx` (« calepinage neuf : le rail refuse Panneaux… », 10,7 s puis `data-etape` resté à `toit`) ; vert 3 fois sur 3 en local, corrigé par f81255b76b ; `frontend-lint` rouge par ricochet. Le run est vert à sa deuxième tentative.
 
 Run 51460188377 : seul rouge réel `stage-names` (corrigé ci-dessus). `e2e-shard (2)` a été ANNULÉ après 26 minutes sans sortie (nouvelle poussée sur la PR) : ni vert ni rouge, à relire sur le run suivant (51464971777, tête e363d16df1).
 
