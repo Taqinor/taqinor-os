@@ -654,3 +654,31 @@ Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`,
 **Suite** : lane du banc relancée (Opus, la première était sur Sonnet) pour juger le coin répété en pixels, avec des tests à 1-4 px d'écart et un essai Chromium. **D'ici là : `integration-79` ne doit pas partir en ligne — le double-clic du site public ne ferme pas un toit dans un quart des cas.**
 
 **Non vérifié** : tactile, vraies tuiles, pages EN/AR.
+
+## `cable-trace-devis-4` (tête neuve), `pdf-104d`, `pose-en-l`, `ci-78` (juge Opus ; base `0867dc1ea4`, puis `b8fbad3093` qui contient `ci-78`)
+
+### `lot69/cable-trace-devis-4` @ `526b88ac95` — **NE PEUT PAS ENTRER** (deux corrections courtes)
+
+- Motifs du refus précédent : **(a) LEVÉ** — rejoué par `/proposal/<token>/data/` : un devis envoyé ou accepté garde les mêmes montants quand la liaison DC change (57 000 / 68 200 / 101 300) ; le brouillon suit (Éco 57 000 → 58 700, Max 101 300 → 104 700). **(b) LEVÉ** — `check_forme_code` rc 0. **(d) LEVÉ** — `test_split_devis_domaine` vert. **(c) NON LEVÉ** — `check_openapi_schema` rc 1 : `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest` (`ventes/views/openapi_docs.py:472-475`) absents de l'instantané ; remède `--write`.
+- **7 tests apportés en erreur** (verts sur la base) : `test_devis_sent.GelEnvoiNaissanceEcretageTests` ×5 (« SimpleNamespace has no attribute 'lignes' ») et `test_payload_paliers_batterie.EcretageEmpreinteStableALEngagementTests` ×2 (« Field 'id' expected a number but got namespace(pk=3) »). Cause : nouvel appel `longueur_a_ranger(devis)` dans `ventes/domain/envoi.py:639` (`geler_document_engage`), doublures de test non mises à jour.
+- Optionnel : cet appel n'est pas protégé — une exception y bloquerait l'envoi.
+- Django 24 modules → 1 040 tests, 7 erreurs ; vitest 109 verts ; `VERSION_RENDU` 5 inchangée ; aucun conflit, aucune migration.
+
+### `lot69/pdf-104d` @ `0792091760` — **PEUT ENTRER**
+
+- Aucun conflit, aucune migration, 2 fichiers Python. Django 20 modules sans `--exclude-tag` → 601 tests ; seuls échecs : les 3 goldens connus du banc, identiques sur la base. Gardes verts.
+- La branche corrige de vraies erreurs de texte de garantie (« Produit : 12 ans - Performance : 25 ans » avec champ performance à 300 : la base imprimait « Produit : 25 ans »). Textes déjà figés relus : 0 changement sur 30 textes plausibles × 4 réglages. Un devis accepté et un agricole envoyé gardent leur texte (testé) ; un envoyé suit la règle du jour (D-ACAL-181).
+- **Défaut connu NON corrigé ici (hérité)** : devis ACCEPTÉ, champ à 300 mois → texte « 30 ans performance linéaire », pastille « 25 » ; la pastille vient de `quote_engine/residential/theme.py::warranties_for`. Avec le champ à 360 mois : 30 partout — c'est la correction de donnée prévue par D-ACAL-371.
+- Optionnel, à trancher avec D-ACAL-356 : panneau à 144 mois sans champ performance et texte ambigu « 5 ans (extensible 10 ans) » reste tel quel (la base imprimait « 12 ans produit »).
+
+### `lot69/pose-en-l` @ `7424f2a971` — **NE PEUT PAS ENTRER**
+
+- **Défaut produit (nombre de panneaux et puissance retenus)** : `apps/web/src/lib/remplissageAiles.ts:102` — la boucle `u0 <= a1` ne borne jamais la droite à `uMax − lateralM` (seule la gauche l'est, l. 71) : la pose par ailes pose des panneaux DANS la marge latérale saisie. Mesuré, toit en L 14 × 11 m, retrait latéral demandé 1,50 m : plat 20 panneaux à 0,50 m du bord droit (base : 18 à 1,94 m) ; pente 26 à 0,61 m (base : 24 à 1,94 m). Sur un L, la pose mixte est balayée en automatique : ces panneaux en trop entrent dans le nombre et la puissance.
+- Réduire la marge peut faire perdre un panneau (40 L, 360 essais : 1 perte en pente, 1 en plat ; base : 0), contre la garantie O106-3.
+- **4 tests rouges une fois réunie à la base** : `setbacksPV63` ×2 (marge non tenue à 1,5 / 1,2 / 1 m) ; `packMixedPV62` ×2 (« expected 29 to be greater than 30 » — O106-3 a amélioré la pose unique, le gain des ailes tombe à 29 formes sur 60).
+- **Conflit de fond** avec O106-3 : `estimatorBrainV2.ts` et `estimatorBrainV3.ts` (le texte se fusionne, le comportement non).
+
+### `lot69/ci-78` @ `62c6a3fed8` — **PEUT ENTRER, déjà dans la base `b8fbad3093`**
+
+- Elle verdit les rouges hérités de la base : `check_openapi_schema`, `check_frontend_query_params`, `node --test` (4 749, 0 échec), `test_check_api_shapes` (93 OK). Les deux tests Django encore rouges à `0867dc1ea4` (`test_cal223_contrats…`, `test_calx297…COUV-AUTO`) sont verts sur `b8fbad3093` (182 tests OK) grâce à `147f8d54d0` et `b8fbad3093`.
+- **Conséquence pour les commits du banc** : `3873f53cb8`, `33dc945c9d` (`cloud-banc76`) et `cc3b16a59c` (`cloud-banc79`) sont désormais SANS OBJET sur la base — la base a corrigé les mêmes rouges autrement. Restent utiles : les commits du site public de `lot69/cloud-banc79` (contour croisé, double-clic, aire nulle) et le garde réseau de `lot69/cloud-reseau-tests`.
