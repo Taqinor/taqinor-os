@@ -86,6 +86,9 @@ test('Matériel — le titre des dialogues ne colle pas au bord', () => {
 test('Matériel — à l\'impression, la feuille de chargement est seule ; à l\'écran, elle est invisible', () => {
   verifier('.mat-feuille', { display: 'none' })
   verifier('.chantiers-v2.mat-feuille', { display: 'block', 'color-scheme': 'light', color: 'CanvasText' }, 'print')
+  // Le titre « Manquant, pas en stock » (cellule unique, `colspan`) reste à gauche comme les articles.
+  verifier('.chantiers-v2.mat-feuille :is(th, td)', { 'text-align': 'left' }, 'print')
+  verifier('.chantiers-v2.mat-feuille :is(th, td):last-child:not([colspan])', { 'text-align': 'right' }, 'print')
   verifier('body:has(> .mat-feuille) > :not(.mat-feuille)', { display: 'none !important' }, 'print')
 })
 

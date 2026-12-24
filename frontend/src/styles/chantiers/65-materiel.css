@@ -357,7 +357,7 @@
   .chantiers-v2.mat-feuille p { margin: 2pt 0 0; color: inherit; break-after: avoid; }
   .chantiers-v2.mat-feuille table { width: 100% !important; margin-top: 8pt; }
   .chantiers-v2.mat-feuille :is(th, td) { padding: 5pt 4pt; border-bottom: 1px solid CanvasText; background: transparent; color: inherit; text-align: left; font-size: 12pt; }
-  .chantiers-v2.mat-feuille :is(th, td):last-child { width: 90pt; text-align: right; font-weight: 700; }
+  .chantiers-v2.mat-feuille :is(th, td):last-child:not([colspan]) { width: 90pt; text-align: right; font-weight: 700; }
 }
 .mat-bilan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 
