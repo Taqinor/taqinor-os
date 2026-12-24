@@ -8,6 +8,7 @@
  * panneaux change ; le rendement par panneau et le pavage restent ceux de
  * l'optimiseur (recompute par COMPTAGE via la fenêtre de production).
  */
+import { peindreGrilleEmplacements } from './grilleEmplacements';
 import { creerCalqueCadre, styliserLasso } from './calquesCarte';
 import { rendreGlissePanneaux } from './gestesCarte'; // P101-00
 import { afficherRefusRemplir, limiteModules, noteToitRempli, refusLimiteModules } from './limiteModules'; // ACAL891
@@ -1342,24 +1343,9 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (layoutGridEl && freeOn) {
       layoutGridEl.innerHTML = '';
     } else if (layoutGridEl) {
-      // Lot 69 — les boutons déjà là sont mis à jour en place : réécrire 2 000 cellules à chaque geste (Annuler) gelait l'écran.
-      const communes = layoutState.interdites, cells = layoutState.cells;
-      const boutons = Array.from(layoutGridEl.querySelectorAll('.rp9-layout-cell'));
-      if (boutons.length !== cells.length || cells.some((c, k) => boutons[k].getAttribute('data-cell') !== String(c.index))) {
-        boutons.length = 0;
-        layoutGridEl.innerHTML = cells.map((c) => `<button type="button" class="rp9-layout-cell" data-cell="${c.index}"></button>`).join('');
-        boutons.push(...Array.from(layoutGridEl.querySelectorAll('.rp9-layout-cell')));
-      }
-      cells.forEach((c, k) => {
-        const occupied = layoutState.occupied.has(c.index);
-        // PV25 — une cellule est « pressée » si elle est le panneau saisi OU membre de
-        // la sélection multiple (le même signal visuel pour les deux).
-        const selected = ctx.layoutSel === c.index || selection.includes(c.index);
-        const libelle = `${occupied ? 'Panneau' : communes?.has(c.index) ? 'Emplacement commun à un autre pan' : 'Emplacement libre'} ${c.index + 1}`;
-        for (const [nom, valeur] of [['data-occupied', String(occupied)], ['aria-pressed', String(selected)], ['aria-label', libelle]]) {
-          if (boutons[k].getAttribute(nom) !== valeur) boutons[k].setAttribute(nom, valeur);
-        }
-      });
+      // PV25 — une cellule est « pressée » si elle est le panneau saisi OU membre de la sélection multiple.
+      const presse = (i: number) => ctx.layoutSel === i || selection.includes(i);
+      peindreGrilleEmplacements(layoutGridEl, layoutState.cells, layoutState.occupied, presse, layoutState.interdites);
     }
     pruneSelection();
     syncSelectionControls();
