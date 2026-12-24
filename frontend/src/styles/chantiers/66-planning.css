@@ -67,8 +67,7 @@
   background: var(--pl-carte-fond); color: var(--ch-texte-1); text-decoration: none;
   font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
 }
-.chantiers-v2 .pl-mois__carte[data-attente='oui'],
-.chantiers-v2 .pl-dimanche__carte[data-attente='oui'] { background: var(--ch-surface); border: 2px dashed var(--ch-texte-3); padding: 1px 5px; }
+.chantiers-v2 .pl-mois__carte[data-attente='oui'] { background: var(--ch-surface); border: 2px dashed var(--ch-texte-3); padding: 1px 5px; }
 
 /* Le bleuté des cartes de la maquette : une pointe de bleu dans le bleu nuit (seul, il donne un gris). */
 .chantiers-v2 .pl-page { --pl-carte-fond: color-mix(in srgb, color-mix(in srgb, var(--ch-navy) 31%, var(--ch-lien)) 10%, var(--ch-surface)); }
@@ -194,11 +193,8 @@
 .chantiers-v2 .pl-carte__client,
 .chantiers-v2 .pl-carte__detail { min-width: 0; max-width: 100%; hyphens: manual; white-space: normal; overflow-wrap: anywhere; }
 .chantiers-v2 .pl-carte__client { line-height: 1.2; }
-/* Dimanche travaillé : une ligne sous la grille, seulement quand on y pose. */
-.chantiers-v2 .pl-dimanche { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 4px 0; min-height: 36px; font-size: 12px; color: var(--ch-texte-2); }
-.chantiers-v2 .pl-dimanche__jour { font-weight: 600; color: var(--ch-texte-3); }
-.chantiers-v2 .pl-dimanche__jour strong { margin-left: 4px; font: 600 16px var(--ch-police-titre); color: var(--ch-texte-1); }
-.chantiers-v2 .pl-dimanche__carte { display: inline-flex; align-items: center; gap: 4px; min-height: var(--ch-cible); box-sizing: border-box; padding: 3px 10px; border-radius: var(--ch-rayon-puce); border-left: 4px solid var(--ch-navy); background: var(--pl-carte-fond); color: var(--ch-texte-1); text-decoration: none; }
+/* « Proposé ici » de la maquette : contour bleu nuit pointillé, à valider. */
+.chantiers-v2 .pl-propose { box-sizing: border-box; min-height: var(--ch-cible); padding: 6px 8px; border: 2px dashed var(--ch-navy); border-radius: var(--ch-rayon-puce); background: var(--ch-fond); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .chantiers-v2 .pl-legende {
   display: flex; align-items: center; gap: 22px; min-height: 48px; margin-top: auto;
   border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-2);
