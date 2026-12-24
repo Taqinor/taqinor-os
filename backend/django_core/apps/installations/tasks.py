@@ -191,7 +191,8 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     messages de la société — sinon reprise à son ouverture) non confirmées (``rdv_confirme=False``), génère
     le brouillon WhatsApp responsable + envoie l'email client. Ne pose que le
     marqueur ``rappel_j1_traite_le`` (AMSG76 — jamais deux rappels le même
-    jour ; le brouillon WhatsApp n'est jamais auto-envoyé). Renvoie un
+    jour ; le brouillon WhatsApp n'est jamais auto-envoyé). Client opposé au
+    contact : ni e-mail ni brouillon, une ligne au fil du chantier. Renvoie un
     compte {cibles, wa_generes, emails_envoyes} pour observabilité/tests."""
     from datetime import timedelta
     from django.conf import settings
@@ -199,6 +200,8 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     from authentication.selectors import active_companies
     from apps.notifications.selectors import fenetre_notifications
     from .models import Intervention
+    from .whatsapp_client import (
+        CODE_CLIENT_OPPOSE, refus_de_contact, tracer_non_envoye)
 
     aujourdhui = casablanca_today()
     demain = aujourdhui + timedelta(days=1)
@@ -206,6 +209,7 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
     cibles = 0
     wa_generes = 0
     emails_envoyes = 0
+    traces = set()  # une seule trace par chantier et par balayage
     societes = active_companies()  # ACHT51 — pas les suspendus
     for company in (societes if company_id is None else societes.filter(pk=company_id)):
         jours = jours_cibles  # AMSG72 — reprise à l'ouverture : jours figés par le balayage
@@ -225,12 +229,20 @@ def rappel_rdv_j1(company_id=None, jours_cibles=None):
         qs = (Intervention.objects.actives()
               .filter(company=company, date_prevue__in=jours,
                       rdv_confirme=False)
-              .select_related('installation', 'installation__client',
+              .select_related('installation', 'installation__client', 'installation__lead',
                               'installation__technicien_responsable'))
         for interv in qs:
             if _rappel_deja_traite_aujourdhui(interv):  # AMSG76 — rejoué
                 continue
             cibles += 1
+            refus = refus_de_contact(interv.installation)  # avant tout message
+            if refus:
+                if refus == CODE_CLIENT_OPPOSE:
+                    if interv.installation_id not in traces:
+                        traces.add(interv.installation_id)
+                        tracer_non_envoye(interv.installation, None, 'Rappel de rendez-vous')
+                    _marquer_rappel_traite(interv)  # rejoué : pas de seconde trace
+                continue
             url = None
             try:
                 url = _wa_draft_for_intervention(interv)

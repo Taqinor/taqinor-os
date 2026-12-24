@@ -836,7 +836,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response(InterventionSerializer(
             interv, context={'request': request}).data)
 
-    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})  # intervention annulée
+    @oa.extend_schema(responses={200: oa.OBJ, 409: oa.OBJ})  # annulée, ou client opposé au contact
     @action(detail=True, methods=['get'], url_path='lien-client',
             permission_classes=[IsResponsableOrAdmin])
     def lien_client(self, request, pk=None):
@@ -854,6 +854,12 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return Response(
                 {'detail': field_services.MESSAGE_INTERVENTION_ANNULEE},
                 status=status.HTTP_409_CONFLICT)
+        # Un lien fait pour être envoyé au client : opposé au contact, aucun.
+        from ..whatsapp_client import DETAILS_REFUS, refuser_envoi
+        refus = refuser_envoi(interv.installation, request.user, 'Lien de suivi du technicien')
+        if refus:
+            return Response({'detail': DETAILS_REFUS[refus], 'code': refus},
+                            status=status.HTTP_409_CONFLICT)
         token = interv.ensure_lien_client_token()
         path = f'/intervention/{token}'
         return Response({

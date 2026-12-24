@@ -346,3 +346,7 @@ Aucune de ces reprises n'a été vue à l'écran : RC7-2 en particulier est à r
 | RC7-10 à 14 | non touchés | Attendent Reda. |
 
 Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; `node --test "src/**/*.test.mjs"` → 4 759 passés, 0 rouge une fois le commit fait ; `test_check_choices_declares` et les six gardes → OK. Suite vitest complète non rejouée à ce tour.
+
+### Test « tour 7 RC7-5 » rouge après le pli (après le tour 8)
+
+Cause : au tour 8 l'annonce « Réserve levée. » n'était amenée à la vue qu'APRÈS la tenue de la position (45 images, environ 750 ms), au ras de l'attente du test (1 s) : rouge sous charge, vert chez moi (relancé seul avant correction : passé). C'est le produit que j'ai corrigé, pas le test : l'annonce est amenée à la vue dès qu'elle est à l'écran, puis c'est cette position qui est tenue. Test inchangé. Relancé seul trois fois : passé trois fois ; fichier entier : 50 passés ; eslint : 0.

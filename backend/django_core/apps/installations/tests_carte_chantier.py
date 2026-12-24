@@ -1163,7 +1163,7 @@ class RechercheParSerieTests(TestCase):
     def test_technicien_hors_du_chantier_ne_le_recoit_pas(self):
         """Mutant : filtrer la société au lieu de la portée du compte ⇒ le
         technicien non affecté reçoit le chantier ⇒ échec."""
-        from apps.roles.permissions import SCOPE_TEAM
+        from apps.roles.permissions_registre import SCOPE_TEAM
         droits = ['installation_voir', 'intervention_gerer', SCOPE_TEAM]
         affecte, api_affecte = self._compte(droits)
         _, api_dehors = self._compte(droits)
