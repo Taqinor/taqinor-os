@@ -130,13 +130,13 @@ describe('AVIS338 — fil d\'Ariane sans doublon avec le titre', () => {
     expect(screen.queryByText('ERP Agentique')).not.toBeInTheDocument()
   })
 
-  it('T6-J6 — chaque écran des Chantiers dit son titre ; sans titre déclaré, le produit est TAQINOR', async () => {
+  it('T6-J6 — chaque écran des Chantiers dit son titre ; sans titre déclaré, l’appelant met le nom de la société', async () => {
     const { titleFor } = await import('./routes.meta')
     const { default: config } = await import('../../features/installations/module.config')
-    for (const { path } of config.routes) expect(titleFor(path), path).not.toBe('TAQINOR')
+    for (const { path } of config.routes) expect(titleFor(path), path).not.toBe('')
     expect(titleFor('/planification')).toBe('Planification')
     expect(titleFor('/interventions')).toBe('Interventions')
     expect(titleFor('/chantiers/demandes-achat')).toBe("Demandes d'achat")
-    expect(titleFor('/ecran-sans-titre')).toBe('TAQINOR')
+    expect(titleFor('/ecran-sans-titre')).toBe('')
   })
 })

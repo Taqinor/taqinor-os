@@ -1,11 +1,11 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import { render, screen, act, cleanup, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true, peutLire: true, demandes: vi.fn(), planning: vi.fn(), chantier: vi.fn() }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
@@ -25,6 +25,8 @@ vi.mock('../../../api/installationsApi', () => ({
     noterNouvelleDonnee: (...a) => mocks.noter(...a),
     getEquipesTerrain: (...a) => mocks.equipes(...a),
     planifierPose: (...a) => mocks.planifier(...a),
+    getPlanningSemaine: (...a) => mocks.planning(...a),
+    getInstallation: (...a) => mocks.chantier(...a),
     updateIntervention: (...a) => mocks.intervention(...a),
   },
 }))
@@ -44,7 +46,8 @@ const reponse = (modif) => {
   return r
 }
 const page = (results) => ({ data: { count: results.length, next: null, previous: null, results } })
-beforeEach(() => { mocks.demandes.mockResolvedValue(page([])) })
+const semaine = (cartes = [], a_placer = []) => ({ data: { equipes: [{ jours: cartes.map(({ date, ...c }) => ({ date, cartes: [c] })) }], a_placer } })
+beforeEach(() => { mocks.demandes.mockResolvedValue(page([])); mocks.planning.mockResolvedValue(semaine()); mocks.chantier.mockResolvedValue({ data: {} }) })
 /* Attentes DÉRIVÉES de l'exemple de contrat : il change avec le serveur. */
 const manquesDe = (clients = () => true) => reponse().data.a_commander.filter((a) => a.chantiers.some((c) => clients(c.client)))
 const parChantierDe = (articles) => articles.reduce((m, a) => { a.chantiers.forEach((c) => m.set(c.installation_id, [...(m.get(c.installation_id) ?? []), a.produit_id])); return m }, new Map())
@@ -895,5 +898,84 @@ describe('MaterielChantiers — ACHT1403, verdict 6 du lot 3', () => {
     expect(id).toBe(107)
     expect(message).toBe(['Bonjour, nous revenons vers vous au sujet de votre installation solaire.', phrase, 'N’hésitez pas à nous répondre ici pour toute question.'].filter(Boolean).join(' '))
     expect(screen.getByRole('dialog').textContent).toContain(message)
+  })
+})
+
+describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
+  it('T6-1 : un jour où le Planning dit « N manquent » (raccordement compris) n’est jamais « prêt »', async () => {
+    const { poses_7_jours: p7, date } = reponse().data
+    const pret = p7.par_jour.find((j) => j.etat === 'pret')
+    mocks.planning.mockImplementation((lundi) => Promise.resolve(semaine(lundi <= pret.date ? [{ date: pret.date, installation_id: 103, type: 'raccordement', materiel_manques: 2 }] : [])))
+    const { container } = await rendre()
+    await waitFor(() => expect(container.querySelectorAll('.mat-sept__jour--manque')).toHaveLength(p7.avec_manque + 1))
+    expect(container.querySelectorAll('.mat-sept__jour')[p7.par_jour.indexOf(pret)].textContent).toContain('manque')
+    expect(container.querySelector('.mat-sept__total').textContent).toContain(`${p7.avec_manque + 1} avec un manque`)
+    expect(container.querySelector('.mat-sept__total').textContent).toContain(`${p7.prets - 1} prêt`)
+    expect(mocks.planning.mock.calls[0][0] <= date).toBe(true)
+  })
+
+  it('T6-1 : Planning illisible, la réponse servie reste ; sans le droit du module, il n’est pas demandé', async () => {
+    mocks.planning.mockRejectedValue(new Error('réseau'))
+    const { container } = await rendre()
+    expect(container.querySelectorAll('.mat-sept__jour--manque')).toHaveLength(reponse().data.poses_7_jours.avec_manque)
+    cleanup(); mocks.planning.mockClear(); mocks.peutLire = false
+    await rendre()
+    expect(mocks.planning).not.toHaveBeenCalled()
+  })
+
+  it('r3 : le jour d’électricité vient du raccordement du Planning quand aucune note n’est servie', async () => {
+    mocks.planning.mockImplementation((lundi) => Promise.resolve(semaine(lundi <= '2026-12-23' ? [{ date: '2026-12-23', installation_id: 103, type: 'raccordement', materiel_manques: 0 }] : [])))
+    await rendre(reponse((d) => { d.chantiers.find((c) => c.installation_id === 103).note = null }))
+    expect(await screen.findByText(/ · électricité mer\. 23$/)).toBeTruthy()
+    cleanup()
+    await rendre()
+    expect(screen.getByText(/ · électricité mar\. 22$/)).toBeTruthy()
+    expect(screen.queryByText(/électricité mer\. 23/)).toBeNull()
+  })
+
+  const attendDossier = () => reponse((d) => {
+    Object.assign(d.chantiers.find((c) => c.installation_id === 102), { etat: 'complet', date_pose: null, geste: null, ligne_etat: 'Complet, attend le dossier réseau (loi 82-21)' })
+  })
+  const ligneIdrissi = () => screen.getByRole('link', { name: /^Villa Idrissi/ }).closest('li')
+  it.each([
+    ['à renseigner', { regime_8221: null }, 'Date à fixer · dossier réseau à renseigner'],
+    ['non concerné', { regime_8221: 'non_concerne' }, 'Complet, prêt à poser dès qu’une date est fixée'],
+  ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, fiche, phrase) => {
+    mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['dossier_82_21'], peut_modifier: true }]))
+    mocks.chantier.mockResolvedValue({ data: { ...fiche, pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur: null }] } } })
+    await rendre(attendDossier())
+    await waitFor(() => expect(within(ligneIdrissi()).getByText(phrase)).toBeTruthy())
+    expect(within(ligneIdrissi()).getByRole('button', { name: 'Fixer la date' }).getAttribute('data-chantier')).toBe('102')
+    expect(mocks.chantier.mock.calls.map(([id]) => id)).toEqual([102])
+  })
+
+  it('T7-2 : l’acompte manque aussi, la ligne garde la phrase servie et n’offre pas de date', async () => {
+    mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['acompte', 'dossier_82_21'], peut_modifier: true }]))
+    await rendre(attendDossier())
+    await waitFor(() => expect(mocks.planning).toHaveBeenCalled())
+    expect(within(ligneIdrissi()).queryByRole('button', { name: 'Fixer la date' })).toBeNull()
+    expect(within(ligneIdrissi()).getByText(/attend le dossier réseau/)).toBeTruthy()
+  })
+
+  it('T7-1 : serveur trop lent, l’écran le dit, garde ce qui est affiché et réessaie seul', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const lent = Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+      mocks.get.mockRejectedValueOnce(lent).mockResolvedValueOnce(reponse()).mockRejectedValueOnce(lent).mockResolvedValue(reponse())
+      render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+      await act(async () => {})
+      expect(screen.getByRole('alert').textContent).toContain('Le serveur met du temps à répondre')
+      expect(screen.queryByText(/Hors ligne/)).toBeNull()
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+      expect(mocks.get.mock.calls[1][0].timeout).toBe(60000)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByText('À commander maintenant')).toBeTruthy()
+      await act(async () => { window.dispatchEvent(new Event('online')) })
+      expect(screen.getByRole('alert').textContent).toContain('Le serveur met du temps à répondre')
+      expect(screen.getByText('À commander maintenant')).toBeTruthy()
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(mocks.get).toHaveBeenCalledTimes(4)
+    } finally { vi.useRealTimers() }
   })
 })

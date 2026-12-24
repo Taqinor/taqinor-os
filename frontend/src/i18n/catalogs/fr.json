@@ -163,7 +163,6 @@
   "title.admin.roles": "Rôles",
   "title.parametres.notifications": "Préférences de notifications",
   "title.parametres": "Paramètres",
-  "title.fallback": "TAQINOR",
 
   "client.langue_document.label": "Langue des documents",
   "client.langue_document.help": "Langue des factures et devis générés pour ce client.",
