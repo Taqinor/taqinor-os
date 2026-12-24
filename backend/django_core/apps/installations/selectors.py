@@ -8,6 +8,8 @@ Comportement strictement identique aux requêtes inline d'origine.
 import logging
 from django.db.models import Sum
 
+from .nom_client import nom_personne
+
 
 def installation_for_devis(devis, company=None):
     """Le chantier lié à un devis (ou None). Lecture seule.
@@ -900,11 +902,7 @@ def plan_de_charge_equipes(company, debut, fin, heures_par_jour=8):
     def _nom(user, uid):
         if user is None:
             return str(uid)
-        nom = ''
-        getter = getattr(user, 'get_full_name', None)
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     techniciens = []
     total_affecte = 0
@@ -1062,11 +1060,7 @@ def nivellement_charge(company, debut, fin, heures_par_jour=8):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     # Marge restante par technicien sous-chargé (capacité − charge), mutée au fil
     # des propositions pour répartir équitablement.
@@ -1285,11 +1279,7 @@ def conflits_affectation(company, debut, fin):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     def _nom_camion(eid):
         # Nom déjà capté sur l'instance FK chargée ; sinon repli sur l'id.
@@ -1490,11 +1480,7 @@ def planning_camionnettes(company, debut, fin, capacite_jour=1):
         user = users.get(uid)
         if user is None:
             return str(uid)
-        getter = getattr(user, 'get_full_name', None)
-        nom = ''
-        if callable(getter):
-            nom = (getter() or '').strip()
-        return nom or getattr(user, 'username', str(uid))
+        return nom_personne(user)  # ACHT1503
 
     # Jours d'indisponibilité par camionnette (FG302) recoupant la fenêtre.
     indispo_jours = _camionnette_indispo_jours(
@@ -2771,7 +2757,7 @@ def intervention_export_row(interv):
         client_nom = f'{client_nom} {getattr(client, "nom", "") or ""}'.strip()
     duree = field_capture.crew_time(interv).get('duree_sur_site_min')
     equipe_noms = ', '.join(
-        u.username for u in interv.equipe.all()) if interv.pk else ''
+        nom_personne(u) for u in interv.equipe.all()) if interv.pk else ''
     return [
         inst.reference if inst else '',
         client_nom,
@@ -2781,7 +2767,7 @@ def intervention_export_row(interv):
         interv.get_priorite_display(),
         interv.date_prevue,
         interv.date_realisee,
-        getattr(interv.technicien, 'username', '') or '',
+        nom_personne(interv.technicien) or '',
         equipe_noms,
         duree if duree is not None else '',
     ]

@@ -42,7 +42,7 @@ from ..serializers import (
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
 from .. import field_capture
-from .. import field_sync
+from .. import field_sync, nom_client
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
 from ..serializers import PhotoAnnotationSerializer
 
@@ -933,7 +933,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'url': f'/api/django/records/attachments/{att.id}/download/',
                 'mime': att.mime,
                 'created_at': att.created_at,
-                'uploaded_by_nom': getattr(att.uploaded_by, 'username', None),
+                'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
                 'lat': geo['lat'], 'lng': geo['lng'],
                 'accuracy_m': geo['accuracy_m'],
                 'horodatage_serveur': geo['horodatage_serveur'],
@@ -1058,8 +1058,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """ACHT41 — ligne d'historique « <libellé> — motif : … — par <nom> »
         (aucune suppression de preuve ne laisse l'historique muet)."""
         user = self.request.user
-        nom = (getattr(user, 'get_full_name', lambda: '')()
-               or getattr(user, 'username', '?'))
+        nom = nom_client.nom_personne_trace(user) or '?'
         corps = libelle
         if motif:
             corps += f" — motif : {motif}"
@@ -2409,7 +2408,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 u = techs.get(tech_id)
                 tech_data = {
                     'id': tech_id,
-                    'nom': getattr(u, 'get_full_name', lambda: '')() or getattr(u, 'username', str(tech_id)),
+                    'nom': nom_client.nom_personne(u) or str(tech_id),
                 }
             result.append({
                 'technicien': tech_data,
