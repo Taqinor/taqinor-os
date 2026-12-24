@@ -74,6 +74,24 @@ describe('ResumeAtelier — un seul compte pour tout le calepinage (R5B-N2)', ()
     expect(kwc()).toBe('34,79 kWc (non enregistré)')
   })
 
+  it('UN-CHIFFRE-FORMAT — même compte, autre module, non enregistré : « non enregistré », comme l’en-tête', () => {
+    const avec = (kwc) => ({ zones: [{ id: 'z1', vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count: 12, kwc } }] })
+    const kwc = () => screen.getByTestId('cal-resume-kwc').textContent.replace(/\s/g, ' ')
+    let courant = avec(8.64)
+    const lire = () => courant
+    resultatServi = { pose: { total_modules: 12, kwc: 8.64 } }
+    vi.useFakeTimers()
+    const vue = render(<ResumeAtelier calepinageId={2} lireLayout={lire} />)
+    expect(kwc()).toBe('8,64 kWc')
+    sceneModifiee = true
+    resultatServi = null
+    vue.rerender(<ResumeAtelier calepinageId={2} lireLayout={lire} />)
+    expect(kwc()).toBe('8,64 kWc') // scène modifiée, même puissance : rien à signaler (l'en-tête non plus)
+    courant = avec(6.96)
+    act(() => { vi.advanceTimersByTime(1100) })
+    expect(kwc()).toBe('6,96 kWc (non enregistré)')
+  })
+
   it('P95-11 — un P50 servi à 0 : « Production non calculée », jamais « P50 0 kWh »', () => {
     p50Servi = 0
     render(<ResumeAtelier calepinageId={2} lireLayout={() => DOCUMENT} />)

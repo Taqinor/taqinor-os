@@ -55,8 +55,13 @@ export default function ResumeAtelier({ lireLayout, calepinageId, rechargerLe })
   const modifiee = usePoseModifiee(calepinageId)
   const [derniere, setDerniere] = useState(null)
   if (servie && (derniere?.pose !== servie || derniere.cle !== rechargerLe)) setDerniere({ pose: servie, cle: rechargerLe })
-  const enregistres = derniere && derniere.cle === rechargerLe ? nombre(derniere.pose.total_modules) : null
-  const nonEnregistre = enregistres === null ? modifiee : vivant.panneaux !== enregistres
+  const reference = derniere && derniere.cle === rechargerLe ? derniere.pose : null
+  const enregistres = nombre(reference?.total_modules)
+  // La même mention que l'en-tête (`projet.js::sousTitrePose`) : un autre compte, ou sur une scène modifiée une autre
+  // puissance (module changé à compte égal).
+  const dit = (v) => (nombre(v) === null ? '' : formatNumber(v, { decimals: 2 }))
+  const autreKwc = reference !== null && dit(kwc) !== dit(reference.kwc)
+  const nonEnregistre = enregistres === null ? modifiee : vivant.panneaux !== enregistres || (modifiee && autreKwc)
 
   // P95-11 — un P50 servi à 0 n'est pas une production : dit « non calculée », jamais « P50 0 kWh ».
   let production = '—'
