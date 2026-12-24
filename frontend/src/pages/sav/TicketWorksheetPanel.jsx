@@ -5,6 +5,7 @@ import {
 } from '../../ui'
 import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
+import { AvisMontantReserve } from './SavCommun'
 
 /* ============================================================================
    WIR119 — Panneau de saisie de la feuille de maintenance (worksheet) sur le
@@ -22,7 +23,7 @@ import fetchAllPages from '../../utils/fetchAllPages'
 // ticket, feuille de route) utilisent `Label`/`Input`/`Checkbox`. Résultat :
 // des hauteurs, des focus et des cases différents sur le MÊME écran. Il rejoint
 // le kit — même comportement, même apparence que le reste du ticket.
-function ChampInput({ champ, value, onChange, disabled }) {
+function ChampInput({ champ, value, onChange, disabled, feuille }) {
   const id = `ws-${champ.cle}`
   const texteLabel = `${champ.libelle || champ.cle}${champ.requis ? ' *' : ''}`
     + (champ.type === 'mesure' && champ.unite ? ` (${champ.unite})` : '')
@@ -51,6 +52,7 @@ function ChampInput({ champ, value, onChange, disabled }) {
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
       />
+      <AvisMontantReserve reponse={feuille} champ={champ.cle} />
     </div>
   )
 }
@@ -149,12 +151,20 @@ export default function TicketWorksheetPanel({ ticketId }) {
     } finally { setBusy(false) }
   }
 
+  // Seules les valeurs changées partent (le serveur les fusionne à la feuille) : un
+  // texte du bureau servi masqué et renvoyé tel quel faisait refuser toute la feuille.
+  const envoyer = async (complement = {}) => {
+    const servies = worksheet.valeurs ?? {}
+    const changees = Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => v !== servies[k]))
+    const r = await savApi.updateTicketWorksheet(ticketId, { valeurs: changees, ...complement })
+    setWorksheet(r.data)
+    setValeurs(r.data?.valeurs ?? valeurs)
+  }
+
   const enregistrer = async () => {
     setBusy(true); setError(null)
     try {
-      const r = await savApi.updateTicketWorksheet(ticketId, { valeurs })
-      setWorksheet(r.data)
-      setValeurs(r.data?.valeurs ?? valeurs)
+      await envoyer()
     } catch (err) {
       setError(err?.response?.data?.detail || 'Enregistrement impossible.')
     } finally { setBusy(false) }
@@ -164,8 +174,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
     setBusy(true); setError(null)
     try {
       // Enregistre d'abord les valeurs saisies, puis marque complétée.
-      const r = await savApi.updateTicketWorksheet(ticketId, { valeurs, complete: true })
-      setWorksheet(r.data)
+      await envoyer({ complete: true })
     } catch (err) {
       setError(err?.response?.data?.detail || 'Complétion impossible.')
     } finally { setBusy(false) }
@@ -234,6 +243,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
           <ChampInput key={champ.cle} champ={champ}
             value={valeurs[champ.cle]}
             disabled={busy || worksheet.complete}
+            feuille={worksheet}
             onChange={(v) => setValeurs((prev) => ({ ...prev, [champ.cle]: v }))} />
         ))}
         {champs.length === 0 && (
@@ -246,6 +256,7 @@ export default function TicketWorksheetPanel({ ticketId }) {
           Champs requis restants : {manquants.join(', ')}
         </p>
       )}
+      <AvisMontantReserve reponse={worksheet} champ="valeurs" />
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {!worksheet.complete && (

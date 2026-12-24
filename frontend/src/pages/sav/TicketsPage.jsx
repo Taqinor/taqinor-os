@@ -96,7 +96,8 @@ import {
   parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import { BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
+import useChampsFiche from './useChampsFiche'
+import { AvisMontantReserve, BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -282,28 +283,13 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       (!latest || iv.date_realisee > latest.date_realisee ? iv : latest), null)
   }, [current.interventions])
 
-  const initialFields = useMemo(() => ({
-    statut: current.statut ?? 'nouveau',
-    type: current.type ?? 'correctif',
-    priorite: current.priorite ?? 'normale',
-    description: current.description ?? '',
-    sous_garantie: current.sous_garantie ?? 'a_determiner',
-    equipement: current.equipement ?? '',
-    technicien_responsable: current.technicien_responsable ?? '',
-    // WIR233 — distinct de `description` (motif signalé) et du chatter
-    // (notes) : instructions D'INTERVENTION, éditables.
-    instructions: current.instructions ?? '',
-    // ASAV54 — cause / remède de la panne (XSAV14), saisissables à la fiche.
-    cause: current.cause ? String(current.cause) : '',
-    remede: current.remede ? String(current.remede) : '',
-  }), [current])
+  const { initialFields, fields, set, remettreReserves } = useChampsFiche(current)
 
   // ASAV54 — référentiels cause / remède + assistant de résolution/clôture.
   const [causes, setCauses] = useState([])
   const [remedes, setRemedes] = useState([])
   const [clotureCible, setClotureCible] = useState(null)
-  const [fields, setFields] = useState(initialFields)
-  const set = (k, v) => setFields((f) => ({ ...f, [k]: v }))
+  const [enregistree, setEnregistree] = useState(null) // réponse du dernier enregistrement (`champs_ignores`)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   // ACSV60 — clôture d'un ticket facturable non facturé : forçage motivé.
@@ -529,13 +515,17 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
+    setEnregistree(null)
     let champsEnregistres = false
     try {
-      // Relecture B1 — les champs d'abord (description seulement si changée,
-      // `chargeFicheTicket`), l'action de statut ensuite : un refus des champs
-      // ne change PAS le statut. ASAV14 — date_resolution posée par le serveur.
-      setCurrent(await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap())
+      // Relecture B1 — les champs CHANGÉS d'abord (`chargeFicheTicket`), l'action de
+      // statut ensuite : un refus des champs ne change PAS le statut. ASAV14 —
+      // date_resolution posée par le serveur.
+      const servi = await dispatch(updateTicket({ id, data: chargeFicheTicket(fields, current) })).unwrap()
+      setCurrent(servi)
       champsEnregistres = true
+      remettreReserves(servi)
+      setEnregistree(servi)
       const action = fields.statut && fields.statut !== current.statut ? STATUT_ACTION[fields.statut] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -933,6 +923,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
                 />
                 <HelpTip label="Confidentialité de la dictée">{DICTATION_PRIVACY_FR}</HelpTip>
               </div>
+              <AvisMontantReserve reponse={enregistree} champ="description" />
             </FormField>
           </FormSection>
 
@@ -1341,6 +1332,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">
             <Textarea id="ticket-instructions" rows={4} value={fields.instructions}
                       onChange={(e) => set('instructions', e.target.value)} />
+            <AvisMontantReserve reponse={enregistree} champ="instructions" />
           </FormField>
         </CollapsibleSection>
 
