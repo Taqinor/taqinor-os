@@ -1590,8 +1590,46 @@ def contenu_de(acte, langue='fr', lecture=None):
 #: version sans montant (texte personnalisé, conditions, réserves).
 _MONTANT_ECRIT = re.compile(
     r'\d[\d\s.,\u00a0\u202f]*(?:DH\b|MAD\b|Dhs\b|درهم|دراهم)'
-    r'|dirhams?|درهم|دراهم',
+    r'|dirhams?|centimes?|euros?|€|درهم|دراهم',
     re.IGNORECASE)
+
+#: Ce qui remplace, dans la version sans montant, une phrase LIBRE qui porte
+#: un montant : la phrase entière part (jamais le seul mot « dirhams », qui
+#: laisserait le chiffre), la ligne reste.
+_MENTION_SANS_MONTANT = {
+    'fr': 'Mention portant un montant : non reproduite dans cette version.',
+    'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
+
+
+def _texte_sans_montant(texte, langue):
+    """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
+    écrit est remplacée EN ENTIER par la mention neutre."""
+    if not isinstance(texte, str) or not _MONTANT_ECRIT.search(texte):
+        return texte
+    mention = _MENTION_SANS_MONTANT.get(langue) or _MENTION_SANS_MONTANT['fr']
+    return '\n'.join(mention if _MONTANT_ECRIT.search(ligne) else ligne
+                     for ligne in texte.split('\n'))
+
+
+def _champs_libres_sans_montant(sortie):
+    """Tous les champs LIBRES d'un acte (réserves, conditions, suite de la
+    livraison, constats, délai de levée) passés par ``_texte_sans_montant``."""
+    langue = sortie.get('langue', 'fr')
+    for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
+        # Une réserve reste une réserve (la case « avec réserves » en dépend).
+        if sortie.get(cle):
+            sortie[cle] = [_texte_sans_montant(r, langue) for r in sortie[cle]]
+    if sortie.get('conditions_particulieres'):
+        sortie['conditions_particulieres'] = _texte_sans_montant(
+            sortie['conditions_particulieres'], langue)
+    for bloc, cles in (('livraison', ('suite', 'suite_detail')),
+                       ('reception', ('delai_levee_reserves',))):
+        for cle in cles:
+            if (sortie.get(bloc) or {}).get(cle):
+                sortie[bloc][cle] = _texte_sans_montant(sortie[bloc][cle], langue)
+    for constat in sortie.get('constats') or []:
+        if isinstance(constat, dict) and constat.get('texte'):
+            constat['texte'] = _texte_sans_montant(constat['texte'], langue)
 
 
 def _sans_paragraphe_chiffre(paragraphes):
@@ -1624,14 +1662,7 @@ def sans_montant(contenu):
         if article['paragraphes']:
             articles.append(article)
     sortie['articles'] = articles
-    for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
-        # Une réserve reste une réserve (la case « avec réserves » en
-        # dépend) : seul le montant qu'elle citerait en est ôté.
-        if sortie.get(cle):
-            sortie[cle] = [_MONTANT_ECRIT.sub('', r) if isinstance(r, str) else r
-                           for r in sortie[cle]]
-    if _MONTANT_ECRIT.search(sortie.get('conditions_particulieres') or ''):
-        sortie['conditions_particulieres'] = ''
+    _champs_libres_sans_montant(sortie)
     sortie['sans_montant'] = True
     return sortie
 

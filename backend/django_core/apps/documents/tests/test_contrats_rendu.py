@@ -751,6 +751,36 @@ class VersionSansMontantRenduTests(unittest.TestCase):
             if contenu['type'] in ('pv_livraison', 'pv_reception'):
                 yield cle, langue, contenu, sans_montant(contenu)
 
+    def test_phrase_libre_a_montant_retiree_en_entier_sur_tous_les_champs(self):
+        """Critique tour 5 (S3) — « Retenue de 500 dirhams » ne devient pas
+        « Retenue de 500 » : la phrase entière est remplacée par une mention
+        neutre, sur réserves, conditions, suite de livraison, constats, délai."""
+        from apps.documents.contrats.contenu import _MENTION_SANS_MONTANT, sans_montant
+        mention = _MENTION_SANS_MONTANT['fr']
+        pv = exemple('pv_reception')
+        pv['reserves'] = ['Retenue de 500 dirhams', 'Goulotte à refixer']
+        pv['conditions_particulieres'] = 'Accès par le portail nord.\nRemise de 1 200,00 DH accordée.'
+        pv['constats'] = [{'texte': 'Avoir de 300 dirhams convenu', 'cochee': True},
+                          {'texte': 'Installation conforme', 'cochee': True}]
+        pv['reception']['delai_levee_reserves'] = '15 jours, sinon 200 DH par jour'
+        sans = sans_montant(pv)
+        self.assertEqual(sans['reserves'], [mention, 'Goulotte à refixer'])
+        self.assertEqual(sans['conditions_particulieres'], f'Accès par le portail nord.\n{mention}')
+        self.assertEqual([c['texte'] for c in sans['constats']], [mention, 'Installation conforme'])
+        self.assertEqual(sans['reception']['delai_levee_reserves'], mention)
+        livraison = exemple('pv_livraison')
+        livraison['livraison']['suite'] = 'Pose après paiement de 59 100,00 DH'
+        livraison['livraison']['suite_detail'] = 'Durée prévue : 2 jours ouvrés.'
+        sans = sans_montant(livraison)
+        self.assertEqual(sans['livraison']['suite'], mention)
+        self.assertEqual(sans['livraison']['suite_detail'], 'Durée prévue : 2 jours ouvrés.')
+        self.assertNotIn('59 100', json.dumps(sans, ensure_ascii=False))
+        html = html_de(sans_montant(pv))
+        for interdit in ('Retenue de', '1 200,00', 'Avoir de 300', 'sinon 200', 'dirham'):
+            self.assertNotIn(interdit, html)
+        self.assertIn(mention, html)
+        self.assertEqual(sans_montant(sans), sans)  # idempotent
+
     def test_aucun_montant_ni_html_ni_pdf(self):
         vus = set()
         for cle, langue, complet, sm in self._cas():
@@ -794,7 +824,7 @@ class VersionSansMontantRenduTests(unittest.TestCase):
 
     def test_montant_ecrit_a_la_main_retire(self):
         """Un texte personnalisé, une condition ou une réserve qui citerait un
-        montant : le paragraphe (ou le montant de la réserve) est ôté."""
+        montant : le paragraphe est ôté, la phrase libre remplacée en entier."""
         from apps.documents.contrats.contenu import sans_montant
         contenu = exemple('pv_reception')
         contenu['articles'][0]['paragraphes'].append(
@@ -803,9 +833,11 @@ class VersionSansMontantRenduTests(unittest.TestCase):
         contenu['reserves'] = ['Onduleur rayé, retenue de 900 DH.']
         sm = sans_montant(contenu)
         self.assertEqual(montants_lus(texte_html(html_de(sm)), 'fr', sm), [])
-        self.assertEqual(sm['conditions_particulieres'], '')
-        self.assertEqual(len(sm['reserves']), 1)
-        self.assertIn('Onduleur rayé', sm['reserves'][0])
+        # Critique tour 5 (S3) : la phrase entière part, une mention la remplace
+        # (la réserve reste une ligne : la case « avec réserves » en dépend).
+        from apps.documents.contrats.contenu import _MENTION_SANS_MONTANT
+        self.assertEqual(sm['conditions_particulieres'], _MENTION_SANS_MONTANT['fr'])
+        self.assertEqual(sm['reserves'], [_MENTION_SANS_MONTANT['fr']])
 
 
 def cloture_non_soldee(langue='fr'):
