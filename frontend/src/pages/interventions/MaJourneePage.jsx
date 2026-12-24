@@ -68,6 +68,7 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
+import { etatJournee } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
 import {
@@ -299,33 +300,11 @@ function libelleJour(j) {
   return j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null
 }
 
-/**
- * ACHT1521 (R5-3) — la journée de CET arrêt est-elle finie ? Même lecture que
- * l'écran « Fin de journée » (`FinDeJournee.jsx`), pour que les deux écrans
- * disent la même chose :
- *  - 'finie'  : l'intervention est « Terminée » (ou au-delà), ou le retour au
- *    dépôt est noté un jour intermédiaire (jour N sur M, N < M : la pose
- *    reprend demain, « Terminée » n'est pas tenté) ;
- *  - 'retour' : le retour au dépôt est noté mais l'intervention n'est pas
- *    encore « Terminée » (dernier jour, refus du serveur…) : on ne dit pas
- *    « Journée terminée », on dit ce qui est noté ;
- *  - null     : la journée continue.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
-export function etatJournee(stop) {
-  if (!stop) return null
-  if (interventionStatusRank(stop.statut) >= interventionStatusRank('terminee')) return 'finie'
-  if (!stop.retour_depot_le) return null
-  const jc = stop.jour_chantier
-  return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
-}
-// ACHT1521 (lot 3) — le suivi GPS s'arrête quand `etatJournee` dit « finie » ; un
-// nouveau départ du dépôt APRÈS ce retour (même arrêt repris le lendemain) le relance.
-function suiviTermine(stop) {
-  const reparti = stop.depart_depot_le && stop.retour_depot_le
-    && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)
-  return etatJournee(stop) === 'finie' && !reparti
-}
+// eslint-disable-next-line react-refresh/only-export-components -- la règle vit dans terrain/etatJournee.js ; même nom ici pour ses lecteurs
+export { etatJournee }
+// Le suivi GPS s'arrête dès que la journée est terminée (« finie ») OU que le retour au dépôt est noté (« retour ») ;
+// un nouveau départ du dépôt le relance (`etatJournee` rend alors null).
+const suiviTermine = (stop) => etatJournee(stop) !== null
 // Rejeu P4 n°1 (9) — un chantier est COMMENCÉ dès un départ ou une arrivée noté,
 // un statut « En route » ou au-delà, ou un jour de pose après le premier.
 function estCommence(stop) {
