@@ -411,6 +411,61 @@ describe('DecisionsElectriques — relecture en échec (ELEC-GARDE)', () => {
   })
 })
 
+describe('DecisionsElectriques — « Réessayer » garde la saisie (ELEC-GARDE)', () => {
+  // Un enregistrement réussi dont la relecture échoue : l'écran est « pas à jour ».
+  const perimer = async () => {
+    const serveur = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)
+    rendre()
+    await screen.findByTestId('acal154-formulaire')
+    await userEvent.type(champ('point_mesure_prise'), 'Piquet nord')
+    calepinageApi.calepinages.entreeElectrique.mockImplementationOnce(async () => { throw new Error('réseau') })
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await screen.findByTestId('acal154-pas-a-jour')
+    await userEvent.click(screen.getByTestId('acal154-ajouter-ecarte'))
+    await userEvent.type(champ('ecarte-0-repere'), 'PAC9')
+    await userEvent.type(champ('ecarte-0-motif'), 'Liaison courte')
+    return serveur
+  }
+  const reessayer = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull())
+  }
+
+  it('la saisie tapée après l’échec reste, les champs non touchés prennent les valeurs relues', async () => {
+    const { etat, ecrireAilleurs } = await perimer()
+    ecrireAilleurs({ terre: { ...etat.entree.terre, point_mesure_prise: 'Piquet sud' } })
+    await reessayer()
+    expect(champ('ecarte-0-repere')).toHaveValue('PAC9')
+    expect(champ('ecarte-0-motif')).toHaveValue('Liaison courte')
+    expect(champ('point_mesure_prise')).toHaveValue('Piquet sud')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(etat.entree.protections?.ecartes).toEqual([{ repere: 'PAC9', motif: 'Liaison courte' }]))
+    expect(etat.entree.terre.point_mesure_prise).toBe('Piquet sud')
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+  })
+
+  it('le même réglage changé ailleurs : la saisie reste, l’enregistrement demande de trancher', async () => {
+    const { etat, ecrireAilleurs } = await perimer()
+    const ailleurs = { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] }
+    ecrireAilleurs({ protections: ailleurs })
+    await reessayer()
+    expect(champ('ecarte-0-repere')).toHaveValue('PAC9')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    expect(await screen.findByTestId('acal153-conflit')).toBeInTheDocument()
+    expect(etat.entree.protections).toEqual(ailleurs)
+  })
+
+  it('un champ enregistré puis retouché après l’échec n’est pas pris pour un conflit', async () => {
+    const { etat } = await perimer()
+    await userEvent.type(champ('point_mesure_prise'), ' bis')
+    await reessayer()
+    expect(champ('point_mesure_prise')).toHaveValue('Piquet nord bis')
+    await userEvent.click(screen.getByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(etat.entree.terre.point_mesure_prise).toBe('Piquet nord bis'))
+    expect(screen.queryByTestId('acal153-conflit')).toBeNull()
+  })
+})
+
 describe('DecisionsElectriques — deux onglets (lot 69)', () => {
   it('protections changées ailleurs : la décision de l’autre onglet n’est pas effacée en silence', async () => {
     const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)

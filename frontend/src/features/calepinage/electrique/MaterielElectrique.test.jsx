@@ -313,6 +313,29 @@ describe('MaterielElectrique — relecture en échec (ELEC-GARDE)', () => {
   })
 })
 
+describe('MaterielElectrique — « Réessayer » garde la désignation non enregistrée (ELEC-GARDE)', () => {
+  it('le choix refusé après l’échec reste dans la liste, la mention part', async () => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique
+      .mockResolvedValueOnce({ data: {} })
+      .mockRejectedValue({ response: { status: 400, data: { onduleur_produit: 'Produit hors société.' } } })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: EXEMPLE })
+      .mockRejectedValueOnce(new Error('réseau'))
+      .mockResolvedValue({ data: EXEMPLE })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    const module = () => document.getElementById('acal149-champ-module_produit')
+    await userEvent.selectOptions(module(), '4112')
+    await screen.findByTestId('acal149-pas-a-jour')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-onduleur_produit'), '')
+    await screen.findByTestId('acal149-erreur-onduleur_produit')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull())
+    expect(document.getElementById('acal149-champ-onduleur_produit')).toHaveValue('')
+    expect(module()).toHaveValue('4112')
+  })
+})
+
 describe('ConfigurationsOnduleur — relecture en échec (ELEC-GARDE)', () => {
   const CONF = exempleContrat('calepinage', 'calepinage_configurations_onduleur')
   const comparaison = () => calepinageApi.calepinages.configurationsOnduleur

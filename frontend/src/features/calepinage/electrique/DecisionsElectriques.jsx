@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ListChecks } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { AvisConflit, AvisRelecture } from './AvisSaisies'
-import { lectureRelancable } from './ecritureElectrique'
+import { lectureRelancable, rapprocherCorps } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
@@ -63,10 +63,26 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   const [idLu, setIdLu] = useState(null) // le calepinage du contenu affiché : jamais gardé pour un autre
   const [erreurs, setErreurs] = useState({})
 
-  const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
+  const saisie = useRef({ etat: null, lecture: null })
+  useEffect(() => { saisie.current = { etat, lecture } }, [etat, lecture])
+
+  // `garderSaisie` (le « Réessayer » d'un contenu gardé) : un champ retouché depuis la dernière lecture réussie reste tel
+  // quel, les autres prennent les valeurs relues. Retouché ICI et changé AILLEURS : l'ancienne lecture reste la base,
+  // l'enregistrement est refusé (409) et demande de trancher.
+  const lire = useCallback((garderSaisie = false) => calepinageApi.calepinages.entreeElectrique(id)
     .then((res) => {
-      setLecture(res?.data ?? {})
-      setEtat(depuisEntree(res?.data?.entree ?? {}))
+      const lu = res?.data ?? {}
+      const relu = depuisEntree(lu.entree ?? {})
+      const { etat: ici, lecture: avant } = saisie.current
+      if (garderSaisie) {
+        const base = depuisEntree(avant.entree ?? {})
+        const { corps, conflits } = rapprocherCorps({ corps: ici, base, depart: base, lue: relu })
+        setEtat(corps)
+        setLecture(conflits.length ? avant : lu)
+      } else {
+        setEtat(relu)
+        setLecture(lu)
+      }
       setIdLu(id)
       setErreurLecture(null)
     })
@@ -109,11 +125,16 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   const enregistrer = (evenement) => {
     evenement.preventDefault()
     setErreurs({})
+    const corps = corpsDeDecisions(etat, entree)
     ecrire({
-      corps: corpsDeDecisions(etat, entree),
+      corps,
       depart: corpsDeDecisions(depuisEntree(entree), entree),
       lecture,
-      apres: () => lire().then(() => surEnregistre?.()), // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      apres: () => {
+        // Accepté : c'est désormais la base de ce qui se retouche, même si la relecture échoue.
+        setLecture((l) => ({ ...l, entree: { ...l.entree, ...corps } }))
+        return lire().then(() => surEnregistre?.()) // T4-X7-011 : la liste « Prêt à envoyer ? » se relit
+      },
       refus: (err, phrase) => setErreurs(messageErreur(err, phrase ?? 'Décisions non enregistrées : le serveur n’a pas accepté la saisie.')),
     })
   }
@@ -126,7 +147,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
       <>
         <RetourAtelier calepinageId={id} cle="decisions-electriques" />
         {erreurLecture.relancable
-          ? <AvisRelecture texte={texte} testid="acal154-erreur" onReessayer={lire} />
+          ? <AvisRelecture texte={texte} testid="acal154-erreur" onReessayer={() => lire()} />
           : <p className="text-sm text-destructive" data-testid="acal154-erreur">{texte}</p>}
       </>
     )
@@ -173,7 +194,7 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
           </div>
         </header>
 
-        {garde ? <AvisRelecture testid="acal154-pas-a-jour" onReessayer={lire} /> : null}
+        {garde ? <AvisRelecture testid="acal154-pas-a-jour" onReessayer={() => lire(true)} /> : null}
 
         {generaux.length
           ? <p role="alert" className="text-sm text-destructive" data-testid="acal154-bandeau">{generaux.join(' ')}</p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Cpu } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
@@ -6,7 +6,7 @@ import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { AvisConflit, AvisRelecture } from './AvisSaisies'
-import { lectureRelancable } from './ecritureElectrique'
+import { lectureRelancable, memeReglage } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
@@ -41,8 +41,30 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
   const [choix, setChoix] = useState(null)
   const [erreurs, setErreurs] = useState({})
 
-  const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
-    .then((res) => { setBloc(res?.data ?? null); setIdLu(id); setChoix(null); setErreurLecture(null) })
+  const saisie = useRef({ choix: null, bloc: null })
+  useEffect(() => { saisie.current = { choix, bloc } }, [choix, bloc])
+
+  // `garderSaisie` (le « Réessayer » d'un contenu gardé) : un choix pas encore enregistré reste dans sa liste. Le même
+  // réglage changé AILLEURS : son ancienne valeur et l'ancien jeton restent la base, l'enregistrement demande de trancher.
+  const lire = useCallback((garderSaisie = false) => calepinageApi.calepinages.entreeElectrique(id)
+    .then((res) => {
+      let lu = res?.data ?? null
+      let reste = null
+      const { choix: ici, bloc: avant } = saisie.current
+      if (garderSaisie && ici) {
+        const gardes = Object.entries(ici).filter(([champ, v]) => !memeReglage(v, lu?.entree?.[champ]))
+        const ailleurs = gardes.filter(([champ]) => !memeReglage(lu?.entree?.[champ], avant.entree?.[champ]))
+        if (ailleurs.length) {
+          const anciens = Object.fromEntries(ailleurs.map(([champ]) => [champ, avant.entree?.[champ] ?? null]))
+          lu = { ...lu, empreinte: avant.empreinte, entree: { ...lu.entree, ...anciens } }
+        }
+        reste = Object.fromEntries(gardes)
+      }
+      setBloc(lu)
+      setIdLu(id)
+      setChoix(reste)
+      setErreurLecture(null)
+    })
     .catch((err) => setErreurLecture({ relancable: lectureRelancable(err) })), [id])
 
   useEffect(() => { lire() }, [lire])
@@ -89,7 +111,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
       <>
         <RetourAtelier calepinageId={id} cle="materiel-electrique" />
         {erreurLecture.relancable
-          ? <AvisRelecture texte={texte} testid="acal149-erreur" onReessayer={lire} />
+          ? <AvisRelecture texte={texte} testid="acal149-erreur" onReessayer={() => lire()} />
           : <p className="text-sm text-destructive" data-testid="acal149-erreur">{texte}</p>}
       </>
     )
@@ -118,7 +140,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
           </div>
         </header>
 
-        {garde ? <AvisRelecture testid="acal149-pas-a-jour" onReessayer={lire} /> : null}
+        {garde ? <AvisRelecture testid="acal149-pas-a-jour" onReessayer={() => lire(true)} /> : null}
 
         {erreurs.materiel
           ? <p role="alert" className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</p>
@@ -195,7 +217,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
                     lectureSeule={lectureSeule}
                     apresApplication={apresApplication}
                     lecture={bloc}
-                    surRecharger={lire}
+                    surRecharger={() => lire()}
                   />
                 )}
               </div>
