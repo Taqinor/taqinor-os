@@ -7,7 +7,16 @@
   gap: 14px;
   min-height: calc(100vh - 140px);
   color: var(--ch-texte-1);
+  /* Verdict 1 (E2) — ambre des phrases « à surveiller » et de leur forme, valeurs de la maquette. */
+  --cte-ambre-texte: rgb(91 74 18);
+  --cte-ambre: rgb(201 154 43);
 }
+.dark .chantiers-v2 .cte-ecran { --cte-ambre-texte: var(--ch-or-texte); --cte-ambre: var(--ch-or); }
+/* Verdict 1 (E1) — la zone des vues de l'ERP est grise ; ici, le crème du module. */
+.chantiers-v2 .lp-view-area:has(> .cte-ecran) { background: transparent; }
+/* Verdict 1 (G1) — le rail (collant) forme son propre plan : sans rang, les colonnes, qui
+   le suivent, se peignaient par-dessus son menu « Plus ». */
+.chantiers-v2.ch-coque:has(.cte-ecran) .ch-rail { z-index: 2; }
 
 /* ---- Rangée : titre, filtres, vues ---- */
 .chantiers-v2 .cte-rangee {
@@ -23,6 +32,8 @@
   letter-spacing: -0.02em;
   color: var(--ch-texte-1);
 }
+/* Verdict 1 (G3) — le gabarit invisible réserve la largeur du titre plein. */
+.chantiers-v2 .cte-titre::after { content: attr(data-gabarit); display: block; height: 0; overflow: hidden; visibility: hidden; }
 .chantiers-v2 .cte-filtres {
   display: flex;
   flex-wrap: wrap;
@@ -91,6 +102,37 @@
 }
 .chantiers-v2 .cte-vues button[aria-pressed='true'] svg { color: var(--ch-actif-picto); }
 
+/* Verdict 1 (G3) — la vue et ses messages : en plein cadre, un message se pose
+   par-dessus la vue au lieu de la faire descendre. */
+.chantiers-v2 .cte-corps { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px; min-height: 0; }
+.chantiers-v2 .cte-corps[aria-busy='true'] > :first-child { opacity: 0.5; }
+.chantiers-v2 .cte-pilule[aria-busy='true'] { cursor: progress; }
+.ch-coque[data-cadre='plein'] .cte-corps > .cte-vide--filtre,
+.ch-coque[data-cadre='plein'] .cte-corps > .kb-recul-msg {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: var(--ch-rayon-tuile);
+  background: var(--ch-surface);
+  box-shadow: var(--ch-ombre-posee);
+}
+.ch-coque[data-cadre='plein'] .cte-corps > .cte-vide--filtre { top: 84px; }
+.ch-coque[data-cadre='plein'] .cte-corps > .kb-recul-msg { bottom: 16px; }
+.chantiers-v2 .cte-fermer {
+  min-height: var(--ch-cible);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ch-rayon-bouton);
+  background: var(--ch-surface-2);
+  color: var(--ch-texte-1);
+  font: inherit;
+  cursor: pointer;
+}
+
 /* ---- Tableau des sept étapes ---- */
 .chantiers-v2 .cte-board {
   display: flex;
@@ -108,11 +150,10 @@
   min-width: 0;
   gap: 8px;
   padding: 8px;
-  border: 1px solid transparent;
   border-radius: var(--ch-rayon-panneau);
   background: var(--ch-surface-2);
 }
-.chantiers-v2 .cte-col--survol { border-color: var(--ch-navy); box-shadow: var(--ch-anneau-ici); }
+.chantiers-v2 .cte-col--survol { box-shadow: inset 0 0 0 1px var(--ch-navy), var(--ch-anneau-ici); }
 .chantiers-v2 .cte-col-tete {
   display: flex;
   flex-direction: column;
@@ -135,6 +176,10 @@
   gap: 8px;
   min-height: 60px;
 }
+
+/* Verdict 1 (E3) — la zone défilante va jusqu'aux bords de la colonne : cartes à la largeur
+   de la maquette (177 px) et ombre entière. */
+.ch-coque[data-cadre='plein'] .cte-col .cte-col-corps { margin: -8px; padding: 8px; scrollbar-width: thin; }
 
 /* Colonne dépliée sans carte chargée (Clôturé) : phrase + lien vers la Liste */
 .chantiers-v2 .cte-vide {
@@ -220,7 +265,7 @@
   padding: 12px 12px 10px;
   border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface);
-  box-shadow: var(--ch-ombre-posee);
+  box-shadow: 0 4px 12px rgba(12, 19, 53, 0.07);
 }
 .chantiers-v2 .cte-nom { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ville { font-size: 13px; line-height: 17px; color: var(--ch-texte-2); }
@@ -235,18 +280,19 @@
   font-size: 13px;
   line-height: 17px;
   color: var(--ch-texte-1);
+  text-wrap: pretty;
 }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat--a_regler { color: var(--ch-refus); }
-.chantiers-v2 .cte-etat--a_surveiller { color: var(--ch-or-texte); }
+.chantiers-v2 .cte-etat--a_surveiller { color: var(--cte-ambre-texte); }
 .chantiers-v2 .cte-etat--tout_va_bien { color: var(--ch-ok); }
 .chantiers-v2 .cte-forme { flex: 0 0 auto; }
 .chantiers-v2 .cte-forme--a_regler { fill: var(--ch-refus); }
-.chantiers-v2 .cte-forme--a_surveiller { fill: none; stroke: var(--ch-or); stroke-width: 2.2; }
+.chantiers-v2 .cte-forme--a_surveiller { fill: none; stroke: var(--cte-ambre); stroke-width: 2.2; }
 .chantiers-v2 .cte-forme--tout_va_bien { fill: var(--ch-ok); }
 /* ACHT1400 — en-tête du module : « Tout est à jour · HH:MM » (vert, 12 px, maquette)
    et champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
-.chantiers-v2 .cte-ajour { display: flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
+.chantiers-v2 .cte-ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
 .chantiers-v2 .ch-entete__champ input { align-self: stretch; }
 .chantiers-v2 .cte-pied {
   display: flex;
@@ -287,10 +333,30 @@
 /* ---- ACHT1400 — vue « Liste » : une ligne par chantier ---- */
 /* Vue « Carte » : les calques Leaflet restent dans leur plan. */
 .chantiers-v2 .cte-plan { flex: 1; min-height: 0; overflow: auto; isolation: isolate; }
+/* Verdict 1 (G7) — le clic sur une épingle ouvre la fiche : la bulle ne ferait que clignoter. */
+.chantiers-v2 .cte-plan .leaflet-popup { display: none; }
 .chantiers-v2 .cte-liste { display: flex; flex: 1; flex-direction: column; gap: 6px; }
-.chantiers-v2 .cte-ligne {
+.chantiers-v2 .cte-ligne,
+.chantiers-v2 .cte-ligne-tete {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1.4fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, .9fr);
+}
+/* Verdict 1 (E12) — en-têtes de la Liste ; en plein cadre, seules les lignes défilent. */
+.chantiers-v2 .cte-ligne-tete {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: 4px 12px;
+  padding: 4px 12px 8px;
+  background: var(--ch-fond);
+  color: var(--ch-texte-3);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 16px;
+}
+.ch-coque[data-cadre='plein'] .cte-liste { min-height: 0; margin: 0 -8px; padding: 0 8px 8px; overflow-y: auto; scrollbar-width: thin; }
+.chantiers-v2 .cte-ligne {
+  flex: 0 0 auto;
   align-items: center;
   gap: 4px 12px;
   width: 100%;
@@ -299,7 +365,7 @@
   border: 0;
   border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface);
-  box-shadow: var(--ch-ombre-posee);
+  box-shadow: 0 1px 2px rgba(12, 19, 53, 0.08);
   color: var(--ch-texte-2);
   font-family: inherit;
   font-size: 13px;
@@ -317,7 +383,7 @@
 .chantiers-v2 .cte-ligne strong.cte-refus { color: var(--ch-refus); }
 .chantiers-v2 .cte-ligne strong.cte-ok { color: var(--ch-ok); }
 /* Lien du pied vers l'ancien écran : cible tactile sans grandir la légende. */
-.chantiers-v2 .cte-legende .cte-tableau { min-height: var(--ch-cible); margin-block: -12px; margin-inline-start: auto; }
+.chantiers-v2 .cte-legende .cte-tableau { min-height: var(--ch-cible); margin-block: -14px; }
 
 /* ---- Légende ---- */
 .chantiers-v2 .cte-legende {
@@ -330,7 +396,7 @@
   color: var(--ch-texte-3);
 }
 .chantiers-v2 .cte-legende > span { display: inline-flex; align-items: center; gap: 6px; }
-.chantiers-v2 .cte-legende-texte { flex: 1 1 320px; }
+.chantiers-v2 .cte-legende > .cte-legende-texte { flex: 1 1 320px; flex-wrap: wrap; gap: 4px 18px; }
 
 /* ---- Fin de lot L5 (T1-3) — anciennes vues Liste / Kanban / Calendrier ouvertes
    dans le cadre v2 : le cadre reste plein écran (coque), et leurs commandes
@@ -359,7 +425,12 @@
    utile seulement quand le tableau défile de côté, donc sous 768 px. */
 .chantiers-v2 .cte-saut { display: none; }
 .chantiers-v2 .cte-vide--filtre { margin: 0 4px; }
+@media (min-width: 768px) {
+  /* La colonne « Pose » a son en-tête ; le mot reste pour le lecteur d'écran et le téléphone. */
+  .chantiers-v2 .cte-cle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (max-width: 767px) {
+  .chantiers-v2 .cte-ligne-tete { display: none; }
   .chantiers-v2 .cte-col { flex: 0 0 auto; min-width: 240px; }
   .chantiers-v2 .cte-col--repliee { min-width: 0; }
   .chantiers-v2 .cte-ligne { grid-template-columns: minmax(0, 1fr); }
