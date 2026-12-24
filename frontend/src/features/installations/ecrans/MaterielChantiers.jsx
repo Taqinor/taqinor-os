@@ -737,7 +737,7 @@ function sansBlocageDuDossier(c, { aPlacer, fiches }) {
   if (!p || p.prete || !posable(p)) return c
   const fiche8221 = fiches[c.installation_id]
   const dossier = fiche8221 === undefined ? null : direDossier(fiche8221)
-  return { ...c, ligne_etat: dossier ? `Complet, date à fixer · ${minuscule(dossier)}` : 'Complet, prêt à poser dès qu’une date est fixée', geste: p.peut_modifier === false ? null : 'fixer_date_pose' }
+  return { ...c, ligne_etat: dossier ? `Date à fixer · ${minuscule(dossier)}` : 'Complet, prêt à poser dès qu’une date est fixée', geste: p.peut_modifier === false ? null : 'fixer_date_pose' }
 }
 // Le jour d'électricité (maquette) : la note servie, à défaut le raccordement à venir du Planning.
 function completer(servi, planning, aujourdhui) {

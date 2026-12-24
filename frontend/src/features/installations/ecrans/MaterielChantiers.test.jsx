@@ -938,7 +938,7 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
   })
   const ligneIdrissi = () => screen.getByRole('link', { name: /^Villa Idrissi/ }).closest('li')
   it.each([
-    ['à renseigner', { regime_8221: null }, 'Complet, date à fixer · dossier réseau à renseigner'],
+    ['à renseigner', { regime_8221: null }, 'Date à fixer · dossier réseau à renseigner'],
     ['non concerné', { regime_8221: 'non_concerne' }, 'Complet, prêt à poser dès qu’une date est fixée'],
   ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, fiche, phrase) => {
     mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['dossier_82_21'], peut_modifier: true }]))
