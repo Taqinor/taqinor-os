@@ -323,3 +323,32 @@ Base `lot69/base-73b` @ `fe2e579907`, merge-base `9bb1d15e14` : **la base n'est 
 - **Défaut bloquant (document remis au client)** : `quote_engine/extra_docs.py:680 _garantie_vendue` (appelée l. 735). La fiche de remise d'un devis ACCEPTÉ, avant réception, contredit le devis : sonde avec un panneau 710 W, texte « 30 ans », champ 300 mois → le devis accepté dit « 30 ans performance linéaire (87,4 %) », la fiche de remise dit « 25 ans performance » (30 sur la base). D-ACAL-371 dit que la vraie durée est 30 ans. Piste : pour un devis accepté ou signé, reprendre le texte du devis, ou retirer cette partie du dernier commit. Limite de la sonde : texte brut remis à la main dans l'instantané (cas d'un envoi antérieur à P94-03).
 - **À savoir avant mise en ligne** : tant que la fiche du 710 W reste à 300 mois, tout devis non signé dont le texte dit 30 ans imprimera 25 ans — corriger la fiche d'abord (D-ACAL-371).
 - Le reste est bon : partie devis conforme à D-ACAL-356 et D-ACAL-181 ; Django 29 modules sans `--exclude-tag` → 819 tests, 3 échecs = les trois rouges connus, identiques sur la base ; gardes verts ; `garde_rendu.py` inchangé. Aucun conflit, aucune migration.
+
+## `cloud7-pompe`, `cloud8-preuves`, `toits-110`, `telephone-109` (juge Opus, base `fe2e579907`)
+
+### `lot69/telephone-109` @ `831044dfb6` — **PEUT ENTRER**
+
+- Aucun conflit avec la base, aucune migration, frontend seul (6 fichiers). vitest 13 fichiers, 797 passés ; `vite build` rc 0 ; `node --test` 4 748, 0 échec ; tous les gardes verts, eslint compris.
+- Lecture : aucune correction (le mot court reste dans la case, la raison entière passe sur sa rangée, aucun chiffre ne change, aucun test affaibli).
+- Conflits avec d'autres branches : `56-coque-responsive.css` avec `cloud7-pompe` ; `EtapePanneaux.jsx` et `56-coque-responsive.css` avec `integration-76`.
+- Non vérifié : aucun rendu à l'écran (390 × 844, 844 × 390).
+
+### `lot69/toits-110` @ `71fdfdd1ab` — **NE PEUT PAS ENTRER** (correctif court)
+
+- **Défaut (site public, aire envoyée au devis automatique)** : `mapDraw.ts::addVertex` ne juge plus la fermeture implicite, mais `captureBoot.ts::currentOutline` transmet le tracé NON FERMÉ dès 3 coins, et rien dans `lib/tunnel` n'exige « Terminer » (`champs.ts::contourToit`). Scénario joué par sonde sur `bootCaptureOnly` : coins (0,0) (10,0) (10,10) (14,6) puis on continue sans « Terminer » → la base refuse le 4ᵉ coin (contour simple, 50,1 m²), la branche envoie un contour croisé de 10,0 m² (0,0 m² avec (15,5)). Effet lu, non exécuté : `creation_auto.py:594` plafonne les panneaux du devis automatique sur cette aire.
+- Correctif : dans `captureBoot.ts`, ne transmettre qu'un contour `isSimplePolygon`, avec ce cas en test.
+- Par ailleurs vert : vitest `apps/web` 80 fichiers, 3 016 ; `frontend` 101 ; `npm run check` rc 0 ; `node --test` 0 échec ; gardes verts. Aucun conflit, aucune migration.
+
+### `lot69/cloud7-pompe` @ `1a4d7be25c` — **NE PEUT PAS ENTRER**
+
+- **Deux rouges apportés** : `check_openapi_schema.py` (instantané en retard : `ChoixPompeRequest`, `CoteEnum` ; remède `--write`) ; `test_imports_croises_ventes::test_aucune_hausse` — 47 fichiers pour un plafond de 46, à cause de `services/arbitrage_devis.py:525` et `:556` (import direct d'`apps.ventes` ; passer par `ecart_devis.py`, sans relever le plafond).
+- **À trancher** : `integration-76` contient déjà cette branche PLUS `a8c2cfdae8`, qui annule son ACAL2178 (`1b20324ae5`) au profit d'une version concurrente ; l'entrer sur la base ferait revenir la version écartée.
+- **Conflits** : `empreinte_livrable.py` (base, puis `garde_rendu.py`) ; `docs/audits/decisions.yml` — D-ACAL-348 à 351 déjà pris par la base, renuméroter ceux de la branche (358-361 comme sur `integration-76`) avec leurs citations (`CLOUD7-TRI.md:16`, `tablette.css:3`, `56-coque-responsive.css:1800`).
+- Tests : Django 25 modules → 660 tests, 1 échec (ci-dessus) ; vitest 725 + 189 ; `node --test` 0 échec. Pompage : rien trouvé sur m³/jour sans courbe, société ou prix d'achat.
+
+### `lot69/cloud8-preuves` @ `2f323f0e36` — **NE PEUT PAS ENTRER**
+
+- **Garde rouge** : `check_test_placement` — 8 fichiers neufs `acal11..18` sans « Nouveau fichier car : ».
+- **Preuves qui ne prouvent pas** : `docs/audits/acceptation/ACAL/2026-12-24-d6783e354.md:5` et son `.results.json` couvrent ACAL2162 en PASS alors que `traces/2026-12-23-cloud8/RAPPORT.md:29` et `:105` disent « À TRANCHER » ; 53 des 98 captures `docs/qa-explorer/captures/2026-12-23|24/*.jpg` ont la taille d'une image blanche (45 de 8 452 octets, 8 de 2 745 ; une de chaque ouverte : blanche) et servent de trace à des étapes PASS — toutes celles d'ACAL2154, 2161, 2162, 2163 ; ACAL2170 couverte alors que son test était encore `test.fixme`.
+- 4 fichiers `ACAL2035-rapport-*.pdf.tmp` (3,8 Mo) commités.
+- Non vérifié : les 8 specs non exécutées ; blancheur des 51 autres captures déduite de leur taille.
