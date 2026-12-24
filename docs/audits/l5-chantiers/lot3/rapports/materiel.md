@@ -213,3 +213,30 @@ Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 787 
 | E1 | rien filtré à l'écran. Clés lues telles quelles : `articles_ok`, `articles_total`, `a_charger.equipes[].lignes[]` et leur `etat` |
 
 Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 804 passés (45 fichiers) ; styles 14 passés ; eslint 0 ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. 6 tests rouges sur l'écran jugé. Mesures en Chromium sur un rendu statique avec la feuille compilée (l'indice y est posé à la main, son calcul est tenu par les tests) ; rien rejoué sur la pile.
+
+## Verdict 6 : PROCHE, deux moyens — 24/12/2026
+
+`verdicts-6/Materiel.md` n'est pas encore dans l'intégration : travaillé d'après le message. `verdicts-5/Materiel.md`, lu cette fois, donne r1 à r6. **Les deux moyens sont hors de ce lot** : l'un au serveur, l'autre dans « Ma journée ». L'écran affiche la clé servie sans la corriger.
+
+| Constat | Sort |
+|---|---|
+| T6-1 jour « prêt » à tort | **serveur** : `materiel_chantiers.py`, `materiel_tous_chantiers`, boucle « N8 » (lignes 584-589) |
+| T6-2 article à stock 0 « à charger » | **« Ma journée »** : `MaJourneePage.jsx::chargeDuMateriel` (ligne 531) |
+| T6-3 « installation » rend 11 chantiers | **serveur** : `materiel_chantiers.py::_designations` (ligne 181) |
+| T6-4 titre « Manquant » de l'imprimé | fermé : aligné à gauche, seules les quantités restent à droite |
+| T6-5 Riad Fassi absent de « Demain » | **« Ma journée » et serveur** : `LigneDemain` (ligne 497) et `journee_terrain.py::demain` (ligne 257) |
+| r3 « · électricité … » | **serveur** : `materiel_chantiers.py::_notes_de_livraison` (ligne 121) |
+| r4 livraison dans le message | fermé : « La livraison du matériel attendu est prévue le … », date servie du chantier, tue si elle est passée |
+| r5 blanc à 1024 px | fermé : jauge, état et geste dépassaient la ligne de 2 px, le geste (même vide) partait seul dessous. Ligne : 164 → 126 px, 112 sans bouton ; page d'essai : 1251 → 1047 px |
+| r1, r2 | r1 fermé au tour 5. r2 : le message du tour 6 dit 0 erreur à l'ouverture pour les 7 profils |
+| r6 titre collé, « Voir la demande » | écran Demandes d'achat, hors de ce lot |
+
+### Pour les sessions concernées
+
+- **T6-1** : `poses_7_jours.par_jour` ne parcourt que `jours_pose` (`jours_de_pose_par_chantier`, type POSE seulement). Le raccordement de Riad Fassi le 27 n'y entre pas ; seule une autre pose, complète, décide du jour. Il faut y ajouter chaque intervention active du jour (la lecture du Planning) avec le matériel de son chantier. Le Planning dit « N manquent » par `materiel_manques` = `resumes_materiel[pk].manques`, déjà calculé ici par `comptes_materiel`. **À trancher par cette session** : le chiffre `jours` et la phrase « jours de pose » compteraient alors aussi des jours sans pose.
+- **T6-2** : la clé existe dans la réponse que l'écran lit déjà, `chantiers/materiel/` → `a_charger.equipes[].lignes[].etat`, `a_charger` ou `manquant`. `chargeDuMateriel` regroupe par désignation et ne garde que `designation` et `quantite` : l'état y est perdu. Il faut regrouper par désignation ET état, et dire les manquants à part. Avec une préparation, `demain.a_charger` (`journee_terrain.py` ligne 293) prend la main sans servir d'état : l'y ajouter.
+- **T6-3** : `_designations` prend toutes les lignes de la nomenclature, prestations comprises. Les écarter par `est_prestation`, la définition commune. Non filtré à l'écran : ce serait une seconde définition.
+- **T6-5** : `demain` sert le nom du premier chantier seulement ; `installations` ne porte que des identifiants. Servir le nom de chaque chantier, puis les citer dans `LigneDemain`.
+- **r3** : `note` doit porter le raccordement prévu ; l'écran l'affiche dès qu'elle est servie.
+
+Preuves : `npm run test:unit` 15 783 passés (1 173 fichiers) ; styles 14 passés ; eslint 0 sur l'écran et sa feuille ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. Mesures en Chromium sur un rendu statique avec la feuille compilée ; l'imprimé est tenu par la règle CSS, sans PDF rejoué ; rien rejoué sur la pile.
