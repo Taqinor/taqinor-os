@@ -336,21 +336,26 @@ describe('Vue par étape · ACHT1500 : aucune colonne refusée pour le Directeur
     expect(colonne).not.toHaveAttribute('data-depot')
   })
 
-  it('recul de deux rangs avec `sautDirecteur` : colonne refusée comme pour les autres', () => {
+  it.each([
+    ['Directeur : la colonne accueille la carte', true],
+    ['autre profil : colonne refusée', false],
+  ])('recul de deux rangs, %s', (_, directeur) => {
     glisse.inst = { ...inst, id: 81, statut: 'en_cours' }
     glisse.sur = 'materiel_commande'
-    render(<VueParEtape items={[glisse.inst]} synthese={null} sautDirecteur onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    render(<VueParEtape items={[glisse.inst]} synthese={null} sautDirecteur={directeur} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
     const colonne = document.getElementById('cte-col-materiel_commande')
-    expect(colonne).not.toHaveClass('cte-col--survol')
-    expect(colonne).toHaveAttribute('data-depot', 'refuse')
+    expect(colonne.classList.contains('cte-col--survol')).toBe(directeur)
+    expect(colonne.getAttribute('data-depot')).toBe(directeur ? null : 'refuse')
   })
 
-  // Contrat `chantier_changer_statut` : seul un saut EN AVANT d'un chantier
-  // non annulé est « passable outre ».
+  // Contrat `chantier_changer_statut` : saut et recul de plusieurs étapes sont « passables
+  // outre » ; un chantier annulé et un Clôturé restent fermés à tous.
   it.each([
     ['saut en avant, Directeur', { statut: 'signe' }, 'installe', true, false],
     ['saut en avant, autre profil', { statut: 'signe' }, 'installe', false, true],
-    ['recul de deux rangs, Directeur', { statut: 'en_cours' }, 'materiel_commande', true, true],
+    ['recul de deux rangs, Directeur', { statut: 'en_cours' }, 'materiel_commande', true, false],
+    ['recul de deux rangs, autre profil', { statut: 'en_cours' }, 'materiel_commande', false, true],
+    ['Clôturé, recul de deux rangs, Directeur', { statut: 'cloture' }, 'installe', true, true],
     ['chantier annulé, Directeur', { statut: 'signe', annule: true }, 'installe', true, true],
     ['statut hérité, saut en avant', { statut: 'pose_en_cours' }, 'receptionne', true, false],
     ['un seul pas, autre profil', { statut: 'signe' }, 'materiel_commande', false, false],
