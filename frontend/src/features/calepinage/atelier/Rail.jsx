@@ -99,10 +99,11 @@ import {
    ========================================================================== */
 
 /* Dossier archivé : ces onglets ne font que saisir — le panneau entier est désactivé. Les autres mêlent lecture et
-   écriture et posent leur `ZoneEcriture` autour des seules écritures. */
+   écriture et posent leur `ZoneEcriture` autour des seules écritures. « Contrôle rapide d’une chaîne » n’y est pas :
+   il calcule sans rien enregistrer, il reste utilisable (comme en guidé). */
 const ONGLETS_DE_SAISIE = new Set([
   'releve', 'pompage', 'pose-reelle', 'consommation-mesuree', 'equipements-electriques', 'reprise-visite',
-  'controle-chaine', 'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
+  'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
   'terrain', 'ombriere',
 ])
 

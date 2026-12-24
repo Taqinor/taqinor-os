@@ -231,11 +231,20 @@ describe('Rail — dossier archivé : aucun bouton d’écriture actif dans « A
     const panneau = await monter(cle, ARCHIVE)
     expect(screen.queryByTestId('cal-onglet-erreur')).toBeNull()
     expect(screen.getByText(RAISON)).toBeInTheDocument()
-    const ecritures = boutonsActifs(panneau)
+    // « Contrôle rapide d’une chaîne » est une calculette : rien n’est dessiné ni enregistré.
+    const ecritures = boutonsActifs(panneau).filter((b) => !b.closest('[data-testid="acal628-panneau"]'))
       .filter((b) => !(b.getAttribute('role') === 'combobox' && CHOIX_DE_VUE.test(b.getAttribute('aria-label') ?? '')))
       .filter((b) => !LECTURES.test(nom(b)) && !LECTURES_REPERES.test(b.getAttribute('data-testid') ?? ''))
       .map(nom)
     expect(ecritures).toEqual([])
+  }, 60000)
+
+  it('« Contrôle rapide d’une chaîne » reste utilisable, comme en guidé, et dit que rien n’est enregistré', async () => {
+    const panneau = await monter('controle-chaine', ARCHIVE)
+    expect(screen.getByText(RAISON)).toBeInTheDocument()
+    expect(panneau.textContent).toContain('Rien n’est dessiné ni enregistré.')
+    expect([...panneau.querySelectorAll('[data-testid="acal628-panneau"] :is(button, input, select)')].filter(ferme)).toEqual([])
+    expect(boutonsActifs(panneau).map(nom)).toContain('Contrôler la chaîne')
   }, 60000)
 
   it('dossier ouvert non archivé : les mêmes écritures restent actives, sans la raison', async () => {
