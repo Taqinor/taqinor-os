@@ -267,6 +267,26 @@ describe('ACAL42 — bandeau de lecture seule', () => {
     expect(screen.queryByTestId('cal-devis-reviser-lecture-seule')).toBeNull()
   })
 
+  it('FERMETURE — variante ouverte : les mots de l’atelier et le lien du principal, ni « figée » ni « Réviser »', () => {
+    rendre({ contexte: { ...CTX, variante: exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante').variante }, lectureSeule: true })
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('Vous êtes sur une variante du calepinage.')
+    expect(bandeau).not.toHaveTextContent(/figée|Réviser/)
+    expect(within(bandeau).getByRole('link', { name: 'Ouvrir le calepinage principal' }))
+      .toHaveAttribute('href', `/calepinage/${CTX.calepinage.id}`)
+  })
+
+  it.each([
+    ['dossier archivé : « Restaurer le dossier », pas « Réviser »', { archive: true, revision_possible: true }, /Restaurer le dossier/, /figée|Réviser/],
+    ['gel sans révision possible : la raison seule', { revision_possible: false }, /Conception figée/, /Réviser/],
+  ])('FERMETURE — %s', (_cas, plus, presente, absente) => {
+    rendre({ contexte: { ...CTX, modifiable: false, raison_lecture_seule: 'Raison servie.', ...plus }, lectureSeule: true })
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('Raison servie.')
+    expect(bandeau).toHaveTextContent(presente)
+    expect(bandeau).not.toHaveTextContent(absente)
+  })
+
   it('conception ouverte : aucun bandeau', async () => {
     rendre()
     await waitFor(() => expect(screen.getByTestId('cal-atelier-panneaux')).toBeTruthy())

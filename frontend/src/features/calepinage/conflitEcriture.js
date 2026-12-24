@@ -42,6 +42,13 @@ export function fermetureAtelier(contexte) {
   return { etat: '', raison: RAISON_LECTURE_SEULE }
 }
 
+/** Le geste qui rouvre l'écriture, quand il existe (`etat` de `fermetureAtelier`) ; la variante a son lien, à l'écran. */
+export const SORTIES_FERMETURE = {
+  sans_droit: 'Demandez la modification à un compte commercial ou direction.',
+  archive: '« Restaurer le dossier », en haut de l’atelier, le rend de nouveau modifiable.',
+  revisable: '« Réviser (nouvelle version) » rouvre l’écriture.',
+}
+
 /**
  * `null` quand l'erreur n'est pas un conflit d'écriture ; sinon
  * `{documentModifie: true}` ou `{documentModifie: false, motif}`.

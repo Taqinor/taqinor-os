@@ -41,7 +41,7 @@ import RemplissageProuve from './RemplissageProuve'
 import PanneauAllees from './PanneauAllees'
 // CAL188 — le badge « calepinage périmé », lu du MÊME champ serveur.
 import BadgePerime from './BadgePerime'
-import { RAISON_SANS_DROIT_MODIFIER } from './conflitEcriture'
+import { SORTIES_FERMETURE, fermetureAtelier } from './conflitEcriture'
 import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
 /* CALX1 — LE RAIL D'ONGLETS. Treize écrans du module étaient servis par le
    routeur (`module.config.jsx`) sans qu'aucun lien du dépôt n'y mène : livrés
@@ -111,28 +111,25 @@ function libelleDevisPerime(statut) {
   return 'Devis périmé — à resynchroniser'
 }
 
-function BandeauVerrou({ raison, sansDroit = false }) {
-  // P89-3 — le compte n'a pas le droit de modifier : ni « figée », ni « Réviser » (il n'y a pas droit non plus).
-  if (sansDroit) {
-    return (
-      <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
-        <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">
-          {raison || RAISON_SANS_DROIT_MODIFIER}
-        </p>
-      </div>
-    )
-  }
+/* FERMETURE — la raison (et son état) vient de `fermetureAtelier`, les mêmes mots que les panneaux ; « figée » et
+   « Réviser » ne se disent que d'un devis figé. Le compte sans droit : sa raison dit déjà qui peut modifier. */
+const GESTE_REVISER = 'Pour changer cette conception, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.'
+const GESTES_BANDEAU = { revisable: GESTE_REVISER, archive: SORTIES_FERMETURE.archive }
+
+function BandeauVerrou({ contexte, calepinageId }) {
+  const { etat, raison } = fermetureAtelier(contexte)
   return (
     <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
-      <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Conception figée</p>
-      <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">
-        {raison || 'Cet atelier est en lecture seule : le devis lié ne se modifie plus.'}
+      <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
+        {etat === 'revisable' || etat === 'fige' ? 'Conception figée' : 'Lecture seule'}
       </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Pour changer cette conception, utilisez « Réviser (nouvelle version) » : une nouvelle
-        version du devis rouvre l’écriture.
-      </p>
+      <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">{raison}</p>
+      {GESTES_BANDEAU[etat] ? <p className="mt-1 text-sm text-muted-foreground">{GESTES_BANDEAU[etat]}</p> : null}
+      {etat === 'variante' ? (
+        <Link to={`/calepinage/${calepinageId}`} className="inline-flex min-h-[44px] items-center text-sm underline">
+          Ouvrir le calepinage principal
+        </Link>
+      ) : null}
     </div>
   )
 }
@@ -289,7 +286,7 @@ export default function AtelierPanneaux({
 
       {/* ACAL42 — le bandeau de lecture seule : le motif du serveur. */}
       {enLectureSeule && (
-        <BandeauVerrou raison={contexte?.raison_lecture_seule ?? ''} sansDroit={contexte?.permissions?.peut_modifier === false} />
+        <BandeauVerrou contexte={contexte} calepinageId={calepinageId} />
       )}
 
       {/* LA CIBLE, TELLE QUE LE SERVEUR LA SERT. `source` dit d'où elle vient

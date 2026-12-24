@@ -11,7 +11,7 @@ import { formatNumber } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
 import { ecouterResultat } from './atelier/resultatPartage'
-import { fermetureAtelier } from './conflitEcriture'
+import { SORTIES_FERMETURE, fermetureAtelier } from './conflitEcriture'
 import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -481,17 +481,11 @@ function Ligne({ libelle, valeur }) {
 }
 
 /* VAR-OUTILS-FERMES — à la place des gestes : la raison (les mots de l'atelier) et, s'il existe, le geste pour en sortir. */
-const SORTIES = {
-  sans_droit: 'Demandez la modification à un compte commercial ou direction.',
-  archive: '« Restaurer le dossier », en haut de l’atelier, le rend de nouveau modifiable.',
-  revisable: '« Réviser (nouvelle version) » rouvre l’écriture.',
-}
-
 function GestesFermes({ fermeture, calepinageId }) {
   return (
     <Card className="space-y-1 p-3 text-sm" role="status" data-zone="variantes-fermees">
       <p>{fermeture.raison}</p>
-      {SORTIES[fermeture.etat] ? <p className="text-muted-foreground">{SORTIES[fermeture.etat]}</p> : null}
+      {SORTIES_FERMETURE[fermeture.etat] ? <p className="text-muted-foreground">{SORTIES_FERMETURE[fermeture.etat]}</p> : null}
       {fermeture.etat === 'variante' ? (
         <Link to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=variantes`}
           className="inline-flex min-h-[44px] items-center underline">
