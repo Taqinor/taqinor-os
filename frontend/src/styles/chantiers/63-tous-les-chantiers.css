@@ -290,6 +290,8 @@
 }
 /* ACHT1904 — seconde ligne d'état d'une carte, serrée sous la première. */
 .chantiers-v2 .cte-carte .cte-etat + .cte-etat { margin-top: 4px; }
+/* Tour 5 — sous un « à régler », elle prend le corps du pied (12 px) : une seule ligne jusqu'à trois chiffres. */
+.chantiers-v2 .cte-carte .cte-etat--a_regler + .cte-etat { margin-top: 2px; font-size: 12px; line-height: 16px; }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
 /* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
