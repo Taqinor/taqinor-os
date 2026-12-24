@@ -1,11 +1,11 @@
 import TableauDefilant from '../../../ui/TableauDefilant'
-import { Button, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../../ui'
+import { Button, Input } from '../../../ui'
 import { formatDate } from '../../../lib/format'
 import { TABLEAU_ENVELOPPE, TABLEAU_CLASSE, enTeteTableau } from '../../../pages/installations/approvisionnementShared'
+import ChoixTechnicien from './ChoixTechnicien'
 import GestesIntervention from './GestesIntervention'
-import { etatIntervention, nomDuCollegue } from './interventions'
+import { etatIntervention } from './interventions'
 
-const AUCUN = '__none__'
 const TITRES = ['Type', 'État', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']
 
 /* Les interventions du chantier (« Tout le détail »). Au téléphone, chaque ligne devient
@@ -35,18 +35,8 @@ export default function TableInterventions({ interventions, edition, setEdition,
             </td>
             <td data-titre="Technicien" className="px-3 py-2">
               {editing ? (
-                <Select value={edition.technicien || AUCUN}
-                        onValueChange={(v) => setEdition(s => ({ ...s, technicien: v === AUCUN ? '' : v }))}>
-                  <SelectTrigger aria-label="Technicien"><SelectValue placeholder="—" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={AUCUN}>—</SelectItem>
-                    {users.map((u) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {nomDuCollegue(u)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ChoixTechnicien aria-label="Technicien" users={users} valeur={edition.technicien}
+                                 onChange={(v) => setEdition(s => ({ ...s, technicien: v }))} />
               ) : (iv.technicien_nom ?? '—')}
             </td>
             <td data-titre="Compte rendu" className="px-3 py-2">

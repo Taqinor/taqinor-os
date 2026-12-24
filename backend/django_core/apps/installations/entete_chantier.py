@@ -18,13 +18,14 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
   « Signé » l'acceptation du devis lié, à défaut la date du changement de
-  statut au journal (``InstallationActivity``) ; « En cours » : le premier jour
-  de pose (M3), à défaut le journal ; sans source, ``None`` (ACHT1520 : la
+  statut au journal (``InstallationActivity``) ; « En cours » : le début RÉEL
+  de la pose (``selectors_lot.debuts_reels_de_pose``) ; sans source, ``None`` (ACHT1520 : la
   création du chantier ne date jamais « Signé ») ; date
   PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
   règle unique) / ``date_pose_fin_prevue``.
-- ``equipe_pose`` : la date de ``date_de_pose`` (pose commencée : son premier
-  jour et le jour courant, ``carte_chantier.pose_commencee``) et l'équipe de
+- ``equipe_pose`` : la date PRÉVUE de ``date_de_pose`` (pose commencée : son
+  début réel et le jour courant, ``carte_chantier.pose_commencee`` ;
+  ``commencee`` faux sans fait réel) et l'équipe de
   ``equipes_des_chantiers`` (la même que « Date et équipe »).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
   avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
@@ -255,8 +256,8 @@ def _date_atteinte(inst, statut, journal):
         # Chantier créé avant ou sans la date : l'acceptation du devis signé.
         date = getattr(inst.devis, 'date_acceptation', None)
     if statut == Installation.Statut.EN_COURS:
-        # M3 — le premier jour de pose connu, comme ``equipe_pose`` et la page
-        # du client ; le clic noté au journal seulement à défaut.
+        # M3 — le début RÉEL de la pose, comme ``equipe_pose`` et la page du
+        # client (le passage noté au journal en fait partie, à défaut).
         from .carte_chantier import premier_jour_de_pose
         date = premier_jour_de_pose(inst)
     return date or journal.get(statut)
@@ -349,9 +350,10 @@ def equipe_du_chantier(inst):
 def equipe_pose(inst):
     """``{equipe_nom, date_debut, date_fin, commencee, jour}`` de la pose,
     ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
-    commencée (« En cours ») : ``date_debut`` = son premier jour, jamais la
-    prochaine journée ; ``jour`` = ``{n, total}`` de la carte, ``None`` sans
-    pose aujourd'hui."""
+    commencée (« En cours » avec un fait réel) : ``date_debut`` = son début
+    réel, jamais la prochaine journée ; sans fait réel, ``date_debut`` reste la
+    date prévue et ``commencee`` est faux. ``jour`` = ``{n, total}`` de la
+    carte (jours prévus), ``None`` sans pose aujourd'hui."""
     from .carte_chantier import date_de_pose_dite, pose_commencee
     en_cours = pose_commencee(inst)
     debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(inst)})
@@ -360,7 +362,7 @@ def equipe_pose(inst):
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
             'date_fin': _iso(fin_de_pose(inst, debut)),
-            'commencee': bool(en_cours), 'jour': en_cours.get('pose_du_jour')}
+            'commencee': bool(en_cours.get('debut_pose')), 'jour': en_cours.get('pose_du_jour')}
 
 
 def _adresse(inst):

@@ -1,5 +1,6 @@
 /* Réception — « Ce que nous avons vérifié ensemble » : les points d'essai
-   RÉELLEMENT servis par la fiche de recette du chantier, en mots du client.
+   RÉELLEMENT servis par la fiche de recette du chantier, en mots du client
+   (ACHT1405 : aucun mot de technicien dans un titre ; la valeur et son unité restent à côté).
    Lecture seule ; la saisie reste la fiche de recette de l'onglet Jalons.
 
    Sources (aucune autre) :
@@ -31,7 +32,7 @@ export function nombre(v) {
 }
 const avecUnite = (v, unite) => (vide(v) ? null : `${nombre(v)} ${unite}`)
 
-const MOTS = { oui: 'Conforme', non: 'Non conforme', vide: 'À renseigner', info: 'Relevé, sans verdict' }
+const MOTS = { oui: 'Conforme', non: 'Non conforme', vide: 'À renseigner', info: 'Mesure relevée' }
 const point = (cle, titre, etat, mesure = null, attendu = null, mot = null) => (
   { cle, titre, etat, mot: mot ?? MOTS[etat], mesure, attendu })
 
@@ -60,13 +61,13 @@ function pointsIec(f) {
   const securite = ['securite_coupure_ok', 'securite_signalisation_ok']
   return [
     point('documents', 'Documents du dossier', etatBooleens(docs.map((c) => f[c])), sur(docs, 'présents')),
-    point('visuel', 'Inspection visuelle', etatBooleens(visuel.map((c) => f[c])), sur(visuel, 'points vus')),
-    point('continuite', 'Continuité de terre', etatVerdict(f.continuite_terre_ok), avecUnite(f.continuite_terre_ohm, 'Ω mesurés')),
-    point('polarite', 'Polarité', etatVerdict(f.polarite_ok)),
-    point('isolement', "Résistance d'isolement", etatVerdict(f.isolement_ok), avecUnite(f.isolement_mohm, 'MΩ mesurés')),
+    point('visuel', "Contrôle visuel de l'installation", etatBooleens(visuel.map((c) => f[c])), sur(visuel, 'points vus')),
+    point('continuite', 'Mise à la terre vérifiée', etatVerdict(f.continuite_terre_ok), avecUnite(f.continuite_terre_ohm, 'Ω')),
+    point('polarite', 'Câbles branchés dans le bon sens', etatVerdict(f.polarite_ok)),
+    point('isolement', 'Isolation des câbles vérifiée', etatVerdict(f.isolement_ok), avecUnite(f.isolement_mohm, 'MΩ')),
     point('production', "Production d'essai", etatVerdict(f.performance_ok),
       avecUnite(f.production_test_kw, 'kW relevés'), avecUnite(f.production_attendue_kw, 'kW attendus')),
-    point('securite', 'Coupure et signalisation', etatBooleens(securite.map((c) => f[c])), sur(securite, 'vérifiés')),
+    point('securite', "Coupure d'urgence et étiquettes de sécurité", etatBooleens(securite.map((c) => f[c])), sur(securite, 'vérifiés')),
   ]
 }
 
@@ -75,13 +76,13 @@ const ETAT_ESSAI = { ok: 'oui', non_ok: 'non', a_faire: 'vide' }
 function pointsCi(f, comparaison) {
   const out = []
   const terre = f.terre_installation_ohm
-  if (!vide(terre)) out.push(point('terre', "Terre de l'installation", 'info', avecUnite(terre, 'Ω mesurés')))
+  if (!vide(terre)) out.push(point('terre', "Mise à la terre de l'installation", 'info', avecUnite(terre, 'Ω')))
   const irr = f.irradiance ?? {}
   const poa = irr.irradiance_poa_wm2 ?? f.irradiance_poa_wm2
   if (!vide(poa)) {
     const temp = irr.temperature_module_c ?? f.temperature_module_c
-    out.push(point('irradiance', 'Ensoleillement pendant les essais', 'info',
-      [avecUnite(poa, 'W/m²'), vide(temp) ? null : `modules à ${nombre(temp)} °C`].filter(Boolean).join(' · ')))
+    out.push(point('irradiance', "Ensoleillement au moment de l'essai", 'info',
+      [avecUnite(poa, 'W/m²'), vide(temp) ? null : `panneaux à ${nombre(temp)} °C`].filter(Boolean).join(' · ')))
   }
   const en = f.energie ?? {}
   const kwh = en.energie_mesuree_kwh ?? f.energie_mesuree_kwh
@@ -94,10 +95,10 @@ function pointsCi(f, comparaison) {
   const th = f.thermographie ?? {}
   const faite = th.faite ?? f.thermographie_faite
   if (faite === true || faite === false) {
-    out.push(point('thermographie', 'Thermographie des panneaux', faite ? 'info' : 'vide',
+    out.push(point('thermographie', 'Panneaux contrôlés à la caméra thermique', faite ? 'info' : 'vide',
       faite ? (th.constats ?? f.thermographie_constats ?? null) : null, null, faite ? 'Faite' : 'Non faite'))
   }
-  for (const [cle, titre] of [['limitation_injection', "Limitation d'injection"], ['decouplage', 'Découplage']]) {
+  for (const [cle, titre] of [['limitation_injection', "Limite de l'électricité envoyée au réseau"], ['decouplage', 'Arrêt automatique si le réseau est coupé']]) {
     const etat = f[cle]?.etat ?? f[`${cle}_etat`]
     if (ETAT_ESSAI[etat]) out.push(point(cle, titre, ETAT_ESSAI[etat]))
   }
@@ -106,10 +107,10 @@ function pointsCi(f, comparaison) {
   if (!vide(iv.essais_realises) || !vide(ecart)) {
     const defaut = comparaison?.defaut_detecte
     const etat = defaut === true ? 'non' : defaut === false ? 'oui' : 'info'
-    out.push(point('iv', 'Courbes I-V des chaînes', etat,
-      vide(iv.essais_realises) ? null : `${iv.essais_realises} chaîne${iv.essais_realises > 1 ? 's' : ''}${vide(iv.chaines) ? '' : ` sur ${iv.chaines}`} mesurée${iv.essais_realises > 1 ? 's' : ''}`,
+    out.push(point('iv', 'Production de chaque rangée de panneaux contrôlée', etat,
+      vide(iv.essais_realises) ? null : `${iv.essais_realises} rangée${iv.essais_realises > 1 ? 's' : ''}${vide(iv.chaines) ? '' : ` sur ${iv.chaines}`} mesurée${iv.essais_realises > 1 ? 's' : ''}`,
       vide(ecart) ? null : `écart de puissance ${nombre(ecart)} %`,
-      etat === 'info' ? 'Relevé, sans seuil fixé' : null))
+      null))
   }
   return out
 }
@@ -122,15 +123,15 @@ function pointsPompage(f) {
     const etat = c.hors_seuil === true ? 'non' : c.hors_seuil === false ? 'oui' : 'info'
     out.push(point('debit', "Débit d'eau", etat, avecUnite(f.debit_mesure_m3h, 'm³/h mesurés'),
       [avecUnite(attendu, 'm³/h attendus'), vide(c.ecart_debit_pct) ? null : `écart ${nombre(c.ecart_debit_pct)} %`].filter(Boolean).join(' · ') || null,
-      etat === 'info' ? 'Relevé, sans seuil fixé' : null))
+      null))
   }
   if (!vide(f.hmt_mesuree_m)) {
     out.push(point('hmt', 'Hauteur de pompage', 'info', avecUnite(f.hmt_mesuree_m, 'm mesurés'), avecUnite(c.promesse?.hmt_m, 'm au devis')))
   }
   if (!vide(f.isolement_moteur_mohm) || !vide(f.isolement_ok)) {
-    out.push(point('isolement_moteur', 'Isolement du moteur', etatVerdict(f.isolement_ok), avecUnite(f.isolement_moteur_mohm, 'MΩ mesurés')))
+    out.push(point('isolement_moteur', 'Isolation du moteur vérifiée', etatVerdict(f.isolement_ok), avecUnite(f.isolement_moteur_mohm, 'MΩ')))
   }
-  if (!vide(f.sens_rotation_ok)) out.push(point('rotation', 'Sens de rotation', etatVerdict(f.sens_rotation_ok)))
+  if (!vide(f.sens_rotation_ok)) out.push(point('rotation', 'Moteur qui tourne dans le bon sens', etatVerdict(f.sens_rotation_ok)))
   if (!vide(f.test_marche_a_sec_ok)) out.push(point('marche_sec', 'Protection contre la marche à sec', etatVerdict(f.test_marche_a_sec_ok)))
   const phases = [f.courant_phase_1_a, f.courant_phase_2_a, f.courant_phase_3_a].filter((v) => !vide(v))
   if (phases.length) {

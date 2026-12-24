@@ -217,6 +217,15 @@ class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBur
         return Response({'coupe': True})
 
 
+def description_ecrite(reserve, request):
+    """La description d'une réserve telle que le corps la demande — refusée
+    (409) quand ce profil a lu l'originale masquée : rien n'est écrasé."""
+    from core import texte_libre
+    nouvelle = (request.data.get('description') or '').strip()
+    texte_libre.refuser_ecriture(reserve.description, nouvelle, request.user)
+    return nouvelle
+
+
 def reserve_en_vigueur(interv, pk, geste):
     """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
     409 en clair (ACHT1528)."""
