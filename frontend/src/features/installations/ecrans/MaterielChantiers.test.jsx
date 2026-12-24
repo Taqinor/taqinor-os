@@ -922,4 +922,14 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     await rendre()
     expect(mocks.planning).not.toHaveBeenCalled()
   })
+
+  it('r3 : le jour d’électricité vient du raccordement du Planning quand aucune note n’est servie', async () => {
+    mocks.planning.mockImplementation((lundi) => Promise.resolve(semaine(lundi <= '2026-12-23' ? [{ date: '2026-12-23', installation_id: 103, type: 'raccordement', materiel_manques: 0 }] : [])))
+    await rendre(reponse((d) => { d.chantiers.find((c) => c.installation_id === 103).note = null }))
+    expect(await screen.findByText(/ · électricité mer\. 23$/)).toBeTruthy()
+    cleanup()
+    await rendre()
+    expect(screen.getByText(/ · électricité mar\. 22$/)).toBeTruthy()
+    expect(screen.queryByText(/électricité mer\. 23/)).toBeNull()
+  })
 })

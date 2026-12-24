@@ -714,6 +714,12 @@ function selonLePlanning(p7, cartes) {
   return { ...p7, par_jour, avec_manque, prets: par_jour.length - avec_manque }
 }
 
+// Le jour d'électricité (maquette) : la note servie, à défaut le raccordement à venir du Planning.
+function completer(c, { cartes }, aujourdhui) {
+  const elec = c.note ? null : cartes.filter((x) => x.type === 'raccordement' && x.installation_id === c.installation_id && x.date >= aujourdhui).map((x) => x.date).sort()[0]
+  return elec ? { ...c, note: `électricité ${jour(elec, { weekday: 'short', day: 'numeric' })}` } : c
+}
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
@@ -747,6 +753,7 @@ export default function MaterielChantiers(props) {
   }, [avecDemande, d])
   // Le serveur dit l'objet de la plus récente ; la liste est servie dans cet ordre.
   const demandeDe = (p) => p.demande && demandes.find((x) => x.chantier === p.installation_id && ['', p.demande.libelle].includes((x.objet ?? '').trim()))
+  const planning = usePlanning(d, litDemandes)
   const t = norme(q)
   // MAT-3 : un article trouvé (nom ou fournisseur) amène aussi les chantiers qui le demandent.
   const parArticle = new Set(!t ? [] : [...(d?.a_commander ?? []), ...(d?.demandes_terrain ?? [])].filter((a) => filtre(t, article(a.designation), a.fournisseur_nom)).flatMap((a) => (a.chantiers ?? []).map((c) => c.installation_id)))
@@ -756,7 +763,6 @@ export default function MaterielChantiers(props) {
   /* Articles demandés du terrain : listés, mais ni comptés ni commandés par le bouton
      or (`commander-besoin` ne connaît que la nomenclature) ; leur demande se décide. */
   const duTerrain = (d?.demandes_terrain ?? []).filter((a) => filtre(t, article(a.designation), a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
-  const planning = usePlanning(d, litDemandes)
   const p7 = selonLePlanning(d?.poses_7_jours, planning.cartes)
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
@@ -799,7 +805,7 @@ export default function MaterielChantiers(props) {
                   liste, pas au-dessus des comptes (la maquette n'a rien là). */}
               {phraseTronque(d.tronque) && <p role="note" className="mat-note mat-tronque">{phraseTronque(d.tronque)}</p>}
               <Defile repere=".mat-intertitre" libelle={enPose.length > 0 ? `Déjà sur le chantier : ${enPose.length}` : null}>
-                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={c} aujourdhui={d.date} onFait={charger} />)}
+                {chantiers.map((c) => <LigneChantier key={c.installation_id} c={completer(c, planning, d.date)} aujourdhui={d.date} onFait={charger} />)}
                 {chantiers.length === 0 && (!t || enPose.length === 0) && <li className="mat-vide">{t ? 'Aucun chantier ne correspond à la recherche.' : 'Aucune pose à venir.'}</li>}
                 {enPose.length > 0 && <li className="mat-intertitre">Déjà sur le chantier</li>}
                 {enPose.map((p) => <LigneEnPose key={p.installation_id} p={p} litDemandes={litDemandes} da={demandeDe(p)} demandeId={demandeDe(p)?.id ?? d.demandes_terrain?.find((a) => a.chantiers?.some((c) => c.installation_id === p.installation_id))?.demande_id} aujourdhui={d.date} />)}
