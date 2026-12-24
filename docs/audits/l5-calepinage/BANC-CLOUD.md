@@ -519,3 +519,26 @@ Déjà conformes, inchangés : `note_calcul_pdf`, `plan_masse_pdf`, `rapport_etu
 - `0bdf5d025e` — D-ACAL-372 : `publics.js` ; assertion de `PanneauDocuments.test.jsx` resserrée (1 999 lignes, inchangé) ; `exportProjet.test.mjs` vérifie les 11 pièces nommées.
 
 **Sur `0bdf5d025e`** : `check_frontend_query_params`, `check_duplicats_litteraux`, `check_api_shapes`, `check_forme_code`, `check_test_placement` rc 0 ; `node --test` 4 749 tests, 0 échec ; vitest `PanneauDocuments.test.jsx` 112 verts ; eslint rc 0. **Non vérifié** : Django, `lint-imports`, suites vitest complètes.
+
+## `lot69/cloud-banc76` @ `0bdf5d025e` — contre-vérifiée (Opus) : **PEUT ÊTRE REPRISE**
+
+Base `0867dc1ea4` ancêtre ; diff net : 7 fichiers, tous dans `frontend/`. Aucun défaut trouvé dans le code de la branche.
+
+| Garde | Base seule | Branche |
+|---|---|---|
+| `check_frontend_query_params` | **ROUGE** (`PanneauDocuments.jsx:824`) | vert (968 vérifiés) |
+| `node --test` (4 749 tests) | **ROUGE** : 3 échecs (2 SPL291, 1 SPL292) | 0 échec |
+| `check_duplicats_litteraux`, `check_api_shapes`, `check_forme_code`, `check_test_placement` | verts | verts |
+| vitest `documents` / `apps/web` (2 fichiers) | — / 189 | 112 / 189 |
+
+- `3873f53cb8` **BON** : `OPTIONS_TELECHARGEMENT` vaut `{timeout, suppressErrorToast}`, sans `params` ; `views/documents.py::dossier_fin_chantier` ne lit ni paramètre ni corps ; le marqueur ne couvre que les lignes 823-825, rien n'est masqué.
+- `33dc945c9d` **BON** : seules `parametres.facteurCo2` (GET) et `parametres.enregistrerFacteurCo2` (PUT) diffèrent ; la route existe (`urls.py:76`, `FacteurCo2View`).
+- `0bdf5d025e` **BON en soi, mais supplanté** : `lot69/integration-79` (`e8dd088164`) et `docs-107b` appliquent déjà D-ACAL-372 en SUPPRIMANT `documents/publics.js` au profit de la table serveur (`services/publics_pieces.py`, lue par `publicDesPieces.js`). Fusionner ce commit avec `integration-79` donne 3 conflits et recréerait une table morte.
+- Effet du changement de public : **une étiquette à l'écran, rien d'autre** — `publicDe` n'est lu que pour afficher du texte ; aucune pièce n'est retirée d'un envoi ni d'un dossier.
+
+**Mode d'emploi pour l'orchestrateur** :
+
+- Cible `lot69/base-73b` : fusionner `lot69/cloud-banc76` telle quelle.
+- Cible `lot69/integration-79` : reprendre seulement `3873f53cb8` et `33dc945c9d` (ils s'y appliquent sans conflit) et laisser `0bdf5d025e`. **`integration-79` porte encore ces deux mêmes rouges** (rejoué dessus : même garde, mêmes 3 tests).
+
+**Questions au fondateur** : `dossier_fin_chantier` reste « Pour : le client » alors qu'il embarque le plan de recollement, désormais interne (même situation sur `integration-79`) ; en mode Expert, `plan_cablage` (« schéma unifilaire + cheminements ») dit « Pour : le poseur » alors que la carte « Schéma électrique » dit « le distributeur ».
