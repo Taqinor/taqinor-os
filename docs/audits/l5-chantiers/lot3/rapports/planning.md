@@ -178,3 +178,11 @@ Les fonctions pures de l'écran sont sorties dans `PlanningSemaine.helpers.js`, 
 - Une pose de plusieurs jours ne se redate pas depuis la grille : `planifier-pose` ne déplace que son premier jour ouvert. Il faut une route qui déplace toute la pose.
 - G9 : « Passer outre » et « Prévenir … » sont des fenêtres communes à l'ERP, à corriger chez leur propriétaire.
 - E9 à E13 : données du semis. La grille à six lignes défile toujours à l'intérieur.
+
+### Suite du tour 3 : l'entrée « conflit » de la légende (ACHT1527)
+
+Le serveur des synthèses ajoute à la légende servie la clé `conflit` (« Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour »). **Le défaut était dans l'écran, pas dans le test** : la phrase s'affichait, mais aucune forme n'était dessinée pour cette clé. L'écran dessine maintenant le cadre rouge et le signe ⚠ à partir de la clé servie. Le test ACHT1527 existant n'a pas changé ; un test est ajouté pour cette entrée.
+
+Rejoué avec l'exemple de contrat de `lane/l5ch3-srv-syntheses` (91fe6f1b), car la tête d'intégration poussée (28abd382) ne le porte pas encore : ancien écran 2 rouges, dont l'erreur signalée ; écran corrigé 87 tests sur 87. L'exemple de contrat n'est pas modifié par cette branche.
+
+Contrôles : `src/pages/installations` 587 tests passés ; eslint, `check_api_contract`, `check_api_shapes`, `check_ownership` : code 0. Quatre tests de `MaterielChantiers.test.jsx` sont rouges, ainsi que la garde `check_tests_source_regex` (`frontend/src/styles/chantiers/fiche.test.mjs`, lot Fiche). Les mêmes rouges existent sur 28abd382 sans ce travail : à régler par les lots Matériel et Fiche.

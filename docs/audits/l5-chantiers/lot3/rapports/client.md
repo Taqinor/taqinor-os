@@ -61,3 +61,19 @@ Côté SERVEUR (non corrigé ici) : date de réception du matériel non servie (
 - faite → la phrase de l'étape.
 Prénom du chef absent, vide ou égal à un rôle → « Notre équipe s'occupe de votre pose. » (ou « Notre équipe arrive entre … »), jamais « L'équipe de » dans le vide.
 Preuve : 5 tests de rendu neufs, dont 3 rouges avant (les 2 autres gardent un comportement déjà juste) ; client 47, fiche + pages publiques 134, spec des 9 tailles 18, tous verts ; eslint code 0. Seul lecteur : `SuiviClient` (page publique et aperçu de la fiche). À juger à l'écran : une pose passée sur la pile réelle.
+
+## Relecture 3 (tête efd8759f37, verdict PROCHE) — suites du 24/12
+**`verdicts-3/PageClient.md` n'est encore sur aucune branche lue** (`dev-l5-chantiers-lot3` relue juste avant ce commit) ni ses captures `preuve-3/PageClient-*` : seuls les points décrits dans le message de l'orchestrateur sont traités. **PC3-11 à PC3-15 (forme en px) et la reprise un par un des 11 points du tour 2 ATTENDENT ce fichier : NON FAITS.**
+
+| Point | Sort |
+|---|---|
+| PC3-01 date passée au futur | corrigé avant (61978c8dd4), à rejuger |
+| PC3-04 compte rendu sans mise en forme | corrigé. Les classes `ui-root page` ne portent aucun style hors de la coque. La page prend la forme de la page du client (carte, bouton PDF, vignettes), son onglet est neutre, une panne n'est plus dite « lien révoqué ». Même traitement pour « Chargement… » et pour l'intervention sans suivi. Fichier `InterventionRapportPublicPage.jsx`, absent de tous les briefs du lot 3, touché à la demande de l'orchestrateur |
+| PC3-05 titre contre « Vous êtes ici » | corrigé. 68 est à « Signé » et 80 à « Matériel commandé », avec une pose datée : le titre parlait de la pose. Titre, compteur et marque viennent de la même étape ; la pose devient une ligne (« Votre pose est prévue lundi 28 décembre. »), la confirmation reste |
+| PC3-06 ni date ni étape suivante | corrigé : « Étape suivante : … », date de l'étape si elle est servie, « Date de votre pose : à fixer avec vous. », « Toutes les étapes sont faites. » |
+| PC3-07 « Bonjour Hôtel » | corrigé à l'écran par une LISTE DE MOTS (hôtel, usine, ferme, coopérative…) : « Bonjour, ». Limite : une société au nom hors liste passe encore. La vraie correction est au serveur : `Client.type_client` existe (particulier / entreprise) mais le contrat ne le sert pas |
+| PC3-09 photo d'un jour futur | la date est tue, la photo reste ; idem pour une étape faite. L'origine de cette date est au serveur ou dans la semence, non cherchée |
+| PC3-10 créneau passé | corrigé : le jour même, après l'heure de fin, « attendue ce matin », « cet après-midi » ou « aujourd'hui » (à 13 h pour un créneau du matin), sans heure. Heure du téléphone, jugée à l'ouverture de la page |
+| PC3-08 | non touché, choix de l'orchestrateur |
+
+Preuve : tests de rendu pour chaque point ; spec des tailles 21 verts sur l'application construite (18 du suivi, 3 du compte rendu à 320, 390 et 1280 px) ; quatre états regardés à 390 × 844. Pile réelle : non rejouée ici.

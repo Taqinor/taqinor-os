@@ -54,6 +54,27 @@ const lignes = (cible) => cible.evaluate((e) => {
   return hauts.sort((x, y) => x - y).filter((h, i, t) => i === 0 || h - t[i - 1] > 8).length
 })
 
+const RAPPORT = { statut: 'terminee', type_intervention_display: 'Pose', chantier_reference: 'CHT-202612-0004', site_ville: 'Mohammedia',
+  date_realisee: '2026-12-16', equipe: ['Hamza', 'Karim'], photos: { avant: [], pendant: [], apres: [{ libelle: 'Toiture, vue du sud', url: '/x.jpg' }] },
+  consommation: [{ designation: 'Câble solaire 6 mm² double isolation, rouge et noir', quantite_utilisee: '42' }],
+  reserves: [{ description: 'Goulotte à reprendre côté garage', statut: 'Ouverte' }], signataire_nom: 'M. Bennani',
+  signe_le: '2026-12-16T16:00:00Z', pdf_url: '/pdf/' }
+for (const taille of [[320, 568], [390, 844], [1280, 800]]) {
+  test(`${taille.join(' × ')} — compte rendu : mis en forme, rien de coupé`, async ({ page }) => {
+    await page.setViewportSize({ width: taille[0], height: taille[1] })
+    await page.route('**/public/installations/intervention-rapport/JETON-ESSAI/', (route) => route.fulfill({ json: RAPPORT }))
+    await page.goto('/intervention-rapport/JETON-ESSAI')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pose')
+    await page.evaluate(() => document.fonts.ready)
+    expect(await coupes(page)).toEqual([])
+    const carte = page.getByTestId('rapport-equipe')
+    await expect(carte).not.toHaveCSS('border-radius', '0px')
+    await expect(carte).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await atteignable(page, page.getByRole('link', { name: /Télécharger/ }))
+    await atteignable(page, page.getByTestId('rapport-signature'))
+  })
+}
+
 for (const taille of TAILLES) {
   const nom = taille.join(' × ')
 

@@ -132,6 +132,24 @@ class JourneeTerrainTests(TestCase):
         self.assertIsNone(stop['contact_site_nom'])
         self.assertNotIn('0612345678', json.dumps(stop, default=str))
 
+    def test_contact_refuse_aucun_numero_sur_la_liste_ni_la_fiche_d_intervention(self):
+        """ACHT1516 — même règle sur ``GET interventions/`` et
+        ``GET interventions/<id>/`` (ouvertes au technicien) : le numéro d'un
+        client opposé ne sort pas ; celui d'un client joignable sort."""
+        base = URL.replace('ma-tournee/', '')
+        stop = self._avec_contact()
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertIn('0612345678', json.dumps(r.data, default=str), url)
+        Lead = type(Installation.objects.get(pk=self.inst.pk).lead)
+        Lead.objects.filter(pk=Installation.objects.get(pk=self.inst.pk).lead_id).update(
+            ne_plus_contacter=True)
+        for url in (base, f"{base}{stop['id']}/"):
+            r = self.api.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertNotIn('0612345678', json.dumps(r.data, default=str), url)
+
     def test_sans_contact_null_et_nom_seul_sans_appel(self):
         self._iv()
         self.assertIsNone(self._lire()['stops'][0]['contact_site'])

@@ -10,10 +10,14 @@ import { INTERVENTION_STATUSES, interventionStatusRank } from '../statuses'
 const CLE = 'taqinor.fin-journee.'
 export function noterJourneeTerminee(stop, mot = null) {
   try {
-    localStorage.setItem(CLE + stop.id, JSON.stringify({ jour: todayLocalIso(), depart: stop.depart_depot_le ?? null, mot }))
+    localStorage.setItem(CLE + stop.id, JSON.stringify({
+      jour: todayLocalIso(), depart: stop.depart_depot_le ?? null, mot,
+      // L'instant de la PREMIÈRE note : renvoyer le mot plus tard ne déplace pas l'heure de fin.
+      fin: journeeTermineeIci(stop)?.fin ?? new Date().toISOString(),
+    }))
   } catch { console.warn('etatJournee : stockage indisponible') }
 }
-/** `{ jour, depart, mot }` si la journée de cet arrêt a été terminée sur ce téléphone, sinon `null`. */
+/** `{ jour, depart, mot, fin }` si la journée de cet arrêt a été terminée sur ce téléphone, sinon `null`. */
 export function journeeTermineeIci(stop) {
   try {
     const n = JSON.parse(localStorage.getItem(CLE + stop.id) ?? 'null')
@@ -37,4 +41,13 @@ export function etatJournee(stop) {
   if (!ici && stop.depart_depot_le && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)) return null
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
+}
+
+/** L'instant de fin d'une journée terminée (`null` si elle continue) : le retour connu du serveur, ou celui noté ici
+    quand le serveur n'en connaît pas encore, ou seulement un retour d'avant le dernier départ. */
+export function finDeJourneeLe(stop) {
+  if (!etatJournee(stop)) return null
+  const { retour_depot_le: retour, depart_depot_le: depart } = stop
+  const perime = !retour || (depart && new Date(depart) > new Date(retour))
+  return (perime ? journeeTermineeIci(stop)?.fin : null) ?? retour ?? null
 }

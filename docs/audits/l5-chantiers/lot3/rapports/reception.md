@@ -145,3 +145,21 @@ Texte des deux tâches relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (lignes 73
 - Non vérifié ici : la lecture réelle du son (jsdom ne joue pas l'audio ; l'adresse servie doit accepter la session du navigateur) et la tenue du lecteur dans la carte de 108 px : à rejouer à l'écran.
 
 Contrôles : `npx vitest run src/features/installations/reception` → 39 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 5 passés ; `check_api_shapes.py` → OK.
+
+## Verdict 3 du relecteur neuf (Réception = PROCHE) : ce qui a été repris
+
+**Le fichier `lot3/verdicts-3/Reception.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3`** (vérifié après deux `git fetch`). La reprise UN PAR UN des 25 points du tour 2 (5 réglés, 4 partiels, 16 non faits) n'est donc PAS faite dans ce tour : elle attend ce fichier. Ce tour traite les points nommés dans le message.
+
+À noter pour lire ce verdict : la tête jugée (efd8759f37) contient les reprises du verdict 2 (eb88d32550), mais pas le commit 77d4fcb17b (« à renseigner », note dictée écoutable), poussé après.
+
+- **M2 (majeur), fait** : sous 480 px, la carte de réserve passe en colonne : photo, texte sur toute la largeur, boutons « Lever » et « Retirer » dessous. Test « tour 3 M2/Y4 » (lit la règle).
+- **Y2, fait au commit 77d4fcb17b** (après la tête jugée) : date ou équipe absente → « pose : à renseigner », « équipe : à renseigner ».
+- **Y3, fait** : seules les pièces OBLIGATOIRES comptent (en-tête de la liste, temps 3, rappel du dialogue de signature : « N pièce(s) obligatoire(s) du dossier manque(nt) encore »). Les facultatives sont dites à part, sous la liste : « En plus, hors compte : X pièce(s) facultative(s) remise(s) sur Y. » Conséquence assumée : l'onglet Jalons de la fiche (lot fiche) compte encore toutes les pièces ; les deux chiffres diffèrent tant qu'il n'est pas aligné.
+- **Y4, fait** : sous 767 px l'en-tête se replie au lieu de couper la date et l'équipe.
+- **Y5, fait** : la carte « Identifiants de l'application » est sortie de la zone qui défile, elle reste visible sous la liste (comme « Générer le pack de remise »).
+- **Forme, signature et bouton doré 48 px trop haut : non fait.** La colonne de droite porte plus de lignes que la maquette sous la signature (aperçu du PV, envoi WhatsApp, reste à régler servi) : les retirer casserait des gestes jugés bons. À trancher : garder ces liens ou suivre la position de la maquette.
+- **M1 et frise des paiements** : au serveur (moteur des actes), rien à faire dans l'écran.
+
+Limite de preuve : aucun rendu réel à 390 px (ni navigateur ni pile dans cette session ; jsdom ne mesure pas). Les tests lisent les règles de la feuille ; la largeur du texte et la place des boutons sont à rejouer à 390 px.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 40 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 0 échec.

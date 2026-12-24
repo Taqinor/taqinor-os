@@ -24,6 +24,7 @@ import datetime
 from django.db import transaction
 
 from . import activity, intervention_activity
+from .date_de_pose import date_fixee
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
 
@@ -124,7 +125,8 @@ def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
     inst.date_pose_prevue = date_pose
     if date_fin is not None or (inst.date_pose_fin_prevue or date_pose) < date_pose:
         inst.date_pose_fin_prevue = date_fin
-    champs = ['date_pose_prevue', 'date_pose_fin_prevue']
+    inst.custom_data = date_fixee(inst.custom_data)
+    champs = ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data']
     nouveau = tech is not None and tech.pk != inst.technicien_responsable_id
     if nouveau:
         inst.technicien_responsable = tech
