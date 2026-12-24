@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
+import AtelierCoque from './AtelierCoque'
 import { publierMateriel } from '../../../../api/calepinageMateriel'
 import { formaterHeureBrouillon, formaterMomentCalcul } from '../contexteAtelier'
 import { exempleContrat, reponseContrat } from '../../../../test/fixtures/contractSamples'
@@ -1049,5 +1050,29 @@ describe('TEL-390 — le résumé de la poignée tient dans l’écran', () => {
     css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
     expect(regles('.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume)')).toMatch(/[{;] width: auto;/)
     expect(regles('.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-resume)')).toContain('flex-wrap: wrap')
+  })
+})
+
+describe('FERMETURE — variante : l’étape Toit n’a aucun geste d’écriture (R5-2)', () => {
+  it('atelier fermé par l’hôte (`ecranProps.lectureSeule`) sans `outilsFermes` : ni geste actif, ni bouton d’enregistrement', async () => {
+    const enregistrer = vi.fn()
+    const variante = { id: 7, devis: 3 }
+    const contexte = { modifiable: true, permissions: { peut_modifier: true }, variante }
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <AtelierCoque calepinageId={1} contexte={contexte} lectureSeule={false} proprietesBuilder={{}}
+          enregistrement={{ libelle: 'Enregistrer la conception', onEnregistrer: enregistrer, hydratee: true, modifiee: true }}
+          ecranProps={{ contexte, lectureSeule: true, outilsFermes: false }} />
+      </MemoryRouter>)
+    const barre = await screen.findByRole('toolbar', { name: 'Outils du plan' }, { timeout: 8000 })
+    const raison = 'Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.'
+    for (const nom of ['Ajouter un obstacle', 'Annuler', 'Rétablir']) {
+      expect(within(barre).getByRole('button', { name: nom })).toBeDisabled()
+      expect(within(barre).getByRole('button', { name: nom })).toHaveAttribute('title', raison)
+    }
+    expect(screen.getByTestId('cal-coque').closest('.cal-coque')).toHaveAttribute('data-lecture-seule', '1')
+    expect(document.querySelector('[data-zone="gestes-pose"]').hasAttribute('inert')).toBe(true)
+    expect(screen.queryByRole('button', { name: /Enregistrer|Générer le devis|Resynchroniser/ })).toBeNull()
+    expect(enregistrer).not.toHaveBeenCalled() // les écritures réseau sont jugées par ToitureDesign.test.jsx
   })
 })
