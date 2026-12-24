@@ -24,14 +24,15 @@ export function useJetonEcriture(contexte) {
 }
 
 /**
- * L'écriture de la conception, décrite par UNE valeur : `{ calepinageId, varianteId, layout, empreinte }`. Le premier envoi et
- * le renvoi au retour du réseau passent tous deux ici : le renvoi rejoue la même écriture, à la même adresse (une variante ne
- * part jamais sur le calepinage principal). Une variante n'a pas de jeton d'écriture.
+ * L'écriture de la conception, décrite par UNE valeur : `{ calepinageId, varianteId, layout, empreinte, ecrivain }`. Le premier
+ * envoi et le renvoi au retour du réseau passent tous deux ici : le renvoi rejoue la même écriture, à la même adresse (une
+ * variante ne part jamais sur le calepinage principal). Une variante n'a pas de jeton d'écriture.
+ * ACAL317 — `ecrivain` (l'écriture du document ENTIER) est fourni par l'écran de l'atelier, seul autorisé à l'appeler.
  */
-export function ecrireConception({ calepinageId, varianteId, layout, empreinte }) {
+export function ecrireConception({ calepinageId, varianteId, layout, empreinte, ecrivain }) {
   return varianteId
     ? calepinageApi.calepinages.modifierVariante(calepinageId, varianteId, { roof_layout: layout })
-    : calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel(calepinageId, layout, empreinte, ECRITURE_LENTE)
+    : ecrivain(calepinageId, layout, empreinte, ECRITURE_LENTE)
 }
 
 const RELECTURE_MAX_MS = 5000
