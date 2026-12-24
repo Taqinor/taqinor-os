@@ -1167,7 +1167,7 @@ class LecturePure(K.Lecture):
                  reserve_contrat=None):
         super().__init__(chantier)
         self._memo.update(reserves_ouvertes=([], False), date_de_pose=(  # lues sans base
-            getattr(chantier, 'date_pose_prevue', None), False))
+            getattr(chantier, 'date_pose_prevue', None), False), pose_lancee=False)
         self._reserve_contrat = reserve_contrat
         self._societe = societe
         self._garanties_contrat = garanties_contrat or {}

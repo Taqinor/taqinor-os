@@ -590,7 +590,8 @@
         "consommateur": true,
         "reserve_propriete": true,
         "penalite_retard_pct": null,
-        "delai_execution_jours": 30
+        "delai_execution_jours": 30,
+        "pose_lancee": false
       },
       "type": "pv_livraison",
       "variante": "reste_a_regler",
@@ -844,7 +845,8 @@
         "consommateur": true,
         "reserve_propriete": true,
         "penalite_retard_pct": null,
-        "delai_execution_jours": 30
+        "delai_execution_jours": 30,
+        "pose_lancee": false
       },
       "type": "pv_livraison",
       "variante": "tranche_reglee",
