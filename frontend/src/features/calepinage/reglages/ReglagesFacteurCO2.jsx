@@ -4,6 +4,7 @@ import { Card } from '../../../ui'
 import { refusServeur } from '../commun/refusServeur'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
 import PiedReglage from './PiedReglage'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    D-ACAL-374 — LE FACTEUR D'ÉMISSION DU RÉSEAU, SAISISSABLE.
@@ -35,6 +36,8 @@ export default function ReglagesFacteurCO2() {
   const [erreurs, setErreurs] = useState({})
   const [message, setMessage] = useState(null)
   const [enCours, setEnCours] = useState(false)
+  const [echec, setEchec] = useState('') // lot 69 — lecture en échec, avec « Réessayer »
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     let annule = false
@@ -45,12 +48,12 @@ export default function ReglagesFacteurCO2() {
         setServi(res.data)
         setBrouillon(brouillonDe(res.data))
       } catch (e) {
-        if (!annule) setErreurs({ _general: refusServeur(e).message || 'Le facteur d’émission n’a pas pu être lu.' })
+        if (!annule) setEchec(refusServeur(e).message || 'Le facteur d’émission n’a pas pu être lu.')
       }
     }
     lire()
     return () => { annule = true }
-  }, [])
+  }, [essai])
 
   const enregistrer = async () => {
     setMessage(null)
@@ -87,6 +90,10 @@ export default function ReglagesFacteurCO2() {
             ? 'La ligne CO₂ évité s’imprime sur les documents avec cette source et cette date.'
             : 'La ligne CO₂ évité n’est pas imprimée sur les documents : renseignez la valeur, sa date et sa source.'}
         </p>
+      )}
+      {echec && (
+        <AvisLectureEnEchec message={echec} testId="facteur-co2-echec"
+          onReessayer={() => { setEchec(''); setEssai((n) => n + 1) }} />
       )}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {CHAMPS.map(({ cle, libelle, type, aide }) => (
