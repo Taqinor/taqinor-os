@@ -252,11 +252,12 @@ import { poserRetraitsSurPansDecoupes } from './roofPro11/retraitsSociete'; // A
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
 import { changerSensSiPermis, repartirSansSensChoisi, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
-import { atelierEnLectureSeule, gardeRaccourcis } from './roofPro11/lectureSeule';
+import { atelierEnLectureSeule, avecApiGardee, gardeRaccourcis } from './roofPro11/lectureSeule';
 
 let booted = false;
 
-export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
+export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
+  const opts = avecApiGardee(optsHote);
   if (booted) return;
   booted = true;
   // ACAL68 — le singleton du fond demandé repart à zéro à chaque nouveau document : un
@@ -4315,10 +4316,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     // ACAL26 — un onglet du Rail applique UNE section du document par la même fonction que
     // le boot (horizonProfile, poseSurfaces, underlay, environment).
     appliquerSection: (cle: CleSectionAtelier, valeur: unknown) => {
-      if (cle === 'horizonProfile') {
-        shadingUi.setHorizonProfile(deserializeHorizonProfileFromLayout({ horizonProfile: valeur }));
-        return;
-      }
+      if (cle === 'horizonProfile') return void shadingUi.setHorizonProfile(deserializeHorizonProfileFromLayout({ horizonProfile: valeur }));
       if (cle === 'underlay') return void semerFondDepuisDocument({ underlay: valeur });
       appliquerHydratation(hydratationDeSection(cle, valeur));
       if (cle === 'zones') [syncPitchChips, syncFacingChips, syncFacingSlider].forEach((f) => f()); // ACAL366
