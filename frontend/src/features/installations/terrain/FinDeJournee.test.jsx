@@ -1,9 +1,14 @@
 // Nouveau fichier car : vue neuve (ACHT1361 — téléphone « Fin de journée »).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import { render as rendreSeul, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReactReduxContext } from 'react-redux'
 import FinDeJournee from './FinDeJournee'
+import { ConfirmContext } from '../../../providers/confirm-context'
+
+// « Terminer la journée » demande une confirmation : ici, toujours acceptée.
+const Accepte = ({ children }) => <ConfirmContext.Provider value={() => Promise.resolve(true)}>{children}</ConfirmContext.Provider>
+const render = (ui) => rendreSeul(ui, { wrapper: Accepte })
 
 vi.mock('../../../api/installationsApi', () => ({
   default: {
@@ -63,6 +68,7 @@ const photosClient = (extra = {}) => ({ data: {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   etatFile.courant = fileHorsLigne
   delete window.SpeechRecognition
 })
@@ -250,13 +256,13 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByLabelText("Note pour l'équipe de demain")).toHaveValue('Rangée nord')
   })
 
-  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216 numéros relevés », un constat coché', () => {
+  it('ACHT1414 / ACHT1408 C — total servi : « Au total : 148 sur 216 séries relevées », un constat coché', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} numéros relevés`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} séries relevées`)
     // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
-    const ligne = within(auj).getByText(/numéros relevés/).closest('li')
+    const ligne = within(auj).getByText(/séries relevées/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
@@ -272,14 +278,14 @@ describe('FinDeJournee (ACHT1361)', () => {
     await screen.findByText('Aucun mot laissé pour demain.')
   })
 
-  it('rejeu P4-1 (défaut 12) — « 0 sur 17 numéros relevés » : un tiret, jamais une coche verte', () => {
+  it('rejeu P4-1 (défaut 12) — « 0 sur 17 séries relevées » : un tiret, jamais une coche verte', () => {
     const base = arret('exemple')
     const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
-    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/numéros relevés/).closest('li')
-    expect(ligne).toHaveTextContent('Au total : 0 sur 17 numéros relevés')
+    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/séries relevées/).closest('li')
+    expect(ligne).toHaveTextContent('Au total : 0 sur 17 séries relevées')
     expect(ligne).not.toHaveAttribute('data-fait')
-    expect(within(ligne).getByRole('img', { name: 'aucun numéro relevé' })).toHaveClass('lucide-minus')
+    expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
   })
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
@@ -288,7 +294,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const { container } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
     expect(auj).not.toHaveTextContent(/Numéros de série relevés aujourd/)
-    expect(auj.textContent).toContain(`numéros relevés · 0 aujourd'hui`)
+    expect(auj.textContent).toContain(`séries relevées · 0 aujourd'hui`)
     expect(auj.querySelectorAll('.ch-fin__ligne')).toHaveLength(2)
     // Plus aucun cercle (lucide « circle ») ni libellé « pas terminé » : un tiret neutre.
     expect(container.querySelector('svg.lucide-circle')).toBeNull()
@@ -378,10 +384,10 @@ describe('FinDeJournee (ACHT1361)', () => {
       const user = userEvent.setup()
       render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
       const plein = await screen.findByRole('region', { name: 'Photos pour le client' })
-      // Six vignettes, la photo choisie (la plus ancienne) toujours parmi elles.
-      expect(plein.querySelectorAll('.ch-fin__photo')).toHaveLength(6)
+      // Cinq vignettes et la case « autres » ; la photo choisie (la plus ancienne) toujours là.
+      expect(plein.querySelectorAll('.ch-fin__photo')).toHaveLength(5)
       expect(within(plein).getByRole('button', { name: 'Photo, choisie en premier' })).toBeInTheDocument()
-      await user.click(within(plein).getByRole('button', { name: 'Voir les 3 autres photos' }))
+      await user.click(within(plein).getByRole('button', { name: 'Voir les 4 autres photos' }))
       expect(plein.querySelectorAll('.ch-fin__photo')).toHaveLength(9)
     })
 
@@ -481,10 +487,10 @@ describe('FinDeJournee (ACHT1361)', () => {
         'Compte rendu : lien non disponible (pas de réseau, ou serveur injoignable).')
     })
 
-    it('C6 — une seule photo repliée : « Voir l’autre photo »', async () => {
+    it('C6 — sept photos : cinq vignettes, la sixième case déplie les 2 autres', async () => {
       const sept = Array.from({ length: 7 }, (_, i) => ({ id: 100 + i, url: `/p/${i}`, creneau: '', etat: null }))
       const { bloc } = await rendu(sept)
-      expect(within(bloc).getByRole('button', { name: 'Voir l’autre photo' })).toBeInTheDocument()
+      expect(within(bloc).getByRole('button', { name: 'Voir les 2 autres photos' })).toHaveClass('ch-fin__autres')
     })
 
     it('C7 — le refus prend la place de la consigne, et s’efface au choix réussi suivant', async () => {
@@ -520,7 +526,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
     it('un onduleur relevé en plus des panneaux : le relevé du jour (53) reste dit', () => {
       render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
-      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/numéros relevés · 53 aujourd'hui/)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/séries relevées · 53 aujourd'hui/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -600,13 +606,13 @@ describe('FinDeJournee (ACHT1361)', () => {
     })
   })
 
-  it('fix-tel S2 — « 148 numéros relevés · total à renseigner » (total null)', () => {
+  it('fix-tel S2 — « 148 séries relevées · total à renseigner » (total null)', () => {
     const base = arret('exemple')
     const stop = { ...base, series: { ...base.series, total: null } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} numéros relevés · total à renseigner`)
-    expect(auj.textContent).not.toMatch(/relevés sur/)
+    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} séries relevées · total à renseigner`)
+    expect(auj.textContent).not.toMatch(/relevées sur/)
   })
 
   it('le compte rendu part au client en deux gestes (lien public + WhatsApp)', async () => {

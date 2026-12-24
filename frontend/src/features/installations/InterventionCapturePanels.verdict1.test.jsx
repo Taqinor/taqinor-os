@@ -43,14 +43,16 @@ vi.mock('../../pages/preferences/prefs', () => (
 ))
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('../../ui', async (importOriginal) => {
-  const actual = await importOriginal()
-  return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
-})
+vi.mock('../../ui', (importOriginal) => (
+  import('./InterventionCapturePanels.testkit.js').then((m) => m.uiMock(importOriginal, toasts))
+))
 
 import {
   SerialsPanel, ConsommationPanel, MemosPanel, ReservesPanel, ToolReturnPanel, SafetyPanel, FichePanel,
 } from './InterventionCapturePanels'
+import { readCache } from '../offlinesync/readCache'
+
+beforeEach(() => readCache.vider())
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 const INTERVENTION = { id: 7 }

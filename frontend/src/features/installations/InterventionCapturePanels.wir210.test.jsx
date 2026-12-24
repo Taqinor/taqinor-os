@@ -60,13 +60,15 @@ vi.mock('../../pages/preferences/prefs', () => (
 ))
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('../../ui', async (importOriginal) => {
-  const actual = await importOriginal()
-  return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
-})
+vi.mock('../../ui', (importOriginal) => (
+  import('./InterventionCapturePanels.testkit.js').then((m) => m.uiMock(importOriginal, toasts))
+))
 
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 import { SerialsPanel, ConsommationPanel, FichePanel, ReservesPanel } from './InterventionCapturePanels'
+import { readCache } from '../offlinesync/readCache'
+
+beforeEach(() => readCache.vider())
 
 const INTERVENTION = { id: 42 }
 
@@ -221,11 +223,11 @@ describe('FichePanel', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
   })
 
-  it('aucun gabarit : panneau masqué', async () => {
+  // Comportement voulu changé (tour 2) : l'onglet vide dit désormais pourquoi.
+  it('aucun gabarit : la phrase le dit', async () => {
     api.getFiche.mockResolvedValue({ data: null })
-    const { container } = render(<FichePanel intervention={INTERVENTION} />)
-    await waitFor(() => expect(api.getFiche).toHaveBeenCalled())
-    expect(container.textContent).toBe('')
+    render(<FichePanel intervention={INTERVENTION} />)
+    expect(await screen.findByText('Aucune fiche à remplir pour ce type d\'intervention.')).toBeInTheDocument()
   })
 })
 

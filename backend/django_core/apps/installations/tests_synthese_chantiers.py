@@ -472,11 +472,13 @@ class SyntheseChantiersTests(TestCase):
 
         def lire():
             fiche = self.api.get(f'{BASE}{inst.pk}/').data
-            points = [p['ok'] for p in fiche['pret_a_poser']['points']]
+            pret = fiche['pret_a_poser']   # les cinq points, servis par la fiche
             confirme = confirmation_date_pose(inst)['etat'] == 'confirmee'
+            self.assertEqual(pret['points'][-1]['cle'], 'confirmation_client')
+            self.assertEqual(pret['points'][-1]['ok'], confirme)
             pour = self._get('aujourdhui')['synthese']
             self.assertEqual(pour['filtres']['prets_a_poser'], pour['prets_a_poser']['nombre'])
-            return (points.count(True) + confirme, len(points) + 1,
+            return (pret['nombre_ok'], pret['total'],
                     fiche['prochaine_action']['cle'],
                     [c['installation_id'] for c in pour['prets_a_poser']['chantiers']])
         self.assertEqual(lire(), (4, 5, 'confirmer_pose', []))

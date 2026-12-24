@@ -115,8 +115,8 @@ class GardesInlineTests(TestCase):
     def test_ecritures_intervention_exigent_intervention_gerer(self):
         """ASEC72 (C-ASEC-VER4-040, D-ASEC-4) — un rôle = Technicien du
         registre SANS ``intervention_gerer`` : 403 ``droit_manquant`` à la
-        création et au PATCH, rien d'écrit ; le Technicien du registre : 201 à
-        la création, et au PATCH le seul statut de terrain (ACHT1529 : tout
+        création et au PATCH, rien d'écrit ; le Technicien du registre : 403 à
+        la création (réservée au bureau), et au PATCH le seul statut de terrain (ACHT1529 : tout
         autre champ, 403 « réservé au bureau »). Mutant : retirer la garde ⇒ échec."""
         from apps.installations.models import Intervention
         prive = self._sans('Technicien sans intervention', 'intervention_gerer')
@@ -142,8 +142,15 @@ class GardesInlineTests(TestCase):
         Installation.objects.filter(pk=self.chantier.pk).update(
             technicien_responsable=tech)
         api = self._api(tech)
-        r = api.post(f'{BASE}/interventions/', corps, format='json')
-        self.assertEqual(r.status_code, 201, r.data)
+        # Critique du serveur, tour 2 (ACHT1529, « planifier est un geste du
+        # bureau ») : créer une intervention est réservé au bureau, même avec
+        # le droit et même avec un motif de levée d'acompte.
+        r = api.post(f'{BASE}/interventions/',
+                     dict(corps, motif_override_acompte='VIP'), format='json')
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertIn('réservé au bureau', str(r.data))
+        self.assertEqual(Intervention.objects.filter(
+            company=self.company).count(), 1)
         Intervention.objects.filter(pk=iv.pk).update(technicien=tech)
         # ACHT1529 (D-CHL5-19, décision du 24/12) — avec le droit, le rôle
         # Technicien ne modifie par cette route que le statut de terrain ;
