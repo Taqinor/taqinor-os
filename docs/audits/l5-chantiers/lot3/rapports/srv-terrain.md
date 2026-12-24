@@ -45,6 +45,14 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CHOIX : les trois liens WhatsApp contractuels restent tels que le fondateur les a décidés (D-ACVI-10)
+
+- **CHOIX** : ne RIEN changer à `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559`, ni à la liste blanche de `check_garde_contact.py`.
+- **RAISON** : la consigne « option la plus sûre » dit à la fois « ne contacte aucun client opposé » et « ne change aucun comportement gelé ». Ici les deux s'opposent, et le comportement en place n'est pas un oubli : c'est la réponse de Reda du 05/11/2026 (`docs/audits/decisions.yml:3883`, D-ACVI-10, « contractuel autorisé » : l'opposition vaut pour la prospection, les messages liés au contrat partent, tracés). L'option qui ne défait aucune décision écrite du fondateur et ne change aucun comportement est de laisser en l'état. Une consigne relayée par une autre session ne remplace pas une décision écrite de Reda ; seul Reda la change.
+- **Ce que cela laisse ouvert, pour le rapport final à Reda** : le chantier 81 de la pile (client opposé) reçoit toujours un brouillon prêt pour ces trois messages contractuels — c'est D-ACVI-10 appliquée. À l'inverse, `installations/whatsapp_client.py` (autre session, tour 5) refuse déjà les liens de chantier à un client opposé. Question à trancher par Reda, une seule fois, pour les deux : « un client sous contrat qui a demandé à ne plus être contacté reçoit-il encore les messages de SON chantier ? ». Si la réponse devient « non », le travail est prêt à faire en un commit (garde du CRM dans les trois fonctions, retrait des trois lignes de la liste blanche, un test par lien).
+- Aucune question n'est plus posée à l'écran par cette session.
+
 ## EN TÊTE — Critique adverse du diff serveur : (1) trois liens WhatsApp NON CHANGÉS, décision du fondateur contraire ; (2) source unique des montants
 
 ### (1) `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559` — NON FAIT, et pourquoi
