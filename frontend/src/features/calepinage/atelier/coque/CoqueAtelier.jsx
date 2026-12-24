@@ -98,6 +98,8 @@ export const REFUS_SANS_TOIT = 'Tracez d’abord le toit ou la surface de pose :
 const GARDE_FEUILLE = '.cal-coque-avance, [data-testid="cal-rail-avance"], [role="dialog"], [role="alertdialog"], '
   + '[role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [data-sonner-toaster]'
 const AUTRE_DIALOGUE = '[role="dialog"]:not(.cal-coque-avance), [role="alertdialog"], [aria-modal="true"]'
+// Une liste de choix ouverte DEPUIS la feuille (lead, client) flotte hors d'elle, en `role="dialog"` : elle en fait partie.
+const LISTE_FLOTTANTE = '[data-radix-popper-content-wrapper]'
 const ESSAIS_DIALOGUE_MS = [50, 400, 1500]
 
 function useFermetureFeuille(feuille, fermer, cleLieu) {
@@ -112,9 +114,9 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
   useEffect(() => {
     if (!feuille) return undefined
     const dialoguesHors = () => [...document.querySelectorAll(AUTRE_DIALOGUE)]
-      .filter((d) => !d.closest('.cal-coque-avance')).length
+      .filter((d) => !d.closest(`.cal-coque-avance, ${LISTE_FLOTTANTE}`)).length
     const minuteurs = []
-    const echap = (e) => { if (e.key === 'Escape') fermerRef.current() }
+    const echap = (e) => { if (e.key === 'Escape' && !e.target?.closest?.(LISTE_FLOTTANTE)) fermerRef.current() }
     const dehors = (e) => { if (!e.target?.closest?.(GARDE_FEUILLE)) fermerRef.current() }
     const dedans = (e) => {
       if (!e.target?.closest?.('.cal-coque-avance')) return

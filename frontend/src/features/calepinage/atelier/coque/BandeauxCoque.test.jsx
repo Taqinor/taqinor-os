@@ -3,6 +3,8 @@
    `data-ton="a-regler"` par zones.ts::direRefusModule) est posé à la main, comme il l'écrit ; la bande est jugée sur
    ce qu'elle LIT et CLIQUE. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { render, screen, cleanup, act, fireEvent, within, waitFor } from '@testing-library/react'
 import { BandeauAlertes, StatutCarte } from './BandeauxCoque'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, RESERVE_PASTILLE_CHAINE_PX, sceneEstCourte, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
@@ -14,6 +16,7 @@ import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
+import { Combobox } from '../../../../ui/Combobox'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
@@ -1636,5 +1639,65 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
     cleanup()
     ouvrir({ ...ARCHIVE, archive: false })
     expect(screen.queryByTestId('cal-dossier-archive')).toBeNull()
+  })
+})
+
+describe('Feuille « Avancé » — une liste de choix ouverte depuis elle ne la ferme pas (« Dupliquer » vers un lead)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+    vi.useFakeTimers()
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  function Contenu() {
+    const [lead, setLead] = useState(null)
+    const [dialogue, setDialogue] = useState(false)
+    return (<>
+      <Combobox aria-label="Lead" options={[{ value: 1, label: 'Lead un' }, { value: 2, label: 'Lead deux' }]} value={lead} onChange={setLead} />
+      <button type="button" onClick={() => setDialogue(true)}>Ouvrir un dialogue</button>
+      {dialogue && createPortal(<div role="dialog">Autre dialogue</div>, document.body)}
+    </>)
+  }
+  const passer = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const ouvrirFeuille = async () => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} enregistrement={null}
+          renderAtelierPanneaux={() => <Contenu />}
+          ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) }, contexte: { geometrie: { source: 'calepinage', roof_layout: {} } } }} />
+      </MemoryRouter>)
+    await act(async () => { fireEvent.click(screen.getByTestId('cal-rail-avance')) })
+    await passer(100)
+  }
+  const feuille = () => screen.getByTestId('cal-coque').getAttribute('data-feuille')
+
+  it('ouvrir la liste, chercher, Échap puis choisir : la feuille reste ouverte', async () => {
+    await ouvrirFeuille()
+    expect(feuille()).toBe('1')
+    const champ = screen.getByRole('combobox', { name: 'Lead' })
+    await act(async () => { fireEvent.click(champ) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    const recherche = screen.getByPlaceholderText('Rechercher…')
+    await act(async () => { fireEvent.keyDown(recherche, { key: 'Escape' }) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    if (!screen.queryByText('Lead deux')) await act(async () => { fireEvent.click(champ) })
+    await act(async () => { fireEvent.click(screen.getByText('Lead deux')) })
+    await passer(1600)
+    expect(feuille()).toBe('1')
+    expect(champ).toHaveTextContent('Lead deux')
+  })
+
+  it('un vrai dialogue ouvert depuis elle la referme toujours', async () => {
+    await ouvrirFeuille()
+    await act(async () => { fireEvent.click(screen.getByText('Ouvrir un dialogue')) })
+    await passer(1600)
+    expect(feuille()).toBeNull()
   })
 })
