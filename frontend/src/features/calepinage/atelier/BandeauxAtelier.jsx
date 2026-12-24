@@ -83,12 +83,15 @@ export default function BandeauxAtelier({
     )}
 
     {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. */}
-    {lectureSeule && (
+    {/* FERMETURE — dossier archivé : `BandeauArchive` (en tête de la coque) le dit et porte « Restaurer » ; ici, les seuls gestes. */}
+    {lectureSeule && (contexte?.archive !== true || devisSynchronise) && (
       <div className="rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
-        <p className="mt-3 text-sm text-foreground" role="status">
-          {fermeture.raison}
-        </p>
+        {contexte?.archive !== true && (<>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
+          <p className="mt-3 text-sm text-foreground" role="status">
+            {fermeture.raison}
+          </p>
+        </>)}
         {/* La visionneuse 3D plein écran est une route DEVIS
             (`/ventes/devis/:id/3d`) : hors mode devis elle n'existe pas,
             et un lien mort serait pire que pas de lien. */}

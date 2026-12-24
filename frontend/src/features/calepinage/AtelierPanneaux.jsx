@@ -291,7 +291,8 @@ export default function AtelierPanneaux({
       {expert && !enLectureSeule && calepinageId && <ComparerModules calepinageId={calepinageId} />}
 
       {/* ACAL42 — le bandeau de lecture seule : le motif du serveur. */}
-      {enLectureSeule && (
+      {/* FERMETURE — dans la coque, un dossier archivé est dit une fois, par `BandeauArchive`. */}
+      {enLectureSeule && !(dansCoque && contexte?.archive === true) && (
         <BandeauVerrou contexte={contexte} calepinageId={calepinageId} />
       )}
 
