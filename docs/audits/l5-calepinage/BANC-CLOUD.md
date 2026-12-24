@@ -978,3 +978,27 @@ Aucune des quatre n'a de fichier interdit ni de migration.
 **Compte : 0 rouge propre au lot sur `b8fbad3093`**, sous réserve du rejeu isolé du point 4. **À surveiller** : les 11 tests O106-6 sont ceux du pavage, mesuré ≈ 3 fois plus lent que sur `main` par un juge — s'ils frôlent 30 s sur un runner de CI à 2 cœurs, ils deviendront instables ; la mesure de leur durée seule suit.
 
 **Rejeu isolé du point 4 (passage sur `b8fbad3093`)** : `allerRetourDocument.test.ts` + `estimatorRuntimePro10Pro11.test.ts`, seuls, `--maxWorkers=1` → **2 fichiers, 133/133 verts** ; durée des tests 558 s sous une charge de 6 à 8 sur 4 cœurs (≈ 4,2 s par test en moyenne). Les 13 échecs du passage complet étaient donc bien des délais dépassés dus à la charge du banc : **0 rouge propre au lot sur `b8fbad3093`, confirmé.** Réserve maintenue : 558 s pour 133 tests reste lourd — durée par test non mesurée (pas de sortie détaillée) ; sur un runner de CI chargé, le délai de 30 s de ces tests de pavage peut céder.
+
+## `cloud5b-suite`, `cloud6b-suite`, `cloud7b-suite` (juge Opus ; base `f778bdb634`, fusions d'essai sur 80b `c57e71df7d`)
+
+Têtes jugées ci-dessous ; `cloud6b-suite` et `cloud7b-suite` ont avancé depuis (`62ad96c4cf`, `3512b60c4b`) — commits ajoutés non jugés.
+
+### `lot69/cloud7b-suite` @ `2b7c61e28a` — **PEUT ENTRER** (un piège à la fusion)
+
+- Sur 80b, 3 conflits mécaniques : `services/empreinte_livrable.py` (garder les entrées 6 et 7 de 80b, passer `VERSION_RENDU` à **8**, relancer `garde_rendu.py`), `test_acal_empreinte_livrable.py` (attendre 8), `BandeauxCoque.test.jsx` (prendre 80b).
+- **Piège** : 80b a déplacé des tests de `BandeauxCoque.test.jsx` vers `BarreProjet.test.jsx`. Il faut y reporter à la main (`BarreProjet.test.jsx:1305-1308`) le retrait de l'enveloppe `@layer base` et son `expect` ; sinon 2 tests rouges dans un fichier que git ne signale pas en conflit.
+- Sur 80b résolu : Django 12 modules → 591 tests OK ; vitest 398 (2 échecs connus de 80b) ; `node --test` 4 750, 0 échec. Aucun chiffre de devis changé ; `pret_a_envoyer.py` ajoute seulement « (provisoire) ».
+- Optionnel : `ci.yml` ajoute `calepinage-mesures-hauteurs.spec.js` au shard 1 de chaque PR, temps non mesuré, un cas à 900 s de délai.
+
+### `lot69/cloud6b-suite` @ `b4824e5fdf` — **PEUT ENTRER** (13 conflits sur 80b, tous résolus en essai)
+
+- Résolutions : `zones.ts`, `Rail.jsx`, `SchemaUnifilairePanel.jsx`, `56-coque-responsive.css` et 5 tests → garder les deux côtés ; `BandeauArchive.jsx` → `useRestaurerDossier` de 80b + import `conflitEcriture` de 6b ; `AtelierPanneaux.jsx` → retirer le `BandeauVerrou` local, `VerrouArchive` (80b) pour l'archive, sinon `BandeauVerrou` de 6b, sous `!dansCoque` ; `BandeauxAtelier.jsx` → bloc 6b + classe `cal-alerte-entiere` de 80b ; `EtapePanneaux.jsx` → `puce` de 80b + `nonEnregistre`/`kwcServi` de 6b, un seul `usePublierResume(uneSeuleEstimation(resumeTiroir))`. `useAtelierBoot.test.js` : passer en LF avant de fusionner.
+- Sur 80b résolu : vitest 2 140 (3 échecs connus de 80b) ; `apps/web` 936 ; gardes verts. Aucun rouge apporté. Un chiffre serveur n'est remplacé par une estimation que si la pose n'est pas enregistrée, et il est alors libellé ainsi.
+- Mineur : deux fichiers ≥ 2 000 lignes grossissent (`56-coque-responsive.css` +3, `BoutonDevis.test.jsx` +1) ; `check_forme_code` reste vert.
+
+### `lot69/cloud5b-suite` @ `29c7514c70` — **NE PEUT PAS ENTRER** (second dispositif d'écriture)
+
+- **Conflit de fond sur 9 fichiers** avec 80b : 5b apporte `atelier/ecrituresAtelier.js` (un autre `ecrireConception` de même nom, `resynchroniserOuRetrouver`) là où 80b a `atelier/ecritureConception.js` (`useJetonEcriture`, `ecrireSansPerdreLaReponse`). Prendre 5b dans `ToitureDesign.jsx` retirerait les protections de jeton de 80b.
+- **2 gardes rouges apportés** : `check_calepinage_ecrivains_layout` (`ecrituresAtelier.js:19`) ; `check_frontend_query_params` (`api/calepinageApi.js:66`, remède : le commentaire `// parametres-requete: …`).
+- Le défaut le plus grave que 5b corrige (renvoi d'une VARIANTE écrit sur le calepinage principal) est déjà corrigé dans 80b.
+- À reprendre un par un sur 80b (s'appliquent seuls, tests non joués) : `e1f06cf664`, `ca3ac1f72c`, `131f485980`, `d321bc2639`, `7c425efc6f`, `8dc725a98f`, `2db3ede299`, `c5186c823a`, `b430c58da1` ; les autres sont à réécrire sur les fonctions de 80b.
