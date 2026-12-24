@@ -289,8 +289,13 @@ class ProchaineActionTests(TestCase):
     def test_n1_dossier_reseau_sans_donnee_a_renseigner_jamais_un_vert(self):
         """Tour 5, N-1 — ROUGE sans la correction : « Non concerné » coché en
         vert quand l'Aperçu suggérait une déclaration. Le statut saisi, lui,
-        fait foi quel que soit le régime."""
+        fait foi quel que soit le régime. La pose est datée À VENIR par rapport
+        au jour du test : la date fixe de ``_chantier`` (23/12/2026), une fois
+        passée, faisait dire à la carte le retard, qui passe devant l'étape
+        (règle de ``test_manque_garde_son_fait_quand_la_carte_dit_un_retard``)."""
         _acompte_paye(self.company, self.devis, self.client_)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_pose_prevue=timezone.localdate() + datetime.timedelta(days=5))
         Regime, Statut = Installation.Regime8221, Installation.DossierStatut
         for regime, statut, ok, valeur in (
                 (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
