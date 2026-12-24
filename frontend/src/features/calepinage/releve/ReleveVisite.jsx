@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
-import useDocumentCalepinage from '../useDocumentCalepinage'
+import useDocumentCalepinage, { enregistrerSectionOuRelire } from '../useDocumentCalepinage'
 import { panParDefaut, zonesDuDocument } from '../SaisiePente.helpers'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from '../capteursTelephone'
 import { messageRefus, refusServeur } from '../commun/refusServeur'
@@ -324,7 +324,7 @@ export default function ReleveVisite() {
   /* Le PAN, écrit exactement comme `SaisiePente` (primitive par section) : la pente, et/ou l'orientation TAPÉE
      (source « saisie », ACAL1814) — UNE seule écriture, un seul jeton. */
   const ecrirePan = async (cible, champs) => {
-    const res = await calepinageApi.calepinages.enregistrerSectionLayout(id, {
+    const res = await enregistrerSectionOuRelire(id, {
       cle: 'zones', zone_id: cible.id, champs, base_empreinte: doc.empreinte,
     })
     const mises = res?.data?.roof_layout?.zones

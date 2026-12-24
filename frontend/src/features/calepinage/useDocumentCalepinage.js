@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import calepinageApi from '../../api/calepinageApi'
 import { lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
+import { ecrireOuRelire } from './delaiReseau'
+import { memeReglage } from './electrique/ecritureElectrique'
 
 /* ============================================================================
    ACAL24 (C-ACAL-044) — LE DOCUMENT DU CALEPINAGE, LU UNE FOIS, JAMAIS INVENTÉ.
@@ -97,6 +99,30 @@ export default function useDocumentCalepinage(calepinageId, { actif = true } = {
   }
 }
 
+/** Vrai quand le document relu porte la section envoyée (`valeur`, ou les `champs` du pan `zone_id`). */
+function sectionPortee(document, { cle, valeur, zone_id: zoneId, champs }) {
+  if (zoneId == null) return memeReglage(document?.[cle], valeur)
+  const pan = document?.[cle]?.find?.((z) => String(z.id) === String(zoneId))
+  return !!pan && Object.entries(champs).every(([champ, v]) => memeReglage(pan[champ], v))
+}
+
+/**
+ * `POST layout/section/`, relu quand il reste sans réponse : si le document servi porte l'envoi, l'écriture est tenue
+ * pour faite (réponse `{data: {empreinte_document, roof_layout}}`) ; sinon l'erreur d'origine est relancée.
+ */
+export async function enregistrerSectionOuRelire(calepinageId, corps) {
+  let relu = null
+  const res = await ecrireOuRelire(
+    () => calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, corps),
+    calepinageId, corps.base_empreinte, (document) => {
+      if (!sectionPortee(document, corps)) return false
+      relu = document
+      return true
+    },
+  )
+  return relu ? { ...res, data: { ...res.data, roof_layout: relu } } : res
+}
+
 /**
  * Écrit UNE section du document par `layout/section/`.
  *
@@ -114,9 +140,7 @@ export async function ecrireSection({
     return { ok: false, conflit: false, motif: MESSAGE_ILLISIBLE }
   }
   try {
-    const res = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
-      cle, valeur, base_empreinte: base,
-    })
+    const res = await enregistrerSectionOuRelire(calepinageId, { cle, valeur, base_empreinte: base })
     const apres = res?.data?.empreinte_document ?? null
     if (documentVivant?.appliquerSection) {
       documentVivant.appliquerSection(cle, valeur, apres)

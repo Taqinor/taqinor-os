@@ -3,6 +3,7 @@ import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
+import { enregistrerSectionOuRelire } from '../useDocumentCalepinage'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { RAISON_LECTURE_SEULE, lireConflit } from '../conflitEcriture'
@@ -476,7 +477,7 @@ function AppliquerAzimutAuPan({
     if (!zone || lectureSeule) return
     setEnCours(true)
     setRetour(null)
-    Promise.resolve(calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+    Promise.resolve(enregistrerSectionOuRelire(calepinageId, {
       cle: 'zones',
       zone_id: zone.id,
       champs: {

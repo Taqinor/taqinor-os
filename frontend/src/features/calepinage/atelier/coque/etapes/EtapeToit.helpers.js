@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import calepinageApi from '../../../../../api/calepinageApi'
 import { messageRefus } from '../../../commun/refusServeur'
 import { lireConflit } from '../../../conflitEcriture'
+import { enregistrerSectionOuRelire } from '../../../useDocumentCalepinage'
 import { useGardeReleve } from '../../../gardeReleve'
 import { fmtKwc } from './panneaux/sources'
 import { formatNumber } from '../../../../../lib/format'
@@ -472,7 +472,7 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
   // document changé ailleurs répond 409 plutôt que d'être écrasé.
   const base = documentVivant?.empreinte || doc.empreinte
   try {
-    const res = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+    const res = await enregistrerSectionOuRelire(calepinageId, {
       cle: 'zones', zone_id: zone.id, champs, base_empreinte: base,
     })
     const apres = res?.data?.empreinte_document ?? null
@@ -494,7 +494,7 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
     let finales = mises
     const freres = !plat && champs.pitchSource ? freresDeDecoupe(zones, zone) : []
     for (const frere of freres) {
-      const r = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+      const r = await enregistrerSectionOuRelire(calepinageId, {
         cle: 'zones', zone_id: frere.id, champs, base_empreinte: jeton,
       })
       jeton = r?.data?.empreinte_document ?? jeton

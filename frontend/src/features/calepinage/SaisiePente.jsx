@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
-import useDocumentCalepinage from './useDocumentCalepinage'
+import useDocumentCalepinage, { enregistrerSectionOuRelire } from './useDocumentCalepinage'
 import RetourAtelier from './atelier/RetourAtelier'
 import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
@@ -346,7 +346,7 @@ export default function SaisiePente({
       champs.facingAzimuthPrecisionDeg = precision
     }
     try {
-      const res = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+      const res = await enregistrerSectionOuRelire(calepinageId, {
         cle: 'zones', zone_id: zone.id, champs, base_empreinte: documentVivant?.empreinte || doc.empreinte,
       })
       const mises = res?.data?.roof_layout?.zones
