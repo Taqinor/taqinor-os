@@ -7,7 +7,7 @@ import { packConfig, PANEL2_WATT, OBSTACLE_CLEARANCE_M, type PackedPanel } from 
 import { packFlushPlane } from '../src/lib/estimatorBrainV3';
 import { makeCellTests } from '../src/lib/estimatorBrainGeom';
 import { solveLivePitched } from '../src/lib/estimatorBrainV8';
-import { auMieuxDesAiles, contourRentrant, remplirParAiles, type PoseAile } from '../src/lib/remplissageAiles';
+import { auMieuxDesAiles, BUDGET_PANNEAUX, contourRentrant, remplirParAiles, type PoseAile } from '../src/lib/remplissageAiles';
 import { PANEL2_LONG_M, PANEL2_SHORT_M, PERIMETER_SETBACK_M } from '../src/lib/roofPro2';
 import { betterLive, solveLive } from '../src/lib/estimatorBrainV7';
 import { obstacleRing, type Obstacle } from '../src/lib/obstacles';
@@ -366,6 +366,14 @@ describe('pose par ailes d’un L ou d’un T', () => {
       expect(auto.placedCount, `${nom} ${facture} : panneaux`).toBeGreaterThanOrEqual(avant.placedCount);
       expect(auto.annualKwh, `${nom} ${facture} : kWh`).toBeGreaterThanOrEqual(avant.annualKwh - 1e-6);
     }
+  }, 240000);
+
+  it('D2 — au-delà du budget de calcul les ailes ne sont pas tentées : le grand L garde le résultat sans elles', () => {
+    // L 53 × 40 m (plus de 500 panneaux) : les ailes y coûtaient des dizaines de secondes à l'écran pour 2 panneaux
+    const l53: Pt[] = [[53, 40], [0, 40], [0, 18.8], [21.2, 18.8], [21.2, 0], [53, 0]];
+    const w = solveLive(geo(l53), LAT, 1000000, [], {}).winner;
+    expect(w.fitCount).toBeGreaterThan(BUDGET_PANNEAUX);
+    expect(w.layout).not.toBe('mixed');
   }, 240000);
 
   /** Obstacle plus grand qu'un module (il ne peut pas se cacher entre les points sondés). */

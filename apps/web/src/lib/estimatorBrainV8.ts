@@ -201,8 +201,8 @@ function evalPitched(ctx: PitchedCtx, layout: PitchedLayoutAxis, margin: Pitched
   };
 }
 
-function layoutCandidates(locked: PitchedLayoutAxis | undefined, ring: LngLat[]): PitchedLayoutAxis[] {
-  return locked ? [locked] : contourRentrant(ring) ? ['portrait', 'landscape', 'mixed'] : ['portrait', 'landscape'];
+function layoutCandidates(locked: PitchedLayoutAxis | undefined): PitchedLayoutAxis[] {
+  return locked ? [locked] : ['portrait', 'landscape'];
 }
 function marginCandidates(locked: PitchedMarginAxis | undefined, setbacksM?: Partial<PerimeterSetbacks>): PitchedMarginAxis[] {
   return locked ? [locked] : retraitsSaisis(setbacksM) ? ['keep'] : ['keep', 'remove']; // ACAL1902
@@ -211,12 +211,19 @@ function marginCandidates(locked: PitchedMarginAxis | undefined, setbacksM?: Par
 function solvePitchedConstrained(ctx: PitchedCtx, locks: PitchedLocks): { winner: PitchedLiveEval; rows: PitchedLiveEval[] } {
   let winner: PitchedLiveEval | null = null;
   const rows: PitchedLiveEval[] = [];
-  for (const layout of layoutCandidates(locks.layout, ctx.ring)) {
+  for (const layout of layoutCandidates(locks.layout)) {
     for (const margin of marginCandidates(locks.margin, ctx.setbacksM)) {
       const e = evalPitched(ctx, layout, margin);
-      if (layout === 'mixed' && !locks.layout && !e.pack.mixed) continue; // les ailes ne gagnent rien ici
       rows.push(e);
       if (!winner || betterPitched(e, winner)) winner = e;
+    }
+  }
+  // Lot 69 — L / T : la pose par ailes, sur la SEULE marge gagnante (le pavage coûte cher), et jamais moins au résultat.
+  if (!locks.layout && contourRentrant(ctx.ring)) {
+    const e = evalPitched(ctx, 'mixed', winner!.margin);
+    if (e.pack.mixed) {
+      rows.push(e);
+      if (e.placedCount >= winner!.placedCount && e.annualKwh >= winner!.annualKwh && betterPitched(e, winner!)) winner = e;
     }
   }
   return { winner: winner!, rows };

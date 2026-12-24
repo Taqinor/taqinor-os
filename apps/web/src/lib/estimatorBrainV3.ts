@@ -643,13 +643,15 @@ export function packFlushPlane(
   const landscape = buildGrid('landscape', moduleCourtM, moduleLongM, ringENU, obsENU);
   const best = portrait.count >= landscape.count ? portrait : landscape;
   const pose = (orient: AxisOrient, slopeLenM: number, largeurM: number) => ({ orient, largeurM, profondeurM: slopeLenM * Math.cos(beta), pasRangeeM: slopeLenM * Math.cos(beta) + FLUSH_MAINTENANCE_GAP_M });
-  const mixed = grilleDesAiles(
+  // PARESSEUX : le pavage par ailes coûte bien plus que les deux poses uniques, il n'est calculé que s'il est lu.
+  let ailes: { grille?: FlushGrid } | undefined;
+  const parAiles = () => (ailes ??= { grille: grilleDesAiles(
     best,
     { portrait, landscape },
     moduleWatt,
     { anneau: ringENU, azimutDeg: facingAzimuthDeg, obstructions: obsENU, degagementsM: opts.obstructionClearancesM ?? plane.obstructionClearancesM, degagementM: clearanceM, retraits: setbacks, debordM: overhangM, tolM: EDGE_EPS_M, jeuColonneM: PANEL_SIDE_GAP_M },
     [pose('portrait', moduleLongM, moduleCourtM), pose('landscape', moduleCourtM, moduleLongM)],
-  );
+  ) }).grille;
 
   return {
     origin: [olng, olat],
@@ -665,7 +667,7 @@ export function packFlushPlane(
     portrait,
     landscape,
     best,
-    ...(mixed ? { mixed } : {}),
+    get mixed() { return parAiles(); },
   };
 }
 
