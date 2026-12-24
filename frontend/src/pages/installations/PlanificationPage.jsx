@@ -1429,6 +1429,9 @@ export function PlanningSemaine() {
   const isMobile = useIsMobile()
   const peutPlanifier = usePeutPlanifier()
   const ecrit = useEcritChantiers()
+  // P45-02 — les interventions se lisent avec un code des chantiers (`LectureDuModule`) : sans lui
+  // (Admin Ventes) la route répond 403 et l'intercepteur ouvre un bandeau. Elle n'est pas appelée.
+  const litInterventions = useDroitMetier('installation_voir') || ecrit
   const technicien = useEstTechnicien()
   useEffect(() => {
     let vivant = true
@@ -1467,12 +1470,13 @@ export function PlanningSemaine() {
   }, [sansPanneaux])
   const aJuger = [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
   useEffect(() => {
+    if (!litInterventions) return undefined
     let vivant = true
     Promise.all(aJuger.split(',').filter(Boolean).map(async (id) => {
       try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params), { installation: Number(id) }); return [id, Array.isArray(l) ? l : null] } catch { return [id, null] }
     })).then((l) => { if (vivant) setSuites(Object.fromEntries(l)) })
     return () => { vivant = false }
-  }, [aJuger, data])
+  }, [aJuger, data, litInterventions])
   if (erreur) {
     return <p role="alert" className="pl-refus">{erreur} <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setTour((t) => t + 1)}>Réessayer</button></p>
   }
