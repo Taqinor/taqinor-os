@@ -43,6 +43,7 @@ import unittest
 from unittest import mock
 
 from apps.calepinage.services.documents import inventaire_des_documents
+from apps.calepinage.services.publics_pieces import publics_servis
 from apps.calepinage.views.sorties import inventaire_des_sorties
 
 from .acal_livrables_helpers import LAYOUT_SIMULABLE, patch_materiel
@@ -155,7 +156,11 @@ class InventaireVideTest(SansBaseMixin, unittest.TestCase):
     def test_le_vide_ne_presume_pas_d_un_toit(self):
         """Sans conception, la surface (toit, sol, ombrière) est inconnue : aucune carte ne dit « toit »."""
         inventaire = inventaire_des_documents(FauxVide())
-        textes = json.dumps([inventaire, CONTRAT['exemple_vide']], ensure_ascii=False)
+        # D107-9 — les publics servent des CODES de pièces (``plan_toiture_pdf``),
+        # pas un texte d'écran : seuls leurs libellés sont lus.
+        textes = json.dumps([
+            {**i, 'publics': [p['libelle'] for p in i['publics']]}
+            for i in (inventaire, CONTRAT['exemple_vide'])], ensure_ascii=False)
         self.assertNotIn('toit', textes.lower())
 
     def test_correspond_mot_pour_mot_a_l_exemple_vide_committe(self):
@@ -412,6 +417,10 @@ class SortiesInchangeTest(unittest.TestCase):
              'plan_toiture_pdf', 'plan_masse_pdf', 'note_calcul_pdf', 'dxf',
              'tableur_xlsx', 'tableur_csv', 'image_3d', 'pack_technique',
              'plan_lestage_pdf'])
+        # Lot 69 — une sortie neuve doit dire à qui elle est destinée.
+        classes = {c for p in publics_servis() for c in p['codes']}
+        self.assertEqual([s['code'] for s in servi['sorties']
+                          if s['code'] not in classes], [])
 
 
 if __name__ == '__main__':  # pragma: no cover

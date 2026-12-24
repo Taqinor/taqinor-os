@@ -14,6 +14,40 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Tour 7 : client opposé, Admin Ventes (24/12)
+**Cause, dans mon code** (pas le 403) : je lisais `peut_modifier: false` comme « numéro déjà filtré par le serveur ». Or le serveur ne filtre que pour le rôle Technicien (`telephone_servi_au_terrain`) ; l'Admin Ventes, le Commercial et tout profil sans écriture reçoivent aussi `peut_modifier: false`, avec le numéro. Mes phrases « FERMÉ » du tour 6 (T6-1, P46-01) étaient donc fausses pour eux.
+**Corrigé** : seul le Technicien garde ce raccourci, à son nom de rôle, comme le serveur. Garde inconnue ou illisible : boutons fermés, « Vérification du contact impossible… ».
+**Preuve** : chaque rôle du registre avec ses codes réels, aux trois paliers, client opposé : aucun lien `tel:` ni `wa.me`. Le même test sur l'ancien code donne 30 échecs.
+**Clés manquantes au détail (serveur fiche)** : `client_site.peut_appeler` (booléen) et `client_site.motif` (texte ou null), servies à TOUS les profils, même forme que `journee_terrain.contact_site`. Avec elles, le second appel disparaît et un profil sans `lien-whatsapp` pourra joindre un client qui l'accepte ; aujourd'hui ses boutons sont fermés pour tous les clients.
+
+## Rejeu des droits du tour 6 : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| P46-01 client opposé (MAJEUR) | FERMÉ (`b8eb911985`) | Voir T6-1 : la pile relue (`3d3e6c5a89`) est antérieure à ce commit. |
+| P46-05 onglet Photos, Admin Ventes | FERMÉ | Sans code du module Chantiers (même règle que le serveur, `module_refuse`), l'onglet dit à qui demander les photos et n'appelle plus la route. Vaut aussi pour le Commercial. |
+| P45-07 « Ouvrir le planning » | FERMÉ SUR LA FICHE | Il faut aussi `installation_gerer` et `intervention_gerer`, comme pour planifier : ni bouton de la prochaine action, ni « Ouvrir la planification » sinon. Le bouton des CONFLITS est sur « Aujourd'hui » (`AujourdhuiChantiers.jsx`, vers 340 et 634), pas à cette lane. |
+| P43-07 prestation sous « Le matériel livré » | PAS À CETTE LANE | Procès-verbal de livraison (PDF du serveur). |
+
+## Tour 6 (Fiche PROCHE) : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| T6-1 client opposé (MAJEUR) | FERMÉ (`b8eb911985`) | `useContactClient` : une seule réponse pour toute la fiche, celle de `lien-whatsapp`. Refus : « Appeler », « WhatsApp », ☎ de l'Aperçu, rappel de pose et « Prévenir le client » (photos) sont fermés ; le motif servi est écrit à côté, Directeur compris, sans passe-outre. Rien n'est offert avant la réponse. La ligne d'intervention n'offre aucun contact. |
+| T6-2 dossier réseau | FERMÉ À L'ÉCRAN | Bouton « Ouvrir le dossier réseau » pour qui peut écrire : l'Aperçu s'ouvre, « Statut du dossier » a le focus (ou le bouton du dossier réglementaire lié). Divergence avec la Réception du 73 : AU SERVEUR, voir plus bas. |
+| T6-5 menu « … » à 390 | FERMÉ | Calé sur la largeur de l'en-tête sous 768 px ; mesuré de 24 à 366 px sur 390, de 24 à 336 sur 360. |
+| T6-3 « sans nouvelle depuis 9 jours » | ATTEND LE SERVEUR | L'en-tête l'affiche dès que le détail sert `sans_nouvelle_jours` (test) ; la clé n'est servie qu'à la liste. |
+| T6-6 miniatures du fil | FERMÉ | Chaque miniature s'ouvre en grand. |
+| F-12 « Planifié » nu | FERMÉ | À venir : « date à fixer », ou « à venir » si la pose a déjà une date. |
+| F-10 mots de « Replanifier » à 1440 | PAS À CETTE LANE | `PlanificationPage.jsx` (`DialoguePlanifier`), lot planning. |
+| Passage écrit deux fois au fil | AU SERVEUR | Voir plus bas. |
+
+**À envoyer au serveur**
+1. Contact : ajouter au détail, dans `client_site`, `peut_appeler` et `motif` (même forme que `journee_terrain.contact_site`). Sans elles, un profil qui voit le numéro mais n'a pas `lien-whatsapp` (Commercial, par exemple) ne peut pas être vérifié : la fiche ferme les deux gestes, même pour un client joignable, et renvoie à la fiche commerciale. Le Technicien face à un opposé n'a ni numéro ni bouton, mais pas de motif non plus.
+2. Loi 82-21 : la fiche lit `verdict_du_dossier` (`carte_chantier.py`, « Non concerné » par défaut = « à renseigner »). La Réception lit la pièce `dossier_8221` (`reference`, `present`) de `services.py` vers 3773, qui écrit « Non concerné » et `present: true` quand le dossier n'est pas requis.
+3. `sans_nouvelle_jours` : dans `serializers.py`, la passer de `_CLES_LISTE_SEULEMENT` à `_CLES_DETAIL_ET_LISTE`.
+4. Doublon : `services.py` vers 6097, `activity.log_changes` écrit le changement de statut, puis `activity.log_passage_a_planifie` écrit la même chose en note.
+
+**Contrôles** : lot fusionné, vitest chantiers + styles + api 1 662 verts, eslint sans erreur, `InstallationDetail.jsx` à 2 235 lignes, rendu Chromium à 360, 390 et 1440 sur données d'exemple. `npm run test:unit` : relancé sur l'état final, résultat donné dans le message de fin de tour (une première passe, coupée par la fusion du lot, ne compte pas).
+
 ## Réserves du cochage à l'aveugle (ACHT1503, ACHT1510) : ce qui est fait (24/12)
 | Réserve | État | Détail |
 |---|---|---|

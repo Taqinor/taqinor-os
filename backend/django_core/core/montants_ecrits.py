@@ -15,7 +15,8 @@ Ce qui est un montant :
 - un nombre NU que le mot d'argent INTRODUIT, à trois mots au plus et sans
   virgule entre eux (« retenue de 900 », « solde : 4 500 », « chèque de
   12 000 », « facture F-2026-0042 de 4 500 » : le numéro de facture reste) ;
-- un multiplicateur (« 12 mille DH », « 12 k DH », « acompte de 12k »).
+- un multiplicateur (« 12 mille DH », « 12 k DH », « acompte de 12k ») ;
+- un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »).
 Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un téléphone, même après « prix convenu » ; un nombre nu ailleurs
@@ -49,7 +50,10 @@ _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factur\w*|prix|montants?|acomptes?|soldes?|avoirs?"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|pay\w*|tranches?|devis\s+d[e'’]|ch[èe]ques?|virements?|esp[èe]ces"
-    r"|r[èe]glements?)", re.IGNORECASE)
+    r"|r[èe]glements?|encaiss\w*|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))", re.IGNORECASE)
+#: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
+_A_PAYER = re.compile(r"[\s\u00a0\u202f]+[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)\b",
+                      re.IGNORECASE)
 #: Ce qui sépare le mot d'argent du nombre qu'il INTRODUIT : trois mots au
 #: plus, ni virgule ni parenthèse (« Prix du câble à revoir, rangée 3… » :
 #: rien n'est introduit).
@@ -82,6 +86,8 @@ def portees(texte):
             if (_INTRODUIT.fullmatch(texte, mot.end(), m.start())
                     and not _TELEPHONE.match(texte, m.start())):
                 trouvees.append(m.span())
+    trouvees += [m.span() for m in _NU.finditer(texte)
+                 if _A_PAYER.match(texte, m.end()) and not _TELEPHONE.match(texte, m.start())]
     sortie = []
     for debut, fin in sorted(set(trouvees)):
         if sortie and debut < sortie[-1][1]:
@@ -142,3 +148,40 @@ def sans_montant(texte, mention, expression=False):
         sortie.append(mention if touchee else ligne)
         debut_ligne = fin_ligne + 1
     return '\n'.join(sortie)
+
+
+#: Ce qui ouvre la PROPOSITION qui porte un montant (retiré avec elle) …
+_OUVRE = re.compile(r"\s*[,;]\s*|\s+[-–—]\s+|\s+(?:avec|et)\s+", re.IGNORECASE)
+#: … et ce qui la borne sans partir avec elle (phrase, ligne, parenthèse).
+_BORNE = re.compile(r"[.!?](?:\s+|$)|\n|[()]")
+_FERME = re.compile(r"[,;()\n]|[.!?](?=\s|$)|\s[-–—]\s")
+
+
+def sans_proposition(texte):
+    """Mode ACTE d'une RÉSERVE (gelé n° 40, règle précisée) — ``texte`` sans
+    la seule PROPOSITION qui porte un montant : du séparateur qui la précède
+    (virgule, point-virgule, tiret, « avec », « et ») jusqu'à sa fin, sans
+    mention de remplacement. Le défaut, la date et le responsable restent :
+    « Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le
+    15/01) » → « Onduleur à refixer (avant le 15/01) ». Peut rendre un texte
+    sans aucun mot du défaut : l'appelant le dit alors (jamais une ligne qui
+    disparaît)."""
+    for _ in range(20):
+        trouvees = portees(texte)
+        if not trouvees:
+            break
+        debut_montant, fin_montant = trouvees[0]
+        avant = texte[:debut_montant]
+        borne = max((m.end() for m in _BORNE.finditer(avant)), default=0)
+        ouvre = [m for m in _OUVRE.finditer(avant) if m.start() >= borne]
+        debut = ouvre[-1].start() if ouvre else borne
+        ferme = _FERME.search(texte, fin_montant)
+        fin = ferme.start() if ferme else len(texte)
+        if not ouvre and ferme and ferme.group() in tuple(',;.!?'):
+            fin = ferme.end()        # proposition en tête : sa ponctuation part avec elle
+        gauche, droite = texte[:debut].rstrip(), texte[fin:].lstrip(' \t')
+        if not gauche or gauche.endswith(('\n', '(')) or gauche[-1] in '.!?':
+            droite = droite[:1].upper() + droite[1:]
+        colle = not gauche or not droite or droite[0] in ',.!?)\n' or gauche.endswith(('\n', '('))
+        texte = gauche + ('' if colle else ' ') + droite
+    return texte

@@ -4,6 +4,7 @@ G3 (détecteur unique, deux modes), N° 40 (document du client : jamais la
 mention interne, un mot d'argent sans nombre ne retire rien), N° 11 / G1
 (un texte masqué ne se réécrit sur aucun chemin : sérialiseur, vue, synchro)."""
 from types import SimpleNamespace
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -24,11 +25,13 @@ class DetecteurTests(SimpleTestCase):
     FUITES = ('solde : 4 500', 'chèque de 12 000', '12 mille DH', '12 k DH',
               'acompte de 12k', 'virement de 3000', 'règlement en espèces de 500',
               'prix convenu 4500', 'remise de 500', 'retenue de 900', 'prix 4500',
-              'facture F-2026-0042 de 4 500', 'payé 900 hier', '900DHTTC')
+              'facture F-2026-0042 de 4 500', 'payé 900 hier', '900DHTTC',
+              'reste 4 500 à encaisser', 'reste à payer 4500', '900 à régler samedi')
     LISIBLES = ('Prix du câble à revoir, rangée 3 panneau 12', 'Prix convenu 0661234567',
                 'Prix convenu, tél 06 61 23 45 67', 'prix convenu +212661234567',
                 'remise en état de 4 chevrons', '96 panneaux', '15 % du solde',
-                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042')
+                'remise de 15 %', 'payé en 3 jours', 'facture F-2026-0042',
+                'reste 4 panneaux à poser', '3 câbles à remplacer')
 
     def test_fuites_du_verificateur_fermees(self):
         for texte in self.FUITES:
@@ -43,6 +46,21 @@ class DetecteurTests(SimpleTestCase):
     def test_multiplicateur_compte_pour_mille(self):
         self.assertEqual([int(m) for m in M.montants_en_dirhams('12 mille DH, 5 KDH, 900 DH')],
                          [12000, 5000, 900])
+
+    def test_proposition_du_montant_retiree_le_reste_demeure(self):
+        for texte, attendu in (
+                ("Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)",
+                 'Onduleur à refixer (avant le 15/01)'),
+                ('Retenue de 900 DH, goulotte à refixer', 'Goulotte à refixer'),
+                ('Goulotte à refixer. Geste de 500 DH promis. Joint à refaire',
+                 'Goulotte à refixer. Joint à refaire'),
+                ('Câble abîmé - facturé 300 DH - à remplacer', 'Câble abîmé - à remplacer'),
+                ('Tuile cassée ; reste 4 500 à encaisser ; photo à refaire',
+                 'Tuile cassée ; photo à refaire'),
+                ('Retenue de 500 dirhams', ''),
+                ('Prix du câble à revoir, rangée 3 panneau 12',
+                 'Prix du câble à revoir, rangée 3 panneau 12')):
+            self.assertEqual(M.sans_proposition(texte), attendu, texte)
 
     def test_deux_modes_une_detection(self):
         texte = 'Goulotte à refixer, retenue de 900 DH\nJoint à refaire'
@@ -75,6 +93,23 @@ class LectureEtDocumentTests(SimpleTestCase):
         self.assertFalse(T.masque(SimpleNamespace(is_authenticated=False)))
 
 
+class PointDePassageTests(SimpleTestCase):
+    def test_toute_chaine_imbriquee_est_servie_sans_montant(self):
+        """Le détail du chantier fuyait par un champ imbriqué : plus de liste
+        de champs, toute chaîne de la réponse passe par la règle."""
+        donnees = {'id': 90, 'reference': 'CH-2026-0042', 'date': '2027-01-15',
+                   'telephone': '0661234567', 'montant_ttc': '81000.00',
+                   'champ_de_demain': 'Retenue de 900 DH',
+                   'interventions': [{'resume': {'texte': 'reste 4 500 à encaisser'}}],
+                   'n': 3, 'vide': None}
+        import copy
+        lu = T._lecture(copy.deepcopy(donnees), TECH)
+        self.assertEqual(lu['champ_de_demain'], f'Retenue de {T.MENTION}')
+        self.assertEqual(lu['interventions'][0]['resume']['texte'], f'reste {T.MENTION} à encaisser')
+        for cle in ('id', 'reference', 'date', 'telephone', 'montant_ttc', 'n', 'vide'):
+            self.assertEqual(lu[cle], donnees[cle], cle)
+
+
 class EcritureTests(SimpleTestCase):
     def test_synchro_hors_ligne_le_champ_masque_est_ignore(self):
         """N° 11 — pas de refus qui bloquerait la file : le champ part, le
@@ -96,7 +131,7 @@ class EcritureTests(SimpleTestCase):
                 yield fils
                 yield from tous(fils)
         from importlib import import_module
-        for module in ('apps.installations.serializers', 'apps.sav.serializers',
+        for module in ('apps.installations.serializers',
                        'apps.installations.serializers_commissioning'):
             import_module(module)
         masques = list(tous(T.SansMontantMixin))
@@ -106,6 +141,51 @@ class EcritureTests(SimpleTestCase):
             faux = SimpleNamespace(context={'request': SimpleNamespace(user=TECH)})
             with self.assertRaises(ConflitEtat, msg=cls):
                 cls.to_internal_value(faux, {'description': f'Fendu {T.MENTION}'})
+
+    def test_toute_vue_du_chantier_porte_le_point_de_passage(self):
+        """Lecture ET écriture : chaque vue interne de l'app des chantiers
+        (sérialiseur ou réponse bâtie à la main) passe par ``core.texte_libre``.
+        Les vues publiques (sans compte) n'ont rien à masquer."""
+        from django.urls import get_resolver
+        sans, avec, hors_ligne = [], 0, []
+
+        def vues(motifs):
+            for motif in motifs:
+                if hasattr(motif, 'url_patterns'):
+                    yield from vues(motif.url_patterns)
+                else:
+                    yield getattr(motif.callback, 'cls', None)
+        for vue in {v for v in vues(get_resolver().url_patterns) if v is not None}:
+            module = vue.__module__
+            if not module.startswith('apps.installations.') or 'public' in module:
+                continue
+            if issubclass(vue, T.EcritureSansMentionMixin):
+                avec += 1
+            elif issubclass(vue, T.LectureSansMontantMixin):
+                hors_ligne.append(vue.__name__)
+            else:
+                sans.append(f'{module}.{vue.__name__}')
+        # Seule exception : la météo du terrain (vue fonction, aucun texte libre).
+        self.assertEqual(sorted(sans), ['apps.installations.views_meteo.meteo_terrain'])
+        # Lecture seule, sans refus 409 : la synchro (file hors ligne) et la tournée.
+        self.assertEqual(sorted(hors_ligne), ['FieldSyncView', 'TourneeLivraisonView'])
+        self.assertGreater(avec, 50)
+
+    def test_reponse_batie_a_la_main_masquee_par_la_vue(self):
+        """La ligne « Horaires » de la fiche d'arrivée : servie hors sérialiseur."""
+        from rest_framework.response import Response
+        from rest_framework.views import APIView
+
+        class Vue(T.LectureSansMontantMixin, APIView):
+            pass
+        for user, attendu in ((TECH, f'9 h - 12 h, pourboire {T.MENTION}'), (BUREAU, None)):
+            texte = '9 h - 12 h, pourboire 900 DH'
+            reponse = Response({'acces': {'horaires': texte}, 'url': 'https://x/900 DH'})
+            requete = SimpleNamespace(user=user, accepted_renderer=None)
+            with mock.patch.object(APIView, 'finalize_response', lambda self, rq, rp, *a, **k: rp):
+                donnees = Vue().finalize_response(requete, reponse).data
+            self.assertEqual(donnees['acces']['horaires'], attendu or texte)
+            self.assertEqual(donnees['url'], 'https://x/900 DH')  # liste blanche
 
     def test_toute_vue_d_un_serialiseur_masque_porte_la_garde(self):
         """G1 — les vues à actions propres (qui n'écrivent pas par le
@@ -124,6 +204,4 @@ class EcritureTests(SimpleTestCase):
             if isinstance(serialiseur, type) and issubclass(serialiseur, T.SansMontantMixin):
                 (gardees if issubclass(vue, T.EcritureSansMentionMixin) else sans_garde).append(vue.__name__)
         self.assertGreaterEqual(len(gardees), 4)
-        # Le ticket SAV écrit sa description par son sérialiseur, déjà gardé
-        # (test ci-dessus) ; sa vue est un fichier-mur, sans ligne ajoutée.
-        self.assertEqual(sorted(sans_garde), ['TicketViewSet'])
+        self.assertEqual(sorted(sans_garde), [])

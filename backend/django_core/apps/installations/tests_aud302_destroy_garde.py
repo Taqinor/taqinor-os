@@ -58,7 +58,7 @@ class DestroyGardeTests(TestCase):
         self.company = make_company()
         self.user = User.objects.create_user(
             username=f'aud302-resp-{next(_seq)}', password='x',
-            company=self.company, role_legacy='responsable')
+            company=self.company, role_legacy='admin')  # supprimer = le Directeur
         self.api = auth(self.user)
         self.inst = Installation.objects.create(
             company=self.company, reference='AUD302-1',

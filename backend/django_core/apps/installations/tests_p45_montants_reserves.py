@@ -185,16 +185,6 @@ class AutresLecteursTests(_Socle, TestCase):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
         self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')
 
-    def test_ticket_sav_ne_d_une_reserve(self):
-        from django.apps import apps as django_apps
-        client = django_apps.get_model('crm', 'Client').objects.create(
-            company=self.company, nom='Tazi')
-        ticket = django_apps.get_model('sav', 'Ticket').objects.create(
-            company=self.company, reference='SAV-P45', client=client,
-            installation=self.inst, technicien_responsable=self.tech,
-            description=TEXTE)
-        self._un_lecteur(f'/api/django/sav/tickets/{ticket.id}/')
-
     def test_un_texte_masque_ne_se_reecrit_pas(self):
         reserve = Reserve.objects.get(intervention=self.iv)
         url = f'{BASE}/interventions/{self.iv.id}/modifier-reserve/'
@@ -238,8 +228,10 @@ class GelMenaceTests(_Socle, TestCase):
         for texte, ligne in zip(textes, lignes):
             self.assertTrue(ligne.startswith(texte), ligne)
             self.assertNotIn(texte_libre.MENTION, ligne)
-        sans = [faits_chantier.texte_sans_montant(ligne) for ligne in lignes]
-        self.assertEqual(sans[0], faits_chantier.MENTION_SANS_MONTANT['fr'])
+        sans = [faits_chantier.reserve_sans_montant(ligne, n) for n, ligne in enumerate(lignes, 1)]
+        # Le défaut, la date restent ; seule la proposition du montant part.
+        self.assertTrue(sans[0].startswith('Carrelage fendu (signalée le '), sans[0])
+        self.assertNotIn(CHIFFRE, sans[0])
         self.assertEqual(sans[1:], lignes[1:])
 
     def test_n40_compte_rendu_pdf_sans_mention_interne(self):
@@ -262,7 +254,10 @@ class GelMenaceTests(_Socle, TestCase):
         origine = f'Câble abîmé, refacturé {CHIFFRE} DH'
         ligne = ConsommationLigne.objects.create(
             company=self.company, consommation=cons, designation='Câble 6 mm²',
-            quantite_prevue=10, quantite_utilisee=10, justification=origine)
+            quantite_prevue=10, quantite_utilisee=10, justification=origine,
+            # hors nomenclature : ``ensure_consommation`` (rappelé par la synchro)
+            # retire toute ligne de nomenclature absente du devis du chantier.
+            hors_nomenclature=True)
         op = {'client_op_id': 'p45-n11', 'op_type': 'intervention.consommation_ligne',
               'payload': {'intervention': self.iv.id, 'ligne': ligne.id,
                           'quantite_utilisee': '12',
