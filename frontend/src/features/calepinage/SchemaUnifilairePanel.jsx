@@ -6,6 +6,7 @@ import useResource from '../../hooks/useResource'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Button, Card, Dialog, DialogContent, DialogTitle, Input, Label } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
+import { motifFermeture } from './conflitEcriture'
 import { telechargerBlob } from './exportImage'
 import {
   CIBLE_DU_BLOC, corpsEdition, couperTexte, echelleAjustee, echelleDeDepart, exporterSchemaPng, exporterSchemaSvg, motifDuRefusDxf, motifDuRefusPdf, nomFichierSchema,
@@ -15,7 +16,6 @@ import { OPTIONS_TELECHARGEMENT } from './documents/telechargement'
 import CroquisSchemaGrise from './CroquisSchemaGrise'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /* Le titre suit le motif servi : « aucun onduleur désigné » n'est pas une fiche incomplète. */
 const SANS_ONDULEUR = /aucun onduleur désigné/i
@@ -527,7 +527,7 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null, echell
   )
 }
 
-function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
+function EditionSchema({ id, donnees, onPoste, lectureSeule = false, fermeture = null }) {
   const blocs = Array.isArray(donnees?.blocs) ? donnees.blocs : []
   const [saisie, setSaisie] = useState({ libelles: {}, reperes: {} })
   const [erreurs, setErreurs] = useState({})
@@ -593,7 +593,7 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
         <Button
           type="submit"
           disabled={lectureSeule || !modifie || enCours}
-          title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+          title={lectureSeule ? motifFermeture(fermeture) : undefined}
           data-testid="acal161-enregistrer"
         >
           {enCours ? 'Enregistrement…' : 'Enregistrer l’édition'}
@@ -603,7 +603,7 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
   )
 }
 
-export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = false }) {
+export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = false, fermeture = null }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -746,7 +746,7 @@ export default function SchemaUnifilairePanel({ calepinageId, lectureSeule = fal
             {motifExport
               ? <p className="text-sm text-destructive" data-testid="calx236-erreur-export">{motifExport}</p>
               : null}
-            <EditionSchema id={id} donnees={data} onPoste={setPoste} lectureSeule={lectureSeule} />
+            <EditionSchema id={id} donnees={data} onPoste={setPoste} lectureSeule={lectureSeule} fermeture={fermeture} />
           </>
         )
         : <MotifsSchema donnees={data} />}
