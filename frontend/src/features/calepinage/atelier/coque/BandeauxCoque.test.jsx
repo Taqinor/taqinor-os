@@ -1613,4 +1613,9 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(bloc).toContain("[data-repli='brouillon']")
     expect(bloc).toContain("[data-repli='cote']")
   })
+
+  it('feuilles : en scène courte, un bandeau de fermeture sans bouton (lien ou texte) ne passe pas sur une ligne', () => {
+    // Mesuré dans Chromium : sur une ligne, la sortie d'un bandeau sans bouton quittait l'écran à 360 et 390 px.
+    expect(FEUILLE_COQUE()).toContain(":not([role='alert']):not(:has(button)):not(.cal-bandeau-fermeture) {\n    flex-direction: row;")
+  })
 })
