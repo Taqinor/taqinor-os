@@ -1701,3 +1701,23 @@ Lève le défaut neuf de `cloud4b-suite` (numéros du plan 2D différents de la 
 - **Jumeaux NON corrigés** (dits par la lane) : `utils/options` et `quote_engine/builder` (partage des paniers sur le rôle brut), `calepinage/onduleurs_minimum.py` ~l. 62 (voit encore 2 produits sur un ancien devis), `devis_apercu.py:106`, `resynchronisation.py:294`, `offres_tailles`. Un ancien disjoncteur sans `role_ci` sur sa fiche resterait compté.
 - Tests : 62 (6 rouges avant) ; lots 231, 346, 71, 407, 257 verts ; `test_conception_lead` 219 verts après régénération ; 1 rouge hérité (empreintes HTML). JS : `node --test` 177 + 323, vitest 85. Gardes verts. Conflit contre `integration-85` : `docs/CODEMAP.md` seul (pas de ce commit).
 - Non vérifié : PDF `/proposal` rendu, données de production.
+
+## `restes-90` jugée ; `cloud-picker-course` et `cloud-4b-numeros-2d` CONTRE-VÉRIFIÉES (Opus) — base `integration-85` `f78e8e23f9`
+
+### CONTRE-VÉRIFIÉE : `lot69/cloud-picker-course` @ `0e74829e69` — **PEUT ÊTRE REPRISE** (dans `main` : c'est un test instable de `main`)
+
+- Course fermée : avec 300 ms de retard sur les catégories, 5 passages à 26/26 ; l'ancien test y rougit. Les tests mordent : catégorie jamais envoyée → 2 rouges ; pré-sélection ambiguë → « ambigu » rouge (l'ancien passait à vide).
+- Les deux limites du PRODUIT signalées sont VRAIES et antérieures (dans `main`) : (1) valider la création rapide avant l'arrivée des catégories crée le produit sans catégorie, la modale se ferme en succès (`ProduitQuickCreateModal.jsx:41, 48-57, 76` ; le serveur l'accepte, `stock/serializers.py:350-357`) ; (2) deux appels `getCategories` par ouverture, et l'échec de celui du picker efface la liste (`ProduitPicker.jsx:99-106`, `:397`). Gravité mineure à moyenne, aucun chiffre faux. **Lane du banc lancée : `lot69/cloud-picker-categorie`.**
+
+### CONTRE-VÉRIFIÉE : `lot69/cloud-4b-numeros-2d` @ `415a20444e` — **PEUT ÊTRE REPRISE, avec `cloud4b-suite`** (dont le reste attend une décision)
+
+- Sonde indépendante, 19 dossiers : 2D = 3D partout, et = serveur sur tous les documents valides. Imprimés exécutés sur 7 cas : plan de câblage, feuille de pan et classeur = écran.
+- Tests : rouges avec le produit de `64abec3435` (2 / 58 et 1 / 12), verts à la tête (60 + 13).
+- Restes, tous de `cloud4b-suite` et non de ce commit : (a) pan NON câblé troué, table lue : 1, 2, 3, 4 contre 1, 2, 4, 5 sur 85 — repose sur D-ACAL-341 / 361, « prise par l'orchestrateur, à confirmer » ; `CLOUD4B-SUITE.md:118-122` signale lui-même la contradiction. (b) **DXF, table vide (`[]`) : le DXF écrit 1, 2, 4, 5, l'écran et les autres imprimés 1, 2, 3, 4** (`export_dxf.py::_modules_numerotes`, jumeau oublié). (c) Rendu périmé prouvé : 2D ouverte, la table arrive, pan non câblé → 2D 1, 2, 4, 5 contre 3D 1, 2, 3, 4 jusqu'au rendu suivant. (d) `VERSION_RENDU` 9 ici, 8 sur 85 : conflit dans `empreinte_livrable.py`.
+
+### `lot69/restes-90` @ `2b75a1ce73` — **NE PEUT PAS ENTRER telle quelle : une régression, remède de 2 lignes**
+
+- 2 commits, frontend seul, aucun conflit. `ad1ca4f415` (`overflow: clip` : barre du projet à −956 px avant, 0 après, mesuré dans Chrome) est BON et peut être pris seul.
+- `2b75a1ce73` (aperçu expiré : derniers chiffres gardés et marqués « Pas à jour ») **rouvre le blocage du clic « Auto-remplir »** : nouveau devis `?lead=`, lead avec factures ET version rangée, clic pendant le calcul, puis l'aperçu expire — sur 85 : « Le serveur n'a pas rendu le dimensionnement à temps : rien n'a été rempli » + « Réessayer » ; sur la fusion : « Dimensionnement en cours… le remplissage suivra dès qu'il est prêt » reste affiché indéfiniment, 1 seul appel, 0 panneau. Aucun test ne le couvre.
+- Cause : `useConceptionEcran.js` garde `conception` au délai, donc `useSizingMoteurPur.js:62-64` rend `attendre/reponse-perimee` avant de lire l'erreur. Remède (non essayé) : dans `generator/hooks/useApercuEtude.js` (~195-205), passer `donnees: conceptionEcran.delai ? null : (…)` à `decisionSizing`, plus un test.
+- Rouge hérité NOUVEAU de l'assemblage : `check_frontend_query_params` rc 1 sur `integration-85` `f78e8e23f9` seule (`frontend/src/api/calepinageApi.js:66`).
