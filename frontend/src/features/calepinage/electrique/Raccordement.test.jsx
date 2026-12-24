@@ -34,6 +34,7 @@ import { CHAMPS, corpsDeSaisie, erreursParChamp, libelleStatut } from './Raccord
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 import { getApiError } from '../../../lib/apiError'
 import { serveurRaccordement } from '../../../test/fixtures/serveurEntreeElectrique'
+import { PAS_RETROUVE, SANS_REPONSE } from './ecritureElectrique'
 
 const servir = (data) => {
   calepinageApi.calepinages.raccordement.mockResolvedValue({ data })
@@ -835,6 +836,22 @@ describe('Raccordement — deux onglets (lot 69)', () => {
     fireEvent.click(screen.getByTestId('calx244-enregistrer'))
     expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('18 enregistré, 9 saisi ici')
     expect(etat.entree.puissance_souscrite_kva).toBe(18)
+  })
+
+  // Lot 80 — sans réponse, l'écran ne sait pas si c'est refusé : la phrase seule, jamais « à corriger : un champ ».
+  it.each([
+    ['la relecture échoue aussi', true, SANS_REPONSE],
+    ['relu : pas enregistré', false, PAS_RETROUVE],
+  ])('délai dépassé, %s : une seule phrase, sans intitulé de refus', async (_cas, coupee, phrase) => {
+    await ouvrir()
+    calepinageApi.calepinages.enregistrerRaccordement.mockRejectedValue(
+      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    if (coupee) calepinageApi.calepinages.raccordement.mockRejectedValue(new Error('coupé'))
+    fireEvent.change(champ('tension_nominale_v'), { target: { value: '380' } })
+    fireEvent.click(screen.getByTestId('calx244-enregistrer'))
+    const bandeau = await screen.findByTestId('calx244-bandeau')
+    expect(bandeau.textContent).toBe(phrase)
+    expect(screen.getAllByRole('alert')).toEqual([bandeau])
   })
 })
 
