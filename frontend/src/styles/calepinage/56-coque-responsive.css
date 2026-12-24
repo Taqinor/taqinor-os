@@ -1955,3 +1955,16 @@
   .cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }
   .rp9-host.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-phrase) { height: auto; min-height: 44px; margin-bottom: 0; }
 }
+
+/* M4 — CIBLES-44 (au doigt seulement) : les liens « fiche du lead » et le résumé « simulation en attente » reçoivent le
+   toucher sur 44 px. Dans le bandeau du téléphone, la zone du lien était coupée par la barre du projet : le paragraphe
+   gagne la hauteur qui la porte, et la zone déborde au-dessus et au-dessous de la ligne sans la déplacer. */
+@media (pointer: coarse) {
+  .cal-coque .cal-pan-lien { display: inline-flex; align-items: center; min-height: 44px; }
+  .cal-coque .cal-pan-puce .cal-pan-puce-omise summary { position: relative; }
+  .cal-coque .cal-pan-puce .cal-pan-puce-omise summary::after { content: ''; position: absolute; inset: -26px 0 -2px; }
+}
+@media (pointer: coarse) and (max-width: 639px) {
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):has(> a) { padding-block: 14px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p a::after { inset: -14px 0; }
+}

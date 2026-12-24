@@ -1851,3 +1851,17 @@ describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce
     expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
   })
 })
+
+describe('M4 — au doigt, les liens et le résumé de la carte reçoivent le toucher sur 44 px', () => {
+  it('sous pointer: coarse seulement', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    const debut = css.indexOf('M4 — CIBLES-44')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut)
+    expect(bloc).toMatch(/@media \(pointer: coarse\) \{\s*\.cal-coque \.cal-pan-lien \{ display: inline-flex; align-items: center; min-height: 44px; \}/)
+    expect(bloc).toContain('.cal-pan-puce-omise summary::after { content: \'\'; position: absolute; inset: -26px 0 -2px; }')
+    expect(bloc).toContain('@media (pointer: coarse) and (max-width: 639px)')
+    expect(bloc).toContain('> p:not(.sr-only):has(> a) { padding-block: 14px; }')
+    expect(bloc).toContain('> p a::after { inset: -14px 0; }')
+  })
+})
