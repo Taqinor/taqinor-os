@@ -31,8 +31,9 @@ from apps.installations.models import (
     Equipe, IndisponibiliteRessource, Installation, Intervention,
 )
 from apps.installations.planification_lot import contexte_planification, suggerer_creneaux_lot
+from apps.installations.indisponibilites import absences_des_personnes
 from apps.installations.selectors import (
-    _camionnette_indispo_jours, absences_des_personnes, ressource_indisponible,
+    _camionnette_indispo_jours, ressource_indisponible,
     suggerer_creneau,
 )
 from apps.stock.models import EmplacementStock

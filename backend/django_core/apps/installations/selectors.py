@@ -8,6 +8,7 @@ Comportement strictement identique aux requêtes inline d'origine.
 import logging
 from django.db.models import Sum
 
+from .indisponibilites import absences_des_personnes, indisponibilites_actives
 from .nom_client import nom_personne
 
 
@@ -1329,11 +1330,6 @@ def conflits_affectation(company, debut, fin):
 # [date_debut, date_fin] inclusive. Le plan de charge (FG299), la détection de
 # conflits (FG300) et le nivellement (FG301) peuvent appeler ``ressource_indisponible``
 # pour EXCLURE une ressource absente. Pure lecture, scopée société.
-# ACHT1900 — ``indisponibilites.absences_des_personnes`` est LA lecture « cette
-# personne ou son équipe est-elle absente » ; une ligne retirée n'est plus lue.
-from .indisponibilites import absences_des_personnes, indisponibilites_actives  # noqa: E402,F401
-
-
 def ressource_indisponible(company, user_or_vehicle, debut, fin):
     """FG302 — ``True`` si la ressource ``user_or_vehicle`` est marquée
     indisponible (congé/formation/arrêt/autre) à un quelconque moment de la

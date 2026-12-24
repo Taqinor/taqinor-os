@@ -11,10 +11,10 @@ elles doivent appartenir à la société de l'utilisateur.
 ACHT1900 — indisponibilité d'une ÉQUIPE (``indisponibilites/`` : lecture,
 saisie ; ``indisponibilites/retirer/``). Un geste écrit UNE ligne qui vise
 l'équipe (``IndisponibiliteRessource.equipe``) ; elle vaut pour chacun de ses
-membres partout où une absence est lue (``selectors.absences_des_personnes``).
+membres partout où une absence est lue (``indisponibilites.absences_des_personnes``).
 Retirer MARQUE la ligne (``retiree_le``, ``retiree_par``) : rien n'est
 supprimé, et une ligne retirée n'est plus lue par aucun écran
-(``selectors.indisponibilites_actives``). Lecture : ``planning_semaine
+(``indisponibilites.indisponibilites_actives``). Lecture : ``planning_semaine
 .lire_indisponibilites``, celle du Planning et d'« Aujourd'hui ». Saisie et
 retrait : qui planifie (écriture des équipes), jamais le rôle Technicien."""
 import datetime
@@ -38,7 +38,7 @@ from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 from ..models import Equipe, IndisponibiliteRessource
 from ..permissions import FicheReserveeAuBureau
 from ..planning_semaine import lire_indisponibilites
-from ..selectors import indisponibilites_actives
+from ..indisponibilites import indisponibilites_actives
 from ..serializers import EquipeSerializer
 from . import _openapi as oa
 
