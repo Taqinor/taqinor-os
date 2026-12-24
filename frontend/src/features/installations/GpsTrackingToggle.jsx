@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { LocateFixed, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Info, LocateFixed, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import installationsApi from '../../api/installationsApi'
@@ -339,7 +339,7 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
         data-testid="gps-non-active">
         <LocateFixed className={compact ? 'size-3.5 shrink-0' : 'size-3.5'} aria-hidden="true" />
         {compact
-          ? <span className="min-w-0 truncate">Suivi de position non activé pour vous</span>
+          ? <span className="min-w-0 truncate" title="Suivi de position non activé pour vous">Suivi GPS non activé</span>
           : 'Suivi de position non activé pour vous'}
       </p>
     )
@@ -359,9 +359,9 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
   const libelleCourt = journeeFinie
     ? 'Suivi arrêté'
     : !geoDisponible
-    ? 'Pas de GPS sur cet appareil'
+    ? 'Pas de GPS'
     : geoRefusee
-      ? 'GPS refusé, à autoriser'
+      ? 'GPS à autoriser'
       : arrete ? 'Suivi interrompu' : panne ? 'Position indisponible' : 'Suivi actif'
   const titre = compact
     ? `${libelle} — intervention ${ref}${panne ? ` — ${panne}` : ''}`
@@ -382,7 +382,9 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
         ) : libelle}
         <button type="button" className={`text-primary underline underline-offset-2${compact ? ' shrink-0' : ''}`}
           onClick={() => setPourquoi(true)} aria-haspopup="dialog">
-          Pourquoi ?
+          {compact
+            ? <><Info className="size-4" aria-hidden="true" /><span className="sr-only">Pourquoi ?</span></>
+            : 'Pourquoi ?'}
         </button>
       </p>
       {!compact && panne && (
