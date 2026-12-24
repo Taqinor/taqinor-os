@@ -14,7 +14,7 @@ import {
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
-import { raisonLectureSeule } from '../../../conflitEcriture'
+import { fermetureAtelier, raisonLectureSeule } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -154,7 +154,7 @@ function penteAffichee(zone, pente, ferme, vivant = null) {
 
 const estExpert = () => document.querySelector('.cal-coque')?.dataset.expert === '1'
 
-function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, enregistreLe, pente, ferme, doc }) {
+function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, fermeture, enregistreLe, pente, ferme, doc }) {
   const { recharger } = doc
   const [message, setMessage] = useState(null)
   const [inconnue, setInconnue] = useState(false)
@@ -283,7 +283,7 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
         <details className="cal-toit-pente-modifier" onToggle={(e) => setModifier(e.currentTarget.open)}>
           <summary>Modifier la pente</summary>
           {modifier && (
-            <SaisiePente calepinageId={calepinageId} documentVivant={documentVivant} lectureSeule={lectureSeule}
+            <SaisiePente calepinageId={calepinageId} documentVivant={documentVivant} lectureSeule={lectureSeule} fermeture={fermeture}
               zoneInitiale={zone?.id ?? ''} onEnregistre={recharger} />
           )}
         </details>
@@ -666,7 +666,7 @@ export default function EtapeToit({
       <div className="cal-toit-bloc cal-toit-bloc-pente">
         <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
-            lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
+            lectureSeule={lectureSeule} fermeture={lectureSeule ? fermetureAtelier(servi) : null} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
       <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} raison={raisonFermes} />

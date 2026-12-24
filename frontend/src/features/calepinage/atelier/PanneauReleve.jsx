@@ -5,7 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
-import { RAISON_LECTURE_SEULE, lireConflit } from '../conflitEcriture'
+import { lireConflit, motifFermeture } from '../conflitEcriture'
 import {
   COTE_VIDE, CHAINE_VIDE, TYPES_OBSTACLE, champsDuReleve, corpsDuReleve, validerAvantEnvoi,
 } from '../releve/corpsReleve'
@@ -312,7 +312,7 @@ function ErreurChamp({ champ, erreurs }) {
   )
 }
 
-function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectureSeule = false }) {
+function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectureSeule = false, fermeture = null }) {
   const [conception, setConception] = useState(null)
   const [empreinte, setEmpreinte] = useState(null) // ACON2 — même patron qu'AppliquerAzimutAuPan
   const [zoneId, setZoneId] = useState('')
@@ -418,7 +418,7 @@ function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectu
       </div>
       {lectureSeule && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-releve-cote-lecture-seule">
-          {RAISON_LECTURE_SEULE}
+          {motifFermeture(fermeture)}
         </p>
       )}
       <button type="button" onClick={appliquer}
@@ -444,7 +444,7 @@ function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectu
    pan sont posés — les autres pans et les autres clés ne sont pas touchés. Sans précision
    déclarée, le geste n'existe pas (une valeur nue se lirait comme une mesure exacte). */
 function AppliquerAzimutAuPan({
-  calepinageId, releve, documentVivant = null, lectureSeule = false,
+  calepinageId, releve, documentVivant = null, lectureSeule = false, fermeture = null,
 }) {
   const [conception, setConception] = useState(null)
   const [empreinte, setEmpreinte] = useState(null)
@@ -533,7 +533,7 @@ function AppliquerAzimutAuPan({
       </label>
       {lectureSeule && (
         <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-releve-azimut-lecture-seule">
-          {RAISON_LECTURE_SEULE}
+          {motifFermeture(fermeture)}
         </p>
       )}
       <button type="button" onClick={appliquer} disabled={enCours || !zone || lectureSeule}
@@ -553,6 +553,7 @@ function AppliquerAzimutAuPan({
 
 export default function PanneauReleve({
   calepinageId: idPropose, lectureSeule = false, documentVivant = null,
+  fermeture = null, // FERMETURE — la raison de l'atelier, relayée par le rail
   saisieReleveOuverte = false, // P89-3 — droit de RELEVER sans celui de modifier : le relevé se saisit, la conception non
 }) {
   const saisieFermee = lectureSeule && !saisieReleveOuverte
@@ -789,7 +790,7 @@ export default function PanneauReleve({
 
       {saisieFermee && ( /* ACON10 — aucun bouton d'écriture actif, la raison dite */
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-releve-lecture-seule">
-          {RAISON_LECTURE_SEULE}
+          {motifFermeture(fermeture)}
         </p>
       )}
       <div className="mt-5 flex flex-wrap gap-3">
@@ -859,10 +860,10 @@ export default function PanneauReleve({
       {/* ACAL207 — geste EXPLICITE : recaler un côté d'un pan sur une cote mesurée. */}
       <AppliquerCoteAuPan calepinageId={calepinageId} releve={resultat?.releve ?? null}
         documentVivant={documentVivant}
-        lectureSeule={lectureSeule} />
+        lectureSeule={lectureSeule} fermeture={fermeture} />
       {/* ACAL206 — geste EXPLICITE : poser l'azimut relevé (avec sa précision) sur un pan. */}
       <AppliquerAzimutAuPan calepinageId={calepinageId} releve={resultat?.releve ?? null}
-        documentVivant={documentVivant} lectureSeule={lectureSeule} />
+        documentVivant={documentVivant} lectureSeule={lectureSeule} fermeture={fermeture} />
 
     </div>
   )

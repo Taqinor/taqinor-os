@@ -409,6 +409,15 @@ describe('Étape Toit — « Pente et orientation »', () => {
     expect(screen.getByText('Modifier la pente').tagName).toBe('SUMMARY')
   })
 
+  it('FERMETURE — sur une variante en lecture seule, le formulaire de pente dit la raison de l’atelier', async () => {
+    rendre({ lectureSeule: true, contexte: { variante: { devis: 1 } } })
+    const resume = await screen.findByText('Modifier la pente')
+    resume.parentElement.open = true
+    fireEvent(resume.parentElement, new Event('toggle'))
+    expect(await screen.findByTestId('cal-pente-lecture-seule'))
+      .toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+
   it('pan pas encore enregistré : la pente du script s’affiche, « À confirmer » suit sa mention `rp9-pitch-note`', async () => {
     builderApi = { panActifId: () => 'area-9', appliquerVue: vi.fn() }
     rendre()
