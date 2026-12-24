@@ -120,3 +120,7 @@ Trois morceaux à fichiers disjoints, un sous-agent chacun, diffs relus. **Aucun
 - « Aujourd'hui » garde la règle de conflit « équipe seule » : pas de conflit de personne.
 - Écran Matériel fermé au commercial côté interface (`module.config.jsx` exige `installation_voir`).
 - Pastille « 0/2 » du fil (`fil_chantier.py` l.151 et 185 : compte les lignes de bon fournisseur) ; `services.py::compute_chantier_readiness` dit « tout le matériel est disponible » même en route.
+
+## Contre-vérification (quatre constats)
+
+- **(4) Météo de « Ma journée » servie au Technicien — RIEN CHANGÉ, et pourquoi.** Le texte de D-CHL5-2 (`lot3/DECISIONS-2312.md`, ligne ACHT1901) dit : « Météo à risque : pose ou travail électrique un jour de pluie annoncée ou de vent > 40 km/h ; bureau seulement, rien au client ». Il porte sur la météo À RISQUE des écrans de pilotage (Planning, Aujourd'hui), que le Technicien ne reçoit plus (critique S1). Il ne dit pas de retirer la météo de la journée du technicien (`views_meteo.py`, `serializers.py:373`), qui existait avant le lot et sert sa propre sortie ; `docs/claude-memory/chantiers-decisions-l5.md` ne dit rien de la météo. Décision à faire préciser par Reda si « bureau seulement » doit aussi couvrir « Ma journée ».
