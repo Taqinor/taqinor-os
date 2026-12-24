@@ -13,11 +13,17 @@ from . import types as T
 #: defaut``) : rien avant, rien après. Une phrase tapée qui commence pareil
 #: et continue (« Pose le 24 décembre 2026, après accord du syndic ») n'en
 #: est pas une.
+#: Sans date de pose connue : ``[pose commencée ou faite]`` → la phrase. Une
+#: pose déjà commencée n'est jamais « à convenir » (P45-04).
+POSE_SANS_DATE = {
+    'fr': {False: 'Date de pose à convenir', True: 'Pose commencée'},
+    'ar': {False: 'تاريخ التركيب يُحدَّد باتفاق لاحق', True: 'بدأ التركيب'}}
+
 POSE_DATEE = re.compile(
     r'(?:Pose|Pose commencée) le \d{1,2}(?:er)? [^\W\d_]+ \d{4}'
-    r'|Date de pose à convenir'
+    r'|Date de pose à convenir|Pose commencée'
     r'|(?:بدأ التركيب|التركيب) يوم \d{1,2} \S+ \d{4}'
-    r'|تاريخ التركيب يُحدَّد باتفاق لاحق')
+    r'|تاريخ التركيب يُحدَّد باتفاق لاحق|بدأ التركيب')
 
 
 def date_de_pose_relue(contenu, lecture, langue):
@@ -84,13 +90,24 @@ MENTION_SANS_MONTANT = {
     'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
 
 
-def texte_sans_montant(texte, langue):
+def porte_un_montant(texte):
+    """LA règle de détection d'un montant écrit dans un texte libre (chiffres
+    suivis d'une devise, ou le mot « dirhams », « centimes », « euros »…).
+    Fonction PUBLIQUE et unique : la version sans montant des actes ET le
+    masquage du texte libre des réserves pour les profils sans le droit de
+    voir les montants l'appellent (ou ``texte_sans_montant``) — jamais une
+    copie du motif. Module pur : importable par ``apps.installations``."""
+    return isinstance(texte, str) and bool(MONTANT_ECRIT.search(texte))
+
+
+def texte_sans_montant(texte, langue='fr'):
     """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
-    écrit est remplacée EN ENTIER par la mention neutre."""
-    if not isinstance(texte, str) or not MONTANT_ECRIT.search(texte):
+    écrit (``porte_un_montant``) est remplacée EN ENTIER par la mention
+    neutre — jamais le seul mot « dirhams », qui laisserait le chiffre."""
+    if not porte_un_montant(texte):
         return texte
     mention = MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
-    return '\n'.join(mention if MONTANT_ECRIT.search(ligne) else ligne
+    return '\n'.join(mention if porte_un_montant(ligne) else ligne
                      for ligne in texte.split('\n'))
 
 

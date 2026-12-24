@@ -38,6 +38,22 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — Rejeu des droits du tour 5 : P45-04 (phrases de l'acte contre l'état du chantier) et règle unique des montants
+
+Un seul commit pour les deux points (ils touchent les mêmes fichiers). Tests en base NON lancés ici.
+
+- **P45-04 — « Pose commencée le 23 décembre 2026 » puis « La pose est programmée dès l'encaissement ».** L'article « Paiement de cette étape » de l'acte de livraison ne porte plus la phrase « La pose est programmée dès l'encaissement de cette somme. » (ni sa version arabe) quand la pose est commencée ou faite. Le reste de l'article (la somme due) ne change pas.
+  - État lu : `selectors_recette.pose_lancee_pour_acte` (ajout dans un fichier de srv-fiche, comme les deux précédents) = un premier jour de pose réel, OU un chantier « en cours », installé, réceptionné, clôturé. Lu par `Lecture.pose_lancee()` (et son double pur), posé dans `contenu.options.pose_lancee` de l'acte de LIVRAISON seulement.
+  - CONTRAT : `options.pose_lancee` (booléen, NEUF) dans les deux exemples de PV de livraison de `acte_contractuel.json`. L'écran n'a rien à en faire ; un acte déjà émis (contenu figé) garde son texte.
+  - Deuxième phrase relue, même défaut : sans date de pose connue, l'acte disait « Date de pose à convenir » même sur un chantier en cours ou installé. Il dit maintenant « Pose commencée » (arabe « بدأ التركيب ») ; phrase reconnue comme phrase du système (`POSE_DATEE`), donc relue à chaque construction.
+  - Phrases conditionnelles relues sans changement : PV de réception (case « avec réserves », délai de levée : suivent les réserves ouvertes, tour 4/5) ; contrat (ne dépend pas de l'état de la pose).
+  - RESTE, non changé : variante « tranche réglée » de l'acte de livraison, « Le reste du prix sera exigible à la réception des travaux » — fausse seulement si l'acte de livraison est émis APRÈS la réception (cas anormal) ; « Pose commencée » est aussi la phrase d'un chantier installé sans date de pose (pas de « Pose faite »). À trancher si l'écran le montre.
+  - Test sans base : `test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier` — huit cas (signé, matériel commandé, planifié, planifié avec premier jour réel, en cours, installé, réceptionné, clôturé), avec et sans date, français et arabe, sur l'acte RENDU.
+- **Règle unique de détection d'un montant écrit (coordination « serveur règles »).** `apps.documents.contrats.faits_chantier.porte_un_montant(texte)` (booléen) et `texte_sans_montant(texte, langue='fr')` (la ligne entière remplacée par la mention neutre). Module PUR (aucun modèle, aucune base) : `apps.installations` peut l'importer, de préférence dans la fonction. La version sans montant des actes n'appelle plus le motif directement. À NE PAS recopier : le motif `MONTANT_ECRIT`.
+  - Sur « S3 » : depuis le tour 5, la version sans montant remplace la LIGNE ENTIÈRE (le chiffre ne reste pas). Limite inchangée et connue : un chiffre SANS devise (« geste de 500 ») n'est pas reconnu.
+  - Test sans base : `test_une_seule_regle_de_detection_d_un_montant_ecrit`.
+
 ## EN TÊTE — Tour 5 vu à l'écran : PC5-01, PC5-02, PC5-03 (page publique du client)
 
 Un commit par point. Tests en base : écrits ou mis à jour, NON lancés ici. Tests sans base rejoués : voir la fin.
