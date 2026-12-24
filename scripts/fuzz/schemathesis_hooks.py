@@ -91,6 +91,7 @@ _ETAT = _charger_etat()
 FUZZ_USER_ID = _ETAT.get('user_id')
 FUZZ_COMPANY_ID = _ETAT.get('company_id')
 FUZZ_ROLE_ID = _ETAT.get('role_id')
+FUZZ_EQUIPEMENT_ID = _ETAT.get('equipement_id')
 # nom de champ -> liste d'ids existants dans la société de fuzz.
 FK_IDS = {
     nom: list(ids)
@@ -223,6 +224,9 @@ _CIBLES_PROTEGEES = (
      lambda: FUZZ_COMPANY_ID),
     (re.compile(r'^/api/django/roles/\{[^}]+\}/'),
      lambda: FUZZ_ROLE_ID),
+    # Mis au rebut, l'équipement des tickets fuzzés serait refusé en 400.
+    (re.compile(r'^/api/django/sav/equipements/\{[^}]+\}/'),
+     lambda: FUZZ_EQUIPEMENT_ID),
 )
 # ENF1b — politique réseau de la société de fuzz (NTSEC11).
 _POLITIQUE_RESEAU = re.compile(r'^/api/django/identity/network-policies/')

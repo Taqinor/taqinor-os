@@ -207,8 +207,9 @@ def sans_reecriture(corps, user=None):
 class LectureSansMontantMixin:
     """Vue DRF — LE point de passage des réponses : pour un profil interne
     sans le droit des montants, TOUTE chaîne de la réponse JSON (sérialiseur
-    ou objet bâti à la main : en-tête, tournée, fiche d'arrivée, refus) est
-    servie sans montant écrit. Un fichier (PDF, photo) n'est pas touché."""
+    ou objet bâti à la main : en-tête, tournée, fiche d'arrivée) est servie
+    sans montant écrit. Ne sont PAS relus : une réponse d'erreur (4xx, 5xx),
+    un fichier (PDF, photo), une requête dont le compte n'est pas résolu."""
 
     def finalize_response(self, request, response, *args, **kwargs):
         # N'AUTHENTIFIE JAMAIS : lire ``request.user`` ici déclencherait
