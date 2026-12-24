@@ -31,6 +31,22 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — contre-vérification à l'écran (pile 5f8ff3793f, avant mes derniers commits)
+
+| Point | État | Commit |
+|---|---|---|
+| (1) frise des paiements, chantier 75 (réception et livraison) | corrigé MAINTENANT | f706329c23 |
+| (2) livraison du chantier 71 sans pose fixée : « Pose le 24 décembre » | DÉJÀ corrigé, absent de la pile relue | b44e63943a |
+| (3) chantier 80 : 28/12 à l'écran, 29/12 sur l'acte de livraison | DÉJÀ corrigé par le même commit | b44e63943a |
+| (4) délai de levée des réserves promis, pas imprimé | corrigé MAINTENANT | f706329c23 |
+| `test_formes_egales_aux_echantillons` | déjà envoyé, complété maintenant (`reste_ttc`) | b2556af489, f706329c23 |
+
+- (1) Cause établie par lecture, PAS rejouée sur le chantier 75 (pas de base ici) : `contenu.py::situation` réglait les tranches avec le seul PAYÉ, alors que l'encadré retranchait aussi ce qui est soldé SANS paiement (avoir, retenue à la source, abandon : `solde_devis['restant']`). 81 000 de prix, 24 300 payés, 24 300 restants → frise 48 600 + 8 100, encadré 24 300 : les chiffres du relecteur. Désormais ce qui est couvert (prix − reste) règle les tranches dans l'ordre, chaque tranche porte `reste_ttc`, la frise écrit « À régler · reste 16 200,00 DH » sur une tranche en partie couverte ; somme des restes = reste à régler. Sans part soldée hors paiement, rien ne change (le chantier 77 reste juste). Test sans base avec ce cas, pour la réception ET la livraison → OK. À confirmer à l'écran sur le 75 : si la cause réelle est autre, le test le dira.
+- (2)(3) L'acte de livraison lit `date_de_pose` (la fonction de la fiche et de la page du client), dans les deux langues ; ce n'était pas un décalage de fuseau (une date sans heure) mais deux sources : l'estampille du chantier d'un côté, l'intervention de pose de l'autre.
+- (4) Avec des réserves : délai saisi imprimé, sinon « à lever sous un délai à convenir » (arabe : « أجل يُتفق عليه », à faire relire). Sans réserve : rien.
+- Ce qui tenait (2 réserves et case sur 75 et 77, montants du 77) : inchangé. 45 tests des actes sans base lancés → OK. Tests en base non lancés.
+
 ## EN TÊTE — CI rouge du paquet 0 causée par mon correctif du PV (corrigée)
 
 - Cause : j'ai ajouté deux clés au contenu d'un PV de réception (`reserves_chantier`, `reserves_ecrites`) sans les porter à l'échantillon `apps/documents/contract_samples/acte_contractuel.json` ; `test_formes_egales_aux_echantillons` compare les CLÉS servies à celles de l'échantillon, sans écart admis. La forme d'une réserve n'a pas changé (une chaîne).
