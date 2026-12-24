@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -311,15 +311,37 @@ describe('ACHT1380 — Réception avec le client', () => {
       expect(screen.queryByText(/le procès-verbal de réception est préparé, puis le client le signe ici/)).toBeNull()
     })
 
-  // rejeu N7 — le serveur n'a AUCUNE garde « pas avant Installé » sur l'acte
-  // de réception (ni refus, ni passe_outre marqué) : un « quand même » ouvrait
-  // la signature sans rien trancher. Pas de chemin de signature trop tôt.
-  it('réception trop tôt : aucun chemin de signature, même pour le Directeur', async () => {
+  // ACHT1428 (Reda 23/12/2026), comportement figé n° 37 — avant « Installé », le
+  // geste n'est JAMAIS éteint pour le Directeur : la requête d'émission part, et
+  // c'est le refus marqué du serveur qui ouvre le dialogue commun « Passer outre »
+  // (intercepteur de `api/axios.js`, hors de cet écran).
+  it('ACHT1428 — réception trop tôt, Directeur : bouton actif, la demande d\'émission part au serveur', async () => {
     preparer({ inst: chantier({ statut: 'signe' }) })
+    documentsApi.emettreActe.mockResolvedValue({ data: {} })
     monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
-    await screen.findByText(/La réception n'est pas encore possible/)
-    expect(screen.getByRole('button', { name: 'Faire signer la réception' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /quand même/ })).toBeNull()
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeEnabled()
+    expect(screen.getByText('Signer ici').closest('button')).toBeEnabled()
+    expect(document.getElementById('reception-trop-tot').textContent).toMatch(/« Signé ».*« Installé ».*confirmer/)
+    expect(screen.queryByText(/n'est pas encore possible/)).toBeNull()
+    fireEvent.click(bouton)
+    // acte pas encore émis : la confirmation d'émission précède l'envoi, puis la requête part
+    const dialogue = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogue).getAllByRole('button').at(-1))
+    await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
+  })
+
+  it('ACHT1428 — réception trop tôt, Responsable : bouton éteint, la phrase dit l\'étape qui manque', async () => {
+    preparer({ inst: chantier({ statut: 'planifie' }) })
+    monter({ role: 'responsable', role_nom: 'Responsable', permissions: ['installation_gerer', 'ventes_voir'] })
+    const refus = await screen.findByText(/La réception n'est pas encore possible/)
+    expect(refus.textContent).toMatch(/« Planifié ».*« Installé »/)
+    const bouton = screen.getByRole('button', { name: 'Faire signer la réception' })
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAttribute('aria-describedby', refus.id)
+    fireEvent.click(bouton)
+    expect(documentsApi.emettreActe).not.toHaveBeenCalled()
+    expect(documentsApi.signerActe).not.toHaveBeenCalled()
   })
 
   it('dès « Installé », la réception est ouverte (aucun refus)', async () => {

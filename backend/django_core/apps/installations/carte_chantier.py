@@ -393,10 +393,11 @@ def dossiers_en_lot(chantiers):
 
 def _reserves_ouvertes(chantiers):
     """``{pk: nombre}`` des réserves ouvertes (du chantier ou d'une de ses
-    interventions), une requête ; une réserve RETIRÉE (``retiree_le``,
-    ACHT1528 : son statut reste « ouverte ») ne compte plus."""
+    interventions), une requête ; « ouverte » = LA définition de
+    ``selectors_recette.filtre_reserves_ouvertes`` (ouverte ET non retirée)."""
     from django.db.models import Q
     from .models import Reserve
+    from .selectors_recette import filtre_reserves_ouvertes
     societe = {c.pk: c.company_id for c in chantiers}
     ouvertes = {}
     for reserve_societe, direct, par_intervention in (
@@ -404,7 +405,7 @@ def _reserves_ouvertes(chantiers):
             .filter(Q(installation_id__in=societe)
                     | Q(intervention__installation_id__in=societe),
                     Q(company_id__in=set(societe.values())) | Q(company__isnull=True),
-                    statut=Reserve.Statut.OUVERTE, retiree_le__isnull=True)
+                    filtre_reserves_ouvertes())
             .values_list('company_id', 'installation_id',
                          'intervention__installation_id')):
         for pk in {direct, par_intervention}:  # jamais comptée deux fois

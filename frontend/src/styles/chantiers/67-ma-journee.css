@@ -34,16 +34,18 @@
 .chantiers-v2 .ch-journee__envoi[data-echec] svg { color: var(--ch-refus); }
 
 /* Rejeu P4 n°1 (9) — journée déjà finie, dite au-dessus du chantier suivant :
-   cible de 48 px, 20 px de hauteur prise, rendus par la carte resserrée. */
+   cible de 48 px, 14 px de hauteur prise, rendus par la carte resserrée (mesuré
+   avec la barre de check-list du chantier suivant : 840 px pour 844). */
 .chantiers-v2 .ch-journee__finie {
-  position: relative; display: flex; align-items: center; min-height: 48px; margin: -14px 0; padding: 0 4px;
+  position: relative; display: flex; align-items: center; min-height: 48px; margin: -17px 0; padding: 0 4px;
   font-size: 14px; font-weight: 600; white-space: pre; color: var(--ch-texte-1); text-decoration: none;
 }
 .chantiers-v2 .ch-journee__finie > svg { flex: none; }
 .chantiers-v2 .ch-journee__finie > svg:first-child { margin-right: 6px; color: var(--ch-ok); }
 .chantiers-v2 .ch-journee__finie-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .ch-journee__finie + .ch-journee__hero { padding: 12px 18px 10px; }
-.chantiers-v2 .ch-journee__finie + .ch-journee__hero .ch-journee__liens { margin-top: 8px; }
+.chantiers-v2 .ch-journee__finie + .ch-journee__hero .ch-journee__liens { margin-top: 6px; }
+.chantiers-v2 .ch-journee__finie + .ch-journee__hero .ch-journee__nom { margin-top: 6px; }
 
 /* Chantier en cours — carte navy (lueur or de la maquette). */
 .chantiers-v2 .ch-journee__hero {

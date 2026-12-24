@@ -67,7 +67,7 @@ import InterventionLiensPublicsPanel from '../../features/installations/Interven
 import { SignatureClientPanel } from '../../features/installations/SignatureClientPanel'
 import OfflineSyncIndicator from '../../features/installations/offline/OfflineSyncIndicator'
 import { formatDate, formatDateTime } from '../../lib/format'
-import { toastWithUndo } from '../../lib/toast'
+import { errorMessageFrom, toastWithUndo } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
@@ -86,6 +86,13 @@ function useIsMobileViewport() {
 const TYPE_LABELS = Object.fromEntries(
   INTERVENTION_TYPES.map((t) => [t.value, t.label]))
 const typeLabel = (k) => TYPE_LABELS[k] ?? k ?? '—'
+
+// ACHT1529 — valider est un geste du bureau : l'écran ne l'offre que si le serveur sert
+// `peut_valider` vrai. Sans lui, « Validée » n'est pas proposée et une intervention déjà
+// validée se lit sans se changer. La date et l'annulation ne se changent pas sur cet écran.
+const peutValider = (it) => it?.peut_valider === true
+const statutFige = (it) => it?.statut === 'validee' && !peutValider(it)
+const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))
 
 function InterventionCard({ it, users, onReassign, onChangeStatus }) {
   return (
@@ -111,7 +118,7 @@ function InterventionCard({ it, users, onReassign, onChangeStatus }) {
           reste actif (delay tactile 150ms), mais un <select> natif offre une
           alternative univoque au pouce, masqué en desktop (`sm:hidden`, comme
           le reste du repli mobile du DataTable). */}
-      {onChangeStatus && (
+      {onChangeStatus && !statutFige(it) && (
         <div className="kc-status-mover sm:hidden"
              onPointerDown={(e) => e.stopPropagation()}
              onTouchStart={(e) => e.stopPropagation()}
@@ -125,7 +132,7 @@ function InterventionCard({ it, users, onReassign, onChangeStatus }) {
             value={it.statut}
             onChange={(e) => onChangeStatus(it, e.target.value)}
           >
-            {INTERVENTION_STATUSES.map((s) => (
+            {statutsOfferts(it).map((s) => (
               <option key={s} value={s}>{INTERVENTION_STATUS_LABELS[s]}</option>
             ))}
           </select>
@@ -141,7 +148,7 @@ function InterventionCard({ it, users, onReassign, onChangeStatus }) {
 
 function DraggableCard({ it, users, onReassign, onChangeStatus }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: it.id, data: { it },
+    id: it.id, data: { it }, disabled: statutFige(it),
   })
   return (
     <div ref={setNodeRef}
@@ -312,11 +319,11 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
     setBusy(true)
     try {
       await installationsApi.updateIntervention(
-        intervention.id, { technicien: v === NO_TECH ? null : v })
+        intervention.id, { technicien: v === NO_TECH ? null : v }, { suppressErrorToast: true })
       toast.success('Technicien mis à jour.')
       onChanged?.()
-    } catch {
-      toast.error('Impossible de réassigner.')
+    } catch (err) {
+      toast.error(errorMessageFrom(err, 'Impossible de réassigner.'))
     } finally { setBusy(false) }
   }
 
@@ -447,16 +454,21 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
 
           <div className="flex flex-col gap-1">
             <span className="text-muted-foreground">Statut</span>
-            <Select value={intervention.statut} onValueChange={setStatut} disabled={busy}>
-              <SelectTrigger aria-label="Statut">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {INTERVENTION_STATUSES.map((s) => (
-                  <SelectItem key={s} value={s}>{INTERVENTION_STATUS_LABELS[s]}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {statutFige(intervention) ? (
+              <StatusPill status={intervention.statut} label={interventionStatusLabel(intervention.statut)}
+                          dot={false} className="self-start" />
+            ) : (
+              <Select value={intervention.statut} onValueChange={setStatut} disabled={busy}>
+                <SelectTrigger aria-label="Statut">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {statutsOfferts(intervention).map((s) => (
+                    <SelectItem key={s} value={s}>{INTERVENTION_STATUS_LABELS[s]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {statutBlockReason?.length > 0 && (
               <ul className="flex flex-col gap-0.5 text-xs text-destructive" role="alert">
                 {statutBlockReason.map((r) => <li key={r}>• {r}</li>)}
@@ -591,6 +603,11 @@ export default function InterventionsPage() {
 
   const { confirm } = useConfirmDialog()
   const patchStatus = async (it, statut) => {
+    // ACHT1529 — la colonne « Validée » reste visible : un dépôt sans le droit se refuse ici.
+    if (!statutsOfferts(it).includes(statut)) {
+      toast.error('Seul le bureau valide une intervention.')
+      return
+    }
     // AERR29 — Terminée / Validée résolvent le ticket SAV lié (sans retour) :
     // confirmation nommée ; les autres statuts : appliqué + « Annuler » (inverse).
     const nom = it.reference ?? it.installation_reference ?? `#${it.id}`
@@ -618,9 +635,9 @@ export default function InterventionsPage() {
     // recharge (rollback) pour que le Select ne reste pas sur le technicien
     // choisi alors que le serveur garde l'ancien.
     setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, technicien } : x)))
-    installationsApi.updateIntervention(it.id, { technicien })
+    installationsApi.updateIntervention(it.id, { technicien }, { suppressErrorToast: true })
       .then(() => { toast.success('Technicien mis à jour.'); fetchData() })
-      .catch(() => { toast.error('Réassignation impossible.'); fetchData() })
+      .catch((err) => { toast.error(errorMessageFrom(err, 'Réassignation impossible.')); fetchData() })
   }
 
   // VX43 — pull-to-refresh maison : `overscroll-behavior: contain` a coupé le

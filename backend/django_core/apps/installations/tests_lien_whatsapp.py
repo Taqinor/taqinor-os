@@ -163,6 +163,18 @@ class LienWhatsappTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()['body'], 'Tuile fêlée côté nord.')
 
+    def test_technicien_d_un_autre_chantier_ne_note_pas_cette_intervention(self):
+        """Critique du lot 3 : seul le technicien de l'intervention (ou son
+        équipe) y écrit ; un autre technicien de la société est refusé."""
+        from apps.installations.models import InterventionActivity
+        iv = self._intervention()
+        autre = self._user(self.company, 'Technicien')
+        avant = InterventionActivity.objects.filter(intervention=iv).count()
+        r = _auth(autre).post(
+            f'{INTERVENTIONS}{iv.pk}/noter/', {'body': 'Note hors équipe.'}, format='json')
+        self.assertIn(r.status_code, (403, 404), r.content)
+        self.assertEqual(InterventionActivity.objects.filter(intervention=iv).count(), avant)
+
     def test_lien_rapport_refuse_au_technicien_403_en_clair(self):
         from apps.installations.views.intervention_liens import (
             MESSAGE_LIEN_RAPPORT_AU_BUREAU)
@@ -221,6 +233,71 @@ class LienWhatsappTests(TestCase):
         iv = self._intervention()
         self._refus_bureau(_auth(self.technicien).delete(f'{INTERVENTIONS}{iv.pk}/'))
         self.assertTrue(type(iv).objects.filter(pk=iv.pk).exists())
+
+    # ── ACHT1529 — valider, annuler, redater : réservés au bureau ─────────
+    def test_technicien_ne_redate_pas_par_confirmer_rdv_403(self):
+        iv = self._intervention()
+        avant = iv.date_prevue
+        self._refus_bureau(_auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/confirmer-rdv/',
+            {'confirme': True, 'date_prevue': '2031-01-15'}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.date_prevue, avant)
+
+    def test_technicien_ne_replanifie_pas_en_masse_403(self):
+        iv = self._intervention()
+        avant = iv.date_prevue
+        self._refus_bureau(_auth(self.technicien).post(
+            f'{INTERVENTIONS}replanifier-en-masse/',
+            {'jour': str(avant), 'intervention_ids': [iv.pk]}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.date_prevue, avant)
+
+    def test_technicien_ne_valide_pas_par_la_synchro_hors_ligne(self):
+        import uuid
+
+        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
+        iv = self._intervention()
+        Intervention.objects.filter(pk=iv.pk).update(statut=Intervention.Statut.TERMINEE)
+        r = _auth(self.technicien).post(
+            '/api/django/installations/sync/',
+            {'ops': [{'client_op_id': str(uuid.uuid4()), 'op_type': 'intervention.terminer',
+                      'payload': {'intervention': iv.pk, 'statut': 'validee'}}]}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn(MESSAGE_RESERVE_AU_BUREAU, r.content.decode())
+        iv.refresh_from_db()
+        self.assertEqual(iv.statut, Intervention.Statut.TERMINEE)
+
+    def test_le_bureau_n_est_pas_refuse_sur_ces_gestes(self):
+        """Profil bureau (Directeur) : aucun de ces chemins ne rend le refus
+        réservé au Technicien (la machine à états peut répondre autre chose)."""
+        from apps.installations.views.intervention_liens import (
+            MESSAGE_INTERVENTION_AU_BUREAU)
+        iv = self._intervention()
+        api = _auth(self.directeur)
+        reponses = [
+            api.patch(f'{INTERVENTIONS}{iv.pk}/', {'statut': 'validee'}, format='json'),
+            api.post(f'{INTERVENTIONS}{iv.pk}/confirmer-rdv/',
+                     {'confirme': True, 'date_prevue': '2031-01-15'}, format='json'),
+            api.post(f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Client absent'}, format='json'),
+        ]
+        for r in reponses:
+            self.assertNotIn(MESSAGE_INTERVENTION_AU_BUREAU, r.content.decode())
+        self.assertEqual(reponses[1].status_code, 200, reponses[1].content)
+        self.assertEqual(reponses[2].status_code, 200, reponses[2].content)
+
+    def test_cles_de_droit_servies_par_profil(self):
+        """``peut_valider``, ``peut_annuler``, ``peut_redater`` : faux pour le
+        Technicien, vrais pour le bureau, sur la fiche et sur la liste."""
+        iv = self._intervention()
+        for user, attendu in ((self.technicien, False), (self.directeur, True)):
+            fiche = _auth(user).get(f'{INTERVENTIONS}{iv.pk}/').json()
+            liste = _auth(user).get(INTERVENTIONS).json()
+            lignes = liste['results'] if isinstance(liste, dict) else liste
+            ligne = next(x for x in lignes if x['id'] == iv.pk)
+            for cle in ('peut_valider', 'peut_annuler', 'peut_redater'):
+                self.assertIs(fiche[cle], attendu, (user.username, cle))
+                self.assertIs(ligne[cle], attendu, (user.username, cle))
 
     def test_technicien_change_le_statut_du_terrain(self):
         """Le geste du terrain reste ouvert : la garde ne le refuse pas (la

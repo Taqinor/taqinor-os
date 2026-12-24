@@ -32,27 +32,75 @@ def _pourcentage(echeance, prix_convenu):
     return int(part.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
 
-def _valeur_du_materiel_sorti(installation, lignes):
+def _quantites_sorties(installation):
+    """ACHT1510 — ``{produit_id: quantité}`` de TOUT ce qui est sorti du stock
+    pour ce chantier, articles hors nomenclature compris. Même compte que
+    ``selectors.quantites_deja_sorties_chantier`` (écran Matériel), qui ne
+    répond que pour les produits qu'on lui nomme ; ici lu en lot, en nombre
+    constant de requêtes."""
+    from django.db.models import Sum
+    from apps.stock.selectors import mouvements_par_reference
+    from apps.stock.services import mouvement_type_sortie
+    from apps.ventes.selectors import sorties_de_la_vente
+    from .carte_chantier import _deja_sorties_en_lot
+    from .models import ConsommationLigne, InstallationActivity
+    from .services import _MARQUEUR_SOLDE_VENTE, _note_consommation_n14
+    marqueurs = InstallationActivity.objects.filter(
+        installation=installation, field=_MARQUEUR_SOLDE_VENTE,
+    ).values_list('new_value', flat=True)
+    produits = {int(pid) for pid in ((v or '').split(':', 1)[0] for v in marqueurs)
+                if pid.isdigit()}
+    poses = {}
+    if installation.devis_id:  # les sorties de la vente comprennent celles du chantier
+        produits.update(sorties_de_la_vente(installation.devis_id, installation.company))
+    else:
+        produits.update(ConsommationLigne.objects.filter(
+            consommation__intervention__installation=installation,
+            stock_applique=True, produit__isnull=False,
+        ).values_list('produit_id', flat=True))
+        # La sortie au passage « Installé », que la lecture en lot ne compte pas.
+        poses = dict(
+            mouvements_par_reference(installation.company, installation.reference)
+            .filter(type_mouvement=mouvement_type_sortie(),
+                    note=_note_consommation_n14(installation))
+            .order_by().values_list('produit_id').annotate(total=Sum('quantite')))
+        produits.update(poses)
+    sorties = _deja_sorties_en_lot(
+        [installation], {installation.pk: produits}).get(installation.pk, {})
+    return {pid: q + poses.get(pid, 0) for pid, q in sorties.items()
+            if q + poses.get(pid, 0) > 0}
+
+
+def _valeur_du_materiel_sorti(installation):
     """ACHT1510 — valeur, au prix d'achat du catalogue, du matériel déjà
-    SORTI du stock pour ce chantier (même compte que l'écran Matériel).
-    ``None`` si rien n'est sorti ou si un article sorti n'a pas de prix
-    d'achat : un total partiel mentirait. ``lignes`` = la nomenclature
-    chiffrée de ``compute_chantier_cout``."""
-    from .selectors import quantites_deja_sorties_chantier
-    prix = {ligne['produit_id']: Decimal(str(ligne['prix_achat'])) for ligne in lignes}
-    sorties = {pid: q for pid, q in
-               quantites_deja_sorties_chantier(installation, list(prix)).items() if q > 0}
-    if not sorties or any(prix[pid] <= 0 for pid in sorties):
+    SORTI du stock pour ce chantier. ``None`` si rien n'est sorti ou si un
+    article sorti, prévu ou non, n'a pas de prix d'achat : un total partiel
+    mentirait."""
+    from django.apps import apps as django_apps
+    sorties = _quantites_sorties(installation)
+    if not sorties:
+        return None
+    prix = dict(django_apps.get_model('stock', 'Produit').objects.filter(
+        company_id=installation.company_id, id__in=sorties,
+    ).values_list('id', 'prix_achat'))
+    if any((prix.get(pid) or 0) <= 0 for pid in sorties):
         return None
     return sum(prix[pid] * q for pid, q in sorties.items())
 
 
 def _depense(installation, materiel):
     """``(dépensé à ce jour, source)`` : la consommation terrain VALIDÉE fait
-    foi, à défaut le matériel sorti du stock, à défaut ``(None, None)``."""
+    foi, à défaut le matériel sorti du stock, à défaut ``(None, None)``.
+
+    Une consommation validée dont un article utilisé est hors catalogue ou
+    sans prix d'achat n'est pas chiffrable : ``(None, None)``, sans repli sur
+    le matériel sorti. ``lignes_reel`` porte un prix de 0 dans les deux cas."""
     if materiel['cout_reel'] is not None:
+        if any(ligne['quantite_utilisee'] and ligne['prix_achat'] <= 0
+               for ligne in materiel['lignes_reel']):
+            return None, None
         return materiel['cout_reel'], 'consommation_validee'
-    valeur = _valeur_du_materiel_sorti(installation, materiel['lignes_prevu'])
+    valeur = _valeur_du_materiel_sorti(installation)
     return valeur, ('materiel_sorti' if valeur is not None else None)
 
 
