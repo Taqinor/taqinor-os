@@ -850,6 +850,9 @@ class ControlesDuResultatTest(SimpleTestCase):
         self.assertEqual(self._controles()['ombrage_chiffre']['etat'], 'info')
         self.assertEqual(self._controles()['hypotheses_conso']['etat'], 'info')
 
+    # Lot 69 (arrêt) — une table d'accès calculée pour une autre pose n'est
+    # pas comptée par la simulation : le devis ne part pas sans le dire.
+    @staticmethod
     def _pan(nom, valeurs, panneaux):
         geometrie = {'solarAccess': {'values': [1.0] * valeurs}}
         if panneaux is not None:

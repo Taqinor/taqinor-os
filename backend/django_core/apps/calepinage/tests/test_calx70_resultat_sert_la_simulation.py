@@ -597,7 +597,7 @@ class ConsommationARenseignerTest(SimpleTestCase):
         self.assertEqual(facture['cible'], {'lead': 1742, 'champ': 'facture'})
 
     def test_documents_lit_l_hypothese_de_consommation_dans_suppose(self):
-        """DOC-HYPOTHESES — l'étape Documents lit ``suppose[]`` comme Résultats ; pour information, sans retenir le dossier."""
+        """DOC-HYPOTHESES — Documents lit ``suppose[]`` comme Résultats ; pour information, sans retenir le dossier."""
         from apps.calepinage.services.pret_a_envoyer import _hypotheses_conso
         from apps.calepinage.services.suppositions import supposition_conso_du_lead
 
