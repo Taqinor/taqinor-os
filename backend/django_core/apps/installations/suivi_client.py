@@ -151,7 +151,7 @@ def debut_reel_de_pose(installation):
 def _etapes(installation, debut_reel=None):
     # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
     # sinon acceptation du devis pour « signé », sinon passage noté au
-    # journal) ; sans source, aucune date et aucune nouvelle (ACHT1520).
+    # journal, sauf « Pose » : jamais le jour d'un clic) ; sans source, aucune date et aucune nouvelle (ACHT1520).
     from .entete_chantier import _date_atteinte, _passages_au_journal
     journal = _passages_au_journal(installation)
     canon = Installation.canonical_statut(installation.statut)

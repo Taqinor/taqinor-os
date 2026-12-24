@@ -28,8 +28,9 @@ from authentication.permissions import (
 from core.champs_stricts import (
     MOTIF_SANS_NUL, ChaineStricte, EntierStrict, drapeau_ou_400)
 from core.selectors import get_company_object
-from core.texte_libre import EcritureSansMentionMixin, sans_montant
+from core.texte_libre import EcritureSansMentionMixin, reserve, sans_montant
 
+from .auteurs_textes import CHAMPS_ACTIVITE, CHAMPS_COMMENTAIRE, journaliser_retouches
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
@@ -215,7 +216,8 @@ class ChatterViewSetMixin:
         from .services import chatter_qs
         target = self.get_object()
         qs = chatter_qs(target, company=_company(request))
-        return Response(ChatterActivitySerializer(qs, many=True).data)
+        return Response(ChatterActivitySerializer(
+            qs, many=True, context={'request': request}).data)
 
     @extend_schema(request=_NOTE_CORPS,
                    responses={201: ChatterActivitySerializer})
@@ -233,7 +235,8 @@ class ChatterViewSetMixin:
         act = log_activity(
             target, Activity.Kind.NOTE, user=request.user, body=body,
             company=_company(request))
-        return Response(ChatterActivitySerializer(act).data,
+        return Response(ChatterActivitySerializer(
+            act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
 
 
@@ -699,9 +702,11 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                 logger.warning("views.ActivityViewSet.marquer_fait : erreur ignorée (mode dégradé)", exc_info=True)
                 created = None
         return Response({
-            'activity': ActivitySerializer(act).data,
-            'next': ActivitySerializer(created).data if created else None,
-            'chained': ActivitySerializer(chained).data if chained else None,
+            'activity': ActivitySerializer(act, context={'request': request}).data,
+            'next': ActivitySerializer(
+                created, context={'request': request}).data if created else None,
+            'chained': ActivitySerializer(
+                chained, context={'request': request}).data if chained else None,
             'suggestion': suggestion,
         })
 
@@ -736,7 +741,7 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # annulaient le report en silence alors que le schéma les refuse.
         d = _corps_valide(_SNOOZE_CORPS, request.data).get('snoozed_until')
         snooze_activity(act, d, trigger)
-        return Response(ActivitySerializer(act).data)
+        return Response(ActivitySerializer(act, context={'request': request}).data)
 
     @extend_schema(request=_SNOOZE_APPRO_CORPS, responses=_OK)
     @action(detail=False, methods=['post'], url_path='snooze-approbation',
@@ -791,7 +796,9 @@ class ActivityViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         # sauvegarde confirmée. Best-effort — n'échoue jamais la requête.
         instance = serializer.instance
         old_assigned_id = instance.assigned_to_id if instance else None
+        avant = {c: getattr(instance, c) for c in CHAMPS_ACTIVITE}
         act = serializer.save()
+        journaliser_retouches(act, avant, self.request.user)
         new_assigned_id = act.assigned_to_id
         if new_assigned_id and new_assigned_id != old_assigned_id:
             _notify_reassignment(act, self.request.user)
@@ -814,7 +821,7 @@ def _notify_reassignment(act, actor):
         notify(
             user, ET.LEAD_ASSIGNED,
             f'{actor_label} vous a assigné une activité',
-            body=sans_montant(act.summary or '', user=user),
+            body=sans_montant(act.summary or '', user=user, objet=act, champ='summary'),
             link=link, company=act.company)
     except Exception:  # pragma: no cover - défensif, jamais de 500
         logger.warning("views._notify_reassignment : erreur ignorée (mode dégradé)", exc_info=True)
@@ -914,7 +921,9 @@ def _log_done_to_chatter(activity, user):
     ct = activity.content_type
     # ENF11 (nocturne 15/10) — une activité SANS type (champ nullable) faisait un
     # AttributeError (500) au « Fait » : libellé générique.
-    label = getattr(activity.activity_type, 'nom', None) or activity.summary or 'Activité'
+    # Un montant réservé à qui clôture ne se recopie pas dans une note à son nom.
+    resume = '' if reserve(activity, 'summary', user) else activity.summary
+    label = getattr(activity.activity_type, 'nom', None) or resume or 'Activité'
     actor = getattr(user, 'username', '?')
     body = f"Activité « {label} » faite par {actor}"
     try:
@@ -1145,7 +1154,8 @@ class CommentViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
                         status=status.HTTP_201_CREATED)
 
     def perform_update(self, serializer):
-        serializer.save()
+        avant = {c: getattr(serializer.instance, c) for c in CHAMPS_COMMENTAIRE}
+        journaliser_retouches(serializer.save(), avant, self.request.user)
 
 
 @extend_schema_view(

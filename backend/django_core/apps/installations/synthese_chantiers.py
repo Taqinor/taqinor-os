@@ -404,7 +404,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
     tous = list(base.values_list('pk', 'statut'))
     statut_de = dict(tous)
     cloture = Installation.Statut.CLOTURE
-    actifs = list(base.exclude(statut=cloture).select_related('client', 'devis').order_by('pk'))
+    actifs = list(base.exclude(statut=cloture).select_related('client', 'devis', 'lead').order_by('pk'))
 
     compte = {s.value: 0 for s in Installation.STATUT_ORDER}
     for _pk, st in tous:
@@ -692,8 +692,8 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
         Intervention.objects.filter(company=company, installation_id__in=ids, annulee=False,
                                     date_prevue__gte=jour,
                                     date_prevue__lte=jour + timedelta(days=FENETRE_JOURS)),
-        user).select_related('equipe_ref', 'technicien', 'installation', 'installation__client'
-                             ).prefetch_related('equipe_ref__membres').order_by('date_prevue', 'pk')
+        user).select_related('equipe_ref', 'technicien', 'installation', 'installation__client',
+                             'installation__lead').prefetch_related('equipe_ref__membres').order_by('date_prevue', 'pk')
     interventions = list(interventions)
     du_jour = [i for i in interventions if i.date_prevue == jour]
 
@@ -882,6 +882,7 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
     conflit a déjà sa ligne ``conflit`` : elle n'est pas répétée. Une pose
     datée sans intervention (``datees``) suit la même règle."""
     from .planning_semaine import _qui_pose
+    from .whatsapp_client import refus_de_contact
     travaux = [(i.date_prevue, i.installation, i.get_type_intervention_display(),
                 _qui_pose(i, heritees)[0])
                for i in interventions if _a_deplacer(i, (), absences, heritees)]
@@ -897,7 +898,8 @@ def _poses_a_deplacer(interventions, absences, jour, peut_planifier, heritees, d
             'titre': _titre(c),
             'detail': phrase_finie(
                 f"{quoi} {_quand(date, jour)} à déplacer, {absence['phrase']}"),
-            'bouton': 'Replanifier et prévenir' if peut_planifier else None,
+            'bouton': (None if not peut_planifier else 'Replanifier' if refus_de_contact(c)
+                       else 'Replanifier et prévenir'),
             'geste': 'replanifier_prevenir' if peut_planifier else None}
     return list(lignes.values())
 
@@ -1090,7 +1092,12 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
     UNE ligne dont ``etat`` est celui de sa carte : l'acompte à encaisser
     (``a_encaisser``), sinon le manque, sinon ``acompte_attendu`` (acompte
     attendu sans tranche servie : pas d'échéancier, ou pas le droit aux
-    ventes). Aucune limite de longueur."""
+    ventes). Aucune limite de longueur.
+
+    Client opposé au contact : le fait reste dit, jamais le geste de lui
+    écrire (« Replanifier » sans « et prévenir » ; aucun « Donner des
+    nouvelles »)."""
+    from .whatsapp_client import refus_de_contact
     a_regler = []
     faits = donnees.get('_faits', {})
     argent = [_ligne_argent(c, tranches, faits.get(c.pk)) for c, tranches in donnees.get('_argent', ())]
@@ -1103,7 +1110,9 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
             'genre': 'retard', 'installation_id': r['installation_id'], 'reference': r['reference'],
             'titre': _titre(par_pk[r['installation_id']]),
             'detail': f"En retard de {n} jour{'s' if n > 1 else ''}.",
-            'bouton': 'Replanifier et prévenir', 'geste': 'replanifier_prevenir'})
+            'bouton': ('Replanifier' if refus_de_contact(par_pk[r['installation_id']])
+                       else 'Replanifier et prévenir'),
+            'geste': 'replanifier_prevenir'})
     for c in donnees['_manquants']:
         _c, etat = a_dire.pop(c.pk, (c, None))
         # La carte dit l'acompte d'abord, le manque ensuite : la même phrase.
@@ -1145,10 +1154,12 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
         c = par_pk.get(s['installation_id'])
         if c is None:
             continue
+        joignable = refus_de_contact(c) is None
         a_regler.append({
             'genre': 'client_sans_nouvelle', 'installation_id': c.pk, 'reference': c.reference,
             'titre': _titre(c), 'detail': f"Client sans nouvelle depuis {s['jours']} jours.",
-            'bouton': 'Donner des nouvelles', 'geste': 'donner_nouvelles'})
+            'bouton': 'Donner des nouvelles' if joignable else None,
+            'geste': 'donner_nouvelles' if joignable else None})
     return a_regler
 
 

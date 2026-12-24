@@ -19,7 +19,7 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
   « Signé » l'acceptation du devis lié, à défaut la date du changement de
   statut au journal (``InstallationActivity``) ; « En cours » : le début RÉEL
-  de la pose (``selectors_lot.debuts_reels_de_pose``) ; sans source, ``None`` (ACHT1520 : la
+  de la pose (``jours_reels``, jamais le journal) ; sans source, ``None`` (ACHT1520 : la
   création du chantier ne date jamais « Signé ») ; date
   PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
   règle unique) / ``date_pose_fin_prevue``.
@@ -259,9 +259,9 @@ def _date_atteinte(inst, statut, journal):
         date = getattr(inst.devis, 'date_acceptation', None)
     if statut == Installation.Statut.EN_COURS:
         # M3 — le début RÉEL de la pose, comme ``equipe_pose`` et la page du
-        # client (le passage noté au journal en fait partie, à défaut).
+        # client ; jamais le jour du passage noté au journal.
         from .carte_chantier import premier_jour_de_pose
-        date = premier_jour_de_pose(inst)
+        return premier_jour_de_pose(inst)
     return date or journal.get(statut)
 
 
@@ -292,6 +292,9 @@ def frise(inst, periode=None):
             if (statut == Installation.Statut.EN_COURS and periode['faite']
                     and periode['fin'] not in (None, periode['debut'])):
                 mention = f"jusqu'au {_jour(periode['fin'])}"
+            elif (statut == Installation.Statut.EN_COURS and etat == 'fait'
+                    and date is None):  # aucun fait réel : prévu, ou à renseigner
+                mention = f'prévu {_jour(pose)}' if pose else 'à renseigner'
         else:
             date = _date_prevue(inst, statut, pose)
             etat = 'a_venir'

@@ -104,7 +104,7 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-26')
   })
 
-  it('dossier réseau : en règle (`null`), la carte le dit ; clé absente, elle n’affirme rien', async () => {
+  it('dossier réseau : rien de servi (`null`, « non concerné » compris, ou clé absente), la carte n’en dit rien', async () => {
     const d = lot3()
     const p = d.a_placer.find((x) => x.prete)
     d.a_placer = [{ ...p, avertissement_dossier: null }, { ...p, installation_id: 9102, client: 'Villa Sans Clé' }]
@@ -112,8 +112,8 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     servir(d)
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    const [enRegle, inconnu] = document.querySelectorAll('.pl-placer__ok')
-    expect(enRegle).toHaveTextContent('Prête : matériel, acompte et dossier 82-21 en règle')
+    const [nul, inconnu] = document.querySelectorAll('.pl-placer__ok')
+    expect(nul).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
     expect(inconnu).toHaveTextContent(/^Prête : matériel et acompte en règle$/)
     expect(document.querySelector('.pl-placer__dossier')).toBeNull()
   })
@@ -162,12 +162,16 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(await screen.findByLabelText('Date de pose')).toHaveValue(jour)
   })
 
-  it('tour 7 (PLA7-F1) · au clavier : « Changer la date » mène au retrait ; une pose commencée ne se retire pas', async () => {
+  it('tour 7 (PLA7-F1) · une pose commencée ne se retire pas, et le retrait n’y est pas proposé (PLA8-F2)', async () => {
     servir(sansConflit())
     api.getInterventions.mockResolvedValue({ data: [{ ...pose, id: 301, statut: 'terminee', date_prevue: '2026-12-19' }, { ...pose, id: 302, date_prevue: '2026-12-21' }] })
     renderPage('responsable', droits)
     await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Retirer du planning' }))
+    // PLA8-F2 — commencée : le retrait n'est pas proposé, la fenêtre dit pourquoi.
+    expect(await screen.findByText('Cette pose a déjà commencé : elle ne se retire plus du planning.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retirer du planning' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    versAPlacer('Riad Fassi')
     const fenetre = await screen.findByRole('dialog', { name: 'Retirer du planning · Riad Fassi' })
     expect(await within(fenetre).findByRole('alert')).toHaveTextContent('Cette pose a déjà commencé (samedi 19 décembre)')
     expect(within(fenetre).queryByRole('button', { name: 'Retirer du planning' })).toBeNull()

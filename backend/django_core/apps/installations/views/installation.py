@@ -31,6 +31,7 @@ from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — le
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
 from ..nom_client import nom_personne
+from ..recherche_serie import dire_serie_ignoree, filtrer_par_serie
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, HandoverPackSerializer,
@@ -152,6 +153,7 @@ def seed_types_intervention(company):
     p6=oa.qs('statut'),
     p7=oa.qs('type_installation'),
     p8=oa.qi('technicien'),
+    p9=oa.qs('serie'),
 )
 class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAssistantMixin, oa.JsonOnlyMixin,
                           CompanyScopedModelViewSet):
@@ -233,6 +235,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # même quand la liste est vide (jamais le rôle côté écran).
             from ..serializers_etat import VUE_ETAT
             reponse.data['vue'] = VUE_ETAT
+        dire_serie_ignoree(reponse.data, self.request)
         return reponse
 
     def get_serializer_context(self):
@@ -289,12 +292,10 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             qs = qs.filter(technicien_responsable=self.request.user)
         # Annulé = drapeau, pas une étape (comme « Perdu »). Par défaut on
         # montre tout ; ?annule=only / ?annule=sans pour filtrer côté UI.
-        annule = params.get('annule')
         if self.action == 'list':
-            if annule == 'only':
-                qs = qs.filter(annule=True)
-            elif annule == 'sans':
-                qs = qs.filter(annule=False)
+            if params.get('annule') in ('only', 'sans'):
+                qs = qs.filter(annule=params.get('annule') == 'only')
+            qs = filtrer_par_serie(qs, self.request)  # après la portée du compte
         # N41/N42 — filtres dossier réglementaire loi 82-21 / Article 33.
         if params.get('regime'):
             qs = qs.filter(regime_8221=params.get('regime'))
@@ -305,12 +306,11 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         # N8 — parc installé : systèmes réceptionnés/clôturés, actifs, non
         # annulés (statuts hérités « mise_en_service » inclus via la map).
         if params.get('parc') in ('1', 'true', 'only'):
-            parc_statuts = [
+            qs = qs.filter(parc_actif=True, annule=False, statut__in=[
                 Installation.Statut.RECEPTIONNE,
                 Installation.Statut.CLOTURE,
                 Installation.Statut.MISE_EN_SERVICE,
-            ]
-            qs = qs.filter(statut__in=parc_statuts, parc_actif=True, annule=False)
+            ])
         return qs
 
     def check_permissions(self, request):

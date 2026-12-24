@@ -268,3 +268,20 @@ L'écran affiche les mots du Planning (`direDossier`). Le tour 7 du Planning (cb
 **À trancher** : la consigne du tour 7 dit « Non concerné n'est jamais un manque » ; le Planning (PLA7-F2) et le serveur (`carte_chantier.verdict_du_dossier`, où « Non concerné » est aussi la valeur par défaut) disent « à renseigner ». Matériel suit le Planning, source commune : un avertissement, jamais un blocage.
 
 Rejoué après la fusion : vitest `src/features/installations` 935 passés, `node --test "src/**/*.test.mjs"` 4 759 passés, eslint 0, cinq gardes OK.
+
+## Verdict 8 : PROCHE, un moyen — 24/12/2026
+
+Travaillé d'après le message (`verdicts-8/Materiel.md` pas encore dans l'intégration).
+
+| Constat | Sort |
+|---|---|
+| Essai T7-2 rouge (`.toMatch()` sur un objet) | fermé. `direDossier` rend `null` sur « Non concerné » depuis que le Planning l'a séparée de `direDossierCommeLaFiche`. Les essais portent maintenant sur la forme servie : `chantiers[].avertissement`, une phrase ou `null` |
+| T8-1 avertissement absent | fermé : la phrase servie s'affiche telle quelle sous l'état d'une ligne complète, avec « Fixer la date ». `null` : rien n'est dit. Sur une ligne « À commander », « En route » ou sans nomenclature, elle n'est pas affichée : ce qui manque passe d'abord |
+| Contournements des tours 6 et 7 | retirés : bandeau recalculé au Planning, `posable` et lecture des fiches. Le serveur sert ces valeurs. Seul le jour d'électricité (r3) se lit encore au Planning, `note` ne portant pas le raccordement |
+| T8-2 « Lun 28 manque », Ferme Aït Lahcen | **serveur** : `materiel_chantiers.py::_bandeau` (ligne 562) met `par_jour[].etat` à `manque` pour `a_commander` ET `en_route`. Le Planning ne dit que `materiel_manques`, qui ne compte pas l'article en route. Clé qui diverge : `etat`, alors que `par_jour[].manques` compte comme le Planning. Non rejoué sur ces données |
+| T6-3 recherche « installation » | **serveur**, inchangé : `materiel_chantiers.py::_designations` (ligne 186) sert encore les prestations |
+| Admin des ventes, 403 | ce rôle n'a pas `installation_voir` : l'écran n'appelle pour lui que `chantiers/materiel/` à l'ouverture ; Planning et demandes d'achat ne partent pas (essais). La route du 403 n'est pas dans cet écran d'après le code ; son adresse est à relever dans la console. La lenteur n'est pas expliquée |
+
+`avertissement_dossier` est la clé du Planning et de la fiche ; celle du Matériel est `avertissement`. Une phrase injectée sous l'autre nom ne s'affiche pas ici.
+
+Preuves : vitest `src/features/installations` 952 passés ; `node --test "src/**/*.test.mjs"` 4 759 passés ; eslint 0 ; cinq gardes OK. Rendu statique à 1440 × 900 : page toujours sans défilement, ligne avertie 81 px (77 avant). Rien rejoué sur la pile.
