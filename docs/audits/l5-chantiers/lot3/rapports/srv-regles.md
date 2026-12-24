@@ -153,3 +153,23 @@ Tests à base **non lancés ici** (dont les deux tests par route ci-dessous). Ga
 - *Saut arrêté en chemin* : oui, un saut du Directeur peut s'arrêter sur une de ces conditions (ou sur l'acompte, ou la convention 82-21) ; le 409 nomme l'étape et la raison, n'est pas marqué, rien n'est écrit. L'acompte et la convention 82-21 ont déjà leur propre motif de dérogation dans le corps (`motif_override_acompte`, `motif_derogation_8221`), transmis à chaque étape du saut ; les étapes bloquantes configurées n'en ont pas.
 
 **Rappel pour l'écran** : le recul du Directeur a besoin, comme le saut, du champ de motif que le dialogue « Passer outre » n'a pas encore.
+
+## Critique adverse du serveur, tour 3 (tête c746f99da1)
+
+Tests à base **non lancés ici** : les 10 tests de `apps/installations/tests_critique_tour3.py` (un par route) attendent la CI. Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. 17 tests sans base lancés, verts. Gel non touché. Travail fait sans sous-agent : les sept points se croisent dans les mêmes fichiers (`services.py`, `views/installation.py`, `garde_absence.py`).
+
+**Point 3 — la clé du motif, pour la session transverse.** Nom exact : `motif_passe_outre`. Lue dans le **CORPS** de la requête (`request.data`), jamais dans un en-tête : `apps/installations/regles_etape.py::motif_du_saut`, constante `CHAMP_MOTIF_SAUT`. L'en-tête `X-Taqinor-Passe-Outre: directeur` reste nécessaire en plus. Quand le motif manque, le 409 porte `motif_requis: "motif_passe_outre"`. Routes qui la lisent : `PATCH chantiers/<id>/`, `POST chantiers/<id>/avancer-etape/`, `POST chantiers/<id>/mise-en-service/` ; en avant comme en arrière.
+
+1. **Routes sœurs fermées au Technicien** (403, `code: droit_manquant`) :
+   - `POST recurrences-intervention/` et `desactiver` : permission `PlanifierAuBureau` (`droits_intervention.py`) ajoutée à la vue.
+   - `POST chantiers/<id>/creer-interventions-standard/` : garde d'entrée de la vue chantier (`permissions.py::GardesDEntree`, liste `ACTIONS_DU_BUREAU_AVANT_TOUT`). Je ne l'ai pas mise dans `ACTIONS_FICHE_DU_BUREAU` : cette liste n'est appliquée que branche par branche.
+   - Ticket SAV : garde posée dans le service d'`installations` (`garde_absence.creer_depuis_ticket`, appelé par `services.creer_intervention_depuis_ticket`), **sans toucher `apps/sav`**. **Écart voulu, à trancher** : je ne refuse au Technicien que la POSE née d'un ticket ; le dépannage reste son geste (il porte `sav_gerer`, et la critique elle-même laisse ce point à l'orchestrateur). Pour tout fermer : une ligne dans `droits_intervention.refuser_pose_au_technicien`.
+2. **Installateur par défaut** : il est affecté d'abord, jugé ensuite (`garde_absence.affecter_installateur`). Absent ce jour-là : 409 qui le nomme, la création (atomique) est annulée ; passe-outre du Directeur inscrit.
+4. **Poses nées d'un ticket ou d'une récurrence** :
+   - ticket : garde d'absence (409, passable outre par le Directeur) et garde d'acompte (409) ;
+   - récurrence : c'est une tâche planifiée, personne à qui refuser. Quand le technicien par défaut est absent, la pose est créée SANS lui et son historique le dit (« Créée par la récurrence sans technicien : … À affecter. »). **Non fait, dit** : la garde d'acompte n'est pas appliquée aux récurrences (refuser dans la tâche ferait perdre l'occurrence en silence) ; à trancher si une récurrence de type pose doit exister.
+5. **Membre ajouté à la main** : jugé aussi quand une équipe est nommée et que la pose est déplacée (`personnes_de` et la validation du PATCH).
+6. **`mise-en-service`** : passe par `regles_etape.avancer_par_etape`. Le refus de rang revient marqué passable outre pour le Directeur, qui passe avec l'en-tête et un motif (étape par étape, les champs de mise en service écrits à l'arrivée). L'équipe garde son refus d'aujourd'hui, mot pour mot et dans la même forme (`raisons`) ; j'ai rétabli cette forme aussi pour `avancer-etape`, que mon envoi précédent avait changée pour l'équipe.
+7. **Code `droit_manquant`** ajouté : lien du compte rendu et sa coupure, suppression du chantier, `commander-besoin`. Pour ces deux derniers le Technicien reçoit maintenant « Seul le bureau modifie la fiche du chantier. » au lieu du refus générique.
+
+Point 8 (contrat de sortie) : non traité, il n'était pas dans la liste à fermer et le fichier n'est pas de mon lot.

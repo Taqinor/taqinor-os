@@ -455,9 +455,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # F3 — équipe par défaut = l'installateur du chantier quand aucune
         # équipe n'a été fournie (posé côté serveur) ; ACSV8 — ni technicien.
         if not interv.equipe.exists() and installation is not None and technicien is None:
-            installer = installation.technicien_responsable
-            if installer is not None:
-                interv.equipe.add(installer)
+            intervention_liens.installateur_par_defaut(  # affecté puis jugé (absence)
+                interv, installation.technicien_responsable, self.request)
         # Chatter PROPRE de l'intervention + trace dans le chatter du chantier.
         intervention_activity.log_creation(interv, self.request.user)
         if installation is not None:
