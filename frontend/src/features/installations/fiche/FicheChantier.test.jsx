@@ -410,8 +410,9 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     ouvrirWa.mockRestore()
   })
 
-  it('client opposé aux messages (409) : la phrase du serveur est dite, aucun aperçu', async () => {
+  it('client opposé APRÈS l’ouverture de la fiche (409 au clic) : la phrase du serveur est dite, aucun aperçu', async () => {
     api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: 'Ce client ne veut plus être contacté.' } } }))
+      .mockResolvedValueOnce({ data: { wa_url: 'https://wa.me/212600000000?text=' } })
     ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [] } })
     await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
     expect(await screen.findByText('Ce client ne veut plus être contacté.')).toBeInTheDocument()
@@ -695,5 +696,67 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await screen.findByTestId('bloc-fil')
     expect(screen.getByRole('dialog')).toHaveTextContent('Poser le 23 déc.')
     expect(screen.queryAllByRole('button', { name: 'Ouvrir le planning' })).toHaveLength(n)
+  })
+
+  describe('tour 6 — contact du client : la réponse gardée du serveur, jamais le numéro seul', () => {
+    const MOTIF = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    const CODES = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+    const telephone = detail.client_site.telephone
+    const servi = { ...detail, contact_site_telephone: telephone,
+      prochaine_action: { cle: 'donner_nouvelles', libelle: 'Donner des nouvelles', detail: null, geste: 'donner_nouvelles' } }
+    const refuser = (status, corps) => { api.getLienWhatsappChantier = vi.fn(() => Promise.reject({ response: { status, data: { detail: corps } } })) }
+    const contact = () => vus.client.contact
+    const liensDeContact = () => document.querySelectorAll('a[href^="tel:"], a[href*="wa.me"]')
+
+    it.each([['Directeur', 'admin'], ['Technicien responsable', 'responsable']])('client opposé, %s : tout est fermé avec le motif, sans passe-outre', async (role_nom, role) => {
+      refuser(409, MOTIF)
+      ouvrir({ servi, auth: { role, role_nom, permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.motif).toBe(MOTIF))
+      expect(contact()).toMatchObject({ present: true, appeler: null, whatsapp: null, refus: MOTIF })
+      expect(vus.fil.enTete.props.refusContact).toBe(MOTIF)
+      expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+      // Prochaine action et champ « Téléphone du contact » de l'Aperçu disent le même motif.
+      expect(screen.getAllByText(MOTIF)).toHaveLength(2)
+      expect(liensDeContact()).toHaveLength(0)
+    })
+
+    it('client joignable : « WhatsApp » est le lien servi ; rien n’est offert avant la réponse', async () => {
+      let repondre
+      api.getLienWhatsappChantier = vi.fn(() => new Promise((r) => { repondre = r }))
+      ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
+      await vi.waitFor(() => expect(repondre).toBeTypeOf('function'))
+      expect(contact()).toMatchObject({ present: true, appeler: null, whatsapp: null, motif: null })
+      expect(liensDeContact()).toHaveLength(0)
+      act(() => repondre({ data: { wa_url: 'https://wa.me/212600000000?text=' } }))
+      await vi.waitFor(() => expect(contact()).toMatchObject({ appeler: `tel:${telephone}`, whatsapp: 'https://wa.me/212600000000?text=', motif: null }))
+      expect(screen.getByRole('button', { name: 'Écrire sur WhatsApp' })).toBeInTheDocument()
+      expect(api.getLienWhatsappChantier).toHaveBeenCalledTimes(1)
+    })
+
+    it('numéro fixe : l’appel reste, WhatsApp est fermé avec son motif', async () => {
+      refuser(409, "Le numéro de contact de la fiche n'est pas un numéro WhatsApp valide")
+      ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact()).toMatchObject({ whatsapp: null, refus: null, motif: expect.stringContaining('WhatsApp') })
+    })
+
+    it('panne de lecture : gestes fermés, et c’est dit', async () => {
+      refuser(500, 'x')
+      ouvrir({ servi, auth: { role: 'admin', role_nom: 'Directeur', permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.motif).toMatch(/^Contact non vérifié/))
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null, refus: null })
+    })
+
+    it('profil que la route refuse : aucun appel, renvoi vers la fiche commerciale ; Technicien : le numéro déjà filtré', async () => {
+      api.getLienWhatsappChantier = vi.fn()
+      ouvrir({ servi, auth: { role: 'normal', role_nom: 'Commercial', permissions: ['ventes_voir'] } })
+      await vi.waitFor(() => expect(contact()?.motif).toMatch(/fiche commerciale/))
+      expect(contact()).toMatchObject({ appeler: null, whatsapp: null })
+      cleanup()
+      ouvrir({ servi: { ...servi, peut_modifier: false }, auth: { role: 'normal', role_nom: 'Technicien', permissions: CODES } })
+      await vi.waitFor(() => expect(contact()?.appeler).toBe(`tel:${telephone}`))
+      expect(contact().motif).toBeNull()
+      expect(api.getLienWhatsappChantier).not.toHaveBeenCalled()
+    })
   })
 })

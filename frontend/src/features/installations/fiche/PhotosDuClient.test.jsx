@@ -125,4 +125,11 @@ describe('PhotosDuClient — prop actif', () => {
     expect(screen.getByText('Photo non accessible')).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
   })
+
+  it('client opposé : « Prévenir le client » fermé d’entrée, motif à côté', async () => {
+    servir([ACCEPTEE])
+    render(<PhotosDuClient id={12} refusContact="Contact refusé : essai" />)
+    expect(await screen.findByRole('button', { name: 'Prévenir le client' })).toBeDisabled()
+    expect(screen.getByText('Contact refusé : essai')).toBeInTheDocument()
+  })
 })

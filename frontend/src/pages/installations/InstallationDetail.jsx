@@ -15,6 +15,7 @@ import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../featur
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
 import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
+import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
@@ -388,6 +389,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // T3 — planifier (ajouter, chaîne standard, récurrences) est un geste du bureau (24/12/2026).
   const peutPlanifier = peutInterv && current?.peut_modifier !== false
   const peutPlanning = usePeutOuvrirPlanning(current)
+  const contact = useContactClient(current, detailCharge)
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -1196,7 +1198,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
+          {fiche ? fiche({ installation: current, contact, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
@@ -1389,11 +1391,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <div className="flex items-center gap-2">
                     <Input id="ch-contact-tel" value={fields.contact_site_telephone ?? ''}
                            onChange={(e) => set('contact_site_telephone', e.target.value)} />
-                    {telHref(fields.contact_site_telephone) && (
+                    {contact.appeler && telHref(fields.contact_site_telephone) && (
                       <a href={telHref(fields.contact_site_telephone)} title="Appeler"
                          className="link-blue whitespace-nowrap">☎</a>
                     )}
                   </div>
+                  {contact.motif && <p className="text-xs text-muted-foreground">{contact.motif}</p>}
                 </FormField>
                 <FormField label="Horaires d'accès" htmlFor="ch-horaires" className="sm:col-span-2">
                   <Input id="ch-horaires" value={fields.horaires_acces ?? ''}
