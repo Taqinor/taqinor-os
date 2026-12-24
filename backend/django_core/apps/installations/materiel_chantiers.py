@@ -53,10 +53,11 @@ from .date_de_pose import dans_les_7_jours, date_retenue, poses_par_chantier, po
 from .entete_chantier import equipes_des_chantiers
 from .nom_client import nom_personne
 from .selectors import (
-    approvisionnement_chantier, scoper_chantiers, scoper_chantiers_etat,
+    approvisionnement_chantier, scoper_chantiers_etat,
     serials_attendus_intervention,
 )
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
+from .selectors_portee import chantiers_du_compte
 from .whatsapp_client import refus_de_contact
 
 PLAFOND_A_VENIR = 60
@@ -584,7 +585,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     company = user.company
     # MAT-6 (D-CHL5-10) — le commercial lit les chantiers de SES ventes, la
     # portée même de sa liste ; il n'est responsable technique d'aucun.
-    scoper = scoper_chantiers_etat if lit_seulement_l_etat(user) else scoper_chantiers
+    scoper = scoper_chantiers_etat if lit_seulement_l_etat(user) else chantiers_du_compte
     base = (scoper(chantiers_qs.filter(company=company, annule=False), user)
             .select_related('client', 'company', 'devis', 'lead', 'technicien_responsable'))
     demain = today + timedelta(days=1)

@@ -52,6 +52,12 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CI rouge (tête 7cae9bc6b8) : `_telephone_imprime()` appelé à l'ancienne signature
+
+- Faute de ma correction précédente (415cbb1470) : j'ai rendu `numero` obligatoire sans relire tous les appelants. `git grep _telephone_imprime` sur tout le serveur : DEUX appelants de production, tous deux dans `intervention_pdf.py` et déjà à la nouvelle signature (aucun 500 possible sur un PDF) ; UN test resté à l'ancienne, `tests_journee_terrain.py:170`, corrigé (il passe maintenant le numéro du jeu, l'attente « rien d'imprimé pour un client opposé » est inchangée).
+- Fusion de `origin/dev-l5-chantiers-lot3` faite juste avant la poussée ; test en base, non lancé ici.
+
 ## EN TÊTE — Préparation de l'acceptation en direct : ACHT1515 et ACHT1514 (aucun code changé, lu à la tête fusionnée)
 
 ### (1) ACHT1515 — cas « AUCUNE donnée » ; la clé reste `null`, c'est la LIGNE DE L'ÉCRAN qui s'écarte de la tâche

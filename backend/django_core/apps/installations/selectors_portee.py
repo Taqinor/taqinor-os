@@ -6,8 +6,23 @@ Deux entrées : ``interventions_du_compte`` et ``chantiers_du_compte``. Portée
 « tout » → inchangée ; le lecteur « état seulement » n'est jamais élargi. Une
 intervention ANNULÉE n'ouvre rien : ni le Planning, ni Ma journée, ni la
 check-list (rejeu C7) ne la comptent. Les ÉCRITURES gardent
-``selectors.scoper_chantiers`` (et C7, ``chantiers_du_technicien_affecte``)."""
+``selectors.scoper_chantiers`` (et C7, ``chantiers_du_technicien_affecte``) ;
+seuls les GESTES DE TERRAIN d'une intervention suivent la lecture
+(``interventions_de_terrain``) : qui voit l'arrêt dans sa journée le fait."""
 from django.db.models import Exists, OuterRef, Q
+
+# Actions d'``InterventionViewSet`` qui lisent UNE intervention ou leur liste.
+LECTURES_D_INTERVENTION = frozenset({
+    'list', 'retrieve', 'calendrier', 'historique', 'preparation', 'photos', 'photo_qa',
+    'serials', 'serials_attendus', 'consommation', 'memos', 'crew_time', 'fiche',
+    'reserves', 'reverifications', 'safety', 'compte_rendu', 'code', 'tool_return'})
+# Ses gestes de terrain. Toute action absente des deux listes reste au bureau
+# (``scoper_interventions``) : une action neuve ne s'élargit jamais seule.
+GESTES_DE_TERRAIN = frozenset({
+    'depart_depot', 'checkin', 'retour', 'ajouter_photo', 'supprimer_photo', 'annoter_photo',
+    'ajouter_serial', 'modifier_serial', 'supprimer_serial', 'cocher_materiel',
+    'cocher_outil', 'confirmer_charge', 'cocher_safety', 'signer_safety', 'signer_client',
+    'renseigner_fiche', 'noter'})
 
 
 def equipes_du_compte(user):
@@ -48,6 +63,35 @@ def interventions_du_compte(qs, user):
     portee = scoper_interventions(
         Intervention.objects.filter(company_id=user.company_id), user)
     return qs.filter(Q(pk__in=portee.order_by().values('pk')) | _q_de_son_equipe(user))
+
+
+def interventions_de_terrain(qs, user):
+    """Les interventions de ``qs`` que ``user`` ouvre et où il fait les gestes
+    de terrain, en ligne ET par la synchro : ``interventions_du_compte``, sauf
+    que l'équipe n'ouvre jamais une intervention annulée (le technicien désigné
+    garde sa portée d'origine)."""
+    from .selectors import scoper_interventions
+    if _portee_inchangee(user):
+        return scoper_interventions(qs, user)
+    portee = scoper_interventions(qs.model.objects.filter(company_id=user.company_id), user)
+    return qs.filter(Q(pk__in=portee.order_by().values('pk'))
+                     | (_q_de_son_equipe(user) & Q(annulee=False)))
+
+
+def interventions_de_l_action(qs, request, action):
+    """La portée d'``InterventionViewSet`` : lecture ou geste de terrain →
+    ``interventions_de_terrain`` ; bureau → ``scoper_interventions``. Un PATCH
+    n'est un geste de terrain que s'il porte le SEUL ``statut``, vers un statut
+    autre que « Validée » : date, équipe et technicien restent au bureau."""
+    from .selectors import scoper_interventions
+    terrain = action in GESTES_DE_TERRAIN or (
+        action in LECTURES_D_INTERVENTION and request.method in ('GET', 'HEAD'))
+    if action == 'partial_update':
+        statuts = qs.model.Statut
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        terrain = set(corps) == {'statut'} and corps.get('statut') in [
+            s for s in statuts.values if s != statuts.VALIDEE]
+    return (interventions_de_terrain if terrain else scoper_interventions)(qs, request.user)
 
 
 def interventions_de_la_personne(qs, user):
