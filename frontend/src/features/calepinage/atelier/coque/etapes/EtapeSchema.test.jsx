@@ -1117,7 +1117,8 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
     expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
-    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    // Le bouton ouvre bien l'étape Électrique : son premier onglet, pas n'importe lequel.
+    expect(screen.getByTestId('lieu').textContent).toBe(`?onglet=${premierOngletEtape('electrique')}`)
     cleanup(); rendrePoints(manque(1))
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
     cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
