@@ -20,6 +20,7 @@ import {
   etiquettesPlan,
   modulesAffiches,
   nomRangee,
+  numerosGardes,
   numeroterDocument,
   ordreAttribution,
   rangeesDeModules,
@@ -629,6 +630,7 @@ describe('Numérotation stable — le plafond voyage avec le document', () => {
 // (n = 2236…2275), une inclinaison changée puis remise, quelques modules ajoutés, enregistré : chaque module gardé
 // garde SON n, les neufs passent au-delà du plafond, et les clés serveur `<pan>#<n>` désignent les mêmes places.
 import { identifiantsModulesParCellule } from './libellesAffectation';
+import { poserAffectationChaines } from './survolModules';
 
 describe('Numérotation stable — un calepinage stocké n’est jamais renuméroté', () => {
   const quarante = (dx = 0): ModulePose[] => Array.from({ length: 40 }, (_, i) => ({ cx: (i % 10) * 1.2 + dx, cy: Math.floor(i / 10) * 2.1 }));
@@ -741,6 +743,38 @@ describe('D-ACAL-315 « sans trou » — le numéro affiché d’un panneau', ()
     const sansLeDeuxieme = poser([QUATRE[0], QUATRE[2], QUATRE[3]]);
     expect(sansLeDeuxieme.textes).toEqual(['PV nº1', 'PV nº2', 'PV nº3']);
     expect(sansLeDeuxieme.stockes).toEqual([1, 3, 4]); // l’identifiant stocké ne change pas
+    expect(poser(QUATRE)).toEqual(avant); // Annuler
+    expect(poser([QUATRE[0], QUATRE[2], QUATRE[3]])).toEqual(sansLeDeuxieme); // Rétablir
+  });
+
+  it('garde sur un pan câblé les numéros stockés, comme le serveur (mêmes cas partagés)', () => {
+    for (const cas of parite.cas) {
+      const rows = cas.cables === null ? null : Object.keys(parite.affiches)
+        .filter((module) => (cas.cables as string[]).includes(module.split('#')[0]))
+        .map((module) => ({ module, chaine: 1 }));
+      poserAffectationChaines({ affectationColoration: null, affectationServie: false }, rows);
+      const lus: Record<string, number | null | undefined> = {};
+      for (const zone of parite.document.zones) {
+        const stockes = zone.geometry.panels;
+        modulesAffiches(stockes, zone.geometry.numerotation, numerosGardes(zone.id)).forEach((module, rang) => {
+          lus[`${zone.id}#${stockes[rang].n}`] = module.n;
+        });
+      }
+      expect(lus, cas.nom).toEqual(cas.affiches);
+    }
+  });
+
+  it('sur un pan câblé, un retrait ne renumérote pas, et Annuler / Rétablir rend les mêmes numéros', () => {
+    const registre = creerRegistre();
+    const saisie = { actif: true, zoomMin: ZOOM_MIN_ETIQUETTES };
+    const poser = (modules: ModulePose[]) => {
+      registre.appliquer('zA', modules, CONVENTION, SUD);
+      return etiquettes3d(modules, registre.numerosAffiches('zA'), CONVENTION, ZOOM_MIN_ETIQUETTES, saisie, true)
+        .map((e) => e.texte);
+    };
+    const avant = poser(QUATRE);
+    const sansLeDeuxieme = poser([QUATRE[0], QUATRE[2], QUATRE[3]]);
+    expect(sansLeDeuxieme).toEqual(['PV nº1', 'PV nº3', 'PV nº4']);
     expect(poser(QUATRE)).toEqual(avant); // Annuler
     expect(poser([QUATRE[0], QUATRE[2], QUATRE[3]])).toEqual(sansLeDeuxieme); // Rétablir
   });

@@ -112,12 +112,13 @@ def _affectation_par_module(resultat):
 
 def _table_modules(geometrie, resultat=None):
     """Un module POSÉ par ligne. Les quantités sont celles de la géométrie."""
-    from .numeros_panneaux import rangs_affiches
+    from .numeros_panneaux import pans_cables, rangs_affiches
     from .rapport import angle_entier
 
     entetes = ['Pan', 'Bâtiment', 'Rangée', 'Module', 'Est (m)', 'Nord (m)',
                'Azimut (°)', 'Inclinaison (°)', 'Chaîne', 'Onduleur', 'MPPT']
     par_module = _affectation_par_module(resultat)
+    cables = pans_cables(((resultat or {}).get('electrique') or {}).get('affectation'))
     lignes = []
     for pan in geometrie.get('pans') or ():
         # ACAL230 - la rangée a UNE définition ORIENTÉE (``rangees.py``).
@@ -126,7 +127,8 @@ def _table_modules(geometrie, resultat=None):
         affiches = rangs_affiches(
             [(reperes.get(centre) or (None,))[0] or rang
              for rang, centre in enumerate(pan['modules'], start=1)],
-            pan.get('depart_numeros') or 1)
+            pan.get('depart_numeros') or 1,
+            cables is None or pan['repere'] in cables)
         for rang, centre in enumerate(pan['modules'], start=1):
             # ACAL269 — le numéro STABLE (``panels[].n``) et l'étiquette de
             # rangée que le document porte ; à défaut l'index et la rangée

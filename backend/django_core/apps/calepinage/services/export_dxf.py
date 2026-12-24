@@ -554,7 +554,8 @@ def _modules_numerotes(roof_layout, geometrie, affectation=None):
              and isinstance(ligne.get('module'), str)}
     modules = []
     affiches = numeros_affichage([{'chaine': chaine} for chaine in table.values()])
-    for module in _modules_du_plan(roof_layout, geometrie):
+    # Une table vide vaut ici « non lue » : ``affectation_pour_dxf`` rend () sur un refus.
+    for module in _modules_du_plan(roof_layout, geometrie, affectation or None):
         modules.append(dict(module,
                             pan=noms.get(module['pan']) or module['pan'],
                             chaine=table.get(module['module']),

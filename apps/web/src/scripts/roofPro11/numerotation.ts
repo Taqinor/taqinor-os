@@ -372,17 +372,32 @@ export function etiquette(
   return prefixe ? `${prefixe} nº${n}` : `nº${n}`;
 }
 
+// Les pans câblés de la dernière table d'affectation SERVIE ; `undefined` = table non lue (tous les numéros restent).
+let pansGardes: ReadonlySet<string> | undefined;
+
+export function poserPansCables(pans: ReadonlySet<string> | undefined): void {
+  pansGardes = pans;
+  rafraichirEtiquettes();
+}
+
+export function numerosGardes(panId: string): boolean {
+  return !pansGardes || pansGardes.has(panId);
+}
+
 /**
  * D-ACAL-315 « sans trou » — LE numéro AFFICHÉ (un seul calcul dans l'atelier). Le `n` du document reste l'identifiant
  * (chaînes, ombrage, enregistrements) ; l'écran montre le rang du module parmi les modules POSÉS du pan, dans l'ordre
  * des `n`, compté à partir du premier numéro saisi : N panneaux = N numéros qui se suivent. Rend des COPIES dont le `n`
  * est le numéro à montrer ; un module sans `n` n'en reçoit pas. Jumeau serveur : `apps/calepinage/services/
  * numeros_panneaux.py` (même document d'essai, `tests/fixtures/numeros_affiches.json`).
+ * `garder` (pan câblé ou table d'affectation non lue, `numerosGardes`) : le `n` stocké reste (ACAL1720 / D-ACAL-361).
  */
 export function modulesAffiches<M extends { n?: number | null }>(
   modules: readonly M[],
   convention?: { depart?: number | null } | null,
+  garder = false,
 ): M[] {
+  if (garder) return modules.map((m) => ({ ...m }));
   const stockes = modules.map((m) => m.n).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1);
   const rangs = new Map([...new Set(stockes)].sort((a, b) => a - b).map((n, rang) => [n, rang]));
   const depart = convention?.depart;
@@ -924,12 +939,13 @@ export function etiquettes3d(
   convention: ConventionNumerotation | null,
   zoom: number | null | undefined,
   etat: SaisieNumerotation = saisie,
+  garder = false,
 ): EtiquetteModule[] {
   if (!etat.actif) return [];
   if (typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom < etat.zoomMin) return [];
   const etiquettes: EtiquetteModule[] = [];
   const poses = modules.map((module) => ({ ...module, n: numeros.get(cleEmplacement(module.cx, module.cy)) }));
-  modulesAffiches(poses, convention).forEach((module, index) => {
+  modulesAffiches(poses, convention, garder).forEach((module, index) => {
     const texte = etiquette(module, convention);
     if (texte) etiquettes.push({ index, texte });
   });
@@ -1070,6 +1086,8 @@ export function poserEtiquettesNumeros(demande: DemandeEtiquettes3d): void {
     registre.numerosAffiches(demande.panId), // suite ACAL1720 — provisoires compris (ils sont au document montré)
     registre.convention(demande.panId),
     demande.zoom,
+    saisie,
+    numerosGardes(demande.panId),
   );
   if (!aPoser.length) return;
   const groupe = new three.Group();

@@ -38,5 +38,22 @@
       }
     ]
   },
-  "affiches": {"zA#2": 1, "zA#3": 2, "zA#13": 3, "zA#24": 4, "zB#5": 5, "zB#9": 6, "zB#12": 7}
+  "affiches": {"zA#2": 1, "zA#3": 2, "zA#13": 3, "zA#24": 4, "zB#5": 5, "zB#9": 6, "zB#12": 7},
+  "cas": [
+    {
+      "nom": "table d'affectation non lue : les numéros restent",
+      "cables": null,
+      "affiches": {"zA#2": 2, "zA#3": 3, "zA#13": 13, "zA#24": 24, "zB#5": 5, "zB#9": 9, "zB#12": 12}
+    },
+    {
+      "nom": "aucun pan câblé : panneaux retirés, sans trou",
+      "cables": [],
+      "affiches": {"zA#2": 1, "zA#3": 2, "zA#13": 3, "zA#24": 4, "zB#5": 5, "zB#9": 6, "zB#12": 7}
+    },
+    {
+      "nom": "pan Sud câblé avec retrait, pan Nord non câblé avec retrait",
+      "cables": ["zA"],
+      "affiches": {"zA#2": 2, "zA#3": 3, "zA#13": 13, "zA#24": 24, "zB#5": 5, "zB#9": 6, "zB#12": 7}
+    }
+  ]
 }

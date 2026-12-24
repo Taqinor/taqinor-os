@@ -1609,7 +1609,7 @@ def bloc_electrique(conception, *, verdicts=(), imposee=None, cablee=None):
         avertissements.append(
             "Affectation manuelle obsolète : %s — %s. Elle est gardée (jamais effacée en silence) : "
             "retirez-la dans l'onglet Affectation."
-            % (panneau_en_clair(ligne['module'], conception.pans), ligne['motif']))
+            % (panneau_en_clair(ligne['module'], conception.pans, table), ligne['motif']))
     return ({
         'chainage': _chainage(conception),
         'onduleurs': onduleurs,
@@ -1707,8 +1707,8 @@ def _affectation_obsolete(conception, imposee, *, table=None):
     imposee = tuple(imposee or ())
     if not imposee:
         return []
-    connus = {ligne['module'] for ligne in (
-        table if table is not None else affectation(conception))}
+    table = table if table is not None else affectation(conception)
+    connus = {ligne['module'] for ligne in table}
     pans = {pan.cle_stable for pan in conception.pans}
     obsoletes = []
     for ligne in imposee:
@@ -1718,7 +1718,7 @@ def _affectation_obsolete(conception, imposee, *, table=None):
         pan = module.rsplit('#', 1)[0] if '#' in module else module
         obsoletes.append({
             'module': module,
-            'libelle': panneau_en_clair(module, conception.pans),
+            'libelle': panneau_en_clair(module, conception.pans, table),
             'motif': (MOTIF_MODULE_INTROUVABLE if pan in pans
                       else MOTIF_PAN_INCONNU),
         })
@@ -1883,7 +1883,8 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
     if not imposee:
         return ()
 
-    refus, pan_par_module = [], {ligne['module']: ligne['pan'] for ligne in affectation(conception)}
+    table = affectation(conception)
+    refus, pan_par_module = [], {ligne['module']: ligne['pan'] for ligne in table}
 
     modules_par_chaine, pans_par_chaine, chaines_par_mppt = {}, {}, {}
     # Revue lot 8 (suite ACAL1720) — ligne ORPHELINE (centre sans module) : obsolète, même si son numéro est porté.
@@ -1907,7 +1908,7 @@ def verdict_affectation(conception, imposee, *, specs_onduleur=None,
                 continue
             refus.append(
                 "Module inconnu du document : %s n'est pas posé sur cette conception — affectation "
-                "obsolète, retirez-la dans l'onglet Affectation." % panneau_en_clair(module, conception.pans))
+                "obsolète, retirez-la dans l'onglet Affectation." % panneau_en_clair(module, conception.pans, table))
             continue
         numero = ligne['chaine']
         if numero is None:

@@ -288,6 +288,24 @@ describe('AffectationChaines (CAL234) — le geste', () => {
     })
   })
 
+  it('D-ACAL-361 : un pan câblé avec un numéro vide le dit en clair, un pan sans vide ne dit rien', async () => {
+    const reponse = (numeros) => {
+      const donnees = JSON.parse(JSON.stringify(contratResultat().data))
+      donnees.electrique.affectation = donnees.electrique.affectation.slice(0, 2)
+        .map((ligne, i) => ({ ...ligne, chaine: 1, numero_affiche: numeros[i] }))
+      return { data: donnees }
+    }
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse([1, 2]))
+    const sansVide = rendre()
+    await screen.findByTestId('cal234-ecran')
+    expect(screen.queryByTestId('cal234-numeros-gardes')).toBeNull()
+    sansVide.unmount()
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse([1, 3]))
+    rendre()
+    expect(await screen.findByTestId('cal234-numeros-gardes'))
+      .toHaveTextContent('Sur un pan câblé, les panneaux gardent leurs numéros : un panneau retiré laisse un numéro vide.')
+  })
+
   it('lot 22 — « Teinter par MPPT » ne déborde pas de sa carte : la rangée se replie, le libellé entier passe à la ligne', async () => {
     rendre()
     await screen.findByTestId('cal234-ecran')

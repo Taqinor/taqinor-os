@@ -65,7 +65,7 @@ def _plan_des_chaines(roof_layout, affectation):
     except PlanCablageRefuse:
         geometrie = geometrie_de_planche(roof_layout)
         return ([dict(m, chaine=None, couleur=None, rang=None)
-                 for m in _modules_du_plan(roof_layout, geometrie)], [])
+                 for m in _modules_du_plan(roof_layout, geometrie, affectation)], [])
     return plan['modules'], plan['legende']
 
 
@@ -1113,7 +1113,7 @@ def feuilles_de_pans(calepinage, *, moment=None):
     servi = selectors.resultat_servi(calepinage)
     electrique = (servi or {}).get('electrique') \
         if isinstance(servi, dict) else None
-    affectation = list((electrique or {}).get('affectation') or [])
+    affectation = (electrique or {}).get('affectation')  # None = table non lue
     from .fixation import fixation_par_pan
 
     pied = pied_du_calepinage(calepinage, moment=moment)

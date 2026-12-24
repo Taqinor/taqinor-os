@@ -6,6 +6,7 @@ import { buildAffectationColoring, type AffectationMode, type AffectationRow } f
 import { type Ctx } from './context';
 import { type InfoBulleOmbrage } from './infoBulleOmbrage';
 import { causeGlisseAffichee } from './silhouetteGlisse'; // E110-13
+import { pansCablesDesModules, poserPansCables } from './numerotation';
 
 /** ACAL286 — la table d'affectation SERVIE teinte les modules (et nomme leur chaîne au survol) ; vide ou non servie ⇒ rien. */
 export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration' | 'affectationServie'>, rows: readonly AffectationRow[] | null | undefined, mode: AffectationMode = 'chaine'): void {
@@ -14,6 +15,8 @@ export function poserAffectationChaines(ctx: Pick<Ctx, 'affectationColoration' |
   // (résultat absent ou illisible) ne dit rien. La teinte, elle, reste éteinte dans les deux cas.
   ctx.affectationServie = Array.isArray(rows);
   ctx.affectationColoration = coloring.colorByModule.size > 0 ? coloring : null;
+  // D-ACAL-361 — un pan câblé, ou une table non lue, garde les numéros de ses panneaux.
+  poserPansCables(Array.isArray(rows) ? pansCablesDesModules(buildAffectationColoring(rows, 'chaine').labelByModule.keys()) : undefined);
 }
 
 interface CarteSurvol {

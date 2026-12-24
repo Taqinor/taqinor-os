@@ -406,34 +406,64 @@ class NumerosDePanneauSansTrouTest(SimpleTestCase):
                   encoding='utf-8') as fichier:
             fixture = json.load(fichier)
         self.document, self.affiches = fixture['document'], fixture['affiches']
+        self.cas = fixture['cas']
         self.geometrie = geometrie_de_planche(self.document)
 
+    def _table_lue(self, cables):
+        """La table d'affectation LUE : une ligne par module, câblée sur les pans ``cables``."""
+        return [{'module': module, 'pan': module.split('#')[0],
+                 'chaine': 1 if module.split('#')[0] in cables else None} for module in self.affiches]
+
     def test_le_plan_et_le_dxf_resserrent_les_numeros_sans_toucher_les_cles(self):
-        for modules in (_modules_du_plan(self.document, self.geometrie),
-                        _modules_numerotes(self.document, self.geometrie)):
+        table = self._table_lue(())
+        for modules in (_modules_du_plan(self.document, self.geometrie, table),
+                        _modules_numerotes(self.document, self.geometrie, table)):
             self.assertEqual({m['module']: m['numero'] for m in modules}, self.affiches)
-        svgs = ''.join(_svgs_de_pans(self.document, []))
+        svgs = ''.join(_svgs_de_pans(self.document, table))
         textes = re.findall(r'font-weight="bold" text-anchor="middle" fill="[^"]*">(\d+)</text>', svgs)
         self.assertEqual(sorted(textes, key=int), [str(n) for n in range(1, 8)])
 
     def test_le_tableur_ecrit_le_numero_affiche_et_joint_par_la_cle(self):
         _entetes, lignes = _table_modules(self.geometrie, {'electrique': {'affectation': [
             {'module': 'zA#24', 'chaine': 1, 'mppt': 1, 'onduleur': 1}]}})
-        self.assertEqual(sorted(ligne[3] for ligne in lignes), list(range(1, 8)))
-        self.assertEqual([ligne[3] for ligne in lignes if ligne[8] == 1], [4])
+        # Le pan Sud est câblé (numéros stockés), le pan Nord ne l'est pas (sans trou).
+        self.assertEqual(sorted(ligne[3] for ligne in lignes), [2, 3, 5, 6, 7, 13, 24])
+        self.assertEqual([ligne[3] for ligne in lignes if ligne[8] == 1], [24])
 
     def test_la_table_servie_et_les_messages_disent_le_numero_affiche(self):
         conception = _conception(self.document)
         table = affectation(conception)
-        self.assertEqual({ligne['module']: ligne['numero_affiche'] for ligne in table}, self.affiches)
-        self.assertEqual(panneau_en_clair('zA#24', conception.pans), 'le panneau n°4 du pan « Sud »')
+        cables = {ligne['module'].split('#')[0] for ligne in table if ligne['chaine'] is not None}
+        cas = next(c for c in self.cas if c['cables'] is not None and set(c['cables']) <= {'zA'} and c['cables'])
+        attendus = {module: (int(module.split('#')[1]) if module.split('#')[0] in cables
+                             else self.affiches[module]) for module in self.affiches}
+        self.assertEqual({ligne['module']: ligne['numero_affiche'] for ligne in table}, attendus)
+        lue = self._table_lue(())
+        self.assertEqual(panneau_en_clair('zA#24', conception.pans, lue), 'le panneau n°4 du pan « Sud »')
+        self.assertEqual(panneau_en_clair('zA#24', conception.pans, self._table_lue(cas['cables'])),
+                         'le panneau n°24 du pan « Sud »')
         # Un panneau RETIRÉ n'a plus de numéro : son ancien désignerait un autre module.
-        self.assertEqual(panneau_en_clair('zA#4', conception.pans), 'un panneau retiré du pan « Sud »')
+        self.assertEqual(panneau_en_clair('zA#4', conception.pans, lue), 'un panneau retiré du pan « Sud »')
 
     def test_la_fiche_de_pose_du_chantier_dit_les_numeros_du_plan(self):
         table = affectation(_conception(self.document))
-        plan = sorted(m['numero'] for m in _modules_du_plan(self.document, self.geometrie)
+        plan = sorted(m['numero'] for m in _modules_du_plan(self.document, self.geometrie, table)
                       if m['module'].startswith('zA#'))
         sud = [ligne for ligne in table if ligne['module'].startswith('zA#')]
-        self.assertIn('4 modules, du n°%d au n°%d du pan Sud' % (plan[0], plan[-1]),
-                      _libelle_de_chaine(1, sud))
+        self.assertEqual(sorted(ligne['numero_affiche'] for ligne in sud), plan)
+        for numero in plan:
+            self.assertIn(str(numero), _libelle_de_chaine(1, sud))
+
+    def test_un_pan_cable_ne_se_renumerote_pas(self):
+        for cas in self.cas:
+            table = None if cas['cables'] is None else self._table_lue(cas['cables'])
+            with self.subTest(cas['nom']):
+                for modules in (_modules_du_plan(self.document, self.geometrie, table),
+                                _modules_numerotes(self.document, self.geometrie, table)):
+                    self.assertEqual({m['module']: m['numero'] for m in modules}, cas['affiches'])
+                resultat = None if table is None else {'electrique': {'affectation': table}}
+                _entetes, lignes = _table_modules(self.geometrie, resultat)
+                self.assertEqual(sorted(ligne[3] for ligne in lignes), sorted(cas['affiches'].values()))
+                svgs = ''.join(_svgs_de_pans(self.document, table))
+                textes = re.findall(r'font-weight="bold" text-anchor="middle" fill="[^"]*">(\d+)</text>', svgs)
+                self.assertEqual(sorted(map(int, textes)), sorted(cas['affiches'].values()))

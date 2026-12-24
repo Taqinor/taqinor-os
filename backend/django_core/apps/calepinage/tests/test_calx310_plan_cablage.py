@@ -264,7 +264,7 @@ class NumerosDesModulesTest(unittest.TestCase):
         self.assertEqual(len(groupe), 1)
         self.assertEqual(
             sorted(int(e.text) for e in groupe[0]
-                   if e.tag.endswith('text')), list(range(1, 13)))
+                   if e.tag.endswith('text')), list(range(13, 25)))
 
 
 class NomsDesPansTest(unittest.TestCase):

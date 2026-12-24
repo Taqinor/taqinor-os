@@ -625,6 +625,9 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     if (!parPan.has(pan)) parPan.set(pan, [])
     parPan.get(pan).push(ligne)
   })
+  // D-ACAL-361 — un pan câblé ne se renumérote pas : ses numéros servis peuvent avoir un vide, l'écran le dit.
+  const numerosGardes = Array.from(parPan.values()).some((modules) => modules.some((l) => l.chaine != null)
+    && modules.map((l) => l.numero_affiche).filter(Number.isInteger).sort((a, b) => a - b).some((n, i) => n !== i + 1))
 
   const bloquants = verdict?.bloquants || []
   // ACAL935 — l'état se lit comme au cadre du devis (mêmes mots : `etatVerdict.js`) ;
@@ -766,6 +769,14 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           Teinter par MPPT
         </Button>
       </div>
+
+      {numerosGardes
+        ? (
+          <p className="text-xs text-muted-foreground" data-testid="cal234-numeros-gardes">
+            Sur un pan câblé, les panneaux gardent leurs numéros : un panneau retiré laisse un numéro vide.
+          </p>
+        )
+        : null}
 
       {/* LA GRILLE — un bouton par module, teinté par la table SERVEUR ; P100-04 : rangées et colonnes du toit. */}
       {Array.from(parPan.entries()).map(([pan, modules]) => {

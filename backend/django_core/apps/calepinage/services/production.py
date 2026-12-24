@@ -99,13 +99,13 @@ def pan_en_clair(module, pans):
     return 'pan « %s »' % libelle if libelle and libelle != 'None' else "un pan qui n'existe plus"
 
 
-def panneau_en_clair(module, pans):
+def panneau_en_clair(module, pans, table=None):
     """Lot 50 (D-ACAL-228) — ``le panneau n°3 du pan « Sud »`` au lieu du
     repère ``'<clé>#<n>'``, dans un message servi à l'écran. Le numéro est
     celui AFFICHÉ (D-ACAL-315) ; un panneau retiré n'en a plus."""
     from .numeros_panneaux import numeros_des_pans
 
-    numero = numeros_des_pans(pans).get(str(module))
+    numero = numeros_des_pans(pans, table).get(str(module))
     pan = pan_en_clair(module, pans)
     sujet = 'un panneau retiré' if numero is None else 'le panneau n°%d' % numero
     if not pan.startswith('pan '):

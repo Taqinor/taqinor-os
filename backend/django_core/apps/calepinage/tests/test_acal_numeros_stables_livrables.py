@@ -2,8 +2,9 @@
 """ACAL269 / D-ACAL-315 — ce que le classeur, le plan de pose et le plan de
 câblage impriment d'un module, et son identifiant STABLE (``panels[].n``).
 
-Le numéro IMPRIMÉ se resserre après un retrait (n = 1, 2, 4 s'imprime 1, 2, 3,
-comme dans l'atelier) ; la clé « <pan>#<n> », elle, ne change pas et reste la
+Sur un pan NON câblé le numéro IMPRIMÉ se resserre après un retrait (n = 1, 2, 4
+s'imprime 1, 2, 3, comme dans l'atelier) ; sur un pan câblé il reste (D-ACAL-361).
+La clé « <pan>#<n> », elle, ne change pas et reste la
 jointure avec l'affectation. Sans ``n`` (document ancien), l'index est le repli.
 """
 from __future__ import annotations
@@ -35,7 +36,7 @@ def _layout(numerotes=True):
 class NumerosStablesTest(SimpleTestCase):
 
     def test_module_1_2_4(self):
-        # Clés stables 1, 2, 4 ; numéros imprimés 1, 2, 3.
+        # Clés stables 1, 2, 4 ; le pan est câblé : numéros imprimés 1, 2, 4.
         layout = _layout()
         geometrie = geometrie_de_planche(layout)
         resultat = {'electrique': {'affectation': [
@@ -45,7 +46,7 @@ class NumerosStablesTest(SimpleTestCase):
         entetes, lignes = _table_modules(geometrie, resultat)
 
         module = entetes.index('Module')
-        self.assertEqual([ligne[module] for ligne in lignes], [1, 2, 3])
+        self.assertEqual([ligne[module] for ligne in lignes], [1, 2, 4])
         self.assertEqual([ligne[entetes.index('Rangée')] for ligne in lignes],
                          ['R1', 'R1', 'R1'])
         # L'affectation se joint par la clé du module, pas par la position.

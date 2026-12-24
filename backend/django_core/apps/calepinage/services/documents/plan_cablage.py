@@ -132,7 +132,7 @@ def _rangs_dessines(zone):
             and _nombre(panneau.get('cy')) is not None]
 
 
-def _modules_du_plan(roof_layout, geometrie):
+def _modules_du_plan(roof_layout, geometrie, affectation=None):
     """Les modules DESSINÉS, repérés comme l'affectation les nomme.
 
     ``[{module: '<pan>#<rang>', pan, centre}]`` dans l'ordre du document. Les
@@ -150,7 +150,7 @@ def _modules_du_plan(roof_layout, geometrie):
     from ..production import cle_de_module, cle_de_pan, numeros_des_modules
 
     modules = []
-    affiches = numeros_affiches(roof_layout)
+    affiches = numeros_affiches(roof_layout, affectation)
     for (rang_zone, zone), pan in zip(zones, geometrie.get('pans') or ()):
         # ACAL265 — LA clé de ``chaines.affectation`` : ``zone.id`` et le
         # numéro STABLE du panneau (``panels[].n``), jamais le libellé.
@@ -159,7 +159,7 @@ def _modules_du_plan(roof_layout, geometrie):
         for rang, centre in zip(_rangs_dessines(zone), pan['modules']):
             repere = cle_de_module(cle, rang, numeros)
             modules.append({'module': repere,
-                            # D-ACAL-315 — le numéro IMPRIMÉ (sans trou).
+                            # D-ACAL-315 — le numéro IMPRIMÉ (``numeros_panneaux``).
                             'numero': affiches.get(repere),
                             'pan': cle,
                             'centre': centre,
@@ -318,7 +318,7 @@ def _plan_de_cablage(roof_layout, affectation):
 
     table = {ligne['module']: ligne for ligne in lignes}
     modules, dessines = [], set()
-    for module in _modules_du_plan(roof_layout, geometrie):
+    for module in _modules_du_plan(roof_layout, geometrie, affectation):
         ligne = table.get(module['module']) or {}
         chaine = ligne.get('chaine')
         dessines.add(module['module'])
