@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import MaJourneePage, { contactSite, etatJournee } from './MaJourneePage'
@@ -75,6 +75,7 @@ vi.mock('../../api/crmApi', () => ({
 
 import installationsApi from '../../api/installationsApi'
 import crmApi from '../../api/crmApi'
+import reportingApi from '../../api/reportingApi'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 import { reponseContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 import { ouvrirFiche } from './ouvrirFiche.aide'
@@ -659,6 +660,44 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(puce).toHaveTextContent('Suivi arrêté')
       expect(puce).not.toHaveTextContent('GPS refusé')
       expect(puce).toHaveClass('whitespace-nowrap')
+    })
+  })
+
+  // Rejeu P4 n°1 (3) — le widget « À faire aujourd'hui » du pli : la demande de
+  // matériel mène un technicien à son SUIVI, jamais à l'écran qui approuve.
+  describe('rejeu P4 n°1 (3) — réquisition du technicien', () => {
+    const Ici = () => { const l = useLocation(); return <p data-testid="ici">{l.pathname + l.search}</p> }
+    const ouvrirRequisition = async (auth) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
+      const lire = vi.spyOn(reportingApi, 'approbationsEnAttente').mockResolvedValue({
+        data: { items: [{ id: 30, source: 'installations', libelle: 'Réquisition DA-202612-0001' }] } })
+      const alertes = vi.spyOn(reportingApi, 'getNotifications').mockResolvedValue({ data: {} })
+      try {
+        render(
+          <Provider store={configureStore({ reducer: { auth: (e = auth) => e } })}>
+            <MemoryRouter initialEntries={['/ma-journee']}>
+              <Routes>
+                <Route path="/ma-journee" element={<MaJourneePage />} />
+                <Route path="*" element={<Ici />} />
+              </Routes>
+            </MemoryRouter>
+          </Provider>)
+        await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+        await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+        await userEvent.click(await screen.findByRole('button', { name: /Réquisition DA-202612-0001/ }))
+        return (await screen.findByTestId('ici')).textContent
+      } finally { lire.mockRestore(); alertes.mockRestore() }
+    }
+
+    it('technicien : le suivi de sa demande', async () => {
+      expect(await ouvrirRequisition({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }))
+        .toBe('/chantiers/demandes-achat?da=30')
+    })
+
+    it('responsable qui approuve : l’écran des approbations, comme avant', async () => {
+      expect(await ouvrirRequisition({ role: 'responsable', role_nom: 'Responsable',
+        permissions: ['installation_voir', 'approuver_demande_achat'] })).toBe('/approbations')
     })
   })
 
