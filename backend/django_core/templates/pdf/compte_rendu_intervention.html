@@ -79,7 +79,7 @@
       <div class="partie-label">Client & site</div>
       <div class="partie-nom">{{ client_nom }}</div>
       <div class="partie-detail">
-        {% if client and client.telephone %}{{ client.telephone }}<br />{% endif %}
+        {% if client_telephone %}{{ client_telephone }}<br />{% endif %}
         {% if site_adresse %}{{ site_adresse }}<br />{% endif %}
         {% if site_ville %}{{ site_ville }}{% endif %}
       </div>
