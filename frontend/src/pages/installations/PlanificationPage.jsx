@@ -1769,7 +1769,7 @@ export function PlanningSemaine() {
           </section>
         )}
         <section className="pl-placer" aria-label="À placer" data-survol={survol === 'a_placer' ? 'oui' : undefined} {...retour}>
-          <h2 className="pl-cote__titre">À placer <span>{(data.a_placer ?? []).length > 0 && <strong>{`${data.a_placer.length} ${pluriel(data.a_placer.length, 'chantier')}`}</strong>}<span>prêts à poser, sans date</span></span></h2>
+          <h2 className="pl-cote__titre">À placer {Number.isInteger(data.nb_prets_a_poser) && <span><strong>{`${data.nb_prets_a_poser || 'Aucun'} ${pluriel(data.nb_prets_a_poser, 'chantier')}`}</strong><span>{`${pluriel(data.nb_prets_a_poser, 'prêt')} à poser, avec ou sans date`}</span></span>}</h2>
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">{equipes.some((e) => e.lecture_partielle) ? 'Aucun chantier sans date parmi ceux que vous suivez.' : 'Aucun chantier sans date.'}</p>}
           {(data.a_placer ?? []).length > 0 && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
           {[...(data.a_placer ?? [])].sort((a, b) => Boolean(b.prete) - Boolean(a.prete)).map((p) => {

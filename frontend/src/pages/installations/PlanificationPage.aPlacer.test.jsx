@@ -20,7 +20,6 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     // Relecture du 24/12 (G8) : aucune carte ne se glisse, la phrase ne le promet donc pas.
     await screen.findByText('Semaine du 21 décembre')
     expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
-    expect(screen.getByText('prêts à poser, sans date')).toBeInTheDocument()
     const attente = screen.getByText('Boulangerie Nour — Salé').closest('.pl-placer__item')
     expect(attente.querySelector('.pl-placer__cadenas')).not.toBeNull()
     expect(attente.querySelector('.pl-placer__poignee')).toBeNull()
@@ -33,6 +32,22 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(prete.querySelector('.pl-placer__cadenas')).toBeNull()
     // La poignée précède le texte, comme la maquette (icône à gauche).
     expect(prete.firstElementChild).toHaveClass('pl-placer__poignee')
+  })
+
+  it('RF-2 · le titre dit le nombre de prêts à poser SERVI, jamais la longueur de la liste « À placer »', async () => {
+    const titre = async (nb) => {
+      cleanup()
+      servir({ ...lot3(), nb_prets_a_poser: nb })
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      return document.querySelector('.pl-placer .pl-cote__titre').textContent
+    }
+    expect(lot3().a_placer).toHaveLength(2)
+    expect(await titre(1)).toBe('À placer 1 chantierprêt à poser, avec ou sans date')
+    expect(await titre(7)).toBe('À placer 7 chantiersprêts à poser, avec ou sans date')
+    expect(await titre(0)).toBe('À placer Aucun chantierprêt à poser, avec ou sans date')
+    // Clé absente : aucun nombre, rien n'est recompté ici.
+    expect((await titre(undefined)).trim()).toBe('À placer')
   })
 
   it('tour 2 (6) · « À placer » dit le nombre de panneaux dès qu’il est servi', async () => {
