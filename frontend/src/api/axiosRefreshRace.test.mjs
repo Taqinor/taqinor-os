@@ -175,6 +175,16 @@ test('la conséquence annoncée par le serveur est relue entre le refus et la r�
     /^Devis accepté : révisez-le\. Il reste accepté\. Le geste sera inscrit/)
 })
 
+test('passe-outre court (tour 6, C5-2) : une conséquence en une phrase suffit, sinon le refus reste dit', () => {
+  const refus = (passe_outre_effet, config) => ({ config, response: { status: 409, data: { detail: 'Refusé : aucun bon envoyé. Créez-le.', passe_outre_effet } } })
+  const une = "Le chantier passera à « Matériel commandé » sans bon envoyé ; ce sera inscrit à l'historique du chantier."
+  const texte = (e) => texteDuDialogue(messageDuRefus(e), effetDuPasseOutre(e)).description
+  assert.equal(texte(refus(une, { passeOutreCourt: true })), une)
+  assert.equal(texte(refus(une, {})), `Refusé : aucun bon envoyé. Créez-le. ${une}`)
+  assert.match(texte(refus('Trois étapes. Le stock sortira.', { passeOutreCourt: true })), /^Refusé : aucun bon envoyé\. .*Trois étapes\. Le stock sortira\./)
+  assert.match(texte(refus(undefined, { passeOutreCourt: true })), /^Refusé/)
+})
+
 test('avecPasseOutre pose l’en-tête sur un objet simple et sur des AxiosHeaders', () => {
   const simple = avecPasseOutre({ headers: { 'Idempotency-Key': 'k' } })
   assert.equal(simple.headers[ENTETE_PASSE_OUTRE], 'directeur')

@@ -275,7 +275,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                     request.user.is_superuser):
                 from rest_framework.exceptions import PermissionDenied
                 raise PermissionDenied(
-                    "Export réservé aux rôles responsable/admin.")
+                    {'detail': "Export réservé aux rôles responsable/admin.", 'code': 'droit_manquant'})
             from apps.records.xlsx import build_xlsx_response
             from .. import selectors as _selectors
 

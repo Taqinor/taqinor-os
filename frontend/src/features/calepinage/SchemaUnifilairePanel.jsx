@@ -7,6 +7,9 @@ import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Button, Card, Dialog, DialogContent, DialogTitle, Input, Label } from '../../ui'
 import RetourAtelier from './atelier/RetourAtelier'
 import { telechargerBlob } from './exportImage'
+import { estPanneReseau } from './brouillon'
+import { toastSuccess } from '../../lib/toast'
+import { PAS_RETROUVE, phraseSansReponse, RETROUVE, sansRefus } from './electrique/ecritureElectrique'
 import {
   CIBLE_DU_BLOC, corpsEdition, couperTexte, echelleAjustee, echelleDeDepart, exporterSchemaPng, exporterSchemaSvg, motifDuRefusDxf, motifDuRefusPdf, nomFichierSchema,
 } from './SchemaUnifilairePanel.helpers'
@@ -527,6 +530,14 @@ export function SchemaEnBlocs({ plan, onOuvrir = null, coteReseau = null, echell
   )
 }
 
+/** La planche relue porte-t-elle chaque libellé et repère envoyés ? Un champ remis à vide (`null`) reprend le défaut du
+    serveur, inconnu ici : il ne se confirme pas. */
+function editionEnregistree(corps, blocs) {
+  return [['libelles', 'titre'], ['reperes', 'repere']].every(([rubrique, cle]) => (
+    Object.entries(corps[rubrique] ?? {}).every(([clef, v]) => (
+      v !== null && (blocs ?? []).find((b) => b.clef === clef)?.[cle] === v))))
+}
+
 function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
   const blocs = Array.isArray(donnees?.blocs) ? donnees.blocs : []
   const [saisie, setSaisie] = useState({ libelles: {}, reperes: {} })
@@ -542,12 +553,24 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
     evenement.preventDefault()
     setEnCours(true)
     setErreurs({})
-    calepinageApi.calepinages.enregistrerEditionSld(id, corps)
-      .then((reponse) => {
-        onPoste(reponse?.data)
-        setSaisie({ libelles: {}, reperes: {} })
-      })
-      .catch((err) => {
+    const accueillir = (donneesServies) => {
+      onPoste(donneesServies)
+      setSaisie({ libelles: {}, reperes: {} })
+    }
+    calepinageApi.calepinages.enregistrerEditionSld(id, corps, { suppressErrorToast: true })
+      .then((reponse) => accueillir(reponse?.data))
+      .catch(async (err) => {
+        // Un délai dépassé ou une 5xx n'est pas un refus : la planche est relue avant de dire quoi que ce soit.
+        if (sansRefus(err)) {
+          const relu = await Promise.resolve(calepinageApi.calepinages.schemaUnifilaire(id)).catch(() => null)
+          if (relu?.data && editionEnregistree(corps, relu.data.blocs)) {
+            accueillir(relu.data)
+            toastSuccess(RETROUVE)
+          } else {
+            setErreurs({ edition: relu?.data && !estPanneReseau(err) ? PAS_RETROUVE : phraseSansReponse(err) })
+          }
+          return
+        }
         const donneesRefus = err?.response?.data
         const parChamp = {}
         if (donneesRefus && typeof donneesRefus === 'object') {
@@ -566,7 +589,7 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
     <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="acal161-edition">
       <h3 className="text-sm font-semibold">Libellés et repères des blocs</h3>
       {generaux.map(([cle, m]) => (
-        <p key={cle} role="alert" className="text-sm text-destructive" data-testid="acal161-bandeau">{`${cle} : ${m}`}</p>
+        <p key={cle} role="alert" className="text-sm text-destructive" data-testid="acal161-bandeau">{cle === 'edition' ? m : `${cle} : ${m}`}</p>
       ))}
       <ul className="flex flex-col gap-2">
         {blocs.map((bloc) => (

@@ -228,7 +228,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     monter()
     // Rejeu G4 — le lien ouvre la fiche et ne promet plus d'ouvrir l'onglet : la phrase dit où saisir.
     expect(await screen.findByText(/Aucun essai n'est encore saisi pour ce chantier\. Les essais se saisissent dans la fiche du chantier, onglet Jalons\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101')
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche du chantier' })).toHaveAttribute('href', '/chantiers?id=101&onglet=jalons')
     expect(screen.queryByRole('link', { name: /Saisir les essais/ })).toBeNull()
     expect(screen.queryByRole('list', { name: /essais/i })).toBeNull()
   })
@@ -246,7 +246,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const { unmount } = monter()
     const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
     expect(carte.querySelector('.ch-reception__compte').textContent).toBe('4 sur 4')
-    const sansCase = (li) => li.textContent.replace(/^✓/, '')
+    const sansCase = (li) => li.textContent.replace(/^[✓—]/, '')
     const visibles = [...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces > li')].map(sansCase)
     // Durée de pose SERVIE par le chantier (36 mois) ; panneaux et onduleur : durée non servie.
     // Rejeu (2) puis G7 (tour 2) — UNE liste sans tiroir ; puis Y3 (tour 3) : puis RC4-6 (tour 4) : le compte suit les LIGNES obligatoires visibles (« 4 sur 4 » : trois garanties et le schéma), les facultatives sont dites à part.
@@ -254,13 +254,17 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(carte.textContent).not.toMatch(/Manquant|Prêt\b/)
     // Les cases se LISENT (aucune route ne garde une coche) : pas de case à cocher morte.
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect([...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓', ''])
+    expect([...carte.querySelectorAll('.ch-reception__vue > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓', '—'])
+    // RC6-5 — un état lu : pastille ronde, jamais un dessin de case ni un curseur de main.
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__piece .ch-reception__case')).toMatch(/border-radius: 50%/)
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__piece')).toMatch(/cursor: default/)
+    expect(carte.querySelector('.ch-reception__pieces input, .ch-reception__pieces button')).toBeNull()
     // La pièce « monitoring » absente devient la carte de la maquette, sans bouton mort.
     expect(carte.querySelector('.ch-reception__facultatives').textContent).toBe('En plus, hors compte : 0 pièce facultative remise sur 2.')
     const identifiants = carte.querySelector('.ch-reception__identifiants')
     // Tour 3 (Y5) — la carte des identifiants est hors de la zone qui défile : toujours visible.
     expect(identifiants.closest('.ch-reception__defile')).toBeNull()
-    expect(identifiants.textContent).toBe("Identifiants de l'applicationà créer avec le client")
+    expect(identifiants.textContent).toBe("Identifiants de l'applicationpas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau.")
     expect(screen.queryByRole('button', { name: 'Créer maintenant' })).toBeNull()
     // Rien n'est retiré : les autres pièces et « Générer le pack de remise » restent joignables.
     // Rejeu G1 — plus de tiroir qui pousse le bouton doré hors de la fenêtre.
@@ -475,7 +479,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(page).toMatch(/position: fixed; inset: 0/)
     expect(page).toMatch(/align-self: stretch/)
     // Tour 2 (E11, G6) — la section ne défile plus : seule la zone des lignes défile, le bouton du pack reste dessous.
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 1 auto; min-height: 0; overflow: hidden/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 0 auto; min-height: 300px; overflow: hidden/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 0;/)
     // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
     expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
@@ -677,7 +681,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(carte.querySelector('.ch-reception__compte').textContent).toBe('0 sur 4')
     const ligne = [...carte.querySelectorAll('.ch-reception__piece')].find((li) => li.textContent.includes('82-21'))
     expect(ligne.dataset.present).toBe('sans')
-    expect(ligne.textContent).toBe('Dossier réglementaire loi 82-21non concerné')
+    expect(ligne.textContent).toBe('—Dossier réglementaire loi 82-21non concerné')
     expect(document.querySelector('[data-etape="documents"] small').textContent).toMatch(/^0 sur 4 · 4 manquent$/)
   })
 
@@ -716,7 +720,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     // Un seul paragraphe : ce qui se passe à la signature, puis le reste à régler servi.
     expect(note.querySelector('[data-solde]').textContent).toMatch(/Reste à régler sur la vente : 43\s?400 DH/)
     expect(screen.getByRole('button', { name: 'Faire signer la réception' }).closest('.ch-reception__docs')).toBeNull()
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__droite')).toMatch(/overflow: hidden/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__droite')).toMatch(/overflow-x: hidden; overflow-y: auto/)
     expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
   })
 

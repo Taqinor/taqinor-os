@@ -599,18 +599,22 @@ def _codes_retenus(sections, declarees):
     return [s['code'] for s in declarees if s['code'] in demandes]
 
 
-def _reference_du_pied(calepinage, identite):
+def _reference_du_pied(calepinage, identite, *, langue='fr', document=None):
     """« DEV-… · 22/12/2026 » : le devis lié, sinon le nom du projet, et la date.
 
     Décision fondateur du 22/12/2026 — le rapport peut être remis au client :
     son pied ne porte aucun numéro interne. Un projet sans titre n'y met donc
-    que la date, jamais « Calepinage #N ».
+    que la date, jamais « Calepinage #N ». D107-14 — suivi de l'instant où la
+    pose (``document``, sinon la courante) a été enregistrée.
     """
     from ..equipements import reference_du_devis_lie
+    from ..versions import mention_de_version
 
     nom = (reference_du_devis_lie(calepinage)
            or str(getattr(calepinage, 'titre', '') or '').strip())
-    return ' · '.join(t for t in (nom, (identite or {}).get('produit_le')) if t)
+    return ' · '.join(t for t in (
+        nom, (identite or {}).get('produit_le'),
+        mention_de_version(calepinage, document, langue=langue)) if t)
 
 
 #: Le « projet » de la garde quand ni titre, ni devis, ni client ne le nomment.
@@ -739,7 +743,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         # lue par ``provenance_document`` : jamais une clé racine.
         'provenance': _provenance_de_simulation(resultat),
         'mentions': [m for m in pied if m],
-        'reference_pied': _reference_du_pied(calepinage, identite),
+        'reference_pied': _reference_du_pied(
+            calepinage, identite, langue=langue_servie),
         'etat': dict(etat or {}),
         'sections': lignes,
         'resultat': resultat,

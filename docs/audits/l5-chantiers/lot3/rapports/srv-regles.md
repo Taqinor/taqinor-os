@@ -256,3 +256,81 @@ Tests à base **non lancés ici** (CI) : `AutresLecteursTests` dans `apps/instal
 **Client** : le masque ne vise que les comptes INTERNES (`portee`) ; le client du portail lit sa réserve entière. Le « Technicien responsable » reste masqué. Test sans base.
 
 **Mode LECTURE de la détection** : pas encore sur la branche d'intégration à ma lecture. Le jour où il l'est, UN seul appel est à changer : `texte_libre.sans_montant` (qui appelle aujourd'hui `documents.contrats.services.texte_sans_montant`, ligne entière remplacée).
+
+## CI rouge (tête 3d3e6c5a89) — deux échecs, trace du chemin d'exécution
+
+Je n'ai ni base ni Docker : **aucun des deux tests n'a été lancé ici**. Ce qui suit est la lecture ligne à ligne du code installé (`/usr/local/lib/python3.13/site-packages/rest_framework/`) et du dépôt.
+
+### 1. `test_cv_recurrence_ni_modifiee_ni_supprimee_par_cette_route` — 403 au lieu de 405
+
+**Pourquoi mon correctif précédent ne tenait pas.** Il jugeait `self.action` vide. Or le routeur donne une action à PATCH / PUT / DELETE même quand la route ne les sert pas : `routers.py` (route de détail) mappe `put → update`, `patch → partial_update`, `delete → destroy` dès que la classe porte ces méthodes, et un `ModelViewSet` les porte toutes. `http_method_names` ne retire rien de cette table. `self.action` valait donc `partial_update`, et la permission du bureau restait posée.
+
+**Correctif** (`views/recurrence_intervention.py::get_permissions`) : on juge le VERBE — `request.method.lower() in self.http_method_names`.
+
+**Trace, Technicien, `PATCH recurrences-intervention/<id>/`** :
+1. `APIView.dispatch` (`views.py:514`) appelle `self.initial()` AVANT de choisir le gestionnaire.
+2. `initial()` → `check_permissions()` → `get_permissions()` : `patch` n'est pas dans `['get', 'post', 'head', 'options']` → gardes = `IsResponsableOrAdmin` + `DroitDeLaGrille('intervention_gerer')`, sans `PlanifierAuBureau`.
+3. Ces deux gardes laissent passer le Technicien : ce sont exactement celles avec lesquelles il obtenait 201 sur le POST avant le tour 3 (contre-vérification à l'écran, chantier 80), et il porte `intervention_gerer`.
+4. Retour dans `dispatch` (`views.py:517-521`) : `patch` hors de `http_method_names` → `http_method_not_allowed` → **405**.
+Même trace pour PUT et DELETE, et pour le Responsable. `POST …/desactiver/` par le Technicien : verbe servi → `PlanifierAuBureau` → 403 `droit_manquant`, inchangé.
+
+### 2. `test_t5_4_refus_de_role_avec_le_code` — refus sans `droit_manquant` sur `chantiers/<id>/photos-client/`
+
+**Pourquoi la route échappait à la fabrique.** La vue portait `permission_classes = [LectureDuModule]`. Le Commercial n'a d'octroi de lecture que pour la vue chantier (`OCTROIS_LECTURE[('installations', 'InstallationViewSet')]`) : sur `PhotosClientChantierView`, la permission COMMUNE `LectureDuModule` (`authentication`) le refusait la première, avec « Accès réservé aux rôles du module. », sans code. Mon refus codé, plus bas dans la vue, n'était jamais atteint.
+
+**Correctif** : `permission_classes = [LectureDeLEtatSeulement, LectureDuModule]` sur les trois vues de `views/photos_client.py` et les deux de `views/confirmation_pose.py`.
+
+**Trace, Commercial, `GET chantiers/<id>/photos-client/`** : `check_permissions` parcourt les permissions dans l'ordre ; `LectureDeLEtatSeulement.has_permission` : le compte lit seulement l'état → la vue n'a pas d'`action` → `None` n'est dans aucune liste d'actions ouvertes → refus ; `permission_denied(message=REFUS_VUE_ETAT)` (`views.py:180`) lève `PermissionDenied(detail={'detail': …, 'code': 'droit_manquant'})` → le corps porte `code`. Aucun profil ne gagne ni ne perd un accès : `LectureDuModule` refusait déjà ce compte, seule la phrase et le code changent.
+
+**Autres refus nus trouvés dans `apps/installations/views/`** (grep de `PermissionDenied(` et des 403), maintenant codés `droit_manquant` : approbation d'un bon de commande (2), « Argent » du chantier, choix des photos du client, deux refus « hors de l'équipe » du suivi GPS, réouverture et clôture réservées au Directeur, dérogation à la date prévue, export des interventions. **Laissés tels quels, volontairement** : les quatre refus de consentement à la géolocalisation (ce ne sont pas des refus de rôle). **Hors de mes fichiers** : `LectureDuModule` et `IsResponsableOrAdmin` (`authentication`) refusent sans code dans tout l'ERP ; un profil autre que le Commercial qui bute sur elles lit encore un refus sans code.
+
+## Critique adverse du diff serveur + gelés menacés (N° 40, N° 11, G1, G3, G4, suppression, P46)
+
+**Lancé ici, vert** (sans base) : `core.tests.test_texte_libre` (10 tests), `RegleSansBaseTests` (6), et les 7 tests du détecteur de la session terrain (`VersionSansMontantRenduTests`), inchangés. **Non lancé ici** (base requise, la CI juge) : `GelMenaceTests`, `AutresLecteursTests`, `LecteursDesReservesTests`, `tests_critique_tour3`, `tests_aud302_destroy_garde`. Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. Gel non touché. Un seul commit pour N° 40, N° 11, G1, G3, G4 (les points partagent les mêmes fichiers) ; un second pour la suppression et P46-03.
+
+### Le module qui reste (G3)
+
+- **Détection : `core/montants_ecrits.py`**, seul. C'est le module de la session terrain (`documents/contrats/montants_ecrits.py`), DÉPLACÉ dans `core` et corrigé ; l'ancien chemin n'existe plus. `faits_chantier.texte_sans_montant` et `contenu.montants_du_texte` l'appellent.
+- **Deux modes, au même endroit** : `montants_ecrits.sans_montant(texte, mention, expression=False)` — LECTURE (`expression=True`, seule l'expression part) et ACTE (la ligne entière part).
+- **Règle de lecture et gardes d'écriture : `core/texte_libre.py`** (déplacé de `installations/texte_libre.py`, qui n'existe plus). `sav` et `installations` l'importent de `core` : plus d'import d'une app à l'autre.
+- Ajouté à la détection : chèque, virement, espèces, règlement, solde, encaissement, « mille » et « k », « reste à payer », un nombre suivi de « à encaisser / payer / régler » (P46-03). **N'est plus un montant** : un mot d'argent sans nombre qu'il introduit (trois mots au plus, pas de virgule entre les deux), « remise en état », un téléphone.
+- **Limite dite** : la règle « trois mots au plus, sans virgule » laisse passer « retenue, après discussion avec le client, de 900 » (sans devise). Avec « DH », il est toujours pris.
+
+### N° 40 — document du client
+
+- `selectors_recette.reserves_pour_acte` rend le texte d'ORIGINE, quel que soit l'émetteur. La version sans montant est faite par l'acte (mode ACTE). **Réponse à la question du relecteur : non**, le client ne signe pas un acte masqué par le profil du Technicien.
+- `intervention_pdf._reserves_payload` et `selectors.pv_recette_ci` passent par `texte_libre.pour_document` : jamais la mention interne ; pour un profil sans le droit, la ligne qui porte un vrai montant devient la mention des actes.
+- « Prix du câble à revoir, rangée 3 panneau 12 » n'est plus retirée (exécuté).
+- **Non fait** : le test demandé par la route d'émission du PV (PDF extrait). J'ai testé le sélecteur que l'acte lit, puis la version sans montant appliquée à ses lignes ; le PDF lui-même n'est pas rendu dans mon test.
+
+### N° 11 et G1 — écriture
+
+- **Tout sérialiseur masqué refuse** (409) un corps qui porte la mention : la garde est dans `SansMontantMixin.to_internal_value`. Test générique exécuté : chaque sous-classe du mixin (au moins 12) refuse.
+- **Vues** : `EcritureSansMentionMixin` sur les vues chantier, intervention, recette et recette de pompage. Test générique exécuté sur toutes les routes de l'ERP. **Exception dite** : `TicketViewSet` (SAV) n'a pas la garde de vue — `sav/views.py` est un fichier au budget de lignes fermé ; son PATCH est gardé par le sérialiseur.
+- **Synchro hors ligne** : `field_sync._apply_one` appelle `texte_libre.sans_reecriture` pour TOUS les types d'opération : l'élément est accepté, le champ qui porte la mention est ignoré, et le journal de l'opération (`FieldOp.result`) porte `champs_ignores` et le motif. La réponse de conflit ne rend plus la justification en clair.
+
+### G4 et P46-02 — LISTE des champs et lecteurs couverts (à suivre par le relecteur)
+
+Clés masquées en lecture (`texte_libre.CLES`) : `description`, `resolution`, `body`, `old_value`, `new_value`, `notes`, `mes_pv_notes`, `acces_instructions`, `motif_annulation`, `compte_rendu`, `transcript`, `transcription`, `justification`, `caption`, `note`, `observations`, `commentaire`, `commentaire_ecart`, `resume_resolution`, `instructions`, et le motif d'un `retrait`.
+
+| Lecteur | Où | Test par la route |
+|---|---|---|
+| Réserves du chantier, de l'intervention | `chantiers/<id>/reserves/`, `interventions/<id>/reserves/` | oui |
+| Fil du chantier | `chantiers/<id>/fil/` | oui |
+| Historique du chantier, de l'intervention | `…/historique/` | oui |
+| Réception | `chantiers/<id>/reception/` | oui (aucun chiffre) |
+| Fiche du chantier : notes, consignes d'accès, notes de mise en service, motif d'annulation | `chantiers/<id>/` | oui (notes, consignes) |
+| Fiche de l'intervention : compte rendu, motif d'annulation | `interventions/<id>/` | oui (compte rendu) |
+| Mémo dicté | `interventions/<id>/memos/` et réserves du chantier | oui |
+| Ticket SAV : description, résumé de résolution, instructions | `sav/tickets/<id>/` | oui |
+| Historique du ticket SAV | `sav/tickets/<id>/historique/` | oui |
+| Consommation (justification), légende de photo, retour d'outil, re-vérification, recette, recette de pompage | leurs sérialiseurs | non |
+| Bloc recette, pont qualité, phrase « Réserve(s) ouverte(s) » des refus | sélecteurs | non |
+
+**Non couverts** : la recherche de tickets SAV (filtre sur le texte brut) ; les commentaires génériques de `records` et le filtre de la GED (la règle est maintenant dans `core`, ils peuvent l'appeler : non fait, hors de mes fichiers) ; le flux d'activité de `reporting/insights.py` ; le PDF de consommation ; toute clé de texte libre qui ne porte pas l'un des noms ci-dessus.
+
+**P46-04** : le mode LECTURE ne remplace plus que l'expression (« retenue de [montant réservé au bureau] sur le solde »).
+
+### Suppression d'une intervention (hors liste)
+
+`intervention_liens.garder_suppression` : tout profil autre que le Directeur lit 403 `droit_manquant`, « Supprimer une intervention est réservé au Directeur : demandez au Directeur. Pour l'écarter sans la supprimer, annulez-la. » Le Directeur supprime comme avant (trace au fil du chantier et au journal ; signée ou validée : en-tête et motif). **Tests modifiés, à connaître** : `tests_aud302_destroy_garde.py` jouait la suppression avec un Responsable, il la joue maintenant avec le Directeur ; `tests_critique_tour3.test_t4_…` attendait 409 pour le Responsable, il attend 403. Le Technicien lisait déjà 403, avec la phrase du bureau.
