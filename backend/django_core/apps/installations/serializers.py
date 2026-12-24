@@ -577,7 +577,7 @@ _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
 _CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
-                          'peut_remplir', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
+                          'peut_remplir', 'peut_lire_confirmation', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
 
 
 class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
@@ -649,6 +649,9 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     # ACHT1432 — CE compte peut-il remplir les cases de terrain de CE chantier
     # (``InstallationViewSet.peut_remplir_le_chantier``) ; DÉTAIL seulement.
     peut_remplir = serializers.SerializerMethodField()
+    # RF-4 — CE compte peut-il lire ``confirmation-date-pose/`` ? Règle même de
+    # la route (``InstallationViewSet.peut_lire_la_confirmation``) ; DÉTAIL seulement.
+    peut_lire_confirmation = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
@@ -876,6 +879,11 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
         regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier',
                         None)
         return bool(regle(obj)) if regle is not None else False
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_peut_lire_confirmation(self, obj):
+        regle = getattr(self.context.get('view'), 'peut_lire_la_confirmation', None)
+        return bool(regle()) if regle is not None else False
 
     @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
     def get_retard(self, obj):

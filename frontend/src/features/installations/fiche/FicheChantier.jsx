@@ -161,7 +161,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   const actionServie = servie?.cle === 'dossier_82_21' && !servie.geste && bureau && gerer
     ? { ...servie, geste: 'renseigner_dossier' } : servie
   const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
-  const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement, onFait: () => { chargerFil(); rafraichir?.() } })
+  const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement && installation.peut_lire_confirmation === true, onFait: () => { chargerFil(); rafraichir?.() } })
   // Pose commencée (servi) : son premier jour et « jour 2 sur 4 », jamais la prochaine journée comme date de pose.
   const commencee = Boolean(pose?.commencee && pose.date_debut)
   const journee = journeeAFaire(installation.interventions)
