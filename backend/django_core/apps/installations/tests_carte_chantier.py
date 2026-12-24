@@ -86,6 +86,19 @@ class CarteChantierTests(TestCase):
         self.assertEqual((resume['etat'], resume['manques'], resume['lignes_ok']),
                          ('a_commander', 1, 0))
 
+    def test_mat1_ligne_en_route_n_est_pas_comptee_prete(self):
+        """MAT-1 — ROUGE sans la correction : une ligne couverte par un bon
+        ENVOYÉ, pas encore reçue, était comptée prête (« 1 / 1 »)."""
+        inst = self._chantier(requis=8)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-MAT1-{next(_seq)}',
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='Atlas'),
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
+        bon.lignes.create(produit=self.produit, quantite=3, prix_achat_unitaire=1)
+        resume = self._liste()[inst.pk]['materiel_resume']
+        self.assertEqual((resume['etat'], resume['libelle'], resume['manques']),
+                         ('en_route', '0 / 1', 0))
+
     def test_nomenclature_vide_est_null_et_installe_est_pose(self):
         vide = self._chantier(bom=False)
         pose = self._chantier(statut=Installation.Statut.INSTALLE)

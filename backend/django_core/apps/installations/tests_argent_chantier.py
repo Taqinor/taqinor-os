@@ -325,10 +325,14 @@ class LecturesGreffeesParRoleTests(TestCase):
     def test_commercial_refuse_sur_les_sept_lecture_restreinte_a_l_etat(self):
         # ACHT1427 — Décision fondateur 19/12/2026 : le Commercial lit l'état
         # (liste, détail) seulement ; les sept lectures greffées → 403.
-        for action in _ROUTES:
+        # D-CHL5-10 (23/12/2026) : « Matériel » lui sert « à charger » seulement.
+        for action in set(_ROUTES) - {'materiel'}:
             with self.subTest(action=action):
                 r = self._get(self.commercial, action)
                 self.assertEqual(r.status_code, 403, (action, getattr(r, 'data', None)))
+        r = self._get(self.commercial, 'materiel')
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), {'date', 'a_charger'})
 
     def test_technicien_aucun_montant_de_vente_et_argent_refuse_en_clair(self):
         from apps.installations.argent_chantier import MESSAGE_REFUS
