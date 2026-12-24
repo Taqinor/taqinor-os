@@ -4,7 +4,7 @@ import { messageRefus } from './commun/refusServeur'
 import useDroitMetier from '../sav/useDroitMetier'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  CircleCheck, CircleDashed, CircleX, Columns3, LayoutGrid, Plus, Search, SlidersHorizontal,
+  CircleCheck, CircleDashed, CircleX, Columns3, LayoutGrid, Plus, Search, Send, SlidersHorizontal,
   TriangleAlert, User, X,
 } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
@@ -23,7 +23,7 @@ import BadgePerime from './BadgePerime'
 // CALX344 — le filtre par étiquette libre (`?etiquette=`, CALX343).
 import { FiltreEtiquettes } from './Etiquettes'
 import {
-  STATUTS_CALEPINAGE, STYLE_STATUT, apercuVide, identiteCarte, initiales, modifieDe, morceauxMesures,
+  ETAPES_PUCES, STATUTS_CALEPINAGE, apercuVide, etatCarte, identiteCarte, initiales, modifieDe, morceauxMesures,
   nombreProjets, signalCarte, traceDuToit,
 } from './CalepinageList.helpers'
 
@@ -50,8 +50,8 @@ import {
    laisserait croire qu'un toit a été dessiné.
 
    LES STATUTS (ACAL197) viennent de `STATUTS_CALEPINAGE`, gardée par un vitest
-   contre `calepinage_liste.json.statuts_publies` ; le libellé d'une ligne reste
-   celui du serveur (`statut_libelle`).
+   contre `calepinage_liste.json.statuts_publies`. La pastille d'une carte dit
+   l'étape (`etatCarte`, ACAL1310), jamais l'état d'approbation.
    ========================================================================== */
 
 /* ACAL197 — `image.url` RELATIVE préfixée par l'origine de l'API : le helper
@@ -80,15 +80,6 @@ const CHAMPS_TRI = [
 /* Les filtres, tels qu'ils partent au serveur. Une valeur vide n'est pas
    envoyée du tout : `?statut=` (vide) serait un filtre, pas une absence de
    filtre. */
-/* Lot 69 — les pastilles de la maquette « Liste » v2 : l'étape commerciale servie (`etape_commerciale`).
-   « Périmé » et « Refusé » (statut du calepinage) restent atteignables par le filtre « Statut » de « Filtres ». */
-const ETAPES_PUCES = [
-  ['brouillon', 'Brouillon'],
-  ['pret_a_envoyer', 'Prêt à envoyer'],
-  ['devis_envoye', 'Devis envoyé'],
-  ['signe', 'Signé'],
-]
-
 function paramsServeur({ q, statut, etape, depuis, lead, client, page, ordering, etiquettes, responsable }) {
   const params = {}
   if (q) params.q = q
@@ -156,8 +147,9 @@ const BORNE_COMPARAISON = 5
    « points à régler ») n'apparaît que lorsque le serveur le SERT.
    CALX342 — `selection` (facultatif) pose une case « Comparer » HORS du lien :
    cocher ne doit jamais ouvrir l'atelier. */
-const ICONE_STATUT = {
-  brouillon: CircleDashed, valide: CircleCheck, perime: TriangleAlert, refuse: CircleX,
+const ICONE_ETAT = {
+  brouillon: CircleDashed, pret_a_envoyer: CircleCheck, devis_envoye: Send, signe: CircleCheck,
+  perime: TriangleAlert, refuse: CircleX,
 }
 
 /* L'aperçu d'une carte : l'image servie, ou « Aucun aperçu » quand il n'y en a pas, qu'elle ne se charge
@@ -223,7 +215,8 @@ export function VignetteCalepinage({ calepinage, selection = null }) {
   const modifie = modifieDe(calepinage?.modifie_le)
   const signal = signalCarte(calepinage)
   const resp = responsableDe(calepinage)
-  const Icone = ICONE_STATUT[calepinage?.statut] || CircleDashed
+  const etat = etatCarte(calepinage)
+  const Icone = ICONE_ETAT[etat?.alerte ? calepinage.statut : etat?.cle] || CircleDashed
   const autres = kwc && !kwc.fort ? [kwc, ...reste] : reste
   return (
     <Card className="cliste-carte relative flex min-h-0 flex-col overflow-hidden">
@@ -247,10 +240,10 @@ export function VignetteCalepinage({ calepinage, selection = null }) {
       >
         <div className="cliste-apercu">
           <ApercuCarte url={url} alt={`Aperçu de toiture — ${titre}`} trace={traceDuToit(calepinage?.apercu_toit)} />
-          {calepinage?.statut_libelle ? (
-            <span className={`cliste-etat ${STYLE_STATUT[calepinage.statut] || STYLE_STATUT.brouillon}`}>
+          {etat ? (
+            <span className={`cliste-etat ${etat.style}`}>
               <Icone size={12} aria-hidden="true" />
-              {calepinage.statut_libelle}
+              {etat.alerte ? <>{etat.libelle ? <span>{etat.libelle} ·</span> : null}<span>{etat.alerte}</span></> : etat.libelle}
             </span>
           ) : null}
         </div>

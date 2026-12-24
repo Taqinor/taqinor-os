@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
@@ -52,6 +52,7 @@ vi.mock('../../api/calepinageApi', () => ({
 }))
 
 import VariantesCompare from './VariantesCompare'
+import { publierResultat } from './atelier/resultatPartage'
 import { exempleContrat, fichierContrat } from '../../test/fixtures/contractSamples'
 
 const CONTRAT = exempleContrat('calepinage', 'variantes_comparer')
@@ -875,5 +876,70 @@ describe('VariantesCompare — chaque « — » porte sa raison (R104-5)', () =>
     const tableau = await screen.findByTestId('cal-tableau-variantes')
     expect(tirets(tableau)).toHaveLength(0)
     expect(legende()).toBeNull()
+  })
+})
+
+describe('VariantesCompare — N25, N26 (rejeu navigateur)', () => {
+  const avecCourante = (patch) => ({
+    ...CONTRAT, lignes: CONTRAT.lignes.map((l) => (l.courante ? { ...l, ...patch } : l)),
+  })
+
+  it('N25 — la simulation relancée finit (lecture publiée de resultat/) : le tableau relit comparer/, sans réouvrir la page', async () => {
+    mocks.comparer.mockResolvedValue({ data: avecCourante({ simulee: false, simulation_perimee: true }) })
+    rendre()
+    await screen.findAllByTestId('cal-badge-perimee-courante')
+
+    // Toujours en cours : rien à relire.
+    act(() => publierResultat('1', { simule: false, simulation_perimee: true }))
+    expect(mocks.comparer).toHaveBeenCalledTimes(1)
+
+    mocks.comparer.mockResolvedValue({ data: CONTRAT })
+    act(() => publierResultat('1', { simule: true, simulation_perimee: false }))
+    await waitFor(() => expect(screen.queryAllByTestId('cal-badge-perimee-courante')).toHaveLength(0))
+    expect(mocks.comparer).toHaveBeenCalledTimes(2)
+    act(() => publierResultat('1', { simule: true, simulation_perimee: false }))
+    expect(mocks.comparer).toHaveBeenCalledTimes(2)
+  })
+
+  it('N26 — atelier en lecture seule (archivé…) : aucun geste d’écriture n’est offert, le tableau reste lu', async () => {
+    rendre({ lectureSeule: true })
+    await screen.findByTestId('cal-tableau-variantes')
+    for (const nom of [/Retenir/, /Dupliquer/, /Simuler/, /Renommer/, /Supprimer/, /variante depuis/, /Revenir/]) {
+      expect(screen.queryByRole('button', { name: nom })).not.toBeInTheDocument()
+    }
+    expect(screen.getByTestId('acal978-ouvrir-atelier')).toBeInTheDocument()
+  })
+})
+
+describe('VariantesCompare — le comparatif qui ne répond pas', () => {
+  const sansReponse = () => Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })
+
+  it('un délai dépassé se dit comme tel, et « Réessayer » recharge', async () => {
+    mocks.comparer.mockRejectedValueOnce(sansReponse()).mockResolvedValue({ data: CONTRAT })
+    rendre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('La réponse n’est pas arrivée à temps')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-tableau-variantes')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('un refus servi garde sa phrase, avec « Réessayer »', async () => {
+    mocks.comparer.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès refusé à ce dossier.' } } })
+    rendre()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Accès refusé à ce dossier.')
+    expect(alerte).not.toHaveTextContent('arrivée à temps')
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+
+  it('un rafraîchissement en échec ne vide jamais le comparatif affiché', async () => {
+    mocks.comparer.mockResolvedValueOnce({ data: CONTRAT }).mockRejectedValue(sansReponse())
+    rendre()
+    await screen.findByTestId('cal-tableau-variantes')
+    const cellule = screen.getByTestId(`cal-ecart_modules-${AUTRE.id}`).closest('table')
+    fireEvent.click(within(cellule).getAllByRole('button', { name: 'Retenir' })[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('n’a pas été actualisé')
+    expect(screen.getByTestId('cal-tableau-variantes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 })

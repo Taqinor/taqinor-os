@@ -465,3 +465,16 @@ describe('Lot 53 — Auto-remplir, scénario avec batterie : le compte du moteur
     expect(String(etat.erreurs.autofillKwc ?? '')).not.toMatch(/au lieu de/)
   })
 })
+
+// Même pose, même longueur, même total : le serveur lit la longueur de câble du calepinage lié sur le devis modifié.
+describe('Auto-remplir — le devis modifié part avec la demande de composition', () => {
+  it('brouillon ouvert (id de l’adresse, un texte) ⇒ devis envoyé en nombre ; devis neuf ⇒ aucune clé devis', async () => {
+    const { composerDevis, ctx, monte } = await bancAutoFill()
+    const { result, rerender } = monte(ctx({ editId: '12', selectedLead: { id: 7 } }))
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis.mock.calls[0][0]).toMatchObject({ lead: 7, devis: 12 })
+    await act(async () => { rerender(ctx({ editId: null, selectedLead: { id: 7 } })) })
+    await act(async () => { await result.current.handleAutoFill() })
+    expect(composerDevis.mock.calls[1][0]).not.toHaveProperty('devis')
+  })
+})

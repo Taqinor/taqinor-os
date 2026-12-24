@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColonneDocuments from '../documents/ColonneDocuments'
+import EtatEcranAtelier from './EtatEcranAtelier'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 /* ============================================================================
@@ -32,6 +33,8 @@ vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/f
     : prop === 'modulesDisponibles' ? (...a) => mocks.modulesDisponibles(...a)
       : prop === 'simuler' ? (...a) => mocks.simuler(...a)
         : prop === 'get' ? (...a) => mocks.get(...a)
+        : prop === 'resultat' ? (...a) => mocks.resultat(...a)
+        : prop === 'versions' ? () => mocks.versions()
         : prop === 'pretAEnvoyer' ? (...a) => mocks.pretAEnvoyer(...a)
         : prop === 'sorties' ? (...a) => mocks.sorties(...a)
           : prop === 'entreeElectrique' ? (...a) => mocks.entreeElectrique(...a) : () => Promise.resolve({ data: {} })) }),
@@ -43,7 +46,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
    `AtelierPanneaux.test.jsx`). Sans lui, le panneau lève et le rail affiche
    son bandeau d'échec au lieu du contenu. */
 const mocks = vi.hoisted(() => ({
-  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), modulesDisponibles: vi.fn(), simuler: vi.fn(),
+  hasPermission: vi.fn(() => false), get: vi.fn(() => Promise.resolve({ data: {} })), parcours: vi.fn(), versions: vi.fn(() => Promise.resolve({ data: [] })), resultat: vi.fn(() => Promise.resolve({ data: {} })), modulesDisponibles: vi.fn(), simuler: vi.fn(),
   pretAEnvoyer: vi.fn(() => Promise.resolve({ data: {} })), entreeElectrique: vi.fn(() => Promise.resolve({ data: {} })), sorties: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../../hooks/useHasPermission', () => ({
@@ -140,7 +143,7 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 
   it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
-    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+    for (const [cle, attendu] of [['production', '1100px'], ['pertes', '2600px'], ['pente', '']]) {
       const entree = ONGLETS.find((o) => o.cle === cle)
       const original = entree.composant
       entree.composant = lazy(() => new Promise(() => {}))
@@ -180,6 +183,46 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
       expect(within(panneau).queryByRole('status', { name: 'Chargement…' })).toBeNull()
       expect(recherche).toBe('?onglet=production')
       expect(screen.getByTestId('cal-onglet-production')).toHaveAttribute('aria-selected', 'true')
+    } finally {
+      entree.composant = original
+    }
+  })
+})
+
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « la hauteur du contenu attendu est réservée PENDANT le chargement, et
+   seulement là » (une erreur ou un état vide sous 2 600 px de blanc se lit comme une page cassée). Hauteurs relevées à l'écran :
+   Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391, Dossiers 144 (moins que le squelette de 192). */
+describe('ACAL437 — la hauteur du contenu attendu, pendant le chargement seulement', () => {
+  const reservees = (panneau) => [panneau, ...panneau.querySelectorAll('*')].map((n) => n.style.minHeight).filter(Boolean)
+
+  it.each([
+    ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
+  ])('onglet %s : %s sous les deux squelettes, rien sous le contenu ni sous l’erreur', async (cle, hauteur) => {
+    const entree = ongletParCle(cle)
+    const original = entree.composant
+    let arrivee
+    entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    const Contenu = () => {
+      const [lu, setLu] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setLu(true)}>fin de lecture</button>
+          <EtatEcranAtelier id={ID} loading={!lu} error="Indisponible." testIdErreur="acal437-erreur" />
+        </>
+      )
+    }
+    try {
+      rendreRail(`?mode=expert&onglet=${cle}`)
+      const panneau = await screen.findByTestId('cal-onglet-panneau')
+      within(panneau).getByRole('status', { name: 'Chargement…' })
+      expect(reservees(panneau)).toEqual([hauteur])
+      arrivee({ default: Contenu })
+      // Le panneau est monté, sa propre lecture court encore.
+      const fin = await within(panneau).findByRole('button', { name: 'fin de lecture' })
+      expect(reservees(panneau)).toEqual([hauteur])
+      fireEvent.click(fin)
+      within(panneau).getByTestId('acal437-erreur')
+      expect(reservees(panneau)).toEqual([])
     } finally {
       entree.composant = original
     }
@@ -1366,6 +1409,34 @@ describe('N7 — le panneau des versions n’allume pas l’étape Documents', (
     await act(async () => {})
     expect(allumees()).toEqual([])
   }, 60_000)
+
+  it('N24 — la page rechargée après « Confirmer » garde allumée l’étape d’origine, une seule fois', async () => {
+    mocks.versions.mockResolvedValue({ data: [{ id: 3, libelle: 'Version 3' }, { id: 2, libelle: 'Version 2' }] })
+    const recharger = vi.fn()
+    const premier = render(
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <><CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} ecranProps={{ onRecharger: recharger }} /><OuvrirVersions /></>
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(allumees()).toEqual(['resultats']), { timeout: DELAI_PANNEAU })
+    fireEvent.click(screen.getByRole('button', { name: 'versions' }))
+    fireEvent.click(await screen.findByTestId('cal-versions-restaurer-2', {}, { timeout: DELAI_PANNEAU }))
+    fireEvent.click(screen.getByTestId('cal-versions-confirmer-2'))
+    await waitFor(() => expect(recharger).toHaveBeenCalled())
+    premier.unmount() // la page est rechargée
+    const second = monter('/calepinage/1?onglet=versions')
+    await screen.findByTestId('cal-etape-documents')
+    await act(async () => {})
+    expect(allumees()).toEqual(['resultats'])
+    second.unmount()
+    monter('/calepinage/1?onglet=versions') // une arrivée suivante par le lien
+    await screen.findByTestId('cal-etape-documents')
+    await act(async () => {})
+    expect(allumees()).toEqual([])
+    mocks.versions.mockImplementation(() => Promise.resolve({ data: [] }))
+  }, 60_000)
 })
 
 /* ACAL1300 — l'étape guidée Électrique, par la VRAIE coque : « Étape 3 sur 5 », « Le raccordement » et le bouton de pied
@@ -1412,6 +1483,46 @@ describe('Lot 64 — « Guidé » fonctionne quand l’adresse porte ?mode=exper
   }, 60_000)
 })
 
+/* ACAL1253 — la duplication se confirme depuis « Avancé » : la liste « Lead de la copie » est un popover Radix (rôle
+   `dialog`, posé hors de la feuille). L'ouvrir ne referme pas la feuille ; un vrai dialogue ouvert depuis elle, si. */
+describe('ACAL1253 — « Avancé » reste ouvert quand une liste s’ouvre depuis lui', () => {
+  const rendre = async (popover) => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            renderAtelierPanneaux={() => (
+              <button type="button" onClick={() => {
+                const hote = document.createElement('div')
+                if (popover) hote.setAttribute('data-radix-popper-content-wrapper', '')
+                hote.setAttribute('data-testid', 'temoin-ouvert')
+                hote.innerHTML = '<div role="dialog"></div>'
+                document.body.appendChild(hote)
+              }}>Lead de la copie</button>
+            )} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByTestId('cal-rail-avance', {}, { timeout: DELAI_PANNEAU }))
+    const feuille = screen.getByRole('dialog', { name: 'Avancé' })
+    fireEvent.click(within(feuille).getByRole('button', { name: 'Lead de la copie' }))
+    // La feuille relit les dialogues 50, 400 puis 1 500 ms après le clic.
+    await act(() => new Promise((suite) => setTimeout(suite, 600)))
+  }
+  afterEach(() => { document.querySelectorAll('[data-testid="temoin-ouvert"]').forEach((n) => n.remove()) })
+
+  it('ACAL1253 — la liste déroulante (popover) laisse la feuille ouverte', async () => {
+    await rendre(true)
+    expect(screen.getByRole('dialog', { name: 'Avancé' })).toBeVisible()
+  }, 60_000)
+
+  it('ACAL1253 — un vrai dialogue ouvert depuis la feuille la referme toujours', async () => {
+    await rendre(false)
+    expect(screen.queryByRole('dialog', { name: 'Avancé' })).toBeNull()
+  }, 60_000)
+})
+
 /* ACAL1801 — Documents (comme Résultats) est un cadre PLEIN : la coque ne porte pas `data-cadre='carte'`, donc le bandeau et
    le rail restent opaques sur le papier (la règle de feuille est gardée par themeAtelier.test.mjs). Par la VRAIE coque. */
 describe('ACAL1801 — Résultats et Documents sont en cadre plein (papier, pièces opaques)', () => {
@@ -1449,6 +1560,31 @@ describe('ACAL1931 — « version enregistrée à … » suit l’enregistrement
     rerender(arbre('2026-11-23T12:41:30Z'))
     await waitFor(() => expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent(/version enregistrée à 12:40\./))
     expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('11:18')
+  }, 60_000)
+})
+
+/* N22 — après « Enregistrer », la lecture tenue par la coque est celle d'AVANT : tant que la relecture n'est pas là, le
+   bandeau ne dit pas « Simulation à jour » avec l'heure de l'ancien calcul. */
+describe('N22 — l’enregistrement périme la lecture tenue par la coque', () => {
+  it('N22 — « enregistré le » change, relecture encore en vol : plus de « Simulation à jour » du calcul d’avant', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    const lu = exempleContrat('calepinage', 'calepinage_resultat', 'exemple') // simulation_perimee : false au contrat
+    mocks.resultat.mockResolvedValue({ data: lu })
+    const arbre = (enregistreLe) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" enregistreLe={enregistreLe} retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe }} />
+        )} /></Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(arbre('2026-11-26T12:00:00Z'))
+    const etat = () => screen.getByTestId('cal-etat-enregistrement')
+    await waitFor(() => expect(etat()).toHaveTextContent('Simulation à jour'), { timeout: DELAI_PANNEAU })
+    mocks.resultat.mockReturnValue(new Promise(() => {}))
+    rerender(arbre('2026-11-26T12:41:30Z'))
+    expect(etat()).not.toHaveTextContent('Simulation à jour')
+    mocks.resultat.mockImplementation(() => Promise.resolve({ data: {} }))
   }, 60_000)
 })
 

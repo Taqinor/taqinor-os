@@ -1,6 +1,8 @@
+import { useContext } from 'react'
 import { Skeleton, SkeletonCard, SkeletonText } from '../../../ui'
 import RetourAtelier from './RetourAtelier'
 import { MESSAGE_CALCUL_LENT } from '../delaiReseau'
+import { ReserveOngletContext } from './reserveOnglet'
 
 /* État d'attente d'un écran de l'atelier (dossiers réglementaires, schéma
    unifilaire, pertes, production…) : lien de retour à l'atelier, puis le
@@ -20,10 +22,11 @@ function SqueletteResultats() {
   )
 }
 
-/* D-ACAL-197 (ACAL437) — `hauteurMin` : le squelette réserve la hauteur du contenu final (Production, Pertes), l'écran ne saute pas à l'arrivée.
+/* D-ACAL-197 (ACAL437) — `hauteurMin` : le squelette réserve la hauteur que la carte finale garde aussi (Production, Pertes : `HAUTEUR_RESERVEE`), rien ne saute à l'arrivée.
    ACAL1905 — `onRetry` : un bouton « Réessayer » sous l'erreur. Un délai dépassé (`error === MESSAGE_CALCUL_LENT`, posé par
    `messageResultatIndisponible`) se dit « Calcul en cours… » en information — pas en erreur : la connexion n'est pas coupée. */
 export default function EtatEcranAtelier({ id, loading, error, testIdErreur, forme = null, onRetry = null, hauteurMin = null }) {
+  const reserve = useContext(ReserveOngletContext)?.minHeight ?? hauteurMin
   if (loading && forme === 'resultats') return <SqueletteResultats />
   const lent = !loading && error === MESSAGE_CALCUL_LENT
   return (
@@ -31,7 +34,7 @@ export default function EtatEcranAtelier({ id, loading, error, testIdErreur, for
       <RetourAtelier calepinageId={id} />
       {loading
         ? (
-          <div role="status" aria-label="Chargement…" className="mt-3 space-y-3" style={hauteurMin ? { minHeight: hauteurMin } : undefined}>
+          <div role="status" aria-label="Chargement…" className="mt-3 space-y-3" style={reserve ? { minHeight: reserve } : undefined}>
             <SkeletonCard />
             <SkeletonText lines={2} />
           </div>

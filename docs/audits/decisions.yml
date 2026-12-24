@@ -8784,6 +8784,17 @@ decisions:
     date: "2026-12-24"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; l'écart a été relevé par la vérification du 24/12 ; aucun code changé"
     taches: [ACAL858]
+  - id: D-ACAL-364
+    question: "D-ACAL-279 fait passer les variantes par le moteur : la conception du lead est-elle relancée quand on simule une variante ?"
+    options:
+      - cle: une_conception_par_lead
+        texte: "Non : une seule conception par lead, comme « Tout recalculer » ; la variante est simulée par la tâche du moteur sans relancer la conception du lead ni toucher au résultat, au marqueur ou au dernier échec de la pose principale"
+      - cle: une_conception_par_variante
+        texte: "Oui : chaque variante relance sa propre conception (une file par variante)"
+    reponse: une_conception_par_lead
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; lecture de D-ACAL-279 retenue par la lane et jugée cohérente par le relecteur du 24/12 ; même commit : un champ 100 % micro-onduleurs n'est plus compté sans onduleur (ACAL162)"
+    taches: [ACAL2019]
   - id: D-ACAL-365
     question: "Liste des calepinages (ACAL2173) : faut-il juger la péremption depuis l'onduleur rangé à la simulation, et recalculer une fois les simulations anciennes ?"
     options:

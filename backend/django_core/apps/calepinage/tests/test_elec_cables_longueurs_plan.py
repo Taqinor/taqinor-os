@@ -425,6 +425,26 @@ class LiaisonDcTraceeTest(SimpleTestCase):
                 self.assertEqual(w2['longueur_origine'], origine)
                 self.assertAlmostEqual(resultat['longueurs']['ac']['valeur_m'], attendu, delta=0.05)
 
+    def test_le_devis_lit_la_longueur_que_le_calcul_des_cables_retient(self):
+        """Tracé, cheminement ou saisie : le sélecteur du devis rend la longueur DC et AC des câbles publiés."""
+        import dataclasses
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.calepinage.selectors_devis import longueurs_de_cable_du_calepinage
+
+        base = _conception()
+        saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=25.0, ac_m=10.0))
+        jour = _jour_longueurs_saisies()
+        for nom, layout, cheminement in (('trace', LAYOUT_TRACE, AVEC_DESCENTE), ('cheminement', LAYOUT, CHEMINEMENT),
+                                         ('saisie', LAYOUT, {})):
+            with self.subTest(nom=nom), mock.patch('django.utils.timezone.localdate', return_value=jour):
+                longueurs = _cables(layout, cheminement, jour, saisie)['longueurs']
+                calepinage = SimpleNamespace(roof_layout=layout, resultat={
+                    'entree_electrique': {'dc_m': 25.0, 'ac_m': 10.0, 'cheminement': cheminement}})
+                self.assertEqual(longueurs_de_cable_du_calepinage(calepinage), {
+                    'dc_m': longueurs['dc']['valeur_m'], 'ac_m': longueurs['ac']['valeur_m']})
+
     def test_sans_trace_les_chiffres_d_aujourd_hui_octet_pour_octet(self):
         import json
 
@@ -643,7 +663,7 @@ class LaLectureMontreCeQueLaSimulationACalcule(SimpleTestCase):
         base = _conception()
         saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=28.0, ac_m=0.0))
         services = 'apps.calepinage.services.'
-        for decalage, longueur, imprimee in ((-1, 0.0, 'non calculée'), (0, 28.0, '112,0 m')):
+        for decalage, longueur, imprimee in ((-1, 0.0, 'à mesurer à la visite'), (0, 28.0, '112,0 m')):
             with self.subTest(decalage=decalage):
                 jour = _jour_longueurs_saisies(decalage)
                 pivot = _Pivot(LAYOUT, {'simulation': {'hash_entree': 'h'}})

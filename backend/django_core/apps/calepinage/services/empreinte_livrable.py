@@ -84,10 +84,16 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: manque, et un métré partiel dit les tronçons à mesurer.
 #: 5 (24/12/2026) : le plan de pose n'imprime plus de cote fausse pour un
 #: obstacle au bord du pan (``planche_pan._cotes_des_obstacles``).
-#: 6 (24/12/2026) : un écart devis de 0,0 % ne s'imprime plus au rapport
+#: 6 (24/12/2026) : les notes internes ne sortent que des pièces internes ; les
+#: documents et leurs noms disent l'heure d'enregistrement de la pose dessinée.
+#: 6 aussi : le schéma porte la référence du devis lié et la date d'édition ;
+#: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
+#: 7 (24/12/2026) : le plan de pose dessine les obstacles à leur taille et à
+#: leur place (lot 69, obstacles).
+#: 8 (24/12/2026) : un écart devis de 0,0 % ne s'imprime plus au rapport
 #: (ACAL2150) ; le plan de pose sort en marge la valeur d'une cote sans place
 #: (ACAL2162).
-VERSION_RENDU = 6
+VERSION_RENDU = 8
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -95,7 +101,10 @@ VERSION_RENDU = 6
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    6: '6f99fa3b5169d678d233fb760217b29250607db4b17a860b824b2bcd2210f000',
+    8: '8c7114ad27c3935f575cb403005eb3cda26c82cf6dccd5653428b826cf33e71b',
+    8: '8c7114ad27c3935f575cb403005eb3cda26c82cf6dccd5653428b826cf33e71b',
+    7: 'e85d3dffffd41ea5de9a70f42dbbb7b2f14d4392463207ad11ff1301c6bfaa04',
+    6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',
@@ -335,6 +344,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     from ..selectors import contexte_geographique
     from .equipements import conception_en_recalcul, reference_du_devis_lie
     from .layout import empreinte_document
+    from .versions import instant_de_la_pose
 
     from apps.parametres.selectors import facteur_co2_reseau
 
@@ -355,6 +365,9 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),
         'devis': reference_du_devis_lie(calepinage),
+        # D107-14 — l'heure imprimée : revenir à une pose d'avant la change,
+        # la version rangée n'est alors plus à jour.
+        'pose_enregistree': instant_de_la_pose(calepinage),
         'marque': _marque(company),
         'langue': str(langue or '').strip().lower(),
         'sections': None if sections is None else [str(s) for s in sections],

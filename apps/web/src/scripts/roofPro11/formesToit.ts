@@ -12,8 +12,10 @@
  */
 import type { LngLat } from '../../lib/roof';
 import { areaLabel, type AreaRecord } from '../../lib/roofAreas';
+import { EVT_POSE_RELUE } from './alignementRangees';
 import { pointeurTactile } from './etatVide';
 import { generateRoofShapePans, type RoofShapePreset } from './scene3d';
+import { CHAMPS_AILES, estFormeAiles } from './toitParCotes';
 import { buildAreasFromShape, prochainId } from './zones';
 
 export const FORMES_TOIT: ReadonlyArray<{ forme: RoofShapePreset; libelle: string }> = [
@@ -82,6 +84,13 @@ export function formeDuToit(pans: readonly PanForme[]): RoofShapePreset | null {
   if (traces.every((p) => p.sommets.length === 3)) {
     const centre = traces[0].sommets.find((c) => traces.every((p) => p.sommets.some((q) => memePoint(c, q))));
     if (centre) return 'hip';
+  }
+  // E110-6 — croupes à faîtage : deux trapèzes qui partagent le faîtage, un triangle à chacun de ses bouts.
+  const triangles = traces.filter((p) => p.sommets.length === 3);
+  const trapezes = traces.filter((p) => p.sommets.length === 4);
+  if (triangles.length === 2 && trapezes.length === 2) {
+    const faitage = trapezes[0].sommets.filter((p) => trapezes[1].sommets.some((q) => memePoint(p, q)));
+    if (faitage.length === 2 && faitage.every((f) => triangles.some((t) => t.sommets.some((q) => memePoint(f, q))))) return 'hip';
   }
   return null;
 }
@@ -180,6 +189,8 @@ export interface FormesToitDeps {
   /** R45-6 / ACAL2126 — « 1 pan » sur un toit d'UN pan : le geste « type de toit » en pente (`setRoofType('pitched')`), `false` s'il est refusé. */
   remettreEnPente?: () => boolean;
   setStatus: (msg: string) => void;
+  /** E110-1 — la forme retenue avant tout contour a changé : les champs de cotes suivent. */
+  surChoix?: () => void;
 }
 
 /** Monte la rangée de puces ; `rafraichir` la montre seulement contour fermé. Dans l'atelier plein écran
@@ -189,6 +200,7 @@ export interface FormesToitDeps {
 export function monterFormesToit(deps: FormesToitDeps): {
   rafraichir: () => void;
   cliquer: (f: RoofShapePreset) => VerdictForme;
+  formeEnAttente: () => RoofShapePreset | null;
 } {
   let choisie: RoofShapePreset | 'libre' | null = null;
   let deduite: RoofShapePreset | null = null; // la forme que portent les pans rouverts (`formeDuToit`)
@@ -202,8 +214,10 @@ export function monterFormesToit(deps: FormesToitDeps): {
       enAttente = forme;
       choisie = forme;
       marquer();
+      deps.surChoix?.();
       const libelle = FORMES_TOIT.find((f) => f.forme === forme)?.libelle ?? forme;
-      const motif = `Forme « ${libelle} » choisie : saisissez la longueur et la largeur puis « Créer le toit » — il sera découpé dans cette forme.`;
+      const ailes = estFormeAiles(forme) ? `, puis « ${CHAMPS_AILES[forme][0]} » et « ${CHAMPS_AILES[forme][1]} »,` : '';
+      const motif = `Forme « ${libelle} » choisie : saisissez la longueur et la largeur${ailes} puis « Créer le toit » — il sera découpé dans cette forme.`;
       deps.setStatus(motif);
       return { ok: false, motif };
     }
@@ -243,7 +257,8 @@ export function monterFormesToit(deps: FormesToitDeps): {
     cliquer(forme);
   };
   const ancre = deps.ancre;
-  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: appliquerEnAttente, cliquer };
+  const formeEnAttente = () => enAttente;
+  if (!ancre || typeof document === 'undefined' || !ancre.parentElement) return { rafraichir: appliquerEnAttente, cliquer, formeEnAttente };
   const enCoque = typeof ancre.closest === 'function' && ancre.closest('.cal-coque') !== null;
   const rangee = document.createElement('div');
   rangee.id = 'rp9-formes-toit';
@@ -269,6 +284,7 @@ export function monterFormesToit(deps: FormesToitDeps): {
     poser('libre', 'Tracé libre', () => {
       choisie = 'libre';
       enAttente = null; // ACAL1706 — « Tracé libre » choisi après une forme : le contour tracé ne sera pas découpé
+      deps.surChoix?.();
       marquer();
       const tactile = pointeurTactile(typeof window === 'undefined' ? undefined : window);
       deps.setStatus(deps.contour().length >= 3 ? MOTIF_TRACE_LIBRE.ferme : tactile ? MOTIF_TRACE_LIBRE.ouvertTactile : MOTIF_TRACE_LIBRE.ouvert);
@@ -276,26 +292,30 @@ export function monterFormesToit(deps: FormesToitDeps): {
     marquer = () => tuiles.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.forme === (choisie ?? deduite))));
   }
   ancre.insertAdjacentElement('afterend', rangee);
-  return {
-    rafraichir: () => {
-      const ferme = deps.contour().length >= 3;
-      rangee.hidden = !enCoque && !ferme;
-      if (!enCoque) return;
-      if (etaitFerme && !ferme) choisie = null; // contour effacé ou nouveau pan : plus de forme appliquée
-      etaitFerme = ferme;
-      const pans = deps.pansVivants?.() ?? deps.existants();
-      const actif = pans.find((p) => p.id === deps.panActifId?.());
-      deduite = ferme ? (formeDuToit(pans) ?? (actif?.roofType === 'flat' ? 'flat' : null)) : null;
-      // T4-U2-005 — les tuiles restent choisissables avant le contour ; la bulle dit l'ordre.
-      for (const b of tuiles) {
-        if (b.dataset.forme === 'libre') continue;
-        b.removeAttribute('aria-disabled');
-        if (ferme) b.removeAttribute('title');
-        else b.title = 'Choisissez la forme, puis saisissez la longueur et la largeur et « Créer le toit ».';
-      }
-      marquer();
-      appliquerEnAttente();
-    },
-    cliquer,
+  const rafraichir = (): void => {
+    const ferme = deps.contour().length >= 3;
+    rangee.hidden = !enCoque && !ferme;
+    if (!enCoque) return;
+    if (etaitFerme && !ferme) choisie = null; // contour effacé ou nouveau pan : plus de forme appliquée
+    etaitFerme = ferme;
+    const pans = deps.pansVivants?.() ?? deps.existants();
+    const actif = pans.find((p) => p.id === deps.panActifId?.());
+    deduite = ferme ? (formeDuToit(pans) ?? (actif?.roofType === 'flat' ? 'flat' : null)) : null;
+    // T4-U2-005 — les tuiles restent choisissables avant le contour ; la bulle dit l'ordre.
+    for (const b of tuiles) {
+      if (b.dataset.forme === 'libre') continue;
+      b.removeAttribute('aria-disabled');
+      if (ferme) b.removeAttribute('title');
+      else b.title = 'Choisissez la forme, puis saisissez la longueur et la largeur et « Créer le toit ».';
+    }
+    marquer();
+    appliquerEnAttente();
   };
+  // Lot 69 — Annuler / Rétablir rend une autre forme : la tuile cliquée ne fait plus foi, la géométrie relue oui.
+  if (enCoque) document.addEventListener(EVT_POSE_RELUE, () => {
+    if (deps.contour().length < 3) return;
+    choisie = null;
+    rafraichir();
+  });
+  return { rafraichir, cliquer, formeEnAttente };
 }

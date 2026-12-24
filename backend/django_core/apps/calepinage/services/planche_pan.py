@@ -31,6 +31,7 @@ from .planche_chaines import (
 )
 from .planche_mentions import (
     NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
+    _texte_de_degagement, annoter_degagements,
 )
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
@@ -279,6 +280,8 @@ MENTION_PROJECTION = ('Distances mesurées en plan, projection horizontale '
                       'du pan')
 MOTIF_SANS_ORIENTATION = ('orientation du module non enregistrée : '
                           'distances non calculées')
+MOTIF_SANS_DIMENSIONS = ('dimensions du module non enregistrées : '
+                         'distances non calculées')
 #: Les quatre sens de mesure (repère local : le nord est +y, l'est +x).
 SENS_DE_MESURE = (('N', (0.0, 1.0)), ('S', (0.0, -1.0)),
                   ('E', (1.0, 0.0)), ('O', (-1.0, 0.0)))
@@ -292,11 +295,10 @@ def _portee_jusqu_au_contour(point, sens, contour):
     """La distance de ``point`` au contour, mesurée PARALLÈLEMENT à ``sens``
     (le premier croisement), ou ``None`` : rien n'est supposé.
 
-    ACAL1712 — un sommet posé SUR une rive (à ``_CONTACT_M`` près) : si
-    ``sens`` sort du pan par cette rive (normale extérieure dans le sens de la
-    mesure), la cote vaut 0 (le champ touche CETTE rive) ; s'il y entre, la rive
-    de départ n'est pas la rive en face et ne compte pas (elle faisait lire
-    E = 0 à un champ collé à l'ouest)."""
+    ACAL1712 — un sommet posé SUR une rive (à ``_CONTACT_M`` près) qui regarde ``sens`` (normale extérieure à
+    45° au plus) donne 0 : le champ touche CETTE rive. G1 — une rive touchée qui ne la regarde pas (la rive de
+    départ, ou celle que la mesure LONGE, droite à l'arrondi près) ne dit rien : elle faisait lire « Sud : 0,00 m »
+    à un champ collé à l'ouest qui gardait 0,95 m au sud."""
     contour = list(contour)
     # Orientation du contour : la normale extérieure d'une arête (ex, ey) est
     # (ey, −ex) pour un contour direct, (−ey, ex) sinon.
@@ -309,16 +311,20 @@ def _portee_jusqu_au_contour(point, sens, contour):
         denominateur = sens[0] * ey - sens[1] * ex
         if abs(denominateur) < _TOLERANCE:
             continue
+        longueur = math.hypot(ex, ey)
+        regarde = signe * (ey * sens[0] - ex * sens[1]) >= longueur * math.cos(math.radians(45.0))
+        if not regarde and _distance_point_segment(point, a, b) <= _CONTACT_M:
+            continue
         dx, dy = a[0] - point[0], a[1] - point[1]
         t = (dx * ey - dy * ex) / denominateur
         u = (dx * sens[1] - dy * sens[0]) / denominateur
-        if t >= -_CONTACT_M and -_TOLERANCE <= u <= 1.0 + _TOLERANCE:
-            sortie = signe * (ey * sens[0] - ex * sens[1]) > 0
-            croisements.append((t, sortie))
-    if any(t <= _CONTACT_M and sortie for t, sortie in croisements):
-        return 0.0  # un zéro POSITIF : jamais « −0,00 »
-    loin = [t for t, _sortie in croisements if t > _CONTACT_M]
-    return min(loin) if loin else None
+        marge = _CONTACT_M / longueur  # un coin posé à l'arrondi près reste sur sa rive
+        if t >= -_CONTACT_M and -marge <= u <= 1.0 + marge:
+            croisements.append(t)
+    if not croisements:
+        return None
+    proche = min(croisements)
+    return 0.0 if proche <= _CONTACT_M else proche  # un zéro POSITIF : jamais « −0,00 »
 
 
 def _distances_aux_rives(pan, modules_du_pan):
@@ -331,7 +337,7 @@ def _distances_aux_rives(pan, modules_du_pan):
     if not modules_du_pan:
         return {}, ''
     if any(m['coins'] is None for m in modules_du_pan):
-        return {}, MOTIF_SANS_ORIENTATION
+        return {}, MOTIF_SANS_ORIENTATION if pan.get('module_m') else MOTIF_SANS_DIMENSIONS
     sommets = [coin for m in modules_du_pan for coin in m['coins']]
     sortie = {}
     for cote, sens in SENS_DE_MESURE:
@@ -1030,7 +1036,7 @@ def _cotes_des_obstacles(pan, obstacles):
             texte += ' ; aux bords : ' + ', '.join(
                 '%s %s' % (cote, texte_de_longueur(m['distance']))
                 for cote, m in distances.items())
-        lignes.append((None, texte))
+        lignes.append((None, ' ; '.join(t for t in (texte, _texte_de_degagement(obstacle)) if t)))
     reste = len(obstacles) - _OBSTACLES_COTES_MAXI
     if reste > 0:
         lignes.append((None, 'Autres obstacles non cotés ici : %d' % reste))
@@ -1276,12 +1282,12 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                '\n'.join(corps)))
 
 
-def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None):
+def _svgs_de_pans(roof_layout, affectation, *, pied='', fixation=None, calepinage=None):
     """Les SVG A4, un par pan qui porte un module (liste vide sinon)."""
     from .planche import geometrie_de_planche
 
     try:
-        geometrie = geometrie_de_planche(roof_layout)
+        geometrie = annoter_degagements(calepinage, geometrie_de_planche(roof_layout))
     except PlancheRefusee:
         return []
     pans = geometrie.get('pans') or []
@@ -1315,7 +1321,7 @@ def feuilles_de_pans(calepinage, *, moment=None):
     pied = pied_du_calepinage(calepinage, moment=moment)
     svgs = _svgs_de_pans(getattr(calepinage, 'roof_layout', None),
                          affectation, pied=pied,
-                         fixation=fixation_par_pan(calepinage))
+                         fixation=fixation_par_pan(calepinage), calepinage=calepinage)
     if not svgs:
         return '', ''
     return STYLE_FEUILLE_PAN, ''.join(
