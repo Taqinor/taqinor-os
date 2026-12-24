@@ -319,6 +319,36 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
             with self.subTest(texte=texte, mois=mois, production=production):
                 self.assertEqual(self._item('envoye', mois, production, texte, nom)['garantie'], texte)
 
+    def test_un_champ_vide_garde_ce_que_le_texte_dit_de_l_autre_garantie(self):
+        """D-ACAL-356 : un seul champ rempli, il remplace le morceau du texte qui
+        parle de lui ; la garantie du champ vide reste imprimée telle quelle."""
+        trente = 'Garantie produit 15 ans, performance 30 ans'
+        for mois, production, texte, attendu in (
+                (144, None, trente, '12 ans produit, performance 30 ans'),
+                (144, None, 'Garantie produit : 10 ans ; performance : 30 ans',
+                 '12 ans produit ; performance : 30 ans'),
+                (144, None, '15 years product warranty, 30 years linear performance',
+                 '12 ans produit, 30 years linear performance'),
+                (144, None, '10 ans matériel, 25 ans rendement 80 %', '12 ans produit, 25 ans rendement 80 %'),
+                (144, None, '10 ans matériel · performance 87,4 % à 30 ans (0,4 %/an, 25 °C)',
+                 '12 ans produit · performance 87,4 % à 30 ans (0,4 %/an, 25 °C)'),
+                (144, None, '10 ans matériel, 12 ans rendement', '12 ans produit, 12 ans rendement'),
+                (144, None, 'Garantie constructeur 15 ans, performance 30 ans', '12 ans produit, performance 30 ans'),
+                (144, None, '10 ans connecteurs, performance 30 ans', '10 ans connecteurs, performance 30 ans'),
+                (144, None, 'Garantie produit 15 ans et performance 30 ans', '12 ans produit et performance 30 ans'),
+                (144, None, 'Garantie produit 15 ans performance 30 ans', '12 ans produit performance 30 ans'),
+                (None, 300, trente, 'Garantie produit 15 ans, 25 ans performance'),
+                (None, 300, '15 ans produit, 30 ans production', '15 ans produit, 25 ans performance'),
+                (None, 300, 'Garantie constructeur 15 ans, performance 30 ans',
+                 'Garantie constructeur 15 ans, 25 ans performance'),
+                (None, 300, '30 ans, performance linéaire', '25 ans performance'),
+                (None, 360, '15 ans produit, performance à 10 ans : 90 %, à 25 ans : 80 %',
+                 '15 ans produit, 30 ans performance')):
+            for statut in ('brouillon', 'envoye'):
+                with self.subTest(texte=texte, mois=mois, production=production, statut=statut):
+                    self.assertEqual(self._item(statut, mois, production, texte)['garantie'], attendu)
+                    self.assertEqual(self._item(statut, mois, production, attendu)['garantie'], attendu)
+
     def test_le_badge_onduleur_ne_lit_pas_le_texte_d_un_champ_rempli(self):
         """D-ACAL-356 : fiche à 6 mois, texte « 10 ans » : aucun badge « 10 ans »."""
         for statut in ('brouillon', 'envoye'):

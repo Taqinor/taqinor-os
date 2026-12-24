@@ -331,19 +331,75 @@ def _avec_cycles(garantie, texte) -> str:
     return f"{garantie} · {cycles.group(0)}" if cycles else garantie
 
 
+#: Ce qui sépare deux garanties dans un texte de fiche, hors parenthèses et hors
+#: décimale (« 87,4 % ») ni taux annuel (« %/an »).
+_SEPARATEUR_GARANTIES_RE = re.compile(
+    r"([·;\n]|,(?!\d)|(?<!\d),|\.(?=\s)|/(?!\s*an\b)|\s(?:et|and|[-–—+|])(?=\s))(?![^()]*\))", re.IGNORECASE)
+_DUREE_DITE = r"\d+\s*(?:ans?|ann[ée]es?|mois|years?|yrs?|months?)\b"
+#: Une garantie dont l'objet n'est pas nommé (« Garantie constructeur 15 ans ») : à
+#: côté d'une garantie de performance, c'est celle du produit.
+_GARANTIE_NUE_RE = re.compile(
+    rf"(?:{_DUREE_DITE}|garantie|warranty|constructeur|fabricant|manufacturer|d[eu]\b|[\s:])+", re.IGNORECASE)
+
+
+def _morceaux_garantie(texte) -> list:
+    """Le texte découpé en ``[séparateur, morceau]``. Un morceau qui parle du produit
+    ET de la performance (« 15 ans produit 30 ans performance ») est coupé là où
+    commence la seconde garantie."""
+    brut = ["", *_SEPARATEUR_GARANTIES_RE.split(texte)]
+    morceaux = []
+    for separateur, morceau in zip(brut[::2], brut[1::2]):
+        coupe = None
+        if _PRODUIT_DIT_RE.search(morceau) and _PERFORMANCE_DITE_RE.search(morceau):
+            reperes = sorted(
+                (m.start(), nature) for nature, motif in (
+                    ("duree", re.compile(_DUREE_DITE, re.IGNORECASE)), ("produit", _PRODUIT_DIT_RE),
+                    ("performance", _PERFORMANCE_DITE_RE))
+                for m in motif.finditer(morceau))
+            suite = [r for i, r in enumerate(reperes) if not i or r[1] != reperes[i - 1][1]]
+            if len(suite) == 4 and (suite[0][1] == "duree") == (suite[2][1] == "duree"):
+                coupe = suite[2][0]
+        morceaux += [[separateur, morceau]] if coupe is None else [
+            [separateur, morceau[:coupe]], ["", morceau[coupe:]]]
+    return morceaux
+
+
 def _garantie_a_champ_vide(texte, garantie_mois, garantie_production_mois) -> str:
     """D-ACAL-356 — fiche dont un champ attendu est vide : règle d'avant
     (:func:`garantie_concordante`), sauf si le texte parle de la garantie du
-    champ REMPLI sans en dire la durée ; ce champ s'imprime alors, seul."""
+    champ REMPLI sans en dire la durée. Le champ remplace alors le morceau du
+    texte qui parle de lui ; ce que le texte dit de l'autre garantie reste. Sans
+    autre garantie dite, le champ s'imprime seul."""
     texte = garantie_concordante(texte, garantie_mois, garantie_production_mois)
     mois = garantie_mois or garantie_production_mois
-    if not texte or not mois or _duree_citee_re(mois).search(texte):
+    if not texte or not mois:
         return texte
-    parle_de_performance = _PERFORMANCE_DITE_RE.search(texte) is not None
-    if garantie_mois:
-        concerne = not parle_de_performance or _PRODUIT_DIT_RE.search(texte) is not None
-        return _avec_cycles(f"{_duree_garantie(mois)} produit", texte) if concerne else texte
-    return _avec_cycles(f"{_duree_garantie(mois)} performance", texte) if parle_de_performance else texte
+    citee = _duree_citee_re(mois)
+    champ = f"{_duree_garantie(mois)} {'produit' if garantie_mois else 'performance'}"
+    morceaux = _morceaux_garantie(texte)
+
+    def parle_de(morceau):
+        if _PRODUIT_DIT_RE.search(morceau):
+            return "produit"
+        return "performance" if "%" in morceau or _PERFORMANCE_DITE_RE.search(morceau) else None
+    natures = [parle_de(morceau) for _, morceau in morceaux]
+    du_champ = [i for i, nature in enumerate(natures) if nature == champ.rsplit(" ", 1)[1]]
+    # Champ de performance : une durée sans objet, à côté d'une performance datée,
+    # est l'autre garantie (« Garantie constructeur 15 ans, performance 30 ans »).
+    datees = {nature for nature, (_, m) in zip(natures, morceaux) if re.search(_DUREE_DITE, m, re.IGNORECASE)}
+    if {"produit", "performance"} <= set(natures) or (garantie_mois and "performance" in natures) or (
+            {None, "performance"} <= datees and not citee.search(texte)):
+        if not du_champ:
+            du_champ = [i for i, (_, morceau) in enumerate(morceaux) if _GARANTIE_NUE_RE.fullmatch(morceau)][:1]
+        if not du_champ or any(citee.search(morceaux[i][1]) for i in du_champ):
+            return texte
+        premier = morceaux[du_champ[0]][1]
+        blancs = premier[:len(premier) - len(premier.lstrip())], premier[len(premier.rstrip()):]
+        morceaux[du_champ[0]][1] = _avec_cycles(champ, premier).join(blancs)
+        return "".join(s + m for i, (s, m) in enumerate(morceaux) if i not in du_champ[1:])
+    if citee.search(texte) or not (garantie_mois or natures.count("performance")):
+        return texte
+    return _avec_cycles(champ, texte)
 
 
 def garantie_imprimee(texte, produit_nom, garantie_mois, garantie_production_mois) -> str:
