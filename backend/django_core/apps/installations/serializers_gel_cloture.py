@@ -18,6 +18,11 @@ Ce gel est une règle de l'équipe :
   gardé sur le sérialiseur (``passe_outre_gel_cloture``) et inscrit au journal
   par la vue APRÈS l'écriture, dans la même transaction (rien au journal si
   l'écriture échoue).
+
+APOD16 — l'ANNULATION d'un chantier clôturé suit le même chemin
+(``garder_annulation``) : la règle de l'équipe reste dans ``services`` (motif
+exigé, Directeur seul) ; le Directeur qui la satisfait reçoit le 409 marqué,
+et son oui laisse la ligne au journal.
 """
 from rest_framework import serializers
 
@@ -105,3 +110,38 @@ def verifier_gel_cloture(serializer, attrs):
                       f"{', '.join(remis)}.")
         raise passe_outre.refus(errors, request, effet=effet)
     raise serializers.ValidationError(errors)
+
+
+#: APOD16 — ce que le Directeur relit avant d'annuler un chantier clôturé.
+EFFET_AVAL = "facturation, garantie et parc en aval le considèrent clos"
+
+
+def garder_annulation(chantier, request, motif):
+    """APOD16 — garde HTTP de l'annulation d'un chantier CLÔTURÉ (CHT2).
+
+    La règle vit dans ``services.verifier_annulation_cloture``. Motif absent :
+    400 ; équipe avec motif : 403 ; Directeur avec motif : passe-outre commun.
+    Hors clôture, ou chantier déjà annulé (rien à refaire) : rien."""
+    from rest_framework.exceptions import PermissionDenied
+
+    from core import passe_outre
+    from .models import Installation
+    from .services import verifier_annulation_cloture
+    raison = verifier_annulation_cloture(chantier, request.user, motif)
+    if raison:
+        if motif and not passe_outre.est_directeur(request.user):
+            raise PermissionDenied(raison)
+        raise serializers.ValidationError({'motif': [raison]})
+    clos = (Installation.canonical_statut(chantier.statut)
+            == Installation.Statut.CLOTURE or chantier.cloture_verrouillee)
+    if not clos or chantier.annule:
+        return
+    passe_outre.franchir(
+        {'detail': "Ce chantier est CLÔTURÉ : seul un Directeur peut "
+                   "l'annuler."},
+        request=request, objet=chantier,
+        geste=f'Annulation du chantier clôturé {chantier.reference} — {motif}',
+        effet=(f"Le chantier clôturé {chantier.reference} sera annulé (ses "
+               "réservations de stock libérées, ses interventions ouvertes "
+               f"soldées), alors que {EFFET_AVAL}."),
+        changes=[{'field': 'annule', 'old': False, 'new': True}])

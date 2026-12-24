@@ -198,15 +198,59 @@ class AnnulationChantierClotureTests(TestCase):
             with self.subTest(user=user.username):
                 r = self._annuler(user, {})
                 self.assertEqual(r.status_code, 400, r.data)
+                self.assertNotIn('passe_outre', r.data)
                 self.inst.refresh_from_db()
                 self.assertFalse(self.inst.annule)
                 self.reservation.refresh_from_db()
                 self.assertTrue(self.reservation.active)
 
-    def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
+    ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+    @staticmethod
+    def _lignes():
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def test_annulation_directeur_sans_entete_409_marque(self):
+        """APOD16 — le Directeur ne passe plus directement : refus marqué du
+        passe-outre commun, effet annoncé, rien d'écrit."""
         r = self._annuler(
             self.directeur, {'motif': 'Sinistre — reprise intégrale'})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('CLÔTURÉ', r.data['detail'])
+        self.assertIn(
+            'facturation, garantie et parc en aval le considèrent clos',
+            r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertFalse(self.inst.annule)
+        self.assertIsNone(self.inst.motif_annulation)
+        self.reservation.refresh_from_db()
+        self.assertTrue(self.reservation.active)
+        self.assertFalse(self._lignes().exists())
+
+    def test_annulation_equipe_refusee_meme_avec_l_entete(self):
+        """APOD16 — l'en-tête ne donne rien à l'équipe : même 403, non
+        marqué, aucune ligne au journal."""
+        r = auth(self.responsable).post(
+            f'{BASE}/{self.inst.id}/annuler/',
+            {'motif': 'Client se rétracte'}, format='json', **self.ENTETE)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertFalse(self.inst.annule)
+        self.assertFalse(self._lignes().exists())
+
+    def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
+        r = auth(self.directeur).post(
+            f'{BASE}/{self.inst.id}/annuler/',
+            {'motif': 'Sinistre — reprise intégrale'}, format='json',
+            **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
+        ligne = self._lignes().get()  # APOD16 — ligne au journal central
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertEqual(ligne.user, self.directeur)
         self.inst.refresh_from_db()
         self.assertTrue(self.inst.annule)
         self.assertEqual(
