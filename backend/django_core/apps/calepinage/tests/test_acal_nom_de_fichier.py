@@ -177,13 +177,13 @@ class DeuxVersionsSeDistinguentTest(TestCase):
             company=self.societe, lead_id=lead.pk, titre='Villa Anfa',
             roof_layout=copy.deepcopy(LAYOUT))
 
-    def _enregistrer(self, heure, minute):
+    def _enregistrer(self, heure, minute, seconde=0):
         """Une version de la pose courante, à cette heure (UTC) du 1er décembre."""
         version = CalepinageVersion.objects.create(
             company=self.societe, calepinage=self.calepinage,
             roof_layout=copy.deepcopy(self.calepinage.roof_layout))
         CalepinageVersion.objects.filter(pk=version.pk).update(
-            created_at=datetime.datetime(2026, 12, 1, heure, minute,
+            created_at=datetime.datetime(2026, 12, 1, heure, minute, seconde,
                                          tzinfo=datetime.timezone.utc))
 
     def _changer_la_pose(self):
@@ -202,12 +202,56 @@ class DeuxVersionsSeDistinguentTest(TestCase):
         self._enregistrer(9, 5)
         premier = nom_de_livrable(self.calepinage, 'plan-de-pose')
         planche = nom_de_fichier(self.calepinage, 'pdf')
-        instant = self._heure(9, 5).strftime('%Y-%m-%d-%Hh%M')
+        instant = self._heure(9, 5).strftime('%Y-%m-%d-%Hh%Mm%Ss')
         self.assertEqual(premier, 'plan-de-pose-villa-anfa-%s.pdf' % instant)
         self.assertEqual(planche, 'calepinage-%s-villa-anfa-%s.pdf'
                          % (self.calepinage.pk, instant))
         self._changer_la_pose()
         self._enregistrer(9, 40)
+        self.assertNotEqual(
+            nom_de_livrable(self.calepinage, 'plan-de-pose'), premier)
+
+    def test_une_revision_a_pose_inchangee_garde_l_heure(self):
+        from apps.calepinage.services.versions import mention_de_version
+
+        self._enregistrer(9, 5)
+        nom = nom_de_livrable(self.calepinage, 'plan-de-pose')
+        mention = mention_de_version(self.calepinage)
+        # La révision d'un devis (et le constat de pose) dépose une version
+        # DE PLUS de la même pose : ce n'est pas un nouvel enregistrement.
+        self._enregistrer(23, 19)
+        self.assertEqual(mention_de_version(self.calepinage), mention)
+        self.assertEqual(
+            nom_de_livrable(self.calepinage, 'plan-de-pose'), nom)
+
+    def test_un_retour_a_la_pose_d_avant_dit_la_meme_heure_partout(self):
+        from apps.calepinage.services.empreinte_livrable import (
+            empreinte_des_entrees,
+        )
+        from apps.calepinage.services.versions import mention_de_version
+
+        pose_a = copy.deepcopy(self.calepinage.roof_layout)
+        self._enregistrer(9, 5)
+        remise = empreinte_des_entrees(self.calepinage)
+        self._changer_la_pose()
+        self._enregistrer(9, 20)
+        self.calepinage.roof_layout = pose_a
+        self.calepinage.save()
+        self._enregistrer(9, 40)
+        instant = self._heure(9, 40)
+        self.assertIn(instant.strftime('%H:%M'),
+                      mention_de_version(self.calepinage))
+        self.assertIn(instant.strftime('%Hh%Mm%Ss'),
+                      nom_de_livrable(self.calepinage, 'plan-de-pose'))
+        # La version rangée à 9 h 05 porte l'ancienne heure : elle n'est plus
+        # « à jour », le PDF est refait à l'heure que dit le nom.
+        self.assertNotEqual(empreinte_des_entrees(self.calepinage), remise)
+
+    def test_deux_enregistrements_dans_la_minute_font_deux_noms(self):
+        self._enregistrer(9, 5, 10)
+        premier = nom_de_livrable(self.calepinage, 'plan-de-pose')
+        self._changer_la_pose()
+        self._enregistrer(9, 5, 40)
         self.assertNotEqual(
             nom_de_livrable(self.calepinage, 'plan-de-pose'), premier)
 

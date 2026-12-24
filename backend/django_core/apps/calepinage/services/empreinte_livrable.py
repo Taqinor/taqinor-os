@@ -327,6 +327,7 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
     from ..selectors import contexte_geographique
     from .equipements import conception_en_recalcul, reference_du_devis_lie
     from .layout import empreinte_document
+    from .versions import instant_de_la_pose
 
     servi = _resultat_servi(calepinage)
     company = getattr(calepinage, 'company', None)
@@ -345,6 +346,9 @@ def _entrees_du_livrable(calepinage, langue='fr', sections=None,
         'gabarits': _gabarits(company),
         'identite': _identite(calepinage),
         'devis': reference_du_devis_lie(calepinage),
+        # D107-14 — l'heure imprimée : revenir à une pose d'avant la change,
+        # la version rangée n'est alors plus à jour.
+        'pose_enregistree': instant_de_la_pose(calepinage),
         'marque': _marque(company),
         'langue': str(langue or '').strip().lower(),
         'sections': None if sections is None else [str(s) for s in sections],
