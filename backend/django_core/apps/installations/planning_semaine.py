@@ -128,10 +128,11 @@ def lire_indisponibilites(company, equipes, debut, fin):
         # « Jusqu'au » : on prolonge tant que le lendemain de la fin est plein.
         for jour, info in jours_pleins.items():
             jusquau = info['_fin']
-            suivant = jusquau + datetime.timedelta(days=1)
-            while suivant in jours_pleins and jours_pleins[suivant]['_fin'] > jusquau:
-                jusquau = jours_pleins[suivant]['_fin']
+            while jusquau < datetime.date.max:   # jamais au-delà du calendrier
                 suivant = jusquau + datetime.timedelta(days=1)
+                if suivant not in jours_pleins or jours_pleins[suivant]['_fin'] <= jusquau:
+                    break
+                jusquau = jours_pleins[suivant]['_fin']
             info['jusquau'] = jusquau
         for info in jours_pleins.values():
             del info['_fin']
