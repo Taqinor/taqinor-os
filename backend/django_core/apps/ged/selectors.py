@@ -439,6 +439,26 @@ def documents_partages_client_portail(company, client_id):
             .order_by('-created_at', '-id'))
 
 
+def noms_documents_partages_par_sources(company, client_id, sources):
+    """Noms des documents partagés avec ``client_id`` (vivants, non obsolètes :
+    ``documents_partages_client_portail``) dont la trace de dépôt est l'une des
+    ``sources`` — ``[(source_type, source_id)]`` —, dans l'ordre des sources.
+    Un document à la corbeille n'est jamais nommé ; son redépôt partagé l'est."""
+    voulues = {(str(source_type), str(source_id)): rang
+               for rang, (source_type, source_id) in enumerate(sources)}
+    if not voulues:
+        return []
+    trouves = []
+    for doc_id, nom, trace in documents_partages_client_portail(
+            company, client_id).values_list('id', 'nom', 'custom_data'):
+        trace = trace if isinstance(trace, dict) else {}
+        rang = voulues.get((str(trace.get('source_type')),
+                            str(trace.get('source_id'))))
+        if rang is not None:
+            trouves.append((rang, doc_id, nom))
+    return [nom for _rang, _id, nom in sorted(trouves)]
+
+
 def document_partage_client_portail(company, client_id, document_id):
     """UN document GED partagé avec ``client_id``, ou ``None``.
 

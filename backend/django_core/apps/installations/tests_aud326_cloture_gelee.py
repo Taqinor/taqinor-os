@@ -164,6 +164,7 @@ class ClotureGeleeTests(TestCase):
         ligne = self._lignes().get()  # APOD16 — ligne au journal central
         self.assertIn(self.inst.reference, ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
+        self.assertIn('— motif : Réserve du client', ligne.detail)
         notes = [a.body or '' for a in self.inst.activites.all()]
         self.assertTrue(
             any('rouvert' in n and 'Réserve du client' in n for n in notes),
@@ -294,6 +295,7 @@ class AnnulationChantierClotureTests(TestCase):
         ligne = self._lignes().get()  # APOD16 — ligne au journal central
         self.assertIn(self.inst.reference, ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
+        self.assertIn('— motif : Sinistre', ligne.detail)
         self.inst.refresh_from_db()
         self.assertTrue(self.inst.annule)
         self.assertEqual(
@@ -442,6 +444,38 @@ class ChampsGelesPasseOutreTests(TestCase):
         r = self._patch(self.responsable, {'client': self.client_b.pk})
         self.assertEqual(r.status_code, 400, r.data)
         self.assertNotIn('passe_outre_effet', r.data)
+        self.assertIn('Chantier clôturé — champ gelé', str(r.data))
+        self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.client_id, self.client_a.pk)
+
+    def test_document_redepose_apres_corbeille_est_nomme(self):
+        """Critique du lot 4 (M1) — un PV mis à la corbeille puis redéposé :
+        le document VIVANT, partagé à l'ancien client, est nommé ; celui de
+        la corbeille ne l'est pas."""
+        from django.utils import timezone
+
+        from apps.documents import builders
+        from apps.ged import services as ged_services
+        ref = self.inst.reference
+        ancien = self._deposer(f'PV de réception {ref} (ancien)',
+                               builders.SOURCE_PV_RECEPTION, self.inst.pk)
+        type(ancien).objects.filter(pk=ancien.pk).update(
+            supprime_le=timezone.now())
+        vivant, cree = ged_services.deposit_document(
+            company=self.company, nom=f'PV de réception {ref}',
+            source_type=builders.SOURCE_PV_RECEPTION, source_id=self.inst.pk,
+            cabinet_nom='Chantiers', folder_nom=ref,
+            versionner_si_modifie=True)
+        self.assertTrue(cree)
+        self.assertNotEqual(vivant.pk, ancien.pk)
+        ged_services.partager_document_avec_client_portail(
+            vivant, self.client_a.pk)
+        r = self._patch(self.directeur, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn(f'sur son portail : PV de réception {ref}.', effet)
+        self.assertNotIn('(ancien)', effet)
 
     def test_client_change_sans_document_partage_phrase_absente(self):
         """APOD14 — aucun document au portail de l'ancien client : l'effet dit

@@ -59,20 +59,18 @@ def documents_remis_au_client(instance, client):
     from apps.documents import builders
     from apps.documents.contrats import services as contrats
     from apps.ged import selectors as ged_selectors
-    from apps.ged import services as ged_services
-    candidats = [
-        ged_services.find_document_by_source(
-            instance.company, source_type=source, source_id=instance.pk)
-        for source in (builders.SOURCE_PV_RECEPTION,
-                       builders.SOURCE_BON_LIVRAISON,
-                       builders.SOURCE_PV_RECEPTION_DEFINITIVE)]
+    sources = [(source, instance.pk)
+               for source in (builders.SOURCE_PV_RECEPTION,
+                              builders.SOURCE_BON_LIVRAISON,
+                              builders.SOURCE_PV_RECEPTION_DEFINITIVE)]
     for acte in instance.actes_contractuels.all():
-        candidats += [contrats.document_ged(acte, langue)
-                      for langue in ('fr', 'ar')]
-    partages = set(ged_selectors.documents_partages_client_portail(
-        instance.company, client.pk).values_list('pk', flat=True))
-    return [doc.nom for doc in candidats
-            if doc is not None and doc.pk in partages]
+        sources += [(contrats.source_ged(acte, langue), acte.pk)
+                    for langue in ('fr', 'ar')]
+    # Critique du lot 4 (M1) — on part des documents VIVANTS que le client a,
+    # jamais du plus ancien dépôt d'une source (qui peut être à la corbeille
+    # alors qu'un redépôt, lui, est partagé).
+    return ged_selectors.noms_documents_partages_par_sources(
+        instance.company, client.pk, sources)
 
 
 def verifier_gel_cloture(serializer, attrs):
@@ -142,7 +140,7 @@ def garder_reouverture(avant, nouveau_statut, request, motif):
     phrase = "Ce chantier est CLÔTURÉ : seul un Directeur peut le rouvrir."
     passe_outre.franchir(
         {'detail': phrase, 'statut': [phrase]}, request=request, objet=avant,
-        geste=f'Réouverture du chantier clôturé {avant.reference} — {motif}',
+        geste=f'Réouverture du chantier clôturé {avant.reference}', motif=motif,
         effet=(f"Le chantier clôturé {avant.reference} sera rouvert, alors "
                f"que {EFFET_AVAL}."),
         changes=[{'field': 'statut', 'old': avant.statut,
@@ -174,7 +172,7 @@ def garder_annulation(chantier, request, motif):
         {'detail': "Ce chantier est CLÔTURÉ : seul un Directeur peut "
                    "l'annuler."},
         request=request, objet=chantier,
-        geste=f'Annulation du chantier clôturé {chantier.reference} — {motif}',
+        geste=f'Annulation du chantier clôturé {chantier.reference}', motif=motif,
         effet=(f"Le chantier clôturé {chantier.reference} sera annulé (ses "
                "réservations de stock libérées, ses interventions ouvertes "
                f"soldées), alors que {EFFET_AVAL}."),
