@@ -242,7 +242,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     e.target.value = ''
     if (!fichier) return
     setBusy(true); setRefus(null)
-    try { await envoyerPhoto(stop.id, fichier, 'chantier_nettoye'); setNettoyeIci(true) }
+    try { if (await envoyerPhoto(stop.id, fichier, 'chantier_nettoye')) setNettoyeIci(true) }
     catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${apiErrorMessage(err, 'réessayez')}.`) }
     finally { setBusy(false) }
   }

@@ -122,12 +122,14 @@ export async function envoyerPhoto(id, file, slot) {
   try {
     await installationsApi.ajouterPhoto(id, toSend, slot, undefined, geo)
     toast.success('Photo ajoutée.')
+    return true
   } catch (err) {
     if (!isNetworkFailure(err)) throw err
     // EZ8 — coupure réseau : la photo part en FILE, elle n'est pas perdue.
-    if (await filerPhoto(toSend, { intervention: id, slot })) {
-      toast.success('Photo en file — envoi automatique au retour du réseau.')
-    }
+    // Faux : ni envoyée ni mise en file, l'appelant ne doit pas la compter comme prise.
+    const filee = await filerPhoto(toSend, { intervention: id, slot })
+    if (filee) toast.success('Photo en file — envoi automatique au retour du réseau.')
+    return filee
   }
 }
 
