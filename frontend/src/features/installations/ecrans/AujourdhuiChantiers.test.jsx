@@ -111,7 +111,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 
   it('rejeu 4 F1 — intervention du jour pas encore démarrée : « Pas encore parti », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
-    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], etat_libelle: null, statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
     expect(etat.textContent).toBe('Pas encore partie')
@@ -120,7 +120,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
 
   it('ACHT1444 — arrivée puis retour au dépôt : « Rentrée au dépôt », jamais « Pas de chantier aujourd\'hui »', () => {
     const d = exemple()
-    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, arrivee_prevue: null }]
+    d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'rentre', depuis: null, etat_libelle: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="rentre"]')
     expect(etat.textContent).toBe('Rentrée au dépôt')
@@ -823,15 +823,27 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(within(ligne).getByRole('button', { name: 'Commander les manques' })).toBeInTheDocument()
   })
 
-  it('AU6-1 — dossier réseau à renseigner, « à régler » sur la carte : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+  it('AU6-1 — acompte attendu servi : sa ligne rouge et « Demander l\'acompte », le compte est couvert', async () => {
+    argentServi(null)
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000' } })
     const d = exemple()
-    d.a_regler.push({ genre: 'dossier', installation_id: 101, reference: 'CHT-202612-0101', titre: 'Villa Bennani — Casablanca',
-      detail: 'Dossier réseau à renseigner.', etat: { niveau: 'a_regler', libelle: 'Dossier réseau à renseigner' }, bouton: null, geste: null })
+    d.a_regler = [LIGNE('manque_a_regler'), LIGNE('acompte_attendu')]
+    d.synthese.nb_a_regler = 2
+    rendre(d)
+    expect(genres()).toEqual(expect.arrayContaining(['manque', 'acompte']))
+    expect(await within(regler()).findByRole('button', { name: 'Demander l’acompte' })).toBeEnabled()
+    expect(within(regler()).getByText('Pose prévue le 23 déc., acompte non reçu.')).toBeInTheDocument()
+    expect(regler().querySelector('.ch-auj__autres')).toBeNull()
+  })
+
+  it('AU6-1 — acompte attendu, sans le droit aux montants : une ligne rouge, avant les ambre, qui mène à la fiche', () => {
+    const d = exemple()
+    d.a_regler.push({ ...LIGNE('acompte_attendu'), bouton: null, geste: null })
     rendre(d)
     const ligne = within(regler()).getByText('Villa Bennani — Casablanca').closest('li')
     expect(ligne.querySelector('.ch-auj__point').dataset.niveau).toBe('a_regler')
     expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=101')
-    expect(genres().indexOf('dossier')).toBeLessThan(genres().indexOf('reception'))
+    expect(genres().indexOf('acompte_attendu')).toBeLessThan(genres().indexOf('reception'))
   })
 
   it('AU6-2 — le technicien ne lit aucune consigne de re-datation ; le bureau, si', () => {
@@ -856,7 +868,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
   })
 
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
@@ -865,6 +877,21 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · attendue depuis 09:20')
     expect(etat(new Date(2026, 11, 18, 12, 48), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
     expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
+  })
+
+  it('AU7-1, AU7-3 — le dernier fait réel servi : arrivée non notée, rentrée, travail terminé', () => {
+    const d = exemple()
+    Object.assign(d.sur_le_terrain[1], { statut: 'en_route', arrivee_prevue: null, etat_libelle: 'en route depuis 08:35, attendue à 09:00, pas d\'arrivée notée' })
+    d.equipes_sorties = { sorties: 1, total: 3, detail: [
+      { equipe_id: 2, nom: 'Équipe Youssef', statut: 'en_route' },
+      { equipe_id: 1, nom: 'Équipe Hamza', statut: 'rentre', etat_libelle: 'rentrée à 12:44' },
+      { equipe_id: 3, nom: 'Équipe Karim', statut: 'terminee', etat_libelle: 'travail terminé' }] }
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent).toBe('En route depuis 08:35, attendue à 09:00, pas d\'arrivée notée')
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).querySelector('.ch-auj__pied').textContent).toBe('Karim : travail terminé · Hamza : rentrée')
+    const libre = [...container.querySelectorAll('.ch-auj__equipe--libre')].map((x) => x.textContent)
+    expect(libre).toHaveLength(1) // Hamza a déjà sa carte du jour
+    expect(libre[0]).toContain('Travail terminé')
   })
 
   it('« Replanifier » s\'ouvre sur la journée à déplacer que la semaine affiche ; sans journée à venir, la date reste à choisir', async () => {
@@ -1159,7 +1186,7 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
     expect(pied('Équipes sorties', d)).toBe('Toutes les équipes sont sorties')
     d.synthese.prets_a_poser = { nombre: 0, chantiers: [] }
     d.synthese.prets_a_dater = { nombre: 0, chantiers: [] }
-    expect(pied('Prêts à poser', d)).toBe('6 à compléter : acompte, matériel, dossier réseau ou accord du client')
+    expect(pied('Prêts à poser', d)).toBe('6 à compléter : acompte, matériel, équipe ou accord du client')
     d.synthese.par_etape = []
     expect(pied('Prêts à poser', d)).toBe('Aucun chantier à poser')
   })
