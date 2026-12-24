@@ -1480,8 +1480,8 @@
   .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):not([role='alert']) a { display: inline; min-height: 0; }
   /* ACAL1807 — la règle d'ACAL1745 (texte puis boutons empilés en colonne) gagnait aussi en scène courte : une alerte sans
      bouton (« Calcul de la conception du lead en cours. » + son lien) prenait deux rangées. Elle tient sur UNE rangée ; une
-     alerte à boutons (une décision : GPS du lead corrigé) garde sa colonne, entière. */
-  .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']):not(:has(button)) {
+     alerte à boutons (une décision : GPS du lead corrigé) garde sa colonne, entière, comme un bandeau de fermeture. */
+  .cal-coque[data-scene-courte='1'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only):not([role='alert']):not(:has(button)):not(.cal-bandeau-fermeture) {
     flex-direction: row; align-items: center; padding: 6px 0;
   }
   /* ACAL1807 — scène courte : le nom du projet revient sur une ligne en « … » (son texte entier reste en infobulle, R41-25)
@@ -2148,7 +2148,7 @@
    suite (à la ligne s'il manque de la place), jamais coupés ni collés. */
 /* Au téléphone, la colonne d'ACAL1745 s'applique telle quelle : `flex-wrap` sur une colonne bornée jetait les boutons hors écran. */
 @media (min-width: 640px) {
-  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: 6px; }
+  .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding-block: var(--cal-fermeture-retrait, 6px); }
   .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
   .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
   .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > div { flex-wrap: wrap; }
