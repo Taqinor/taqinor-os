@@ -15,6 +15,7 @@ import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../featur
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
 import TableInterventions from '../../features/installations/fiche/TableInterventions'
+import { valeurDossier } from '../../features/installations/fiche/dossierReseau'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { pourAnnulation } from '../../features/installations/fiche/interventions'
 import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
@@ -306,12 +307,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     puissance_installee_kwc: F('puissance_installee_kwc'),
     labour_jours_estimes: F('labour_jours_estimes'),
     labour_jours_reels: F('labour_jours_reels'),
-    regime_8221: F('regime_8221', 'non_concerne'),
+    regime_8221: valeurDossier(autreChantier ? installation : current, 'regime_8221'),
     // CIQ610/CIQ637 — niveau de tension et puissance souscrite (éditables).
     niveau_tension: F('niveau_tension'),
     puissance_souscrite_kva: F('puissance_souscrite_kva'),
     raccordement_reseau: F('raccordement_reseau'),
-    dossier_statut: F('dossier_statut', 'non_concerne'),
+    dossier_statut: valeurDossier(autreChantier ? installation : current, 'dossier_statut'),
     dossier_reference: F('dossier_reference'),
     dossier_operateur: F('dossier_operateur'),
     dossier_date_depot: F('dossier_date_depot'),
@@ -1477,7 +1478,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {dossierReglementaireLie ? (
                 <div className="flex flex-col gap-2 text-sm" data-testid="dossier-82-21-lecture">
                   <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                    <span>Régime : <strong>{REGIME_8221_LABELS[fields.regime_8221] ?? '—'}</strong></span>
+                    <span>Régime : <strong>{REGIME_8221_LABELS[fields.regime_8221] ?? 'À renseigner'}</strong></span>
                     <span>Statut : <strong>{dossierReglementaireLie.statut_label
                       ?? dossierReglementaireLie.resume?.statut?.replace(/_/g, ' ') ?? '—'}</strong></span>
                     <span>Référence : <strong>{dossierReglementaireLie.reference_dossier
@@ -1501,9 +1502,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <>
               <div className="grid gap-3 sm:grid-cols-3">
                 <FormField label="Régime" htmlFor="ch-regime">
-                  <Select value={fields.regime_8221 ?? 'non_concerne'} onValueChange={(v) => set('regime_8221', v)}>
+                  <Select value={fields.regime_8221 || 'a_renseigner'} onValueChange={(v) => set('regime_8221', v === 'a_renseigner' ? '' : v)}>
                     <SelectTrigger id="ch-regime"><SelectValue /></SelectTrigger>
                     <SelectContent>
+                      {!initialFields.regime_8221 && <SelectItem value="a_renseigner">À renseigner</SelectItem>}
                       {Object.entries(REGIME_8221_LABELS).map(([k, v]) => (
                         <SelectItem key={k} value={k}>{v}</SelectItem>
                       ))}
@@ -1534,10 +1536,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   </Select>
                 </FormField>
                 <FormField label="Statut du dossier" htmlFor="ch-dstatut">
-                  <Select value={fields.dossier_statut ?? 'non_concerne'} onValueChange={(v) => set('dossier_statut', v)}>
+                  <Select value={fields.dossier_statut || 'a_renseigner'} onValueChange={(v) => set('dossier_statut', v === 'a_renseigner' ? '' : v)}>
                     <SelectTrigger id="ch-dstatut"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="non_concerne">À renseigner</SelectItem>
+                      {!initialFields.dossier_statut && <SelectItem value="a_renseigner">À renseigner</SelectItem>}
+                      <SelectItem value="non_concerne">Non concerné</SelectItem>
                       <SelectItem value="a_deposer">À déposer</SelectItem>
                       <SelectItem value="depose">Déposé</SelectItem>
                       <SelectItem value="approuve">Approuvé</SelectItem>
