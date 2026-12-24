@@ -222,6 +222,37 @@ class FilChantierTests(TestCase):
         self.assertIsNone(autre['vignettes'])
         self.assertEqual(r.data['compteurs']['photos'], 9)
 
+    def _solde(self, ref, produit, qte, body, user=None):
+        return InstallationActivity.objects.create(
+            company=self.company, installation=self.inst, user=user or self.directeur,
+            kind=InstallationActivity.Kind.NOTE, field='reservation_soldee_vente',
+            old_value=ref, new_value=f'{produit}:{qte}', body=body)
+
+    def test_acht1505_sorties_par_la_vente_regroupees_par_jour_et_par_cause(self):
+        """Six lignes de magasinier → une ligne lisible ; le journal
+        enregistré garde ses six lignes."""
+        lignes = [self._solde('DEV-L5-01', p, 1, f'Réservation SKU-{p} soldée par DEV-L5-01 '
+                              '(1 déjà sorti(s) par la vente).') for p in range(1, 7)]
+        self._solde('DEV-L5-02', 9, 2, 'Réservation SKU-9 soldée par DEV-L5-02 '
+                    '(2 déjà sorti(s) par la vente, reste 3 réservé(s)).')
+        self._solde('DEV-L5-01', 1, -1, 'Réservation rouverte : SKU-1')
+        r = self._fil(self.directeur)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        sorties = {e['id']: e for e in r.data['entrees'] if e['id'].startswith('sortie-')}
+        self.assertEqual(len(sorties), 3)
+        une = sorties[f'sortie-{lignes[-1].id}']
+        self.assertEqual(une['genre'], 'materiel')
+        self.assertEqual(une['titre'], 'Matériel sorti du stock : 6 lignes')
+        self.assertEqual(une['detail'], 'Sortie faite par la vente DEV-L5-01 : '
+                         "rien d'autre à sortir du stock pour ces articles")
+        textes = ' | '.join(f"{e['titre']} {e['detail']}" for e in r.data['entrees'])
+        self.assertNotIn('soldée', textes)
+        self.assertIn('Matériel sorti du stock : 1 ligne ', textes)
+        self.assertIn('le reste est encore réservé', textes)
+        self.assertIn('Matériel rendu au stock : 1 ligne ', textes)
+        self.assertEqual(self.inst.activites.filter(
+            field='reservation_soldee_vente').count(), 8)
+
     def test_technicien_sans_entree_paiement(self):
         a, b = _avec_un_acompte()
         with a, b:
