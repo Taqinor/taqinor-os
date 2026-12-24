@@ -1787,11 +1787,6 @@ def _options_de_dessin(devis):
     return {"avec_ats": True, "titre_reseau": TITRE_COMPTEUR_RESEAU}
 
 
-def _identite_onduleurs(document):
-    return [tuple((o or {}).get(k) for k in ("designation", "puissance_kw", "nb_entrees", "nombre"))
-            for o in (document or {}).get("onduleurs") or ()]
-
-
 def _chaines_du_calepinage(devis, documents):
     """D-ACAL-131 + D2 — les chaînes RÉELLES du calepinage lié remplacent celles
     de l'étude quand la conception du devis EST celle du calepinage (empreintes
@@ -1806,8 +1801,7 @@ def _chaines_du_calepinage(devis, documents):
 
     calepinage = calepinage_du_devis(getattr(devis, "pk", None),
                                      getattr(devis, "company", None))
-    if (calepinage is None or _conception_a_jour(devis, calepinage) is not True
-            or chaines_schema_ci.chaines_du_devis_font_foi(devis)):
+    if calepinage is None or _conception_a_jour(devis, calepinage) is not True:
         return
     plan = schema_electrique_du_calepinage(calepinage)
     if not plan or not plan.get("chaines"):
@@ -1816,7 +1810,7 @@ def _chaines_du_calepinage(devis, documents):
     candidates = [_cle_option(v) for v in ("sans", "avec")
                   if (documents.get(_cle_option(v)) or {}).get("source") not in (None, SOURCE_LIGNES_DEVIS)
                   and comptes_panneaux_valides(devis, v) == {nombre}
-                  and _identite_onduleurs(documents[_cle_option(v)]) == _identite_onduleurs(plan)]
+                  and onduleurs_du_schema.meme_parc(documents[_cle_option(v)], plan)]
     if not candidates:
         return
     choisie = _cle_option(_option_choisie(devis)[1])

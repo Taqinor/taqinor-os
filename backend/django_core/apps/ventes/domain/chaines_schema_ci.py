@@ -116,14 +116,6 @@ def empreinte_des_chaines(entree):
         for i in entree.onduleurs_imposes]}
 
 
-def chaines_du_devis_font_foi(devis):
-    """D-CMP-1 — l'étude rangée porte les chaînes du devis : celles du calepinage lié ne les
-    remplacent pas sur le schéma."""
-    design = getattr(devis, "electrical_design", None)
-    source = design.get("source_entree") if isinstance(design, dict) else None
-    return isinstance(source, dict) and source.get("chaines") == SOURCE_CHAINES_DEVIS
-
-
 def chaines_par_onduleur(entree, resultat):
     """Les chaînes de l'étude, chacune sur SON onduleur et SON entrée (la forme de la table du
     calepinage) ; ``None`` sans numérotation par onduleur : le document lit alors le résultat."""

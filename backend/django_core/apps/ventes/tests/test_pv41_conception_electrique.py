@@ -990,6 +990,34 @@ class ChainesDuDevisCITest(_FabriquesDevis, TestCase):
         self.assertEqual([(calibre, nombre) for _c, _r, calibre, nombre in self._departs(document)],
                          [("40 A / 400 V", vendus)])
 
+    def test_calepinage_lie_ses_chaines_sinon_celles_du_devis(self):
+        """D-ACAL-131 / D-ACAL-141 — le calepinage lié EST la conception : même toiture, même
+        onduleur, le schéma lit SES chaînes ; sans calepinage lié, celles que le devis vend."""
+        from unittest import mock
+
+        from core.electrique.schema_electrique import chaines_colorees
+        devis, _decoupes = self._devis_ci(60)
+        seul = self._document(devis)
+        self.assertEqual(seul["source"], "conception_devis")
+        groupe = seul["onduleurs"][0]
+        self.assertEqual(groupe["nombre"], 2)
+        # Le calepinage sert N × les entrées de l'appareil (``services/chaines.py``).
+        plan = dict(seul, source="calepinage", onduleurs=[
+            dict(groupe, nb_entrees=groupe["nb_entrees"] * groupe["nombre"])],
+            chaines=chaines_colorees([{"numero": 7, "nb_panneaux": 11, "entree": 1}]))
+        autre = dict(plan, onduleurs=[dict(plan["onduleurs"][0], designation="Autre")])
+        for lie, source in ((plan, "calepinage"), (autre, "conception_devis")):
+            with mock.patch("apps.calepinage.selectors.calepinage_du_devis",
+                            return_value=object()), \
+                    mock.patch("apps.ventes.selectors_calepinage._conception_a_jour",
+                               return_value=True), \
+                    mock.patch("apps.calepinage.selectors.schema_electrique_du_calepinage",
+                               return_value=lie):
+                document = self._document(devis)
+            self.assertEqual(document["source"], source)
+            self.assertEqual(document["chaines"],
+                             plan["chaines"] if lie is plan else seul["chaines"])
+
     def test_le_disjoncteur_de_sortie_n_est_pas_un_onduleur(self):
         """« Disjoncteur AC … — sortie Onduleur … » porte le mot, jamais la fiche."""
         devis, _decoupes = self._devis_ci(60)

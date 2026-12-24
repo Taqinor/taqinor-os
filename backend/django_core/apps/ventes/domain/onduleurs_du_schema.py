@@ -104,6 +104,22 @@ def dessiner_les_departs(document, design, standard):
     return document
 
 
+def meme_parc(document, plan):
+    """Le schéma du devis et le calepinage lié portent-ils les mêmes onduleurs (désignation, kW,
+    entrées, nombre) ? Le calepinage sert les entrées de TOUT le groupe (N × l'appareil) : un
+    document numéroté par onduleur, qui sert celles d'UN appareil, se compare à ce total."""
+    par_onduleur = any(c.get("onduleur") for c in document.get("chaines") or ())
+
+    def identite(groupes, facteur):
+        return [((o or {}).get("designation"), (o or {}).get("puissance_kw"), (o or {}).get("nombre"),
+                 ((o or {}).get("nb_entrees") or 0) * (((o or {}).get("nombre") or 1) if facteur else 1))
+                for o in groupes or ()]
+
+    vendus, dessines = document.get("onduleurs"), identite(plan.get("onduleurs"), False)
+    return identite(vendus, False) == dessines or (
+        par_onduleur and identite(vendus, True) == dessines)
+
+
 def entree_de_la_planche(entree, design):
     """L'entrée du schéma unifilaire détaillé, dont l'unique bloc « onduleur » porte TOUT le parc :
     « 1 × … 150 kW + 1 × … 100 kW », la puissance et les entrées réellement installées."""
