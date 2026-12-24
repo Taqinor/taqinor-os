@@ -188,11 +188,14 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(colonne).not.toHaveClass('cte-col--sans-carte')
   })
 
-  // ACHT1400 — sélecteur de la maquette : Par étape / Liste (Carte omise : aucune coordonnée servie).
-  it('le sélecteur de vue propose Par étape et Liste, ni Kanban ni Calendrier', () => {
-    render(<VueParEtape items={[]} synthese={synthese} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+  // ACHT1400 — sélecteur de la maquette ; « Carte » seulement si le contrat sert une position (ACHT1511).
+  it.each([
+    ['position servie', synthese, ['Par étape', 'Liste', 'Carte']],
+    ['aucune position', { ...synthese, positions: synthese.positions.map((p) => ({ ...p, latitude: null, longitude: null })) }, ['Par étape', 'Liste']],
+  ])('le sélecteur de vue suit la maquette, ni Kanban ni Calendrier — %s', (_, servie, vues) => {
+    render(<VueParEtape items={[]} synthese={servie} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
     const groupe = screen.getByRole('group', { name: 'Choisir la vue' })
-    expect(within(groupe).getAllByRole('button').map((b) => b.textContent)).toEqual(['Par étape', 'Liste'])
+    expect(within(groupe).getAllByRole('button').map((b) => b.textContent)).toEqual(vues)
   })
 
   // ACHT1400 — « Prêts à poser » : la forme porte la clé servie `tout_va_bien`, que le CSS colore.
@@ -389,10 +392,15 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
       expect(screen.queryByText(phrase)).toBeNull()
     })
 
-    it('état « tout va bien » : la ligne sans nouvelle le remplace, une seule ligne comme la maquette', () => {
-      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel commandé' } }, liste(9)))
-      expect(container.querySelectorAll('.cte-etat')).toHaveLength(1)
-      expect(container.querySelector('.cte-etat')).toHaveClass('cte-etat--a_surveiller')
+    it('contrat plié : le chantier listé par `clients_sans_nouvelle` porte la phrase', () => {
+      render(rendu(chantier, reponseContrat('installations', 'chantiers_synthese').data))
+      expect(screen.getByText('Client sans nouvelle depuis 9 jours', { exact: false, selector: '.cte-etat' })).toBeInTheDocument()
+    })
+
+    it('la phrase utile « tout va bien » (ACHT1512) n’est pas effacée par la ligne sans nouvelle', () => {
+      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose prévue le 23 déc.' } }, liste(9)))
+      expect([...container.querySelectorAll('.cte-etat')].map((e) => e.textContent)).toEqual(
+        ['tout va bien : Pose prévue le 23 déc.', 'à surveiller : Client sans nouvelle depuis 9 jours'])
     })
 
     it('autre fait « à surveiller » servi : les deux lignes restent', () => {

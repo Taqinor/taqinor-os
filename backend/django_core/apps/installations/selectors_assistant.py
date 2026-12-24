@@ -27,7 +27,7 @@ import datetime
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
 
-from .nom_client import nom_affiche_client
+from .nom_client import nom_affiche_client, nom_personne
 
 #: Ensemble FERMÉ des « à faire » (fiche ET lignes ; une ligne de liste ne
 #: rend jamais ``commander_materiel`` : le matériel n'y est pas calculé).
@@ -72,7 +72,7 @@ def _iso(jour):
 def _nom(user):
     if user is None:
         return ''
-    return (user.get_full_name() or '').strip() or user.username
+    return nom_personne(user)  # ACHT1503
 
 
 def _client_nom(inst):

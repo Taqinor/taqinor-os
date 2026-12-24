@@ -121,6 +121,18 @@ class TestExportInterventionsXlsx(TestCase):
         rows = list(ws.iter_rows(values_only=True))
         self.assertEqual(len(rows), 1)  # en-tête seulement, aucune fuite.
 
+    def test_acht1503_technicien_et_equipe_par_leur_nom(self):
+        """ACHT1503 — l'export nomme les personnes, jamais leur identifiant."""
+        from apps.installations.selectors import intervention_export_row
+        self.user.first_name, self.user.last_name = 'Hamza', 'Alaoui'
+        self.user.save()
+        self.interv1.technicien = self.user
+        self.interv1.save()
+        self.interv1.equipe.add(self.user)
+        ligne = intervention_export_row(self.interv1)
+        self.assertEqual(ligne[8:10], ['Hamza Alaoui', 'Hamza Alaoui'])
+        self.assertNotIn(self.user.username, ligne)
+
     def test_role_technicien_refuse(self):
         tech = make_user(self.company, role='technicien')
         tech_api = auth(tech)

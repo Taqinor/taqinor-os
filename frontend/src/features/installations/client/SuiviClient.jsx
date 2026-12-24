@@ -48,6 +48,16 @@ const ROLES = new Set(['responsable', 'admin', 'administrateur', 'administratric
   'conseiller', 'conseillère', 'utilisateur', 'utilisatrice', 'support', 'equipe', 'équipe'])
 const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(p.trim().toLowerCase())
 
+// ACHT1406 écart 3 / ACHT1501 — `salutation_client` = { civilite, prenom, nom, appel }
+// (entete_chantier.salutation_client) : « M. Bennani », à défaut le prénom. Rejeu C12
+// tient : un nom de famille seul (ni civilité ni prénom) → « Bonjour » seul, et
+// `client_nom` n'est jamais lu pour saluer.
+function appelClient(salutation) {
+  const texte = (v) => (typeof v === 'string' ? v.trim() : '')
+  if (!texte(salutation?.civilite) && !texte(salutation?.prenom)) return null
+  return texte(salutation.appel) || null
+}
+
 // fid-tel-2 — l'intervention du lien (racine de la page publique) porte sa
 // fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
 // ACHT1406 écart 5 — une arrivée « prévue » un jour déjà passé n'est jamais dite
@@ -276,6 +286,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const courante = idx >= 0 ? etapes[idx] : rang ? etapes[rang - 1] : null
   const datePose = dateLongue(s.pose?.date_debut)
   const avantPose = rang != null && rang <= 4
+  const appel = appelClient(s.salutation_client)
   const Titre = `h${niveauTitre}`
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
   // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
@@ -334,9 +345,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <circle cx="172" cy="24" r="86" fill="none" stroke="currentColor" strokeOpacity="0.08" />
         </svg>
         <div className="ch-suivi__une-corps">
-          {/* Rejeu C12 — `client_nom` est un nom de famille et aucune civilité n'est
-              servie : « Bonjour, Tazi » sonnait faux, M./Mme serait inventé → « Bonjour ». */}
-          <span className="ch-suivi__bonjour">Bonjour</span>
+          <span className="ch-suivi__bonjour">{appel ? `Bonjour ${appel}` : 'Bonjour'}</span>
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>

@@ -30,6 +30,7 @@ from .assistant import ChantierAssistantMixin  # copilote vague 2 (CHTA)
 from .chantier_fiche import ACTIONS_FICHE, ChantierFicheMixin  # ACHT1002 — lectures de la fiche
 from .chantier_synthese import ACTIONS_SYNTHESE, ChantierSyntheseMixin  # ACHT1310 — synthèse + « Aujourd'hui »
 from .intervention import dispatch_prefetches
+from ..nom_client import nom_personne
 from apps.records.serializers import AttachmentSerializer
 from ..serializers_commissioning import (
     CommissioningRecordSerializer, HandoverPackSerializer,
@@ -1437,8 +1438,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 'client_nom': (f'{inst.client.prenom or ""} {inst.client.nom}'.strip()
                                if inst.client_id else None),
                 'statut': inst.statut,
-                'technicien_responsable': getattr(
-                    inst.technicien_responsable, 'username', None),
+                'technicien_responsable': nom_personne(inst.technicien_responsable),
                 'jalons': {
                     'signature': str(inst.date_signature) if inst.date_signature else None,
                     'materiel_commande': str(inst.date_materiel_commande) if inst.date_materiel_commande else None,
