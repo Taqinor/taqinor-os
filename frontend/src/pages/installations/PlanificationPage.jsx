@@ -1049,8 +1049,14 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
   // Les jours qui bougent : pas commencés, dans l'ordre où `planifier-pose` les prend.
   const ouvertes = poses.filter((x) => ['a_preparer', 'prete'].includes(x.statut)).sort((a, b) => (a.date_prevue === b.date_prevue ? a.id - b.id : a.date_prevue < b.date_prevue ? -1 : 1))
   const plusieurs = ouvertes.length > 1
+  // PLA5-J1 — UNE source pour les jours d'une pose : ses interventions, lues ici. `jour_total` servi
+  // est la durée PRÉVUE (« jour 3 sur 4 »), pas un compte de jours posés : il ne bloque plus rien.
+  // Une pose commencée se reporte : les jours faits restent, les jours ouverts bougent.
+  const commences = poses.filter((x) => !ouvertes.includes(x)).map((x) => x.date_prevue).sort()
+  const toutCommence = ouvertes.length === 0 && commences.length > 0
+  const passes = plusieurs ? ouvertes.map((x) => x.date_prevue).filter((d) => d < todayISO()) : []
   // Ouverte par « Changer la date » sur le 3e jour : le champ montre le PREMIER jour qui bouge.
-  const date = saisie ?? (plusieurs && cible.date === cible.ancienne_date ? ouvertes[0].date_prevue : cible.date || '')
+  const date = saisie ?? (ouvertes.length > 0 && poses.length > 1 && cible.date === cible.ancienne_date ? ouvertes[0].date_prevue : cible.date || '')
   const jours = !date ? [] : plusieurs ? joursDeplaces(ouvertes.map((x) => x.date_prevue), date) : [date]
   const [semaines, setSemaines] = useState([])
   const lundis = [...new Set(jours.map(lundiDe))].join(',')
@@ -1105,11 +1111,13 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
     if (!date) { setRefus({ champ: 'Date de pose', texte: 'choisissez le jour de la pose.' }); return }
     if (aChoisir && !tech) { setRefus({ champ: 'Technicien', texte: `${propose} n’a pas pu être présélectionné : choisissez qui pose, ou gardez le technicien actuel.` }); return }
     // Une pose de plusieurs jours ne bouge jamais à moitié : sans ses jours, rien n'est écrit.
-    if (cible.jour_total > 1 && poses.length < cible.jour_total) { setRefus({ texte: 'les jours de cette pose n’ont pas pu être lus, rien n’a été déplacé. Fermez et réessayez.' }); return }
+    // « Réessayez » ne se dit que d'une lecture en échec, la seule qui puisse passer ensuite.
+    if (cible.jour_total > 1 && !suite?.lignes) { setRefus({ texte: 'les jours de cette pose n’ont pas pu être lus, rien n’a été déplacé. Fermez et réessayez.' }); return }
+    if (cible.jour_total > 1 && poses.length === 0) { setRefus({ texte: 'aucun jour de cette pose n’est visible avec votre compte : rien n’a été déplacé. Demandez à un responsable de la replanifier.' }); return }
     setEnvoi(true)
     setRefus(null)
     // L'ancienne place, lue AVANT d'écrire : c'est elle que « Remettre » repropose.
-    const lue = plusieurs ? ouvertes[0] : cible.intervention_id == null ? null
+    const lue = plusieurs || (ouvertes.length > 0 && poses.length > 1) ? ouvertes[0] : cible.intervention_id == null ? null
       : await installationsApi.getIntervention(cible.intervention_id).then((r) => r?.data ?? null).catch(() => null)
     const avant = cible.ancienne_date ? { date: lue?.date_prevue ?? cible.ancienne_date, technicien_id: lue?.technicien ?? null, nom_personne: lue?.technicien_nom ?? null, equipe_id: lue ? lue.equipe_ref ?? null : undefined } : null
     const fait = aMoitie ? { ...aMoitie, date } : { installation_id: cible.installation_id, reference: cible.reference, client: cible.client, intervention_id: cible.intervention_id, date, avant }
@@ -1164,7 +1172,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           <DialogDescription>{cible.reference} · {cible.replanifier ? 'le' : 'l’acompte encaissé est exigé ; le'} statut du chantier ne change pas.</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={envoyer} className="pl-dialogue__form">
-          <label className="pl-dialogue__champ">{plusieurs ? 'Premier jour de la pose' : 'Date de pose'}
+          <label className="pl-dialogue__champ">{poses.length > ouvertes.length && ouvertes.length > 0 ? 'Reprise de la pose' : plusieurs ? 'Premier jour de la pose' : 'Date de pose'}
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
               aria-invalid={refus?.champ === 'Date de pose' || undefined} />
           </label>
@@ -1178,7 +1186,10 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
             </select>
           </label>
           {masques.length > 0 && <button type="button" className="pl-lien" onClick={() => setTous(true)}>{`Voir aussi ${masques.length} ${pluriel(masques.length, 'compte')} du bureau`}</button>}
-          {plusieurs && date && <p className="pl-dialogue__note">{`${poses.length > ouvertes.length ? `Les jours déjà commencés ne bougent pas. Les ${ouvertes.length} autres se déplacent` : `Pose de ${ouvertes.length} jours, déplacée en entier`} : ${jours.map(dateLongue).join(', ')}.`}</p>}
+          {toutCommence && <p role="alert" className="pl-refus">{`Tous les jours de cette pose sont déjà commencés ou faits (${commences.map(dateLongue).join(', ')}) : il ne reste aucun jour à déplacer. S’il reste du travail, ajoutez un jour de pose sur la fiche du chantier.`}</p>}
+          {date && ouvertes.length > 0 && commences.length > 0 && <p className="pl-dialogue__note">{`Déjà commencé, ne bouge pas : ${commences.map(dateLongue).join(', ')}. ${plusieurs ? `Les ${ouvertes.length} jours restants se déplacent` : 'Le jour restant se déplace'} : ${jours.map(dateLongue).join(', ')}.`}</p>}
+          {plusieurs && date && commences.length === 0 && <p className="pl-dialogue__note">{`Pose de ${ouvertes.length} jours, déplacée en entier : ${jours.map(dateLongue).join(', ')}.`}</p>}
+          {passes.length > 0 && <p className="pl-dialogue__note">{`${majuscule(passes.map(dateLongue).join(', '))} : ${passes.length > 1 ? 'jours passés, jamais marqués commencés, donc déplacés' : 'jour passé, jamais marqué commencé, donc déplacé'} aussi. Si le travail a été fait, marquez-le d’abord sur l’intervention.`}</p>}
           {nomEquipe && <p className="pl-dialogue__note">{`Équipe : ${nomEquipe}. La pose s’affichera sur sa ligne.`}</p>}
           {genante && <p role="status" className="pl-avis">{`${genante.toute_l_equipe ? genante.equipe_nom : (genante.personnes ?? []).join(', ')} : ${minuscule(genante.libelle ?? genante.type_libelle ?? 'indisponible')} le ${dateLongue(tombe(genante))}. Choisissez un autre jour ou une autre personne.`}</p>}
           {pris.length > 0 && <p role="status" className="pl-avis">{direPris(pris)}</p>}
@@ -1199,7 +1210,7 @@ function DialoguePlanifier({ cible, onFerme, onFait }) {
           )}
           <div className="pl-dialogue__pied">
             <button type="button" className="pl-bouton pl-bouton--doux" onClick={fermer}>{aMoitie ? 'Fermer' : 'Annuler'}</button>
-            <button type="submit" className="pl-bouton" disabled={envoi || (cible.jour_total > 1 && !suite)}>{titre}</button>
+            <button type="submit" className="pl-bouton" disabled={envoi || toutCommence || (cible.jour_total > 1 && !suite)}>{titre}</button>
           </div>
         </form>
       </DialogContent>

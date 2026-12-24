@@ -1625,6 +1625,67 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.body.textContent).not.toMatch(/\[object|droit_manquant|permission_denied/)
   })
 
+  // Hôtel Al Kasbah : durée prévue 4 jours, TROIS journées de pose, fin prévue dépassée de 2 jours.
+  const kasbah = (statuts) => {
+    const d = sansConflit()
+    const c = { ...d.equipes[0].jours[0].cartes[0], intervention_id: 503, installation_id: 72, client: 'Hôtel Al Kasbah', reference: 'CHT-202612-0005', jour_rang: 3, jour_total: 4, retard_jours: 2 }
+    for (const e of d.equipes) for (const j of e.jours) j.cartes = []
+    d.equipes[0].jours[5].cartes = [c]
+    servir(d)
+    const jours = ['2026-12-20', '2026-12-21', '2026-12-26']
+    api.getInterventions.mockResolvedValue({ data: jours.map((date_prevue, i) => ({ id: 501 + i, type_intervention: 'pose', statut: statuts[i], date_prevue, technicien: 41, equipe_ref: 7 })) })
+    api.planifierPose.mockResolvedValue({ data: { planning: { intervention_pose: { id: 503 } } } })
+    api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
+  }
+
+  it('tour 5 (J1) · chantier en retard, pose commencée : le jour restant se reporte, par le bouton ou en le glissant', async () => {
+    const dit = vi.spyOn(toast, 'success').mockImplementation(() => {})
+    kasbah(['terminee', 'validee', 'a_preparer'])
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Hôtel Al Kasbah' }))
+    const champ = await screen.findByLabelText('Reprise de la pose')
+    expect(champ).toHaveValue('2026-12-26')
+    fireEvent.change(champ, { target: { value: '2026-12-29' } })
+    expect(screen.getByText('Déjà commencé, ne bouge pas : dimanche 20 décembre, lundi 21 décembre. Le jour restant se déplace : mardi 29 décembre.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(dit).toHaveBeenCalledWith('Pose planifiée le mardi 29 décembre.'))
+    expect(api.planifierPose).toHaveBeenCalledWith(72, { date_pose_prevue: '2026-12-29' })
+    expect(api.updateIntervention).not.toHaveBeenCalled()
+    // Glissée sur un autre jour : même fenêtre, le jour déposé est proposé.
+    api.planifierPose.mockClear()
+    const rang = carteDe('Hôtel Al Kasbah').closest('.pl-rang')
+    const boite = { data: {}, setData(k, v) { this.data[k] = v }, getData(k) { return this.data[k] } }
+    fireEvent.dragStart(rang, { dataTransfer: boite })
+    fireEvent.drop(rang.closest('.pl-bande').querySelector('.pl-case[data-jour="2026-12-25"]'), { dataTransfer: boite })
+    expect(await screen.findByLabelText('Reprise de la pose')).toHaveValue('2026-12-25')
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(api.planifierPose).toHaveBeenCalledWith(72, { date_pose_prevue: '2026-12-25' }))
+  })
+
+  it('tour 5 (J1) · ce qui bloque pour de bon est dit, jamais « réessayez »', async () => {
+    kasbah(['terminee', 'validee', 'sur_site'])
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Hôtel Al Kasbah' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('Tous les jours de cette pose sont déjà commencés ou faits (dimanche 20 décembre, lundi 21 décembre, samedi 26 décembre) : il ne reste aucun jour à déplacer.')
+    expect(alerte).not.toHaveTextContent(/réessayez/)
+    expect(screen.getByRole('button', { name: 'Replanifier la pose' })).toBeDisabled()
+  })
+
+  it('tour 5 (J1) · journées passées jamais marquées commencées : elles bougent aussi, et l’écran le dit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T10:00:00') })
+    try {
+      kasbah(['a_preparer', 'prete', 'a_preparer'])
+      renderPage('responsable', droits)
+      await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Hôtel Al Kasbah' }))
+      fireEvent.change(await screen.findByLabelText('Premier jour de la pose'), { target: { value: '2026-12-28' } })
+      expect(screen.getByText(/^Dimanche 20 décembre, lundi 21 décembre : jours passés, jamais marqués commencés, donc déplacés aussi\./)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+      await waitFor(() => expect(api.updateIntervention).toHaveBeenCalled())
+      expect(api.planifierPose.mock.calls[0][1].date_pose_prevue).toBe('2026-12-28')
+    } finally { vi.useRealTimers() }
+  })
+
   it('tour 3 (E6) · une absence de trois jours se dit une fois dans la charge, du premier au dernier jour', async () => {
     const d = lot3()
     const jours = ['2026-12-22', '2026-12-23', '2026-12-24']
