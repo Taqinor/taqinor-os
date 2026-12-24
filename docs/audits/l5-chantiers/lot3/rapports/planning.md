@@ -252,3 +252,7 @@ Cinq tests nouveaux, rouges sur l'écran précédent (dont « error : [object Ob
 
 - **Serveur** : `peut_saisir_indisponibilite` (`planning_semaine.py`) dit encore vrai à l'Admin Ventes, car il ne regarde que `is_responsable`, vrai dès qu'un rôle porte un droit d'écriture de n'importe quel module. L'écran compense ; le drapeau devrait suivre la garde de la route.
 - **Calendrier techniciens** : le glisser y demande `technicien_assign`, la route demande aussi `intervention_gerer`. Sans effet pour l'Admin Ventes (vue non proposée) ; un rôle sur mesure portant l'un sans l'autre verrait un refus, dit en clair.
+
+### Correctif CI (24/12/2026)
+
+`check_liste_page1` était rouge à cause de `PlanningRecherche.jsx` : la recherche était filtrée par le serveur (`search`) mais ne lisait que la première page de réponses. Elle lit maintenant toutes les pages (`lireToutesLesPages`), avec un test dont le troisième résultat vient de la page 2.
