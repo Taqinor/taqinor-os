@@ -140,6 +140,8 @@ def _corps(calepinage, geometrie, repartition, zones):
 
 def _bandeau(calepinage, repartition, zones):
     """Titre, légende des trois teintes avec le total par zone, mention."""
+    from .documents.gabarit_document import titre_du_dossier
+
     totaux = {z: sum(p[{'centre': 'centres', 'rive': 'rives',
                         'coin': 'coins'}[z]] for p in repartition['pans'])
               for z in TEINTES}
@@ -157,7 +159,7 @@ def _bandeau(calepinage, repartition, zones):
     refs = [s if len(par_source) == 1 else f"{s} ({', '.join(noms)})"
             for s, noms in par_source.items()]
     sources = ' et '.join(filter(None, [', '.join(refs[:-1]), refs[-1]]))
-    lignes = [f'Plan de lestage — {calepinage}'] + [
+    lignes = [f'Plan de lestage — {titre_du_dossier(calepinage)}'] + [
         f'{TEINTES[z][0]} : {totaux[z]} module(s), lest additionnel '
         f'{_kg(lest[z])}' for z in TEINTES] + [
         f"Lest additionnel total : {_kg(repartition['total_lest_kg'])}",

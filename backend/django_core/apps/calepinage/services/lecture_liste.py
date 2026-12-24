@@ -15,12 +15,15 @@ annuelle déjà enregistrée, effectifs par statut.
   calcul, ou (:func:`_simulation_a_jour`) une saisie électrique, des pertes ou un réglage de la société
   changés depuis le calcul — empreintes par partie comparées, JAMAIS une conception recomposée.
   ``production_nature`` dit ce que la valeur est (:func:`production_servie`).
-* CE QUE LA LISTE NE DIT PLUS, parce qu'il faudrait recomposer la conception de chaque ligne : un
+* CE QUE LA LISTE NE JUGE PAS, parce qu'il faudrait recomposer la conception de chaque ligne : un
   matériel qui serait retenu AUTREMENT aujourd'hui (catalogue, fiche technique, lead, brouillon ou
-  onduleur du devis lié), le site et sa météo, la facture du lead. C'est l'ouverture du dossier
-  (``GET resultat/``, empreinte complète) qui dit cette péremption.
-* ``compteurs_statut`` — les calepinages visibles, comptés par statut DÉRIVÉ en UNE
-  requête groupée (même annotation que le filtre ``?statut=``).
+  onduleur du devis lié), le site et sa météo, la facture du lead. Un P50 que rien de rangé ne
+  contredit n'est donc JAMAIS dit « à jour » : il est ``simulation_non_verifiee`` et servi avec la
+  date de son calcul (``production_calculee_le``). L'ouverture du dossier (``GET resultat/``, empreinte
+  complète) juge ; son verdict est rangé (:func:`ranger_jugement`) et la liste le répète.
+* ``compteurs_statut`` / ``compteurs_etape`` — les calepinages visibles, comptés par statut
+  DÉRIVÉ et par étape commerciale en UNE requête groupée (mêmes annotations que les filtres
+  ``?statut=`` et ``?etape_commerciale=``).
 * ``points_a_regler`` (ACAL1333) — le DERNIER verdict « Prêt à envoyer ? » rangé par
   la lecture complète (:func:`ranger_verdict`), lu sur la colonne déjà chargée
   (:func:`verdict_range`) : la liste ne lance aucun contrôle.
@@ -33,9 +36,11 @@ from types import SimpleNamespace
 from django.db.models import Count, TextField
 from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.functions import MD5, Cast
+from django.utils.dateparse import parse_datetime
 
 from core import cache as cache_societe
 
+from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
 from .comparaison import CLE_EMPREINTE_POSE, pose_simulee_perimee
 from .valeurs import nombre
@@ -57,6 +62,7 @@ _ATTR_EMPREINTE_POSE = '_liste_empreinte_pose_simulee'
 _ATTR_HASH_SIMULATION = '_liste_hash_simulation'
 _ATTR_PRODUCTION = '_liste_production_servie'
 _ATTR_VERSION_SIMULATION = '_liste_version_simulation'
+_ATTR_CALCULE_LE = '_liste_simulation_calculee_le'
 _ATTR_PARTIES = '_liste_parties_simulees'
 _ATTR_ENTREE = '_liste_entree_electrique'
 _ATTR_RACCORDEMENT = '_liste_raccordement_saisi'
@@ -74,8 +80,12 @@ COLONNES_LOURDES = (
 #: clé porte tout ce dont il dépend. Elle borne seulement la place prise et un changement de code.
 DUREE_RESUME_S = 24 * 3600
 
+#: Durée du verdict rendu à l'ouverture du dossier (:func:`ranger_jugement`). Passé ce délai, la ligne
+#: redevient « non vérifiée » avec sa date : on perd une information, jamais on n'en affirme une fausse.
+DUREE_JUGEMENT_S = 90 * 24 * 3600
+
 #: ``production_nature`` : ce que ``production_kwh_an`` est.
-NATURE_SIMULATION = 'simulation'
+NATURE_SIMULATION_NON_VERIFIEE = 'simulation_non_verifiee'
 NATURE_SIMULATION_PERIMEE = 'simulation_perimee'
 
 
@@ -101,6 +111,7 @@ def _extraits():
             _ATTR_EMPREINTE_POSE: KeyTextTransform(CLE_EMPREINTE_POSE, 'resultat'),
             _ATTR_HASH_SIMULATION: KeyTextTransform('hash_entree', en_tete),
             _ATTR_VERSION_SIMULATION: KeyTextTransform('version_simulation', en_tete),
+            _ATTR_CALCULE_LE: KeyTextTransform('calcule_le', en_tete),
             _ATTR_PARTIES: KeyTransform('parties', KeyTransform(CLE_SIMULATION, 'resultat')),
             _ATTR_ENTREE: KeyTransform(CLE_ENTREE, 'resultat'),
             _ATTR_RACCORDEMENT: KeyTransform(CLE_SAISIE, 'resultat'),
@@ -292,13 +303,50 @@ def ranger_les_resumes(lignes):
                 'peremption': peremption, 'apercu': apercu_toit(ligne)}, DUREE_RESUME_S)
 
 
+def _cle_du_jugement(pk, empreinte, calcule_le):
+    """La clé du verdict : la simulation jugée (son empreinte ET son instant). Une nouvelle simulation,
+    même aux mêmes entrées, n'hérite d'aucun verdict : rien à invalider."""
+    return 'calepinage.liste.jugement:%s:%s' % (
+        pk, hashlib.sha256(repr((str(empreinte), str(calcule_le or ''))).encode('utf-8')).hexdigest())
+
+
+def ranger_jugement(calepinage, servi):
+    """Range le verdict de l'empreinte ENTIÈRE que ``GET resultat/`` vient de rendre (``servi``) :
+    périmée ou non. Sans simulation empreintée, rien n'a été jugé : rien n'est rangé. Best-effort
+    (cache par société), aucune requête SQL."""
+    from .electrique import CLE_SIMULATION
+
+    resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
+    en_tete = resultat.get(CLE_SIMULATION)
+    if not isinstance(en_tete, dict) or not en_tete.get('hash_entree'):
+        return
+    cache_societe.set(
+        calepinage.company_id, _cle_du_jugement(calepinage.pk, en_tete['hash_entree'], en_tete.get('calcule_le')),
+        {'perimee': bool(servi.get('simulation_perimee'))}, DUREE_JUGEMENT_S)
+
+
+def _jugee_perimee(calepinage):
+    """Vrai quand la dernière ouverture du dossier a dit CETTE simulation périmée. Un verdict « à jour »
+    ne vaut que pour l'instant où il a été rendu (le catalogue ou le lead ont pu changer depuis) : il lève un
+    ancien « périmée », il ne rend jamais la ligne « à jour »."""
+    empreinte = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
+    societe, pk = getattr(calepinage, 'company_id', None), getattr(calepinage, 'pk', None)
+    if not empreinte or societe is None or pk is None:
+        return False
+    juge = cache_societe.get(
+        societe, _cle_du_jugement(pk, empreinte, getattr(calepinage, _ATTR_CALCULE_LE, None)))
+    return isinstance(juge, dict) and juge.get('perimee') is True
+
+
 def production_servie(calepinage):
     """``(p50, nature)`` de la carte, jugés UNE fois par ligne.
 
-    * ``(p50, 'simulation')`` — le P50 enregistré d'une simulation qui décrit encore le dossier ;
+    * ``(p50, 'simulation_non_verifiee')`` — le P50 enregistré, que rien de rangé ne contredit ;
+      l'empreinte entière n'est pas jugée ici : la carte l'écrit avec sa date
+      (:func:`production_calculee_le`) ;
     * ``(None, 'simulation_perimee')`` — un P50 est rangé mais ne décrit plus le dossier (autre
-      nombre de modules, autre kWc, pose modifiée, saisie ou réglage changé) : jamais servi,
-      la carte le dit au lieu de l'afficher comme actuel ;
+      nombre de modules, autre kWc, pose modifiée, saisie ou réglage changé, ou verdict rendu à
+      l'ouverture du dossier) : jamais servi, la carte le dit au lieu de l'afficher comme actuel ;
     * ``(None, None)`` — aucune simulation lisible (ou ligne non annotée)."""
     memo = getattr(calepinage, _ATTR_PRODUCTION, None)
     if memo is not None:
@@ -308,10 +356,11 @@ def production_servie(calepinage):
     p50 = _positif(getattr(calepinage, _ATTR_P50))
     if p50 is None:
         resultat = (None, None)
-    elif _perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage):
+    elif (_perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage)
+          or _jugee_perimee(calepinage)):
         resultat = (None, NATURE_SIMULATION_PERIMEE)
     else:
-        resultat = (int(round(p50)), NATURE_SIMULATION)
+        resultat = (int(round(p50)), NATURE_SIMULATION_NON_VERIFIEE)
     try:
         setattr(calepinage, _ATTR_PRODUCTION, resultat)
     except AttributeError:  # objet figé : pas de mémo, rien de faux
@@ -324,13 +373,25 @@ def production_annuelle(calepinage):
     nombre de modules simulés n'est plus celui du document, (ACAL1309) quand elle a
     été faite à un autre kWc que celui de la carte, (ACAL2070) quand la pose simulée
     n'est plus celle du document, ou (lot 69) quand une saisie ou un réglage a changé
-    depuis le calcul (:func:`production_servie`)."""
+    depuis le calcul, ou que l'ouverture du dossier l'a dit périmé (:func:`production_servie`)."""
     return production_servie(calepinage)[0]
 
 
 def production_nature(calepinage):
-    """``'simulation'``, ``'simulation_perimee'`` ou ``None`` : ce que ``production_annuelle`` est."""
+    """``'simulation_non_verifiee'``, ``'simulation_perimee'`` ou ``None`` : ce que ``production_annuelle`` est."""
     return production_servie(calepinage)[1]
+
+
+def production_calculee_le(calepinage):
+    """L'instant (ISO) du calcul dont ``production_annuelle`` sert le P50 ; ``None`` sans P50 servi, ou
+    quand l'en-tête rangé n'en porte aucun de lisible (résultat ancien) : jamais une date inventée."""
+    if production_annuelle(calepinage) is None:
+        return None
+    texte = getattr(calepinage, _ATTR_CALCULE_LE, None)
+    try:
+        return texte if isinstance(texte, str) and parse_datetime(texte) else None
+    except ValueError:  # bien formé, mais impossible (mois 13)
+        return None
 
 
 def ranger_verdict(calepinage, reponse):
@@ -419,13 +480,35 @@ def apercu_toit(calepinage):
     return getattr(calepinage, _ATTR_APERCU)
 
 
-def compteurs_statut(lignes):
-    """``{tous, brouillon, valide, perime, refuse}`` de ``lignes`` — un queryset DÉJÀ
-    borné société, vue du responsable, recherche et filtres, SAUF le statut : UNE
-    requête groupée."""
-    groupes = (annoter_statut_derive(lignes).order_by()
-               .values('statut_derive').annotate(n=Count('id')))
-    comptes = {statut: 0 for statut in STATUTS_COMPTES}
-    for groupe in groupes:
-        comptes[groupe['statut_derive']] = groupe['n']
-    return {'tous': sum(comptes.values()), **comptes}
+def effectifs_de_la_liste(lignes):
+    """``{(statut dérivé, étape commerciale): n}`` de ``lignes`` — un queryset DÉJÀ borné
+    société, vue du responsable, recherche et filtres, SAUF le statut et l'étape : UNE requête
+    groupée."""
+    groupes = (annoter_etape_commerciale(annoter_statut_derive(lignes)).order_by()
+               .values('statut_derive', 'etape_commerciale').annotate(n=Count('id')))
+    return {(groupe['statut_derive'], groupe['etape_commerciale']): groupe['n'] for groupe in groupes}
+
+
+def joindre_les_lignes(lignes):
+    """Les lignes de chaque devis de la page chargées d'avance, leur produit joint."""
+    from ..selectors_devis import prefetch_lignes_avec_produit  # la porte de ventes (cliquet des imports croisés)
+
+    return lignes.prefetch_related(*prefetch_lignes_avec_produit())
+
+
+def effectif_filtre(effectifs, statut=None, etape_commerciale=None):
+    """Nombre de lignes de :func:`effectifs_de_la_liste` que les deux filtres retiennent
+    (vide ou ``None`` : pas de filtre)."""
+    return sum(n for (statut_lu, etape_lue), n in effectifs.items()
+               if statut in (None, '', statut_lu) and etape_commerciale in (None, '', etape_lue))
+
+
+def compteurs_des_puces(effectifs):
+    """``(compteurs_statut, compteurs_etape)`` servis, sommés sur :func:`effectifs_de_la_liste`."""
+    servis = []
+    for rang, valeurs in enumerate((STATUTS_COMPTES, ETAPES_COMMERCIALES)):
+        comptes = {valeur: 0 for valeur in valeurs}
+        for paire, n in effectifs.items():
+            comptes[paire[rang]] = comptes.get(paire[rang], 0) + n
+        servis.append({'tous': sum(comptes.values()), **comptes})
+    return tuple(servis)

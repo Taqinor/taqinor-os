@@ -129,7 +129,7 @@ retiré plus un hook ajouté.
 | `cal-devis-variante-manquante` | devis variante manquant. |
 | `cal-devis-surfaces` | étape Documents : surfaces chiffrées par le devis repliées sur une ligne qui se déplie (`<details>`, BoutonDevis `compact`). |
 | `cal-ecart` | un élément qui diffère entre le devis en brouillon et le calepinage (gabarit `cal-ecart-<élément>`, ACAL2178). |
-| `cal-ecarts-devis` | carte « Quel matériel garder ? » : les différences entre le devis en brouillon et le calepinage, avec « Garder le devis » / « Mettre à jour le devis » (ACAL2178). |
+| `cal-ecarts-devis` | carte « Quel matériel garder ? » : les différences entre le devis en brouillon et le calepinage, deux cartes par article puis « Garder ce choix et mettre à jour » (ACAL2178, P98-03). |
 | `cal-devis-reviser-lecture-seule` | devis « Réviser (nouvelle version) » depuis la lecture seule (ACAL93, T4-X7-016). |
 | `cal-devis-reviser-refus` | devis : la révision refusée ou échouée, dite sous le bouton (motif du serveur, lien vers la version plus récente ; T4-X7-016). |
 | `cal-devis-retouches` | devis retouches non enregistrées / lignes ajoutées (ACAL94/95). |
@@ -1065,12 +1065,15 @@ retiré plus un hook ajouté.
 | `cal-barre-outils-carte` | étape Toit : barre d’outils flottante au bas de la carte. |
 | `cal-toit-formes` | étape Toit : grille des formes du toit. |
 | `cal-toit-dimensions` | étape Toit : longueur et largeur du toit. |
+| `cal-toit-erreur-cote` | étape Toit : refus d'une cote, sous son champ. |
 | `cal-toit-pente-carte` | étape Toit : carte « Pente et orientation ». |
 | `cal-toit-pente-confirmer` | étape Toit : bouton « Confirmer » de la pente. |
 | `cal-toit-pente-inconnue` | étape Toit : bouton « Je ne la connais pas ». |
 | `cal-toit-obstacles` | étape Toit : liste des obstacles et « + Ajouter ». |
 | `cal-toit-champ-sol` | étape Toit, mode Guidé, champ au sol : phrase qui renvoie à l'onglet « Terrain ». |
 | `cal-toit-champ-sol-ouvrir` | étape Toit, mode Guidé, champ au sol : bouton qui ouvre l'onglet « Terrain ». |
+| `cal-toit-entree-terrain` | étape Toit, mode Guidé, ni contour ni champ : entrée « champ au sol ». |
+| `cal-toit-entree-terrain-ouvrir` | même entrée : bouton qui ouvre l'onglet « Terrain ». |
 | `cal-toit-creer-replie` | étape Toit, champ au sol sans toit : le formulaire « Créer le toit » replié derrière « Ce calepinage est un champ au sol. Ajouter aussi un toit ? ». |
 | `cal-toit-soleil` | étape Toit : bloc « Soleil » (jour et heure du soleil du constructeur) à droite de la barre d’outils. |
 | `cal-panneaux-champ-sol` | étape Panneaux, champ au sol sans toit : phrase « Champ au sol : N panneaux posés par l'onglet « Terrain » » (remplace « Couvrir la facture »). |
@@ -1093,6 +1096,7 @@ retiré plus un hook ajouté.
 | `cal-carte-soleil` | étape Panneaux : légende d’ensoleillement et lecteur du soleil sur la carte. |
 | `cal-elec-devis-retenu` | étape Électrique : « Repris du devis <référence> (option …) » sous la carte de l’onduleur, avec l’écart d’une saisie contraire (ACAL1952). |
 | `cal-elec-onduleur` | étape Électrique : carte de l’onduleur. |
+| `cal-elec-nombre-onduleurs` | étape Électrique, carte de l’onduleur : le nombre d’onduleurs saisi (`nombre_onduleurs`) ; vide = le calcul propose (P100-07). |
 | `cal-elec-onduleur-raison` | étape Électrique, carte de l’onduleur : la raison servie d’un triphasé plus gros que la pose (`onduleur_raison`) ; absente sans raison. |
 | `cal-elec-onduleur-propose` | étape Électrique, carte de l’onduleur : « proposé par le calcul : X », affiché à côté de la valeur quand aucun onduleur n’est désigné ; absent sinon. |
 | `cal-elec-onduleur-placer` | étape Électrique, barre de la carte : « Placer l’onduleur » (arme la pose ; le toucher de la carte le pose et propose son tracé DC — ACAL1317). |

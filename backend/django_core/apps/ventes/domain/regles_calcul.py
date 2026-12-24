@@ -287,6 +287,59 @@ def instant_ville_ancree():
     return lire()
 
 
+def instant_option_non_activee():
+    """B73-D3 — l'instant RÉEL de mise en service de :func:`option_non_activee_ignoree` (même porte) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_option_non_activee as lire
+    return lire()
+
+
+def _ouvert_depuis_la_mise_en_service(devis, lire_instant) -> bool:
+    """« Nouveaux rendus seulement », sur l'instant RÉEL que rend ``lire_instant`` : vrai pour ``None``
+    (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet instant ;
+    faux pour un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut ``date_creation``), ou tant
+    que l'instant n'est pas posé."""
+    envoi = getattr(devis, 'date_envoi', None)
+    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
+        return True
+    repere = envoi or getattr(devis, 'date_creation', None)
+    if repere is None:
+        return True
+    instant = lire_instant()
+    if instant is None:
+        return False
+    if getattr(repere, 'tzinfo', None) is None:
+        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
+    return repere >= instant
+
+
+def option_non_activee_ignoree(devis) -> bool:
+    """B73-D3 — « nouveaux rendus seulement » : l'étude ne compte plus la batterie proposée en option NON
+    ACTIVÉE (le client ne l'achète pas). Un devis envoyé ou accepté avant la mise en service garde les
+    chiffres qu'il a reçus."""
+    return _ouvert_depuis_la_mise_en_service(devis, lambda: instant_option_non_activee())
+
+
+def instant_etude_sans_saisie():
+    """R104-15 — l'instant RÉEL de mise en service de :func:`drapeau_etude_sans_saisie` (même porte) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_etude_sans_saisie as lire
+    return lire()
+
+
+def drapeau_etude_sans_saisie(devis, data) -> dict:
+    """R104-15 (23/12/2026) — ``{'etude_saisie_requise': True}`` quand la page « Étude » demandée d'un devis
+    résidentiel ne doit sortir que si elle porte une donnée d'étude (production et prix par kWc sont déjà en
+    page 1). « Nouveaux rendus seulement » : un devis envoyé ou accepté avant la mise en service garde la
+    page qu'il a reçue. Page non demandée ou autre marché : ``{}``."""
+    marche = (getattr(devis, 'mode_installation', None) or 'residentiel').strip().lower()
+    if marche != 'residentiel' or not data.get('include_etude') or not data.get('etude'):
+        return {}
+    if not _ouvert_depuis_la_mise_en_service(devis, lambda: instant_etude_sans_saisie()):
+        return {}
+    return {'etude_saisie_requise': True}
+
+
 def ville_ancree_ouverte(devis) -> bool:
     """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
     :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
@@ -294,18 +347,7 @@ def ville_ancree_ouverte(devis) -> bool:
     (aperçu), une doublure sans champ, un BROUILLON jamais envoyé et un devis envoyé depuis cet
     instant. Un devis sorti du brouillon avant (repère : ``date_envoi``, à défaut
     ``date_creation``), ou tant que l'instant n'est pas posé, garde le chiffre qu'il a imprimé."""
-    envoi = getattr(devis, 'date_envoi', None)
-    if envoi is None and getattr(devis, 'statut', None) in (None, '', 'brouillon'):
-        return True
-    repere = envoi or getattr(devis, 'date_creation', None)
-    if repere is None:
-        return True
-    instant = instant_ville_ancree()
-    if instant is None:
-        return False
-    if getattr(repere, 'tzinfo', None) is None:
-        repere = repere.replace(tzinfo=FUSEAU_SIGNATURE)
-    return repere >= instant
+    return _ouvert_depuis_la_mise_en_service(devis, lambda: instant_ville_ancree())
 
 
 #: Mise en service du retrait des coupures du lot 20 (D-ACAL-194) ; ne concerne QUE les signatures
@@ -442,6 +484,38 @@ def accepte_ou_signe_avant_retrait(devis, retrait) -> bool:
         if accepte_le < instant.astimezone(FUSEAU_SIGNATURE).date():
             return True
     return _signe_electroniquement_avant_retrait(devis, retrait)
+
+
+def instant_schema_textes_entiers():
+    """P102-12 — l'instant RÉEL de mise en service de
+    :func:`schema_textes_entiers_ouvert` (``apps.ventes.selectors_deploiement``,
+    clé propre) ; ``None`` : pas encore en service. Import local : ce module est
+    importé par les modèles."""
+    from apps.ventes.selectors_deploiement import instant_schema_textes_entiers as lire
+    return lire()
+
+
+def schema_textes_entiers_ouvert(devis) -> bool:
+    """P102-12 — le schéma unifilaire de ce devis (page du client et annexe du
+    PDF, ``electrical_service.rendre_schema_du_devis``) prend-il le dessin aux
+    textes ENTIERS ? Le dessin est refait à chaque lecture : un devis accepté ou
+    signé avant :func:`instant_schema_textes_entiers` garde, à l'octet, celui
+    qu'il a signé (D-ACAL-194). Tout autre devis, envoyé compris, prend le
+    dessin du jour (D-ACAL-181) ; signé depuis, il garde ce qu'il a lu.
+
+    ICI SEULEMENT, un devis accepté à la main (un jour, sans heure) le JOUR même
+    de la mise en service compte comme « avant » : dans le doute, le dessin
+    accepté ne change pas. Une signature électronique du même jour a une heure :
+    elle décide, comme dans :func:`accepte_ou_signe_avant_retrait`."""
+    if accepte_ou_signe_avant_retrait(devis, instant_schema_textes_entiers):
+        return False
+    if getattr(devis, 'statut', None) != 'accepte' or getattr(devis, 'signature', None) is not None:
+        return True
+    # Ni date ni instant absents ici : la fonction partagée les compte comme « avant ».
+    accepte_le = devis.date_acceptation
+    if isinstance(accepte_le, datetime):
+        accepte_le = accepte_le.date()
+    return accepte_le > instant_schema_textes_entiers().astimezone(FUSEAU_SIGNATURE).date()
 
 
 def _ouvert_hors_signature_anterieure(devis, niveau, coupure, retrait=RETRAIT_COUPURES_LE) -> bool:

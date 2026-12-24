@@ -67,6 +67,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
 
   const [devisEnEcart, setDevisEnEcart] = useState(null)
   const [apercu, setApercu] = useState(null)
+  const [demande, setDemande] = useState(null) // P98-03 — le 409 `choix_article` : une question, jamais une erreur
   const [origine, setOrigine] = useState(null) // P98-13 — le calepinage du devis dont celui-ci dérive
 
   const lire = useCallback(() => Promise.resolve(ventesApi.getDevisById(devisId))
@@ -113,10 +114,18 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
   const enEcart = devisEnEcart != null && String(devisEnEcart) === String(devisId)
   const aJour = enEcart && calepinage.a_jour === true ? null : calepinage.a_jour
   const bandeau = aJour === false && statut === 'brouillon'
+  const pompage = devis?.mode_installation === 'agricole'
+
+  const demanderLeChoix = (refus) => {
+    if (refus?.code !== 'choix_article') return false
+    setDemande((avant) => ({ n: (avant?.n ?? 0) + 1, detail: refus.detail }))
+    return true
+  }
 
   const resynchroniser = async () => {
     setEnCours(true)
     setRetour(null)
+    setDemande(null)
     try {
       // Rejeu 24 — l'écriture du devis peut dépasser 20 s : le délai des écritures lourdes de l'atelier (60 s).
       const corps = selectionDuDevis(devis)
@@ -125,6 +134,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       setDevis(await lire())
       onResynchronise?.()
     } catch (err) {
+      if (demanderLeChoix(err?.response?.data)) return
       // 409 `version_a_confirmer` : une annonce à confirmer, jamais une erreur ni une relecture.
       if (await version.annoncer(err, selectionDuDevis(devis))) return
       // Rejeu 24 — le serveur a pu écrire le devis sans que la réponse arrive : relu AVANT toute phrase d'échec
@@ -143,14 +153,16 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
 
   const relireDevis = async () => { setDevis(await lire()); onResynchronise?.() }
 
-  // P98-03 — « Mettre à jour le devis » : l'aperçu d'abord, rien n'est écrit sans confirmation.
+  // P98-03 — la mise à jour relancée après le choix : l'aperçu d'abord, rien n'est écrit sans confirmation.
   const apercevoir = async () => {
     setEnCours(true)
     setRetour(null)
+    setDemande(null)
     try {
       const choix = selectionDuDevis(devis).surfaces_chiffrees
       const res = await calepinageApi.calepinages.apercuResync(calepinage.id,
         { ...(choix ? { params: { surfaces: choix.join(',') } } : {}), suppressErrorToast: true })
+      if (demanderLeChoix(res?.data?.refus_confirmation)) return
       if (res?.data?.inchange) setRetour(RESYNC_INCHANGEE)
       else setApercu(res?.data ?? null)
     } catch {
@@ -168,11 +180,17 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       setRetour(res?.data?.inchange ? RESYNC_INCHANGEE : RESYNC_FAITE)
       await relireDevis()
     } catch (err) {
-      setRetour(err?.response?.data?.detail || RESYNC_REFUSEE)
+      if (!demanderLeChoix(err?.response?.data)) setRetour(err?.response?.data?.detail || RESYNC_REFUSEE)
     } finally {
       setApercu(null)
       setEnCours(false)
     }
+  }
+
+  // « Garder le devis » a changé le calepinage : le devis est relu, puis la mise à jour est relancée dans les deux cas.
+  const apresLeChoix = async (garde) => {
+    if (Object.values(garde).includes('devis')) await relireDevis()
+    await apercevoir()
   }
 
   return (
@@ -204,9 +222,10 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
         <div role="status" data-testid="devis-bandeau-conception-changee"
           className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <p>{calepinage.ecart || 'La conception a changé depuis ce devis.'}</p>
-          <button type="button" onClick={resynchroniser} disabled={enCours || enEcart}
+          {/* P99-15 — devis de pompage : l'aperçu avant → après d'abord, rien n'est écrit sans confirmation. */}
+          <button type="button" onClick={pompage ? apercevoir : resynchroniser} disabled={enCours || enEcart}
             className="mt-2 rounded-md border border-border bg-background px-3 py-1 text-sm font-medium text-foreground">
-            Resynchroniser
+            {pompage ? 'Mettre à jour le devis' : 'Resynchroniser'}
           </button>
         </div>
       )}
@@ -216,7 +235,7 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
       {statut === 'brouillon' && !apercu && (
         <div className="mt-2">
           <EcartsDevis calepinageId={calepinage.id} signature={calepinage.layout_hash ?? ''} desactive={enCours}
-            onDifferences={setDevisEnEcart} onGarderCalepinage={apercevoir} onDevisGarde={relireDevis} />
+            demande={demande} dejaDit={calepinage.ecart ?? ''} onDifferences={setDevisEnEcart} onChoisi={apresLeChoix} />
         </div>
       )}
       {apercu && (

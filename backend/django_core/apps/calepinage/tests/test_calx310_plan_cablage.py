@@ -250,6 +250,45 @@ class PlanDeCablageTest(unittest.TestCase):
         self.assertIn('calepinage abababababab', self.svg)
 
 
+class NumerosDesModulesTest(unittest.TestCase):
+    def test_p102_15_chaque_module_porte_le_numero_du_plan_de_pose(self):
+        toit = layout()
+        for rang, panneau in enumerate(
+                toit['zones'][0]['geometry']['panels']):
+            panneau['n'] = 13 + rang
+        plan = _plan_de_cablage(toit, [ligne(n, 1) for n in range(13, 25)])
+        racine = ET.fromstring(svg_de(plan).split('?>', 1)[1])
+        groupe = [e for e in racine.iter()
+                  if e.get('class') == 'numeros-modules']
+        self.assertEqual(len(groupe), 1)
+        self.assertEqual(
+            sorted(int(e.text) for e in groupe[0]
+                   if e.tag.endswith('text')), list(range(13, 25)))
+
+
+class NomsDesPansTest(unittest.TestCase):
+    def test_p102_17_chaque_pan_est_nomme_hors_de_ses_modules(self):
+        import re
+
+        from apps.calepinage.services.planche import svg_de_planche
+
+        toit = layout()
+        second = copy.deepcopy(toit['zones'][0])
+        second.update(id='z2', label='Pan Nord', vertices=[
+            [lng, lat + 0.0002] for lng, lat in second['vertices']])
+        second['geometry']['origin'] = [-7.6, 33.5002]
+        toit['zones'].append(second)
+        plan = _plan_de_cablage(toit, AFFECTATION)
+        for svg in (svg_de_planche(plan['geometrie']), svg_de(plan)):
+            for nom in ('Pan Sud', 'Pan Nord'):
+                self.assertEqual(len(re.findall(r'class="nom-de-pan"[^>]*>%s<' % nom, svg)), 1)
+        # Sur le plan de câblage, le nom est écrit APRÈS les modules (jamais dessous).
+        svg = svg_de(plan)
+        self.assertGreater(svg.index('class="nom-de-pan"'), svg.index('class="cablage"'))
+        # Un seul pan : rien n'est ajouté.
+        self.assertNotIn('nom-de-pan', svg_de(_plan_de_cablage(LAYOUT, AFFECTATION)))
+
+
 class EmpriseVraieDesModulesTest(unittest.TestCase):
     """ACAL605 — plan et calque CHAINES dessinent l'emprise VRAIE."""
 
@@ -500,6 +539,13 @@ NU = SimpleNamespace(pk=None, company=None, titre='Villa Anfa',
 
 
 class RenduPartageTest(unittest.TestCase):
+    def test_sans_titre_saisi_aucun_numero_interne_en_titre(self):
+        nu = SimpleNamespace(**dict(vars(NU), pk=7, titre=''))
+        svg = _rendre_plan_cablage_svg(nu, moment=MOMENT,
+                                       affectation=AFFECTATION)
+        self.assertIn('Plan de câblage — Étude photovoltaïque', svg)
+        self.assertNotIn('Calepinage #', svg)
+
     def test_r92_10_le_pied_du_plan_porte_la_date_sans_empreinte(self):
         """R92-10 — le pied du plan remis ne porte que la date : ni
         l'empreinte technique, ni la version du moteur."""

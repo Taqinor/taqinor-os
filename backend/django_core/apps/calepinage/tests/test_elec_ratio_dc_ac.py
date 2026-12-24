@@ -440,3 +440,67 @@ class RatioServiParResultatTest(SimpleTestCase):
             self.assertEqual(servi['ratio_dc_ac']['borne_source'], SOURCE_BORNE_MARCHE, borne)
             self.assertIs(servi['ratio_dc_ac']['dans_bornes'], attendu, borne)
             self.assertIs(verdict['conforme'], attendu, borne)
+
+
+class ChampBienAuDelaDeLOnduleurTest(SimpleTestCase):
+    """P100-06 — le contrôle « ratio » de « Prêt à envoyer » devant un champ bien trop grand."""
+
+    def _controle(self, verdicts, *, ratio):
+        from apps.calepinage.tests import test_pret_a_envoyer
+
+        return test_pret_a_envoyer.ControlesElectriquesTest._verdicts(
+            test_pret_a_envoyer.ControlesElectriquesTest(), verdicts, ratio=ratio)
+
+    # Le bloc SERVI d'un champ de 250 panneaux de 710 W face à un onduleur de 28 kW.
+    _RATIO_P100 = {'valeur': 6.34, 'borne': 1.35, 'dans_bornes': False, 'borne_source': 'règle du devis',
+                   'borne_reference': '', 'seuil_alerte': 1.5, 'puissance_dc_kwc': 177.5, 'puissance_ac_kw': 28.0}
+
+    def test_p100_06_un_ratio_bien_au_dela_de_l_usage_bloque_et_dit_le_champ(self):
+        """P100-06 — quoi que dise la conception rangée (absente, jugée sur un autre nombre
+        d'onduleurs, à régler), un champ de 177,5 kWc pour 28 kW est BLOQUANT, en clair."""
+        juge = {'ratio_dc_ac': {'conforme': True, 'valeur': 1.27, 'borne_source': 'règle du devis',
+                                'detail': '1,27 pour 1,35 au plus (règle du devis)'},
+                'capacite_hybride': None, 'longueur_chaine': None}
+        hors = dict(juge, ratio_dc_ac=dict(juge['ratio_dc_ac'], conforme=False, valeur=6.34,
+                                           detail='6,34 pour 1,35 au plus (règle du devis)'))
+        for verdicts in (None, juge, hors):
+            with self.subTest(verdicts=verdicts):
+                controle = self._controle(verdicts, ratio=self._RATIO_P100)
+                self.assertEqual((controle['etat'], controle['valeur_texte']), ('bloquant', (
+                    'Champ de 177,5 kWc pour 28,0 kW d’onduleur : ratio 6,34, bien au-delà de l’usage '
+                    '(1,35 au plus, règle du devis)')))
+                self.assertEqual(controle['geste'], 'Prendre un onduleur plus puissant ou plusieurs onduleurs')
+                self.assertEqual(controle['seuil_source'], 'règle du devis')
+
+    def test_p100_06_le_parcours_guide_dit_le_champ_meme_avec_une_autre_cause(self):
+        """Une chaîne hors plage donne une ``cause`` au contrôle : l'étape Électrique, qui montre
+        la cause seule, garde quand même la phrase du champ, en bloquant."""
+        from apps.calepinage.services.parcours_guide import regrouper_manque
+
+        controle = self._controle({
+            'ratio_dc_ac': {'conforme': False, 'valeur': 6.34, 'borne_source': 'règle du devis',
+                            'detail': '6,34 pour 1,35 au plus (règle du devis)'},
+            'capacite_hybride': None,
+            'longueur_chaine': {'conforme': False, 'detail': 'chaînes de 22 panneaux pour 20 au plus'}},
+            ratio=self._RATIO_P100)
+        ligne, = regrouper_manque([], controles_electriques=[controle])
+        self.assertEqual(ligne['gravite'], 'bloquant')
+        self.assertIn('Champ de 177,5 kWc pour 28,0 kW d’onduleur : ratio 6,34', ligne['message'])
+        self.assertIn('chaînes de 22 panneaux pour 20 au plus', ligne['message'])
+
+    def test_p100_06_entre_la_borne_et_le_seuil_d_alerte_rien_ne_bloque(self):
+        """1,42 (sous le seuil d'alerte 1,50) garde l'état d'avant ; le seuil RÉGLÉ par la société décide."""
+        proche = dict(self._RATIO_P100, valeur=1.42, puissance_dc_kwc=39.8)
+        self.assertEqual(self._controle(None, ratio=proche)['etat'], 'info')
+        self.assertEqual(self._controle(None, ratio=dict(proche, seuil_alerte=1.4))['etat'], 'bloquant')
+        self.assertEqual(self._controle(None, ratio=dict(self._RATIO_P100, seuil_alerte=7.0))['etat'], 'info')
+        # Une fiche de capacité publiée tenue (D-HYB-1) reste conforme, quel que soit le chiffre.
+        self.assertEqual(self._controle(None, ratio=dict(self._RATIO_P100, dans_bornes=True))['etat'], 'info')
+
+    def test_p100_06_un_devis_deja_recu_n_est_qu_informe(self):
+        """Le client a déjà ce devis : la phrase est dite, jamais un blocage."""
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_devis_lie',
+                        return_value={'recu': True}):
+            controle = self._controle(None, ratio=self._RATIO_P100)
+        self.assertEqual(controle['etat'], 'info')
+        self.assertIn('ratio 6,34, bien au-delà de l’usage', controle['valeur_texte'])

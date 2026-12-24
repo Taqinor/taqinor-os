@@ -134,8 +134,8 @@ def contenance_surface_declaree(surface_m2, *, mode_pose, cotes_module_m,
         source_politique = "mode de pose déclaré « %s »" % mode
     elif pose_rasante:
         politique = Affleurant()
-        source_politique = ("pose rasante : tables jointives à %g° sur « %s » (décision "
-                            "fondateur du 28/10/2026)" % (inclinaison, mode))
+        source_politique = ("pose rasante : tables jointives à %g° sur « %s »"
+                            % (inclinaison, mode))
     else:
         politique = AntiOmbrage(latitude_deg=latitude)
         source_politique = "mode de pose déclaré « %s »" % mode

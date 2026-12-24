@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 #: D-ACAL-106 — les montants d'une ligne retenus pour qui ne lit pas les devis.
 CHAMPS_MONTANTS = ('prix_unitaire', 'total_ht', 'prix_unitaire_avant', 'prix_unitaire_apres',
                    'total_ht_avant', 'total_ht_apres')
+#: P98-04 — ceux de l'étude : les économies, et le retour (il se déduit du prix). La production reste.
+CHAMPS_ETUDE = ('economies_annuelles', 'payback_annees')
 
 
 def _caviarder(reponse):
@@ -35,7 +37,12 @@ def _caviarder(reponse):
     def _sans_montants(ligne):
         return {cle: (None if cle in CHAMPS_MONTANTS else valeur) for cle, valeur in ligne.items()}
 
-    return dict(reponse, reference=None, totaux=None, devis_id=None,
+    def _etude_sans_montants(etude):
+        return etude and dict(etude, **{moment: etude[moment] and {
+            option: chiffres and {cle: (None if cle in CHAMPS_ETUDE else valeur) for cle, valeur in chiffres.items()}
+            for option, chiffres in etude[moment].items()} for moment in ('avant', 'apres')})
+
+    return dict(reponse, reference=None, totaux=None, devis_id=None, etude=_etude_sans_montants(reponse.get('etude')),
                 avertissements=avertissements_sans_montant(reponse.get('avertissements')),
                 **{cle: [_sans_montants(li) for li in reponse.get(cle) or ()]
                    for cle in ('ajouts', 'retraits', 'changements')})
@@ -94,4 +101,10 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
         logger.exception('apercu-resync : verdict électrique illisible, refus_confirmation à null (calepinage %s)',
                          getattr(calepinage, 'pk', None))
         reponse['refus_confirmation'] = None
+    # P98-03 — l'autre refus de la confirmation : le devis et le calepinage ne portent pas le même article.
+    articles = reponse.pop('articles_a_trancher', None)
+    if articles and reponse['refus_confirmation'] is None:
+        from .ecart_devis import refus_choix_article  # la porte de ventes (cliquet des imports croisés)
+
+        reponse['refus_confirmation'] = refus_choix_article(articles)
     return reponse if lit_les_devis else _caviarder(reponse)

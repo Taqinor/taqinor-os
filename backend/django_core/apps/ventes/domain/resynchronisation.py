@@ -128,13 +128,13 @@ def _refus_resynchro(devis):
     jamais un devis multi-villa) ou une taille d'offre. Ce refus ne s'accorde
     rien lui-même : un autre geste qui resynchronise en passant garde la règle
     de l'équipe, marquée ``passe_outre`` pour le seul Directeur.
-    D-AGR-16 — un devis AGRICOLE ne se resynchronise JAMAIS, à aucun statut ni
-    pour aucun compte : le calepinage lié n'écrit pas ses lignes."""
+    P99-15 — un devis AGRICOLE en brouillon suit la pose
+    (``pompage_resync``) ; sorti du brouillon, il garde ses lignes."""
     from apps.ventes.domain.modifiabilite import (
         CALEPINAGE, RAISON_LIGNES_AGRICOLE, TAILLE, _est_agricole, apercu_en_cours,
         gel_par_statut, marques_conception, passe_outre_deja_accorde,
         phrase_du_refus, verdict)
-    if _est_agricole(devis):
+    if _est_agricole(devis) and devis.statut != 'brouillon':
         return SyncLayoutError(RAISON_LIGNES_AGRICOLE)
     v = verdict(devis, CALEPINAGE)
     if v['modifiable']:
@@ -363,10 +363,6 @@ def _avertissements_de_depart(verrou):
     # Cohérence avec PV17 : ces deux cas y sont déclarés NON modifiables.
     agricole = (
         verrou.mode_installation == Devis.ModeInstallation.AGRICOLE)
-    if agricole:
-        avertissements.append(
-            'Devis agricole (pompage) — le calepinage de toiture ne '
-            's\'applique pas.')
     multi_villa = verrou.lignes.filter(groupe_index__gte=1).exists()
     if multi_villa:
         avertissements.append(
@@ -611,6 +607,12 @@ def reconcilier(devis, intention):
         if refus is not None:
             raise refus
         agricole, multi_villa, avertissements = _avertissements_de_depart(verrou)
+        if agricole:
+            from .pompage_resync import suivre_la_pose
+            resultat = suivre_la_pose(verrou, layout, toiture, nb_dessines=cible_panneaux,
+                                      empreinte=nouveau_hash, comptes_avant=comptes_avant)
+            _resynchroniser_instance_appelante(devis, verrou)
+            return resultat
         # D-ACAL-148 / 159 / 164 (relecture, A) — la MÊME décision que la création, AVANT que les
         # lignes soient lues ici : les règles PV18 ci-dessous relisent ce qu'elle a écrit.
         veut_batterie, a_rendre = _scenario_voulu(verrou, layout, cible_exacte)
@@ -672,6 +674,7 @@ def reconcilier(devis, intention):
                 'lignes_modifiees': 0,
                 'lignes_ajoutees': 0,
                 'avertissements': avertissements,
+                **_a_trancher(designations),
             }
 
         lignes_modifiees = designations['modifiees']
@@ -1421,6 +1424,7 @@ def reconcilier(devis, intention):
             'lignes_modifiees': lignes_modifiees,
             'lignes_ajoutees': lignes_ajoutees,
             'avertissements': avertissements,
+            **_a_trancher(designations),
         }
 
     # PV42 — la toiture a bougé : la conception ÉLECTRIQUE la suit, par pan.
@@ -1553,6 +1557,12 @@ def _reconcilier_panneaux_par_modele(verrou, lignes_panneau, modeles,
     return modifiees, change, residuel
 
 
+def _a_trancher(designations):
+    """P98-03 — la clé INTERNE des articles gardés contre le calepinage, absente quand il n'y en a pas ; retirée
+    par ``choix_article`` avant toute réponse."""
+    return {'articles_a_trancher': designations['a_trancher']} if designations.get('a_trancher') else {}
+
+
 def sync_devis_from_layout(devis, layout, user=None, *, cible_exacte=False, designations=None):
     """PV18 — ADAPTATEUR (QJR97, bascule 5/5a).
 
@@ -1649,7 +1659,7 @@ def brouillon_production_a_reprendre(devis):
     écrans) dit faux. La resynchronisation refait alors ses études au lieu de répondre « rien à
     changer ». Un devis envoyé, accepté ou signé : jamais (le client a reçu ses chiffres). P94-01 : un devis
     qui ne chiffre volontairement qu'une partie des surfaces n'a pas la production du calepinage entier : rien
-    à reprendre. Lecture seule."""
+    à reprendre. P98-03 : un article différent n'est pas une production à reprendre. Lecture seule."""
     from apps.ventes.models import Devis
     from apps.ventes.selectors_calepinage import calepinage_du_devis, surfaces_chiffrees_du_devis
 
@@ -1658,7 +1668,16 @@ def brouillon_production_a_reprendre(devis):
             or surfaces_chiffrees_du_devis(devis) is not None):
         return False
     lie = calepinage_du_devis(devis)
-    return bool(lie) and lie.get('a_jour') is False
+    from .choix_article import phrase_des_articles
+    from .concordance_calepinage import DEBUT_ECART_ECONOMIE
+    from .etudes import _blocs_horaires_deja_a_jour, puissances_etude_horaire
+
+    articles = (lie or {}).get('articles')
+    if str((lie or {}).get('ecart') or '').startswith(DEBUT_ECART_ECONOMIE):
+        # R104-7 — l'économie seule diffère : rien à reprendre quand l'étude est déjà celle de ses entrées.
+        return not _blocs_horaires_deja_a_jour(devis, *puissances_etude_horaire(devis))
+    return (bool(lie) and lie.get('a_jour') is False
+            and not (articles and str(lie.get('ecart') or '').startswith(phrase_des_articles(articles))))
 
 
 def _relever_regles_du_brouillon(devis):
@@ -1731,8 +1750,17 @@ def resynchroniser_conception(devis, layout, user=None, *, emettre=True,
 
     Lot 69 (version2-duree) — ``forcer_etudes`` : la V+1 d'un devis envoyé (``reviser_pour_la_conception``) ;
     ses études sont calculées ICI, forcées, une seule fois (la révision ne les refait plus au commit).
+
+    P98-03 — un brouillon dont l'onduleur ou la batterie a été changé à la main contre le calepinage n'est pas
+    mis à jour : ``SyncLayoutError`` (``choix_article``) montre les deux articles, rien n'est écrit.
     """
-    resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
+    from django.db import transaction
+
+    from .choix_article import exiger_le_choix
+
+    with transaction.atomic():
+        resultat = sync_devis_from_layout(devis, layout, user, designations=designations)
+        exiger_le_choix(devis, resultat, libre=forcer_etudes)
     if isinstance(resultat, dict) and resultat.get('inchange'):
         # ACAL1709 (décision du 15/12/2026, « Passer au vert ») — un BROUILLON jamais envoyé
         # dont aucune ligne ne change passe lui aussi au niveau courant, et ses études

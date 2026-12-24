@@ -1703,7 +1703,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                 self.assertGreater(min(rang for rang, _b, _f, _t in numeros), max(rang for rang, _t in traces))
 
     def test_acal1719_le_plan_de_cablage_garde_sa_fleche(self):
-        """Le plan de cablage n'est pas touche : fleche foncee sur liseré clair par chaine, aucun fond de numero."""
+        """Fleche foncee sur liseré clair par chaine ; P102-15 : chaque module porte son numero."""
         from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage, _svg_de_plan_cablage
 
         plan = _plan_de_cablage(layout_en_grille(30, 3), chaines_de(30, 6))
@@ -1714,7 +1714,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
             self.assertEqual(re.findall(r'<polyline[^>]*stroke="([^"]+)"[^>]*stroke-width="([^"]+)"', groupe),
                              [('#ffffff', '2.4'), ('#111111', '1.2')])
             self.assertEqual(groupe.count('<polygon'), 1)
-        self.assertNotIn('fond-numero', svg)
+        self.assertEqual(svg.count('class="fond-numero"'), 30)
 
 
 class PlancheTeinteeParChaineTest(SimpleTestCase):

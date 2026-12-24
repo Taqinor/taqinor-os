@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import calepinageApi from '../../../../../api/calepinageApi'
 import { messageRefus } from '../../../commun/refusServeur'
 import { lireConflit } from '../../../conflitEcriture'
+import { useGardeReleve } from '../../../gardeReleve'
 import { fmtKwc } from './panneaux/sources'
 import { formatNumber } from '../../../../../lib/format'
 
@@ -280,6 +281,22 @@ export function ajoutTermine(racine, ajout) {
   return !z || !z.aTracer || lireOutils(racine).ferme
 }
 
+/** Cote maximale d'un toit (m) — même borne que le script (`snap.ts::COTE_TOIT_MAX_M`) et le serveur. */
+export const COTE_TOIT_MAX_M = 1000
+
+/** La phrase à écrire sous le champ fautif (`''` sans faute). Rien n'est corrigé ni arrondi. */
+export function refusCote(cle, texteSaisi, requis = false) {
+  const saisi = String(texteSaisi ?? '').trim()
+  const n = Number(saisi.replace(',', '.'))
+  const champ = cle === 'longueur' ? 'Longueur' : 'Largeur'
+  if (requis && !saisi) return `${champ} : à remplir, en mètres.`
+  if (saisi && !(n > 0)) return `${champ} : écrivez un nombre de mètres supérieur à 0.`
+  if (n > COTE_TOIT_MAX_M) {
+    return `${champ} : ${formatNumber(COTE_TOIT_MAX_M)} m au maximum — vérifiez la valeur et l’unité (des mètres).`
+  }
+  return ''
+}
+
 /** Pose longueur × largeur dans le vrai contrôle : « Créer le toit » (soumet `#rp9-toit-cotes`) ou les cotes du
     pan actif (« Appliquer les cotes », `#rp9-pan-coter`). Le script valide et dit son refus dans `#rp9-status`. */
 export function appliquerCotes(racine, longueur, largeur) {
@@ -393,6 +410,27 @@ export function useDocumentADeQuoiPoser(api, intervalle = 500) {
     return () => window.clearInterval(minuterie)
   }, [api, intervalle])
   return api && lu.api === api ? lu.valeur : null
+}
+
+/** P99-02 — le calepinage est-il un champ au sol sans toit ? Le document `servi` répond tant que l'outil n'a pas été lu. L'outil
+    `api` n'est lu que si `actif` (scène hydratée, titre à l'écran), par LA garde du relevé (ACAL1347 : `serializeLayout` coûte
+    111-150 ms à 500 modules) : ni pendant un glissé, ni quand rien n'a bougé. */
+export function useCalepinageAuSol(api, actif, servi = null, intervalle = 1500) {
+  const lisible = Boolean(actif) && typeof api?.serializeLayout === 'function'
+  const [lu, setLu] = useState({ api: null, valeur: false })
+  const garde = useGardeReleve(lisible)
+  useEffect(() => {
+    if (!lisible) return undefined
+    const minuterie = window.setInterval(() => {
+      if (document.hidden || !garde.current?.aRelever()) return
+      let valeur = false
+      try { valeur = estCalepinageAuSol(api.serializeLayout()) } catch { valeur = false }
+      garde.current.noterReleve()
+      setLu((avant) => (avant.api === api && avant.valeur === valeur ? avant : { api, valeur }))
+    }, intervalle)
+    return () => window.clearInterval(minuterie)
+  }, [api, lisible, intervalle, garde])
+  return api && lu.api === api ? lu.valeur : estCalepinageAuSol(servi)
 }
 
 /**

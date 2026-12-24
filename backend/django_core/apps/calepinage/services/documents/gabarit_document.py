@@ -344,6 +344,36 @@ def reference_du_dossier(calepinage, *, produit_le=None):
     return _reference_du_pied(calepinage, {'produit_le': produit_le})
 
 
+def titre_du_dossier(calepinage):
+    """LE nom du dossier dans le titre d'une pièce remise, jamais un numéro.
+
+    Le titre saisi ; sans lui, la même règle que la ligne « Projet » de la
+    garde du rapport : devis lié, sinon client, sinon libellé neutre.
+    """
+    from ..rapport import _projet_de_garde
+
+    titre = _texte(getattr(calepinage, 'titre', ''))
+    if titre:
+        return titre
+    client = (client_du_calepinage(calepinage)
+              if getattr(calepinage, 'company', None) is not None else '')
+    return _projet_de_garde(calepinage, {'client': client}, 'fr')
+
+
+def nom_de_dossier(calepinage, prefixe):
+    """Le nom RANGÉ en GED d'un dossier (il devient un nom de fichier : téléchargement, « …-signe.pdf »).
+
+    Jamais le nom du client : le titre saisi, sinon la référence du devis lié, sinon le libellé neutre et le numéro
+    interne. Le titre IMPRIMÉ dans le document reste :func:`titre_du_dossier`. Borné à la longueur du champ (255).
+    """
+    from ..equipements import reference_du_devis_lie
+    from ..rapport import PROJET_NEUTRE
+
+    titre = (_texte(getattr(calepinage, 'titre', '')) or reference_du_devis_lie(calepinage)
+             or '%s %s' % (PROJET_NEUTRE['fr'], calepinage.pk))
+    return ('%s — %s' % (prefixe, titre))[:255]
+
+
 def _css_du_gabarit(styles, *, format_page='A4'):
     """La feuille du gabarit : boîtes de marge, pagination, typographie.
 

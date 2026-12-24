@@ -2093,7 +2093,7 @@ class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
 
         with mock.patch.object(m, '_portes', return_value=[]), \
                 mock.patch.object(m, '_devis_lie', return_value=[]):
-            with mock.patch(EST_POMPAGE, return_value=True):
+            with mock.patch(EST_POMPAGE, return_value=True), mock.patch.object(m, '_variateur_du_devis', lambda c: []):
                 codes = [c['code'] for c in controles_de_porte(_Calepinage(resultat=None))]
             self.assertNotIn('simulation_fraiche', codes)
             with mock.patch(EST_POMPAGE, return_value=False):
@@ -2107,6 +2107,9 @@ class PompageSansOnduleurNiSimulationTest(SimpleTestCase):
             self.assertEqual(m.controles_electriques(_Calepinage()), [])
             self.assertEqual(m.controle_compatibilite(_Calepinage()), [])
             self.assertEqual(m.controle_un_seul_chiffre(_Calepinage()), [])
+            # P99-10 — ni facture ni pente de toit à vide sur un champ au sol de pompage.
+            self.assertEqual(m.controle_taille_sans_facture(_Calepinage()), [])
+            self.assertEqual(m.controle_pentes_confirmees(_Document([])), [])
             with mock.patch(DOSSIERS, return_value={'dossiers': []}):
                 codes = [c['code'] for c in m.controles_du_resultat(_Calepinage())]
         self.assertEqual(codes, ['dossier_pieces'])

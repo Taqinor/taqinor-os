@@ -10,7 +10,8 @@ lisent tous cette décision. P94-02 — la simulation heure par heure aussi
 
 La règle : la batterie DÉSIGNÉE à l'étape Électrique, sinon TOUTES les lignes de batterie
 que le devis lié VEND — une ligne hors total non activée n'est pas vendue, une installation
-retenue « sans batterie » n'en porte aucune. Jamais un compte partiel.
+retenue « sans batterie » n'en porte aucune, celle de l'option « avec » compte quand cette
+option est retenue. Jamais un compte partiel.
 """
 from __future__ import annotations
 
@@ -22,22 +23,30 @@ def _sans_batterie_choisie(document):
 
 
 def _option_du_dossier(calepinage, document):
-    """L'option que le dossier retient quand rien n'est déclaré : ``'sans'`` choisi au document, sinon celle
+    """L'option que le dossier retient quand aucun produit n'est désigné : ``'sans'`` choisi au document, sinon celle
     de la conception rangée (``None`` : aucune conception ne tranche, la ligne du devis décide)."""
     from .devis_retenu import conception_pour_un_dessin, option_retenue
+    from .produits_de_page import options_de_la_page
 
     if _sans_batterie_choisie(document):
         return 'sans'
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lues = {} if getattr(calepinage, 'appel_offre_id', None) else options_de_la_page(
+        getattr(calepinage, 'company', None), lead_id)
+    if str(lead_id) in lues:  # page de liste : les conceptions de tous ses leads sont lues ensemble
+        return lues[str(lead_id)]
     return option_retenue(conception_pour_un_dessin(calepinage))[0]  # ce dessin ne déclenche jamais de calcul
 
 
 def devis_et_lignes(calepinage):
     """``(devis, lignes)`` du devis lié ACTIF, ``(None, [])`` sans lui ; lignes comptées de ``arbitrage_devis``. Ce
     que la lecture en cours (page de liste, résultat servi) a déjà chargé n'est pas relu en base."""
+    from ..selectors import devis_lu_par_la_page
     from .arbitrage_devis import _lignes_du_devis
     from .devis import _devis_lie_actif
     from .devis_retenu import devis_precharge
     from .equipements import devis_deja_lu
+    from .produits_de_page import ranger_les_produits
 
     if not getattr(calepinage, 'devis_id', None):
         return None, []
@@ -45,6 +54,11 @@ def devis_et_lignes(calepinage):
     lues = list(devis.lignes.all()) if devis is not None else None
     if devis is None:
         devis, lues = devis_deja_lu(calepinage)
+    if devis is None:  # liste des devis : celui de la page, avec les lignes qu'elle a préchargées
+        devis = devis_lu_par_la_page(calepinage.devis_id, getattr(calepinage, 'company_id', None))
+        if 'lignes' in getattr(devis, '_prefetched_objects_cache', {}):
+            lues = list(devis.lignes.all())
+            ranger_les_produits(devis.company_id, lues)
     if devis is None:
         devis = _devis_lie_actif(calepinage)
     elif not getattr(devis, 'is_active', True):
@@ -59,27 +73,38 @@ def lignes_de_batterie_du_devis(calepinage, donnees, document=None):
     une par PRODUIT (par désignation pour une ligne libre), quantités additionnées, dans l'ordre du devis.
 
     Vide quand un produit est DÉSIGNÉ à l'étape Électrique (il l'emporte), quand l'installation retenue est sans
-    batterie, sans devis lié actif, ou quand il n'en vend que dans sa seule option « avec » (``variante``) : la pose
-    ne la porte pas. Lecture pure."""
+    batterie (une stratégie saisie sans produit n'y change rien) ou sans devis lié actif. Une ligne de la seule
+    option « avec » (``variante``) n'est prise que si cette option est retenue. Lecture pure."""
     saisie = donnees.get('batterie') if isinstance(donnees, dict) else None
-    option = None
-    if isinstance(saisie, dict) and saisie:
-        if saisie.get('produit') not in (None, ''):
-            return [], None
-    else:
-        option = _option_du_dossier(calepinage, document if document is not None
-                                    else getattr(calepinage, 'roof_layout', None))
-        if option == 'sans':
-            return [], option
+    if isinstance(saisie, dict) and saisie.get('produit') not in (None, ''):
+        return [], None
+    option = _option_du_dossier(calepinage, document if document is not None
+                                else getattr(calepinage, 'roof_layout', None))
+    if option == 'sans':
+        return [], option
+    ecartee = 'sans' if option == 'avec' else 'avec'
     vendues = {}
     for ligne in devis_et_lignes(calepinage)[1]:
-        if ligne.get('element') == 'batterie' and ligne.get('variante') != 'avec':
+        if ligne.get('element') == 'batterie' and ligne.get('variante') != ecartee:
             produit = ligne.get('produit') or None
             designation = str(ligne.get('designation') or '').strip()
             vendue = vendues.setdefault(produit or designation,
                                         {'produit': produit, 'designation': designation, 'quantite': 0.0})
             vendue['quantite'] += float(ligne.get('quantite') or 0)
     return list(vendues.values()), option
+
+
+def _ligne_de_la_designee(calepinage, produit, document):
+    """La ligne du devis qui donne le nombre d'unités d'une batterie désignée SANS nombre : la sienne, sinon toutes
+    celles que le devis vend ; ``{}`` quand il n'en vend pas."""
+    vendues = lignes_de_batterie_du_devis(calepinage, {}, document)[0]
+    siennes = [ligne for ligne in vendues if str(ligne['produit']) == str(produit)] or vendues
+    return {'produit': produit, 'quantite': sum(ligne['quantite'] for ligne in siennes)} if siennes else {}
+
+
+def designation_du_parc(lignes):
+    """« 2 × A + 3 × B » : le nom d'un parc de plusieurs modèles, ``lignes`` = ``[(unités, désignation)]``."""
+    return ' + '.join('%d × %s' % (unites, designation or 'batterie') for unites, designation in lignes)
 
 
 def batterie_resolue(calepinage, donnees, materiel=None, company=None, document=None):
@@ -93,7 +118,10 @@ def batterie_resolue(calepinage, donnees, materiel=None, company=None, document=
     saisie = donnees.get('batterie') if isinstance(donnees, dict) else None
     if not lignes:
         designee = isinstance(saisie, dict) and saisie.get('produit') not in (None, '')
-        batterie = batterie_du_calepinage(calepinage, donnees, materiel, company) if designee else None
+        # Un nombre de packs saisi : le devis n'a rien à dire, il n'est pas lu.
+        ligne = _ligne_de_la_designee(calepinage, saisie['produit'], document) if designee and not saisie.get(
+            'packs') else None
+        batterie = batterie_du_calepinage(calepinage, donnees, materiel, company, ligne=ligne) if designee else None
         return [batterie] if batterie else [], lignes, option
     if len(lignes) > 1 and isinstance(saisie, dict) and 'packs' in saisie:
         donnees = dict(donnees, batterie={cle: valeur for cle, valeur in saisie.items() if cle != 'packs'})
@@ -134,8 +162,7 @@ def batterie_du_dossier(calepinage, donnees, materiel):
         return dict(lignes[0], lignes=lignes), option
     capacites = [ligne['capacite_kwh'] for ligne in lignes]
     tensions = {ligne['tension_v'] for ligne in lignes}
-    return {'designation': ' + '.join('%d × %s' % (ligne['unites'], ligne['designation'] or 'batterie')
-                                      for ligne in lignes),
+    return {'designation': designation_du_parc((ligne['unites'], ligne['designation']) for ligne in lignes),
             'unites': sum(ligne['unites'] for ligne in lignes),
             'capacite_kwh': None if None in capacites else round(sum(capacites), 3),
             'tension_v': tensions.pop() if len(tensions) == 1 else None, 'lignes': lignes}, option

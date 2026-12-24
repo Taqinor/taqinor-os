@@ -132,8 +132,7 @@ import { createPrefill } from './roofPro11/prefill';
 import { lireJeuReglages, avecPoseDeclaree, appliquerJeuAuPan, mentionJeuReglages, type JeuReglages, type ValeursJeuPan } from './roofPro11/jeuReglages'; // ACAL308, R2-15
 import {
   createZones,
-  exclusionObstructionRings,
-  exclusionColor,
+  exclusionObstructionRings, exclusionColor,
   exclusionZoneRing,
   empriseModuleENU, // CALX403 câblage
   type ModulePose, // CALX403 câblage
@@ -141,6 +140,7 @@ import {
   panVierge,
   poserModuleDeDepart, ajoutDePanEnCours, monterToitGriseSousTrace, // ACAL1273, ACAL1329
 } from './roofPro11/zones';
+import { avecPartiesCommunes, sansInterdire, zonesCommunes } from './roofPro11/recouvrementPans'; import { avecAutresPans, casesPermises, horsPartieCommune } from './roofPro11/poseCommune'; // P102-01
 import { monterAlignementRangees, pavageCellulesDe, pavagePoseDe, retraitAlignementM } from './roofPro11/alignementRangees'; // ACAL584
 import { gesteCurseurPente, gesteTypeDeToit, motifPanVerrouille, refuserGestePente } from './roofPro11/panVerrouille'; // ACAL520, ACAL574, D-ACAL-196
 import { monterCotesAretes } from './roofPro11/cotesAretes'; // ACAL1328
@@ -216,7 +216,7 @@ import { type FacteurVueCiel } from './roofPro11/vueCiel'; // ACAL460
 import { consigneTrace, creerEtatVide, pointeurTactile, statutCalculPret } from './roofPro11/etatVide'; // ACAL420
 import { creerBandeauAnnuler, demanderEffacer, fermerAuProchainGeste } from './roofPro11/bandeauAnnuler'; // ACAL413
 import { CLE_COTES_TOIT, avecCotesToit, monterToitParCotes } from './roofPro11/toitParCotes'; // ACAL422 · ACAL1706
-import { optionsGestesCarte, geleDefilementPendantGeste } from './roofPro11/gestesCarte'; // ACAL952
+import { optionsGestesCarte, geleDefilementPendantGeste, poserGardeDeuxDoigts } from './roofPro11/gestesCarte'; // ACAL952, P101-00
 import { coinsDuPlanCale, type RessourceFond } from './roofPro11/underlay'; // CALX108 câblage
 import {
   createCalageFondUi,
@@ -516,7 +516,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // manquant/bancal) : un dossier sans forme saisie repave à l'identique.
   const obstructionRings = (): LngLat[][] => [
     ...anneauxObstruction(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // CALX103/104 câblage ; ACAL2143 — hors du toit : ne retire rien
-    ...exclusionObstructionRings(ctx.exclusionZones),
+    ...avecPartiesCommunes(ctx, exclusionObstructionRings(ctx.exclusionZones)), // P102-01 — ce qu'un autre pan occupe déjà
     ...anneauxCoupuresDuPanActif(ctx, setbacks), // ACAL576 — bandes INTERDITES « tous les N modules » (EN DERNIER)
   ];
   // PV61 — dégagement (m) de CHAQUE obstacle selon son TYPE (cheminée > antenne), dans le
@@ -526,7 +526,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   // l'ajouter deux fois inventerait une marge).
   const obstructionClearances = (): number[] => [
     ...obstructionClearancesFor(obstaclesSurLeToit(obstaclesDuPan(ctx), pansDuToit(ctx))), // ACAL2143 — même filtre : listes parallèles
-    ...exclusionObstructionRings(ctx.exclusionZones).map(() => 0),
+    ...avecPartiesCommunes(ctx, exclusionObstructionRings(ctx.exclusionZones)).map(() => 0),
     ...anneauxCoupuresDuPanActif(ctx, setbacks).map(() => 0), // ACAL576 — même ordre, dégagement NUL (la bande est la coupure)
   ];
   const fmt1 = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -2261,8 +2261,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     layoutEditor.poseLibreAuPanActif(); // lot 22 — le placement libre d'un autre pan n'est jamais capturé ici
     ctx.poseRejouee = null; // Lot 69 (reprise) — goulot : un recalcul peut re-paver le pan ; « Voir » capturera la pose
     const prevCenters = layoutMode || (freeMode && freeState) ? occupiedCenters() : null, origineAvant = layoutPlan?.pack.origin, planAvant = layoutPlan; // ACAL2032 — le placement libre aussi, même panneau fermé
-    if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
-    else recompute();
+    sansInterdire(ctx, !gestePose && !!prevCenters, () => { if (roofType === 'pitched') { pitchedRecompute(); syncFacingNote(); } // la note de face suit un coin déplacé
+    else recompute(); }); // P102-01 — pose tenue, pas un geste : rejouée telle quelle
     // W79 — après le re-pavage, on RE-ENTRE la disposition personnalisée : re-snap de chaque
     // centre capturé vers la cellule valide la plus proche de la NOUVELLE lattice (les
     // panneaux survivent, re-snappés), puis re-rendu panneaux/grille/note (readouts à jour).
@@ -2838,6 +2838,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   }
 
   // — Interactions carte —
+  poserGardeDeuxDoigts(map, ctx, { sommet: doVertexMove, obstacle: doMove, apercu: clearPreview }); // P101-00 — avant les écouteurs tactiles
   map.on('mousedown', (e) => {
     suppressClick = false;
     const lngLatAppui: LngLat = [e.lngLat.lng, e.lngLat.lat];
@@ -2896,8 +2897,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   map.on('touchstart', (e) => {
     suppressClick = false;
     if (atelierEnLectureSeule()) return;
-    if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
-    if (!e.points || e.points.length === 1) {
+    if (!e.points || e.points.length === 1) { // P101-00 — deux doigts ne commencent aucun geste
+      if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
       tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
@@ -2961,10 +2962,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       endDraw([e.lngLat.lng, e.lngLat.lat], e.point);
       return;
     }
-    if (moveObs) {
-      endMove();
-      return;
-    }
+    if (moveVertex || moveObs) { if (moveVertex) endVertexMove(); else endMove(); return; } // P101-00 — sans ce relâché, le coin restait saisi et suivait le pincement suivant
     // W77 — double-tap tactile = « terminer » (le dblclick desktop ne se déclenche pas au
     // doigt de façon fiable). On ne finit QUE si le tap précédent est proche dans le temps
     // ET l'espace ; sinon ce sont deux coins distincts (le synthétique `click` les posera).
@@ -3443,7 +3441,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
       footprintPerPanelM2: plan.grid.footprintPerPanelM2,
       setbackM: retraitAlignementM(sel.margin, setbacks.lateralM), // R93 — le retrait RÉELLEMENT appliqué (Pleine rive = 0), comme l'alignement
       sourcesOmbreENU: sourcesOmbreENU(),
-      obstacles: freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx))?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
+      obstacles: avecAutresPans(freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx)), ctx)?.obstacles, // R93 — empreinte + dégagement, comme l'alignement des rangées
     };
     const res = departagerRemplissage(entree, priorite);
     if (!res.departage || !res.panels.length) {
@@ -4141,7 +4139,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
         ? `DEVIS-${devisOrigin.devisId}`
         : (ctx.activeArea()?.label ?? 'RELEVE'),
       pans,
-      zonesExclusion: ctx.exclusionZones ?? [],
+      zonesExclusion: [...(ctx.exclusionZones ?? []), ...zonesCommunes(ctx)],
       retraits: { ...setbacks },
       kit: kitDeLaScene(),
       // ACAL257 — l'allée du calepinage (document) et les dégagements de la société.
@@ -4170,7 +4168,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const scene = sceneMoteur();
     const sortie = centresDepuisPlan(resultat, scene);
     if (!sortie) return false;
-    const centres = versRepereDuPack(sortie.centres, sortie.ancrage, ctx.layoutPlan.pack.origin);
+    const centres = horsPartieCommune(ctx, versRepereDuPack(sortie.centres, sortie.ancrage, ctx.layoutPlan.pack.origin));
     if (!centres.length) return false;
     // R75 — le compte que « Remplir automatiquement » a ANNONCÉ : s'il en manque, le bandeau le dit, avec la raison.
     const annonces = modulesAnnoncesParLePlan(resultat, centres.length);
@@ -4184,7 +4182,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     layoutEditor.ensureLayoutState();
     const st = ctx.layoutState;
     if (!st || !st.cells.length) return false;
-    const reposes = resnapEnMasse(st.cells, centres);
+    const reposes = resnapEnMasse(casesPermises(st), centres);
     if (!reposes.length) return false;
     ctx.pushWorkshopHistory?.();
     st.occupied.clear();

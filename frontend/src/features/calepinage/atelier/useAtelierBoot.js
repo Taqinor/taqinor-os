@@ -119,7 +119,7 @@ export function hauteurCouverteParTiroir(racine) {
  */
 export function demanderPlanSurfaceDepuis(ctx) {
   const latitude = Number(ctx?.geometrie?.pin?.lat)
-  return async (surface) => {
+  return async (surface, partage = null) => {
     // `demandeMoteur` pose kit, axe et paramètres. J1 — un champ au sol TRACÉ (repère est/nord) lui est confié tel quel :
     // il part TOURNÉ selon son azimut, comme dans le mode terrain (plein sud : au bit près). Les autres genres gardent le
     // rectangle de convenance, remplacé par le tracé.
@@ -132,7 +132,7 @@ export function demanderPlanSurfaceDepuis(ctx) {
       moduleLongM: surface.moduleLongM, moduleCourtM: surface.moduleCourtM, puissanceWc: surface.moduleWc,
       modulesParTable: surface.modulesParTable, alleeM: surface.alleeM,
     }
-    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null, modulesDansLaPente: surface.kind === 'ombriere' })
+    const base = demandeMoteur(saisie, { contourM: sol ? surface.contourM : null, modulesDansLaPente: surface.kind === 'ombriere', partiesCommunesM: partage?.morceauxM ?? [] })
     // Lot 25 — la demande est-elle partie TOURNÉE ? Alors la réponse rendue porte `_repereTables` : l'enregistreur de
     // l'atelier (`engineDepuisReponseMoteur`) en tire le marqueur `engine.repereTables`. Sinon, la réponse telle quelle.
     const repere = sol ? repereDeLaDemande(saisie, surface.contourM) : null

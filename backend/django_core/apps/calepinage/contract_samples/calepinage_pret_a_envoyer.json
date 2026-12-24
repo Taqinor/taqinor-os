@@ -24,6 +24,7 @@
     "taille_sans_facture": "ACAL861",
     "kwc_coherent": "ACAL862",
     "obstacle_hors_pan": "ACAL863",
+    "pans_superposes": "P102-01 (pans et champs au sol tracés au même endroit : core/calepinage/recouvrement.py)",
     "pans_vides": "ACAL864",
     "un_seul_chiffre": "ACAL1171 (lit apps/ventes/selectors_calepinage.py::production_annoncee_du_devis ; lot 69 : refus_batterie_du_devis, à régler non bloquant)",
     "compatibilite_equipements": "ACAL906 (panneau ↔ onduleur : verdicts de chaîne de la pose, resultat.electrique.verdicts — un refus porté par une ligne de détail (courant_entree, tension_froid, tension_chaud) y renvoie en information ; pose sans refus propre et devis lié : refus_au_devis de apps/ventes/selectors_calepinage.py::compatibilite_du_materiel ; sans pose chaînée, en micro-onduleurs, et batterie ↔ onduleur : lit apps/ventes/selectors_calepinage.py::compatibilite_du_materiel)"
@@ -32,7 +33,8 @@
     "schema_secours": "JAMAIS dans controles[] — réserve, aucun producteur planifié"
   },
   "codes_du_pompage": {
-    "devis_agricole": "Lot 69 (agricole-atelier) — servi SEUL par controles_de_porte pour un calepinage de pompage (marché agricole), à la place de simulation_fraiche : jamais pour un autre calepinage, d'où hors de codes_produits et d'etape_du_code (l'écran le range par sa cible)"
+    "devis_agricole": "Lot 69 (agricole-atelier) — servi SEUL par controles_de_porte pour un calepinage de pompage (marché agricole), à la place de simulation_fraiche : jamais pour un autre calepinage, d'où hors de codes_produits et d'etape_du_code (l'écran le range par sa cible)",
+    "variateur_devis": "P99-16 — bloquant, servi après devis_agricole quand le devis agricole du lead n'a plus de ligne de variateur (ventes.selectors_pompage.phrase_devis_sans_variateur) : les chaînes ne sont pas vérifiables"
   },
   "etape_du_code": {
     "visite_validee": "toit",
@@ -40,6 +42,7 @@
     "conception_perimee": "toit",
     "pentes_confirmees": "toit",
     "obstacle_hors_pan": "toit",
+    "pans_superposes": "toit",
     "pans_vides": "toit",
     "kwc_coherent": "panneaux",
     "taille_sans_facture": "panneaux",
@@ -153,6 +156,20 @@
       "cause": "Cheminée / souche dépasse du pan A",
       "geste": "Sélectionnez l'obstacle « Cheminée / souche » et ramenez-le dans le pan A",
       "cible": {"etape": "toit", "onglet": "pente", "champ": "obstacle-1"},
+      "seuil_source": null,
+      "points": []
+    }
+  },
+  "exemple_pans_superposes": {
+    "pourquoi": "P102-01 — deux pans (ou un pan et un champ au sol, ou deux champs au sol) tracés au même endroit : `bloquant`, les deux sont nommés et la surface commune est mesurée. Le document n'est jamais modifié. `info` quand un contour manque. Valeurs : des PLACEHOLDERS de forme.",
+    "controle": {
+      "code": "pans_superposes",
+      "libelle": "Pans sans superposition",
+      "etat": "bloquant",
+      "valeur_texte": "Le pan B recouvre le pan A sur 20,0 m²",
+      "cause": "Le pan B recouvre le pan A sur 20,0 m² : un même endroit ne peut porter des panneaux qu’une fois",
+      "geste": "Corrigez le contour du pan B ou du pan A",
+      "cible": {"etape": "toit", "onglet": "pente", "champ": ""},
       "seuil_source": null,
       "points": []
     }

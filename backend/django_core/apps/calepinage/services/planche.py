@@ -50,9 +50,14 @@ from html import escape
 
 from core.calepinage.pans_poses import POSES, pans_poses
 
+from .feuille_surface_terrain import (
+    centres_des_tables, reglages_de_terrain, titre_de_surface,
+)
 from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
-from .planche_mentions import _date_du_pied, _nom_d_obstacle, _par_chaine, _texte_d_orientation, _versants_est_ouest
+from .planche_mentions import (
+    _date_du_pied, _nom_d_obstacle, _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation,
+    _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -497,8 +502,8 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
 
 #: La mention gravée d'une feuille de surface : le repère est celui du
 #: moteur, en mètres, et le champ n'est pas géoréférencé (aucun nord).
-MENTION_REPERE_LOCAL = ("Repère local (m) — surface non "
-                        "géoréférencée, aucun nord dessiné.")
+MENTION_REPERE_LOCAL = ("Cotes en mètres ; le nord n’est "
+                        "pas dessiné.")
 
 #: Les libellés des genres de surface (``poseSurfaces[].kind``).
 LIBELLE_GENRE_SURFACE = {'sol': 'champ au sol', 'ombriere': 'ombrière',
@@ -582,6 +587,7 @@ def _surfaces_de_pose(roof_layout):
             # le DIT (une ligne), sans rien changer au dessin.
             'a_recalculer': est_a_recalculer(surface),
             'modules': int(modules) if modules is not None else None,
+            'reglages': reglages_de_terrain(surface),
             'etendue': (min(xs), min(ys), max(xs), max(ys)),
         })
     return surfaces
@@ -1317,6 +1323,10 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
                 coins, vers_feuille,
                 contour=VERT_MODULE, remplissage=VERT_MODULE_FOND,
                 trait=TRAIT_MODULE))
+        morceaux.extend(
+            '<text x="%s" y="%s" font-size="2.6" fill="%s" text-anchor="middle">%s</text>'
+            % (_n(vers_feuille(c)[0]), _n(vers_feuille(c)[1] + 0.9), NOIR, repere)
+            for repere, c in centres_des_tables(surface['coins_tables']))
     if contenu in (CONTENU_IMPLANTATION, CONTENU_POSE):
         morceaux.extend(_reperes_de_poteaux(poteaux, surface['contour'], vers_feuille))
     x0, y0, x1, y1 = etendue
@@ -1328,10 +1338,11 @@ def _corps_feuille_surface(surface, *, titre='', pied='',
     morceaux.append(_mention_d_echelle_svg(cadre, echelle, piece_client))
     modules = surface['modules']
     lignes = [
-        'Surface de pose : %s (%s)' % (surface['libelle'], genre),
+        'Surface de pose : %s' % titre_de_surface(surface['libelle'], genre),
         'Modules posés : %s' % (
             modules if modules is not None else 'non publié'),
         'Tables posées : %d' % len(surface['tables']),
+        *surface.get('reglages', ()),
     ] + ([ligne_poteaux] if ligne_poteaux else []) + [MENTION_REPERE_LOCAL]
     if interne and surface.get('a_recalculer'):  # consigne de l'atelier, jamais sur le PDF client
         # APRÈS les lignes d'avant : aucune ne change de place.
@@ -1470,6 +1481,7 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
             morceaux.append(_polygone(
                 coins, vers_feuille, contour=NOIR if releve else ORANGE,
                 remplissage='#ffffff', tirets='' if releve else '1.2 0.8') + _nom_d_obstacle(obstacle, vers_feuille))
+        morceaux.append(_noms_des_pans(geometrie, vers_feuille, coins_du_module))
 
     # Les cotes d'ENCOMBREMENT, mesurées sur la géométrie projetée. ACAL603 —
     # elles mesurent le TOIT seul (contour et pans), jamais la boîte qui
@@ -1618,6 +1630,7 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         svg = _pages_de_feuilles(svg)
         style = ('.feuille{page-break-after:always;}'
                  '.feuille:last-child{page-break-after:auto;}')
+    svg, pages_en_plus = _paginer(svg, pages_en_plus)
     return (
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<title>Planche de calepinage</title><style>'
@@ -1627,21 +1640,6 @@ def html_de_planche(svg, style_en_plus='', pages_en_plus=''):
         + style + style_en_plus + '</style></head><body>' + svg
         + pages_en_plus + '</body></html>'
     )
-
-
-def _pages_de_feuilles(svg):
-    """Chaque feuille d'un SVG empilé devient un ``<svg>`` A3 autonome, dans
-    sa propre ``div.feuille`` (une page)."""
-    import re
-
-    largeur, hauteur = FORMAT_A3_MM
-    ouverture = ('<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
-                 'width="%smm" height="%smm" viewBox="0 0 %s %s">'
-                 % (_n(largeur), _n(hauteur), _n(largeur), _n(hauteur)))
-    motif = re.compile(re.escape(DEBUT_FEUILLE) + r'\n<svg [^>]*>\n(.*?)\n'
-                       r'</svg>\n' + re.escape(FIN_FEUILLE), re.DOTALL)
-    return ''.join('<div class="feuille">%s\n%s\n</svg></div>'
-                   % (ouverture, corps) for corps in motif.findall(svg))
 
 
 def _assainir(texte):
@@ -1961,8 +1959,10 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     if reportees is not None and legende:  # la légende des chaînes passe à la suite
         reportees.extend(legende['chaines'])
         geometrie = dict(geometrie, legende_chaines=dict(legende, chaines=[]))
+    from .documents.gabarit_document import titre_du_dossier
+
     titre = options.pop('titre', None) or '%s — %s' % (
-        TITRE_DE_CONTENU.get(contenu, 'Plan'), calepinage)
+        TITRE_DE_CONTENU.get(contenu, 'Plan'), titre_du_dossier(calepinage))
     return svg_de_planche(
         geometrie, titre=titre,
         sous_titre=options.pop('sous_titre', ''),

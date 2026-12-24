@@ -54,7 +54,7 @@ CSS_SECTION = (
     'repeating-linear-gradient(45deg,#f2f2f2 0,#f2f2f2 1.2mm,#999 1.2mm,'
     '#999 1.5mm);}'
     '.electrique-verdicts tr.non-conforme td{font-weight:bold;}'
-    '.electrique-verdicts .detail{display:block;font-size:7.5pt;color:#555;}'
+    '.electrique-verdicts .detail,.electrique-onduleurs .detail{display:block;font-size:7.5pt;color:#555;}'
     '.schema-unifilaire{margin-top:4mm;}'
 )
 
@@ -127,13 +127,13 @@ def cellule_conformite(onduleur, verdicts):
     return escape(mot)
 
 
-def _table_onduleurs(onduleurs, langue, verdicts=()):
+def _table_onduleurs(onduleurs, langue, verdicts=(), mot='Onduleur'):
     if not onduleurs:
         return ''
     entete = (
-        '<tr><th>Onduleur</th><th class="num">Nombre</th>'
+        '<tr><th>%s</th><th class="num">Nombre</th>'
         '<th class="num">DC (kWc)</th><th class="num">Ratio DC/AC</th>'
-        '<th>Conformité</th></tr>')
+        '<th>Conformité</th></tr>') % mot
     lignes = []
     for onduleur in onduleurs:
         if not isinstance(onduleur, dict):
@@ -205,9 +205,11 @@ def html_de_section(contexte):
     onduleurs = [o for o in electrique.get('onduleurs') or ()
                  if isinstance(o, dict)]
     if onduleurs:
-        blocs.append('<h3>Onduleurs</h3>')
+        # En pompage il n'y a pas d'onduleur : le matériel servi là est un variateur.
+        mot = 'Variateur' if contexte.get('pompage') else 'Onduleur'
+        blocs.append('<h3>%ss</h3>' % mot)
         blocs.append(_table_onduleurs(onduleurs, langue,
-                                      electrique.get('verdicts')))
+                                      electrique.get('verdicts'), mot))
     verdicts = electrique.get('verdicts')
     table_verdicts = _html_table_verdicts(verdicts, langue)
     if table_verdicts:

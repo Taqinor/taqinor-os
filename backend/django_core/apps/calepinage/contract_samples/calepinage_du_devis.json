@@ -1,7 +1,7 @@
 {
   "endpoint": "GET /api/django/ventes/devis/<int:pk>/",
   "forme_serveur": "partielle",
-  "pourquoi": "La clé `calepinage` du DÉTAIL d'un devis : quelle conception pilote ce devis, et décrit-elle encore ce qu'il vend. PACT10 — POURQUOI CE CONTRAT PART SEUL : le bloc `frontend/src/features/ventes/BlocCalepinageDevis.jsx` est monté (`DevisGenerator.jsx`, Édition complète `?edit=`, QJR540), lit `r?.data?.calepinage` (`:43`) et rend `null` quand la clé manque (`:48`) ; il a donc été livré AVEUGLE, en face d'un sérialiseur écrit par une lane file-disjointe. Le contrat atterrit ici pour que les deux moitiés lisent le MÊME document : le test backend affirme cet exemple, le test d'écran l'IMPORTE au lieu de retaper sa charge utile (PACT13). PORTÉE DÉLIBÉRÉMENT PARTIELLE (`forme_serveur: partielle`) : le détail d'un devis porte des dizaines de clés servies par `DevisSerializer` ; ce document n'en décrit qu'UNE, la clé ADDITIVE `calepinage`, et ne prétend pas porter la carte complète de sa route. D'OÙ VIENT CHAQUE CLÉ — `id`, `titre` et `layout_hash` sont lus sur le `Calepinage` que rend `apps.calepinage.selectors.calepinage_du_devis` (`selectors.py:271` — LE point d'entrée cross-app, borné société, qui évite à `apps.ventes` d'importer `apps.calepinage.models`) ; `a_jour` est ajouté par le pont `apps.ventes.selectors.calepinage_du_devis`, qui COMPARE LES DEUX EMPREINTES (`layout_hash` du devis et du calepinage) — jamais un recalcul de géométrie à l'écran, exactement comme `layout_stale` sur la page client. TROIS ÉTATS, ET SEULEMENT TROIS : `a_jour: true` (« à jour »), `a_jour: false` (« à rejouer »), `a_jour: null` = INCONNU, quand une empreinte manque d'un côté — l'écran n'affiche alors AUCUN badge. Déclarer « à rejouer » ce qui n'a pas été mesuré serait une alerte inventée, et c'est précisément ce que le sélecteur refuse de faire côté serveur ; c'est pourquoi les trois états portent chacun leur exemple ici, et non un seul. R2-12 (22/11/2026) — `reference` (« CAL-AAMM-NNNN », dérivée, `apps.calepinage.selectors.reference_calepinage`) est ADDITIVE : l'écran nomme un calepinage sans titre par sa référence. DISCIPLINE DU NULL — `exemple_vide` = devis SANS calepinage : la clé `calepinage` est PRÉSENTE et vaut `null`, jamais un objet vide ni une clé absente. Le bloc DISPARAÎT alors de l'écran (patron CAL213) : jamais un bloc vide, jamais un tiret qui laisserait croire à une donnée manquante. `null` veut aussi dire « non calculé ici » en LISTE de devis — le sélecteur exécute une requête PAR devis, le calculer en liste ferait un N+1 — et jamais « pas de calepinage ». LECTURE SEULE : la donnée appartient à `apps.calepinage` ; aucune écriture ne passe par cette clé. AUCUN ARGENT, AUCUN CHIFFRE CLIENT : ce bloc ne porte ni total, ni prix, ni marge, ni prix d'achat — seulement de quoi nommer la conception et ouvrir sa page. Les valeurs ci-dessous sont des PLACEHOLDERS ASSUMÉS : identifiant à un chiffre, empreintes visiblement factices (`abab…`, `cdcd…`), titre « d'essai ». LOT 53 — `ecart` (ADDITIVE) : POURQUOI `a_jour` vaut `false`, en une phrase claire servie par `apps.ventes.selectors_calepinage._ecart_en_mots` — le nombre de panneaux posés contre chiffrés (quand les deux documents le disent et que le devis chiffre tout le calepinage), sinon la pose, sinon la production (câblage) ; `null` quand `a_jour` n'est pas `false`, sauf pour un brouillon partiel (LOT 73). L'édition d'un BROUILLON l'affiche dans le bandeau « la conception a changé » avec le bouton « Resynchroniser » ; un devis envoyé, accepté, refusé ou expiré n'a aucun bandeau. REJEU 23 — `non_reprise` (ADDITIVE) : sur un devis SORTI DU BROUILLON (envoyé, accepté, refusé, expiré) dont la pose de l'atelier diffère (`a_jour: false`), la phrase qui le dit et pourquoi la pose n'a pas été reprise (les bloquants électriques de la pose, en mots de métier, lus par `apps.ventes.conception.porte_calepinage.bloquants_electriques_en_mots`) ; le devis garde ses chiffres. La page `/ventes/devis/<id>` (`FicheDevisParId.jsx`) l'affiche sous le lien du calepinage. `null` sur un brouillon (son bandeau « Resynchroniser » parle) et dès que `a_jour` n'est pas `false`. REJEU 24 — un devis d'AVANT les empreintes (`layout_hash` vide) n'est plus « inconnu » d'office : la pose du calepinage est comparée au devis par ses panneaux (lignes vendues) et sa puissance (`apps.ventes.selectors_calepinage._pose_comparee_au_devis`) ; `a_jour: null` ne reste que lorsque cette comparaison est impossible (un côté muet, ou un devis qui ne chiffre qu'une partie des surfaces). LOT 73 (P94-01) — à pose égale, un BROUILLON n'est `a_jour: true` que si ses chiffres sont ceux du calepinage : la production de son étude est le P50 de la simulation (tolérance du câblage) ; sinon `false`, et `ecart` le dit. Un BROUILLON qui chiffre VOLONTAIREMENT une partie des panneaux posés (`choixConception.surfacesChiffrees`) est `a_jour: true` : le resynchroniser ne changerait rien ; `ecart` dit alors combien de panneaux il chiffre (`exemple_partiel`), en simple phrase, sans « à rejouer » ni bouton. Un devis sorti du brouillon garde le verdict d'avant.",
+  "pourquoi": "La clé `calepinage` du DÉTAIL d'un devis : quelle conception pilote ce devis, et décrit-elle encore ce qu'il vend. PACT10 — POURQUOI CE CONTRAT PART SEUL : le bloc `frontend/src/features/ventes/BlocCalepinageDevis.jsx` est monté (`DevisGenerator.jsx`, Édition complète `?edit=`, QJR540), lit `r?.data?.calepinage` (`:43`) et rend `null` quand la clé manque (`:48`) ; il a donc été livré AVEUGLE, en face d'un sérialiseur écrit par une lane file-disjointe. Le contrat atterrit ici pour que les deux moitiés lisent le MÊME document : le test backend affirme cet exemple, le test d'écran l'IMPORTE au lieu de retaper sa charge utile (PACT13). PORTÉE DÉLIBÉRÉMENT PARTIELLE (`forme_serveur: partielle`) : le détail d'un devis porte des dizaines de clés servies par `DevisSerializer` ; ce document n'en décrit qu'UNE, la clé ADDITIVE `calepinage`, et ne prétend pas porter la carte complète de sa route. D'OÙ VIENT CHAQUE CLÉ — `id`, `titre` et `layout_hash` sont lus sur le `Calepinage` que rend `apps.calepinage.selectors.calepinage_du_devis` (`selectors.py:271` — LE point d'entrée cross-app, borné société, qui évite à `apps.ventes` d'importer `apps.calepinage.models`) ; `a_jour` est ajouté par le pont `apps.ventes.selectors.calepinage_du_devis`, qui COMPARE LES DEUX EMPREINTES (`layout_hash` du devis et du calepinage) — jamais un recalcul de géométrie à l'écran, exactement comme `layout_stale` sur la page client. TROIS ÉTATS, ET SEULEMENT TROIS : `a_jour: true` (« à jour »), `a_jour: false` (« à rejouer »), `a_jour: null` = INCONNU, quand une empreinte manque d'un côté — l'écran n'affiche alors AUCUN badge. Déclarer « à rejouer » ce qui n'a pas été mesuré serait une alerte inventée, et c'est précisément ce que le sélecteur refuse de faire côté serveur ; c'est pourquoi les trois états portent chacun leur exemple ici, et non un seul. R2-12 (22/11/2026) — `reference` (« CAL-AAMM-NNNN », dérivée, `apps.calepinage.selectors.reference_calepinage`) est ADDITIVE : l'écran nomme un calepinage sans titre par sa référence. DISCIPLINE DU NULL — `exemple_vide` = devis SANS calepinage : la clé `calepinage` est PRÉSENTE et vaut `null`, jamais un objet vide ni une clé absente. Le bloc DISPARAÎT alors de l'écran (patron CAL213) : jamais un bloc vide, jamais un tiret qui laisserait croire à une donnée manquante. `null` veut aussi dire « non calculé ici » en LISTE de devis — le sélecteur exécute une requête PAR devis, le calculer en liste ferait un N+1 — et jamais « pas de calepinage ». LECTURE SEULE : la donnée appartient à `apps.calepinage` ; aucune écriture ne passe par cette clé. AUCUN ARGENT, AUCUN CHIFFRE CLIENT : ce bloc ne porte ni total, ni prix, ni marge, ni prix d'achat — seulement de quoi nommer la conception et ouvrir sa page. Les valeurs ci-dessous sont des PLACEHOLDERS ASSUMÉS : identifiant à un chiffre, empreintes visiblement factices (`abab…`, `cdcd…`), titre « d'essai ». LOT 53 — `ecart` (ADDITIVE) : POURQUOI `a_jour` vaut `false`, en une phrase claire servie par `apps.ventes.selectors_calepinage._ecart_en_mots` — le nombre de panneaux posés contre chiffrés (quand les deux documents le disent et que le devis chiffre tout le calepinage), sinon la pose, sinon la production (câblage) ; `null` quand `a_jour` n'est pas `false`, sauf pour un brouillon partiel (LOT 73). L'édition d'un BROUILLON l'affiche dans le bandeau « la conception a changé » avec le bouton « Resynchroniser » ; un devis envoyé, accepté, refusé ou expiré n'a aucun bandeau. REJEU 23 — `non_reprise` (ADDITIVE) : sur un devis SORTI DU BROUILLON (envoyé, accepté, refusé, expiré) dont la pose de l'atelier diffère (`a_jour: false`), la phrase qui le dit et pourquoi la pose n'a pas été reprise (les bloquants électriques de la pose, en mots de métier, lus par `apps.ventes.conception.porte_calepinage.bloquants_electriques_en_mots`) ; le devis garde ses chiffres. La page `/ventes/devis/<id>` (`FicheDevisParId.jsx`) l'affiche sous le lien du calepinage. `null` sur un brouillon (son bandeau « Resynchroniser » parle) et dès que `a_jour` n'est pas `false`. REJEU 24 — un devis d'AVANT les empreintes (`layout_hash` vide) n'est plus « inconnu » d'office : la pose du calepinage est comparée au devis par ses panneaux (lignes vendues) et sa puissance (`apps.ventes.selectors_calepinage._pose_comparee_au_devis`) ; `a_jour: null` ne reste que lorsque cette comparaison est impossible (un côté muet, ou un devis qui ne chiffre qu'une partie des surfaces). LOT 73 (P94-01) — à pose égale, un BROUILLON n'est `a_jour: true` que si ses chiffres sont ceux du calepinage : la production de son étude est le P50 de la simulation (tolérance du câblage) ; sinon `false`, et `ecart` le dit. Un BROUILLON qui chiffre VOLONTAIREMENT une partie des panneaux posés (`choixConception.surfacesChiffrees`) est `a_jour: true` : le resynchroniser ne changerait rien ; `ecart` dit alors combien de panneaux il chiffre (`exemple_partiel`), en simple phrase, sans « à rejouer » ni bouton. Un devis sorti du brouillon garde le verdict d'avant. LOT 69 (P98-03) — `articles` (ADDITIVE, une liste) : les articles que l'étape Électrique du calepinage désigne et que le BROUILLON ne porte pas, alors qu'il en porte un autre du catalogue. Chaque élément montre les deux (`devis`, `calepinage` : `produit`, `designation`, `quantite`, et par unité `marque`, `puissance_kw`, `capacite_kwh` NOMINALE de la fiche du produit ; sans fiche, la puissance de l'onduleur est lue à son nom ; `null` quand rien ne la dit), sans aucun prix. À pose et production égales, `a_jour` vaut alors `false` et `ecart` nomme les deux articles : l'utilisateur choisit celui qu'il garde (`POST calepinages/<pk>/arbitrer-devis/`). Vide quand `a_jour` n'est pas `false`, sur un devis sorti du brouillon, et sur un devis porté par une variante.",
   "exemple": {
     "calepinage": {
       "id": 1,
@@ -10,7 +10,8 @@
       "layout_hash": "abababababababababababababababababababababababababababababababab",
       "a_jour": true,
       "ecart": null,
-      "non_reprise": null
+      "non_reprise": null,
+      "articles": []
     }
   },
   "exemple_a_rejouer": {
@@ -21,7 +22,8 @@
       "layout_hash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
       "a_jour": false,
       "ecart": "La conception a changé : le calepinage pose 11 panneaux, ce devis en chiffre 4.",
-      "non_reprise": null
+      "non_reprise": null,
+      "articles": []
     }
   },
   "exemple_partiel": {
@@ -32,7 +34,20 @@
       "layout_hash": "abababababababababababababababababababababababababababababababab",
       "a_jour": true,
       "ecart": "Ce devis chiffre 9 des 14 panneaux posés dans le calepinage.",
-      "non_reprise": null
+      "non_reprise": null,
+      "articles": []
+    }
+  },
+  "exemple_onduleur_trop_petit": {
+    "calepinage": {
+      "id": 1,
+      "titre": "Toiture d'essai — bâtiment principal",
+      "reference": "CAL-2611-0001",
+      "layout_hash": "abababababababababababababababababababababababababababababababab",
+      "a_jour": true,
+      "ecart": "L'onduleur du devis (« Onduleur réseau 5kW Monophasé ») écrête 12,3 % de la production de cette pose. Choisissez un modèle plus puissant à l'étape Électrique, puis dites quel matériel garder.",
+      "non_reprise": null,
+      "articles": []
     }
   },
   "exemple_inconnu": {
@@ -43,7 +58,8 @@
       "layout_hash": null,
       "a_jour": null,
       "ecart": null,
-      "non_reprise": null
+      "non_reprise": null,
+      "articles": []
     }
   },
   "exemple_non_repris": {
@@ -54,7 +70,41 @@
       "layout_hash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
       "a_jour": false,
       "ecart": "La conception a changé : le calepinage pose 11 panneaux, ce devis en chiffre 4.",
-      "non_reprise": "La pose de l'atelier diffère de ce devis et n'a pas été reprise : le courant des panneaux (18,6 A) dépasse ce qu'une entrée de cet onduleur accepte (18,0 A). Le devis garde ses chiffres."
+      "non_reprise": "La pose de l'atelier diffère de ce devis et n'a pas été reprise : le courant des panneaux (18,6 A) dépasse ce qu'une entrée de cet onduleur accepte (18,0 A). Le devis garde ses chiffres.",
+      "articles": []
+    }
+  },
+  "exemple_articles": {
+    "calepinage": {
+      "id": 1,
+      "titre": "Toiture d'essai — bâtiment principal",
+      "reference": "CAL-2611-0001",
+      "layout_hash": "abababababababababababababababababababababababababababababababab",
+      "a_jour": false,
+      "ecart": "Le devis porte l'onduleur « Onduleur réseau d'essai 8kW Monophasé » ; le calepinage porte « Onduleur réseau d'essai 5kW Monophasé ». Choisissez ce que vous gardez, le devis ou le calepinage, puis relancez la mise à jour.",
+      "non_reprise": null,
+      "articles": [
+        {
+          "element": "onduleur",
+          "libelle": "Onduleur",
+          "devis": {
+            "produit": 2,
+            "designation": "Onduleur réseau d'essai 8kW Monophasé",
+            "quantite": 1,
+            "marque": "Marque A",
+            "puissance_kw": 8.0,
+            "capacite_kwh": null
+          },
+          "calepinage": {
+            "produit": 1,
+            "designation": "Onduleur réseau d'essai 5kW Monophasé",
+            "quantite": 1,
+            "marque": null,
+            "puissance_kw": 5.0,
+            "capacite_kwh": null
+          }
+        }
+      ]
     }
   },
   "exemple_vide": {

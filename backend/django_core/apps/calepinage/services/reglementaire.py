@@ -935,11 +935,13 @@ def construire_pack_dossier(dossier, *, created_by=None, rendus=None,
             "Dossier réglementaire refusé : aucune pièce à fusionner.",
             piece='pieces')
 
+    from .documents.gabarit_document import nom_de_dossier
+
     depot = deposer_et_fusionner(
         calepinage, pieces=[(code, libelle, octets, None)
                             for code, libelle, octets in pieces],
         famille='dossier_reglementaire',
-        nom='%s — %s' % (gabarit.intitule, calepinage),
+        nom=nom_de_dossier(calepinage, gabarit.intitule),
         cabinet_nom=CABINET_GED, folder_nom=DOSSIER_GED, company=company,
         created_by=created_by, ancre=getattr(dossier, 'pk', ''),
         refus=DossierRefuse, empreinte=empreinte)

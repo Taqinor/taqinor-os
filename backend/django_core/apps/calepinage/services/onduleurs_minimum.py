@@ -14,6 +14,9 @@ seuil_hors_usage``) et se règle à la borne qui juge le ratio partout ailleurs.
 
 Aucun coût ici (l'argent reste dans ``apps/ventes``) ; le noyau n'est pas
 modifié ; rien n'est écrit.
+
+Lot 74 — le nombre SAISI (:func:`nombre_saisi`) et ce qu'il devient quand aucun
+onduleur n'est désigné (:func:`onduleur_calcule_au_nombre_saisi`).
 """
 import math
 
@@ -22,6 +25,46 @@ import math
 #: écrête).
 CODES_SURCHARGE_COURANT = ('CH_ISC_CUMULE_HORS_SPECIFICATION',
                            'CH_IMP_CUMULE_ECRETAGE')
+
+
+def nombre_saisi(entree):
+    """``(entier, illisible)`` : le nombre d'onduleurs saisi à l'étape Électrique (``nombre_onduleurs``), entier
+    d'au moins 1 ; ``(None, False)`` sans saisie, ``(None, True)`` quand elle n'est pas un tel entier."""
+    brut = (entree or {}).get('nombre_onduleurs')
+    if brut in (None, ''):
+        return None, False
+    lisible = (isinstance(brut, (int, float)) and not isinstance(brut, bool)
+               and float(brut).is_integer() and brut >= 1)
+    return (int(brut), False) if lisible else (None, True)
+
+
+def onduleur_calcule_au_nombre_saisi(calepinage, entree):
+    """Lot 74 — un nombre saisi SANS onduleur désigné : le schéma dessinait ce nombre d'onduleurs « proposés par le
+    calcul », le devis en vendait un autre. Rend ``{'produit_id', 'nombre', 'nombre_illisible', 'calcule': True}``
+    (la forme de ``devis._onduleur_designe``) pour l'onduleur que la carte et le schéma servent
+    (``electrique.resoudre_materiel``) ; ``None`` sans nombre saisi, sans onduleur servi, ou pendant que la
+    composition cherche justement cet onduleur (``devis_apercu.lecture_du_propose``).
+
+    Devis lié ACTIF : le nombre va à l'onduleur que ce devis porte, qui n'est jamais re-choisi (D-ACAL-148) ; un
+    devis à deux modèles ne le prend que sur celui qui est servi. ``calcule`` : les phrases de ``ventes`` ne le
+    disent pas « désigné ». Lecture seule."""
+    from .devis import _devis_lie_actif
+    from .devis_apercu import _specs_du_brouillon, lecture_du_propose, propose_en_lecture
+    from .electrique import resoudre_materiel
+
+    nombre, illisible = nombre_saisi(entree)
+    if (nombre is None and not illisible) or propose_en_lecture():
+        return None
+    with lecture_du_propose():
+        servi = resoudre_materiel(calepinage.company, entree, calepinage=calepinage)['produits'].get('onduleur')
+    lie = _devis_lie_actif(calepinage)
+    if lie is not None:
+        portes = {s['produit'] for s in _specs_du_brouillon(lie)
+                  if str(s['role_devis'] or '').startswith('onduleur_') and s['quantite'] and s['produit']}
+        servi = next(iter(portes)) if len(portes) == 1 else servi if servi in portes else None
+    if servi in (None, ''):
+        return None
+    return {'produit_id': servi, 'nombre': nombre, 'nombre_illisible': illisible, 'calcule': True}
 
 
 def signaux(conception):

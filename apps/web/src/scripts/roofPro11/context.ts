@@ -145,6 +145,11 @@ export interface Ctx {
    *  AVANT de muter `ctx` pour que le geste devienne annulable. Optionnel : absent (layout
    *  editor pas encore monté, ou tests unitaires isolés) → no-op, comportement inchangé. */
   pushWorkshopHistory?: () => void;
+  /** P101-00 — jette la dernière photo d'« Annuler » (glissé repris par un second doigt). */
+  jeterPhotoAtelier?: () => void;
+  /** P102-01 — retire des panneaux du pan ouvert (annulable, jamais le pan entier) et redessine la pose : posé par
+   *  `createLayoutEditor`, lu par `panneauxEnDouble.ts`. */
+  poseALaMain?: { retirer: (rangs: readonly number[]) => number; redessiner: () => void };
   /** Dalle vivante — repose la dalle grise (et le volume du bâtiment) du pan actif sur `vertices`, sans re-pavage :
    *  posé par la scène 3D (`dalleVivante.ts`), appelé à chaque pas du glissé d'un coin. Absent = rien. */
   dalleSuitContour?: () => void;

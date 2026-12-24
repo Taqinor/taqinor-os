@@ -497,6 +497,14 @@ def calepinage_et_toit_du_lead(company, lead, calepinage_id=None, toit=None):
     return calepinage.pk, toit, calepinage  # coût des requêtes : l'objet lu sert ses désignations
 
 
+def panneaux_dessines_du_lead(company, lead):
+    """P99-12 — le nombre de panneaux du calepinage OUVERT du lead, lu sur sa pose dessinée
+    (``mesures_du_calepinage``) ; ``None`` sans calepinage ni pose. Lecture seule."""
+    from apps.calepinage.selectors import calepinage_ouvert_du_lead, mesures_du_calepinage
+
+    return mesures_du_calepinage(calepinage_ouvert_du_lead(company, lead.pk)).get('modules')
+
+
 def phase_saisie_lue(calepinage):
     """Lot 41 — ``(phase,)`` des « Saisies électriques » d'un calepinage DÉJÀ lu (``None`` : aucun
     calepinage), à passer à ``entrees_pour`` : l'empreinte ne relit pas le calepinage."""
@@ -592,3 +600,20 @@ def verrouiller_calepinage_du_devis(devis):
     calepinage. La porte garde l'import du calepinage en un seul fichier de ventes."""
     from apps.calepinage.services.liens import verrouiller_calepinage_du_devis as verrouiller
     return verrouiller(devis)
+
+
+def articles_designes(calepinage):
+    """P98-03 — l'onduleur et la batterie désignés à l'étape Électrique : ``{'onduleur': {'produit_id',
+    'nombre'} | None, 'batterie': …}`` (``nombre`` saisi, ``None`` sinon). Un onduleur repris de l'original qui ne
+    convient plus à la pose n'est pas désigné (la mise à jour ne l'applique pas). Lecture seule."""
+    from apps.calepinage.services.devis import raison_onduleur_repris_inadapte
+    from apps.calepinage.services.electrique import entree_stockee
+
+    entree = entree_stockee(calepinage)
+    batterie = entree.get('batterie') if isinstance(entree.get('batterie'), dict) else {}
+    lus = {'onduleur': (entree.get('onduleur_produit'), entree.get('nombre_onduleurs')),
+           'batterie': (batterie.get('produit'), batterie.get('packs'))}
+    if lus['onduleur'][0] not in (None, '') and raison_onduleur_repris_inadapte(calepinage) is not None:
+        lus['onduleur'] = (None, None)
+    return {element: None if produit in (None, '') else {'produit_id': produit, 'nombre': nombre}
+            for element, (produit, nombre) in lus.items()}

@@ -856,6 +856,7 @@ class PretAEnvoyerPompageSansBaseTest(SimpleTestCase):
         simulation = {'code': 'simulation_fraiche', 'etat': 'ok'}
         with mock.patch.object(service, '_pompage', return_value=pompage), \
                 mock.patch.object(service, 'lead_refuse_le_devis', return_value=requis), \
+                mock.patch.object(service, '_variateur_du_devis', return_value=[]), \
                 mock.patch.object(service, '_portes', return_value=[]), \
                 mock.patch.object(service, '_devis_lie', return_value=[]), \
                 mock.patch.object(service, '_simulation', return_value=simulation):
@@ -871,7 +872,7 @@ class PretAEnvoyerPompageSansBaseTest(SimpleTestCase):
         self.assertFalse(rendu['pret'])
         self.assertEqual(rendu['controles'], [contrat['exemple_pompage']['controle']])
         self.assertEqual(rendu['controles'][0]['cause'], MESSAGE_LEAD_AGRICOLE)
-        self.assertEqual(set(contrat['codes_du_pompage']), {'devis_agricole'})
+        self.assertEqual(set(contrat['codes_du_pompage']), {'devis_agricole', 'variateur_devis'})
         self.assertNotIn('devis_agricole', contrat['codes_produits'])
         # La fiche du lead prime sur le marché de la conception (critère du refus serveur), dans les deux sens.
         self.assertEqual(self._controles(pompage=False, requis=True)['controles'], rendu['controles'])

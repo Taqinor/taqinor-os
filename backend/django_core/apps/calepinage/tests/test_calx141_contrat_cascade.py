@@ -340,7 +340,8 @@ class MotifServiLisibleTest(unittest.TestCase):
                 'postes_lisibles': {'postes': [{'poste': 'chaleur', 'etapes': [
                     {'etape': 'thermique', 'motif_omission': ' '.join([phrase] * 5)}]}]}}}
         avant = copy.deepcopy(range_)
-        faux_viewset = SimpleNamespace(get_object=lambda: SimpleNamespace(pk=1))
+        faux_viewset = SimpleNamespace(get_object=lambda: SimpleNamespace(
+            pk=1, company_id=1, resultat=None))
         requete = SimpleNamespace(query_params={})
         with mock.patch.object(vue, 'resultat_calepinage', return_value=range_) as lu:
             reponse = vue.ElectriqueActionsMixin.resultat(faux_viewset, requete, pk=1)

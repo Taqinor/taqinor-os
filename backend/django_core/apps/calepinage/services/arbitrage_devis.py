@@ -4,12 +4,16 @@ Décision du fondateur (22/12/2026) : ni l'atelier ni le devis ne gagne en silen
 les deux portent (onduleur, panneaux, batterie ; pas la structure), sert la liste des écarts sans aucun prix,
 et applique le choix : garder le devis (le calepinage reprend ses éléments, par ``electrique.enregistrer_entree`` et ses
 contrôles) ou garder le calepinage (l'écran ouvre ensuite l'aperçu de la resynchronisation, qui reste le SEUL
-chemin d'écriture du devis). Un devis envoyé n'est pas concerné : sa mise à jour crée une version 2.
+chemin d'écriture du devis). Le choix se fait ARTICLE PAR ARTICLE (:func:`_choix_par_article`) : l'onduleur du
+devis et la batterie du calepinage, par exemple. Un devis envoyé n'est pas concerné : sa mise à jour crée une
+version 2.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+
+from django.db import transaction
 
 from .valeurs import nombre
 
@@ -45,6 +49,15 @@ MESSAGE_PERIME = ('Le devis ou le calepinage a changé depuis l’affichage : re
                   'choisissez de nouveau.')
 MESSAGE_RIEN_A_REPRENDRE = ('Aucun de ces éléments ne peut être repris du devis automatiquement : modifiez le '
                             'calepinage, ou mettez à jour le devis.')
+MESSAGE_CHOIX = 'Choisissez « devis » ou « calepinage ».'
+MESSAGE_CHOIX_VIDE = 'Choisissez « devis » ou « calepinage » pour chaque article affiché.'
+MESSAGE_CHOIX_INCONNU = '« %s » n’est pas un article à choisir : onduleur, panneau ou batterie.'
+MESSAGE_CHOIX_COTE = '%s : choisissez « devis » ou « calepinage ».'
+MESSAGE_CHOIX_SANS_ECART = '%s : le devis et le calepinage sont d’accord, il n’y a rien à choisir.'
+MESSAGE_CHOIX_MANQUANT = '%s : dites aussi ce que vous gardez, le devis ou le calepinage.'
+MESSAGE_NON_REPRIS = '%s : le choix « devis » ne peut pas être repris. %s'
+MESSAGE_HYBRIDE_SANS_BATTERIE = ('Batterie : « %s » est un onduleur hybride, le devis le vend avec une batterie. '
+                                 'Gardez aussi la batterie, ou gardez l’autre onduleur.')
 
 
 class ArbitrageRefuse(ValueError):
@@ -93,14 +106,29 @@ def _cote_devis(lignes):
             'quantite': _compte_lisible(sum(ligne.get('quantite') or 0 for ligne in lignes))}
 
 
-def _ecart(element, lignes, retenu):
-    """L'écart d'UN élément (``{devis, calepinage}``), ``None`` quand une option du devis concorde."""
+def _lignes_montrees(portees, comparee):
+    """``(lignes, seules)`` — les lignes du devis à montrer face au calepinage : celles du produit de la ligne que
+    la mise à jour compare (identifiant ``comparee``), dans son option ; ``seules`` est faux quand un autre produit
+    du même rôle est vendu à côté (« garder le devis » ne saurait le reprendre). Sans ligne : la 1re option."""
+    for option in portees:
+        ligne = next((li for li in option if comparee is not None and li.get('pk') == comparee), None)
+        if ligne is not None:
+            montrees = [li for li in option if li is ligne or (
+                ligne['produit'] is not None and li['produit'] == ligne['produit'])]
+            return montrees, not any(li not in montrees and li.get('role') == ligne.get('role') for li in option)
+    return (portees[0] if portees else []), True
+
+
+def _ecart(element, lignes, retenu, ligne_comparee):
+    """L'écart d'UN élément (``{devis, calepinage, seules}``), ``None`` quand une option du devis concorde."""
     calepinage = {'produit': retenu.get('produit'), 'designation': retenu.get('designation') or '',
                   'quantite': _compte_lisible(retenu.get('quantite'))}
     portees = _portees(lignes)
     concordantes = [option for option in portees if any(_porte(ligne, retenu) for ligne in option)]
     if not concordantes:
-        return {'devis': _cote_devis(portees[0] if portees else []), 'calepinage': calepinage}
+        montrees, seules = _lignes_montrees(portees, None if element == 'panneau' or not lignes
+                                            else ligne_comparee(element, retenu))
+        return {'devis': _cote_devis(montrees), 'calepinage': calepinage, 'seules': seules}
     # Les panneaux se comparent au TOTAL (plusieurs modules possibles), le reste au produit retenu.
     comparees = [option if element == 'panneau' else [ligne for ligne in option if _porte(ligne, retenu)]
                  for option in concordantes]
@@ -124,11 +152,11 @@ def _batterie_du_devis_seul(lignes):
     return {'devis': _cote_devis(options[-1]), 'calepinage': None} if all(options) else None
 
 
-def _reprise(element, devis, calepinage):
+def _reprise(element, devis, calepinage, seules=True):
     """``(reprise_possible, geste)`` — ce que « Garder le devis » sait faire de cet élément."""
     if element == 'panneau':
         return False, GESTE_PANNEAUX
-    unique = bool(devis) and devis['produit'] is not None
+    unique = seules and bool(devis) and devis['produit'] is not None
     if element == 'onduleur':
         return unique, GESTE_ONDULEUR if unique else GESTE_ONDULEUR_A_LA_MAIN
     if devis is None:
@@ -138,22 +166,24 @@ def _reprise(element, devis, calepinage):
     return unique, GESTE_BATTERIE if unique else GESTE_BATTERIE_A_LA_MAIN
 
 
-def _comparer(lignes, retenus):
+def _comparer(lignes, retenus, ligne_comparee=lambda element, retenu: None):
     """Les écarts entre les ``lignes`` du devis (``{element, variante, produit, designation, quantite}``) et
     les éléments ``retenus`` par le calepinage (``{element: {produit, designation, quantite}}``). Fonction
-    PURE. Un onduleur ou des panneaux que le calepinage ne désigne pas ne sont pas un écart (l'étape n'est
-    pas faite) ; une batterie vendue par le devis seul en est un. Un devis vide n'en a aucun."""
+    PURE. ``ligne_comparee(element, retenu)`` : l'identifiant de la ligne que la mise à jour du devis compare à
+    l'article retenu, pour montrer la même. Un onduleur ou des panneaux que le calepinage ne désigne pas ne
+    sont pas un écart (l'étape n'est pas faite) ; une batterie vendue par le devis seul en est un. Un devis
+    vide n'en a aucun."""
     if not lignes:
         return []
     ecarts = []
     for element, libelle in LIBELLES.items():
         retenu = retenus.get(element)
         if retenu:
-            trouve = _ecart(element, [li for li in lignes if li['element'] == element], retenu)
+            trouve = _ecart(element, [li for li in lignes if li['element'] == element], retenu, ligne_comparee)
         else:
             trouve = _batterie_du_devis_seul(lignes) if element == 'batterie' else None
         if trouve:
-            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'])
+            possible, geste = _reprise(element, trouve['devis'], trouve['calepinage'], trouve.pop('seules', True))
             ecarts.append({'element': element, 'libelle': libelle, **trouve,
                            'reprise_possible': possible, 'geste': geste})
     return ecarts
@@ -165,10 +195,25 @@ def _element_du_role(role):
     return 'onduleur' if est_onduleur_devis(role) else role if role in LIBELLES else None
 
 
+def _le_nom_seul_dit_batterie(ligne):
+    """B73-D2 — la ligne n'est « batterie » que par un mot de son nom (« Support batterie au sol ») : ni rôle déclaré
+    ou rangé d'ailleurs, ni fiche ni catégorie de batterie, ni capacité lue dans le nom (celle que le PDF compte).
+    « Batterie … » nomme l'article lui-même : sans fiche, elle reste une batterie, dite non simulée."""
+    from .equipements import classer_produit_nom, kwh_du_nom, type_fiche_produit
+
+    nom = (ligne.designation or '').strip()
+    if nom.lower().startswith('batterie') or kwh_du_nom(nom) or classer_produit_nom(nom) != 'batterie':
+        return False
+    produit = ligne.produit if ligne.produit_id else None
+    return produit is None or not (
+        produit.role_devis == 'batterie' or type_fiche_produit(produit) == 'batterie'
+        or getattr(produit.categorie, 'type_equipement', None) == 'batterie')
+
+
 def _lignes_du_devis(devis, lignes=None):
     """Les lignes COMPTÉES du devis (options non activées et notes exclues), sans aucun prix. P94-02 — une ligne
-    sans rôle, que son nom ne classe pas (« Pack 10 kWh »), est une batterie quand la FICHE de son produit le dit.
-    ``lignes`` : déjà lues par l'appelant."""
+    sans rôle, que son nom ne classe pas (« Pack 10 kWh »), est une batterie quand la FICHE de son produit le dit ;
+    un accessoire que seul son nom dit batterie n'en est pas une. ``lignes`` : déjà lues par l'appelant."""
     from .devis_apercu import _role_de_ligne
     from .equipements import type_fiche_produit
 
@@ -180,8 +225,8 @@ def _lignes_du_devis(devis, lignes=None):
         if (role is None and ligne.compte_dans_totaux and ligne.produit_id
                 and type_fiche_produit(ligne.produit) == 'batterie'):
             element = role = 'batterie'
-        if element:
-            lues.append({'element': element, 'role': role, 'variante': ligne.variante or '',
+        if element and not (element == 'batterie' and _le_nom_seul_dit_batterie(ligne)):
+            lues.append({'pk': ligne.pk, 'element': element, 'role': role, 'variante': ligne.variante or '',
                          'produit': ligne.produit_id, 'designation': ligne.designation or '',
                          'quantite': ligne.quantite})
     return lues
@@ -208,7 +253,9 @@ def _onduleur_retenu(calepinage, entree, a_chaud):
         nombre = brut if isinstance(brut, int) and not isinstance(brut, bool) and brut >= 1 else None
     else:
         designe = _onduleur_designe(calepinage) or {}
-        nombre = designe.get('nombre') if str(designe.get('produit_id')) == str(identifiant) else None
+        # Lot 74 — ``calcule`` : le nombre saisi vaut pour l'onduleur proposé, quel qu'il soit.
+        nombre = (designe.get('nombre') if designe.get('calcule')
+                  or str(designe.get('produit_id')) == str(identifiant) else None)
     return {'produit': identifiant, 'designation': resolu['designations'].get('onduleur') or '', 'quantite': nombre}
 
 
@@ -254,6 +301,7 @@ def _brouillon_a_arbitrer(calepinage):
 
 
 def _ecarts(calepinage, devis, *, entree=None, layout=None):
+    from .ecart_devis import ligne_comparee_au_calepinage  # la porte de ventes (cliquet des imports croisés)
     from .electrique import entree_stockee
 
     lignes = _lignes_du_devis(devis)
@@ -264,7 +312,9 @@ def _ecarts(calepinage, devis, *, entree=None, layout=None):
     layout = calepinage.roof_layout if layout is None else layout
     return _comparer(lignes, {'onduleur': _onduleur_retenu(calepinage, entree, a_chaud),
                               'panneau': _panneaux_retenus(calepinage, layout),
-                              'batterie': _batterie_retenue(calepinage, entree)})
+                              'batterie': _batterie_retenue(calepinage, entree)},
+                     lambda element, retenu: ligne_comparee_au_calepinage(devis, element, retenu['produit'],
+                                                                          retenu['designation']))
 
 
 def _jeton(ecarts):
@@ -273,12 +323,28 @@ def _jeton(ecarts):
     return hashlib.sha256(json.dumps(ecarts, sort_keys=True, default=str).encode('utf-8')).hexdigest()
 
 
+def _avec_caracteristiques(company, ecarts):
+    """Chaque côté des écarts, avec la marque, la puissance et la capacité nominale que sa fiche publie."""
+    from apps.stock.selectors import caracteristiques_materiel
+
+    from .produits_de_page import get_produit_scoped
+
+    def cote(element):
+        if element is None:
+            return None
+        produit = get_produit_scoped(company, element['produit']) if element['produit'] not in (None, '') else None
+        return {**element, **caracteristiques_materiel(produit)}
+
+    return [{**ecart, 'devis': cote(ecart['devis']), 'calepinage': cote(ecart['calepinage'])} for ecart in ecarts]
+
+
 def ecarts_avec_le_devis(calepinage, user):
     """Le document servi (contrat ``calepinage_ecarts_devis.json``). Lecture PURE, sans aucun prix."""
     from .devis import lit_les_devis
     from .devis_apercu import MOTIF_LECTURE_VENTES
+    from .ecart_devis import onduleur_du_devis_sur_la_pose  # la porte de ventes (cliquet des imports croisés)
 
-    servi = {'ecarts': [], 'devis': None, 'phrase': None, 'jeton': None, 'motif': None}
+    servi = {'ecarts': [], 'devis': None, 'phrase': None, 'jeton': None, 'onduleur_du_devis': None, 'motif': None}
     devis = _brouillon_a_arbitrer(calepinage)
     if devis is None:
         return servi
@@ -286,8 +352,10 @@ def ecarts_avec_le_devis(calepinage, user):
         return {**servi, 'motif': MOTIF_LECTURE_VENTES}
     ecarts = _ecarts(calepinage, devis)
     noms = ', '.join(ecart['libelle'].lower() for ecart in ecarts)
-    return {**servi, 'ecarts': ecarts, 'devis': {'id': devis.pk, 'reference': devis.reference},
-            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts)}
+    return {**servi, 'ecarts': _avec_caracteristiques(calepinage.company, ecarts),
+            'devis': {'id': devis.pk, 'reference': devis.reference},
+            'phrase': PHRASE % noms if ecarts else None, 'jeton': _jeton(ecarts),
+            'onduleur_du_devis': onduleur_du_devis_sur_la_pose(devis, calepinage)}
 
 
 def _signaler_au_verdict(evaluation, ecarts):
@@ -352,11 +420,63 @@ def _choisir_sans_batterie(calepinage, ecarts, user):
     calepinage.refresh_from_db()
 
 
+def erreur_de_forme(garde):
+    """La phrase du 400 quand ``garde`` n'est ni un côté, ni un côté par article ; ``None`` quand il se lit."""
+    cotes = (GARDER_DEVIS, GARDER_CALEPINAGE)
+    if not isinstance(garde, dict):
+        return None if isinstance(garde, str) and garde in cotes else MESSAGE_CHOIX
+    if not garde:
+        return MESSAGE_CHOIX_VIDE
+    for element, cote in garde.items():
+        if element not in LIBELLES:
+            return MESSAGE_CHOIX_INCONNU % element
+        if not isinstance(cote, str) or cote not in cotes:
+            return MESSAGE_CHOIX_COTE % LIBELLES[element]
+    return None
+
+
+def _choix_par_article(ecarts, garde):
+    """``{element: côté gardé}`` pour les écarts VUS. Fonction PURE. Un seul côté (l'ancienne forme) vaut pour
+    tous : ce que le devis ne sait pas rendre reste alors au calepinage, comme avant. Un côté par article doit
+    couvrir chaque écart affiché, aucun autre, et ne demande au devis que ce qui peut en être repris."""
+    if not isinstance(garde, dict):
+        return {ecart['element']: garde for ecart in ecarts}
+    vus = {ecart['element']: ecart for ecart in ecarts}
+    for element in garde:
+        if element not in vus:
+            raise ArbitrageRefuse(MESSAGE_CHOIX_SANS_ECART % LIBELLES[element], champ='garde')
+    for element, ecart in vus.items():
+        if element not in garde:
+            raise ArbitrageRefuse(MESSAGE_CHOIX_MANQUANT % ecart['libelle'], champ='garde')
+        if garde[element] == GARDER_DEVIS and not ecart['reprise_possible']:
+            raise ArbitrageRefuse(MESSAGE_NON_REPRIS % (ecart['libelle'], ecart['geste']), champ='garde')
+    return dict(garde)
+
+
+def _refuser_l_hybride_sans_batterie(calepinage, ecarts, choix):
+    """Un choix MÊLÉ qui garde l'onduleur hybride d'un côté et l'absence de batterie de l'autre : la mise à jour
+    composerait une batterie quand même (D-ACAL-159). On le dit avant, au lieu de ne pas suivre le choix."""
+    from .produits_de_page import get_produit_scoped, specs_for_produit
+    from .ratio_devis import famille_de_l_onduleur, onduleur_designe_est_hybride
+
+    vus = {ecart['element']: ecart for ecart in ecarts}
+    if (not {'onduleur', 'batterie'} <= set(vus) or choix['onduleur'] == choix['batterie']
+            or vus['batterie'][choix['batterie']] is not None):
+        return
+    garde = vus['onduleur'][choix['onduleur']] or {}
+    produit = get_produit_scoped(calepinage.company, garde['produit']) if garde.get('produit') else None
+    if produit is not None and onduleur_designe_est_hybride(specs_for_produit(produit), produit.nom,
+                                                            famille_de_l_onduleur(produit)):
+        raise ArbitrageRefuse(MESSAGE_HYBRIDE_SANS_BATTERIE % produit.nom, champ='garde')
+
+
+@transaction.atomic
 def arbitrer(calepinage, garde, jeton, *, user):
-    """Applique le choix du vendeur sur les écarts qu'il a VUS, puis rend les écarts relus.
+    """Applique le choix du vendeur sur les écarts qu'il a VUS, puis rend les écarts relus. ``garde`` : un côté
+    pour tous, ou un côté par article (:func:`_choix_par_article`). Un refus ne laisse rien d'écrit.
 
     Raises:
-        ArbitrageRefuse: écarts changés depuis l'affichage, ou rien à reprendre.
+        ArbitrageRefuse: écarts changés depuis l'affichage, choix incomplet, ou rien à reprendre.
         EntreeInvalide: l'élément du devis ne passe pas les contrôles de l'étape Électrique.
         VerrouilleRefuse: calepinage en lecture seule.
     """
@@ -368,18 +488,24 @@ def arbitrer(calepinage, garde, jeton, *, user):
     vus = ecarts_avec_le_devis(calepinage, user)
     if not vus['ecarts'] or vus['jeton'] != jeton:
         raise ArbitrageRefuse(MESSAGE_PERIME, champ='jeton')
-    donnees = {}
-    if garde == GARDER_DEVIS:
-        donnees = _reprises_du_devis(vus['ecarts'], entree_stockee(calepinage).get('batterie'))
-        if not donnees:
-            raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
-    else:
-        if not onduleur_designe_a_la_main(calepinage):
-            # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
-            donnees = {'onduleur_produit': ecart['calepinage']['produit'] for ecart in vus['ecarts']
-                       if ecart['element'] == 'onduleur'}
-        _choisir_sans_batterie(calepinage, vus['ecarts'], user)
+    choix = _choix_par_article(vus['ecarts'], garde)
+    _refuser_l_hybride_sans_batterie(calepinage, vus['ecarts'], choix)
+    du_devis, du_calepinage = ([ecart for ecart in vus['ecarts'] if choix[ecart['element']] == cote]
+                               for cote in (GARDER_DEVIS, GARDER_CALEPINAGE))
+    donnees = _reprises_du_devis(du_devis, entree_stockee(calepinage).get('batterie'))
+    if du_devis and not donnees:
+        raise ArbitrageRefuse(MESSAGE_RIEN_A_REPRENDRE, champ='garde')
+    if du_calepinage and not onduleur_designe_a_la_main(calepinage):
+        # La resynchronisation ne porte au devis qu'un onduleur DÉSIGNÉ : celui qui est jugé le devient.
+        donnees.update({'onduleur_produit': ecart['calepinage']['produit'] for ecart in du_calepinage
+                        if ecart['element'] == 'onduleur'})
+    _choisir_sans_batterie(calepinage, du_calepinage, user)
     if donnees:
         enregistrer_entree(calepinage, donnees, user=user)
         calepinage.refresh_from_db()
+    if du_calepinage:
+        # P98-03 — la mise à jour posera l'article choisi, même sur une ligne du devis changée à la main.
+        from .ecart_devis import suivre_le_calepinage  # la porte de ventes (cliquet des imports croisés)
+
+        suivre_le_calepinage(_brouillon_a_arbitrer(calepinage), [ecart['element'] for ecart in du_calepinage])
     return ecarts_avec_le_devis(calepinage, user)

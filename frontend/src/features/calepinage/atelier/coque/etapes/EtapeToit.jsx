@@ -8,11 +8,12 @@ import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, aUnChampAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, refusCote, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
+import { estAtelierPompage } from '../../contexteAtelier'
 import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
@@ -49,16 +50,18 @@ const DUREE_BULLE_MS = 8000
 /* ACAL1293 — `lecture` : la cote du TOIT ENTIER (plusieurs pans, réponse n° 8) se LIT, elle ne se saisit pas : un <output>
    nommé par son libellé, pas un champ désactivé (deux contrôles de plus à l'écran, sans nom quand la cote est inconnue). Le
    champ saisissable porte son nom en `aria-label` : la mesure de l'écran (`mesurerPremierEcran`) ne lit pas les <label>. */
-function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false }) {
+function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = false, erreur = '' }) {
   return (
     <div className="cal-toit-champ">
       <label htmlFor={id}>{libelle}</label>
       <div className="cal-toit-saisie">
         {lecture ? <output id={id} className="cal-toit-lecture">{valeur || '—'}</output> : (
           <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valeur} aria-label={libelle}
-            onChange={onChange} onBlur={onBlur} disabled={desactive} />)}
+            onChange={onChange} onBlur={onBlur} disabled={desactive}
+            aria-invalid={erreur ? 'true' : undefined} aria-describedby={erreur ? `${id}-erreur` : undefined} />)}
         {(!lecture || valeur) && <span aria-hidden="true">m</span>}
       </div>
+      {erreur && <p id={`${id}-erreur`} className="cal-toit-erreur" role="alert" data-testid="cal-toit-erreur-cote">{erreur}</p>}
     </div>
   )
 }
@@ -70,24 +73,38 @@ function Champ({ id, libelle, valeur, onChange, onBlur, desactive, lecture = fal
     champs, nommés « du pan », qui se modifient comme avant : même geste (`appliquerCotes`). */
 function Dimensions({ cotes, relire, pans = null }) {
   const [brouillon, setBrouillon] = useState(null)
+  const [tente, setTente] = useState(false) // Y2 — un champ vide ne se dit qu'après avoir demandé à poser la cote
   const toitEntier = cotes.mode === 'pan' && pans > 1
   const valeurs = brouillon ?? cotes
   const desactive = cotes.mode === 'aucun' || cotes.desactive
   const changer = (cle) => (e) => setBrouillon({ longueur: valeurs.longueur, largeur: valeurs.largeur, [cle]: e.target.value })
   const appliquer = (e) => {
     e?.preventDefault?.()
+    const saisie = brouillon ?? { longueur: valeurs.longueur, largeur: valeurs.largeur }
+    if (!desactive && [saisie.longueur, saisie.largeur].some((v) => !String(v ?? '').trim()) && (brouillon || cotes.mode === 'creer')) {
+      setTente(true)
+      return
+    }
     if (!brouillon) return
+    // M1 — une cote refusée reste dans son champ, sa phrase dessous : rien ne part au script.
+    if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur)) return
     appliquerCotes(document, brouillon.longueur, brouillon.largeur)
     setBrouillon(null)
+    setTente(false)
     relire()
   }
   const surSortie = cotes.mode === 'pan' ? appliquer : undefined
+  // Y3 — le bandeau nomme les champs refusés ; chacun porte sa phrase dessous.
+  const fautifs = [['longueur', 'Longueur'], ['largeur', 'Largeur']]
+    .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle], tente)).map(([, nom]) => nom)
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
-      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture} />))
+      onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
+      erreur={lecture || off ? '' : refusCote(cle, v[cle], tente)} />))
   return (
     <div className="cal-toit-bloc cal-toit-bloc-dimensions">
       <SectionEtape titre="Dimensions">
+        {fautifs.length > 0 && <p className="cal-toit-erreur" role="status">{`À corriger dans Dimensions : ${fautifs.join(' et ')}.`}</p>}
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}
@@ -111,10 +128,19 @@ function Dimensions({ cotes, relire, pans = null }) {
 }
 
 /** La pente du pan ACTIF : celle du document servi quand le pan y est, sinon celle que le script affiche. */
-function penteAffichee(zone, pente, ferme) {
+function penteAffichee(zone, pente, ferme, vivant = null) {
   // Lot 69 (toit-vide) — un pan du document servi sans contour fermé dans l'outil (calepinage neuf, pan par défaut) n'est pas
   // un toit tracé : ni sa pente ni « Toit plat à confirmer » ne s'affichent, rien ne se confirme sur un toit absent.
   if (zone && ferme) {
+    // M2 (lot 69) — la carte et le compte de panneaux lisent la MÊME pente : une pente changée dans l'outil et pas encore
+    // enregistrée s'affiche à la place de celle du document servi, et c'est elle que « Confirmer » confirme.
+    const deg = Number(vivant?.pitchDeg)
+    if (vivant && vivant.roofType !== 'flat' && Number.isFinite(deg) && deg !== Number(zone.pitchDeg)) {
+      return {
+        plat: false, deg, face: nomFace(vivant.facingAzimuthDeg), aConfirmer: !estObjet(vivant.pitchSource), vive: true,
+        azimut: Number.isFinite(Number(vivant.facingAzimuthDeg)) ? Number(vivant.facingAzimuthDeg) : null,
+      }
+    }
     return {
       plat: zone.roofType ? zone.roofType === 'flat' : pente.plat,
       deg: Number.isFinite(Number(zone.pitchDeg)) ? Number(zone.pitchDeg) : null,
@@ -161,14 +187,15 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   const zone = idActif
     ? zones.find((z) => String(z.id) === idActif) ?? null
     : zones.find((z) => String(z.id) === panParDefaut(doc.document)) ?? null
-  const vue = penteAffichee(zone, pente, ferme)
+  const vivant = zone ? zonesDuDocument(builderApi?.serializeLayout?.()).find((z) => String(z.id) === String(zone.id)) : null
+  const vue = penteAffichee(zone, pente, ferme, vivant)
 
   const confirmer = async () => {
     if (lectureSeule) return
     // ACAL1428 — un toit pas encore dans la conception servie : on confirme le pan VIVANT (le moteur écrit `pitchSource`,
     // « Enregistrer » l'emporte) ; aucune écriture serveur avant « Enregistrer ».
     // Critique — un toit PLAT tracé et pas encore enregistré prend le même chemin (le geste du moteur sur le pan vivant).
-    if (!zone && vue && Number.isFinite(vue.deg) && confirmerPenteVivante(document, vue.deg)) {
+    if ((!zone || vue?.vive) && vue && Number.isFinite(vue.deg) && confirmerPenteVivante(document, vue.deg)) {
       setMessage(vue.plat ? 'Toit plat confirmé : il sera enregistré avec le calepinage.'
         : 'Pente confirmée : elle sera enregistrée avec le calepinage.')
       return
@@ -193,6 +220,9 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
   // Guidé : l'onglet « Terrain » n'est pas dans les essentiels ; un champ AU SOL (`poseSurfaces` de genre sol) y mène d'ici.
   const champAuSol = doc.etat === 'ok' && !estExpert()
     && aUnChampAuSol(doc.document)
+  // P99-02 — Guidé, aucun contour ni champ : l'entrée « champ au sol » est là dès l'étape 1.
+  const entreeTerrain = doc.etat === 'ok' && !estExpert() && !ferme && !aUnChampAuSol(doc.document)
+  const solSeul = !ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document)
   const ouvrirTerrain = () => {
     const suivants = new URLSearchParams(parametres)
     suivants.set(PARAM_ONGLET, 'terrain')
@@ -215,12 +245,12 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
               <p className="cal-toit-pente-texte">
                 {vue.plat
                   ? "Toit plat pris par défaut, pas une mesure : confirmez-le ou vérifiez-le."
-                  : "Valeur de départ, pas une mesure : confirmez-la ou mesurez-la."}
+                  : "Valeur de départ, pas une mesure : à relever à la visite (fiche du prospect, champs « Inclinaison / pente (°) » et « Orientation »), puis à confirmer ici."}
               </p>
             )}
             {aConfirmer && inconnue && (
               <p className="cal-toit-pente-texte" role="status">
-                Valeur de départ gardée, toujours à confirmer : elle sera vérifiée à la visite. Rien n’est enregistré.
+                Valeur de départ gardée, toujours à confirmer : elle sera vérifiée à la visite. Votre toit ne change pas.
                 {' '}
                 {/* R41 — « Je ne la connais pas » n'est pas à sens unique : on peut la confirmer après coup. */}
                 <button type="button" className="cal-bouton-contour" data-testid="cal-toit-pente-revenir"
@@ -232,7 +262,9 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
           </div>
         </div>
       ) : (
-        <p className="cal-toit-pente-texte cal-toit-pente-vide">Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.</p>
+        <p className="cal-toit-pente-texte cal-toit-pente-vide">{solSeul
+          ? 'Champ au sol : pas de toit à tracer.'
+          : 'Tracez d’abord le contour du toit : sa pente et sa face s’afficheront ici.'}</p>
       )}
       {aConfirmer && !inconnue && (
         <div className="cal-toit-pente-actions">
@@ -261,6 +293,14 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, en
           Champ au sol : ses dimensions se règlent dans l’onglet « Terrain ».{' '}
           <button type="button" className="cal-bouton-contour" data-testid="cal-toit-champ-sol-ouvrir" onClick={ouvrirTerrain}>
             Ouvrir l’onglet « Terrain »
+          </button>
+        </p>
+      )}
+      {entreeTerrain && (
+        <p className="cal-toit-pente-texte" data-testid="cal-toit-entree-terrain">
+          Pose au sol, sans toit ?{' '}
+          <button type="button" className="cal-bouton-contour" data-testid="cal-toit-entree-terrain-ouvrir" onClick={ouvrirTerrain}>
+            Dessiner un champ au sol
           </button>
         </p>
       )}
@@ -623,7 +663,7 @@ export default function EtapeToit({
         </details>
       ) : creation}
       <div className="cal-toit-bloc cal-toit-bloc-pente">
-        <SectionEtape titre="Pente et orientation">
+        <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
             lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
@@ -638,7 +678,7 @@ export default function EtapeToit({
         </PiedEtape>
       )}
       <SurCarte>
-        {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={besoinAffiche(facture)} />}
+        {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={estAtelierPompage(servi) ? null : besoinAffiche(facture)} />}
         <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} refuse={etat.traceRefuse} />
         <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} />
         <BlocSoleil soleil={etat.soleil} />

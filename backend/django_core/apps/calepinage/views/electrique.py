@@ -44,6 +44,8 @@ from ..services.electrique import (
     entree_electrique_servie, entree_stockee, evaluation_electrique,
     resultat_calepinage, verdict_publiable, _valider_produits_designes,
 )
+from ..services.layout import DocumentModifie
+from ..services.lecture_liste import ranger_jugement
 from ..services.pret_a_envoyer import points_a_regler
 from ..services.protections import DecisionInvalide
 from ..services.rapport.champs_lisibles import avec_motifs_lisibles
@@ -113,7 +115,8 @@ class ElectriqueActionsMixin:
         l'écran recalculerait une partition — donc une AUTRE partition que
         celle qui a été dimensionnée.
 
-        Lecture PURE : rien n'est écrit, aucun statut n'est touché.
+        Lecture : rien n'est écrit en base, aucun statut n'est touché. Le verdict rendu (simulation
+        périmée ou non) est rangé en cache pour que la liste le répète (``lecture_liste.ranger_jugement``).
         """
         from .. import selectors
 
@@ -149,8 +152,10 @@ class ElectriqueActionsMixin:
             # Le devis lié et ses lignes, lus une fois pour tout le résultat (comme ``selectors.resultat_servi``).
             with selectors.lignes_lues_une_fois():
                 if variante is None:
+                    servi = resultat_calepinage(calepinage)
+                    ranger_jugement(calepinage, servi)
                     return Response(_avec_note_interne(_avec_refus_de_conception(
-                        avec_motifs_lisibles(resultat_calepinage(calepinage)), calepinage), calepinage))
+                        avec_motifs_lisibles(servi), calepinage), calepinage))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
                 # variante (ACAL112 l'écrit sur ``variante.resultat``).
                 servi = resultat_calepinage(
@@ -167,6 +172,10 @@ class ElectriqueActionsMixin:
         'CalepinageEntreeElectrique', 'calepinage_entree_electrique.json'))
     @extend_schema(
         methods=['POST'],
+        parameters=[OpenApiParameter(
+            'If-Match', OpenApiTypes.STR, OpenApiParameter.HEADER, required=False,
+            description="R105-7 — « empreinte » lue avec les saisies (GET) : périmée, 409 et rien n'est écrit ; "
+                        "absente, l'écriture est acceptée sans comparaison (client d'avant le jeton).")],
         request=inline_serializer('CalepinageEntreeElectriqueCorps', {
             'derogations': drf_serializers.JSONField(required=False)}),
         # ERR-ENF11-FUZZ-CALEPINAGE - ``enregistrer_entree`` refuse (400) toute
@@ -196,7 +205,12 @@ class ElectriqueActionsMixin:
         ALERTES nommées par leur code : l'AUTEUR est l'utilisateur de la
         requête (jamais un nom envoyé dans le corps) et l'instant est posé
         par le serveur.
+
+        R105-7 — ``If-Match`` (``empreinte`` du ``GET``) : une écriture partie
+        de saisies périmées est refusée (409 ``document_modifie``).
         """
+        from .calepinages import _jeton_if_match
+
         calepinage = self.get_object()
         if request.method.lower() == 'get':
             return Response(entree_electrique_servie(
@@ -214,8 +228,10 @@ class ElectriqueActionsMixin:
                 status=status.HTTP_403_FORBIDDEN)
         refuser_caractere_interdit(corps)  # 409 : inexprimable au schéma
         try:
-            enregistrer_entree(calepinage, corps, user=request.user)
+            enregistrer_entree(calepinage, corps, user=request.user, empreinte=_jeton_if_match(request))
             return Response(avec_motifs_lisibles(resultat_calepinage(calepinage)))
+        except DocumentModifie as conflit:
+            return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
             introuvable = getattr(refus, 'introuvable', False)
             return Response(getattr(refus, 'refus', None) or {refus.champ or 'entree_electrique': str(refus)},

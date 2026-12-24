@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react'
+import { formatNumber } from '../../lib/format'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -83,6 +84,8 @@ import { publierLecturePret } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { brancherDemandePasseOutre, demanderPasseOutre } from '../../lib/passeOutre'
+import userEvent from '@testing-library/user-event'
+import { phraseSuccesDevis, redireSuccesDevis } from './commun/succesDevis'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module, chargé paresseusement (l'étape Documents en vient). Sa
    première transformation sous vitest dure plus que le délai d'un test : on la paie ici, une fois, pour tout le fichier. */
@@ -1085,32 +1088,95 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
   const monter = (detail, props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={detail.id} detail={detail} {...props} /></MemoryRouter>)
   beforeEach(() => { oublierIssuesDevis(); mocks.hasPermission.mockReturnValue(true) })
 
-  it('montre l’élément du devis et celui du calepinage ; « Garder le devis » envoie le choix avec le jeton lu', async () => {
+  const BOUTON = 'Garder ce choix et mettre à jour'
+  const APERCU_2178 = exempleContrat('calepinage', 'calepinage_apercu_resync')
+  const REFUS = exempleContrat('calepinage', 'calepinage_apercu_resync', 'reponse_409_choix_article')
+  // La lecture des écarts, avec les articles du refus servi (mêmes produits : la puissance du 409 s’y rattache).
+  const ECARTS_REFUS = { ...ECARTS, ecarts: [{ ...ECARTS.ecarts[0], ...REFUS.ecarts[0] }] }
+  // 0 : devis (le calepinage quand le devis ne peut pas être repris), 1 : calepinage
+  const cocher = (carte, rang) => within(carte).getAllByRole('group').forEach((g) => {
+    const cotes = within(g).getAllByRole('radio')
+    fireEvent.click(cotes[rang].disabled ? cotes[1] : cotes[rang])
+  })
+
+  it('un choix par article : bouton inactif tant qu’un article n’a pas son côté ; les côtés mêlés partent avec le jeton lu', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
     calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: SANS_ECART })
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU_2178 })
     const onRelire = vi.fn()
-    monter(brouillon(2178), { onRelire })
+    const onRecharger = vi.fn()
+    const onRafraichir = vi.fn(() => Promise.resolve())
+    monter(brouillon(2178), { onRelire, onRecharger, onRafraichir })
     const carte = await screen.findByTestId('cal-ecarts-devis')
     expect(carte).toHaveTextContent(ECARTS.phrase)
     const onduleur = within(carte).getByTestId('cal-ecart-onduleur')
     expect(onduleur).toHaveTextContent('1 × Onduleur réseau 8 kW')
     expect(onduleur).toHaveTextContent('1 × Onduleur réseau 5 kW')
     expect(within(carte).getByTestId('cal-ecart-batterie')).toHaveTextContent('Aucun')
-    fireEvent.click(within(carte).getByRole('button', { name: 'Garder le devis' }))
-    await waitFor(() => expect(screen.queryByTestId('cal-ecarts-devis')).not.toBeInTheDocument())
-    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0].slice(0, 2)).toEqual([2178, { garde: 'devis', jeton: ECARTS.jeton }])
+    expect(within(within(carte).getByTestId('cal-ecart-panneau')).getAllByRole('radio')[0]).toBeDisabled() // le dessin fait foi
+    const bouton = within(carte).getByRole('button', { name: BOUTON })
+    expect(bouton).toBeDisabled()
+    fireEvent.click(within(onduleur).getAllByRole('radio')[0])
+    expect(bouton).toBeDisabled()
+    cocher(carte, 1)
+    fireEvent.click(within(onduleur).getAllByRole('radio')[0]) // l’onduleur du devis, le reste du calepinage
+    fireEvent.click(bouton)
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument() // la mise à jour est relancée
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0].slice(0, 2)).toEqual([2178,
+      { garde: { onduleur: 'devis', panneau: 'calepinage', batterie: 'calepinage' }, jeton: ECARTS.jeton }])
     expect(onRelire).toHaveBeenCalled()
+    expect(onRafraichir).toHaveBeenCalledTimes(1) // le dossier de l'atelier est relu, avant la mise à jour relancée
+    expect(onRafraichir.mock.invocationCallOrder[0]).toBeLessThan(calepinageApi.calepinages.apercuResync.mock.invocationCallOrder.at(-1))
+    expect(onRecharger).not.toHaveBeenCalled() // la page rechargée perdrait la mise à jour relancée
+    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 
-  it('« Mettre à jour le devis » ouvre l’aperçu de la resynchronisation, sans écrire le devis', async () => {
-    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
-    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS })
-    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_apercu_resync') })
-    monter(brouillon(2179))
-    fireEvent.click(await screen.findByRole('button', { name: 'Mettre à jour le devis' }))
+  it('chaque côté dit la marque, la puissance ou la capacité nominale servies ; une valeur absente n’est pas dite', async () => {
+    const [onduleur, panneau, batterie] = ECARTS.ecarts
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: { ...ECARTS, ecarts: [onduleur, panneau,
+      { ...batterie, calepinage: { ...batterie.calepinage, marque: 'Marque B', capacite_kwh: 5.12, quantite: 2 } }] } })
+    monter(brouillon(2184))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    const [duDevis, duCalepinage] = within(within(carte).getByTestId('cal-ecart-onduleur')).getAllByRole('radio').map((r) => r.closest('label'))
+    expect(duDevis).toHaveTextContent('Marque : Marque A')
+    expect(duDevis).toHaveTextContent('Puissance : 8 kW')
+    expect(duCalepinage).toHaveTextContent('Puissance : 5 kW')
+    expect(duCalepinage).not.toHaveTextContent('Marque') // la fiche n’en porte pas
+    expect(within(carte).getByTestId('cal-ecart-panneau')).toHaveTextContent('Puissance : 710 Wc par unité')
+    expect(within(carte).getByTestId('cal-ecart-batterie')).toHaveTextContent('Capacité nominale : 5,12 kWh par unité')
+  })
+
+  it('409 `choix_article` de la mise à jour : jamais une erreur, « Quel matériel garder ? » avec la puissance servie', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.arbitrerDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_2178 })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce({ response: { status: 409, data: REFUS }, config: {} })
+    monter(brouillon(2182))
+    await screen.findByTestId('cal-ecarts-devis')
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    fireEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis.mock.calls.length).toBeGreaterThan(1))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    await waitFor(() => expect(carte).toHaveTextContent('Puissance : 5 kW'))
+    expect(carte).toHaveTextContent('Puissance : 8 kW')
+    expect(screen.queryByRole('alert')).toBeNull()
+    cocher(carte, 1)
+    fireEvent.click(within(carte).getByRole('button', { name: BOUTON }))
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
-    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
-    expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toEqual({ onduleur: 'calepinage' })
+    expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
+  })
+
+  it('aperçu qui annonce `choix_article` : le choix s’ouvre à la place de la carte d’aperçu', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS_REFUS })
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({
+      data: exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_choix_article') })
+    monter(brouillon(2183))
+    await screen.findByTestId('cal-ecarts-devis')
+    fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+    await waitFor(() => expect(screen.getByTestId('cal-ecarts-devis')).toHaveTextContent('Puissance : 5 kW'))
+    expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('un onduleur ou une batterie enregistrés font relire la carte, sans que le dessin change', async () => {
@@ -1123,16 +1189,19 @@ describe('ACAL2178 — écarts entre le devis en brouillon et le calepinage', ()
     act(() => publierMateriel(9999)) // un autre calepinage : rien
     expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(1)
     act(() => publierMateriel(2181))
-    expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent('Calepinage : Aucune')
+    expect(await screen.findByTestId('cal-ecart-batterie')).toHaveTextContent(/Calepinage — mettre à jour le devis ?Aucune/)
   })
 
   it('un refus du serveur est dit sur la carte, qui relit les différences', async () => {
     calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: ECARTS })
     calepinageApi.calepinages.arbitrerDevis.mockRejectedValue({ response: { status: 409, data: { jeton: 'Le devis a changé.' } } })
     monter(brouillon(2180))
-    fireEvent.click(await screen.findByRole('button', { name: 'Garder le devis' }))
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    cocher(carte, 0)
+    fireEvent.click(within(carte).getByRole('button', { name: BOUTON }))
     expect(await screen.findByText('Le devis a changé.')).toBeInTheDocument()
     await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalledTimes(2))
+    expect(within(carte).getAllByRole('radio', { checked: true })).toHaveLength(ECARTS.ecarts.length) // le choix reste affiché
   })
 })
 
@@ -1151,5 +1220,62 @@ describe('Lot 64 — liste des suggestions d’adresse ancrée sous le champ « 
     expect(liste.previousElementSibling).toBe(champ)
     expect(liste.classList.contains('absolute')).toBe(true)
     expect([...liste.classList].filter((c) => /^-?(top|bottom|inset)(-|$)/.test(c))).toEqual([])
+  })
+})
+
+/* P98-02 / P98-06 — l'attente qui continue sur un calepinage occupé, et le succès de la resynchronisation dit.
+   (Hébergé ici : BoutonDevis.test.jsx est au plafond de 2 000 lignes.) */
+describe('BoutonDevis — attente et succès', () => {
+  const APERCU = exempleContrat('calepinage', 'calepinage_apercu_resync')
+  const DETAIL_VIDE = exempleContrat('calepinage', 'calepinage_detail', 'exemple_vide')
+  const monter = (props = {}) => render(<MemoryRouter><BoutonDevis calepinageId={DETAIL.id} detail={DETAIL} {...props} /></MemoryRouter>)
+  beforeEach(() => { oublierIssuesDevis(); sessionStorage.clear(); mocks.hasPermission.mockReturnValue(true) })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('P98-02 — calepinage encore occupé pendant l’attente de simulation : l’attente continue, aucun refus', async () => {
+    const refus = (code) => ({ response: { status: 409, data: { detail: 'Simulation.', code } }, config: {} })
+    calepinageApi.calepinages.genererDevis
+      .mockRejectedValueOnce(refus('simulation_en_cours'))
+      .mockRejectedValueOnce(refus('calepinage_occupe'))
+      .mockResolvedValueOnce({ data: exempleContrat('calepinage', 'calepinage_publication') })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    monter({ calepinageId: DETAIL_VIDE.id, detail: DETAIL_VIDE })
+    await userEvent.click(await screen.findByTestId('cal-generer-devis'))
+    await vi.advanceTimersByTimeAsync(16000)
+    await vi.advanceTimersByTimeAsync(16000)
+    await waitFor(() => expect(calepinageApi.calepinages.genererDevis).toHaveBeenCalledTimes(3))
+    expect(screen.queryByTestId('cal-devis-refus')).toBeNull()
+  })
+
+  it('P98-06 — resynchronisation réussie : les panneaux et le total servis sont dits, et redits après rechargement', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU })
+    calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    const cle = `taqinor.calepinage.succes-devis.${DETAIL.id}`
+    const vue = monter({ onRecharger: vi.fn() })
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    await userEvent.click(await screen.findByTestId('cal-devis-resync-confirmer'))
+
+    const phrase = phraseSuccesDevis(APERCU, null)
+    expect(phrase).toContain(`${APERCU.panneaux} panneaux`)
+    expect(phrase).toContain('TTC')
+    await waitFor(() => expect(JSON.parse(sessionStorage.getItem(cle))?.phrase).toBe(phrase))
+    vue.unmount()
+    redireSuccesDevis(DETAIL.id) // l'atelier rechargé
+    expect(sessionStorage.getItem(cle)).toBeNull()
+  })
+
+  it('P98-04 — l’aperçu dit l’étude avant → après ; une valeur inconnue s’écrit « à confirmer par la simulation »', async () => {
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: APERCU })
+    monter()
+    await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
+    const lignes = within(await screen.findByRole('list', { name: 'Étude avant et après' })).getAllByRole('listitem')
+    const n = (v) => formatNumber(v, { maxDecimals: 1 })
+    const { avant, apres } = APERCU.etude
+    const attendu = 'à confirmer par la simulation'
+    expect(lignes.map((l) => l.textContent)).toEqual([
+      `Production : ${n(avant.sans.production_kwh)} kWh/an → ${n(apres.sans.production_kwh)} kWh/an`,
+      `Économies : ${n(avant.sans.economies_annuelles)} MAD/an → ${attendu}`,
+      `Retour sur investissement : ${n(avant.sans.payback_annees)} ans → ${attendu}`,
+    ])
   })
 })

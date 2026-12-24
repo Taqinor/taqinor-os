@@ -2,10 +2,9 @@
 
 const DEG = 180 / Math.PI
 
-/* Replay 18 — borne haute (EXCLUE) d'une pente de pan : celle de
-   `core/calepinage/types.py::INCLINAISON_MAX_DEG` (le moteur) ; chaque côté l'éprouve :
-   `test_acal_layout_section::test_borne_de_pente_90_exclu` et `SaisiePente.test.jsx`. */
-export const PENTE_MAX_DEG = 90
+/* M2 (lot 69) — borne haute (INCLUSE) de la pente d'un pan de toiture : au-delà, c'est une erreur d'unité.
+   Même borne que `services/bornes_saisie.py` et `penteAide.ts` ; chaque côté l'éprouve. */
+export const PENTE_MAX_DEG = 60
 
 function nombre(brut) {
   if (brut === null || brut === undefined || brut === '') return null
@@ -52,7 +51,7 @@ const ecrit = (v) => String(Number.isInteger(v) ? v : Number(v.toPrecision(4))).
 
 /**
  * Lot 50 (rejeu 18) — le refus EN CLAIR d'une pente hors des bornes du moteur
- * (0° inclus à `PENTE_MAX_DEG` exclu ; en pourcentage : jamais négatif), ou `null`.
+ * (de 0° à `PENTE_MAX_DEG`, bornes incluses ; en pourcentage : jamais négatif), ou `null`.
  * Même phrase que le serveur (`services/bornes_saisie.py`), le champ en plus.
  * Jamais un rabattement : la saisie reste telle quelle, seul l'envoi est retenu.
  */
@@ -64,9 +63,9 @@ export function refusPenteHorsBornes(retenue, saisie, pan) {
     return `La pente du pan « ${pan} » (${champ}) ne peut pas être négative : `
       + `${ecrit(pourcentage)} % n’est pas possible.`
   }
-  if (retenue.degres >= 0 && retenue.degres < PENTE_MAX_DEG) return null
-  return `La pente du pan « ${pan} » (${champ}) doit être comprise entre 0 et ${PENTE_MAX_DEG}° `
-    + `(${PENTE_MAX_DEG}° exclu) : ${ecrit(retenue.degres)}° n’est pas possible.`
+  if (retenue.degres >= 0 && retenue.degres <= PENTE_MAX_DEG) return null
+  return `Pente de ${ecrit(retenue.degres)}° sur le pan « ${pan} » (${champ}) : vérifiez l’unité, degrés ou %. `
+    + `Une toiture va de 0 à ${PENTE_MAX_DEG}°.`
 }
 
 /** CAL58 — la réciproque, pour afficher la pente retenue en pourcentage. */

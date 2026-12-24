@@ -36,7 +36,7 @@ import {
 } from '../../features/ventes/quote/etudeMarcheBloc'
 import { useApercuEconomieCi, lignesEconomieCi } from '../../features/ventes/quote/hooks/useApercuEconomieCi'
 import {
-  POMPAGE_SAISIE_VIDE, etatPompageEcran, poserSaisie, libelleProvenance, siteDuLead,
+  POMPAGE_SAISIE_VIDE, etatPompageEcran, poserSaisie, libelleProvenance, siteDuLead, devisSansVariateur,
 } from '../../features/ventes/etudePompagePreviewPur'
 import { entreesPompageDuLead, appliquerSaisiePompageLead } from '../../features/ventes/quote/entreesPompageLead'
 import crmApi from '../../api/crmApi'
@@ -1993,7 +1993,7 @@ export default function DevisGenerator({
           farmHmtDrawdown={farmHmtDrawdown} setFarmHmtDrawdown={setFarmHmtDrawdown}
           pompageSaisie={pompageSaisie} majPompage={majPompage}
           // AGQ16 — la carte économie chiffre le devis EN COURS (lignes comptées + remise globale).
-          apercuPompage={apercuPompage} lignesDevis={lignesEconomieDepuisEcran(lines, discountPct)}
+          apercuPompage={apercuPompage} lignesDevis={lignesEconomieDepuisEcran(lines, discountPct)} sansVariateur={devisSansVariateur(lines, produits)}
         />
 
         {/* ── Paramètres techniques ── */}

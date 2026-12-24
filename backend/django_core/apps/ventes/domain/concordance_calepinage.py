@@ -10,11 +10,34 @@ ECART_PARTIEL = "Ce devis chiffre %d des %d panneaux posés dans le calepinage."
 ECART_PRODUCTION_DEVIS = "La production annoncée par ce devis n'est pas celle de la simulation du calepinage."
 
 
+#: P99-15 — le devis de pompage et sa pose ne comptent pas les mêmes panneaux.
+ECART_AGRICOLE = "%d panneaux au devis, %d posés dans l'atelier."
+
+
+def ecart_agricole(devis, calepinage):
+    """P99-15 — la phrase d'un BROUILLON agricole dont les lignes ne comptent pas les panneaux posés,
+    ``None`` quand les deux comptes concordent, que l'un manque ou que le devis n'est pas concerné."""
+    if (getattr(devis, 'statut', None) != 'brouillon'
+            or getattr(devis, 'mode_installation', None) != 'agricole'):
+        return None
+    from apps.ventes.quote_engine.builder import _compte_du_layout
+
+    from .comparaison_pose import nombre_de_panneaux
+
+    au_devis = nombre_de_panneaux(devis)
+    poses = _compte_du_layout(getattr(calepinage, 'roof_layout', None))
+    if not (au_devis and poses) or au_devis == poses:
+        return None
+    return ECART_AGRICOLE % (au_devis, poses)
+
+
 def ecart_de_selection(devis, calepinage):
     """La phrase d'un BROUILLON qui chiffre VOLONTAIREMENT une partie des panneaux posés, sinon ``None``. C'est le
     choix du commercial : la phrase se lit, mais le devis est à jour (le resynchroniser ne changerait rien, il
     garde sa sélection). Lecture seule, aucune requête."""
     if getattr(devis, 'statut', None) != 'brouillon':
+        return None
+    if getattr(devis, 'mode_installation', None) == 'agricole':
         return None
     from apps.ventes.selectors_calepinage import surfaces_chiffrees_du_devis
 
@@ -30,14 +53,44 @@ def ecart_de_selection(devis, calepinage):
     return None
 
 
+#: R104-7 — la fiche du lead lisait 8 141 MAD, le devis 9 229 : le calepinage disait « Devis à jour ».
+DEBUT_ECART_ECONOMIE = "L'économie annuelle n'est pas la même : "
+
+
+def ecart_d_economie(devis, calepinage):
+    """R104-7 — la phrase d'une économie annuelle RANGÉE au devis qui n'est pas celle de la conception courante du
+    calepinage (celle de la fiche du lead, même comparaison : ``selectors_conception.economies_en_ecart``) ; ``None``
+    quand elles sont égales, que l'une manque, que la conception est celle d'une autre pose, ou que le devis ne
+    chiffre qu'une partie des surfaces. Quel que soit le statut du devis : l'appelant juge. Lecture seule."""
+    from apps.ventes.selectors_conception import economies_en_ecart, mad
+
+    if ecart_de_selection(devis, calepinage):
+        return None
+    economies = economies_en_ecart(devis, calepinage)
+    if economies is None:
+        return None
+    return '%s%s MAD par an au devis, %s pour la conception du calepinage.' % (
+        DEBUT_ECART_ECONOMIE, mad(economies[0]), mad(economies[1]))
+
+
 def ecart_de_chiffres(devis, calepinage):
     """P94-01 — la phrase de ce que « Resynchroniser » corrigerait entre un BROUILLON et son calepinage à pose
     égale, ``None`` quand tout concorde ou que rien n'est mesurable (une partie seulement des panneaux : la
     production de la pose entière n'est pas la sienne, :func:`ecart_de_selection` le dit). Un devis sorti du
-    brouillon garde le verdict d'avant : son client a reçu ses chiffres. Lecture seule, aucune requête."""
-    if getattr(devis, 'statut', None) != 'brouillon' or ecart_de_selection(devis, calepinage):
+    brouillon garde le verdict d'avant : son client a reçu ses chiffres. Lecture seule ; les lignes ne sont lues
+    que si le calepinage désigne un article, ou pour un pompage (ni onduleur ni batterie : ses panneaux seuls)."""
+    if getattr(devis, 'statut', None) != 'brouillon':
         return None
-    return None if _production_concorde(devis, calepinage) is not False else ECART_PRODUCTION_DEVIS
+    if getattr(devis, 'mode_installation', None) == 'agricole':
+        return ecart_agricole(devis, calepinage)
+    if not ecart_de_selection(devis, calepinage) and _production_concorde(devis, calepinage) is False:
+        return ECART_PRODUCTION_DEVIS
+    if dit := ecart_d_economie(devis, calepinage):
+        return dit
+    # P98-03 — en dernier, pour toute sélection : pas le même onduleur ou la même batterie.
+    from .choix_article import articles_en_ecart, phrase_des_articles
+
+    return phrase_des_articles(articles_en_ecart(devis, calepinage))
 
 
 def _production_concorde(devis, calepinage):

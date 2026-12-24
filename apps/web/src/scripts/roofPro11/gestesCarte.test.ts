@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { geleDefilementPendantGeste, optionsGestesCarte } from './gestesCarte';
+import { geleDefilementPendantGeste, optionsGestesCarte, poserGardeDeuxDoigts, type GlisseTactile } from './gestesCarte';
 import { reafficherEpingleApresEffacement } from './repriseEpingle'; // ACAL1423
 import { masquerMarqueur } from './epingleClient';
 
@@ -54,5 +54,56 @@ describe('ACAL1423 — Effacer : le marqueur du lead est replanté', () => {
 
   it('sans épingle : aucune erreur', () => {
     expect(() => reafficherEpingleApresEffacement(null)).not.toThrow();
+  });
+});
+
+describe('P101-00 — un second doigt ne déplace jamais un sommet', () => {
+  function banc(etat: Partial<GlisseTactile>) {
+    const ecouteurs: Record<string, (e: { points?: unknown[] }) => void> = {};
+    const carte = {
+      dragPan: { enable: vi.fn() },
+      on: (type: string, f: (e: { points?: unknown[] }) => void) => { ecouteurs[type] = f; },
+    };
+    const complet: GlisseTactile = {
+      drawing: false, drawStart: null, moveVertex: null, moveObs: null, suppressClick: false,
+      jeterPhotoAtelier: vi.fn(), ...etat,
+    };
+    const reprises = { sommet: vi.fn(), obstacle: vi.fn(), apercu: vi.fn() };
+    poserGardeDeuxDoigts(carte, complet, reprises);
+    return { ecouteurs, carte, etat: complet, reprises };
+  }
+
+  it('sommet déjà déplacé : rendu à son départ, photo jetée, glissé terminé', () => {
+    const b = banc({ moveVertex: { startLng: -7.6, startLat: 33.5, moved: true } });
+    b.ecouteurs.touchstart({ points: [{}, {}] });
+    expect(b.reprises.sommet).toHaveBeenCalledWith([-7.6, 33.5]);
+    expect(b.etat.jeterPhotoAtelier).toHaveBeenCalledTimes(1);
+    expect(b.etat.moveVertex).toBeNull();
+    expect(b.carte.dragPan.enable).toHaveBeenCalled();
+    b.ecouteurs.touchmove({ points: [{}, {}] });
+    expect(b.reprises.sommet).toHaveBeenCalledTimes(1);
+  });
+
+  it('un seul doigt : le glissé continue', () => {
+    const b = banc({ moveVertex: { startLng: 0, startLat: 0, moved: true } });
+    b.ecouteurs.touchstart({ points: [{}] });
+    b.ecouteurs.touchmove({ points: [{}] });
+    expect(b.etat.moveVertex).not.toBeNull();
+    expect(b.reprises.sommet).not.toHaveBeenCalled();
+  });
+
+  it('coin seulement touché, obstacle en cours de dessin, geste coupé par le système', () => {
+    const saisi = banc({ moveVertex: { startLng: 0, startLat: 0, moved: false } });
+    saisi.ecouteurs.touchmove({ points: [{}, {}] });
+    expect(saisi.reprises.sommet).not.toHaveBeenCalled();
+    expect(saisi.etat.jeterPhotoAtelier).not.toHaveBeenCalled();
+    expect(saisi.etat.moveVertex).toBeNull();
+    const dessin = banc({ drawing: true, drawStart: {} });
+    dessin.ecouteurs.touchcancel({});
+    expect(dessin.etat.drawing).toBe(false);
+    expect(dessin.reprises.apercu).toHaveBeenCalled();
+    const obstacle = banc({ moveObs: { startLng: 1, startLat: 2, moved: true } });
+    obstacle.ecouteurs.touchstart({ points: [{}, {}] });
+    expect(obstacle.reprises.obstacle).toHaveBeenCalledWith([1, 2]);
   });
 });

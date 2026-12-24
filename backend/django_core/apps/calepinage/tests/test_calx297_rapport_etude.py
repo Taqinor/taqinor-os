@@ -764,6 +764,12 @@ class RapportDePompageTest(unittest.TestCase):
             self.assertNotIn(code, codes)
         self.assertIn('pompage', codes)
 
+    def test_p102_14_toit_raccorde_sans_section_pompage(self):
+        """P102-14 — un pompage resté stocké n'entre pas dans le rapport d'un toit
+        d'un autre marché ; marché inconnu : la section reste."""
+        self.assertNotIn('data-section="pompage"', self.page('residentiel'))
+        self.assertIn('data-section="pompage"', self.page(None))
+
     def synthese(self, volumes):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
         stocke['pompage_dernier']['volumes'] = volumes
@@ -838,10 +844,15 @@ class RapportDePompageTest(unittest.TestCase):
             NU, resultat=resultat(),
             resultat_stocke=copy.deepcopy(POMPAGE_STOCKE), site=SITE,
             identite=IDENTITE, styles=STYLES, paginer=False)
-        for marche in ('residentiel', 'commercial', 'industriel', None):
+        # P102-14 — marché connu et non agricole : la section pompage, seule, sort.
+        sans_pompe = html_du_rapport(
+            NU, resultat=resultat(), resultat_stocke={}, site=SITE,
+            identite=IDENTITE, styles=STYLES, paginer=False)
+        for marche in ('residentiel', 'commercial', 'industriel'):
             with self.subTest(marche=marche):
-                self.assertEqual(self.page(marche), aujourd_hui)
-        self.assertIn('Production annuelle P50', aujourd_hui)
+                self.assertEqual(self.page(marche), sans_pompe)
+        self.assertEqual(self.page(None), aujourd_hui)
+        self.assertIn('Production annuelle P50', sans_pompe)
 
 
 class HorsReseauTest(unittest.TestCase):
@@ -1847,6 +1858,24 @@ class PompageSansSimulationTest(unittest.TestCase):
         html = html_de_rapport(rapport_)
         self.assertNotIn('Pertes totales', html)
         self.assertNotIn('Production annuelle', html)
+
+    def test_un_pompage_simule_dit_variateur_jamais_onduleur_ni_batterie(self):
+        from apps.calepinage.services.rapport import electrique, nomenclature, systeme
+
+        resultat = {
+            'pose': {'kwc': 5.4, 'total_modules': 10},
+            'electrique': {'onduleurs': [{'reference': 'VEICHI SI23 7,5 kW', 'nombre': 1, 'n_mppt': 1}]},
+            'batterie': {'groupes': [{'groupe': 'A', 'packs': 1}]},
+        }
+        html = ''.join(module.html_de_section({'resultat': resultat, 'pompage': True})
+                       for module in (systeme, electrique, nomenclature))
+        self.assertIn('<h3>Variateurs</h3>', html)
+        self.assertIn('Variateur VEICHI SI23', html)
+        self.assertNotIn('Onduleur', html)
+        self.assertNotIn('Batterie', html)
+        reseau = systeme.html_de_section({'resultat': resultat})
+        self.assertIn('<h3>Onduleurs</h3>', reseau)
+        self.assertIn('<h3>Batterie</h3>', reseau)
 
     def test_un_autre_calepinage_garde_ses_pages_de_production(self):
         codes = [s['code'] for s in rapport(pompage=False)['sections']]

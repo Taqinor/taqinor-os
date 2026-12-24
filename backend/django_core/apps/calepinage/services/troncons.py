@@ -620,7 +620,40 @@ def _cumuler_les_chutes(troncons):
     return pires
 
 
-def _verdict_de_chute(cote, cumul, contributeurs, norme):
+def _mm2(section):
+    """« 6 » mais « 2,5 » : une section du barème, sans décimale inutile."""
+    from core.electrique.types import fr
+
+    return fr(section, 0 if float(section).is_integer() else 1)
+
+
+def _remede_de_chute(cote, cumul, troncons, cible):
+    """P102-03 — ce qui RAMÈNE le cumul de ce côté sous sa cible : la plus petite section du barème qui y suffit ; sinon
+    (même la plus grosse n'y suffit pas) la longueur à ne pas dépasser. La chute est proportionnelle à longueur /
+    section : le cumul est REFAIT par la même somme (:func:`_cumuler_les_chutes`), aucune formule n'est ajoutée."""
+    from core.electrique import cables as noyau
+    from core.electrique.types import fr
+
+    du_cote = [t for t in troncons if t.get('cote') == cote and t.get('chute_pct') is not None and t.get('section_mm2')]
+    if not du_cote or cible is None:
+        return ''
+    refait = cumul
+    for section in noyau.SECTIONS_MM2:
+        essai = [dict(t, chute_pct=t['chute_pct'] * t['section_mm2'] / max(section, t['section_mm2'])) for t in du_cote]
+        refait = _cumuler_les_chutes(essai).get(cote, cumul)
+        if refait <= cible + 1e-9:
+            return ' Passer en %s mm² ramène la chute à %s %%, sous la cible.' % (_mm2(section), fr(refait, 2))
+    plus_grosse = max([noyau.SECTIONS_MM2[-1], *(t['section_mm2'] for t in du_cote)])
+    if len(du_cote) == 1:
+        # Arrondie vers le BAS : la longueur donnée tient la cible.
+        admise = math.floor(du_cote[0]['longueur_m'] * cible / refait * 10) / 10
+        return (' Même en %s mm², la plus grosse section du barème, la cible est dépassée : ramener la liaison à %s m '
+                'au plus, ou rapprocher l\'onduleur.' % (_mm2(plus_grosse), fr(admise, 1)))
+    return (' Même en %s mm², la plus grosse section du barème, la cible est dépassée : raccourcir la liaison, ou '
+            'rapprocher l\'onduleur.' % _mm2(plus_grosse))
+
+
+def _verdict_de_chute(cote, cumul, contributeurs, norme, troncons=()):
     """UN verdict pour CE côté — jamais un verdict par tronçon.
 
     Les bornes sont celles que le noyau porte déjà, LUES par la norme
@@ -658,7 +691,8 @@ def _verdict_de_chute(cote, cumul, contributeurs, norme):
             "sa cible ; c'est leur somme qui déborde. Tronçons "
             "contributeurs : %s — raccourcir la liaison, rapprocher "
             "l'organe, ou monter en section."
-            % (fr(cumul, 2), fr(maximum, 1), reference_max, noms))
+            % (fr(cumul, 2), fr(maximum, 1), reference_max, noms)
+            + _remede_de_chute(cote, cumul, troncons, cible))
     elif cumul > cible + 1e-9:
         verdict['conforme'] = False
         verdict['detail'] = (
@@ -666,7 +700,7 @@ def _verdict_de_chute(cote, cumul, contributeurs, norme):
             "%s %% (%s) mais sous le maximum de %s %%. Tronçons "
             "contributeurs : %s."
             % (fr(cumul, 2), fr(cible, 1), reference_cible, fr(maximum, 1),
-               noms))
+               noms) + _remede_de_chute(cote, cumul, troncons, cible))
     else:
         verdict['conforme'] = True
         verdict['detail'] = (
@@ -691,7 +725,7 @@ def _verdicts_des_cumuls(troncons, pires, norme):
                          if t.get('cote') == cote
                          and t.get('chute_pct') is not None]
         verdicts.append(_verdict_de_chute(cote, pires[cote], contributeurs,
-                                          norme))
+                                          norme, troncons))
     return verdicts
 
 
@@ -1096,6 +1130,44 @@ LIAISONS_SAISIES = (
 )
 
 
+#: P102-03 — l'``id`` d'une case de l'onglet « Saisies électriques » (``SaisiesElectriques.jsx::idChamp``).
+PREFIXE_CASE_LONGUEUR = 'acal153-champ-'
+#: La case du DÉTAIL des liaisons qui fait la longueur d'un côté quand ce n'est pas ``dc_m`` / ``ac_m``.
+CASE_DU_DETAIL = {COTE_DC: 'coffret_vers_onduleur_m', COTE_AC: 'onduleur_vers_tgbt_m'}
+
+
+def _case_de_longueur(cle):
+    return {'etape': 'electrique', 'onglet': 'saisies-electriques', 'champ': PREFIXE_CASE_LONGUEUR + cle}
+
+
+def cible_de_l_omission(omission, conception=None, materiel=None):
+    """P102-03 — la case de longueur qui LÈVE cette omission, ou ``None`` (elle se règle sur le tracé).
+
+    Une liaison saisie nomme sa case ; rien de tracé ni de saisi : la première des deux, sauf en régime
+    micro-onduleurs où ces longueurs ne comptent pas (:func:`_document_aux_longueurs_saisies`)."""
+    for _cote, cle, repere, _relie in LIAISONS_SAISIES:
+        if omission.get('troncon') == repere and omission.get('champ') == 'longueur_m':
+            return _case_de_longueur(cle)
+    if omission.get('champ') != CHAMP_CHEMINEMENTS or getattr(conception, 'micro_seul', False) \
+            or _branches_micro_du_champ(conception, materiel):
+        return None
+    return _case_de_longueur(LIAISONS_SAISIES[0][1])
+
+
+def cible_du_verdict(verdict, troncons, conception=None):
+    """P102-03 — la case de la longueur SAISIE que ce verdict juge ; ``None`` dès qu'un tronçon du côté est tracé.
+    C'est ``dc_m`` / ``ac_m`` si elle porte la longueur jugée, sinon la case du détail des liaisons."""
+    saisis = {repere: cle for _cote, cle, repere, _relie in LIAISONS_SAISIES}
+    du_cote = [t for t in troncons if t.get('cote') == verdict.get('cote')]
+    if len(du_cote) != 1 or du_cote[0].get('id') not in saisis:
+        return None
+    cle = saisis[du_cote[0]['id']]
+    globale = getattr(getattr(conception, 'entree', None), cle, None)
+    if globale and round(globale, 1) != round(du_cote[0].get('longueur_m') or 0, 1):
+        globale = None
+    return _case_de_longueur(cle if globale or conception is None else CASE_DU_DETAIL[verdict['cote']])
+
+
 def _document_aux_longueurs_saisies(document, conception, branches_ac=(), cheminement=None):
     """``(document, omissions)`` — sans AUCUN tracé, les longueurs saisies font les tronçons.
 
@@ -1164,11 +1236,19 @@ def _jour_de_la_lecture(calepinage, porteur, document, donnees, materiel, reglag
     return jour_du_calcul_servi(porteur, perimee and not blocs['production'], calcule_le)
 
 
-def _saisies_comptees(*lecture):
-    """Les longueurs saisies comptent-elles pour CETTE lecture (:func:`_jour_de_la_lecture`) ?"""
-    from .equipements import longueurs_saisies_ouvertes
+def _manques_avant_la_coupure(conception, document, cheminement, norme, jour, manques):
+    """P102-03 — les longueurs saisies ne comptent pas ENCORE pour cette lecture : c'est DIT, avec la longueur saisie
+    et celle qui est utilisée (la phrase de ``cables._saisies_non_comptees``, lue sur le calcul des câbles de la même
+    date). ``[]`` quand toutes comptent ou qu'aucune n'est saisie : l'omission d'avant suffit."""
+    from .cables import cables_du_calepinage
 
-    return longueurs_saisies_ouvertes(_jour_de_la_lecture(*lecture))
+    dites = cables_du_calepinage(conception, cheminement=cheminement, norme=norme, layout=document, jour=jour)[
+        'longueurs'].get('saisies_non_comptees') or ()
+    if not dites:
+        return []
+    nommees = {ligne['liaison'] for ligne in dites}
+    return [_omission(ligne['liaison'], 'longueur_m', ligne['phrase']) for ligne in dites] + [
+        manque for manque in manques if manque['troncon'] not in nommees]
 
 
 def noyau_des_longueurs_servies(calepinage, lecture, norme):
@@ -1207,13 +1287,15 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False, 
     deux tronçons saisis. Demandé par ce qui JUGE ou AFFICHE la chute (« Prêt à
     envoyer ? », verdict, onglet des câbles) ; jamais par le métré ni par le
     raccordement, qui ne lisent que les tronçons du plan. Même demandées, elles suivent
-    la date du résultat rangé (:func:`_saisies_comptees`).
+    la date du résultat rangé (:func:`_jour_de_la_lecture`) ; pas encore comptées, elles sont
+    NOMMÉES (:func:`_manques_avant_la_coupure`).
 
     ``porteur_simulation`` : la VARIANTE dont ``layout`` est le dessin — c'est la
     date de SON résultat qui compte (comme ``resultat_calepinage``). Sans
     ``layout``, c'est le calepinage qui est jugé.
     """
     from .electrique import conception_du_calepinage, parametres_societe
+    from .equipements import longueurs_saisies_ouvertes
 
     reglages = parametres_societe(calepinage)
     norme = norme_des_troncons(reglages)
@@ -1226,9 +1308,15 @@ def troncons_du_calepinage(calepinage, *, layout=None, longueurs_saisies=False, 
             document, conception, branches, (donnees or {}).get('cheminement'))
         # La date n'est lue que si les saisies changeraient quelque chose.
         porteur = calepinage if layout is None or porteur_simulation is None else porteur_simulation
-        if (complete is not document or manques) and not _saisies_comptees(
-                calepinage, porteur, document, donnees, materiel, reglages):
-            complete, manques = document, []
+        if complete is not document or manques:
+            jour = _jour_de_la_lecture(calepinage, porteur, document, donnees, materiel, reglages)
+            if not longueurs_saisies_ouvertes(jour):
+                complete, manques = document, _manques_avant_la_coupure(
+                    conception, document, (donnees or {}).get('cheminement'), norme, jour, manques)
         document = complete
     paquet = troncons_de_la_conception(conception, document, norme, branches)
-    return dict(paquet, omissions=[*paquet['omissions'], *manques]) if manques else paquet
+    if not manques:
+        return paquet
+    # Une seule omission par cause : la liaison nommée remplace « aucun cheminement tracé ».
+    return dict(paquet, omissions=[
+        *(o for o in paquet['omissions'] if o['champ'] != CHAMP_CHEMINEMENTS), *manques])

@@ -149,7 +149,8 @@ numbers, caps and steps are in `L4.md` / `L5.md`.
   never 161). Escalation buys DEPTH per lane — more rounds, higher effort, adversarial
   re-reads — never more lanes.
 - **Every subagent carries an explicit `model:` + effort.** Never inherit the session
-  model (and `CLAUDE_CODE_SUBAGENT_MODEL` stays UNSET — it would override the tags).
+  model (and `CLAUDE_CODE_SUBAGENT_MODEL` stays UNSET — it is only the default for a subagent
+  given no model another way; a per-call `model:` or an agent's frontmatter outranks it).
 - **Grounding block verbatim in every agent prompt** (CLAUDE.md « Fleet quality &
   economics »); every done/found claim cites its evidence (file:line, command output,
   commit SHA).

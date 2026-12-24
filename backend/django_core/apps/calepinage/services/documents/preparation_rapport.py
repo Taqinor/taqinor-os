@@ -10,6 +10,9 @@ L'état vit dans le cache PAR SOCIÉTÉ (``core.cache``), jamais dans un corps d
 requête ; sa clé porte le calepinage, la langue et l'empreinte des entrées :
 une donnée changée ouvre une préparation neuve. Une issue (prêt ou échec) se
 lit UNE fois : le geste suivant prépare à neuf, comme avant.
+
+P102-18 — le document as-built (CALX318), lui aussi long à mettre en page,
+suit la MÊME préparation (``document='document_asbuilt'``).
 """
 from __future__ import annotations
 
@@ -41,6 +44,15 @@ CONSERVATION_ISSUE_S = 600
 
 MOTIF_ECHEC = ("La préparation du rapport d'étude n'a pas abouti. Relancez-la ; "
                "si cela se répète, signalez-le en donnant l'heure.")
+#: P102-18 — les documents préparés en tâche de fond et leur motif d'échec.
+RAPPORT = 'rapport_etude'
+ASBUILT = 'document_asbuilt'
+MOTIFS = {
+    RAPPORT: MOTIF_ECHEC,
+    ASBUILT: ("La préparation du document as-built n'a pas abouti. "
+              "Relancez-la ; si cela se répète, signalez-le en donnant "
+              "l'heure."),
+}
 
 
 def octets_du_rapport(calepinage, langue=None):
@@ -54,17 +66,27 @@ def octets_du_rapport(calepinage, langue=None):
                           langue=langue, sections=sections)
 
 
-def _cle(calepinage, langue_demandee):
+def octets_du_document(calepinage, document=RAPPORT, langue=None):
+    """Les octets de ``document``, rendus maintenant."""
+    if document == ASBUILT:
+        from .document_asbuilt import rendre_document_asbuilt
+
+        return rendre_document_asbuilt(calepinage, company=calepinage.company)
+    return octets_du_rapport(calepinage, langue)
+
+
+def _cle(calepinage, langue_demandee, document=RAPPORT):
     from .versions_document import empreinte_courante
 
     try:
         empreinte = empreinte_courante(
-            calepinage, 'rapport_etude', langue_demandee)
+            calepinage, document, langue_demandee)
     except Exception:  # entrées illisibles : la tâche dira le refus
         logger.warning('rapport : empreinte illisible (calepinage %s)',
                        calepinage.pk, exc_info=True)
         empreinte = ''
-    return 'calepinage:rapport:%s:%s:%s' % (
+    return 'calepinage:%s:%s:%s:%s' % (
+        'rapport' if document == RAPPORT else document,
         calepinage.pk, langue_demandee, empreinte)
 
 
@@ -74,7 +96,8 @@ def publier(company_id, cle, etat, **donnees):
                      timeout=CONSERVATION_ISSUE_S)
 
 
-def etat_de_la_preparation(calepinage, *, user, langue, langue_demandee):
+def etat_de_la_preparation(calepinage, *, user, langue, langue_demandee,
+                           document=RAPPORT):
     """L'état servi ; lance la préparation quand aucune n'est en cours.
 
     Rend ``{'etat': 'en_cours'}``, ``{'etat': 'pret', 'octets'}``,
@@ -82,19 +105,20 @@ def etat_de_la_preparation(calepinage, *, user, langue, langue_demandee):
     répond pas (aucun état possible : l'appelant rend alors sur place).
     """
     company_id = calepinage.company_id
-    cle = _cle(calepinage, langue_demandee)
+    cle = _cle(calepinage, langue_demandee, document)
     etat = cache_tenant.get(company_id, cle)
     if etat is None:
-        return _lancer(calepinage, user=user, langue=langue, cle=cle)
+        return _lancer(calepinage, user=user, langue=langue, cle=cle,
+                       document=document)
     if etat['etat'] == EN_COURS:
         if time.time() - etat['depuis'] <= PERIME_S:
             return {'etat': EN_COURS}
-        etat = {'etat': ECHEC, 'champ': 'resultat', 'motif': MOTIF_ECHEC}
+        etat = {'etat': ECHEC, 'champ': 'resultat', 'motif': MOTIFS[document]}
     cache_tenant.invalidate(company_id, cle)  # une issue se lit une fois
     return etat
 
 
-def _lancer(calepinage, *, user, langue, cle):
+def _lancer(calepinage, *, user, langue, cle, document):
     from core.jobs import submit
 
     from ...tasks import preparer_rapport_etude
@@ -110,10 +134,11 @@ def _lancer(calepinage, *, user, langue, cle):
     try:
         submit(KIND_RAPPORT, preparer_rapport_etude,
                company=calepinage.company, user=user,
-               calepinage_id=calepinage.pk, langue=langue, cle=cle)
+               calepinage_id=calepinage.pk, langue=langue, cle=cle,
+               document=document)
     except Exception:  # file injoignable : dit, jamais « en cours » à vie
         logger.exception('rapport : envoi impossible (calepinage %s)',
                          calepinage.pk)
         cache_tenant.invalidate(company_id, cle)
-        return {'etat': ECHEC, 'champ': 'resultat', 'motif': MOTIF_ECHEC}
+        return {'etat': ECHEC, 'champ': 'resultat', 'motif': MOTIFS[document]}
     return {'etat': EN_COURS}

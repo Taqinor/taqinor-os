@@ -962,6 +962,13 @@ def _production_du_champ(champ_complet, plan_irr, alertes_moteur):
     return production
 
 
+def _panneaux_dessines(entrees, facture):
+    """P99-12 — le champ DESSINÉ dans l'atelier fait foi sur la règle de départ ; ``None`` sans
+    pose, ou quand un système FACTURÉ (lignes du devis) décrit déjà le sien."""
+    pose = (entrees or {}).get('champ') if facture is None else None
+    return _num(pose.get('nb_panneaux_pose')) if isinstance(pose, dict) else None
+
+
 def etudier_pompage(company, entrees, *, devis=None, lead=None,
                     facture=None, sans_tmy=False, client=None):
     """AGR121 — l'étude de pompage complète, forme EXACTE du contrat
@@ -1039,7 +1046,8 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
                   salissure_pct=_reglage(reglages,
                                          'agricole_salissure_supp_pct'),
                   agricole_pump_hours=heures_repli, coordonnees=coordonnees,
-                  plafond_m3h=plafond_m3h)
+                  plafond_m3h=plafond_m3h,
+                  nb_impose=_panneaux_dessines(entrees, facture))
     alertes_moteur, hypotheses_moteur = [], []
     if panneau is None:
         alertes_moteur.append(_alerte(
@@ -1159,7 +1167,7 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
                 plaque_kw=plaque_kw,
                 debit_declare=_num(res.valeur('besoin.debit_actuel_m3h')),
                 commun=commun, pompe_actuelle=pompe,
-                puissance_actuelle=puissance, variateur_actuel=variateur))
+                puissance_actuelle=puissance))
         alertes_moteur.extend(alertes_facture)
 
     production = _production_du_champ(champ_complet, plan_irr, alertes_moteur)
@@ -1242,9 +1250,14 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
 
 # ── 5. AGR123 — LE RAFRAÎCHISSEUR : l'étude suit la pompe FACTURÉE ───────────
 
+#: P99-16 — LA phrase du devis agricole sans ligne de variateur (étude et « prêt à envoyer ? »).
+DEVIS_SANS_VARIATEUR = ("Ce devis n'a plus de variateur : les chaînes ne peuvent pas être "
+                        "vérifiées.")
+
+
 def _systeme_facture(facture, *, mode_pompe, hmt_m, serie, plaque_kw,
                      debit_declare, commun, pompe_actuelle,
-                     puissance_actuelle, variateur_actuel):
+                     puissance_actuelle):
     """``(pompe, puissance, variateur, champ, alertes)`` du système FACTURÉ.
 
     ÉVALUE le système des lignes (pompe → kW plaque et courbe ; variateur ;
@@ -1318,12 +1331,10 @@ def _systeme_facture(facture, *, mode_pompe, hmt_m, serie, plaque_kw,
             "chaînes non évalués." % facture['nb_variateurs']))
         produit_variateur = None
         motif_variateur = 'plusieurs variateurs facturés'
-    if produit_variateur:
-        variateur = _forme_variateur(produit_variateur, None)
-    elif mode_pompe == 'existante':
-        variateur = variateur_actuel
-    else:
-        variateur = _forme_variateur(None, motif_variateur)
+    elif not produit_variateur:
+        # P99-16 — ligne variateur supprimée : jamais celui d'une étude d'avant.
+        alertes.append(_alerte('variateur_non_facture', 'variateur', DEVIS_SANS_VARIATEUR))
+    variateur = _forme_variateur(produit_variateur, None if produit_variateur else motif_variateur)
 
     if facture.get('modeles_panneaux', 0) > 1:
         # AGM7 — plusieurs modèles de panneaux : « premier modèle × quantité
@@ -1361,13 +1372,9 @@ def _systeme_facture(facture, *, mode_pompe, hmt_m, serie, plaque_kw,
                                     + [ETIQUETTE_KW_DERIVE_DES_CV])
     chaines = _chaines_vides(motif_variateur)
     if produit_variateur:
-        nb_cable, chaines, alertes_chaines, _suivant = _chaines_pour(
-            produit_variateur, module, nb, commun.get('temperatures'))
+        _nb, chaines, alertes_chaines, _suivant = _chaines_pour(
+            produit_variateur, module, nb, commun.get('temperatures'), compte_fixe=True)
         alertes.extend(alertes_chaines)
-        if nb_cable != nb:
-            chaines = _chaines_vides(
-                'le nombre de panneaux facturé ne forme pas de chaîne '
-                'admissible sur ce variateur')
     champ = {'kwc': round(kwc, 2), 'nb_panneaux': nb,
              'ratio': round(kwc / p_kw, 2) if p_kw else None,
              'chaines': chaines,

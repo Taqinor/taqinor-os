@@ -221,8 +221,10 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           + 'calepinage — rien n’a été ouvert.')
         return
       }
-      if (onglet) onglet.location.href = `/calepinage/${id}`
-      else window.open(`/calepinage/${id}`, '_blank', 'noopener')
+      // P99-03 — pompage sans calepinage encore : l'atelier s'ouvre sur le champ au sol.
+      const chemin = `/calepinage/${id}${!conceptionCalepinage && pompage ? '?onglet=terrain' : ''}`
+      if (onglet) onglet.location.href = chemin
+      else window.open(chemin, '_blank', 'noopener')
     } catch (err) {
       onglet?.close()
       const corps = err?.response?.data
@@ -880,9 +882,9 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
           onClick={ouvrirModuleCalepinage}
           title={conceptionCalepinage
             ? `Ouvrir le calepinage ${conceptionCalepinage.reference || `CAL-${conceptionCalepinage.id}`} de ce lead`
-            : 'Ouvrir le calepinage de ce lead pour dessiner son toit'}
+            : `Ouvrir le calepinage de ce lead pour dessiner son ${pompage ? 'champ au sol' : 'toit'}`}
         >
-          {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le toit${hasGps ? ' 📍' : ''}`}
+          {conceptionCalepinage ? 'Ouvrir le calepinage' : `Dessiner le ${pompage ? 'champ au sol' : 'toit'}${hasGps ? ' 📍' : ''}`}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

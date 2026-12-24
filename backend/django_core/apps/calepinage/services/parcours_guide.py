@@ -442,7 +442,8 @@ def _etapes_du_parcours(*, toit_fait, modules, verdict, simule, perime,
     elif pompage:
         # Lot 11 - un pompage n'a ni onduleur ni chaines MPPT : le verdict d'onduleur n'existe pas (« indetermine »
         # n'est pas « en cours »). Seuls des points a regler (``controles_electriques`` rend ``[]``) la gardent ouverte.
-        electrique = 'en_cours' if electrique_a_regler else 'fait'
+        # P99-06 - ni onduleur ni batterie : sans devis, rien n'est « fait » ici (il se regle au devis).
+        electrique = 'en_cours' if electrique_a_regler else ('fait' if devis_lie else 'a_faire')
     elif verdict in ('conforme', 'alerte') and not electrique_a_regler:
         # Lot 11 - des points a regler : jamais « fait ».
         electrique = 'fait'
@@ -464,6 +465,12 @@ def _etapes_du_parcours(*, toit_fait, modules, verdict, simule, perime,
              'electrique': electrique, 'resultats': resultats,
              'documents': documents}
     return [{'cle': cle, 'etat': etats[cle]} for cle in ETAPES]
+
+
+def _porte_un_champ_au_sol(layout):
+    surfaces = layout.get('poseSurfaces') if isinstance(layout, dict) else None
+    return any(isinstance(s, dict) and s.get('kind', 'sol') == 'sol'
+               for s in surfaces or ())
 
 
 def etat_du_parcours(calepinage):
@@ -512,8 +519,10 @@ def etat_du_parcours(calepinage):
                                      _materiel_des_controles))['controles']
 
     etapes = _etapes_du_parcours(
+        # P99-06 - un champ au sol (surface de pose) vaut un toit dessine.
         toit_fait=layout_decrit_une_geometrie(
-            getattr(calepinage, 'roof_layout', None)),
+            getattr(calepinage, 'roof_layout', None))
+        or _porte_un_champ_au_sol(getattr(calepinage, 'roof_layout', None)),
         modules=modules, verdict=verdict, simule=bool(servi.get('simule')),
         perime=bool(servi.get('simulation_perimee')),
         devis_lie=getattr(calepinage, 'devis_id', None) is not None,

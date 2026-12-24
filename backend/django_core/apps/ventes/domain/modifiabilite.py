@@ -374,15 +374,15 @@ def passe_outre_deja_accorde(devis, gestes, request=None):
 #
 # D-AGR-16 — le devis AGRICOLE est lié à son calepinage comme les autres
 # marchés : sa conception s'écrit en brouillon, elle est en lecture seule une
-# fois le devis envoyé, et le Directeur passe outre. Ses LIGNES, elles, ne
-# suivent jamais le calepinage : la resynchronisation les refuse à tout statut
-# et à tout compte (``resynchronisation._refus_resynchro``).
+# fois le devis envoyé, et le Directeur passe outre. P99-15 (décision du
+# 23/12/2026) — les LIGNES d'un brouillon suivent la pose
+# (``domain.pompage_resync``) ; celles d'un devis sorti du brouillon jamais
+# (``resynchronisation._refus_resynchro``).
 
-#: Le refus de resynchroniser les lignes d'un devis agricole.
+#: Le refus de resynchroniser les lignes d'un devis agricole sorti du brouillon.
 RAISON_LIGNES_AGRICOLE = (
-    'Devis agricole : son kit (pompe, variateur, panneaux) vient du calcul '
-    'de pompage. Le calepinage ne modifie jamais ses lignes ; changez-les '
-    'dans le devis.')
+    'Devis agricole déjà sorti du brouillon : le calepinage ne modifie plus '
+    'ses lignes. Pour les changer, faites une nouvelle version du devis.')
 #: La raison de lecture seule de la conception qui ne vient pas du statut
 #: (texte de l'écran 3D, ACAL373 — repris par
 #: ``selectors_calepinage.raison_lecture_seule_conception``).

@@ -10,7 +10,7 @@
    diverger (C-ACAL-034) : ce hook est la seule. Seuls changent, par écran, le
    genre de surface, le repère par défaut, le placeur chargé et les libellés.
    ========================================================================== */
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import { PARAM_CHAMP, useOuvrirChamp } from './atelier/ouvrirChamp'
@@ -110,6 +110,10 @@ export default function useSurfacePose({
 
   // Une surface déjà enregistrée est rééditée (liste) ; « Nouvelle » en ouvre
   // une autre, sous un repère libre.
+  // P99-04 — une saisie proposée ne remplit que les cases VIDES : ce qui est tapé ou relu reste.
+  const proposer = useCallback((valeurs) => setSaisie((s) => Object.entries(valeurs).reduce(
+    (suite, [cle, v]) => (suite[cle] === '' ? { ...suite, [cle]: v } : suite), s)), [])
+
   const choisirSurface = (surface) => {
     saisieMoteur.current += 1
     setSaisie((s) => ({ ...s, ...saisieDepuisSurface(surface) }))
@@ -202,6 +206,6 @@ export default function useSurfacePose({
   return {
     calepinageId, saisie, doc, reponse, enCours, message, placeur: placeurVu, placeurAbsent,
     surfaces, repereCourant, dejaEnregistree, plan,
-    majChamp, choisirSurface, nouvelleSurface, poser, enregistrer, supprimer,
+    majChamp, proposer, choisirSurface, nouvelleSurface, poser, enregistrer, supprimer,
   }
 }

@@ -386,10 +386,10 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         return reponse.data
 
-    def test_agricole_brouillon_se_concoit_sans_toucher_ses_lignes(self):
+    def test_agricole_brouillon_suit_sa_pose_pompe_intacte(self):
         self._agricole()
+        self._sur_un_lead_agricole()
         self._statut(Devis.Statut.BROUILLON)
-        lignes = self._lignes()
         self.assertFalse(est_verrouille(self.calepinage))
         contexte = self._contexte()
         self.assertTrue(contexte['modifiable'])
@@ -398,23 +398,50 @@ class VerrouPredicatVentesTest(BaseApiCalepinage):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.calepinage.refresh_from_db()
         self.assertEqual(self.calepinage.roof_layout['result']['panels'], 6)
-        # Aucune porte de resynchronisation n'écrit le kit de pompage.
-        reponse = self.api.post(
-            f'{url_detail(self.calepinage.pk)}sync-devis/', {}, format='json')
-        self.assertEqual(reponse.status_code, 409, reponse.data)
-        self.assertIn('pompage', str(reponse.data['detail']))
-        self.assertNotIn('passe_outre', reponse.data)
-        for porte in ('layout', 'sync-layout'):
-            with self.subTest(porte=porte):
-                reponse = self.api.post(
-                    f'/api/django/ventes/devis/{self.devis.pk}/{porte}/',
-                    _layout(12), format='json',
-                    **en_tete_jeton(self.devis.pk))
-                self.assertEqual(reponse.status_code, 409, reponse.data)
-                self.assertIn('pompage', str(reponse.data['detail']))
-        self.assertEqual(self._lignes(), lignes)
-        self.calepinage.refresh_from_db()
-        self.assertEqual(self.calepinage.roof_layout['result']['panels'], 6)
+        # P99-15 — l'aperçu montre l'avant et l'après sans rien écrire, puis le devis suit la pose.
+        url = url_detail(self.calepinage.pk)
+        apercu = self.api.get(f'{url}apercu-resync/')
+        self.assertEqual(apercu.status_code, 200, apercu.data)
+        self.assertEqual(self._par_designation(), (1, 20))
+        reponse = self.api.post(f'{url}sync-devis/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(self._par_designation(), (1, 6))
+        self.assertEqual(self._contexte()['devis_pompage'],
+                         {'panneaux': 6, 'brouillon': True, 'variateur': False, 'lie': True})
+
+    def test_agricole_sans_variateur_bloque_l_envoi_en_mots_clairs(self):
+        """P99-16 — la ligne variateur manque : contrôle bloquant nommé ; elle revient : plus rien."""
+        from apps.calepinage.services.pret_a_envoyer import controles_de_porte
+        self._agricole()
+        self._sur_un_lead_agricole()
+        self._statut(Devis.Statut.BROUILLON)
+
+        def lire():
+            return {c['code']: c for c in controles_de_porte(self.calepinage)}
+
+        controle = lire()['variateur_devis']
+        self.assertEqual((controle['etat'], controle['cause']), (
+            'bloquant',
+            "Ce devis n'a plus de variateur : les chaînes ne peuvent pas être vérifiées."))
+        variateur = Produit.objects.create(
+            company=self.company, nom='Variateur solaire 5,5 kW', sku='AGR16-VAR',
+            role_pompage='variateur_pompage', prix_vente=Decimal('5000'), quantite_stock=1)
+        LigneDevis.objects.create(devis=self.devis, produit=variateur, designation=variateur.nom,
+                                  quantite=1, prix_unitaire=Decimal('5000'))
+        self.assertNotIn('variateur_devis', lire())
+
+    def _sur_un_lead_agricole(self):
+        from apps.crm.models import Lead
+
+        lead = Lead.objects.create(company=self.company, nom='Ferme test',
+                                   type_installation=Lead.TypeInstallation.AGRICOLE)
+        Devis.objects.filter(pk=self.devis.pk).update(lead=lead)
+        self.devis.refresh_from_db()
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(lead_id=lead.pk)
+
+    def _par_designation(self):
+        lignes = {nom: int(quantite) for _pk, nom, quantite, _prix in self._lignes()}
+        return lignes['Pompe immergée 7,5 kW'], lignes['Panneau mono 550W']
 
     def test_agricole_envoye_en_lecture_seule(self):
         self._agricole()

@@ -37,7 +37,7 @@ import { formatNumber } from '../../../lib/format'
 import { MONTHS_FR } from '../../../features/ventes/solar'
 import {
   alertesAffichables, besoinDepuisDebitSouhaite, refusAutoRemplirPompage,
-  messageHmtImpossible, messageDebitImpossible,
+  messageHmtImpossible, messageDebitImpossible, PHRASE_SANS_VARIATEUR,
 } from '../../../features/ventes/etudePompagePreviewPur'
 import CarteEconomiePompage from './CarteEconomiePompage'
 import { LIBELLES_VALEURS_LEAD } from '../../../features/ventes/quote/entreesPompageLead'
@@ -153,7 +153,7 @@ function ArticlesSansPrix({ t, kit }) {
 
 // AGR129 — le RÉSULTAT SERVEUR en direct (aucune valeur calculée ici : tout
 // vient de la réponse de l'aperçu AGR127).
-function ResultatPompage({ donnees, saisie, majPompage }) {
+function ResultatPompage({ donnees, saisie, majPompage, sansVariateur }) {
   if (!donnees) return null
   const d = donnees
   const options = d.kit?.options || []
@@ -182,7 +182,11 @@ function ResultatPompage({ donnees, saisie, majPompage }) {
           )}
         </div>
         <div><strong>Variateur :</strong> {d.variateur?.nom || d.variateur?.motif || 'aucun'}</div>
-        {d.champ && (
+        {/* P99-16 — ligne variateur supprimée du devis : le calcul en propose un, le devis n'en a plus. */}
+        {sansVariateur && (
+          <p role="alert" className="font-medium text-destructive">{PHRASE_SANS_VARIATEUR}</p>
+        )}
+        {d.champ && !sansVariateur && (
           <div data-testid="resultat-chaines">
             Champ {fmtNum(d.champ.kwc)} kWc ({fmtNum(d.champ.nb_panneaux)} panneaux) —
             chaînes {d.champ.chaines?.verifiable
@@ -493,7 +497,7 @@ export default function PanneauAgricole({
   // ── AGR128 — blocs nouveaux (cas de pompe, besoin, point d'eau, HMT) ──
   pompageSaisie, majPompage, apercuPompage,
   // ── AGR213 — lignes de l'écran (investissement recalculé côté serveur) ──
-  lignesDevis = [],
+  lignesDevis = [], sansVariateur = false,
   // ── AGR218 — attestation d'usage agricole {attestee, le, signataire} ──
   attestation = null, majAttestation,
 }) {
@@ -848,7 +852,7 @@ export default function PanneauAgricole({
         {apercuPompage?.erreur && (
           <p className="mt-3 text-xs text-destructive" role="alert">{apercuPompage.erreur}</p>
         )}
-        <ResultatPompage donnees={apercuPompage?.donnees}
+        <ResultatPompage donnees={apercuPompage?.donnees} sansVariateur={sansVariateur}
                          saisie={pompageSaisie} majPompage={majPompage} />
       </CardContent>
     </Card>

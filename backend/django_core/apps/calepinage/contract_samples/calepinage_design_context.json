@@ -140,6 +140,7 @@
     "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null,
     "pompe_devis": null,
+    "devis_pompage": null,
     "devis_agricole_requis": null,
     "pompage_saisie": null,
     "chiffrage": {
@@ -153,6 +154,9 @@
       "omissions": [],
       "recalcul_en_cours": false
     }
+  },
+  "exemple_devis_pompage": {
+    "devis_pompage": {"panneaux": 22, "brouillon": true, "variateur": true, "lie": true}
   },
   "exemple_pompe_devis": {
     "pompe_devis": {
@@ -298,6 +302,7 @@
       "devis": 2
     },
     "pompe_devis": null,
+    "devis_pompage": null,
     "devis_agricole_requis": null,
     "pompage_saisie": null,
     "chiffrage": {
@@ -490,6 +495,7 @@
     "permissions": {"peut_modifier": true, "peut_relever": true},
     "variante": null,
     "pompe_devis": null,
+    "devis_pompage": null,
     "devis_agricole_requis": null,
     "pompage_saisie": null,
     "chiffrage": {

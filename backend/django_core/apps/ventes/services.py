@@ -524,6 +524,30 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None):
     return apercu_resynchro.apercu_de_resynchronisation(devis, layout, user, designations=designations)
 
 
+def suivre_le_calepinage(devis, elements):
+    """P98-03 — l'utilisateur garde le calepinage pour ces articles : la prochaine mise à jour du brouillon les
+    posera (``domain/choix_article.py``). Aucune ligne écrite ici."""
+    from apps.ventes.domain.choix_article import suivre_le_calepinage as suivre
+
+    return suivre(devis, elements)
+
+
+def ligne_comparee_au_calepinage(devis, element, produit_id, nom):
+    """Lot 69 — l'identifiant de LA ligne du devis que la mise à jour compare à l'article désigné par le calepinage
+    (``onduleur`` ou ``batterie``) ; ``None`` sans ligne (``domain/choix_article.py``). Lecture seule."""
+    from apps.ventes.domain.choix_article import ligne_de_l_article
+
+    return getattr(ligne_de_l_article(devis, element, produit_id, nom), 'pk', None)
+
+
+def refus_choix_article(articles):
+    """P98-03 — l'annonce, à l'aperçu, du refus que la mise à jour opposerait ; ``None`` sans écart."""
+    from apps.ventes.domain.choix_article import CODE_CHOIX_ARTICLE, phrase_des_articles
+
+    return {'code': CODE_CHOIX_ARTICLE, 'detail': phrase_des_articles(articles), 'bloquants': [],
+            'derogation_possible': False, 'ecarts': articles} if articles else None
+
+
 def jeton_de_resynchronisation(devis, layout, designations=None):
     """Revue du 26/11 — l'empreinte des entrées d'une resynchronisation (``domain/apercu_resynchro``) :
     celle que l'aperçu a lue, recalculée à la confirmation (différente ⇒ 409 ``apercu_perime``)."""

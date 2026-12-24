@@ -16,6 +16,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
+import { partSelonLaSimulation } from './etapes/panneaux/sources'
 
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
@@ -1419,6 +1420,16 @@ describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se g
   })
 })
 
+/* ACAL2166 — Expert, tracé en cours : à 136 px du bas (place de la pastille d'état du Guidé) la bande des deux boutons remontait
+   sur la consigne « un clic par coin » dès que la carte est courte (1 100 px de large). La règle est lue (jsdom n'évalue pas
+   @media) ; la géométrie se mesure au navigateur. */
+describe('ACAL2166 — feuille 42 : en Expert hors téléphone, la bande du tracé reste au bas de la carte', () => {
+  it('bottom 12 px, dans un bloc min-width 640 px', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*\.cal-coque\.cal-coque\[data-expert='1'\] [^{]*> div:has\(> #rp9-finish\) \{\s*bottom: 12px;/)
+  })
+})
+
 /* Lot 73 — thème sombre : la pastille d'état sur la carte (#rp9-status, #rp9-jeu-reglages) est lisible (4,5:1 mini). */
 describe('Lot 73 — thème sombre : la pastille d’état de la carte garde un fond plein et le texte principal', () => {
   afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
@@ -1500,6 +1511,35 @@ describe('P90-12 — lecteur du soleil entre 1024 et 1279 px : toute la largeur,
   })
 })
 
+/* P101-09 — jsdom n'évalue pas `@media` : on lit les règles « au doigt » dans le CSSOM. */
+describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
+  it('les règles existent sous `pointer: coarse`, et la zone de 44 px vaut aussi au téléphone', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    document.head.appendChild(s)
+    const dans = (requete) => [...s.sheet.cssRules].filter((r) => r.media?.mediaText === requete)
+      .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    const doigt = dans('(pointer: coarse)')
+    for (const cible of ['cel-avances-lien', 'cal-panneaux-disposition', 'cal-res-legende > button', 'cal-brouillon-bouton']) {
+      expect(doigt).toContain(cible)
+    }
+    expect(dans('(pointer: coarse) and (max-width: 639px)')).toContain('.cal-cible-tactile::after')
+  })
+})
+
+describe('P101-08 — tablette en hauteur : l’état « non enregistré » laisse sa place au nom', () => {
+  it('la règle existe entre 640 et 899 px', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
+    document.head.appendChild(s)
+    const regles = [...s.sheet.cssRules].filter((r) => r.media?.mediaText === '(min-width: 640px) and (max-width: 899px)')
+      .flatMap((r) => [...r.cssRules]).map((r) => r.cssText).join('\n')
+    s.remove()
+    expect(regles).toMatch(/cal-etat-modifie\s*\{[^}]*white-space: normal/)
+  })
+})
+
 describe('Lecture seule — l’inspecteur du constructeur est inerte comme les gestes de pose (AtelierCoque)', () => {
   const BLOCS = ['#rp9-results', '#rp9-areas-window', '#rp9-cons-window', '[data-cons-charges]']
   const inertes = (lectureSeule) => {
@@ -1517,5 +1557,38 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
 
   it('compte qui passe outre (l’écran n’est pas en lecture seule) : l’inspecteur reste actif', () => {
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
+  })
+})
+
+describe('Attente de la simulation — plusieurs motifs servis, chacun fini par un point', () => {
+  it('la phrase ne porte jamais « . ; »', () => {
+    const motifs = ['Choisissez le mode météo.', 'Choisissez la fenêtre d’années.']
+    const dite = partSelonLaSimulation(null, {
+      simule: false, simulation_automatique: { manquants: motifs.map((motif) => ({ motif })) },
+    })
+    expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
+  })
+})
+
+/* P100-01 — grande toiture : la puce des chiffres (`cal-pan-puce`, structure de `primitives.jsx::Indicateur`) sous les vraies
+   feuilles ; la largeur peinte se mesure à l'écran, jsdom ne met rien en page. */
+describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce, rien n’est tronqué', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('la puce grandit avec ses rangées et chaque valeur se replie', () => {
+    for (const f of ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css']) {
+      const s = document.createElement('style')
+      s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+      document.head.appendChild(s)
+    }
+    document.body.innerHTML = `<div class="cal-coque"><div class="cal-coque-sur-carte"><div class="cal-pan-puce">
+      <div class="cal-indicateur"><span class="cal-indicateur-libelle">Production</span>
+      <span class="cal-indicateur-valeur">180 000 <span class="cal-unite">kWh / an</span></span></div></div></div></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-pan-puce').flexWrap).toBe('wrap')
+    expect(vu('.cal-pan-puce').height).not.toBe('62px')
+    expect(vu('.cal-indicateur').minWidth).toBe('0px')
+    expect(vu('.cal-indicateur').maxWidth).toBe('100%')
+    expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
+    expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
   })
 })

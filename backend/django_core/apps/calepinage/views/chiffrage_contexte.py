@@ -35,7 +35,7 @@ def avec_chiffrage(contexte, calepinage, user=None):
 
     requis = lead_refuse_le_devis(calepinage)
     servi['devis_agricole_requis'] = requis
-    servi, pompe = _devis_agricole_du_lead(servi, calepinage, requis)
+    servi, pompe, servi['devis_pompage'] = _devis_agricole_du_lead(servi, calepinage, requis)
     servi['pompe_devis'] = pompe if _nomme_les_devis(user) else None
     # La saisie du dernier pompage enregistré : le panneau la recharge.
     servi['pompage_saisie'] = _saisie_du_pompage(getattr(calepinage, 'resultat', None))
@@ -60,26 +60,32 @@ def _saisie_du_pompage(resultat):
 
 
 def _devis_agricole_du_lead(contexte, calepinage, requis):
-    """``(contexte, pompe)`` d'un calepinage de pompage. ``pompe`` :
+    """``(contexte, pompe, devis_pompage)`` d'un calepinage de pompage. ``pompe`` :
     ``{devis: {id, reference}, produit, designation, pompe_kw}`` ou ``None`` (lue
     par le sélecteur de ventes, aucun prix). Quand le lead exige le devis
     agricole mais que la conception rangée ne le dit pas encore,
-    ``cible.devis_agricole`` est complété : l'atelier ouvre le devis existant."""
+    ``cible.devis_agricole`` est complété : l'atelier ouvre le devis existant.
+    ``devis_pompage`` (P99-15) : ``{panneaux, brouillon, variateur, lie}`` de CE devis, pour dire l'écart
+    avec la pose ; aucune référence, donc servi à tous."""
     if requis is None:
         requis = (contexte.get('chiffrage') or {}).get('marche') == 'agricole'
     if not requis:
-        return contexte, None
+        return contexte, None, None
     from apps.ventes.selectors_calepinage import cible_du_devis_agricole_du_lead
+    from apps.ventes.selectors_pompage import etat_du_devis_agricole
 
-    lu = cible_du_devis_agricole_du_lead(
-        getattr(calepinage, 'lead_id', None), getattr(calepinage, 'company', None))
+    company = getattr(calepinage, 'company', None)
+    lu = cible_du_devis_agricole_du_lead(getattr(calepinage, 'lead_id', None), company)
     if not lu:
-        return contexte, None
+        return contexte, None, None
     cible = contexte.get('cible')
     if isinstance(cible, dict) and cible.get('devis_agricole') is None:
         contexte = dict(contexte, cible=dict(cible, devis_agricole=lu['devis']))
     pompe = lu.get('pompe')
-    return contexte, dict(pompe, devis=lu['devis']) if pompe else None
+    etat = etat_du_devis_agricole(lu['devis']['id'], company)
+    return contexte, dict(pompe, devis=lu['devis']) if pompe else None, etat and {
+        'panneaux': lu['panneaux'], **etat,
+        'lie': getattr(calepinage, 'devis_id', None) == lu['devis']['id']}
 
 
 def _nomme_les_devis(user):
