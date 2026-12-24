@@ -89,7 +89,7 @@ function EnCours({ s }) {
       <p className="ch-auj__encours-total">
         <strong>{entier(s?.en_cours) ? s.en_cours : A_RENSEIGNER}</strong>
         {entier(s?.a_l_heure) && entier(s?.en_retard) ? (
-          <span>dont <b>{s.a_l_heure} à l&apos;heure</b> et <b className="ch-auj__retard">{s.en_retard} en retard</b></span>
+          <span>dont <b>{s.a_l_heure} à l&apos;heure</b> et <b className={s.en_retard > 0 ? 'ch-auj__retard' : undefined}>{s.en_retard} en retard</b></span>
         ) : null}
       </p>
       <div className="ch-auj__repartition" role="img" aria-label={`Répartition : ${resume}`}>

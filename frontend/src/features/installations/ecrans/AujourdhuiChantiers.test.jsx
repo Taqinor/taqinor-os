@@ -384,3 +384,30 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
     } finally { dire.mockRestore() }
   })
 })
+
+/* ACHT1402 — verdict 1 du relecteur neuf (24/12/2026). */
+describe('ACHT1402 verdict 1 — forme', () => {
+  it('forme 1 — barres d\'étape, corail et ambre : les teintes exactes de la maquette ; « 0 en retard » reste neutre', () => {
+    const racine = regle('.chantiers-v2 .ch-auj')
+    const teintes = { signe: '122 134 192', planifie: '169 177 214', installe: '143 211 180', receptionne: '61 190 139', cloture: '74 86 148', retard: '242 107 91', ambre: '201 154 43' }
+    for (const [nom, rgb] of Object.entries(teintes)) expect(racine).toContain(`--auj-${nom}: rgb(${rgb})`)
+    for (const e of ['planifie', 'installe', 'receptionne', 'cloture']) expect(regle(`.chantiers-v2 .ch-auj__etape[data-etape='${e}'] .ch-auj__barre`)).toContain(`background: var(--auj-${e})`)
+    expect(regle('.chantiers-v2 .ch-auj__barre')).toContain('background: var(--auj-signe)')
+    expect(regle('.chantiers-v2 .ch-auj__point')).toContain('background: var(--auj-ambre)')
+    expect(regle('.chantiers-v2 .ch-auj__encours-total .ch-auj__retard')).toContain('color: var(--auj-retard)')
+    expect(rendre(exemple()).container.querySelector('.ch-auj__retard').textContent).toBe('1 en retard')
+    const d = exemple()
+    d.synthese.en_retard = 0
+    const { container } = rendre(d)
+    expect(container.querySelector('.ch-auj__encours').textContent).toContain('0 en retard')
+    expect(container.querySelector('.ch-auj__retard')).toBeNull()
+  })
+
+  it('forme 2 — interligne de la maquette (13 px → 17 px), pas celui hérité de l\'ERP', () => {
+    expect(regle('.chantiers-v2 .ch-auj')).toMatch(/line-height:\s*1\.3;/)
+  })
+
+  it('forme 4 — un contenu plus long que la fenêtre agrandit la coque (fond et marge du bas) au lieu d\'en sortir', () => {
+    expect(regle(".chantiers-v2.ch-coque[data-cadre='plein']:has(.ch-auj)")).toMatch(/align-self:\s*flex-start/)
+  })
+})
