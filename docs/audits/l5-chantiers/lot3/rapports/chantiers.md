@@ -220,3 +220,19 @@ la fiche charge encore ; `fiche/FicheChantier.jsx` doit lui passer un état neut
 l'équipe : vous pouvez le passer outre. Le geste sera inscrit au journal d'activité. » Textes proposés : section « Verdict 3 », A4.
 
 **Laissés tels quels, décision de Reda** : C4-6 réserve ouverte, C4-8 « Tableau complet », C4-9 « Professionnel » et kWc.
+
+## Rejeu des droits (pile ae2cef46ef) : P43-01 et P43-03
+
+Travail fait d'après le message reçu : `rejeu-p4-3/RAPPORT.md` n'était pas dans l'intégration à mon fetch. Tests d'écran seulement ;
+rien rejoué sur la pile réelle.
+
+- **P43-01, recul de deux étapes du Directeur au glisser : déjà corrigé dans 3545aadb1d** (« Contre-4 » du tour 4), absent de
+  ae2cef46ef et présent depuis dans l'intégration. La règle locale est `KanbanView.jsx::refusDuDepot`. Pour les autres profils, elle
+  dit le refus une fois, sans requête.
+- **P43-03, Admin Ventes : corrigé.** La page lit le droit de la route d'écriture (`installation_gerer` ; palier Responsable pour un
+  compte sans rôle fin). Sans lui, les cartes ne se glissent plus dans « Par étape », « Kanban » et « Calendrier », et les
+  changements d'étape, d'installateur ou groupés ne sont plus proposés ; la fiche s'ouvre toujours. Testé avec les droits du registre
+  figé : Admin Ventes, Responsable, Directeur.
+- **Cause, lot serveur** : dans la LISTE, `peut_modifier` (`serializers.py::get_peut_modifier`, `permissions.py::peut_modifier_la_fiche`)
+  n'est faux que pour le Technicien, alors que le détail applique toute la règle du PATCH. Le Planning lit la même clé
+  (`peut_modifier_la_fiche`) : à vérifier par son lot.
