@@ -266,6 +266,23 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
       'Conforme avec réserves')
   })
 
+  it('ACHT1528 · réserve retirée : lisible « Retirée » sans geste, et « conforme avec réserves » reste refusé', async () => {
+    const user = userEvent.setup()
+    const { retrait } = exempleContrat('installations', 'chantier_reserve_retirer')
+    const retiree = { ...CI.reserves[0], statut: 'ouverte', origine: 'recette', bloquante: true, retrait }
+    const dialog = await ouvrirModifier(
+      user, CHANTIER_BT, { ...CI, reserves: [retiree] },
+      { ...ESSAIS_VRAIS, resultat: 'conforme' })
+    expect(within(dialog).getByLabelText('Conforme avec réserves')).toBeDisabled()
+    const panneau = within(within(dialog).getByTestId('recette-reserves'))
+    expect(panneau.getByText('Aucune réserve.')).toBeInTheDocument()
+    expect(panneau.getByText(retiree.description)).toBeInTheDocument()
+    expect(panneau.getByText('Retirée le 23/12/2026 par Nadia Berrada · motif : Saisie en double')).toBeInTheDocument()
+    expect(panneau.queryByText('Ouverte')).toBeNull()
+    expect(panneau.getByText(retiree.description).closest('li')).not.toHaveTextContent('Bloquante')
+    expect(panneau.queryByRole('button', { name: /^Lever/ })).toBeNull()
+  })
+
   it('« conforme avec réserves » exige tous les essais vrais ET une réserve ouverte', async () => {
     const user = userEvent.setup()
     // Aucune réserve ouverte : le choix est refusé.

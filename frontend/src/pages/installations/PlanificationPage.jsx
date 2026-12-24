@@ -48,7 +48,7 @@ import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
 import ApercuWhatsAppDialog from '../../components/ApercuWhatsAppDialog'
 import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
-import { DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
+import { ActionEnteteModule, AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
 const MapView = lazy(() => import('../../components/MapView'))
@@ -1639,7 +1639,7 @@ export function PlanningSemaine() {
   const outils = (
     <>
       <ChampRechercheModule valeur={recherche} onChange={setRecherche} libelle="Rechercher dans le planning" placeholder="Chantier, équipe, ville ou référence" />
-      {luA && <span className="pl-ajour"><Coche />{`Tout est à jour · ${luA}`}</span>}
+      <AJourModule heure={luA} />
     </>
   )
   return (
@@ -1878,7 +1878,7 @@ export default function PlanificationPage() {
         {plein ? (
           /* L5 coque-cadre — en plein cadre, l'en-tête du module dit le titre et la date ;
              l'accès aux autres vues s'y range, rien ne repousse la grille. */
-          <><h1 className="sr-only">Planning</h1><DansEnteteModule>{acces}</DansEnteteModule></>
+          <><h1 className="sr-only">Planning</h1><ActionEnteteModule>{acces}</ActionEnteteModule></>
         ) : (
           <header className="pl-entete">
             <h1 className="pl-entete__titre">Planning</h1>
