@@ -108,13 +108,14 @@
     "peut_modifier": true
   },
   "cles_calculees_a_exposer": {
-    "pourquoi": "Calculées par `carte_chantier.cartes_de_la_page` pour toute la page (une requête chacune), PAS ENCORE servies par la route : `InstallationSerializer` doit les exposer en liste. `reserves_ouvertes` = réserves ouvertes et non retirées, à tout statut, 0 si aucune. `series_onduleur` = n° de série des onduleurs du parc (`sav.Equipement`, ni remplacé ni au rebut), liste vide si aucun n'est saisi. `etat_carte` : « Mise en service aujourd'hui » / « Mise en service prévue le X » pour un chantier installé dont l'intervention de mise en service est datée ; « Livraison du matériel à encaisser » = première tranche due, sans montant, pour qui a `ventes_voir`, sinon « Solde à encaisser ». `sans_nouvelle_jours` (ACHT1904) = nombre de jours sans nouvelle donnée au client, dès 7 jours révolus (même règle et même seuil que `clients_sans_nouvelle` de `chantiers/synthese/`), `null` sinon et pour un chantier annulé ou clôturé ; clé à part, quel que soit le niveau d'`etat_carte`, qui reste le fait le plus urgent : une carte « En retard de 2 jours » peut aussi dire « Client sans nouvelle depuis 8 jours ». Valeurs fictives.",
+    "pourquoi": "Calculées par `carte_chantier.cartes_de_la_page` pour toute la page (une requête chacune), PAS ENCORE servies par la route : `InstallationSerializer` doit les exposer en liste. `reserves_ouvertes` = réserves ouvertes et non retirées, à tout statut, 0 si aucune. `series_onduleur` = n° de série des onduleurs du parc (`sav.Equipement`, ni remplacé ni au rebut), liste vide si aucun n'est saisi. `etat_carte` : « Mise en service aujourd'hui » / « Mise en service prévue le X » pour un chantier installé dont l'intervention de mise en service est datée ; « Livraison du matériel à encaisser » = première tranche due, sans montant, pour qui a `ventes_voir`, sinon « Solde à encaisser ». `sans_nouvelle_jours` (ACHT1904) = nombre de jours sans nouvelle donnée au client, dès 7 jours révolus (même règle et même seuil que `clients_sans_nouvelle` de `chantiers/synthese/`), `null` sinon et pour un chantier annulé ou clôturé ; clé à part, quel que soit le niveau d'`etat_carte`, qui reste le fait le plus urgent : une carte « En retard de 2 jours » peut aussi dire « Client sans nouvelle depuis 8 jours ». `materiel_manquant` (S5) = ce chantier compte dans `filtres.materiel_manquant` et dans le badge Matériel (`materiel_chantiers.chantiers_en_manque` : chantier à venir dont l'état du matériel est « à commander ») ; c'est la clé que lit le filtre « Matériel manquant », jamais `materiel_resume.manques`, qui reste dit aussi pour une pose en cours. Valeurs fictives.",
     "cles": {
       "reserves_ouvertes": 2,
       "series_onduleur": [
         "SN-EXEMPLE-1"
       ],
-      "sans_nouvelle_jours": 8
+      "sans_nouvelle_jours": 8,
+      "materiel_manquant": true
     }
   }
 }
