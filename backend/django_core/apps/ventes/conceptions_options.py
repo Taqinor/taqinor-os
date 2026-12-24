@@ -10,6 +10,7 @@ import contextlib
 import logging
 
 from apps.ventes import electrical_service as E
+from apps.ventes import organes_dc as _organes_dc
 
 #: Même journal que ``electrical_service`` (les avertissements d'envoi s'y lisent).
 logger = logging.getLogger("apps.ventes.electrical_service")
@@ -102,16 +103,16 @@ def _conception_de_l_option(devis, variante, figee=None, surcharges=None):
     imposée et avec les ``surcharges`` de site de l'étude rangée ; ``None``
     quand elle n'est pas dessinable (fiche incomplète, aucun module, bloquant).
     ``figee`` (celle déjà rangée) est rendue telle quelle quand les entrées
-    n'ont pas bougé — ou, comme ACAL165 (sans surcharge), quand seule la source
-    calepinage est arrivée depuis."""
+    n'ont pas bougé — ou quand seules la source calepinage (ACAL165, sans
+    surcharge) ou la règle du matériel DC sont arrivées depuis."""
     from core.electrique import concevoir
 
     with E._variante_imposee(variante):
         entree, source, lie = E.construire_entree_et_source(devis, surcharges or None)
         empreinte = E.empreinte_entree(devis, entree, source if lie else None)
         hash_fige = (figee or {}).get("hash")
-        if hash_fige and (hash_fige == empreinte or (lie and not surcharges and E.empreinte_entree(
-                devis, E.construire_entree_et_source(devis, None, avec_calepinage=False)[0]) == hash_fige)):
+        if hash_fige and (hash_fige == empreinte or _organes_dc.etude_d_avant(
+                devis, hash_fige, entree, source, lie, surcharges)):
             return figee
         if E.motifs_fiche_incomplete(devis) or not entree.groupes:
             return None
