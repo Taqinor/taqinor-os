@@ -1,3 +1,21 @@
+**RC8-1 (liste « Remis au client » de 0 px à 1180×820) : CORRIGÉ par `c3ce58129c`, déjà dans `origin/dev-l5-chantiers-lot3`.** Preuve mesurée : dans un navigateur sans tête, sur une page statique (le balisage rendu par mes tests plus les feuilles `styles/chantiers/*.css`, sans serveur), remesuré sur la tête fusionnée : cas normal, vue de 240 px pour 5 lignes (5 sur 5 visibles) ; cas serré (bandeau de 160 px dans la signature et carte de 70 px en plus), vue de 96 px (2 lignes entières, la liste défile), contre 0 px avant la correction dans ce même cas. **Aucun test du dépôt ne mesure une hauteur** (jsdom ne met pas en page) : le test « rejeu (1) et G1 » de `ReceptionChantier.test.jsx` vérifie seulement que la feuille ne porte plus la règle fautive (`cqh`, `container-type`) et qu'elle porte la nouvelle. Pas rejoué sur la pile avec les données des chantiers 75, 73, 77, 81, 82 : c'est ce qui reste à voir.
+
+Ce qui reste ouvert chez moi au gel du lot 3 (une ligne par point) :
+
+- RC7-3 : pas de « Modifier » sur une réserve ; il faut une route serveur de chantier (texte, `date_echeance`, `responsable`, trace au fil, refus si l'acte est signé) et un droit servi.
+- RC7-4 : la fiche s'ouvre sur « Aperçu » ; `frontend/src/pages/installations/InstallationsPage.jsx` ligne 874 doit passer `onglet={searchParams.get('onglet') || undefined}` à `InstallationDetail` (mon lien porte déjà `onglet=jalons`).
+- RC7-5 : page qui remonte au téléphone après « Lever » ou « Retirer » ; corrigé par `b17205a1b7` puis `fb427649f4`, jamais vu à l'écran.
+- RC8-2 : signature et bouton doré 12 px trop bas sur 75 ; corrigé par `39e6d60d75`, mesuré à y 553 et 661 sur ma page statique, pas sur les données du 75.
+- RC7-8 : le fil dit « (Recette) » ; libellé du serveur, et changer l'origine envoyée casserait « Conforme avec réserves ».
+- RC7-9 : « M. » absent ; la civilité n'est pas servie.
+- Cases « Remis au client » : rendues comme un état lu ; de vraies cases demandent une route qui enregistre la remise.
+- E7 : notice et numéros de série absents de la liste ; le serveur ne les sert pas.
+- Les libellés des essais en mots du client (`pointsRecette.js`) : une dizaine sont de moi, à relire.
+- Chez Reda, non touchés : « Dicter », « Le client est prévenu… », promesse après signature, « Créer maintenant ».
+- Méthode : la mesure sur page statique dans un navigateur sans tête est à valider ou à interdire (voir « Tour 8 »).
+
+---
+
 # Lot `reception` — rapport (ACHT1405, branche `lane/l5ch3-reception`, 24/12/2026)
 
 Contrôles, lancés à la fin sur l'état poussé : `npx vitest run src/features/installations/reception src/features/installations/coque` → 5 fichiers, 64 tests passés (26 dans `ReceptionChantier.test.jsx`, 19 au départ) ; `npx eslint` sur `reception/`, `installationsApi.js`, `SignatureClientPanel.jsx`, `SignaturePad.jsx` → sortie vide, code 0 ; `python scripts/check_ownership.py` → OK. `check_forme_code.py` NON lancé (refuse un clone superficiel) ; mes fichiers font 541 et 322 lignes. Aucun navigateur lancé : toute la géométrie reste **à juger à l'écran**.
