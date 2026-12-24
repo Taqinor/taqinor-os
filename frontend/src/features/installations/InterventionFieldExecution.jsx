@@ -26,8 +26,9 @@ import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
-  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError,
+  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox,
 } from './offline/fieldOutbox'
+import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
 import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
@@ -150,6 +151,24 @@ export async function envoyerPhoto(id, file, slot) {
     if (filee) toast.success('Photo en file — envoi automatique au retour du réseau.')
     return filee
   }
+}
+
+// Tour 3 (T3-J2) — feuille fermée avant « Envoyer » : la rafale rejoint la file d'envoi, jamais perdue.
+async function garderRafale(id, pages, slot, ensuite) {
+  let gardees = 0
+  for (const p of pages) {
+    const oriente = p.rotation === 0 ? p.file : await rotateImageBlob(p.file, p.rotation).catch(() => p.file)
+    const blob = await compressPhotoForUpload(oriente).catch(() => oriente)
+    if (await filerPhoto(blob, { intervention: id, slot })) gardees += 1
+  }
+  if (!gardees) return
+  const s = gardees > 1 ? 's' : ''
+  toast.success(`${gardees} photo${s} de la rafale gardée${s} : l’envoi se fait tout seul.`)
+  if (navigator.onLine !== false) {
+    await binaryOutbox.flush().catch(() => null)
+    notifyOfflineOutboxChange()
+  }
+  ensuite?.()
 }
 
 function photoUploadError(err) {
@@ -621,12 +640,23 @@ export function PhotosPanel({ intervention, onChanged }) {
   const rotateRafale = (pid) => setRafale((prev) => rotatePageInList(prev, pid))
   const removeRafale = (pid) => setRafale((prev) => removePageFromList(prev, pid))
   const clearRafale = () => { setRafale([]); setRafaleSlot(null) }
+  const rafaleRef = useRef([])
+  const envoiRafaleRef = useRef(false)
+  const onChangedRef = useRef(onChanged)
+  useEffect(() => { rafaleRef.current = rafale; onChangedRef.current = onChanged })
+  useEffect(() => () => {
+    const pages = rafaleRef.current
+    rafaleRef.current = []
+    // Envoi déjà lancé : il va à son terme tout seul, rien à doubler.
+    if (envoiRafaleRef.current || !pages.length) return
+    garderRafale(id, pages, burstSlotRef.current?.cle, () => onChangedRef.current?.())
+  }, [id])
   // Envoi groupé : applique la rotation choisie (canvas), compresse, puis
   // téléverse chaque photo vers le créneau — une seule recharge à la fin.
   const sendRafale = async () => {
     const slot = burstSlotRef.current
     if (!slot || rafale.length === 0) return
-    setBusy(true)
+    setBusy(true); envoiRafaleRef.current = true
     // EZ8 — la rafale ne s'arrête plus à la première coupure : chaque photo
     // qui ne passe pas est FILÉE, on continue avec les suivantes, et le bilan
     // est annoncé une seule fois (envoyées / en file / perdues).
@@ -655,9 +685,9 @@ export function PhotosPanel({ intervention, onChanged }) {
         toast.success(
           `${filees} photo${filees > 1 ? 's' : ''} en file — envoi automatique au retour du réseau.`)
       }
-      clearRafale()
+      clearRafale(); rafaleRef.current = []
       await load(); onChanged?.()
-    } finally { setBusy(false) }
+    } finally { setBusy(false); envoiRafaleRef.current = false }
     return { envoyees, filees, perdues }
   }
   // Flux d'upload commun (choix de fichier ET capture caméra en direct).
