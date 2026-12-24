@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus } from 'lucide-react'
+import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus, TriangleAlert } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
@@ -115,10 +115,11 @@ function PourLeClient({ interventionId, onRetenues }) {
     }
     const avant = choix
     const apres = dedans ? choix.filter((i) => i !== photo.id) : [...choix, photo.id]
-    setChoix(apres); setRefus(null); setBusy(true)
+    setChoix(apres); setBusy(true)
     try {
       const r = await installationsApi.choisirPhotosClient(interventionId, apres)
       if (r?.data?.photos) setDonnees(r.data)
+      setRefus(null)
     } catch (err) {
       setChoix(avant)
       // Aucune file pour ce geste : le choix est perdu, il est à refaire.
@@ -140,11 +141,18 @@ function PourLeClient({ interventionId, onRetenues }) {
           {`${retenues} sur ${max} choisies`}
         </span>
       </div>
-      <p className="ch-fin__consigne">
-        {photos.length === 0 ? 'Aucune photo prise aujourd’hui : rien à choisir pour le client.'
-          : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant de les montrer au client.`
-            : 'Photos proposées pour le client. Le bureau les relit avant de les montrer.'}
-      </p>
+      {/* Le refus prend la place de la consigne : la page tient dans l'écran. */}
+      {refus ? (
+        <p key="refus" role="alert" className="ch-fin__consigne" data-refus>
+          <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+          <span>{refus}</span>
+        </p>
+      ) : (
+        <p className="ch-fin__consigne">
+          {photos.length === 0 ? 'Aucune photo prise aujourd’hui : rien à choisir pour le client.'
+            : peutChoisir ? `Choisissez ${max} photos. Le bureau les relit avant de les montrer au client.`
+              : 'Photos proposées pour le client. Le bureau les relit avant de les montrer.'}
+        </p>)}
       {montrees.length > 0 && (
         <div className="ch-fin__photos">
           {montrees.map((p) => {
@@ -174,7 +182,6 @@ function PourLeClient({ interventionId, onRetenues }) {
         <button type="button" className="ch-fin__secondaire" onClick={() => setTout(true)}>
           {photos.length - montrees.length === 1 ? 'Voir l’autre photo' : `Voir les ${photos.length - montrees.length} autres photos`}
         </button>)}
-      {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
     </section>
   )
 }

@@ -69,7 +69,10 @@
 .chantiers-v2 .ch-fin__client .ch-fin__tete { align-items: center; min-height: 20px; }
 .chantiers-v2 .ch-fin__compte { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__compte[data-complet] { color: var(--ch-ok); }
-.chantiers-v2 .ch-fin__consigne { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__consigne { margin-top: 4px; min-height: 36px; font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
+/* Le refus, à la place de la consigne : texte à 7:1, le signe porte la couleur. */
+.chantiers-v2 .ch-fin__consigne[data-refus] { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-fin__consigne[data-refus] svg { margin-top: 1px; color: var(--ch-refus); }
 .chantiers-v2 .ch-fin__photos { margin-top: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 66px; gap: 8px; }
 .chantiers-v2 .ch-fin__photo {
   position: relative; overflow: hidden; padding: 0; border: 0; border-radius: 12px; background: var(--ch-surface-2);
