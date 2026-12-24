@@ -115,7 +115,9 @@ Feuilles touchées : `60-jetons-v2.css`, `61-coque.css`, `63-tous-les-chantiers.
    ombre qui remplit le cadre de l'ERP au téléphone. Mesuré sur une page statique (CSS construit) : coque de
    1440 × 1940 pour une fenêtre de 900 ; au téléphone (390) tout l'écran est crème. Reste : le rebond de défilement,
    au-delà de la page, montre le fond de l'ERP.
-3. **ADOC38, `check_liste_page1.py`.** Clé recalée sur `InstallationsPage.jsx::toutRetirer`. La garde signalait aussi
+3. **ADOC38, `check_liste_page1.py`.** Recaler la clé sur `toutRetirer`, comme demandé, fait rougir `check_forme_code`
+   (BASELINE_GROSSIT, même job `stage-names`). À la place : `assignable_users` renvoie toujours une liste simple, donc
+   `InstallationsPage.jsx` lit `r.data` sans `.results`, et l'entrée est retirée du registre. La garde signalait aussi
    un second site, absent de la demande : `AujourdhuiChantiers.jsx` (`useSources`) ne lisait que la première page du
    parc. Vrai défaut, corrigé par `lireToutesLesPages`, avec un test sur un numéro de série rendu en page 2.
 
@@ -124,3 +126,11 @@ CI de la PR ne joue pas, mais que `release-verify.yml` joue : `ci-visite-chantie
 `agricole-chantier-recette.spec.js:202`. Idem pour l'acceptation : `chantiers.spec.js:432, 516, 707`,
 `asav.spec.js:447`, `aerr.spec.js:680`. Correction : l'en-tête `X-Taqinor-Passe-Outre: directeur` sur le seul pas
 `materiel_commande`.
+
+**Encore rouge dans `frontend-static`, hors de ce lot.** `src/mobile-foundation.test.mjs` (MB3, aucun `z-index` en dur)
+refuse `63-tous-les-chantiers.css:19` (`.ch-rail { z-index: 2; }`, commit c2c401b931, déjà dans l'intégration). Le test
+accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`. Fichier non modifié ici.
+
+**`check_test_placement`** reste rouge sur 6 fichiers d'autres lots : `tests_reserve_retiree.py`,
+`HistoriqueChantier.test.jsx`, `PhotosDuClient.test.jsx`, `useConfirmationPose.test.jsx`, `etatJournee.test.js`,
+`VueParEtape.menuPlus.test.jsx` (« Nouveau fichier car : » à porter sur une tâche cochée).
