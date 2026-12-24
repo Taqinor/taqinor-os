@@ -114,8 +114,18 @@ class InterventionLienClientPublicView(_EntetesPublicsMixin, APIView):
                 {'detail': 'Lien invalide ou expiré.'},
                 status=status.HTTP_404_NOT_FOUND)
         from .selectors import intervention_public_payload
-        from .suivi_client import suivi_client
+        from .suivi_client import arrivee_a_venir, nom_public, suivi_client
         payload = intervention_public_payload(interv)
+        # ACHT1519 — le client ne lit jamais un identifiant ni un courriel de
+        # compte ; aucune arrivée « prévue » dans le passé (date passée ou
+        # arrivée déjà enregistrée : fenêtre, distance et délai omis).
+        payload['technicien_nom'] = nom_public(interv.technicien)
+        if not arrivee_a_venir(interv):
+            # Clés écrites une à une : la garde de forme d'API lit la vue.
+            payload['fenetre_debut'] = None
+            payload['fenetre_fin'] = None
+            payload['distance_km'] = None
+            payload['eta_minutes'] = None
         payload['suivi_client'] = suivi_client(interv.installation, request)
         return Response(payload)
 
