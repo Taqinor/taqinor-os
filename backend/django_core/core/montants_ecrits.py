@@ -44,14 +44,18 @@ _FIN = r"(?![^\W\d_])"          # la devise finit le mot (pas « Eurotherm »)
 _DEBUT = r"(?<![^\W_])"         # la devise commence le mot
 _LETTRES = (r"z[ée]ro|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize"
             r"|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cents?|mille"
-            r"|millions?|milliards?|et|demi")
+            r"|millions?|milliards?|et|demie?|briques?")
+
+#: Le début d'une FOURCHETTE : « entre 900 et », « de 900 à », « 900 - ».
+_FOURCHETTE = (rf"(?:(?:\bentre\s+{_NOMBRE}\s+et\s+|\bde\s+{_NOMBRE}\s+[àa]\s+|(?<![\w/.,-])\d+[-–](?=\d))\s*)?")
 
 #: Nombre puis devise, devise puis nombre, somme en lettres, devise seule.
 AVEC_DEVISE = re.compile(
-    rf"(?P<n>{_NOMBRE})[\s{_ESP}]*-?[\s{_ESP}]*(?:(?P<k>mille|k)[\s{_ESP}]+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}"
+    rf"{_FOURCHETTE}(?P<n>{_NOMBRE})[\s{_ESP}]*-?[\s{_ESP}]*(?:(?P<k>mille|k)[\s{_ESP}]+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}"
     rf"|{_DEBUT}(?P<d2>{_DEVISE}){_TAXE}{_FIN}[\s{_ESP}]*[:.=]?[\s{_ESP}]*(?P<n2>{_NOMBRE})"
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?)\b"
     rf"|(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
+    rf"|(?<![\w/.,-])\d{{3,}}(?:[{_ESP}]\d{{3}})*\s+balles\b"      # argot : « 900 balles »
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
@@ -59,7 +63,7 @@ AVEC_DEVISE = re.compile(
 _MOT_D_ARGENT = re.compile(
     r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
     r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers))"
-    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?"
+    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?|avances?|suppl[ée]ments?|gestes?\s+commercia\w+"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
     r"|co[uû]ts?|tranches?|devis\s+(?:de\b|d['’]|[àa]\b)|ch[èe]ques?|virements?|esp[èe]ces"
     r"|r[èe]glements?|encaissements?|paiements?|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))",
@@ -69,18 +73,35 @@ _MOT_D_ARGENT = re.compile(
 #: encore 3 200 ») — jamais « doit revenir le 15 ».
 _VERBE_D_ARGENT = re.compile(
     r"\b(?:pa(?:ie(?:nt|ra|s)?|y(?:e|é|ée|és|ées|er|ez|ons|ait|aient|ant|era|eront))|r[ée]cup[éè]r\w+"
-    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s?|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s|dûe?|due|encaiss\w+|vers(?:e|é|er)\w*"
+    r"|ret(?:ien(?:t|s|nent|dra)|en(?:u|ue|us|ir|ait|ons|ez))|co[uû]t(?:e|ent|ait|era|[ée]|er)|r[ée]clam\w+"
     r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*)(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
 _A_PAYER = re.compile(
     r"[\s\u00a0\u202f]+(?:[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)"
-    r"|cash|comptant|en\s+(?:esp[èe]ces|liquide)|ttc|ht)\b", re.IGNORECASE)
+    r"|cash|comptant|(?:en\s+)?(?:esp[èe]ces|liquide)|en\s+ch[èe]que|par\s+(?:ch[èe]que|virement)|ttc|ht"
+    r"|(?:de\s+|d['’])(?:retenue|solde|acompte|remise|p[ée]nalit[ée]|caution|avoir|frais)s?)\b", re.IGNORECASE)
+#: « Reste 7 500 à la livraison » : trois chiffres au moins, jamais « reste 2 à poser ».
+_RESTE = re.compile(rf"\breste(?:nt)?\s+(?:encore\s+)?(?=\d{{3}}|\d{{1,3}}[{_ESP}]\d{{3}})", re.IGNORECASE)
+#: « Payé 40 000 sur 81 000 » : le second nombre est une somme aussi.
+_SUR_TOTAL = re.compile(r"\s+sur\s+")
+#: « Payé 1200/2400 » : deux sommes, pas une date (trois chiffres au moins).
+_SUR = re.compile(r"\s*:?\s*(\d{3,}\s*/\s*\d{3,})(?!\d)")
+#: Un mot de MESURE dans la proposition : le nombre nu est un relevé
+#: (« Compteur total : 45872 », « Pression réglée : 3 »), jamais une somme.
+_MESURE = re.compile(
+    r"\b(?:compteurs?|pression|tension|index|relev[ée]s?|production|puissance|temp[ée]rature|intensit[ée]"
+    r"|courant|couple|serrage|r[ée]sistance|isolement|d[ée]bit|niveau|longueur|hauteur|largeur|distance"
+    r"|nombre|quantit[ée]|modules?|panneaux?|onduleurs?|batteries|coffrets?|crochets?|rails?|pi[èe]ces?"
+    r"|strings?|cha[îi]nes?|fr[ée]quence|inclinaison|azimut"
+    r"|irradiance|rendement|capacit[ée]|section|calibre)\b", re.IGNORECASE)
+_DEBUT_DE_PROPOSITION = re.compile(r"[,;!?\n]|\.(?:\s|$)")
 #: Avant le nombre, ce qui en fait un RANG ou une RÉFÉRENCE (« semaine 12 »,
 #: « Pays 212 », « Facture ONEE 45872 » : un sigle, pas une devise).
 _RANG = re.compile(
     r"(?:\b(?:semaine|rang[ée]e|panneau|[ée]tage|lot|phase|ligne|string|page|zone|num[ée]ro|pan|poste|pays|code"
     r"|r[ée]f[ée]rence|r[ée]f|bon|dossier)|n[°o]\.?)\s*$", re.IGNORECASE)
-_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA)\b)[A-Z]{2,}\s$")
+_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA|DE|DU|DES|LE|LA|UN)\b)([A-ZÀ-Ý]{2,})\s$")
 #: Un petit nombre suivi de « du / de la / des » est un rang (« Tranche 2 du
 #: chantier », « Montant 3 du portique »).
 _RANG_DU = re.compile(r"\s+(?:du|des|de\s+la|de\s+l['’])\b", re.IGNORECASE)
@@ -102,7 +123,7 @@ _QUANTITE = re.compile(
     r"[\s\u00a0\u202f]+(?!(?:sans|dans|mais|puis|vers|sous|plus|moins|alors|apr[èe]s|hors|toujours|jamais|nous|vous"
     r"|tous|toutes|depuis|pr[èe]s|tr[èe]s|parfois|vers[ée]s|pay[ée]e?s|remis|re[çc]ue?s|dus|dues|encaiss[ée]e?s"
     r"|r[ée]gl[ée]e?s|restante?s|nets|bruts|dirhams|euros|factur[ée]e?s|rembours[ée]e?s|convenue?s|pr[ée]vue?s"
-    r"|promise?s|comptants?|des|les|ces|ses|mes|tes|nos|vos|d[èe]s|pas|ils|cas|bas|ttc)\b)"
+    r"|promise?s|comptants?|esp[èe]ces|des|les|ces|ses|mes|tes|nos|vos|d[èe]s|pas|ils|cas|bas|ttc)\b)"
     r"(?:[^\W\d_]{2,}[sx]\b|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre"
     r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
     r"|disjoncteur|rang[ée]e|[ée]tage)\b",
@@ -125,9 +146,14 @@ _NU = re.compile(
 def _est_une_somme(texte, nombre):
     """Le nombre nu n'est ni un téléphone ni une quantité d'objets."""
     avant = texte[:nombre.start()]
+    sigle = _SIGLE.search(avant)
+    if sigle and (_MOT_D_ARGENT.fullmatch(sigle.group(1)) or _VERBE_D_ARGENT.fullmatch(sigle.group(1))):
+        sigle = None                     # « SOLDE 4 500 » : un mot d'argent crié, pas un sigle
+    depart = max((m.end() for m in _DEBUT_DE_PROPOSITION.finditer(avant)), default=0)
     return not (_TELEPHONE.match(texte, nombre.start())
                 or _QUANTITE.match(texte, nombre.end())
-                or _RANG.search(avant) or _SIGLE.search(avant)
+                or _MESURE.search(avant, depart)
+                or _RANG.search(avant) or sigle
                 or (len(nombre.group()) <= 2 and _RANG_DU.match(texte, nombre.end())))
 
 
@@ -141,11 +167,23 @@ def portees(texte):
         for mot in mots.finditer(texte):
             fin = _FIN_DE_PROPOSITION.search(texte, mot.end())
             borne = fin.start() if fin else len(texte)
+            sur = _SUR.match(texte, mot.end())
+            if sur:
+                trouvees.append(sur.span(1))
             for m in _NU.finditer(texte, mot.end(), borne):
                 if lien.fullmatch(texte, mot.end(), m.start()) and _est_une_somme(texte, m):
                     trouvees.append(m.span())
     trouvees += [m.span() for m in _NU.finditer(texte)
                  if _A_PAYER.match(texte, m.end()) and _est_une_somme(texte, m)]
+    for reste in _RESTE.finditer(texte):
+        m = _NU.match(texte, reste.end())
+        if m and _est_une_somme(texte, m):
+            trouvees.append(m.span())
+    for _debut, fin in list(trouvees):
+        sur = _SUR_TOTAL.match(texte, fin)
+        m = sur and _NU.match(texte, sur.end())
+        if m and _est_une_somme(texte, m):
+            trouvees.append(m.span())
     sortie = []
     for debut, fin in sorted(set(trouvees)):
         if sortie and debut < sortie[-1][1]:
