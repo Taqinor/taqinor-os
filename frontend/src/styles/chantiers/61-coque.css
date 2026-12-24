@@ -453,3 +453,12 @@
   .chantiers-v2 .ch-prochaine { padding: 18px; }
   .chantiers-v2 .ch-carte { padding: 16px; }
 }
+
+/* T6-J6 — au téléphone, sur les écrans qui portent la barre de « Ma journée », le titre se lit en entier.
+   Lui cèdent la place les seuls éléments que cette barre offre déjà : le menu (« Plus »), l'emblème
+   (« Toutes les apps » de « Plus ») et le fil d'Ariane (« Mes chantiers »). Un titre long passe à deux lignes. */
+body:has(> .ch-barre-ecran) .header { padding-inline: 12px; }
+body:has(> .ch-barre-ecran) :is(.header-menu-btn, .header-brand, .breadcrumbs) { display: none; }
+body:has(> .ch-barre-ecran) .header-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
+}

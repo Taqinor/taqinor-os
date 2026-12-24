@@ -16,6 +16,7 @@ import { demarrerCapteurs, lireVisee } from './capteursTelephone'
 import {
   lireFichierHorizon, nombreDeColonnes, CONVENTION_NORD, CONVENTION_SUD,
 } from './horizonFichier'
+import ZoneEcriture from './commun/ZoneEcriture'
 
 /* ============================================================================
    CAL93 — L'HORIZON LOINTAIN, tracé en fond de la course du soleil, et appliqué
@@ -260,6 +261,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         angulaire) : le calcul exige un tour complet ; sans profil, rien ne change.
       </p>
 
+      <ZoneEcriture>
       <div className="mt-3">
         <button
           type="button"
@@ -270,7 +272,9 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
           {recuperation ? 'Récupération…' : 'Récupérer depuis PVGIS'}
         </button>
       </div>
+      </ZoneEcriture>
 
+      <ZoneEcriture>
       <div className="mt-3 flex flex-wrap items-end gap-3" data-testid="cal-horizon-import">
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fichier d’horizon (.txt, .csv)</span>
@@ -293,6 +297,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
           Importer
         </button>
       </div>
+      </ZoneEcriture>
 
       <div className="mt-4">
         <SunDiagram
@@ -328,6 +333,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
 
       <div className="mt-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Points du profil (azimut °, hauteur °)</p>
+        <ZoneEcriture>
         <ul className="mt-2 flex flex-col gap-1" data-testid="cal-horizon-points">
           {sortedHorizonPoints(points).map((p, i) => (
             <li key={`${p.azimuthDeg}-${i}`} className="flex items-center gap-2 text-sm">
@@ -345,7 +351,9 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
           ))}
           {!points.length && <li className="text-sm text-muted-foreground">Aucun point saisi.</li>}
         </ul>
+        </ZoneEcriture>
 
+        <ZoneEcriture>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="block" data-testid="cal-horizon-champ-azimut">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Azimut (°, 0=Nord)</span>
@@ -375,9 +383,11 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
             Ajouter le point
           </button>
         </div>
+        </ZoneEcriture>
       </div>
 
       {capteursPresents && (
+        <ZoneEcriture>
         <details className="mt-4" data-testid="horizon-tel">
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-foreground">Relever au téléphone</summary>
           {!telephone && (
@@ -410,9 +420,11 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
             </div>
           )}
         </details>
+        </ZoneEcriture>
       )}
 
       {/* ACAL1815 — le message passe SOUS le bouton (pleine largeur) : sur la même rangée, il l'écrasait au téléphone. */}
+      <ZoneEcriture>
       <div className="mt-4 flex flex-col items-start gap-2" data-testid="cal-horizon-enregistrer-rangee">
         <button
           type="button"
@@ -434,6 +446,7 @@ export default function HorizonPanel({ calepinageId: idPropose, documentVivant =
         )}
         {message && <p ref={messageRef} className="w-full text-sm text-muted-foreground" role="status">{message}</p>}
       </div>
+      </ZoneEcriture>
     </div>
     </>
   )

@@ -5,12 +5,12 @@ import { useLocation } from 'react-router-dom'
 import RailChantiers from './RailChantiers'
 import EnteteModule from './EnteteModule'
 import { ContexteCoque, peutOuvrirVue, useBadgeMateriel } from './contexteCoque'
+import { JOURNEE, coquePorteLaBarre } from './barreTelephone'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 
-// Au téléphone, « Mes chantiers » et « Matériel » portent la barre du bas de « Ma journée »
-// (tour 3, J6). Chargée à part : elle tire les écrans du terrain.
+// Au téléphone, chaque écran du module porte la barre du bas de « Ma journée »
+// (tour 3 J6, tour 5 J4 ; la règle est dans `barreTelephone.js`). Chargée à part : elle tire les écrans du terrain.
 const BarreJournee = lazy(() => import('../terrain/BarreJournee'))
-const AVEC_BARRE = ['/chantiers', '/chantiers/materiel']
 
 /* ACHT1101 — coque du module Chantiers : pose la portée des jetons v2
    (.chantiers-v2), le rail des vues et l'écran routé à côté. `config` est le
@@ -32,8 +32,8 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
     voitMateriel && !telephone,
     pathname === '/chantiers/materiel' ? badgeEcran : undefined,
   )
-  const barreTelephone = telephone && AVEC_BARRE.includes(pathname)
-    && peutOuvrirVue(config, '/ma-journee', role, permissions)
+  const barreTelephone = telephone && coquePorteLaBarre(config, pathname)
+    && peutOuvrirVue(config, JOURNEE, role, permissions, roleNom)
   const plein = !telephone && (config?.routes ?? []).some((r) => r.plein === 'bureau' && r.path === pathname)
   // Emplacement de la recherche dans l'en-tête : l'écran y rend SA recherche (portail).
   const [emplacement, setEmplacement] = useState(null)

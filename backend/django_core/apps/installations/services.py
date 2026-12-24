@@ -15,7 +15,8 @@ from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
 from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
-from . import garde_absence, texte_libre
+from core import texte_libre
+from . import garde_absence
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
     publier_jalon_statut,

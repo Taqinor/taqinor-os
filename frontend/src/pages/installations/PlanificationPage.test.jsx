@@ -440,7 +440,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(liste.children).toHaveLength(places.size)
     const fassi = within(liste).getByText('Riad Fassi — Fès · lun. 21 · Équipe Hamza · Client à confirmer')
     expect(fassi).toHaveAttribute('data-lat', String(cartes.find((c) => c.client === 'Riad Fassi').latitude))
-    expect(screen.getByText('1 chantier sans position : il n’est pas sur la carte. La position se renseigne sur la fiche du chantier.')).toBeInTheDocument()
+    expect(screen.getByText('1 chantier sans position : il n’est pas sur la carte.')).toBeInTheDocument()
     expect(document.querySelector('.pl-grille')).toBeNull()
     await userEvent.click(within(screen.getByRole('group', { name: 'Affichage' })).getByRole('button', { name: 'Semaine' }))
     expect(document.querySelector('.pl-grille')).not.toBeNull()
@@ -463,7 +463,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     const conflit = cases.filter((c) => c.getAttribute('data-conflit') === 'oui')
     expect(conflit).toHaveLength(1)
     expect(surLaCase(conflit[0], '.pl-carte')).toHaveLength(2)
-    expect(surLaCase(conflit[0], '.pl-case__alerte').map((e) => e.textContent)).toEqual(['Deux chantiers le même jour'])
+    expect(surLaCase(conflit[0], '.pl-case__alerte').map((e) => e.textContent)).toEqual(['En doubleDeux chantiers le même jour'])
     // Une case qui porte une carte (ou une indisponibilité) ne dit jamais l'état vide ; une case vide le dit une fois.
     for (const c of cases) {
       const vide = c.querySelectorAll('.pl-case__vide').length
@@ -749,7 +749,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     const jeudi = [...document.querySelectorAll('.pl-case[data-jour="2026-12-24"][data-conflit="oui"]')]
     expect(jeudi).toHaveLength(2)
     // Dans la ligne de son équipe, l'alerte la NOMME ; dans la sienne, son nom est déjà en tête.
-    expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'Deux chantiers le même jour'])
+    expect(jeudi.flatMap((c) => surLaCase(c, '.pl-case__alerte').map((e) => e.textContent))).toEqual(['Hamza Chef : deux chantiers', 'En doubleDeux chantiers le même jour'])
     expect(screen.getByText('Aussi : Hamza Chef a deux chantiers jeudi 24.')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /^Hamza Chef : 1 jour.*jeudi en double$/ })).toBeInTheDocument()
     // Le conflit de l'équipe garde sa carte et son remède.
@@ -967,7 +967,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await screen.findByText('Semaine du 21 décembre')
     const pile = document.querySelector('.pl-pile[data-conflit="oui"]')
     expect(pile.querySelectorAll('.pl-carte')).toHaveLength(2)
-    expect(pile.lastElementChild).toHaveTextContent(/^Deux chantiers le même jour$/)
+    expect(pile.lastElementChild).toHaveTextContent(/^En doubleDeux chantiers le même jour$/)
     expect(document.querySelector('.pl-cadre-haut')).toBeNull()
     appliquerFeuille()
     expect(style(pile).alignSelf).toBe('start')
@@ -1522,7 +1522,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     api.getInterventions.mockResolvedValue({ data: [{ id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-22' }] })
     renderPage('responsable', droits)
     await screen.findByText('Semaine du 21 décembre')
-    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Attention : son raccordement est fixé au mardi 22 décembre, avant cette pose.')
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre, prévu avant cette pose.')
     await ouvrirRemede()
     expect(await screen.findByText(/^Raccordement prévu le mardi 22 décembre, avant la fin de cette pose/)).toHaveClass('pl-avis')
     fireEvent.change(screen.getByLabelText('Date de pose'), { target: { value: '2026-12-22' } })
@@ -1720,7 +1720,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Mois' }))
     const mois = await screen.findByTestId('planning-mois')
     appliquerFeuille()
-    expect(style(mois).gridAutoRows).toBe('auto')
+    expect(style(mois).gridAutoRows).toBe('minmax(max-content, 1fr)')
     expect(style(mois.querySelector('.pl-mois__jour')).minHeight).toBe('88px')
   })
 
@@ -1838,9 +1838,11 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       await screen.findByText('Semaine du 21 décembre')
       const etats = () => [...document.querySelectorAll('.pl-meteo__jour')].map((x) => [x.dataset.du.slice(8), x.dataset.au.slice(8), x.dataset.etat])
       expect(etats()).toEqual([['21', '21', 'risque'], ['22', '22', 'vide'], ['23', '23', 'sans'], ['24', '24', 'vide'], ['25', '25', 'calme'], ['26', '26', 'vide']])
-      // Sans position : jamais la météo d'une autre ville, et le geste mène à la fiche.
-      const lien = screen.getByRole('link', { name: `Position du chantier à renseigner : ${bennani.client}` })
-      expect(lien).toHaveAttribute('href', `/chantiers?id=${bennani.installation_id}`)
+      // Sans position : jamais la météo d'une autre ville.
+      const jour = (n) => document.querySelector(`.pl-meteo__jour[data-du="2026-12-${n}"]`)
+      expect(jour(23)).toHaveTextContent(`Météo inconnue pour 1 chantier : position à renseigner (${bennani.client})`)
+      // Aucun écran ne saisit la position : aucun lien vers une fiche sans ce champ (PLA6-M1).
+      expect(jour(23).querySelector('a')).toBeNull()
       expect(screen.getByText('Aucun risque annoncé')).toBeInTheDocument()
       unmount()
       // Aucune prévision lue, puis au-delà des huit jours lus : la bande reste et le dit.
@@ -1857,6 +1859,157 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
       await screen.findByText('Semaine du 21 décembre')
       expect(etats().map((x) => x[2])).toEqual(['attente', 'vide', 'attente', 'vide', 'attente'])
     } finally { vi.useRealTimers() }
+  })
+
+  it('tour 6 (M1) · « Aucun risque annoncé » seulement si TOUS les chantiers du jour ont une position', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-21T10:00:00') })
+    try {
+      const d = lot3()
+      const c = d.equipes[0].jours[2].cartes[0]
+      const situee = { ...c, installation_id: 900, intervention_id: 900, client: 'Riad Situé', latitude: '34.0', longitude: '-5.0' }
+      d.equipes[1].jours[4].cartes = [situee, { ...c, installation_id: 901, intervention_id: 901, client: 'Villa Sans Point', latitude: null, longitude: null }]
+      servir(d)
+      renderPage('responsable', droits)
+      await screen.findByText('Semaine du 21 décembre')
+      expect(screen.queryByText('Aucun risque annoncé')).toBeNull()
+      expect(document.querySelector('.pl-meteo__jour[data-du="2026-12-25"]')).toHaveTextContent('Météo inconnue pour 1 chantier : position à renseigner (Villa Sans Point)')
+    } finally { vi.useRealTimers() }
+  })
+
+  // Tour 6 (M2) — le dossier réseau manque : la carte se glisse quand même.
+  const sansDossier = (fiche) => {
+    const d = lot3()
+    const p = { ...d.a_placer.find((x) => x.prete), prete: false, prete_libelle: null, manques: ['dossier_82_21'] }
+    d.a_placer = [{ ...d.a_placer.find((x) => !x.prete), manques: ['acompte', 'dossier_82_21'] }, p]
+    servir(d)
+    api.getInstallation.mockImplementation((id) => (String(id) === String(p.installation_id) ? fiche : Promise.reject(new Error('non lue'))))
+    return p
+  }
+  const point = (valeur) => ({ pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur }] } })
+
+  it.each([
+    ['« Non concerné » n’est jamais un manque', { regime_8221: 'non_concerne', ...point('à renseigner') }, null],
+    ['à renseigner', { regime_8221: 'declaration', ...point('à renseigner') }, 'Dossier réseau à renseigner'],
+    ['à déposer', { regime_8221: 'non_concerne', ...point('Dossier requis non approuvé (À déposer).') }, 'Dossier réseau : à déposer'],
+  ])('tour 6 (M2) · dossier réseau %s : la carte « À placer » reste glissable', async (_nom, chantier, dit) => {
+    const p = sansDossier(Promise.resolve({ data: chantier }))
+    renderPage('responsable', droits)
+    const carte = (await screen.findByText((t) => t.startsWith(p.client), { selector: '.pl-placer__titre' })).closest('.pl-placer__item')
+    expect(carte).toHaveAttribute('draggable', 'true')
+    expect(carte).toHaveTextContent('Prête : matériel et acompte en règle')
+    // Posable d'abord : la carte qui se glisse est la première vue.
+    expect(document.querySelector('.pl-placer__item')).toBe(carte)
+    expect(document.querySelectorAll('.pl-placer__item')[1]).toHaveTextContent("Attend l'acompte")
+    await waitFor(() => expect(api.getInstallation).toHaveBeenCalledTimes(2))
+    if (dit) expect(await within(carte).findByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
+    else expect(carte).not.toHaveTextContent('Dossier réseau')
+    fireEvent.drop(document.querySelector('.pl-case[data-jour="2026-12-26"]'), { dataTransfer: { getData: () => String(p.installation_id) } })
+    expect(await screen.findByText(`Planifier la pose · ${p.client}`)).toBeInTheDocument()
+    expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-26')
+  })
+
+  // Tour 6 (M3) — Riad Fassi : pose du lundi 21, raccordement du mardi 22, proposé le jeudi 24.
+  const avecRaccordement = () => {
+    servir(lot3())
+    api.getInterventions.mockResolvedValue({ data: [
+      { id: 302, type_intervention: 'pose', statut: 'a_preparer', date_prevue: '2026-12-21' },
+      { id: 390, type_intervention: 'raccordement', type_intervention_display: 'Raccordement', statut: 'a_preparer', date_prevue: '2026-12-22' }] })
+  }
+
+  it('tour 6 (M3) · la proposition dit d’emblée ce qu’elle déplace, et la validation le déplace', async () => {
+    avecRaccordement()
+    api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
+    renderPage('responsable', droits)
+    // Le raccordement n'est sur aucune carte servie : la proposition le lit comme la fenêtre.
+    await waitFor(() => expect(document.querySelector('.pl-conflit')).toHaveTextContent('Déplace aussi son raccordement du mardi 22 décembre'))
+    await ouvrirRemede()
+    expect(await screen.findByLabelText('Déplacer aussi son raccordement au vendredi 25 décembre')).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(api.updateIntervention).toHaveBeenCalledWith(390, { date_prevue: '2026-12-25' }, { suppressErrorToast: true }))
+  })
+
+  it('tour 6 (M3) · case décochée : le raccordement ne bouge pas ; refusé, c’est dit', async () => {
+    avecRaccordement()
+    api.getLienWhatsappChantier.mockResolvedValue({ data: {} })
+    const un = renderPage('responsable', droits)
+    await ouvrirRemede()
+    await userEvent.click(await screen.findByLabelText(/^Déplacer aussi son raccordement/))
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.updateIntervention.mock.calls.filter(([id]) => id === 390)).toEqual([])
+    un.unmount()
+    api.updateIntervention.mockImplementation((id) => (id === 390 ? Promise.reject(sansPhrase) : Promise.resolve({ data: {} })))
+    renderPage('responsable', droits)
+    await ouvrirRemede()
+    await screen.findByLabelText(/^Déplacer aussi son raccordement/)
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('La pose est déplacée, mais pas son raccordement (mardi 22 décembre) : Vous n’avez pas ce droit.')
+  })
+
+  it('tour 6 (M3) · un créneau où l’équipe est déjà prise n’est pas proposé : le panneau dit pourquoi', async () => {
+    const d = lot3()
+    const { remede } = d.conflits[0]
+    const c = d.equipes[0].jours[2].cartes[0]
+    const eq = { ...d.equipes[1], equipe_id: remede.equipe_id, technicien_id: null, nom: 'Équipe Karim', jours: d.equipes[1].jours.map((j) => ({ ...j, cartes: j.date === remede.date ? [{ ...c, installation_id: 950, intervention_id: 950, client: 'École Test' }] : [] })) }
+    d.equipes = [...d.equipes.filter((e) => e.equipe_id !== remede.equipe_id), eq]
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    expect(document.querySelector('.pl-propose')).toBeNull()
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent('Aucun créneau sûr à proposer pour Riad Fassi : Équipe Karim est déjà sur École Test le jeudi 24 décembre')
+  })
+
+  it('tour 6 (F1, F2) · l’enregistrement se dit aussitôt, ne se ferme pas à moitié, et relit la grille avant le message', async () => {
+    servir(sansConflit())
+    let ecrire
+    let lien
+    api.planifierPose.mockReturnValue(new Promise((r) => { ecrire = r }))
+    api.getLienWhatsappChantier.mockReturnValue(new Promise((r) => { lien = r }))
+    renderPage('responsable', droits)
+    await userEvent.click(await screen.findByRole('button', { name: 'Changer la date : Riad Fassi' }))
+    fireEvent.change(await screen.findByLabelText('Date de pose'), { target: { value: '2026-12-22' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByText('Enregistrement en cours…')).toHaveAttribute('role', 'status')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    const lectures = api.getPlanningSemaine.mock.calls.length
+    ecrire({ data: {} })
+    expect(await screen.findByText('Pose enregistrée. Le message au client se prépare…')).toBeInTheDocument()
+    await waitFor(() => expect(api.getPlanningSemaine.mock.calls.length).toBeGreaterThan(lectures))
+    // Fermée avant le message : le bandeau « Remettre » est là, la fenêtre ne revient pas.
+    await userEvent.click(screen.getByText('Fermer', { selector: '.pl-bouton' }))
+    expect(document.querySelector('.pl-placee')).toHaveTextContent('Riad Fassi : pose déplacée du')
+    lien({ data: { wa_url: 'https://wa.me/?text=x' } })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('tour 6 (F3) · un technicien sans équipe lit une phrase, pas une case « Non visible » par jour', async () => {
+    const d = lot3()
+    d.equipes = d.equipes.map((e) => ({ ...e, lecture_partielle: true, jours: e.jours.map((j) => ({ ...j, cartes: [] })) }))
+    d.conflits = []
+    servir(d)
+    renderPage('technicien', ['installation_voir'])
+    expect(await screen.findByText(/^Votre compte n’est rattaché à aucune équipe/)).toBeInTheDocument()
+    expect(screen.queryByText(/Non visible/)).toBeNull()
+    expect(document.querySelectorAll('.pl-bande')).toHaveLength(0)
+  })
+
+  it('tour 6 (P45-07) · un compte en lecture seule lit qui fixe les dates et qui règle le conflit', async () => {
+    servir(lot3())
+    renderPage('responsable', ['installation_voir'])
+    expect(await screen.findByText('Lecture seule avec votre compte : un responsable des chantiers fixe les dates.')).toBeInTheDocument()
+    expect(document.querySelector('.pl-conflit')).toHaveTextContent('un responsable des chantiers règle ce conflit')
+    expect(screen.queryByText('Glissez une carte sur un jour libre de la grille.')).toBeNull()
+  })
+
+  it('tour 6 (F2) · « Passer outre » ouvert d’ici garde sa marge haute', () => {
+    renderPage('responsable', droits)
+    const commune = document.createElement('div')
+    commune.setAttribute('role', 'alertdialog'); commune.className = 'safe-top'
+    document.body.append(commune)
+    // jsdom ne calcule pas `env()` : on vérifie que la règle d'ici vise bien la fenêtre commune.
+    expect([...appliquerFeuille().cssRules].some((r) => r.selectorText?.startsWith('body:has(.pl-page)') && commune.matches(r.selectorText))).toBe(true)
+    commune.remove()
   })
 
   it('ACHT1404 · une carte non prête dit quand elle se place, depuis `manques`', async () => {
