@@ -72,6 +72,44 @@ describe('TicketWorksheetPanel (WIR119)', () => {
     expect(await screen.findByText('Complétée')).toBeInTheDocument()
   })
 
+  const feuille = (valeurs, plus = {}) => ({ data: { id: 8, ticket: 1, modele: 3, modele_nom: 'Visite PV',
+    valeurs, complete: false, champs_requis_manquants: [], ...plus } })
+  const MASQUE = 'Nacelle (montant réservé au bureau)'
+  const ouvrir = async () => {
+    sav.getTicketWorksheet.mockResolvedValue(feuille({ consigne: MASQUE, pression: '4' }))
+    sav.getWorksheetModeles.mockResolvedValue({ data: [{ id: 3, nom: 'Visite PV', actif: true, champs: [
+      { cle: 'consigne', libelle: 'Consigne', type: 'texte' },
+      { cle: 'pression', libelle: 'Pression', type: 'nombre' },
+    ] }] })
+    render(<TicketWorksheetPanel ticketId={1} />)
+    return screen.findByLabelText('Consigne')
+  }
+
+  it.each([
+    ['Enregistrer', { valeurs: { pression: '5' } }],
+    ['Marquer complétée', { valeurs: { pression: '5' }, complete: true }],
+  ])('%s : seule la valeur changée part', async (bouton, charge) => {
+    sav.updateTicketWorksheet.mockResolvedValue(feuille({ consigne: MASQUE, pression: '5' }))
+    const user = userEvent.setup()
+    await ouvrir()
+    await user.clear(screen.getByLabelText('Pression'))
+    await user.type(screen.getByLabelText('Pression'), '5')
+    await user.click(screen.getByRole('button', { name: bouton }))
+    await waitFor(() => expect(sav.updateTicketWorksheet).toHaveBeenCalledWith(1, charge))
+  })
+
+  it.each(['consigne', 'valeurs.consigne'])('champ « %s » laissé intact par le serveur : dit près du champ, valeur servie remise', async (champ) => {
+    sav.updateTicketWorksheet.mockResolvedValue(feuille({ consigne: MASQUE, pression: '4' },
+      { champs_ignores: [{ champ, motif: 'montant_reserve_au_bureau' }] }))
+    const user = userEvent.setup()
+    const consigne = await ouvrir()
+    await user.type(consigne, ' bis')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    const avis = await screen.findByText("Ce texte contient un montant réservé au bureau : il n'a pas été modifié. Le reste est enregistré.")
+    expect(consigne.parentElement).toContainElement(avis)
+    expect(consigne).toHaveValue(MASQUE)
+  })
+
   it('ERR-QAH-SAV-WORKSHEET-PROBE-404 — fonctionnalité OFF : aucune requête worksheet', async () => {
     sav.getSlaSettings.mockResolvedValueOnce({ data: { worksheets_maintenance_actifs: false } })
     render(<TicketWorksheetPanel ticketId={1} />)

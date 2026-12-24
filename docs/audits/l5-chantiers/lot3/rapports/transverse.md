@@ -1,5 +1,16 @@
 # Lot 3, rapport `transverse` (24/12/2026)
 
+## Lignes prêtes pour les tests neufs (garde `check_test_placement`)
+
+La garde n'accepte une ligne que sur une tâche COCHÉE par la PR ; ACHT1342, ACHT1400, ACHT1401 et ACHT1428 sont encore ouvertes au plan.
+
+- ACHT1342 : Nouveau fichier car : `EcranHorsLigne` est un composant neuf du lot, sans fichier de test sur `main` — `frontend/src/components/EcranHorsLigne.test.jsx`
+- ACHT1401 : Nouveau fichier car : `HistoriqueChantier` et ses phrases sont neufs dans le lot, sans fichier de test sur `main` — `frontend/src/features/installations/fiche/HistoriqueChantier.test.jsx`
+- ACHT1400 : Nouveau fichier car : seul test vitest qui passe par le vrai client HTTP (les écrans le simulent ; les tests existants d'`installationsApi` tournent sous `node --test`) — `frontend/src/pages/installations/deplacerChantier.test.js`
+- ACHT1428 : Nouveau fichier car : le refus du PV de réception est joué par chaque route des contrats, aucun module existant ne le couvre — `backend/django_core/apps/documents/tests/test_pv_reception_par_route.py`
+
+Rangés dans le fichier du composant déjà sur `main`, supprimés ensuite : `CoqueChantiers.telephone` et `VueEtatChantiers` dans `coque/RailChantiers.test.jsx`, `VueParEtape.telephone` dans `views/KanbanView.vx192.test.jsx`, `MaJourneePage.tour4` dans `MaJourneePage.test.jsx` (1 911 lignes). Vitest sur ces dossiers : 334 tests avant, 334 après.
+
 Branche `lane/l5ch3-transverse`. Les quatre tâches sont construites et poussées. Rien n'a été vu sur la pile de revue.
 
 | Tâche | Commits | Contrôle | Résultat |
@@ -257,3 +268,17 @@ Deux lecteurs d’objets JS sont passés dans `scripts/api_shapes_lecture.py`, p
 `docs/api-contracts.md` régénéré : 398 → 410 fonctions sous contrat, les nouvelles marquées `[liste]`, 0 dette, aucune forme mêlée. Entrées : comptes assignables (`crmApi`, `visitesApi`), checklist et documents échus de la GED, correspondances d'import, fournisseurs de supervision, comparaison de fournisseurs, lot à sortir d'abord, rapport de pertes, classement des créatifs, historique des entités et « mes entités ». Trois clés déjà suivies passent d'« inconnu » à « liste ».
 
 Un mock qui déclare un objet là où le serveur rend une liste nue rougit désormais ; l'enveloppe `{results}` reste tolérée.
+
+## Agenda, tickets SAV et montants réservés
+
+- **Agenda** (`CalendarPage.jsx`) : un glisser refusé affiche la phrase du serveur ; la carte reste à sa date. Le refus `date_passee` commence par le nom technique « date_pose_prevue : » : phrase servie, à corriger au serveur (`planification_pose.py:71`).
+- **Fiche du ticket** : seuls les champs changés partent. Un champ non touché suit la relecture du ticket, donc une relecture par un autre panneau ne le fait pas passer pour une saisie. Sans changement, le PATCH part vide, comme deux tests existants l'attendent.
+- **Feuille de maintenance** : seules les valeurs changées partent ; le serveur les fusionne (`views.py`, `valeurs.update`).
+- **`champs_ignores`** : lu sur ces deux écrans (`lib/champsIgnores.js`, `AvisMontantReserve`), phrase demandée sous le champ, valeur servie remise. Le serveur ne sert pas encore cette clé sur ces routes : testé avec des réponses simulées seulement. Pour la feuille, `champ` peut valoir `<cle>` ou `valeurs.<cle>`.
+
+À faire par d'autres lots, non touché ici :
+- `InterventionCapturePanels.jsx::FichePanel` (toit-photos) : c'est la saisie de la feuille d'intervention. Le texte masqué y est déjà en lecture seule, mais la clé `champs_ignores` n'est pas lue. `InterventionFieldExecution.jsx` n'écrit aucun texte libre d'une feuille lui-même.
+- `InstallationDetail.jsx:409` (fiche) : l'édition d'une intervention renvoie toujours `compte_rendu`, même inchangé ; même défaut que la fiche du ticket.
+
+Contrôles après fusion : `node --test "src/**/*.test.mjs"` 4 759 verts, 3 sautés, 0 rouge. Vitest complet : 16 066 verts, 1 rouge, `MaterielChantiers.test.jsx:954` (T7-2, lot matériel, arrivé par l'intégration : la phrase du dossier est un objet et non plus un texte). Gardes forme, plateforme, duplicats, listes, formes d'API et propriété : vertes. `check_test_placement` reste rouge.
+Après une seconde fusion de l'intégration, ce rouge a disparu : 2 138 verts sur SAV, interventions, chantiers et agenda. La suite vitest complète n'a pas été rejouée à cette tête.
