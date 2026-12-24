@@ -9,7 +9,7 @@ vi.mock('../../api/calepinageApi', () => ({
   default: { calepinages: { soleilLegal: (...a) => soleilLegal(...a) } },
 }))
 
-const { default: HeureLegale, viderCacheHeureLegale, formaterHeureLegale } = await import('./HeureLegale')
+const { default: HeureLegale, viderCacheHeureLegale, formaterHeureLegale, dateDuJourDeScene, anneeDuChampSoleil } = await import('./HeureLegale')
 const SERVI = exempleContrat('calepinage', 'calepinage_soleil_legal')
 const SANS_FUSEAU = exempleContrat('calepinage', 'calepinage_soleil_legal', 'exemple_sans_fuseau')
 
@@ -107,5 +107,15 @@ describe('ACAL719 — HeureLegale', () => {
     expect(formaterHeureLegale(12, 104.6)).toBe('13 h 45')
     expect(formaterHeureLegale(12, 60)).toBe('13 h 00')
     expect(formaterHeureLegale(23, 120)).toBe('1 h 00')
+  })
+})
+
+describe('D-ACAL-120 — l’année « en cours » est celle du Maroc', () => {
+  afterEach(() => { vi.useRealTimers() })
+  it('le 31/12 à 23 h 30 au Maroc, l’année reste la même sous tous les fuseaux du poste', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    expect(dateDuJourDeScene(10)).toBe('2026-01-10')
+    expect(anneeDuChampSoleil()).toBe(2026)
   })
 })
