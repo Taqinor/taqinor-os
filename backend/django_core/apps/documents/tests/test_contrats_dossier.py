@@ -1166,6 +1166,8 @@ class LecturePure(K.Lecture):
                  garanties_contrat=None, reception_signee=None,
                  reserve_contrat=None):
         super().__init__(chantier)
+        self._memo.update(reserves_ouvertes=([], False), date_de_pose=(  # lues sans base
+            getattr(chantier, 'date_pose_prevue', None), False))
         self._reserve_contrat = reserve_contrat
         self._societe = societe
         self._garanties_contrat = garanties_contrat or {}
@@ -1187,15 +1189,6 @@ class LecturePure(K.Lecture):
 
     def logo_uri(self):
         return ''
-
-    def date_de_pose(self):
-        """La pose fixée sur le faux chantier (``date_pose_prevue``), pas
-        commencée ; un test pose ``pose`` pour dire autre chose."""
-        return getattr(self, 'pose', (
-            getattr(self.chantier, 'date_pose_prevue', None), False))
-
-    def reserves_ouvertes(self):
-        return getattr(self, 'reserves', ([], False))
 
     def modele(self, type_acte):
         return self._modeles.get(type_acte)
