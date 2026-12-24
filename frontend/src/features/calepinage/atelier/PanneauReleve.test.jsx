@@ -572,6 +572,18 @@ describe('ACAL206 — appliquer l’azimut du relevé à un pan', () => {
     expect(screen.queryByTestId('cal-releve-azimut-appliquer')).toBeNull()
   })
 
+  it('réponse perdue et rien de confirmé à la relecture : l’azimut est dit non confirmé, jamais un échec affirmé', async () => {
+    enregistrerSectionLayout.mockRejectedValue({ code: 'ECONNABORTED' })
+    rendre()
+    await screen.findByTestId('cal-releve-appliquer-azimut')
+    layout.mockRejectedValue({ response: { status: 503 } })
+    fireEvent.change(screen.getByTestId('cal-releve-azimut-pan'), { target: { value: 'zA' } })
+    fireEvent.click(screen.getByTestId('cal-releve-azimut-appliquer'))
+    const retour = await screen.findByTestId('cal-releve-azimut-retour')
+    expect(retour).toHaveTextContent('l’enregistrement n’est pas confirmé')
+    expect(retour).not.toHaveTextContent('n’a pas pu')
+  })
+
   it('un jeton périmé (409) est dit, sans rien écrire de plus', async () => {
     enregistrerSectionLayout.mockRejectedValue({ response: { status: 409, data: {
       code: 'document_modifie' } } })

@@ -359,7 +359,7 @@ export default function PanneauAllees({
       empreinte: documentVivant?.empreinte ?? null, documentVivant,
     }).then((res) => {
       setMessageCalepinage(res.ok
-        ? `Allée de ${largeur} m enregistrée pour ce calepinage.`
+        ? `Allée de ${largeur} m enregistrée pour ce calepinage.${res.avis ? ` ${res.avis}` : ''}`
         : (res.motif || 'L’allée n’a pas pu être enregistrée pour ce calepinage.'))
     }).finally(() => setEnregistrement(false))
   }

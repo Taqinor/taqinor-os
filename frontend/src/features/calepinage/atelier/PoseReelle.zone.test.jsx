@@ -83,3 +83,30 @@ describe('PoseReelle — indexée par zone_id (ACAL268)', () => {
     await waitFor(() => expect(calepinageApi.calepinages.poseReelle).toHaveBeenCalledTimes(2))
   })
 })
+
+describe('PoseReelle — retrait resté sans réponse', () => {
+  const retirer = async () => {
+    calepinageApi.calepinages.supprimerPoseReelle.mockRejectedValue({ code: 'ECONNABORTED' })
+    rendre()
+    fireEvent.click(await screen.findByTestId('cal-pose-retirer-z9'))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Retirer' }))
+  }
+
+  it('la relecture ne porte plus la ligne : dit retiré', async () => {
+    const sans = avecLibellesDupliques()
+    sans.data.lignes = sans.data.lignes.filter((l) => l.zone_id !== 'z9')
+    calepinageApi.calepinages.poseReelle.mockResolvedValueOnce(avecLibellesDupliques()).mockResolvedValue(sans)
+    await retirer()
+    expect(await screen.findByTestId('cal-pose-message')).toHaveTextContent('retiré')
+    expect(screen.queryByTestId('cal-pose-bandeau')).toBeNull()
+    expect(screen.queryByTestId('cal-pose-ligne-z9')).toBeNull()
+  })
+
+  it('la relecture porte encore la ligne : non confirmé, jamais « refusé »', async () => {
+    await retirer()
+    expect(await screen.findByTestId('cal-pose-bandeau', {}, { timeout: 4500 })).toHaveTextContent('Retrait non confirmé')
+    expect(screen.getByTestId('cal-pose-reelle')).toHaveTextContent('le retrait n’est pas confirmé')
+    expect(screen.getByTestId('cal-pose-reelle').textContent).not.toMatch(/refusée?/)
+    expect(screen.queryByTestId('cal-pose-message')).toBeNull()
+  }, 15000)
+})

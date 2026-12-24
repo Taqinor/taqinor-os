@@ -538,7 +538,9 @@
   ],
   "calepinages.enregistrerPertes": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/enregistrer-pertes/",
       "verbe": "post"
@@ -546,7 +548,9 @@
   ],
   "calepinages.enregistrerPoseReelle": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/pose-reelle/",
       "verbe": "post"
@@ -582,7 +586,9 @@
   ],
   "calepinages.enregistrerSectionLayout": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/layout/section/",
       "verbe": "post"
@@ -1327,7 +1333,9 @@
   ],
   "calepinages.update": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/",
       "verbe": "patch"

@@ -12,6 +12,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
 import BandeauConceptionRapide from './BandeauConceptionRapide'
 import BandeauReleveToit from './BandeauReleveToit'
 import BandeauxAtelier from './BandeauxAtelier'
@@ -318,6 +319,30 @@ describe('NoteCalepinageAuto — la note « calepinage automatique » sortie de 
     render(<NoteCalepinageAuto estCalepinage builderApi={{ current: null }}
       contexte={{ ...contexte({ _origine_calepinage: 'contour_client', zones: [{}] }), modifiable: false, raison_lecture_seule: 'Devis accepté.' }} />)
     expect(screen.getByTestId('rp9-calepinage-auto-note')).toHaveTextContent('à vérifier')
+    expect(screen.queryByTestId('rp9-recommencer-trace-client')).toBeNull()
+  })
+
+  // Lot 85 : atelier fermé, le bouton disparaît (FERMETURE, ci-dessus). Fermé SANS motif servi, il reste lisible et dit pourquoi.
+  it('lecture seule sans motif servi : « Recommencer » reste lisible mais désactivé, avec la raison', () => {
+    const recommencerDepuisTraceClient = vi.fn()
+    render(<NoteCalepinageAuto estCalepinage lectureSeule contexte={contexte({ _origine_calepinage: 'contour_client', zones: [{}] })}
+      builderApi={{ current: { recommencerDepuisTraceClient } }} chipClass="rp9-chip" />)
+    const bouton = screen.getByTestId('rp9-recommencer-trace-client')
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAttribute('title', RAISON_LECTURE_SEULE)
+    expect(bouton).toHaveAccessibleDescription(RAISON_LECTURE_SEULE)
+    expect(screen.getByText(RAISON_LECTURE_SEULE)).toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(recommencerDepuisTraceClient).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['devis envoyé', { raison_lecture_seule: 'Devis envoyé : révisez-le.' }],
+    ['sans droit', { permissions: { peut_modifier: false } }],
+  ])('lecture seule (%s) : la note reste, « Recommencer » n’est pas proposé', (_nom, servi) => {
+    render(<NoteCalepinageAuto estCalepinage lectureSeule builderApi={{ current: null }}
+      contexte={{ ...contexte({ _origine_calepinage: 'contour_client' }), ...servi }} />)
+    expect(screen.getByTestId('rp9-calepinage-auto-note')).toBeInTheDocument()
     expect(screen.queryByTestId('rp9-recommencer-trace-client')).toBeNull()
   })
 

@@ -513,7 +513,7 @@ export default function CoqueAtelier({
   // du tiroir au téléphone), sauf si l'utilisateur a choisi une vue dans la séance ou touche la carte entre-temps.
   // ACAL1422 — déplier / replier le tiroir (tablette, téléphone) change la zone libre : le cadrage et la bulle de cause du
   // glisse (ACAL551) la remesurent, sinon ils gardent l'ancienne.
-  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, replie, builderApiCoque })
+  usePlanALEntreeDEtape({ builderRef, actif: carteVisible && !presentation, cleEtape, tiroir, deplie, replie, builderApiCoque, hydratee: enregistrement?.hydratee !== false })
   // Suites v2 — la carte dessine ce que dessine la maquette de l'étape : cotes, contour or et coins au Toit ; chaînes et
   // onduleur à l'Électrique. En Expert et au client, aucune étape n'est déclarée : tout reste comme avant.
   useEffect(() => { builderApiCoque?.etapeAtelier?.(expert || presentation ? null : cleEtape) }, [builderApiCoque, cleEtape, expert, presentation])

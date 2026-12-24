@@ -4,6 +4,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import { motifFermeture } from '../conflitEcriture'
 import { formatPercent } from '../../../lib/format'
 import { ecouterResultat, relireResultatPartage } from './resultatPartage'
+import { ecrireOuRetrouver, estDelaiDepasse, MESSAGE_ENREGISTREMENT_EXPIRE } from '../delaiReseau'
+import { memeReglage } from '../electrique/ecritureElectrique'
 
 
 /* ============================================================================
@@ -199,6 +201,22 @@ function construireEnvoi(lignes, saisie, initial) {
     aEnvoyer.push(corps)
   }
   return { erreurs, aEnvoyer }
+}
+
+/* Écriture restée sans réponse : la relecture porte-t-elle les postes envoyés (et plus ceux qui ont été vidés) ? */
+const texteDe = (valeur) => String(valeur ?? '').trim()
+const valeurDe = (poste, cle) => (cle === 'pct' ? poste[cle] : poste[cle] || null)
+function postesEcrits(data, envoyes, lignes) {
+  const servis = new Map((data.postes ?? data.pertes ?? []).map((p) => [p.poste, p]))
+  const vides = lignes.filter((l) => l.origine && !envoyes.some((p) => p.poste === l.poste))
+  return vides.every((l) => !servis.has(l.poste)) && envoyes.every((p) => {
+    const servi = servis.get(p.poste)
+    // Référence vide envoyée : le serveur range celle du catalogue (`services/pertes.py::valider_postes`).
+    const admises = texteDe(p.reference) ? [texteDe(p.reference)]
+      : ['', texteDe(lignes.find((l) => l.poste === p.poste)?.reference)]
+    return Boolean(servi) && admises.includes(texteDe(servi.reference)) && [...(p.mensuel ? [] : ['pct']), 'mensuel', 'source', 'force', 'motif_force'] // mensuel : `pct` est la moyenne du serveur
+      .every((cle) => memeReglage(valeurDe(servi, cle), valeurDe(p, cle)))
+  })
 }
 
 const MESSAGE_REFUS = 'Enregistrement refusé par le serveur.'
@@ -519,7 +537,11 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
     if (Object.keys(erreursSaisie).length > 0) return
     if (!calepinageId) return
     setEnCours(true)
-    Promise.resolve(calepinageApi.calepinages.enregistrerPertes(calepinageId, { postes: aEnvoyer }))
+    ecrireOuRetrouver(
+      async () => calepinageApi.calepinages.enregistrerPertes(calepinageId, { postes: aEnvoyer }),
+      async () => calepinageApi.calepinages.pertes(calepinageId),
+      (data) => postesEcrits(data, aEnvoyer, lignes),
+    )
       .then((res) => {
         setMessage('Postes de pertes enregistrés.')
         setServi(null) // le total lu avant l'écriture ne vaut plus ; la relecture le republie
@@ -536,7 +558,9 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
       })
       .catch((err) => {
         // Lot 62 (point 2) — le refus reste DANS la page (la notification passe) : sous son poste, sinon sous le bouton.
-        const { parPoste, phrases } = refusDuServeur(err?.response?.data, lignes)
+        const { parPoste, phrases } = estDelaiDepasse(err)
+          ? { parPoste: {}, phrases: [MESSAGE_ENREGISTREMENT_EXPIRE] }
+          : refusDuServeur(err?.response?.data, lignes)
         setErreurs(parPoste)
         setRefus(phrases)
       })

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
-import useDocumentCalepinage from './useDocumentCalepinage'
+import useDocumentCalepinage, { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from './useDocumentCalepinage'
 import RetourAtelier from './atelier/RetourAtelier'
 import { lireConflit, motifFermeture } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
+import { estDelaiDepasse } from './delaiReseau'
+import { SANS_REPONSE } from './electrique/ecritureElectrique'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
@@ -348,9 +350,9 @@ export default function SaisiePente({
       champs.facingAzimuthPrecisionDeg = precision
     }
     try {
-      const res = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+      const res = await enregistrerSectionOuRelire(calepinageId, {
         cle: 'zones', zone_id: zone.id, champs, base_empreinte: documentVivant?.empreinte || doc.empreinte,
-      })
+      }, doc)
       const mises = res?.data?.roof_layout?.zones
         ?? zones.map((z) => (String(z.id) === String(zone.id) ? { ...z, ...champs } : z))
       doc.appliquerSection('zones', mises, res?.data?.empreinte_document ?? null)
@@ -360,9 +362,10 @@ export default function SaisiePente({
       setMesureTel(null)
       arreterCapteurs()
       setCapteurOuvert(false)
-      setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».`)
+      setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».${
+        res?.aRecharger ? ` ${MESSAGE_RECHARGER}` : ''}`)
     } catch (e) {
-      setRefusTel({ champ: 'capteur', motif: messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
+      setRefusTel({ champ: 'capteur', motif: estDelaiDepasse(e) ? SANS_REPONSE : messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
     }
   }
 

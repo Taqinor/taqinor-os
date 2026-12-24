@@ -3,6 +3,9 @@ import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
+import { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from '../useDocumentCalepinage'
+import { estDelaiDepasse } from '../delaiReseau'
+import { SANS_REPONSE } from '../electrique/ecritureElectrique'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
 import { lireConflit, motifFermeture } from '../conflitEcriture'
@@ -476,7 +479,7 @@ function AppliquerAzimutAuPan({
     if (!zone || lectureSeule) return
     setEnCours(true)
     setRetour(null)
-    Promise.resolve(calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+    Promise.resolve(enregistrerSectionOuRelire(calepinageId, {
       cle: 'zones',
       zone_id: zone.id,
       champs: {
@@ -488,7 +491,7 @@ function AppliquerAzimutAuPan({
       // SaisiePente) : la base lue au montage, périmée dès la première
       // retouche, ferait un 409 « changé ailleurs » sur son propre document.
       base_empreinte: documentVivant?.empreinte || empreinte,
-    }))
+    }, { document: conception, empreinte }))
       .then((res) => {
         const apres = res?.data?.empreinte_document ?? null
         if (res?.data?.roof_layout) {
@@ -500,7 +503,7 @@ function AppliquerAzimutAuPan({
         }
         setEmpreinte(apres ?? empreinte)
         setRetour({ ok: true, texte: `Azimut ${azimut.deg}° (± ${precision}°) appliqué au pan « ${
-          zone.label || zone.id} ».` })
+          zone.label || zone.id} ».${res?.aRecharger ? ` ${MESSAGE_RECHARGER}` : ''}` })
       })
       .catch((err) => {
         // Lot 2 critique #32 — « changé ailleurs » SEULEMENT pour le jeton
@@ -510,7 +513,7 @@ function AppliquerAzimutAuPan({
           ok: false,
           texte: conflit?.documentModifie
             ? 'Le calepinage a changé ailleurs : rechargez avant d’appliquer l’azimut.'
-            : (conflit?.motif ?? premierMessage(err)),
+            : (conflit?.motif ?? (estDelaiDepasse(err) ? SANS_REPONSE : premierMessage(err))),
         })
       })
       .finally(() => setEnCours(false))

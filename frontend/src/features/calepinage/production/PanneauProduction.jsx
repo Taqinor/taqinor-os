@@ -37,7 +37,8 @@ import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, rel
 import useResultatDeLaPose from './resultatDeLaPose'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
-import { messageLectureSimulation } from '../delaiReseau'
+import { ecrireOuRetrouver, estDelaiDepasse, messageLectureSimulation } from '../delaiReseau'
+import { memeReglage, phraseSansReponse } from '../electrique/ecritureElectrique'
 import { useModeExpert } from '../atelier/modeExpert'
 import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
@@ -213,6 +214,18 @@ export const MOTIF_POSE_NON_ENREGISTREE = (
 /* Lot 66 / relance (calepinage 2366) — le refus du matériel divergent (`tasks.py::CHAMP_POSE_NON_SIMULEE`) : le moteur
    simule avec un autre matériel que celui que lit le calepinage, relancer tel quel referait la même simulation périmée. */
 export const CHAMP_MATERIEL_DIVERGENT = 'simulation.materiel'
+export const MOTIF_SIMULATION_NON_CONFIRMEE = ('Le serveur n’a pas répondu à temps : le lancement de la simulation '
+  + 'n’est pas confirmé. Rechargez la page pour voir où elle en est avant de relancer.')
+
+/** Écriture restée sans réponse : sa phrase ; réponse du serveur : son refus nommé. */
+const refusDeLEcriture = (e, sansDelai = phraseSansReponse(e)) => (
+  sansDelai ? { champ: '', motif: sansDelai } : refusDepuisErreur(e))
+
+/* Simulation « retrouvée » : le serveur la dit en file, ou faite (à jour ; relance forcée : calcul d'une AUTRE date). */
+const simulationRetrouvee = (lu, forcee, calculeAvant) => lu?.simulation_automatique?.en_cours === true
+  || (lu?.simule === true && lu?.simulation_perimee !== true
+    && (!forcee || (!!lu?.calcule_le && lu.calcule_le !== calculeAvant)))
+
 export const MOTIF_MATERIEL_ILLISIBLE = (
   'Le module et l’onduleur du devis n’ont pas pu être lus. Désignez-les à l’étape Électrique, puis relancez la simulation.')
 
@@ -322,11 +335,15 @@ export function BoutonCalculer({
       const moduleId = entree?.materiel?.module?.produit_id
       const onduleurId = entree?.materiel?.onduleur?.produit_id
       if (!moduleId || !onduleurId) { setRefus({ champ: '', motif: MOTIF_MATERIEL_ILLISIBLE }); return }
-      await calepinageApi.calepinages.enregistrerEntreeElectrique(
-        calepinageId, { module_produit: moduleId, onduleur_produit: onduleurId }, { suppressErrorToast: true })
+      // Sans réponse dans le délai, l'entrée est relue : les deux désignations présentes = l'écriture a abouti.
+      await ecrireOuRetrouver(
+        () => calepinageApi.calepinages.enregistrerEntreeElectrique(
+          calepinageId, { module_produit: moduleId, onduleur_produit: onduleurId }, { suppressErrorToast: true }),
+        async () => calepinageApi.calepinages.entreeElectrique(calepinageId, { suppressErrorToast: true }),
+        (d) => memeReglage(d.entree?.module_produit, moduleId) && memeReglage(d.entree?.onduleur_produit, onduleurId))
       lancer(true)
     } catch (e) {
-      setRefus(refusDepuisErreur(e))
+      setRefus(refusDeLEcriture(e))
     } finally {
       setReprise(false)
     }
@@ -335,14 +352,20 @@ export function BoutonCalculer({
   const simuler = (forcerDemande) => {
     // R27-4 — « Recalculer » (frais) ne force plus : forcé, le moteur passait 12 à 16 s en file pour conclure « déjà
     // calculé » en silence ; sans `forcer`, la vue rend ce 200 avant toute file. Seules les relances explicites forcent.
-    const appel = forcerDemande
-      ? calepinageApi.calepinages.simuler(calepinageId, { forcer: true })
-      : calepinageApi.calepinages.simuler(calepinageId)
+    // Sans réponse dans le délai, le résultat est relu : un job servi se suit, sinon l'écran se rafraîchit.
+    const appel = ecrireOuRetrouver(
+      () => (forcerDemande
+        ? calepinageApi.calepinages.simuler(calepinageId, { forcer: true })
+        : calepinageApi.calepinages.simuler(calepinageId)),
+      async () => calepinageApi.calepinages.resultat(calepinageId),
+      (lu) => simulationRetrouvee(lu, forcerDemande, data?.calcule_le))
+      .then((rep) => (rep?.data?.simulation_automatique?.job_id
+        ? { data: { job_id: rep.data.simulation_automatique.job_id } } : rep))
     suiviJob.lancer(appel, {
       // 200 « déjà calculé » (contrat `exemple_deja_calcule`) : rien n'a bougé, il est DIT, sans relecture (elle
       // démonterait le bouton et sa phrase) ; un autre 200 : l'écran se rafraîchit.
       surSynchrone: (donnees) => (donnees?.deja_calcule === true ? setDejaAJour(donnees) : onTermine?.()),
-      surErreur: (e) => setRefus(refusDepuisErreur(e)),
+      surErreur: (e) => setRefus(refusDeLEcriture(e, estDelaiDepasse(e) ? MOTIF_SIMULATION_NON_CONFIRMEE : phraseSansReponse(e))),
     })
   }
 

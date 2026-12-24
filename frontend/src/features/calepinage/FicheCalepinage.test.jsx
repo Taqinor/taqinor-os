@@ -27,6 +27,7 @@ vi.mock('../../api/calepinageApi', () => ({
       // CALX33 — la fabrique CRUD partagée (`api/resource.js`) : PATCH sur
       // `/calepinage/calepinages/<id>/`.
       update: vi.fn(),
+      get: vi.fn(),
       // CALX42 — le drapeau « modèle » : sa LECTURE (CAL246) et ses deux
       // portes d'écriture (`views/bibliotheque.py`).
       modeles: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('../../api/calepinageApi', () => ({
       demarquerModele: vi.fn(),
       // CALX35 — la porte HTTP du service de copie CAL14.
       dupliquer: vi.fn(),
+      designContext: vi.fn(), // la relecture de « archivé » (`raison_lecture_seule`)
     },
   },
 }))
@@ -540,7 +542,7 @@ describe('CALX33 — le nom de la fiche est éditable sur place', () => {
     await userEvent.click(screen.getByTestId('cal-fiche-nom-enregistrer'))
 
     await waitFor(() => expect(calepinageApi.calepinages.update)
-      .toHaveBeenCalledWith(DETAIL.id, { titre: 'Toiture atelier nord' }))
+      .toHaveBeenCalledWith(DETAIL.id, { titre: 'Toiture atelier nord' }, { silencieuxExpiration: true }))
     expect(await screen.findByTestId('cal-fiche-nom'))
       .toHaveTextContent('Toiture atelier nord')
     expect(screen.queryByTestId('cal-fiche-nom-champ')).toBeNull()
@@ -1037,5 +1039,115 @@ describe('FicheCalepinage — C108-4 « Versions N » ouvre l’historique', () 
     )
     await userEvent.click(screen.getByRole('link', { name: `Versions ${DETAIL.versions.total} : voir l'historique` }))
     expect(screen.getByTestId('adresse').textContent).toBe(attendu)
+  })
+})
+
+describe('FicheCalepinage — renommage resté sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const renommer = async () => {
+    rendre(DETAIL)
+    await userEvent.click(screen.getByTestId('cal-fiche-nom-editer'))
+    await userEvent.clear(screen.getByTestId('cal-fiche-nom-champ'))
+    await userEvent.type(screen.getByTestId('cal-fiche-nom-champ'), 'Toiture sud')
+    await userEvent.click(screen.getByTestId('cal-fiche-nom-enregistrer'))
+  }
+
+  it('la relecture porte le nouveau nom : il est affiché, aucun échec', async () => {
+    calepinageApi.calepinages.update.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { ...DETAIL, titre: 'Toiture sud' } })
+    await renommer()
+    expect(await screen.findByTestId('cal-fiche-nom')).toHaveTextContent('Toiture sud')
+    expect(screen.queryByTestId('cal-fiche-nom-erreur')).toBeNull()
+    // L'écran parle seul : le toast global d'expiration ne contredit pas le succès retrouvé.
+    expect(calepinageApi.calepinages.update).toHaveBeenLastCalledWith(DETAIL.id, expect.anything(), { silencieuxExpiration: true })
+  })
+
+  it('la relecture montre l’ancien nom : l’échec est dit en clair', async () => {
+    calepinageApi.calepinages.update.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: DETAIL })
+    await renommer()
+    expect(await screen.findByTestId('cal-fiche-nom-erreur', {}, { timeout: 4500 }))
+      .toHaveTextContent('n’est pas confirmé')
+    expect(screen.getByTestId('cal-fiche-nom-champ')).toBeInTheDocument()
+  })
+})
+
+describe('FicheCalepinage — archivage, modèle et copie restés sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const ARCHIVE = { data: { raison_lecture_seule: 'Calepinage archivé : restaurez-le avant toute modification.' } }
+  const ACTIF = { data: { raison_lecture_seule: '' } }
+  const archiver = async () => {
+    rendre(ARCHIVABLE)
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+  }
+
+  it('archivage : la relecture dit archivé ⇒ réussi', async () => {
+    calepinageApi.calepinages.archiver.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.designContext.mockResolvedValue(ARCHIVE)
+    await archiver()
+    expect(await screen.findByTestId('cal-fiche-bandeau-archive')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-fiche-archivage-erreur')).toBeNull()
+  })
+
+  it('archivage : la relecture dit toujours actif ⇒ non confirmé, dit en clair', async () => {
+    calepinageApi.calepinages.archiver.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.designContext.mockResolvedValue(ACTIF)
+    await archiver()
+    expect(await screen.findByTestId('cal-fiche-archivage-erreur', {}, { timeout: 4500 }))
+      .toHaveTextContent('n’est pas confirmé')
+    expect(screen.queryByTestId('cal-fiche-bandeau-archive')).toBeNull()
+  }, 15000)
+
+  const restaurer = async (relue) => {
+    calepinageApi.calepinages.archiver.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.designContext.mockResolvedValue(relue)
+    await archiver()
+    await userEvent.click(await screen.findByTestId('cal-fiche-restaurer'))
+  }
+
+  it('restauration : la relecture dit actif ⇒ réussi', async () => {
+    await restaurer(ACTIF)
+    await waitFor(() => expect(screen.queryByTestId('cal-fiche-bandeau-archive')).toBeNull())
+    expect(screen.queryByTestId('cal-fiche-archivage-erreur')).toBeNull()
+  })
+
+  it('restauration : la relecture dit toujours archivé ⇒ non confirmé', async () => {
+    await restaurer(ARCHIVE)
+    expect(await screen.findByTestId('cal-fiche-archivage-erreur', {}, { timeout: 4500 }))
+      .toHaveTextContent('n’est pas confirmé')
+    expect(screen.getByTestId('cal-fiche-bandeau-archive')).toBeInTheDocument()
+  }, 15000)
+
+  const marquer = async (relue) => {
+    calepinageApi.calepinages.modeles.mockResolvedValueOnce({ data: [] }).mockResolvedValue({ data: relue })
+    calepinageApi.calepinages.marquerModele.mockRejectedValue(EXPIRE)
+    rendre(DETAIL)
+    await userEvent.click(await screen.findByTestId('cal-fiche-modele'))
+  }
+
+  it('modèle : la relecture porte le drapeau ⇒ réussi', async () => {
+    await marquer([{ id: DETAIL.id }])
+    await waitFor(() => expect(screen.getByTestId('cal-fiche-modele')).toHaveTextContent(/retirer/i))
+    expect(screen.queryByTestId('cal-fiche-modele-erreur')).toBeNull()
+  })
+
+  it('modèle : la relecture ne porte pas le drapeau ⇒ non confirmé', async () => {
+    await marquer([])
+    expect(await screen.findByTestId('cal-fiche-modele-erreur', {}, { timeout: 4500 }))
+      .toHaveTextContent('n’est pas confirmé')
+  }, 15000)
+
+  it('copie : aucune relance, l’écran dit qu’elle a peut-être été créée et invite à vérifier la liste', async () => {
+    calepinageApi.calepinages.dupliquer.mockRejectedValue(EXPIRE)
+    rendre({ ...DETAIL, lead: null })
+    await userEvent.click(screen.getByTestId('cal-fiche-dupliquer'))
+    await userEvent.click(screen.getByTestId('cal-fiche-dupliquer-confirmer'))
+    const erreur = await screen.findByTestId('cal-fiche-dupliquer-erreur')
+    expect(erreur).toHaveTextContent('a peut-être été créée')
+    expect(erreur).toHaveTextContent('Vérifiez la liste des calepinages')
+    expect(calepinageApi.calepinages.dupliquer).toHaveBeenCalledTimes(1)
+    expect(navigateMock).not.toHaveBeenCalled()
   })
 })

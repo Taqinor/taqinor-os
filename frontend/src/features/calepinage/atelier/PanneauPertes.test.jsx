@@ -417,3 +417,71 @@ describe('ACAL979 — la valeur héritée du réglage société', () => {
     expect(motif).not.toHaveTextContent(/figée|Réviser|révisez/)
   })
 })
+
+describe('PanneauPertes — écriture restée sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const saisir = async () => {
+    rendre()
+    await screen.findByTestId('cal-pertes-poste-iam')
+    fireEvent.change(champPct('iam'), { target: { value: '3.5' } })
+    fireEvent.change(champSource('iam'), { target: { value: 'pvgis' } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+  }
+
+  it('la relecture porte les postes envoyés : dit enregistré', async () => {
+    let ecrits = null
+    pertes.mockImplementation(async () => ({ data: ecrits ? { ...REPONSE_VIDE, postes: ecrits } : REPONSE_VIDE }))
+    enregistrerPertes.mockImplementation(async (id, corps) => { ecrits = corps.postes; throw EXPIRE })
+    await saisir()
+    expect(await screen.findByText('Postes de pertes enregistrés.')).toBeInTheDocument()
+    expect(screen.queryByText(/Enregistrement refusé/)).toBeNull()
+  })
+
+  /* `reference` est éditée, envoyée et relue : seule changée et non écrite, elle ne peut pas passer pour enregistrée. */
+  it.each([
+    ['non écrite', 'Ma note', 'Mon ancienne note', false],
+    ['écrite (le serveur ôte les espaces de bord)', '  Ma note ', 'Ma note', true],
+    ['vidée (le serveur remet celle du catalogue)', ' ', CATALOGUE_TEST[0].reference, true],
+  ])('seule la référence change, %s', async (_cas, tapee, relue, reussie) => {
+    const poste = (reference) => ({ poste: 'iam', libelle: 'Incidence (IAM)', pct: 3, source: 'saisie', reference, mensuel: null })
+    let servi = poste('Mon ancienne note')
+    pertes.mockImplementation(async () => ({ data: { ...REPONSE_VIDE, postes: [servi] } }))
+    enregistrerPertes.mockImplementation(async () => { servi = poste(relue); throw EXPIRE })
+    rendre()
+    const champ = (await screen.findByTestId('acal136-reference-iam')).querySelector('input')
+    fireEvent.change(champ, { target: { value: tapee } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+    expect(await screen.findByText(reussie ? 'Postes de pertes enregistrés.' : /n’est pas confirmé/, {}, { timeout: 4500 }))
+      .toBeInTheDocument()
+    if (!reussie) expect(champ).toHaveValue(tapee)
+  })
+
+  /* Poste mensuel : l'envoi n'a pas de `pct`, le serveur y range la moyenne (`services/pertes.py`). */
+  it.each([['les douze mois écrits', 0, true], ['un mois différent', 1, false]])('poste mensuel, %s', async (_cas, ecart, reussie) => {
+    let servi = null
+    pertes.mockImplementation(async () => ({ data: { ...REPONSE_VIDE, postes: servi ? [servi] : [] } }))
+    enregistrerPertes.mockImplementation(async (id, { postes: [envoye] }) => {
+      expect(envoye).not.toHaveProperty('pct')
+      servi = { ...envoye, pct: 2, mensuel: envoye.mensuel.map((v, i) => (i === 0 ? v + ecart : v)) }
+      throw EXPIRE
+    })
+    rendre()
+    await screen.findByTestId('cal-pertes-poste-salissure')
+    for (let i = 0; i < 12; i += 1) {
+      fireEvent.change(screen.getByTestId(`cal-pertes-salissure-mois-${i}`), { target: { value: '2' } })
+    }
+    fireEvent.change(champSource('salissure'), { target: { value: 'pvgis' } })
+    fireEvent.click(screen.getByTestId('cal-pertes-enregistrer'))
+    expect(await screen.findByText(reussie ? 'Postes de pertes enregistrés.' : /n’est pas confirmé/, {}, { timeout: 4500 }))
+      .toBeInTheDocument()
+  })
+
+  it('la relecture montre l’ancien état : l’échec est dit en clair, jamais un refus', async () => {
+    pertes.mockResolvedValue({ data: REPONSE_VIDE })
+    enregistrerPertes.mockRejectedValue(EXPIRE)
+    await saisir()
+    expect(await screen.findByText(/n’est pas confirmé/, {}, { timeout: 4500 })).toBeInTheDocument()
+    expect(screen.queryByText(/Enregistrement refusé/)).toBeNull()
+    expect(screen.queryByText('Postes de pertes enregistrés.')).toBeNull()
+  })
+})
