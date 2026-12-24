@@ -344,28 +344,258 @@ class ContratLot3MaterielTests(TestCase):
         self.assertEqual((sortie['equipe'], sortie['intervention_id'], sortie['lignes']),
                          (None, None, []))
 
-    def test_acht1513_technicien_lit_la_sortie_de_demain(self):
-        """D-CHL5-10 tient : sans droit d'achat, ``{date, a_charger}`` seulement,
-        et la sortie de demain y est (même lecture que le Planning)."""
-        from apps.installations.models import Equipe, Intervention
-        role = Role.objects.create(company=self.company, nom='Technicien',
-                                   permissions=['installation_voir'])
-        tech = User.objects.create_user(username='tech-1513', password='x',
+    def _technicien(self, username):
+        """Rôle « Technicien » RÉEL : il porte ``records_scope_equipe`` (un
+        rôle sans marqueur de portée voit tout et masquerait l'écart)."""
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom='Technicien',
+            defaults={'permissions': list(dict(CANONICAL_SYSTEM_ROLES)['Technicien'])})
+        return User.objects.create_user(username=username, password='x',
                                         company=self.company, role=role)
+
+    def _get_en_tant_que(self, user):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        r = api.get(URL)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        return r.data
+
+    def test_acht1513_technicien_lit_la_sortie_de_demain(self):
+        """D-CHL5-10 tient : sans droit d'achat, ``{date, a_charger}`` seulement.
+        Le technicien est affecté à l'INTERVENTION de demain sans être le
+        responsable du chantier. Sans la correction : la portée « chantiers dont
+        je suis responsable » écarte la sortie (``a_charger.equipes`` vide)."""
+        from apps.installations.models import Equipe, Intervention
+        tech = self._technicien('tech-1513')
+        chef = self._technicien('chef-1513')
         demain = date.today() + timedelta(days=1)
         inst = self._chantier('CH-M-T', self._bom(), pose=demain,
                               statut=Installation.Statut.EN_COURS)
-        inst.technicien_responsable = tech
+        inst.technicien_responsable = chef
         inst.save(update_fields=['technicien_responsable'])
         equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
-        equipe.membres.add(tech)
-        Intervention.objects.create(
+        interv = Intervention.objects.create(
             company=self.company, installation=inst, type_intervention='pose',
             date_prevue=demain, equipe_ref=equipe, technicien=tech)
+        data = self._get_en_tant_que(tech)
+        self.assertEqual(set(data), {'date', 'a_charger'})
+        self.assertEqual(
+            [(g['installation_id'], g['intervention_id'])
+             for g in data['a_charger']['equipes']],
+            [(inst.pk, interv.pk)])
+
+    def test_acht1513_technicien_ne_lit_pas_la_sortie_d_un_autre(self):
+        """La portée ne s'élargit qu'à SES interventions : ni le chantier d'un
+        autre technicien, ni l'autre équipe du chantier où il intervient. Sans
+        la correction, sa propre sortie manque ; avec un élargissement au
+        chantier entier, celle de l'autre équipe apparaîtrait."""
+        from apps.installations.models import Equipe, Intervention
+        tech = self._technicien('tech-1513b')
+        autre = self._technicien('autre-1513b')
+        demain = date.today() + timedelta(days=1)
+        partage = self._chantier('CH-M-P', self._bom(), pose=demain,
+                                 statut=Installation.Statut.EN_COURS)
+        ailleurs = self._chantier('CH-M-A', self._bom(), pose=demain,
+                                  statut=Installation.Statut.EN_COURS)
+        a = Equipe.objects.create(company=self.company, nom='Équipe A')
+        b = Equipe.objects.create(company=self.company, nom='Équipe B')
+        mienne = Intervention.objects.create(
+            company=self.company, installation=partage, type_intervention='pose',
+            date_prevue=demain, equipe_ref=a, technicien=tech)
+        for chantier in (partage, ailleurs):
+            Intervention.objects.create(
+                company=self.company, installation=chantier, type_intervention='pose',
+                date_prevue=demain, equipe_ref=b, technicien=autre)
+        groupes = self._get_en_tant_que(tech)['a_charger']['equipes']
+        self.assertEqual([(g['installation_id'], g['intervention_id']) for g in groupes],
+                         [(partage.pk, mienne.pk)])
+
+
+class CompteUniqueMaterielTests(TestCase):
+    """MAT-1 — « Ferme Aït Lahcen » : 3/5 sur le Matériel, 5/5 sur la fiche."""
+    setUp = MaterielChantiersTests.setUp
+    _chantier = MaterielChantiersTests._chantier
+    _get = MaterielChantiersTests._get
+
+    def _cinq_lignes(self, ref, en_route=2, statut=Installation.Statut.SIGNE):
+        """5 lignes au catalogue : les ``en_route`` dernières sont à stock nul,
+        couvertes par un bon ENVOYÉ ; plus une ligne libre, jamais comptée."""
+        produits = [Produit.objects.create(
+            company=self.company, nom=f'{ref} article {i}', sku=f'{ref}-{i}',
+            prix_vente=Decimal('10'), quantite_stock=0 if i >= 5 - en_route else 50)
+            for i in range(5)]
+        inst = self._chantier(
+            ref, [{'produit_id': p.id, 'designation': p.nom, 'quantite': 2.0} for p in produits]
+            + [{'produit_id': None, 'designation': 'Ligne libre', 'quantite': 1.0}], statut=statut)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-{ref}', fournisseur=self.four,
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
+        for p in produits[5 - en_route:]:
+            LigneBonCommandeFournisseur.objects.create(
+                bon_commande=bon, produit=p, quantite=2, prix_achat_unitaire=Decimal('5'))
+        return inst
+
+    def test_mat1_trois_recues_deux_en_route_meme_compte_partout(self):
+        """ROUGE sans la correction : la carte servait ``lignes_ok`` = 5
+        (« 5 / 5 ») quand l'écran Matériel servait 3 sur 5."""
+        from apps.installations.carte_chantier import comptes_materiel, resumes_materiel
+        inst = self._cinq_lignes('CH-AIT')
+        self.assertEqual(comptes_materiel([inst])[inst.pk], {
+            'total': 5, 'prets': 3, 'en_route': 2, 'manques': 0, 'etat': 'en_route'})
+        ecran = self._get()['chantiers'][0]
+        carte = resumes_materiel([inst])[inst.pk]
+        self.assertEqual((ecran['articles_ok'], ecran['articles_total'], ecran['etat']),
+                         (3, 5, 'en_route'))
+        self.assertEqual((carte['lignes_ok'], carte['lignes_total'], carte['etat']),
+                         (3, 5, 'en_route'))
+        self.assertEqual((carte['manques'], carte['libelle']), (0, '3 / 5'))
+
+    def test_mat1_l_ecran_lit_le_compte_unique(self):
+        """ROUGE sans la correction : l'écran recomptait lui-même ses lignes."""
+        inst = self._cinq_lignes('CH-SRC')
+        faux = {'total': 9, 'prets': 4, 'en_route': 5, 'manques': 0, 'etat': 'en_route'}
+        with mock.patch.object(materiel_chantiers, 'comptes_materiel',
+                               return_value={inst.pk: faux}) as source:
+            ecran = self._get()['chantiers'][0]
+        self.assertEqual(source.call_count, 1)
+        self.assertEqual((ecran['articles_ok'], ecran['articles_total']), (4, 9))
+
+    def test_mat1_compte_en_requetes_constantes(self):
+        """ROUGE sans la correction : ``comptes_materiel`` n'existait pas. Le
+        compte se lit en lot, jamais une requête par chantier."""
+        from apps.installations.carte_chantier import comptes_materiel
+        chantiers = [self._cinq_lignes(f'CH-Q{i}') for i in range(4)]
+        with CaptureQueriesContext(connection) as un:
+            comptes_materiel(chantiers[:1])
+        with CaptureQueriesContext(connection) as quatre:
+            comptes = comptes_materiel(chantiers)
+        self.assertEqual(len(un), len(quatre))
+        self.assertEqual([c['prets'] for c in comptes.values()], [3, 3, 3, 3])
+
+    def test_note_de_la_prochaine_livraison_a_venir(self):
+        """ROUGE sans la correction : ``note`` valait toujours ``None``. Une
+        livraison livrée, ou d'une autre société, ne parle pas."""
+        from apps.installations.models import Livraison
+        inst = self._cinq_lignes('CH-NOTE')
+        jour = date.today()
+        autre = Company.objects.create(nom='Autre', slug='materiel-note')
+        for n, (societe, statut, quand, note) in enumerate((
+                (self.company, 'livree', jour, 'déjà livrée'),
+                (autre, 'planifiee', jour, 'autre société'),
+                (self.company, 'planifiee', None, 'sans date'),
+                (self.company, 'planifiee', jour + timedelta(days=5), 'plus tard'),
+                (self.company, 'en_transit', jour + timedelta(days=1), 'électricité mardi'),
+                (self.company, 'planifiee', jour, ''))):
+            Livraison.objects.create(company=societe, installation=inst, statut=statut,
+                                     reference=f'LIV-N-{n}', date_prevue=quand, note=note)
+        self.assertEqual(self._get()['chantiers'][0]['note'], 'électricité mardi')
+
+    def test_demande_soumise_du_chantier_en_pose(self):
+        """ROUGE sans la correction : ``demande`` valait toujours ``None``.
+        Seule une demande d'achat qui attend une décision est servie."""
+        from apps.installations.models import DemandeAchat
+        inst = self._cinq_lignes('CH-DEM', statut=Installation.Statut.EN_COURS)
+        for n, (statut, archivee) in enumerate((
+                ('brouillon', False), ('approuvee', False), ('soumise', True))):
+            DemandeAchat.objects.create(
+                company=self.company, chantier=inst, reference=f'DA-N-{n}',
+                objet='À ne pas servir', statut=statut, archivee=archivee)
+        self.assertIsNone(self._get()['deja_sur_chantier'][0]['demande'])
+        DemandeAchat.objects.create(company=self.company, chantier=inst, reference='DA-OK',
+                                    objet='3 crochets', statut='soumise')
+        demande = self._get()['deja_sur_chantier'][0]['demande']
+        self.assertEqual(demande, {'libelle': '3 crochets'})
+        self.assertEqual(set(demande), {'libelle'})
+
+
+class DroitsParProfilMaterielTests(TestCase):
+    """MAT-6 (D-CHL5-10) — rôles RÉELLEMENT semés par ``init_roles``."""
+
+    def setUp(self):
+        from django.core.management import call_command
+
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+        self.company = Company.objects.create(nom='MAT6', slug='mat6')
+        self.autre = Company.objects.create(nom='MAT6 B', slug='mat6-b')
+        call_command('init_roles', verbosity=0)
+        self.commercial = self._compte('Commercial', 'com-mat6')
+        self.collegue = self._compte('Commercial', 'com2-mat6')
+        self.demain = date.today() + timedelta(days=1)
+
+        def chantier(societe, auteur, ref):
+            client = Client.objects.create(company=societe, nom=ref, prenom='Client',
+                                           email=f'{ref.lower()}@example.invalid')
+            devis = Devis.objects.create(company=societe, reference=f'DEV-{ref}', client=client,
+                                         created_by=auteur, mode_installation='residentiel')
+            return Installation.objects.create(
+                company=societe, reference=ref, devis=devis, client=client,
+                statut=Installation.Statut.PLANIFIE, date_pose_prevue=self.demain)
+        self.sien = chantier(self.company, self.commercial, 'MAT6-1')
+        self.pas_sien = chantier(self.company, self.collegue, 'MAT6-2')
+        self.ailleurs = chantier(self.autre, self._compte('Commercial', 'comb-mat6', self.autre),
+                                 'MAT6-B')
+
+    def _compte(self, nom, username, societe=None):
+        societe = societe or self.company
+        return User.objects.create_user(
+            username=username, password='x', company=societe,
+            role=Role.objects.get(company=societe, nom=nom))
+
+    def _lire(self, user):
         api = APIClient()
-        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
         r = api.get(URL)
-        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
-        self.assertEqual(set(r.data), {'date', 'a_charger'})
-        self.assertEqual([g['installation_id'] for g in r.data['a_charger']['equipes']],
-                         [inst.pk])
+        self.assertEqual(r.status_code, 200, (user.role.nom, getattr(r, 'data', None)))
+        for cle in _cles(r.data):
+            self.assertFalse(any(p in cle for p in PRIX), cle)
+        return r.data
+
+    def _sorties(self, data):
+        return {g['installation_id'] for g in data['a_charger']['equipes']}
+
+    def test_mat6_commercial_lit_a_charger_de_ses_ventes_seulement(self):
+        """ROUGE sans la correction : 403 (``LectureDeLEtatSeulement``) ; et,
+        la garde seule ouverte, une liste vide (il n'est responsable technique
+        d'aucun chantier). Une intervention posée à son nom sur le chantier
+        d'un collègue n'élargit pas sa portée."""
+        from apps.installations.models import Intervention
+        Intervention.objects.create(
+            company=self.company, installation=self.pas_sien, type_intervention='pose',
+            date_prevue=self.demain, created_by=self.commercial)
+        data = self._lire(self.commercial)
+        self.assertEqual(set(data), {'date', 'a_charger'})
+        self.assertEqual(self._sorties(data), {self.sien.pk})
+
+    def test_mat6_commercial_responsable_lit_a_charger_de_la_societe(self):
+        data = self._lire(self._compte('Commercial responsable', 'cr-mat6'))
+        self.assertEqual(set(data), {'date', 'a_charger'})
+        self.assertEqual(self._sorties(data), {self.sien.pk, self.pas_sien.pk})
+
+    def test_mat6_technicien_a_charger_seulement(self):
+        data = self._lire(self._compte('Technicien', 'tech-mat6'))
+        self.assertEqual(set(data), {'date', 'a_charger'})
+        self.assertEqual(self._sorties(data), set())
+
+    def test_mat6_directeur_et_responsable_gardent_la_vue_entiere(self):
+        for nom in ('Directeur', 'Responsable'):
+            with self.subTest(role=nom):
+                data = self._lire(self._compte(nom, f'{nom.lower()}-mat6'))
+                self.assertEqual(set(data), set(CONTRAT['exemple']))
+                self.assertEqual({c['installation_id'] for c in data['chantiers']},
+                                 {self.sien.pk, self.pas_sien.pk})
+
+    def test_mat6_autre_societe_ne_lit_que_la_sienne(self):
+        data = self._lire(self._compte('Directeur', 'dirb-mat6', self.autre))
+        self.assertEqual([c['installation_id'] for c in data['chantiers']], [self.ailleurs.pk])
+
+    def test_mat6_les_autres_lectures_restent_fermees_au_commercial(self):
+        """La garde ne s'ouvre QUE pour la route Matériel."""
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.commercial)}')
+        for route in ('synthese/', 'aujourdhui/', 'planning-semaine/',
+                      f'{self.sien.pk}/approvisionnement/'):
+            with self.subTest(route=route):
+                r = api.get(URL.replace('materiel/', route))
+                self.assertEqual(r.status_code, 403)

@@ -106,7 +106,9 @@ ACTIONS_DE_L_ETAT = frozenset({'list', 'retrieve'})
 ECRITURES_DE_L_ETAT = frozenset({'creer_depuis_devis'})
 
 #: Outil de facturation des ventes, servi avant ACHT1427 : même réponse, même portée.
-LECTURES_VENTES_CONSERVEES = frozenset({'a_facturer'})
+#: ``materiel`` — D-CHL5-10 (décision du 23/12/2026) : « à charger » seulement,
+#: sur les chantiers de SES ventes (``materiel_chantiers.materiel_tous_chantiers``).
+LECTURES_VENTES_CONSERVEES = frozenset({'a_facturer', 'materiel'})
 
 
 def lit_seulement_l_etat(user):

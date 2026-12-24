@@ -86,6 +86,19 @@ class CarteChantierTests(TestCase):
         self.assertEqual((resume['etat'], resume['manques'], resume['lignes_ok']),
                          ('a_commander', 1, 0))
 
+    def test_mat1_ligne_en_route_n_est_pas_comptee_prete(self):
+        """MAT-1 — ROUGE sans la correction : une ligne couverte par un bon
+        ENVOYÉ, pas encore reçue, était comptée prête (« 1 / 1 »)."""
+        inst = self._chantier(requis=8)
+        bon = BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-MAT1-{next(_seq)}',
+            fournisseur=Fournisseur.objects.create(company=self.company, nom='Atlas'),
+            statut=BonCommandeFournisseur.Statut.ENVOYE, chantier_origine=inst)
+        bon.lignes.create(produit=self.produit, quantite=3, prix_achat_unitaire=1)
+        resume = self._liste()[inst.pk]['materiel_resume']
+        self.assertEqual((resume['etat'], resume['libelle'], resume['manques']),
+                         ('en_route', '0 / 1', 0))
+
     def test_nomenclature_vide_est_null_et_installe_est_pose(self):
         vide = self._chantier(bom=False)
         pose = self._chantier(statut=Installation.Statut.INSTALLE)
@@ -231,7 +244,7 @@ class CarteChantierTests(TestCase):
         self.assertTrue(lignes[complet.pk]['etat_carte']['libelle'].endswith(', acompte non reçu'))
         self.assertIsNone(lignes[complet.pk]['action'])
         self.assertEqual(lignes[manque.pk]['etat_carte'],
-                         {'niveau': 'a_regler', 'libelle': '1 article manque'})
+                         {'niveau': 'a_regler', 'libelle': 'Acompte attendu, 1 article manque'})
         self.assertEqual(lignes[manque.pk]['action'],
                          {'libelle': 'Matériel à commander', 'geste': 'commander_manques'})
         self.assertEqual(lignes[retard.pk]['etat_carte']['niveau'], 'a_regler')
@@ -314,37 +327,134 @@ class PhraseDEtatUtileTests(TestCase):
         from apps.installations.carte_chantier import etat_et_action
         manque = self._chantier(requis=8, statut=Installation.Statut.SIGNE)
         complet = self._chantier(requis=3, statut=Installation.Statut.SIGNE)
-        faits = {'jour': datetime.date.today()}
+        faits = {'jour': datetime.date.today(), 'acompte': True, 'manques': 0,
+                 'etat_materiel': 'complet', 'dossier_ok': True, 'dossier_detail': None,
+                 'date': None, 'equipe': None}
         etat, action = etat_et_action(
-            manque, {'manques': 1, 'etat': 'a_commander'}, None, None, None, (), faits)
+            manque, None, {**faits, 'manques': 1, 'etat_materiel': 'a_commander'})
         self.assertEqual(etat, {'niveau': 'a_regler',
                                 'libelle': 'Acompte reçu, matériel à commander'})
         self.assertEqual(action['geste'], 'commander_manques')
-        etat, _action = etat_et_action(
-            complet, {'manques': 0, 'etat': 'complet'}, None, None, None, (), faits)
+        etat, _action = etat_et_action(complet, None, faits)
         self.assertEqual(etat, {'niveau': 'a_surveiller',
                                 'libelle': 'Acompte reçu, matériel complet : date de pose à fixer'})
 
-    def test_receptionne_avec_reste_a_encaisser_ne_dit_pas_tout_va_bien(self):
-        from unittest import mock
+    def _receptionne(self):
+        """Chantier réceptionné dont le devis vaut 1 200 TTC."""
+        from apps.installations.tests_prochaine_action import _receptionne_vendu
+        return _receptionne_vendu(self.company, self.user)
 
+    def test_receptionne_avec_reste_a_encaisser_ne_dit_pas_tout_va_bien(self):
         from apps.installations.models import Reserve
-        du = self._chantier(statut=Installation.Statut.RECEPTIONNE)
+        du, _devis, _client = self._receptionne()  # rien n'est facturé
         reserve = self._chantier(statut=Installation.Statut.RECEPTIONNE)
         rien = self._chantier(statut=Installation.Statut.RECEPTIONNE)
         Reserve.objects.create(company=self.company, installation=reserve,
                                origine='reception', description='Goulotte à reprendre')
-        dues = [{'installation_id': du.pk, 'reference': du.reference, 'tranche': 'solde',
-                 'jalon_id': 1, 'jalon_libelle': 'Réception'}]
-        with mock.patch('apps.installations.services.chantiers_a_facturer',
-                        return_value=dues):
-            lignes = self._liste()
+        lignes = self._liste()
         self.assertEqual(lignes[du.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': 'Solde à encaisser'})
         self.assertEqual(lignes[reserve.pk]['etat_carte'],
                          {'niveau': 'a_surveiller', 'libelle': '1 réserve ouverte'})
         self.assertEqual(lignes[rien.pk]['etat_carte'],
                          {'niveau': 'tout_va_bien', 'libelle': 'Réceptionné, chantier à clôturer'})
+
+    def test_receptionne_facture_impaye_dit_solde_a_encaisser(self):
+        """ACHT1512 — tout est facturé, rien n'est payé. Échoue sans la
+        correction : la carte ne lisait que ce qui reste à FACTURER, donc
+        disait « Réceptionné, chantier à clôturer ». Payé : elle le dit."""
+        from apps.installations.tests_prochaine_action import _facture_tout, _payer
+        inst, devis, client = self._receptionne()
+        facture = _facture_tout(self.company, devis, client)
+        self.assertEqual(self._liste()[inst.pk]['etat_carte'],
+                         {'niveau': 'a_surveiller', 'libelle': 'Solde à encaisser'})
+        _payer(self.company, facture)
+        self.assertEqual(self._liste()[inst.pk]['etat_carte'],
+                         {'niveau': 'tout_va_bien', 'libelle': 'Réceptionné, chantier à clôturer'})
+
+    def test_reserve_retiree_ne_compte_plus(self):
+        """ACHT1528 — une réserve retirée garde le statut « ouverte ». Échoue
+        sans la correction : la carte disait encore « 1 réserve ouverte »."""
+        from django.utils import timezone
+
+        from apps.installations.models import Reserve
+        inst = self._chantier(statut=Installation.Statut.RECEPTIONNE)
+        reserve = Reserve.objects.create(
+            company=self.company, installation=inst, origine='reception',
+            description='Saisie par erreur')
+        self.assertEqual(self._liste()[inst.pk]['etat_carte']['libelle'], '1 réserve ouverte')
+        Reserve.objects.filter(pk=reserve.pk).update(retiree_le=timezone.now())
+        self.assertEqual(self._liste()[inst.pk]['etat_carte'],
+                         {'niveau': 'tout_va_bien', 'libelle': 'Réceptionné, chantier à clôturer'})
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
+        self.assertEqual(fiche['libelle'], 'Clôturer le chantier')
+
+    def test_dossier_en_lot_meme_verdict_que_la_lecture_par_chantier(self):
+        """ACHT1512 — ``dossiers_en_lot`` double en lot la règle de
+        ``compute_chantier_readiness`` : ce test échoue si l'une change sans
+        l'autre (verdict ou mots)."""
+        from django.apps import apps as django_apps
+
+        from apps.installations.carte_chantier import dossiers_en_lot
+        from apps.installations.services import compute_chantier_readiness
+        from apps.installations.tests_prochaine_action import _chantier
+        Dossier = django_apps.get_model('ventes', 'RegulatoryDossier')
+        Regime = Installation.Regime8221
+        regime = next(r for r in Regime if r != Regime.NON_CONCERNE)
+        pks = [_chantier(self.company, self.user)[0].pk]  # non concerné
+        for saisie in Installation.DossierStatut:
+            inst = _chantier(self.company, self.user)[0]
+            Installation.objects.filter(pk=inst.pk).update(
+                regime_8221=regime, dossier_statut=saisie)
+            pks.append(inst.pk)
+        for statut in Dossier.Statut:
+            inst, devis, _client = _chantier(self.company, self.user)
+            Dossier.objects.create(company=self.company, devis=devis, statut=statut)
+            Installation.objects.filter(pk=inst.pk).update(regime_8221=regime)
+            pks.append(inst.pk)
+        chantiers = list(Installation.objects.filter(pk__in=pks))
+        with self.assertNumQueries(1):
+            lot = dossiers_en_lot(chantiers)
+        for c in chantiers:
+            check = next(k for k in compute_chantier_readiness(c)['checks']
+                         if k['cle'] == 'dossier')
+            self.assertEqual(lot[c.pk], (check['statut'] == 'ok', check['detail']), c.pk)
+
+    def test_argent_reserves_et_dossiers_lus_en_lot(self):
+        """ACHT1512 — mutant : une facture, une réserve ou un dossier lu par
+        carte ⇒ le nombre de requêtes grandit ⇒ échec."""
+        from django.apps import apps as django_apps
+
+        from apps.installations.models import Reserve
+        from apps.installations.tests_prochaine_action import _chantier, _facture_tout
+        regime = next(r for r in Installation.Regime8221
+                      if r != Installation.Regime8221.NON_CONCERNE)
+        tables = [f'FROM "{m._meta.db_table}"' for m in (
+            Reserve, django_apps.get_model('ventes', 'RegulatoryDossier'),
+            django_apps.get_model('facturation', 'Facture'),
+            django_apps.get_model('facturation', 'Paiement'))]
+
+        def ajouter():
+            inst, devis, client = self._receptionne()
+            _facture_tout(self.company, devis, client)
+            Reserve.objects.create(company=self.company, installation=inst,
+                                   origine='reception', description='À reprendre')
+            avant = _chantier(self.company, self.user)[0]
+            Installation.objects.filter(pk=avant.pk).update(regime_8221=regime)
+
+        def compter():
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(self.api.get(BASE).status_code, 200)
+            return len([q for q in ctx.captured_queries
+                        if any(t in q['sql'] for t in tables)])
+
+        for _ in range(2):
+            ajouter()
+        avec_2 = compter()
+        self.assertGreater(avec_2, 0)
+        for _ in range(4):
+            ajouter()
+        self.assertEqual(avec_2, compter())
 
     def test_en_cours_dit_le_jour_de_pose(self):
         inst = self._chantier(statut=Installation.Statut.EN_COURS)

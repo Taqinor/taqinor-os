@@ -88,6 +88,37 @@ def _pose_avec_technicien(company, inst, jour=datetime.date(2026, 12, 23)):
         date_prevue=jour, technicien=tech)
 
 
+def _receptionne_vendu(company, user):
+    """Chantier réceptionné dont le devis vaut 1 200 TTC, rien de facturé."""
+    inst, devis, client = _chantier(company, user)
+    produit = Produit.objects.create(
+        company=company, nom='Panneau vendu', sku=f'S4-{next(_seq)}',
+        prix_vente=Decimal('1000'), quantite_stock=5)
+    LigneDevis.objects.create(
+        devis=devis, produit=produit, designation='Panneau vendu',
+        quantite=Decimal('1'), prix_unitaire=Decimal('1000'))
+    Installation.objects.filter(pk=inst.pk).update(
+        statut=Installation.Statut.RECEPTIONNE,
+        bom=[{'produit_id': produit.id, 'quantite': 1}])
+    return inst, devis, client
+
+
+def _facture_tout(company, devis, client):
+    """La facture complète du devis, émise et impayée."""
+    return Facture.objects.create(
+        company=company, devis=devis, client=client,
+        type_facture=Facture.TypeFacture.COMPLETE, statut=Facture.Statut.EMISE,
+        reference=f'FAC-S4-{next(_seq)}', montant_ht=Decimal('1000'),
+        montant_tva=Decimal('200'), montant_ttc=Decimal('1200'))
+
+
+def _payer(company, facture):
+    Paiement.objects.create(
+        company=company, facture=facture, montant=facture.montant_ttc,
+        date_paiement=facture.date_emission, mode='virement')
+    Facture.objects.filter(pk=facture.pk).update(statut=Facture.Statut.PAYEE)
+
+
 COMPLEMENTS = ('entete', 'frise', 'etape_rang', 'etape_total', 'equipe_pose',
                'client_site')
 
@@ -249,7 +280,9 @@ class ProchaineActionTests(TestCase):
         self.assertTrue(_point(pret, 'acompte')['ok'])
         self.assertEqual(_point(pret, 'acompte')['valeur'], '1000.00')
         self.assertEqual(_point(pret, 'date_equipe')['valeur'], '23 déc. · Karim Poseur')
-        self.assertEqual(data['prochaine_action']['cle'], 'poser')
+        # ACHT1902 — tant que le client n'a pas confirmé une date à venir,
+        # l'action est « confirmer la pose » ; sinon « poser ».
+        self.assertIn(data['prochaine_action']['cle'], ('poser', 'confirmer_pose'))
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
 
     def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):
@@ -301,6 +334,129 @@ class ProchaineActionTests(TestCase):
             role_legacy='responsable', company=autre)
         r = _auth(intrus).get(f'{BASE}{self.inst.id}/')
         self.assertEqual(r.status_code, 404)
+
+
+class CarteEtFicheMemeEtapeTests(TestCase):
+    """ACHT1512 — la carte de la liste et la fiche disent la même étape : UNE
+    décision (``carte_chantier.etape_utile``), un jeu de faits."""
+
+    def setUp(self):
+        self.company = _company()
+        self.user = User.objects.create_user(
+            username=f'acht1512-{next(_seq)}', password='x',
+            role_legacy='responsable', company=self.company)
+        self.api = _auth(self.user)
+
+    def _carte_et_fiche(self, inst, api=None):
+        api = api or self.api
+        r = api.get(BASE)
+        self.assertEqual(r.status_code, 200, r.data)
+        rows = r.data['results'] if isinstance(r.data, dict) else r.data
+        carte = next(x for x in rows if x['id'] == inst.pk)['etat_carte']
+        r = api.get(f'{BASE}{inst.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return carte, r.data['prochaine_action']
+
+    def _avant_pose(self, acompte, **champs):
+        inst, devis, client = _chantier(self.company, self.user)
+        if acompte:
+            _acompte_paye(self.company, devis, client)
+        champs = {'statut': Installation.Statut.SIGNE, 'date_pose_prevue': None, **champs}
+        Installation.objects.filter(pk=inst.pk).update(**champs)
+        return inst
+
+    def test_parite_carte_fiche_neuf_cas(self):
+        """Échoue sans la correction : la carte ignorait le dossier 82-21 et
+        les factures impayées, la fiche ignorait les factures impayées et les
+        réserves ouvertes."""
+        from apps.installations.models import Reserve
+        S = Installation.Statut
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        mois = ('janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
+                'sept.', 'oct.', 'nov.', 'déc.')
+        jour = f'{demain.day} {mois[demain.month - 1]}'
+        regime = next(r for r in Installation.Regime8221
+                      if r != Installation.Regime8221.NON_CONCERNE)
+        absent = Produit.objects.create(
+            company=self.company, nom='Onduleur absent', sku=f'S4-{next(_seq)}',
+            prix_vente=Decimal('100'), quantite_stock=0)
+        pret = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, pret, demain)
+        # ACHT1902 — « poser » suppose la date confirmée par le client ; sans
+        # confirmation, la fiche dit « confirmer la pose » (cas du dessous).
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        a_confirmer = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=demain)
+        _pose_avec_technicien(self.company, a_confirmer, demain)
+        confirmation_pose.enregistrer_reponse(
+            pret, demain, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+        carte, fiche = self._carte_et_fiche(a_confirmer)
+        self.assertEqual(carte, {'niveau': 'tout_va_bien', 'libelle': f'Pose prévue le {jour}'})
+        self.assertEqual(fiche['cle'], 'confirmer_pose')
+        self.assertTrue(fiche['libelle'].startswith('Confirmer la pose avec '), fiche)
+        self.assertIn("n'a pas encore confirmé", fiche['detail'])
+        non_facture = _receptionne_vendu(self.company, self.user)[0]
+        impaye, devis, client = _receptionne_vendu(self.company, self.user)
+        _facture_tout(self.company, devis, client)
+        reserve, devis, client = _receptionne_vendu(self.company, self.user)
+        _payer(self.company, _facture_tout(self.company, devis, client))
+        Reserve.objects.create(company=self.company, installation=reserve,
+                               origine='reception', description='Goulotte à reprendre')
+        cas = (
+            ('acompte attendu', self._avant_pose(False),
+             'a_surveiller', 'Acompte attendu',
+             'demander_acompte', "Demander l'acompte"),
+            ('acompte reçu sans matériel',
+             self._avant_pose(True, bom=[{'produit_id': absent.id, 'quantite': 2}]),
+             'a_regler', 'Acompte reçu, matériel à commander',
+             'commander_manques', 'Commander le matériel manquant'),
+            ('dossier 82-21 manquant',
+             self._avant_pose(True, regime_8221=regime,
+                              dossier_statut=Installation.DossierStatut.A_DEPOSER),
+             'a_surveiller', 'Dossier réseau à faire avancer',
+             'dossier_82_21', 'Faire avancer le dossier réseau'),
+            ('prêt à poser', pret, 'tout_va_bien', f'Pose prévue le {jour}',
+             'poser', f'Poser le {jour}'),
+            ('en cours', self._avant_pose(True, statut=S.EN_COURS, date_pose_prevue=demain),
+             'tout_va_bien', 'Pose en cours', 'terminer_pose', 'Terminer la pose'),
+            ('installé sans réception', self._avant_pose(True, statut=S.INSTALLE),
+             'a_surveiller', 'Installé, réception pas encore faite',
+             'fixer_reception', 'Fixer la réception avec le client'),
+            ('solde dû non facturé', non_facture, 'a_surveiller', 'Solde à encaisser',
+             'facturer_etape', 'Facturer : '),
+            ('solde facturé impayé', impaye, 'a_surveiller', 'Solde à encaisser',
+             'facturer_etape', 'Solde à encaisser'),
+            ('tout payé, réserve ouverte', reserve, 'a_surveiller', '1 réserve ouverte',
+             'cloturer', 'Lever les réserves avant de clôturer'),
+        )
+        for nom, inst, niveau, phrase, cle, titre in cas:
+            with self.subTest(nom):
+                carte, fiche = self._carte_et_fiche(inst)
+                self.assertEqual(carte, {'niveau': niveau, 'libelle': phrase})
+                self.assertEqual(fiche['cle'], cle)
+                if titre.endswith(' : '):  # suivi du libellé de la tranche
+                    self.assertTrue(fiche['libelle'].startswith(titre), fiche)
+                    self.assertEqual(fiche['detail'], 'Solde à encaisser.')
+                else:
+                    self.assertEqual(fiche['libelle'], titre)
+
+    def test_facture_impaye_le_mot_pour_tous_le_geste_pour_la_vente(self):
+        """Un technicien sans ``ventes_voir`` lit « Solde à encaisser », sans
+        montant ni bouton d'argent. Échoue sans la correction : la fiche
+        disait « Clôturer le chantier » malgré la facture impayée."""
+        call_command('init_roles', verbosity=0)
+        from apps.roles.models import Role
+        inst, devis, client = _receptionne_vendu(self.company, self.user)
+        _facture_tout(self.company, devis, client)
+        tech = User.objects.create_user(
+            username=f'acht1512-tech-{next(_seq)}', password='x', company=self.company,
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)
+        attendu = {'cle': 'facturer_etape', 'libelle': 'Solde à encaisser', 'detail': None}
+        for api, geste in ((self.api, 'facturer_etape'), (_auth(tech), None)):
+            carte, fiche = self._carte_et_fiche(inst, api)
+            self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': 'Solde à encaisser'})
+            self.assertEqual(fiche, {**attendu, 'geste': geste})
 
 
 class ComplementsDetailTests(TestCase):

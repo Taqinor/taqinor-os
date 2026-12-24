@@ -8,13 +8,11 @@ const api = vi.hoisted(() => ({
   getInterventionPubliqueSilencieuse: vi.fn(), getLienWhatsappChantier: vi.fn(),
 }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import PhotosDuClient from './PhotosDuClient'
 
-/* ACHT1903 — `exemple_bureau` de intervention_photos_client.json (lot
-   srv-terrain, pas encore dans la branche d'intégration : à remplacer par
-   `reponseContrat` au pli). */
-const CHOISIE = { id: 57, intervention: 31, jour: '2026-12-18', etat: 'choisie', url: '/api/django/records/attachments/9104/download/',
-  choisie_par: 'Hamza Alami', choisie_le: '2026-12-18T17:05:00+00:00', relue_par: null, relue_le: null }
+/* ACHT1903 — la photo de `exemple_bureau` (intervention_photos_client.json). */
+const CHOISIE = exempleContrat('installations', 'intervention_photos_client', 'exemple_bureau').photos[0]
 const ACCEPTEE = { ...CHOISIE, etat: 'acceptee', relue_par: 'Salma Idrissi', relue_le: '2026-12-18T18:00:00+00:00' }
 const servir = (photos, peut_relire = true) => api.getPhotosClientChantier
   .mockResolvedValue({ data: { installation: 12, peut_relire, photos } })
@@ -102,5 +100,21 @@ describe('ACHT1903 — PhotosDuClient', () => {
     const second = render(<PhotosDuClient id={12} />)
     await waitFor(() => expect(api.getPhotosClientChantier).toHaveBeenCalledTimes(2))
     expect(second.container).toBeEmptyDOMElement()
+  })
+})
+
+describe('PhotosDuClient — prop actif', () => {
+  it('faux : aucune lecture, rien ; vrai : lecture ; retour à faux : effacé', async () => {
+    servir([CHOISIE])
+    const { container, rerender } = render(<PhotosDuClient id={12} actif={false} />)
+    await Promise.resolve()
+    expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
+    expect(container).toBeEmptyDOMElement()
+    rerender(<PhotosDuClient id={12} actif />)
+    expect(await screen.findByText('1 à relire')).toBeInTheDocument()
+    expect(api.getPhotosClientChantier).toHaveBeenCalledTimes(1)
+    rerender(<PhotosDuClient id={12} actif={false} />)
+    expect(container).toBeEmptyDOMElement()
+    expect(api.getPhotosClientChantier).toHaveBeenCalledTimes(1)
   })
 })

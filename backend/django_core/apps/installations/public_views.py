@@ -137,6 +137,23 @@ _ReponseDatePosePublique = inline_serializer('ReponseDatePosePublique', {
 })
 
 
+#: Réponse de la même route : la forme réduite servie au client, ou ``null``.
+_ConfirmationClientPublique = inline_serializer('ConfirmationClientPublique', {
+    'etat': serializers.ChoiceField(
+        choices=['a_confirmer', 'confirmee', 'autre_date_proposee']),
+    'date': serializers.DateField(),
+    'confirmee_le': serializers.DateTimeField(allow_null=True),
+    'canal': serializers.CharField(allow_null=True),
+    'date_proposee': serializers.DateField(allow_null=True),
+})
+_ReponseDatePoseEnregistree = inline_serializer('ReponseDatePoseEnregistree', {
+    'confirmation_client': _ConfirmationClientPublique,
+})
+_ErreurPublique = inline_serializer('ErreurReponseDatePose', {
+    'detail': serializers.CharField(required=False),
+})
+
+
 class PublicReponseThrottle(PublicTokenThrottle):
     """ACHT1902 (D-CHL5-16) — la RÉPONSE du client à sa date de pose est une
     écriture sans compte : plafond propre et bas, même clé (IP, jeton)."""
@@ -192,8 +209,8 @@ class DatePosePubliqueView(_EntetesPublicsMixin, APIView):
         return (date, proposee), None
 
     @extend_schema(request=_ReponseDatePosePublique,
-                   responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT,
-                              409: OpenApiTypes.OBJECT})
+                   responses={200: _ReponseDatePoseEnregistree, 400: _ErreurPublique,
+                              409: _ErreurPublique})
     def post(self, request, token):
         from . import confirmation_pose
         from .models import ReponseDatePose
