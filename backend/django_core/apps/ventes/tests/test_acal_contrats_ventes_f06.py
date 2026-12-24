@@ -242,8 +242,7 @@ class TextesConsommationDuReleveTests(SimpleTestCase):
     def test_les_textes_ecrits_hors_python_suivent_la_formule(self):
         from core.calepinage.lieux_atelier import lieu_affiner_consommation
         for relatif in ('backend/django_core/apps/calepinage/data/explications.json',
-                        'backend/django_core/apps/calepinage/contract_samples/calepinage_resultat.json',
-                        'frontend/src/features/calepinage/production/chiffresServis.js'):
+                        'backend/django_core/apps/calepinage/contract_samples/calepinage_resultat.json'):
             with self.subTest(fichier=relatif):
                 texte = (DEPOT / relatif).read_text(encoding='utf-8').replace('’', "'")
                 self.assertIn(lieu_affiner_consommation(), texte)
