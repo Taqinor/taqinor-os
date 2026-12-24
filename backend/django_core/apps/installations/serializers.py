@@ -22,6 +22,7 @@ from core.unicite import UniciteEn409Mixin
 
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
+from .carte_chantier import champ_de_carte
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from .serializers_blocs import (
@@ -567,7 +568,11 @@ _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
 #: Clés de la LISTE seulement (carte ACHT1300) — ``get_fields`` les retire de
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
-                         'livraison_prevue', 'etat_carte', 'action', 'date_pose')
+                         'livraison_prevue', 'etat_carte', 'action',
+                         'materiel_manquant', 'reserves_ouvertes', 'series_onduleur',
+                         'sans_nouvelle_jours')
+#: Clés du détail ET de la liste, d'aucune autre action.
+_CLES_DETAIL_ET_LISTE = ('peut_modifier', 'date_pose')
 #: Clés du DÉTAIL seulement — ``get_fields`` les retire de la liste.
 _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action',
                           'peut_remplir', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
@@ -652,14 +657,19 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     # ``retard_chantier.py``) ; liste et détail, aucune requête.
     retard = serializers.SerializerMethodField()
     # ACHT1300 — carte de la LISTE (``carte_chantier.py``, calcul par page).
-    equipe_nom = serializers.SerializerMethodField()
-    equipe_initiale = serializers.SerializerMethodField()
-    materiel_resume = serializers.SerializerMethodField()
+    equipe_nom = champ_de_carte(serializers.CharField(allow_null=True))
+    equipe_initiale = champ_de_carte(serializers.CharField(allow_null=True))
+    materiel_resume = champ_de_carte(serializers.DictField(allow_null=True))
     # srv-complements — clés de la carte (liste seulement), même contexte.
     livraison_prevue = serializers.SerializerMethodField()
     etat_carte = serializers.SerializerMethodField()
     date_pose = serializers.SerializerMethodField()  # rejeu C1 — liste seulement
     action = serializers.SerializerMethodField()
+    # S5 — le filtre « Matériel manquant » et les faits à part de la carte.
+    materiel_manquant = champ_de_carte(serializers.BooleanField(allow_null=True))
+    reserves_ouvertes = champ_de_carte(serializers.IntegerField(allow_null=True))
+    series_onduleur = champ_de_carte(serializers.ListField(child=serializers.CharField(), allow_null=True))
+    sans_nouvelle_jours = champ_de_carte(serializers.IntegerField(allow_null=True))
     # Compléments du DÉTAIL (``entete_chantier.py``, contrat
     # ``chantier_pret_a_poser.json``) : sources réelles, ``null`` sinon.
     entete = serializers.SerializerMethodField()
@@ -749,7 +759,8 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
                 fields.pop(cle, None)
         if view is not None and getattr(view, 'action', None) not in (
                 'retrieve', 'create', 'update', 'partial_update', 'list'):
-            fields.pop('peut_modifier', None)  # détail ET liste (ACHT1426)
+            for cle in _CLES_DETAIL_ET_LISTE:  # ACHT1426
+                fields.pop(cle, None)
         if view is not None and getattr(view, 'action', None) != 'list':
             for cle in _CLES_LISTE_SEULEMENT:  # ACHT1300 — liste seulement
                 fields.pop(cle, None)
@@ -757,18 +768,6 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
 
     def _carte(self, obj):
         return (self.context.get('cartes_chantier') or {}).get(obj.pk) or {}
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_equipe_nom(self, obj):
-        return self._carte(obj).get('equipe_nom')
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_equipe_initiale(self, obj):
-        return self._carte(obj).get('equipe_initiale')
-
-    @extend_schema_field(serializers.DictField(allow_null=True))
-    def get_materiel_resume(self, obj):
-        return self._carte(obj).get('materiel_resume')
 
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_livraison_prevue(self, obj):
@@ -781,12 +780,21 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
         data = super().to_representation(instance)
         if data.get('date_pose_prevue') and date_saisie(instance) is None:
             data['date_pose_prevue'] = None
+        if data.get('contact_site_telephone'):  # ACHT1516 — client opposé : rien au terrain
+            from .journee_terrain import telephone_servi_au_terrain
+            data['contact_site_telephone'] = telephone_servi_au_terrain(
+                instance, getattr(self.context.get('request'), 'user', None),
+                data['contact_site_telephone'])
         return data
 
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_date_pose(self, obj):
-        # Rejeu C1 — LA date de pose servie (``date_de_pose``), lue par la carte.
-        return self._carte(obj).get('date_pose')
+        # Rejeu C1 — LA date de pose (``carte_chantier.date_de_pose_dite``), sous
+        # la même clé partout : lue en lot par la carte en liste, par l'en-tête
+        # au détail.
+        if getattr(self.context.get('view'), 'action', None) == 'list':
+            return self._carte(obj).get('date_pose')
+        return (self._complements(obj)['equipe_pose'] or {}).get('date_debut')
 
     @extend_schema_field(serializers.DictField(allow_null=True))  # {niveau, libelle}
     def get_etat_carte(self, obj):
@@ -985,7 +993,7 @@ class _InstallationClesSelonAction(OpenApiSerializerExtension):
         if direction == 'request' or 'required' not in schema:
             return schema
         conditionnelles = (set(_CLES_LISTE_SEULEMENT) | set(_CLES_DETAIL_SEULEMENT)
-                           | {'peut_modifier'})
+                           | set(_CLES_DETAIL_ET_LISTE))
         return {**schema, 'required': [
             cle for cle in schema['required'] if cle not in conditionnelles]}
 

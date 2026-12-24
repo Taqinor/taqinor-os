@@ -192,6 +192,25 @@ def compte_des_lignes(etats):
             'etat': 'a_commander' if manques else 'en_route' if en_route else 'complet'}
 
 
+def _sans_prestations(chantiers, quantites):
+    """``quantites`` (``{pk: {produit_id: besoin}}``) sans les prestations :
+    LA règle du stock (``stock.selectors_prestation``, par ``_est_prestation``),
+    nature gelée de la nomenclature du chantier comprise. Une requête par
+    société, aucune sans produit."""
+    from .field_services import _bom_lines
+    from .materiel_chantiers import _est_prestation, _produits
+    prestations = set()
+    for societe in {c.company_id for c in chantiers}:
+        ids = {pid for c in chantiers if c.company_id == societe for pid in quantites[c.pk]}
+        prestations |= {pid for pid, p in _produits(societe, ids).items() if _est_prestation(p)}
+    restantes = {}
+    for c in chantiers:
+        exclues = prestations | {li['produit_id'] for li in _bom_lines(c)
+                                 if li['nature'] == 'service'}
+        restantes[c.pk] = {pid: q for pid, q in quantites[c.pk].items() if pid not in exclues}
+    return restantes
+
+
 def comptes_materiel(chantiers):
     """MAT-1 — LA source de l'état du matériel d'un chantier, en lot :
     ``{pk: {total, prets, en_route, manques, etat} ou None}``, en nombre
@@ -199,12 +218,14 @@ def comptes_materiel(chantiers):
     et par l'écran Matériel (``materiel_chantiers``).
 
     Unité = un produit du catalogue de la nomenclature gelée ; une ligne libre
-    (sans produit) n'est pas comptée, une prestation au catalogue l'est.
+    (sans produit) n'est pas comptée, une prestation non plus : elle ne se
+    commande pas (``_sans_prestations``, la règle de l'écran Matériel).
     ``etat`` ∈ a_commander, en_route, complet, pose (chantier installé et
-    après) ; ``None`` = aucune nomenclature à compter."""
+    après) ; ``None`` = aucun article à compter (nomenclature vide ou faite de
+    seules prestations) : à renseigner, jamais « complet » ni « 0 / 0 »."""
     chantiers = list(chantiers)
     avant = _statuts_avant_installe()
-    quantites = {c.pk: _quantites(c) for c in chantiers}
+    quantites = _sans_prestations(chantiers, {c.pk: _quantites(c) for c in chantiers})
     produit_ids = {pid for q in quantites.values() for pid in q}
     if not produit_ids:
         return {c.pk: None for c in chantiers}
@@ -398,7 +419,9 @@ def _etape_avant_pose(chantier, faits):
     """Avant la pose : le premier point manquant de « Prêt à poser ? », dans
     l'ordre de la fiche, puis la confirmation de la date par le client. Une
     pose déjà datée à qui il manque l'acompte, le matériel ou le dossier est
-    « à régler » ; non confirmée, elle est « à surveiller »."""
+    « à régler » ; non confirmée, elle est « à surveiller ». Un premier jour
+    de pose PASSÉ sans que le chantier soit « En cours » l'est aussi : jamais
+    « tout va bien », même quand la fin prévue est encore à venir."""
     from .entete_chantier import _jour
     date = faits['date']
     pose = f'Pose prévue le {_jour(date)}' if date else ''
@@ -429,9 +452,26 @@ def _etape_avant_pose(chantier, faits):
         # Le matériel encore en route reste dit.
         reste = f', {_materiel_en_route(faits)}' if en_route else ''
         return 'confirmer_pose', 'a_surveiller', f'{pose}, {attente}{reste}'
+    debut, partie = faits.get('pose_passee') or (date, False)
+    if debut < faits['jour']:
+        reste = f', {_materiel_en_route(faits)}' if en_route else ''
+        suite = "commencée, étape à passer en cours" if partie else 'pas commencée'
+        return 'poser', 'a_surveiller', f'Pose prévue le {_jour(debut)}, {suite}{reste}'
     if en_route:
         return 'poser', 'a_surveiller', _materiel_en_route(faits).capitalize()
     return 'poser', 'tout_va_bien', pose
+
+
+def _pose_passee(poses, jour):
+    """``(premier jour de pose passé, une équipe est-elle partie ?)`` ; ``None``
+    sans jour de pose passé. L'équipe est partie dès qu'une de ces poses a
+    dépassé « Prête » : son statut ne fait jamais avancer le chantier."""
+    from .confirmation_pose import _AVANT_DEPART
+    passees = [p for p in poses if p.date_prevue < jour]
+    if not passees:
+        return None
+    return (min(p.date_prevue for p in passees),
+            any(p.statut not in _AVANT_DEPART for p in passees))
 
 
 def dossiers_en_lot(chantiers):
@@ -629,6 +669,24 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     return faits
 
 
+def _premier_jour_de_pose(jours_pose, pk, jour):
+    """Le premier jour de pose de ``jours_de_pose_par_chantier`` s'il est
+    atteint le ``jour`` ; ``None`` sinon ou sans pose datée."""
+    debut = next(iter(jours_pose.get(pk, ([], None))[0]), None)
+    return debut if debut and debut <= jour else None
+
+
+def premier_jour_de_pose(chantier):
+    """M3 — le premier jour de pose déjà atteint d'UN chantier, à tout statut
+    (celui de ``debut_pose``) : la date de l'étape « En cours » de la frise de
+    la fiche et de la page du client. ``None`` s'il n'est pas connu."""
+    from core.dates import aujourd_hui_local
+    from .selectors_lot import jours_de_pose_par_chantier
+    return _premier_jour_de_pose(
+        jours_de_pose_par_chantier(chantier.company_id, [chantier.pk]),
+        chantier.pk, aujourd_hui_local())
+
+
 def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
     M » de la pose du jour, prochaine journée et premier jour de la pose (une
@@ -646,8 +704,7 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
                                            if du_jour is not None else None)
             faits[c.pk]['prochaine_pose'] = next(
                 (p.date_prevue for p in poses if p.date_prevue > jour), None)
-            debut = next(iter(jours_pose.get(c.pk, ([], None))[0]), None)
-            faits[c.pk]['debut_pose'] = debut if debut and debut <= jour else None
+            faits[c.pk]['debut_pose'] = _premier_jour_de_pose(jours_pose, c.pk, jour)
 
 
 def pose_commencee(chantier):
@@ -690,6 +747,7 @@ def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, 
     etats = {}
     for c in chantiers:
         faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
+        faits[c.pk]['pose_passee'] = _pose_passee(par[c.pk], jour)
         etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
     return faits, etats
 
@@ -761,8 +819,9 @@ def cartes_de_la_page(chantiers, user=None):
             # ACHT1904 — second fait, à côté de l'état (qui dit le plus urgent)
             # et quel que soit son niveau ; ``None`` = rien à signaler.
             'sans_nouvelle_jours': muets.get(chantier.pk),
-            # À tout statut (réserve retirée jamais comptée) ; 0 = aucune.
-            'reserves_ouvertes': reserves.get(chantier.pk, 0),
+            # À tout statut (réserve retirée jamais comptée) ; 0 = aucune,
+            # ``None`` = pas mesuré (chantier annulé).
+            'reserves_ouvertes': None if chantier.annule else reserves.get(chantier.pk, 0),
             # N° de série des onduleurs au parc ; liste vide = aucun saisi.
             'series_onduleur': series.get(chantier.pk, [])}
     return cartes
@@ -775,3 +834,24 @@ def etat_de_la_fiche(chantier, user=None):
     vert quand la carte était rouge (pose datée sans acompte, sans matériel ou
     sans dossier). Un chantier « à régler » n'est jamais « à l'heure »."""
     return cartes_de_la_page([chantier], user)[chantier.pk]['etat_carte']
+
+
+def champ_de_carte(schema):
+    """Champ de sérialiseur en lecture seule qui sert, sous son propre nom, la
+    clé de la carte du chantier (``context['cartes_chantier']``, rempli par
+    ``cartes_de_la_page``) ; ``None`` hors liste. ``schema`` : le champ DRF qui
+    le décrit au schéma. Une clé de plus sur la carte = une ligne au
+    sérialiseur, sans méthode."""
+    from drf_spectacular.utils import extend_schema_field
+    from rest_framework import serializers
+
+    @extend_schema_field(schema)
+    class _CleDeCarte(serializers.Field):
+        def __init__(self):
+            super().__init__(source='*', read_only=True)
+
+        def to_representation(self, obj):
+            cartes = self.parent.context.get('cartes_chantier') or {}
+            return (cartes.get(obj.pk) or {}).get(self.field_name)
+
+    return _CleDeCarte()

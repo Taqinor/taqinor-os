@@ -26,6 +26,10 @@
 /* ACHT1406 écart 1 — dans l'aperçu « Ce que voit le client » (dialogue de la
    fiche), la page prend la hauteur de son contenu : pas de vide sous le pied. */
 .chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { min-height: 0; }
+/* PC4-07 — un seul fond : celui de la page couvre aussi les côtés d'un écran large (ombre
+   pleine, coupée en haut et en bas, sans défilement horizontal) ; jamais dans l'aperçu. */
+.chantiers-v2.ch-suivi { box-shadow: 0 0 0 100vmax var(--ch-fond); clip-path: inset(0 -100vmax); }
+.chantiers-v2.ch-apercu .chantiers-v2.ch-suivi { box-shadow: none; clip-path: none; }
 /* … et aucun bloc ne rétrécit pour tenir dans l'écran */
 .chantiers-v2.ch-suivi > * { flex-shrink: 0; }
 .chantiers-v2 .ch-suivi__entete {
@@ -122,7 +126,9 @@
   cursor: pointer;
 }
 .chantiers-v2 .ch-suivi__autre > span { white-space: nowrap; }
-.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { width: auto; }
+/* PC3-14 — date confirmée : le lien seul garde 48 px au doigt ; son air est repris sur les
+   marges pour que la carte garde la hauteur de la maquette */
+.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { width: auto; min-height: 48px; margin: -10px 0 -13px; }
 .chantiers-v2 .ch-suivi__confirmer:disabled,
 .chantiers-v2 .ch-suivi__autre:disabled { cursor: default; opacity: 0.6; }
 .chantiers-v2 .ch-suivi__proposer { display: flex; flex-direction: column; gap: 10px; }

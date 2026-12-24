@@ -99,6 +99,7 @@ class DateDePoseUniqueTests(TestCase):
                          'à confirmer avec le client')
         # Rejeu C1 (reste) — la carte Kanban lit LA date servie, pas date_pose_prevue.
         self.assertEqual(ligne['date_pose'], iso)
+        self.assertEqual(fiche['date_pose'], iso)  # même clé, même valeur au détail
         self.assertNotEqual(ligne['date_pose_prevue'], iso)
 
         materiel = self._get(f'{BASE}materiel/')

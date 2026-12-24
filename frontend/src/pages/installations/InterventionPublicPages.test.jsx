@@ -135,7 +135,7 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(screen.getByTestId('rapport-consommation')).toHaveTextContent('Câble 6mm²')
     expect(screen.getByTestId('rapport-reserves')).toHaveTextContent('Reprise étanchéité')
     expect(screen.getByTestId('rapport-signature')).toHaveTextContent('M. Client')
-    expect(screen.getByRole('link', { name: /Télécharger le compte-rendu/ }))
+    expect(screen.getByRole('link', { name: /Télécharger le compte rendu/ }))
       .toHaveAttribute('href', RAPPORT.pdf_url)
     // ERR-CHT-RAPPORT-PUBLIC-EQUIPE — les techniciens nommés, comme le PDF.
     expect(screen.getByTestId('rapport-equipe'))
@@ -166,6 +166,12 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
     expect(screen.queryByText(/révoqué/)).toBeNull()
     expect(panne.container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+    panne.unmount()
+    // PC4-06 — aucune réponse : la connexion du lecteur, pas « notre côté »
+    api.getInterventionRapportPublic.mockRejectedValue(new Error('Network Error'))
+    ouvre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez votre connexion internet, puis réessayez.')
+    expect(document.body.textContent).not.toMatch(/notre côté|révoqué/)
   })
 
   it('équipe absente → « Non renseignée. », comme le PDF', async () => {

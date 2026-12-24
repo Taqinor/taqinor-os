@@ -182,3 +182,38 @@ Technicien responsable = Responsable ; Commercial responsable = Commercial.
 **P42-07, corrigé.** Sur `/calendrier`, le Technicien ne peut plus glisser pose, mise en service ni intervention (les trois types du refus serveur) ; il garde le glisser de ses activités.
 
 **Vérifications.** Après fusion de l'intégration (`5f8ff3793f`) : vitest entier 15 439 tests verts (1 162 fichiers), tests node 4 757 verts, eslint propre sur les dossiers touchés, `vite build` réussi ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1`, `check_forme_code` verts. `check_test_placement` ROUGE sur des fichiers de test neufs d'autres lots (aucun de celui-ci). Seconde fusion (`a24471b91b`) : périmètre du module, routeur, coque, dialogue et calendrier rejoués, 2 103 tests vitest et 4 757 tests node verts, `vite build` réussi. **Rouge à la fusion, hors de ce lot :** `check_api_shapes`, `pages/interventions/FinDeJourneePage.tour3.test.jsx:26` (réponse de `getMaTournee` écrite à la main au lieu de `reponseContrat('installations', 'ma_tournee_journee')`), à la lane l5ch3-journee. Rien n'a été joué dans un navigateur : à rejouer sur la pile de revue.
+
+## Tour 4 (relecteurs sur `5f8ff3793f`) — 24/12/2026
+
+**Déjà corrigé, absent de la pile relue.** Le commit `99e7e9a1c4` (poussé jusqu'à `78c9edfa0d`, replié dans l'intégration par `2b58a8b9dd`) porte les quatre points : Commercial sur Matériel, page `/chantiers` avec rail et en-tête, Admin Ventes sur Aujourd'hui / Planning / Matériel, champ « Motif » de « Passer outre ». La pile du tour 4 est antérieure à ce pli : M1, AU4-1, C4-2, C4-3, contre-vérifications 4c, 6a et 6c sont à rejouer sur une pile à `2b58a8b9dd` ou après.
+
+**Table profil × page obtenue** (le vrai routeur, la vraie garde et la vraie page montés dans un test ; permissions du registre ; serveur muet) :
+
+| Page | Lecture du serveur | Commercial | Admin Ventes |
+|---|---|---|---|
+| `/chantiers/aujourdhui` | `chantiers/aujourdhui/` | refusée (serveur : 403) | ouverte |
+| `/chantiers` | `chantiers/` | ouverte | ouverte |
+| `/planification` | `chantiers/planning-semaine/` | refusée (serveur : 403) | ouverte |
+| `/chantiers/materiel` | `chantiers/materiel/` | ouverte | ouverte |
+| `/parc` | `chantiers/?parc=1` | ouverte | ouverte |
+
+Chaque page ouverte montre l'en-tête du module à son titre et le rail, qui offre exactement les pages ouvertes au profil ; une page refusée mène à `/403`, qui porte « Retour à l'accueil ». Test : `frontend/src/router/index.test.jsx`, un essai par couple (10). Contre-épreuve : règle des rôles retirée et rail masqué au Commercial, les huit essais des pages ouvertes échouent ; remis, tout est vert.
+
+**« Passer outre ».** Le saut confirmé part avec la marque ET `motif_passe_outre`, sans 409 muet : essai du vrai client et du vrai dialogue dans `ConfirmProvider.alternative.test.jsx`. Le recul de plusieurs étapes demande le motif par la même clé, donc par le même chemin.
+
+**Vu, non corrigé (hors de la demande).** C4-5, PLA4-F2, PLA4-F3 : titre collé en haut du dialogue « Passer outre » et texte long qui se répète (phrases servies par le serveur).
+
+**Vérifications.** Vitest entier 15 507 verts (1 168 fichiers) et 4 757 tests node verts après fusion de `ae2cef46ef` ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1` verts ; `check_test_placement` rouge sur 24 fichiers neufs, tous d'autres lots. L'intégration ayant avancé, seconde fusion avant la poussée : module, routeur, dialogue et calendrier rejoués. Pas de navigateur : à revoir sur la pile.
+
+## Garde des vocabulaires déclarés (PACT159) — 24/12/2026
+
+La promesse en prose de `moduleGating.js` est retirée. `gardesLecture.js` déclare sa source : `// source-choix: roles.permissions_registre.OCTROIS_LECTURE.installations.InstallationViewSet`.
+
+- `check_choices_declares.py` ne lisait que des listes ; `OCTROIS_LECTURE` est un dictionnaire par vue. La garde sait maintenant lire une entrée `(app, vue)`.
+- La garde ne refuse qu'un code inventé par l'écran. Son test ajoute l'égalité dans les deux sens. Contre-épreuves : code ajouté au registre du serveur → test rouge ; code remplacé → garde rouge.
+- Le rôle ouvert par son nom (Admin Ventes) est comparé à `SYSTEM_ROLE_PERIMETRES` du registre (`moduleGating.test.js`).
+- **Limite.** La réduction du Commercial à `materiel` (`LectureDeLEtatSeulement`, `apps/installations/permissions.py`) reste écrite à la main dans la table des tests d'écran : elle n'est pas comparée automatiquement au serveur.
+- Des trois lignes en suspens, une seule était de ce lot. Les deux autres étaient de simples phrases de test (« la copie de… ») prises pour des promesses : `InterventionFieldExecution.tour3.test.jsx` et `FinDeJournee.test.jsx`, commentaires reformulés, rien d'autre.
+
+**Vérifications.** Vitest entier 15 599 verts (1 171 fichiers), 4 757 tests node verts ; après la dernière fusion (`9c951d1bb4`), module, routeur, dialogue : 2 029 verts. `check_choices_declares` et ses 35 tests, `check_stages`, `check_ownership`, `check_api_shapes`, `check_forme_code` verts.
+**Encore rouge dans la tête intégrée, hors de ce lot :** `check_liste_page1`, `pages/installations/PlanningRecherche.jsx:20` (commit `c81706f21a`, Planning) : la recherche hors semaine lit la page 1 de la liste. À la lane du Planning.

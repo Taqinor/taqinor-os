@@ -129,19 +129,105 @@ class CritiqueTour3Tests(TestCase):
         self.assertEqual(r.status_code, 409, r.data)
         self.assertFalse(Intervention.objects.exists())
 
-    def test_4_pose_d_un_ticket_avant_l_acompte_refusee(self):
+    def _chantier_sans_acompte(self):
+        """Un chantier dont le devis attend son acompte, réglage allumé."""
+        from apps.installations.tests_yserv1_gate_acompte import (
+            make_chantier_avec_devis)
         from apps.parametres.models import CompanyProfile
         profil = CompanyProfile.get(self.company)
         profil.exiger_acompte_avant_planification = True
         profil.save(update_fields=['exiger_acompte_avant_planification'])
+        inst, _devis, _client = make_chantier_avec_devis(self.company, self.resp)
+        self.assertTrue(services.verifier_gate_acompte_planification(inst))
+        return inst
+
+    def test_4_pose_d_un_ticket_avant_l_acompte_refusee(self):
+        """Échoue sans la garde : le chantier a un devis sans acompte payé.
+        Le Directeur reçoit le refus marqué et passe avec l'en-tête."""
+        self.inst = self._chantier_sans_acompte()
         ticket = self._ticket()
-        with self.settings():
-            raison = services.verifier_gate_acompte_planification(self.inst)
-        r = _api(self.resp).post(
-            f'/api/django/sav/tickets/{ticket.id}/planifier-intervention/',
-            {'type_intervention': 'pose'}, format='json')
-        # Sans devis lié la garde ne bloque rien : même verdict que l'écran.
-        self.assertEqual(r.status_code, 409 if raison else 201, r.data)
+        url = f'/api/django/sav/tickets/{ticket.id}/planifier-intervention/'
+        corps = {'type_intervention': 'pose'}
+        r = _api(self.resp).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('acompte', str(r.data['date_prevue'][0]))
+        self.assertNotIn('passe_outre', r.data)
+        r = _api(self.directeur).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertFalse(Intervention.objects.filter(
+            installation=self.inst).exists())
+        r = _api(self.directeur).post(url, corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 201, r.data)
+
+    def test_t4_premiere_date_par_confirmer_rdv_et_agenda_gardee(self):
+        inst = self._chantier_sans_acompte()
+        pose = Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention='pose', created_by=self.resp)
+        api = _api(self.resp)
+        r = api.post(f'{BASE}/interventions/{pose.id}/confirmer-rdv/',
+                     {'date_prevue': self.LIBRE.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn('acompte', str(r.data['date_prevue'][0]))
+        with self.assertRaises(Exception) as ctx:
+            services.replanifier(pose, self.LIBRE.isoformat(), 'Agenda',
+                                 self.resp)
+        self.assertIn('acompte', str(ctx.exception.detail))
+        pose.refresh_from_db()
+        self.assertIsNone(pose.date_prevue)
+
+    def test_t4_recurrence_avant_l_acompte_pose_creee_sans_date(self):
+        inst = self._chantier_sans_acompte()
+        RecurrenceIntervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            regle='mensuelle', intervalle=1, prochaine_echeance=self.JOUR)
+        crees = services.generer_interventions_recurrentes(
+            self.company, aujourd_hui=self.JOUR)
+        self.assertEqual(len(crees), 1)
+        self.assertIsNone(crees[0].date_prevue)
+        self.assertTrue(crees[0].activites.filter(
+            body__contains='sans date').exists())
+
+    # ── Tour 4 : équipes au bureau, suppression d'une intervention signée ───
+
+    def test_t4_equipes_ecrites_par_le_bureau_seul(self):
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe A')
+        tech, url = _api(self.tech), f'{BASE}/equipes/'
+        self._refus_de_role(tech.post(
+            url, {'nom': 'À moi', 'chef': self.tech.id}, format='json'))
+        self._refus_de_role(tech.patch(
+            f'{url}{equipe.id}/', {'chef': self.tech.id}, format='json'))
+        self._refus_de_role(tech.delete(f'{url}{equipe.id}/'))
+        equipe.refresh_from_db()
+        self.assertIsNone(equipe.chef_id)
+        self.assertEqual(Equipe.objects.count(), 1)
+        self.assertEqual(tech.get(url).status_code, 200)
+        r = _api(self.resp).post(url, {'nom': 'Équipe B'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+
+    def test_t4_intervention_signee_supprimee_par_le_directeur_motive(self):
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp,
+            signature_client='data:image/png;base64,AAAA')
+        url = f'{BASE}/interventions/{iv.id}/'
+        r = _api(self.resp).delete(url, **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('signature du client', str(r.data['detail']))
+        dir_api = _api(self.directeur)
+        r = dir_api.delete(url)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = dir_api.delete(url, **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['motif_requis'], 'motif_passe_outre')
+        self.assertTrue(Intervention.objects.filter(pk=iv.pk).exists())
+        r = dir_api.delete(url, {'motif_passe_outre': 'Doublon de saisie'},
+                           format='json', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Intervention.objects.filter(pk=iv.pk).exists())
 
     def test_4_recurrence_technicien_absent_pose_creee_sans_lui(self):
         self._absent(self.tech)
@@ -209,3 +295,196 @@ class CritiqueTour3Tests(TestCase):
             f'{BASE}/chantiers/{self.inst.id}/commander-besoin/', {},
             format='json'))
         self.assertTrue(Installation.objects.filter(pk=self.inst.pk).exists())
+
+    # ── Contre-vérification à l'écran (verdicts-4) ──────────────────────────
+
+    def test_cv_recurrence_ni_modifiee_ni_supprimee_par_cette_route(self):
+        """La route n'a ni PATCH ni PUT ni DELETE, pour personne (405)."""
+        rec = RecurrenceIntervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', regle='mensuelle', intervalle=1,
+            prochaine_echeance=self.LIBRE)
+        url = f'{BASE}/recurrences-intervention/{rec.id}/'
+        for client in (_api(self.tech), _api(self.resp)):
+            for methode in ('patch', 'put', 'delete'):
+                with self.subTest(methode=methode):
+                    r = getattr(client, methode)(url, {'intervalle': 2},
+                                                 format='json')
+                    self.assertEqual(r.status_code, 405, r.data)
+        self._refus_de_role(_api(self.tech).post(url + 'desactiver/'))
+        rec.refresh_from_db()
+        self.assertEqual((rec.intervalle, rec.actif), (1, True))
+
+    def test_cv_le_technicien_commence_et_termine_son_intervention(self):
+        """C4-3 — le serveur ne sert AUCUNE liste de transitions (l'écran la
+        construit seul) et accepte du Technicien, sur son intervention, chaque
+        statut du terrain ; seule « Validée » lui est refusée."""
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp,
+            date_prevue=datetime.date.today())
+        api, url = _api(self.tech), f'{BASE}/interventions/{iv.id}/'
+        self.assertNotIn('transitions', api.get(url).data)
+        for statut in ('prete', 'en_route', 'sur_site', 'terminee'):
+            with self.subTest(statut=statut):
+                r = api.patch(url, {'statut': statut}, format='json')
+                # Jamais un refus de rôle ; une condition de travail (409) peut
+                # encore arrêter « Terminée ».
+                self.assertNotEqual(r.status_code, 403, r.data)
+        r = api.patch(url, {'statut': 'sur_site'}, format='json')
+        self.assertIn(r.status_code, (200, 409), r.data)
+        self._refus_de_role(api.patch(url, {'statut': 'validee'}, format='json'))
+
+    # ── Tour 5 ──────────────────────────────────────────────────────────────
+
+    def _journal(self):
+        from apps.audit.models import AuditLog
+        return ' | '.join(AuditLog.objects.filter(
+            company=self.company).values_list('detail', flat=True))
+
+    def _pose_sans_date(self, inst, **champs):
+        return Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            created_by=self.resp, **champs)
+
+    def test_t5_1_le_responsable_lit_quoi_faire(self):
+        """Ticket SAV, ``confirmer-rdv`` : le refus d'acompte dit la sortie."""
+        inst = self._chantier_sans_acompte()
+        pose = self._pose_sans_date(inst)
+        self.inst = inst
+        ticket = self._ticket()
+        api = _api(self.resp)
+        for r in (
+                api.post(f'{BASE}/interventions/{pose.id}/confirmer-rdv/',
+                         {'date_prevue': self.LIBRE.isoformat()}, format='json'),
+                api.post(f'/api/django/sav/tickets/{ticket.id}/planifier-intervention/',
+                         {'type_intervention': 'pose'}, format='json')):
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn("Encaissez l'acompte, ou demandez au Directeur",
+                          str(r.data['date_prevue'][0]))
+        # Au Directeur la phrase reste celle de l'équipe, marquée.
+        r = _api(self.directeur).post(
+            f'{BASE}/interventions/{pose.id}/confirmer-rdv/',
+            {'date_prevue': self.LIBRE.isoformat()}, format='json')
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertNotIn('demandez au Directeur', str(r.data['date_prevue'][0]))
+
+    def test_t5_2_motif_du_directeur_au_journal(self):
+        inst = self._chantier_sans_acompte()
+        pose = self._pose_sans_date(inst)
+        r = _api(self.directeur).post(
+            f'{BASE}/interventions/{pose.id}/confirmer-rdv/',
+            {'date_prevue': self.LIBRE.isoformat(),
+             'motif_passe_outre': 'Client connu, virement annoncé'},
+            format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn("avant l'encaissement de l'acompte — motif : "
+                      "Client connu, virement annoncé", self._journal())
+
+    def test_t5_3_acompte_et_absence_dits_ensemble_puis_nommes(self):
+        inst = self._chantier_sans_acompte()
+        pose = self._pose_sans_date(inst, technicien=self.tech)
+        self._absent(self.tech)
+        url = f'{BASE}/interventions/{pose.id}/confirmer-rdv/'
+        corps = {'date_prevue': self.JOUR.isoformat(),
+                 'motif_passe_outre': 'Seul jour possible'}
+        r = _api(self.directeur).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(len(r.data['date_prevue']), 2, r.data)
+        self.assertIn('acompte', str(r.data['date_prevue'][0]))
+        self.assertIn('Hamza Ouazzani', str(r.data['date_prevue'][1]))
+        self.assertIn('acompte', r.data['passe_outre_effet'])
+        self.assertIn('absence', r.data['passe_outre_effet'])
+        r = _api(self.directeur).post(url, corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        journal = self._journal()
+        self.assertIn("avant l'encaissement de l'acompte", journal)
+        self.assertIn('malgré une absence déclarée', journal)
+        self.assertEqual(journal.count('motif : Seul jour possible'), 2)
+
+    def test_t5_6_agenda_par_sa_route(self):
+        inst = self._chantier_sans_acompte()
+        pose = self._pose_sans_date(inst)
+        url = '/api/django/reporting/calendar/reschedule/'
+        corps = {'type': 'intervention', 'id': pose.id,
+                 'date': self.LIBRE.isoformat()}
+        r = _api(self.resp).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("Encaissez l'acompte", str(r.data['date_prevue'][0]))
+        pose.refresh_from_db()
+        self.assertIsNone(pose.date_prevue)
+        r = _api(self.directeur).post(
+            url, dict(corps, motif_passe_outre='Accord du client'),
+            format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        pose.refresh_from_db()
+        self.assertEqual(pose.date_prevue, self.LIBRE)
+        self.assertIn('motif : Accord du client', self._journal())
+
+    def _commercial(self):
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+        from apps.installations.permissions import lit_seulement_l_etat
+        user = User.objects.create_user(
+            username='com-t5', password='x', company=self.company,
+            role=Role.objects.create(
+                company=self.company, nom='Commercial',
+                permissions=list(COMMERCIAL_PERMISSIONS)))
+        self.assertTrue(lit_seulement_l_etat(user))
+        return user
+
+    def test_t5_4_refus_de_role_avec_le_code(self):
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp)
+        tech, com = _api(self.tech), _api(self._commercial())
+        # commander les manques : le Technicien n'a pas « achats_commander ».
+        self._refus_de_role(tech.post(
+            f'{BASE}/interventions/{iv.id}/commander-manques/', {}, format='json'))
+        # note — (a) intervention HORS de sa portée : 404, on ne révèle pas
+        # qu'elle existe ; (b) DANS sa portée (celle d'un collègue qu'il
+        # encadre) mais dont il n'est ni technicien ni membre : 403 codé.
+        r = tech.post(f'{BASE}/interventions/{iv.id}/noter/', {'body': 'x'},
+                      format='json')
+        self.assertEqual(r.status_code, 404, r.data)
+        encadre = User.objects.create_user(
+            username='encadre-t5', password='x', company=self.company,
+            supervisor=self.tech, role=self.tech.role)
+        vue = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=encadre,
+            type_intervention='controle', created_by=self.resp)
+        r = tech.post(f'{BASE}/interventions/{vue.id}/noter/', {'body': 'x'},
+                      format='json')
+        self._refus_de_role(r)
+        self.assertIn('seule son équipe y écrit une note', str(r.data['detail']))
+        self.assertFalse(vue.activites.exists())
+        # configuration des étapes : réservée au Directeur.
+        self._refus_de_role(tech.post(
+            f'{BASE}/etapes-chantier/', {'nom': 'X'}, format='json'))
+        # lecteur de l'état : la fiche détaillée et les photos du client.
+        self._refus_de_role(com.get(f'{BASE}/chantiers/{self.inst.id}/historique/'))
+        self._refus_de_role(com.get(f'{BASE}/chantiers/{self.inst.id}/photos-client/'))
+        self._refus_de_role(com.get(f'{BASE}/interventions/{iv.id}/photos-client/'))
+
+    def test_t5_5_annuler_une_intervention_terminee(self):
+        iv = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention='controle', created_by=self.resp,
+            statut='terminee')
+        url = f'{BASE}/interventions/{iv.id}/annuler/'
+        corps = {'motif': 'Saisie sur le mauvais chantier'}
+        r = _api(self.resp).post(url, corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertIn('Demandez au Directeur', str(r.data['detail']))
+        r = _api(self.directeur).post(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        iv.refresh_from_db()
+        self.assertFalse(iv.annulee)
+        r = _api(self.directeur).post(url, corps, format='json', **ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        iv.refresh_from_db()
+        self.assertTrue(iv.annulee)
+        self.assertIn("Annulation d'une intervention terminée", self._journal())
+        self.assertIn('motif : Saisie sur le mauvais chantier', self._journal())

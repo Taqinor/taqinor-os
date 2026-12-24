@@ -32,3 +32,9 @@ class InstallationsConfig(AppConfig):
         bi_datasets.register_dataset()
         from . import dsr_provider  # ASOC67 — fournisseur DSR (export)
         dsr_provider.register()
+        # Critique tour 5 (S1) — les jetons des liens publics (page du client,
+        # compte rendu, photo) ne s'écrivent dans aucun journal.
+        from core import chemins_sensibles
+        from .public_urls import CHEMINS_SENSIBLES
+        for nom, motif, remplacement in CHEMINS_SENSIBLES:
+            chemins_sensibles.enregistrer(nom, motif, remplacement)

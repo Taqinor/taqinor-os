@@ -94,6 +94,31 @@ class BesoinChantierTests(TestCase):
         self.assertNotIn(self.batterie.id, besoins)
         self.assertEqual(besoins[self.panneau.id]['requis'], 10)
 
+    def test_prestation_jamais_dans_le_besoin_ni_la_commande(self):
+        """ROUGE sans la correction : trois prestations à stock nul (rôle
+        déclaré dans une catégorie matérielle, nom seul, nature gelée) étaient
+        dans le besoin, « en manque », et partaient dans le bon de commande."""
+        from apps.stock.models import Categorie
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+        lignes = list(self.chantier.bom)
+        for i, (nom, nature, champs) in enumerate((
+                ('Forfait A', None, {'categorie': accessoires, 'role_devis': 'installation'}),
+                ('Transport', None, {}), ('Forfait C', 'service', {}))):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'PRS-ACHT9-{i}',
+                prix_vente=Decimal('500'), quantite_stock=0,
+                fournisseur=self.fournisseur, **champs)
+            lignes.append({'produit_id': produit.id, 'designation': nom,
+                           'quantite': 1.0, 'nature': nature})
+        self.chantier.bom = lignes
+        self.chantier.save(update_fields=['bom'])
+        self.assertEqual(list(self._par_produit()), [self.panneau.id])
+        bon, nb = draft_bcf_for_shortfall(
+            self.chantier, self.fournisseur, self.user, self.company)
+        self.assertEqual(nb, 1)
+        self.assertEqual([li.produit_id for li in bon.lignes.all()], [self.panneau.id])
+
     def test_multivilla_x3(self):
         # Nomenclature gelée d'un devis ×3 villas : quantités déjà × 3.
         Installation.objects.filter(pk=self.chantier.pk).update(

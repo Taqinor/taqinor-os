@@ -218,6 +218,7 @@ describe('Gestes sans file hors ligne', () => {
     api.supprimerSerial.mockRejectedValue(erreurReseau())
     render(<SerialsPanel intervention={INTERVENTION} />)
     await user.click(await screen.findByTitle('Supprimer'))
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(
       'Suppression non effectuée : pas de réseau, ou serveur injoignable.'))
   })

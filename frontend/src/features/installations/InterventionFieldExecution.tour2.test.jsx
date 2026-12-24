@@ -170,10 +170,10 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
     expect(container.querySelector('[data-horodatage]')).not.toHaveClass('truncate')
   })
 
-  it('feuille : « suivante » à 12 px, chevron hors colonne, « En cours » en Hanken', () => {
+  it('feuille : « suivante » à 12 px, chevron dans la colonne, « En cours » en Hanken', () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '68-sur-le-toit.css'), 'utf8')
     expect(css).toMatch(/\[data-etat='suivante'\] > small \{ font-size: 12px/)
-    expect(css).toMatch(/\.ch-toit__rang-lien > svg \{ position: absolute/)
+    expect(css).toMatch(/\.ch-toit__rang-lien svg \{ display: inline-block/)
     expect(css).toMatch(/font-family: var\(--font-brand\); font-size: 13px; font-weight: 600/)
     expect(css).toMatch(/label\.ch-toit__case:has\(> button\[role='checkbox'\]\) \{ gap: 12px/)
   })
