@@ -279,3 +279,63 @@ class UneSeuleVersionAuPortailTests(TestCase):
         acte.refresh_from_db()
         self.assertEqual(acte.statut, T.ANNULE)
         self.assertEqual(set(self._partages(acte).values()), {0})
+
+
+class PortailApresCorbeilleTests(TestCase):
+    """Par la route « Mes documents » du portail : un acte dont le PDF est
+    passé par la corbeille puis a été redéposé ne laisse rien au client une
+    fois annulé ; un acte jamais passé par la corbeille se comporte comme
+    avant."""
+
+    PORTAIL = '/api/django/portail/mes-documents/'
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+
+        from apps.portail.services import provisionner_compte_portail_client
+        self.v = Vente(self)
+        compte, _ = provisionner_compte_portail_client(
+            self.v.company, self.v.client.pk)
+        compte.must_change_password = False
+        compte.save(update_fields=['must_change_password'])
+        self.portail = APIClient()
+        self.portail.force_authenticate(user=compte)
+        self.acte, _ = S.emettre(self.v.acte(T.CONTRAT), self.v.user)
+
+    def _vus(self):
+        """Les documents de l'acte que le client voit au portail."""
+        r = self.portail.get(self.PORTAIL)
+        self.assertEqual(r.status_code, 200, r.content)
+        return [ligne['id'] for ligne in r.json()['results']
+                if self.acte.reference in ligne['nom']]
+
+    def test_corbeille_puis_nouveau_depot_puis_annulation_rien_ne_reste(self):
+        from apps.ged import services as ged
+
+        anciens = self._vus()
+        self.assertEqual(len(anciens), len(T.LANGUES))
+        for langue in T.LANGUES:
+            ged.mettre_en_corbeille(
+                S.document_ged(self.acte, langue), self.v.user)
+        self.assertEqual(self._vus(), [])
+        self.assertEqual(S.deposer_pdfs(self.acte, self.v.user), [])
+        nouveaux = self._vus()
+        self.assertEqual(len(nouveaux), len(T.LANGUES))
+        self.assertFalse(set(nouveaux) & set(anciens))
+        self.v.desaccepter()
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.ANNULE)
+        self.assertEqual(self._vus(), [])
+        # L'ancien document, restauré, ne revient pas partagé non plus.
+        from apps.ged.models import Document
+        for document in Document.objects.filter(pk__in=anciens):
+            ged.restaurer_de_corbeille(document, self.v.user)
+        self.assertEqual(self._vus(), [])
+
+    def test_sans_corbeille_annulation_puis_retablissement_inchanges(self):
+        vus = self._vus()
+        self.assertEqual(len(vus), len(T.LANGUES))
+        self.v.desaccepter()
+        self.assertEqual(self._vus(), [])
+        self.v.accepter()
+        self.assertEqual(sorted(self._vus()), sorted(vus))

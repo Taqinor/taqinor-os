@@ -262,11 +262,14 @@ def _retirer_version_du_portail(acte, langue, sans_montant):
     ``acte`` dans ``langue``. Best-effort."""
     try:
         from apps.ged import services as ged_services
-        document = ged_services.find_document_by_source(
-            acte.company,
-            source_type=source_ged(acte, langue, sans_montant=sans_montant),
-            source_id=acte.pk)
-        if document is not None:
+        # Tous les documents de cette version, corbeille comprise : un PDF
+        # mis en corbeille puis redéposé laisse DEUX documents, et celui
+        # qu'on restaurerait ne doit pas revenir partagé.
+        from apps.ged.selectors import documents_par_source
+        for document in documents_par_source(
+                acte.company, source_id=acte.pk, vivants=False,
+                source_type=source_ged(acte, langue,
+                                       sans_montant=sans_montant)):
             ged_services.retirer_partage_client_portail(document)
     except Exception:  # noqa: BLE001 — partage best-effort
         logger.exception('contrats : retrait du portail impossible '
@@ -851,19 +854,18 @@ def source_ged(acte, langue='fr', sans_montant=None):
 
 
 def document_ged(acte, langue='fr'):
-    """Document GED de l'acte (hors corbeille) ou None."""
+    """Document GED VIVANT de l'acte (celui que le dépôt versionne), ou
+    None. Un ancien document resté en corbeille ne le cache pas."""
     try:
-        from apps.ged import services as ged_services
-        document = ged_services.find_document_by_source(
+        from apps.ged.selectors import documents_par_source
+        vivants = documents_par_source(
             acte.company, source_type=source_ged(acte, langue),
             source_id=acte.pk)
     except Exception:  # noqa: BLE001 — lecture GED best-effort
         logger.warning('contrats : lecture GED impossible (acte %s)',
                        acte.pk, exc_info=True)
         return None
-    if document is None or getattr(document, 'supprime_le', None):
-        return None
-    return document
+    return vivants[0] if vivants else None
 
 
 def deposer_pdfs(acte, user=None):
