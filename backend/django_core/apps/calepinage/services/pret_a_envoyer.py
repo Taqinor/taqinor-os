@@ -797,6 +797,34 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
                        devis_recu=devis_recu, cause=cause)
 
 
+def _ratio_hors_usage(controle, ratio, *, devis_recu=False):
+    """P100-06 — un champ BIEN au-delà de l'usage face à l'onduleur de CE calepinage bloque
+    l'envoi, dit avec ses deux puissances. Lu sur le bloc SERVI (``ratio_dc_ac`` : panneaux et
+    onduleurs réellement en place), quoi que dise la conception rangée : elle peut manquer, ou
+    juger un autre nombre d'onduleurs. Un devis déjà reçu : information seulement. En deçà du
+    seuil (``ratio_devis.seuil_hors_usage``), ou borne tenue, ``controle`` est rendu tel quel."""
+    from core.electrique.types import fr
+
+    from .ratio_devis import MOTIF_HYBRIDE_SANS_CAPACITE, seuil_hors_usage
+
+    ratio = ratio or {}
+    valeur, borne, dc, ac = (ratio.get(c) for c in ('valeur', 'borne', 'puissance_dc_kwc', 'puissance_ac_kw'))
+    if (ratio.get('dans_bornes') is not False or None in (valeur, borne, dc, ac)
+            or valeur <= seuil_hors_usage(borne, ratio.get('seuil_alerte'))):
+        return controle
+    texte = ('Champ de %s kWc pour %s kW d’onduleur : ratio %s, bien au-delà de l’usage (%s au plus, %s)'
+             % (fr(dc, 1), fr(ac, 1), fr(valeur, 2), fr(borne, 2), ratio.get('borne_source')))
+    # La fiche hybride à compléter reste dite : elle peut suffire à lever le point. L'autre cause aussi, à la
+    # SUITE : le parcours guidé montre la cause seule quand il y en a une, et tairait alors le champ.
+    fiche = MOTIF_HYBRIDE_SANS_CAPACITE if MOTIF_HYBRIDE_SANS_CAPACITE in controle['valeur_texte'] else ''
+    grave = _elec('ratio_dc_ac', LIBELLE_RATIO, 'info' if devis_recu else 'bloquant',
+                  ' ; '.join(filter(None, (texte, '' if devis_recu else controle['cause'], fiche))),
+                  cause=controle['cause'] if devis_recu else '',
+                  geste='Prendre un onduleur plus puissant ou plusieurs onduleurs', cible=CIBLE_MATERIEL)
+    grave['seuil_source'] = ratio.get('borne_source')
+    return grave
+
+
 #: P102-03 — le geste d'un point que la longueur d'une liaison règle (onglet « Saisies électriques »).
 GESTE_LONGUEUR_LIAISON = 'Renseigner la longueur de la liaison'
 
@@ -899,9 +927,10 @@ def controles_electriques(calepinage):
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
     if _pompage(calepinage):
         return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
-    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
+    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING, entree_stockee
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .equipements import conception_en_recalcul  # lot 69 : la seule source
+    from .onduleurs_minimum import nombre_saisi
     from .troncons import troncons_du_calepinage
 
     publication, conception, resolu = _rapport(calepinage)
@@ -929,6 +958,9 @@ def controles_electriques(calepinage):
         # ACAL858 — la MÊME parole que l'étape Électrique (``CarteOnduleur`` : « Onduleur à désigner » tant que rien
         # n'est désigné à la main) : un onduleur qui vient du calcul n'est pas « Désigné ». Information seulement.
         cause = 'L’onduleur vient du calcul, pas d’un choix de la commerciale.'
+        saisi = nombre_saisi(entree_stockee(calepinage))[0]
+        if saisi is not None:  # lot 74 : ce nombre va au devis avec l'onduleur proposé
+            cause += ' Nombre d’onduleurs saisi à l’étape Électrique : %d.' % saisi
         if conception_en_recalcul(calepinage):
             cause += ' La conception se recalcule : il peut encore changer.'
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
@@ -963,10 +995,12 @@ def controles_electriques(calepinage):
         _courant_entree(verdicts, pourquoi),
         _depuis_motifs('orientation_mppt', 'Une seule orientation par entrée',
                        poly, geste='Revoir l’affectation des chaînes'),
-        (_ratio_dc_ac(resultat.get('ratio_dc_ac'), pourquoi=pourquoi_ratio, devis_recu=devis_recu,
-                      verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
-         if getattr(calepinage, 'appel_offre_id', None) else
-         _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
+        _ratio_hors_usage(
+            _ratio_dc_ac(resultat.get('ratio_dc_ac'), pourquoi=pourquoi_ratio, devis_recu=devis_recu,
+                         verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
+            if getattr(calepinage, 'appel_offre_id', None) else
+            _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu),
+            resultat.get('ratio_dc_ac'), devis_recu=devis_recu),
         _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True), conception, resolu),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),

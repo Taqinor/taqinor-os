@@ -8697,15 +8697,15 @@ decisions:
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
     taches: []
   - id: D-ACAL-356
-    question: "Durée de garantie imprimée au PDF : quelle source ?"
+    question: "Garantie imprimée sur le devis : la fiche produit a une durée dans son champ chiffré et une autre dans son texte libre, laquelle fait foi ?"
     options:
-      - cle: champ_puis_texte_puis_30_ans
-        texte: "Le champ structuré de la fiche produit d'abord, sinon le texte de la fiche, sinon 30 ans ; un devis envoyé ne change pas"
+      - cle: champ_chiffre
+        texte: "Le champ chiffré fait foi ; le texte libre n'est jamais interprété pour en tirer une durée ; champ vide : comportement inchangé"
       - cle: texte_de_la_fiche
         texte: "Le texte de la fiche d'abord"
-    reponse: champ_puis_texte_puis_30_ans
+    reponse: champ_chiffre
     date: "2026-12-23"
-    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    source: "confirmée par le fondateur le 23/12/2026 (soir) ; remplace la formulation prise par l'orchestrateur le même jour"
     taches: []
   - id: D-ACAL-357
     question: "Page « Bon pour accord » du PDF dont le contenu déborde : que faire ?"
@@ -8717,6 +8717,50 @@ decisions:
     reponse: mettre_a_l_echelle
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
+    taches: []
+  - id: D-ACAL-370
+    question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
+    options:
+      - cle: cinq_ans
+        texte: "5 ans (le champ de la fiche est juste) ; le texte des fiches qui dit « 10 ans » est à corriger en production, par l'application"
+      - cle: dix_ans
+        texte: "10 ans ; le champ de la fiche est à corriger"
+    reponse: cinq_ans
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-371
+    question: "Panneau 710 W : quelle durée pour la garantie de performance ?"
+    options:
+      - cle: trente_ans
+        texte: "30 ans ; le champ de la fiche (25 ans) est à corriger à 360 mois en production, par l'application, après relecture de la liste à blanc des devis touchés ; les devis signés ne bougent pas"
+      - cle: vingt_cinq_ans
+        texte: "25 ans ; le champ de la fiche est juste"
+    reponse: trente_ans
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-372
+    question: "Documents du calepinage : quel public pour chacun ?"
+    options:
+      - cle: trois_publics
+        texte: "Distributeur : schéma unifilaire, note de calcul, plan de masse ; client : rapport d'étude, manuel, pertes par poste ; interne : plan de recollement, DXF, tableurs, rapport d'ombrage ; chaque document porte son public à l'écran"
+      - cle: sans_public
+        texte: "Les documents ne portent pas de public"
+    reponse: trois_publics
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
+    taches: []
+  - id: D-ACAL-373
+    question: "Documents du calepinage : sur lesquels sortent les notes internes ?"
+    options:
+      - cle: internes_seulement
+        texte: "Sur les documents internes seulement"
+      - cle: tous
+        texte: "Sur tous les documents"
+    reponse: internes_seulement
+    date: "2026-12-23"
+    source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
     taches: []
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"

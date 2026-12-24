@@ -22,7 +22,12 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
+// « Reprendre » recharge la page sans la seconde demande (celle du navigateur) : on observe l'appel, jsdom ne recharge pas.
+const rechargerSansGardeMock = vi.hoisted(() => vi.fn())
+vi.mock('../../ui/useDirtyGuard', async (original) => ({ ...(await original()), rechargerSansGarde: rechargerSansGardeMock }))
+
 import '../../test/toitureDesignHarnessCalepinage'
+import { confirmMock } from '../../test/toitureDesignHarnessNavigation'
 import {
   initRoofToolPro8, rendreCalepinage, rendreDevis, rendreLead, reinitialiserBootMinimal, simulerApiLead,
   stubberEmpreinteOsm,
@@ -445,7 +450,7 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
 
     it('brouillon local REPRIS : la scène vient du brouillon, pas de la version enregistrée ⇒ le bouton reste, et part après l’enregistrement réussi', async () => {
       expect(memoriserReprise(window.sessionStorage, { calepinageId: CTX.calepinage.id, utilisateurId: null },
-        { ...SCENE, result: { panels: 9 } })).toBe(true)
+        { ...SCENE, result: { panels: 9 } }, { base: CTX.geometrie.empreinte_document })).toBe(true)
       ouvrir(SCENE)
       const barre = await screen.findByTestId('cal-enregistrer-calepinage')
       const bouton = await within(barre).findByRole('button', { name: 'Enregistrer le calepinage' }, { timeout: 10000 })
@@ -455,6 +460,46 @@ describe('ACAL311 — consommation proposée par le serveur', () => {
       await userEvent.click(bouton)
       await waitFor(() => expect(etat(barre)).toHaveTextContent(/^Enregistré à \d{2}:\d{2}$/))
       expect(within(barre).queryByRole('button')).toBeNull()
+    })
+
+    it('Constat 2 — « Reprendre » sur une scène modifiée : une seule confirmation (« Rester » ne laisse aucune reprise en attente), puis le rechargement sans celle du navigateur', async () => {
+      const id = CTX.calepinage.id
+      const base = CTX.geometrie.empreinte_document
+      const ancien = { version: 2, zones: [{ id: 'ancien' }] }
+      window.localStorage.setItem(`calepinage_brouillon:${id}:anonyme:${base}`, JSON.stringify({ layout: ancien, horodatage: '2026-10-05T09:00:00.000Z' }))
+      const reprise = () => JSON.parse(window.sessionStorage.getItem(`calepinage_reprise:${id}:anonyme`))
+      try {
+        const serializeLayout = ouvrir(SCENE)
+        const reprendre = await screen.findByTestId('cal-brouillon-reprendre')
+        const barre = await screen.findByTestId('cal-enregistrer-calepinage')
+        await waitFor(() => expect(etat(barre)).toHaveTextContent(/^Enregistré à/))
+        fireEvent.pointerDown(document.body)
+        serializeLayout.mockReturnValue({ ...SCENE, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+        await waitFor(() => expect(etat(barre)).toHaveTextContent('Modifications non enregistrées'), { timeout: 5000 })
+        confirmMock.mockClear()
+        confirmMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true) // « Rester », puis « Reprendre »
+        await userEvent.click(reprendre)
+        await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1))
+        expect(reprise()).toBeNull()
+        expect(rechargerSansGardeMock).not.toHaveBeenCalled()
+        await userEvent.click(screen.getByTestId('cal-brouillon-reprendre'))
+        await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalledTimes(1))
+        expect(confirmMock).toHaveBeenCalledTimes(2)
+        expect(reprise()).toEqual({ layout: ancien, base, horodatage: '2026-10-05T09:00:00.000Z' })
+      } finally {
+        cleanup(); window.localStorage.clear(); window.sessionStorage.clear()
+      }
+    }, 20000)
+
+    it('Constat 2 — une reprise restée en attente, puis un enregistrement : l’ouverture suivante part du document servi, pas de l’ancien dessin', async () => {
+      const cle = `calepinage_reprise:${CTX.calepinage.id}:anonyme`
+      window.sessionStorage.setItem(cle, JSON.stringify({
+        layout: { version: 2, zones: [{ id: 'ancien-dessin' }] }, base: '0'.repeat(64), horodatage: '2026-10-05T09:00:00.000Z',
+      }))
+      ouvrir(SCENE)
+      await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
+      expect(JSON.stringify(initRoofToolPro8.mock.calls[0][0].hydrate)).not.toContain('ancien-dessin')
+      expect(window.sessionStorage.getItem(cle)).toBeNull()
     })
   })
 })
