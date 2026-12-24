@@ -1684,13 +1684,6 @@ describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les su
   })
 })
 
-describe('TEL-COUCHE L3 — paysage court : un refus reste lisible avec son champ', () => {
-  it('le corps du panneau garde de la marge en tête tant qu’un refus est affiché', () => {
-    const bloc = BLOC_COUCHE('/* TEL-COUCHE L3')
-    expect(bloc).toContain(".cal-panneau-etape-corps:has([id$='-refus']:not([hidden]):not(:empty)) { scroll-padding-top: 150px; }")
-  })
-})
-
 describe('TEL-COUCHE L4 — bandeau de brouillon compact au téléphone', () => {
   it('couché : titre puis deux boutons de 44 px ; la phrase de détail est réservée au lecteur d’écran', () => {
     const bloc = BLOC_COUCHE('/* TEL-COUCHE L4 — BROUILLON')
@@ -1706,6 +1699,31 @@ describe('TEL-COUCHE L4 — bandeau de brouillon compact au téléphone', () => 
     const bloc = css.slice(debut, css.indexOf('\n}', debut))
     expect(bloc).toContain('@media (min-width: 360px) and (max-width: 479px)')
     expect(bloc).toContain('> .cal-brouillon-bouton:last-child { grid-column: 2 !important; }')
+  })
+})
+
+describe('TEL-COUCHE L3 bis — paysage court : le champ saisi et son refus restent ensemble à l’écran', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('un refus sorti du corps (dessous ou dessus) est ramené dans la vue avec son champ', async () => {
+    const { default: PanneauEtape } = await import('./PanneauEtape')
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.stubGlobal('requestAnimationFrame', (f) => f())
+    const { container } = render(<PanneauEtape titre="Le toit" refCorps={() => {}} refPied={() => {}}>
+      <input id="champ" aria-label="Dégagement" /><p id="champ-refus">refusé</p>
+    </PanneauEtape>)
+    const corps = container.querySelector('.cal-panneau-etape-corps')
+    const boite = (el, top, bottom) => { el.getBoundingClientRect = () => ({ top, bottom }) }
+    const champ = container.querySelector('#champ')
+    const refus = container.querySelector('#champ-refus')
+    boite(corps, 107, 309)
+    boite(champ, 261, 305); boite(refus, 325, 357)
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(corps.scrollTop).toBe(48)
+    corps.scrollTop = 100
+    boite(champ, 58, 102); boite(refus, 102, 134)
+    champ.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(corps.scrollTop).toBe(51)
   })
 })
 

@@ -1918,12 +1918,6 @@
   .rp9-host.cal-coque[data-etape='toit'][data-sans-toit='1']:has(.cal-coque-statut[data-masque='0'] #rp9-status:not(:empty)) #rp9-etat-vide { display: none !important; }
 }
 
-/* TEL-COUCHE L3 — REFUS-ILLISIBLE : couché, le corps de la feuille fait 200 px. Quand le clavier passe au champ suivant,
-   le navigateur poussait le champ refusé et son motif sous la tête ; la marge de défilement les garde à l'écran. */
-@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
-  .cal-coque .cal-panneau-etape-corps:has([id$='-refus']:not([hidden]):not(:empty)) { scroll-padding-top: 150px; }
-}
-
 /* TEL-COUCHE L4 — BROUILLON : le bandeau du brouillon faisait 158 px couché. Titre (la date y est), puis les deux boutons de
    44 px côte à côte ; la phrase de détail reste lue par le lecteur d'écran et s'ouvre par « En savoir plus ». */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
