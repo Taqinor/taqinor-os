@@ -62,6 +62,47 @@ def _dates_sans_intervention(installations, debut, fin):
     return par_jour
 
 
+def qui_sort(company, installations, debut, fin):
+    """ACHT1513 — LA lecture de « qui pose quel jour », une seule pour la
+    grille du Planning et « À charger demain matin » du Matériel :
+    ``(interventions, datees)``. ``interventions`` = interventions non annulées
+    de la fenêtre (``selectors.interventions_actives``) sur les chantiers de la
+    portée, par date puis clé ; ``datees`` = ``{jour: [chantier]}`` des poses
+    datées sans intervention (``_dates_sans_intervention``). Deux requêtes."""
+    interventions = list(
+        selectors.interventions_actives(company, debut, fin)
+        .filter(installation__in=installations.values('pk'))
+        .select_related('installation', 'installation__client', 'equipe_ref', 'technicien')
+        .order_by('date_prevue', 'id'))
+    return interventions, _dates_sans_intervention(installations, debut, fin)
+
+
+def sorties_du_jour(company, installations, jour):
+    """ACHT1513 — qui sort le jour ``jour``, dans l'ordre de la grille : une
+    entrée par (équipe ou technicien, chantier) avec ses interventions, puis
+    les poses datées sans intervention (``interventions`` vide). Le Matériel y
+    accroche ses listes de chargement ; une sortie sans liste reste servie."""
+    interventions, datees = qui_sort(company, installations, jour, jour)
+    jours_pose = jours_de_pose_par_chantier(
+        company, {iv.installation_id for iv in interventions if iv.type_intervention == 'pose'})
+    sorties = {}
+    for iv in interventions:
+        cle = (_cle_ligne(iv), iv.installation_id)
+        if cle not in sorties:
+            rang = jour_sur_total(iv, jours_pose) or {}
+            sorties[cle] = {'equipe': iv.equipe_ref, 'technicien': iv.technicien,
+                            'installation': iv.installation, 'interventions': [],
+                            'type_libelle': iv.get_type_intervention_display(),
+                            'jour_rang': rang.get('n'), 'jour_total': rang.get('total')}
+        sorties[cle]['interventions'].append(iv)
+    resultat = list(sorties.values())
+    for inst in datees.get(jour, []):
+        resultat.append({'equipe': None, 'technicien': None, 'installation': inst,
+                         'interventions': [], 'type_libelle': Intervention.Type.POSE.label,
+                         'jour_rang': None, 'jour_total': None})
+    return resultat
+
+
 def _carte_sans_intervention(inst, peut_modifier):
     """Carte d'une pose datée sans intervention : ``intervention_id`` et
     « jour N sur M » ``null`` (rien à compter), jamais en conflit (pas d'équipe)."""
@@ -183,10 +224,7 @@ def planning_semaine(company, installations, user, debut):
     peut = peut_modifier_la_fiche(user)
     fin = debut + datetime.timedelta(days=NB_JOURS - 1)
     jours = [debut + datetime.timedelta(days=i) for i in range(NB_JOURS)]
-    ivs = list(selectors.interventions_actives(company, debut, fin)
-               .filter(installation__in=installations.values('pk'))
-               .select_related('installation', 'installation__client')
-               .order_by('date_prevue', 'id'))
+    ivs, sans_iv = qui_sort(company, installations, debut, fin)
     # « Jour N sur M » : la règle unique (critique C4), poses seules.
     jours_pose = jours_de_pose_par_chantier(
         company, {iv.installation_id for iv in ivs if iv.type_intervention == 'pose'})
@@ -216,7 +254,6 @@ def planning_semaine(company, installations, user, debut):
     noms_tech = _noms_techniciens(company, par_equipe)
     lignes += [(k, noms_tech[k], None)
                for k in sorted(noms_tech, key=lambda k: (noms_tech[k], k))]
-    sans_iv = _dates_sans_intervention(installations, debut, fin)
     if None in par_equipe or sans_iv:
         lignes.append((None, 'Sans équipe', None))
     rows, charge = [], []
