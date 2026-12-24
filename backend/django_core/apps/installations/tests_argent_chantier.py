@@ -299,6 +299,39 @@ class ReceptionChantierTests(TestCase):
         self.assertIsNone(data['signature'])
         self.assertEqual(data['reserves'], [])
 
+    def _pose(self, **champs):
+        from .models import Intervention
+        return Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE, **champs)
+
+    def test_acht1507_date_de_pose_unique_et_equipe(self):
+        """La date servie est celle de l'intervention de pose (règle unique),
+        pas la date prévue du chantier ; l'équipe, à défaut le technicien par
+        son nom — jamais son identifiant."""
+        import datetime
+        from core.dates import aujourd_hui_local
+        from .models import Equipe
+        jour = aujourd_hui_local()
+        self.inst.date_pose_prevue = jour + datetime.timedelta(days=30)
+        self.inst.save(update_fields=['date_pose_prevue'])
+        self.technicien.first_name, self.technicien.last_name = 'Youssef', 'Alami'
+        self.technicien.save(update_fields=['first_name', 'last_name'])
+        pose = self._pose(date_prevue=jour, technicien=self.technicien)
+        data = self._reception()
+        self.assertEqual(data['date_pose'], jour.isoformat())
+        self.assertEqual(data['equipe_nom'], 'Youssef Alami')
+        pose.equipe_ref = Equipe.objects.create(company=self.company, nom='Équipe Youssef')
+        pose.save(update_fields=['equipe_ref'])
+        self.assertEqual(self._reception()['equipe_nom'], 'Équipe Youssef')
+
+    def test_acht1507_sans_source_null(self):
+        self.inst.date_pose_prevue = self.inst.date_pose_fin_prevue = None
+        self.inst.save(update_fields=['date_pose_prevue', 'date_pose_fin_prevue'])
+        data = self._reception()
+        self.assertEqual((data['date_pose'], data['date_pose_fin'], data['equipe_nom']),
+                         (None, None, None))
+
     def test_acht1528_forme_d_une_reserve_et_du_retrait(self):
         """Contrat du retrait : chaque ligne porte ``retrait`` (``null`` en
         vigueur) ; la route d'écriture rend la MÊME ligne ; l'écran sait s'il
