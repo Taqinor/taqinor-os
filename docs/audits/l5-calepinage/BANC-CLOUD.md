@@ -213,3 +213,24 @@ Les quatre premiers verdicts venaient de juges Sonnet. Relus par un vérificateu
 - **(b) Critère « un GET sur un brouillon à jour ne gagne aucune requête » : non tenu** (mesures du banc avant fusion, non remesurées ici) : détail d'une version 2 23 → 28 ; `/proposal/` 15 → 21 ; devis relié à un calepinage 25 → 65. `test_budget_d_une_lecture_de_revision_a_jour` tolère ces surcoûts (≤ 5, ≤ 6, ≤ 6, ≤ 10) : il est vert sans faire respecter le critère.
 - **Lecture, à connaître** : `domain/etudes_revision.py::_recalculer_ou_retirer` — un simple téléchargement peut retirer l'étude d'un BROUILLON si le moteur échoue (voulu, documenté ; devis envoyés exclus par le statut) ; `terminer_avant_envoi` peut calculer en synchrone pendant l'envoi ; le contrôle « journal ERROR R6-N1 » est retiré du fichier de test, remplacé d'après leur nom par des tests `d2`/`d3` non relus.
 - **Non vérifié** : ~115 autres modules (moteur C&I, pompage, agricole, facturation) ; aucun essai à l'écran ni avec un worker Celery réel.
+
+## Têtes avancées — rejugées par un juge Opus (base `9c4be71757`)
+
+Les branches avancent pendant qu'on les juge : chaque verdict vaut pour la tête citée.
+
+### `lot69/grande-toiture-74` @ `7f0013d2bc` — sans objet : déjà entièrement dans la base (0 commit à fusionner). `lot69/elec-jeton` (`f36eb37ad1`) et `lot69/pdf-104b` (`5e2a59c8fd`) aussi.
+
+### `lot69/cloud7-taches` @ `b33706157a` — **PEUT ENTRER**
+
+- **Conflits** : aucun avec la base. Avec `cloud6-resultats-serveur`, un seul : `frontend/src/styles/calepinage/56-coque-responsive.css`, deux blocs ajoutés en fin de feuille — garder les deux à la suite (P90-12 et P101-09 de `taches`, TEL-390 de `resultats`) et refermer le `}` du dernier `@media` de chaque bloc. La seconde à entrer le rencontrera.
+- **Migrations** : aucune.
+- **Tests** (têtes intermédiaires dites) : Django 30 modules @ `59e64cfe72` → 1 266 tests, 0 rouge (aucun `.py` produit changé depuis) ; vitest `frontend` 1 854 puis ciblé 1 185 @ `09a2ae710d` et 502 @ `b33706157a`, 0 échec ; vitest `apps/web` 2 761, 0 échec, `obstaclesUi` 158 @ `b33706157a` ; `node --test` 4 748, 0 échec ; les 9 gardes + eslint verts @ `09a2ae710d`, forme / placement / erreurs / paramètres / décisions / dossier d'audit rejoués verts @ `b33706157a`.
+- **Lecture** : aucune correction. Optionnel : `BandeauxCoque.jsx:106` (`else if (nom === 'trace')` désormais accroché au nouveau `if` « resume », sans effet) ; D-ACAL-362 et D-ACAL-363 prises par l'orchestrateur, à confirmer par le fondateur.
+- **Non vérifié** : e2e Playwright ; flake8, `lint-imports`, OpenAPI et `node --test` non rejoués sur la toute dernière tête.
+
+### `lot69/cloud6-resultats-serveur` @ `9563119768` (code jugé à `491bd0306a`, le commit suivant ne touche qu'un `.md`) — **NE PEUT PAS ENTRER** (était « peut entrer » à `a7c87e393c`)
+
+- **Rouge apporté par les commits ajoutés** : `python scripts/check_frontend_query_params.py` rc 1 — « NON RÉSOLU PanneauDocuments.jsx:824 — identifiant « OPTIONS_TELECHARGEMENT » (appel HTTP frontend/src/api/calepinageApi.js:339) ». Vert sur la base et sur l'ancienne tête ; bloquant en CI (`scripts/ci_guards.py:247-249`). Remède : sur `calepinageApi.js:339` `declencherDocument`, le commentaire `// parametres-requete:` que porte déjà sa voisine `remettreDocument`.
+- **Défaut (contredit D-ACAL-372, fondateur, 23/12)** : `frontend/src/features/calepinage/documents/publics.js` dit « Pour : le client » pour `rapport_ombrage` et `document_asbuilt` (internes d'après la décision) et « le poseur et le distributeur » pour `schema_unifilaire` (le distributeur seul). À l'étape Documents, l'équipe lit « Pour : le client » sur le rapport d'ombrage et le remet. `docs-107b` porte la table conforme côté serveur (`services/publics_pieces.py`) : retirer `publics.js` à son profit, sinon deux tables concurrentes.
+- **Tests** : Django 32 modules → 1 189 tests, puis 10 ciblés @ `491bd0306a` → 555, 0 rouge ; vitest 1 465, 0 échec ; `node --test` 4 749, 0 échec ; 8 gardes sur 9 verts.
+- **Conflits** : aucun avec la base (voir le CSS ci-dessus avec `cloud7-taches`). **Migrations** : aucune.
