@@ -1953,3 +1953,17 @@ Tests : 76 modules, 1 670 tests hors pdf — verts après régénération des go
 Contre `88b977a75d` (auteur) : lu, non exécuté — pas de gel, un devis signé y change de schéma ; pour fusionner les deux, sa branche `if role_ci` doit passer sous le gel.
 
 **Reste au fondateur** : les anciens devis C&I acceptés / signés affichent toujours le double d'onduleurs. Non vérifié par la lane : suite complète, frontend, PDF rendu.
+
+## `lot69/cloud-restes-89-corrige` @ `fec3e3db85` (neuve) et `lot69/cloud-restes-90-corrige` @ `2adaf39a40` (mise à jour) — lanes du banc, contre-vérification à suivre
+
+### `cloud-restes-89-corrige` = `restes-89` `a65aa3f613` + fusion de 85 `f78e8e23f9` (`906db46bbe`) + `fec3e3db85` — lève les DEUX motifs de forme du refus
+
+- 5 conflits résolus en gardant les deux côtés : `roof-tool-pro11.ts` (repeints de consommation de 89 + `setPoseNonEnregistree` de 85), `optimizer.ts` (imports), `types.ts` (`jugerLaPose` + `poseNonEnregistree`), `affichageErp.kwcSimulation.test.ts` (30 + 32 − 20 communs = 42 tests ; import de `Ctx` en double retiré), `BandeauProvenanceProduction.test.jsx` (89 + 82 − 81 = 90 tests).
+- Tailles (85 | `restes-89` | ici) : `optimizer.ts` 2 030 | 2 046 | **2 029** (`rejugerChiffrage` déplacée dans `affichageErp.ts`, 574 lignes) ; `roof-tool-pro11.ts` 4 409 partout ; `scene3d.ts` 3 162 | 3 165 | 3 162 ; `prefill.ts` 2 040 partout.
+- Web : `kwcSimulation` 55, `optimizer` 151, contrat 75 + 6 verts ; `setbacksPV63` 42 verts, 2 rouges connus de 85 ; `npm run check` 0. Front 390/390, eslint 0. Django `test_chiffrage_conception` 24/24. Gardes forme / placement / duplicats verts.
+- **Rouge vu en passant, non corrigé** : `estimatorPreviewPro11` « pose AFFLEURANTE… aucune structure » (`scene3d.ts` ne contient plus `flushPanelCenterAt(p.cx, p.cy, pitchEaveCoord`) — test et `scene3d.ts` identiques à 85 d'après la lecture, donc hérité de 85 ; non rejoué sur 85. À vérifier.
+
+### `cloud-restes-90-corrige` @ `2adaf39a40` = correction du banc + `restes-90` à sa tête `e3bc50042e`
+
+- Fusion sans conflit (les 3 commits de plus de `restes-90` ne touchent pas les hooks corrigés : « Générer le devis » inactif avec sa raison quand aucun panneau n'est posé, tests rangés). 14/14 sur les tests de la correction ; 10 fichiers 855/855 ; eslint 0 ; gardes verts dont `check_tests_source_regex`.
+- **Reste A1** (recalcul composé sur une étude périmée, sans message — apporté par `restes-90`) : lane du banc lancée sur cette même branche.
