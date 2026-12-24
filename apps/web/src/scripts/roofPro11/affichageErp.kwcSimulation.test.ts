@@ -390,3 +390,14 @@ describe('UN-CHIFFRE-CONSTRUCTEUR — le kWc des zones à deux décimales, comme
     expect(r.ligne).toContain('20 panneaux · 14,2 kWc');
   });
 });
+
+// UN-CHIFFRE-CONSTRUCTEUR — bloc `source:'simulation'`, 18 raccordés sur 22 : jamais 20 781 × 18/22 ; calcul d'écran nul compris.
+describe('UN-CHIFFRE-CONSTRUCTEUR — simulation à jour, 18 raccordés sur 22, par les fonctions de composition', () => {
+  it.each([26000, 0])('calcul d’écran %i : carte, « Année 1 » et Total disent le P50 servi, jamais réduit une seconde fois', (annualKwh) => {
+    const r = composer(SIMULEE(20781), 18, annualKwh);
+    expect(r.carte).toBe(`${kwhAn(20781)} · simulation`);
+    expect(r.total).toBe(r.carte);
+    expect(r.bande).toContain(`Année 1 ~${kwhAn(20781)} (simulation)`);
+    for (const texte of [r.carte, r.bande, r.total, r.variante]) expect(texte).not.toContain(kwhAn(Math.round((20781 * 18) / 22)));
+  });
+});
