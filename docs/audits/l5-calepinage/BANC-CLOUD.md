@@ -1319,3 +1319,32 @@ C'est un chiffre vu par un client (pose automatique du site public et des devis)
 - Jumeau NON LEVÉ : `apercu-resync` → 200 sans refus, puis `sync-devis` → 409 « 6 panneaux sur 14 ne sont raccordés à aucune chaîne » (83 : 200 puis 200).
 - **Nouveau** : `core/electrique/chaines.py::_repli_sans_partition_egale` change le calcul des chaînes sans décision (D-ACAL-139 ne couvre que des chaînes inégales sur des entrées différentes) — une entrée de 32 A, 17 panneaux : 1 × 14 → 2 × 8 ; 19 : 1 × 14 → 2 × 9. Balayage de 93 312 cas : 11 825 changés, jamais moins de panneaux raccordés, aucun bloquant de plus ; étude rangée d'un devis envoyé inchangée.
 - CSS : `.cal-res-tuile-valeur` revenue à 38 px (levé), mais `54-etape-resultats.css:259` `.cal-resinc-tuile-valeur` passe à 28 px alors que `ResultatsIncomplet.dc.html` l. 110, 114, 122 montre 38. **Rectification du banc** : le motif CSS de mon verdict précédent désignait la mauvaise classe à corriger — la maquette veut 38 px aux deux endroits.
+
+## Assemblage `lot69/integration-84` @ `1d4f4cfc11` — **PAS PRÊT : 10 points bloquants** (juge Opus ; 4 hérités de 83, 6 apportés)
+
+= `integration-83` + `electrique-lecture` @ `a0560708c9` + `preuves-06-defauts` @ `97e8a7611b` + `preuves-04-defauts` @ `9a6dda9f5a` + `coches-84` @ `29179db74b`. 88 fichiers, aucune migration.
+
+| N° | Constat | Mesure sur 84 | Origine | Correctif |
+|---|---|---|---|---|
+| 1 | Garde des écrivains du layout | rc 1 | 83 | `cloud-banc83` |
+| 2 | Goldens `ToitureDesign` | 2 rouges / 3 | 83 | `cloud-banc83` |
+| 3 | Instantané OpenAPI en retard | rc 1 | 83 | `cloud-banc83` |
+| 4 | Toit en L : panneaux dans la marge | `setbacksPV63` 2 rouges | 83 (`pose-en-l`) | lane en cours |
+| 5 | **Étude d'un devis ENVOYÉ réécrite** (`electrical_service.py:897` et `:945`, sans garde de statut) | `POST conception-electrique {}` : empreinte `9ba7fdecc5cd` → `20672517f300`, 2 × 20 à 1 078,8 V → 4 × 10 à 539,4 V, **étude ET schéma SVG changés** ; `GET` : inchangé ; même sonde sur 83 : inchangé | `preuves-04` | lane en cours |
+| 6 | Jumeau `moteur_ci/chaines_ci.py::_fenetre` | rend (6, 20) : admet 20 modules = 1 078,8 V | `preuves-04` | lane en cours |
+| 7 | `CH_VOC_FROID_AU_DESSUS_ORGANES_DC` absent de `CODES_BLOQUANTS_DU_COUPLE` (`services/devis.py:1369`) | sonde : absent | `preuves-04` | lane en cours |
+| 8 | Calcul électrique changé sans décision du fondateur | aucune trouvée | `preuves-04` | à trancher |
+| 9 | **Nouveau** : `check_seuils_electriques.py` rc 1 — `core/electrique/tensions_dc.py:20` et `:26` sans source (83 : rc 0) ; son autotest rouge aussi | rc 1 | `preuves-04` | aucun (une source ne s'invente pas) |
+| 10 | `Rail.usage.test.jsx` : « Régler : … » et « Versions de la pose (1) » absents de `LECTURES_GUIDE` | 6 rouges / 69 | `electrique-lecture` | lane du banc (`cloud-banc84`) |
+
+Précision sur le point 5 : la réécriture se produit sur le geste `POST conception-electrique` (relance de l'étude), pas sur une simple lecture.
+
+**`preuves-06`** : aucun motif de refus. **`coches-84`** : ACAL1921, 1943, 1501, 1351 VRAIES (code et tests verts) ; **ACAL1984 NON PROUVÉE sur 84** — `scene3d.ts` a beaucoup changé depuis la preuve à l'écran, qui notait des panneaux noirs 22 s au premier passage. Les 5 sont au verdict A du registre (« la preuve stricte reste à faire ») ; preuve écran faite sur `c18d34dc4`, code bougé depuis. Réserves : ACAL1943 — le pied disparaît si le schéma ne charge pas ; ACAL1501 — après « Retirer un panneau », la pastille reste sans production jusqu'au rechargement.
+
+**Gardes verts** : forme, placement, duplicats, rendu (`VERSION_RENDU` 7), `lint-imports`, migrations, eslint, `node --test` 4 753. **Tests** : Django 721 OK ; frontend 932 verts hors points 2 et 10 ; web 465 verts, 2 rouges (point 4). `cloud-banc83` fusionne dans 84 sans conflit et lève 1, 2, 3.
+
+**Recette la plus courte** : (1) fusionner `cloud-banc83` ; (2) réassembler SANS `preuves-04-defauts` (lève 5 à 9) — elle revient quand un devis envoyé garde son étude, que `_fenetre` et la liste des codes sont complétés, que les deux seuils sont sourcés et la décision prise ; (3) compléter `LECTURES_GUIDE` ; (4) retirer `pose-en-l` ou prendre sa correction. Le banc pousse `lot69/cloud-banc84` (84 + points 1, 2, 3, 10).
+
+**À trancher par le fondateur** : limiter les chaînes à la tension du matériel DC (1 000 V par défaut) et le sort des devis déjà envoyés ; `porte_pans_superposes.py::refuser_pans_superposes` — devis refusé (409) sans dérogation quand deux pans se superposent, aucune décision trouvée.
+
+**Non vérifié** : suites complètes, rendu à l'écran, PDF d'un devis envoyé (seuls l'étude et le SVG sont mesurés), nombre de devis réels concernés.
