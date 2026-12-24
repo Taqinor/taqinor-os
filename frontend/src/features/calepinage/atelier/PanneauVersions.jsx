@@ -12,9 +12,12 @@ const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle ver
 /* ACAL106 — la confirmation dit ce que la restauration remplace et ce qu'elle
    conserve, mot pour mot la règle serveur (`services/versions.py::
    restaurer_version`, ACAL45) : seul le DESSIN revient, le rendu 3D est vidé,
-   les saisies restent, et l'état actuel est déposé « Avant restauration ». */
+   les saisies restent, et l'état actuel est déposé « Avant restauration ».
+   N2 — la simulation rangée reste : « à jour » si elle a été calculée sur le
+   dessin restauré, sinon l'enregistrement la relance (pose complète). */
 const TEXTE_CONFIRMATION_RESTAURATION = 'Remplace le dessin et vide le rendu 3D ; '
-  + 'saisies électriques, pertes et simulation conservées (la simulation devient périmée) ; '
+  + 'saisies électriques et pertes conservées ; la simulation n’est « à jour » que si elle a été calculée sur ce dessin '
+  + '(sinon, pose complète, elle repart d’elle-même) ; '
   + 'l’état actuel est gardé comme version « Avant restauration ».'
 
 /* ============================================================================

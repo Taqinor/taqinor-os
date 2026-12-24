@@ -200,8 +200,11 @@ describe('ACAL23 — restauration et rechargement de la scène', () => {
     fireEvent.click(await screen.findByTestId('cal-versions-restaurer-2'))
     const confirmation = await screen.findByTestId('cal-versions-confirmation-2')
     expect(confirmation).toHaveTextContent('Remplace le dessin et vide le rendu 3D')
+    // N2 — une version restaurée sur laquelle la simulation a été calculée reste « à jour » ; sinon le serveur la relance.
     expect(confirmation).toHaveTextContent(
-      'saisies électriques, pertes et simulation conservées (la simulation devient périmée)')
+      'saisies électriques et pertes conservées ; la simulation n’est « à jour » que si elle a été calculée sur ce dessin')
+    expect(confirmation).toHaveTextContent('(sinon, pose complète, elle repart d’elle-même)')
+    expect(confirmation).not.toHaveTextContent('devient périmée')
     expect(confirmation).toHaveTextContent('« Avant restauration »')
     expect(restaurerVersion).not.toHaveBeenCalled()
   })
