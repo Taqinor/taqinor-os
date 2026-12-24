@@ -697,6 +697,55 @@ class EcartDevisMotifTest(SimpleTestCase):
                      cles(sans, devis_id=None), cles(None)):
             self.assertNotIn('batterie_du_devis_non_simulee', rien)
 
+    def test_r104_12_la_consommation_qui_n_est_pas_celle_du_devis_est_dite(self):
+        """R104-12 — les deux consommations et leur champ d'origine, mot pour mot celui du contrat ; clé absente quand
+        elles concordent, ou quand l'une des deux n'est pas connue. Le devis n'est pas modifié."""
+        cle = 'consommation_autre_que_le_devis'
+        saisie = {'courbe_origine': 'profil_mensuel', 'total_kwh': 5856.0, 'total_charges_kwh': 0.0}
+
+        def servie(consommation=saisie, kwh=6120.0, source='facture_hiver', societe=3, params=None, lead=None, **blocs):
+            etude = {'annuel': {'consommation_kwh': kwh}, 'source_consommation': source}
+            devis = SimpleNamespace(pk=71, company_id=societe, reference='DEV-202611-0071', is_active=True,
+                                    etude_params={'etude_horaire': etude, **(params or {})})
+            avant = copy.deepcopy(devis.etude_params)
+            with mock.patch('apps.calepinage.services.equipements.devis_lie_et_pose', return_value=None), \
+                    mock.patch('apps.calepinage.services.ecart_devis._ecart_devis_et_motif', return_value=(None, '')), \
+                    mock.patch('apps.ventes.selectors.get_devis_by_pk', return_value=devis), \
+                    mock.patch('apps.calepinage.services.consommation._lire_lead', return_value=lead), \
+                    mock.patch('apps.calepinage.services.arbitrage_devis._lignes_du_devis', return_value=[]):
+                rendu = cles_ecart_devis(SimpleNamespace(devis_id=71, company_id=3, company=None, lead_id=8), None,
+                                         blocs={'consommation': consommation, **blocs})
+            self.assertEqual(devis.etude_params, avant)
+            return rendu.get(cle)
+
+        self.assertEqual(servie(), CONTRAT[cle])
+        # Chaque origine a son champ, du côté du devis puis du côté du calepinage.
+        deux = {'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': 700}}
+        for source, params, champ in (
+                ('kwh_mensuels_saisis', None, 'douze mois de consommation saisis au devis'),
+                ('kwh_mensuel_saisi', None, 'fiche du lead : consommation mensuelle déclarée (kWh)'),
+                ('factures_mensuelles_reelles', None, 'douze factures saisies au devis'),
+                ('facture_hiver_ete', None, "fiche du lead : facture d'hiver et facture d'été"),
+                ('facture_hiver_ete', deux, "facture d'hiver et facture d'été saisies au devis"),
+                ('facture_hiver', deux, "facture d'hiver saisie au devis"),
+                ('inconnue', None, 'étude du devis')):
+            self.assertIn("au devis DEV-202611-0071, d'après « %s »." % champ,
+                          servie(source=source, params=params)['phrase'])
+        lead = SimpleNamespace(ete_differente=False)
+        self.assertIn("au calepinage, d'après « fiche du lead : facture d'hiver » ;", servie(
+            dict(saisie, courbe_origine='facture_lead'), source='kwh_mensuels_saisis', lead=lead)['phrase'])
+        self.assertIn("au calepinage, d'après « conception du lead » ;", servie(
+            dict(saisie, courbe_origine='layout'),
+            autoconsommation={'consommation_de_la_conception': {'version': 2}})['phrase'])
+        # Les appareils ajoutés au calepinage expliquent l'écart : dits.
+        charge = servie(dict(saisie, total_kwh=8120.0, total_charges_kwh=2000.0))
+        self.assertIn('dont 2\u202f000 kWh d’appareils ajoutés', charge['phrase'])
+        # Rien à dire : même consommation (arrondi, année bissextile), valeur inconnue, autre société, météo courte.
+        for rien in (servie(kwh=5856.4), servie(dict(saisie, total_kwh=6136.8)), servie(kwh=None), servie(None),
+                     servie(dict(saisie, total_kwh=None)), servie(societe=9),
+                     servie(production={'total': {'portee': 'periode_partielle', 'mois_couverts': [1, 2, 3]}})):
+            self.assertIsNone(rien)
+
     def test_le_contrat_porte_la_cle_dans_chaque_exemple(self):
         for etat in ('exemple', 'exemple_perime', 'exemple_vide', 'exemple_ecart_devis'):
             self.assertEqual(CONTRAT[etat]['ecart_devis_motif'], '', etat)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -117,6 +117,36 @@ describe('Resynchro du devis lié refusée — motif serveur décodé', () => {
     expect(calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1)
     expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1)
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
+  })
+
+  // Lot 69 — « garder le devis » : le dossier est relu sans recharger la page, et le dessin garde SON jeton d'écriture.
+  it('« garder le devis » : dossier relu, page jamais rechargée, un dessin changé ailleurs reste protégé', async () => {
+    const lie = { ...CTX.calepinage.devis_lie, statut: 'brouillon' }
+    const servi = (empreinte) => ({ data: { ...CTX, calepinage: { ...CTX.calepinage, devis_lie: lie },
+      geometrie: { ...CTX.geometrie, empreinte_document: empreinte } } })
+    const detail = exempleContrat('calepinage', 'calepinage_detail')
+    const ecarts = exempleContrat('calepinage', 'calepinage_ecarts_devis')
+    const api = calepinageApi.calepinages
+    api.designContext.mockResolvedValue(servi('c'.repeat(64)))
+    api.get.mockResolvedValue({ data: { ...detail, devis: { ...detail.devis, ...lie, signe: false } } })
+    api.ecartsDevis.mockResolvedValue({ data: { ...ecarts, ecarts: ecarts.ecarts.slice(0, 1) } })
+    api.arbitrerDevis.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_ecarts_devis', 'exemple_sans_ecart') })
+    api.apercuResync.mockResolvedValue(reponseContrat('calepinage', 'calepinage_apercu_resync'))
+    const retoucher = scenePilotee()
+    rendreDevis(DEVIS_ID)
+    const carte = await screen.findByTestId('cal-ecarts-devis', {}, { timeout: 15000 })
+    await waitFor(() => expect(screen.getByTestId('cal-resynchroniser-devis')).toBeEnabled())
+    const lectures = api.designContext.mock.calls.length
+    api.designContext.mockResolvedValue(servi('d'.repeat(64))) // entre-temps, un autre poste a changé le dessin
+    await userEvent.click(within(carte).getAllByRole('radio', { hidden: true })[0])
+    await userEvent.click(within(carte).getByRole('button', { name: 'Garder ce choix et mettre à jour', hidden: true }))
+    expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument() // la page n'a pas été rechargée
+    expect(api.arbitrerDevis.mock.calls[0][1]).toEqual({ garde: { onduleur: 'devis' }, jeton: ecarts.jeton })
+    expect(api.designContext.mock.calls.length).toBe(lectures + 1)
+    retoucher(9)
+    await userEvent.click(screen.getByRole('button', { name: /Enregistrer la conception/ }))
+    await waitFor(() => expect(api.enregistrerLayoutCalepinageConditionnel).toHaveBeenCalledTimes(1))
+    expect(api.enregistrerLayoutCalepinageConditionnel.mock.calls[0][2]).toBe('c'.repeat(64))
   })
 
   // Revue du 26/11 (D-ACAL-73, « le dire AVANT » quel que soit le bouton) — devis lié ENVOYÉ : « Enregistrer la

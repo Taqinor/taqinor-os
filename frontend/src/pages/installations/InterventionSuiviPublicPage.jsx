@@ -12,6 +12,7 @@ import { useParams } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
 // VX75 — tout horodatage passe par lib/format.js (jamais un toLocaleString nu).
 import { formatDateTime, formatNumber } from '../../lib/format'
+import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { usePagePublique } from './usePagePublique'
 import SuiviClient from '../../features/installations/client/SuiviClient'
 
@@ -27,6 +28,10 @@ export default function InterventionSuiviPublicPage() {
   const { token } = useParams()
   // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
   const { etat, data, panne, erreur } = usePagePublique(installationsApi.getInterventionPubliqueSilencieuse, token)
+
+  // D-CHL5-16 — onglet neutre, sans marque ni « ERP » : chargement, lien refusé, panne,
+  // intervention sans suivi. Le suivi servi nomme lui-même l'onglet (SuiviClient).
+  useDocumentTitle(data?.suivi_client ? null : 'Suivi de votre intervention')
 
   // ACHT1902 — la réponse du client à sa date de pose part avec le jeton du lien ;
   // le serveur rend le nouvel état (`confirmation_client`), rien n'est supposé ici.

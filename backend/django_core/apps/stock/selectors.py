@@ -3640,15 +3640,15 @@ from .selectors_fournisseur import (  # noqa: E402 — fin de module (anti-cycle
 )
 # -- SPL114 -- lecture fiche technique (PV6 / CALX109), déplacée (move only) --
 from .selectors_fiche_technique import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    dimensions_de_pose,
-    kit_from_produit,
+    caracteristiques_materiel,
+    dimensions_de_pose, kit_from_produit,
     produits_modules_qs,
     specs_for_produit,
     type_fiche_produit,
 )
 
 __all__ = [
-    'classe_abc_produit', 'classes_abc_produits', 'cockpit_entrepot',
+    'caracteristiques_materiel', 'classe_abc_produit', 'classes_abc_produits', 'cockpit_entrepot',
     'comparer_tarifs_transporteurs', 'comparer_tco_fournisseurs', 'cout_total_acquisition',
     'delai_mesure_vs_annonce', 'dimensions_de_pose', 'kit_from_produit', 'localisation_casiers',
     'otif_fournisseur', 'planning_quais', 'point_de_commande_avec_delai_reel',

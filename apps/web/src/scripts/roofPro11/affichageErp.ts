@@ -156,18 +156,13 @@ export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | 
   return estRefus(m) ? null : m.pmaxWc;
 }
 
-/** Le nombre contre lequel « Posés ÷ cible » se calcule : LA cible servie (module posé `watt`), sinon le nombre à poser comme avant. */
-export const cibleOuABesoin = (ctx: Parameters<typeof cibleDeLAtelier>[0] & { neededPanels: number }, watt: number | null | undefined): number =>
-  cibleDeLAtelier(ctx, watt)?.panneaux ?? ctx.neededPanels;
-
-/** Le mot du nombre en face des posés : « cible » seulement si une cible est servie, sinon « à poser » (même règle que `texteSurDevis`
- *  et `direEcartALaPose`). Sert au libellé « Posés ÷ … » de la fenêtre de pose. */
-export const motDeLaCible = (ctx: Parameters<typeof cibleDeLAtelier>[0], watt: number | null | undefined): 'cible' | 'à poser' =>
-  cibleDeLAtelier(ctx, watt) ? 'cible' : 'à poser';
-
 /** L'écart entre ce qui est posé et LA cible, avec les deux nombres déjà à l'écran (jamais un troisième). */
 const ecartALaCible = (placed: number, cible: number): string =>
   placed === cible ? '' : ` · ${fmt(Math.abs(placed - cible))} de ${placed > cible ? 'plus' : 'moins'} que la cible`;
+
+/** P102-07 — la cible est celle du DOSSIER : à plusieurs pans, c'est leur total qui lui fait face, et le nombre du pan ouvert est dit à côté. */
+export const posesDuDossier = (surCePan: number, autres: number): string =>
+  autres > 0 ? `${fmt(surCePan + autres)} posés en tout (${fmt(surCePan)} sur ce pan)` : `${fmt(surCePan)} posés`;
 
 /** « seuls N tiennent » dit un manque : faux quand ce que le toit tient atteint LA cible servie — la phrase dit alors seulement
  *  que le toit n'en tient pas davantage (le nombre à poser demandé en voulait plus). Sans cible servie : la phrase d'avant. */
@@ -177,12 +172,12 @@ export const phraseTiennent = (placed: number, cible: CibleAtelier | null): stri
 /** R2-13/22/23 — « N posés / M cible » (atelier ERP) et, pour un devis LIÉ au compte connu, « · K au devis ». Site public : « au devis ».
  *  T4-X8-012 (une cible) — avec une cible SERVIE (`cible`), M est LA cible suivie de sa source (mots de la carte) et de l'écart :
  *  « 16 posés / 7 cible (Factures du lead) · 9 de plus que la cible ». Sans cible servie : M = le nombre à poser, comme avant. */
-export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null, saisi = false): string {
+export function texteSurDevis(placed: number, besoin: number, erp: boolean, devisLie: boolean, duDevis: number | null | undefined, qui = '', cible: CibleAtelier | null = null, saisi = false, autres = 0): string {
   if (!erp) return `${fmt(placed)} posés / ${fmt(besoin)} au devis`;
   // ACAL1665 — « le plus de panneaux » (le plafond 400) n'est pas une cible : dit en mots, jamais « / 400 cible ».
   // Besoin 2 (lot 69) — un nombre TAPÉ (ou réglé par + / −) qui n'est pas la cible servie : la note suit le champ et dit son origine, puis rappelle la cible.
   if (cible && saisi && besoin !== cible.panneaux && !estLePlus(besoin)) { const b = `${fmt(placed)} posés / ${fmt(besoin)} saisis à la main · cible ${fmt(cible.panneaux)} (${cible.origine})`; return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${b} · ${fmt(duDevis)} au devis${qui}` : b; }
-  const base = cible ? `${fmt(placed)} posés / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
+  const base = cible ? `${posesDuDossier(placed, autres)} / ${fmt(cible.panneaux)} cible (${cible.origine})${ecartALaCible(placed + autres, cible.panneaux)}` : estLePlus(besoin) ? `${fmt(placed)} posés — le plus possible` : `${fmt(placed)} posés / ${fmt(besoin)} à poser`; // repli : le « Panneaux à poser » du pan, pas LA cible servie
   return devisLie && typeof duDevis === 'number' && duDevis > 0 ? `${base} · ${fmt(duDevis)} au devis${qui}` : base;
 }
 

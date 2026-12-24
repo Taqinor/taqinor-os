@@ -656,6 +656,25 @@ describe('Étape Résultats — une seule production annuelle, brouillon lié ou
     if (devisLie) expect(document.querySelector('[data-zone="devis-lie-pose"]')).toHaveTextContent('ne porte pas votre pose')
   })
 
+  it('R104-7 — l’écart servi du devis lié est dit tel quel ; le geste n’est proposé que sur un brouillon à revoir', async () => {
+    const lie = exempleContrat('calepinage', 'calepinage_resultat', 'r104_7_devis_lie')
+    const ligne = async (devisLie) => {
+      const d = resultat()
+      d.conception.devis_lie = devisLie
+      await ouvrir(d)
+      const texte = document.querySelector('[data-zone="devis-lie-pose"]')?.textContent ?? ''
+      cleanup()
+      return texte.replace(/\s/g, ' ')
+    }
+    const brouillon = await ligne(lie)
+    expect(brouillon).toContain(`Le devis lié ${lie.reference} : ${lie.ecart}`.replace(/\s/g, ' '))
+    expect(brouillon).toContain('« Resynchroniser le devis »')
+    expect(brouillon).not.toContain('ne porte pas votre pose')
+    const envoye = await ligne({ ...lie, statut: 'envoye', a_jour: true })
+    expect(envoye).toContain('9 229 MAD par an au devis')
+    expect(envoye).not.toContain('Resynchroniser')
+  })
+
   // D-ACAL-275 — « jamais pour un brouillon lié » ne dépend ni de la taille ni de la complétude : la conception d'une AUTRE
   // taille, ou un résultat incomplet (plafond « au plus »), ne font pas revenir « Le devis annonce » d'un brouillon.
   it.each([['autre taille', false], ['résultat incomplet', true]])('D-ACAL-275 — brouillon lié, %s : toujours aucun « Le devis annonce »', async (_nom, incomplet) => {
@@ -1037,13 +1056,14 @@ const Lieu = () => { const l = useLocation(); return <p data-testid="lieu">{l.se
 const rendrePoints = (props = {}) => render(
   <MemoryRouter><EtapeResultats calepinageId={1} {...props} /><Lieu /></MemoryRouter>,
 )
+const preparerResultats = () => {
+  isolerLesLectures(); oublierLecturesServies()
+  calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+  calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+  calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+}
 describe('Étape Résultats — points électriques à régler (ACAL2171)', () => {
-  beforeEach(() => {
-    isolerLesLectures(); oublierLecturesServies()
-    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
-    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
-    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
-  })
+  beforeEach(preparerResultats)
   it('ACAL2171 — la phrase, le bouton, le chiffre gardé ; 1 au singulier, 0 rien', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValue({ data: JSON.parse(JSON.stringify(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))) })
     const manque = (nombre) => ({ parcours: { manque: [{ code: 'materiel_designe', etape: 'electrique', gravite: 'a_regler', nombre, message: 'm' }] } })
@@ -1056,5 +1076,44 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
     cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)
     expect(screen.queryByTestId('cal-res-points-electriques')).toBeNull()
+  })
+})
+
+// Ici car `EtapeResultats.test.jsx` dépasse 2 000 lignes.
+describe('Étape Résultats — chutes de tension (P102-03)', () => {
+  beforeEach(preparerResultats)
+  const complet = () => contrat('calepinage_resultat', 'exemple')
+  it('la chute avec la longueur utilisée, et la longueur saisie pas encore comptée ; rien sans câble servi', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: { ...complet(), ...contrat('calepinage_resultat', 'longueurs_saisies_non_comptees') } })
+    rendrePoints()
+    const bloc = await screen.findByTestId('p102-chutes-tension', {}, { timeout: 8000 })
+    expect(bloc).toHaveTextContent('Courant continu (panneaux → onduleur) : 1,62 % sur 28 m, câble 6 mm²')
+    expect(within(bloc).getByTestId('p102-longueur-non-comptee')).toHaveTextContent('Liaison AC (onduleur → tableau) — longueur saisie : 80,0 m ; longueur utilisée : aucune')
+    cleanup(); isolerLesLectures(); calepinageApi.calepinages.resultat.mockResolvedValue({ data: complet() }); rendrePoints()
+    await screen.findByText('Ce que ce résultat suppose', {}, { timeout: 8000 })
+    expect(screen.queryByTestId('p102-chutes-tension')).toBeNull()
+  })
+})
+
+describe('Lot 69 (Y7) — bandeau « La pose a changé » : jamais un mot par ligne', () => {
+  it('le bouton passe à la ligne sous la phrase (bandeaux d’avis seuls, pas la carte « Schéma électrique »)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/53-etape-electrique.css`, 'utf8')
+    document.head.appendChild(style)
+    const boite = document.createElement('div')
+    boite.innerHTML = `<section class="cel-schema" role="status"><span class="cel-schema-texte"></span>
+      <button class="cel-bouton-contour"></button></section><section class="cel-schema"></section>`
+    document.body.appendChild(boite)
+    try {
+      const [avis, carte] = boite.querySelectorAll('section')
+      expect(getComputedStyle(avis).flexWrap).toBe('wrap')
+      expect(getComputedStyle(avis.querySelector('.cel-schema-texte')).flexBasis).toBe('16rem')
+      expect(getComputedStyle(avis.querySelector('.cel-bouton-contour')).maxWidth).toBe('100%')
+      expect(getComputedStyle(carte).flexWrap).not.toBe('wrap')
+    } finally {
+      style.remove()
+      boite.remove()
+    }
   })
 })

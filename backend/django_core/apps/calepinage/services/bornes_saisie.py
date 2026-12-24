@@ -1,11 +1,10 @@
 """Lot 50 (rejeu 18) — les bornes de SAISIE de la pente d'un pan.
 
 Une pente de pan s'écrit par quatre voies : ``POST layout/``, ``POST
-layout/section/``, le brouillon d'atelier et l'import. Toutes passent ici, et la
-borne n'est PAS recodée : c'est celle que le moteur accepte
-(``core.calepinage.types.INCLINAISON_MAX_DEG``, 0° inclus à 90° exclu). En
-pourcentage de pente, la même borne s'écrit « positif ou nul » (90° serait un
-pourcentage infini).
+layout/section/``, le brouillon d'atelier et l'import. Toutes passent ici. La
+borne est celle d'un pan de TOITURE, de 0 à 60° inclus (M2, lot 69 : au-delà,
+c'est une erreur d'unité, degrés ou %) ; le moteur, lui, accepte jusqu'à 90°.
+En pourcentage de pente, le stocké doit être « positif ou nul ».
 
 Le refus est en clair et nomme le pan et le champ (D-ACAL-228) ; il ne vise
 qu'une valeur NOUVELLE (absente ou différente dans le document déjà stocké,
@@ -25,8 +24,7 @@ from __future__ import annotations
 import copy
 import math
 
-from core.calepinage.geo import aire_contour_m2
-from core.calepinage.types import INCLINAISON_MAX_DEG
+from core.calepinage.geo import aire_contour_m2, anneau_local
 
 from .valeurs import nombre
 
@@ -36,6 +34,10 @@ __all__ = ['SURFACE_PAN_MAX_M2', 'enregistrer_layout_borne', 'enregistrer_sectio
 #: ACAL2167 — au-delà de dix hectares, un tracé de pan n'est plus un toit : c'est la borne de
 #: l'écran (``apps/web/src/lib/surfaceToitMax.ts``, ``SURFACE_TOIT_MAX_M2``), gardée ici aussi.
 SURFACE_PAN_MAX_M2 = 100_000
+#: Cote maximale d'un pan (m) : la borne des longueurs de l'étape Électrique et de l'écran.
+COTE_PAN_MAX_M = 1000
+#: Pente maximale d'un pan de toiture (°), incluse : au-delà c'est une erreur d'unité (M2, lot 69).
+PENTE_TOIT_MAX_DEG = 60.0
 
 
 def _ecrit(valeur):
@@ -63,15 +65,14 @@ def _message(zone, valeur, unite):
     if unite == '%':
         return (f'La pente du pan « {pan} » en pourcentage ne peut pas être '
                 f'négative : {_ecrit(valeur)} % n’est pas possible.')
-    return (f'La pente du pan « {pan} » doit être comprise entre 0 et '
-            f'{_ecrit(INCLINAISON_MAX_DEG)}° ({_ecrit(INCLINAISON_MAX_DEG)}° exclu) : '
-            f'{_ecrit(valeur)}° n’est pas possible.')
+    return (f'Pente de {_ecrit(valeur)}° sur le pan « {pan} » : vérifiez l’unité, degrés ou %. '
+            f'Une toiture va de 0 à {_ecrit(PENTE_TOIT_MAX_DEG)}°.')
 
 
 def _dans_les_bornes(valeur, unite):
     if unite == '%':
         return math.isfinite(valeur) and valeur >= 0.0
-    return 0.0 <= valeur < INCLINAISON_MAX_DEG
+    return 0.0 <= valeur <= PENTE_TOIT_MAX_DEG
 
 
 def pente_hors_bornes(nouveau, ancien=None, *, refus=None):
@@ -111,24 +112,44 @@ def _sommets(zone):
     return sortie
 
 
+def _cote_la_plus_longue(sommets):
+    """La plus longue arête (m) du contour ``[[lng, lat], …]``, ou ``0`` s'il est illisible."""
+    if len(sommets) < 3:
+        return 0.0
+    points = anneau_local(sommets, sommets[0])
+    return max((math.dist(a, b) for a, b in zip(points, points[1:] + points[:1])), default=0.0)
+
+
 def _pan_trop_grand(nouveau, ancien=None, *, refus=None):
-    """ACAL2167 — ``(chemin, message)`` du premier pan au tracé NOUVEAU de plus de 10 hectares.
+    """ACAL2167 — ``(chemin, message)`` du premier pan au tracé NOUVEAU de plus de 10 hectares
+    ou dont un côté dépasse ``COTE_PAN_MAX_M``.
 
     Un tracé refusé à l'écran n'est jamais rangé : le serveur le refuse aussi, en nommant le pan.
     Même règle que les autres bornes : un tracé déjà stocké tel quel ne bloque pas un autre geste.
+    Un contour qui se croise n'est pas mesuré : son propre refus (ACAL76, « se croise »), plus précis, le nomme.
     """
+    from .layout import contours_croises
+
     anciens = {str(z.get('id')): z.get('vertices') for z in _zones(ancien)} if ancien is not None else None
     for index, zone in enumerate(_zones(nouveau)):
         if anciens is not None and anciens.get(str(zone.get('id'))) == zone.get('vertices'):
             continue
-        aire = aire_contour_m2(_sommets(zone))
-        if aire is None or round(aire) <= SURFACE_PAN_MAX_M2:
+        if contours_croises({'zones': [{'vertices': zone.get('vertices')}]}):
             continue
+        sommets = _sommets(zone)
+        aire = aire_contour_m2(sommets)
         pan = zone.get('label') or zone.get('id')
         chemin = f'zones.{index}.vertices'
-        message = (f'Le pan « {pan} » n’est pas enregistré : son tracé dépasse '
-                   f'{SURFACE_PAN_MAX_M2 // 10_000} hectares, ses points ne sont pas des positions sur la carte. '
-                   'Zoomez sur le toit, effacez ce pan et retracez-le.')
+        if aire is not None and round(aire) > SURFACE_PAN_MAX_M2:
+            message = (f'Le pan « {pan} » n’est pas enregistré : son tracé dépasse '
+                       f'{SURFACE_PAN_MAX_M2 // 10_000} hectares, ses points ne sont pas des positions sur la carte. '
+                       'Zoomez sur le toit, effacez ce pan et retracez-le.')
+        # 0,5 % de jeu : le rayon terrestre du navigateur et du serveur ne sont pas les mêmes.
+        elif _cote_la_plus_longue(sommets) > COTE_PAN_MAX_M * 1.005:
+            message = (f'Le pan « {pan} » n’est pas enregistré : un de ses côtés dépasse '
+                       f'{COTE_PAN_MAX_M} m. Vérifiez ses cotes (des mètres).')
+        else:
+            continue
         if refus is not None:
             raise refus(message, champ=chemin)
         return chemin, message

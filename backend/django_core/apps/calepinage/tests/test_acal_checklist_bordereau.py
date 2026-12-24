@@ -8,8 +8,11 @@ prix. Base RÉELLE, décisions posées par la porte HTTP.
 """
 from __future__ import annotations
 
+import datetime
 import json
+import re
 from decimal import Decimal
+from unittest import mock
 
 from apps.calepinage.models import Calepinage, ParametresCalepinage
 from apps.calepinage.services.export_tableur import table_nomenclature
@@ -160,3 +163,58 @@ class ChecklistDecidee(BaseApiCalepinage):
     def test_rouvrir_rend_le_meme_bordereau(self):
         self.assertEqual(self._resultat()['nomenclature'],
                          self._resultat()['nomenclature'])
+
+    def _planche_et_bordereau(self):
+        """``({repère: quantité} de la planche, {repère: quantité} du bordereau imprimé, désignations, clefs)``."""
+        servi = self.api.get(_url(self.calepinage.pk, 'schema-unifilaire'))
+        self.assertEqual(servi.status_code, 200, servi.data)
+        self.assertIsNotNone(servi.data['svg'], (servi.data['bloquants'], servi.data['manquantes']))
+        organe = re.compile(r'(?:F|PDC|QDC|QAC|PAC|DDR|ARM|T)\d+$')
+        planche = {}
+        for ligne in re.findall(r'<g data-(?:repere|note)="[^"]*">(.*?)</g>', servi.data['svg']):
+            textes = re.findall(r'>([^<]+)</text>', ligne)
+            if organe.match(textes[0]):
+                planche[textes[0]] = textes[-1]
+            elif textes[0].startswith('parafoudre DC'):
+                planche['PDC1'] = 'à confirmer à la visite'
+        _entetes, lignes = table_nomenclature(self._resultat())
+        bordereau = {}
+        for designation, quantite, unite in lignes:
+            repere = str(designation).split(' — ', 1)[0]
+            if organe.match(repere):
+                bordereau[repere] = quantite if isinstance(quantite, str) else '%d %s' % (quantite, unite)
+        return planche, bordereau, lignes, [bloc['clef'] for bloc in servi.data['blocs']]
+
+    def test_p102_10_la_planche_et_le_bordereau_portent_les_memes_organes(self):
+        """Trois pans, liaison DC longue : saisie avant et après la coupure, sur un tronçon, ou inconnue.
+        Le coffret DC dessiné a sa ligne au bordereau, et le coffret AC n'y est compté qu'une fois."""
+        from apps.ventes.domain.regles_calcul import COUPURE_LONGUEURS_SAISIES
+
+        coupure = datetime.date(*COUPURE_LONGUEURS_SAISIES)
+        pans = [dict(LAYOUT['zones'][0], id='z%d' % rang, label=nom, facingAzimuthDeg=azimut)
+                for rang, (nom, azimut) in enumerate((('Sud', 180.0), ('Est', 90.0), ('Ouest', 270.0)), 1)]
+        traces = {'cheminements': [{'id': 'ch1', 'cote': 'dc', 'longueurSaisieM': 28.0}]}
+        cas = (('rien', {}, {}, 0, 'à confirmer à la visite'),
+               ('saisie avant la coupure', {'dc_m': 28.0, 'ac_m': 12.0}, {}, -1, 'à confirmer à la visite'),
+               ('saisie comptée', {'dc_m': 28.0, 'ac_m': 12.0}, {}, 0, '1 u'),
+               ('tronçon saisi, course du pan inconnue', {}, traces, 0, 'à confirmer à la visite'))
+        self.calepinage.refresh_from_db()
+        entree = dict(self.calepinage.resultat or {})
+        for nom, longueurs, electrique, decalage, parafoudre in cas:
+            with self.subTest(nom), mock.patch('django.utils.timezone.localdate',
+                                               return_value=coupure + datetime.timedelta(days=decalage)):
+                self.calepinage.refresh_from_db()
+                self.calepinage.resultat = json.loads(json.dumps(entree))
+                self.calepinage.roof_layout = dict(LAYOUT, zones=pans, electrical=electrique)
+                self.calepinage.save(update_fields=['roof_layout', 'resultat'])
+                if longueurs:
+                    pose = self.api.post(_url(self.calepinage.pk, 'entree-electrique'), longueurs, format='json')
+                    self.assertEqual(pose.status_code, 200, pose.data)
+                planche, bordereau, lignes, clefs = self._planche_et_bordereau()
+                self.assertEqual(planche, bordereau)
+                self.assertEqual(planche['PDC1'], parafoudre)
+                self.assertIn('coffret_dc', clefs)
+                coffrets = [ligne for ligne in lignes if 'Coffret' in ligne[0]]
+                self.assertEqual([ligne[1] for ligne in coffrets if ligne[0].startswith('Coffret DC')],
+                                 ['à confirmer à la visite'])
+                self.assertEqual(len([ligne for ligne in coffrets if 'protection AC' in ligne[0]]), 1, coffrets)

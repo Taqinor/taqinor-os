@@ -315,9 +315,9 @@ export function setBill(v: string) {
 }
 
 /** Trace un toit : 4 clics carte (timer 240 ms entre chaque) puis « Terminer ». */
-export function traceRoof(map: FakeMap, side = 16) {
+export function traceRoof(map: FakeMap, side = 16, lng0 = -7.62) {
   vi.useFakeTimers();
-  for (const [lng, lat] of squareCorners(side)) {
+  for (const [lng, lat] of squareCorners(side, lng0)) {
     map.fire('click', { lngLat: { lng, lat }, point: { x: 0, y: 0 } });
     vi.advanceTimersByTime(241); // laisse le clic se transformer en sommet
   }

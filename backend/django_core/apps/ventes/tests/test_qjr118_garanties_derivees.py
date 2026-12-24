@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.ventes.quote_engine.commercial import (
     render as c_render, renderer as c_renderer, sample_data as c_sample)
@@ -205,17 +205,17 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     TEXTE = '12 ans produit · 30 ans performance linéaire (87,4 %)'
 
-    def _item(self, statut, mois=144, production=300):
+    def _item(self, statut, mois=144, production=300, texte=None, nom='Panneau Jinko 710W'):
         from decimal import Decimal
         from types import SimpleNamespace
 
         from apps.ventes.quote_engine.lignes_classement import _item_du_devis
         produit = SimpleNamespace(
-            pk=5, nom='Panneau Jinko 710W', marque='Jinko', description='',
-            garantie=self.TEXTE, garantie_mois=mois,
+            pk=5, nom=nom, marque='', description='',
+            garantie=self.TEXTE if texte is None else texte, garantie_mois=mois,
             garantie_production_mois=production, fiche_technique=None)
         ligne = SimpleNamespace(
-            designation='Panneau Jinko 710W', produit=produit,
+            designation=nom, produit=produit,
             quantite=Decimal('4'), prix_unitaire=Decimal('100'), remise=0,
             taux_tva=None)
         devis = SimpleNamespace(statut=statut, clauses_appliquees=[],
@@ -225,7 +225,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
     def test_brouillon_le_texte_suit_la_duree_structuree(self):
         item = self._item('brouillon')
         self.assertEqual(item['garantie'],
-                         '12 ans produit · 25 ans performance linéaire')
+                         '12 ans produit · 25 ans performance')
         performance = [w for w in theme.warranties_for({'items': [item]})
                        if w[2] == 'Performance']
         self.assertEqual(performance[0][0], '25')
@@ -236,6 +236,83 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     def test_devis_envoye_garde_le_texte_recu(self):
         self.assertEqual(self._item('envoye')['garantie'], self.TEXTE)
+
+    #: R104-8 — des textes de fiche qui ne disent pas « 12 ans produit, 25 ans
+    #: performance », la durée des champs structurés 144 / 300.
+    TEXTES_EN_DESACCORD = (
+        TEXTE, '12 ans produit, performance garantie 30 ans',
+        '12 ans produit et performance 87 % à 30 ans',
+        '12 ans produit, performance à 10 ans : 90 %, à 25 ans : 80 %',
+        '12 ans produit, 30 ans production', '25 ans produit · 25 ans performance')
+
+    def test_r104_8_la_duree_imprimee_est_celle_du_champ_structure(self):
+        """Fiche d'un panneau 710 W à 25 ans (300 mois) : un devis NEUF imprime
+        25 ans au tableau comme au badge, quel que soit le texte libre."""
+        from apps.ventes.quote_engine import generate_devis_premium as G
+        from apps.ventes.tests import _moteur_fixtures as F
+
+        for nom in ('Panneau Canadian Solar 710W', 'Panneau Jinko 710W'):
+            for texte in self.TEXTES_EN_DESACCORD:
+                with self.subTest(nom=nom, texte=texte):
+                    item = self._item('brouillon', texte=texte, nom=nom)
+                    self.assertEqual(item['garantie'], '12 ans produit · 25 ans performance')
+                    badges = [w[0] for w in theme.warranties_for({'items': [item]}) if w[2] == 'Performance']
+                    self.assertEqual(badges, ['25'])
+                    html = G.render_html_for(F.donnees_legacy(
+                        pdf_mode='full', scenario='Sans batterie', sans_items=[item], avec_items=[]))
+                    self.assertIn('12 ans produit · 25 ans performance', html)
+                    self.assertNotRegex(html, r'(?i)30\s*ans\b[^<]*(performance|production)|performance garantie 30')
+                    # Un devis déjà envoyé garde le texte que son client a reçu.
+                    self.assertEqual(self._item('envoye', texte=texte, nom=nom)['garantie'], texte)
+        onduleur = self._item('brouillon', 60, None, 'Garantie constructeur 10 ans', 'Onduleur hybride Deye 8kW')
+        self.assertEqual(onduleur['garantie'], '5 ans')
+
+    def test_r104_8_champ_vide_le_texte_n_est_pas_lu(self):
+        """Champs vides : texte et repli d'avant, aucune durée tirée du texte ;
+        en pompage, aucune garantie (AGR305)."""
+        from apps.ventes.quote_engine.agricole import garanties
+
+        for texte in self.TEXTES_EN_DESACCORD:
+            for nom, attendus in (('Panneau Canadian Solar 710W', ['30']), ('Panneau Jinko 710W', [])):
+                with self.subTest(nom=nom, texte=texte):
+                    item = self._item('brouillon', None, None, texte, nom)
+                    self.assertEqual((item['garantie'], item['garantie_mois'], item['garantie_production_mois']),
+                                     (texte, None, None))
+                    self.assertEqual([w[0] for w in theme.warranties_for({'items': [item]})
+                                      if w[2] == 'Performance'], attendus)
+                    self.assertEqual(garanties.garanties_pompage([item]), [])
+        batterie = 'Garantie 10 ans · 8 000 cycles (0,2C, 25 °C, DoD 95 %)'
+        self.assertEqual(self._item('brouillon', 120, None, batterie, 'Batterie Deye 16 kWh')['garantie'], batterie)
+
+
+class TestR1048GarantieFigeeALEnvoi(TestCase):
+    """R104-8 — l'envoi fige la garantie que le brouillon imprimait."""
+
+    def test_la_garantie_ne_change_pas_a_l_envoi_ni_apres(self):
+        from apps.ventes.domain.envoi import figer_reglages_rendu
+        from apps.ventes.models import Devis
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.tests._quote_engine_common import make_client, make_company, make_devis, make_user
+
+        company = make_company()
+        devis = make_devis(company, make_user(company), make_client(company), [
+            ('Panneau Canadian Solar 710W', '10', '1272.73', '10'),
+            ('Onduleur réseau Huawei 8kW', '1', '14000', '20')], reference='DEV-R1048-001')
+        produit = devis.lignes.get(designation__startswith='Panneau').produit
+        produit.garantie = '12 ans produit, performance garantie 30 ans'
+        produit.garantie_mois, produit.garantie_production_mois = 144, 300
+        produit.save()
+
+        def imprimee():
+            data = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            textes = {i['garantie'] for i in data['sans_items'] if i['designation'].startswith('Panneau')}
+            return textes, [w[0] for w in theme.warranties_for(data) if w[2] == 'Performance']
+        attendue = ({'12 ans produit · 25 ans performance'}, ['25'])
+        self.assertEqual(imprimee(), attendue)
+        figer_reglages_rendu(devis)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye')
+        type(produit).objects.filter(pk=produit.pk).update(garantie_production_mois=360)
+        self.assertEqual(imprimee(), attendue)
 
 
 class TestVnt37GarantiesDeLaVente(SimpleTestCase):
