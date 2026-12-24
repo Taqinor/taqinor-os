@@ -23,6 +23,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.utils import timezone
 
+from . import faits_chantier as F
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
 # ``gabarits`` : services, sélecteurs et tests les importent de là.
@@ -1394,8 +1395,8 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
     if langue == 'ar' and avec_acte_textes:
         _faits_du_francais(contenu, acte.surcharges or {},
                            acte.surcharges_ar or {})
-    _reserves_du_chantier(contenu, chantier)
-    _date_de_pose_relue(contenu, chantier, langue)
+    F.reserves_du_chantier(contenu, chantier)
+    F.date_de_pose_relue(contenu, chantier, langue)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).
@@ -1493,65 +1494,6 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             f'retenue à la source ou abandon de créance.')
 
 
-#: La phrase de pose telle que LE SYSTÈME l'écrit, entière (``_livraison_
-#: defaut``) : rien avant, rien après. Une phrase tapée qui commence pareil
-#: et continue (« Pose le 24 décembre 2026, après accord du syndic ») n'en
-#: est pas une.
-_POSE_DATEE = re.compile(
-    r'(?:Pose|Pose commencée) le \d{1,2}(?:er)? [^\W\d_]+ \d{4}'
-    r'|Date de pose à convenir'
-    r'|(?:بدأ التركيب|التركيب) يوم \d{1,2} \S+ \d{4}'
-    r'|تاريخ التركيب يُحدَّد باتفاق لاحق')
-
-
-def _date_de_pose_relue(contenu, chantier, langue):
-    """Acte de LIVRAISON, contenu vivant : une phrase de pose DATÉE gardée par
-    une personnalisation de la section (« Pose le X ») est relue à chaque
-    construction — une replanification ne laisse pas l'ancienne date. Seule
-    la phrase générée par le système, entière, est réécrite (``_POSE_DATEE``) ;
-    toute phrase tapée à la main reste telle quelle."""
-    bloc = contenu.get('livraison') if contenu.get('type') == T.LIVRAISON else None
-    if bloc and _POSE_DATEE.fullmatch(str(bloc.get('suite') or '').strip()):
-        bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
-
-
-def _lignes_ecrites(lignes, du_chantier):
-    """Les lignes ÉCRITES À LA MAIN d'une liste de réserves : la liste moins,
-    pour CHAQUE réserve ouverte du chantier, AU PLUS UNE ligne strictement
-    égale à la sienne (elle s'imprime de toute façon, relue). Aucune règle de
-    forme ni de ressemblance : une ligne qui n'est pas, mot pour mot, celle
-    d'une réserve ouverte reste — rien n'est jamais retiré d'un PV."""
-    reste = list(du_chantier)
-    ecrites = []
-    for ligne in lignes or []:
-        if ligne in reste:
-            reste.remove(ligne)
-        else:
-            ecrites.append(ligne)
-    return ecrites
-
-
-def _reserves_du_chantier(contenu, chantier):
-    """PV de RÉCEPTION, contenu vivant : les réserves OUVERTES du chantier
-    (celles de l'écran Réception) sont imprimées par l'acte, relues à chaque
-    construction (``reserves_chantier``, lecture seule pour l'éditeur) ; ce
-    que quelqu'un a écrit à la main (``reserves_ecrites``) s'y AJOUTE, tel
-    quel. L'enregistrement (``personnaliser``) ne garde que l'écrit : une
-    réserve corrigée ou levée ensuite ne laisse pas d'ancienne ligne. Un acte
-    émis garde son contenu figé (``contenu_de``)."""
-    if contenu.get('type') != T.RECEPTION:
-        return
-    from apps.installations.selectors_recette import reserves_pour_acte
-    ouvertes, datees = reserves_pour_acte(chantier)
-    ecrites = _lignes_ecrites(contenu.get('reserves'), ouvertes)
-    contenu['reserves_chantier'] = ouvertes
-    contenu['reserves_ecrites'] = ecrites
-    contenu['reserves'] = ouvertes + ecrites
-    if ouvertes:
-        contenu['reception']['avec_reserves'] = True
-        contenu['reception']['reserves_datees'] = datees
-
-
 def _textes_par_defaut(contenu, textes, vente, langue):
     """Pose les textes par défaut sans repère (constats, conseils,
     entretien, paiements), avant les personnalisations qui les
@@ -1593,56 +1535,9 @@ def contenu_de(acte, langue='fr', lecture=None):
     return contenu
 
 
-#: Un montant écrit (« 12 500,00 DH », « 12 500,00 درهم », « 1 000 MAD ») ou
-#: en lettres (« … dirhams ») : le paragraphe qui en porte un est retiré de la
-#: version sans montant (texte personnalisé, conditions, réserves).
-_MONTANT_ECRIT = re.compile(
-    r'\d[\d\s.,\u00a0\u202f]*(?:DH\b|MAD\b|Dhs\b|درهم|دراهم)'
-    r'|dirhams?|centimes?|euros?|€|درهم|دراهم',
-    re.IGNORECASE)
-
-#: Ce qui remplace, dans la version sans montant, une phrase LIBRE qui porte
-#: un montant : la phrase entière part (jamais le seul mot « dirhams », qui
-#: laisserait le chiffre), la ligne reste.
-_MENTION_SANS_MONTANT = {
-    'fr': 'Mention portant un montant : non reproduite dans cette version.',
-    'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
-
-
-def _texte_sans_montant(texte, langue):
-    """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
-    écrit est remplacée EN ENTIER par la mention neutre."""
-    if not isinstance(texte, str) or not _MONTANT_ECRIT.search(texte):
-        return texte
-    mention = _MENTION_SANS_MONTANT.get(langue) or _MENTION_SANS_MONTANT['fr']
-    return '\n'.join(mention if _MONTANT_ECRIT.search(ligne) else ligne
-                     for ligne in texte.split('\n'))
-
-
-def _champs_libres_sans_montant(sortie):
-    """Tous les champs LIBRES d'un acte (réserves, conditions, suite de la
-    livraison, constats, délai de levée) passés par ``_texte_sans_montant``."""
-    langue = sortie.get('langue', 'fr')
-    for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
-        # Une réserve reste une réserve (la case « avec réserves » en dépend).
-        if sortie.get(cle):
-            sortie[cle] = [_texte_sans_montant(r, langue) for r in sortie[cle]]
-    if sortie.get('conditions_particulieres'):
-        sortie['conditions_particulieres'] = _texte_sans_montant(
-            sortie['conditions_particulieres'], langue)
-    for bloc, cles in (('livraison', ('suite', 'suite_detail')),
-                       ('reception', ('delai_levee_reserves',))):
-        for cle in cles:
-            if (sortie.get(bloc) or {}).get(cle):
-                sortie[bloc][cle] = _texte_sans_montant(sortie[bloc][cle], langue)
-    for constat in sortie.get('constats') or []:
-        if isinstance(constat, dict) and constat.get('texte'):
-            constat['texte'] = _texte_sans_montant(constat['texte'], langue)
-
-
 def _sans_paragraphe_chiffre(paragraphes):
     return [p for p in paragraphes or []
-            if not (isinstance(p, str) and _MONTANT_ECRIT.search(p))]
+            if not (isinstance(p, str) and F.MONTANT_ECRIT.search(p))]
 
 
 def sans_montant(contenu):
@@ -1670,7 +1565,7 @@ def sans_montant(contenu):
         if article['paragraphes']:
             articles.append(article)
     sortie['articles'] = articles
-    _champs_libres_sans_montant(sortie)
+    F.champs_libres_sans_montant(sortie)
     sortie['sans_montant'] = True
     return sortie
 
@@ -1705,7 +1600,7 @@ def personnaliser(acte, propre, langue='fr', lecture=None):
         # Seul l'ÉCRIT est gardé : les lignes des réserves ouvertes du
         # chantier, servies à l'écran, sont relues à chaque construction.
         from apps.installations.selectors_recette import reserves_pour_acte
-        cible['reserves'] = _lignes_ecrites(
+        cible['reserves'] = F.lignes_ecrites(
             cible['reserves'], reserves_pour_acte(acte.chantier)[0])
     if not textes:
         return cible
