@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import MaJourneePage, { etatJournee } from './MaJourneePage'
+import MaJourneePage, { contactSite, etatJournee } from './MaJourneePage'
 
 // Lot 3 — la feuille de l'écran, lue comme texte (jsdom ne calcule pas la mise en page).
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '67-ma-journee.css'), 'utf8')
@@ -591,6 +591,52 @@ describe('MaJourneePage (ACHT1341)', () => {
       const carte = await screen.findByRole('region', { name: 'Prochaine intervention' })
       expect(carte).toHaveTextContent('Villa Bennani')
       expect(container.querySelectorAll('.ch-journee__or')).toHaveLength(1)
+    })
+  })
+
+  // ACHT1516 (lot 3, écart 7) — « Appeler le client » lit la clé `contact_site`
+  // du contrat `ma_tournee_journee.json` (branche serveur du lot 3 : `exemple`,
+  // `exemple_contact_refuse`) ; les objets ci-dessous en reprennent la forme.
+  describe('ACHT1516 — contact du site', () => {
+    const avecContact = (data, contact_site) => ({
+      ...arret(data), stops: arret(data).stops.map((s) => ({ ...s, contact_site, contact_site_telephone: null })) })
+    const carte = async (data) => {
+      installationsApi.getMaTournee.mockResolvedValue({ data })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      return screen.findByRole('region', { name: 'Maintenant' })
+    }
+
+    it('contactSite : le serveur décide (peut_appeler), repli sur l’ancienne clé si absente', () => {
+      expect(contactSite({ contact_site: { nom: 'M. Atlas', telephone: '0612345678', peut_appeler: true, motif: null } }))
+        .toEqual({ href: 'tel:0612345678', motif: null, manque: false })
+      expect(contactSite({ contact_site: { nom: 'M. Atlas', telephone: '0612345678', peut_appeler: false, motif: 'Contact refusé' } }))
+        .toEqual({ href: null, motif: 'Contact refusé', manque: false })
+      expect(contactSite({ contact_site: { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif: null } }))
+        .toEqual({ href: null, motif: null, manque: true })
+      expect(contactSite({ contact_site: null, contact_site_telephone: '0600000000' }).href).toBeNull()
+      expect(contactSite({ contact_site_telephone: '+212 6 12 34 56 78' }).href).toBe('tel:+212612345678')
+    })
+
+    it('téléphone servi et appel permis : bouton « Appeler le client »', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: '0612345678', peut_appeler: true, motif: null }))
+      expect(within(c).getByRole('link', { name: 'Appeler le client, Usine Atlas Plast' }))
+        .toHaveAttribute('href', 'tel:0612345678')
+    })
+
+    it('personne opposée : aucun lien d’appel, la phrase du refus telle quelle', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+      const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif }))
+      expect(within(c).queryByRole('link', { name: /Appeler/ })).not.toBeInTheDocument()
+      expect(within(c).getByText(motif)).toBeInTheDocument()
+    })
+
+    it('contact sans téléphone : « à renseigner », pas de bouton ; aucun contact : rien', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif: null }))
+      expect(within(c).getByText(/Téléphone : à renseigner/)).toBeInTheDocument()
+      expect(within(c).queryByRole('link', { name: /Appeler/ })).not.toBeInTheDocument()
     })
   })
 

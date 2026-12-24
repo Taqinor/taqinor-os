@@ -179,6 +179,24 @@ function telHref(phone) {
   return cleaned ? `tel:${cleaned}` : null
 }
 
+/**
+ * ACHT1516 (lot 3) — contact du site d'un arrêt, lu dans la clé `contact_site`
+ * {nom, telephone, peut_appeler, motif} du contrat `ma_tournee_journee.json` :
+ *  - `href`   : lien `tel:` seulement si le serveur dit `peut_appeler` ;
+ *  - `motif`  : la phrase du refus, dite telle quelle (personne opposée) ;
+ *  - `manque` : un contact est connu mais sans téléphone (« à renseigner »).
+ * Clé absente (réponse d'avant le lot 3, cache hors ligne) : repli sur
+ * `contact_site_telephone`, que le serveur vide lui-même en cas de refus.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- helper pur co-localisé (D-ENF22)
+export function contactSite(stop) {
+  const c = stop?.contact_site
+  if (c === undefined) return { href: telHref(stop?.contact_site_telephone), motif: null, manque: false }
+  if (c === null) return { href: null, motif: null, manque: false }
+  const href = c.peut_appeler ? telHref(c.telephone) : null
+  return { href, motif: c.motif || null, manque: !href && !c.motif }
+}
+
 // VX42 — Navigation maps UNIVERSELLE : geo: sur Android (ouvre le choix
 // d'appli installée), repli Google Maps web partout ailleurs (iOS Safari, etc.
 // — aucune dépendance à une appli installée). Priorité aux coordonnées GPS du
@@ -266,7 +284,8 @@ const PASTILLE_JOURNEE = { finie: 'Journée terminée', retour: 'Retour au dép�
 
 function ChantierEnCours({ stop, onToit, onLigne }) {
   const nom = stop.client_nom || stop.installation_reference || '—'
-  const tel = telHref(stop.contact_site_telephone)
+  const contact = contactSite(stop)
+  const tel = contact.href
   const maps = stop.itineraire_url || mapsHref(stop)
   const surSite = stop.statut === 'sur_site'
   // ACHT1521 (R5-3) — journée finie : la pastille le dit, plus « Maintenant ».
@@ -318,7 +337,7 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
             aria-valuemin={0} aria-valuemax={ck.total} aria-valuenow={ck.faits}>
             <span style={{ width: `${Math.round((ck.faits / ck.total) * 100)}%` }} />
           </div>)}
-        {(tel || maps) && (
+        {(tel || maps || contact.manque) && (
           <div className="ch-journee__liens">
             {maps && (
               <a href={maps} target="_blank" rel="noopener noreferrer"
@@ -329,7 +348,14 @@ function ChantierEnCours({ stop, onToit, onLigne }) {
               <a href={tel} aria-label={`Appeler le client, ${nom}`}>
                 <Phone className="size-5" aria-hidden="true" /> Appeler le client
               </a>)}
+            {/* ACHT1516 — contact connu sans numéro : dit, jamais un bouton mort. */}
+            {contact.manque && (
+              <span className="ch-journee__liens-vide">
+                <Phone className="size-5" aria-hidden="true" /> Téléphone : {A_RENSEIGNER}
+              </span>)}
           </div>)}
+        {/* ACHT1516 — refus de contact : la phrase du serveur, telle quelle. */}
+        {contact.motif && <p className="ch-journee__contact-refus">{contact.motif}</p>}
       </section>
       <section className="ch-journee__bloc" aria-labelledby="mj-afaire-titre">
         <h2 id="mj-afaire-titre" className="ch-journee__h2">À faire sur ce chantier</h2>
@@ -862,7 +888,7 @@ export default function MaJourneePage() {
         </div>
         <ol className="flex flex-col gap-2">
           {autres.map((interv) => {
-            const tel = telHref(interv.contact_site_telephone)
+            const tel = contactSite(interv).href
             // VX88 — un seul lien maps : l'itinéraire optimisé de « Ma tournée »
             // (`itineraire_url`, GPS du chantier) prime ; repli sur mapsHref
             // (GPS/ville) quand la tournée n'a pas pu le calculer.
