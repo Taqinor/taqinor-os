@@ -136,14 +136,17 @@ def tracer(objet, geste, *, request=None, user=None,
 
 
 def franchir(corps, *, request=None, user=None, objet=None, geste='',
-             action='update', changes=None, code=None, effet=None):
+             action='update', changes=None, code=None, effet=None,
+             motif=None):
     """À appeler là où un GEL PAR STATUT refuse.
 
     Passe-outre accordé → écrit la ligne de journal et rend ``True`` : la
     garde laisse passer. Sinon lève le 409 ``ConflitEtat`` de ``corps``,
-    marqué pour un Directeur (avec ``effet``, la conséquence annoncée)."""
+    marqué pour un Directeur (avec ``effet``, la conséquence annoncée).
+    ``motif`` : le motif écrit par le Directeur, inscrit par ``tracer`` dans
+    la même forme que partout (« … — motif : … »)."""
     if not accorde(request, user):
         raise refus(corps, request, user, code, effet)
     tracer(objet, geste, request=request, user=user,
-           action=action, changes=changes)
+           action=action, changes=changes, motif=motif)
     return True
