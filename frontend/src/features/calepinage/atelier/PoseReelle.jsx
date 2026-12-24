@@ -4,6 +4,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { useConfirmDialog } from '../../../ui/confirm'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,5 » lu 15).
 import ChampDecimal from '../../../pages/ventes/generator/ChampDecimal'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    CALX367 — LA POSE RÉELLE (AS-BUILT), EN ONGLET DE L'ATELIER.
@@ -105,7 +106,7 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
   const charger = useCallback(() => {
     if (!calepinageId) return Promise.resolve()
     return Promise.resolve(calepinageApi.calepinages.poseReelle(calepinageId))
-      .then(appliquer)
+      .then((res) => { setErreurLecture(null); appliquer(res) })
       .catch(() => setErreurLecture('La pose réelle de ce calepinage n’a pas pu être lue.'))
   }, [calepinageId, appliquer])
 
@@ -229,9 +230,10 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
       ))}
 
       {erreurLecture && (
-        <p role="alert" data-testid="cal-pose-erreur-lecture" className="mt-3 text-sm text-[color:var(--cal-refus)]">
-          {erreurLecture}
-        </p>
+        <div className="mt-3">
+          <AvisLectureEnEchec testId="cal-pose-erreur-lecture" message={erreurLecture}
+            perimee={etat !== null} onReessayer={charger} />
+        </div>
       )}
 
       {etat === null && !erreurLecture && (
