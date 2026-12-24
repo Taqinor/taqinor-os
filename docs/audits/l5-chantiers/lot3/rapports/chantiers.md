@@ -344,3 +344,19 @@ Tests : `KanbanView.vx192.test.jsx` (K), `InstallationsPage.cht28.test.jsx` (P),
 
 Hauteurs à 1440 px : 145 à 183 px avec les réserves et le type en entier (maquette : 145 et 162).
 Captures : `lot3/preuves/chantiers-verdict6/`.
+
+### P46-06 (rejeu des droits) — le compte du technicien : **serveur, rien à corriger à l'écran**
+
+Le titre « N chantiers en cours » est l'écran « Tous les chantiers » : il affiche tel quel `en_cours` servi par la synthèse, et les cartes la
+liste servie. Lu dans le code, pas rejoué sur un serveur. Trois lectures à aligner :
+
+| Route | Portée aujourd'hui |
+|---|---|
+| `GET /api/django/installations/chantiers/` | `InstallationViewSet.get_queryset` → `scoper_chantiers` : responsable ou créateur, jamais l'affecté |
+| `GET /api/django/installations/chantiers/synthese/` (`en_cours`, compteurs) | même `get_queryset` |
+| `GET /api/django/installations/chantiers/?mine=1` | en plus, `technicien_responsable = lui` seulement |
+
+La portée du Planning est `planning_semaine.py::_miennes` : interventions affectées, équipe dont il est membre ou chef, équipe ponctuelle.
+`selectors.py::scoper_chantiers_du_technicien` existe déjà mais ne lit que `Intervention.technicien`, pas les équipes : le reprendre tel
+quel laisserait un écart avec le Planning. À décider en connaissance de cause : le commentaire de `get_queryset` borne exprès les listes
+(ACHT50, ACHT79) ; ces chantiers de plus deviennent visibles au technicien, l'écriture doit rester bornée.
