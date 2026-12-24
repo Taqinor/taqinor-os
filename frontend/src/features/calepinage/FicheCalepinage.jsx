@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { messageRefus, refusServeur } from './commun/refusServeur'
 import { Link, useNavigate } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
+import { ecrireOuRetrouver, estDelaiDepasse, MESSAGE_ENREGISTREMENT_EXPIRE } from './delaiReseau'
 import { urlFichierCalepinage } from '../../lib/calage/fichierCalepinage'
 import { useIsAdmin } from '../../hooks/useHasPermission'
 import AssigneePicker from '../../components/AssigneePicker'
@@ -362,11 +363,15 @@ export default function FicheCalepinage({ detail, onRelire }) {
     setEnCours(true)
     setRefusNom(null)
     try {
-      await calepinageApi.calepinages.update(detail.id, { [CHAMP_NOM]: propre })
+      await ecrireOuRetrouver(
+        async () => calepinageApi.calepinages.update(detail.id, { [CHAMP_NOM]: propre }),
+        async () => calepinageApi.calepinages.get(detail.id),
+        (lu) => lu[CHAMP_NOM] === propre,
+      )
       setNomLocal(propre)
       setEdition(false)
     } catch (erreur) {
-      setRefusNom(refusChamp(erreur, CHAMP_NOM))
+      setRefusNom(estDelaiDepasse(erreur) ? MESSAGE_ENREGISTREMENT_EXPIRE : refusChamp(erreur, CHAMP_NOM))
     } finally {
       setEnCours(false)
     }

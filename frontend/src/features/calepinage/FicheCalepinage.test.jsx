@@ -27,6 +27,7 @@ vi.mock('../../api/calepinageApi', () => ({
       // CALX33 — la fabrique CRUD partagée (`api/resource.js`) : PATCH sur
       // `/calepinage/calepinages/<id>/`.
       update: vi.fn(),
+      get: vi.fn(),
       // CALX42 — le drapeau « modèle » : sa LECTURE (CAL246) et ses deux
       // portes d'écriture (`views/bibliotheque.py`).
       modeles: vi.fn(),
@@ -969,5 +970,33 @@ describe('FicheCalepinage — champs personnalisés (ACAL294)', () => {
 
     const erreur = await screen.findByTestId('cal-fiche-custom_data-erreur')
     expect(erreur.textContent).toBe('Ce champ n’existe pas.')
+  })
+})
+
+describe('FicheCalepinage — renommage resté sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const renommer = async () => {
+    rendre(DETAIL)
+    await userEvent.click(screen.getByTestId('cal-fiche-nom-editer'))
+    await userEvent.clear(screen.getByTestId('cal-fiche-nom-champ'))
+    await userEvent.type(screen.getByTestId('cal-fiche-nom-champ'), 'Toiture sud')
+    await userEvent.click(screen.getByTestId('cal-fiche-nom-enregistrer'))
+  }
+
+  it('la relecture porte le nouveau nom : il est affiché, aucun échec', async () => {
+    calepinageApi.calepinages.update.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: { ...DETAIL, titre: 'Toiture sud' } })
+    await renommer()
+    expect(await screen.findByTestId('cal-fiche-nom')).toHaveTextContent('Toiture sud')
+    expect(screen.queryByTestId('cal-fiche-nom-erreur')).toBeNull()
+  })
+
+  it('la relecture montre l’ancien nom : l’échec est dit en clair', async () => {
+    calepinageApi.calepinages.update.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.get.mockResolvedValue({ data: DETAIL })
+    await renommer()
+    expect(await screen.findByTestId('cal-fiche-nom-erreur', {}, { timeout: 4500 }))
+      .toHaveTextContent('n’est pas confirmé')
+    expect(screen.getByTestId('cal-fiche-nom-champ')).toBeInTheDocument()
   })
 })
