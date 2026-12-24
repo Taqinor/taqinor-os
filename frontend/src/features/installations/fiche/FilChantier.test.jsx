@@ -65,11 +65,15 @@ describe('ACHT1201 — FilChantier', () => {
 
   // Rejeu P4, défaut 5 — le Maroc est à UTC+0 toute l'année depuis le 20/09/2026 (core/checks_tz.py) : 00:28Z s'y lit
   // 00:28. Le fil dit la même heure que le formateur commun, quel que soit le fuseau du poste ; 01:28 serait faux.
-  it('rejeu P4 — l’heure du fil est l’heure légale du Maroc (celle de heureMaroc), pas celle du poste', () => {
-    const mot = { ...fil.entrees[0], id: 'mot', date_heure: '2026-12-24T00:28:00+00:00' }
-    render(<FilChantier fil={{ ...fil, entrees: [mot] }} />)
-    expect(heureMaroc(mot.date_heure)).toBe('00:28')
-    expect(within(screen.getByRole('list')).getByRole('listitem').firstChild.textContent).toBe('Jeu. 2400:28')
+  // Été 2026 : encore UTC+1 ; été 2027 : UTC+0. La chaîne est servie à l'heure de Casablanca (fil_chantier.py).
+  it.each([
+    ['hiver 2026', '2026-12-24T00:28:00+00:00', '00:28', 'Jeu. 24'],
+    ['été 2026, avant le décret', '2026-07-15T09:12:00+01:00', '09:12', 'Mer. 15'],
+    ['été 2027', '2027-07-15T09:12:00+00:00', '09:12', 'Jeu. 15'],
+  ])('rejeu P4 — %s : l’heure du fil est celle de heureMaroc, pas celle du poste', (_, date_heure, heure, jour) => {
+    render(<FilChantier fil={{ ...fil, entrees: [{ ...fil.entrees[0], id: 'mot', date_heure }] }} />)
+    expect(heureMaroc(date_heure)).toBe(heure)
+    expect(within(screen.getByRole('list')).getByRole('listitem').firstChild.textContent).toBe(`${jour}${heure}`)
   })
 
   it('détail et auteur sur la ligne grise ; compteurs servis ; la suite est un BOUTON qui demande la page 2', async () => {

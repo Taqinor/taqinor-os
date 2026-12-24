@@ -35,7 +35,7 @@ ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantie
 - Même écriture sans fuseau, non vue au rejeu : `AujourdhuiChantiers.jsx:319`, `MaterielChantiers.jsx:233`, `InstallationsPage.jsx:45`, `GpsTrackingToggle.jsx:414`, `SuiviGpsPage.jsx:49` et `:480`. `contrats/outils.js:30` nomme Casablanca sans passer par `fuseauMaroc` : faux seulement sur un navigateur à base ancienne.
 - Le poste et le navigateur du rejeu sont sans doute à UTC+1 : non vérifiable d'ici.
 - Lecteurs de l'heure dans mes fichiers : `FilChantier::dateDuFil` et `ChantierGateTimeline::heureLocale` (lisent la chaîne servie, justes) ; `InstallationDetail::timeAgo` (durée relative ; au-delà d'un jour, une date au fuseau du poste, laissée telle quelle).
-- Code inchangé ; un test verrouille 00:28 (`FilChantier.test.jsx`), vert d'emblée puisque le code était juste.
+- Code inchangé (confirmé par l'orchestrateur : 00:28 est juste). `FilChantier.test.jsx` compare l'heure du fil à `heureMaroc` : hiver 2026, été 2026 (UTC+1), été 2027 (UTC+0). Le fil n'appelle pas `heureMaroc` : il lit l'heure de Casablanca écrite dans la chaîne servie.
 
 ## Consigne « sous-agents en parallèle » (24/12)
 Reçue après la construction du temps B : il ne restait que ce rebranchement, trop petit pour être découpé. Aucun sous-agent lancé.
