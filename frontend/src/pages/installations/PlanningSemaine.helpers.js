@@ -216,7 +216,7 @@ export function compteDuPropose(id, noms, comptes) {
 export const enPersonnes = (noms) => ((noms ?? []).length ? noms.join(' et ') : 'La personne')
 // E15 — pourquoi CE créneau : la règle du serveur (`propositions_chantier`), dite en clair. Ni la
 // charge ni la distance ne sont servies : aucun chiffre n'est écrit.
-export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et fait partie des moins chargés sur les deux semaines qui suivent.`
+export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.`
 export const enLettres = (n) => EN_LETTRES[n] ?? n
 // Qui est en double : une équipe, ou une ou plusieurs PERSONNES (`genre: personne`), dont les
 // cartes peuvent être sur deux lignes. Le conflit se lit donc par ses cartes, pas par l'équipe.

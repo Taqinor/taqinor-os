@@ -1608,7 +1608,8 @@ export function PlanningSemaine() {
                 <Coche taille={18} />{`Régler le conflit de ${jourFr(conflit.date)}`}
               </button>
             )}
-            {conflits.slice(1).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.slice(1, 3).map((k) => <p key={`${k.genre}${k.date}${k.ligne ?? ''}${(k.cartes ?? []).join('-')}`} className="pl-conflit__texte">{`Aussi : ${phraseConflit(k, cartesServies)} ${jourFr(k.date)} ${quantieme(k.date)}.${remedesDe([data]).find((x) => x.conflit === k)?.pris ? ' Son créneau sera cherché une fois le premier conflit réglé.' : ''}`}</p>)}
+            {conflits.length > 3 && <p className="pl-conflit__texte">{`Et ${conflits.length - 3} ${pluriel(conflits.length - 3, 'autre')}, encadrés en rouge dans la grille.`}</p>}
             {remede && isMobile && <p className="pl-conflit__texte">Lecture seule sur téléphone : la replanification se fait au bureau.</p>}
           </section>
         )}

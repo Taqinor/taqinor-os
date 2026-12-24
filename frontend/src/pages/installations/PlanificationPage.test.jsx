@@ -271,7 +271,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(lignes).toContain('Équipe Youssef0jour · congé ven. 25')
     const barre = document.querySelectorAll('.pl-charge__barre')[lignes.indexOf('Équipe Youssef0jour · congé ven. 25')]
     expect([...barre.children].map((b) => b.getAttribute('data-etat'))).toEqual(['libre', 'libre', 'libre', 'libre', 'indisponible', 'libre'])
-    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\)\. Pourquoi : Karim Bennis n’a ni chantier ni absence ce jour-là, et fait partie des moins chargés/)).toBeInTheDocument()
+    expect(screen.getByText(/avec Karim Bennis \(Équipe Karim\)\. Pourquoi : Karim Bennis n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés\./)).toBeInTheDocument()
     expect(d.legende.length).toBeGreaterThan(0)
     expect([...document.querySelectorAll('.pl-legende > span')].map((e) => e.textContent)).toEqual(d.legende.map((l) => l.libelle))
     expect([...document.querySelectorAll('.pl-legende__forme')].map((e) => e.getAttribute('data-forme'))).toEqual(d.legende.map((l) => l.cle))
@@ -501,7 +501,7 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     expect(document.querySelector('.pl-semaine').contains(document.querySelector('.pl-legende'))).toBe(true)
     expect(de('.pl-grille__jour').position).toBe('sticky')
     // La colonne de côté descend aussi bas que le panneau ; « À placer » prend la place libre.
-    expect(de('.pl-cote').minHeight).toBe('calc(100vh - 104px)')
+    expect(de('.pl-cote').height).toBe('calc(100vh - 104px)')
     expect(de('.pl-placer').flexGrow).toBe('1')
     // La grille se fait défiler au clavier.
     expect(screen.getByRole('region', { name: 'Grille de la semaine' })).toHaveAttribute('tabindex', '0')
@@ -1660,6 +1660,36 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer l’indisponibilité' }))
     await waitFor(() => expect(document.querySelector('.pl-propose')).toHaveAttribute('data-du', '2026-12-30'))
     expect(screen.getByText('Semaine du 28 décembre')).toBeInTheDocument()
+  })
+
+  it('tour 5 (F1) · « Charge de la semaine » ne descend plus : la colonne fait la fenêtre, « À placer » défile', async () => {
+    const d = lot3()
+    d.conflits = [21, 22, 23, 24, 25].map((n) => ({ ...d.conflits[0], date: `2026-12-${n}`, conflit_id: `c${n}`, remede: n === 21 ? d.conflits[0].remede : null }))
+    servir(d)
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const [cote, placer, charge] = ['.pl-cote', '.pl-placer', '.pl-charge'].map((x) => document.querySelector(x))
+    expect(style(cote).height).toBe('calc(100vh - 104px)')
+    expect(style(placer).overflowY).toBe('auto')
+    expect([style(placer).flexGrow, style(placer).flexShrink, style(charge).flexGrow, style(charge).flexShrink]).toEqual(['1', '1', '0', '0'])
+    // Cinq conflits : trois dits, les autres comptés, le panneau ne pousse pas la charge.
+    const panneau = document.querySelector('.pl-conflit')
+    expect(within(panneau).getAllByText(/^Aussi : /)).toHaveLength(2)
+    expect(panneau).toHaveTextContent('Et 2 autres, encadrés en rouge dans la grille.')
+  })
+
+  it('tour 5 (F2) · un chantier en retard porte un bord rouge, dans la semaine et dans le mois', async () => {
+    kasbah(['terminee', 'validee', 'a_preparer'])
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    appliquerFeuille()
+    const rouge = 'var(--ch-refus)'
+    expect(style(carteDe('Hôtel Al Kasbah')).borderLeftColor).toBe(rouge)
+    await userEvent.click(screen.getByRole('button', { name: 'Mois' }))
+    const carte = within(await screen.findByTestId('planning-mois')).getAllByRole('link', { name: /^Hôtel Al Kasbah/ })[0]
+    expect(style(carte).borderLeftColor).toBe(rouge)
+    expect(carte).toHaveAttribute('title', expect.stringContaining('en retard de 2 jours'))
   })
 
   // Hôtel Al Kasbah : durée prévue 4 jours, TROIS journées de pose, fin prévue dépassée de 2 jours.

@@ -97,10 +97,10 @@ export function PlanningMois({ mois, q, saisie, onSemaine, onMois }) {
             {cartes.map((c) => {
               const attente = attenteClient(c)
               return (
-                <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte"
+                <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined}
                   data-attente={attente ? 'oui' : undefined}
                   data-hors-recherche={correspond(q, c.client, c.ville, c.reference, c.equipe) ? undefined : 'oui'}
-                  title={[c.client, c.ville, c.type_libelle, c.equipe, attente].filter(Boolean).join(' · ')}>{c.client}{attente && <span className="sr-only">{` : ${attente}`}</span>}</Link>
+                  title={[c.client, c.ville, c.type_libelle, c.equipe, c.retard_jours > 0 && `en retard de ${c.retard_jours} ${pluriel(c.retard_jours, 'jour')}`, attente].filter(Boolean).join(' · ')}>{c.client}{attente && <span className="sr-only">{` : ${attente}`}</span>}</Link>
               )
             })}
             {proposes.filter((x) => x.date === date).map((x) => <span key={`p${x.installation_id}`} className="pl-mois__carte" data-propose="oui">{`Proposé ici : ${x.client}`}</span>)}
@@ -180,7 +180,7 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // entier : la fenêtre dit chaque jour d'arrivée avant d'écrire (PLA4-M5).
   const redatable = Boolean(onRedater) && c.type === 'pose' && !sansIntervention
   const lien = (
-    <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
+    <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined} data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
       title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
