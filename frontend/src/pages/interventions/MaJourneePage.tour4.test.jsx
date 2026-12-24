@@ -18,6 +18,8 @@ vi.mock('../../api/installationsApi', async () => ({
     ...(await import('../../test/mocksMaJournee')).panneauxRejetes(),
   },
 }))
+// La carte (chargée à part) demande le thème de l'application : un témoin suffit ici.
+vi.mock('../../components/MapView', () => ({ default: () => null }))
 vi.mock('../../api/crmApi', () => ({ default: { getRelances: vi.fn(() => Promise.resolve({ data: { results: [] } })) } }))
 
 import installationsApi from '../../api/installationsApi'
@@ -88,20 +90,106 @@ describe('Ma journée — tour 4', () => {
       rendre()
       await waitFor(async () => expect(await charge()).toHaveTextContent('Aucun article listé'))
     })
-    it('autre jour, autre chantier ou lecture refusée : « à renseigner » ; préparation servie : pas de seconde lecture', async () => {
+    it('lu, et rien pour demain : « à renseigner » ; lecture refusée : « Liste non chargée »', async () => {
       const d = preparer()
-      for (const reponse of [() => materiel('2020-01-01', {}), () => materiel(d.date, { installation_id: 9 }),
-        () => installationsApi.getChantiersMateriel.mockRejectedValue(new Error('403'))]) {
+      for (const [reponse, dit] of [[() => materiel('2020-01-01', {}), 'à renseigner'],
+        [() => installationsApi.getChantiersMateriel.mockRejectedValue(new Error('403')), 'Liste non chargée']]) {
+        await readCache.vider()
         reponse()
         rendre()
-        await waitFor(() => expect(installationsApi.getChantiersMateriel).toHaveBeenCalled())
-        expect(await charge()).toHaveTextContent('à renseigner')
-        cleanup(); installationsApi.getChantiersMateriel.mockClear()
+        await waitFor(async () => expect(await charge()).toHaveTextContent(dit))
+        expect(d.a_charger).toBeNull()
+        cleanup()
       }
-      preparer({}, { a_charger: [] })
+    })
+    it('préparation du premier chantier : elle garde la main pour lui', async () => {
+      const d = preparer({}, { a_charger: [] })
+      materiel(d.date, { source: 'preparation' }) // la même liste, sans savoir qu'elle est cochée « chargé »
       rendre()
       await waitFor(async () => expect(await charge()).toHaveTextContent('Tout est chargé'))
-      expect(installationsApi.getChantiersMateriel).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Tour 5 — À charger demain matin (T5-J1)', () => {
+    const deuxPoses = (jour) => installationsApi.getChantiersMateriel.mockResolvedValue({ data: { date: jour, a_charger: { jour, equipes: [
+      { equipe_id: 1, installation_id: 105, source: 'deja_sorti', lignes: [] },
+      { equipe_id: 2, installation_id: 9, source: 'nomenclature', lignes: [
+        { designation: 'Panneau 550 Wc', quantite: 12, unite: 'u', etat: 'a_charger' },
+        { designation: 'Onduleur 5 kW', quantite: 1, unite: 'u', etat: 'a_charger' }] }] } } })
+    it('premier chantier déjà sorti, seconde pose à charger : la seconde est dite', async () => {
+      deuxPoses(preparer().date)
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent('12 panneaux 550 Wc, 1 onduleur 5 kW'))
+      expect(await charge()).not.toHaveTextContent('déjà sorti')
+    })
+    it('préparation du premier et seconde pose : les deux, le même article additionné', async () => {
+      deuxPoses(preparer({}, { a_charger: [{ designation: 'Panneau 550 Wc', quantite: 60 }] }).date)
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent('72 panneaux 550 Wc, 1 onduleur 5 kW'))
+    })
+    it('pendant la lecture : « Chargement… », jamais « à renseigner »', async () => {
+      const d = preparer()
+      let repond
+      installationsApi.getChantiersMateriel.mockReturnValue(new Promise((ok) => { repond = ok }))
+      rendre()
+      expect(await charge()).toHaveTextContent('Chargement…')
+      expect(await charge()).toHaveAttribute('aria-busy', 'true')
+      expect(await charge()).not.toHaveTextContent('à renseigner')
+      repond({ data: { a_charger: { jour: d.date, equipes: [] } } })
+      await waitFor(async () => expect(await charge()).toHaveTextContent('à renseigner'))
+      expect(await charge()).not.toHaveAttribute('aria-busy')
+    })
+  })
+
+  describe('Tour 5 — « Ensuite » (T3-J1) et ouverture (T5-J2)', () => {
+    const stops = (...autres) => {
+      const d = preparer()
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = { ...data.stops[0], jour_chantier: null, annulee: false, retour_depot_le: null, statut: 'a_preparer' }
+      installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, demain: { ...d, client_nom: 'Client Demain' }, stops: [
+        { ...base, statut: 'sur_site', client_nom: 'Usine Atlas' }, ...autres.map((s, i) => ({ ...base, id: 900 + i, ...s }))] } })
+    }
+    const lignes = async () => [...(await screen.findByRole('region', { name: 'Ensuite' }))
+      .querySelectorAll('.ch-journee__ligne--demain')].map((l) => l.textContent.replace(/\u00a0/g, ' '))
+    it('deux arrêts le même jour : le second est annoncé avant demain', async () => {
+      stops({ client_nom: 'Omar Tazi' })
+      rendre()
+      const l = await lignes()
+      expect(l).toHaveLength(2)
+      expect(l[0]).toBe('Aujourd’hui · Omar Tazi')
+      expect(l[1]).toMatch(/^Demain .*Client Demain/)
+    })
+    it('dans l’ordre de l’heure promise ; sans heure à la suite ; ni annulé ni fini', async () => {
+      stops({ client_nom: 'Sans heure' }, { client_nom: 'Après-midi', fenetre_debut: '14:00:00', fenetre_fin: '16:00:00' },
+        { client_nom: 'Annulé', annulee: true }, { client_nom: 'Fini', statut: 'terminee' },
+        { client_nom: 'Matin', fenetre_debut: '09:30:00' })
+      rendre()
+      expect((await lignes()).slice(0, -1)).toEqual(['Aujourd’hui · MatinAttendu à 09:30',
+        'Aujourd’hui · Après-midiAttendu entre 14:00 et 16:00', 'Aujourd’hui · Sans heure'])
+    })
+    it('un seul arrêt : la ligne « Demain » seule, comme la maquette', async () => {
+      stops()
+      rendre()
+      expect(await lignes()).toHaveLength(1)
+    })
+    it('à l’ouverture : la silhouette de l’écran dès la première image, jusqu’aux données', async () => {
+      preparer()
+      let repond
+      const reponse = await installationsApi.getMaTournee()
+      installationsApi.getMaTournee.mockReturnValue(new Promise((ok) => { repond = ok }))
+      const { container } = rendre()
+      const attente = container.querySelector('.ch-journee__squelette')
+      expect(attente).toHaveTextContent('Chargement de vos interventions')
+      expect(attente).toHaveAttribute('role', 'status')
+      repond(reponse)
+      await screen.findByRole('region', { name: 'Ensuite' })
+      expect(container.querySelector('.ch-journee__squelette')).toBeNull()
+    })
+    it.each([[1, '1 photo requise'], [6, '6 photos requises']])('T5-J5 — %i photo(s) : accord écrit', async (n, dit) => {
+      stops({ client_nom: 'Omar Tazi', photos_obligatoires_manquantes: n })
+      rendre()
+      await userEvent.click(await screen.findByRole('button', { name: 'Carte et liste du jour' }))
+      expect(await screen.findByText(dit)).toBeInTheDocument()
     })
   })
 
@@ -135,6 +223,18 @@ describe('Ma journée — tour 4', () => {
       expect(screen.queryByRole('button', accord)).not.toBeInTheDocument()
       cleanup(); watchPosition.mockClear()
     }
+
+    it('T4-J4 — accord donné, tournée relue encore « a_accepter », puis écran rouvert : aucune seconde notice', async () => {
+      await aAccepte() // la tournée, relue après l'accord, dit toujours « a_accepter »
+      expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThanOrEqual(2)
+      repondre('actif')
+      ouvrir(1)
+      await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('button', accord)).not.toBeInTheDocument()
+      expect(screen.queryByTestId('gps-notice')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('gps-carte-accord')).not.toBeInTheDocument()
+      expect(installationsApi.accepterConsentementGps).toHaveBeenCalledTimes(1)
+    })
 
     it('accord donné, rouvert sans réseau par le même compte : rien à redemander, le suivi repart', async () => {
       await aAccepte()

@@ -85,6 +85,13 @@ afterEach(() => {
 })
 
 describe('PlanificationPage (WR10)', () => {
+  it('AU5-1 — la liste des équipes refusée ne déclenche pas le bandeau global : l\'écran s\'en passe', async () => {
+    api.getEquipesTerrain.mockRejectedValue({ response: { status: 403, data: { detail: 'Accès réservé aux rôles du module.' } } })
+    renderPage()
+    await waitFor(() => expect(api.getEquipesTerrain).toHaveBeenCalled())
+    for (const [, config] of api.getEquipesTerrain.mock.calls) expect(config).toMatchObject({ suppressErrorToast: true })
+  })
+
   it('rend tous les onglets de planification', () => {
     renderPage()
     expect(screen.getByText('Calendrier techniciens')).toBeInTheDocument()

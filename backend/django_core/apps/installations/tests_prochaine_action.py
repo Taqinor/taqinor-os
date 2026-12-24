@@ -46,7 +46,7 @@ def _company():
 
 
 def _chantier(company, user):
-    """Chantier Planifié, dossier non concerné, date fixée, sans matériel."""
+    """Chantier Planifié, dossier réseau approuvé, date fixée, sans matériel."""
     n = next(_seq)
     client = Client.objects.create(
         company=company, nom='Bennani', prenom='Youssef',
@@ -60,7 +60,8 @@ def _chantier(company, user):
     Installation.objects.filter(pk=inst.pk).update(
         statut=Installation.Statut.PLANIFIE,
         date_pose_prevue=datetime.date(2026, 12, 23),
-        regime_8221=Installation.Regime8221.NON_CONCERNE)
+        regime_8221=Installation.Regime8221.DECLARATION_BT,
+        dossier_statut=Installation.DossierStatut.APPROUVE)
     inst.refresh_from_db()
     return inst, devis, client
 
@@ -285,6 +286,32 @@ class ProchaineActionTests(TestCase):
         self.assertIn(data['prochaine_action']['cle'], ('poser', 'confirmer_pose'))
         self.assertNotEqual(data['prochaine_action']['geste'], 'demander_acompte')
 
+    def test_n1_dossier_reseau_sans_donnee_a_renseigner_jamais_un_vert(self):
+        """Tour 5, N-1 — ROUGE sans la correction : « Non concerné » coché en
+        vert quand l'Aperçu suggérait une déclaration. Le statut saisi, lui,
+        fait foi quel que soit le régime."""
+        _acompte_paye(self.company, self.devis, self.client_)
+        Regime, Statut = Installation.Regime8221, Installation.DossierStatut
+        for regime, statut, ok, valeur in (
+                (Regime.NON_CONCERNE, Statut.NON_CONCERNE, False, 'à renseigner'),
+                (Regime.DECLARATION_BT, Statut.NON_CONCERNE, False, 'à renseigner'),
+                (Regime.DECLARATION_BT, Statut.DEPOSE, False,
+                 'Dossier requis non approuvé (Déposé).'),
+                (Regime.DECLARATION_BT, Statut.APPROUVE, True, 'Approuvé')):
+            with self.subTest(regime=regime, statut=statut):
+                Installation.objects.filter(pk=self.inst.pk).update(
+                    puissance_installee_kwc=Decimal('6.96'), bom=[],
+                    regime_8221=regime, dossier_statut=statut)
+                data = self._detail()
+                point = _point(data['pret_a_poser'], 'dossier_82_21')
+                self.assertEqual((point['ok'], point['valeur']), (ok, valeur))
+                action = data['prochaine_action']
+                if valeur == 'à renseigner':
+                    self.assertEqual(data['regime_suggere']['code'], 'declaration_bt')
+                    self.assertEqual((action['cle'], action['libelle'], action['detail']),
+                                     ('dossier_82_21', 'Renseigner le dossier réseau', None))
+                    self.assertIn('dossier réseau à renseigner', data['etat_fiche']['libelle'])
+
     def test_sans_ventes_voir_valeur_acompte_masquee_et_aucun_geste_argent(self):
         call_command('init_roles', verbosity=0)
         from apps.roles.models import Role
@@ -382,6 +409,45 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         champs = {'statut': Installation.Statut.SIGNE, 'date_pose_prevue': None, **champs}
         Installation.objects.filter(pk=inst.pk).update(**champs)
         return inst
+
+    def test_prete_au_planning_est_pret_a_dater_dans_la_synthese(self):
+        """« 0 prêt » sur Aujourd'hui alors que le Planning disait « Villa
+        Idrissi, Prête ». Deux périmètres : « prête » du Planning = il ne
+        manque que la date ; ``prets_a_poser`` exige date, équipe et accord du
+        client. Échoue sans la correction : aucune clé ne nommait les premiers."""
+        jour = timezone.localdate() + datetime.timedelta(days=5)
+        a_dater = self._avant_pose(True)
+        sans_acompte = self._avant_pose(False)
+        a_poser = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=jour)
+        _pose_avec_technicien(self.company, a_poser, jour)
+        sans_equipe = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=jour)
+
+        def lire():
+            synthese = self.api.get(f'{BASE}synthese/').data
+            placer = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+            listes = []
+            for cle in ('prets_a_dater', 'prets_a_poser'):
+                ids = {c['installation_id'] for c in synthese[cle]['chantiers']}
+                self.assertEqual(synthese[cle]['nombre'], len(ids))
+                listes.append(ids)
+            pretes = {x['installation_id'] for x in placer if x['prete']}
+            self.assertEqual(pretes, listes[0])   # la parité, si et seulement si
+            self.assertFalse(pretes & listes[1])
+            for x in placer:
+                self.assertEqual(x['prete_libelle'],
+                                 'Prête, date de pose à fixer' if x['prete'] else None)
+            return listes
+        self.assertEqual(lire(), [{a_dater.pk}, set()])
+        from apps.installations.confirmation_pose import enregistrer_reponse
+        from apps.installations.models import ReponseDatePose
+        enregistrer_reponse(
+            a_poser, jour, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+        self.assertEqual(lire(), [{a_dater.pk}, {a_poser.pk}])
+        self.assertNotIn(sans_equipe.pk, set.union(*lire()))
+        _acompte_paye(self.company, sans_acompte.devis, sans_acompte.client)
+        self.assertEqual(lire()[0], {a_dater.pk, sans_acompte.pk})
 
     def test_parite_carte_fiche(self):
         """Échoue sans la correction : la carte ignorait le dossier 82-21, les
@@ -650,7 +716,8 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         call_command('init_roles', verbosity=0)
         demain = timezone.localdate() + datetime.timedelta(days=1)
         inst = self._avant_pose(
-            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain)
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain,
+            contact_site_telephone='0612345678')  # sans numéro, la route répond 409
         _pose_avec_technicien(self.company, inst, demain)
         tech = self._membre('Technicien')
         Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)

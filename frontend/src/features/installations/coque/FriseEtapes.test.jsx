@@ -40,12 +40,12 @@ describe('ACHT1103 — FriseEtapes', () => {
     expect(screen.getByText(`étape 3 sur ${INSTALLATION_STATUSES.length}`)).toBeInTheDocument()
   })
 
-  it('sous chaque étape : date et mention servies, rien si absentes', () => {
+  it('sous chaque étape : date et mention servies ; étape faite sans l’une ni l’autre : « date non notée »', () => {
     const sansSignature = contrat.frise.map((e) => (e.cle === 'signe' ? { ...e, date: null, mention: null } : e))
     render(<FriseEtapes statut="planifie" frise={sansSignature} />)
     const dates = etapes().map((li) => li.querySelector('.ch-frise__date').textContent)
     const commande = contrat.frise.find((e) => e.cle === 'materiel_commande')
-    expect(dates[0]).toBe('')
+    expect(dates[0]).toBe('date non notée')
     expect(dates[1]).toContain(commande.mention)
     expect(dates[1]).toMatch(new RegExp(`^${Number(commande.date.slice(8, 10))} `))
     const enCours = contrat.frise.find((e) => e.cle === 'en_cours')

@@ -71,6 +71,8 @@ def make_chantier(company, user, lines):
             devis=devis, produit=produit, designation=produit.nom,
             quantite=Decimal(str(qte)), prix_unitaire=Decimal('100'))
     inst, _ = create_installation_from_devis(devis, user, company)
+    inst.dossier_statut = Installation.DossierStatut.APPROUVE
+    inst.save(update_fields=['dossier_statut'])
     return inst
 
 
@@ -87,7 +89,7 @@ class TestFG77Readiness(TestCase):
         self.api = auth(self.user)
 
     def test_ready_when_stock_dossier_planning_ok(self):
-        """Tout disponible, dossier non concerné, date planifiée → prêt."""
+        """Tout disponible, dossier approuvé, date planifiée → prêt."""
         panneau = make_produit(self.company, 'Panneau', stock=50)
         inst = make_chantier(self.company, self.user, [(panneau, 10)])
         inst.date_pose_prevue = '2026-07-01'

@@ -11,6 +11,23 @@
       "a_l_heure": 11,
       "en_retard": 1,
       "nb_a_regler": 0,
+      "parts": [
+        {
+          "cle": "a_l_heure",
+          "libelle": "à l'heure",
+          "nombre": 11
+        },
+        {
+          "cle": "a_regler",
+          "libelle": "à régler",
+          "nombre": 0
+        },
+        {
+          "cle": "en_retard",
+          "libelle": "en retard",
+          "nombre": 1
+        }
+      ],
       "par_etape": [
         {
           "cle": "signe",
@@ -77,11 +94,23 @@
         "nombre": 1,
         "chantiers": [
           {
+            "installation_id": 101,
+            "reference": "CHT-202612-0101",
+            "client": "Villa Bennani",
+            "ville": "Casablanca",
+            "resume": "Matériel complet, acompte reçu, date et équipe fixées"
+          }
+        ]
+      },
+      "prets_a_dater": {
+        "nombre": 1,
+        "chantiers": [
+          {
             "installation_id": 102,
             "reference": "CHT-202612-0102",
             "client": "Villa Idrissi",
             "ville": "Mohammedia",
-            "resume": "Matériel complet, acompte reçu, date à fixer"
+            "resume": "Matériel complet, acompte reçu, date de pose à fixer"
           }
         ]
       },
@@ -383,6 +412,23 @@
       "a_l_heure": 0,
       "en_retard": 0,
       "nb_a_regler": 0,
+      "parts": [
+        {
+          "cle": "a_l_heure",
+          "libelle": "à l'heure",
+          "nombre": 0
+        },
+        {
+          "cle": "a_regler",
+          "libelle": "à régler",
+          "nombre": 0
+        },
+        {
+          "cle": "en_retard",
+          "libelle": "en retard",
+          "nombre": 0
+        }
+      ],
       "par_etape": [
         {
           "cle": "signe",
@@ -436,6 +482,10 @@
       "badge_materiel": 0,
       "retards": [],
       "prets_a_poser": {
+        "nombre": 0,
+        "chantiers": []
+      },
+      "prets_a_dater": {
         "nombre": 0,
         "chantiers": []
       },
