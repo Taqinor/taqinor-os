@@ -225,3 +225,24 @@ Aucun test Django lancé ; tests relus contre le code.
 Ni la fonction d'état, ni le calendrier. `retard_chantier.retard_du_chantier` (l.25-27) rend « pas en retard » dès « Installé » : un chantier réceptionné n'est jamais en retard. Le test passait à `cartes_de_la_page` l'objet `du` gardé en mémoire, alors que `_receptionne_vendu` (`tests_prochaine_action.py:100`) pose « Réceptionné » par `.update()` en base : l'objet en mémoire portait encore son statut de création et sa date passée, d'où « En retard de 1 jour ». Corrigé au commit 29e8968bf0 : la carte est lue dans la liste servie (chantier relu en base), comme les deux autres du même test. L'attente n'a pas changé.
 
 Symboles renommés au tour 3, cités ou non dans `docs/plans` : `_conflit_d_equipe` (supprimé, remplacé par `_ligne_conflit` / `_a_deplacer`), `_conflits_de_la_semaine` → `_conflits_a_venir`. Ancres du plan vers mes trois fichiers revérifiées après ce tour.
+
+## Jugement à l'aveugle : ACHT1904, ACHT1512, ACHT1527 (clauses manquantes)
+
+Aucun test Django lancé ; tests relus contre le code.
+
+**ACHT1904**
+- Retard ET client sans nouvelle : `_a_regler` sautait le chantier en retard. Il sert la ligne `retard` puis la ligne `client_sans_nouvelle` (geste `donner_nouvelles`). Carte : **clé nouvelle `sans_nouvelle_jours`** (entier ou `null`) dans `cartes_de_la_page`, servie quel que soit le niveau d'`etat_carte`. Règle unique `synthese_chantiers.jours_sans_nouvelle` (seuil 7, le septième jour compte ; annulé ou clôturé : rien).
+- CRM lu par `crm/selectors.py::derniers_contacts_par_lead(company, lead_ids)` (une requête pour N leads). `crm/selectors.py` n'est pas à ce lot : touché parce que le texte de la tâche le nomme.
+- Tests : visite réalisée récente = nouvelle (fige une règle déjà vraie) ; bornes 8 et 7 jours signalent, 6 non ; cas « Given » de la tâche sur Aujourd'hui et sur la carte ; requêtes constantes.
+- Identifiant de conflit : la ligne `conflit` porte **`conflit_id`** et **`installation_ids`**. Recalcul par l'écran depuis `conflits[]` du Planning : `<date>:equipe:<equipe_id>`, ou `<date>:personne:<cartes triées, jointes par « - »>`. La phrase « déjà prise » n'est pas remise.
+- **Hors lot** : `serializers.py` (exposer `sans_nouvelle_jours` dans la liste, l.567-570, 654-660, 758-788, puis régénérer le schéma) ; `KanbanView.jsx:447` et `ListView.jsx:357, 376` (la phrase est masquée dès « à régler ») ; `AujourdhuiChantiers.jsx` l.306 (`cleConflit` = `conflit_id`) et l.359-360 (`dejaDit` lit la phrase retirée) ; `AujourdhuiChantiers.test.jsx` l.761-768 (le test rouge : repointer sur une ligne `conflit`), l.728-737 et 770-775 (surcharger `conflit_id`). Facultatif : `planning_semaine.py` peut servir `conflit_id` lui-même.
+
+**ACHT1512, même phrase**
+- Fonction unique `carte_chantier.phrase_du_fait(fait, chantier, faits)` → `(niveau, libelle)`, faits `manque`, `acompte`, `argent` ; lue par `etape_utile` / `_etape_avant_pose` (carte, fiche) et par `_a_regler`, `_ligne_argent` (Aujourd'hui). Les phrases de la carte et de la fiche ne changent pas.
+- Aujourd'hui, manque : `detail` = la phrase de la carte (« 2 articles manquent pour la pose du X », « Pose en cours, 2 articles manquent », « Acompte reçu, matériel à commander » — ce dernier ne donne plus le nombre d'articles). Argent : `detail` inchangé (avec montant pour qui voit les ventes), **clé nouvelle `etat` = `{niveau, libelle}`** sans montant, identique à `etat_carte` quand la carte dit ce fait.
+- Tests des trois lectures (liste servie, `etat_de_la_fiche` sur chantier relu en base, ligne d'Aujourd'hui) pour un manque et pour une tranche due.
+- Signatures changées (aucun symbole renommé ni supprimé) : `niveaux_des_chantiers` rend `(faits, niveaux)` ; `_etape_avant_pose(chantier, faits)`.
+- **Hors lot** : `AujourdhuiChantiers.jsx:349` regroupe les lignes d'argent et `:265` affiche `t.libelle` ; pour que la phrase commune se VOIE, y lire `etat.libelle`.
+
+**ACHT1527, légende**
+- `planning_semaine.LEGENDE` gagne `conflit` (« Cadre rouge et ⚠ : équipe ou personne prise deux fois le même jour ») ; test `test_chaque_etat_que_la_grille_sert_a_son_entree_de_legende`. **Hors lot** : l'écran doit dessiner la forme `data-forme="conflit"` ; l'ancien repli de l'écran disait « bordure orange » : aligner le mot sur la couleur dessinée.

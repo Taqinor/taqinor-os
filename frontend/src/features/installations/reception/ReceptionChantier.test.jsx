@@ -673,19 +673,49 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(lignes).toHaveLength(1)
     expect(lignes[0].querySelector('img')).toHaveAttribute('src', servie.photo.url)
     expect(lignes[0].textContent).toContain(`« ${servie.memo.transcription} »`)
+    // ACHT1509 — la note dictée s'ÉCOUTE : lecteur audio sur l'adresse servie.
+    expect(lignes[0].querySelector('audio')).toHaveAttribute('src', servie.memo.url)
+    expect(lignes[0].querySelector('audio')).toHaveAttribute('controls')
     expect(document.querySelector('.ch-reception__compte-reserves').textContent).toBe('1 réserve notée')
     expect(screen.getByRole('img', { name: 'Signature de Omar Chraibi' })).toHaveAttribute('src', recu.data.signature.image)
     // Le contrat le dit : une note dictée ne se joint pas à une réserve posée sur le chantier.
     expect(screen.queryByRole('button', { name: /Dicter/ })).toBeNull()
     unmount()
 
-    // Avant signature, sans équipe : rien d'inventé (date seule), aucune image.
+    // ACHT1507 — avant signature, sans équipe servie : l'en-tête le DIT (« à renseigner »), aucune image.
     preparer({ inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: null } }) })
     installationsApi.getChantierReception.mockResolvedValue(reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature'))
     monter()
     await screen.findByRole('button', { name: 'Faire signer la réception' })
-    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose le mercredi 23 déc.')
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose le mercredi 23 déc. · équipe : à renseigner')
     expect(document.querySelector('.ch-reception__droite img')).toBeNull()
+    cleanup()
+
+    // ACHT1507 — ni date ni équipe servies : les deux disent « à renseigner ». ACHT1509 — note dictée sans
+    // texte : elle reste écoutable ; réserve sans photo ni note : aucun emplacement vide, le bouton dit « Ajouter une photo ».
+    const vide = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    preparer({ inst: chantier({ peut_remplir: true, entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: null } }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...vide, date_pose: null, date_pose_fin: null, equipe_nom: null, reserves: [
+      { ...servie, id: 801, photo: null, memo: { ...servie.memo, transcription: '' }, retrait: null },
+      { ...servie, id: 802, description: 'Joint à reprendre', photo: null, memo: null, retrait: null },
+    ] } })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('pose : à renseigner · équipe : à renseigner')
+    const [sansTexte, nue] = document.querySelectorAll('.ch-reception__reserve')
+    expect(sansTexte.querySelector('audio')).toHaveAttribute('src', servie.memo.url)
+    expect(sansTexte.querySelector('.ch-reception__memo')).toBeNull()
+    expect(nue.querySelector('audio')).toBeNull()
+    expect(nue.querySelector('.ch-reception__memo')).toBeNull()
+    expect(nue.querySelector('img')).toBeNull()
+    expect(within(nue).getByRole('button', { name: 'Ajouter une photo à la réserve : Joint à reprendre' }).textContent).toBe('Ajouter une photo')
+  })
+
+  it('ACHT1507 · route de la réception refusée : l\'en-tête n\'affirme ni date ni équipe', async () => {
+    preparer({ inst: chantier({ entete: { client: 'Villa Chraibi', ville: 'Rabat', resume_materiel: '14 panneaux · 8,1 kWc' } }) })
+    monter()
+    await screen.findByRole('button', { name: 'Faire signer la réception' })
+    expect(document.querySelector('.ch-reception__entete .ch-bandeau__sous').textContent).toBe('14 panneaux · 8,1 kWc')
   })
 
   it('ACHT1528 · retirer une réserve saisie par erreur : offert si le serveur le permet, confirmation et motif court, rangée à part ensuite', async () => {

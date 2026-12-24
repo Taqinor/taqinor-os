@@ -52,3 +52,12 @@ Preuve : l'application CONSTRUITE (`vite build`), fichiers servis au navigateur 
 
 Côté SERVEUR (non corrigé ici) : date de réception du matériel non servie (« reçu le … ») ; « Bonjour Coopérative » : une société est saluée par son prétendu prénom, il manque de quoi distinguer une société d'une personne ; civilité et conseiller non servis ; le lien créé par le bureau pointe vers le port du serveur (404) au lieu de l'écran.
 À faire par l'orchestrateur : la nouvelle spec n'est PAS dans la liste explicite de `.github/workflows/ci.yml` (ligne « installations.spec.js installations-a11y.spec.js ») ; sans cet ajout elle ne tourne que dans la passe e2e complète de `release-verify.yml`. T2-6 (« 28 déc.. ») est un écran du lot fiche.
+
+## ACHT1519, jugement à l'aveugle (tête efd8759f37) — suite du 24/12
+`SuiviClient.jsx` lit maintenant `pose.a_venir` (chantier avant l'étape Pose) :
+- à venir → « Votre pose est prévue … », inchangé ;
+- passée et pas faite → « Votre pose était prévue mercredi 23 décembre » + « La nouvelle date est à fixer avec vous. », sans heure, sans équipe, sans bouton de confirmation. Texte voulu ainsi plutôt que « Nous vous confirmons la nouvelle date » : aucun envoi n'existe, D-CHL5-24 refuse cette sorte de promesse ;
+- premier jour passé mais dernier jour prévu pas encore passé (pose de deux jours), ou équipe sur place → « était prévue », SANS annoncer une nouvelle date : la pose est peut-être en cours ;
+- faite → la phrase de l'étape.
+Prénom du chef absent, vide ou égal à un rôle → « Notre équipe s'occupe de votre pose. » (ou « Notre équipe arrive entre … »), jamais « L'équipe de » dans le vide.
+Preuve : 5 tests de rendu neufs, dont 3 rouges avant (les 2 autres gardent un comportement déjà juste) ; client 47, fiche + pages publiques 134, spec des 9 tailles 18, tous verts ; eslint code 0. Seul lecteur : `SuiviClient` (page publique et aperçu de la fiche). À juger à l'écran : une pose passée sur la pile réelle.

@@ -157,6 +157,8 @@
 }
 /* Temps B — photo (80 px, maquette) et note dictée d'une réserve, quand elles sont servies. */
 .chantiers-v2 .ch-reception__photo { flex: none; width: 80px; height: 80px; border-radius: 10px; object-fit: cover; background: var(--ch-surface-2); }
+.chantiers-v2 .ch-reception__liste .ch-reception__ecoute { display: block; width: 100%; max-width: 320px; height: 32px; margin: 2px 0; }
+.chantiers-v2 .ch-reception__photo--vide { font-size: 12px; line-height: 1.2; text-align: center; }
 .chantiers-v2 .ch-reception__liste .ch-reception__memo { font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* ACHT1509 — sans photo, la place de la photo (80 px, maquette) est le bouton qui l'ajoute. */
 .chantiers-v2 .ch-reception__photo--vide {

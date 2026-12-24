@@ -4832,7 +4832,7 @@ def replanifier(intervention, date, motif, user, *, confirme=None,
         champs.append('technicien')
     report = nouvelle != ancienne
     # Planning tour 2 (G1) — jamais sur une équipe absente ce jour-là.
-    franchi = garde_absence.garder_report(intervention, nouvelle) if report else None
+    franchi = garde_absence.garder_report(intervention, nouvelle) if report or champs else None
     if report:
         intervention.date_prevue = nouvelle
         champs.append('date_prevue')
