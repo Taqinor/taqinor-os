@@ -787,6 +787,26 @@ describe('EtapeElectrique — étape guidée de la coque (maquette Électrique)'
     expect(ecran.lastElementChild).toHaveClass('cel-avances') // en dernier, après la carte Schéma
   })
 
+  /* Lot 69 — dossier en lecture seule : « Réglages avancés » relit `evaluer-electrique`. Refusée (409 archivé, 403 sans
+     droit de modifier), la section Verdict tombait en échec ; servie, elle montre le verdict du dossier. */
+  const CTX_LECTURE = { ...exempleContrat('calepinage', 'calepinage_design_context'), archive: true, modifiable: false }
+  it.each([['409, dossier archivé', 409], ['403, droit de lire seul', 403], ['servie', 200]])(
+    'lot 69 — lecture seule, évaluation %s', async (_cas, status) => {
+      servirEtape()
+      if (status === 200) servir(REPONSE)
+      else calepinageApi.calepinages.evaluerElectrique.mockRejectedValue({ response: { status, data: {} } })
+      rendreEtape({ contexte: CTX_LECTURE, lectureSeule: true, outilsFermes: true })
+      fireEvent.click(await screen.findByRole('button', { name: 'Réglages avancés' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Verdict' }))
+      if (status === 200) {
+        expect(await screen.findByTestId('calx249-panneau')).toHaveTextContent('Verdict électrique')
+        expect(screen.queryByTestId('calx249-erreur')).toBeNull()
+      } else {
+        expect(await screen.findByTestId('calx249-erreur')).toHaveTextContent('Verdict électrique indisponible.')
+        expect(screen.queryByTestId('calx249-panneau')).toBeNull()
+      }
+    })
+
   it('lot 59 (rejeu 25) — l’onduleur désigné à la main : le résultat relu est PUBLIÉ, l’en-tête dit « 1 onduleur 5 kW »', async () => {
     const e = entree()
     e.candidats.onduleurs.push({ ...e.candidats.onduleurs[0], id: 905, libelle: 'Onduleur triphasé 5 kW', fiche_complete: true })
