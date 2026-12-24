@@ -338,6 +338,6 @@ export function useApercuEtude(ctx) {
     batterieInvendableServeur, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
     apercuAvecAbsent,
-    refusDesigne, villeSansLead, setVilleSansLead,
+    champVille: { refus: refusDesigne, value: villeSansLead, onChange: setVilleSansLead },
   }
 }

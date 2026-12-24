@@ -204,7 +204,6 @@ import {
 } from '../../features/ventes/quote/ecranDefauts.js'
 import { useLibelleFil } from '../../components/layout/libelleFil'
 import DialogueRenommage from './generator/DialogueRenommage'
-import ChampVilleSansLead from './generator/ChampVilleSansLead'
 
 // QX43 — 4 marchés réels : industriel et commercial sont désormais distincts.
 const MODE_OPTIONS = [
@@ -994,8 +993,7 @@ export default function DevisGenerator({
     verdictBatterieServeur, batterieInvendableServeur,
     apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec,
     apercuPaybackSansJamais, apercuPaybackAvecJamais,
-    signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent,
-    refusDesigne, villeSansLead, setVilleSansLead,
+    signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent, apercuAvecAbsent, champVille,
   } = useApercuEtude({
     lines, kwpLignes, kwpAvec, realBillMode, realBillKwh,
     realBillMad, distributeur, baremeSociete, provenanceMois, leadDuDevis, leads,
@@ -1925,8 +1923,7 @@ export default function DevisGenerator({
           leadsListe={leadsListe} selectedLead={selectedLead}
           resolvedClientLabel={resolvedClientLabel} applyLead={applyLead} applyClient={applyClient}
           selectedClient={selectedClient} onSearchClient={onSearchClient}
-          ouvrirConception3D={ouvrirConception3D} fHiver={fHiver}
-          champVille={!leadId && <ChampVilleSansLead refus={refusDesigne} value={villeSansLead} onChange={setVilleSansLead} />}
+          ouvrirConception3D={ouvrirConception3D} fHiver={fHiver} champVille={champVille}
         />
 
         {/* ── Le panneau du marché choisi (QJR101) ──────────────────────
