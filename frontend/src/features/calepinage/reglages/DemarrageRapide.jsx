@@ -5,7 +5,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card } from '../../../ui'
 import { BoutonOr } from '../atelier/coque/primitives'
 import {
-  dateFr, libelleReglage, motifLisible, nomSansSource, precisionValeur, referenceLisible, sourceCourte, valeurLisible,
+  dansLOrdreDe, dateFr, libelleReglage, motifLisible, nomSansSource, precisionValeur, referenceLisible, sourceCourte, valeurLisible,
 } from './profilDepart'
 
 /* ============================================================================
@@ -66,7 +66,7 @@ function Etat({ v, etat, reglages }) {
   const saisi = reglages?.[v.section]?.[v.cle]
   if (etat === 'deja_saisie') {
     const sienne = saisi && typeof saisi === 'object' && saisi.valeur !== undefined && saisi.valeur !== null
-      ? ` (${valeurLisible(saisi.valeur, v.unite)})` : ''
+      ? ` (${valeurLisible(dansLOrdreDe(saisi.valeur, v.valeur), v.unite)})` : ''
     return (
       <span className="cal-dr-etat flex items-center gap-1.5 font-medium text-success-text" data-etiquette="État" data-testid={`acal405-etat-${v.cle}`}>
         <CircleCheck size={16} className="flex-none" aria-hidden="true" />

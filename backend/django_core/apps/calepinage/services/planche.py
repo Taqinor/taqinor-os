@@ -57,8 +57,8 @@ from .libelle_materiel import libelle_onduleur_imprime
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
     _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
-    _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest,
-    legende_au_centre, puissance_du_pan)
+    annoter_degagements, legende_au_centre, place_de_la_fleche, puissance_du_pan,
+    _noms_des_pans, _pages_de_feuilles, _paginer, _par_chaine, _texte_d_orientation, _versants_est_ouest)
 from .repere_tables import (
     PHRASE_A_RECALCULER, coins_de_table, est_a_recalculer, retour_carte)
 from .valeurs import nombre as _nombre, pente_du_pan
@@ -704,7 +704,7 @@ def _obstacles_du_pan(zone, local, rang_pan):
             'hauteur_m': _nombre(obstacle.get('heightM')),
             'rayon_m': _nombre(obstacle.get('rayonM')) if obstacle.get('forme') == 'cercle' else None,
             'contour_m': _contour_d_obstacle(obstacle, local),
-            'provenance': str(obstacle.get('provenance') or ''),
+            'provenance': str(obstacle.get('provenance') or ''), 'saisie': obstacle,
         })
     return obstacles
 
@@ -1486,8 +1486,8 @@ def _corps_feuille_toit(geometrie, *, titre='', sous_titre='', bandeau=(),
 
     # CAL172 — le nord (haut de la zone de dessin) et l'échelle métrique (bas).
     cadre = _cadre_de_dessin()
-    morceaux.append(_fleche_nord_svg(cadre[0] + cadre[2] - 6.0,
-                                     cadre[1] + 2.0))
+    morceaux.append(_fleche_nord_svg(*place_de_la_fleche(  # G3
+        cadre, _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module) if contenu == CONTENU_POSE else ())))
     morceaux.append(_barre_echelle_svg(cadre[0] + 2.0,
                                        cadre[1] + cadre[3] - 8.0, echelle))
     # CAL194 — l'échelle NOMMÉE, avec sa condition de validité. Elle ne
@@ -1949,6 +1949,8 @@ def _rendre_plan_svg(calepinage, *, contenu=CONTENU_IMPLANTATION, moment=None,
     parcelle devinée.
     """
     geometrie = teinter_geometrie(calepinage, contenu, options.get('affectation'))  # ACAL1726
+    if contenu == CONTENU_POSE:
+        annoter_degagements(calepinage, geometrie)  # G2
     if contenu == CONTENU_MASSE and not geometrie.get('parcelle'):
         raise PlancheRefusee(MOTIF_SANS_PARCELLE, champ='parcelle')
     from .documents.gabarit_document import titre_du_dossier

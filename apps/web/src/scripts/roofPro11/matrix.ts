@@ -179,7 +179,9 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
    *  qu'il a tourné (lui seul sait quelles mesures existent), sinon celle du choix
    *  saisi. Jamais un blanc : un classement muet est indiscernable d'un choix. */
   function motifCible(): string {
-    return ctx.matrixResult?.cible.motif ?? resoudreCibleOptimisation(choixOptimisationCourant()).motif;
+    const motif = ctx.matrixResult?.cible.motif ?? resoudreCibleOptimisation(choixOptimisationCourant()).motif;
+    // W3e — le moteur nomme la clé du document ; à l'écran, la phrase reste en clair.
+    return motif.replace(/ sur ce document \(« optimisation\.cible » absente\)/, '').replace('« optimisation.cible » : ', '');
   }
 
   /** Peint la puce : un bouton par objectif du contrat, l'objectif saisi pressé, et

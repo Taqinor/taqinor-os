@@ -91,6 +91,7 @@ describe('CALX114 — la puce d’objectif est créée par le module', () => {
     const note = document.getElementById('rp9-cible-note');
     expect(note?.textContent).toContain('Aucun objectif saisi');
     expect(note?.textContent).toContain('énergie annuelle posée');
+    expect(note?.textContent).not.toContain('optimisation'); // W3e — aucune clé technique à l’écran
   });
 
   it('la puce existante de la page hôte n’est pas dupliquée', () => {

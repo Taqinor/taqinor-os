@@ -9,7 +9,8 @@ import { ETAPES } from './parcoursGuide.js'
    R105-2 — un brouillon d'avant un enregistrement fait ailleurs (`brouillon.perime`) est proposé aussi : le bandeau dit
    « le dossier a été modifié depuis » et ses deux gestes deviennent « reprendre sur la nouvelle version » / « effacer ».
    R105-5 — le bandeau dit ce que le brouillon CONTIENT (date, panneaux posés, étape : `cal-brouillon-resume`) ; hors
-   téléphone son texte se lit en entier (`tablette.css`, plus de « … »). La confirmation d'« Effacer » vit dans `onEffacer`. */
+   téléphone son texte se lit en entier (`tablette.css`, plus de « … »). La confirmation d'« Effacer » vit dans `onEffacer`.
+   `cal-alerte-entiere` : derrière une autre alerte (« Devis envoyé »), la bande repliée ne le cache pas. */
 export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onEffacer }) {
   const [detailOuvert, setDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   if (!brouillon) return null
@@ -17,20 +18,26 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
   const perime = brouillon.perime === true
   const resume = resumerBrouillon(brouillon, ETAPES).texte
   return (
-    <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
+    <div className="cal-brouillon-bandeau cal-alerte-entiere rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
       data-testid="cal-brouillon-bandeau" data-perime={perime || undefined}>
       <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
         {titre}
         {perime && <span className="cal-brouillon-perime" data-testid="cal-brouillon-perime">{' — le dossier a été modifié depuis'}</span>}
         {resume && <span className="cal-brouillon-resume" data-testid="cal-brouillon-resume">{resume}</span>}
       </p>
+      {brouillon.repriseEcartee && (
+        <p className="mt-1 text-sm font-semibold text-foreground" role="status" data-testid="cal-brouillon-reprise-ecartee">
+          Ce brouillon n’a pas été repris : la conception a été enregistrée entre-temps. Votre travail est gardé, vous pouvez
+          encore le reprendre.
+        </p>
+      )}
       <p className={`mt-1 text-sm text-foreground ${detailOuvert ? '' : 'hidden'} sm:block`} role="status"
         data-testid="cal-brouillon-detail">
         {perime ? (
           <>
-            Votre brouillon non enregistré du {quand}, trouvé {lieu}, date d’avant un enregistrement fait depuis une autre
-            session. Vous pouvez le reprendre sur la nouvelle version (à l’enregistrement, il remplacera ce qui a été
-            enregistré entre-temps), ou l’effacer et garder la conception enregistrée.
+            Votre brouillon non enregistré du {quand}, trouvé {lieu}, n’est plus à jour : la conception a été enregistrée
+            depuis que ce brouillon a été écrit. Vous pouvez le reprendre sur la nouvelle version (à l’enregistrement, il
+            remplacera ce qui a été enregistré entre-temps), ou l’effacer et garder la conception enregistrée.
           </>
         ) : (
           <>

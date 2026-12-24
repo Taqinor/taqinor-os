@@ -1107,8 +1107,8 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   const id = banc.calId
   // L'atelier repave le pan sur SA lattice : la pose du banc (posée par l'API, pas de 1,2 m pour un module de 1,3 m de large) n'est
   // pas celle qu'il rend, et la table servie ne nomme alors aucun module rendu (« câblage à refaire », appariement refusé exprès :
-  // libellesAffectation.ts, lot 22). Comme un installateur, on retouche la pose (« − » puis « + ») et on ENREGISTRE le calepinage :
-  // la pose stockée est celle rendue, l'affectation servie la suit.
+  // libellesAffectation.ts, lot 22). Comme un installateur, on retire un module, on ENREGISTRE, on le remet et on ENREGISTRE :
+  // la pose stockée est celle rendue (12 modules), l'affectation servie la suit.
   const ouvrirAtelier = async () => {
     await page.goto(`/calepinage/${id}?mode=expert`)
     await expect.poll(() => page.evaluate(() => Boolean(window.__taqinorRoofBooted)), { timeout: 240_000 }).toBe(true)
@@ -1127,20 +1127,20 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
     await expect(bascule).toHaveAttribute('aria-pressed', 'true')
   }
   const { barre, enregistrer } = await ouvrirAtelier()
-  const aEnregistrer = await enregistrer.isVisible()
-  if (!aEnregistrer) {
-    await outilDeplacer()
-    await page.getByRole('button', { name: 'Retirer un panneau' }).click()
-    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
+  await outilDeplacer()
+  // Deux VRAIS changements, chacun enregistré : retirer puis ajouter d'un seul tenant peut rendre le même document
+  // (O106-6, ACAL85 : rien à enregistrer, pas de bouton).
+  for (const geste of ['Retirer un panneau', 'Ajouter un panneau']) {
+    await page.getByRole('button', { name: geste }).click()
+    await enregistrer.click()
+    await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
   }
-  await expect(enregistrer).toBeVisible({ timeout: 60_000 })
-  await enregistrer.click()
-  await expect(barre.locator('[data-testid="cal-etat-enregistrement"].cal-etat-ok')).toBeVisible({ timeout: 120_000 })
   const stockes = (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/layout/`, T), 'layout')).roof_layout.zones[0].geometry.panels
-  console.log(`[ACAL1641] atelier ouvert : modifié à l’ouverture ${aEnregistrer} · pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
+  console.log(`[ACAL1641] pose stockée ${JSON.stringify(stockes.map((q) => [q.n, q.cx, q.cy]))}`)
   const affectation = async () => (await lireJson(await page.request.get(`${CAL}/calepinages/${id}/resultat/`, T), 'résultat')).electrique?.affectation || []
   const avant = await affectation()
   console.log(`[ACAL1641] affectation servie avant : ${JSON.stringify(avant.map((l) => [l.module, l.chaine]))}`)
+  expect(stockes.length, 'la pose enregistrée porte les 12 modules du banc').toBe(12)
   expect(avant.length, 'l’affectation automatique est servie pour les modules posés').toBeGreaterThan(1)
   expect(avant.every((l) => Number.isInteger(l.chaine)), 'chaque module a une chaîne avant le décâblage').toBe(true)
   const cible = avant[Math.floor(avant.length / 2)].module
@@ -1309,10 +1309,9 @@ test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol es
   // 1) La pose rendue par l'atelier est enregistrée une première fois (elle sert de référence N).
   await ouvrirAtelier()
   await outilDeplacer()
-  if (!(await enregistrer.isVisible())) {
-    await retirer()
-    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
-  }
+  // Un VRAI changement : la pose rouverte est tenue telle quelle (O106-6), retirer puis ajouter rend le même document
+  // (ACAL85 : rien à enregistrer, pas de bouton). Un retrait seul.
+  await retirer()
   await enregistrer.click()
   await expect(enregistre).toBeVisible({ timeout: 120_000 })
   const n = await posesServies()

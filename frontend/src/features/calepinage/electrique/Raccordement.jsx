@@ -197,7 +197,11 @@ function ChampRaccordement({ champ, saisie, bloc, erreurs, modifier }) {
 }
 
 /** Le bandeau qui NOMME les champs fautifs et y renvoie d'un clic. */
+const CLASSE_BANDEAU = 'border border-destructive/50 bg-destructive/5 px-3 py-2 text-sm text-destructive'
+
 function BandeauRefus({ erreurs }) {
+  // Lot 80 — `sansReponse` : le serveur n'a rien refusé (délai, relecture…) ; sa phrase se lit seule, aucun champ à corriger.
+  if (erreurs.sansReponse) return <p role="alert" data-testid="calx244-bandeau" className={CLASSE_BANDEAU}>{erreurs.sansReponse}</p>
   const cles = Object.keys(erreurs).filter((cle) => cle !== 'error') // `error` : l'enveloppe du serveur, pas un champ
   if (cles.length === 0) return null
   const libelleDe = libelleDuRefus
@@ -208,7 +212,7 @@ function BandeauRefus({ erreurs }) {
     <p
       role="alert"
       data-testid="calx244-bandeau"
-      className="border border-destructive/50 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+      className={CLASSE_BANDEAU}
     >
       {'Raccordement non enregistré — à corriger : '}
       {nommes.map(({ cle, libelle }, index) => (
@@ -334,9 +338,12 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
       refus: (err, phrase) => {
         const donnees = err?.response?.data
         const parChamp = erreursParChamp(donnees)
-        setErreurs(Object.keys(parChamp).length > 0
-          ? parChamp
-          : { raccordement: phrase ?? 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
+        if (phrase) setErreurs({ sansReponse: phrase })
+        else {
+          setErreurs(Object.keys(parChamp).length > 0
+            ? parChamp
+            : { raccordement: 'Raccordement non enregistré : le serveur n’a pas accepté la saisie.' })
+        }
       },
     })
   }
