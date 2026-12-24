@@ -263,6 +263,48 @@ export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | 
   return m?.id && m.pmaxWc === doc?.panelWatt ? m as ModuleDocument : null;
 }
 
+/** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
+ *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
+ *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
+ *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : il ne prend le module déclaré que si son kWc
+ *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
+ *  Sans module déclaré ni désigné, le module de départ ne va pas non plus à un pan posé à une autre puissance. */
+export function poserModuleDeDepart(
+  pans: { id: string; moduleId?: string; existant?: boolean; moduleChoisi?: boolean }[],
+  zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
+  depart: ModuleDocument | null,
+  documentRelu?: { modules?: unknown; panelWatt?: unknown } | null,
+): void {
+  const declare = moduleDeclare(documentRelu);
+  if (declare) {
+    const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+    for (const p of pans) {
+      const geo = enregistre.get(p.id);
+      const n = Number(geo?.count);
+      const autrePose = n > 0 && !(Math.abs((Number(geo?.kwc) * 1000) / n - declare.pmaxWc) < 2.5);
+      if (!p.existant && !p.moduleChoisi && !autrePose) p.moduleId = declare.id;
+    }
+    return;
+  }
+  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
+    // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
+    // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
+    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
+    const dejaPose = new Set((zonesDuDocument ?? []).filter((z) => Number(z?.geometry?.count) > 0).map((z) => z.id));
+    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId && !p.geometrieEnregistree?.panels?.length && !dejaPose.has(p.id)) p.moduleId = [...ids][0];
+    return;
+  }
+  if (!depart) return;
+  const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+  for (const p of pans) {
+    const geo = enregistre.get(p.id);
+    const watt = (Number(geo?.kwc) * 1000) / Number(geo?.count);
+    // Sans kWc ni compte enregistrés, rien ne contredit le module de départ.
+    const autrePose = Number.isFinite(watt) && watt > 0 && Math.abs(watt - (depart.pmaxWc ?? 0)) >= 2.5;
+    if (!p.existant && !autrePose) p.moduleId = depart.id;
+  }
+}
+
 /**
  * Ce que l'écran doit DIRE des pans DÉJÀ posés, qu'on n'a pas touchés à l'ouverture : un panneau autre que celui que le
  * dossier déclare (`ids` = ceux qu'un geste peut reposer), ou un panneau supposé quand le dossier n'en déclare aucun.

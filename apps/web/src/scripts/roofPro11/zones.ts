@@ -59,6 +59,7 @@ import {
   type ModuleDocument,
   type SyntheseModules,
 } from './moduleSelect';
+import { BANDE_ECART_MODULE, brancherEcartModule } from './ecartModuleUi';
 
 /**
  * CAL56 — traduit les pans générés par `generateRoofShapePans` (scene3d.ts, géométrie pure)
@@ -359,47 +360,7 @@ function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels:
   return { panels, kwc: n ? (rp.grid.kwc * panels) / n : 0 };
 }
 
-/** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation
- *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
- *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
- *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : il ne prend le module déclaré que si son kWc
- *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
- *  Sans module déclaré ni désigné, le module de départ ne va pas non plus à un pan posé à une autre puissance. */
-export function poserModuleDeDepart(
-  pans: AreaRecord[],
-  zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
-  depart: ModuleDocument | null,
-  documentRelu?: { modules?: unknown; panelWatt?: unknown } | null,
-): void {
-  const declare = moduleDeclare(documentRelu);
-  if (declare) {
-    const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
-    for (const p of pans) {
-      const geo = enregistre.get(p.id);
-      const n = Number(geo?.count);
-      const autrePose = n > 0 && !(Math.abs((Number(geo?.kwc) * 1000) / n - declare.pmaxWc) < 2.5);
-      if (!p.existant && !(p as PanAuChoix).moduleChoisi && !autrePose) p.moduleId = declare.id;
-    }
-    return;
-  }
-  if ((zonesDuDocument ?? []).some((z) => z?.geometry?.moduleId)) {
-    // Lot 73 (e) — un document à UN module : le pan VIDE qui n'en porte pas prend le sien, jamais le 720 W. Un pan déjà posé
-    // garde ce qui est enregistré : son kWc (peut-être déjà au devis) ne change pas à l'ouverture.
-    const ids = new Set(pans.filter((p) => !p.existant && p.moduleId).map((p) => p.moduleId));
-    const dejaPose = new Set((zonesDuDocument ?? []).filter((z) => Number(z?.geometry?.count) > 0).map((z) => z.id));
-    if (ids.size === 1) for (const p of pans) if (!p.existant && !p.moduleId && !p.geometrieEnregistree?.panels?.length && !dejaPose.has(p.id)) p.moduleId = [...ids][0];
-    return;
-  }
-  if (!depart) return;
-  const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
-  for (const p of pans) {
-    const geo = enregistre.get(p.id);
-    const watt = (Number(geo?.kwc) * 1000) / Number(geo?.count);
-    // Sans kWc ni compte enregistrés, rien ne contredit le module de départ.
-    const autrePose = Number.isFinite(watt) && watt > 0 && Math.abs(watt - (depart.pmaxWc ?? 0)) >= 2.5;
-    if (!p.existant && !autrePose) p.moduleId = depart.id;
-  }
-}
+export { poserModuleDeDepart } from './moduleSelect';
 
 // ═══════════ ACAL1329 — un pan AJOUTÉ sur un toit existant, du premier clic au dernier point ═══════════
 /** Vrai pendant l'ajout d'un pan : le pan actif n'est pas fermé et un autre pan a déjà son contour. */
@@ -1237,9 +1198,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       `<label class="flex w-full min-w-0 flex-col gap-1" for="rp9-pan-module-select">Module du pan` +
       `<select id="rp9-pan-module-select" class="rp9-input w-full min-w-0">${options}</select></label>` +
       `<span id="rp9-pan-module-mention" class="text-lune-faint"></span>` +
-      `<span id="rp9-pan-module-erreur" class="text-alert-300" role="alert" hidden></span>` +
-      `<div id="rp9-pan-module-ecart" class="w-full" hidden><span id="rp9-pan-module-ecart-texte"></span> ` +
-      `<button type="button" id="rp9-pan-module-reposer" class="underline">Reposer avec le panneau du dossier</button></div>`;
+      `<span id="rp9-pan-module-erreur" class="text-alert-300" role="alert" hidden></span>` + BANDE_ECART_MODULE;
     areasWindowEl.appendChild(el);
     return el;
   }
@@ -1285,21 +1244,9 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
 
   /** Les pans posés avec un autre panneau que celui du dossier (ou un panneau supposé) : dit, avec le geste. */
   const avisDuDossier = () => avisModuleDesPans(ctx.areas, ctx.documentRelu, (p) => moduleDuPan(p as AreaRecord) ?? MODULE_PAR_DEFAUT_ATELIER);
-  const ecartEl = document.getElementById('rp9-pan-module-ecart');
-  function syncEcartModule() {
-    if (!ecartEl) return;
-    const { texte, ids } = avisDuDossier();
-    const texteEl = document.getElementById('rp9-pan-module-ecart-texte');
-    if (texteEl && texteEl.textContent !== texte) texteEl.textContent = texte;
-    ecartEl.hidden = !texte;
-    ecartEl.dataset.reposable = ids.length ? '1' : '0';
-    const bouton = document.getElementById('rp9-pan-module-reposer');
-    if (bouton) bouton.hidden = !ids.length;
-  }
-  document.getElementById('rp9-pan-module-reposer')?.addEventListener('click', () => {
+  const syncEcartModule = brancherEcartModule(avisDuDossier, (ids) => {
     const declare = moduleDeclare(ctx.documentRelu);
-    const { ids } = avisDuDossier();
-    if (!declare || !ids.length) return;
+    if (!declare) return;
     const cotes = cotesDeModule(declare);
     if (estRefus(cotes)) { direRefusModule(cotes.message); return; }
     poserSurToutLeToit(declare.id, ctx.areas.filter((p) => ids.includes(p.id)));
