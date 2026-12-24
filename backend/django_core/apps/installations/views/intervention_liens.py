@@ -10,7 +10,6 @@ from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
 from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
-from ..journee_terrain import masquer_telephone_refuse
 from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
@@ -114,6 +113,7 @@ class JourChantierMixin:
     seulement (jamais sur la liste)."""
 
     def retrieve(self, request, *args, **kwargs):
+        from ..journee_terrain import masquer_telephone_refuse
         from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
         interv = self.get_object()
         data = dict(self.get_serializer(interv).data)
@@ -135,6 +135,7 @@ class JourChantierMixin:
             for ligne in lignes:
                 if isinstance(ligne, dict):
                     ligne.update(droits)
+            from ..journee_terrain import masquer_telephone_refuse
             masquer_telephone_refuse(lignes, request.user)  # ACHT1516
         return reponse
 
