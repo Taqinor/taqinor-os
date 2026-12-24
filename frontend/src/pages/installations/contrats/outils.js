@@ -83,15 +83,25 @@ export function tonStatut(acte) {
   return 'neutral'
 }
 
-/**
- * Message d'un refus serveur `{detail, code}` — y compris quand la réponse est
- * un blob (téléchargement PDF refusé). Toujours le `detail` du serveur.
- */
-export async function detailErreur(err) {
-  let data = err?.response?.data
+/** Le corps d'un refus serveur — y compris quand la réponse est un blob
+ *  (téléchargement PDF refusé). */
+async function corpsErreur(err) {
+  const data = err?.response?.data
   if (data && typeof data.text === 'function') {
-    data = await data.text().then(JSON.parse).catch(() => null)
+    return data.text().then(JSON.parse).catch(() => null)
   }
+  return data
+}
+
+/** Le `code` d'un refus serveur `{detail, code}` (« chantier_annule »…), '' sinon. */
+export async function codeErreur(err) {
+  const data = await corpsErreur(err)
+  return typeof data?.code === 'string' ? data.code : ''
+}
+
+/** Message d'un refus serveur `{detail, code}` : toujours le `detail` du serveur. */
+export async function detailErreur(err) {
+  const data = await corpsErreur(err)
   if (typeof data?.detail === 'string' && data.detail) return data.detail
   if (data && typeof data === 'object') {
     const premier = Object.values(data).find((v) => typeof v === 'string' || Array.isArray(v))
@@ -99,6 +109,14 @@ export async function detailErreur(err) {
     if (Array.isArray(premier) && premier.length) return String(premier[0])
   }
   return 'Action impossible pour le moment. Réessayez.'
+}
+
+/** Le nom proposé pour signer un acte : pour une société, la personne qui
+ *  signe pour elle (`representant`) — JAMAIS la raison sociale, et rien
+ *  s'il manque (l'agent le tape) ; pour un particulier, son nom complet. */
+export function signataireParDefaut(client) {
+  if (client?.type === 'entreprise') return client.representant ?? ''
+  return client?.nom_complet ?? ''
 }
 
 /** Textes à paragraphes : une ligne vide sépare deux paragraphes. */

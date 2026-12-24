@@ -246,6 +246,8 @@ def _detail(acte, langue='fr', avertissements=None, request=None):
     if avertissements and (request is None or voit_montants(request.user)):
         donnees['avertissements'] = list(donnees['avertissements']) + list(
             avertissements)
+        # ACTR71 : ce que CE geste a raté, à part du résumé permanent.
+        donnees['avertissements_geste'] = list(avertissements)
     return Response(donnees)
 
 
@@ -527,4 +529,8 @@ class ActeWhatsappView(_ActeVue):
             f' ({T.TITRES[acte.type]}, version {acte.version}).')
         return Response({'wa_url': build_wa_url(telephone, message),
                          'phone': telephone, 'message': message, 'url': url,
-                         'signable': liens.signable_a_distance(acte)})
+                         'signable': liens.signable_a_distance(acte),
+                         'duree_jours': liens.DUREE_JOURS,
+                         # D-ACTR-12 : rien n'est refusé, l'écran avertit.
+                         'client_oppose': liens.client_oppose(
+                             acte.chantier, telephone)})

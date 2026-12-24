@@ -98,6 +98,108 @@ describe('Signature d’un acte', () => {
     )
     expect(corps.signe_le).toBe('2026-11-24')
   })
+
+  // ACTR70 — client société : la personne qui signe pour elle, jamais la raison sociale.
+  const acteSociete = (representant) => {
+    const detail = structuredClone(exempleContrat('documents', 'acte_contractuel'))
+    detail.contenu.client = {
+      ...detail.contenu.client, type: 'entreprise', nom_complet: 'SARL SOLEIL DU SUD', representant,
+    }
+    return { data: detail }
+  }
+
+  it('sur place : un client société pré-remplit son représentant, jamais la raison sociale', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete('Karim Alaoui, Gérant'))
+    documentsApiMock.signerActe.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    const nom = await screen.findByLabelText('Nom du signataire')
+    await waitFor(() => expect(nom).toHaveValue('Karim Alaoui, Gérant'))
+    await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+    await user.click(screen.getByRole('button', { name: /Enregistrer la signature/ }))
+    expect(documentsApiMock.signerActe.mock.calls[0][1].signataire_nom).toBe('Karim Alaoui, Gérant')
+  })
+
+  it('sur place : société sans représentant connu — champ vide, bouton désactivé jusqu’à la frappe', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete(''))
+    const user = userEvent.setup()
+    render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    const nom = await screen.findByLabelText('Nom du signataire')
+    await waitFor(() => expect(screen.getByLabelText('Lieu de signature')).toHaveValue('Bouskoura'))
+    expect(nom).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+    const bouton = screen.getByRole('button', { name: /Enregistrer la signature/ })
+    expect(bouton).toBeDisabled()
+    await user.type(nom, 'Karim Alaoui')
+    expect(bouton).toBeEnabled()
+  })
+
+  it('sur papier : un client société pré-remplit son représentant ; vide s’il manque', async () => {
+    documentsApiMock.acte.mockResolvedValue(acteSociete('Karim Alaoui, Gérant'))
+    documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
+    const user = userEvent.setup()
+    const { unmount } = render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('Karim Alaoui, Gérant'))
+    await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+    expect(documentsApiMock.marquerActeSigne.mock.calls[0][1].signataire_nom).toBe('Karim Alaoui, Gérant')
+    unmount()
+    documentsApiMock.acte.mockResolvedValue(acteSociete(''))
+    render(<SignaturePapierDialog open acte={{ ...ACTE, id: 32 }} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    await waitFor(() => expect(documentsApiMock.acte).toHaveBeenCalledWith(32))
+    await act(async () => {})
+    expect(screen.getByLabelText('Nom du signataire')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Marquer signé' })).toBeDisabled()
+  })
+
+  // ACTR75 — le Directeur rouvre un acte signé (règle du 03/12/2026) : les dialogues le disent.
+  it('les dialogues disent que le Directeur peut rouvrir', async () => {
+    const { unmount } = render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+    unmount()
+    render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+  })
+
+  // ACTR45 — la date de « Signé sur papier » vit entre l'émission et aujourd'hui.
+  describe('sur papier : date bornée par l’émission', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('min = jour d’émission, max = aujourd’hui ; hors bornes, « Marquer signé » reste désactivé', async () => {
+      documentsApiMock.marquerActeSigne.mockResolvedValue({ data: {} })
+      const emis = { ...ACTE, emis_le: '2026-12-05T09:00:00Z' }
+      render(<SignaturePapierDialog open acte={emis} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+      await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+      const date = screen.getByLabelText('Date de signature')
+      const bouton = screen.getByRole('button', { name: 'Marquer signé' })
+      expect(date).toHaveAttribute('min', '2026-12-05')
+      expect(date).toHaveAttribute('max', '2026-12-20')
+      expect(date).toHaveValue('2026-12-20')
+      expect(bouton).toBeEnabled()
+      // Faute d'année : un an avant l'émission.
+      fireEvent.change(date, { target: { value: '2025-12-05' } })
+      expect(bouton).toBeDisabled()
+      expect(screen.getByRole('alert')).toHaveTextContent('La date ne peut pas précéder l’émission (5 décembre 2026).')
+      // Demain : refusé aussi, sans la phrase de l'émission.
+      fireEvent.change(date, { target: { value: '2026-12-21' } })
+      expect(bouton).toBeDisabled()
+      expect(screen.queryByRole('alert')).toBeNull()
+      // Le jour même de l'émission : permis.
+      fireEvent.change(date, { target: { value: '2026-12-05' } })
+      expect(bouton).toBeEnabled()
+      expect(documentsApiMock.marquerActeSigne).not.toHaveBeenCalled()
+    })
+
+    it('acte sans date d’émission servie : aucun min, le max reste aujourd’hui', async () => {
+      render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+      const date = await screen.findByLabelText('Date de signature')
+      expect(date).not.toHaveAttribute('min')
+      expect(date).toHaveAttribute('max', '2026-12-20')
+    })
+  })
 })
 
 const JETON = 'eyJhIjozMSwibCI6ImZyIn0.1tExEm.pLe-JeTon_dExemple'
