@@ -1684,6 +1684,13 @@ describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les su
   })
 })
 
+describe('TEL-COUCHE L3 — paysage court : un refus reste lisible avec son champ', () => {
+  it('le corps du panneau garde de la marge en tête tant qu’un refus est affiché', () => {
+    const bloc = BLOC_COUCHE('/* TEL-COUCHE L3')
+    expect(bloc).toContain(".cal-panneau-etape-corps:has([id$='-refus']:not([hidden]):not(:empty)) { scroll-padding-top: 150px; }")
+  })
+})
+
 describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
   it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
     const { default: PanneauEtape } = await import('./PanneauEtape')

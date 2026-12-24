@@ -1918,6 +1918,12 @@
   .rp9-host.cal-coque[data-etape='toit'][data-sans-toit='1']:has(.cal-coque-statut[data-masque='0'] #rp9-status:not(:empty)) #rp9-etat-vide { display: none !important; }
 }
 
+/* TEL-COUCHE L3 — REFUS-ILLISIBLE : couché, le corps de la feuille fait 200 px. Quand le clavier passe au champ suivant,
+   le navigateur poussait le champ refusé et son motif sous la tête ; la marge de défilement les garde à l'écran. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque .cal-panneau-etape-corps:has([id$='-refus']:not([hidden]):not(:empty)) { scroll-padding-top: 150px; }
+}
+
 /* TEL-FACTURE — au téléphone, une raison (« Production non calculée : renseignez la facture ») ou le total du site prend
    sa propre ligne sous les chiffres, au lieu de les écraser ou de déborder de la poignée. */
 @media (max-width: 1023px) {
