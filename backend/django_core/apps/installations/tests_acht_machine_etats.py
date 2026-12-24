@@ -11,11 +11,15 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.installations.tests_acht_machine_etats"
 """
+import json
 from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -25,13 +29,286 @@ from apps.crm.models import Client, Lead
 from apps.installations.models import (
     Installation, JalonProjet, StockReservation,
 )
-from apps.installations.services import notifier_jalon_a_facturer
+from apps.installations import regles_etape
+from apps.installations.services import (
+    TransitionRefusee, notifier_jalon_a_facturer,
+)
 from apps.stock.models import MouvementStock, Produit
 from apps.ventes.models import Devis, LigneDevis
+from core import passe_outre
+from core.conflit_etat import ConflitEtat
 from core.events import devis_accepted
 
 User = get_user_model()
 BASE = '/api/django/installations/chantiers/'
+CONTRAT = (Path(__file__).resolve().parent / 'contract_samples'
+           / 'chantier_changer_statut.json')
+
+
+def _contrat():
+    return json.loads(CONTRAT.read_text('utf-8'))
+
+
+class ContratChangerStatutTests(SimpleTestCase):
+    """ACHT1500 / ACHT1428 — forme du contrat
+    ``contract_samples/chantier_changer_statut.json`` (écrit avant le code) :
+    la clé qui dit qu'un refus est passable outre est celle du mécanisme
+    commun, jamais une clé propre aux chantiers."""
+
+    def test_rejeu_est_le_mecanisme_commun(self):
+        self.assertEqual(_contrat()['rejeu'], {
+            'entete': passe_outre.ENTETE, 'valeur': passe_outre.VALEUR})
+
+    def test_refus_equipe_sans_marque_refus_directeur_marque(self):
+        c = _contrat()
+        equipe, directeur = (c['exemple_409_saut_equipe'],
+                             c['exemple_409_saut_directeur'])
+        self.assertEqual(set(equipe), {'detail', 'statut'})
+        self.assertEqual(
+            set(directeur),
+            {'detail', 'statut', passe_outre.CLE, passe_outre.CLE_EFFET})
+        self.assertEqual(directeur[passe_outre.CLE], passe_outre.VALEUR)
+        # Le même texte pour tous, mot pour mot celui de la machine d'états.
+        libelles = dict(Installation.Statut.choices)
+        texte = (f"Passage de {libelles['signe']} à {libelles['installe']} "
+                 "refusé : un pas à la fois.")
+        for corps in (equipe, directeur):
+            self.assertEqual(corps['statut'], [texte])
+            self.assertEqual(corps['detail'], texte)
+        for cle in ('materiel_commande', 'planifie', 'en_cours', 'installe'):
+            self.assertIn(str(libelles[cle]), directeur[passe_outre.CLE_EFFET])
+
+    def test_saut_arrete_par_une_condition_non_marque(self):
+        arrete = _contrat()['exemple_409_saut_arrete_par_une_condition']
+        self.assertEqual(set(arrete), {'detail', 'statut'})
+        self.assertEqual(arrete['statut'], [arrete['detail']])
+
+    def test_refus_du_pv_de_reception(self):
+        pv = _contrat()['pv_reception_avant_installe']
+        self.assertEqual(set(pv['exemple_409_equipe']), {'detail'})
+        self.assertEqual(
+            set(pv['exemple_409_directeur']),
+            {'detail', passe_outre.CLE, passe_outre.CLE_EFFET})
+        self.assertEqual(pv['exemple_409_equipe']['detail'],
+                         pv['exemple_409_directeur']['detail'])
+        self.assertIn('« Installé »', pv['exemple_409_equipe']['detail'])
+
+
+class SautDEtapesReglesTests(SimpleTestCase):
+    """ACHT1500 (D-CHL5-21) — la règle du saut, sans base : l'entonnoir de la
+    société et le service d'écriture sont remplacés."""
+
+    S = Installation.Statut
+
+    def setUp(self):
+        ordre = mock.patch(
+            'apps.installations.services._ordre_statuts_effectif',
+            return_value=list(Installation.STATUT_ORDER))
+        ordre.start()
+        self.addCleanup(ordre.stop)
+
+    def _chantier(self, statut='signe', annule=False):
+        return SimpleNamespace(statut=statut, annule=annule, company=None,
+                               reference='CH-1', pk=1)
+
+    def _requete(self, entete=True):
+        return SimpleNamespace(
+            user=SimpleNamespace(is_authenticated=True, is_superuser=True),
+            headers=({passe_outre.ENTETE: passe_outre.VALEUR} if entete else {}))
+
+    def test_etapes_du_saut(self):
+        S = self.S
+        self.assertEqual(
+            regles_etape.etapes_du_saut(self._chantier(), S.INSTALLE),
+            [S.MATERIEL_COMMANDE, S.PLANIFIE, S.EN_COURS, S.INSTALLE])
+        # Pas adjacent, recul, chantier annulé : pas un saut.
+        self.assertEqual(regles_etape.etapes_du_saut(
+            self._chantier(), S.MATERIEL_COMMANDE), [])
+        self.assertEqual(regles_etape.etapes_du_saut(
+            self._chantier('receptionne'), S.SIGNE), [])
+        self.assertEqual(regles_etape.etapes_du_saut(
+            self._chantier(annule=True), S.INSTALLE), [])
+
+    def test_effet_annonce_est_celui_du_contrat(self):
+        etapes = regles_etape.etapes_du_saut(self._chantier(), self.S.INSTALLE)
+        self.assertEqual(
+            regles_etape.effet_du_saut(etapes),
+            _contrat()['exemple_409_saut_directeur'][passe_outre.CLE_EFFET])
+
+    def test_sans_entete_refus_marque_pour_le_directeur_rien_saute(self):
+        refus = TransitionRefusee(
+            ['Passage de Signé à Installé refusé : un pas à la fois.'])
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        side_effect=refus) as ecrit:
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), self.S.INSTALLE,
+                    self._requete(entete=False), etat_avant=self._chantier())
+        self.assertEqual(ecrit.call_count, 1)  # un seul appel : le pas refusé
+        self.assertEqual(
+            json.loads(json.dumps(ctx.exception.detail)),
+            _contrat()['exemple_409_saut_directeur'])
+
+    def test_entete_d_un_non_directeur_ne_change_rien(self):
+        requete = self._requete()
+        requete.user = SimpleNamespace(
+            is_authenticated=True, is_superuser=False, role_id=None,
+            is_admin_role=False)
+        refus = TransitionRefusee(
+            ['Passage de Signé à Installé refusé : un pas à la fois.'])
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        side_effect=refus) as ecrit:
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), self.S.INSTALLE, requete,
+                    etat_avant=self._chantier())
+        self.assertEqual(ecrit.call_count, 1)
+        self.assertEqual(
+            json.loads(json.dumps(ctx.exception.detail)),
+            _contrat()['exemple_409_saut_equipe'])
+
+    def test_recul_de_deux_rangs_jamais_marque(self):
+        refus = TransitionRefusee(
+            ['Passage de Réceptionné à Signé refusé : un pas à la fois.'])
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        side_effect=refus):
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.changer_ou_sauter(
+                    self._chantier('receptionne'), self.S.SIGNE,
+                    self._requete(), etat_avant=self._chantier('receptionne'))
+        self.assertNotIn(passe_outre.CLE, ctx.exception.detail)
+
+    def test_saut_arrete_par_une_condition_nomme_l_etape(self):
+        raison = ("Planification refusée : l'acompte de ce devis n'est pas "
+                  'encore encaissé (réglage société « acompte avant '
+                  'planification »).')
+
+        def ecrire(installation, cible, user, **kw):
+            if cible == self.S.PLANIFIE:
+                raise TransitionRefusee([raison])
+            return {'nouveau': cible}
+
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        side_effect=ecrire), \
+                mock.patch('django.db.transaction.atomic'), \
+                mock.patch('core.passe_outre.tracer') as trace:
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), self.S.INSTALLE, self._requete(),
+                    etat_avant=self._chantier())
+        trace.assert_not_called()
+        self.assertEqual(
+            json.loads(json.dumps(ctx.exception.detail)),
+            _contrat()['exemple_409_saut_arrete_par_une_condition'])
+
+    def test_saut_accorde_traverse_chaque_etape_dans_l_ordre(self):
+        S, avant, vus = self.S, self._chantier(), []
+
+        def ecrire(installation, cible, user, **kw):
+            vus.append((cible, kw['etat_avant'] is avant,
+                        kw['motif_override_acompte']))
+            return {'nouveau': cible}
+
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        side_effect=ecrire), \
+                mock.patch('django.db.transaction.atomic'), \
+                mock.patch('core.passe_outre.tracer') as trace, \
+                mock.patch('apps.installations.activity.log_note') as note:
+            recu = regles_etape.changer_ou_sauter(
+                self._chantier(), S.INSTALLE, self._requete(),
+                etat_avant=avant, motif_override_acompte='accord écrit')
+        # Chaque étape par le service ; l'instantané d'avant pour la première
+        # seulement ; les motifs transmis à toutes (aucune garde levée ici).
+        self.assertEqual(vus, [
+            (S.MATERIEL_COMMANDE, True, 'accord écrit'),
+            (S.PLANIFIE, False, 'accord écrit'),
+            (S.EN_COURS, False, 'accord écrit'),
+            (S.INSTALLE, False, 'accord écrit')])
+        self.assertEqual(recu, {'nouveau': S.INSTALLE})
+        geste = trace.call_args.args[1]
+        self.assertIn('de « Signé » à « Installé »', geste)
+        self.assertIn('Matériel commandé, Planifié, En cours, Installé', geste)
+        self.assertEqual(trace.call_args.kwargs['changes'], [
+            {'field': 'statut', 'old': 'signe', 'new': S.INSTALLE}])
+        self.assertTrue(note.call_args.args[2].startswith(
+            passe_outre.PREFIXE_JOURNAL))
+
+
+class PvReceptionAvantInstalleTests(SimpleTestCase):
+    """ACHT1428 — la règle et la garde du PV de réception, sans base."""
+
+    S = Installation.Statut
+
+    def _chantier(self, statut):
+        return SimpleNamespace(statut=statut, reference='CH-1428', pk=1)
+
+    def _requete(self, directeur, entete):
+        return SimpleNamespace(
+            user=SimpleNamespace(
+                is_authenticated=True, is_superuser=directeur, role_id=None,
+                is_admin_role=False),
+            headers=({passe_outre.ENTETE: passe_outre.VALEUR} if entete else {}))
+
+    def test_la_phrase_dit_l_etape_et_ce_qui_manque(self):
+        pv = _contrat()['pv_reception_avant_installe']
+        self.assertEqual(
+            regles_etape.raison_pv_reception_avant_installe(
+                self._chantier(self.S.PLANIFIE)),
+            pv['exemple_409_equipe']['detail'])
+        for statut in (self.S.SIGNE, self.S.MATERIEL_COMMANDE, self.S.EN_COURS):
+            raison = regles_etape.raison_pv_reception_avant_installe(
+                self._chantier(statut))
+            self.assertIn(str(dict(self.S.choices)[statut]), raison)
+            self.assertIn('« Installé »', raison)
+
+    def test_rien_a_partir_d_installe(self):
+        for statut in (self.S.INSTALLE, self.S.RECEPTIONNE, self.S.CLOTURE):
+            self.assertIsNone(regles_etape.raison_pv_reception_avant_installe(
+                self._chantier(statut)))
+            self.assertFalse(regles_etape.garder_emission_pv_reception(
+                self._chantier(statut), self._requete(False, False)))
+
+    def test_refus_409_equipe_et_directeur_selon_le_contrat(self):
+        pv = _contrat()['pv_reception_avant_installe']
+        for directeur, entete, attendu in (
+                (False, False, pv['exemple_409_equipe']),
+                (False, True, pv['exemple_409_equipe']),
+                (True, False, pv['exemple_409_directeur'])):
+            with self.assertRaises(ConflitEtat) as ctx:
+                regles_etape.garder_emission_pv_reception(
+                    self._chantier(self.S.PLANIFIE),
+                    self._requete(directeur, entete))
+            self.assertEqual(
+                json.loads(json.dumps(ctx.exception.detail)), attendu)
+
+    def test_refus_servi_au_dossier_contractuel(self):
+        """``refus_emission_pv_reception`` (appelé par ``apps/documents``) :
+        (phrase, effet) tant que le passe-outre n'est pas accordé ; accordé,
+        il laisse passer et inscrit le journal."""
+        chantier = self._chantier(self.S.SIGNE)
+        pv = _contrat()['pv_reception_avant_installe']
+        for directeur, entete in ((False, False), (False, True), (True, False)):
+            raison, effet = regles_etape.refus_emission_pv_reception(
+                chantier, self._requete(directeur, entete))
+            self.assertIn("à l'étape « Signé »", raison)
+            self.assertEqual(
+                effet, pv['exemple_409_directeur'][passe_outre.CLE_EFFET])
+        with mock.patch('core.passe_outre.tracer') as trace:
+            self.assertIsNone(regles_etape.refus_emission_pv_reception(
+                chantier, self._requete(True, True)))
+        self.assertIn('PV de réception du chantier CH-1428',
+                      trace.call_args.args[1])
+        self.assertIsNone(regles_etape.refus_emission_pv_reception(
+            self._chantier(self.S.INSTALLE), self._requete(False, False)))
+
+    def test_directeur_passe_outre_et_le_journal_le_dit(self):
+        chantier = self._chantier(self.S.PLANIFIE)
+        with mock.patch('core.passe_outre.tracer') as trace:
+            self.assertTrue(regles_etape.garder_emission_pv_reception(
+                chantier, self._requete(True, True)))
+        self.assertIs(trace.call_args.args[0], chantier)
+        self.assertIn('PV de réception du chantier CH-1428',
+                      trace.call_args.args[1])
 
 
 class MachineEtatsChantierTests(TestCase):
@@ -207,3 +484,96 @@ class MachineEtatsChantierTests(TestCase):
             statut=Installation.Statut.RECEPTIONNE)
         r = self._patch(Installation.Statut.INSTALLE)
         self.assertEqual(r.status_code, 200, r.data)
+
+    # ── ACHT1500 (D-CHL5-21) — le Directeur saute des étapes par passe-outre ──
+
+    def _directeur(self):
+        directeur = User.objects.create_user(
+            username='dir-acht1500', password='x', company=self.company,
+            role_legacy='admin')
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(directeur)}')
+        return api
+
+    def _saut(self, api, entete=True):
+        extra = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'} if entete else {}
+        return api.patch(f'{BASE}{self.inst.id}/',
+                         {'statut': Installation.Statut.INSTALLE},
+                         format='json', **extra)
+
+    def _journal_saut(self):
+        from django.apps import apps as django_apps
+        AuditLog = django_apps.get_model('audit', 'AuditLog')
+        return AuditLog.objects.filter(
+            object_id=str(self.inst.pk),
+            detail__startswith='Passe-outre du directeur')
+
+    def test_acht1500_directeur_sans_entete_meme_refus_marque(self):
+        """Même texte que l'équipe, marqué passable outre ; rien n'est écrit."""
+        resas = self._resas()
+        r = self._saut(self._directeur(), entete=False)
+        self.assertEqual(r.status_code, 409, r.data)
+        texte = 'Passage de Signé à Installé refusé : un pas à la fois.'
+        self.assertEqual([str(x) for x in r.data['statut']], [texte])
+        self.assertEqual(str(r.data['detail']), texte)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('Matériel commandé, Planifié, En cours, Installé',
+                      r.data['passe_outre_effet'])
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+        self.assertFalse(self._journal_saut().exists())
+
+    def test_acht1500_equipe_avec_entete_refus_non_marque(self):
+        resas = self._resas()
+        r = self._saut(self.api)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.assertNotIn('passe_outre_effet', r.data)
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+
+    def test_acht1500_directeur_saute_avec_les_effets_de_chaque_etape(self):
+        """ROUGE AVANT : 409 « un pas à la fois » même avec l'en-tête."""
+        notes = self.inst.activites.count()
+        r = self._saut(self._directeur())
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.INSTALLE)
+        # Effets de CHAQUE étape traversée, comme pas à pas.
+        self.assertIsNotNone(self.inst.date_materiel_commande)
+        self.assertIsNotNone(self.inst.date_pose_reelle)
+        self.assertEqual(
+            (MouvementStock.objects
+             .filter(reference=self.inst.reference, produit=self.panneau,
+                     type_mouvement=MouvementStock.TypeMouvement.SORTIE)
+             .aggregate(t=Sum('quantite'))['t']), 10)
+        for phase in (JalonProjet.Phase.APPRO, JalonProjet.Phase.POSE):
+            self.assertTrue(JalonProjet.objects.get(
+                installation=self.inst, phase=phase).atteint)
+        # Le saut est tracé : journal d'activité + historique du chantier.
+        self.assertEqual(self._journal_saut().count(), 1)
+        self.assertIn('de « Signé » à « Installé »',
+                      self._journal_saut().get().detail)
+        self.assertGreater(self.inst.activites.count(), notes)
+        self.assertTrue(self.inst.activites.filter(
+            body__startswith='Passe-outre du directeur : Saut du chantier'
+        ).exists())
+
+    def test_acht1500_saut_arrete_par_l_acompte_rien_ecrit(self):
+        """Une condition autre que « un pas à la fois » arrête TOUT le saut :
+        le 409 nomme l'étape, n'est pas marqué, et rien n'est écrit."""
+        from apps.parametres.models import CompanyProfile
+        profil = CompanyProfile.get(self.company)
+        profil.exiger_acompte_avant_planification = True
+        profil.save(update_fields=['exiger_acompte_avant_planification'])
+        resas = self._resas()
+        r = self._saut(self._directeur())
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertTrue(str(r.data['statut'][0]).startswith(
+            "Saut arrêté à l'étape « Planifié » : Planification refusée"))
+        self.assertTrue(str(r.data['statut'][0]).endswith(
+            "Rien n'a été modifié."))
+        self.assertNotIn('passe_outre', r.data)
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+        self.inst.refresh_from_db()
+        self.assertIsNone(self.inst.date_materiel_commande)
+        self.assertFalse(self._journal_saut().exists())

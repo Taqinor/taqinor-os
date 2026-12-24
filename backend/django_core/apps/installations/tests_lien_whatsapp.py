@@ -154,6 +154,37 @@ class LienWhatsappTests(TestCase):
         attendu = 'Bonjour, voici le compte rendu de notre intervention : ' + corps['url']
         self.assertEqual(corps['wa_url'], f'https://wa.me/212612345678?text={quote(attendu)}')
 
+    # ── ACHT1906 / D-CHL5-15 — le technicien note, le lien reste au bureau ──
+    def test_technicien_de_l_intervention_ecrit_une_note(self):
+        iv = self._intervention()
+        r = _auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/noter/', {'body': 'Tuile fêlée côté nord.'},
+            format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['body'], 'Tuile fêlée côté nord.')
+
+    def test_lien_rapport_refuse_au_technicien_403_en_clair(self):
+        from apps.installations.views.intervention_liens import (
+            MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            contact_site_telephone='0612345678')
+        iv = self._intervention()
+        r = _auth(self.technicien).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.json()['detail'], MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        self.assertNotIn('wa_url', r.json())
+        self.assertNotIn('token', r.json())
+
+    def test_couper_le_lien_rapport_refuse_au_technicien_403(self):
+        iv = self._intervention()
+        iv.ensure_lien_rapport_token()
+        iv.refresh_from_db()
+        jeton = iv.lien_rapport_token
+        r = _auth(self.technicien).post(f'{INTERVENTIONS}{iv.pk}/couper-lien-rapport/')
+        self.assertEqual(r.status_code, 403, r.content)
+        iv.refresh_from_db()
+        self.assertEqual(iv.lien_rapport_token, jeton)  # rien de coupé
+
     def test_lien_rapport_client_oppose_409(self):
         iv = self._intervention()
         self._opposer()

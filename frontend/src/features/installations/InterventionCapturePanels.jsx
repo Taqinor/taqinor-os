@@ -781,8 +781,9 @@ export function SafetyPanel({ intervention, onChanged }) {
         <label key={it.cle} className="flex items-center gap-2 rounded border border-border p-2">
           <Checkbox checked={it.coche} disabled={busy || data.signe}
             onCheckedChange={(v) => toggle(it.cle, !!v)} />
-          <ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span>{it.libelle}</span>
+          {/* lot 3 (ACHT1407 écart 1) — l'icône garde 16 × 16 quel que soit le texte. */}
+          <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0">{it.libelle}</span>
         </label>
       ))}
       {data.signe

@@ -28,6 +28,11 @@ export default function InterventionSuiviPublicPage() {
   // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
   const { etat, data, panne, erreur } = usePagePublique(installationsApi.getInterventionPubliqueSilencieuse, token)
 
+  // ACHT1902 — la réponse du client à sa date de pose part avec le jeton du lien ;
+  // le serveur rend le nouvel état (`confirmation_client`), rien n'est supposé ici.
+  const repondre = (corps) => installationsApi.repondreDatePosePublique(token, corps)
+    .then((r) => r?.data?.confirmation_client ?? null)
+
   if (etat === 'loading') {
     return (
       <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
@@ -80,28 +85,19 @@ export default function InterventionSuiviPublicPage() {
     )
   }
 
-  // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est
-  // servi ; l'intervention du jour (statut, technicien en route…) reste affichée.
-  // Le bloc « Votre intervention » n'apparaît que s'il apprend quelque chose
-  // que le suivi ne dit pas déjà : technicien en route, distance ou ETA.
+  // ACHT1371 — le suivi du chantier (clé additive `suivi_client`) quand il est servi.
+  // ACHT1406 écart 2 — plus de bloc « Votre intervention » (absent de la maquette) :
+  // le client ne lit jamais un nom de compte (`technicien_nom` n'est plus affiché
+  // ici). Ce que l'intervention du jour apprend (en route, minutes, distance,
+  // seulement si le serveur les sert) est dit par la carte du haut.
   if (data?.suivi_client) {
     const enRoute = data.statut === 'en_route'
     const apporte = enRoute || data.eta_minutes != null || data.distance_km != null
-    // fin-ecrans T2-5 — en route, la carte du haut porte déjà l'arrivée : le
-    // bloc ne la répète pas (technicien et distance seulement).
     return (
-      <SuiviClient suivi={data.suivi_client} arrivee={enRoute ? { eta_minutes: data.eta_minutes } : null}
-        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}>
-        {apporte && (
-          <section className="ch-suivi__carte" aria-label="Votre intervention">
-            <h2 className="ch-suivi__h2">Votre intervention</h2>
-            {data.technicien_nom && <p>Technicien : {data.technicien_nom}</p>}
-            {enRoute
-              ? data.distance_km != null && <p data-testid="suivi-eta">Le technicien est à environ {km(data.distance_km)}.</p>
-              : <LigneArrivee data={data} />}
-          </section>
-        )}
-      </SuiviClient>
+      <SuiviClient suivi={data.suivi_client}
+        arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
+        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
+        onRepondre={repondre} />
     )
   }
 
