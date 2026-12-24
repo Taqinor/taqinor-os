@@ -27,7 +27,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.crm.models import Client, Lead
 from apps.installations import confirmation_pose
 from apps.installations.models import (
-    Installation, InstallationActivity, Intervention, InterventionActivity, ReponseDatePose,
+    Installation, InstallationActivity, Intervention, ReponseDatePose,
 )
 from apps.installations.models_equipe import Equipe
 from apps.installations.services import create_installation_from_devis
@@ -325,7 +325,8 @@ class SuiviClientTests(TestCase):
         J-4 ; la fin saisie J+4 est servie. Sans la correction : J-5."""
         prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
         Intervention.objects.filter(pk=journees[1].pk).update(
-            statut=Intervention.Statut.TERMINEE, date_realisee=prevus[1])
+            statut=Intervention.Statut.TERMINEE,
+            arrivee_site_le=timezone.now() - timedelta(days=4))
         corps, etape, textes = self._page()
         self.assertIs(corps['pose']['commencee'], True)
         self.assertEqual(corps['pose']['date_debut'], prevus[1].isoformat())
@@ -347,7 +348,7 @@ class SuiviClientTests(TestCase):
             self.assertNotIn('La pose a commencé.', textes, statut)
 
     def test_passage_en_cours_en_retard_jamais_dit_debut_de_pose(self):
-        """Aucune journée marquée faite, chantier passé « En cours »
+        """Aucune arrivée pointée, chantier passé « En cours »
         aujourd'hui : la date reste PRÉVUE, rien n'a « commencé » ; la date
         réelle saisie J-5 fait foi. Sans la correction : aujourd'hui."""
         self._pose_passee(Installation.Statut.EN_COURS)
@@ -368,50 +369,67 @@ class SuiviClientTests(TestCase):
         self.assertEqual((corps['pose']['date_debut'], etape['date']), (posee.isoformat(),) * 2)
         self.assertIn('La pose a commencé.', textes)
 
-    def test_pose_faite_il_y_a_huit_jours_statuts_cliques_aujourd_hui(self):
-        """Le cas du rejeu (posé le 16, tout cliqué le 24), par les vraies
-        routes : fiche, carte, aperçu et page publique disent le jour de la
-        pose. Mutants : relire le journal, l'estampille ``date_realisee`` de
-        « Terminée » ou ``date_pose_reelle`` d'« Installé » ⇒ échec."""
+    def _pose_cliquee_aujourd_hui(self, prevue):
+        """Pose « Terminée » puis chantier « En cours » et « Installé », tout
+        cliqué aujourd'hui, sans pointage : les deux estampilles sont là."""
         aujourd_hui = timezone.localdate()
-        posee = aujourd_hui - timedelta(days=8)
         Intervention.objects.filter(pk=self.interv.pk).update(
-            date_prevue=posee, statut=Intervention.Statut.TERMINEE, date_realisee=aujourd_hui)
-        InterventionActivity.objects.create(
-            company=self.company, intervention=self.interv, field='statut',
-            kind=InterventionActivity.Kind.MODIFICATION,
-            new_value=str(Intervention.Statut.TERMINEE.label))
+            date_prevue=prevue, statut=Intervention.Statut.TERMINEE,
+            date_realisee=aujourd_hui, arrivee_site_le=None)
         Installation.objects.filter(pk=self.inst.pk).update(
-            date_pose_prevue=posee, date_pose_fin_prevue=None, date_pose_reelle=None,
-            date_signature=posee - timedelta(days=20),
-            date_materiel_commande=posee - timedelta(days=10))
-
-        def passer(statut):
+            date_pose_prevue=prevue, date_pose_fin_prevue=None, date_pose_reelle=None,
+            date_signature=aujourd_hui - timedelta(days=40),
+            date_materiel_commande=aujourd_hui - timedelta(days=30))
+        for statut in ('en_cours', 'installe'):
             r = _auth(self.directeur).patch(
                 f'{BASE}{self.inst.pk}/', {'statut': statut}, format='json')
             self.assertEqual(r.status_code, 200, r.content)
-
-        def lectures():
-            date_carte, fiche = self._bureau()
-            corps, etape, textes = self._page()
-            self.assertEqual(self._personnel().json()['pose'], corps['pose'])
-            frise = next(e for e in fiche['frise'] if e['cle'] == 'en_cours')
-            return ([date_carte, fiche['equipe_pose']['date_debut'], frise['date'],
-                     corps['pose']['date_debut'], etape['date']], 'La pose a commencé.' in textes)
-        passer('en_cours')
-        self.assertEqual(lectures(), ([posee.isoformat()] * 5, True))
-        passer('installe')
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.date_pose_reelle, aujourd_hui)  # l'estampille du clic
-        self.assertEqual(lectures(), ([posee.isoformat()] * 5, True))
-        # Sans aucune journée faite : l'estampille n'est pas un début, la date
-        # prévue est servie, dite « prévu » sur la frise, sans nouvelle.
-        Intervention.objects.filter(pk=self.interv.pk).update(
-            statut=Intervention.Statut.A_PREPARER, date_realisee=None)
-        self.assertEqual(lectures(), (
-            [posee.isoformat(), posee.isoformat(), None, posee.isoformat(), None], False))
+
+    def _pose_lue(self):
+        """``(date_debut, periode, date d'étape, « a commencé »)`` de la page
+        du client (égale à l'aperçu), puis l'étape « En cours » de la fiche."""
+        corps, etape, textes = self._page()
+        self.assertEqual(self._personnel().json()['pose'], corps['pose'])
+        self.assertIs(corps['pose']['commencee'], False)  # finie, pas en cours
         frise = next(e for e in self._bureau()[1]['frise'] if e['cle'] == 'en_cours')
-        self.assertTrue(frise['mention'].startswith('prévu '), frise['mention'])
+        return ((corps['pose']['date_debut'], corps['pose']['periode'], etape['date'],
+                 'La pose a commencé.' in textes), (frise['date'], frise['mention']))
+
+    def test_pose_pointee_il_y_a_huit_jours_statuts_cliques_aujourd_hui(self):
+        """Le cas du rejeu (posé le 16, tout cliqué le 24) : l'arrivée pointée,
+        puis la date réelle saisie, disent le vrai jour. Mutant : relire le
+        journal ou une estampille ⇒ aujourd'hui, échec."""
+        from apps.installations.entete_chantier import _jour
+        posee = timezone.localdate() - timedelta(days=8)
+        attendu = (posee.isoformat(), f'pose le {_jour(posee)}', posee.isoformat(), True)
+        self._pose_cliquee_aujourd_hui(posee - timedelta(days=1))
+        interv = Intervention.objects.filter(pk=self.interv.pk)
+        interv.update(arrivee_site_le=timezone.now() - timedelta(days=8))
+        self.assertEqual(self._pose_lue()[0], attendu)
+        interv.update(arrivee_site_le=None)
+        Installation.objects.filter(pk=self.inst.pk).update(date_pose_reelle=posee)
+        self.assertEqual(self._pose_lue()[0], attendu)
+
+    def test_trou_1_pose_sans_date_prevue_terminee_en_retard_aucune_date(self):
+        """Aucune date prévue, « Terminée » cliquée en retard : le client ne lit
+        aucune date de pose, le bureau « à renseigner ». Sans la correction : le
+        jour du clic."""
+        self._pose_cliquee_aujourd_hui(None)
+        self.assertEqual(self._pose_lue(), (
+            (None, None, None, False), (None, 'à renseigner')))
+
+    def test_trou_2_faite_et_cliquee_le_lendemain_du_jour_prevu(self):
+        """Prévue hier, cliquée aujourd'hui sans pointage : la date prévue est
+        dite PRÉVUE, jamais comme le jour de la pose. Sans la correction : la
+        pose était dite commencée et faite hier."""
+        from apps.installations.entete_chantier import _jour
+        prevue = timezone.localdate() - timedelta(days=1)
+        self._pose_cliquee_aujourd_hui(prevue)
+        self.assertEqual(self._pose_lue(), (
+            (prevue.isoformat(), f'pose prévue le {_jour(prevue)} — terminée', None, False),
+            (None, f'prévu {_jour(prevue)}')))
 
     def _bureau(self):
         """``(date_pose de la carte, fiche)`` par les routes du bureau."""
@@ -430,7 +448,8 @@ class SuiviClientTests(TestCase):
         journal n'y change rien, la date réelle saisie date les six lectures."""
         prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
         Intervention.objects.filter(pk=journees[1].pk).update(
-            statut=Intervention.Statut.TERMINEE, date_realisee=prevus[1])
+            statut=Intervention.Statut.TERMINEE,
+            arrivee_site_le=timezone.now() - timedelta(days=4))
 
         def lectures():
             date_carte, fiche = self._bureau()
@@ -442,7 +461,7 @@ class SuiviClientTests(TestCase):
         self.assertEqual(lectures(), ([prevus[1].isoformat()] * 6, (True, True)))
 
         Intervention.objects.filter(pk=journees[1].pk).update(
-            statut=Intervention.Statut.A_PREPARER, date_realisee=None)
+            statut=Intervention.Statut.A_PREPARER, arrivee_site_le=None)
         date_carte, fiche = self._bureau()
         corps, etape, _textes = self._page()
         self.assertIs(fiche['equipe_pose']['commencee'], False)
@@ -467,7 +486,8 @@ class SuiviClientTests(TestCase):
         PC3-03 — le compte rendu est servi en chemin relatif."""
         hier, demain = date.today() - timedelta(days=1), date.today() + timedelta(days=1)
         Intervention.objects.filter(pk=self.interv.pk).update(
-            date_prevue=hier, statut=Intervention.Statut.TERMINEE)
+            date_prevue=hier, statut=Intervention.Statut.TERMINEE,
+            arrivee_site_le=timezone.now() - timedelta(days=1))
         Intervention.objects.create(
             company=self.company, installation=self.inst,
             type_intervention=Intervention.Type.POSE, technicien=self.chef, date_prevue=demain)

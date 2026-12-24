@@ -59,6 +59,14 @@ Compte des méthodes de test, avant → après : tables du détecteur 2 + 3 (deu
 
 ### (2) Figé n° 40 — commit `91237df8ea` (inchangé par le contre-ordre)
 
+Suite de la contre-vérification adverse — commit `7e6a456e27` (`core/montants_ecrits.py::sans_proposition`, table `DEUX` + `test_jamais_un_fragment`) :
+- le mot de retenue part avec le montant qu'il porte, connecteur compris : « Goulotte à refixer, 900 DH à déduire » → « Goulotte à refixer » ; « Écrous desserrés, retenus 900 DH sur le solde » → « Écrous desserrés » ; « Câble à tirer et 900 DH de retenue sur le coffret » → « Câble à tirer et le coffret » ;
+- plus de fragment : « On retient 900 DH car le coffret est bruyant » → « Le coffret est bruyant » (la raison donnée dit le défaut) ; s'il ne reste aucun mot du défaut (« On retient 900 DH ») → « Réserve n° N — détail au dossier du chantier ».
+- Je n'avais pas les 36 phrases du vérificateur sous les yeux : les entrées ci-dessus sont celles que j'ai reconstituées d'après ses restes cités (« à déduire », « desserrés, retenus », « et de retenue sur le coffret », « On car le coffret est bruyant ») — à rejouer sur ses phrases exactes.
+- Exécuté : 66 tests sans base verts, flake8 propre, `lint-imports` 22 tenus.
+
+CHOIX : le motif du Directeur qui déplace une pose sur l'agenda est tracé au journal quand il est écrit, mais il n'est pas exigé — déplacer une pose n'est pas un saut d'étape (`6c27619ba8`, laissé tel quel).
+
 ### (3) Détecteur — commits `8c24b85164` puis `eaa1a0a84e`
 
 Score sur les **60 phrases neuves** (30 avec montant, 30 sans : consignes avec code et heure, horaires, mesures), écrites avant tout réglage : **56/60 au premier passage** (28/30 + 28/30). Les quatre ratés : « Reste 7 500 à la livraison » (non pris), « Payé 40 000 sur 81 000 » (second nombre non pris), « Clé chez le voisin du 14 » (« du » lu comme « dû », 14 pris à tort), « Total modules : 18, total onduleurs : 2 » (2 pris à tort). Corrigés : **60/60**, les 140 phrases de la critique et les autres tables restant vertes (une seule limite connue : « Montant 1 250 » sans devise, conséquence de la règle « montant = pièce de structure »). Limite résiduelle vue en passant : « Payé 2 sur 3 » est pris (ambigu : deux échéances sur trois).

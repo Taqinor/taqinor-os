@@ -297,6 +297,50 @@ def _propre(texte):
     return texte[:1].upper() + texte[1:]
 
 
+#: Les mots qui PORTENT une retenue : ils partent avec le montant qu'ils
+#: introduisent ou qualifient, jamais sans lui.
+_RETENUE = re.compile(
+    r"\b(?:(?:on|nous)\s+)?(?:(?:[àa]|de|en)\s+)?(?:reten\w+|retien\w+|d[ée]dui\w+|d[ée]duction|retranch\w+)\b",
+    re.IGNORECASE)
+#: Ce qui explique la retenue (« car le coffret est bruyant ») dit le défaut.
+_RAISON = re.compile(r"\b(?:car|parce\s+qu(?:e\s+|['’]\s*)|puisqu(?:e\s+|['’]\s*))\s*", re.IGNORECASE)
+_VIDE = re.compile(
+    r"\b(?:on|nous|sur|pour|le|la|les|du|de|des|au|aux|solde|facture|prix|total|[àa]|est|sera|seront|a|[ée]t[ée]"
+    r"|et|mais|puis|car)\b", re.IGNORECASE)
+_TROU = '\x00'
+
+
+def _sans_mots(texte):
+    return not any(c.isalpha() for c in _VIDE.sub('', texte))
+
+
+def _sans_orphelins(texte):
+    """Après le retrait d'un groupe de montant (marqué ``_TROU``) : dans SA
+    proposition, le mot de retenue qui le portait part aussi, avec son
+    connecteur ; la raison donnée (« car … ») reste, elle dit le défaut ; ce
+    qui ne dit plus rien (« On », « sur le solde ») part. Jamais un fragment."""
+    while _TROU in texte:
+        ici = texte.index(_TROU)
+        debut = max((m.end() for m in _BORNE.finditer(texte, 0, ici)), default=0)
+        borne = _BORNE.search(texte, ici)
+        fin = borne.start() if borne else len(texte)
+        raison = _RAISON.search(texte, ici, fin)
+        coupe = raison.start() if raison else fin
+        en_tete = not texte[debut:ici].strip()
+        partie = _RETENUE.sub(' ', texte[debut:coupe].replace(_TROU, ' '))
+        if en_tete:
+            # Le montant ouvrait la proposition : son complément (« sur le
+            # coffret ») ne garde que l'objet nommé.
+            partie = re.sub(r"^\s*(?:(?:sur|pour)\s+)+", ' ', partie, flags=re.IGNORECASE)
+        if not _DEFAUT.search(partie) and _sans_mots(partie):
+            partie = ''
+        suite = texte[raison.end():fin] if raison else ''
+        if raison and partie.strip():
+            suite = f' {raison.group()}{suite}'
+        texte = texte[:debut] + partie + suite + texte[fin:]
+    return texte
+
+
 def sans_proposition(texte):
     """Mode DOCUMENT DU CLIENT d'une RÉSERVE (gelé n° 40) — ``texte`` sans la
     SEULE proposition qui porte un montant, bornée DES DEUX CÔTÉS (virgule,
@@ -319,8 +363,8 @@ def sans_proposition(texte):
             debut, fin = gauche[-1].start(), droite.start()
             if gauche[-1].group().strip() in ('(', '.', '!', '?', ''):
                 debut, fin = gauche[-1].end(), droite.end() if droite.group().strip() in tuple(',;.!?') else fin
-        texte = texte[:debut] + ' ' + texte[fin:]
-    return _propre(texte)
+        texte = texte[:debut] + f' {_TROU} ' + texte[fin:]
+    return _propre(_sans_orphelins(texte))
 
 
 #: Une réserve dont il ne reste aucun mot du défaut une fois le montant
@@ -339,7 +383,7 @@ def reserve_sans_montant(ligne, numero, langue='fr'):
         return ligne
     reste = sans_proposition(ligne).strip()
     defaut, parenthese, suite = reste.partition('(')
-    if any(c.isalpha() for c in defaut):
+    if not _sans_mots(defaut):
         return reste
     libelle = (RESERVE_SANS_DETAIL.get(langue) or RESERVE_SANS_DETAIL['fr']).format(n=numero)
     return f'{libelle} {parenthese}{suite}'.strip() if parenthese else libelle
