@@ -1,0 +1,19 @@
+{
+  "endpoint": "DELETE /api/django/installations/chantiers/<int:pk>/",
+  "forme_serveur": "partielle",
+  "pourquoi": "APOD13 (Chantiers L5 lot 4). UNE liste, lue des deux côtés : `etapes_sans_gel` nomme les étapes canoniques où la suppression d'un chantier est permise sans passe-outre (AUD304 : en deçà de « En cours »). Le serveur la tient dans `views/installation.py::_STATUTS_SUPPRESSION_AUTORISEE` ; l'écran la recopie dans `SupprimerChantierDirecteur.jsx::ETAPES_SANS_GEL` pour choisir entre sa confirmation locale (étape sans gel) et le dialogue commun « Passer outre » (au-delà : la requête part sans question, le serveur répond 409 marqué). Une dérive ferait supprimer sans AUCUNE confirmation : un test backend (`tests_aud304_suppression_chantier.py`) et un test front (`InstallationDetail.acht57.test.jsx`) comparent chacun leur liste à CE contrat ; un ajout d'un seul côté les rougit. Contrat écrit AVANT les tests (lane srv-directeur) ; le lot écran `ecran-directeur` exporte sa constante et la compare ici. Réponse d'une suppression permise : 204 sans corps. `exemple` = le refus 409 reçu par un Directeur au-delà de ces étapes (il porte la marque du passe-outre ; l'équipe reçoit le même `detail`, sans `passe_outre` ni `passe_outre_effet`). Textes fictifs mais formés comme le serveur les forme.",
+  "etapes_sans_gel": [
+    "signe",
+    "materiel_commande",
+    "planifie"
+  ],
+  "rejeu": {
+    "entete": "X-Taqinor-Passe-Outre",
+    "valeur": "directeur"
+  },
+  "exemple": {
+    "detail": "Chantier « En cours » : la suppression est refusée au-delà de l'étape « Planifié » — elle emporterait en cascade la fiche de recette, le pack de remise, les jalons, les documents et les interventions du chantier. Annulez le chantier (motif obligatoire) plutôt que de le supprimer.",
+    "passe_outre": "directeur",
+    "passe_outre_effet": "Le chantier CH-2026-0042 sera supprimé définitivement, avec 2 interventions, la fiche de recette, l'historique du chantier. Le devis, ses factures et ses paiements ne changent pas ; les mouvements déjà passés restent au journal de stock."
+  }
+}

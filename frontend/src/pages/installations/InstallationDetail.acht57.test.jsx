@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { renderInstallationDetail } from '../../test/installationDetailHarness'
 import { polyfillResizeObserver } from '../../test/selectNatif'
+import { ETAPES_SANS_GEL } from './SupprimerChantierDirecteur'
 
 /* ACHT57 — « Mettre à jour » n'envoie que le DIFF des champs modifiés, le
    formulaire se resynchronise après chaque rafraîchissement, et les champs
@@ -16,14 +17,16 @@ import { polyfillResizeObserver } from '../../test/selectNatif'
 beforeAll(polyfillResizeObserver)
 
 // ACHT67 — contrat partagé importé (PACT13), jamais un mock de forme écrit à la main.
-const CONTRAT_DIVERGENCE = JSON.parse(readFileSync(
-  resolve(process.cwd(), '..', 'backend', 'django_core', 'apps', 'installations',
-    'contract_samples', 'installation_divergence_devis.json'),
+const lireContrat = (nom) => JSON.parse(readFileSync(
+  resolve(process.cwd(), '..', 'backend', 'django_core', 'apps', 'installations', 'contract_samples', nom),
   'utf-8',
 ))
+const CONTRAT_DIVERGENCE = lireContrat('installation_divergence_devis.json')
+// APOD13 — étapes où la suppression est permise sans passe-outre (liste du serveur).
+const CONTRAT_SUPPRESSION = lireContrat('chantier_suppression_etapes.json')
 
 const db = {}
-const fakeServer = vi.hoisted(() => ({ advance: null, patches: [] }))
+const fakeServer = vi.hoisted(() => ({ advance: null, patches: [], suppressions: [] }))
 
 vi.mock('./ChantierGateTimeline', () => ({
   default: ({ installationId, onAdvanced }) => (
@@ -41,6 +44,7 @@ vi.mock('../../api/installationsApi', async () => ({
   default: {
     ...(await import('../../test/selectNatif')).installationsLecturesVides,
     getInstallation: (id) => Promise.resolve({ data: { ...db[id] } }),
+    deleteInstallation: (id) => { fakeServer.suppressions.push(id); return Promise.resolve({}) },
     updateInstallation: (id, body) => {
       const row = db[id]
       fakeServer.patches.push(body)
@@ -88,6 +92,7 @@ beforeEach(() => {
     puissance_installee_kwc: 6.5, cloture_verrouillee: true, client: 12, client_nom: 'Client A',
   }
   fakeServer.patches = []
+  fakeServer.suppressions = []
   db[4] = { id: 4, reference: 'CH-4', statut: 'installe', annule: false, notes: '' }
   // ACHT67 : bom gelée (10 panneaux) ; divergence servie par le détail.
   db[5] = {
@@ -188,6 +193,31 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     await waitFor(() => expect(screen.getByLabelText('Date de mise en service')).toHaveValue('2026-10-10'))
     expect(screen.getByLabelText('Tension')).toHaveValue(400)
     expect(screen.getByLabelText('Production test')).toHaveValue(12)
+  })
+})
+
+describe('InstallationDetail — APOD13 étapes supprimables : écran = contrat', () => {
+  it('liste écran = contrat', () => {
+    expect(CONTRAT_SUPPRESSION.etapes_sans_gel.length).toBeGreaterThan(0)
+    expect([...ETAPES_SANS_GEL].sort()).toEqual([...CONTRAT_SUPPRESSION.etapes_sans_gel].sort())
+  })
+
+  it.each(CONTRAT_SUPPRESSION.etapes_sans_gel)('étape « %s » du contrat : confirmation locale avant toute requête', async (statut) => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[1], statut }, AUTH_DIRECTEUR)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le chantier' }))
+    expect(await screen.findByText('Supprimer définitivement le chantier CH-1 ?')).toBeInTheDocument()
+    expect(fakeServer.suppressions).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(fakeServer.suppressions).toEqual([1]))
+  })
+
+  it('étape hors contrat (« en_cours ») : la requête part sans question, le serveur demande', async () => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[2] }, AUTH_DIRECTEUR)
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le chantier' }))
+    await waitFor(() => expect(fakeServer.suppressions).toEqual([2]))
+    expect(screen.queryByText(/Supprimer définitivement le chantier/)).toBeNull()
   })
 })
 
