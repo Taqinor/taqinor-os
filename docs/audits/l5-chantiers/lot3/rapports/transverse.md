@@ -58,4 +58,5 @@ Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_interventio
   - ACHT1407 : « Nouveau fichier car : règle partagée neuve, lue par deux écrans (`frontend/src/features/installations/terrain/etatJournee.test.js`). »
   - ACHT1528 : « Nouveau fichier car : règle neuve (`backend/django_core/apps/installations/tests_reserve_retiree.py`). »
 - Mon fichier `InterventionsPage.acht1529.test.jsx` était refusé aussi (id de tâche dans le nom) : ses dix tests sont dans `InterventionsPage.cht8.test.jsx`, 108 tests verts sur le dossier.
-- `check_forme_code` est ROUGE aussi, à cause de `srv-terrain` : `views/intervention_liens.py`, `MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU` est une façade. Supprimer l'alias et employer `MESSAGE_RESERVE_AU_BUREAU` partout, tests compris.
+- `check_forme_code` est ROUGE aussi, deux constats. (a) `srv-terrain`, `views/intervention_liens.py`, `MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU` est une façade. Supprimer l'alias et employer `MESSAGE_RESERVE_AU_BUREAU` partout, tests compris.
+  (b) `backend/django_core/apps/installations/selectors.py` (3 760 lignes) grossit de 3 lignes logiques, budget 0 : en extraire autant vers un module voisin.
