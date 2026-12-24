@@ -64,6 +64,12 @@ class TableDesCasTests(SimpleTestCase):
 #: proposition bornée des deux côtés et sans mot de défaut part en entier.
 DEUX = [
  ("Câble à tirer, retenue de 900 DH et goulotte à refixer", "Câble à tirer et goulotte à refixer"),
+ # Ni mot de retenue orphelin, ni fragment : le défaut seul.
+ ("Goulotte à refixer, 900 DH à déduire", "Goulotte à refixer"),
+ ("Écrous desserrés, retenus 900 DH sur le solde", "Écrous desserrés"),
+ ("Câble à tirer et 900 DH de retenue sur le coffret", "Câble à tirer et le coffret"),
+ ("On retient 900 DH car le coffret est bruyant", "Le coffret est bruyant"),
+ ("Retenue de 900 DH sur le solde car le coffret est bruyant", "Le coffret est bruyant"),
  ("Montant 45 tordu, à remplacer", "Montant 45 tordu, à remplacer"),
  ("Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)", "Onduleur à refixer (avant le 15/01)"),
  ("Retenue de 900 DH, goulotte à refixer et câble à tirer", "Goulotte à refixer et câble à tirer"),
@@ -89,7 +95,29 @@ DEUX = [
 ]
 
 
+class DatesTests(SimpleTestCase):
+    """Une date n'est jamais un montant ; « dû » (accent) reste un mot d'argent."""
+
+    def test_table(self):
+        for texte, masque in (
+                ('Pose du 24 déc.', None), ('Pose du 10 au 12 janvier', None),
+                ('Livraison prévue le 3 mars', None), ('RDV du 5', None), ('du 24', None),
+                ("Pose du 24 déc. : le client n'a pas encore confirmé.", None),
+                ('Acompte du 24 déc. : 4 500 DH', '4 500 DH'),
+                ('Solde dû 4 500', '4 500'), ('Dû : 900', '900')):
+            with self.subTest(texte=texte):
+                lu = M.sans_montant(texte, 'X', expression=True)
+                self.assertEqual(lu, texte if masque is None else texte.replace(masque, 'X'))
+
+
 class ReservesADeuxDefautsTests(SimpleTestCase):
+    def test_jamais_un_fragment(self):
+        """Plus aucun mot du défaut : la ligne type, jamais « On »."""
+        self.assertEqual(M.reserve_sans_montant('On retient 900 DH', 3),
+                         'Réserve n° 3 — détail au dossier du chantier')
+        self.assertEqual(M.reserve_sans_montant('900 DH à déduire du solde', 4),
+                         'Réserve n° 4 — détail au dossier du chantier')
+
     def test_table(self):
         self.assertGreaterEqual(len(DEUX), 12)
         for texte, attendu in DEUX:

@@ -381,8 +381,26 @@ Le test P45-02 rouge après le pli : le correctif AU5-1 d'une autre session avai
 
 **Le Planning affirmait un faux.** Pour une pose servie `prete: true` avec `avertissement_dossier: "Dossier réseau non approuvé"`, la carte disait « matériel, acompte et dossier 82-21 en règle ». Aucun code de l'écran ne lisait cette clé, et les tests fabriquaient une ancienne forme (`dossier_82_21` dans `manques`) que le serveur n'émet plus. La correction PLA7-F2 du tour 7 portait sur cette ancienne forme : elle n'avait aucun effet avec le serveur actuel.
 
-Corrigé : l'avertissement s'affiche tel que servi, sur une carte prête comme sur une carte qui attend, et la carte prête dit alors « Prête : matériel et acompte en règle ». « Dossier 82-21 en règle » ne s'écrit que si le serveur sert `avertissement_dossier: null` ; clé absente, la carte n'affirme rien. « Prête » vient de `prete` seul. La lecture de la fiche pour le dossier est retirée. Tests refaits sur l'échantillon du contrat : quatre rouges sur l'ancien code, verts ici.
+Corrigé : l'avertissement s'affiche tel que servi, sur une carte prête comme sur une carte qui attend, et la carte prête dit alors « Prête : matériel et acompte en règle ». « Dossier 82-21 en règle » ne s'écrit plus jamais : `avertissement_dossier: null` veut aussi dire « non concerné ». « Prête » vient de `prete` seul. La lecture de la fiche pour le dossier est retirée. Tests refaits sur l'échantillon du contrat : quatre rouges sur l'ancien code, verts ici.
 
 **Reste chez Matériel** : `sansBlocageDuDossier`, la lecture des fiches de `usePlanning` et les tests T7-2 de `MaterielChantiers` portent sur la même ancienne forme, donc du code mort avec le serveur actuel (`materiel_chantiers._avertissement_dossier` sert `avertissement`). `posable` et `direDossier` ne restent dans `PlanningSemaine.helpers.js` que pour lui : à retirer ensemble.
 
 Test P45-02 : son témoin est désormais un compte qui planifie, il tient donc que la lecture soit réservée ou non à ces comptes. L'Admin Ventes ne demande toujours pas la route et ne voit pas « Accès réservé ».
+
+## Tour 8 (24/12/2026)
+
+`verdicts-8/Planning.md` n'est pas sur la branche d'intégration : corrigé d'après le message reçu. **L'écran réel n'a pas été rejoué.**
+
+| Point | Correction |
+|---|---|
+| PLA7-F2, « dossier 82-21 en règle » à tort | L'avertissement est affiché tel que servi ; la carte ne dit jamais « en règle », et rien si le serveur ne sert rien |
+| PLA6-M1b, position sans endroit où la saisir | La case météo est un bouton qui ouvre la saisie AU PLANNING : lien Google Maps ou coordonnées, par chantier. Un lien vers la fiche n'aurait mené à rien : elle n'a pas ce champ. Sans le droit de planifier, le manque est dit sans être réclamé |
+| F1, « À placer » sous le pli | Mesuré sur la page statique à 1440×900, semaine du 21, cinq chantiers : trois cartes entières au lieu de deux, et « 5 chantiers » en tête. **Partiel** : les autres se voient en défilant |
+| PLA8-F1, recherche « kasbah marrakech » | Chaque mot est cherché séparément dans le nom, la ville, la référence et l'équipe, sans accent ni casse |
+| PLA8-F2, retrait proposé sur une pose commencée | Plus proposé : la fenêtre dit « Cette pose a déjà commencé : elle ne se retire plus du planning. » |
+| PLA8-F3, poignée en lecture seule | Retirée sans le droit de placer |
+| « Valider » sans présélection | Défaut réel, pas seulement la charge de la pile : pendant la lecture des comptes, la fenêtre montrait « Garder le technicien actuel » et se laissait envoyer ainsi. La personne proposée est nommée, et rien ne s'envoie avant la fin de la lecture |
+
+La saisie de la position passe par deux routes existantes : `POST /crm/leads/resoudre-gps/` (lit un lien, n'écrit rien, exige `crm_modifier`) et le PATCH du chantier (`gps_lat`, `gps_lng`). Des coordonnées collées se lisent sans la première. Un texte qui ne donne que la ville est refusé. **À vérifier sur la pile** : un PATCH réel, puis la météo du jour après relecture.
+
+Reste hors de ce lot : texte contradictoire de « Passer outre » (F3 ; `garde_absence.raison_pose_equipe_absente` et `EFFET`, serveur) ; champ « Régime : Non concerné » (PLA6-M2, `InstallationDetail.jsx`) ; ciel et température (attend Reda).
