@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../../api/calepinage/simulation'
 import useResource from '../../../hooks/useResource'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
@@ -16,7 +17,7 @@ import {
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from './cartesGuide'
+import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2, MOTIF_SORTIES_ILLISIBLES } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte, LienDAvis } from './ColonneDocuments'
 import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
@@ -744,13 +745,17 @@ function PanneauDocumentsDuCalepinage({
   // ne promet la chaîne que si le fichier la porte. Lecture partagée (`relireResultatPartage`) et résultats publiés.
   // DOC-DEVIS-ENVOYE — lue aussi en Expert : elle porte le devis que le client a reçu.
   const [resultatServi, setResultatServi] = useState(null)
+  const [echecResultat, setEchecResultat] = useState(false) // Lot 69 — une lecture ratée se dit, avec « Réessayer »
+  const [relanceResultat, setRelanceResultat] = useState(0)
   useEffect(() => {
     if (!id) return undefined
     let vivant = true
-    relireResultatPartage(id).then((rep) => { if (vivant) setResultatServi(rep?.data ?? null) }).catch(() => {})
-    const arret = ecouterResultat(id, (r) => { if (vivant && r) setResultatServi(r) })
+    relireResultatPartage(id)
+      .then((rep) => { if (vivant) { setResultatServi(rep?.data ?? null); setEchecResultat(false) } })
+      .catch(() => { if (vivant) setEchecResultat(true) })
+    const arret = ecouterResultat(id, (r) => { if (vivant && r) { setResultatServi(r); setEchecResultat(false) } })
     return () => { vivant = false; arret() }
-  }, [id, enregistreLe])
+  }, [id, enregistreLe, relanceResultat])
   // ACAL2155 — un changement de matériel ne change pas `enregistreLe` : les deux inventaires se relisent quand la fraîcheur
   // servie de la simulation, ou l'état « en recalcul » de la conception, change (sinon une carte reste « Prêt »).
   const empreinteFraicheur = resultatServi
@@ -1145,15 +1150,17 @@ function PanneauDocumentsDuCalepinage({
   // P93-04 — la carte du schéma livre `schema-unifilaire.pdf/` : quand l'inventaire la dit en attente du calcul,
   // on demande à la source d'Électrique > Voir si le schéma se dessine déjà.
   const schemaEnAttente = guide && attendLeCalcul((data?.documents || []).find((d) => d.code === 'plan_cablage'))
-  const [schemaDessine, setSchemaDessine] = useState(false)
+  const [schemaDessine, setSchemaDessine] = useState(null) // `null` : jamais lu
+  const [echecSchema, setEchecSchema] = useState(false)
+  const [relanceSchema, setRelanceSchema] = useState(0)
   useEffect(() => {
     if (!schemaEnAttente || !id) return undefined
     let vivant = true
     calepinageApi.calepinages.schemaUnifilaire(id)
-      .then((rep) => { if (vivant) setSchemaDessine(Boolean(rep?.data?.svg)) })
-      .catch(() => { if (vivant) setSchemaDessine(false) })
+      .then((rep) => { if (vivant) { setSchemaDessine(Boolean(rep?.data?.svg)); setEchecSchema(false) } })
+      .catch(() => { if (vivant) setEchecSchema(true) }) // Lot 69 — l'état déjà lu reste
     return () => { vivant = false }
-  }, [schemaEnAttente, id, enregistreLe])
+  }, [schemaEnAttente, id, enregistreLe, relanceSchema])
   // ACAL942 — une relecture (après un enregistrement, une remise…) ne vide jamais la liste déjà lue : l'attente et l'erreur
   // ne remplacent l'écran que tant qu'il n'y a encore RIEN à montrer.
   if (loading && !data) return <Spinner />
@@ -1173,15 +1180,36 @@ function PanneauDocumentsDuCalepinage({
       simulationEnCours: resultatServi?.simulation_automatique?.en_cours === true,
       causeSansChaine: inventaireSorties?.dxf_sans_chaines_cause ?? null,
       motifSansChaine: inventaireSorties?.dxf_sans_chaines_motif ?? null,
-      schemaDessine: schemaEnAttente && schemaDessine,
+      schemaDessine: schemaEnAttente && schemaDessine === true,
       schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
       co2Omis: data?.co2_omis ?? null, // D-ACAL-374
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
+  // Lot 69 — relecture ratée : le dernier inventaire lu reste à l'écran, dit « pas à jour » ; celui des plans
+  // et exports jamais lu se dit aussi, avec « Réessayer » (ses cartes restent, grisées).
+  const avisLecture = (
+    <>
+      {error ? <AvisLectureEnEchec perimee message={error} onReessayer={refetch} testId="cal-doc-perime" /> : null}
+      {erreurSorties ? (
+        <AvisLectureEnEchec perimee={Boolean(inventaireSorties)} message={MOTIF_SORTIES_ILLISIBLES}
+          onReessayer={relireSorties} testId="cal-doc-sorties-illisibles" />
+      ) : null}
+      {schemaEnAttente && echecSchema ? (
+        <AvisLectureEnEchec perimee={schemaDessine !== null} message="Le schéma électrique n’a pas pu être lu."
+          onReessayer={() => setRelanceSchema((n) => n + 1)} testId="cal-doc-schema-illisible" />
+      ) : null}
+      {echecResultat ? (
+        <AvisLectureEnEchec perimee={resultatServi !== null} message="Le résultat du calcul n’a pas pu être lu."
+          onReessayer={() => setRelanceResultat((n) => n + 1)} testId="cal-doc-resultat-illisible" />
+      ) : null}
+    </>
+  )
+
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
       <h2 className="text-base font-semibold">Documents</h2>
+      {guide ? null : avisLecture}
       {guide ? null : <DevisEnvoye resultat={resultatServi} className="text-sm text-foreground" />}
       {data?.layout_hash && (
         <p className="text-xs text-muted-foreground" data-testid="cal-doc-empreinte">
@@ -1263,6 +1291,7 @@ function PanneauDocumentsDuCalepinage({
   const estDocument = (carte) => carte.source === 'document'
   return (
     <>
+      {avisLecture}
       <ColonneDocuments
         calepinageId={id}
         cartes={cartes}

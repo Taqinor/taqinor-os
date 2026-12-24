@@ -639,3 +639,41 @@ describe('lot 69 — un relevé non lu n’est jamais présenté comme absent', 
     expect(releve).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('Lot 69 — conception ou photos non lues : dites, avec « Réessayer » (jamais un bloc absent en silence)', () => {
+  const PAN = { id: 'z1', vertices: [
+    [-7.58986, 33.57306], [-7.58973, 33.57306], [-7.58973, 33.57313], [-7.58986, 33.57313],
+  ] }
+  beforeEach(() => {
+    const reponse = reponseContrat('calepinage', 'calepinage_releve')
+    releve.mockResolvedValue({ data: { releves: reponse.data.releves,
+      releve_courant_id: reponse.data.releve_courant_id } })
+    photos.mockResolvedValue(reponseContrat('calepinage', 'calepinage_photos'))
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [PAN] }, empreinte_document: 'e0' } })
+  })
+
+  it('la cote et l’azimut : « Réessayer » relit la conception et les blocs reviennent', async () => {
+    layout.mockRejectedValueOnce(new Error('500')).mockRejectedValueOnce(new Error('500'))
+    rendre()
+    for (const [avisId, blocId] of [['cal-releve-cote-illisible', 'cal-releve-appliquer-cote'],
+      ['cal-releve-azimut-illisible', 'cal-releve-appliquer-azimut']]) {
+      const avis = await screen.findByTestId(avisId)
+      fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+      expect(await screen.findByTestId(blocId)).toBeInTheDocument()
+      expect(screen.queryByTestId(avisId)).toBeNull()
+    }
+  })
+
+  it('les photos : « Réessayer » ne relit qu’elles — la saisie en cours reste', async () => {
+    photos.mockRejectedValueOnce(new Error('500'))
+    rendre()
+    const avis = await screen.findByTestId('cal-releve-photos-illisibles')
+    const champ = document.getElementById('cal-releve-azimut_boussole_deg')
+    fireEvent.change(champ, { target: { value: '123' } })
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('cal-releve-photos')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-releve-photos-illisibles')).toBeNull()
+    expect(champ).toHaveValue(123)
+    expect(releve).toHaveBeenCalledTimes(1)
+  })
+})

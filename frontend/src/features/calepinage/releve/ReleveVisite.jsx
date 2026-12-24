@@ -148,6 +148,7 @@ export default function ReleveVisite() {
   useEffect(() => { brouillonRef.current = brouillons })
 
   const [titre, setTitre] = useState('')
+  const [echecTitre, setEchecTitre] = useState(false) // Lot 69 — un en-tête sans nom se dit, avec « Réessayer »
   const [releve, setReleve] = useState(() => ({
     id: null, releveLe: '', notes: depart.notes?.texte ?? '', chaines: [], photoIds: [], obstacles: depart.obstacles,
     ...(depart.Longueur !== undefined ? { [`saisie${LONGUEUR}`]: depart.Longueur } : {}),
@@ -231,14 +232,18 @@ export default function ReleveVisite() {
   const relireRef = useRef(relire)
   useEffect(() => { relireRef.current = relire })
 
+  const lireTitre = (vivant = () => vivantRef.current) => Promise.resolve(calepinageApi.calepinages.get?.(id))
+    .then((res) => { if (vivant()) { setTitre(ligneProjet(res?.data)); setEchecTitre(false) } })
+    .catch(() => { if (vivant()) setEchecTitre(true) })
+  const lireTitreRef = useRef(lireTitre)
+  useEffect(() => { lireTitreRef.current = lireTitre })
+
   useEffect(() => {
     if (!id) return undefined
     let vivant = true
     vivantRef.current = true
     relireRef.current(true)
-    Promise.resolve(calepinageApi.calepinages.get?.(id)).then((res) => {
-      if (vivant) setTitre(ligneProjet(res?.data))
-    }).catch(() => {})
+    lireTitreRef.current(() => vivant)
     return () => { vivant = false; vivantRef.current = false; arreterCapteurs() }
   }, [id])
 
@@ -528,6 +533,14 @@ export default function ReleveVisite() {
         </button>
 
         <div className="cal-tel-corps">
+          {echecTitre && (
+            <AvisLectureEnEchec testId="releve-projet-illisible" message="Le nom du projet n’a pas pu être lu."
+              onReessayer={() => lireTitre()} />
+          )}
+          {fileReleve.echecLecture && (
+            <AvisLectureEnEchec testId="releve-file-illisible"
+              message="Le relevé gardé sur cet appareil n’a pas pu être relu." onReessayer={fileReleve.relire} />
+          )}
           {photos.echecLecture && (
             <AvisLectureEnEchec testId="releve-photos-erreur" perimee={photos.photos.length > 0}
               message="Les photos enregistrées n’ont pas pu être relues : une tuile vide ne veut pas dire que la photo est perdue."

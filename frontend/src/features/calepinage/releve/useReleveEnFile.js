@@ -6,6 +6,7 @@ import { mettreReleveEnFile, oublierReleveEnFile, rejouerReleve, releveEnAttente
    refusé (message + champs). `enAttente` se lit dans la file : il survit au rechargement. */
 export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
   const [enAttente, setEnAttente] = useState(false)
+  const [echecLecture, setEchecLecture] = useState(false) // Lot 69 — la file non relue se dit
   const rappels = useRef({ onEnvoye, onRefus })
   useEffect(() => { rappels.current = { onEnvoye, onRefus } })
 
@@ -17,10 +18,21 @@ export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
     if (r.refus) rappels.current.onRefus?.(r.refus)
   }, [calepinageId])
 
+  const relire = useCallback(async () => {
+    try {
+      setEnAttente(!!(await releveEnAttente(calepinageId)))
+      setEchecLecture(false)
+      await renvoyer()
+    } catch {
+      setEchecLecture(true)
+    }
+  }, [calepinageId, renvoyer])
+
   useEffect(() => {
     if (!calepinageId) return undefined
     let vivant = true
-    Promise.resolve(releveEnAttente(calepinageId)).then((oui) => { if (vivant) setEnAttente(!!oui) }).catch(() => {})
+    Promise.resolve(releveEnAttente(calepinageId)).then((oui) => { if (vivant) setEnAttente(!!oui) })
+      .catch(() => { if (vivant) setEchecLecture(true) })
     Promise.resolve().then(renvoyer).catch(() => {})
     const auRetour = () => { Promise.resolve(renvoyer()).catch(() => {}) }
     window.addEventListener('online', auRetour)
@@ -35,5 +47,5 @@ export default function useReleveEnFile(calepinageId, { onEnvoye, onRefus }) {
     await oublierReleveEnFile(calepinageId)
     setEnAttente(false)
   }
-  return { enAttente, garder, oublier, renvoyer }
+  return { enAttente, echecLecture, relire, garder, oublier, renvoyer }
 }

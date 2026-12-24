@@ -1572,6 +1572,37 @@ describe('N22 — l’enregistrement périme la lecture tenue par la coque', () 
   }, 60_000)
 })
 
+/* Lot 69 — une relecture ratée du résultat ne retire rien de l'en-tête : la coque le dit, avec « Réessayer ». */
+describe('Lot 69 — résultat non relu par la coque', () => {
+  it('l’en-tête garde la pose lue, dit « pas à jour » ; « Réessayer » relit', async () => {
+    mocks.parcours.mockResolvedValue({ data: { etapes: [], manque: [] } })
+    mocks.resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
+    const arbre = (enregistreLe) => (
+      <MemoryRouter initialEntries={['/calepinage/1?onglet=production']}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" enregistreLe={enregistreLe} retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+            enregistrement={{ libelle: 'Enregistrer le calepinage', enregistreLe }} />
+        )} /></Routes>
+      </MemoryRouter>
+    )
+    const { rerender } = render(arbre('2026-11-26T12:00:00Z'))
+    const coque = () => screen.getByTestId('cal-coque')
+    await waitFor(() => expect(coque()).toHaveTextContent('Simulation à jour'), { timeout: DELAI_PANNEAU })
+    const pose = coque().textContent.match(/\d+ panneaux · [\d,.]+ kWc/)?.[0]
+    expect(pose, 'le contrat ne donne pas de ligne de pose').toBeTruthy()
+    mocks.resultat.mockRejectedValue(new Error('500'))
+    rerender(arbre('2026-11-26T12:41:30Z'))
+    const avis = await screen.findByTestId('cal-coque-resultat-perime')
+    expect(avis).toHaveTextContent('Affichage pas à jour.')
+    expect(coque()).toHaveTextContent(pose)
+    mocks.resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-coque-resultat-perime')).toBeNull())
+    expect(coque()).toHaveTextContent('Simulation à jour')
+    mocks.resultat.mockImplementation(() => Promise.resolve({ data: {} }))
+  }, 60_000)
+})
+
 /* Lot 73 (E), preuve rendue au lot 69 — chaînes non calculables : la carte DXF de l'étape Documents, par la VRAIE coque,
    dit la cause SERVIE (`exemple_chaines_non_calculables` du contrat `calepinage_sorties.json`), porte la pastille « manque »,
    ne propose pas « Affecter les chaînes » et son geste mène à l'onglet servi (`?onglet=materiel-electrique`). */

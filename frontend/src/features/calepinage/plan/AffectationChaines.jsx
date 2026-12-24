@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { Button, Card, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import {
@@ -331,6 +332,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
      le geste nommé « Retirer l'affectation obsolète <module> ». */
   const [lecture, setLecture] = useState(null)
   const [relectureEntree, setRelectureEntree] = useState(0)
+  const [echecEntree, setEchecEntree] = useState(false) // Lot 69 — sans cette lecture, ni jeton ni obsolètes stockées
   const [retirees, setRetirees] = useState(() => new Set())
   /* S3 — dit à l'étape si l'éditeur porte des modifications NON enregistrées : « Raccorder automatiquement » (barre
      de la carte) remonte l'éditeur, elles seraient perdues sans avertissement. */
@@ -356,8 +358,9 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
   useEffect(() => {
     let monte = true
     Promise.resolve(calepinageApi.calepinages.entreeElectrique?.(id))
-      .then((r) => { if (monte) setLecture(r?.data ?? null) })
-      .catch(() => { /* lecture best-effort : la ligne reste affichée, l'écriture part sans jeton */ })
+      .then((r) => { if (monte) { setLecture(r?.data ?? null); setEchecEntree(false) } })
+      // La dernière lecture reste (les lignes aussi) ; l'échec se dit, avec « Réessayer ».
+      .catch(() => { if (monte) setEchecEntree(true) })
     return () => { monte = false }
   }, [id, relectureEntree])
   const stockees = useMemo(() => new Map((lecture?.entree?.affectation_manuelle || [])
@@ -478,15 +481,19 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
 
   // P100-04 — le document dessiné, lu par la porte existante `layout/` : il porte le centre de chaque panneau.
   const [dessin, setDessin] = useState({ lu: false, positions: new Map() })
+  const [echecDessin, setEchecDessin] = useState(false)
+  const [relanceDessin, setRelanceDessin] = useState(0)
   useEffect(() => {
     let monte = true
     Promise.resolve()
       .then(() => calepinageApi.calepinages.layout(id))
-      .then((r) => positionsDesModules(r?.data?.roof_layout))
-      .catch(() => new Map())
-      .then((positions) => { if (monte) setDessin({ lu: true, positions }) })
+      .then((r) => {
+        const positions = positionsDesModules(r?.data?.roof_layout)
+        if (monte) { setDessin({ lu: true, positions }); setEchecDessin(false) }
+      })
+      .catch(() => { if (monte) setEchecDessin(true) })
     return () => { monte = false }
-  }, [id])
+  }, [id, relanceDessin])
 
   /* ── LE GESTE : GLISSER SUR LES MODULES ─────────────────────────────── */
   const basculer = useCallback((module, additif) => {
@@ -610,11 +617,11 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
       </>
     )
   }
-  if (erreur) {
+  if (erreur && !resultat) {
     return (
       <>
         <RetourAtelier calepinageId={id} />
-        <p className="text-sm text-destructive" data-testid="cal234-erreur">{erreur}</p>
+        <AvisLectureEnEchec message={erreur} onReessayer={relireResultat} testId="cal234-erreur" />
       </>
     )
   }
@@ -650,6 +657,15 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
     <>
       <RetourAtelier calepinageId={id} />
       <Card className="flex flex-col gap-4 p-4" data-testid="cal234-ecran">
+      {erreur ? <AvisLectureEnEchec perimee message={erreur} onReessayer={relireResultat} testId="cal234-perime" /> : null}
+      {echecEntree ? (
+        <AvisLectureEnEchec perimee={lecture !== null} message="Les affectations enregistrées n’ont pas pu être relues."
+          onReessayer={() => setRelectureEntree((n) => n + 1)} testId="cal234-entree-illisible" />
+      ) : null}
+      {echecDessin ? (
+        <AvisLectureEnEchec message="La disposition des modules sur le toit n’a pas pu être lue : les listes ne la suivent pas."
+          onReessayer={() => setRelanceDessin((n) => n + 1)} testId="cal234-dessin-illisible" />
+      ) : null}
       <header className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">Affectation des chaînes</h2>
         <p className="text-sm text-muted-foreground">
@@ -834,7 +850,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
               </>
             ) : (
               <>
-                {dessin.lu && (
+                {dessin.lu && !echecDessin && (
                   <p className="text-xs text-muted-foreground">
                     La disposition de ces modules sur le toit n’a pas pu être lue : cette liste ne la suit pas,
                     repérez-les sur le plan du toit.

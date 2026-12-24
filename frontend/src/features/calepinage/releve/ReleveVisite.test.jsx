@@ -1602,3 +1602,15 @@ describe('Lot 69 — photos illisibles', () => {
     expect(api.photos).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('Lot 69 — le nom du projet non lu se dit, avec « Réessayer »', () => {
+  it('l’échec est dit ; « Réessayer » relit et le nom revient', async () => {
+    api.get.mockRejectedValueOnce(new Error('500'))
+    rendre()
+    const avis = await screen.findByTestId('releve-projet-illisible')
+    expect(avis).toHaveTextContent('Le nom du projet n’a pas pu être lu.')
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('releve-projet')).toHaveTextContent('Villa Bennani — Casablanca')
+    await waitFor(() => expect(screen.queryByTestId('releve-projet-illisible')).toBeNull())
+  })
+})
