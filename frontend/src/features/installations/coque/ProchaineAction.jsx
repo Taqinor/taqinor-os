@@ -20,6 +20,7 @@ const QUI_AGIT_VENTE = 'À faire depuis la vente, par un profil qui voit les mon
 const QUI_AGIT = {
   demander_acompte: QUI_AGIT_VENTE,
   facturer_etape: QUI_AGIT_VENTE,
+  terminer_pose: 'À faire sur place, par l’équipe de pose.',
   confirmer_pose: 'À faire par le bureau : il appelle ou écrit au client.',
 }
 const QUI_AGIT_CHANTIER = 'À faire par le responsable du chantier.'

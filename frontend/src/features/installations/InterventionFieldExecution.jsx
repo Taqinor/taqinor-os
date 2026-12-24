@@ -797,6 +797,19 @@ export function PhotosPanel({ intervention, onChanged }) {
         )
       })}
 
+      {/* Verdict P4 n°1 (G4) — photos prises sans emplacement : comptées dans
+          « N prises », elles doivent se voir ici. */}
+      {(data.sans_creneau ?? []).length > 0 && (
+        <div className="flex flex-col gap-2" role="group" aria-label="Photos sans emplacement">
+          <span className="font-medium text-muted-foreground">Sans emplacement</span>
+          <div className="flex flex-wrap gap-2 rounded border border-border p-2">
+            {data.sans_creneau.map((p) => (
+              <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Photos rattachées à un créneau désormais retiré/désactivé. */}
       {photosHorsCreneau(data).length > 0 && (
         <div className="flex flex-col gap-2">

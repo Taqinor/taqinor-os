@@ -93,3 +93,11 @@ Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base la
 - **Documents** : le devis signé n'est PAS servi sur la page publique (il porte des prix). `documents` ne contient que les comptes rendus d'intervention publiés ; vide sinon. Dit au contrat.
 
 Contrôles après ces commits : `flake8`, `lint-imports` (22 tenus), `check_api_shapes`, `check_openapi_shapes`, `check_forme_code --base origin/main`, `check_ownership`, `check_platform` → OK.
+
+## Deux tests périmés de la suite Django (suite)
+
+Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun des deux tests n'a été lancé ici (pas de base) ; relus ligne à ligne jusqu'à la dernière assertion.
+
+- **(B) `tests_acht55_gardes_inline.py`, ASEC72** : la garde ACHT1529 est VOULUE, pas trop large ; test mis à jour. Preuve, appels d'écran lus : `MaJourneePage.jsx:515` et `:1166`, `InterventionsPage.jsx:299` et `:621` n'envoient que `{statut}` ; `InterventionsPage.jsx:321` et `:638`, `PlanificationPage.jsx:361`, `:427`, `:452` envoient technicien ou dates (écrans du bureau) ; le seul PATCH portant `compte_rendu`, `InstallationDetail.jsx:387`, envoie aussi `date_prevue` (ancienne fiche, bureau). Le test prouve : 403 « réservé au bureau » sur `compte_rendu`, texte inchangé, et `{statut: 'prete'}` non refusé par la garde.
+- **À décider, hors de mon lot** : `features/offlinesync/mobile/EquipeTerrainHome.jsx:77` réaffecte une intervention (`{technicien}`) depuis un écran de terrain ; un compte au rôle Technicien y reçoit maintenant 403. Non vérifié : quel rôle ouvre cet écran.
+- **(G) `tests_suivi_client.py`, « autre date »** : attente mise à jour — une seule tâche, la même, portant la dernière date proposée et plus l'ancienne ; planning vérifié intact après la seconde réponse aussi.

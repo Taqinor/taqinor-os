@@ -538,3 +538,16 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(temps4.querySelector('small')).toHaveTextContent('Chantier nettoyé, photo, note pour demain')
   })
 })
+
+describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
+  it('les photos sans emplacement servies par le serveur se voient', async () => {
+    const photo = (id) => ({ id, filename: `p${id}.jpg`, url: `/api/django/installations/interventions/11/photos/${id}/fichier/` })
+    api.getPhotos.mockResolvedValue({ data: {
+      groupes: { avant: [{ cle: 'toit', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [] }], pendant: [], apres: [] },
+      autres: [], sans_creneau: [photo(1), photo(2)], obligatoires_manquants: [] } })
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const groupe = await screen.findByRole('group', { name: 'Photos sans emplacement' })
+    expect(groupe).toHaveTextContent('Sans emplacement')
+    expect(groupe.querySelectorAll('img')).toHaveLength(2)
+  })
+})
