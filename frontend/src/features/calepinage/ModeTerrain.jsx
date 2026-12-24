@@ -7,6 +7,7 @@ import { formatNumber } from '../../lib/format'
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
 import useSurfacePose from './useSurfacePose'
 import ActionsSurfacePose from './ActionsSurfacePose'
+import AvisLectureEnEchec from './commun/AvisLectureEnEchec'
 import TracePlanPose from './TracePlanPose'
 import {
   nombre, pasMesure, tauxOccupation, contourTerrain, contourTraceM, estSurfaceTracee, KIND_SOL, SAISIE_MODULE_VIDE,
@@ -124,7 +125,6 @@ function PenteRelief({ calepinageId, surface, enregistree, onUtiliser }) {
       const { data } = await calepinageApi.calepinages.penteTerrain(calepinageId, surface)
       setLecture(data)
     } catch {
-      setLecture(null)
       setRefus('La lecture du relief a échoué : saisissez la pente à la main.')
     } finally {
       setEnCours(false)
@@ -147,7 +147,9 @@ function PenteRelief({ calepinageId, surface, enregistree, onUtiliser }) {
           Enregistrez d’abord le champ (contour tracé sur la carte) : le relief est lu sous ce contour.
         </p>
       )}
-      {refus && <p className="mt-2 text-sm text-destructive" data-testid="cal-terrain-relief-refus">{refus}</p>}
+      {refus && (
+        <AvisLectureEnEchec testId="cal-terrain-relief-refus" message={refus} perimee={lecture !== null} onReessayer={lire} />
+      )}
       {lecture && !lue && (
         <p className="mt-2 text-sm text-destructive" data-testid="cal-terrain-relief-motif">{lecture.motif}</p>
       )}
