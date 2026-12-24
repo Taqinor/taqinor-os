@@ -52,7 +52,7 @@ from ..services.lecture_liste import ranger_jugement
 from ..services.pret_a_envoyer import points_a_regler
 from ..services.protections import DecisionInvalide
 from ..services.rapport.champs_lisibles import avec_motifs_lisibles
-from ..services.suppositions import avec_consommation_a_renseigner
+from ..services.suppositions import avec_consommation_a_renseigner, avec_phrases_justes
 from ..services.terre import TerreInvalide
 
 __all__ = ['ElectriqueActionsMixin']
@@ -159,6 +159,7 @@ class ElectriqueActionsMixin:
                     servi = avec_nature(resultat_calepinage(calepinage), calepinage)
                     ranger_jugement(calepinage, servi)
                     servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
+                    servi = avec_phrases_justes(servi, calepinage)  # à la LECTURE : l'empreinte ne bouge pas
                     return Response(_avec_note_interne(_avec_refus_de_conception(
                         sans_code_de_regle(avec_motifs_lisibles(servi)), calepinage), calepinage))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
@@ -166,8 +167,8 @@ class ElectriqueActionsMixin:
                 servi = avec_nature(resultat_calepinage(
                     calepinage, layout=variante.roof_layout,
                     porteur_simulation=variante), variante)
-                servi = dict(avec_consommation_a_renseigner(
-                    avec_batterie_du_devis(servi, calepinage), calepinage))
+                servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
+                servi = dict(avec_phrases_justes(servi, calepinage))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_avec_note_interne(
                 _avec_refus_de_conception(sans_code_de_regle(avec_motifs_lisibles(servi)), calepinage), variante))
@@ -236,7 +237,8 @@ class ElectriqueActionsMixin:
         refuser_caractere_interdit(corps)  # 409 : inexprimable au schéma
         try:
             enregistrer_entree(calepinage, corps, user=request.user, empreinte=_jeton_if_match(request))
-            return Response(sans_code_de_regle(avec_motifs_lisibles(resultat_calepinage(calepinage))))
+            servi = avec_phrases_justes(resultat_calepinage(calepinage), calepinage)
+            return Response(sans_code_de_regle(avec_motifs_lisibles(servi)))
         except DocumentModifie as conflit:
             return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:
