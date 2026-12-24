@@ -77,6 +77,8 @@ import { obstacleDansLePan, positionDeCopie, obstaclesSurLeToit, pansDuToit, pan
 import { matriceOmbrageDesSources } from './shadingUi'; // ACAL2143
 import { fakeMaps, loadTool, setBill, setupDom, squareCorners, type FakeMap } from '../../../tests/estimatorRuntimePro11.harnais'; // lot 65
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect'; // lot 65
+import { TEINTES_PRESENTATION } from './jeuPresentation'; // ACAL1839
+import { poserPresentation } from './presentationCarte'; // ACAL1839
 import { serializeLayout } from './prefill'; // lot 65
 
 // Lot 65 — l'OUTIL monté (`initRoofToolPro8`, carte factice) : le `ctx` est pris à la construction de la scène (passe-plat).
@@ -1148,7 +1150,7 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
     scene.renderScene(packDe(A) as never, grille as never, A.tilt, 'south', 0, A.tilt > 0);
     const image = () => scene.customLayer.render({} as never, {} as never); // une image : ce que l'écran montre
     image();
-    return { ctx, racine: groupe.parent!, image, vue };
+    return { ctx, racine: groupe.parent!, image, vue, scene, map };
   }
   /** Dessus de la plus haute dalle (ShapeGeometry de la scène) au point (x, y) du repère de la scène ; NaN hors de toute dalle. */
   function dessus(racine: THREE.Object3D, x: number, y: number): number {
@@ -1333,6 +1335,26 @@ describe('ACAL2143 — la boîte d’un obstacle touche la dalle réelle sous el
       for (const d of dalles) expect(d.receiveShadow).toBe(true);
     });
   }
+  // ACAL1839 — l'habit client doit ARRIVER sur les panneaux de la scène (verre bleu nuit, cadre clair), pas seulement exister.
+  it.each([['atelier ERP puis « Présenter »', { productionAtelier: {} }], ['lien de confiance', { presentationClient: true }]] as const)(
+    'ACAL1839 (%s) — le panneau dessiné porte le verre et le cadre du jeu présentation ; l’atelier garde les siens', (nomJeu, opts) => {
+      const { racine, scene, map } = monter({ ring: S, az: 180, tilt: 0 }, null, opts);
+      const posee = { ...grille, count: 1, panels: [{ cx: 4, cy: 4 }] };
+      scene.renderScene(packDe({ ring: S, az: 180, tilt: 0 }) as never, posee as never, 0, 'south', 1, false);
+      const habit = () => {
+        let m: THREE.MeshStandardMaterial[] | undefined;
+        racine.traverse((o) => { const x = o as THREE.InstancedMesh; if (x.isInstancedMesh && Array.isArray(x.material) && x.material.length === 6) m = x.material as THREE.MeshStandardMaterial[]; });
+        return { cadre: m![0].color.getHex(), metal: m![0].metalness, verre: m![4].map!.colorSpace === THREE.SRGBColorSpace };
+      };
+      const client = { cadre: TEINTES_PRESENTATION.cadre, metal: 0.2, verre: true };
+      const atelier = { cadre: 0x9aa0aa, metal: 0.85, verre: false };
+      if (nomJeu === 'lien de confiance') return expect(habit()).toEqual(client);
+      expect(habit()).toEqual(atelier);
+      poserPresentation(map as never, true);
+      expect(habit()).toEqual(client);
+      poserPresentation(map as never, false);
+      expect(habit()).toEqual(atelier);
+    });
   // ACAL2143 (replay 18, décision de la mission) — un obstacle hors de TOUT pan n'a plus de boîte (elle flottait à côté du
   // bâtiment) : l'atelier le nomme « À régler » à la place. L'ancien test attendait une boîte « à côté du bâtiment ».
   it('ACAL2143 — hors de toute dalle (position hors contour), aucune boîte : rien ne flotte à côté du bâtiment', () => {
