@@ -55,6 +55,7 @@ import {
   appliquerPropositionOsm,
   appliquerSaisie,
   batimentPourId,
+  metresDuChamp,
   hauteurExtrusion,
   idBatimentDuPan,
   mentionEtages,
@@ -856,7 +857,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const override = lu.origine === 'saisie' ? lu.hauteurM : null;
     // BAT-HAUTEURS — une hauteur refusée (sans provenance) RESTE dans son champ, la phrase dessous.
     const refusee = hauteurRefusee?.cle === buildingKey() ? hauteurRefusee.texte : null;
-    if (heightEl && document.activeElement !== heightEl) heightEl.value = refusee ?? (override != null ? fmt1(override) : '');
+    if (heightEl && document.activeElement !== heightEl) heightEl.value = refusee ?? (override != null ? metresDuChamp(override) : '');
     if (heightNoteEl) heightNoteEl.textContent = refusee == null ? lu.mention
       : 'Hauteur gardée ici, pas encore enregistrée : dites d’où elle vient dans « Provenance de la hauteur ».';
     syncPanneauBatiment(bat);
@@ -890,7 +891,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     const box = document.createElement('div');
     box.id = 'rp11-batiment';
     box.className = 'mt-2 space-y-1 text-xs text-lune-soft';
-    // BAT-HAUTEURS — les mètres en champ TEXTE : un champ « number » vide « 2,8 », que `fmt1` y remet.
+    // BAT-HAUTEURS — les mètres en champ TEXTE : un champ « number » vide « 2,8 », qui y est remis.
     const champ = (id: string, label: string, aide: string, type = 'decimal', step = '1') =>
       `<label class="block"><span class="text-lune-faint">${esc(label)}</span>
         <input id="${id}" type="${type === 'number' ? type : 'text'}"${type === 'number' ? ` step="${step}" min="0"` : type === 'decimal' ? ' inputmode="decimal"' : ''}
@@ -920,7 +921,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     if (!panneauBatiment) return;
     const poser = (el: HTMLInputElement | null, v: number | null | undefined, entier = false) => {
       if (!el || document.activeElement === el) return;
-      el.value = typeof v === 'number' && Number.isFinite(v) && v > 0 ? (entier ? String(Math.round(v)) : fmt1(v)) : '';
+      el.value = typeof v === 'number' && Number.isFinite(v) && v > 0 ? (entier ? String(Math.round(v)) : metresDuChamp(v)) : '';
     };
     poser(batEtagesEl, bat?.etages, true);
     poser(batHauteurEtageEl, bat?.hauteurEtageM);

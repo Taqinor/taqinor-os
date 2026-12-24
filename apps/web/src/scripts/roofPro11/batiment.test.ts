@@ -31,6 +31,8 @@ import {
   type BatimentOsmServeur,
 } from './batiment';
 import { createShadingUi } from './shadingUi';
+import { montrerSelonToit } from './alignementRangees';
+import { photoAtelierDepuisCtx } from './layoutHistory';
 import { serializeLayout } from './prefill';
 import { panDeTest, ctxDeBase, racineDepot, atelierPanneauBatiment } from './harnaisAtelier';
 import { CLEARANCE_BY_TYPE } from './types';
@@ -586,5 +588,92 @@ describe('BAT-HAUTEURS — une saisie ne vide ni son champ ni celui d’à côt�
     expect(champ('rp9-shade-height').value).toBe('6,5');
     expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurM: 6.5, source: 'mesurée au télémètre' }]);
     expect(document.getElementById('rp9-shade-height-note')?.textContent).toContain('Hauteur saisie');
+  });
+});
+
+// E110-9 — « l'acrotère d'un toit plat est effacé par un geste voisin » : je règle le relevé, je fais le geste, il est toujours là.
+describe('E110-9 — le relevé d’acrotère tient après un geste voisin', () => {
+  const champ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const saisir = (id: string, v: string) => {
+    champ(id).value = v;
+    champ(id).dispatchEvent(new Event('change'));
+  };
+  function monter(relevé: string) {
+    document.body.innerHTML =
+      '<label>Retrait d’acrotère (m) <input id="rp9-setback-parapet" value="0.6"></label>' +
+      '<div id="rp9-shade-batiment"><input id="rp9-shade-height" type="text"><p id="rp9-shade-height-note"></p></div>';
+    const { ctx, map } = atelierPanneauBatiment('Toit');
+    const ui = createShadingUi(ctx, { map, setStatus: () => {}, recalcDisplays: () => {}, applyHeatmap: () => {} });
+    saisir('rp11-bat-acrotere', relevé);
+    champ('rp11-bat-acrotere').blur();
+    ui.syncHeightUi();
+    return { ctx, ui, pan: ctx.activeArea() as unknown as { buildingId: string | null } };
+  }
+  const releve = (ctx: Ctx, id = ID_BATIMENT_SANS_ID) => batimentPourId(ctx.batiments, id)?.hauteurAcrotereM;
+
+  it.each([
+    ['rp11-bat-hauteur-etage', '2,8'],
+    ['rp11-bat-etages', '3'],
+    ['rp11-bat-source', 'mesurée au télémètre'],
+    ['rp9-shade-height', '6,5'],
+  ])('0,25 m reste 0,25 m après une saisie dans %s', (id, v) => {
+    const { ctx } = monter('0,25');
+    saisir(id, v);
+    expect(releve(ctx)).toBe(0.25);
+    expect(champ('rp11-bat-acrotere').value).toBe('0,25');
+  });
+
+  it('un relevé de 4 cm n’est pas effacé par une saisie voisine', () => {
+    const { ctx } = monter('0,04');
+    saisir('rp11-bat-etages', '2');
+    expect(releve(ctx)).toBe(0.04);
+    expect(champ('rp11-bat-acrotere').value).toBe('0,04');
+  });
+
+  it('une hauteur tapée à deux décimales n’est pas arrondie par la saisie voisine', () => {
+    const { ctx } = monter('0,5');
+    saisir('rp11-bat-source', 'mesurée au télémètre');
+    saisir('rp9-shade-height', '6,25');
+    saisir('rp11-bat-etages', '2');
+    expect(batimentPourId(ctx.batiments, ID_BATIMENT_SANS_ID)?.hauteurM).toBe(6.25);
+  });
+
+  it('plat, pente, plat : le relevé et le retrait au pourtour restent', () => {
+    const { ctx, ui } = monter('0,5');
+    montrerSelonToit('pitched');
+    saisir('rp11-bat-etages', '2');
+    ui.syncHeightUi();
+    montrerSelonToit('flat');
+    expect(releve(ctx)).toBe(0.5);
+    expect(champ('rp11-bat-acrotere').value).toBe('0,5');
+    expect(champ('rp9-setback-parapet').value).toBe('0.6');
+  });
+
+  it('pan actif changé, puis retour : chaque bâtiment garde son relevé (second pan compris)', () => {
+    const { ctx, ui, pan } = monter('0,5');
+    pan.buildingId = 'annexe';
+    ui.recomputeHorizon(); // ce que `loadArea` appelle au changement de pan
+    saisir('rp11-bat-acrotere', '0,3');
+    champ('rp11-bat-acrotere').blur();
+    pan.buildingId = null;
+    ui.recomputeHorizon();
+    saisir('rp11-bat-etages', '2');
+    expect(releve(ctx)).toBe(0.5);
+    expect(releve(ctx, 'annexe')).toBe(0.3);
+  });
+
+  it('hauteur refusée faute de provenance : une saisie voisine ne la vide pas', () => {
+    const { ctx } = monter('0,5');
+    saisir('rp9-shade-height', '6,5');
+    champ('rp9-shade-height').blur();
+    saisir('rp11-bat-etages', '2');
+    expect(champ('rp9-shade-height').value).toBe('6,5');
+    expect(releve(ctx)).toBe(0.5);
+  });
+
+  it('Annuler / Rétablir d’un autre geste : la photo d’atelier ne porte pas les bâtiments, rien ne peut les rendre vides', () => {
+    const { ctx } = monter('0,5');
+    expect(photoAtelierDepuisCtx(ctx)).not.toHaveProperty('batiments');
+    expect(releve(ctx)).toBe(0.5);
   });
 });
