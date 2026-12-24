@@ -1304,7 +1304,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     // `plan_cablage` n'est pas prêt dans l'exemple du contrat : son manque est celui du serveur, mot pour mot
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
-    expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour : le poseur et le distributeur') // DOC-PUBLIC
+    expect(screen.getByTestId('cal-docs-pastille-schema').parentElement).toHaveTextContent('Pour : le distributeur') // D-ACAL-372
     expect(await screen.findByText('Le devis DEV-202610-0042 envoyé du lead n’est pas lié à ce calepinage.')).toBeInTheDocument()
   })
 
