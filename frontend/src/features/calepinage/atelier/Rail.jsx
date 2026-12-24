@@ -1,4 +1,5 @@
 import { estAtelierPompage } from './contexteAtelier'
+import { fermetureAtelier } from '../conflitEcriture'
 import { Fragment, Suspense, useCallback, useEffect, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
@@ -179,7 +180,7 @@ function RailAutonome(props) {
 
 function RailCorps({
   calepinageId: idPropose = null, builderApi = null,
-  onRecharger = null, lectureSeule = false, documentVivant = null,
+  onRecharger = null, lectureSeule = false, raisonDite = false, documentVivant = null,
   expert, onBasculerExpert: basculerExpert,
   onEtape = null, // ACAL868 — publie {etape, expert, allerA} à l'écran (barre fixe) ; jamais un second état d'expert
   actionDevis = null, // ACAL867 — « Générer le devis » de l'atelier, relayé tel quel à l'écran de l'étape Documents
@@ -343,6 +344,8 @@ function RailCorps({
                 builderApi={builderApi}
                 onRecharger={onRecharger}
                 lectureSeule={lectureSeule}
+                fermeture={lectureSeule ? fermetureAtelier(contexte) : null}
+                raisonDite={raisonDite}
                 documentVivant={documentVivant}
                 saisieReleveOuverte={contexte?.modifiable === true && !contexte?.variante
                   && contexte?.permissions?.peut_modifier === false && contexte?.permissions?.peut_relever === true}

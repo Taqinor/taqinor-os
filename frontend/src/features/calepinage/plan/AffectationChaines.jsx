@@ -12,14 +12,13 @@ import { phrasesChaines } from '../electrique/tensionsChaines'
 import { etatAffiche, etatPerime, libelleEtat } from '../electrique/etatVerdict'
 import { reessayerRelecture, useEtatLecturePret } from '../commun/lecturePretAEnvoyer'
 import { AlerteEcriture, AvisConflit } from '../electrique/AvisSaisies'
+import { motifFermeture } from '../conflitEcriture'
 import { useEcritureElectrique } from '../electrique/useEcritureElectrique'
 import ImportAffectation from './ImportAffectation'
 import OutilsOnduleur from '../electrique/OutilsOnduleur'
 import { toucheAnnulation } from '../electrique/onduleurSurCarte'
 import ZoneEcriture from '../commun/ZoneEcriture'
 
-/* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /* Lot 22 — un bouton « Teinter par … » garde son libellé entier dans une carte étroite : il passe à la ligne (hauteur
    libre, au moins celle d'un contrôle) et ne dépasse jamais la largeur de sa rangée. */
@@ -117,10 +116,11 @@ function causesLisibles(causes, materiel) {
    serveur affichés tels quels) ; « Modifier une chaîne » ouvre l'écran d'affectation (`onModifier`).
    « Déplacer l'onduleur » n'est PAS proposé : aucune position d'onduleur n'est enregistrée (D-ACAL-70). */
 export function BarreRaccordement({
-  calepinageId, manuelles = false, nonEnregistre = false, lectureSeule = false, onRaccorde, onModifier, onduleur = null,
+  calepinageId, manuelles = false, nonEnregistre = false, lectureSeule = false, fermeture = null, onRaccorde, onModifier, onduleur = null,
   enregistrerAvant = null, aDesRetouches = null, onOuvrirFiches = null, sansPanneau = false, onAllerAuxPanneaux = null,
   lecture = null,
 }) {
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined // ACAL44 / FERMETURE — les mots de l'atelier
   const [arme, setArme] = useState(false)
   const [enCours, setEnCours] = useState(false)
   const { ecrire, enCours: ecritureEnCours, conflits, garder, recharger } = useEcritureElectrique(calepinageId, { relire: () => onRaccorde?.() })
@@ -238,17 +238,17 @@ export function BarreRaccordement({
       <div role="toolbar" aria-label="Outils du raccordement" className="cel-barre-outils"
         onKeyDown={onduleur?.disponible ? (e) => toucheAnnulation(e, onduleur) : undefined}>
         <button type="button" className="cel-barre-principal" onClick={raccorder}
-          disabled={lectureSeule || enCours || sansPanneau} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
+          disabled={lectureSeule || enCours || sansPanneau} title={motif}>
           {arme ? (nonEnregistre && !manuelles ? 'Confirmer : perdre mes modifications' : 'Confirmer : effacer l’affectation manuelle') : 'Raccorder automatiquement'}
         </button>
         <span className="cel-barre-filet" aria-hidden="true" />{/* ACAL1804 — filet et crayon de la maquette v2 (Electrique.dc.html) */}
-        <button type="button" className="cel-barre-texte" onClick={onModifier} disabled={lectureSeule} title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}>
+        <button type="button" className="cel-barre-texte" onClick={onModifier} disabled={lectureSeule} title={motif}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
             strokeLinejoin="round" aria-hidden="true"><path d="M4 17h4l10-10-4-4L4 13z" /><path d="M12 5l4 4" /></svg>
           Modifier une chaîne
         </button>
         {/* ACAL1317 — placer / déplacer / retirer l'onduleur (la position est celle du document, `electrical.equipements`). */}
-        <OutilsOnduleur onduleur={onduleur} lectureSeule={lectureSeule} motifLectureSeule={MOTIF_LECTURE_SEULE} />
+        <OutilsOnduleur onduleur={onduleur} lectureSeule={lectureSeule} motifLectureSeule={motif} />
       </div>
     </div>
   )
@@ -294,7 +294,8 @@ function numeroSaisi(texte) {
   return Number.isInteger(n) && n > 0 ? n : undefined
 }
 
-export default function AffectationChaines({ calepinageId, lectureSeule = false, onModifie = null, onEnregistre = null }) {
+export default function AffectationChaines({ calepinageId, lectureSeule = false, fermeture = null, onModifie = null, onEnregistre = null }) {
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined // ACAL44 / FERMETURE — les mots de l'atelier
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -924,7 +925,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
                 : `${aEquiper.length} modules ombrés pourraient recevoir un optimiseur`}
             </p>
             <Button type="button" className="min-h-11" onClick={equiper} disabled={lectureSeule}
-              title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined} data-testid="acal647-equiper">
+              title={motif} data-testid="acal647-equiper">
               Les équiper
             </Button>
           </section>
@@ -1019,7 +1020,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           type="button"
           onClick={enregistrer}
           disabled={lectureSeule || ecritureEnCours || !aProposition || bloquantsVus.length > 0}
-          title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+          title={motif}
           data-testid="cal234-enregistrer"
         >
           Enregistrer l’affectation manuelle
@@ -1029,7 +1030,7 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           variant="outline"
           onClick={relancerAuto}
           disabled={lectureSeule || ecritureEnCours}
-          title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+          title={motif}
           data-testid="cal234-relancer-auto"
         >
           {armeAuto

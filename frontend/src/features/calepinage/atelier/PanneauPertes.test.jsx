@@ -167,13 +167,40 @@ describe('CALX18 — le total est celui des postes SAISIS, avec sa mention', () 
     // « salissure » reste vide : le total ne le compte pas.
 
     await waitFor(() => {
-      expect(screen.getByTestId('cal-pertes-total')).toHaveTextContent('4.50 %')
+      expect(screen.getByTestId('cal-pertes-total')).toHaveTextContent('4,5 %')
     })
     expect(screen.getByTestId('cal-pertes-mention')).toHaveTextContent(
       'ces postes ne sont plus transmis à PVGIS : la chaîne de pertes les '
       + 'applique un à un ; un poste devenu calculable par la chaîne '
       + 'y sera écarté et le dira',
     )
+  })
+})
+
+describe('UN-CHIFFRE-EXPERT — un total servi prime sur la somme des postes saisis', () => {
+  const postes = () => ({ data: { ...CONTRAT, catalogue: CATALOGUE_TEST } })
+  const somme = String(CONTRAT.postes.reduce((a, p) => a + (p.mensuel ? p.mensuel[0] : p.pct), 0).toFixed(1)).replace('.', ',')
+
+  it('« Pertes au total » dit la valeur servie ; la somme saisie est nommée pour ce qu’elle est, à la virgule', async () => {
+    pertes.mockResolvedValue(postes())
+    resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple') })
+    rendre()
+
+    const bloc = await screen.findByTestId('cal-pertes-total')
+    await waitFor(() => expect(bloc).toHaveTextContent('Pertes au total20,1 %'))
+    expect(bloc).toHaveTextContent(`Somme simple des postes saisis, avant calcul : ${somme} %`)
+    expect(bloc).not.toHaveTextContent(/\d\.\d+ %|Total des postes saisis/)
+  })
+
+  it('simulation périmée : aucun total servi, seule la somme nommée', async () => {
+    pertes.mockResolvedValue(postes())
+    resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime') })
+    rendre()
+
+    const bloc = await screen.findByTestId('cal-pertes-total')
+    await waitFor(() => expect(resultat).toHaveBeenCalled())
+    expect(bloc).toHaveTextContent(`Somme simple des postes saisis, avant calcul${somme} %`)
+    expect(bloc).not.toHaveTextContent('Pertes au total')
   })
 })
 
@@ -298,12 +325,13 @@ describe('ACAL136 — statuts, forçage signé, aller-retour sans perte', () => 
 describe('ACAL44 — lecture seule (devis lié figé)', () => {
   it('lecture seule : Enregistrer désactivé', async () => {
     pertes.mockResolvedValue({ data: REPONSE_VIDE })
-    render(<MemoryRouter><PanneauPertes calepinageId={1} lectureSeule /></MemoryRouter>)
+    render(<MemoryRouter><PanneauPertes calepinageId={1} lectureSeule
+      fermeture={{ etat: 'revisable', raison: 'Devis accepté : conception figée.' }} /></MemoryRouter>)
 
     const bouton = await screen.findByTestId('cal-pertes-enregistrer')
     expect(bouton).toBeDisabled()
     expect(screen.getByTestId('cal-pertes-lecture-seule'))
-      .toHaveTextContent('Conception figée')
+      .toHaveTextContent('Devis accepté : conception figée. « Réviser (nouvelle version) » rouvre l’écriture.')
     fireEvent.click(bouton)
     expect(enregistrerPertes).not.toHaveBeenCalled()
   })
@@ -378,5 +406,14 @@ describe('ACAL979 — la valeur héritée du réglage société', () => {
     rendre()
     await screen.findByTestId('cal-pertes-poste-iam')
     expect(screen.queryByTestId('acal979-societe-iam')).toBeNull()
+  })
+
+  it('FERMETURE — sur une variante, le motif est celui de l’atelier, pas « figée »', async () => {
+    pertes.mockResolvedValue({ data: REPONSE_VIDE })
+    render(<MemoryRouter><PanneauPertes calepinageId={1} lectureSeule
+      fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    const motif = await screen.findByTestId('cal-pertes-lecture-seule')
+    expect(motif).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+    expect(motif).not.toHaveTextContent(/figée|Réviser|révisez/)
   })
 })

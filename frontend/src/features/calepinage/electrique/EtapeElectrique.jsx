@@ -21,6 +21,7 @@ import {
 } from '../commun/lecturePretAEnvoyer'
 import AffectationChaines, { BarreRaccordement } from '../plan/AffectationChaines'
 import { AlerteEcriture, AvisConflit, AvisLectureSeule } from './AvisSaisies'
+import { fermetureAtelier } from '../conflitEcriture'
 import CarteBatterie from './CarteBatterie'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu, { EcartOnduleurDuDevis } from './DevisRetenu'
@@ -331,7 +332,7 @@ export function CarteOnduleur({ id, entree, entreeEtat = null, configs, resultat
 /** Sur la carte : la pastille du haut, la légende des chaînes (seulement si le constructeur les
     colore), la barre d'actions du bas. */
 function CalquesCarte({
-  id, resultat, couleursDessinees, lectureSeule, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
+  id, resultat, couleursDessinees, lectureSeule, fermeture, nonEnregistre = false, onRaccorde, onModifier, builderApi = null,
   enregistreLe = null, nombreOnduleurs = 1, resultatAJour = true, atelier = {}, perime = false, sansPanneau = false,
   onAllerAuxPanneaux = null,
 }) {
@@ -381,7 +382,7 @@ function CalquesCarte({
           ))}
         </CarteFlottante>
       )}
-      <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule}
+      <BarreRaccordement calepinageId={id} manuelles={manuelles} nonEnregistre={nonEnregistre} lectureSeule={lectureSeule} fermeture={fermeture}
         onRaccorde={onRaccorde} onModifier={onModifier} onduleur={onduleur} sansPanneau={sansPanneau}
         onAllerAuxPanneaux={onAllerAuxPanneaux} {...atelier} />
     </SurCarte>
@@ -512,10 +513,11 @@ export default function EtapeElectrique(props) {
     setCibleFocus((c) => ({ cle: OUVERTURE, n: (c?.n ?? 0) + 1 }))
     return true
   }
+  const fermeture = lectureSeule ? fermetureAtelier(propsDuRail.contexte) : null // FERMETURE — la raison de l'avis, sur les boutons
   // Lot 20 — un raccordement réussi depuis l'éditeur de chaîne ramène au verdict (réponse du geste), l'éditeur se ferme :
   // la barre (donc ses phrases « à revoir ») reste montée, le même nœud portant la carte dans les deux écrans.
   const calques = (
-    <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} nonEnregistre={editeur && editeurModifie}
+    <CalquesCarte id={id} resultat={resultat} couleursDessinees={peutColorer} lectureSeule={lectureSeule} fermeture={fermeture} nonEnregistre={editeur && editeurModifie}
       onRaccorde={() => { setEditeur(false); setEditeurModifie(false); relire() }} onModifier={() => setEditeur(true)} builderApi={builderApi} enregistreLe={enregistreLe}
       nombreOnduleurs={entree?.entree?.nombre_onduleurs ?? 1} resultatAJour={resultatAJour} perime={masque}
       sansPanneau={sansPanneau} onAllerAuxPanneaux={allerAuxPanneaux}
@@ -537,14 +539,14 @@ export default function EtapeElectrique(props) {
     return (
       <div data-testid="cal-etape-electrique-ecran" className="cel-ecran">
         {calques}
-        {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
+        {lectureSeule && !propsDuRail.raisonDite && <AvisLectureSeule contexte={propsDuRail.contexte} />}
         <button type="button" className="cel-retour" onClick={() => { setEditeur(false); relire() }}>
           <Icone nom="retour" taille={18} epaisseur={2} />
           Raccordement
         </button>
         {/* S3 — « Raccorder automatiquement » (barre ci-dessus) efface l'affectation manuelle et fait `relire` : sans
             cette clé, l'éditeur gardait SA copie du résultat (anciennes chaînes, ancien verdict) jusqu'au rechargement. */}
-        <AffectationChaines key={relecture} calepinageId={id} lectureSeule={lectureSeule} onModifie={setEditeurModifie} onEnregistre={apresSaisie} />
+        <AffectationChaines key={relecture} calepinageId={id} lectureSeule={lectureSeule} fermeture={fermeture} onModifie={setEditeurModifie} onEnregistre={apresSaisie} />
       </div>
     )
   }
@@ -552,7 +554,7 @@ export default function EtapeElectrique(props) {
   return (
     <div data-testid="cal-etape-electrique-ecran" className="cel-ecran" ref={ecranRef}>
       {calques}
-      {lectureSeule && <AvisLectureSeule contexte={propsDuRail.contexte} />}
+      {lectureSeule && !propsDuRail.raisonDite && <AvisLectureSeule contexte={propsDuRail.contexte} />}
       {perime && (
         <section className="cel-schema" style={{ order: 0 }} data-testid="cal-elec-pose-changee" role="status">
           <span className="cel-schema-texte">

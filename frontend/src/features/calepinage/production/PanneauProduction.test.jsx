@@ -92,7 +92,7 @@ describe('PanneauProduction (CAL236)', () => {
     expect(within(panneau).getByText('13 000 kWh')).toBeInTheDocument() // P50
     expect(within(panneau).getByText('11 900 kWh')).toBeInTheDocument() // P90
     expect(within(panneau).getByText('79,9 %')).toBeInTheDocument() // PR
-    expect(within(panneau).getByText('1 504,6 kWh/kWc')).toBeInTheDocument()
+    expect(within(panneau).getByText('1 505 kWh/kWc')).toBeInTheDocument()
     expect(screen.queryByTestId('cal236-non-simule')).toBeNull()
   })
 

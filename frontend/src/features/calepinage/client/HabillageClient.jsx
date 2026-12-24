@@ -195,7 +195,7 @@ export default function HabillageClient({
       <div className="cal-client-corps" data-testid="cal-vue-client" data-vue-client="">
         <LecteurSoleil bureau={bureau} />
         {donnees.moteurEchec && <AvisMoteurEchec />}
-        <TuilesClient tuiles={tuiles} ville={donnees.ville} bureau={bureau} />
+        <TuilesClient tuiles={tuiles} ville={donnees.ville} bureau={bureau} lecture={donnees.lecture} onReessayer={donnees.reessayer} />
       </div>
       <PiedClient id={calepinageId} contexte={contexte} />
     </>

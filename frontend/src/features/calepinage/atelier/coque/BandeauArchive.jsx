@@ -1,4 +1,5 @@
 import useRestaurerDossier from '../../commun/useRestaurerDossier'
+import { fermetureAtelier, motifFermeture } from '../../conflitEcriture'
 
 /* Un dossier ARCHIVÉ s'ouvre en lecture seule (`contexte.archive`, servi par le design-context) : l'écran le dit dès
    l'ouverture et porte le geste qui le rend modifiable. L'écran est relu après la restauration (`onRecharger`). */
@@ -10,9 +11,7 @@ export default function BandeauArchive({ contexte, calepinageId, onRecharger = n
   return (
     <div className="cal-alerte-entiere" data-testid="cal-dossier-archive" data-ton="info" role="status">
       <p><strong>Dossier archivé</strong></p>
-      <p>{peutRestaurer
-        ? 'Ce dossier est dans la corbeille : il se lit, mais ne se modifie pas. Restaurez-le pour reprendre la conception.'
-        : 'Ce dossier est dans la corbeille : il se lit, mais ne se modifie pas. Demandez sa restauration à une personne qui gère les calepinages.'}</p>
+      <p>{motifFermeture(fermetureAtelier(contexte))}</p>
       {refus && <p role="alert" data-testid="cal-dossier-archive-refus">{refus}</p>}
       {peutRestaurer && (
         <div>

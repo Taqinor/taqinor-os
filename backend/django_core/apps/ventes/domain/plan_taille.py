@@ -1,0 +1,565 @@
+"""PRIX-CARTE (24/12/2026) — LE PLAN D'UNE TAILLE : les lignes que le devis AURA.
+
+Règle du fondateur : UN SEUL chiffre par valeur. Le prix d'une carte d'offre est
+EXACTEMENT celui du devis si le client la choisit. Deux machineries répondaient
+à la question : la carte RECOMPOSAIT un kit neuf (onduleur et batterie compris),
+l'application ne portait que des QUANTITÉS (l'onduleur d'hier restait) et la carte
+ignorait les lignes tapées par le vendeur. :func:`plan_de_taille` est désormais
+la seule réponse : la carte la CHIFFRE, ``appliquer_au_devis`` l'ÉCRIT.
+
+LE SENS RETENU : le devis reçoit le système que la carte promet (onduleur et
+batterie adaptés au nouveau compte de panneaux), et la carte part des LIGNES DU
+DEVIS. Une classe de matériel restée telle que la composition la pose suit la
+composition de la nouvelle taille ; tout ce que le vendeur a changé reste à lui
+(prix, quantité verrouillée, câble au métré saisi, matériel choisi).
+
+PUR : rien n'est écrit ici. Les lignes du plan sont des copies en mémoire des
+lignes vendues (clé primaire gardée) et des lignes neuves non enregistrées.
+"""
+import copy
+import logging
+from collections import Counter
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+
+logger = logging.getLogger(__name__)
+
+#: Classes dont la quantité suit le nombre de panneaux.
+CLASSES_AU_COMPTE = ('structure', 'socle', 'cable_dc', 'cable_terre')
+#: Accessoires qui n'existent que derrière un onduleur Huawei.
+CLASSES_HUAWEI = ('smart_meter', 'wifi_dongle')
+
+MSG_PANNEAUX_VERROUILLES = (
+    'La quantité de la ligne « %s » a été saisie à la main : elle ne suit pas une '
+    'taille de %s panneaux. Corrigez cette quantité sur le devis, ou revenez à une '
+    'taille qui la respecte.')
+MSG_ONDULEUR_GARDE = (
+    "L'onduleur « %s » porte un prix ou une quantité saisis à la main : il est "
+    'gardé, alors que %s panneaux appellent « %s ».')
+MSG_MATERIEL_ADAPTE = 'Matériel adapté à %s panneaux : « %s » remplace « %s ».'
+MSG_SUBSTITUTION_NEGOCIEE = (
+    'La ligne « %s » porte un prix ou une remise négociés : '
+    'la remplacer par « %s » les effacerait. Remettez la ligne '
+    'au prix catalogue, ou faites la substitution à la main '
+    'sur le devis.')
+
+
+@dataclass
+class PlanTaille:
+    """Les lignes d'une taille, leur prix par option, et ce qui empêche de l'écrire."""
+    nb_panneaux: int
+    lignes: list
+    #: ``{'sans'|'avec': CompositionLignes}`` — ce que chaque option vend.
+    compositions: dict = field(default_factory=dict)
+    #: ``{'sans'|'avec': total TTC}`` — la chaîne de totaux du devis.
+    prix: dict = field(default_factory=dict)
+    avertissements: list = field(default_factory=list)
+    #: Phrase française quand le devis ne peut PAS recevoir la taille en l'état.
+    blocage: str = ''
+    substitutions: dict = field(default_factory=dict)
+    batterie_modules: int = None
+
+
+def _decimal(valeur):
+    try:
+        return Decimal(str(valeur if valeur is not None else 0))
+    except (InvalidOperation, TypeError, ValueError):
+        return Decimal(0)
+
+
+def _qte(ligne):
+    return _decimal(getattr(ligne, 'quantite', 0))
+
+
+def _somme(lignes):
+    return sum((_qte(ligne) for ligne in lignes), Decimal(0))
+
+
+def _pid(ligne):
+    return getattr(getattr(ligne, 'produit', None), 'pk', None)
+
+
+def _signature(lignes):
+    """Le matériel d'un groupe : ce qui est vendu et en quelle quantité, prix exclu."""
+    return Counter((_pid(ligne), _qte(ligne).normalize()) for ligne in lignes)
+
+
+def _noms(lignes):
+    return ' + '.join(dict.fromkeys(ligne.designation or '' for ligne in lignes))
+
+
+def _famille(role):
+    role = role or ''
+    for famille in ('structure', 'onduleur'):
+        if role.startswith(famille):
+            return famille
+    return role
+
+
+def _au_prix_catalogue(ligne):
+    prix = getattr(getattr(ligne, 'produit', None), 'prix_vente', None)
+    return (prix is not None and not getattr(ligne, 'prix_manuel', False)
+            and _decimal(ligne.prix_unitaire).quantize(Decimal('0.01'))
+            == _decimal(prix).quantize(Decimal('0.01')))
+
+
+def _saisie_a_la_main(ligne):
+    return getattr(ligne, 'quantite_manuelle', False) or not _au_prix_catalogue(ligne)
+
+
+class _Cible:
+    """Une composition de catalogue, lue par famille de matériel."""
+
+    def __init__(self, composition):
+        self.composition = composition
+        self.familles = {}
+        for role, ligne in zip(composition.roles, composition):
+            self.familles.setdefault(_famille(role), []).append(ligne)
+
+    def lignes(self, famille):
+        return self.familles.get(famille, [])
+
+
+class _Atelier:
+    """L'état mutable d'UN calcul de plan : les lignes en mémoire et leurs lectures."""
+
+    def __init__(self, contexte, nb_panneaux, config, vendues):
+        from apps.ventes.utils.options import has_two_options
+
+        self.contexte = contexte
+        self.devis = contexte.devis
+        self.nb = int(nb_panneaux)
+        self.config = config or {}
+        self.lignes = [copy.copy(ligne) for ligne in vendues]
+        self.deux = bool(has_two_options(self.devis))
+        self.options = (('sans', 'avec') if self.deux
+                        else ('avec',) if self._avec_seule() else ('sans',))
+        self.avant = {v: _somme(self.famille('panneau', v)) for v in self.options}
+        self.plan = PlanTaille(nb_panneaux=self.nb, lignes=self.lignes)
+        self.reference, self.cible = {}, {}
+        #: Options dont l'onduleur du devis est resté en place.
+        self.onduleur_garde = set()
+
+    def _avec_seule(self):
+        from apps.ventes.utils.options import familles_des_lignes, familles_servables
+        return bool(self.famille('batterie')
+                    and familles_servables(**familles_des_lignes(self.lignes))[1])
+
+    # ── Lectures ────────────────────────────────────────────────────────────
+    def role(self, ligne):
+        from apps.ventes.domain.composition import _classe_kit_de_ligne
+        from apps.ventes.offres_tailles import _role_de_la_ligne
+        return (_role_de_la_ligne(ligne.designation or '', ligne, self.devis)
+                or _classe_kit_de_ligne(ligne))
+
+    def vue(self, option=None):
+        """Les lignes que vend ``option`` (toutes sur un devis à une option)."""
+        if option is None or not self.deux:
+            return list(self.lignes)
+        from apps.ventes.utils.options import AVEC_BATTERIE, SANS_BATTERIE, filter_lines_for_option
+        return filter_lines_for_option(
+            self.lignes, SANS_BATTERIE if option == 'sans' else AVEC_BATTERIE, devis=self.devis)
+
+    def famille(self, famille, option=None):
+        return [ligne for ligne in self.vue(option) if _famille(self.role(ligne)) == famille]
+
+    @property
+    def compte_change(self):
+        return any(avant != self.nb for avant in self.avant.values())
+
+    def composer(self):
+        """La composition d'AUJOURD'HUI (repère) et celle de la taille ; ``False`` si l'une manque."""
+        kwh = getattr(self.contexte, 'module_batterie_kwh', None)
+        modules = self.config.get('batterie_nb_modules')
+        voulue = float(modules) * float(kwh) if modules and kwh else None
+        for option in self.options:
+            avec = option == 'avec'
+            repere = _composition(self.contexte, int(self.avant[option]), avec, None)
+            taille = _composition(self.contexte, self.nb, avec, voulue if avec else None)
+            if not repere or not taille:
+                return False
+            self.reference[option], self.cible[option] = _Cible(repere), _Cible(taille)
+        return True
+
+    def standard(self, famille):
+        """Le devis porte-t-il, pour cette famille, exactement ce que la composition pose ?"""
+        return all(
+            _signature(self.famille(famille, v)) == _signature(self.reference[v].lignes(famille))
+            and not any(getattr(li, 'quantite_manuelle', False) for li in self.famille(famille, v))
+            for v in self.options)
+
+    # ── Écritures en mémoire ────────────────────────────────────────────────
+    def _retirer(self, ligne):
+        self.lignes[:] = [autre for autre in self.lignes if autre is not ligne]
+
+    def ajouter(self, kit, variante=''):
+        from apps.ventes.domain.lignes import _champs_a_la_creation
+        from apps.ventes.models import LigneDevis
+        self.lignes.append(LigneDevis(devis=self.devis, **_champs_a_la_creation(self.devis, dict(
+            produit=kit.produit, designation=kit.designation, quantite=_decimal(kit.quantite),
+            prix_unitaire=_decimal(kit.prix_unitaire), variante=variante, ligne_composee=True))))
+
+    def _changer_produit(self, ligne, produit, designation, prix):
+        """La ligne vend ``produit`` : nom, prix, taux et rôle suivent ; sa remise reste."""
+        from apps.ventes.domain.lignes import _role_a_la_creation, poser_prix_unitaire
+        ligne.produit = produit
+        ligne.designation = designation or ligne.designation
+        poser_prix_unitaire(ligne, None if prix is None else _decimal(prix))
+        tva = getattr(produit, 'tva', None)
+        if tva is not None:
+            ligne.taux_tva = _decimal(tva)
+        ligne.role_devis = _role_a_la_creation(
+            {'produit': produit, 'designation': ligne.designation}, self.devis)
+
+    def remplacer(self, actuelles, voulues):
+        """Porte ``actuelles`` au matériel ``voulues`` (``[(LigneKit, variante|None)]``).
+
+        Un produit déjà au devis garde sa ligne, donc son PRIX. ``variante=None`` : la ligne
+        reprise garde la sienne, une ligne neuve naît commune.
+        """
+        restantes = list(actuelles)
+        reste = []
+        for kit, variante in voulues:
+            memes = [li for li in restantes if _pid(li) == _pid(kit)]
+            ligne = next((li for li in memes if li.variante == variante), memes[0] if memes else None)
+            if ligne is None:
+                reste.append((kit, variante))
+                continue
+            self._poser(ligne, kit, variante)
+            restantes = [li for li in restantes if li is not ligne]
+        for kit, variante in reste:
+            if not restantes:
+                self.ajouter(kit, variante or '')
+                continue
+            ligne = next((li for li in restantes if li.variante == variante), restantes[0])
+            self._changer_produit(ligne, kit.produit, kit.designation, kit.prix_unitaire)
+            self._poser(ligne, kit, variante)
+            restantes = [li for li in restantes if li is not ligne]
+        for ligne in restantes:
+            self._retirer(ligne)
+
+    @staticmethod
+    def _poser(ligne, kit, variante):
+        ligne.quantite = _decimal(kit.quantite)
+        if variante is not None:
+            ligne.variante = variante
+
+    def _voulues(self, famille):
+        """Le matériel de la taille : commun aux deux options, sinon réservé à la sienne."""
+        if not self.deux:
+            return [(kit, None) for kit in self.cible[self.options[0]].lignes(famille)]
+        sans, avec = (self.cible[v].lignes(famille) for v in self.options)
+        if _signature(sans) == _signature(avec):
+            return [(kit, '') for kit in sans]
+        return [(kit, 'sans') for kit in sans] + [(kit, 'avec') for kit in avec]
+
+    def _ajuster(self, groupe, total, forcer):
+        """Porte la somme de ``groupe`` à ``total`` par ses lignes libres, la plus grosse d'abord."""
+        libres = sorted((li for li in groupe if forcer or not getattr(li, 'quantite_manuelle', False)),
+                        key=_qte, reverse=True)
+        ecart = _decimal(total) - _somme(groupe)
+        for ligne in libres:
+            if ecart == 0:
+                break
+            nouvelle = max(Decimal(0), _qte(ligne) + ecart)
+            ecart -= nouvelle - _qte(ligne)
+            ligne.quantite = nouvelle
+            if nouvelle == 0:
+                self._retirer(ligne)
+        return ecart == 0
+
+    def porter(self, famille, cibles, forcer=False):
+        """Porte chaque option à ``cibles[option]`` : la ligne commune pour qui n'a pas la
+        sienne, puis les lignes propres. ``False`` si une quantité verrouillée l'interdit."""
+        groupes = {v: self.famille(famille, v) for v in self.options}
+        if not self.deux:
+            v = self.options[0]
+            return self._ajuster(groupes[v], cibles[v], forcer)
+        ids = {v: {id(li) for li in groupes[v]} for v in self.options}
+        commun = [li for li in groupes['sans'] if id(li) in ids['avec']]
+        propres = {v: [li for li in groupes[v] if id(li) not in {id(c) for c in commun}]
+                   for v in self.options}
+        sans_la_sienne = [v for v in self.options if not propres[v] and groupes[v]]
+        if commun and sans_la_sienne:
+            self._ajuster(commun, max(cibles[v] for v in sans_la_sienne), forcer)
+        partage = _somme(commun)
+        for v in self.options:
+            if propres[v]:
+                self._ajuster(propres[v], max(Decimal(0), _decimal(cibles[v]) - partage), forcer)
+        return all(_somme(self.famille(famille, v)) == _decimal(cibles[v]) for v in self.options)
+
+    # ── Les étapes ──────────────────────────────────────────────────────────
+    def panneaux(self):
+        cibles = {v: self.nb for v in self.options}
+        verrou = next((li for li in self.famille('panneau')
+                       if getattr(li, 'quantite_manuelle', False)), None)
+        if self.porter('panneau', cibles):
+            return
+        if verrou is not None:
+            self.plan.blocage = MSG_PANNEAUX_VERROUILLES % (verrou.designation, self.nb)
+        self.porter('panneau', cibles, forcer=True)
+
+    def onduleurs(self):
+        for v in self.options:
+            actuels = self.famille('onduleur', v)
+            repere, voulus = (c[v].lignes('onduleur') for c in (self.reference, self.cible))
+            hybride = actuels and all(self.role(li) == 'onduleur_hybride' for li in actuels)
+            if v == 'sans' and hybride and not self.deux:
+                # « Hybride, batterie plus tard » : l'onduleur se choisit parmi les hybrides.
+                repere, voulus = (
+                    _Cible(kit).lignes('onduleur') if kit else [] for kit in (
+                        _composition(self.contexte, n, True, None) for n in (int(self.avant[v]), self.nb)))
+            if not actuels or not voulus or _signature(actuels) == _signature(voulus):
+                continue
+            if any(_saisie_a_la_main(li) for li in actuels):
+                self.onduleur_garde.add(v)
+                if _puissance(actuels) is None or _puissance(actuels) < (_puissance(voulus) or 0):
+                    self.plan.avertissements.append(
+                        MSG_ONDULEUR_GARDE % (_noms(actuels), self.nb, _noms(voulus)))
+                continue
+            if _signature(actuels) != _signature(repere):
+                puissance = _puissance(actuels)
+                if puissance is None or puissance >= (_puissance(voulus) or 0):
+                    self.onduleur_garde.add(v)
+                    continue
+            self._dire(actuels, voulus)
+            self.remplacer(actuels, [
+                (kit, None if any(li.variante == '' for li in actuels) or not self.deux else v)
+                for kit in voulus])
+
+    def _dire(self, actuels, voulus):
+        if {_pid(li) for li in actuels} != {_pid(li) for li in voulus}:
+            self.plan.avertissements.append(
+                MSG_MATERIEL_ADAPTE % (self.nb, _noms(voulus), _noms(actuels)))
+
+    def batteries(self):
+        from apps.ventes.domain.catalogue import _batterie_compatible, _plage_batterie_de_l_onduleur
+        if 'avec' not in self.options:
+            return
+        actuelles = [li for li in self.famille('batterie', 'avec') if li.produit is not None]
+        if not actuelles:
+            return
+        voulues = self.cible['avec'].lignes('batterie')
+        modules = int(self.config.get('batterie_nb_modules') or 0)
+        saisie = any(_saisie_a_la_main(li) for li in actuelles)
+        remplacer = False
+        if voulues and not saisie:
+            onduleur = next(iter(self.famille('onduleur', 'avec')), None)
+            plage = _plage_batterie_de_l_onduleur(getattr(onduleur, 'produit', None))
+            remplacer = ('avec' not in self.onduleur_garde and plage is not None
+                         and not all(_batterie_compatible(li.produit, plage) for li in actuelles))
+            if not modules:
+                remplacer = remplacer or (
+                    _signature(actuelles) == _signature(self.reference['avec'].lignes('batterie')))
+        if remplacer:
+            self._dire(actuelles, voulues)
+            self.remplacer(actuelles, [
+                (kit, None if any(li.variante == '' for li in actuelles) or not self.deux else 'avec')
+                for kit in voulues])
+        elif modules:
+            max(actuelles, key=_qte).quantite = Decimal(modules)
+        if modules:
+            self.plan.batterie_modules = modules
+
+    def substitutions(self, produits):
+        from apps.ventes.domain.composition import _est_au_prix_catalogue
+        for role, produit in produits.items():
+            for ligne in [li for li in self.lignes if self.role(li) == role]:
+                if not _est_au_prix_catalogue(ligne):
+                    self.plan.blocage = self.plan.blocage or MSG_SUBSTITUTION_NEGOCIEE % (
+                        ligne.designation or 'sans nom', getattr(produit, 'nom', '') or 'ce produit')
+                self._changer_produit(ligne, produit, getattr(produit, 'nom', ''),
+                                      getattr(produit, 'prix_vente', None))
+                self.plan.substitutions[role] = ligne.designation
+
+    def quantites_au_compte(self):
+        for famille in CLASSES_AU_COMPTE:
+            if not self.famille(famille):
+                continue
+            if self.standard(famille):
+                self.remplacer(self.famille(famille), self._voulues(famille))
+            elif self.compte_change:
+                self.porter(famille, {v: _somme(self.cible[v].lignes(famille)) for v in self.options})
+
+    def reste_du_kit(self):
+        """Forfaits et accessoires : la composition de la taille là où le devis la suivait,
+        les classes manquantes ajoutées (sauf retirées à la main), le reste intact."""
+        from apps.ventes.domain.composition import CLASSES_KIT_COMPLETABLES
+        from apps.ventes.domain.lignes import classes_kit_retirees
+        retirees = set(classes_kit_retirees(self.devis))
+        for famille in CLASSES_KIT_COMPLETABLES:
+            if famille in retirees:
+                continue
+            if famille not in CLASSES_AU_COMPTE and self.standard(famille) and not (
+                    famille in CLASSES_HUAWEI and self.onduleur_garde):
+                self.remplacer(self.famille(famille), self._voulues(famille))
+                continue
+            manque = [v for v in self.options if not self.famille(famille, v)
+                      and self.cible[v].lignes(famille)
+                      and not (famille in CLASSES_HUAWEI and v in self.onduleur_garde)]
+            if not manque:
+                continue
+            commun = not self.deux or len(manque) == 2 and (
+                _signature(self.cible['sans'].lignes(famille))
+                == _signature(self.cible['avec'].lignes(famille)))
+            for v in manque[:1] if commun else manque:
+                for kit in self.cible[v].lignes(famille):
+                    self.ajouter(kit, '' if commun else v)
+
+    def forfaits(self):
+        """Les forfaits tarifés au panneau, au barème du nouveau compte (gelé sur un envoyé)."""
+        from apps.ventes.domain.envoi import baremes_forfaits_geles
+        from apps.ventes.domain.lignes import _comptes_panneaux, _retarifs, poser_prix_unitaire
+        geles = {}
+        if getattr(self.devis, 'statut', None) not in (None, '', 'brouillon'):
+            if not self.compte_change:
+                return
+            geles = baremes_forfaits_geles(self.devis)
+        messages = []
+        for ligne, attendu in list(_retarifs(
+                self.lignes, _comptes_panneaux(self.lignes, self.devis), geles, messages)):
+            poser_prix_unitaire(ligne, attendu)
+        self.plan.avertissements.extend(messages)
+
+    def chiffrer(self):
+        """Par option : le total du devis (une villa, comme la carte) et sa composition."""
+        from apps.ventes.domain.argent import PAS_ARRONDI_DEVIS, centaine_remontee
+        from apps.ventes.domain.composition import CompositionLignes, LigneKit
+        from apps.ventes.domain.noyau_totaux import _canonical_totaux
+        for option in self.options:
+            vue = self.vue(option)
+            self.plan.prix[option] = _canonical_totaux(
+                vue, remise_globale_pct=getattr(self.devis, 'remise_globale', 0) or 0,
+                fallback_taux=self.devis.taux_tva, arrondi_pas=PAS_ARRONDI_DEVIS,
+                arrondi_montee=centaine_remontee(self.devis))['ttc']
+            au_catalogue = [li for li in vue if li.produit is not None]
+            composition = CompositionLignes(
+                LigneKit(li.produit, li.designation, li.quantite, li.prix_unitaire, li.variante or '')
+                for li in au_catalogue)
+            composition.__dict__.update(self.cible[option].composition.__dict__)
+            composition.roles = [self.role(li) for li in au_catalogue]
+            self.plan.compositions[option] = composition
+
+
+def _composition(contexte, nb, avec_batterie, cible_kwh):
+    """``contexte.composer`` mémoïsé : trois cartes partagent la même composition repère."""
+    memo = contexte.__dict__.setdefault('_compositions_plan', {})
+    cle = (nb, avec_batterie, cible_kwh)
+    if cle not in memo:
+        memo[cle] = contexte.composer(nb, avec_batterie=avec_batterie, cible_kwh=cible_kwh)
+    return memo[cle]
+
+
+def _puissance(lignes):
+    """La puissance totale (kW) d'onduleurs, ou ``None`` si un nom ne la dit pas."""
+    from apps.ventes.domain.catalogue import _parse_kw
+    total = Decimal(0)
+    for ligne in lignes:
+        kw = _parse_kw(ligne.designation or '')
+        if not kw:
+            return None
+        total += _decimal(kw) * _qte(ligne)
+    return total
+
+
+def _planifiable(contexte):
+    """Un devis résidentiel composé, à une villa : le seul dont une taille se déduit."""
+    from apps.ventes.domain.resynchronisation import _kit_hors_composition_residentielle
+    devis = getattr(contexte, 'devis', None)
+    if getattr(devis, 'pk', None) is None or not callable(getattr(contexte, 'composer', None)):
+        return False
+    mode = (getattr(devis, 'mode_installation', '') or '').strip().lower()
+    return not _kit_hors_composition_residentielle(devis, mode == 'agricole', False)
+
+
+def plan_de_taille(contexte, nb_panneaux, config=None):
+    """LE plan de la taille ``nb_panneaux`` (:class:`PlanTaille`), ou ``None``.
+
+    ``None`` : ce devis ne se recompose pas (hors résidentiel, plusieurs villas, sans panneau,
+    composition impossible) — l'appelant garde alors son comportement d'avant.
+    ``config`` : ``{'batterie_nb_modules', 'equipements'}`` de la taille ajustée.
+    """
+    from apps.ventes.domain.dimensionnement_devis import lignes_vendues
+    from apps.ventes.offres_tailles import _resoudre_substitutions
+
+    if not _planifiable(contexte):
+        return None
+    vendues = lignes_vendues(contexte.devis)
+    if any((getattr(ligne, 'groupe_index', None) or 0) >= 1 for ligne in vendues):
+        return None
+    atelier = _Atelier(contexte, nb_panneaux, config, vendues)
+    if not all(atelier.avant.values()) or not atelier.composer():
+        return None
+    atelier.panneaux()
+    atelier.onduleurs()
+    atelier.batteries()
+    atelier.substitutions(_resoudre_substitutions(
+        atelier.config.get('equipements'),
+        company=(getattr(contexte, 'entrees', None) or {}).get('company')))
+    atelier.quantites_au_compte()
+    atelier.reste_du_kit()
+    atelier.forfaits()
+    atelier.chiffrer()
+    return atelier.plan
+
+
+def plan_de_la_carte(contexte, nb_panneaux, config=None):
+    """Le plan qui CHIFFRE une carte, ou ``None`` : la carte d'avant (devis envoyé, accepté ou
+    signé avant la mise en service — ses cartes gardent les prix que le client a reçus)."""
+    from apps.ventes.domain.regles_calcul import cartes_sur_les_lignes
+    if not cartes_sur_les_lignes(getattr(contexte, 'devis', None), config):
+        return None
+    try:
+        return plan_de_taille(contexte, nb_panneaux, config)
+    except Exception:  # noqa: BLE001 — une carte impossible ne casse pas la page (D-ENF22-BLE001)
+        logger.warning('plan de taille impossible à %s panneaux', nb_panneaux, exc_info=True)
+        return None
+
+
+def compositions_de_la_carte(contexte, nb_panneaux, config, plan, avec_servable):
+    """``(sans, avec)`` : celles du plan, à défaut le kit neuf des cartes déjà reçues."""
+    if plan is not None:
+        return plan.compositions.get('sans'), plan.compositions.get('avec') if avec_servable else None
+    modules, kwh = (config or {}).get('batterie_nb_modules'), contexte.module_batterie_kwh
+    cible = float(modules) * float(kwh) if modules and kwh else None
+    return (contexte.composer(nb_panneaux, avec_batterie=False),
+            contexte.composer(nb_panneaux, avec_batterie=True, cible_kwh=cible) if avec_servable else None)
+
+
+# ── L'écriture du plan ───────────────────────────────────────────────────────
+_CHAMPS_PORTES = ('produit_id', 'designation', 'quantite', 'prix_unitaire', 'taux_tva',
+                  'role_devis', 'variante')
+
+
+def ecrire_plan(devis, plan, pks_avant):
+    """Porte les lignes du devis à celles du plan. Rend ``(modifiées, ajoutées)``.
+
+    Idempotent : rejoué après la resynchronisation (qui suit le calepinage, l'étude et les
+    gardes), il remet les lignes au plan que la carte a chiffré. ``pks_avant`` : les lignes
+    d'avant le geste ; une ligne optionnelle ou une note, hors du plan, n'est jamais touchée.
+    """
+    from apps.ventes.domain.dimensionnement_devis import lignes_vendues
+    from apps.ventes.domain.lignes import CHAMPS_LIGNE, creer_ligne
+    from apps.ventes.domain.resynchronisation import _ordre_suivant
+    from apps.ventes.models import LigneDevis
+
+    en_base = {ligne.pk: ligne for ligne in LigneDevis.objects.filter(devis=devis)}
+    gardees = {ligne.pk for ligne in plan.lignes}
+    vendues = {ligne.pk for ligne in lignes_vendues(devis)}
+    for pk, ligne in en_base.items():
+        if pk not in gardees and (pk in vendues or pk not in pks_avant):
+            ligne.delete()
+    modifiees = ajoutees = 0
+    for ligne in plan.lignes:
+        actuelle = en_base.get(ligne.pk)
+        if actuelle is None:
+            champs = {champ: getattr(ligne, champ) for champ in CHAMPS_LIGNE
+                      if champ not in ('produit_id', 'lot_id')}
+            champs['ordre'] = _ordre_suivant(devis)
+            ligne.pk = creer_ligne(devis, **champs).pk
+            ajoutees += 1
+        elif any(getattr(actuelle, champ) != getattr(ligne, champ) for champ in _CHAMPS_PORTES):
+            ligne.save(update_fields=[champ.replace('_id', '') for champ in _CHAMPS_PORTES])
+            modifiees += 1
+    devis.refresh_from_db()
+    return modifiees, ajoutees

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { refusServeur } from '../commun/refusServeur'
+import { motifFermeture } from '../conflitEcriture'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
@@ -8,7 +9,6 @@ import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /* ============================================================================
    CALX349 — L'ONGLET « APPROBATION » DE L'ATELIER.
@@ -54,7 +54,7 @@ function suggestionsEnAttente(erreurs) {
 /** ACON24 (D-ACON-3) — ce que l'accord COUVRE : la conception imprimée seule. */
 const PORTEE_ACCORD = 'L’accord porte sur la conception dessinée (implantation des modules). Il ne couvre ni la saisie électrique (onduleur, chaînes, longueur forcée, batterie) ni le système de fixation : les modifier après l’accord ne le périme pas.'
 
-export default function Approbation({ calepinageId: idPropose = null, lectureSeule = false }) {
+export default function Approbation({ calepinageId: idPropose = null, lectureSeule = false, fermeture = null }) {
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl ?? null
   const peutApprouver = useHasPermission('calepinage_approuver')
@@ -216,7 +216,7 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
                 type="button"
                 variant="success"
                 disabled={enCours || lectureSeule}
-                title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+                title={lectureSeule ? motifFermeture(fermeture) : undefined}
                 onClick={() => decider('approuve')}
                 data-testid="calx349-approuver"
               >
@@ -232,7 +232,7 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
               type="button"
               variant="destructive"
               disabled={enCours || lectureSeule}
-              title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+              title={lectureSeule ? motifFermeture(fermeture) : undefined}
               onClick={() => decider('refuse')}
               data-testid="calx349-refuser"
             >

@@ -65,10 +65,12 @@ const ou = (valeur, rendu) => (valeur === null || valeur === undefined ? '—' :
    le comparatif des variantes ; le formatage vit dans `lib/format.js`. */
 const DECIMALES = { modules: 0, kwc: 2, p50_kwh: 0, p75_kwh: 0, p90_kwh: 0, specific_yield_kwh_kwc: 0 }
 const RATIOS = ['performance_ratio', 'self_consumption_rate']
+// L'autoconsommation s'écrit en entier, comme dans l'atelier ; le ratio de performance garde sa décimale.
+const DECIMALES_POURCENT = { self_consumption_rate: 0 }
 
 function rendreValeur(cle, valeur) {
   if (RATIOS.includes(cle)) {
-    return ou(valeur, (x) => `${formatNumber(Number(x) * 100, { decimals: 1 })} %`)
+    return ou(valeur, (x) => `${formatNumber(Number(x) * 100, { decimals: DECIMALES_POURCENT[cle] ?? 1 })} %`)
   }
   return ou(valeur, (x) => formatNumber(x, { decimals: DECIMALES[cle] ?? 2 }))
 }

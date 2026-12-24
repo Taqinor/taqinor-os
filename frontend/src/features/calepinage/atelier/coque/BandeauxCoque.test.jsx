@@ -1290,7 +1290,7 @@ describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend
 
   it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
     ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
-    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez sa restauration')
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez la modification à un compte commercial ou direction.')
     expect(screen.queryByRole('button', { name: 'Restaurer le dossier' })).toBeNull()
     cleanup()
     ouvrir({ ...ARCHIVE, archive: false })

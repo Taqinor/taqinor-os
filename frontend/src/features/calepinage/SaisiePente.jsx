@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import useDocumentCalepinage from './useDocumentCalepinage'
 import RetourAtelier from './atelier/RetourAtelier'
-import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
+import { lireConflit, motifFermeture } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
@@ -72,6 +72,8 @@ const MODES = [
 export default function SaisiePente({
   calepinageId: idPropose, onChange = null, persister = true, documentVivant = null,
   lectureSeule = false,
+  fermeture = null, // FERMETURE — la raison de l'atelier (`fermetureAtelier`)
+  raisonDite = false, // un bandeau la dit déjà
   zoneInitiale = '', // maquette Main — le pan ACTIF de l'atelier quand l'étape Toit ouvre ce formulaire (« Modifier »)
   onEnregistre = null, // appelé après une pente enregistrée (la carte de l'étape Toit relit son document)
 }) {
@@ -475,9 +477,9 @@ export default function SaisiePente({
       </dl>
       )}
 
-      {persister && lectureSeule && (
+      {persister && lectureSeule && !raisonDite && (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-pente-lecture-seule">
-          {RAISON_LECTURE_SEULE}
+          {motifFermeture(fermeture)}
         </p>
       )}
       {plat && (

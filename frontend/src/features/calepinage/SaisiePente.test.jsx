@@ -162,6 +162,11 @@ describe('Lot 2 critique #32 — lecture seule et verrou', () => {
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
   })
 
+  it('FERMETURE — la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    render(<MemoryRouter><SaisiePente calepinageId={7} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-pente-lecture-seule')).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+
   it('verrou 409 : le motif serveur, jamais « a changé ailleurs »', async () => {
     enregistrerSectionLayout.mockRejectedValue({ response: { status: 409, data: {
       roof_layout: ['Devis accepté : révisez-le'] } } })

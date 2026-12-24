@@ -30,6 +30,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import Raccordement from './Raccordement'
+import { fermetureAtelier, motifFermeture } from '../conflitEcriture'
 import { CHAMPS, corpsDeSaisie, erreursParChamp, libelleStatut } from './Raccordement.helpers'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
 import { getApiError } from '../../../lib/apiError'
@@ -872,4 +873,12 @@ it('lecture seule (lot 69) : aucun champ du raccordement ne se modifie, limites 
   serveurRaccordement(calepinageApi.calepinages, CONTRAT.exemple, CONTRAT.exemple.saisie)
   render(<MemoryRouter><Raccordement calepinageId={12} lectureSeule /></MemoryRouter>)
   expect(champsOuverts(await screen.findByTestId('calx244-formulaire'))).toEqual([])
+})
+
+it('FERMETURE — le bouton fermé dit la raison de l’atelier, pas « conception figée » hors devis figé', async () => {
+  serveurRaccordement(calepinageApi.calepinages, CONTRAT.exemple, CONTRAT.exemple.saisie)
+  const fermeture = fermetureAtelier({ variante: { id: 1 } })
+  render(<MemoryRouter><Raccordement calepinageId={12} lectureSeule fermeture={fermeture} /></MemoryRouter>)
+  await screen.findByTestId('calx244-formulaire')
+  expect(screen.getByTestId('calx244-enregistrer')).toHaveAttribute('title', motifFermeture(fermeture))
 })

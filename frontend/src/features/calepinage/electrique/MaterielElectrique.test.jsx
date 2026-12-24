@@ -21,6 +21,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import MaterielElectrique from './MaterielElectrique'
 import { libelleProvenance } from './MaterielElectrique.helpers'
+import { motifFermeture } from '../conflitEcriture'
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
 const VIDE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide')
@@ -93,6 +94,12 @@ describe('MaterielElectrique (ACAL149)', () => {
     await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '')
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique).toHaveBeenCalled())
     expect(calepinageApi.calepinages.enregistrerEntreeElectrique.mock.calls[0][1].module_produit).toBeNull()
+  })
+
+  it('FERMETURE — atelier fermé : « Enregistrer le matériel » dit pourquoi', async () => {
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: EXEMPLE })
+    render(<MemoryRouter><MaterielElectrique calepinageId={1} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
+    expect(await screen.findByTestId('acal149-enregistrer')).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
   })
 
   it('fiche incomplète non sélectionnable avec ses champs manquants', async () => {

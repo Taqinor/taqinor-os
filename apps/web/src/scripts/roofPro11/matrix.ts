@@ -30,6 +30,7 @@ import {
 import { catalogueAvecModulesDuDocument, estRefus, lireModulesDisponibles, resoudreModuleDuPan } from './moduleSelect'; // ACAL1514
 import { PERIMETER_SETBACK_M, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { type LngLat } from '../../lib/roof';
+import { celluleProduction, peindreProductionsComparatif } from './affichageErp';
 import { $, celluleEconomies, esc, fmt, fmtKwcCourt } from './dom';
 import { type Ctx } from './context';
 import { type RenderConfigOpts } from './types';
@@ -258,7 +259,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
         `<td>${r.label}${badge}${isMatrixWinner(r) ? raisonSansReco(ctx, r.placedCount) : ''}</td>` +
         `<td class="num">${fmt(r.placedCount)}</td>` +
         `<td class="num">${fmtKwcCourt(r.kwc)}</td>` +
-        `<td class="num">${fmt(Math.round(r.annualKwh))}</td>` +
+        celluleProduction(r.annualKwh, { fam: r.family, incl: Math.round(r.tiltDeg), az: Math.round(r.azimuthDeg), axe: r.azimuthAxis, orient: r.orientation, margin: r.margin, n: r.placedCount }) +
         `<td class="num">${cover}</td>` +
         celluleEconomies(wrap, r.savingsLow, r.savingsHigh);
       tr.addEventListener('click', () => renderMatrixRow(r));
@@ -266,6 +267,7 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     }
     if (wrap) wrap.hidden = false;
     highlightRow(isMatrixWinner(winner) ? matrixRowKey(winner) : null);
+    peindreProductionsComparatif(ctx); // UN-CHIFFRE-CONSTRUCTEUR
   }
 
   /** Rend EXACTEMENT cette ligne de la matrice en 3D (azimut span quelconque géré) :

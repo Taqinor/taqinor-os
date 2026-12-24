@@ -539,3 +539,14 @@ describe('Étape Toit — E110-1 : « En L » par les cotes, en Guidé', () => {
     expect(screen.getByLabelText('Longueur')).not.toHaveAttribute('aria-invalid')
   })
 })
+
+describe('FERMETURE — la pente fermée dit la raison de l’atelier', () => {
+  it('sur une variante en lecture seule, le formulaire de pente dit la raison de l’atelier', async () => {
+    rendre({ lectureSeule: true, contexte: { variante: { devis: 1 } } })
+    const resume = await screen.findByText('Modifier la pente')
+    resume.parentElement.open = true
+    fireEvent(resume.parentElement, new Event('toggle'))
+    expect(await screen.findByTestId('cal-pente-lecture-seule'))
+      .toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+})

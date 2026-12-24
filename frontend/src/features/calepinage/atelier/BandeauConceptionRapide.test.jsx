@@ -3,7 +3,7 @@
    « J'ai vérifié le toit » appelle l'enregistrement ; `exemple` (`complet`) n'affiche rien ; après
    l'enregistrement, le détail relu `complet` le fait disparaître. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
@@ -16,6 +16,8 @@ import BandeauConceptionRapide from './BandeauConceptionRapide'
 import BandeauReleveToit from './BandeauReleveToit'
 import BandeauxAtelier from './BandeauxAtelier'
 import NoteCalepinageAuto from './NoteCalepinageAuto'
+import BandeauDevisLie from './coque/BandeauDevisLie'
+import { libellePasseOutreDevisFige, phraseDevisFige } from './coque/projet'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 
 const COMPLET = exempleContrat('calepinage', 'calepinage_detail')
@@ -197,6 +199,16 @@ describe('Lot 66 — conception rapide : jamais repliée derrière une autre ale
 describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', () => {
   const rendre = (props) => render(<MemoryRouter><BandeauxAtelier status="Prêt" {...props} /></MemoryRouter>)
 
+  it('FERMETURE — devis accepté sans pose : la fermeture et « Réviser » en tête, aucune invitation à placer le repère', () => {
+    const { container } = rendre({ estCalepinage: true, lectureSeule: true, siteLocalise: null,
+      contexte: { revision_possible: true, raison_lecture_seule: 'Devis accepté : sa conception est figée.' }, devisARevise: { id: 1, reference: 'D' } })
+    const [, premiere] = container.children // le premier est le statut « sr-only »
+    expect(premiere).toBe(screen.getByTestId('pv20-lecture-seule'))
+    expect(premiere).toHaveClass('cal-alerte-entiere') // jamais repliée dans la bande
+    expect(premiere).toContainElement(screen.getByTestId('acal-reviser-lecture-seule'))
+    expect(screen.queryByText(/Placez le repère/)).toBeNull()
+  })
+
   it('lecture seule sans droit : le motif, aucun bouton de révision', () => {
     rendre({ estCalepinage: true, lectureSeule: true, sansDroitModifier: true,
       contexte: { revision_possible: true }, devisARevise: { id: 1, reference: 'D' } })
@@ -214,12 +226,14 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
     const motif = 'Calepinage archivé : restaurez-le avant toute modification.'
     render(
       <MemoryRouter><div className="cal-coque"><BandeauAlertes>
+        <p role="status" data-testid="autre-alerte">Position approximative</p>
         <BandeauxAtelier status="Prêt" estCalepinage lectureSeule siteLocalise={null}
           contexte={{ raison_lecture_seule: motif }} />
       </BandeauAlertes></div></MemoryRouter>)
     const bandeau = screen.getByTestId('pv20-lecture-seule')
     const phrase = screen.getByText(motif) // `getByText` : jamais doublée
-    expect(getComputedStyle(screen.getByTestId('pv-sans-gps')).display).not.toBe('none')
+    // FERMETURE — atelier fermé, « Position approximative » ne sort plus de `BandeauxAtelier` : l'alerte d'avant est posée ici.
+    expect(getComputedStyle(screen.getByTestId('autre-alerte')).display).not.toBe('none')
     expect(getComputedStyle(bandeau).display).not.toBe('none')
     expect(getComputedStyle(phrase).whiteSpace).toBe('normal') // pas coupée par « … »
     feuille.remove()
@@ -247,6 +261,22 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
     expect(vu('cal-brouillon-detail').whiteSpace).toBe('normal') // pas coupé par « … »
     expect(screen.getAllByText(/Un brouillon non enregistré du/)).toHaveLength(1) // jamais doublé
     feuille.remove()
+  })
+
+  it('FERMETURE — sans droit, motif servi : le bandeau, seul à parler, dit aussi qui peut modifier', () => {
+    rendre({ estCalepinage: true, lectureSeule: true,
+      contexte: { raison_lecture_seule: 'Devis accepté.', permissions: { peut_modifier: false } } })
+    expect(screen.getByTestId('pv20-lecture-seule')).toHaveTextContent('Demandez la modification à un compte commercial ou direction.')
+  })
+
+  it.each([
+    ['porte de lecture (droit de voir seulement)', { lectureSeuleImposee: true }, 'Vous consultez ce calepinage'],
+    ['compte sans droit', { sansDroitModifier: true, contexte: { permissions: { peut_modifier: false } } }, 'Vous consultez ce calepinage'],
+    ['aucun motif connu', { contexte: {} }, 'Lecture seule : la conception ne peut pas être modifiée.'],
+    ['variante', { contexte: { variante: { devis: 1 } } }, 'Vous êtes sur une variante du calepinage.'],
+  ])('FERMETURE — repli « %s » : les mots de l’atelier', (_cas, props, phrase) => {
+    rendre({ estCalepinage: true, lectureSeule: true, ...props })
+    expect(within(screen.getByTestId('pv20-lecture-seule')).getByRole('status')).toHaveTextContent(phrase)
   })
 
   it('motif du serveur et révision offerte : le clic passe le devis lié', () => {
@@ -284,8 +314,36 @@ describe('NoteCalepinageAuto — la note « calepinage automatique » sortie de 
     expect(recommencerDepuisTraceClient).toHaveBeenCalledTimes(1)
   })
 
+  it('FERMETURE — atelier fermé : la note reste, « Recommencer » (un geste d’écriture) n’est plus proposé', () => {
+    render(<NoteCalepinageAuto estCalepinage builderApi={{ current: null }}
+      contexte={{ ...contexte({ _origine_calepinage: 'contour_client', zones: [{}] }), modifiable: false, raison_lecture_seule: 'Devis accepté.' }} />)
+    expect(screen.getByTestId('rp9-calepinage-auto-note')).toHaveTextContent('à vérifier')
+    expect(screen.queryByTestId('rp9-recommencer-trace-client')).toBeNull()
+  })
+
   it('une conception avec zones, sans estampille : rien', () => {
     render(<NoteCalepinageAuto estCalepinage contexte={contexte({ zones: [{}] })} builderApi={{ current: null }} />)
     expect(screen.queryByTestId('rp9-calepinage-auto-note')).toBeNull()
+  })
+})
+
+describe('FERMETURE — Directeur, gel franchissable (atelier ouvert) : ce que disent le bandeau du devis et le projet', () => {
+  const contexte = { modifiable: true, revision_possible: true, permissions: { peut_modifier: true },
+    raison_lecture_seule: 'Devis accepté : révisez-le', calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'accepte', conception_franchissable: true } } }
+
+  it('« Réviser » et « Passer outre » : deux boutons à l’aspect de bouton, espacés, en tête comme la fermeture', () => {
+    render(<BandeauDevisLie contexte={contexte} onReviser={vi.fn()} onPasserOutre={vi.fn()} />)
+    const reviser = screen.getByTestId('acal-reviser-lecture-seule')
+    for (const b of [reviser, screen.getByTestId('cal-passer-outre-bandeau')]) expect(b).toHaveClass('border', 'rounded-md', 'px-4')
+    expect(reviser.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3')
+    expect(screen.getByTestId('cal-devis-fige-directeur')).toHaveClass('cal-bandeau-fermeture')
+  })
+
+  it('BandeauDevisLie et projet.js', () => {
+    render(<BandeauDevisLie contexte={contexte} />)
+    expect(screen.getByTestId('cal-devis-fige-directeur').textContent)
+      .toBe('Lecture seuleDevis accepté : révisez-le En tant que directeur, vous pouvez passer outre.')
+    expect(phraseDevisFige(contexte)).toBe('Devis accepté : lecture seule')
+    expect(libellePasseOutreDevisFige(contexte)).toBe('Passer outre : resynchroniser le devis accepté')
   })
 })

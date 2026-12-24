@@ -145,7 +145,7 @@ function refusChamp(erreur, champ) {
   return champs[champ] || message || "Le serveur n’a rendu aucun motif : rien n’a été enregistré."
 }
 
-export default function FicheCalepinage({ detail, onRelire, archiveServie = false, onArchivage = null }) {
+export default function FicheCalepinage({ detail, onRelire, lectureSeule = false, archiveServie = false, onArchivage = null }) {
   // CALX26 — la confirmation en DEUX TEMPS : un premier clic explique ce que
   // l'archivage fait, le second l'exécute. Jamais un archivage au clic seul.
   const [confirmation, setConfirmation] = useState(false)
@@ -241,9 +241,10 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
 
   // Les gestes AUTORISÉS, nommés par le serveur. On liste ce qui est permis :
   // une permission refusée n'a pas à être annoncée comme une interdiction.
+  // FERMETURE — atelier en lecture seule : la conception ne se modifie pas, aucune variante ne s'y retient.
   const gestes = [
-    permissions.peut_modifier ? 'modifier' : null,
-    permissions.peut_retenir_variante ? 'retenir une variante' : null,
+    permissions.peut_modifier && !lectureSeule ? 'modifier' : null,
+    permissions.peut_retenir_variante && !lectureSeule ? 'retenir une variante' : null,
     // ACAL120 — « supprimer » n'existe pas (DELETE ⇒ 405) : le geste est
     // ARCHIVER, même prédicat que le serveur.
     permissions.peut_supprimer ? 'archiver' : null,

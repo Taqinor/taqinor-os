@@ -288,6 +288,26 @@ describe('ACAL42 — bandeau de lecture seule', () => {
     expect(onRecharger).not.toHaveBeenCalled()
   })
 
+  it('FERMETURE — variante ouverte : les mots de l’atelier et le lien du principal, ni « figée » ni « Réviser »', () => {
+    rendre({ contexte: { ...CTX, variante: exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante').variante }, lectureSeule: true })
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('Vous êtes sur une variante du calepinage.')
+    expect(bandeau).not.toHaveTextContent(/figée|Réviser/)
+    expect(within(bandeau).getByRole('link', { name: 'Ouvrir le calepinage principal' }))
+      .toHaveAttribute('href', `/calepinage/${CTX.calepinage.id}`)
+  })
+
+  it.each([
+    ['dossier archivé : « Restaurer le dossier », pas « Réviser »', { archive: true, revision_possible: true }, /Restaurer le dossier/, /figée|Réviser/],
+    ['gel sans révision possible : la raison seule', { revision_possible: false }, /Conception figée/, /Réviser/],
+  ])('FERMETURE — %s', (_cas, plus, presente, absente) => {
+    rendre({ contexte: { ...CTX, modifiable: false, raison_lecture_seule: 'Raison servie.', ...plus }, lectureSeule: true })
+    const bandeau = screen.getByTestId('cal-bandeau-lecture-seule')
+    expect(bandeau).toHaveTextContent('Raison servie.')
+    expect(bandeau).toHaveTextContent(presente)
+    expect(bandeau).not.toHaveTextContent(absente)
+  })
+
   it('conception ouverte : aucun bandeau', async () => {
     rendre()
     await waitFor(() => expect(screen.getByTestId('cal-atelier-panneaux')).toBeTruthy())
@@ -320,6 +340,24 @@ describe('B3 — la fiche de l’atelier suit contexte.archive', () => {
     await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
     expect(onRecharger).not.toHaveBeenCalled()
   })
+})
+
+describe('FERMETURE — l’onglet des variantes sous le bandeau', () => {
+  it('la raison n’est dite qu’une fois, et le lien du principal revient sur la comparaison', async () => {
+    const { variante } = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${CTX.calepinage.id}?onglet=variantes&mode=expert`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={
+            <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, variante }} lectureSeule />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: 15_000 })
+    expect(screen.getAllByText('Vous êtes sur une variante du calepinage.', { exact: false })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage principal' }))
+      .toHaveAttribute('href', `/calepinage/${CTX.calepinage.id}?onglet=variantes`)
+  }, 20_000)
 })
 
 describe('ACAL415 — commandes ⌘K de l’atelier', () => {
@@ -1348,4 +1386,109 @@ describe('BoutonDevis — attente et succès', () => {
       `Retour sur investissement : ${n(avant.sans.payback_annees)} ans → ${attendu}`,
     ])
   })
+})
+
+describe('FERMETURE — en mode Guidé, les écrans de la coque disent la raison de l’atelier', () => {
+  const PHRASE = 'Devis DEV-A accepté : révisez-le.'
+  const accepte = { ...CTX, modifiable: false, raison_lecture_seule: PHRASE, revision_possible: true }
+  const monter = (recherche, ecranProps) => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }}
+          carte={<div />} ecranProps={ecranProps} />
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+  const SERVIS = [['approbation', 'calepinage_approbation', 'exemple_perime'],
+    ['releveVisite', 'calepinage_releve_visite', 'exemple'], ['releve', 'calepinage_releve'], ['photos', 'calepinage_photos']]
+  // La raison, qu'elle soit écrite ou portée par l'infobulle d'une commande fermée.
+  const dites = (phrase) => [...screen.queryAllByTitle((t) => t.includes(phrase)), ...(document.body.textContent.includes(phrase) ? [document.body] : [])]
+  const fermeEn = (contexte) => ({ contexte, lectureSeule: true, outilsFermes: true })
+  afterEach(cleanup)
+
+  it.each(['approbation', 'affectation', 'raccordement', 'versions', 'releve', 'reprise-visite'])(
+    '« %s », devis accepté : l’infobulle des boutons fermés porte la raison, jamais la phrase générique', async (onglet) => {
+      mocks.hasPermission.mockReturnValue(true)
+      for (const [methode, ...nom] of SERVIS) calepinageApi.calepinages[methode].mockResolvedValue(reponseContrat('calepinage', ...nom))
+      const [version] = exempleContrat('calepinage', 'calepinage_versions_liste', 'exemple_liste') // deux versions : une restaurable
+      calepinageApi.calepinages.versions.mockResolvedValue({ data: [{ ...version, id: 13, layout_hash: 'cd'.repeat(32) }, version] })
+      monter(`?onglet=${onglet}`, fermeEn(accepte))
+      await waitFor(() => expect(dites(PHRASE).length).toBeGreaterThan(0), { timeout: 8000 })
+      expect(dites('la conception ne peut pas être modifiée')).toHaveLength(0)
+  }, 20_000)
+})
+
+describe('FERMETURE — en mode Guidé, sous le bandeau de la coque, les écrans se taisent', () => {
+  const { variante } = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+  afterEach(cleanup)
+
+  const PHRASE = 'Devis DEV-A accepté : révisez-le.'
+
+  it.each([
+    ['variantes', () => screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: 15_000 })],
+    ['raccordement', () => screen.findByTestId('cal-etape-electrique-ecran', {}, { timeout: 15_000 })],
+  ])('« %s » : aucune seconde phrase sous le bandeau de la coque', async (onglet, attendre) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=${onglet}`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={<div />}
+            ecranProps={{ contexte: { ...CTX, modifiable: false, raison_lecture_seule: PHRASE }, lectureSeule: true, outilsFermes: true }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await attendre()
+    expect(document.body.textContent).not.toContain(PHRASE) // le bandeau (hors de ce montage) est seul à la dire
+  }, 20_000)
+
+  it('« variantes » d’une variante : la phrase générique ne paraît pas', async () => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/1?onglet=variantes`]}>
+        <Routes><Route path="/calepinage/:id" element={(
+          <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={<div />}
+            ecranProps={{ contexte: { ...CTX, variante }, lectureSeule: true }} />
+        )} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: 15_000 })
+    expect(screen.queryByText(/la conception ne peut pas être modifiée/)).toBeNull()
+  }, 20_000)
+})
+
+describe('FERMETURE — dans la coque, la raison une seule fois (variante, Guidé et Expert)', () => {
+  const { variante } = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+  const PHRASE = 'Devis DEV-A accepté : révisez-le.'
+  const monter = (recherche, contexte, ecranProps) => render(
+    <MemoryRouter initialEntries={[`/calepinage/1${recherche}`]}>
+      <Routes><Route path="/calepinage/:id" element={(
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} carte={<div />}
+          ecranProps={{ contexte, ...ecranProps }}
+          renderAtelierPanneaux={(coque) => (
+            <AtelierPanneaux calepinageId={1} contexte={contexte} dansCoque lectureSeule expert={coque.expert}
+              onBasculerExpert={coque.onBasculerExpert} parcours={coque.parcours} portailDevis={coque.portailDevis} />)} />
+      )} /></Routes>
+    </MemoryRouter>,
+  )
+  afterEach(() => { cleanup(); window.localStorage.clear() })
+
+  it.each([['Guidé', ''], ['Expert', '&mode=expert']])(
+    'variante au devis ouvert, %s : la raison et le lien du principal, hors du volet « Avancé », une fois', async (_mode, mode) => {
+      monter(`?onglet=variantes${mode}`, { ...CTX, variante }, { lectureSeule: true })
+      const bandeau = await screen.findByTestId('cal-bandeau-lecture-seule', {}, { timeout: 8000 })
+      expect(screen.getAllByTestId('cal-bandeau-lecture-seule')).toHaveLength(1)
+      expect(bandeau.closest('[data-testid="cal-atelier-panneaux"]')).toBeNull()
+      expect(bandeau).toHaveTextContent('Vous êtes sur une variante du calepinage.')
+      expect(within(bandeau).getByRole('link', { name: 'Ouvrir le calepinage principal' }))
+        .toHaveAttribute('href', '/calepinage/1?onglet=variantes')
+    }, 20_000)
+
+  it.each(['releve', 'pente', 'postes-pertes', 'reprise-visite'])(
+    'Expert, devis accepté, onglet « %s » : sous le bandeau de la coque, aucune seconde phrase', async (onglet) => {
+      calepinageApi.calepinages.releve.mockResolvedValue(reponseContrat('calepinage', 'calepinage_releve'))
+      calepinageApi.calepinages.releveVisite.mockResolvedValue(reponseContrat('calepinage', 'calepinage_releve_visite', 'exemple'))
+      monter(`?onglet=${onglet}&mode=expert`, { ...CTX, modifiable: false, raison_lecture_seule: PHRASE }, { lectureSeule: true, outilsFermes: true })
+      await screen.findByTestId('cal-onglet-panneau', {}, { timeout: 8000 })
+      await new Promise((r) => { setTimeout(r, 1500) })
+      expect(screen.queryByTestId('cal-bandeau-lecture-seule')).toBeNull()
+      expect(document.body.textContent).not.toContain(PHRASE)
+    }, 20_000)
 })

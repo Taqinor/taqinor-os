@@ -320,6 +320,33 @@ def option_non_activee_ignoree(devis) -> bool:
     return _ouvert_depuis_la_mise_en_service(devis, lambda: instant_option_non_activee())
 
 
+def instant_cartes_sur_les_lignes():
+    """PRIX-CARTE — l'instant RÉEL de mise en service de :func:`cartes_sur_les_lignes` (même porte) ;
+    ``None`` : pas encore en service."""
+    from apps.ventes.selectors_deploiement import instant_cartes_sur_les_lignes as lire
+    return lire()
+
+
+def cartes_sur_les_lignes(devis, config=None) -> bool:
+    """PRIX-CARTE (24/12/2026) — « nouveaux rendus seulement » : le prix d'une carte d'offre est celui du
+    devis qui la recevrait (:mod:`apps.ventes.domain.plan_taille`). Un devis envoyé, accepté ou signé avant
+    la mise en service garde les prix de cartes que le client a reçus — sauf la taille dont le vendeur a
+    enregistré la ``config`` depuis : c'est une nouvelle carte."""
+    if _ouvert_depuis_la_mise_en_service(devis, lambda: instant_cartes_sur_les_lignes()):
+        return True
+    from django.utils.dateparse import parse_datetime
+    instant = instant_cartes_sur_les_lignes() if config else None
+    if instant is None:
+        return False
+    stockees = getattr(devis, 'offres_tailles_config', None)
+    for entree in (stockees.values() if isinstance(stockees, dict) else ()):
+        if isinstance(entree, dict) and entree.get('config') == config:
+            modifie = parse_datetime(str(entree.get('modifie_le') or ''))
+            if modifie is not None and modifie >= instant:
+                return True
+    return False
+
+
 def instant_etude_sans_saisie():
     """R104-15 — l'instant RÉEL de mise en service de :func:`drapeau_etude_sans_saisie` (même porte) ;
     ``None`` : pas encore en service."""
