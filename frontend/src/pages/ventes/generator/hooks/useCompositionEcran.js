@@ -12,7 +12,7 @@ import { phraseReductionOptionAvec } from '../../../../features/ventes/quote/for
 import { DIMENSIONNEMENT_PRET, issueRecalculDimensionnement } from '../../../../features/ventes/quote/paireDimensionnement'
 import { refusAutoRemplirPompage } from '../../../../features/ventes/etudePompagePreviewPur'
 import {
-  SCENARIO_AVEC, SCENARIO_LES_DEUX, tailleDemandeeParLead, causeNbPanneauxPourComposition,
+  SCENARIO_AVEC, SCENARIO_LES_DEUX, tailleDemandeeParLead, causeNbPanneauxPourComposition, toucheNbPanneauxPourComposition,
 } from '../../../../features/ventes/quote/sizingReducer'
 import ventesApi from '../../../../api/ventesApi'
 import fieldLabels from '../../../../features/crm/workspace/fieldLabels'
@@ -196,6 +196,8 @@ export function useCompositionEcran(ctx) {
   // ancienne taille reste à l'écran (facture retapée) — composer celle-là donnait 4 panneaux puis « la cible en vise 5 ».
   const attendTailleMoteur = modeInstallation === 'residentiel' && !!sizing?.attenteMoteur
   const tailleServie = kwp > 0 || (tailleAvecServie && !roi?.perimee)  // une étude « pas à jour » ne sert aucune taille
+  // Moteur muet et rien de saisi ni demandé : la taille à l'écran (facture ou lead d'avant) ne compose pas.
+  const tailleMuette = !!sizing?.motifMoteur && !!roi?.reessayer && !toucheNbPanneauxPourComposition(sizing)
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
   const autoFillEnAttente = useRef(false)
@@ -271,6 +273,10 @@ export function useCompositionEcran(ctx) {
       if (attendTailleMoteur) {
         autoFillEnAttente.current = true
         setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+        return
+      }
+      if (tailleMuette) {
+        setErrors(e => ({ ...e, autofill: phraseEchec(echecMoteur.current) }))
         return
       }
       if (kwp <= 0) {
@@ -440,12 +446,13 @@ export function useCompositionEcran(ctx) {
   useEffect(() => {
     if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
     autoFillEnAttente.current = false
-    const echec = tailleServie ? null : echecMoteur.current
+    const servie = tailleServie && !tailleMuette
+    const echec = servie ? null : echecMoteur.current
     queueMicrotask(() => {
       setErrors(e => (e.autofill === MESSAGE_ETUDE_EN_COURS ? { ...e, autofill: echec ? phraseEchec(echec) : null } : e))
-      if (tailleServie) relanceAutoFill.current?.()
+      if (servie) relanceAutoFill.current?.()
     })
-  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : rendue d'après des refs et des setters stables
+  }, [attendEtudeAvec, attendTailleMoteur, tailleServie, tailleMuette, setErrors]) // eslint-disable-line react-hooks/exhaustive-deps -- phraseEchec : rendue d'après des refs et des setters stables
 
   const appliquerTailleDimensionnement = (ligne) => {
     if (!ligne || !(ligne.panneaux > 0)) return

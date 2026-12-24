@@ -273,4 +273,35 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(compose).toHaveBeenCalledTimes(1)
     expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
   }, 90000)
+
+  it.each([
+    ['délai', DELAI],
+    ['réseau', new Error('Network Error')],
+    ['504', { response: { status: 504 } }],
+    ['400', { response: { status: 400, data: { detail: 'valeur illisible' } } }],
+  ])('A2 — ancienne taille puis %s : « Auto-remplir » ne la compose pas ; « Réessayer » remplit', async (_nom, erreur) => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await retaper('5000')
+    await clic(auto())
+    await solder(echoue(erreur))
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('rien n’a été rempli')
+    await clic(auto())
+    expect(compose).not.toHaveBeenCalled()
+    await clic(lien())
+    await solder(rend(10, 12))
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(7.1)
+  }, 90000)
+
+  it('A4 — changement de lead puis délai : la taille du lead précédent ne compose pas', async () => {
+    const { clic, solder, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await taper(document.getElementById('gen-lead')?.parentElement?.querySelector('select'), String(LEAD_F.id))
+    await clic(auto()) // pendant le calcul du lead F : le clic est retenu
+    await solder(echoue(DELAI))
+    expect(compose).not.toHaveBeenCalled()
+    expect(texte()).toContain('rien n’a été rempli')
+  }, 90000)
 })
