@@ -809,12 +809,15 @@ function StageRow({ etape, isLast }) {
 // `installationId` gardent le rendu d'origine, au pixel près.
 function JalonsBand({ installation }) {
   if (!installation) return null
+  // « Signé » : sans date saisie sur le chantier, celle que la frise sert (jamais deux réponses).
+  const signe = installation.date_signature
+    || installation.frise?.find((e) => e.cle === 'signe' && e.etat === 'fait')?.date || null
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3" data-testid="ch6-jalons">
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         Jalons datés
       </span>
-      <ChantierTimeline installation={installation} />
+      <ChantierTimeline installation={{ ...installation, date_signature: signe }} />
     </div>
   )
 }
