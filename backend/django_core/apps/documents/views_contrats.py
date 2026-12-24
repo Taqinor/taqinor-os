@@ -371,13 +371,24 @@ class ActeEmettreView(_ActeVue):
         if self.acte.type == T.RECEPTION:
             # ACHT1428 — pas de PV de réception avant l'étape « Installé » :
             # la règle (et le passe-outre du Directeur) vit côté chantiers.
-            from apps.installations.regles_etape import (
-                refus_emission_pv_reception,
-            )
-            refus = refus_emission_pv_reception(self.acte.chantier, request)
+            # Le passe-outre n'est inscrit au journal qu'après une émission
+            # RÉUSSIE, dans la même transaction.
+            from django.db import transaction
+
+            from apps.installations import regles_etape
+            chantier = self.acte.chantier
+            refus = regles_etape.refus_emission_pv_reception(chantier, request)
             if refus:
                 return _erreur(services.ErreurActe(
                     T.CODE_ETAT, refus[0], effet=refus[1]), request)
+            if regles_etape.raison_pv_reception_avant_installe(chantier):
+                with transaction.atomic():  # émission par passe-outre
+                    reponse = _emission(request, self.acte, services.emettre,
+                                        sans_montant=_sans_montant(request))
+                    if reponse.status_code == status.HTTP_200_OK:
+                        regles_etape.tracer_emission_pv_reception(
+                            chantier, request)
+                return reponse
         return _emission(request, self.acte, services.emettre,
                          sans_montant=_sans_montant(request))
 

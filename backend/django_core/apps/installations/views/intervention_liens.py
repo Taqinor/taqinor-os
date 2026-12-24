@@ -1,15 +1,122 @@
 """APUB6 — coupure du lien public du compte-rendu d'intervention, sortie de
-``intervention.py`` (fichier ≥ 2 000 lignes, C20)."""
+``intervention.py`` (fichier ≥ 2 000 lignes, C20). Porte aussi deux compléments
+de la même vue posés hors du fichier-mur : la garde « le lien du rapport reste
+au bureau » (ACHT1906) et le « jour N sur M » de la fiche d'une intervention
+(ACHT1518)."""
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
+from ..droits_intervention import MESSAGE_RESERVE_AU_BUREAU, droits_intervention
+from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
+# ACHT1906 / D-CHL5-15 — le technicien écrit ses notes (``noter``) ; envoyer ou
+# couper le lien du compte-rendu au client reste un geste du bureau.
+ACTIONS_DU_LIEN_RAPPORT = ('lien_rapport', 'couper_lien_rapport')
+MESSAGE_LIEN_RAPPORT_AU_BUREAU = (
+    "Le lien du compte-rendu est envoyé au client par le bureau. "
+    "Écrivez une note sur l'intervention : le bureau la lit.")
 
-class CouperLienRapportMixin:
+
+class LienRapportAuBureauMixin:
+    """ACHT1906 — refuse au rôle Technicien les deux gestes du lien du
+    compte-rendu, avant toute permission d'action (``check_permissions`` et
+    non ``get_permissions`` : la permission déclarée de chaque ``@action``
+    reste lisible par ``check_action_permission_override``). Même règle que la
+    fiche du chantier (``peut_modifier_la_fiche``) : seul ce rôle est visé."""
+
+    def check_permissions(self, request):
+        if (getattr(self, 'action', None) in ACTIONS_DU_LIEN_RAPPORT
+                and not peut_modifier_la_fiche(request.user)):
+            self.permission_denied(request, message=MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        super().check_permissions(request)
+
+
+# Rejeu P4 n° 1 (D-CHL5-19 : le technicien coche et relève, il ne modifie,
+# n'annule ni ne valide). Sur une intervention, le rôle Technicien ne change
+# que le statut, et jamais vers « Validée ».
+STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
+MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU
+
+
+class InterventionReserveeAuBureauMixin:
+    """Refuse au rôle Technicien (``peut_modifier_la_fiche``, la règle de la
+    fiche du chantier) : annuler, supprimer, et toute modification autre que
+    le seul ``statut`` vers un statut du terrain. Garde posée dans
+    ``check_permissions`` : les permissions déclarées restent lisibles."""
+
+    def _geste_du_bureau(self, request):
+        action = getattr(self, 'action', None)
+        if action in ('annuler', 'destroy', 'replanifier_en_masse'):
+            return True
+        if action == 'confirmer_rdv':  # ACHT1529 — une date dans le corps = redater
+            corps = request.data if hasattr(request.data, 'get') else {}
+            return corps.get('date_prevue') is not None
+        if action not in ('update', 'partial_update'):
+            return False
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        return (set(corps.keys()) != {'statut'}
+                or corps.get('statut') not in STATUTS_DU_TERRAIN)
+
+    def check_permissions(self, request):
+        if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
+            self.permission_denied(request, message=MESSAGE_INTERVENTION_AU_BUREAU)
+        super().check_permissions(request)
+
+
+MESSAGE_NOTE_HORS_EQUIPE = (
+    "Vous n'êtes pas affecté à cette intervention : seule son équipe y écrit une note.")
+
+
+class NoteDeSonInterventionMixin:
+    """Critique du lot 3 (ACHT1906) — le rôle Technicien n'écrit une note que
+    sur une intervention dont il est le technicien ou un membre de l'équipe
+    (un technicien d'un autre chantier, même sous le même superviseur, est
+    refusé). Le bureau n'est pas visé."""
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        if getattr(self, 'action', None) == 'noter' and not peut_modifier_la_fiche(request.user):
+            from ..gps_tracking_service import membre_de_l_intervention
+            if not membre_de_l_intervention(obj, request.user):
+                self.permission_denied(request, message=MESSAGE_NOTE_HORS_EQUIPE)
+
+
+class JourChantierMixin:
+    """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
+    valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
+    la règle unique), ``null`` hors pose. Une requête de plus, sur la fiche
+    seulement (jamais sur la liste)."""
+
+    def retrieve(self, request, *args, **kwargs):
+        from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+        interv = self.get_object()
+        data = dict(self.get_serializer(interv).data)
+        data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
+            interv.company, {interv.installation_id}))
+        data.update(droits_intervention(request.user))  # ACHT1529
+        return Response(data)
+
+    def list(self, request, *args, **kwargs):
+        """ACHT1529 — chaque ligne de la liste porte ``peut_valider``,
+        ``peut_annuler``, ``peut_redater`` (une valeur par compte, aucune
+        requête) : l'écran retire les boutons sans deviner."""
+        reponse = super().list(request, *args, **kwargs)
+        corps = getattr(reponse, 'data', None)
+        lignes = corps.get('results') if isinstance(corps, dict) else corps
+        if isinstance(lignes, list):
+            droits = droits_intervention(request.user)
+            for ligne in lignes:
+                if isinstance(ligne, dict):
+                    ligne.update(droits)
+        return reponse
+
+
+class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
+                             NoteDeSonInterventionMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79
@@ -21,6 +128,14 @@ class CouperLienRapportMixin:
         return Response({'coupe': True})
 
 
+def reserve_en_vigueur(interv, pk, geste):
+    """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
+    409 en clair (ACHT1528)."""
+    from ..selectors_recette import refuser_reserve_retiree
+    return refuser_reserve_retiree(
+        interv.reserves.filter(id=oa.id_ou_none(pk)).first(), geste)
+
+
 def devis_de_reserve(reserve, interv, user):
     """XFSM18/ACNC34 — devis de réparation d'une réserve, garde jugée sur la
     réserve relue SOUS VERROU (deux clics croisés : un seul devis). Renvoie
@@ -28,8 +143,11 @@ def devis_de_reserve(reserve, interv, user):
     déjà son devis ; le ``ValueError`` du service ventes remonte."""
     from django.db import transaction
     from apps.ventes.services import create_devis_from_reserve
+    from ..selectors_recette import refuser_reserve_retiree
     with transaction.atomic():
-        reserve = type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv)
+        reserve = refuser_reserve_retiree(
+            type(reserve).objects.select_for_update().get(pk=reserve.pk, intervention=interv),
+            'devis de réparation')
         if reserve.devis_repare_id:
             return reserve, None
         devis = create_devis_from_reserve(reserve=reserve, user=user)

@@ -43,13 +43,14 @@ def chantiers_queryset(company, user):
     from django.db.models.functions import TruncMonth
 
     from .models_installation import Installation
+    from .nom_client import nom_personne_sql
 
     return Installation.objects.filter(company=company).annotate(
         ville=F('site_ville'),
         kwc=F('puissance_installee_kwc'),
         mois_signature=TruncMonth('date_signature'),
         mois_reception=TruncMonth('date_reception'),
-        installateur=F('technicien_responsable__username'),
+        installateur=nom_personne_sql('technicien_responsable'),
     )
 
 

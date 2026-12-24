@@ -344,6 +344,13 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain 
     expect(carte.textContent).not.toMatch(/jour|null|undefined/)
   })
 
+  it('pose datée sans équipe (`equipe` nul servi) : « équipe à choisir », jamais une ligne qui commence par « · »', async () => {
+    await rendre(reponse((d) => { d.a_charger.equipes = [{ ...SORTIE_SANS_LISTE, equipe_id: null, equipe: null, initiale: null, chantier: 'Villa X — Rabat', intervention_id: null, type_libelle: null, jour_rang: null, jour_total: null }] }))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).getByText('équipe à choisir · Villa X — Rabat')).toBeTruthy()
+    expect(carte.querySelector('.mat-initiale').textContent).toBe('?')
+  })
+
   it('deux sorties de la même équipe, une avec liste : chacune sa ligne, l’impression est proposée', async () => {
     await rendre(reponse((d) => { d.a_charger.equipes = [d.a_charger.equipes[0], { ...SORTIE_SANS_LISTE, chantier: 'Riad Fassi — Fès', installation_id: 101, intervention_id: 302 }] }))
     const carte = screen.getByRole('region', { name: 'À charger demain matin' })

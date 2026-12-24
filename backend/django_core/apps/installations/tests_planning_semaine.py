@@ -131,8 +131,9 @@ class PlanningSemaineTests(TestCase):
         self._interv(self._chantier('Villa'), LUNDI)
         r = self._get()
         self.assertEqual(r.data['conflits'], [])
-        for cle in ('indisponibilites', 'meteo', 'a_confirmer_par_client'):
+        for cle in ('meteo', 'a_confirmer_par_client'):
             self.assertIsNone(r.data[cle])
+        self.assertEqual(r.data['indisponibilites'], [])   # lot 3 : liste, plus jamais null
         self.assertEqual(len(r.data['jours']), 6)
 
     def test_a_placer_chantier_sans_date_et_manques_en_cles(self):
@@ -254,3 +255,216 @@ class PlanningSemaineTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual({e['nom']: e['initiale'] for e in r.data['equipes']},
                          {'  ': None, 'Équipe Hamza': 'H'})
+
+
+class ContratLot3PlanningTests(TestCase):
+    """Lot 3 — forme des clés ajoutées au contrat (ACHT1511, 1527, 1900, 1901)."""
+    setUp = PlanningSemaineTests.setUp
+    _chantier = PlanningSemaineTests._chantier
+    _interv = PlanningSemaineTests._interv
+    _get = PlanningSemaineTests._get
+
+    def test_forme_lot3_suit_le_contrat(self):
+        a = self._chantier('Usine')
+        self._interv(a, LUNDI)
+        r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT))
+        carte = r.data['equipes'][0]['jours'][0]['cartes'][0]
+        self.assertEqual(set(carte), set(CONTRAT['equipes'][0]['jours'][0]['cartes'][0]))
+        self.assertEqual((carte['latitude'], carte['longitude']), (None, None))
+        self.assertEqual(set(r.data['charge'][0]), set(CONTRAT['charge'][0]))
+        self.assertEqual(r.data['legende'], CONTRAT['legende'])
+        self.assertEqual(r.data['indisponibilites'], [])
+        self.assertIs(r.data['peut_saisir_indisponibilite'], True)
+        self.assertIsNone(r.data['meteo'])   # aucune prévision en cache
+        self.assertIsNone(r.data['a_confirmer_par_client'])
+
+    def test_acht1511_position_sur_les_cartes(self):
+        """ACHT1511 — la carte d'une intervention ET la carte d'une pose datée
+        sans intervention portent la position du site."""
+        from decimal import Decimal
+        a = self._chantier('Usine', gps_lat=Decimal('33.686100'), gps_lng=Decimal('-7.382800'))
+        self._interv(a, LUNDI)
+        b = self._chantier('Villa', statut='planifie', date_pose_prevue=LUNDI,
+                           gps_lat=Decimal('34.033100'), gps_lng=Decimal('-5.000300'))
+        r = self._get()
+        cartes = {c['installation_id']: c for e in r.data['equipes']
+                  for j in e['jours'] for c in j['cartes']}
+        self.assertEqual((cartes[a.pk]['latitude'], cartes[a.pk]['longitude']), (33.6861, -7.3828))
+        self.assertEqual((cartes[b.pk]['latitude'], cartes[b.pk]['longitude']), (34.0331, -5.0003))
+
+    def test_acht1527_charge_chiffree_et_remede_nomme_par_une_personne(self):
+        """ACHT1527 — la charge porte son nombre de jours et leur étendue ; le
+        remède d'un conflit nomme une personne (prénom et nom) et son équipe,
+        jamais l'identifiant du compte."""
+        from unittest import mock
+        youssef = User.objects.create_user(
+            username=f'acht1527-{next(_seq)}', password='x', company=self.company,
+            first_name='Youssef', last_name='Alami',
+            role=Role.objects.get(company=self.company, nom='Technicien'))
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        karim.membres.add(youssef)
+        a, b = self._chantier('Usine'), self._chantier('Riad')
+        self._interv(a, LUNDI)
+        self._interv(b, LUNDI)
+        self._interv(a, LUNDI + datetime.timedelta(days=3))
+        proposition = {'chantier_id': b.id, 'propositions': [{
+            'technicien_id': youssef.id, 'nom': youssef.username,
+            'date': '2026-12-24', 'score': 1}]}
+        with mock.patch('apps.installations.selectors.suggerer_creneau',
+                        return_value=proposition):
+            r = self._get()
+        self.assertEqual(r.status_code, 200, r.data)
+        remede = r.data['conflits'][0]['remede']
+        self.assertEqual(set(remede), set(CONTRAT['conflits'][0]['remede']))
+        self.assertEqual((remede['nom_personne'], remede['equipe_nom']),
+                         ('Youssef Alami', 'Équipe Karim'))
+        self.assertNotIn(youssef.username, remede['nom_personne'])
+        hamza = next(c for c in r.data['charge'] if c['equipe_id'] == self.equipe.id)
+        self.assertEqual(
+            (hamza['jours_occupes'], hamza['nb_chantiers'], hamza['premier_jour'],
+             hamza['dernier_jour'], hamza['nb_cartes']),
+            (2, 2, '2026-12-21', '2026-12-24', 3))
+        libre = next(c for c in r.data['charge'] if c['equipe_id'] == karim.id)
+        self.assertEqual((libre['jours_occupes'], libre['premier_jour'], libre['dernier_jour']),
+                         (0, None, None))
+        self.assertEqual([x['cle'] for x in r.data['legende']],
+                         ['confirmee', 'a_confirmer', 'propose', 'indisponible'])
+
+    def _membres(self, *noms):
+        membres = []
+        for prenom, nom in noms:
+            membres.append(User.objects.create_user(
+                username=f'acht1900-{next(_seq)}', password='x', company=self.company,
+                first_name=prenom, last_name=nom,
+                role=Role.objects.get(company=self.company, nom='Technicien')))
+        self.equipe.membres.set(membres)
+        return membres
+
+    def test_acht1900_indisponibilite_d_equipe_saisie_puis_lue(self):
+        """ACHT1900 — le responsable pose l'absence de TOUTE l'équipe en un
+        geste ; le planning la relit (une ligne, la forme du contrat) et le jour
+        entre dans ``jours_indisponibles`` de la charge."""
+        self._membres(('Youssef', 'Amrani'), ('Anas', 'Tahiri'))
+        vendredi = LUNDI + datetime.timedelta(days=4)
+        url = f'/api/django/installations/equipes/{self.equipe.pk}/indisponibilites/'
+        r = self.api.post(url, {'du': vendredi.isoformat(), 'au': vendredi.isoformat(),
+                                'type': 'conge'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(set(r.data), set(CONTRAT['indisponibilites'][0]))
+        self.assertIs(r.data['toute_l_equipe'], True)
+        self.assertEqual(len(r.data['ids']), 1)   # UNE ligne vise l'équipe
+        self.assertEqual(r.data['personnes'], ['Youssef Amrani', 'Anas Tahiri'])
+        self.assertEqual((r.data['libelle'], r.data['motif']), ('Congé', None))
+        self.assertEqual(r.data['jours'], [vendredi.isoformat()])
+        data = self._get().data
+        self.assertEqual(data['indisponibilites'], [r.data])
+        charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.pk)
+        self.assertEqual(charge['jours_indisponibles'], [vendredi.isoformat()])
+
+    def test_acht1900_un_seul_membre_absent_ne_hachure_pas_l_equipe(self):
+        """ACHT1900 — l'absence d'UN membre est dite (``toute_l_equipe`` faux)
+        mais l'équipe n'est pas « indisponible » ce jour-là ; une équipe d'une
+        autre société n'est jamais lue."""
+        from apps.installations.models import IndisponibiliteRessource
+        omar, _anas = self._membres(('Omar', 'Idrissi'), ('Anas', 'Tahiri'))
+        IndisponibiliteRessource.objects.create(
+            company=self.company, technicien=omar, type_indispo='arret',
+            date_debut=LUNDI, date_fin=LUNDI + datetime.timedelta(days=1),
+            motif='véhicule au garage')
+        IndisponibiliteRessource.objects.create(
+            company=_company(), technicien=omar, type_indispo='conge',
+            date_debut=LUNDI, date_fin=LUNDI)
+        data = self._get().data
+        self.assertEqual(len(data['indisponibilites']), 1)
+        ligne = data['indisponibilites'][0]
+        self.assertIs(ligne['toute_l_equipe'], False)
+        self.assertEqual((ligne['personnes'], ligne['libelle']),
+                         (['Omar Idrissi'], 'véhicule au garage'))
+        self.assertEqual(len(ligne['jours']), 2)
+        charge = next(c for c in data['charge'] if c['equipe_id'] == self.equipe.pk)
+        self.assertEqual(charge['jours_indisponibles'], [])
+
+    def test_acht1900_le_technicien_ne_saisit_pas(self):
+        """ACHT1900 — qui planifie seulement : le Technicien lit le drapeau
+        ``peut_saisir_indisponibilite`` faux et la route lui répond 403."""
+        tech, = self._membres(('Omar', 'Idrissi'))
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        a = self._chantier('Usine')
+        a.technicien_responsable = tech
+        a.save(update_fields=['technicien_responsable'])
+        self._interv(a, LUNDI)
+        self.assertIs(self._get(api).data['peut_saisir_indisponibilite'], False)
+        r = api.post(f'/api/django/installations/equipes/{self.equipe.pk}/indisponibilites/',
+                     {'du': LUNDI.isoformat()}, format='json')
+        self.assertEqual(r.status_code, 403, r.data)
+
+    def test_acht1901_meteo_null_sans_prevision_puis_risque_depuis_le_cache(self):
+        """ACHT1901 — sans prévision en cache : ``meteo`` ``null`` (jamais un
+        risque supposé) ; avec une pluie annoncée en cache : la pose porte sa
+        cause, et aucun appel réseau n'est fait par la requête."""
+        from decimal import Decimal
+        from unittest.mock import patch
+        from django.core.cache import cache
+        from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        # Une semaine À VENIR : un travail passé n'est plus « à revoir ».
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
+        a = self._chantier('Riad Fassi', gps_lat=Decimal('34.033100'),
+                           gps_lng=Decimal('-5.000300'))
+        iv = self._interv(a, lundi)
+        calme = self._chantier('Usine', gps_lat=Decimal('33.570000'), gps_lng=Decimal('-7.590000'))
+        self._interv(calme, lundi, equipe=False)
+        with patch.object(weather, '_fetch_json', side_effect=AssertionError('réseau')) as reseau:
+            self.assertIsNone(self._get(debut=lundi).data['meteo'])
+            for lat, lng, pluie in ((34.03, -5.0, 9.0), (33.57, -7.59, 0.0)):
+                cle = weather.cle_prevision(lat, lng, lundi)
+                cache.set(cle, {'precipitation_mm': pluie, 'windgusts_kmh': 12.0}, 60)
+                self.addCleanup(cache.delete, cle)
+            meteo = self._get(debut=lundi).data['meteo']
+        reseau.assert_not_called()
+        self.assertEqual(set(meteo), set(CONTRAT['meteo']))
+        self.assertEqual((meteo['seuil_pluie_mm'], meteo['seuil_vent_kmh']), (5, 40))
+        self.assertEqual(len(meteo['risques']), 1)
+        risque = meteo['risques'][0]
+        self.assertEqual(set(risque), set(CONTRAT['meteo']['risques'][0]))
+        self.assertEqual(
+            (risque['date'], risque['installation_id'], risque['intervention_id'],
+             risque['nature'], risque['causes']),
+            (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
+        self.assertEqual(risque['texte'],
+                         'Pluie annoncée lundi 21 à Fès : pose à revoir (Riad Fassi).')
+
+    def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
+        """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
+        ``meteo`` ``null`` même avec un risque en cache ; une pose d'un jour
+        passé ou terminée n'est plus « à revoir » pour le bureau."""
+        from decimal import Decimal
+        from django.core.cache import cache
+        from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
+        tech, = self._membres(('Omar', 'Idrissi'))
+        a = self._chantier('Riad Fassi', gps_lat=Decimal('34.033100'),
+                           gps_lng=Decimal('-5.000300'))
+        a.technicien_responsable = tech
+        a.save(update_fields=['technicien_responsable'])
+        iv = self._interv(a, lundi)
+        passe = self._interv(a, auj - datetime.timedelta(days=auj.weekday() + 7))
+        for jour in (lundi, passe.date_prevue):
+            cle = weather.cle_prevision(34.03, -5.0, jour)
+            cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 12.0}, 60)
+            self.addCleanup(cache.delete, cle)
+        self.assertEqual(len(self._get(debut=lundi).data['meteo']['risques']), 1)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        self.assertIsNone(self._get(api, debut=lundi).data['meteo'])
+        # Semaine passée : prévision en cache, mais plus rien « à revoir ».
+        self.assertEqual(self._get(debut=passe.date_prevue).data['meteo'], None)
+        # Pose terminée : plus de risque.
+        Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
+        self.assertEqual(self._get(debut=lundi).data['meteo']['risques'], [])

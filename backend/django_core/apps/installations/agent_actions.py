@@ -116,21 +116,22 @@ PLANIFIER_VISITE_MAINTENANCE = AgentAction(
 _PERM_COMMANDER = 'achats_commander'
 
 
-# REP3 — la route crée des BCF BROUILLONS (un par fournisseur) ET tente de
-# faire passer un chantier « Signé » à « Matériel commandé »
-# (``_avancer_materiel_commande``, ``exiger_couverture=False``) : deux effets
-# sur des données existantes → proposition À CONFIRMER dont l'aperçu dit les
-# deux. Corps de la route (``CommanderBesoinRequete``) : ``fournisseur``,
+# REP3 — la route crée des BCF BROUILLONS (un par fournisseur). ACHT1908
+# (D-CHL5-17, 23/12/2026) : un brouillon ne fait plus avancer le chantier ; un
+# chantier « Signé » ne passe à « Matériel commandé » que si un bon de commande
+# fournisseur de ce chantier est ENVOYÉ (``regles_etape.avancer_apres_commande``)
+# → proposition À CONFIRMER dont l'aperçu le dit. Corps de la route (``CommanderBesoinRequete``) : ``fournisseur``,
 # ``fournisseurs`` {produit_id: fournisseur_id}, ``produits`` [ids].
 BROUILLON_COMMANDE_CHANTIER = AgentAction(
     key='installations.chantier.commander_besoin',
-    label="Manques en BCF BROUILLONS (rien n'est envoyé) ; Signé → Matériel commandé",
+    label="Manques en BCF BROUILLONS (rien n'est envoyé) ; Matériel commandé à l'envoi d'un bon",
     description=(
         "Sert à : créer, après confirmation, les bons de commande "
         "fournisseur BROUILLONS des manques de matériel d'un chantier (un "
-        "par fournisseur) ; rien n'est envoyé au fournisseur. Un chantier "
-        "« Signé » passe aussi à « Matériel commandé » quand ses étapes le "
-        "permettent. Ne pas utiliser pour : envoyer une commande ni une "
+        "par fournisseur) ; rien n'est envoyé au fournisseur. Un brouillon "
+        "ne change pas l'étape : le chantier « Signé » ne passe à « Matériel "
+        "commandé » que lorsqu'un bon de commande de ce chantier est envoyé. "
+        "Ne pas utiliser pour : envoyer une commande ni une "
         "commande hors chantier. Exemple : « commande ce qui manque pour le "
         "chantier 12 » → id=12. Résultat : les BCF brouillons et le statut du "
         "chantier ; 409 si rien ne manque, si un BCF ouvert couvre déjà ou "
@@ -172,8 +173,8 @@ BROUILLON_COMMANDE_CHANTIER = AgentAction(
     risk=RISK_OUTWARD,
     confirm_summary=(
         "Créer les bons de commande fournisseur BROUILLONS des manques du "
-        "chantier (rien n'est envoyé) ; un chantier « Signé » peut passer à "
-        "« Matériel commandé »."),
+        "chantier (rien n'est envoyé) ; le chantier ne passe à « Matériel "
+        "commandé » que lorsqu'un bon de commande de ce chantier est envoyé."),
     objets={'id': 'chantier', 'fournisseur': 'fournisseur'},
 )
 

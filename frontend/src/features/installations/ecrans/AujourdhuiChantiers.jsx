@@ -10,6 +10,10 @@ import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import { GesteCommander } from './MaterielChantiers'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
+import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
+import useDroitMetier from '../../sav/useDroitMetier'
+import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
+import { toast } from '../../../ui'
 
 /* ACHT1311 — vue « Aujourd'hui » (maquette Main.dc.html), l'écran du matin du
    gérant. Rend la réponse de `chantiers/aujourdhui/` (contrat
@@ -23,7 +27,8 @@ import useDocumentTitle from '../../../hooks/useDocumentTitle'
    la date » ouvrent « Planifier la pose » de CE chantier puis proposent le
    message WhatsApp prêt (rien ne part seul) ; sans le droit de planifier, le
    bouton devient « Ouvrir le planning ». « Commander les manques » ouvre le MÊME
-   dialogue « Préparer la commande » que la vue Matériel. */
+   dialogue « Préparer la commande » que la vue Matériel. « Donner des nouvelles »
+   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, il mène à la fiche. */
 
 const A_RENSEIGNER = 'à renseigner'
 const PLANNING = '/planification'
@@ -100,12 +105,46 @@ function EnCours({ s }) {
   )
 }
 
+/* ACHT1904 — « Donner des nouvelles » : le message, sans rien affirmer sur le chantier
+   (l'écran n'en sait pas plus), s'ouvre dans WhatsApp où l'utilisateur le complète et
+   l'envoie LUI-MÊME. Le lien est bâti par le serveur (ACRM50), qui refuse un client
+   opposé : son motif est dit tel quel et aucun lien de repli n'est fabriqué ici.
+   Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche du chantier. */
+const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
+function GesteNouvelles({ l, vers, className }) {
+  const responsable = useIsAdminOrResponsable()
+  const gerer = useDroitMetier('installation_gerer')
+  const [apercu, setApercu] = useState(null)
+  const [occupe, setOccupe] = useState(false)
+  if (!responsable || !gerer) return <Link to={vers} className={className}>{l.bouton}</Link>
+  const ouvrir = async () => {
+    setOccupe(true)
+    try {
+      const { data } = await installationsApi.getLienWhatsappChantier(l.installation_id, MESSAGE_NOUVELLES)
+      setApercu({ reference: l.reference, message: MESSAGE_NOUVELLES, url: null, wa_url: data?.wa_url ?? '', tel: Boolean(data?.wa_url) && !data.wa_url.includes('wa.me/?') })
+    } catch (err) {
+      const d = err?.response?.data?.detail
+      toast.error(typeof d === 'string' ? d : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
+    } finally { setOccupe(false) }
+  }
+  return (<>
+    <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{l.bouton}</button>
+    <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${clientDe(l)}`}
+      description={apercu?.tel === false
+        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous.'
+        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous.'}
+      onFermer={() => setApercu(null)}
+      onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+  </>)
+}
+
 function BoutonRegler({ l, vers, or, onFait }) {
   const classe = or ? 'ch-auj__bouton ch-auj__bouton--or' : 'ch-auj__bouton'
   if (PLANIFIER.has(l.geste)) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir' }} libelle={l.bouton} className={classe} onFait={onFait} />
   }
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
+  if (l.geste === 'donner_nouvelles') return <GesteNouvelles l={l} vers={vers} className={classe} />
   return <Link to={vers} className={classe}>{l.bouton}</Link>
 }
 

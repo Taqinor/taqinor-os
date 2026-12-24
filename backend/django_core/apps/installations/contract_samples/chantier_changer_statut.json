@@ -1,7 +1,6 @@
 {
-  "endpoint": "PATCH /api/django/installations/chantiers/<int:pk>/ (corps {\"statut\": \"<cle>\"})",
-  "forme_serveur": "refus 409 seulement",
-  "pourquoi": "Chantiers L5 lot 3, ACHT1500 (D-CHL5-21, Reda 23/12/2026) : le Directeur peut sauter des étapes EN AVANT par « Passer outre » ; tout autre profil garde « un pas à la fois ». Contrat écrit AVANT le code : le lot écran `chantiers` le lit pour savoir quelle clé dit qu'un refus est passable outre. Rien de neuf à écrire dans un écran : c'est le dialogue COMMUN (`frontend/src/lib/passeOutre.js`, intercepteur de `api/axios.js`) qui lit `passe_outre`, relit `detail` puis `passe_outre_effet`, et rejoue LA MÊME requête avec l'en-tête de `rejeu`. L'écran doit seulement laisser partir le PATCH d'un saut quand l'utilisateur est Directeur (ne plus griser la cible), et laisser le refus s'afficher pour les autres. Textes fictifs mais formés comme le serveur les forme.",
+  "endpoint": "PATCH /api/django/installations/chantiers/<int:pk>/",
+  "pourquoi": "Corps envoyé : {\"statut\": \"<cle>\"}. Ce contrat ne décrit QUE les refus 409 du changement de statut (la réponse 200 reste le chantier servi comme d'habitude). `exemple` = le refus d'un saut en avant reçu par un Directeur. Chantiers L5 lot 3, ACHT1500 (D-CHL5-21, Reda 23/12/2026) : le Directeur peut sauter des étapes EN AVANT par « Passer outre » ; tout autre profil garde « un pas à la fois ». Contrat écrit AVANT le code : le lot écran `chantiers` le lit pour savoir quelle clé dit qu'un refus est passable outre. Rien de neuf à écrire dans un écran : c'est le dialogue COMMUN (`frontend/src/lib/passeOutre.js`, intercepteur de `api/axios.js`) qui lit `passe_outre`, relit `detail` puis `passe_outre_effet`, et rejoue LA MÊME requête avec l'en-tête de `rejeu`. L'écran doit seulement laisser partir le PATCH d'un saut quand l'utilisateur est Directeur (ne plus griser la cible), et laisser le refus s'afficher pour les autres. Textes fictifs mais formés comme le serveur les forme.",
   "regles": [
     "Le texte du refus est celui d'hier, mot pour mot, pour TOUS les profils, Directeur compris : « Passage de <ancien> à <nouveau> refusé : un pas à la fois. » (clé `statut`, liste ; `detail` = sa première phrase).",
     "`passe_outre` et `passe_outre_effet` ne sont présentes QUE pour un Directeur, et QUE pour un saut EN AVANT de plus d'un rang. Absentes : pour tout autre profil ; pour un recul de plus d'un rang ; pour un chantier annulé ; pour tout refus qui n'est pas « un pas à la fois » (acompte non encaissé, étape bloquante, site professionnel sans convention, réouverture d'un clôturé : ces refus gardent leurs propres règles et leurs propres motifs).",
@@ -14,19 +13,42 @@
     "entete": "X-Taqinor-Passe-Outre",
     "valeur": "directeur"
   },
-  "exemple_409_saut_equipe": {
+  "exemple": {
     "detail": "Passage de Signé à Installé refusé : un pas à la fois.",
-    "statut": ["Passage de Signé à Installé refusé : un pas à la fois."]
-  },
-  "exemple_409_saut_directeur": {
-    "detail": "Passage de Signé à Installé refusé : un pas à la fois.",
-    "statut": ["Passage de Signé à Installé refusé : un pas à la fois."],
+    "statut": [
+      "Passage de Signé à Installé refusé : un pas à la fois."
+    ],
     "passe_outre": "directeur",
     "passe_outre_effet": "Le chantier traversera dans l'ordre : Matériel commandé, Planifié, En cours, Installé. Chaque étape produira ses effets (dates, jalons, stock sorti à « Installé », parc et garantie à « Réceptionné ») et le saut sera inscrit à l'historique du chantier."
   },
+  "exemple_409_saut_equipe": {
+    "detail": "Passage de Signé à Installé refusé : un pas à la fois.",
+    "statut": [
+      "Passage de Signé à Installé refusé : un pas à la fois."
+    ]
+  },
   "exemple_409_saut_arrete_par_une_condition": {
     "detail": "Saut arrêté à l'étape « Planifié » : Planification refusée : l'acompte de ce devis n'est pas encore encaissé (réglage société « acompte avant planification »). Rien n'a été modifié.",
-    "statut": ["Saut arrêté à l'étape « Planifié » : Planification refusée : l'acompte de ce devis n'est pas encore encaissé (réglage société « acompte avant planification »). Rien n'a été modifié."]
+    "statut": [
+      "Saut arrêté à l'étape « Planifié » : Planification refusée : l'acompte de ce devis n'est pas encore encaissé (réglage société « acompte avant planification »). Rien n'a été modifié."
+    ]
+  },
+  "passage_manuel_sans_bon_envoye": {
+    "tache": "ACHT1531 (Reda 24/12/2026) : le PATCH manuel de « Signé » à « Matériel commandé » exige un bon de commande fournisseur ENVOYÉ de ce chantier (un seul suffit). Sans bon : 409 pour tous, marqué passable outre pour le Directeur (même dialogue commun, même en-tête de rejeu) ; son passe-outre est inscrit au journal d'activité et à l'historique du chantier.",
+    "exemple_409_equipe": {
+      "detail": "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé ».",
+      "statut": [
+        "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé »."
+      ]
+    },
+    "exemple_409_directeur": {
+      "detail": "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé ».",
+      "statut": [
+        "Passage à « Matériel commandé » refusé : aucun bon de commande fournisseur de ce chantier n'est envoyé. Créez le bon de commande depuis l'approvisionnement du chantier puis envoyez-le au fournisseur : le chantier passera alors de lui-même à « Matériel commandé »."
+      ],
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le chantier passera à « Matériel commandé » sans bon de commande fournisseur envoyé ; ce sera inscrit à l'historique du chantier."
+    }
   },
   "pv_reception_avant_installe": {
     "tache": "ACHT1428 (Reda 23/12/2026) : le serveur refuse d'émettre le PV de réception avant l'étape « Installé » ; le Directeur passe outre par le même dialogue commun.",

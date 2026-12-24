@@ -101,7 +101,10 @@ class TestFG292TacheCreation(TestCase):
         }, format='json')
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['assigne'], self.user.id)
-        self.assertEqual(r.data['assigne_nom'], self.user.username)
+        # ACHT1503 (D-CHL5-25) — un NOM, plus jamais l'identifiant de connexion.
+        from apps.installations.nom_client import nom_personne
+        self.assertEqual(r.data['assigne_nom'], nom_personne(self.user))
+        self.assertNotEqual(r.data['assigne_nom'], self.user.username)
         self.assertEqual(r.data['date_echeance'], '2026-07-15')
         self.assertEqual(r.data['statut'], 'en_cours')
 

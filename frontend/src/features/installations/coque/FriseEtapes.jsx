@@ -1,4 +1,5 @@
 import { INSTALLATION_STATUSES, canonicalRank, statusLabel } from '../statuses'
+import { dateCourte } from '../fiche/dates'
 
 /* ACHT1103 — frise des sept étapes du chantier. Les étapes, leur ordre et
    leurs libellés viennent de statuses.js (source unique) ; la position vient
@@ -8,14 +9,6 @@ import { INSTALLATION_STATUSES, canonicalRank, statusLabel } from '../statuses'
    l'état se lit sans couleur — date servie sous une étape faite, « Vous êtes
    ici » sous l'étape en cours, graisse normale pour une étape à venir, et le
    texte lu « étape faite / en cours / à venir » pour les lecteurs d'écran. */
-
-const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-function dateCourte(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '')
-  if (!m) return null
-  const jour = Number(m[3])
-  return `${jour === 1 ? '1er' : jour} ${MOIS[Number(m[2]) - 1]}`
-}
 
 const ETATS = { fait: 'étape faite', ici: 'étape en cours', a_venir: 'étape à venir' }
 

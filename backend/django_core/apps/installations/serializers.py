@@ -22,6 +22,7 @@ from core.unicite import UniciteEn409Mixin
 
 from .listes_prechargees import totaux_temps_memo
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
+from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -458,7 +459,7 @@ class InterventionSerializer(ClientNomInterventionMixin, SansJetonsPublicsMixin,
         prefetch = getattr(obj, '_reserves_ouvertes_prefetch', None)
         if prefetch is not None:
             return len(prefetch)
-        return obj.reserves.filter(statut=Reserve.Statut.OUVERTE).count()
+        return obj.reserves.filter(filtre_reserves_ouvertes()).count()
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_series_manquantes(self, obj):
@@ -521,7 +522,7 @@ class InterventionPreparationSerializer(SameCompanyFKSerializerMixin,
     materiel = PreparationMaterielLigneSerializer(many=True, read_only=True)
     outils = PreparationOutilLigneSerializer(many=True, read_only=True)
     completion = serializers.SerializerMethodField()
-    confirme_par_nom = serializers.SerializerMethodField()
+    confirme_par_nom = NomPersonneLu(source='confirme_par')  # ACHT1503
     kit_nom = TexteLie(
         source='kit.nom', read_only=True, default=None, allow_null=True)
     nb_manques = serializers.SerializerMethodField()
@@ -537,10 +538,6 @@ class InterventionPreparationSerializer(SameCompanyFKSerializerMixin,
     def get_completion(self, obj):
         from .field_services import preparation_completion
         return preparation_completion(obj)
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_confirme_par_nom(self, obj):
-        return getattr(obj.confirme_par, 'username', None)
 
     @extend_schema_field(serializers.IntegerField())
     def get_nb_manques(self, obj):
@@ -1053,7 +1050,7 @@ class ConsommationLigneSerializer(SameCompanyFKSerializerMixin, serializers.Mode
 
 class MaterielConsommationSerializer(serializers.ModelSerializer):
     lignes = ConsommationLigneSerializer(many=True, read_only=True)
-    valide_par_nom = serializers.SerializerMethodField()
+    valide_par_nom = NomPersonneLu(source='valide_par')  # ACHT1503
     nb_variances = serializers.SerializerMethodField()
     overage = serializers.SerializerMethodField()
 
@@ -1062,10 +1059,6 @@ class MaterielConsommationSerializer(serializers.ModelSerializer):
         fields = ['id', 'intervention', 'valide', 'valide_par_nom', 'valide_le',
                   'lignes', 'nb_variances', 'overage']
         read_only_fields = ['intervention', 'valide', 'valide_le']
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_valide_par_nom(self, obj):
-        return getattr(obj.valide_par, 'username', None)
 
     @extend_schema_field(serializers.IntegerField())
     def get_nb_variances(self, obj):
@@ -1080,7 +1073,7 @@ class MaterielConsommationSerializer(serializers.ModelSerializer):
 # ── F13/F14 — mémo vocal ──────────────────────────────────────────────────────
 class VoiceMemoSerializer(serializers.ModelSerializer):
     audio_url = serializers.SerializerMethodField()
-    created_by_nom = serializers.SerializerMethodField()
+    created_by_nom = NomPersonneLu(source='created_by')  # ACHT1503
 
     class Meta:
         model = VoiceMemo
@@ -1095,19 +1088,16 @@ class VoiceMemoSerializer(serializers.ModelSerializer):
             return None
         return f'/api/django/records/attachments/{obj.audio_id}/download/'
 
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_created_by_nom(self, obj):
-        return getattr(obj.created_by, 'username', None)
-
 
 # ── F16 — réserve (punch-list) ────────────────────────────────────────────────
 class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     # ACHT53/ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('assignee', 'memo', 'photo')
-    assignee_nom = serializers.SerializerMethodField()
+    assignee_nom = NomPersonneLu(source='assignee')  # ACHT1503
     photo_url = serializers.SerializerMethodField()
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True)
+    retrait = serializers.SerializerMethodField()
 
     class Meta:
         model = Reserve
@@ -1117,20 +1107,21 @@ class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerialize
                   'devis_repare_id', 'date_creation',
                   # CIQ628 — réserve de chantier (origine, bloquante, …).
                   'installation', 'origine', 'bloquante', 'date_echeance',
-                  'responsable', 'levee_par']
+                  'responsable', 'levee_par', 'retrait']
         read_only_fields = ['intervention', 'suivi_intervention', 'ticket',
                             'devis_repare_id', 'resolue_le', 'date_creation',
                             'installation', 'levee_par']
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_assignee_nom(self, obj):
-        return getattr(obj.assignee, 'username', None)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_photo_url(self, obj):
         if not obj.photo_id:
             return None
         return f'/api/django/records/attachments/{obj.photo_id}/download/'
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_retrait(self, obj):
+        """ACHT1528 — ``{le, par, motif}`` d'une réserve retirée, sinon ``null``."""
+        return retrait_reserve(obj)
 
 
 # ── XFSM13 — re-vérification IEC 62446-2 vs baseline ────────────────────────
@@ -1184,31 +1175,23 @@ class SafetyChecklistSlotSerializer(ChampsStrictsSansDecimalMixin, serializers.M
 
 
 class SafetyCheckItemSerializer(serializers.ModelSerializer):
-    coche_par_nom = serializers.SerializerMethodField()
+    coche_par_nom = NomPersonneLu(source='coche_par')  # ACHT1503
 
     class Meta:
         model = SafetyCheckItem
         fields = ['id', 'cle', 'libelle', 'ordre', 'coche', 'coche_par_nom',
                   'coche_le']
 
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_coche_par_nom(self, obj):
-        return getattr(obj.coche_par, 'username', None)
-
 
 class SafetySignoffSerializer(serializers.ModelSerializer):
     items = SafetyCheckItemSerializer(many=True, read_only=True)
-    signe_par_nom = serializers.SerializerMethodField()
+    signe_par_nom = NomPersonneLu(source='signe_par')  # ACHT1503
 
     class Meta:
         model = SafetySignoff
         fields = ['id', 'intervention', 'signe', 'signe_par_nom', 'signe_le',
                   'items']
         read_only_fields = ['intervention', 'signe', 'signe_le']
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_signe_par_nom(self, obj):
-        return getattr(obj.signe_par, 'username', None)
 
 
 # ── FG79 — Plan d'interventions standard ─────────────────────────────────────
@@ -1312,7 +1295,7 @@ class ProjetSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin, SameCom
     reference = serializers.CharField(read_only=True)
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True, default=None, allow_null=True)
-    responsable_nom = serializers.SerializerMethodField()
+    responsable_nom = NomPersonneLu(source='responsable')  # ACHT1503
     chantiers = ProjetChantierSerializer(many=True, read_only=True)
     devis = ProjetDevisSerializer(many=True, read_only=True)
     tickets = ProjetTicketSerializer(many=True, read_only=True)
@@ -1330,10 +1313,6 @@ class ProjetSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin, SameCom
         read_only_fields = [
             'reference', 'date_creation', 'date_modification',
         ]
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_responsable_nom(self, obj):
-        return getattr(obj.responsable, 'username', None)
 
     @extend_schema_field(serializers.IntegerField())
     def get_nb_chantiers(self, obj):
@@ -1355,7 +1334,7 @@ class ProjetTacheSerializer(
     same_company_fields = ('assigne', 'projet')
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True, default=None, allow_null=True)
-    assigne_nom = serializers.SerializerMethodField()
+    assigne_nom = NomPersonneLu(source='assigne')  # ACHT1503
     predecesseur_libelle = TexteLie(
         source='predecesseur.libelle', read_only=True, default=None, allow_null=True)
     nb_sous_taches = serializers.SerializerMethodField()
@@ -1369,10 +1348,6 @@ class ProjetTacheSerializer(
             'date_creation', 'date_modification',
         ]
         read_only_fields = ['date_creation', 'date_modification']
-
-    @extend_schema_field(serializers.CharField(allow_null=True))
-    def get_assigne_nom(self, obj):
-        return getattr(obj.assigne, 'username', None)
 
     @extend_schema_field(serializers.IntegerField())
     def get_nb_sous_taches(self, obj):
@@ -1765,8 +1740,7 @@ class EtapeApprobationAchatSerializer(SameCompanyFKSerializerMixin, serializers.
     same_company_fields = ('approbateur', 'demande', 'regle')
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True, default=None, allow_null=True)
-    approbateur_nom = TexteLie(
-        source='approbateur.username', read_only=True, default=None, allow_null=True)
+    approbateur_nom = NomPersonneLu(source='approbateur')  # ACHT1503
 
     class Meta:
         model = EtapeApprobationAchat
@@ -2605,8 +2579,7 @@ class OrdreAssemblageSerializer(MasqueCoutPrevu, IdInconnu404Mixin, SameCompanyF
         source='kit.nom', read_only=True, default=None, allow_null=True)
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True, default=None, allow_null=True)
-    responsable_nom = TexteLie(
-        source='responsable.username', read_only=True, default=None, allow_null=True)
+    responsable_nom = NomPersonneLu(source='responsable')  # ACHT1503
     lignes = OrdreAssemblageLigneSerializer(many=True, read_only=True)
     cout_prevu = serializers.SerializerMethodField()
     temps_prevu_min = serializers.SerializerMethodField()
@@ -2823,8 +2796,7 @@ class EtapeOrdreSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerial
         source='etape_modele.duree_attendue_min', read_only=True, default=None)
     piece_jointe = serializers.PrimaryKeyRelatedField(
         source='etape_modele.piece_jointe', read_only=True, default=None)
-    fait_par_nom = TexteLie(
-        source='fait_par.username', read_only=True, default=None, allow_null=True)
+    fait_par_nom = NomPersonneLu(source='fait_par')  # ACHT1503
 
     class Meta:
         model = EtapeOrdre
@@ -3130,8 +3102,7 @@ class LotPrelevementSerializer(SameCompanyFKSerializerMixin,
     same_company_fields = ('operateur',)
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True, default=None, allow_null=True)
-    operateur_nom = TexteLie(
-        source='operateur.username', read_only=True, default=None, allow_null=True)
+    operateur_nom = NomPersonneLu(source='operateur')  # ACHT1503
     pick_list_ids = serializers.PrimaryKeyRelatedField(
         source='pick_lists', many=True, read_only=True)
 
@@ -3155,8 +3126,7 @@ class GpsConsentRecordSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixi
     mobile — seule une action responsable/admin dédiée révoque."""
     # ACHT52 — FK inscriptibles bornées à la société (id étranger/inconnu = 404 ENF11, sans écriture)
     same_company_fields = ('technicien',)
-    technicien_nom = TexteLie(
-        source='technicien.username', read_only=True, default=None, allow_null=True)
+    technicien_nom = NomPersonneLu(source='technicien')  # ACHT1503
     is_active = serializers.BooleanField(read_only=True)
     # Revue chantier 26/10/2026 — accusé de réception du technicien (posé par
     # lui seul, `mon-consentement/accepter`) : lecture seule ici.
@@ -3186,8 +3156,7 @@ class PositionTechnicienSerializer(SameCompanyFKSerializerMixin, serializers.Mod
     le service (jamais fournis par le client)."""
     # ACHT53 — FK inscriptibles bornées à la société.
     same_company_fields = ('intervention',)
-    technicien_nom = TexteLie(
-        source='technicien.username', read_only=True, default=None, allow_null=True)
+    technicien_nom = NomPersonneLu(source='technicien')  # ACHT1503
 
     class Meta:
         model = PositionTechnicien
@@ -3210,8 +3179,7 @@ class GeofenceAlertSerializer(GeofenceAlertGpsChampsMixin, SameCompanyFKSerializ
     le service ``enregistrer_position``."""
     # ACHT53 — FK inscriptibles bornées à la société.
     same_company_fields = ('acquittee_par',)
-    technicien_nom = TexteLie(
-        source='technicien.username', read_only=True, default=None, allow_null=True)
+    technicien_nom = NomPersonneLu(source='technicien')  # ACHT1503
     type_franchissement_display = serializers.CharField(
         source='get_type_franchissement_display', read_only=True, default=None, allow_null=True)
 
