@@ -1164,6 +1164,8 @@ export default function EtapePanneaux({
   try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
   const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
+  // UN-CHIFFRE-PANNEAUX — SEUL ce signal dit « non enregistré » (celui de l'en-tête) : un résultat servi d'une autre pose
+  // (relecture pas revenue après l'enregistrement) ne le dit jamais.
   const poseModifiee = usePoseModifiee(calepinageId)
   // UN-CHIFFRE-PANNEAUX — scène enregistrée, même compte : la puissance est LA servie (`resultat.pose`, celle de l'en-tête),
   // jamais le produit panneaux × watt du document.
@@ -1172,7 +1174,6 @@ export default function EtapePanneaux({
   const estLEnregistree = !poseModifiee && enr?.total_modules > 0 && enr.kwc > 0 && figuresLues.panneaux === enr.total_modules
     && (site?.panneaux ?? enr.total_modules) === enr.total_modules
   const figures = estLEnregistree ? { ...figuresLues, kwc: fmtKwc(enr.kwc) } : figuresLues
-  const nonEnregistre = poseModifiee || (enr?.total_modules != null && (site?.panneaux ?? figures.panneaux) !== enr.total_modules)
   const etat = { ...lu, figures, pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
   const solPose = estCalepinageAuSol(documentOutil) ? { panneaux: site?.panneaux ?? null } : null
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
@@ -1241,7 +1242,7 @@ export default function EtapePanneaux({
           {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </CarteSoleil>
-        <PuceResume nonEnregistre={nonEnregistre} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+        <PuceResume nonEnregistre={poseModifiee} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
           aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
           partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
           echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}

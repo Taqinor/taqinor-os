@@ -877,7 +877,7 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     d.pose = { ...d.pose, ...plus }
     return d
   }
-  const monter = ({ resultat = sansPose(), cible = {}, catalogue = { modules: [] }, panneaux = '12 × 717 W', kwc = '8,61 kWc', tiennent = 14, lePlus = false, besoin = '12', builderApi = null } = {}) => {
+  const monter = ({ resultat = sansPose(), cible = {}, catalogue = { modules: [] }, panneaux = '12 × 717 W', kwc = '8,61 kWc', tiennent = 14, lePlus = false, besoin = '12', builderApi = null, enregistreLe = null } = {}) => {
     oublierLecturesServies()
     const c = structuredClone(exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple'))
     Object.assign(c.cible_factures, cible)
@@ -891,11 +891,25 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
       <p id="rp9-need-note" data-tiennent="${tiennent}"></p><p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p>
       <select id="rp9-pan-module-select"><option value="">—</option>${catalogue.modules.map((e) => `<option value="${e.module.id}" selected>${e.module.libelle}</option>`).join('')}</select>`)
     const carte = noeud()
-    render(
+    const arbre = (props) => (
       <MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}>
-        <EtapePanneaux calepinageId={7} builderApi={builderApi} /></ContexteCoque.Provider></MemoryRouter>)
+        <EtapePanneaux calepinageId={7} builderApi={builderApi} enregistreLe={enregistreLe} {...props} /></ContexteCoque.Provider></MemoryRouter>)
+    const vue = render(arbre({}))
+    relancer = (props) => vue.rerender(arbre(props))
     return carte
   }
+  let relancer = null
+  /** Le geste d'atelier puis son enregistrement : l'écran porte la nouvelle pose, `resultat/` est relu (vol ou échec). */
+  const enregistrerEnAtelier = async (mode, { panneaux, kwc }) => {
+    await bouger(true)
+    document.getElementById('rp9-reco-panels').textContent = panneaux
+    document.getElementById('rp9-reco-kwc').textContent = kwc
+    calepinageApi.calepinages.resultat.mockImplementation(mode === 'échec'
+      ? () => Promise.reject(Object.assign(new Error('500'), { response: { status: 500 } })) : () => new Promise(() => {}))
+    await bouger(false)
+    relancer({ enregistreLe: 't2' })
+  }
+  const bande = () => screen.getByTestId('cal-sur-carte-resume').textContent.replace(/\s+/g, ' ')
   const max = () => screen.getByTestId('cal-panneaux-option-max')
   const facture = () => screen.getByTestId('cal-panneaux-option-facture')
 
@@ -949,7 +963,7 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     act(() => publierPoseModifiee(7, oui))
   }
 
-  it('bande « Puissance » : scène modifiée ou compte non enregistré, le kWc du document se dit « non enregistré »', async () => {
+  it('bande « Puissance » : scène modifiée, le kWc du document se dit « non enregistré »', async () => {
     const carte = monter({ resultat: enregistre({ total_modules: 12, kwc: 8.58 }, 'exemple_perime') })
     await waitFor(() => expect(carte.textContent).toContain('8,58 kWc'))
     expect(carte.textContent).not.toMatch(/non enregistré/)
@@ -958,8 +972,19 @@ describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
     await bouger(false)
     cleanup()
     noeuds.splice(0).forEach((n) => n.remove())
-    const autre = monter({ resultat: enregistre({ total_modules: 8, kwc: 5.72 }, 'exemple_perime') }) // 12 à l’écran, 8 enregistrés
-    await waitFor(() => expect(autre.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc (non enregistré)'))
+    const autre = monter({ resultat: enregistre({ total_modules: 8, kwc: 5.72 }, 'exemple_perime') }) // 12 à l’écran, 8 servis
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await waitFor(() => expect(autre.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc'))
+    expect(autre.textContent).not.toMatch(/non enregistré|5,72/) // le résultat servi d’une autre pose ne fait pas un brouillon
+  })
+
+  it.each(['vol', 'échec'])('pose 12 → 15 ENREGISTRÉE, relecture en %s : la bande ne dit pas « non enregistré »', async (mode) => {
+    monter({ resultat: enregistre(), enregistreLe: 't1', panneaux: '12 × 720 W', kwc: '8,64 kWc' })
+    await waitFor(() => expect(bande()).toContain('13 000 kWh'))
+    await enregistrerEnAtelier(mode, { panneaux: '15 × 720 W', kwc: '10,80 kWc' })
+    await waitFor(() => expect(bande()).toContain('Panneaux15Puissance10,80 kWc'))
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2))
+    expect(bande()).not.toMatch(/non enregistré|8,64|13 000/)
   })
 
   it('« Total du site » : le kWc servi quand la scène est enregistrée, sinon le chiffre de l’écran est dit', async () => {
