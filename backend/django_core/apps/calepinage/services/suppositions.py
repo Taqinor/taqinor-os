@@ -11,8 +11,10 @@ Aucun repli ⇒ liste vide. ACAL1608 (décision du 15/12/2026) : la consommation
 tirée de la facture du lead, faute de saisie dans l'atelier, y est dite avec le
 champ de la fiche d'où elle vient (:func:`supposition_conso_du_lead`). Décision
 du 15/12/2026 : l'onduleur CHOISI dans l'atelier, avec lequel la production est
-calculée, y est nommé quand une option (devis, ou conception calculée) en porte un autre
-(:func:`_supposition_onduleur_de_l_atelier`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
+calculée, y est nommé quand une option du devis en porte un autre
+(:func:`_supposition_onduleur_de_l_atelier`). Ce que ce module rend à ``resultat_calepinage`` est HACHÉ par
+l'empreinte des documents remis : une phrase ou un lien corrigé se pose à la LECTURE, par la vue
+(:func:`avec_phrases_justes`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
 (rien n'est désigné à l'étape Électrique) y est nommé avec l'étape où le fixer
 (:func:`_supposition_onduleur_propose`).
 """
@@ -24,7 +26,7 @@ from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
 
-__all__ = ['avec_consommation_a_renseigner', 'liste_des_suppositions', 'reference_de_longueur',
+__all__ = ['avec_consommation_a_renseigner', 'avec_phrases_justes', 'liste_des_suppositions', 'reference_de_longueur',
            'repli_longueur_dossier', 'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
@@ -145,7 +147,7 @@ def supposition_conso_du_lead(consommation, calepinage):
                     "affinez-la dans « Affiner ma consommation »)"),
         'valeur': consommation.get('total_base_kwh'),
         'champ': champ,
-        'cible': _cible_fiche_du_lead(lead_id, *(['conso_mensuelle_kwh'] if champ == CHAMP_KWH_DECLARE else []))}]
+        'cible': _cible_fiche_du_lead(lead_id)}]
 
 
 #: R104-4 / R104-6 — pourquoi la part de la consommation manque (contrat ``consommation_a_renseigner``).
@@ -209,19 +211,79 @@ def avec_consommation_a_renseigner(servi, calepinage):
 CHAMP_ONDULEUR_ATELIER = "étape Électrique de l'atelier (onduleur)"
 
 
+def _onduleurs_des_options(conception):
+    """``(option, produit, « (« désignation ») » ou vide)`` de chaque option qui porte un onduleur."""
+    from .equipements import _designation_gardee
+
+    for option, valeurs in (conception.get('valeurs') or {}).items():
+        valeurs = valeurs if isinstance(valeurs, dict) else {}
+        produit = (valeurs.get('onduleur_produit') or {}).get('valeur')
+        if produit in (None, ''):
+            continue
+        nom = _designation_gardee(valeurs, 'onduleur', produit)
+        yield option, produit, " (« %s »)" % nom if nom else ''
+
+
+def _libelle_d_option(option):
+    from .devis_apercu import LIBELLE_OPTION
+
+    return str(LIBELLE_OPTION.get(option) or option).lower()
+
+
+def _phrase_du_devis(option, nom):
+    return "l'option %s du devis porte un autre onduleur%s" % (_libelle_d_option(option), nom)
+
+
+def _onduleur_dit_juste(entree, calepinage):
+    """N3 — « du devis » ne se dit que d'une option dont un devis du dossier porte cet onduleur ; pour les
+    autres, la phrase nomme la conception calculée qui le propose."""
+    from .devis_retenu import conception_du_calepinage
+    from .ecart_devis import _devis_du_dossier
+
+    lignes = _devis_du_dossier(calepinage)[1]
+    libelle = entree['libelle']
+    for option, produit, nom in _onduleurs_des_options(conception_du_calepinage(calepinage) or {}):
+        porte = any(ligne['element'] == 'onduleur' and ligne['produit'] == produit
+                    and ligne['variante'] in ('', option) for ligne in lignes)
+        if not porte:
+            libelle = libelle.replace(
+                _phrase_du_devis(option, nom),
+                "la conception calculée pour ce %s propose un autre onduleur pour l'option %s%s" % (
+                    'lead' if calepinage.lead_id else 'calepinage', _libelle_d_option(option), nom))
+    return dict(entree, libelle=libelle)
+
+
+def _cible_dite_juste(entree, calepinage):
+    """kWh déclarés nommés : le lien ouvre ce champ de la fiche du lead, pas la facture."""
+    from .consommation import CHAMP_KWH_DECLARE
+
+    if entree.get('champ') != CHAMP_KWH_DECLARE or not entree.get('cible'):
+        return entree
+    return dict(entree, cible=_cible_fiche_du_lead(calepinage.lead_id, 'conso_mensuelle_kwh'))
+
+
+#: Ce qui se corrige à la lecture, par code d'entrée de ``suppose[]``.
+_DITES_JUSTES = {'onduleur_de_l_atelier': _onduleur_dit_juste, 'consommation_facture_lead': _cible_dite_juste}
+
+
+def avec_phrases_justes(servi, calepinage):
+    """``servi`` avec ``suppose[]`` tel qu'il se LIT. Posé par la vue seule, sur sa réponse : ni résultat
+    rangé, ni empreinte changée (``empreinte_livrable`` hache ``suppose`` en entier)."""
+    suppose = servi.get('suppose') or []
+    justes = [_DITES_JUSTES[entree['code']](entree, calepinage) if entree.get('code') in _DITES_JUSTES else entree
+              for entree in suppose]
+    return servi if justes == suppose else dict(servi, suppose=justes)
+
+
 def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     """Décision du fondateur du 15/12/2026 — ``[entrée]`` quand l'onduleur de la production est
     CELUI CHOISI dans l'atelier (``electrique.resoudre_materiel`` : provenance ``explicite``, la
     désignation de l'étape Électrique passe avant l'option du moteur) ET qu'une option de la
     conception courante en porte un autre ; sinon ``[]`` (aucun choix dans l'atelier : la
     production suit l'option retenue, comme avant). ``valeur`` : la désignation de l'onduleur de
-    l'atelier ; le libellé nomme, option par option, l'autre onduleur — « du devis » seulement
-    quand un devis du dossier le porte, sinon la conception calculée qui le propose (N3)."""
-    from .devis_apercu import LIBELLE_OPTION
+    l'atelier ; le libellé nomme, option par option, l'onduleur différent que le devis porte."""
     from .devis_retenu import conception_du_calepinage
-    from .ecart_devis import _devis_du_dossier
     from .electrique import PROVENANCE_EXPLICITE
-    from .equipements import _designation_gardee
 
     materiel = materiel or {}
     if (materiel.get('provenances') or {}).get('onduleur') != PROVENANCE_EXPLICITE:
@@ -230,22 +292,8 @@ def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     conception = conception_du_calepinage(calepinage) if calepinage is not None else None
     if choisi is None or not conception or conception.get('etat') != 'complet':
         return []
-    autres, lignes = [], None
-    for option, valeurs in (conception.get('valeurs') or {}).items():
-        valeurs = valeurs if isinstance(valeurs, dict) else {}
-        produit = (valeurs.get('onduleur_produit') or {}).get('valeur')
-        if produit in (None, '') or produit == choisi:
-            continue
-        nom = _designation_gardee(valeurs, 'onduleur', produit)
-        if lignes is None:
-            lignes = _devis_du_dossier(calepinage)[1]
-        libelle = str(LIBELLE_OPTION.get(option) or option).lower()
-        nom = " (« %s »)" % nom if nom else ''
-        porte = any(ligne['element'] == 'onduleur' and ligne['produit'] == produit
-                    and ligne['variante'] in ('', option) for ligne in lignes)
-        autres.append("l'option %s du devis porte un autre onduleur%s" % (libelle, nom) if porte else
-                      "la conception calculée pour ce %s propose un autre onduleur pour l'option %s%s" % (
-                          'lead' if calepinage.lead_id else 'calepinage', libelle, nom))
+    autres = [_phrase_du_devis(option, nom)
+              for option, produit, nom in _onduleurs_des_options(conception) if produit != choisi]
     if not autres:
         return []
     designation = str((materiel.get('designations') or {}).get('onduleur') or '').strip()

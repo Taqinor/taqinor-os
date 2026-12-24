@@ -298,11 +298,14 @@ class SupposeTest(SimpleTestCase):
     LIGNES_DEUX_ONDULEURS = [{'element': 'onduleur', 'variante': 'sans', 'produit': 5},
                              {'element': 'onduleur', 'variante': 'avec', 'produit': 9}]
 
-    def _onduleur_atelier(self, produit, designation, provenance='explicite', conception=None, lignes=None):
+    def _onduleur_atelier(self, produit, designation, provenance='explicite', conception=None, lignes=None,
+                          lu=False):
+        """``suppose[]`` rangé par le service (ce que l'empreinte hache) ; ``lu`` : tel que la VUE le sert."""
         from types import SimpleNamespace
         from unittest import mock
 
-        from apps.calepinage.services.suppositions import _supposition_onduleur_de_l_atelier
+        from apps.calepinage.services.suppositions import (_supposition_onduleur_de_l_atelier,
+                                                           avec_phrases_justes)
 
         materiel = {'produits': {'onduleur': produit}, 'designations': {'onduleur': designation},
                     'provenances': {'onduleur': provenance}}
@@ -311,7 +314,9 @@ class SupposeTest(SimpleTestCase):
         with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
                         return_value=conception or self.CONCEPTION_DEUX_ONDULEURS), \
                 mock.patch('apps.calepinage.services.ecart_devis._devis_du_dossier', return_value=devis):
-            return _supposition_onduleur_de_l_atelier(materiel, SimpleNamespace(company=None, lead_id=3))
+            calepinage = SimpleNamespace(company=None, lead_id=3)
+            suppose = _supposition_onduleur_de_l_atelier(materiel, calepinage)
+            return avec_phrases_justes({'suppose': suppose}, calepinage)['suppose'] if lu else suppose
 
     def test_onduleur_choisi_dans_l_atelier_nomme_et_l_autre_option_signalee(self):
         """Décision du 15/12/2026 — la production unique se calcule avec l'onduleur CHOISI
@@ -341,18 +346,29 @@ class SupposeTest(SimpleTestCase):
 
     def test_sans_devis_qui_le_porte_la_phrase_dit_la_conception_calculee(self):
         """N3 — vu à l'écran sur des dossiers SANS devis : la phrase disait « du devis » alors qu'elle lit la
-        conception calculée du lead. « du devis » ne se dit que d'une option dont un devis porte cet onduleur."""
-        libelle = self._onduleur_atelier(11, 'Onduleur réseau 8 kW', lignes=[])[0]['libelle']
+        conception calculée du lead. « du devis » ne se dit que d'une option dont un devis porte cet onduleur.
+        La phrase juste est posée à la LECTURE : ``suppose`` rangé reste celui que l'empreinte hache."""
+        libelle = self._onduleur_atelier(11, 'Onduleur réseau 8 kW', lignes=[], lu=True)[0]['libelle']
         self.assertNotIn('devis', libelle)
         self.assertIn("la conception calculée pour ce lead propose un autre onduleur pour l'option sans batterie "
                       "(« Onduleur réseau 5 kW »)", libelle)
         # Un devis qui ne porte que l'onduleur « avec » : lui seul est dit du devis.
         libelle = self._onduleur_atelier(
-            11, 'Onduleur réseau 8 kW',
+            11, 'Onduleur réseau 8 kW', lu=True,
             lignes=[{'element': 'onduleur', 'variante': 'avec', 'produit': 9}])[0]['libelle']
         self.assertIn("l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)", libelle)
         self.assertIn("la conception calculée pour ce lead propose un autre onduleur pour l'option sans batterie",
                       libelle)
+
+    def test_le_suppose_hache_par_l_empreinte_garde_la_phrase_d_origine(self):
+        """EMPREINTE-N3 — ``empreinte_livrable`` hache ``suppose`` en entier : sans devis comme avec, le service
+        rend mot pour mot la phrase d'avant N3 (un document déjà remis ne devient pas « périmé »)."""
+        origine = ("production calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau 8 kW ») ; "
+                   "l'option sans batterie du devis porte un autre onduleur (« Onduleur réseau 5 kW ») ; "
+                   "l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride 6 kW »)")
+        for lignes in ([], None):
+            entree, = self._onduleur_atelier(11, 'Onduleur réseau 8 kW', lignes=lignes)
+            self.assertEqual(entree['libelle'], origine)
 
     def test_sans_onduleur_choisi_dans_l_atelier_rien_ne_change(self):
         # Sans désignation à l'étape Électrique : comportement d'aujourd'hui (l'option retenue), rien n'est dit.
@@ -430,6 +446,30 @@ class SupposeServiParLaRouteTest(BaseApiCalepinage):
         lignes = [s for s in servi['suppose'] if s['code'] == 'longueur_chaine_dossier']
         self.assertEqual(len(lignes), 1, servi['suppose'])
         return lignes[0]
+
+    def test_la_route_sert_la_phrase_juste_et_le_service_garde_la_sienne(self):
+        """EMPREINTE-N3 / N3 — sans devis, ``GET resultat/`` dit « la conception calculée » ; le résultat du
+        service (haché par l'empreinte des documents) garde la phrase d'origine."""
+        from unittest import mock
+
+        from apps.calepinage.services.electrique import CLE_ENTREE, resultat_calepinage
+        from apps.stock.models import Produit
+
+        onduleur = Produit.objects.create(
+            company=self.company, nom='Onduleur atelier 8 kW', sku='ACAL1648-O',
+            prix_achat=Decimal('999'), prix_vente=Decimal('1500'), quantite_stock=1)
+        with mock.patch('apps.calepinage.services.devis_retenu.conception_du_calepinage',
+                        return_value=SupposeTest.CONCEPTION_DEUX_ONDULEURS):
+            calepinage, _ = self._servi(lead_id=self.lead.pk)
+            calepinage.resultat[CLE_ENTREE]['onduleur_produit'] = onduleur.pk
+            calepinage.save(update_fields=['resultat'])
+            reponse = self.api.get(f'{url_detail(calepinage.pk)}resultat/')
+            range_ = resultat_calepinage(calepinage)
+        phrases = [next(s['libelle'] for s in suppose if s['code'] == 'onduleur_de_l_atelier')
+                   for suppose in (reponse.data['suppose'], range_['suppose'])]
+        self.assertIn('la conception calculée pour ce lead', phrases[0])
+        self.assertNotIn('du devis', phrases[0])
+        self.assertIn("l'option sans batterie du devis porte un autre onduleur", phrases[1])
 
     def test_dossier_d_appel_d_offres_sans_onduleur_la_phrase_et_sa_longueur_de_reference(self):
         from apps.calepinage.services.suppositions import liste_des_suppositions

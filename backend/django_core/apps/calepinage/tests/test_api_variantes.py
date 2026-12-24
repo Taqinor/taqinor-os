@@ -326,6 +326,57 @@ class NePlusRetenirTest(BaseVariantes):
         reponse = self._post(url_ne_plus_retenir, self.b, **ENTETE_PASSE_OUTRE)
         self.assertEqual(reponse.status_code, 200, reponse.data)
 
+    def _offre_sans_rien_ecrire(self):
+        def etat():
+            return (Calepinage.objects.values_list('resultat', 'roof_layout').get(pk=self.calepinage.pk),
+                    self.calepinage.versions.count(), self._retenues())
+
+        avant = etat()
+        offre = self.api.get(url_comparer(self.calepinage.pk)).data['retour_possible']
+        self.assertEqual(etat(), avant)
+        return offre
+
+    def test_verdict_bloquant_sur_la_precedente_l_offre_dit_le_refus_du_geste(self):
+        """R104-10-a — la porte de publication juge la variante d'avant sur la conception REMISE : un verdict
+        bloquant ferait répondre 409 ; l'offre le dit, sans rien écrire."""
+        from unittest import mock
+
+        juges = []
+
+        def bloquant(calepinage, *, layout=None, porteur_simulation=None):
+            juges.append((calepinage.roof_layout, getattr(porteur_simulation, 'pk', None)))
+            return {'verdict': 'bloquant', 'bloquants': [{'code': 'x', 'libelle': 'Tension trop haute'}],
+                    'manquantes': [], 'etat': 'complet', 'points': []}
+
+        with mock.patch('apps.calepinage.services.electrique.verdict_de_conception', side_effect=bloquant):
+            offre = self._offre_sans_rien_ecrire()
+            self.assertIn((DESSIN, self.a.pk), juges)
+            reponse = self._post(url_ne_plus_retenir, self.b)
+        self.assertEqual(reponse.status_code, 409, reponse.data)
+        self.assertIn('Tension trop haute', offre['refus'] or '')
+        self.assertEqual(offre['refus'], reponse.data['electrique'][0])
+
+    def test_feu_vert_exige_l_offre_dit_le_refus_du_geste(self):
+        from unittest import mock
+
+        with mock.patch('apps.calepinage.services.feu_vert._option_active', return_value=True):
+            offre = self._offre_sans_rien_ecrire()
+            reponse = self._post(url_ne_plus_retenir, self.b)
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertEqual(offre['refus'], str(reponse.data['feu_vert'][0]))
+
+    def test_lecteur_sans_droit_d_ecriture_aucun_geste_offert(self):
+        from apps.roles.models import Role
+        from django.contrib.auth import get_user_model
+
+        role = Role.objects.create(company=self.company, nom='Lecteur R104', permissions=['calepinage_voir'])
+        api = self._client(get_user_model().objects.create_user(
+            username='cal_r104_lect', password='x', company=self.company, role=role))
+        comparatif = api.get(url_comparer(self.calepinage.pk))
+        self.assertEqual(comparatif.status_code, 200, comparatif.data)
+        self.assertIsNone(comparatif.data['retour_possible'])
+        self.assertEqual(self._post(url_ne_plus_retenir, self.b, api=api).status_code, 403)
+
 
 class ComparerTest(BaseVariantes):
     def test_forme_conforme_au_contrat(self):

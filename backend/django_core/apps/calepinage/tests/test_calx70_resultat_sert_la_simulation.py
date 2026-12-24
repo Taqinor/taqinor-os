@@ -581,20 +581,20 @@ class ConsommationARenseignerTest(SimpleTestCase):
         self.assertEqual(servie, CONTRAT['consommation_a_renseigner_fiche_non_lue'])
 
     def test_suppose_la_cible_vise_le_champ_nomme(self):
-        """Relecture R104-4 — « ce qui est supposé » : kWh déclarés nommés → la cible ouvre ce champ, pas la facture."""
+        """Relecture R104-4 — « ce qui est supposé » : kWh déclarés nommés → la cible SERVIE ouvre ce champ, pas
+        la facture. EMPREINTE-CIBLE : le service (haché par l'empreinte des documents) garde la cible d'origine."""
         from unittest import mock
 
         from apps.calepinage.services import consommation, suppositions
 
         calepinage = SimpleNamespace(lead_id=1742, company=None)
-        with mock.patch.object(consommation, '_lire_lead', return_value=SimpleNamespace()), \
-                mock.patch.object(consommation, 'champ_facture_du_lead', return_value=consommation.CHAMP_KWH_DECLARE):
-            declare, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
-        self.assertEqual(declare['cible'], {'lead': 1742, 'champ': 'conso_mensuelle_kwh'})
-        with mock.patch.object(consommation, '_lire_lead', return_value=SimpleNamespace()), \
-                mock.patch.object(consommation, 'champ_facture_du_lead', return_value="facture d'hiver"):
-            facture, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
-        self.assertEqual(facture['cible'], {'lead': 1742, 'champ': 'facture'})
+        for champ, lue in ((consommation.CHAMP_KWH_DECLARE, 'conso_mensuelle_kwh'), ("facture d'hiver", 'facture')):
+            with mock.patch.object(consommation, '_lire_lead', return_value=SimpleNamespace()), \
+                    mock.patch.object(consommation, 'champ_facture_du_lead', return_value=champ):
+                entree, = suppositions.supposition_conso_du_lead({'courbe_origine': 'facture_lead'}, calepinage)
+            self.assertEqual(entree['cible'], {'lead': 1742, 'champ': 'facture'}, champ)
+            servie, = suppositions.avec_phrases_justes({'suppose': [entree]}, calepinage)['suppose']
+            self.assertEqual(servie, dict(entree, cible={'lead': 1742, 'champ': lue}), champ)
 
     def test_documents_lit_l_hypothese_de_consommation_dans_suppose(self):
         """DOC-HYPOTHESES — Documents lit ``suppose[]`` comme Résultats ; pour information, sans retenir le dossier."""

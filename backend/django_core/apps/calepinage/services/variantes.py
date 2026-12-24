@@ -483,9 +483,31 @@ def _precedente_a_retenir(calepinage, version):
     return variante, None
 
 
-def _refus_du_geste(calepinage, user):
-    """R104-10-a — la phrase du 409 que « ne plus retenir » répondrait à ``user``, ou ``None`` (geste ouvert, ou gel
-    par statut que le Directeur franchit par le dialogue commun, comme pour « Retenir »)."""
+def _refus_de_publication(calepinage, version, precedente):
+    """La phrase que la porte de publication (:func:`feu_vert.verifier_avant_publication`) opposerait au retour,
+    ou ``None``. LECTURE seule : elle juge une copie en mémoire portant la conception qui serait REMISE."""
+    from rest_framework.exceptions import ValidationError
+
+    from core.conflit_etat import ConflitEtat
+
+    from .feu_vert import GESTE_RETENUE, verifier_avant_publication
+    from .layout import avec_plafonds_gardes
+
+    remis = copy.copy(calepinage)
+    remis.resultat = _resultat_remis(calepinage.resultat, version)
+    remis.roof_layout = avec_plafonds_gardes(calepinage.roof_layout, version.roof_layout)
+    precedente.calepinage = remis
+    try:
+        verifier_avant_publication(remis, geste=GESTE_RETENUE, variante=precedente)
+    except (ConflitEtat, ValidationError) as refus:
+        return str(next(valeur for cle, valeur in refus.detail.items() if cle != 'detail')[0])
+    return None
+
+
+def _refus_du_geste(calepinage, user, version, precedente):
+    """R104-10-a — la phrase du refus que « ne plus retenir » répondrait à ``user``, ou ``None`` (geste ouvert, ou
+    gel par statut que le Directeur franchit par le dialogue commun, comme pour « Retenir »). Deux portes, dans
+    l'ordre du geste : le verrou, puis la publication de la variante d'avant."""
     from apps.ventes.selectors_calepinage import conception_franchissable
 
     from .archivage import est_archive
@@ -494,17 +516,22 @@ def _refus_du_geste(calepinage, user):
     try:
         verifier_ecriture_autorisee(calepinage, champ='variante')
     except VerrouilleRefuse as refus:
-        if not est_archive(calepinage) and conception_franchissable(calepinage.devis, user):
-            return None
-        return str((refus.detail.get('variante') or refus.detail.get('calepinage'))[0])
-    return None
+        if est_archive(calepinage) or not conception_franchissable(calepinage.devis, user):
+            return str((refus.detail.get('variante') or refus.detail.get('calepinage'))[0])
+    return None if precedente is None else _refus_de_publication(calepinage, version, precedente)
 
 
 def retour_possible(calepinage, retenue, user=None):
     """R104-10 — ce à quoi « ne plus retenir » ``retenue`` reviendrait, ou ``None``. Lu des versions : l'offre survit
-    à l'onglet. Forme : ``contract_samples/variantes_comparer.json``."""
+    à l'onglet. Rien à offrir à un ``user`` sans droit d'écriture (le geste répondrait 403). Forme :
+    ``contract_samples/variantes_comparer.json``."""
+    from core.permissions import _user_has_or_legacy
+
+    from ..permissions import CAL_GERER
     from .resultat import CLE_SAISIE_LE
 
+    if user is not None and not _user_has_or_legacy(user, CAL_GERER):
+        return None
     version = _version_d_avant(calepinage, retenue)
     if version is None:
         return None
@@ -520,7 +547,7 @@ def retour_possible(calepinage, retenue, user=None):
         'empreinte_avant': _empreinte_complete(version.roof_layout, version.resultat),
         'empreinte_courante': _empreinte_complete(calepinage.roof_layout, calepinage.resultat),
         'avertissements': avertissements,
-        'refus': _refus_du_geste(calepinage, user),
+        'refus': _refus_du_geste(calepinage, user, version, precedente),
     }
 
 
@@ -560,23 +587,28 @@ def dernier_retour(calepinage):
 CLES_POMPAGE_GARDEES = ('pompage_saisie', 'pompage_dernier')
 
 
-def _remettre_le_resultat(calepinage, version):
+def _resultat_remis(actuel, version):
     """L'entrée électrique et les résultats GELÉS reviennent ; les autres saisies (schéma, raccordement,
     dérogations, étude de pompage) restent celles d'aujourd'hui : revenir n'efface pas un travail étranger au choix
-    de la variante."""
+    de la variante. Rend un dict neuf, ``actuel`` n'est pas modifié."""
     from .electrique import CLE_ENTREE
-    from .resultat import CLES_SAISIES, modifier_resultat
+    from .resultat import CLES_SAISIES
 
-    gele = {cle: copy.deepcopy(valeur) for cle, valeur in version.resultat.items()
-            if cle not in (CLE_AVANT_RETENUE, CLE_RETOUR_SUR)}
+    actuel = actuel if isinstance(actuel, dict) else {}
+    etrangeres = [cle for cle in (*CLES_SAISIES, *CLES_POMPAGE_GARDEES) if cle != CLE_ENTREE]
+    remis = {cle: copy.deepcopy(valeur) for cle, valeur in version.resultat.items()
+             if cle not in (CLE_AVANT_RETENUE, CLE_RETOUR_SUR, *etrangeres)}
+    remis.update({cle: actuel[cle] for cle in etrangeres if cle in actuel})
+    return remis
+
+
+def _remettre_le_resultat(calepinage, version):
+    from .resultat import modifier_resultat
 
     def _remettre(resultat):
-        gardees = {cle: resultat[cle] for cle in (*CLES_SAISIES, *CLES_POMPAGE_GARDEES)
-                   if cle != CLE_ENTREE and cle in resultat}
+        remis = _resultat_remis(resultat, version)
         resultat.clear()
-        resultat.update({cle: v for cle, v in gele.items()
-                         if cle == CLE_ENTREE or cle not in (*CLES_SAISIES, *CLES_POMPAGE_GARDEES)})
-        resultat.update(gardees)
+        resultat.update(remis)
 
     modifier_resultat(calepinage, _remettre)
 
