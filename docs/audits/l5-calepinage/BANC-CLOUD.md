@@ -300,3 +300,26 @@ Base `lot69/base-73b` @ `fe2e579907`, merge-base `9bb1d15e14` : **la base n'est 
 **Non vérifié** : gardes et tests sur l'arbre base + assemblage ; suites complètes ; rendu visuel.
 
 **Remarque sur le plafond de 2 000** : le juge de `cloud2-perf-grand` n'a trouvé aucune décision écrite relevant la limite de « Remplir » (500 → 2 000) ; or ce changement est déjà dans `lot69/base-73b`. À couvrir par une décision écrite ou à retirer.
+
+## `cable-trace-devis-4`, `cycle-108`, `pdf-104c` (juge Opus, base `9c4be71757`)
+
+### `lot69/cable-trace-devis-4` @ `3331b973ed` — **NE PEUT PAS ENTRER**
+
+- **Le défaut du refus précédent est corrigé**, prouvé par exécution : brouillon 12 panneaux, câble 80 m → carte Éco 54 800 → 56 600 = devis généré à 10 panneaux ; carte Max 72 400 → 75 900 = devis généré à 16.
+- **Nouveau défaut bloquant (chiffre vu par un client sur un devis ENVOYÉ)** : `domain/cable_dc.py:72 pose_du_cable`, lu par `etape_composer.py:460`, rend la longueur VIVANTE du calepinage même pour un devis envoyé ou accepté. Page publique `/proposal/<token>/data/`, longueur changée en interne après l'envoi (aucune → 80 m) : Éco 54 800 → 56 600, Max 72 400 → 75 900, retours sur investissement aussi ; de 80 à 12 m : Éco 56 600 → 54 200, Max 75 900 → 71 200. Même effet en statut accepté. Sur la base, le même scénario ne bouge rien ; le total et la carte « Recommandé » ne bougent pas. Piste : hors brouillon, rendre `None` ou la longueur figée à l'envoi. `test_devis_envoye_ou_accepte_garde_son_cable` ne vérifie que la ligne câble, pas les cartes.
+- **Trois rouges apportés** (verts sur la base) : `check_forme_code` (`ventes/offres_tailles.py` 2 199 → 2 215 lignes, budget 0) ; `check_openapi_schema` (instantané non régénéré : `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest`) ; `test_split_devis_domaine…test_regions_deplacees_fideles` (golden `split_dm_comp` non regelé après la modification de `composer_sonde`).
+- Tests : Django 22 modules → 968 tests verts, + modules structurels 39 tests, 1 échec (ci-dessus) ; vitest 114 ; `node --test` 0 échec. Aucun conflit, aucune migration.
+- Non vérifié : variante « avec batterie » des cartes ; devis portant une vraie signature électronique.
+
+### `lot69/cycle-108` @ `4e017c3c55` — **PEUT ENTRER**
+
+- **Conflit** : un seul, mécanique, `frontend/src/features/calepinage/atelier/coque/BandeauxCoque.test.jsx` (fin de fichier, deux `describe` indépendants) : garder les deux, celui de la base (P100-01) d'abord, fermé par `  })` puis `})`, puis ceux de la branche — 98 + 8 = 106 tests.
+- Django 14 modules → 366 tests, 0 rouge ; vitest `frontend` 21 fichiers, 1 302 ; `apps/web` 11 fichiers, 609, `npm run check` rc 0 ; `node --test` 4 748, 0 échec ; tous les gardes verts ; aucune migration.
+- Lecture : rien de bloquant (lecture seule et archive vérifiées : le technicien « relevé seul » ne peut pas écrire, le serveur refuse en 409). Optionnel : cinq endroits affichent encore la raison générique au lieu de celle du serveur.
+- Non vérifié : navigateur réel ; un lot de 41 fichiers `apps/web` coupé sans résultat.
+
+### `lot69/pdf-104c` @ `a0bbe64da0` — **NE PEUT PAS ENTRER**
+
+- **Défaut bloquant (document remis au client)** : `quote_engine/extra_docs.py:680 _garantie_vendue` (appelée l. 735). La fiche de remise d'un devis ACCEPTÉ, avant réception, contredit le devis : sonde avec un panneau 710 W, texte « 30 ans », champ 300 mois → le devis accepté dit « 30 ans performance linéaire (87,4 %) », la fiche de remise dit « 25 ans performance » (30 sur la base). D-ACAL-371 dit que la vraie durée est 30 ans. Piste : pour un devis accepté ou signé, reprendre le texte du devis, ou retirer cette partie du dernier commit. Limite de la sonde : texte brut remis à la main dans l'instantané (cas d'un envoi antérieur à P94-03).
+- **À savoir avant mise en ligne** : tant que la fiche du 710 W reste à 300 mois, tout devis non signé dont le texte dit 30 ans imprimera 25 ans — corriger la fiche d'abord (D-ACAL-371).
+- Le reste est bon : partie devis conforme à D-ACAL-356 et D-ACAL-181 ; Django 29 modules sans `--exclude-tag` → 819 tests, 3 échecs = les trois rouges connus, identiques sur la base ; gardes verts ; `garde_rendu.py` inchangé. Aucun conflit, aucune migration.
