@@ -454,6 +454,23 @@ def can_confirm_charge(prep):
 
 
 # ── F7/F8 — photos de l'intervention par créneau de shot list ────────────────
+def url_page_client(path, request=None):
+    """Adresse ABSOLUE d'une page publique donnée au client, sur l'ÉCRAN et
+    non sur le serveur d'API : ``PUBLIC_BASE_URL`` (le réglage qui porte
+    l'adresse publique de l'ERP) d'abord ; sans lui, l'origine de l'écran qui
+    appelle (en-tête ``Origin``, seulement si elle est une origine connue du
+    serveur) ; à défaut le constructeur commun (hôte de la requête)."""
+    from django.conf import settings
+
+    from apps.ventes.services import public_url
+    origine = (request.headers.get('Origin') or '').rstrip('/') if request is not None else ''
+    connues = {o.rstrip('/') for o in (*getattr(settings, 'CORS_ALLOWED_ORIGINS', ()),
+                                       *getattr(settings, 'CSRF_TRUSTED_ORIGINS', ()))}
+    if not getattr(settings, 'PUBLIC_BASE_URL', '') and origine and origine in connues:
+        return origine + path
+    return public_url(path, request)
+
+
 def url_photo(intervention_id, attachment_id):
     """Adresse du FICHIER d'une photo d'intervention, servie par le module
     (``views.photos_client.PhotoInterventionView``) dans la portée de

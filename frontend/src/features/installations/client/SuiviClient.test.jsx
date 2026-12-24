@@ -119,6 +119,17 @@ describe('SuiviClient — ACHT1371', () => {
     expect(container.querySelector('.ch-suivi__date')).toHaveTextContent(/^mercredi 23\sdécembre$/)
   })
 
+  it('relecture 2, T2-1 — la page défile : hauteur de son contenu, aucun bloc ne rétrécit (mesuré à 9 tailles en e2e)', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(/\.chantiers-v2\.ch-suivi\s*\{([^}]*)\}/.exec(css)[1]).toMatch(/align-self:\s*flex-start/)
+    expect(css).toMatch(/\.chantiers-v2\.ch-suivi > \*\s*\{\s*flex-shrink:\s*0;\s*\}/)
+  })
+
+  it('relecture 2, T2-4 — la plage horaire est insécable', () => {
+    const { container } = render(<SuiviClient suivi={SUIVI} />)
+    expect(container.querySelector('.ch-suivi__detail').textContent).toContain('entre\u00a08\u00a0h\u00a0et\u00a09\u00a0h')
+  })
+
   it('relecture 1 — durée non servie : comptée du premier au dernier jour servis ; douteuse, elle est tue', () => {
     const detail = (pose) => {
       const { container } = render(<SuiviClient suivi={{ ...SUIVI, pose: { ...SUIVI.pose, duree_jours: null, ...pose } }} />)

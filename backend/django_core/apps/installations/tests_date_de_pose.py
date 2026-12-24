@@ -83,13 +83,20 @@ class DateDePoseUniqueTests(TestCase):
         self.assertEqual(en_cours['date'], iso)
         self.assertEqual(_point(fiche['pret_a_poser'], 'date_equipe')['valeur'].split(' · ')[0],
                          prochaine_action._jour(self.pose))
-        self.assertEqual(fiche['prochaine_action']['libelle'],
-                         f'Poser le {prochaine_action._jour(self.pose)}')
+        # La pose n'est pas encore confirmée par le client (D-CHL5-3) : la fiche
+        # demande de la confirmer, et nomme LA date servie.
+        action = fiche['prochaine_action']
+        self.assertEqual(action['cle'], 'confirmer_pose')
+        self.assertTrue(action['libelle'].startswith('Confirmer la pose'), action)
+        self.assertEqual(action['detail'], f"Pose du {prochaine_action._jour(self.pose)} : "
+                                           "le client n'a pas encore confirmé.")
 
         liste = self._get(BASE)
         ligne = next(r for r in liste.get('results', liste) if r['id'] == self.inst.pk)
+        # La carte dit la même action que la fiche, avec la même date.
         self.assertEqual(ligne['etat_carte']['libelle'],
-                         f'Pose prévue le {entete_chantier._jour(self.pose)}')
+                         f'Pose prévue le {entete_chantier._jour(self.pose)}, '
+                         'à confirmer avec le client')
         # Rejeu C1 (reste) — la carte Kanban lit LA date servie, pas date_pose_prevue.
         self.assertEqual(ligne['date_pose'], iso)
         self.assertNotEqual(ligne['date_pose_prevue'], iso)
