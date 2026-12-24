@@ -28,6 +28,7 @@ Seul écart de plus de 4 px : la colonne de droite (n° 1).
 | 11 | b | Sept chantiers à venir au lieu de quatre : la liste défile et « Déjà sur le chantier » n'est pas visible à l'ouverture. La pastille « Déjà sur le chantier : 2 » y mène bien, mais elle couvre la ligne coupée. | |
 | 12 | b | Noms, dates, quantités et comptes : « Youssef Bennani » pour « Villa Bennani » ; Villa Idrissi datée du 24, donc « Choisir l'équipe » au lieu de « Fixer la date » ; 5 complets ; 96 / 222 au lieu de 96 / 216. | |
 | 13 | d | « Nouveau chantier » n'est pas affiché. | D-CHL5-12 |
+| 14 | c | La recherche « Article » ne connaît que les articles manquants : « onduleur » ne trouve aucun chantier, alors que la liste de Bennani en contient un. Ajouté après lecture du tour 2, puis rejoué. | `Materiel-recherche-onduleur.png` |
 
 Les n° 11 à 13 ne comptent pas contre le verdict.
 
@@ -56,3 +57,35 @@ Les n° 11 à 13 ne comptent pas contre le verdict.
 - Chantier 73, Usine Atlas : demande d'achat DA-202612-0001 envoyée, 3 « Crochets de toit » (Technicien, 04:08).
 - Technicien : conditions de géolocalisation acceptées.
 - Pendant la revue, la pose d'Omar Tazi est passée du 31 au 30 et celle d'Aït Lahcen du 29 au 28 : ce n'est pas moi.
+
+## Sort des écarts du tour 2 (lu après avoir écrit ce qui précède)
+
+| Tour 2 | Sort | Constat du tour 3 |
+|---|---|---|
+| F1 phrase du bandeau | RÉGLÉ | « 4 jours de pose, 2 prêts et 2 avec un manque ». Le compte des jours reste incomplet (n° 7). |
+| F2 liste de demain vide, colonne décalée | NON FAIT | Toujours `lignes: []`, mêmes 56 px (n° 1). |
+| F3 jauge « En route » | RÉGLÉ | rgb(201,154,43) mesuré. |
+| F4 graisse des articles | RÉGLÉ | 600 mesuré. |
+| F5 icônes du coffret et du câble | NON FAIT | n° 9. |
+| F6 « rangé pour l'Équipe Hamza » | RÉGLÉ | Lu sur la ligne Bennani. |
+| F7 « équipe à choisir » en double | RÉGLÉ | Une seule fois sur Villa Idrissi. |
+| F8 liste plus longue que la carte | INCHANGÉ (b) | Pastille et fondu toujours là (n° 11). |
+| F9 `demande` et `note` | PARTIEL | Avec une vraie demande, « Demande » et « Voir la demande » s'affichent ; le texte et la destination sont mauvais (n° 4 et 5). `note` toujours nulle (n° 8). |
+| F10 « Nouveau chantier » | GARDÉ (d) | D-CHL5-12. |
+| Largeur 1024 px | RÉGLÉ | Noms lisibles, pas de débordement (`Materiel-1024.png`). |
+| G1 impression de la liste | RÉGLÉ | Une page A4 lisible. « Imprimer la liste de chargement » n'a pas pu être essayé : le bouton n'apparaît pas. |
+| G2 « Donner des nouvelles » | RÉGLÉ | 201 et ligne au fil. |
+| G3 « Choisir l'équipe » | RÉGLÉ | Trois équipes et leurs membres. |
+| G4 titre collé | RÉGLÉ | 21 px en haut et à gauche. |
+| G5 recherche d'article | NON FAIT | n° 14. |
+| G6 « Installation × 1 » à charger | NON FAIT | Toujours sur la feuille imprimée. |
+| G7 « liste à préparer » sans geste | PARTIEL | Ligne cliquable pour Responsable et Directeur, pas pour le Technicien ; la liste ouverte contredit le mot (n° 2). |
+| MAT-6 Commercial en 403 | NON FAIT | n° 3. |
+
+Compte sur 19 : 10 réglés, 2 partiels, 5 non faits, 1 inchangé (donnée), 1 gardé. Aucune régression vue.
+
+## Non vérifié
+
+- L'enregistrement de « Choisir l'équipe » et de « Créer les bons en brouillon » (non cliqués).
+- Un simple membre d'équipe : `rev_technicien` est chef de l'Équipe Hamza.
+- Pourquoi `lignes` est vide : peut-être parce que tout est déjà sorti du stock ; c'est une supposition.

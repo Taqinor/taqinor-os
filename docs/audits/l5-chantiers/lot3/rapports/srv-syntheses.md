@@ -178,3 +178,50 @@ Aucun test Django lancé ; tests relus contre le code.
 5. **Nombre et total des tranches dues** — `nb_tranches` et `total_ttc` ajoutés au bloc `a_encaisser` et à la ligne « À régler » de ce genre ; `total_ttc` `null` sans le droit des montants.
 
 Pour l'écran (`AujourdhuiChantiers.jsx`) : la clé React `${genre}-${installation_id}` (l. 193) peut se répéter si deux conflits portent le même chantier ; les genres `pose_sans_equipe` et `conflit` n'ont pas encore de couleur de pastille.
+
+## Critique adverse des synthèses, tour 2 (S1, S2, S4, M2 à M6) et rouge du shard 0
+
+Aucun test Django lancé ; tests relus contre le code. S3 et M1 : pas à ce lot, non pris. Le fichier `critique/serveur-syntheses-tour2.md` n'était pas sur la branche d'intégration à la fusion : travail fait d'après le message.
+
+- **S1, un seul état** — Aujourd'hui calculait `a_l_heure = en_cours − retards` sans lire l'état de la carte. Il lit maintenant `carte_chantier.niveaux_des_chantiers` (le niveau de la carte et de `etat_de_la_fiche`) : `en_cours = a_l_heure + en_retard + nb_a_regler` (**clé nouvelle `nb_a_regler`**). Test des trois lectures sur un même chantier. **Reste hors lot** : `serializers.py` doit servir `etat_fiche` (dans `_CLES_DETAIL_SEULEMENT`) = `carte_chantier.etat_de_la_fiche(obj, request.user)` → `{niveau, libelle}` ; sans cela le bandeau de la fiche reste vert. Écran : `AujourdhuiChantiers.jsx:104` doit afficher `nb_a_regler`, sinon « X à l'heure et Y en retard » ne fait plus le total.
+- **S2, ce qui est dû se déduit à la lecture** — `_tranches_dues` ne lisait que les jalons atteints. Une tranche est maintenant exigible par un jalon atteint OU par le statut atteint ou dépassé (`_tranches_du_statut`, table de `jalon_reception`, solde à « Réceptionné »), sans rien écrire. Choix faits, à confirmer : devis accepté seulement ; rien pour un chantier annulé ; le statut ne prend une tranche que par sa clé (jamais par son seul type). Test d'un chantier « à l'ancienne » sans jalon. Avant « Réceptionné », la carte et la fiche montrent l'étape utile, pas la tranche due.
+- **M2, même clé** — la fiche comparait des libellés ; tout se compare par `cle` (le jalon porte `cle_echeance`). **Reste hors lot** : `services.py:6670 chantiers_a_facturer` (ajouter `cle`, et il ne lit que les jalons : un chantier sans jalon manque encore dans « À facturer ») ; `argent_chantier.py:120` (ajouter `cle` à `prochaine_echeance`).
+- **S4, badge Matériel** — une source : `materiel_chantiers.chantiers_en_manque`, lue par le badge, le filtre d'Aujourd'hui et `manques_a_commander` de l'écran. Limite : l'écran plafonne les chantiers à venir à 60 ; au-delà le badge peut dépasser l'écran.
+- **M3** — l'équipe d'un chantier n'est jamais celle d'une intervention annulée.
+- **M4** — l'équipier non désigné voit son équipe sortie dans « équipes sorties » ; `sur_le_terrain` et les 7 jours restent limités à sa portée (il n'y voit pas sa ligne).
+- **M5** — les 7 jours traitent le raccordement comme la pose (`weather.nature_exposee`). « À déplacer » veut dire équipe absente ou prise ailleurs, pas la météo.
+- **M6** — le catalogue passe par `stock.selectors.produits_qs`. Lectures directes restantes, faute de selector en lot dans l'app cible : `carte_chantier.py` (achats : bons et lignes ; ventes : dossier réglementaire ; sav : équipement), `synthese_chantiers.py` (crm : activité du lead ; visites : visite terrain).
+- **Rouge du shard 0 (`test_receptionne_avec_reste_a_encaisser…`)** — « transport inattendu » est une trace ATTENDUE d'un test de calepinage voisin dans le journal (`test_calx154_bloc_meteo.py:812`), sans rapport. La vraie erreur : le test calculait la carte sur l'objet créé en mémoire (« En retard de 1 jour ») au lieu de la liste servie ; il lit maintenant `lignes[du.pk]`. Le calcul d'une carte n'appelle rien dehors.
+
+Attentes de tests existants changées parce que la règle change : somme des compteurs d'Aujourd'hui, `test_mise_en_service_exigible_comptee`, `test_jalon_non_atteint_et_chantier_cloture`, `test_livraison_due_carte_et_fiche_nomment_la_livraison_pas_le_solde`.
+
+## Tour 3 des relecteurs et repli sur la tête du lot 3
+
+Aucun test Django lancé ; tests relus contre le code.
+
+**Conflit de fusion (`carte_chantier.py`)** — fusion `--no-ff` de `origin/dev-l5-chantiers-lot3`, sans rebase ni force. Gardé de la session « serveur fiche » : l'équipe par `entete_chantier.equipes_des_chantiers` (remplace mon repli `_equipe_du_chantier`). Gardé de ce lot : le calcul unique `_faits_et_etats` (carte, fiche, Aujourd'hui) et `_etats_des_ventes`.
+
+**Aujourd'hui**
+- Une ligne par conflit : le conflit n'est plus redit dans la ligne du matériel ; conflits lus jusqu'à J+7 (`_conflits_a_venir`) ; une personne dont le travail est sur l'un des chantiers de son équipe ne fait pas de 2e ligne. **Hors lot** : `AujourdhuiChantiers.jsx` l.257-292 relit le Planning et rajoute ses conflits (retirer `conflitsDe`/`useConflits`, garder l'ordre servi, recalculer `rienDAutre` l.305) : sans cela le doublon reste à l'écran.
+- Genres neufs dans « À régler » : `pose_a_deplacer` (équipe absente, raison dite ; un double emploi est déjà dit par la ligne `conflit`) et `pose_a_confirmer` (la prochaine action `confirmer_pose` de la fiche ; un chantier sans acompte, matériel, dossier ou équipe garde cette étape-là d'abord). Ordre servi : pose du jour sans équipe, conflits, à déplacer, à confirmer, le reste.
+- `client_prevenu_a` : la donnée N'EXISTE PAS. Lus : Intervention, InterventionActivity, InstallationActivity, Livraison, ReponseDatePose, PhotoClient, GpsConsentRecord, PositionTechnicien, GeofenceAlert, models_projet, models_rfq ; `lien_client` (`views/intervention.py:853-874`) crée le jeton sans rien dater. Reste `null`.
+- Météo : exige le GPS du chantier, un travail exposé dans la fenêtre, et `meteo_planning_j3` lancé avec accès réseau. Dans le dépôt un seul chantier semé a un GPS (`seed_demo.py:540-543`).
+
+**Tous les chantiers**
+- Omar Tazi : le serveur sert `etat_fiche` (`serializers.py:638, 844`) ; AUCUN écran ne le lit. **Hors lot** : `FicheChantier.jsx:160` (passer `etatFiche={installation.etat_fiche}`) et `BandeauChantier.jsx` l.15-20 (retard d'abord, puis le libellé en rouge si `niveau === 'a_regler'`).
+- École Al Manar (réceptionnée) : la tranche à encaisser passe avant la réserve dans la phrase ; `cartes_de_la_page` calcule `reserves_ouvertes` à tout statut mais la liste ne l'expose pas. **Hors lot** : `serializers.py` l.569-570, ajouter `reserves_ouvertes` et `series_onduleur` à `_CLES_LISTE_SEULEMENT`, deux champs calculés lus dans `self._carte(obj)`.
+- Agdal : un chantier installé prend l'équipe, à défaut le technicien, de sa mise en service datée. Cause réelle sur le banc non confirmée. **Hors lot** : `entete_chantier.py` `_avec_equipe` (~l.300) ignore une intervention qui n'a qu'un technicien.
+
+**Matériel**
+- n° 1, « À charger demain » vide : cause = la liste de repli retranche ce qui est déjà sorti du stock et le chantier de demain a tout de sorti. Servi : `source: 'deja_sorti'`, `lignes: []` (sorti du stock, pas une preuve de présence sur site) ; sinon le reste à sortir. Le « 60 panneaux · 4 rails » de la maquette exige une préparation du jour. Le test rejoue cet état, mais l'origine réelle des sorties du banc n'est pas dans le dépôt. **Hors lot** : `MaterielChantiers.jsx` l.507-508, dire « tout le matériel est déjà sorti du stock ».
+- « Installation × 1 » : exclue de « À charger » par `Produit.role_devis` (`installation`/`transport`), champ facultatif que le semis ne remplit pas. La ligne vue vient du dialogue de chargement (`selectors.approvisionnement_chantier` l.3382), **hors lot** : elle y restera.
+- n° 6 : les lignes d'une demande d'achat soumise sont servies dans **`demandes_terrain[]`** (désignation, quantité, unité, `demande_id`, `origine: 'terrain'`), à part d'`a_commander[]` : une ligne sans produit envoyée à `commander-besoin` casserait l'écran actuel. Non comptées dans le badge. `deja_sur_chantier[].demande` porte aussi `designation`, `quantite`, `unite`. **Hors lot** : l'écran doit afficher `demandes_terrain` et, l.351, quantité + désignation.
+- n° 7 : `par_jour` compte les jours de pose à venir des chantiers en cours. Les jours 2 et suivants d'un chantier À VENIR n'y sont pas.
+- n° 8, `note` : `Livraison.note` de la prochaine livraison ; le semis du dépôt ne crée aucune livraison. Rien d'inventé.
+- n° 14 : `designations` servi par chantier ; la recherche est côté écran. **Hors lot** : `MaterielChantiers.jsx` l.579-580, ajouter `designations` au filtre.
+
+## Rouge `test_receptionne_avec_reste_a_encaisser…` : la cause
+
+Ni la fonction d'état, ni le calendrier. `retard_chantier.retard_du_chantier` (l.25-27) rend « pas en retard » dès « Installé » : un chantier réceptionné n'est jamais en retard. Le test passait à `cartes_de_la_page` l'objet `du` gardé en mémoire, alors que `_receptionne_vendu` (`tests_prochaine_action.py:100`) pose « Réceptionné » par `.update()` en base : l'objet en mémoire portait encore son statut de création et sa date passée, d'où « En retard de 1 jour ». Corrigé au commit 29e8968bf0 : la carte est lue dans la liste servie (chantier relu en base), comme les deux autres du même test. L'attente n'a pas changé.
+
+Symboles renommés au tour 3, cités ou non dans `docs/plans` : `_conflit_d_equipe` (supprimé, remplacé par `_ligne_conflit` / `_a_deplacer`), `_conflits_de_la_semaine` → `_conflits_a_venir`. Ancres du plan vers mes trois fichiers revérifiées après ce tour.
