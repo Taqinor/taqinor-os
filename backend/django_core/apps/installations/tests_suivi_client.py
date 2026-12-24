@@ -139,11 +139,60 @@ class SuiviClientTests(TestCase):
         self.assertEqual(corps['etapes'][0]['date'], '2026-12-01')
         self.assertEqual(corps['pose']['fenetre_debut'], '08:00:00')
         self.assertIsNone(corps['pose']['confirmation_client'])
-        self.assertEqual(corps['nouvelles'], [])
         self.assertEqual(corps['documents'], [])
         self.assertEqual(corps['equipe'], {'chef_prenom': 'Hamza', 'effectif': 1})
-        self.assertEqual(corps['conseiller'], {'prenom': 'Salma'})
+        self.assertEqual(corps['conseiller'], {'prenom': 'Salma', 'telephone': None})
         self.assertEqual(corps['client_nom'], 'Bennani')
+
+    # ── ACHT1520 — garanties et « Dernières nouvelles » ─────────────────────
+    def test_garanties_reelles_sinon_aucune_ligne(self):
+        self.assertEqual(self._personnel().json()['garanties'], [])  # rien de saisi
+        Installation.objects.filter(pk=self.inst.pk).update(
+            garantie_installation_mois=24, garantie_etancheite_mois=0)
+        self.assertEqual(self._public().json()['suivi_client']['garanties'], [
+            {'cle': 'installation', 'libelle': 'Garantie de pose', 'duree_mois': 24}])
+        Installation.objects.filter(pk=self.inst.pk).update(garantie_etancheite_mois=120)
+        self.assertEqual(self._personnel().json()['garanties'], [
+            {'cle': 'installation', 'libelle': 'Garantie de pose', 'duree_mois': 24},
+            {'cle': 'etancheite', 'libelle': "Garantie d'étanchéité", 'duree_mois': 120}])
+
+    def test_nouvelles_passages_d_etape_dates_en_mots_du_client(self):
+        corps = self._public().json()['suivi_client']
+        self.assertEqual(corps['nouvelles'], [
+            {'type': 'etape', 'date': '2026-12-04', 'texte': 'Votre matériel est commandé.',
+             'photo_url': None},
+            {'type': 'etape', 'date': '2026-12-01', 'texte': 'Votre devis est signé.',
+             'photo_url': None}])
+        # Une étape pas encore atteinte, même datée, n'est pas une nouvelle ;
+        # une étape atteinte sans date non plus (rien d'inventé).
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_mise_en_service=date(2026, 12, 20), date_materiel_commande=None)
+        self.assertEqual([n['texte'] for n in self._personnel().json()['nouvelles']],
+                         ['Votre devis est signé.'])
+
+    def test_conseiller_et_salutation_lus_aux_selecteurs_de_l_entete(self):
+        """ACHT1501 / ACHT1502 — la page appelle les sélecteurs de l'en-tête,
+        sans recopier leur règle ; sans numéro, ``telephone`` est ``null``."""
+        from unittest import mock
+
+        from apps.installations import entete_chantier
+        salut = {'civilite': 'M.', 'prenom': 'Youssef', 'nom': 'Bennani', 'appel': 'M. Bennani'}
+        with mock.patch.object(entete_chantier, 'salutation_client', create=True,
+                               return_value=salut), \
+                mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                                  return_value={'prenom': 'Nadia', 'nom': 'Nadia Idrissi',
+                                                'telephone': '0661000000'}):
+            corps = self._public().json()['suivi_client']
+            self.assertEqual(corps['salutation_client'], salut)
+            self.assertEqual(corps['conseiller'], {'prenom': 'Nadia', 'telephone': '0661000000'})
+        with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                               return_value={'prenom': 'Nadia', 'nom': 'x', 'telephone': None}):
+            self.assertEqual(self._personnel().json()['conseiller'],
+                             {'prenom': 'Nadia', 'telephone': None})
+        with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                               return_value=None):  # pas de commercial : créateur du devis
+            self.assertEqual(self._personnel().json()['conseiller'],
+                             {'prenom': 'Salma', 'telephone': None})
 
     def test_jeton_inconnu_revoque_expire_ou_chantier_annule_meme_reponse_neutre(self):
         self.assertEqual(self._public('inconnu-xyz').json(), NEUTRE)
