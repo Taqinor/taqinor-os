@@ -365,8 +365,15 @@ export default function InstallationsPage() {
 
   // Les filtres « annulés » et « Mes chantiers » sont des dimensions SERVEUR :
   // on refait l'appel quand ils changent (les autres filtres restent côté client).
+  // Rend les chantiers relus, ou null si la lecture a échoué.
+  // ACHT1400 / ACHT1522 — une écriture répond sans les clés de carte (`etat_carte`,
+  // `date_pose`…, servies par la liste seulement) : chaque geste réussi relit la liste.
   const refetch = () => Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
-    .then((a) => { if (a && !a.error) setChargeA(new Date()) })
+    .then((a) => {
+      if (!a || a.error) return null
+      setChargeA(new Date())
+      return a.payload?.results ?? null
+    })
   const { confirm } = useConfirmDialog()
 
   // N2 — glisser une carte change le statut ; un select réassigne l'installateur.
@@ -398,9 +405,10 @@ export default function InstallationsPage() {
     }))) return
     const avant = inst.statut
     const reussi = () => {
+      refetch()
       if (!effet) toastWithUndo({
         message: `${nom} passé à « ${statusLabel(statut)} ».`,
-        onUndo: () => changeStatusStrict(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
+        onUndo: () => changeStatusStrict(inst, avant).then(refetch).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
       return null
     }
@@ -415,20 +423,38 @@ export default function InstallationsPage() {
       .catch((e) => { toast.error(e?.message || 'Changement de statut impossible.'); refetch() })
   }
   const onReassign = (inst, technicien) =>
-    reassignStrict(inst, technicien)
+    reassignStrict(inst, technicien).then(refetch)
       .catch(() => { toast.error('Réassignation impossible.'); refetch() })
   // N4 — replanifier la pose via glisser-déposer sur le calendrier (le serveur
   // journalise le changement de date dans le chatter).
   // AERR30 — toast nommé + « Annuler » (appel inverse, patron PlanificationPage).
   const replanifier = (inst, date) =>
     dispatch(updateInstallation({ id: inst.id, data: { date_pose_prevue: date } })).unwrap()
-  const onReschedule = (inst, dateKey) => {
+  // ACHT1522 — une intervention de pose datée fait foi (`date_pose` servie) : la
+  // date saisie du chantier ne la déplace pas. Le dire, sans rien laisser écrit,
+  // plutôt qu'annoncer un déplacement que le calendrier ne montre pas.
+  const jourMois = (iso) => iso.split('-').slice(1).reverse().join('/')
+  const poseTenue = (inst, date) => toast.error(
+    `La pose de ${inst.reference || `#${inst.id}`} reste au ${jourMois(date)} : une intervention de pose est planifiée ce jour-là. `
+    + 'Déplacez-la dans le Planning.')
+  const onReschedule = async (inst, dateKey) => {
     const avant = inst.date_pose_prevue ?? null
-    const [, m, d] = dateKey.split('-')
-    return replanifier(inst, dateKey).then(() => toastWithUndo({
-      message: `Pose de ${inst.reference || `#${inst.id}`} déplacée au ${d}/${m}`,
-      onUndo: () => replanifier(inst, avant).catch(() => { toast.error('Annulation impossible.'); refetch() }),
-    })).catch(() => { toast.error('Replanification impossible.'); refetch() })
+    const servie = datePoseDe(inst)
+    if (servie && servie !== avant) { poseTenue(inst, servie); return }
+    try {
+      await replanifier(inst, dateKey)
+      const relue = datePoseDe((await refetch())?.find((it) => it.id === inst.id))
+      if (relue && relue !== dateKey) {
+        await replanifier(inst, avant)
+        await refetch()
+        poseTenue(inst, relue)
+        return
+      }
+      toastWithUndo({
+        message: `Pose de ${inst.reference || `#${inst.id}`} déplacée au ${jourMois(dateKey)}`,
+        onUndo: () => replanifier(inst, avant).then(refetch).catch(() => { toast.error('Annulation impossible.'); refetch() }),
+      })
+    } catch { toast.error('Replanification impossible.'); refetch() }
   }
   useEffect(() => {
     Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))

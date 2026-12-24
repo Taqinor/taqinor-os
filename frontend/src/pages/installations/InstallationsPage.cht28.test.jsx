@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
+import { toast } from '../../ui'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
 import { STATUS_COLORS } from '../../features/installations/statuses'
@@ -313,8 +314,9 @@ describe('InstallationsPage (CHT28)', () => {
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const inst = { id: 51, reference: 'CH-2026-0123', client_nom: 'Client G', statut: 'planifie',
       date_pose_prevue: `${ym}-12` }
-    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
-    mocks.updateInstallation.mockImplementation((id, data) => Promise.resolve({ data: { ...inst, ...data } }))
+    let enBase = inst
+    mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
+    mocks.updateInstallation.mockImplementation((id, data) => { enBase = { ...enBase, ...data }; return Promise.resolve({ data: enBase }) })
     const { container } = renderPage()
     const puce = await waitFor(() => {
       const el = container.querySelector('.cal-chip')
@@ -507,6 +509,54 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(container.querySelector('.cal-chip')).not.toBeNull())
     const jour = container.querySelector('.cal-chip').closest('.cal-cell').querySelector('.cal-day-number')
     expect(jour.textContent).toBe('24')
+  })
+
+  // ACHT1522 — une intervention de pose datée fait foi : glisser la puce ne la
+  // déplace pas ; l'écran le dit et ne laisse aucune date écrite pour rien.
+  it.each([
+    ['date saisie différente : aucune requête', '10', []],
+    ['date saisie égale : la date saisie est remise', '24', ['19', '24']],
+  ])('dépôt calendrier, pose tenue par une intervention — %s', async (_, saisie, ecritures) => {
+    localStorage.setItem('taqinor.chantiers.view', 'calendrier')
+    const now = new Date()
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const erreur = vi.spyOn(toast, 'error')
+    let enBase = { id: 53, reference: 'CH-TENUE', client_nom: 'Client T', statut: 'planifie',
+      date_pose: `${ym}-24`, date_pose_prevue: `${ym}-${saisie}` }
+    mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
+    mocks.updateInstallation.mockImplementation((id, data) => {
+      enBase = { ...enBase, ...data }
+      return Promise.resolve({ data: { ...enBase, date_pose: undefined } }) // la réponse d'écriture ne la sert pas
+    })
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector('.cal-chip')).not.toBeNull())
+    const cible = [...container.querySelectorAll('.cal-cell:not(.cal-cell-out)')]
+      .find((c) => c.querySelector('.cal-day-number')?.textContent === '19')
+    fireEvent.dragStart(container.querySelector('.cal-chip'), { dataTransfer: { setData: vi.fn(), effectAllowed: '' } })
+    fireEvent.drop(cible)
+    const phrase = `La pose de CH-TENUE reste au 24/${ym.slice(5)} : une intervention de pose est planifiée ce jour-là. Déplacez-la dans le Planning.`
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith(phrase))
+    expect(mocks.updateInstallation.mock.calls.map(([, d]) => d.date_pose_prevue)).toEqual(ecritures.map((j) => `${ym}-${j}`))
+    expect(mocks.toastWithUndo).not.toHaveBeenCalled()
+    erreur.mockRestore()
+  })
+
+  // ACHT1400 écart 1 — la phrase d'état est celle du serveur (ACHT1512), mot pour
+  // mot ; elle revient après un glisser (la réponse d'écriture ne la sert pas).
+  it('Par étape : la phrase servie est affichée, et relue après un glisser', async () => {
+    let enBase = { id: 54, reference: 'CH-ETAT', client_nom: 'Client E', statut: 'signe',
+      etat_carte: { niveau: 'a_regler', libelle: 'Acompte reçu, matériel à commander' } }
+    mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
+    mocks.updateInstallation.mockImplementation((id, data) => {
+      enBase = { ...enBase, ...data, etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte reçu, date de pose à fixer' } }
+      return Promise.resolve({ data: { ...enBase, etat_carte: undefined } })
+    })
+    const { container } = renderPage('/chantiers', undefined, { plein: true })
+    await waitFor(() => expect(container.querySelector('.cte-etat')?.textContent).toBe('à régler : Acompte reçu, matériel à commander'))
+    await act(async () => {
+      mocks.dnd.onDragEnd({ active: { id: 54, data: { current: { inst: enBase } } }, over: { id: 'materiel_commande' } })
+    })
+    await waitFor(() => expect(container.querySelector('.cte-etat')?.textContent).toBe('à surveiller : Acompte reçu, date de pose à fixer'))
   })
 
   // ACHT1400 — « Liste » ouvre la liste de la maquette ; l'ancien écran est « Tableau ».
