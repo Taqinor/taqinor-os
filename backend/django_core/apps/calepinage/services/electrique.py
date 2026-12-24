@@ -1363,7 +1363,7 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     return donnees, document, materiel, sans_fiche
 
 
-@_pret_a_envoyer.une_fois_par_lecture('conception', par_document=True)  # H5 — par document
+@_pret_a_envoyer.une_fois_par_lecture('conception', par_document=True, par_entree=True)  # H5, lot 69
 def conception_du_calepinage(calepinage, *, entree=None, layout=None,
                              materiel=None, reglages=None):
     """La ``Conception`` (CAL124) de CE calepinage, matériel et site compris.
@@ -2849,7 +2849,7 @@ def _motifs_des_micro_onduleurs(conception, materiel):
 
 def verdict_publiable(calepinage):
     """CALX248 — ``{publiable, motifs}`` (voir ``_rapport_publication``)."""
-    return _rapport_publication(calepinage)[0]
+    return _pret_a_envoyer._rapport(calepinage)[0]
 
 
 def _rapport_publication(calepinage, *, layout=None, porteur_simulation=None):
