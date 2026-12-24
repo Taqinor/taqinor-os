@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
+import { ListeChantiers } from './ListView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import {
@@ -357,5 +358,50 @@ describe('Vue par étape · ACHT1400 : pictogramme « Liste » de la maquette', 
     render(<VueParEtape items={[]} synthese={null} onVue={vi.fn()} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
     const chemins = screen.getByRole('button', { name: 'Liste' }).querySelectorAll('svg path')
     expect(Array.from(chemins, (p) => p.getAttribute('d'))).toEqual(['M4 6h16M4 12h16M4 18h16'])
+  })
+})
+
+// ACHT1904 (D-CHL5-5) — `synthese.clients_sans_nouvelle` servi ; l'écran ne
+// calcule aucun nombre de jours.
+describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
+  const chantier = { id: 107, statut: 'materiel_commande', client_nom: 'Ferme Aït Lahcen', reference: 'CHT-107' }
+  const liste = (jours) => ({ clients_sans_nouvelle: { seuil_jours: 7, chantiers: [{ installation_id: 107, jours, derniere_nouvelle: '2026-12-09' }] } })
+  const rendus = [
+    ['carte', (inst, synthese) => <VueParEtape items={[inst]} synthese={synthese} onOpen={vi.fn()} onChangeStatus={vi.fn()} />],
+    ['ligne', (inst, synthese) => <ListeChantiers items={[inst]} synthese={synthese} onOpen={vi.fn()} />],
+  ]
+  const phrase = /Client sans nouvelle depuis/
+
+  describe.each(rendus)('%s', (_, rendu) => {
+    it.each([[9, 'Client sans nouvelle depuis 9 jours'], [1, 'Client sans nouvelle depuis 1 jour']])('%i : la phrase, au niveau « à surveiller »', (jours, texte) => {
+      render(rendu(chantier, liste(jours)))
+      const etat = screen.getByText(texte, { exact: false, selector: '.cte-etat' })
+      expect(etat).toHaveClass('cte-etat--a_surveiller')
+      expect(etat.textContent).toBe(`à surveiller : ${texte}`)
+    })
+
+    it.each([
+      ['retard servi', { retard: { en_retard: true, jours: 2 } }],
+      ['état « à régler »', { etat_carte: { niveau: 'a_regler', libelle: 'Manque un onduleur' } }],
+    ])('%s : la ligne à régler reste seule', (__, extra) => {
+      const { container } = render(rendu({ ...chantier, ...extra }, liste(9)))
+      expect(container.querySelectorAll('.cte-etat--a_regler')).toHaveLength(1)
+      expect(screen.queryByText(phrase)).toBeNull()
+    })
+
+    it('la phrase servie dit déjà « sans nouvelle » : pas de doublon', () => {
+      render(rendu({ ...chantier, etat_carte: { niveau: 'a_surveiller', libelle: 'Client sans nouvelle depuis 9 jours' } }, liste(9)))
+      expect(screen.getAllByText(phrase)).toHaveLength(1)
+    })
+
+    it.each([
+      ['synthèse sans la clé', {}],
+      ['liste vide', { clients_sans_nouvelle: { seuil_jours: 7, chantiers: [] } }],
+      ['jours non entier', liste(null)],
+    ])('%s : rien d\'ajouté', (__, synthese) => {
+      const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Matériel complet' } }, synthese))
+      expect(screen.queryByText(phrase)).toBeNull()
+      expect(container.querySelectorAll('.cte-etat')).toHaveLength(1)
+    })
   })
 })

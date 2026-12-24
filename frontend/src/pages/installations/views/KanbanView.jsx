@@ -360,12 +360,22 @@ export function MaterielCarte({ inst }) {
 }
 
 // Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
-export function EtatCarte({ inst }) {
+// ACHT1904 — `sansNouvelle` = jours servis par la synthèse : une ligne « à
+// surveiller » de plus, sauf si l'état est déjà « à régler » ou le dit déjà.
+export function EtatCarte({ inst, sansNouvelle }) {
   const etat = inst.etat_carte
   const retard = libelleRetard(inst.retard)
   const niveau = retard ? 'a_regler' : etat?.niveau
   const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
-  if (!phrase) return null
+  const relance = Number.isInteger(sansNouvelle) && niveau !== 'a_regler' && !/sans nouvelle/i.test(etat?.libelle ?? '')
+    ? `Client sans nouvelle depuis ${sansNouvelle} jour${sansNouvelle > 1 ? 's' : ''}` : null
+  return (<>
+    {phrase && <LigneEtat niveau={niveau} phrase={phrase} />}
+    {relance && <LigneEtat niveau="a_surveiller" phrase={relance} />}
+  </>)
+}
+
+function LigneEtat({ niveau, phrase }) {
   return (
     <span className={`cte-etat cte-etat--${niveau || 'neutre'}`}>
       <Forme niveau={niveau} />
@@ -388,14 +398,14 @@ export function TypePuissance({ inst }) {
   )
 }
 
-function CarteEtape({ inst }) {
+function CarteEtape({ inst, sansNouvelle }) {
   return (
     <span className="cte-carte">
       <span className="cte-nom">{inst.client_nom || 'Client à renseigner'}</span>
       <span className="cte-ville">{inst.ville || inst.site_ville || 'Ville à renseigner'}</span>
       <TypePuissance inst={inst} />
       <span className="sr-only">{inst.reference}</span>
-      <EtatCarte inst={inst} />
+      <EtatCarte inst={inst} sansNouvelle={sansNouvelle} />
       <span className="cte-pied">
         <MaterielCarte inst={inst} />
         {inst.equipe_initiale
@@ -406,14 +416,14 @@ function CarteEtape({ inst }) {
   )
 }
 
-function CarteGlissable({ inst, onOpen }) {
+function CarteGlissable({ inst, onOpen, sansNouvelle }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: inst.id, data: { inst }, disabled: inst.peut_modifier === false, // ACHT1426
   })
   return (
     <button ref={setNodeRef} type="button" className={isDragging ? 'cte-ouvrir cte-ouvrir--source' : 'cte-ouvrir'}
       onClick={() => onOpen?.(inst)} {...listeners} {...attributes}>
-      <CarteEtape inst={inst} />
+      <CarteEtape inst={inst} sansNouvelle={sansNouvelle} />
     </button>
   )
 }
@@ -473,6 +483,10 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
     }
     return par
   }, [items, synthese, filtre])
+  // ACHT1904 — id → jours sans nouvelle, tels que servis (lus par carte et ligne).
+  const sansNouvelle = useMemo(() => new Map(
+    (synthese?.clients_sans_nouvelle?.chantiers ?? []).map((c) => [c.installation_id, c.jours]),
+  ), [synthese])
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
@@ -516,7 +530,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
           Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
         </p>
       )}
-      {children({ colonnes, actif })}
+      {children({ colonnes, actif, sansNouvelle })}
       <div className="cte-legende">
         {aide}
         {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
@@ -542,7 +556,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
   return (
     <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint} bandeau={<BandeauRefus msg={refusMsg} />} aide={aide}>
-      {({ colonnes, actif }) => {
+      {({ colonnes, actif, sansNouvelle }) => {
         const comptes = actif ? comptesAffiches(colonnes) : null
         const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
         return (<>
@@ -573,12 +587,12 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
                       )}
                     </p>
                   ) : null}>
-                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} />)}
+                  {colonnes[cle].map((inst) => <CarteGlissable key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} />)}
                 </ColonneEtape>
               ))}
             </div>
             <DragOverlay dropAnimation={prefersReducedMotion ? DROP_ANIMATION_REDUCED : DROP_ANIMATION}>
-              {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} /></div> : null}
+              {active ? <div className="cte-ouvrir cte-ouvrir--glisse"><CarteEtape inst={active} sansNouvelle={sansNouvelle.get(active.id)} /></div> : null}
             </DragOverlay>
           </DndContext>
         </>)

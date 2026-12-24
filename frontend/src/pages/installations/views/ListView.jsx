@@ -330,7 +330,7 @@ export default function ListView({
 // « Par étape », une ligne par chantier en ordre d'étape. Clés SERVIES seulement
 // (`GET chantiers/`) ; absente ⇒ « à renseigner » ou omise. Le tableau ci-dessus
 // (export, actions groupées) reste la vue « Tableau ».
-function LigneChantier({ inst, onOpen }) {
+function LigneChantier({ inst, onOpen, sansNouvelle }) {
   const pose = datePoseDe(inst)
   return (
     <button type="button" className="cte-ligne" onClick={() => onOpen?.(inst)}>
@@ -341,7 +341,7 @@ function LigneChantier({ inst, onOpen }) {
       </span>
       <span><TypePuissance inst={inst} /></span>
       <span>{statusLabel(canonicalStatus(inst.statut))}</span>
-      <span><EtatCarte inst={inst} /></span>
+      <span><EtatCarte inst={inst} sansNouvelle={sansNouvelle} /></span>
       <span>{pose ? `Pose ${formatDate(pose)}` : 'Pose à fixer'}</span>
       <MaterielCarte inst={inst} />
       <span>{equipeDe(inst) || 'Équipe à choisir'}</span>
@@ -353,11 +353,11 @@ export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, 
   return (
     <CadreTousLesChantiers vue="liste" items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint}>
-      {({ colonnes, actif }) => {
+      {({ colonnes, actif, sansNouvelle }) => {
         const lignes = INSTALLATION_STATUSES.flatMap((s) => colonnes[s])
         return (
           <div className="cte-liste">
-            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} />)}
+            {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} />)}
             {lignes.length === 0 && !actif && <p className="cte-vide">Aucun chantier à afficher dans cette liste.</p>}
           </div>
         )
