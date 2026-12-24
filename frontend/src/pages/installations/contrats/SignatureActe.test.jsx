@@ -7,7 +7,7 @@ import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
-import { toast } from '../../../ui'
+import { espionnerToasts } from './aidesDeTest'
 
 const { documentsApiMock, apiMock, telechargement } = vi.hoisted(() => ({
   documentsApiMock: { acte: vi.fn(), signerActe: vi.fn(), marquerActeSigne: vi.fn() },
@@ -167,13 +167,7 @@ describe('Signature d’un acte', () => {
     const signe = (rates) => ({
       data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), avertissements_geste: rates },
     })
-    let succes
-    let avertir
-    beforeEach(() => {
-      succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
-      avertir = vi.spyOn(toast, 'warning').mockImplementation(() => {})
-    })
-    afterEach(() => { succes.mockRestore(); avertir.mockRestore() })
+    const toasts = espionnerToasts()
 
     it('sur place : le raté du geste remplace « Signature enregistrée »', async () => {
       documentsApiMock.signerActe.mockResolvedValue(signe([RATE]))
@@ -184,8 +178,8 @@ describe('Signature d’un acte', () => {
       await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
       await user.click(screen.getByRole('button', { name: /Enregistrer la signature/ }))
       await waitFor(() => expect(onSigned).toHaveBeenCalled())
-      expect(avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
-      expect(succes).not.toHaveBeenCalled()
+      expect(toasts.avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+      expect(toasts.succes).not.toHaveBeenCalled()
     })
 
     it('sur papier : raté ⇒ avertissement durable ; rien de raté ⇒ « Acte marqué signé sur papier. »', async () => {
@@ -198,11 +192,11 @@ describe('Signature d’un acte', () => {
         await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
         await waitFor(() => expect(onDone).toHaveBeenCalled())
         if (attendu === 'avertissement') {
-          expect(avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
-          expect(succes).not.toHaveBeenCalled()
+          expect(toasts.avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+          expect(toasts.succes).not.toHaveBeenCalled()
         } else {
-          expect(succes).toHaveBeenCalledWith('Acte marqué signé sur papier.', undefined)
-          expect(avertir).toHaveBeenCalledTimes(1)
+          expect(toasts.succes).toHaveBeenCalledWith('Acte marqué signé sur papier.', undefined)
+          expect(toasts.avertir).toHaveBeenCalledTimes(1)
         }
         unmount()
       }
