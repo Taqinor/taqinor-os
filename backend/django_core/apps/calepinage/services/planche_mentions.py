@@ -223,6 +223,17 @@ def _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module):
     return modules
 
 
+def place_de_la_fleche(cadre, modules):
+    """G3 — le coin ``(x, y)`` de la flèche du nord : en haut à droite du cadre, et quand un module y est dessiné,
+    en bas à droite, dans la bande que le tracé laisse à l'échelle."""
+    from .planche_pan import _libre
+
+    x, haut = cadre[0] + cadre[2] - 6.0, cadre[1] + 2.0
+    if _libre((x - 2.0, haut, x + 2.0, haut + 17.0), polygones=modules):
+        return x, haut
+    return x, cadre[1] + cadre[3] - 15.5
+
+
 def _boite_englobante(points):
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     return (min(xs), min(ys), max(xs), max(ys))

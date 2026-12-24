@@ -1681,6 +1681,24 @@ class DegagementDesObstaclesTest(SimpleTestCase):
         self.assertNotIn('degagement', rendre_planche_svg(calepinage, moment=MOMENT))
 
 
+class FlecheDuNordHorsDesModulesTest(SimpleTestCase):
+    """G3 — quand le champ remplit la feuille, la flèche du nord du plan de pose ne se pose pas sur un module."""
+
+    def test_g3_la_fleche_du_nord_sort_des_modules(self):
+        calepinage = FauxCalepinage(roof_layout=layout_en_grille(36, 6))
+        svg = plan_de_pose_svg(calepinage)
+        (x, y), = [(float(m.group(1)), float(m.group(2))) for m in re.finditer(
+            r'<polygon points="([\d.]+),([\d.]+) [^"]+" fill="#111111" />', svg)]
+        boite = (x - 2.0, y, x + 2.0, y + 17.0)  # la pointe, la hampe et la lettre N
+        modules = re.findall(r'<polygon points="([^"]+)" [^>]*stroke-width="0.15" />', svg)
+        self.assertTrue(modules)
+        for brut in modules:
+            points = [tuple(map(float, c.split(','))) for c in brut.split()]
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            self.assertFalse(boite[0] < max(xs) and min(xs) < boite[2] and boite[1] < max(ys) and min(ys) < boite[3],
+                             (boite, points))
+
+
 class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
     """ACAL1719 - sur le plan de pose, le numero de chaque module reste lisible : une fleche de chaine
     qui croise la boite d'un numero passe DESSOUS (le numero est dessine apres elle, sur un fond)."""
