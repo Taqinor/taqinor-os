@@ -1582,6 +1582,17 @@ describe('P101-09 — au doigt, les petites commandes relevées font 44 px', () 
     }
     expect(dans('(pointer: coarse) and (max-width: 639px)')).toContain('.cal-cible-tactile::after')
   })
+  it('CHAMPS-36 : « Longueur », « Largeur » d’un obstacle et le « Réessayer » du chargement font 44 px au doigt', () => {
+    const s = document.createElement('style')
+    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/features/calepinage/atelier/coque/tablette.css`, 'utf8')
+    document.head.appendChild(s)
+    document.body.innerHTML = `<div class="cal-coque"><input id="rp9-obs-length"><input id="rp9-obs-width">
+      <p data-testid="cal-erreur-chargement"><button type="button">Réessayer</button></p></div>`
+    const doigt = [...s.sheet.cssRules].filter((r) => r.media?.mediaText === '(pointer: coarse)').flatMap((r) => [...r.cssRules])
+    for (const el of document.querySelectorAll('input, button')) {
+      expect(doigt.some((r) => r.style.minHeight === '44px' && el.matches(r.selectorText))).toBe(true)
+    }
+  })
 })
 
 describe('P101-08 — tablette en hauteur : l’état « non enregistré » laisse sa place au nom', () => {
