@@ -379,6 +379,7 @@ body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: 72px; }
   font-weight: 700;
 }
 .chantiers-v2 .ch-toit-detail__onglets {
+  flex: none;
   contain: inline-size;
   display: flex;
   gap: 6px;
@@ -459,15 +460,15 @@ body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: 72px; }
 /* fid-tel-2 — maquette TelIntervention : chaque case (consignes de sécurité,
    check-list) est un carré de 48 × 48, bordure 2 px, rayon 12 px, libellé
    15 px / 600 ; jamais une barre étirée par la hauteur de la ligne. */
-:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) label:has(> button[role='checkbox']) {
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2 .ch-toit-detail__corps, .chantiers-v2.ch-volet) label:has(> button[role='checkbox']) {
   gap: 14px; min-height: 48px; font-size: 15px; font-weight: 600;
 }
-:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button[role='checkbox'],
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2 .ch-toit-detail__corps, .chantiers-v2.ch-volet) button[role='checkbox'],
 .chantiers-v2 .ch-toit__case button[role='checkbox'] {
   flex: none; width: 48px; min-width: 48px; height: 48px;
   border: 2px solid color-mix(in srgb, var(--ch-navy) 30%, transparent); border-radius: 12px;
 }
-:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2.ch-volet) button[role='checkbox'] svg,
+:is(.chantiers-v2 .ch-toit__courante, .chantiers-v2 .ch-toit-detail__corps, .chantiers-v2.ch-volet) button[role='checkbox'] svg,
 .chantiers-v2 .ch-toit__case button[role='checkbox'] svg { width: 24px; height: 24px; }
 /* fid-tel-2 — « Signer les consignes », « Ajouter le relevé » et les autres
    boutons d'étape : 48 px, 15 px / 600 (maquette), jamais le 12 px du bureau. */

@@ -386,19 +386,22 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
         ? <span className="text-[12px] text-muted-foreground">Aucun relevé.</span>
         : rows.map((s) => (
           <div key={s.id} className="flex items-center justify-between gap-2 rounded border border-border p-2">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{s.designation || s.produit_nom || '—'}</div>
-              <div className="text-[12px] text-muted-foreground">
+              <div className="break-all text-[13px] text-muted-foreground">
                 {s.numero_serie || <em>Sans numéro</em>}
                 {s.serie_ocr && <Badge tone="info" className="ml-1">OCR</Badge>}
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {s.plaque_url && (
                 <a href={s.plaque_url} target="_blank" rel="noreferrer"
-                   className="text-[11px] underline">plaque</a>)}
+                   className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] underline">plaque</a>)}
               <button type="button" disabled={busy || suppression.busy} onClick={() => remove(s.id)}
-                title="Supprimer" className="text-destructive disabled:opacity-50">
+                title="Supprimer" className={CORBEILLE}
+                aria-label={s.numero_serie
+                  ? `Supprimer le numéro ${s.numero_serie}`
+                  : `Supprimer le relevé ${s.designation || s.produit_nom || ''}`.trim()}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -625,12 +628,12 @@ export function MemosPanel({ intervention, onChanged }) {
       {suppression.champ}
       {rows.length === 0
         ? <span className="text-[12px] text-muted-foreground">Aucun mémo.</span>
-        : rows.map((m) => (
+        : rows.map((m, rang) => (
           <div key={m.id} className="rounded border border-border p-2">
             <div className="flex items-center justify-between gap-2">
-              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full max-w-[220px]" />}
+              {m.audio_url && <audio src={m.audio_url} controls className="h-8 w-full min-w-0 max-w-[220px]" />}
               <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m.id)}
-                title="Supprimer" className="text-destructive disabled:opacity-50">
+                title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>

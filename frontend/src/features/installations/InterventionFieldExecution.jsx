@@ -836,9 +836,11 @@ function PhotoThumb({ photo, onRemove, busy }) {
         onFermer={() => setVue(false)} />
       <button type="button" disabled={busy}
         onClick={() => onRemove(photo.id)}
-        title="Supprimer la photo"
-        className="absolute -right-1.5 -top-1.5 rounded-full bg-destructive p-0.5 text-white shadow disabled:opacity-50">
-        <Trash2 className="size-3" aria-hidden="true" />
+        title="Supprimer la photo" aria-label={`Supprimer la photo ${photo.filename ?? ''}`.trim()}
+        className="absolute -right-3 -top-3 flex size-12 items-center justify-center disabled:opacity-50">
+        {/* 24 px à l'œil, 48 px sous le doigt. */}
+        <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white shadow">
+          <Trash2 className="size-3.5" aria-hidden="true" /></span>
       </button>
       <div className="mt-0.5 max-w-20 truncate text-[10px] text-muted-foreground">
         {photo.lat != null && photo.lng != null && (
