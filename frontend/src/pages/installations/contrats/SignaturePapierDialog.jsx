@@ -4,13 +4,13 @@
 import { useState } from 'react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-  Button, Input, Label, toast,
+  Button, Input, Label,
 } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import useActeContenu from './useActeContenu'
 import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
-import { dateLisible, signataireParDefaut } from './outils'
+import { annoncerGeste, dateLisible, signataireParDefaut } from './outils'
 
 // Jour LOCAL (celui que l'agent lit sur son calendrier), « AAAA-MM-JJ ».
 function jourLocal(d = new Date()) {
@@ -34,12 +34,12 @@ export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone
   const nom = nomSaisi ?? signataireParDefaut(detail?.contenu?.client)
 
   const enregistrer = async () => {
-    const ok = await soumettre(() => documentsApi.marquerActeSigne(acte.id, {
+    const data = await soumettre(() => documentsApi.marquerActeSigne(acte.id, {
       signataire_nom: nom.trim(),
       signe_le: date,
     }))
-    if (ok) {
-      toast.success('Acte marqué signé sur papier.')
+    if (data) {
+      annoncerGeste(data, 'Acte marqué signé sur papier.')
       onDone?.()
     }
   }

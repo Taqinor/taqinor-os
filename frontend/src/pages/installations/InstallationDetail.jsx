@@ -24,6 +24,7 @@ import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { downloadBlob } from '../../utils/downloadBlob'
 import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
+import { estRefusFranchissable } from '../../lib/passeOutre' // APOD12 : « Annuler » du passe-outre ne laisse aucun message
 import { toast, useConfirmDialog } from '../../ui/confirm'
 import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
@@ -653,7 +654,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       const raisons = Array.isArray(err?.statut) ? err.statut : null
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
-      } else {
+      } else if (err?.passe_outre !== 'directeur') {
         // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
         // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
         // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
@@ -775,7 +776,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     try {
       await installationsApi.annuler(id, annulerMotif)
       onSaved?.()
-    } catch (err) { toast.error(errorMessageFrom(err, 'Annulation impossible.')) }
+    } catch (err) { if (!estRefusFranchissable(err)) toast.error(errorMessageFrom(err, 'Annulation impossible.')) }
     setAnnulerOpen(false)
   }
 

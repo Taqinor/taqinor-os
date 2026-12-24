@@ -4,10 +4,11 @@
 // états, avertissements, gestes permis, montants (chaînes décimales). L'écran
 // ne recalcule rien et ne montre qu'en mots l'état de chaque acte.
 import { useEffect, useState } from 'react'
-import { Button, Spinner, toast } from '../../../ui'
+import { Button, Spinner } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import { useEstDirecteur } from '../../../hooks/useHasPermission'
 import { downloadBlob } from '../../../utils/downloadBlob'
+import { estRefusFranchissable } from '../../../lib/passeOutre'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import ActeEtape from './ActeEtape'
 import ActeEditeur from './ActeEditeur'
@@ -15,15 +16,23 @@ import Confirmation from './Confirmation'
 import SignatureActeDialog from './SignatureActeDialog'
 import SignaturePapierDialog from './SignaturePapierDialog'
 import {
-  actionPrincipale, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
+  actionPrincipale, annoncerGeste, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
 } from './outils'
 
-// Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp.
-const DESCRIPTION_WA_A_SIGNER = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
-  + 'Le lien ouvre l’acte sans compte, pendant 30 jours : le client le lit, puis le signe sur son '
-  + 'téléphone (son nom, sa signature au doigt). Il ne montre plus rien si l’acte est rouvert.'
-const DESCRIPTION_WA_REMIS = 'Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. '
-  + 'Le lien ouvre l’acte sans compte, pendant 30 jours ; il ne montre plus rien si l’acte est rouvert.'
+// Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp. ACTR46 :
+// le numéro destinataire et la durée du lien sont ceux que le SERVEUR sert —
+// une clé absente est tue, jamais remplacée par un nombre écrit ici.
+function descriptionWhatsApp(wa) {
+  const destinataire = wa.phone ? ` À : ${wa.phone}.` : ''
+  const jours = Number.isFinite(wa.duree_jours)
+    ? `, pendant ${wa.duree_jours} jour${wa.duree_jours > 1 ? 's' : ''}` : ''
+  const suite = wa.signable
+    ? ' : le client le lit, puis le signe sur son téléphone (son nom, sa signature au doigt). '
+      + 'Il ne montre plus rien si l’acte est rouvert.'
+    : ' ; il ne montre plus rien si l’acte est rouvert.'
+  return `Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp.${destinataire} `
+    + `Le lien ouvre l’acte sans compte${jours}${suite}`
+}
 
 // Dit par le dossier servi (`chantier.annule`) comme par son refus 409 `chantier_annule`.
 const BANDEAU_ANNULE = 'Ce chantier est annulé : les actes non signés sont annulés, aucun geste '
@@ -130,12 +139,14 @@ function OngletContrats({
     setOccupe(acte.id)
     effacerErreur(acte.id)
     try {
-      await appel()
-      if (succes) toast.success(succes)
+      const res = await appel()
+      annoncerGeste(res?.data, succes)
       recharger()
       rechargerApercu?.()
       return true
     } catch (err) {
+      // APOD12 — « Annuler » au dialogue du passe-outre : un choix, pas un refus à afficher.
+      if (estRefusFranchissable(err)) return false
       noterErreur(acte.id, await detailErreur(err))
       // ACTR73 — un refus d'ÉTAT (409 : acte rouvert ou émis ailleurs) : les
       // gestes affichés sont périmés. Le dossier est relu, le refus reste.
@@ -181,6 +192,8 @@ function OngletContrats({
         reference: acte.reference, message: data?.message ?? '',
         url: data?.url ?? '', wa_url: data?.wa_url ?? '',
         signable: !!data?.signable,
+        phone: data?.phone ?? '', duree_jours: data?.duree_jours,
+        client_oppose: data?.client_oppose === true,
       })
     } catch (err) {
       noterErreur(acte.id, await detailErreur(err))
@@ -436,7 +449,17 @@ function OngletContrats({
       <ApercuWhatsAppDialog
         apercu={waApercu}
         titre={<>{waApercu?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {waApercu?.reference}</>}
-        description={waApercu?.signable ? DESCRIPTION_WA_A_SIGNER : DESCRIPTION_WA_REMIS}
+        description={waApercu && (
+          <>
+            {descriptionWhatsApp(waApercu)}
+            {/* ACTR47 (D-ACTR-12) — l'envoi reste permis : l'agent est averti. */}
+            {waApercu.client_oppose && (
+              <span role="alert" className="contrats-acte__erreur mt-2 block">
+                Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel.
+              </span>
+            )}
+          </>
+        )}
         onFermer={() => setWaApercu(null)}
         onOuvrir={ouvrirWhatsApp}
       />

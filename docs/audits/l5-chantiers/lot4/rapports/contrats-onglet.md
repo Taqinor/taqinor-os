@@ -1,0 +1,62 @@
+# Lot 4, lot `contrats-onglet` — rapport (24/12/2026)
+
+Branche `lane/l5ch4-contrats-onglet`. Douze tâches : douze FAIT, aucune DÉJÀ FAIT, aucun ARRÊT.
+Contrôles lancés sur la tête (`f27a01bcf`) : `npx vitest run src/pages/installations/contrats
+src/pages/installations/InstallationDetail.cht22.test.jsx` → 4 fichiers, 134 tests verts ; `npx eslint` sur les
+fichiers touchés → aucun message ; `flake8 --select=E9,F,W6 apps/documents` → aucun message ; `lint-imports` →
+« 22 kept, 0 broken » ; `python scripts/check_api_shapes.py` → OK ; `python scripts/check_ownership.py` → OK.
+
+## Avant les écrans : trois clés qui n'étaient pas servies
+ACTR46, ACTR47 et ACTR71 lisent `duree_jours`, `client_oppose` et `avertissements_geste`. Aucune n'était au contrat ni
+au serveur (leurs tâches serveur ACTR31, ACTR32 et ACTR90, du plan Documents, sont ouvertes). Je les ai posées :
+- `0d526ba31` — contrat `acte_contractuel.json`, ajout seul : deux clés dans `exemple_whatsapp`, `avertissements_geste`
+  dans les cinq exemples de détail, trois lignes de `regles`.
+- `b0c0fa587` — serveur : `ActeWhatsappView` sert les deux clés (`liens.client_oppose`, lu par les sélecteurs du CRM,
+  même règle que le SAV, rien n'est refusé) ; `_detail` pose `avertissements_geste`, `[]` à la lecture ;
+  sérialiseurs ; `docs/api-contracts.md` régénéré par `check_api_shapes.py --write` (la garde l'exigeait).
+  Tests serveur écrits dans `apps/documents/tests/test_contrats_signature.py` (6 cas) : **NON LANCÉS** (ni Docker ni
+  base de test). À lancer par l'orchestrateur ; ACTR31, ACTR32 et ACTR90 sont à relire contre ce commit avant d'être
+  cochées (leurs clauses « mutant » ne sont pas prouvées ici).
+
+## Par tâche (chaque test : rouge sans la correction, vert avec, les deux lancés)
+| Tâche | Commit | Test (fichier, cas) |
+|---|---|---|
+| ACTR45 | `ba9fa3a10` | `SignatureActe.test.jsx` « sur papier : date bornée par l'émission » (2 cas) |
+| ACTR70 | `2774935c8` | `SignatureActe.test.jsx` « un client société pré-remplit son représentant… » (3 cas) |
+| ACTR75 | `0ffaa58b2` | `SignatureActe.test.jsx` « les dialogues disent que le Directeur peut rouvrir » |
+| ACTR76 | `d945eff4e` | `ActeEditeur.test.jsx` « l'aperçu est désactivé tant que… » |
+| ACTR72 | `01d834b58` | `ContratsChantier.test.jsx` « 409 chantier_annule : bandeau, sans Réessayer » |
+| ACTR73 | `8f17806f0` | `ContratsChantier.test.jsx` « refus 409 d'un geste : le dossier est relu… » + cas réseau ; mutant lancé (recharger sans réponse ⇒ échec) |
+| ACTR74 | `dea8bf548` | `ContratsChantier.test.jsx` « changer de chantier remet l'onglet à zéro » ; mutant lancé (autre clé ⇒ échec) |
+| ACTR77 | `58b902653` | `ContratsChantier.test.jsx` « l'aperçu de l'éditeur suit le statut rendu par l'enregistrement » |
+| ACTR46 | `93d882e85` | `ContratsChantier.test.jsx` « le dialogue dit le numéro et la durée servis » (30, 7, 1) + clés absentes |
+| ACTR47 | `e96f5b619` | `ContratsChantier.test.jsx` « client opposé : avertissement, envoi possible » + cas non opposé |
+| ACTR71 | `6c72bcd4d` | `ContratsChantier.test.jsx` (3 cas), `ActeEditeur.test.jsx` (2 cas), `SignatureActe.test.jsx` (2 cas) |
+| APOD12 | `f27a01bcf` | `ContratsChantier.test.jsx`, `ActeEditeur.test.jsx`, `InstallationDetail.cht22.test.jsx` (2 cas) |
+
+## Choix à connaître
+- Pas de sous-agents : chaque tâche fait 2 à 25 lignes et neuf sur douze touchent les mêmes quatre fichiers ; je les
+  ai faites une par une, dans l'ordre des vagues, un commit par tâche.
+- ACTR46 : une durée ou un numéro non servis sont TUS (aucun nombre écrit dans l'écran). ACTR72 : état d'écran
+  `annule` distinct, même texte que le bandeau du dossier servi. ACTR71 : « Texte par défaut rétabli » passe aussi
+  par `annoncerGeste` (c'est un enregistrement).
+- APOD12 dans `InstallationDetail.jsx` : +1 ligne (import) et deux lignes modifiées, rien d'autre ; le fichier reste
+  sous sa taille de `origin/main` (2 189 lignes contre 2 272).
+
+## Lecteurs trouvés
+`avertissements_geste` : `annoncerGeste` (outils.js) seul, appelé par `executer`, les deux dialogues et l'éditeur.
+`duree_jours`, `phone`, `client_oppose` : `preparerWhatsApp` seul. `signataireParDefaut` : les deux dialogues
+(`grep "nom_complet ??"` hors tests : 1, la fonction). Jumeau NON traité, autre lot :
+`frontend/src/features/installations/reception/ReceptionChantier.jsx` appelle `emettreActe` et les gestes d'acte
+sans lire `avertissements_geste` ni filtrer le refus franchissable.
+
+## Non vérifié
+- Tests serveur (ci-dessus) non lancés. `check_forme_code.py` inopérant ici (clone superficiel).
+- Mutants d'ACTR45, 46, 47, 70, 71, 72, 75, 76, 77 et d'APOD12 non lancés (seul le rouge « sans la correction » l'est).
+- À juger à l'écran : l'avertissement « ne plus contacter » dans le dialogue WhatsApp (encadré rouge, marge par
+  classes utilitaires, `contrats.css` n'est pas à moi) ; le toast d'avertissement qui reste ; la phrase sous le champ
+  date. Preuves en direct des clauses (pile locale, parcours PF14) : aucune, je ne vois pas la pile.
+
+## Fichiers partagés touchés
+`SignatureActe.test.jsx` (ajout seul), `InstallationDetail.jsx` et `InstallationDetail.cht22.test.jsx` (APOD12),
+`docs/api-contracts.md` (régénéré). `ApercuWhatsAppDialog.jsx` : non modifié.
