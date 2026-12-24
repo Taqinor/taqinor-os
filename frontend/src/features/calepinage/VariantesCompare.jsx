@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { messageRefus } from './commun/refusServeur'
 import { Link, useParams } from 'react-router-dom'
 import { AlertCircle, Check } from 'lucide-react'
@@ -10,6 +10,7 @@ import Pourquoi from './commun/Pourquoi'
 import { formatNumber } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
+import { ecouterResultat } from './atelier/resultatPartage'
 import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -478,7 +479,7 @@ function Ligne({ libelle, valeur }) {
   )
 }
 
-export default function VariantesCompare({ onRecharger = null } = {}) {
+export default function VariantesCompare({ onRecharger = null, lectureSeule = false } = {}) {
   const { id } = useParams()
   const [erreurAction, setErreurAction] = useState(null)
   const [enCours, setEnCours] = useState(null)
@@ -506,6 +507,18 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
   )
 
   const lignes = useMemo(() => (Array.isArray(data?.lignes) ? data.lignes : []), [data])
+  // N25 — une simulation relancée (« Retenir ») finit pendant qu'on lit le tableau : la lecture publiée de `resultat/` qui
+  // contredit la colonne « Conception courante » fait relire `comparer/`, une fois par publication.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ d })), [id])
+  const traite = useRef(null)
+  useEffect(() => {
+    const courante = lignes.find((l) => l.courante)
+    if (!publie?.d || !courante || traite.current === publie) return
+    traite.current = publie
+    const perimee = publie.d.simulation_perimee === true
+    if (perimee !== (courante.simulation_perimee === true) || (!perimee && publie.d.simule === true && !courante.simulee)) refetch()
+  }, [publie, lignes, refetch])
   // ACAL978 — la courante n'est pas une variante : elle ne compte ni pour le
   // libellé du bouton de création ni pour l'état « aucune variante ».
   const nombreVariantes = lignes.filter((l) => !l.courante).length
@@ -642,12 +655,16 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Comparer les variantes</h1>
-        <Button size="sm" variant="outline" onClick={ouvrirCreation}
-          data-testid="cal-variante-nouvelle">
-          {nombreVariantes
-            ? 'Nouvelle variante depuis la conception courante'
-            : 'Créer une variante depuis la conception courante'}
-        </Button>
+        {/* N26 — atelier en lecture seule (archivé, devis figé, sans droit) : aucune écriture n'est offerte ;
+            la raison est dite une fois, par le bandeau de l'atelier. */}
+        {!lectureSeule && (
+          <Button size="sm" variant="outline" onClick={ouvrirCreation}
+            data-testid="cal-variante-nouvelle">
+            {nombreVariantes
+              ? 'Nouvelle variante depuis la conception courante'
+              : 'Créer une variante depuis la conception courante'}
+          </Button>
+        )}
       </div>
 
       {/* ACAL109 (D-ACAL-2) — ce que « Retenir » change, et ce que le devis chiffre. */}
@@ -662,7 +679,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
       ) : null}
 
       <RetourVariante
-        offre={data?.retour_possible}
+        offre={lectureSeule ? null : data?.retour_possible}
         dernier={data?.dernier_retour}
         lignes={lignes}
         onRevenir={revenir}
@@ -715,8 +732,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
 
       {!nombreVariantes ? (
         <Card className="p-4 text-sm text-muted-foreground" data-testid="cal-variantes-vide">
-          Aucune variante à comparer pour ce calepinage : créez-en une depuis la
-          conception courante.
+          Aucune variante à comparer pour ce calepinage{lectureSeule ? '.' : ' : créez-en une depuis la conception courante.'}
         </Card>
       ) : null}
 
@@ -796,7 +812,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       <Check size={15} aria-hidden="true" />
                       Retenue
                     </span>
-                  ) : (
+                  ) : lectureSeule ? null : (
                     <Button
                       size="sm"
                       variant="outline"
@@ -806,7 +822,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       Retenir
                     </Button>
                   )}
-                  {!ligne.est_retenue && !ligne.simulee ? (
+                  {!lectureSeule && !ligne.est_retenue && !ligne.simulee ? (
                     <p className="mt-1 max-w-xs text-xs text-muted-foreground"
                       data-testid={`cal-variante-sans-simulation-${ligne.id}`}>
                       {perimee(ligne) ? AVANT_RETENIR_PERIMEE : AVANT_RETENIR_SANS_SIMULATION}
@@ -821,61 +837,65 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       ) : null}
                     </p>
                   ) : null}
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => ouvrirDuplication(ligne.id)}
-                      data-testid={`cal-variante-dupliquer-${ligne.id}`}
-                    >
-                      Dupliquer
-                    </Button>
-                  </div>
-                  <div>
-                    <BoutonSimulerVariante
-                      calepinageId={id}
-                      ligne={ligne}
-                      onTermine={refetch}
-                      onRefus={setErreurAction}
-                    />
-                  </div>
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => ouvrirRenommage(ligne)}
-                      data-testid={`cal-variante-renommer-${ligne.id}`}
-                    >
-                      Renommer
-                    </Button>
-                  </div>
-                  <div>
-                    {suppression === ligne.id ? (
-                      <span className="inline-flex flex-wrap gap-1">
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={enCours != null}
-                          onClick={() => supprimer(ligne)}
-                          data-testid={`cal-variante-supprimer-confirmer-${ligne.id}`}
-                        >
-                          Confirmer la suppression
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setSuppression(null)}>
-                          Annuler
-                        </Button>
-                      </span>
-                    ) : (
+                  {!lectureSeule && (
+                    <>
+                    <div>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setSuppression(ligne.id)}
-                        data-testid={`cal-variante-supprimer-${ligne.id}`}
+                        onClick={() => ouvrirDuplication(ligne.id)}
+                        data-testid={`cal-variante-dupliquer-${ligne.id}`}
                       >
-                        Supprimer
+                        Dupliquer
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                    <div>
+                      <BoutonSimulerVariante
+                        calepinageId={id}
+                        ligne={ligne}
+                        onTermine={refetch}
+                        onRefus={setErreurAction}
+                      />
+                    </div>
+                    <div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => ouvrirRenommage(ligne)}
+                        data-testid={`cal-variante-renommer-${ligne.id}`}
+                      >
+                        Renommer
+                      </Button>
+                    </div>
+                    <div>
+                      {suppression === ligne.id ? (
+                        <span className="inline-flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={enCours != null}
+                            onClick={() => supprimer(ligne)}
+                            data-testid={`cal-variante-supprimer-confirmer-${ligne.id}`}
+                          >
+                            Confirmer la suppression
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setSuppression(null)}>
+                            Annuler
+                          </Button>
+                        </span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSuppression(ligne.id)}
+                          data-testid={`cal-variante-supprimer-${ligne.id}`}
+                        >
+                          Supprimer
+                        </Button>
+                      )}
+                    </div>
+                    </>
+                  )}
                 </td>
               )))}
             </tr>

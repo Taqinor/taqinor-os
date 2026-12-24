@@ -645,7 +645,7 @@ function SimulationEnAttente({ calepinageId, manquants }) {
 /** R104-9 — la pose à l'écran n'est pas celle des chiffres servis (scène modifiée depuis l'enregistrement, signal de la
     coque) : l'étape le DIT, avec les deux nombres quand ils diffèrent, et le geste. Rien n'est calculé : `enregistres` est
     `pose.total_modules` servi, `ecran` le compte du document du constructeur. */
-function PoseEcranDifferente({ enregistres, ecran }) {
+function PoseEcranDifferente({ enregistres, ecran, sansGeste }) {
   const n = (v) => `${formatNumber(v, { decimals: 0 })} panneau${v > 1 ? 'x' : ''}`
   const autreCompte = typeof ecran === 'number' && ecran !== enregistres
   return (
@@ -655,7 +655,7 @@ function PoseEcranDifferente({ enregistres, ecran }) {
           ? `Les chiffres de cette étape sont ceux de la pose enregistrée de ${n(enregistres)} ; la pose à l’écran en compte ${formatNumber(ecran, { decimals: 0 })}, pas encore enregistrés.`
           : `La pose à l’écran a été modifiée depuis son enregistrement : les chiffres de cette étape sont ceux de la pose enregistrée (${n(enregistres)}).`}
       </p>
-      <p className="cal-res-alerte-texte">Enregistrez la pose, puis relancez la simulation pour voir ses résultats.</p>
+      {!sansGeste && <p className="cal-res-alerte-texte">Enregistrez la pose, puis relancez la simulation pour voir ses résultats.</p>}
     </section>
   )
 }
@@ -681,6 +681,7 @@ export default function EtapeResultats({
   calepinageId = null, lectureSeule = false, parcours = null, action = null, intervalleMs = 2000, contexte: contexteAtelier = null,
   builderApi = null, // la pose à l'écran : dite quand l'enregistrée est vide (R40 D3)
   enregistrerAvant = null, aDesRetouches = null, // la pose à l'écran est enregistrée avant la simulation
+  enregistrementEnCours = false,
 }) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
@@ -811,7 +812,8 @@ export default function EtapeResultats({
 
   return (
     <div className="cal-res" data-zone="etape-resultats">
-      {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} />}
+      {/* N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé. */}
+      {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
       {!complet && paves}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
