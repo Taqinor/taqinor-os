@@ -943,6 +943,14 @@ function SourcesDesChiffres({ lus }) {
   )
 }
 
+/** UN-CHIFFRE-PANNEAUX — la poignée tient les valeurs sur UNE ligne : quand la production s'y dit déjà « estimation »,
+    le kWc ne le redit pas (une estimation se dit une fois) ; sans production estimée, il le garde. */
+function uneSeuleEstimation(resume) {
+  if (!resume.some(({ libelle }) => libelle === 'Production · estimation')) return resume
+  const sans = (texte) => texte.replace(/ \(estimation\)$/, '')
+  return resume.map((v) => (v.libelle.startsWith('Puissance') ? { ...v, valeur: sans(v.valeur), court: sans(v.court) } : v))
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
@@ -1006,7 +1014,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // carte et, carte repliée au téléphone, en « hors ligne » au bout des valeurs de la poignée (la phrase entière au lecteur d'écran).
   const horsLigne = publiee || lus.length === 0 ? null : figures.horsLigne
   if (horsLigne) resumeTiroir.push({ libelle: 'Calcul', valeur: horsLigne, court: horsLigne.split(', ').pop() }) // « hors ligne », « recalcul en cours »
-  usePublierResume(resumeTiroir)
+  usePublierResume(uneSeuleEstimation(resumeTiroir))
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
