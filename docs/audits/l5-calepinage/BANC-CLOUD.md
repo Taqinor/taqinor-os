@@ -628,3 +628,16 @@ Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`,
 **Chemin fermé** : rare — sur une grille de 0,25 m, 184 tracés sur 125 655 passent `isSimplePolygon` alors que `refusContour` les refuserait ; aucune aire fausse de plus de 5 %, 56 d'aire nulle (triangles alignés) ; un contour replié serait refusé côté serveur par `est_polygone_simple`.
 
 **Optionnel** : « Annuler » retire 2 coins d'un coup (déjà sur `main`) ; rien ne dit au visiteur que seuls ses premiers coins partent.
+
+## `lot69/cloud-banc79` @ `b66e3ce1a8` — double-clic et aire nulle corrigés (contre-vérification Opus en cours)
+
+**En tête : un comportement vu par le visiteur du site public change.** Le double-clic (ou un dernier coin doublé puis « Terminer ») ferme de nouveau le toit ; trois coins alignés ne se ferment plus (« Terminer » répond « Votre tracé se croise » — message existant, peu exact pour ce cas).
+
+- `e015741bbf` — C1 : `traceValide.ts::repeteLeDernier` (coin à moins de 1 cm du précédent) ; `mapDraw.ts::addVertex` ne pose plus ce coin. Tests ajoutés dans `captureBoot.multiPans.test.ts`, rouges avant (« 4ᵉ coin double-cliqué » et « dernier coin doublé », dans les deux sens de tracé), 16/16 après. À noter : sur `origin/main` ces 4 cas donnaient 2 verts et 2 rouges — en sens horaire `main` posait déjà le coin répété (5 sommets au lieu de 4) ; la correction va donc plus loin que « revenir à `main` ». Vaut aussi pour l'atelier interne (même `addVertex`). Corrige du même coup « double-clic en premier geste » et « A puis double-clic B ».
+- `b66e3ce1a8` — C2 : `contourFermable` (au moins 3 coins distincts et `refusContour`) remplace `isSimplePolygon` dans `captureBoot.ts` (double-clic, « Terminer », contour en cours transmis). « Trois coins alignés puis Terminer » rouge avant, 18/18 après.
+
+**Vérifications de la lane** : vitest des 18 fichiers nommant `captureBoot`/`mapDraw`/`traceValide` → 909 tests verts ; `userJourneyPro11` + `estimatorRuntimePro10Pro11` → 132 verts ; `npm run check` rc 0 ; `check_forme_code`, `check_test_placement` (0 fichier de test neuf), `check_duplicats_litteraux` rc 0.
+
+**Non vérifié** : vrai navigateur ; double-clic avec le magnétisme angulaire actif ; suite `apps/web` complète. **Hors périmètre, non touché** : le plafond `None` côté serveur pour une aire nulle ; les contours réhydratés depuis un lead (`seedPans`, `seedFromLead`) ne sont pas revalidés.
+
+**Recette à jour pour `integration-79`** : `lot69/ci-78` + `3873f53cb8` (points 3 à 7) + les quatre commits de `lot69/cloud-banc79` (`e79213664f`, `cc3b16a59c`, `e015741bbf`, `b66e3ce1a8`) ; reste l'empreinte CODEMAP, en dernier.
