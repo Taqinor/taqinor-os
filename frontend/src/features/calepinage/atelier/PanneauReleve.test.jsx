@@ -668,7 +668,7 @@ describe('Lot 69 — conception ou photos non lues : dites, avec « Réessayer �
     photos.mockRejectedValueOnce(new Error('500'))
     rendre()
     const avis = await screen.findByTestId('cal-releve-photos-illisibles')
-    const champ = screen.getByTestId('cal-releve-champ-azimut_boussole_deg')
+    const champ = document.getElementById('cal-releve-azimut_boussole_deg')
     fireEvent.change(champ, { target: { value: '123' } })
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByTestId('cal-releve-photos')).toBeInTheDocument()
