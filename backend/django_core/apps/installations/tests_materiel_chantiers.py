@@ -326,9 +326,9 @@ class SourcesUniquesMaterielTests(TestCase):
 
     def test_equipe_jamais_celle_d_une_intervention_annulee(self):
         """M3 — en pose, la première intervention (équipe A) est annulée, la
-        suivante (équipe B) tient : l'équipe est B, que B soit une pose (pose
-        retenue) ou un autre passage (repli). ROUGE sans la correction :
-        « Équipe A »."""
+        suivante (équipe B) tient : une pose de B nomme B, jamais A (ROUGE sans
+        la correction M3 : « Équipe A »). M1 — un simple contrôle de B ne nomme
+        personne, comme la fiche (ROUGE sans M1 : « Équipe B »)."""
         from apps.installations.models import Equipe, Intervention
         a = Equipe.objects.create(company=self.company, nom='Équipe A')
         b = Equipe.objects.create(company=self.company, nom='Équipe B')
@@ -344,7 +344,72 @@ class SourcesUniquesMaterielTests(TestCase):
                 company=self.company, installation=inst, equipe_ref=b,
                 type_intervention=type_b, date_prevue=today - timedelta(days=3))
         self.assertEqual([c['equipe'] for c in self._get()['deja_sur_chantier']],
-                         ['Équipe B', 'Équipe B'])
+                         ['Équipe B', None])
+
+    def test_m1_deja_sur_chantier_jamais_l_equipe_d_une_visite(self):
+        """M1 — la pose du jour n'a personne, seule une VISITE porte une
+        équipe : « déjà sur chantier » ne la nomme pas (la fiche dit « équipe à
+        choisir »). ROUGE sans la correction : « Équipe B »."""
+        from apps.installations.entete_chantier import equipe_du_chantier
+        from apps.installations.models import Equipe, Intervention
+        b = Equipe.objects.create(company=self.company, nom='Équipe B')
+        today = date.today()
+        inst = self._chantier('CH-M1', self._bom(), statut=Installation.Statut.EN_COURS)
+        Intervention.objects.create(
+            company=self.company, installation=inst,
+            type_intervention=Intervention.Type.POSE, date_prevue=today)
+        Intervention.objects.create(
+            company=self.company, installation=inst, equipe_ref=b,
+            type_intervention=Intervention.Type.CONTROLE,
+            date_prevue=today - timedelta(days=3))
+        self.assertIsNone(equipe_du_chantier(inst))
+        self.assertEqual([c['equipe'] for c in self._get()['deja_sur_chantier']], [None])
+
+    def test_s4_meme_equipe_fiche_materiel_et_grille_du_planning(self):
+        """S4 — jour 1 posé par l'Équipe A, jour 2 (aujourd'hui) et jour 3
+        sans équipe ni technicien : la fonction de la carte et de la fiche, les
+        chantiers du Matériel, « déjà sur chantier », « à charger » et la ligne
+        de la grille disent la même équipe. ROUGE sans la correction : le
+        Matériel disait « sans équipe » (``None``) et la grille rangeait les
+        cartes sur « Sans équipe »."""
+        from core.dates import aujourd_hui_local
+
+        from apps.installations import planning_semaine
+        from apps.installations.date_de_pose import poses_retenues
+        from apps.installations.entete_chantier import equipes_des_chantiers
+        from apps.installations.models import Equipe, Intervention
+        a = Equipe.objects.create(company=self.company, nom='Équipe A')
+        today = aujourd_hui_local()
+        en_cours = self._chantier('CH-S4-EC', self._bom(), statut=Installation.Statut.EN_COURS)
+        a_venir = self._chantier('CH-S4-AV', self._bom(), statut=Installation.Statut.PLANIFIE)
+        for inst, n, equipe in ((en_cours, -1, a), (en_cours, 0, None), (en_cours, 1, None),
+                                (a_venir, -1, a), (a_venir, 2, None)):
+            Intervention.objects.create(
+                company=self.company, installation=inst, equipe_ref=equipe,
+                type_intervention=Intervention.Type.POSE,
+                date_prevue=today + timedelta(days=n))
+        chantiers = [en_cours, a_venir]
+        communes = equipes_des_chantiers(chantiers, poses_retenues(chantiers))
+        self.assertEqual(communes, {en_cours.pk: 'Équipe A', a_venir.pk: 'Équipe A'})
+
+        data = self._get()
+        self.assertEqual([(c['installation_id'], c['equipe']) for c in data['chantiers']],
+                         [(a_venir.pk, 'Équipe A')])
+        self.assertEqual(
+            [(c['installation_id'], c['equipe']) for c in data['deja_sur_chantier']],
+            [(en_cours.pk, 'Équipe A')])
+        self.assertEqual(
+            [(g['installation_id'], g['equipe_id'], g['equipe'])
+             for g in data['a_charger']['equipes']],
+            [(en_cours.pk, a.pk, 'Équipe A')])
+
+        grille = planning_semaine.planning_semaine(
+            self.company, Installation.objects.filter(company=self.company), self.admin,
+            today - timedelta(days=1))
+        self.assertEqual(
+            {(e['equipe_id'], e['nom']) for e in grille['equipes']
+             for j in e['jours'] for c in j['cartes']}, {(a.pk, 'Équipe A')})
+        self.assertNotIn('Sans équipe', [e['nom'] for e in grille['equipes']])
 
 
 class ContratLot3MaterielTests(TestCase):

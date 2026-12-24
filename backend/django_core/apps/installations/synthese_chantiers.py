@@ -59,9 +59,9 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local
 
 from .carte_chantier import (
-    initiale_equipe, niveaux_des_chantiers, phrase_du_fait, phrase_reception, position_du_site,
-    resumes_materiel)
-from .date_de_pose import FENETRE_JOURS, equipe_de_pose, poses_par_chantier
+    etape_utile, initiale_equipe, niveaux_des_chantiers, phrase_du_fait, phrase_finie,
+    position_du_site, resumes_materiel)
+from .date_de_pose import FENETRE_JOURS, equipe_de_pose, poses_par_chantier, poses_retenues
 from .jalon_reception import _STATUT_JALON_SUIVI, CLES_TRANCHE_PAR_PHASE, TRANCHE_INTERMEDIAIRE
 from .models import Equipe, Installation, Intervention, JalonProjet
 from .nom_client import nom_personne
@@ -215,6 +215,60 @@ def _etats_des_ventes(devis, user):
         return etat_vente_map(devis, user)
 
 
+def _reste_sans_tranche(chantier, devis, etat, tranches, dues):
+    """S2 — la part du reste à payer qu'aucune tranche due ne nomme : facture
+    complète, de BC, consolidée, ou d'une version antérieure du devis.
+
+    Réceptionné : TOUT le reste à payer de la vente, la lecture même de la
+    carte (« Solde à encaisser »), moins les tranches déjà ``dues``. Avant (et
+    après clôture) : seulement ces factures-là, émises et impayées, jamais une
+    échéance pas encore exigible (``tranches`` retirées du reste)."""
+    reste = Decimal(str(etat.get('reste_a_payer_ttc') or 0))
+    if Installation.canonical_statut(chantier.statut) == Installation.Statut.RECEPTIONNE:
+        return reste - dues
+    siennes = {f.pk for f in devis.factures.all()}
+    emises = sum((
+        Decimal(str(v.get('total_ttc') or 0)) - Decimal(str(v.get('montant_paye') or 0))
+        for v in etat.get('factures') or []
+        if v['statut'] in ('emise', 'en_retard')
+        and (v['nature'] not in _TRANCHES_FACTURE or v['id'] not in siennes)), Decimal('0'))
+    connues = sum((t['montant'] or Decimal('0') for t in tranches), Decimal('0'))
+    return min(emises, reste - connues)
+
+
+def _ajouter_les_soldes(chantiers, devis, etats, ventes, dues):
+    """Ajoute à ``dues`` la ligne « Solde » du ``_reste_sans_tranche``, une
+    fois par VENTE (toutes les versions d'un devis en sont une seule) : la
+    carte ne dit plus « Solde à encaisser » d'un chantier absent d'« À
+    encaisser ». Une tranche « solde » déjà due prend ce montant en plus."""
+    def vente(c):
+        return (etats.get(c.devis_id) or {}).get('tete_id') or c.devis_id
+    comptes = {}
+    for c in chantiers:
+        comptes[vente(c)] = comptes.get(vente(c), Decimal('0')) + sum(
+            (t['montant'] for _r, t in dues.get(c.pk, ())), Decimal('0'))
+    vues = set()
+    # Le réceptionné d'abord (sa carte le dit), puis la version en cours.
+    for c in sorted(chantiers, key=lambda c: (
+            Installation.canonical_statut(c.statut) != Installation.Statut.RECEPTIONNE,
+            vente(c) != c.devis_id, c.pk)):
+        if vente(c) in vues:
+            continue
+        vues.add(vente(c))
+        reste = _reste_sans_tranche(c, devis[c.devis_id], etats.get(c.devis_id) or {},
+                                    ventes[c.devis_id], comptes[vente(c)])
+        if reste < Decimal('0.01'):
+            continue
+        lot = dues.setdefault(c.pk, [])
+        n = next((n for n, (_r, t) in enumerate(lot) if t['cle'] == 'solde'), None)
+        if n is None:
+            lot.append((len(ventes[c.devis_id]), {
+                'cle': 'solde', 'type': 'solde', 'libelle': 'Solde', 'montant': reste}))
+        else:
+            rang, tranche = lot[n]
+            lot[n] = (rang, {**tranche, 'montant': tranche['montant'] + reste})
+
+
 def _tranches_dues(company, user, chantiers):
     """ACHT1530 — ``{installation_id: [{cle, libelle, montant Decimal}]}`` :
     LA lecture des tranches exigibles et non payées, facturées ou non.
@@ -226,7 +280,9 @@ def _tranches_dues(company, user, chantiers):
     dès que le chantier d'un devis accepté existe, tant qu'il n'est pas clôturé.
 
     Une échéance n'est attribuée qu'UNE fois par VENTE (deux jalons, ou deux
-    chantiers du même devis, ne la comptent pas deux fois). Requêtes en nombre
+    chantiers du même devis, ne la comptent pas deux fois). Ce qui reste à
+    payer sans tranche à nommer (facture complète, de BC, consolidée, version
+    antérieure) est un « Solde » (``_ajouter_les_soldes``). Requêtes en nombre
     constant : les jalons, les factures en lot, l'état des ventes en lot.
     Aucun contrôle de droit ici : l'appelant masque."""
     chantiers = [c for c in chantiers if c.company_id == company.pk and not c.annule]
@@ -257,7 +313,8 @@ def _tranches_dues(company, user, chantiers):
                 and c.statut != Installation.Statut.CLOTURE and c.devis_id not in avec_acompte):
             avec_acompte.add(c.devis_id)
             demandes.append((c, 'acompte', None, '', False))
-    if not demandes:
+    concernes = [c for c in chantiers if c.devis_id and c.devis.company_id == company.pk]
+    if not concernes:
         return {}
     # L'acompte d'abord, puis les jalons dont la clé ou la phase nomme la
     # tranche ; un jalon libre ne prend que ce qui reste. Le statut passe en
@@ -265,7 +322,6 @@ def _tranches_dues(company, user, chantiers):
     demandes.sort(key=lambda d: (
         d[4], d[1] != 'acompte',
         d[1] == 'intermediaire' and not d[3] and d[2] not in _CLES_PAR_PHASE))
-    concernes = list({d[0].pk: d[0] for d in demandes}.values())
     prefetch_related_objects(concernes, *(f'devis__factures__{r}' for r in _RELATIONS_FACTURE))
     devis = {c.devis_id: c.devis for c in concernes}
     etats = _etats_des_ventes(list(devis.values()), user)
@@ -280,6 +336,7 @@ def _tranches_dues(company, user, chantiers):
         tranche = ventes[c.devis_id][rang]
         if tranche['montant'] is not None and tranche['montant'] > 0:
             dues.setdefault(c.pk, []).append((rang, tranche))
+    _ajouter_les_soldes(concernes, devis, etats, ventes, dues)
     # Un même ordre partout : acompte, intermédiaires, solde.
     return {pk: [{'cle': t['cle'], 'libelle': t['libelle'], 'montant': t['montant']}
                  for _r, t in sorted(lot, key=lambda x: (
@@ -625,6 +682,7 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     fin = jour + timedelta(days=FENETRE_JOURS)
     portee = _miennes(company, user, jour, fin)
     planifiees, datees = qui_sort(company, queryset, jour, fin, portee[0] if portee else ())
+    equipes_dites = _equipes_dites([*interventions, *planifiees], datees, jour)
     detail = _equipes_sorties(interventions, du_jour, company, user,
                               [i for i in planifiees if i.date_prevue == jour])
     absences = _absences_des_equipes(company, detail, jour)
@@ -637,20 +695,20 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
     peut_planifier = peut_modifier_la_fiche(user)
     conflits = _conflits_a_venir(planifiees, jour)
-    terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour)
+    terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour, equipes_dites)
     # Rang « jour N sur M » des poses listées : une requête, aucune sans pose.
     jours_pose = jours_de_pose_par_chantier(company, {
         i.installation_id for i in interventions
         if i.type_intervention == 'pose' and i.pk not in sur_le_terrain_ids})
     jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
                         {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']}, datees,
-                        jours_pose)
+                        jours_pose, _en_conflit(conflits), equipes_dites)
     # Du plus urgent au moins urgent : l'ordre servi est l'ordre à afficher.
     a_deplacer = _poses_a_deplacer(
         [i for i in interventions if i.pk not in sur_le_terrain_ids],
-        absences, conflits, jour, peut_planifier)
+        absences, jour, peut_planifier)
     a_regler = (
-        _poses_du_jour_sans_equipe(planifiees, datees, jour, peut_planifier)
+        _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_planifier)
         + [_ligne_conflit(*c, jour) for c in conflits]
         + a_deplacer
         + _poses_a_confirmer(donnees['_a_confirmer'], planifiees, datees,
@@ -746,53 +804,38 @@ def _absences_des_equipes(company, detail, jour):
     return pleins
 
 
-def _poses_par_equipe(interventions):
-    """``{(jour, equipe_id): {installation_id}}`` des poses et des travaux
-    électriques (``weather.nature_exposee`` : raccordement, mise en service…)
-    avec équipe : une équipe prise par deux chantiers DISTINCTS le même jour
-    est en conflit, la règle des conflits du planning (``planning_semaine``)."""
-    pris = {}
-    for i in interventions:
-        if i.equipe_ref_id and nature_exposee(i.type_intervention):
-            pris.setdefault((i.date_prevue, i.equipe_ref_id), set()).add(i.installation_id)
-    return pris
+def _en_conflit(conflits):
+    """Les interventions prises dans un conflit (``_conflits_a_venir``) : la
+    règle du Planning, tous types de travaux, équipe comme personne."""
+    return {i.pk for _conflit, ivs in conflits for i in ivs}
 
 
-def _a_deplacer(intervention, pris, absences):
-    """Une pose ou un travail électrique « à déplacer » : son équipe a deux
-    chantiers ce jour-là (``pris`` = ``_poses_par_equipe``) ou y est absente.
-    Un travail déjà fini n'est plus à déplacer."""
+def _a_deplacer(intervention, en_conflit, absences):
+    """Une pose ou un travail électrique « à déplacer » : il est dans un
+    conflit dit (``_en_conflit``, donc aussi contre une simple visite) ou son
+    équipe est absente ce jour-là. Un travail déjà fini n'est plus à déplacer."""
     i = intervention
-    if (not i.equipe_ref_id or not nature_exposee(i.type_intervention)
-            or i.statut in _TERMINEES or i.retour_depot_le):
+    if not nature_exposee(i.type_intervention) or i.statut in _TERMINEES or i.retour_depot_le:
         return False
-    return (len(pris.get((i.date_prevue, i.equipe_ref_id), ())) > 1
-            or i.date_prevue in absences.get(i.equipe_ref_id, {}))
+    return i.pk in en_conflit or i.date_prevue in absences.get(i.equipe_ref_id, {})
 
 
-def _poses_a_deplacer(interventions, absences, conflits, jour, peut_planifier):
+def _poses_a_deplacer(interventions, absences, jour, peut_planifier):
     """Une ligne par chantier dont un travail des 7 jours est marqué « (à
-    déplacer) » dans ``jours`` (même règle, ``_a_deplacer``) : le premier.
-
-    Équipe absente ce jour-là : la ligne en dit la raison. Équipe prise par
-    deux chantiers : la ligne ``conflit`` nomme déjà ce chantier ce jour-là,
-    elle n'est pas répétée (une ligne par conflit)."""
-    pris = _poses_par_equipe(interventions)
-    dits = {(i.date_prevue, i.installation_id) for _c, ivs in conflits for i in ivs}
+    déplacer) » dans ``jours`` (même règle, ``_a_deplacer``) parce que son
+    équipe est absente ce jour-là : le premier, avec la raison. Un travail en
+    conflit a déjà sa ligne ``conflit`` : elle n'est pas répétée."""
     lignes = {}
     for i in interventions:   # par date puis clé
-        if i.installation_id in lignes or not _a_deplacer(i, pris, absences):
+        if i.installation_id in lignes or not _a_deplacer(i, (), absences):
             continue
-        absence = absences.get(i.equipe_ref_id, {}).get(i.date_prevue)
-        if absence is None and (i.date_prevue, i.installation_id) in dits:
-            continue
-        raison = absence['phrase'] if absence else f'{i.equipe_ref.nom} déjà prise ailleurs'
+        raison = absences[i.equipe_ref_id][i.date_prevue]['phrase']
         c = i.installation
         lignes[c.pk] = {
             'genre': 'pose_a_deplacer', 'installation_id': c.pk, 'reference': c.reference,
             'titre': _titre(c),
-            'detail': (f'{i.get_type_intervention_display()} {_quand(i.date_prevue, jour)} '
-                       f'à déplacer, {raison}.'),
+            'detail': phrase_finie(f'{i.get_type_intervention_display()} '
+                                   f'{_quand(i.date_prevue, jour)} à déplacer, {raison}'),
             'bouton': 'Replanifier et prévenir' if peut_planifier else None,
             'geste': 'replanifier_prevenir' if peut_planifier else None}
     return list(lignes.values())
@@ -825,19 +868,49 @@ def _quand(date, jour):
     return _JOURS[date.weekday()].lower()
 
 
-def _poses_du_jour_sans_equipe(planifiees, datees, jour, peut_planifier):
+def _equipes_dites(interventions, datees, jour):
+    """S4 — ``{installation_id: nom | None}`` des chantiers qui ont une pose
+    sans équipe ni technicien, ou une date de pose sans intervention : LA
+    lecture de la carte et de la fiche (``entete_chantier
+    .equipes_des_chantiers``, sur la même pose retenue). Une pose sans
+    affectation prend ce nom partout dans « Aujourd'hui » ; ``None`` = « sans
+    équipe ». Requêtes en nombre constant, aucune sans une telle pose."""
+    from .entete_chantier import equipes_des_chantiers
+    chantiers = {i.installation_id: i.installation for i in interventions
+                 if i.type_intervention == 'pose' and equipe_de_pose(i) is None}
+    for lot in datees.values():
+        chantiers.update({c.pk: c for c in lot})
+    if not chantiers:
+        return {}
+    chantiers = list(chantiers.values())
+    return equipes_des_chantiers(chantiers, poses_retenues(chantiers, jour))
+
+
+def _nom_de_l_equipe(intervention, equipes_dites):
+    """Qui fait cette intervention : son équipe, à défaut son technicien ; une
+    pose sans personne, l'équipe que la carte dit (``_equipes_dites``)."""
+    i = intervention
+    nom = i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien)
+    if nom is None and i.type_intervention == 'pose':
+        return equipes_dites.get(i.installation_id)
+    return nom
+
+
+def _poses_du_jour_sans_equipe(planifiees, datees, equipes_dites, jour, peut_planifier):
     """Une pose AUJOURD'HUI sans personne pour la faire : la ligne la plus
-    urgente d'« À régler ». « Sans équipe » = ``date_de_pose.equipe_de_pose``
-    (ni équipe ni technicien). Deux formes : la date seule (``datees``) et
-    l'intervention de pose non affectée. Une ligne par chantier ; aucune si
-    une autre pose du jour y a son équipe, ou si la pose est finie. Le bouton
-    est réservé à qui planifie (``permissions.peut_modifier_la_fiche``)."""
-    sans = {c.pk: c for c in datees.get(jour, ())}
+    urgente d'« À régler ». « Sans équipe » = la carte et la fiche n'en disent
+    aucune (``_equipes_dites``) : une deuxième journée non affectée d'une pose
+    de l'Équipe A n'est pas « sans équipe ». Deux formes : la date seule
+    (``datees``) et l'intervention de pose non affectée. Une ligne par
+    chantier ; aucune si une autre pose du jour y a son équipe, ou si la pose
+    est finie. Le bouton est réservé à qui planifie
+    (``permissions.peut_modifier_la_fiche``)."""
+    sans = {c.pk: c for c in datees.get(jour, ()) if equipes_dites.get(c.pk) is None}
     couverts = set()
     for i in planifiees:
         if i.date_prevue != jour or i.type_intervention != 'pose':
             continue
-        if equipe_de_pose(i) is not None:
+        if _nom_de_l_equipe(i, equipes_dites) is not None:
             couverts.add(i.installation_id)
         elif i.statut not in _TERMINEES and not i.retour_depot_le:
             sans[i.installation_id] = i.installation
@@ -860,10 +933,9 @@ def _conflits_a_venir(planifiees, jour):
     ``planning_semaine()`` et n'est pas appelable : il est redit ici, et
     ``test_conflits_de_la_semaine_identiques_au_planning`` les tient égaux.
 
-    Une ligne par conflit : ``_conflits_de_personnes`` tait déjà la personne
-    dont les travaux sont ceux de son équipe ; ici, de même quand elle a en
-    plus un travail à elle sur l'UN DE CES MÊMES chantiers. Un troisième
-    chantier reste un autre conflit, dit."""
+    S6 — la MÊME liste que le Planning, sans tri de plus ici : seule
+    ``_conflits_de_personnes`` décide qu'un conflit de personne redit celui de
+    son équipe."""
     from .planning_semaine import _cle_ligne, _conflits_de_personnes
     fin = jour + timedelta(days=FENETRE_JOURS)
     semaine = [i for i in planifiees if jour <= i.date_prevue <= fin]
@@ -872,17 +944,13 @@ def _conflits_a_venir(planifiees, jour):
         cle = _cle_ligne(i)
         if isinstance(cle, int):   # ni « Sans équipe » ni un technicien seul
             par_equipe.setdefault((i.date_prevue, cle), []).append(i)
-    conflits, deja, dits = [], {}, []
+    conflits, deja = [], {}
     for (date, equipe_id), ivs in par_equipe.items():
         if len({i.installation_id for i in ivs}) >= 2:
             deja.setdefault(date, []).append({i.pk for i in ivs})
-            dits.append(({i.pk for i in ivs}, {i.installation_id for i in ivs}))
             conflits.append((date, equipe_id, ivs[0].equipe_ref.nom, 'equipe', [], ivs))
     conflits += [(date, None, ', '.join(qui), 'personne', qui, ivs)
-                 for date, qui, ivs in _conflits_de_personnes(semaine, deja)
-                 if not any(pks <= {i.pk for i in ivs}
-                            and chantiers == {i.installation_id for i in ivs}
-                            for pks, chantiers in dits)]
+                 for date, qui, ivs in _conflits_de_personnes(semaine, deja)]
     conflits.sort(key=lambda c: c[0])   # tri stable : l'équipe avant la personne
     return [({'date': date.isoformat(), 'equipe_id': equipe_id, 'equipe_nom': nom,
               'genre': genre, 'personnes': qui, 'cartes': [i.pk for i in ivs]}, ivs)
@@ -910,8 +978,9 @@ def _ligne_conflit(conflit, ivs, jour):
     return {
         'genre': 'conflit', 'installation_id': chantier.pk, 'reference': chantier.reference,
         'titre': _titre(chantier),
-        'detail': (f"Conflit {_quand(ivs[-1].date_prevue, jour)} : {conflit['equipe_nom']} "
-                   f"aussi sur {', '.join(autres.values())}."),
+        'detail': phrase_finie(
+            f"Conflit {_quand(ivs[-1].date_prevue, jour)} : {conflit['equipe_nom']} "
+            f"aussi sur {', '.join(autres.values())}"),
         'bouton': 'Ouvrir le planning', 'geste': 'ouvrir_planning', 'conflit': conflit,
         'conflit_id': conflit_id(conflit),
         'installation_ids': list(dict.fromkeys(i.installation_id for i in ivs))}
@@ -942,7 +1011,7 @@ def _ligne_argent(chantier, tranches, faits=None):
     acompte_seul = [t['cle'].split('#')[0] for t in tranches] == ['acompte']
     return {
         'genre': 'a_encaisser', 'installation_id': chantier.pk, 'reference': chantier.reference,
-        'titre': _titre(chantier), 'detail': f'À encaisser : {detail}.',
+        'titre': _titre(chantier), 'detail': phrase_finie(f'À encaisser : {detail}'),
         'etat': _etat_argent(chantier, tranches, faits or {}),
         'bouton': "Demander l'acompte" if acompte_seul else "Voir l'argent",
         'geste': 'demander_acompte' if acompte_seul else 'facturer_etape',
@@ -979,16 +1048,20 @@ def _a_regler(donnees, actifs, materiel, peut_commander, jour):
         a_regler.append({
             'genre': 'manque', 'installation_id': c.pk, 'reference': c.reference,
             'titre': _titre(c),
-            'detail': f'{phrase}.',
+            'detail': phrase_finie(phrase),
             'bouton': 'Commander les manques' if peut_commander else None,
             'geste': 'commander_manques' if peut_commander else None})
     for c in actifs:
         if Installation.canonical_statut(c.statut) == Installation.Statut.INSTALLE and not c.date_reception:
+            # ACHT1512, S1 — l'étape, la phrase et le geste de la carte et de
+            # la fiche : une mise en service datée passe avant la réception.
+            cle, _niveau, phrase = etape_utile(c, {'jour': jour, **faits.get(c.pk, {})})
+            mise_en_service = cle == 'mettre_en_service'
             a_regler.append({
                 'genre': 'reception', 'installation_id': c.pk, 'reference': c.reference,
-                # ACHT1512 — la phrase de la carte de « Par étape », une source.
-                'titre': _titre(c), 'detail': f'{phrase_reception(c, jour)}.',
-                'bouton': 'Fixer la réception', 'geste': 'fixer_reception'})
+                'titre': _titre(c), 'detail': phrase_finie(phrase),
+                'bouton': 'Ouvrir le planning' if mise_en_service else 'Fixer la réception',
+                'geste': 'ouvrir_planning' if mise_en_service else 'fixer_reception'})
     for c, tranches in donnees.get('_argent', ()):
         a_regler.append(_ligne_argent(c, tranches, faits.get(c.pk)))
     # ACHT1904 — client sans nouvelle : en dernier, donc après le retard du
@@ -1013,7 +1086,7 @@ def _reste_a_faire(checklist):
     return f"{reste} point{'s' if reste > 1 else ''} à faire"
 
 
-def _sur_le_terrain(company, du_jour):
+def _sur_le_terrain(company, du_jour, equipes_dites):
     """Lignes « sur le terrain » du jour et ids des interventions concernées.
 
     Lot 2, cohérence 5 — « jour N sur M » (règle C4 ``jour_sur_total``),
@@ -1034,7 +1107,7 @@ def _sur_le_terrain(company, du_jour):
         if statut != 'rentre':  # une rentrée reste aussi listée dans « jours »
             sur_le_terrain_ids.add(i.pk)
         e = i.equipe_ref
-        nom = e.nom if e else _nom_technicien(i.technicien)
+        nom = _nom_de_l_equipe(i, equipes_dites)
         arret = arrets[i.pk]
         jour_pose = arret['jour_chantier'] or {}
         series = arret['series']
@@ -1070,18 +1143,20 @@ def _ligne_de_pose(intervention, jours_pose):
 
 
 def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=None,
-                datees=None, jours_pose=None):
+                datees=None, jours_pose=None, en_conflit=(), equipes_dites=None):
     """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
 
     ACHT1900 — une équipe entièrement absente un jour y a SA ligne (« Équipe
     Youssef en congé », ``installation_id`` ``null``), après les chantiers du
     jour ; une pose ou un travail électrique prévu ce jour-là pour cette équipe
-    est « à déplacer », comme celui d'une équipe prise par deux chantiers."""
+    est « à déplacer », comme un travail en conflit (``en_conflit``)."""
     absences, noms_equipes = absences or {}, noms_equipes or {}
-    # Pose datée sans intervention : sa ligne, sans équipe (« équipe à choisir »).
+    equipes_dites = equipes_dites or {}
+    # Pose datée sans intervention : sa ligne, avec l'équipe que la carte dit
+    # (``None`` : « équipe à choisir »).
     sans_intervention = {
         d: [{'libelle': f'{_client(c) or c.reference}, {Intervention.Type.POSE.label}',
-             'installation_id': c.pk, 'equipe': None, 'a_deplacer': False,
+             'installation_id': c.pk, 'equipe': equipes_dites.get(c.pk), 'a_deplacer': False,
              'jour_rang': None, 'jour_total': None} for c in chantiers]
         for d, chantiers in (datees or {}).items()}
     lignes_par_jour = {}
@@ -1096,13 +1171,12 @@ def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=N
                 'equipe': noms_equipes.get(equipe_id), 'a_deplacer': False,
                 'jour_rang': None, 'jour_total': None})
     jours = []
-    pris = _poses_par_equipe(i for lignes in lignes_par_jour.values() for i in lignes)
     for d in sorted(set(lignes_par_jour) | set(absents_par_jour) | set(sans_intervention)):
         jours.append({'date': d.isoformat(), 'lignes': [{
             **_ligne_de_pose(i, jours_pose or {}),
             'installation_id': i.installation_id,
-            'equipe': i.equipe_ref.nom if i.equipe_ref_id else _nom_technicien(i.technicien),
-            'a_deplacer': _a_deplacer(i, pris, absences),
+            'equipe': _nom_de_l_equipe(i, equipes_dites),
+            'a_deplacer': _a_deplacer(i, en_conflit, absences),
         } for i in lignes_par_jour.get(d, [])] + sans_intervention.get(d, [])
             + absents_par_jour.get(d, [])})
     return jours

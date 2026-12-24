@@ -12,9 +12,8 @@ const api = vi.hoisted(() => Object.fromEntries([
   'getSerials', 'getSerialsAttendus', 'getMemos', 'getInstallation',
 ].map((nom) => [nom, vi.fn()])))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
-vi.mock('../../lib/monitoring', () => ({ captureException: vi.fn(), initMonitoring: vi.fn(), suivreSocieteDuStore: vi.fn() }))
-vi.mock('../../pages/preferences/prefs', async (vrai) => ({
-  ...(await vrai()), compressPhotoForUpload: async (f) => f }))
+vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJournee')).monitoringMuet())
+vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
 import { PhotosPanel, SurLeToit, SurLeToitPage } from './InterventionFieldExecution'
 import { binaryOutbox, fieldOutbox } from './offline/fieldOutbox'

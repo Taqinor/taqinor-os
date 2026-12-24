@@ -437,12 +437,13 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(await screen.findByText('Ma journée')).toBeInTheDocument()
   })
 
-  it('verdict tour 1 — photos sans emplacement : « prises » (serveur 6 + 1 en file) à côté de « 0 sur 6 »', async () => {
+  it('verdict tour 3 — photos sans emplacement : un seul compte, « 0 sur 6 », sans « prises »', async () => {
     api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [{ id: 1 }, { id: 2 }] }],
       sans_creneau: [3, 4, 5, 6].map((id) => ({ id })), obligatoires_manquants: [] } })
     const stop = { ...STOP, photos_demandees: { faits: 0, total: 6 }, bilan_du_jour: { ...STOP.bilan_du_jour, photos: 6 } }
     const { container } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
-    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('7 prises0 sur 6'))
+    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('0 sur 6'))
+    expect(container.querySelector('[data-compteur="photos"]')).not.toHaveTextContent('prise')
   })
 
   it('verdict tour 1 — libellé long marqué pour deux lignes ; après l’arrivée, « Check-in » n’est plus plein', async () => {
