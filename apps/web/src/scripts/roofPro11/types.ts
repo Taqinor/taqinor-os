@@ -42,6 +42,8 @@ export interface ChiffrageAtelier {
   production_annuelle_kwh?: { valeur: number | null; etat: string; source?: string } | null;
   /** ACAL2022 — la part production ÷ consommation de la conception SERVIE (%), lue telle quelle. */
   couverture_pct?: { valeur: number | null; etat: string } | null;
+  /** MAJEUR1 — le verdict « batterie livrable à sa taille » que lit la fiche du lead (`conception/livrabilite.py`) ; `null` sans verdict. */
+  livrabilite?: { option?: string | null; avec?: { livrable: boolean; verdicts_bloquants_avec?: string[]; stockage_refuse?: unknown } | null } | null;
   /** Lot 56 — le motif servi de chaque grandeur absente (`chiffrage_conception.py::_bloc`), lu tel quel. */
   omissions?: Array<{ grandeur?: string; motif?: string } | null> | null;
   /** T4-X2-006 — la simulation de la pose, RELAYÉE par la page hôte (`simulationFraiche.js::chiffrageAvecSimulation`) ; absente
@@ -160,6 +162,9 @@ export interface InitOptions {
   /** ACAL994 — bloc `chiffrage` SERVI par design-context (ERP seul ; `null` = rien de servi / hors ligne ⇒ la carte dit « estimation »).
    *  Absent (site public) ⇒ aucune étiquette, rendu inchangé. */
   chiffrage?: ChiffrageAtelier | null;
+  /** MAJEUR1 — LA phrase d'une batterie non livrable, la même que la fiche du lead et l'écran de devis, donnée par la page hôte
+   *  (`etudeHorairePreviewPur.js::phraseNonLivrable`) ; `null` quand elle est livrable. Absente (site public) : rien n'est dit. */
+  phraseNonLivrable?: (chiffrage: ChiffrageAtelier | null) => string | null;
   /** ACAL80 — point de rendement PVGIS (URL) ; `null` = aucune requête (l'ERP n'a pas la
    *  route `/api/roof-yield` d'apps/web : repli sur la table committée). Absent = le défaut
    *  `/api/roof-yield` des pages publiques. */

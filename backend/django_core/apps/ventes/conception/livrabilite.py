@@ -62,3 +62,12 @@ def livrabilite(etat, marche, option_retenue, valeurs, blocs):
         'livrable': livrable,
         'verdicts_bloquants_avec': [] if livrable else list(ligne.get('verdicts_bloquants_avec') or []),
         'stockage_refuse': None if livrable else ligne.get('stockage_refuse')}}
+
+
+def option_a_montrer(conception, *, batterie_choisie=False):
+    """L'option (``'sans'``, ``'avec'`` ou ``None``) qu'un écran dit retenue pour ``conception`` (forme servie) : celle
+    du verdict, jamais une batterie non livrable. ``batterie_choisie`` : le vendeur l'a demandée
+    (``geometrie.batterie_choisie``) ; son choix reste, l'écran montre le verdict à côté."""
+    retenue = conception.get('option_retenue') or None
+    verdict = conception.get('livrabilite')
+    return retenue if batterie_choisie or not verdict or retenue != 'avec' else verdict['option']

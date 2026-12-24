@@ -91,6 +91,40 @@ class ChiffrerConceptionTest(SimpleTestCase):
         self.assertEqual(bloc['economie_annee1_mad']['option'], 'avec_batterie')
         self.assertEqual(bloc['production_annuelle_kwh']['source'], cc.SOURCE_VILLE)
 
+    REFUS = {'livrable': False, 'stockage_refuse': None, 'verdicts_bloquants_avec': ['chargée qu’à 28,6 %']}
+
+    def _non_livrable(self, **valeurs):
+        """Une conception à deux options, la batterie retenue par le moteur et non livrable à sa taille."""
+        avec = _conception(option='avec', economie=7300.0, autoconso=0.81, couverture=0.74)
+        sans = _conception(option='sans')
+        return dict(avec, valeurs=dict(avec['valeurs'], **sans['valeurs']),
+                    livrabilite={'option': 'sans', 'avec': dict(self.REFUS)}, **valeurs)
+
+    def test_majeur1b_batterie_non_livrable_l_economie_est_celle_de_l_option_livrable(self):
+        """MAJEUR1b — l'atelier lit le verdict de la fiche du lead : batterie non livrable ⇒ les économies (et la
+        part) de l'option livrable, et le verdict servi à côté. Mutant « option du moteur telle quelle » : rouge."""
+        bloc, _ = self._chiffrer(self._non_livrable())
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (5100.0, 'sans_batterie'))
+        self.assertEqual((bloc['autoconsommation_pct']['valeur'], bloc['couverture_pct']['valeur']), (62.0, 55.0))
+        self.assertEqual(bloc['livrabilite']['avec'], self.REFUS)
+        self.assertEqual(set(bloc), set(CONTRAT['exemple_batterie_non_livrable']))
+
+    def test_majeur1d_la_batterie_choisie_par_le_vendeur_est_gardee_avec_son_verdict(self):
+        """MAJEUR1d — la batterie CHOISIE dans la pose, ou écrite sur la fiche du lead, n'est jamais retirée : ses
+        chiffres restent et le verdict est servi à côté. Seule, sans choix : aucune option n'est dite retenue."""
+        pose = _calepinage()
+        pose.roof_layout = dict(LAYOUT, scenario='batterie')
+        bloc, _ = self._chiffrer(self._non_livrable(), calepinage=pose)
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (7300.0, 'avec_batterie'))
+        self.assertIs(bloc['livrabilite']['avec']['livrable'], False)
+        seule = dict(_conception(option='avec', economie=7300.0),
+                     livrabilite={'option': None, 'avec': dict(self.REFUS)})
+        bloc, _ = self._chiffrer(seule)
+        self.assertEqual((bloc['economie_annee1_mad']['valeur'], bloc['economie_annee1_mad']['option']),
+                         (7300.0, None))
+
     def test_adev155_production_du_plan_par_defaut_jamais_dite_de_la_ville(self):
         """ADEV155 (niveau 15) — la conception rangée d'un lead sans toit tracé reste servie quand
         un calepinage SANS pose est ouvert (empreinte inchangée : ``calepinage_du_lead`` ne pose

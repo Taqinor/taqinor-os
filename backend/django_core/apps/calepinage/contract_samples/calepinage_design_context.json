@@ -153,7 +153,8 @@
       "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
       "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
       "omissions": [],
-      "recalcul_en_cours": false
+      "recalcul_en_cours": false,
+      "livrabilite": null
     }
   },
   "exemple_devis_pompage": {
@@ -316,7 +317,8 @@
       "autoconsommation_pct": {"valeur": 62.0, "unite": "%", "source": "devis", "etat": "servi"},
       "couverture_pct": {"valeur": 55.0, "unite": "%", "source": "conception", "etat": "servi"},
       "omissions": [],
-      "recalcul_en_cours": false
+      "recalcul_en_cours": false,
+      "livrabilite": null
     }
   },
   "exemple_sans_devis": {
@@ -517,7 +519,8 @@
         {"grandeur": "autoconsommation_pct", "motif": "aucun lead lié : le chiffrage du devis ne peut pas être calculé"},
         {"grandeur": "couverture_pct", "motif": "aucun lead lié : le chiffrage du devis ne peut pas être calculé"}
       ],
-      "recalcul_en_cours": false
+      "recalcul_en_cours": false,
+      "livrabilite": null
     }
   },
   "forme_serveur_note": "ACAL5 — `partielle` TANT QUE les moitiés back (D02-T15, D06-T19, D08-T06) ne servent pas les clés ajoutées (revision_possible, calepinage.devis_lie, calepinage.lead_supprime, geometrie.empreinte_document / repere_lead / ecart_m / derive / contour_utilisable / source_repere, cible.source / cible.refus) ; la première moitié back remet `complete`.",

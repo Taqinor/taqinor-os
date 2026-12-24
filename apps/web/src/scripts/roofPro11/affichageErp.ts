@@ -352,6 +352,15 @@ export function economieServie(chiffrage: ChiffrageAtelier | null | undefined, k
   return eco != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? eco : null;
 }
 
+/** MAJEUR1 — la phrase « batterie non livrable : raison » de la conception servie, à SA taille seulement ; sinon ''. */
+export function phraseBatterieNonLivrable(
+  opts: { phraseNonLivrable?: (c: ChiffrageAtelier | null) => string | null } | null | undefined,
+  chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined,
+): string {
+  if (!chiffrage?.livrabilite || !memeTaille(serviNb(chiffrage.kwc), kwc)) return '';
+  return opts?.phraseNonLivrable?.(chiffrage) ?? '';
+}
+
 /** ACAL2022 — le texte de l'économie de la carte et du Total : site public (`chiffrage` absent) ⇒ l'estimation du
  *  navigateur ; ERP ⇒ la servie (au kWc posé), sinon « au prochain enregistrement » — jamais l'estimation. */
 export function texteEconomie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null | undefined, estime: string): string {

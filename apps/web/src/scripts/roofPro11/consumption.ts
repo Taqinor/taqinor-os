@@ -41,7 +41,7 @@ import { factureCarteDe } from './factureCarte'; // ACAL1913
 import { annualSavingsMad, billToAnnualKwh, neededPanelsForTarget, tariffForCity } from '../../lib/estimatorBrainV2';
 import { fmtSavings } from '../../lib/productionWindow';
 import { $, fmt as fmtInt, esc } from './dom';
-import { economieServie, kwcAffiche, texteEconomie } from './affichageErp'; // MAJEUR1b
+import { economieServie, kwcAffiche, phraseBatterieNonLivrable, texteEconomie } from './affichageErp'; // MAJEUR1b
 import { etatEco } from './optimizer'; // MAJEUR1b — le bloc servi et le kWc que lit le Total
 import { type Ctx } from './context';
 import { poseTenue } from './panExistant'; // R56 n° 3 — une pose éditée dans la session est elle aussi « déjà faite »
@@ -93,7 +93,7 @@ export const texteEconomies = (annualConsKwh: number, s: { low: number; high: nu
 
 /** MAJEUR1b — dans l'ERP, la synthèse LIT l'économie et l'option servies (`opts.chiffrage`, le bloc et le kWc du Total) :
  *  plus de seconde économie estimée ici, plus de « N × 6 kWh » (une batterie supposée, qui n'est pas celle du devis), plus de
- *  retour refait. Rien de servi à la taille posée : « — ». Rend `false` sur le site public (aucun bloc) : son estimation reste. */
+ *  retour refait. Batterie non livrable : la phrase de la fiche du lead, avec sa raison. Rien de servi à la taille posée : « — ». Rend `false` sur le site public (aucun bloc) : son estimation reste. */
 export function peindreSyntheseServie(c: Pick<Ctx, 'opts'>): boolean {
   if (c.opts?.chiffrage === undefined) return false;
   const { chiffrage, kwcs, horsLigne } = etatEco(c);
@@ -104,7 +104,8 @@ export function peindreSyntheseServie(c: Pick<Ctx, 'opts'>): boolean {
   const paybackEl = $('rp9-cons-payback');
   if (savingsEl) savingsEl.textContent = texteEconomie(chiffrage, kwc, '—');
   if (battEl) battEl.textContent = option === 'avec_batterie' ? 'prévue' : option === 'sans_batterie' ? 'aucune' : '—';
-  if (paybackEl) { paybackEl.hidden = true; paybackEl.textContent = ''; }
+  if (paybackEl) paybackEl.textContent = phraseBatterieNonLivrable(c.opts, chiffrage, kwc);
+  if (paybackEl) paybackEl.hidden = !paybackEl.textContent;
   return true;
 }
 

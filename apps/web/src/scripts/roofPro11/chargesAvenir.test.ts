@@ -6,6 +6,7 @@ import { monterChargesAvenir, poserVisibiliteCharges, releireCharges, type Charg
 import { enregistrerAtelier, exempleRoofLayoutV2, ouvrirAtelier } from './harnaisDocument';
 import { type Ctx } from './context';
 import { type SerializedLayout } from './prefill';
+import { type ChiffrageAtelier } from './types';
 import { createConsumption, peindreSyntheseServie, type ConsumptionDom } from './consumption';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -180,7 +181,10 @@ describe('MAJEUR1b — la synthèse de la consommation lit l’économie servie'
   const ouvrir = (chiffrage: unknown, kwcPose: number | null) => {
     document.body.innerHTML = `<div id="w">${CONS_WINDOW_HTML}</div>`;
     const c = ouvrirAtelier({ id: 9, geometrie: { roof_layout: documentRiche() }, cibleVendue: false }).c;
-    (c as { opts: Ctx['opts'] }).opts = { ...c.opts, chiffrage } as Ctx['opts'];
+    // la page hôte donne LA phrase du verdict (`etudeHorairePreviewPur.js::phraseNonLivrable`) : ici sa forme réduite
+    const phraseNonLivrable = (b: ChiffrageAtelier | null) => (b?.livrabilite?.avec?.livrable === false
+      ? `Option batterie non livrable pour cette taille : ${b.livrabilite.avec.verdicts_bloquants_avec?.join(' ')}` : null);
+    (c as { opts: Ctx['opts'] }).opts = { ...c.opts, chiffrage, phraseNonLivrable } as Ctx['opts'];
     const jour = Array.from({ length: 24 }, (_, h) => (h > 6 && h < 19 ? 3 : 0));
     c.prodScaled = { typicalDayByMonth: Array.from({ length: 12 }, () => jour) } as unknown as Ctx['prodScaled'];
     c.prodPanels = 8;
@@ -202,6 +206,22 @@ describe('MAJEUR1b — la synthèse de la consommation lit l’économie servie'
   it('autre taille, ou rien de servi : « — », jamais l’estimation du navigateur', () => {
     expect(ouvrir(servi(13715, 'avec_batterie'), 4.4).lire()).toEqual(['—', '—', true]);
     expect(ouvrir(null, 5.72).lire()).toEqual(['—', '—', true]);
+  });
+  // MAJEUR1b — « prévue » à côté d'une batterie que la fiche du lead dit non livrable : le panneau lit le même verdict.
+  it('batterie non livrable : dite avec sa raison, à côté de l’option servie ; autre taille : rien', () => {
+    const phrase = 'Option batterie non livrable pour cette taille : chargée qu’à 28,6 %';
+    const livrabilite = { option: 'sans', avec: { livrable: false, verdicts_bloquants_avec: ['chargée qu’à 28,6 %'] } };
+    const lire = (option: string | null, kwc: number) => {
+      ouvrir({ ...servi(9120, option as string), livrabilite }, kwc);
+      const p = document.getElementById('rp9-cons-payback')!;
+      return [document.getElementById('rp9-cons-batt')!.textContent, p.hidden, p.textContent];
+    };
+    expect(lire('sans_batterie', 5.72)).toEqual(['aucune', false, phrase]);
+    expect(lire('avec_batterie', 5.72)).toEqual(['prévue', false, phrase]); // choisie par le vendeur : gardée, verdict à côté
+    expect(lire(null, 5.72)).toEqual(['—', false, phrase]);
+    expect(lire('sans_batterie', 4.4)).toEqual(['—', true, '']);
+    ouvrir({ ...servi(9120, 'avec_batterie'), livrabilite: { option: 'avec', avec: { livrable: true } } }, 5.72);
+    expect(document.getElementById('rp9-cons-payback')!.hidden).toBe(true);
   });
   it('le Total repeint après « Enregistrer » repeint aussi la synthèse', () => {
     const { c, lire } = ouvrir(null, 5.72);
