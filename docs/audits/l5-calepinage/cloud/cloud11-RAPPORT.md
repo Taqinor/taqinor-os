@@ -1,18 +1,29 @@
 # Cloud 11 « fin de liste » — rapport (branche `lot69/cloud11-fin-de-liste`, partie de main 235d6c3b2a)
 
-État au 24/12/2026, premier tour : sept lanes lancées, AUCUNE n'a encore rendu. Rien n'est coché par cette session.
+État au 24/12/2026, premier tour : sept lanes de construction et un vérificateur lancés ; une lane a rendu (ACAL2060). Rien n'est coché par cette session.
 Ce fichier est réécrit à chaque fin de tour.
+
+## Résultats rendus
+
+### ACAL2060 — DÉJÀ FAITE dans le code de main (aucun commit, aucun rendu changé)
+- Instant posé une fois par le déploiement : `apps/ventes/apps.py:107-108` branche `selectors_deploiement.py` (clé `en-service:ventes.retrait_coupures` dans `core.IdempotencyKey`, la plus ancienne gagne) ; lu par `regles_calcul.py::instant_retrait_coupures_schema` (l. 373-381). Relu par l'orchestrateur (grep).
+- Aucune date de retrait écrite pour les coupures 4 et 7 : `git grep RETRAIT_COUPURES_LOT21_LE` = 0 (relu par l'orchestrateur).
+- EXÉCUTÉ par la lane (opus) : `test_regles_calcul_rendu_origine` entier 22 ok ; instant + `ReglesCalculTests` + commande à blanc 72 ok ; annexe / ATS 17 ok ; mutant « date écrite dans le code » : 4 échecs ; mutant « ATS toujours » : 1 échec. Base de test de la lane créée sans le gabarit commun (réserve).
+- Écart de forme avec le texte : le support passe par une table existante, donc sans migration. `origin/lot21/coupures-goldens` ne doit PAS être fusionnée (elle porte l'ancienne constante provisoire).
+- Clause `RETRAIT_COUPURES_LE` : le fondateur a déjà répondu « Ne rien changer » le 06/12 (`docs/claude-memory/restes-calepinage-reponses-0612.md`, l. 25). Constante non touchée.
+- RESTE pour cocher : (1) la preuve en direct PA2.3 (PDF avant / après la pose de l'instant) ; (2) question à l'orchestrateur : « Reporter dans `docs/audits/decisions.yml` la réponse du 06/12 "Ne rien changer" pour `RETRAIT_COUPURES_LE`, en la liant à ACAL2060 ? » (aujourd'hui `decisions.yml` cite ACAL2060 une fois, sans cette réponse ; c'est ce qui a bloqué la coche au lot 46).
+- NON vérifié : la clé réellement posée en production.
 
 ## Lanes en cours (aucun résultat encore : rien ci-dessous n'est prouvé)
 | Lane | Tâches | Modèle |
 |---|---|---|
 | 1 | ADEV46 (test nommé absent sur main, sélecteur présent), ADEV116 | sonnet |
 | 2 | ADEV163 (neuf lecteurs des lignes d'une option) | sonnet |
-| 3 | ACAL2060 (coupures 4 et 7 à l'instant réel du déploiement ; question `RETRAIT_COUPURES_LE` à instruire) | opus |
 | 4 | Défauts d'écran relevés par cloud8 : ACAL2158, ACAL2146 (b, c), ACAL2164, ACAL2166 | sonnet |
 | 5 | ACAL2159 (champ au sol à 25° lu 20° par l'étude), ACAL2150 (vérification) | sonnet |
 | 6 | ACAL2178 (restes : « Resynchroniser » sans issue, question encore posée, pompe non comparée) | opus |
 | 7 | ACAL2167 (recul), ACAL1917, ACAL1641 (reste) | sonnet |
+| V | Vérificateur en lecture seule : tests nommés d'ACAL2144, 2146, 2149, 2150, 2152 à 2156, 2158, 2160 à 2163, 2170, 2173 lancés sur main | opus |
 
 ## Constats de l'orchestrateur (lus sur le dépôt, exécutés par git grep, pas par test)
 - `origin/lot69/integration-85` est 303 commits devant main et corrige déjà ACAL2150 (`rapport/production.py` : `if pct != 0`) et ACAL2160 (phrase du mode Expert) : non refaits ici.
