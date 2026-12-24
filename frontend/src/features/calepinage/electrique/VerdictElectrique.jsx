@@ -17,8 +17,10 @@ import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
 import { motifFermeture } from '../conflitEcriture'
 import {
-  grouperMotifs, libelleCode, libelleStatut, motifsRefusants, statutAbstention, statutRefuse, tonStatut,
+  grouperMotifs, libelleCode, libelleStatut, motifsRefusants, raisonIndisponible, statutAbstention, statutRefuse,
+  tonStatut,
 } from './VerdictElectrique.helpers'
+import { lienManque } from '../production/lienManque'
 
 /* ============================================================================
    CALX249 — L'ONGLET « VERDICT ÉLECTRIQUE » DE L'ATELIER.
@@ -86,6 +88,30 @@ function AllerAOnglet({ calepinageId, cleOnglet, cleDomaine }) {
     >
       {onglet.libelle}
     </Link>
+  )
+}
+
+/** ELEC-EXPERT — « indisponible » dit toujours pourquoi, avec le geste qui le lève quand un écran le porte. */
+function RaisonIndisponible({ calepinageId, raison, onReessayer }) {
+  return (
+    <div className="flex flex-col gap-2" data-testid="calx249-erreur">
+      <p className="text-sm text-destructive">Verdict électrique indisponible.</p>
+      <ul className="flex flex-col gap-1">
+        {raison.lignes.map(({ texte, cible }) => (
+          <li key={texte} className="flex flex-col gap-1 text-sm">
+            <span>{texte}</span>
+            {cible && (
+              <Link to={lienManque(calepinageId, cible)} className="font-medium text-primary-text underline">
+                {`Corriger dans « ${ongletParCle(cible.onglet)?.libelle} »`}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      {raison.relire && (
+        <Button type="button" variant="outline" className="self-start" onClick={onReessayer}>Réessayer</Button>
+      )}
+    </div>
   )
 }
 
@@ -325,9 +351,9 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false, 
 
   /* Corps VIDE : ni `layout`, ni `entree_electrique`. C'est la seule forme
      d'appel pour laquelle le serveur renseigne `publication` (CALX248). */
-  const { data, loading, error } = useResource(
+  const { data, loading, error, refetch } = useResource(
     () => calepinageApi.calepinages.evaluerElectrique(id, {}), id,
-    { select: (r) => r.data, errorMessage: 'Verdict électrique indisponible.' },
+    { select: (r) => r.data, errorMessage: raisonIndisponible },
   )
 
   const publication = data?.publication ?? null
@@ -352,7 +378,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false, 
     return (
       <>
         <RetourAtelier calepinageId={id} cle={CLE_ONGLET} />
-        <p className="text-sm text-destructive" data-testid="calx249-erreur">{error}</p>
+        <RaisonIndisponible calepinageId={id} raison={error} onReessayer={refetch} />
       </>
     )
   }

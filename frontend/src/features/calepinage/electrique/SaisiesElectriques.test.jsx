@@ -18,9 +18,13 @@ vi.mock('../../../api/calepinageApi', () => ({
   },
 }))
 
+// ELEC-EXPERT — le verdict (ci-dessous) lit un droit ; aucun magasin redux dans ce fichier.
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
+
 import calepinageApi from '../../../api/calepinageApi'
 import { toastError } from '../../../lib/toast'
 import SaisiesElectriques from './SaisiesElectriques'
+import VerdictElectrique from './VerdictElectrique'
 import { corpsDeSaisie, corpsModifie, depuisEntree } from './SaisiesElectriques.helpers'
 import { motifFermeture } from '../conflitEcriture'
 
@@ -510,5 +514,70 @@ describe('R105-8 : sans réseau, l’écran dit que rien n’est enregistré et 
     await ouvrir()
     expect(champ('dc_m')).toHaveValue(33)
     expect(screen.getByTestId('acal153-retrouvees')).toBeInTheDocument()
+  })
+})
+
+/* ELEC-EXPERT — « Verdict électrique indisponible » ne s'affiche plus SANS RAISON : la phrase SERVIE, le geste qui lève
+   le refus quand un écran le porte, « Réessayer » quand c'est la lecture qui a échoué. Ici : la plupart des refus
+   renvoient à un champ de ces « Saisies électriques ». */
+describe('ELEC-EXPERT — le verdict indisponible dit sa raison', () => {
+  const refuse = (status, data) => Object.assign(new Error('refus'), { response: { status, data } })
+  const rendreVerdict = async (erreur) => {
+    calepinageApi.calepinages.evaluerElectrique.mockRejectedValueOnce(erreur)
+    render(<MemoryRouter><VerdictElectrique calepinageId={12} /></MemoryRouter>)
+    await screen.findByText('Verdict électrique indisponible.')
+    return screen.getByTestId('calx249-erreur')
+  }
+  const adresses = (bloc) => [...bloc.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+
+  it('400 sur une saisie : la phrase servie et le lien vers le champ exact, jamais un code', async () => {
+    const phrase = 'Température minimale illisible : saisissez un nombre en °C.'
+    const bloc = await rendreVerdict(refuse(400, { temperature_min_c: phrase }))
+    expect(bloc).toHaveTextContent(phrase)
+    expect(adresses(bloc)).toEqual(['/calepinage/12?onglet=saisies-electriques&champ=acal153-champ-temperature_min_c'])
+    expect(bloc.textContent).not.toMatch(/temperature_min_c|400/)
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('plusieurs champs refusés : chaque phrase mène à SON écran (décisions, cheminement)', async () => {
+    const bloc = await rendreVerdict(refuse(400, {
+      'terre.resistance_ohm': 'La résistance de terre doit être positive.',
+      'cheminement.pans.A': 'Le pan A n’existe plus.',
+    }))
+    expect(bloc).toHaveTextContent('La résistance de terre doit être positive.')
+    expect(bloc).toHaveTextContent('Le pan A n’existe plus.')
+    expect(adresses(bloc)).toEqual([
+      '/calepinage/12?onglet=decisions-electriques&champ=acal154-champ-resistance_ohm',
+      '/calepinage/12?onglet=cheminement-cables',
+    ])
+  })
+
+  it('404 sur un matériel désigné : le lien vers Matériel électrique', async () => {
+    const bloc = await rendreVerdict(refuse(404, { onduleur_produit: 'Produit introuvable dans votre catalogue (#9).' }))
+    expect(bloc).toHaveTextContent('Produit introuvable dans votre catalogue (#9).')
+    expect(adresses(bloc)).toEqual(['/calepinage/12?onglet=materiel-electrique&champ=acal149-champ-onduleur_produit'])
+  })
+
+  it('refus qu’aucun écran ne porte, ou 403 : la phrase servie, sans lien inventé', async () => {
+    const bloc = await rendreVerdict(refuse(400, { entree_electrique: 'L’entrée électrique doit être un objet.' }))
+    expect(bloc).toHaveTextContent('L’entrée électrique doit être un objet.')
+    expect(adresses(bloc)).toEqual([])
+    cleanup()
+    const interdit = await rendreVerdict(refuse(403, { detail: 'Vous n’avez pas le droit de voir ce calepinage.' }))
+    expect(interdit).toHaveTextContent('Vous n’avez pas le droit de voir ce calepinage.')
+  })
+
+  it.each([
+    ['sans réponse', Object.assign(new Error('x'), { code: 'ERR_NETWORK' }), 'vérifiez la connexion'],
+    ['délai dépassé', Object.assign(new Error('x'), { code: 'ECONNABORTED' }), 'pas répondu dans le délai'],
+    ['erreur du serveur', refuse(500, '<html>500</html>'), 'le serveur a rencontré une erreur'],
+  ])('lecture en échec (%s) : la raison et « Réessayer », qui relit', async (_cas, erreur, attendu) => {
+    const bloc = await rendreVerdict(erreur)
+    expect(bloc).toHaveTextContent(attendu)
+    expect(bloc.textContent).not.toMatch(/500|html/)
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('calx249-panneau')).toBeVisible()
+    expect(calepinageApi.calepinages.evaluerElectrique).toHaveBeenCalledTimes(2)
   })
 })
