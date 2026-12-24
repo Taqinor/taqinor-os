@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { cibleDuReglage } from './PretAEnvoyer.helpers'
 import { render, screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -1535,5 +1536,13 @@ describe('ACAL1943 — la marge du bouton de la carte Documents', () => {
       const bouton = getComputedStyle(container.querySelector('button'))
       expect([bouton.paddingLeft, bouton.paddingRight, bouton.height]).toEqual(['24px', '24px', '52px'])
     } finally { style.remove() }
+  })
+})
+
+// Le schéma ne règle rien : « Régler » du ratio panneaux / onduleur mène au choix de l'onduleur.
+describe('« Régler » du ratio panneaux / onduleur', () => {
+  it('mène au champ de l’onduleur, pas au schéma', () => {
+    expect(cibleDuReglage({ code: 'ratio_dc_ac', etat: 'a_regler', cible: { etape: 'electrique', onglet: 'schema', champ: '' } }))
+      .toEqual({ etape: 'electrique', onglet: 'materiel-electrique', champ: 'acal149-champ-onduleur_produit' })
   })
 })
