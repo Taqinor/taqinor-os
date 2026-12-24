@@ -94,7 +94,9 @@ function rangerPieces(pieces, inst) {
 }
 const lignePiece = (l) => (
   <li key={l.cle} className="ch-reception__piece" data-present={l.sans ? 'sans' : l.coche ? 'oui' : 'non'}>
-    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : ''}</span>
+    {/* RC6-5 — un ÉTAT lu, pas une case : aucune route ne garde une coche de remise, donc rien ici ne ressemble
+        à une case à cocher (pastille ronde si la pièce est au dossier, tiret sinon ; jamais de curseur de main). */}
+    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : '—'}</span>
     <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
     {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
   </li>
@@ -154,6 +156,8 @@ export default function ReceptionChantier() {
   const [avertis, setAvertis] = useState([])
   const [avantSigner, setAvantSigner] = useState(false)
   const [echec, setEchec] = useState(null)
+  // RC6-8, RC6-10 — l'amorce de la maquette en entier, sauf au téléphone où elle serait coupée.
+  const [etroit] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 480px)')?.matches)
   // RC5-1 — « Lever » et « Retirer » répondent tout de suite : l'état voulu s'affiche avant la
   // réponse du serveur, avec sa phrase ; s'il refuse, la réserve revient et son refus se lit.
   const [optimiste, setOptimiste] = useState({})
@@ -401,7 +405,7 @@ export default function ReceptionChantier() {
             <div className="ch-reception__identifiants">
               <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
               {/* « Créer maintenant » (maquette) : omis, aucune route ne crée l'accès depuis cet écran. */}
-              <p>à créer avec le client</p>
+              <p>pas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau.</p>
             </div>
           ) : null
 
@@ -487,7 +491,7 @@ export default function ReceptionChantier() {
               <p className="ch-reception__note">{fiche
                 ? "La fiche de recette est ouverte, mais aucun résultat d'essai n'y est encore saisi. Les essais se saisissent dans la fiche du chantier, onglet Jalons."
                 : "Aucun essai n'est encore saisi pour ce chantier. Les essais se saisissent dans la fiche du chantier, onglet Jalons."}</p>
-              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Ouvrir la fiche du chantier</a>
+              <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}&onglet=jalons`}>Ouvrir la fiche du chantier</a>
             </div>
           )}
         </section>
@@ -584,7 +588,7 @@ export default function ReceptionChantier() {
           }}>
             <label className="ch-reception__champ">
               <Svg taille={18} trait={2.2}><path d="M12 5v14M5 12h14" /></Svg>
-              <input id="reception-reserve" aria-label="Ajouter une réserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve" />
+              <input id="reception-reserve" aria-label="Ajouter une réserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={etroit ? 'Ajouter une réserve' : 'Ajouter une réserve : ce qui reste à faire'} />
             </label>
             {/* RC4-3 — dès qu'une réserve est tapée : qui la lève et avant quand (facultatifs, acceptés par le serveur à l'ajout). */}
             {texte.trim() ? (
