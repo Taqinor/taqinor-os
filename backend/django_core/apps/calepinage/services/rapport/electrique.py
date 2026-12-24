@@ -54,7 +54,7 @@ CSS_SECTION = (
     'repeating-linear-gradient(45deg,#f2f2f2 0,#f2f2f2 1.2mm,#999 1.2mm,'
     '#999 1.5mm);}'
     '.electrique-verdicts tr.non-conforme td{font-weight:bold;}'
-    '.electrique-verdicts .detail{display:block;font-size:7.5pt;color:#555;}'
+    '.electrique-verdicts .detail,.electrique-onduleurs .detail{display:block;font-size:7.5pt;color:#555;}'
     '.schema-unifilaire{margin-top:4mm;}'
 )
 

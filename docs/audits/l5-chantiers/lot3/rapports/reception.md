@@ -48,3 +48,31 @@ Temps B fait sur le contrat `chantier_reception.json` : commit de contrat du lot
   - **Reste ouvert, côté serveur** : si la route `reception/` ne répond pas, l'écran retombe sur `GET chantiers/<id>/reserves/`, dont le `ReserveSerializer` (`apps/installations/serializers.py:1100-1108`) ne sert NI `retrait` NI `retiree_le`. L'écran ne peut donc pas y reconnaître une réserve retirée : elle s'y afficherait encore « Ouverte ». Aucune clé inventée côté écran ; il faut que le lot serveur ajoute `retrait` à cette liste (ou qu'elle exclue les retirées).
 
 Contrôles de ce tour : `npx vitest run src/features/installations/reception` → 29 tests passés ; `npx eslint src/features/installations/reception src/api/installationsApi.js` → code 0, aucune sortie ; `python scripts/check_api_contract.py` → voir le message de commit.
+
+## Verdict 1 du relecteur neuf (Réception = PROCHE) : ce qui a été repris
+
+Le fichier `lot3/verdicts-1/Reception.md` et les captures n'étaient pas encore sur `origin/dev-l5-chantiers-lot3` au moment de ce tour (vérifié deux fois par `git show`) : le travail suit le résumé reçu. **G6 et G7 ne sont donc pas traités** (contenu inconnu).
+
+Fait, avec test :
+
+- **(1) Hauteur de page** : dans la mise en page tablette, la page fixe est maintenant étirée (`align-self: stretch`), cause prouvée par le relecteur. Test « rejeu (1) et G1 » (lit la règle ; la géométrie reste à juger à l'écran : 0 à 820 attendu).
+- **G1 (haute)** : le tiroir « Autres pièces du dossier » est supprimé. Toutes les pièces servies sont dans UNE liste, qui défile seule ; la signature et le bouton doré ne bougent plus. « Générer le pack de remise » reste, sous la liste.
+- **(2) « Remis au client »** : une seule liste comme la maquette, et le compte suit les lignes visibles (exemple du test : « 4 sur 6 », quatre cases cochées sous les yeux). Le temps 3 de la barre suit le même compte.
+- **G2 (haute)** : quand les DEUX lectures des réserves sont refusées, l'écran n'affirme plus rien : temps 2 « non disponibles » (ni « Fait » ni « en cours »), carte réduite à « Les réserves de ce chantier ne sont pas disponibles pour votre compte », plus de champ d'ajout. Test « rejeu G2 ».
+- **G3** : le refus de l'acte (dont celui qui suit « Annuler » du passe-outre) s'affiche en haut de la zone de signature, plus sous le dernier lien.
+- **G4** : le lien s'appelle « Ouvrir la fiche du chantier » ; la phrase dit que les essais se saisissent dans l'onglet Jalons. La fiche n'a aucun paramètre d'adresse pour ouvrir un onglet (cherché dans `pages/installations` et `features/installations`) et ses fichiers ne sont pas à ce lot : ouvrir Jalons directement reste à faire côté fiche.
+- **G5** : « Aucune autre réserve » marque la colonne de droite (anneau) et la phrase devient « Aucune autre réserve : la suite est à droite… ». Test « rejeu G5 ».
+- **(3) date de l'en-tête** : étiquetée « pose le … » (c'est la date de pose servie ; la date prévue de réception n'est pas servie).
+
+Gardé, avec la raison :
+
+- **« Lever » et « Retirer » au lieu de « Modifier »** : « Retirer » = ACHT1528 (décision de Reda, nuit du 23 au 24/12) ; « Lever » est le geste existant ; aucune route ne modifie une réserve.
+- **« Ajouter » au lieu de « Dicter »** : aucune route pour la note dictée depuis cet écran (la note dictée servie se LIT).
+- **« Créer maintenant »** : pas de bouton, aucune route ne crée l'accès à l'application (pas de bouton mort).
+- **Note sous le bouton doré** : la maquette dit « le client reçoit son dossier par WhatsApp, ses garanties démarrent, le solde est à facturer ». L'écran dit seulement ce qu'il sait vrai (le PV est figé et rangé, puis le reste à régler servi) : l'envoi WhatsApp automatique et le démarrage des garanties à la signature ne sont pas vérifiés ici. À trancher par Reda si la phrase de la maquette doit être reprise.
+
+Côté serveur, dit sans corriger : durées de garantie panneaux et onduleur (« à renseigner »), date prévue de réception, notice, numéros de série non servis ; aucune route pour l'accès à l'application, la modification d'une réserve, la note dictée ; `GET chantiers/<id>/reserves/` ne dit pas qu'une réserve est retirée.
+
+Sous-agents : aucun lancé, tout ce tour tient dans les trois mêmes fichiers (écran, feuille, test), que deux agents ne peuvent pas se partager.
+
+Contrôles de ce tour : `npx vitest run src/features/installations/reception` → 32 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; `node --test src/styles/chantiers/jetons-v2.test.mjs` → 5 passés, 0 échec. Aucun navigateur : hauteur, défilement et place du refus sont à rejouer à l'écran.

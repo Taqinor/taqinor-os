@@ -155,6 +155,24 @@ describe('Modale « Session expirée » — seulement s\'il y avait une session'
   })
 })
 
+// R105-11 — « Aller à la page de connexion » garde l'adresse de l'écran quitté.
+describe('R105-11 — aller à la page de connexion', () => {
+  it('emporte l’adresse d’origine dans `?next=`', async () => {
+    const lieu = { pathname: '/calepinage/879', search: '?onglet=electrique', hash: '', href: '' }
+    store.dispatch(setCredentials({ user: { username: 'reda' } }))
+    monterAvecStore()
+    await declencher401()
+    expect(await screen.findByText(TITRE_MODALE)).toBeTruthy()
+    vi.stubGlobal('location', lieu)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Aller à la page de connexion' }))
+      await waitFor(() => expect(lieu.href).toBe('/login?next=%2Fcalepinage%2F879%3Fonglet%3Delectrique'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe("AERR51 — après reconnexion, dire que l'écriture refusée n'est pas partie", () => {
   const reconnecter = async () => {
     api.defaults.adapter = async (config) => ({

@@ -227,6 +227,9 @@ SURFACE_PUBLIQUE = (
     "jours_validite_societe",
     "layout_hash",
     "lead_from_source_devis",
+    # Lot 69 — la ligne du devis comparée à l'article du calepinage (choix par article), lue par
+    # apps/calepinage/services/ecart_devis.py : frontière inter-apps.
+    "ligne_comparee_au_calepinage",
     "lignes_de_variante",
     # CALX193 — lecture du fichier toiture (série horaire persistée) par
     # apps/calepinage/services/simulation.py : frontière inter-apps.

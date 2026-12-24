@@ -290,9 +290,7 @@
 .chantiers-v2 .cte-forme--a_regler { fill: var(--ch-refus); }
 .chantiers-v2 .cte-forme--a_surveiller { fill: none; stroke: var(--cte-ambre); stroke-width: 2.2; }
 .chantiers-v2 .cte-forme--tout_va_bien { fill: var(--ch-ok); }
-/* ACHT1400 — en-tête du module : « Tout est à jour · HH:MM » (vert, 12 px, maquette)
-   et champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
-.chantiers-v2 .cte-ajour { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
+/* ACHT1400 — champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
 .chantiers-v2 .ch-entete__champ input { align-self: stretch; }
 .chantiers-v2 .cte-pied {
   display: flex;
@@ -376,7 +374,7 @@
 }
 .chantiers-v2 .cte-ligne:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
 .chantiers-v2 .cte-ligne > span { min-width: 0; overflow-wrap: anywhere; }
-.chantiers-v2 .cte-ligne-client { display: flex; flex-direction: column; }
+.chantiers-v2 .cte-ligne-client { display: flex; flex-direction: column; align-items: flex-start; }
 .chantiers-v2 .cte-ligne .cte-type,
 .chantiers-v2 .cte-ligne .cte-etat { margin-top: 0; }
 .chantiers-v2 .cte-ligne strong { font-weight: 600; color: var(--ch-texte-1); }
