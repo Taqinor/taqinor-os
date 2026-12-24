@@ -4,6 +4,7 @@
 // statut (optimistic) ; cette vue ne mute rien directement.
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
+import { idsPretsAPoser } from '../../../features/installations/pretsAPoser'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -604,7 +605,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   const filtre = filtreImpose ?? filtreLocal
   const setFiltre = onFiltre ?? setFiltreLocal
   const colonnes = useMemo(() => {
-    const prets = new Set((synthese?.prets_a_poser?.chantiers ?? []).map((c) => c.installation_id))
+    const prets = idsPretsAPoser(synthese) ?? new Set()
     const garde = FILTRES.find((f) => f.cle === filtre)?.garde ?? (() => true)
     const par = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
     for (const it of items ?? []) {
@@ -612,6 +613,8 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
     }
     return par
   }, [items, synthese, filtre])
+  // « Prêts à poser » : le même ensemble servi que l'accueil et que le filtre ; les autres, le compte servi.
+  const comptes = { ...synthese?.filtres, prets_a_poser: idsPretsAPoser(synthese)?.size ?? synthese?.filtres?.prets_a_poser }
   const enCours = synthese?.en_cours
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
@@ -633,8 +636,8 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
           {FILTRES.map(({ cle, libelle, forme }) => (
             <button key={cle} type="button" className="cte-pilule" aria-pressed={presse(cle)} onClick={() => choisir(cle)}>
               <Forme niveau={forme} taille={11} />{libelle}
-              {Number.isInteger(synthese?.filtres?.[cle]) && (
-                <span className={`cte-pilule-n cte-pilule-n--${forme ?? 'tous'}`}>{synthese.filtres[cle]}</span>
+              {Number.isInteger(comptes[cle]) && (
+                <span className={`cte-pilule-n cte-pilule-n--${forme ?? 'tous'}`}>{comptes[cle]}</span>
               )}
             </button>
           ))}
