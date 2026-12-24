@@ -826,6 +826,15 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(genres()).toContain('conflit')
   })
 
+  it('AU4-10 — chantier complet sans date : prêt à poser, compté et nommé comme au Planning', () => {
+    const d = exemple()
+    d.synthese.prets_a_poser = { nombre: 1, chantiers: d.synthese.prets_a_dater.chantiers }
+    rendre(d)
+    const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
+    expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })
