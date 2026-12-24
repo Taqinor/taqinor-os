@@ -35,6 +35,7 @@ const RAISON = "Le pack de remise client n'est pas complet."
 vi.mock('../../api/installationsApi', async () => ({
   default: {
     ...(await import('../../test/selectNatif')).installationsLecturesVides,
+    getReservesChantier: vi.fn(() => Promise.resolve({ data: [] })),
     updateInstallation: vi.fn(() => Promise.reject({
       response: { data: { statut: [RAISON] } },
     })),
@@ -113,6 +114,35 @@ describe('InstallationDetail — ACHT1500 saut d’étapes', () => {
     expect(await screen.findByText(RAISON)).toBeInTheDocument()
     expect(screen.queryByText(/Passage à « Réceptionné » impossible/)).toBeNull()
   })
+
+  it('« Marquer réceptionné » : le dialogue de l’ERP nomme les réserves ouvertes ; « Annuler » n’envoie rien', async () => {
+    const user = userEvent.setup()
+    const natif = vi.spyOn(window, 'confirm')
+    const reserve = (id, description, plus) => ({ id, description, statut: 'ouverte', retrait: null, ...plus })
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [reserve(1, 'Goulotte à refixer'), reserve(2, 'Étiquette absente'), reserve(3, 'Doublon', { retrait: { motif: 'x' } })] })
+    installationsApi.updateInstallation.mockClear()
+    renderInstallationDetail({ id: 816, reference: 'CH-816', statut: 'installe', annule: false, checklist_completion: 40 })
+    await user.click(await screen.findByRole('button', { name: 'Marquer réceptionné' }))
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent('2 réserves encore ouvertes : Goulotte à refixer ; Étiquette absente. La checklist est faite à 40 %.')
+    await user.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+    expect(installationsApi.updateInstallation).not.toHaveBeenCalled()
+    expect(natif).not.toHaveBeenCalled()
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
+  })
+
+  it('« Marquer réceptionné », réserves illisibles : c’est dit ; confirmer enregistre', async () => {
+    const user = userEvent.setup()
+    installationsApi.getReservesChantier.mockRejectedValue(new Error('panne'))
+    installationsApi.updateInstallation.mockClear()
+    installationsApi.updateInstallation.mockResolvedValueOnce({ data: { id: 817, statut: 'receptionne' } })
+    renderInstallationDetail({ id: 817, reference: 'CH-817', statut: 'installe', annule: false })
+    await user.click(await screen.findByRole('button', { name: 'Marquer réceptionné' }))
+    expect(await screen.findByText(/Les réserves de ce chantier n’ont pas pu être lues/)).toBeInTheDocument()
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Marquer réceptionné' }))
+    await vi.waitFor(() => expect(installationsApi.updateInstallation).toHaveBeenCalledWith(817, { statut: 'receptionne' }))
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [] })
+  })
 })
 
 /* APOD12 — le Directeur répond « Annuler » au dialogue commun du passe-outre : le 409 marqué
@@ -133,6 +163,11 @@ describe('InstallationDetail — APOD12 Annuler du passe-outre', () => {
   const repondre = async (user, corps, bouton) => {
     const boite = await screen.findByRole('alertdialog')
     expect(boite).toHaveTextContent(corps.detail)
+    if (bouton === 'Passer outre') {
+      // P42-05 — rien ne part sans motif.
+      expect(within(boite).getByRole('button', { name: bouton })).toBeDisabled()
+      await user.type(within(boite).getByRole('textbox', { name: /Motif/ }), 'Pose faite en avance')
+    }
     await user.click(within(boite).getByRole('button', { name: bouton }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mettre à jour' })).toBeEnabled())

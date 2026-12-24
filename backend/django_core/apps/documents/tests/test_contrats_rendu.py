@@ -29,6 +29,7 @@ from pathlib import Path
 import fitz
 from django.test import TestCase, tag
 
+from apps.documents.contrats import faits_chantier as F
 from apps.documents.contrats.rendu import html_de, pdf_de
 
 ECHANTILLON = (Path(__file__).resolve().parents[1] / 'contract_samples'
@@ -395,6 +396,341 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         self.assertIn('Étiquette manquante (signalée le 24/12/2026)', html)
         self.assertEqual((sans, avec), (False, True))
 
+    def test_delai_de_levee_imprime_ou_a_convenir_jamais_vide(self):
+        """Contre-vérification du tour 3 (4) — des réserves sont portées : le
+        délai connu est imprimé, sinon « un délai à convenir »."""
+        contenu = exemple('pv_reception')
+        contenu['reserves'] = ['Goulotte à refixer (signalée le 23/12/2026)']
+        contenu['reception']['delai_levee_reserves'] = ''
+        self.assertIn('délai de levée à convenir', html_de(contenu))
+        contenu['reception']['reserves_datees'] = True  # échéance sur chaque ligne
+        self.assertNotIn('à convenir', html_de(contenu))
+        contenu['reception']['reserves_datees'] = False
+        contenu['reception']['delai_levee_reserves'] = '15 jours'
+        html = html_de(contenu)
+        self.assertIn('à lever sous 15 jours', html)
+        self.assertNotIn('à convenir', html)
+        contenu['reserves'] = []
+        contenu['reception']['delai_levee_reserves'] = ''
+        self.assertNotIn('à convenir', html_de(contenu))
+
+    def test_frise_et_encadre_lisent_le_meme_du(self):
+        """Contre-vérification du tour 3 (1), chantier 75 — une part du prix
+        soldée SANS paiement (avoir, retenue) : la frise laissait 48 600 +
+        8 100 à payer à côté d'un solde de 24 300. La somme des restes des
+        tranches = le reste à régler, pour la réception ET la livraison."""
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import situation
+        from apps.documents.contrats.rendu import composants as c
+        tranches = [
+            {'cle': 'a', 'key': 'acompte', 'libelle': 'Acompte', 'montant': D('24300'),
+             'cible': D('24300'), 'pourcentage': D('30')},
+            {'cle': 'b', 'key': 'materiel', 'libelle': 'Matériel', 'montant': D('48600'),
+             'cible': D('72900'), 'pourcentage': D('60')},
+            {'cle': 'c', 'key': 'solde', 'libelle': 'Solde', 'montant': D('8100'),
+             'cible': D('81000'), 'pourcentage': D('10')}]
+        vente = {'prix_ttc': D('81000'), 'paye': D('24300'), 'reste': D('24300'),
+                 'tranches': tranches, 'paiements': []}
+
+        def lire(type_acte, variante=''):
+            etats, paiement = situation(type_acte, variante, vente)
+            a_regler = sum(e['reste'] for e in etats if e['statut'] == 'exigible')
+            # L'encadré = la somme des tranches « à régler » de la frise.
+            self.assertEqual(a_regler, D(paiement['exigible_maintenant']))
+            self.assertEqual(sum(e['reste'] for e in etats), D(paiement['reste_a_regler']))
+            return [e['statut'] for e in etats], [e['reste'] for e in etats], a_regler
+        # 32 400 soldés sans paiement : retirés des DERNIÈRES tranches.
+        for type_acte, variante in ((T.RECEPTION, ''), (T.LIVRAISON, T.RESTE_A_REGLER)):
+            self.assertEqual(lire(type_acte, variante), (
+                ['regle', 'exigible', 'regle'], [D('0'), D('24300'), D('0')], D('24300')))
+        # Critique tour 4 — avoir de 8 100 : prix 81 000, payé 24 300, reste
+        # 48 600. Frise ET encadré : 48 600, à la livraison comme à la réception
+        # (l'avoir efface le solde, dernière tranche).
+        vente['reste'] = D('48600')
+        for type_acte, variante in ((T.RECEPTION, ''), (T.LIVRAISON, T.RESTE_A_REGLER)):
+            self.assertEqual(lire(type_acte, variante)[1:], (
+                [D('0'), D('48600'), D('0')], D('48600')))
+        # Sans part soldée hors paiement : rien ne change (tranche entière due).
+        vente['reste'] = D('56700')
+        self.assertEqual([e['reste'] for e in situation(T.RECEPTION, '', vente)[0]],
+                         [D('0'), D('48600'), D('8100')])
+        frise = c.frise([{'libelle': 'Matériel', 'montant_ttc': '48600.00', 'reste_ttc': '16200.00',
+                          'statut': 'exigible', 'pourcentage': '60.0', 'exigibilite': 'x'},
+                         {'libelle': 'Solde', 'montant_ttc': '8100.00', 'reste_ttc': '8100.00',
+                          'statut': 'a_venir', 'pourcentage': '10.0', 'exigibilite': 'y'}],
+                        avec_etats=True)
+        self.assertEqual(frise.count('· reste'), 1)
+        self.assertIn('16', frise.split('· reste')[1][:12])
+
+    def test_reserve_ecrite_a_la_main_jamais_retiree_du_pv(self):
+        """Critique tour 5 (B1) — une réserve écrite à la main n'est JAMAIS
+        retirée par une relecture de son texte : date entre parenthèses, date
+        seule, parenthèses ; deux réserves distinctes au même texte s'impriment
+        toutes les deux ; seule la ligne mot pour mot d'une réserve ouverte
+        n'est pas répétée. L'enregistrement ne garde que l'écrit."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
+        from apps.installations import selectors_recette as SR
+        ligne = 'Goulotte à refixer (signalée le 23/12/2026)'
+        ecrites = ['Tableau AC à étiqueter (à faire avant le 15/01/2027)',
+                   '15/01/2027', 'Coffret (côté nord)',
+                   'Ancienne réserve levée (signalée le 20/12/2026)']
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': [ligne] + ecrites}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([ligne], False)):
+            F.reserves_du_chantier(acte, K.Lecture(object()))
+        self.assertEqual(acte['reserves_ecrites'], ecrites)
+        self.assertEqual(acte['reserves'], [ligne] + ecrites)
+        html = html_de({**exemple('pv_reception'), **acte})
+        for texte in ecrites:
+            self.assertIn(texte, html)
+        # Deux réserves distinctes, même texte : deux lignes ; l'écrit au même
+        # texte reste en plus (une ligne retirée au plus par réserve ouverte).
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': [ligne, ligne, ligne]}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([ligne, ligne], False)):
+            F.reserves_du_chantier(acte, K.Lecture(object()))
+        self.assertEqual(acte['reserves_chantier'], [ligne, ligne])
+        self.assertEqual(acte['reserves'], [ligne, ligne, ligne])
+        # Sans réserve ouverte, tout l'écrit s'imprime et la case suit.
+        acte = {'type': T.RECEPTION, 'reception': {}, 'reserves': ecrites[:1]}
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([], False)):
+            F.reserves_du_chantier(acte, K.Lecture(object()))
+        self.assertEqual(acte['reserves'], ecrites[:1])
+        self.assertIn(ecrites[0], html_de({**exemple('pv_reception'), **acte}))
+        # Enregistrement : la ligne servie d'une réserve ouverte n'est pas stockée.
+        stocke = SimpleNamespace(type=T.RECEPTION, chantier=object(), surcharges={}, surcharges_ar={})
+        with mock.patch.object(SR, 'reserves_pour_acte', return_value=([ligne], False)):
+            garde = K.personnaliser(stocke, {'reserves': [ligne] + ecrites}, lecture=K.Lecture(object()))
+        self.assertEqual(garde['reserves'], ecrites)
+
+    def test_date_de_pose_relue_sur_la_seule_phrase_du_systeme(self):
+        """Critique tour 4 — l'acte de livraison relit une phrase de pose
+        datée, pas une phrase libre."""
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
+        neuve = {'suite': 'Pose le 30 décembre 2026', 'suite_detail': ''}
+        with mock.patch.object(K, '_livraison_defaut', return_value=neuve):
+            for avant, apres in (('Pose le 24 décembre 2026', neuve['suite']),
+                                 ('Date de pose à convenir', neuve['suite']),
+                                 ('Pose commencée le 1er décembre 2026', neuve['suite']),
+                                 ('التركيب يوم 23 دجنبر 2026', neuve['suite']),
+                                 # Critique tour 5 (M2) : une phrase tapée qui
+                                 # commence pareil n'est jamais réécrite.
+                                 ('Pose le 24 décembre 2026, après accord du syndic',
+                                  'Pose le 24 décembre 2026, après accord du syndic'),
+                                 ('Pose le matin, accès par le portail nord',
+                                  'Pose le matin, accès par le portail nord'),
+                                 ('Pose après accord du syndic', 'Pose après accord du syndic')):
+                livraison = {'type': T.LIVRAISON, 'livraison': {'suite': avant}}
+                F.date_de_pose_relue(livraison, K.Lecture(object()), 'fr')
+                self.assertEqual(livraison['livraison']['suite'], apres)
+
+    def test_pv_de_reception_n_affirme_que_ce_qui_est_date_ou_coche(self):
+        """Réception RC6-1 — le PV affirmait « votre installation fonctionne »
+        et « notices remises ce jour » avec une mise en service « Date à
+        porter » et aucune case cochée. Chaque affirmation suit SA donnée,
+        l'une sans l'autre, en français et en arabe, sur le PV RENDU."""
+        import datetime
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import textes, types as T
+        from apps.documents.tests.test_contrats_dossier import (
+            LecturePure, acte_pur, chantier_pur, vente_pure)
+        phrases = {  # donnée → (langue → les phrases qu'elle seule autorise)
+            'service': {'fr': ('votre installation fonctionne', 'documents et fonctionne,'),
+                        'ar': ('ومنظومتكم تشتغل', 'الوثيقتين وتشتغل،')},
+            'notices': {'fr': ('sont remises au Client ce jour',),
+                        'ar': ('وتُسلَّم إلى الزبون في هذا اليوم دلائل الاستعمال',)}}
+        for service in (False, True):
+            for notices in (False, True):
+                chantier = chantier_pur(
+                    date_mise_en_service=datetime.date(2026, 12, 21) if service else None)
+                for langue in ('fr', 'ar'):
+                    constats = textes.constats_par_defaut(T.RECEPTION)
+                    constats[3]['cochee'] = notices   # « j'ai reçu les notices »
+                    constats[1]['cochee'] = True      # une AUTRE case ne prouve rien
+                    acte = acte_pur(T.RECEPTION, chantier=chantier,
+                                    surcharges={'constats': constats})
+                    lecture = LecturePure(chantier, vente_pure(prix='81000'))
+                    contenu = K.construire_contenu(acte, langue, lecture)
+                    cas = f'{langue} service={service} notices={notices}'
+                    self.assertIs(contenu['options']['mise_en_service_datee'], service, cas)
+                    self.assertIs(contenu['options']['notices_remises'], notices, cas)
+                    texte = ' '.join(texte_html(html_de(contenu)).split())
+                    for phrase in phrases['service'][langue]:
+                        self.assertEqual(phrase in texte, service, f'{cas} : {phrase}')
+                    for phrase in phrases['notices'][langue]:
+                        self.assertEqual(phrase in texte, notices, f'{cas} : {phrase}')
+                    if not service and langue == 'fr':
+                        self.assertIn('Date à porter', texte, cas)
+                        self.assertIn('le travail prévu au contrat a été réalisé', texte, cas)
+
+    def test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier(self):
+        """Rejeu des droits P45-04 (chantier 73) — l'acte disait « Pose
+        commencée le 23 décembre 2026 » PUIS « La pose est programmée dès
+        l'encaissement ». Un cas par état du chantier : signé, planifié →
+        la pose reste à programmer ; en cours, installé, réceptionné,
+        clôturé → ni « programmée » ni « à convenir », dans les deux langues."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
+        from apps.documents.tests.test_contrats_dossier import LecturePure, acte_pur, vente_pure
+        from apps.installations import carte_chantier, selectors_recette as SR
+        from apps.installations.models import Installation
+        S = Installation.Statut
+        debut = datetime.date(2026, 12, 23)
+        etats = ((S.SIGNE, None, False), (S.MATERIEL_COMMANDE, None, False), (S.PLANIFIE, None, False),
+                 (S.PLANIFIE, debut, True),  # premier jour réel avant le changement de statut
+                 (S.EN_COURS, debut, True), (S.INSTALLE, None, True),
+                 (S.RECEPTIONNE, None, True), (S.CLOTURE, None, True))
+        for statut, premier_jour, lancee in etats:
+            with mock.patch.object(carte_chantier, 'pose_commencee',
+                                   return_value={'debut_pose': premier_jour}):
+                self.assertIs(SR.pose_lancee_pour_acte(SimpleNamespace(statut=statut)), lancee, statut)
+            for avec_date in (True, False):
+                acte = acte_pur(T.LIVRAISON, T.RESTE_A_REGLER)
+                lecture = LecturePure(acte.chantier, vente_pure(
+                    prix='81000', paiements=[('2026-12-02', '24300')]))
+                lecture._memo.update(pose_lancee=lancee, date_de_pose=(
+                    (debut if avec_date else None), bool(premier_jour) and avec_date))
+                cas = f'{statut} date={avec_date}'
+                fr = texte_html(html_de(K.construire_contenu(acte, 'fr', lecture)))
+                ar = texte_html(html_de(K.construire_contenu(acte, 'ar', lecture)))
+                self.assertEqual('La pose est programmée' in fr, not lancee, cas)
+                self.assertEqual('يُبرمَج التركيب' in ar, not lancee, cas)
+                if lancee:
+                    self.assertNotIn('à convenir', fr, cas)
+                    self.assertNotIn('يُحدَّد باتفاق لاحق', ar, cas)
+                    self.assertIn('Pose', fr, cas)
+                elif not avec_date:
+                    self.assertIn('Date de pose à convenir', fr, cas)
+                self.assertEqual('Pose commencée' in fr, bool(lancee and (premier_jour or not avec_date)), cas)
+
+    def test_acte_de_livraison_dit_le_debut_reel_d_une_pose_commencee(self):
+        """Rejeu des droits P43-04 (chantier 73) — pose de plusieurs jours
+        commencée le 23/12 : l'acte dit « Pose commencée le 23 décembre 2026 »,
+        la valeur de la fiche et de la page du client, pas le jour suivant."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.documents.contrats import contenu as K
+        from apps.installations import carte_chantier, date_de_pose, selectors_recette as SR
+        chantier = SimpleNamespace(pk=73, duree_pose_jours=3, statut='planifie')
+        debut, lendemain = datetime.date(2026, 12, 23), datetime.date(2026, 12, 24)
+        with mock.patch.object(date_de_pose, 'date_de_pose', return_value=lendemain):
+            with mock.patch.object(carte_chantier, 'pose_commencee',
+                                   return_value={'debut_pose': debut}):
+                self.assertEqual(SR.date_de_pose_pour_acte(chantier), (debut, True))
+                self.assertEqual(K._livraison_defaut(K.Lecture(chantier), 'fr')['suite'],
+                                 'Pose commencée le 23 décembre 2026')
+                arabe = K._livraison_defaut(K.Lecture(chantier), 'ar')['suite']
+                self.assertTrue(arabe.startswith('بدأ التركيب يوم 23'), arabe)
+                self.assertTrue(F.POSE_DATEE.fullmatch(arabe), arabe)
+            with mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
+                self.assertEqual(K._livraison_defaut(K.Lecture(chantier), 'fr')['suite'],
+                                 'Pose le 24 décembre 2026')
+        with mock.patch.object(date_de_pose, 'date_de_pose', return_value=None), \
+                mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
+            self.assertEqual(K._livraison_defaut(K.Lecture(chantier), 'fr')['suite'], 'Date de pose à convenir')
+
+    def test_ligne_d_une_reserve_porte_echeance_et_responsable(self):
+        """Verdict Réception RC4-2 — par réserve, l'échéance et le responsable
+        quand ils existent (ce que l'écran affiche) ; rien d'inventé sinon."""
+        import datetime
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from apps.installations import selectors_recette as SR, services
+        quand = timezone.make_aware(datetime.datetime(2026, 12, 23, 10, 0))
+
+        def reserve(pk, texte, echeance=None, responsable=''):
+            return SimpleNamespace(pk=pk, description=texte, date_creation=quand,
+                                   date_echeance=echeance, responsable=responsable)
+        with mock.patch.object(services, 'reserves_ouvertes', return_value=[
+                reserve(1, 'Goulotte à refixer', datetime.date(2027, 1, 5), 'Karim (équipe 2)'),
+                reserve(2, 'Étiquette manquante')]):
+            lignes, datees = SR.reserves_pour_acte(object())
+        self.assertEqual(lignes, [
+            'Goulotte à refixer (signalée le 23/12/2026 ; à lever avant le 05/01/2027 ; '
+            'responsable : Karim équipe 2)',
+            'Étiquette manquante (signalée le 23/12/2026 ; délai de levée à convenir)'])
+        self.assertIs(datees, True)
+        # Critique tour 5 (M4) — une seule échéance dite : le titre ne dit pas
+        # « sous 15 jours » quand une ligne dit « avant le 05/01/2027 ».
+        contenu = exemple('pv_reception')
+        contenu['reserves'] = lignes
+        contenu['reception'].update(delai_levee_reserves='15 jours', reserves_datees=True)
+        html = html_de(contenu)
+        self.assertNotIn('à lever sous', html)
+        self.assertIn('à lever avant le 05/01/2027', html)
+        with mock.patch.object(services, 'reserves_ouvertes', return_value=[
+                reserve(2, 'Étiquette manquante')]):
+            self.assertEqual(SR.reserves_pour_acte(object()), (
+                ['Étiquette manquante (signalée le 23/12/2026)'], False))
+
+    def test_avertissement_et_encadre_disent_la_meme_somme_avec_un_avoir(self):
+        """Critique tour 5 (M1) — prix 81 000, payé 24 300, avoir 8 100 :
+        l'avertissement de l'éditeur, l'encadré de l'acte et sa frise,
+        EXÉCUTÉS sur la même vente, disent la même somme."""
+        from apps.documents.contrats import contenu as K
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.rendu import composants as C
+        from apps.documents.tests.test_contrats_dossier import LecturePure, acte_pur, vente_pure
+        vente = vente_pure(prix='81000', paiements=[('2026-12-02', '24300')], avoirs='8100')
+        acte = acte_pur(T.LIVRAISON, T.RESTE_A_REGLER)
+        lecture = LecturePure(acte.chantier, vente)
+        contenu = K.construire_contenu(acte, 'fr', lecture)
+        encadre = contenu['paiement']['exigible_maintenant']
+        frise = sum(float(t['reste_ttc']) for t in contenu['echeancier'] if t['statut'] == 'exigible')
+        self.assertEqual(float(encadre), frise)
+        self.assertEqual(float(contenu['paiement']['reste_a_regler']),
+                         sum(float(t['reste_ttc']) for t in contenu['echeancier']))
+        annonces = [a for a in K.avertissements(acte, contenu, lecture) if 'restent à encaisser' in a]
+        self.assertEqual(len(annonces), 1, annonces)
+        self.assertIn(C.montant(encadre), annonces[0])
+
+        def simple(texte):
+            return ' '.join(texte.replace('\u202f', ' ').replace('\xa0', ' ').split())
+        self.assertIn(simple(C.montant(encadre)), simple(texte_html(html_de(contenu))))
+
+    def test_frise_du_chantier_75_aux_montants_du_semis(self):
+        """Verdict Réception RC4-1 — prix 81 000, encaissé 56 700, reste
+        24 300 : la frise laissait 48 600 + 8 100 = 56 700 à payer. Quel que
+        soit le payé que l'acte rattache à ses tranches, la frise suit le
+        reste de la fiche : 16 200 + 8 100 = 24 300."""
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import situation
+        tranches = [
+            {'cle': c, 'key': k, 'libelle': k, 'montant': D(m), 'cible': D(cible), 'pourcentage': D(p)}
+            for c, k, m, cible, p in (('a', 'acompte', '24300', '24300', '30'),
+                                      ('b', 'materiel', '48600', '72900', '60'),
+                                      ('c', 'solde', '8100', '81000', '10'))]
+        vente = {'prix_ttc': D('81000'), 'paye': D('56700'), 'reste': D('24300'),
+                 'tranches': tranches, 'paiements': []}
+        self.assertEqual([e['reste'] for e in situation(T.RECEPTION, '', vente)[0]],
+                         [D('0'), D('16200'), D('8100')])
+        for paye in ('56700', '24300'):
+            vente = {'prix_ttc': D('81000'), 'paye': D(paye), 'reste': D('24300'),
+                     'tranches': tranches, 'paiements': []}
+            etats, paiement = situation(T.RECEPTION, '', vente)
+            self.assertEqual(sum(e['reste'] for e in etats), D('24300'), paye)
+            self.assertEqual(paiement['reste_a_regler'], '24300.00')
+            self.assertEqual(paiement['exigible_maintenant'], '24300.00')
+
     def test_sans_reserve_encadre_vide_et_case_sans_reserve(self):
         contenu = exemple('pv_reception')
         contenu['reserves'] = []
@@ -550,6 +886,107 @@ class VersionSansMontantRenduTests(unittest.TestCase):
             if contenu['type'] in ('pv_livraison', 'pv_reception'):
                 yield cle, langue, contenu, sans_montant(contenu)
 
+    def test_une_seule_regle_de_detection_d_un_montant_ecrit(self):
+        """Contrat de sortie « aucun montant visible sans le droit » — LA
+        détection (``montants_ecrits.portees``), cas par cas : les fuites du
+        vérificateur adverse, les nombres nus qui restent lisibles, les
+        masquages à tort. Chaque cas est joué par les DEUX modes."""
+        fuites = ('DH 900', 'MAD 900', '5 KDH', '5kdh', '900 D.H.', '900-DH', '900DHTTC',
+                  '900\nDH', '900 DH HT', '12,900 DH', '1 234,50 dhs', '900 €', 'EUR 900',
+                  '900 euros', 'cinq mille dirhams', '1500 درهم', 'Reste 8 100 DH à régler',
+                  'retenue de 900', 'facture F-2026-0042 de 4 500', 'prix 4500', 'acompte : 2 000',
+                  'solde de 12 000 à la réception', 'payé 900 hier', 'devis de 81 000')
+        lisibles = ('96 panneaux', '3 jours', '10 mm²', 'le 15/01/2027', '06 12 34 56 78',
+                    '15 % du solde', 'norme européenne', 'Eurotherm', 'Eurocable 6 mm²',
+                    '5 centimetres', 'Tableau AC à étiqueter (avant le 15/01/2027)',
+                    'facture F-2026-0042', 'payé en 3 jours', 'remise de 15 %', 'onduleur 5 kW', '')
+        for texte in fuites:
+            self.assertIs(F.porte_un_montant(texte), True, texte)
+            lu = F.texte_sans_montant(texte, mention='[x]', expression=True)
+            self.assertIn('[x]', lu, texte)
+            # Aucun chiffre du montant ne reste (le numéro de facture, lui, reste).
+            self.assertNotRegex(lu.replace('F-2026-0042', ''), r'\d{3}|[45] ?k|cinq mille', texte)
+            for ligne in F.texte_sans_montant(texte).split('\n'):  # mode acte : la ligne entière
+                self.assertEqual(ligne, F.MENTION_SANS_MONTANT['fr'], texte)
+        for texte in lisibles:
+            self.assertIs(F.porte_un_montant(texte), False, texte)
+            self.assertEqual(F.texte_sans_montant(texte, expression=True), texte)
+            self.assertEqual(F.texte_sans_montant(texte), texte)
+        self.assertIs(F.porte_un_montant(None), False)
+
+    def test_mode_lecture_garde_la_phrase_mode_acte_retire_la_ligne(self):
+        """Deux modes, une détection — LECTURE (profil interne sans le droit) :
+        seule l'expression du montant part, le défaut à réparer et l'échéance
+        restent ; ACTE remis au client : la ligne entière part. Le numéro de
+        facture reste lisible dans les deux."""
+        texte = 'Goulotte à refixer avant le 15/01/2027, retenue de 900 DH\nfacture F-2026-0042 de 4 500'
+        self.assertEqual(
+            F.texte_sans_montant(texte, mention='[montant réservé au bureau]', expression=True),
+            'Goulotte à refixer avant le 15/01/2027, retenue de [montant réservé au bureau]\n'
+            'facture F-2026-0042 de [montant réservé au bureau]')
+        self.assertEqual(F.texte_sans_montant(texte), '\n'.join([F.MENTION_SANS_MONTANT['fr']] * 2))
+        self.assertEqual(F.texte_sans_montant('Goulotte à refixer\nGeste de 500 DH promis'),
+                         'Goulotte à refixer\n' + F.MENTION_SANS_MONTANT['fr'])
+        # Le service public que les autres apps appellent : même fonction.
+        from apps.documents.contrats import contenu as K, services as S
+        self.assertEqual(S.texte_sans_montant('reste 5 KDH', mention='[x]', expression=True), 'reste [x]')
+        # Le refus d'émission lit la même détection (« 5 KDH » = 5 000).
+        self.assertEqual([str(m) for m in K.montants_du_texte('DH 900, 5 KDH et 900 €')],
+                         ['900.00', '5000.00'])
+
+    def test_phrase_libre_a_montant_retiree_en_entier_sur_tous_les_champs(self):
+        """Critique tour 5 (S3) — « Retenue de 500 dirhams » ne devient pas
+        « Retenue de 500 » : la phrase entière est remplacée par une mention
+        neutre, sur réserves, conditions, suite de livraison, constats, délai."""
+        from apps.documents.contrats.contenu import sans_montant
+        from apps.documents.contrats.faits_chantier import MENTION_SANS_MONTANT
+        mention = MENTION_SANS_MONTANT['fr']
+        pv = exemple('pv_reception')
+        pv['reserves'] = ['Retenue de 500 dirhams', 'Goulotte à refixer']
+        pv['conditions_particulieres'] = 'Accès par le portail nord.\nRemise de 1 200,00 DH accordée.'
+        pv['constats'] = [{'texte': 'Avoir de 300 dirhams convenu', 'cochee': True},
+                          {'texte': 'Installation conforme', 'cochee': True}]
+        pv['reception']['delai_levee_reserves'] = '15 jours, sinon 200 DH par jour'
+        sans = sans_montant(pv)
+        # Gelé n° 40, règle précisée : une réserve reste imprimée, seule la
+        # proposition qui porte le montant part ; sans aucun mot du défaut,
+        # elle dit son numéro. Autant de lignes que de réserves.
+        self.assertEqual(sans['reserves'], ['Réserve n° 1 — détail au dossier du chantier',
+                                            'Goulotte à refixer'])
+        self.assertEqual(sans['conditions_particulieres'], f'Accès par le portail nord.\n{mention}')
+        self.assertEqual([c['texte'] for c in sans['constats']], [mention, 'Installation conforme'])
+        self.assertEqual(sans['reception']['delai_levee_reserves'], mention)
+        livraison = exemple('pv_livraison')
+        livraison['livraison']['suite'] = 'Pose après paiement de 59 100,00 DH'
+        livraison['livraison']['suite_detail'] = 'Durée prévue : 2 jours ouvrés.'
+        sans = sans_montant(livraison)
+        self.assertEqual(sans['livraison']['suite'], mention)
+        self.assertEqual(sans['livraison']['suite_detail'], 'Durée prévue : 2 jours ouvrés.')
+        self.assertNotIn('59 100', json.dumps(sans, ensure_ascii=False))
+        html = html_de(sans_montant(pv))
+        for interdit in ('Retenue de', '1 200,00', 'Avoir de 300', 'sinon 200', 'dirham'):
+            self.assertNotIn(interdit, html)
+        self.assertIn(mention, html)
+        self.assertEqual(sans_montant(sans), sans)  # idempotent
+
+    def test_reserve_sans_montant_reste_imprimee(self):
+        """Gelé n° 40 (règle précisée) — les trois formes et le compte."""
+        lignes = ["Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)",
+                  'Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)',
+                  'Prix du câble à revoir, rangée 3 panneau 12 (signalée le 01/12/2026)',
+                  'Goulotte à refixer (signalée le 01/12/2026)']
+        pv = exemple('pv_reception')
+        pv['reserves'] = list(lignes)
+        from apps.documents.contrats.contenu import sans_montant
+        sans = sans_montant(pv)['reserves']
+        self.assertEqual(len(sans), len(lignes))
+        self.assertEqual(sans[0], 'Onduleur à refixer (avant le 15/01)')
+        self.assertEqual(sans[1], 'Réserve n° 2 — détail au dossier du chantier '
+                                  '(signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)')
+        self.assertEqual(sans[2:], lignes[2:])
+        self.assertNotIn(F.MENTION_SANS_MONTANT['fr'], ' '.join(sans))
+        self.assertNotIn('900', ' '.join(sans))
+
     def test_aucun_montant_ni_html_ni_pdf(self):
         vus = set()
         for cle, langue, complet, sm in self._cas():
@@ -593,7 +1030,7 @@ class VersionSansMontantRenduTests(unittest.TestCase):
 
     def test_montant_ecrit_a_la_main_retire(self):
         """Un texte personnalisé, une condition ou une réserve qui citerait un
-        montant : le paragraphe (ou le montant de la réserve) est ôté."""
+        montant : le paragraphe est ôté, la phrase libre remplacée en entier."""
         from apps.documents.contrats.contenu import sans_montant
         contenu = exemple('pv_reception')
         contenu['articles'][0]['paragraphes'].append(
@@ -602,9 +1039,12 @@ class VersionSansMontantRenduTests(unittest.TestCase):
         contenu['reserves'] = ['Onduleur rayé, retenue de 900 DH.']
         sm = sans_montant(contenu)
         self.assertEqual(montants_lus(texte_html(html_de(sm)), 'fr', sm), [])
-        self.assertEqual(sm['conditions_particulieres'], '')
-        self.assertEqual(len(sm['reserves']), 1)
-        self.assertIn('Onduleur rayé', sm['reserves'][0])
+        # Critique tour 5 (S3) : la phrase entière part, une mention la remplace
+        # (la réserve reste une ligne : la case « avec réserves » en dépend).
+        from apps.documents.contrats.faits_chantier import MENTION_SANS_MONTANT
+        self.assertEqual(sm['conditions_particulieres'], MENTION_SANS_MONTANT['fr'])
+        # Gelé n° 40, règle précisée : la réserve reste imprimée sans sa proposition d'argent.
+        self.assertEqual(sm['reserves'], ['Onduleur rayé.'])
 
 
 def cloture_non_soldee(langue='fr'):
@@ -852,6 +1292,11 @@ class PorteeContratsParRoleTests(TestCase):
 
 
 # Rejeu 3, R1/R2 — D-ACAL-165 sur le RENDU des actes : rôle × sortie.
+def _pose_fixee(chantier):
+    from apps.installations.selectors_recette import date_de_pose_pour_acte
+    return date_de_pose_pour_acte(chantier)[0] is not None
+
+
 class MontantsDesActesParRoleTests(TestCase):
     """Aucun rendu d'acte à montants (contenu JSON, éditeur, PDF, lien remis
     au client, échéances) à qui ne voit pas les prix de vente : 403 en
@@ -905,13 +1350,18 @@ class MontantsDesActesParRoleTests(TestCase):
         acte = self.v.acte(T.RECEPTION)
         vide = construire_contenu(acte)
         self.assertEqual(vide['reserves'], [])
+        self.assertEqual(vide['reserves_chantier'], [])
         self.assertNotIn('avec_reserves', vide['reception'])
+        # Critique tour 3 (S8) — acte de livraison sans pose fixée.
+        livraison = construire_contenu(self.v.acte(T.LIVRAISON, T.RESTE_A_REGLER))['livraison']
+        if not _pose_fixee(self.v.chantier):
+            self.assertEqual(livraison['suite'], 'Date de pose à convenir')
 
         def reserve(texte, **kw):
             return Reserve.objects.create(
                 company=self.v.company, installation=self.v.chantier,
                 description=texte, **kw)
-        reserve('Goulotte à refixer côté nord')
+        goulotte = reserve('Goulotte à refixer côté nord')
         reserve('Étiquette du coffret manquante')
         reserve('Tuile remplacée', statut=Reserve.Statut.RESOLUE)
         reserve('Saisie par erreur', retiree_le=timezone.now())
@@ -920,7 +1370,37 @@ class MontantsDesActesParRoleTests(TestCase):
         self.assertTrue(contenu['reserves'][0].startswith('Goulotte à refixer côté nord'))
         self.assertTrue(contenu['reserves'][1].startswith('Étiquette du coffret manquante'))
         self.assertIs(contenu['reception']['avec_reserves'], True)
+        # Le PV IMPRIME la réserve (zone du bloquant B1) : HTML du document.
+        imprime = html_de(contenu)
+        self.assertIn('Goulotte à refixer côté nord', imprime)
+        self.assertIn('Étiquette du coffret manquante', imprime)
+        self.assertNotIn('Tuile remplacée', imprime)
+        # Une réserve écrite à la main qui finit par une date entre parenthèses.
+        ECRITE = 'Tableau AC à étiqueter (à faire avant le 15/01/2027)'
+        # Critique tour 3 (S2) — l'éditeur a ENREGISTRÉ la liste servie comme
+        # texte manuel, plus une ligne écrite à la main ; la goulotte est
+        # levée ensuite : elle sort du PV, la ligne écrite reste, à part.
         from apps.documents.models import ActeContractuel
+        from apps.documents.contrats.contenu import personnaliser
+        garde = personnaliser(acte, {'reserves': [
+            *contenu['reserves'], ECRITE]})
+        self.assertEqual(garde['reserves'], [ECRITE])
+        ActeContractuel.objects.filter(pk=acte.pk).update(surcharges=garde)
+        Reserve.objects.filter(pk=goulotte.pk).update(statut=Reserve.Statut.RESOLUE)
+        acte.refresh_from_db()
+        relu = construire_contenu(acte)
+        self.assertEqual(len(relu['reserves_chantier']), 1, relu)
+        self.assertIs(relu['reception']['reserves_datees'], False)
+        self.assertTrue(relu['reserves_chantier'][0].startswith('Étiquette du coffret'))
+        self.assertEqual(relu['reserves_ecrites'], [ECRITE])
+        self.assertEqual(relu['reserves'], relu['reserves_chantier'] + relu['reserves_ecrites'])
+        imprime = html_de(relu)
+        self.assertIn(ECRITE, imprime)
+        self.assertIn('Étiquette du coffret manquante', imprime)
+        self.assertNotIn('Goulotte à refixer', imprime)  # levée : sortie du PV
+        # M3 — PV arabe : les réserves s'impriment en français, c'est dit.
+        from apps.documents.contrats.contenu import _avertissements_arabe
+        self.assertTrue(any('réserves' in a for a in _avertissements_arabe(acte, None)))
         ActeContractuel.objects.filter(pk=acte.pk).update(
             statut=T.EMIS, contenu={**vide, 'reserves': []})
         acte.refresh_from_db()

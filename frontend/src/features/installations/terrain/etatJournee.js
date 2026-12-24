@@ -25,6 +25,33 @@ export function journeeTermineeIci(stop) {
   } catch { return null }
 }
 
+/* Tour 6 — le mot envoyé se retrouve au journal par son IDENTIFIANT, jamais par son texte : le serveur y masque les
+   montants pour le technicien. */
+const CLE_MOT = 'taqinor.mot-envoye.'
+export function noterMotEnvoye(intervention, id) {
+  if (id == null) return
+  try { localStorage.setItem(CLE_MOT + intervention, String(id)) } catch { console.warn('etatJournee : stockage indisponible') }
+}
+export function motEnvoyeId(intervention) {
+  try { return localStorage.getItem(CLE_MOT + intervention) } catch { return null }
+}
+
+/** Le mot pour demain écrit aujourd'hui et pas encore parti (brouillon de « Fin de journée »), sinon `null`. */
+export const cleBrouillonMot = (id) => `taqinor.fin-mot.${id}`
+export function brouillonDuMot(id, jour = todayLocalIso()) {
+  try {
+    const b = JSON.parse(localStorage.getItem(cleBrouillonMot(id)) ?? 'null')
+    return b?.jour === jour && typeof b.texte === 'string' && b.texte.trim() ? b.texte : null
+  } catch { return null }
+}
+
+/* Verdict du tour 3 — un autre téléphone n'a pas la note : il ne lit que les heures du serveur. Un départ POSTÉRIEUR
+   au retour est une reprise seulement s'il a eu lieu ; un départ encore à venir ne rouvre pas la journée. Dix minutes
+   de tolérance pour une horloge de téléphone en retard. */
+const TOLERANCE_HORLOGE_MS = 10 * 60000
+const aRepris = ({ depart_depot_le: depart, retour_depot_le: retour }) => !!depart
+  && new Date(depart) > new Date(retour) && new Date(depart).getTime() <= Date.now() + TOLERANCE_HORLOGE_MS
+
 /* Rejeu P4-1 (défaut 8) — LA règle « la journée est-elle finie ? » d'un arrêt :
     - 'finie'  : intervention « Terminée », ou retour au dépôt noté un jour
       intermédiaire (jour N sur M, N < M : la pose reprend demain) ;
@@ -38,7 +65,7 @@ export function etatJournee(stop) {
   if (INTERVENTION_STATUSES.includes(stop.statut) && interventionStatusRank(stop.statut) >= interventionStatusRank('terminee')) return 'finie'
   const ici = journeeTermineeIci(stop)
   if (!stop.retour_depot_le && !ici) return null
-  if (!ici && stop.depart_depot_le && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)) return null
+  if (!ici && aRepris(stop)) return null
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
 }

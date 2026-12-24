@@ -104,13 +104,18 @@ def _jour_dit(valeur):
     return _jour(date.fromisoformat(valeur) if isinstance(valeur, str) else valeur)
 
 
+#: Début de la note posée à côté du changement de statut ; le fil la fond dans
+#: la ligne « Statut : … → Planifié » (un geste, une ligne).
+PASSAGE_A_PLANIFIE = 'Chantier passé à Planifié, '
+
+
 def log_passage_a_planifie(inst, user):
     """« Planifié » sans date fixée : la date de l'intervention de pose, à
     défaut « à fixer » ; jamais le jour du clic, estampillé sur le champ."""
     from .date_de_pose import date_de_pose
     pose = date_de_pose(inst)
     suite = f'pose prévue le {_jour_dit(pose)}' if pose else 'date de pose à fixer'
-    return log_note(inst, user, f'Chantier passé à Planifié, {suite}')
+    return log_note(inst, user, f'{PASSAGE_A_PLANIFIE}{suite}')
 
 
 def log_intervention_ajoutee(interv, user, precision=''):

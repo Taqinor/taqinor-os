@@ -37,6 +37,7 @@ Module PUR : aucune base, aucun réseau, aucun prix.
 """
 from __future__ import annotations
 
+import functools
 import logging
 from .valeurs import nombre as _nombre
 
@@ -44,7 +45,40 @@ logger = logging.getLogger(__name__)
 
 __all__ = ['CLES_PRODUCTION', 'MOTIF_NON_SIMULEE', 'MOTIF_PERIMEE',
            'NOMBRE_PERTES_DOMINANTES', 'colonnes_production',
-           'hypotheses_comparees', 'verdict_electrique_de_la_variante']
+           'dernier_retour_servi', 'hypotheses_comparees', 'retour_possible_servi',
+           'verdict_electrique_de_la_variante']
+
+
+def en_une_lecture(comparer):
+    """Le comparatif en UNE lecture pure : la conception de chaque colonne, le
+    lead et les réglages sont calculés une fois (il dépassait le délai de
+    l'écran)."""
+    @functools.wraps(comparer)
+    def lire(calepinage, user=None):
+        from .. import selectors
+        from .pret_a_envoyer import une_lecture
+
+        with une_lecture(), selectors.lignes_lues_une_fois():
+            return selectors.detail_lu_une_fois(comparer, calepinage, user)
+    return lire
+
+
+def rattachees(variantes, calepinage):
+    """Les variantes, chacune avec le parent DÉJÀ lu (pas une relecture par
+    ligne)."""
+    lignes = list(variantes)
+    for variante in lignes:
+        variante.calepinage = calepinage
+    return lignes
+
+
+def p50_de_reference(pivot, production_comparee):
+    """CAL145 — le P50 contre lequel se lisent les écarts, ``None`` quand le
+    pivot manque ou n'est pas (ou plus) simulé."""
+    if pivot is None:
+        return None
+    simulee, production, _ = production_comparee(pivot)
+    return production.get('p50_kwh') if simulee else None
 
 
 def verdict_electrique_de_la_variante(variante):
@@ -404,3 +438,17 @@ def hypotheses_comparees(resultats):
                                 'valeurs': valeurs})
     return {'identiques': not differences, 'comparees': len(lues),
             'differences': differences}
+
+
+def retour_possible_servi(calepinage, retenue, user=None):
+    """R104-10 — ``retour_possible`` du comparatif (``services.variantes.retour_possible``), lu par ``selectors``."""
+    from .variantes import retour_possible
+
+    return retour_possible(calepinage, retenue, user)
+
+
+def dernier_retour_servi(calepinage):
+    """R104-10 — ``dernier_retour`` du comparatif (``services.variantes.dernier_retour``), lu par ``selectors``."""
+    from .variantes import dernier_retour
+
+    return dernier_retour(calepinage)

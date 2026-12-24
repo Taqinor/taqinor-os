@@ -39,6 +39,7 @@ from apps.calepinage.services import rapport_ombrage
 from apps.calepinage.services.rapport import RapportRefuse
 from apps.calepinage.models import Calepinage
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 MATRICE_12X24 = [[0.6] * 24 for _ in range(12)]
 

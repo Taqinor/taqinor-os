@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { Download, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
@@ -18,6 +18,9 @@ import importApi from '../../api/importApi'
 import installationsApi from '../../api/installationsApi'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import crmApi from '../../api/crmApi'
+import savApi from '../../api/savApi'
+import useDroitMetier from '../../features/sav/useDroitMetier'
+import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { useCanListAssignableUsers, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 import { Button, Badge, Spinner, EmptyState, Card, StatusAccentCard, toast } from '../../ui'
 import PageErreurChargement from '../../components/PageErreurChargement'
@@ -37,7 +40,7 @@ import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
-import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
@@ -82,6 +85,31 @@ function writeLastSeen(iso) {
 const sansAccents = (texte) => texte.normalize('NFD').replace(/\p{M}/gu, '')
 const sansAccentsDe = (inst) => Object.fromEntries(
   Object.entries(inst).map(([cle, v]) => [cle, typeof v === 'string' ? sansAccents(v) : v]))
+
+// Tour 4 (C4-7) — recherche par numéro de série : les chantiers dont un appareil du parc posé porte
+// ce numéro. Même règle qu'« Aujourd'hui » : quatre signes au moins, dont un chiffre.
+const AUCUN_ID = []
+function useChantiersParSerie(texte) {
+  const [lu, setLu] = useState({ texte: '', ids: AUCUN_ID })
+  const serie = texte.length >= 4 && /\d/.test(texte) ? texte : ''
+  useEffect(() => {
+    if (!serie) return undefined
+    let perime = false
+    const minuteur = setTimeout(() => {
+      // Tour 5 (C5-1) — le parc posé, et la recherche des chantiers elle-même : les numéros relevés sur
+      // le toit n'entrent au parc que plus tard. Une lecture en panne n'efface pas l'autre.
+      const parc = lireToutesLesPages((p) => savApi.getEquipements({ search: serie, ...p }))
+        .then((lignes) => lignes.filter((e) => e.installation && (e.numero_serie ?? '').toLowerCase().includes(serie.toLowerCase())).map((e) => e.installation))
+      const releves = lireToutesLesPages((p) => installationsApi.getInstallations({ search: serie, ...p }))
+        .then((lignes) => lignes.map((c) => c.id))
+      Promise.all([parc, releves].map((lecture) => lecture.catch(() => AUCUN_ID)))
+        .then((ids) => { if (!perime) setLu({ texte: serie, ids: ids.flat() }) })
+    }, 250)
+    return () => { perime = true; clearTimeout(minuteur) }
+  }, [serie])
+  const aJour = !serie || lu.texte === serie
+  return { ids: serie && aJour ? lu.ids : AUCUN_ID, enCours: !aJour }
+}
 
 // Fin de lot L5 — refus SERVEUR d'un glisser, dit en clair : la raison servie
 // (`statut`, `transition_block_reason`, `detail`) ou une phrase de repli, jamais
@@ -284,12 +312,11 @@ export default function InstallationsPage() {
   useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
   const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
-  // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
+  // lit ce drapeau, jamais le rôle ; la coque garde son en-tête et son rail, qui
+  // n'offre que les vues que ce lecteur peut ouvrir (garde de chaque route).
   const vueEtat = vue === 'etat'
-  const coqueChantiers = useCoqueChantiers()
-  const signalerVueEtat = coqueChantiers?.signalerVueEtat
-  useEffect(() => { signalerVueEtat?.(vueEtat) }, [signalerVueEtat, vueEtat])
   const currentUser = useSelector(s => s.auth?.user)
+  const role = useSelector(s => s.auth?.role)
 
   // L5 coque-cadre (S2) — dans le cadre plein (bureau), « Par étape » est la vue
   // par défaut ; hors cadre (téléphone) la Liste reste le défaut. Seul un CHOIX
@@ -310,10 +337,14 @@ export default function InstallationsPage() {
   // Synthèse SERVIE (lue plus bas) : « Carte » n'existe qu'avec une position ; sans
   // elle, « Par étape » s'affiche sans réécrire la préférence.
   const [syntheseServeur, setSyntheseServeur] = useState(null)
+  const syntheseDemandee = useRef(0)
+  const syntheseLue = useRef(0)
   const view = vueVoulue === 'carte' && !syntheseServeur?.positions?.some(estSituee) ? 'etape' : vueVoulue
 
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const enEtape = view === 'etape'
+  // Tour 6 (C6-3) — { id: statut visé } : la carte lâchée le dit tout de suite, sans changer de colonne.
+  const [enRoute, setEnRoute] = useState({})
   // Verdict 1 (G4) — « Mes chantiers » relit le serveur : le dire jusqu'à la réponse.
   const [attenteMine, setAttenteMine] = useState(false)
   const basculerMine = () => {
@@ -343,15 +374,28 @@ export default function InstallationsPage() {
   )
   const nouveauxIds = useMemo(() => new Set(nouveaux.map((it) => it.id)), [nouveaux])
 
+  const texteCherche = filters.q?.trim() ?? ''
+  const voitParc = useDroitMetier('equipement_voir')
+  // Le droit du PATCH d'un chantier (`installation_gerer`) ; la liste ne sert `peut_modifier` faux
+  // qu'au Technicien, pas à un rôle sans ce code (Admin Ventes).
+  const peutGerer = useDroitMetier('installation_gerer')
+  const parSerie = useChantiersParSerie(voitParc && !vueEtat ? texteCherche : '')
   const filtered = useMemo(() => {
     // Verdict 3 (A5) — « kenitra » trouve « Kénitra » : la recherche lit les mêmes champs, sans accents des deux côtés.
     let base = filterInstallations(items, { ...filters, q: '' })
-    if (filters.q?.trim()) {
-      const trouves = new Set(filterInstallations(base.map(sansAccentsDe), { q: sansAccents(filters.q) }).map((it) => it.id))
-      base = base.filter((it) => trouves.has(it.id))
+    if (texteCherche) {
+      // Tour 7 — « kasbah marrakech » : chaque mot est cherché dans tous les champs (nom, ville, référence…).
+      const trouves = new Set(sansAccents(texteCherche).split(/\s+/)
+        .reduce((reste, mot) => filterInstallations(reste, { q: mot }), base.map(sansAccentsDe)).map((it) => it.id))
+      base = base.filter((it) => trouves.has(it.id) || parSerie.ids.includes(it.id))
     }
-    return filters.nouveaux ? base.filter((it) => nouveauxIds.has(it.id)) : base
-  }, [items, filters, nouveauxIds])
+    if (filters.nouveaux) base = base.filter((it) => nouveauxIds.has(it.id))
+    // Rejeu P43-03 — sans le droit de la route d'écriture, aucune carte n'est modifiable, dans aucune vue.
+    return peutGerer ? base : base.map((it) => ({ ...it, peut_modifier: false }))
+  }, [items, filters, texteCherche, parSerie.ids, nouveauxIds, peutGerer])
+
+  // Rien trouvé dans les noms et le parc répond encore : « Chargement… », jamais « aucun chantier ».
+  const serieEnCours = parSerie.enCours && filtered.length === 0
 
   // N13 — poses à venir (≤ 7 j), calculées à la lecture. La répartition par
   // étape + le retard viennent de la synthèse SERVIE (L5 coque-cadre, voir plus bas).
@@ -414,6 +458,20 @@ export default function InstallationsPage() {
   const changeStatusStrict = (inst, statut) =>
     dispatch(updateInstallation({ id: inst.id, data: { statut } })).unwrap()
       .catch((err) => { throw new Error(raisonRefus(err, 'Changement de statut impossible.')) })
+  // Tour 4 (C4-10) — la réponse d'une écriture n'a pas l'état de la carte : elle garde ses autres
+  // clés et dit « Mise à jour… » jusqu'à la relecture, jamais une ligne vide ni l'ancien verdict.
+  const poserCarte = (carte, libelle) => dispatch(upsertInstallation({ ...carte, action: null, etat_carte: { niveau: null, libelle } }))
+  const derniere = useRef({})
+  const deplacer = (inst, statut) => {
+    setEnRoute((r) => ({ ...r, [inst.id]: statut }))
+    return installationsApi.deplacerChantier(inst.id, statut).then((res) => {
+      derniere.current[inst.id] = { ...inst, ...res.data }
+      poserCarte(derniere.current[inst.id], 'Mise à jour…')
+    }).finally(() => setEnRoute((r) => ({ ...r, [inst.id]: undefined })))
+  }
+  const relire = (inst) => refetch().then((lus) => {
+    if (!lus && derniere.current[inst.id]) poserCarte(derniere.current[inst.id], 'État à relire')
+  })
   const reassignStrict = (inst, technicien) =>
     dispatch(updateInstallation({ id: inst.id, data: { technicien_responsable: technicien } })).unwrap()
       .catch((err) => { throw new Error(raisonRefus(err, 'Réassignation impossible.')) })
@@ -429,10 +487,10 @@ export default function InstallationsPage() {
     }))) return
     const avant = inst.statut
     const reussi = () => {
-      refetch()
+      relire(inst)
       if (!effet) toastWithUndo({
         message: `${nom} passé à « ${statusLabel(statut)} ».`,
-        onUndo: () => changeStatusStrict(inst, avant).then(refetch).catch(() => { toast.error('Annulation impossible.'); refetch() }),
+        onUndo: () => deplacer(inst, avant).then(() => relire(inst)).catch(() => { toast.error('Annulation impossible.'); refetch() }),
       })
       return null
     }
@@ -440,8 +498,8 @@ export default function InstallationsPage() {
     // (bandeau au-dessus du tableau), la carte reste dans sa colonne, on relit.
     if (auGlisser) {
       // Verdict 3 (A3) — le bandeau est le SEUL message : la bulle d'erreur commune est tue pour cette requête.
-      return installationsApi.deplacerChantier(inst.id, statut)
-        .then((res) => { dispatch(upsertInstallation(res.data)); return reussi() })
+      return deplacer(inst, statut)
+        .then(reussi)
         .catch((err) => {
           // « Annuler » du dialogue « Passer outre » : rien n'a échoué, aucun refus à redire (comme la fiche).
           if (estRefusFranchissable(err)) return undefined
@@ -487,9 +545,11 @@ export default function InstallationsPage() {
     } catch { toast.error('Replanification impossible.'); refetch() }
   }
   useEffect(() => {
+    let perime = false // un filtre changé entre-temps : cette réponse ne lève plus l'attente
     Promise.resolve(dispatch(fetchInstallations(serverParams(filters))))
-      .then((a) => { if (a && !a.error) setChargeA(new Date()) })
-      .finally(() => setAttenteMine(false))
+      .then((a) => { if (!perime && a && !a.error) setChargeA(new Date()) })
+      .finally(() => { if (!perime) setAttenteMine(false) })
+    return () => { perime = true }
     // intentionally narrow: only `annule`/`mine` are server-side dimensions
     // (see comment above); the other filter fields are applied client-side
     // and must NOT retrigger a server refetch.
@@ -517,11 +577,14 @@ export default function InstallationsPage() {
   useEffect(() => {
     // ACHT1427 — la synthèse n'est pas servie à la vue « etat » (403) : on attend la vue.
     if (!vueComplete) return undefined
-    let vivant = true
+    // Tour 4 (C4-10) — après un geste, la liste change deux fois (carte, puis relecture) : la
+    // première synthèse arrivée s'affiche tout de suite, seule une plus ancienne est écartée.
+    const rang = ++syntheseDemandee.current
+    const poser = (valeur) => { if (rang > syntheseLue.current) { syntheseLue.current = rang; setSyntheseServeur(valeur) } }
     Promise.resolve(installationsApi.getChantiersSynthese?.())
-      .then((r) => { if (vivant) setSyntheseServeur(r?.data ?? null) })
-      .catch(() => { if (vivant) setSyntheseServeur(null) })
-    return () => { vivant = false }
+      .then((r) => poser(r?.data ?? null))
+      .catch(() => poser(null))
+    return undefined
   }, [items, vueComplete])
 
   // C3 — ouvrir une fiche POSE ?id=<pk> (entrée d'historique : « Précédent »
@@ -558,7 +621,10 @@ export default function InstallationsPage() {
   // la vue active (kanban / liste / calendrier). Le squelette ne s'affiche que
   // lors d'un PREMIER chargement (aucun chantier déjà à l'écran) — un refetch en
   // arrière-plan garde le tableau en place.
-  const firstLoad = loading && items.length === 0
+  // Tour 6 (C5-6) — l'écran a déjà été servi une fois : le cadre reste, avec ses cartes en attente.
+  const cadreGarde = Boolean(chargeA) && (enEtape || view === 'liste' || view === 'carte')
+  const relecture = cadreGarde && loading && items.length === 0
+  const firstLoad = loading && items.length === 0 && !cadreGarde
   const { showSpinner, showSkeleton } = useDelayedLoading(firstLoad)
   if (firstLoad && !showSkeleton) {
     // Phase imperceptible (rien) ou spinner discret — on ne monte pas encore le
@@ -576,6 +642,14 @@ export default function InstallationsPage() {
         )}
       </div>
     )
+  }
+
+  // Tour 3 — rien de servi : le dire, au lieu de colonnes vides. « Mes chantiers » ou un
+  // technicien (portée bornée par le serveur) : rien ne lui est confié.
+  let aucun = null
+  if (!loading && items.length === 0 && filters.annule === EMPTY_FILTERS.annule) {
+    if (filters.mine === 'only') aucun = 'Aucun chantier ne vous est confié pour le moment. « Tous » affiche les autres.'
+    else aucun = role === 'normal' ? 'Aucun chantier ne vous est confié pour le moment.' : 'Aucun chantier pour le moment.'
   }
 
   // L'erreur ne couvre tout l'écran QUE si rien n'est chargé (échec initial).
@@ -685,9 +759,8 @@ export default function InstallationsPage() {
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
       {enCadre && (
         <DansEnteteModule>
-          {/* ACHT1400 — maquette « Client, ville, référence ou numéro de série » : le filtre
-              `q` ne lit pas le numéro de série, la phrase ne le promet donc pas. */}
-          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Client, ville ou référence"
+          {/* Phrase de la maquette ; le numéro de série n'est promis qu'à qui peut lire le parc. */}
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder={voitParc ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
           <AJourModule heure={chargeA && heureFr(chargeA)} />
         </DansEnteteModule>
@@ -753,23 +826,23 @@ export default function InstallationsPage() {
           </>
         )}
         {!showSkeleton && enEtape && (
-          <VueParEtape items={filtered} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
+          <VueParEtape items={filtered} enRoute={enRoute} filtre={pastille} onFiltre={setPastille} sautDirecteur={sautDirecteur} synthese={syntheseServeur} onOpen={onOpen} onChangeStatus={onChangeStatus}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
             onListeStatut={(statut) => { setFilters((f) => ({ ...f, statut })); setView('tableau') }}
-            onMine={basculerMine} attente={attenteMine} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} aucun={aucun} />
         )}
         {!showSkeleton && view === 'liste' && (
           <ListeChantiers items={filtered} filtre={pastille} onFiltre={setPastille} nouveauxIds={nouveauxIds} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
         )}
         {!showSkeleton && view === 'carte' && (
           <CarteChantiers items={filtered} filtre={pastille} onFiltre={setPastille} synthese={syntheseServeur} onOpen={onOpen}
             mine={filters.mine === 'only'} onVue={setView} onTous={toutRetirer}
             restreint={Boolean(filters.q?.trim()) || filters.mine === 'only'}
-            onMine={basculerMine} attente={attenteMine} />
+            onMine={basculerMine} attente={attenteMine || serieEnCours || relecture} />
         )}
         {!showSkeleton && view === 'tableau' && (
           <ListView items={filtered} onOpen={onOpen} users={users}

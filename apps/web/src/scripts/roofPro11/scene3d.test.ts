@@ -96,8 +96,8 @@ describe('CAL56 — generateRoofShapePans', () => {
     const pans = generateRoofShapePans(ring, 'hip');
     expect(pans).toHaveLength(4); // un pan par arête du contour à 4 sommets
     expect(sumAreaM2(pans)).toBeCloseTo(geodesicAreaM2(ring), 2);
-    // Chaque pan est un triangle cohérent (3 sommets).
-    for (const p of pans) expect(p.vertices).toHaveLength(3);
+    // E110-6 — un rectangle non carré : deux croupes triangulaires et deux longs pans trapézoïdaux (voir croupes.test.ts).
+    expect(pans.map((p) => p.vertices.length).sort()).toEqual([3, 3, 4, 4]);
   });
 
   it('2 pans (gable) : deux pans qui se font face, faîtière centrale — aire conservée', () => {

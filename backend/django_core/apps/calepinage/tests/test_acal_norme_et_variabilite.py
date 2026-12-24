@@ -32,6 +32,7 @@ from apps.calepinage.services.norme import (
 from apps.calepinage.services.rapport.annexe_hypotheses import (
     html_de_section,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 REFERENCE_SAISIE = 'NF C 15-100 §525 — note interne du bureau d’études (essai)'
 

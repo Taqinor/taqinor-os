@@ -262,7 +262,10 @@ def pv_reception(contenu):
 
     corps = c.titre(
         'pv_reception', contenu.get('titre') or libelle('h1_reception', langue),
-        libelle('chapeau_reception', langue, nom=nom),
+        # RC6-1 — « votre installation fonctionne » : mise en service datée.
+        libelle('chapeau_reception' if (contenu.get('options') or {}).get(
+            'mise_en_service_datee', True) else 'chapeau_reception_sans_service',
+            langue, nom=nom),
         contenu.get('reference'), langue)
     corps += c.cartes(
         c.carte(libelle('votre_installation', langue), valeur_sys, detail_sys),
@@ -290,19 +293,24 @@ def pv_reception(contenu):
                                      or reception.get('avec_reserves'))},
     ])
     delai = reception.get('delai_levee_reserves')
+    # UNE seule échéance dite, jamais une promesse vide : dès qu'une réserve
+    # porte la sienne (sur sa ligne), le titre n'en dit aucune autre ; sinon
+    # le délai saisi sur l'acte ; sinon une formule.
+    sous = ''
+    if not reception.get('reserves_datees'):
+        sous = (libelle('a_lever_sous', langue, delai=delai) if delai
+                else '' if sans else libelle('delai_de_levee_a_convenir', langue))
     if contenu.get('sans_montant'):
         # D-CHL5-18 : ni part du solde retenue, ni solde à régler.
         corps += c.encadre(
-            libelle('reserves', langue)
-            + (libelle('a_lever_sous', langue, delai=delai) if delai else ''),
+            libelle('reserves', langue) + sous,
             (c.paragraphes(contenu.get('reserves')) if contenu.get('reserves')
              else c.lignes_a_ecrire(4)), 'net')
         return _fin_de_reception(contenu, corps, langue)
     # Quatre lignes pour écrire les réserves, puis la part du solde retenue
     # jusqu'à leur levée, chiffrée à la main (revue 1, R1 ; texte T2).
     corps += c.encadre(
-        libelle('reserves', langue)
-        + (libelle('a_lever_sous', langue, delai=delai) if delai else ''),
+        libelle('reserves', langue) + sous,
         (c.paragraphes(contenu.get('reserves')) if contenu.get('reserves')
          else c.lignes_a_ecrire(4))
         + f'<p class="part-retenue">'

@@ -263,6 +263,8 @@ async function signerEtRentrer(p, id) {
   await expect(p.getByText(/Signé par/).first()).toBeVisible()
   await p.getByRole('tab', { name: /Trajet/ }).click()
   await p.getByRole('button', { name: /Retour dépôt/ }).click()
+  // Le retour termine la journée : il se confirme, puis part après le délai d'« Annuler ».
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Noter' }).click()
   await expect.poll(() => statutIntervention(p, id), { timeout: 20_000 }).toBe('terminee')
 }
 

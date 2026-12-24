@@ -201,7 +201,11 @@ test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réd
   for (const etape of ['cal-etape-toit', 'cal-etape-panneaux']) {
     await page.getByTestId(etape).click()
     await expect(tiroir).toHaveAttribute('data-deplie', '0')
-    const m = await page.evaluate(() => {
+    // L'étape arrive en plusieurs temps (chiffres sur la poignée, placement, cadrage) : la mesure n'est prise qu'une fois
+    // trois lectures de suite identiques, jamais juste après le toucher.
+    await expect(page.locator(`.cal-coque[data-etape="${etape.slice('cal-etape-'.length)}"][data-pl="1"]`)).toBeVisible()
+    if (etape === 'cal-etape-panneaux') await expect(page.getByTestId('cal-tiroir-resume')).toContainText('panneau', { timeout: 20_000 })
+    const mesurer = () => page.evaluate(() => {
       const carte = document.getElementById('rp9-map').getBoundingClientRect()
       const t = document.querySelector('[data-testid="cal-panneau-etape"]').getBoundingClientRect()
       const el = document.elementFromPoint(carte.x + carte.width / 2, carte.y + (t.top - carte.y) / 2)
@@ -220,6 +224,15 @@ test('ACAL1807 : carte visible ≥ 45 % de la hauteur à 390 × 664, tiroir réd
       }
       return { visible: t.top - carte.y, libre, hautTiroir: t.height, centreDansCarte: !!el && !!el.closest('#rp9-map, .rp9-map-wrap') }
     })
+    let m
+    let lu = ''
+    let identiques = 0
+    await expect.poll(async () => {
+      m = await mesurer()
+      identiques = JSON.stringify(m) === lu ? identiques + 1 : 0
+      lu = JSON.stringify(m)
+      return identiques
+    }, { message: `${etape} : la mise en page se stabilise`, intervals: [1000], timeout: 20_000 }).toBeGreaterThanOrEqual(2)
     expect(m.visible, `${etape} : carte visible (px)`).toBeGreaterThanOrEqual(0.45 * 664 - 1)
     // Étape Panneaux seulement : au Toit la barre d'outils Plan/3D est un geste de l'étape, posé sur la carte.
     if (etape === 'cal-etape-panneaux') expect(m.libre, `${etape} : carte NON recouverte (px, bande du soleil comprise)`).toBeGreaterThanOrEqual(0.45 * 664 - 1)

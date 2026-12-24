@@ -1,6 +1,6 @@
 # Chantiers L5, lot 4 — décisions de Reda (24/12/2026)
 
-## D-CHL5-22 — la réouverture d'un chantier clôturé passe par le dialogue commun (APOD16)
+## D-CHL5-30 — la réouverture d'un chantier clôturé passe par le dialogue commun (APOD16)
 Question posée le 24/12/2026 : le Directeur rouvre aujourd'hui un chantier clôturé par le seul motif, d'un geste ;
 la tâche APOD16 demande le refus 409 marqué puis le dialogue « Passer outre » et une ligne au journal central.
 Réponse de Reda : « Oui, dialogue commun ».

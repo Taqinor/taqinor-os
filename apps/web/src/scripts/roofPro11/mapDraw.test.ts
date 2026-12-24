@@ -25,6 +25,7 @@ import {
   lieuDansLePays, // ACAL507
   ADRESSE_VIDE, // Lot 69
 } from './mapDraw';
+import { refusCoin, refusContour } from './traceValide';
 import { lireCoordonneesCollees, proposerEchange } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { underlayPourDocument } from './underlay'; // ACAL68
 import { dateImageCapturee, motifSaisieImageCapture, semerImageCapture } from './imageCapture'; // ACAL1405
@@ -1061,5 +1062,31 @@ describe('Carte d’un calepinage sans GPS : elle s’ouvre sur la ville du lead
       expect(map.jumpTo).not.toHaveBeenCalled();
       expect(setStatus).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('E110-3 — un contour invalide est refusé au tracé, jamais à l’enregistrement', () => {
+  const coin = ([est, nord]: [number, number]): [number, number] => [-7.6 + est / 92_790, 33.5 + nord / 111_195];
+  const coins = (...c: [number, number][]) => c.map(coin);
+
+  it('revenir sur le côté précédent (la pointe du parcours du relecteur) est refusé sous le geste', () => {
+    const trace = coins([0, 0], [4.37, 0], [4.37, -7.21]);
+    expect(refusCoin(trace, coin([4.37, 0]))).toBe(
+      'Coin 4 refusé : le côté du coin 3 au coin 4 reviendrait sur le côté du coin 2 au coin 3 — placez-le ailleurs.');
+  });
+
+  it('toucher un côté déjà posé est refusé ; revenir sur le premier coin ne l’est pas', () => {
+    const trace = coins([0, 0], [8, 0], [8, -5], [4, -5]);
+    expect(refusCoin(trace, coin([4, 0]))).toContain('toucherait le côté du coin 1 au coin 2');
+    expect(refusCoin(trace, coin([0, 0]))).toBeNull();
+    expect(refusCoin(trace, coin([0, -5]))).toBeNull();
+  });
+
+  it('à la fermeture : la même règle que le serveur, avec les deux côtés fautifs nommés', () => {
+    expect(refusContour(coins([0, 0], [8, 6], [8, 0], [0, 6]))).toBe(
+      'le côté du coin 1 au coin 2 croise le côté du coin 3 au coin 4');
+    expect(refusContour(coins([0, 0], [4.37, 0], [4.37, -7.21], [4.37, 0], [8.37, 0], [8.37, -12]))).toContain('revient sur');
+    // Un U, et un contour dont le premier coin est re-saisi à la fin, restent valides.
+    expect(refusContour(coins([0, 0], [4, 0], [4, -7], [10, -7], [10, 0], [14, 0], [14, -12], [0, -12], [0, 0]))).toBeNull();
   });
 });

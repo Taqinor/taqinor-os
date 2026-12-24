@@ -48,6 +48,7 @@ vi.mock('../../api/installationsApi', async () => ({
     updateInstallation: (id, body) => {
       const row = db[id]
       fakeServer.patches.push(body)
+      if (fakeServer.refusClient && 'client' in body) return Promise.reject({ response: fakeServer.refusClient })
       if ('client' in body) row.client_nom = { 12: 'Client A', 13: 'Client B' }[body.client]
       if (row.cloture_verrouillee && 'puissance_installee_kwc' in body) {
         return Promise.reject({ response: { data: { puissance_installee_kwc: ['Champ gelé.'] } } })
@@ -92,6 +93,7 @@ beforeEach(() => {
     puissance_installee_kwc: 6.5, cloture_verrouillee: true, client: 12, client_nom: 'Client A',
   }
   fakeServer.patches = []
+  fakeServer.refusClient = null
   fakeServer.suppressions = []
   db[4] = { id: 4, reference: 'CH-4', statut: 'installe', annule: false, notes: '' }
   // ACHT67 : bom gelée (10 panneaux) ; divergence servie par le détail.
@@ -170,6 +172,27 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull())
     expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
     expect(db[3].client_nom).toBe('Client B')
+  })
+
+  it.each([
+    [409, { detail: 'Ce client a une facture en cours sur ce chantier : changement refusé.' }],
+    [403, { detail: "Vous n'avez pas le droit de changer le client d'un chantier clôturé.", code: 'droit_manquant' }],
+  ])('chantier clôturé, Directeur : refus %i du serveur dit en français, choix gardé', async (status, data) => {
+    const user = userEvent.setup()
+    fakeServer.refusClient = { status, data }
+    renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Client' }), await screen.findByRole('option', { name: 'Client B' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(data.detail)
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
+    expect(screen.getByRole('button', { name: 'Enregistrer le client' })).toBeEnabled()
+    expect(db[3].client).toBe(12)
+    // « Annuler » du passe-outre (409 marqué) : le refus précédent s'efface, rien n'est dit.
+    fakeServer.refusClient = { status: 409, data: { ...data, passe_outre: 'directeur' } }
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await waitFor(() => expect(fakeServer.patches).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
   })
 
   it.each([

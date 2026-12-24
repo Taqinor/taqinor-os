@@ -283,8 +283,13 @@ class GardesPingTests(Base):
             DEDANS, captured_at=(fin - timedelta(minutes=5)).isoformat())]}
         lot = self.api.post(f'{BASE}/positions-techniciens/ping-lot/', avant, format='json')
         self.assertEqual(lot.status_code, 201, lot.content)
+        # Tour 3 — heures dans le désordre (départ noté APRÈS le retour sur
+        # l'intervention déjà revenue) : la journée reste terminée.
         Intervention.objects.filter(pk=self.interv.pk).update(
             depart_depot_le=fin + timedelta(minutes=1))
+        self.assertEqual(self.ping(DEDANS).status_code, 409)
+        # Seul un NOUVEAU départ (intervention pas encore revenue) rouvre.
+        Intervention.objects.filter(pk=self.interv.pk).update(retour_depot_le=None)
         self.assertEqual(self.ping(DEDANS).status_code, 201)
 
     def test_statut_hors_session_409(self):

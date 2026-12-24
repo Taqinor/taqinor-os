@@ -147,3 +147,113 @@ accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`.
   (`UPDATE_GOLDEN=1 python manage.py test …`) demande Django et une base : recalcul hors Django, en exécutant les
   fonctions du test elles-mêmes sous Python 3.11 (version de la CI). L'ancien corps redonne l'ancienne empreinte ; avant,
   le seul écart est celui de la CI ; après, 165 symboles comparés, aucun écart. Le test Django n'a pas été lancé ici.
+
+## Rejeu des droits des cinq profils (P42-01, 02, 03, 05, 07) — 24/12/2026
+
+Détail lu : `rejeu-p4-2/RAPPORT.md`.
+
+**Comment la colonne « serveur » est établie.** `check_permissions` des vraies vues (`InstallationViewSet`, `InterventionViewSet`) exécuté en mémoire, sans base, avec les permissions de `CANONICAL_SYSTEM_ROLES` / `CANONICAL_DELEGUE_ROLES` et le périmètre `ventes` de l'Admin Ventes. Ce n'est pas un appel HTTP sur la pile de revue.
+
+| Route d'écran | Lecture du serveur | Permission du serveur | Écran avant | Écran après | Dir | Resp | Tech | Com | ADV |
+|---|---|---|---|---|---|---|---|---|---|
+| `/chantiers` (liste, fiche) | `chantiers/` | `LectureDuModule` + octroi `ventes_voir` | session | inchangé | 200 | 200 | 200 | 200 (état) | 200 |
+| `/chantiers/materiel` | `chantiers/materiel/` | idem, action gardée au lecteur de l'état | `installation_voir` | + `ventes_voir`, + Admin Ventes | 200 | 200 | 200 | **200, était /403** | **200, était /403** |
+| `/chantiers/aujourdhui` | `chantiers/aujourdhui/` | idem, fermée au lecteur de l'état | `installation_voir` | + Admin Ventes | 200 | 200 | 200 | 403 | **200, était /403** |
+| `/planification` | `chantiers/planning-semaine/` | idem | `installation_voir` | + Admin Ventes | 200 | 200 | 200 | 403 | **200, était /403** |
+| `/chantiers/reception` | `chantiers/<id>/reception/` | idem | session (plus ouvert) | `installation_voir`, + Admin Ventes | 200 | 200 | 200 | 403 (était ouvert sur un 403) | 200 |
+| `/interventions` | `interventions/` | `LectureDuModule`, aucun octroi | `installation_voir` | inchangé | 200 | 200 | 200 | 403 | **403** |
+| `/ma-journee`, `…/sur-le-toit/:id`, `…/fin-de-journee/:id` | `interventions/ma-tournee/` | `LectureDuModule`, aucun octroi | `installation_voir` | inchangé | 200 | 200 | 200 | 403 | **403** |
+
+Technicien responsable = Responsable ; Commercial responsable = Commercial.
+
+- **P42-01, corrigé.** Le Commercial entre dans Matériel (route, menu, rail).
+- **P42-03, corrigé pour Aujourd'hui, Planning, Matériel ; NON ouvert pour Interventions et les écrans terrain.** Le rejeu écrit que l'API y répond 200 à l'Admin Ventes ; `resultats.json` ne contient aucune trace de ce rôle, et le code dit 403 : `OCTROIS_LECTURE` n'a aucune ligne pour `InterventionViewSet` et ce rôle ne porte aucun code du module (`critique/droits-montants.md`, point 4, relève la même absence d'octroi hors `InstallationViewSet`). Les ouvrir rendrait l'écran plus ouvert que le serveur. Si « Admin Ventes garde tout » doit couvrir les interventions, c'est une ligne d'octroi au serveur (`permissions_registre.py`), puis `LECTURE_CHANTIERS` au lieu de `LECTURE_MODULE` sur ces routes.
+- Dans Planning, l'Admin Ventes voit la semaine et les outils ; les vues d'interventions (calendrier techniciens, tournée, charge, camionnettes) ne lui sont plus proposées.
+- **Où vit la règle :** `features/installations/gardesLecture.js` (quatre gardes, reprises par la route, le menu et le rail) ; `moduleGating.js::estAutoriseEntree` accepte `permRepliPalier: {octroi, nomsDeRole, repli}`. Test par rôle et par route : `router/moduleGating.test.js`, 9 routes × 7 rôles, permissions lues dans `registre_permissions.json`, table écrite à la main ; il joue la règle, pas le routeur monté.
+- **Limite.** `/auth/me/` ne sert pas le périmètre du rôle : l'écran reconnaît l'Admin Ventes à son NOM. Un rôle personnalisé créé par un Admin Ventes (il hérite du périmètre) resterait refusé à l'écran. Remède serveur : servir `perimetre`.
+- **Restes hors des cinq profils, non modifiés.** Compte hérité sans rôle fin de palier « normal » : le serveur le laisse lire, l'écran le refuse (choix WIR171). Rôle personnalisé portant un code du module sans `installation_voir` : idem. À l'inverse, `/chantiers/demandes-achat`, `/parc`, `/atelier`, `/production*` et `/outillage` n'ont qu'une garde de session : non mesurés ici, sauf `demandes-achat/`, 403 pour Commercial et Admin Ventes (l'entrée de menu, elle, est bien fermée).
+
+**P42-02, corrigé.** La coque retirait elle-même rail et en-tête quand la vue servie est « etat ». Elle les garde ; pour le Commercial le rail offre Chantiers, Matériel et Parc posé, « Plus » suit la garde du menu. Le titre « Chantiers » n'est pas écrit deux fois dans le cadre plein.
+
+**P42-05, corrigé.** Le dialogue commun « Passer outre » a un champ « Motif (obligatoire) » ; le bouton est inactif tant qu'il est vide ou blanc. Clé attendue par le serveur : `motif_passe_outre`, dans le corps ; elle est dans la tête (`regles_etape.py::CHAMP_MOTIF_SAUT`).
+- Le motif n'est PAS envoyé d'emblée à toutes les routes : le PATCH d'un calepinage refuse toute clé inconnue (`calepinage/serializers.py`, « Champ inconnu »), le passe-outre du Directeur y serait donc cassé. Le premier rejeu porte l'en-tête ; si le serveur répond `motif_requis: <champ>`, un second rejeu part avec le motif dans ce champ, sans nouvelle question. Si le serveur demande un motif jamais écrit, le dialogue s'ouvre avec sa phrase. Tests sur le vrai client `api/axios.js` et le vrai dialogue, réponses du contrat `chantier_changer_statut.json` : `ConfirmProvider.alternative.test.jsx`. Un saut d'étapes fait donc trois requêtes.
+- **Conséquence à trancher.** Partout ailleurs (factures, devis, avoirs, actes…) le motif est exigé à l'écran mais aucune route ne le lit : il n'est inscrit nulle part. Remède serveur : que ces routes le demandent aussi (`motif_requis`), ou que `core/passe_outre.py::tracer` le reçoive ; sinon, ne montrer le champ que pour le saut.
+
+**P42-07, corrigé.** Sur `/calendrier`, le Technicien ne peut plus glisser pose, mise en service ni intervention (les trois types du refus serveur) ; il garde le glisser de ses activités.
+
+**Vérifications.** Après fusion de l'intégration (`5f8ff3793f`) : vitest entier 15 439 tests verts (1 162 fichiers), tests node 4 757 verts, eslint propre sur les dossiers touchés, `vite build` réussi ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1`, `check_forme_code` verts. `check_test_placement` ROUGE sur des fichiers de test neufs d'autres lots (aucun de celui-ci). Seconde fusion (`a24471b91b`) : périmètre du module, routeur, coque, dialogue et calendrier rejoués, 2 103 tests vitest et 4 757 tests node verts, `vite build` réussi. **Rouge à la fusion, hors de ce lot :** `check_api_shapes`, `pages/interventions/FinDeJourneePage.tour3.test.jsx:26` (réponse de `getMaTournee` écrite à la main au lieu de `reponseContrat('installations', 'ma_tournee_journee')`), à la lane l5ch3-journee. Rien n'a été joué dans un navigateur : à rejouer sur la pile de revue.
+
+## Tour 4 (relecteurs sur `5f8ff3793f`) — 24/12/2026
+
+**Déjà corrigé, absent de la pile relue.** Le commit `99e7e9a1c4` (poussé jusqu'à `78c9edfa0d`, replié dans l'intégration par `2b58a8b9dd`) porte les quatre points : Commercial sur Matériel, page `/chantiers` avec rail et en-tête, Admin Ventes sur Aujourd'hui / Planning / Matériel, champ « Motif » de « Passer outre ». La pile du tour 4 est antérieure à ce pli : M1, AU4-1, C4-2, C4-3, contre-vérifications 4c, 6a et 6c sont à rejouer sur une pile à `2b58a8b9dd` ou après.
+
+**Table profil × page obtenue** (le vrai routeur, la vraie garde et la vraie page montés dans un test ; permissions du registre ; serveur muet) :
+
+| Page | Lecture du serveur | Commercial | Admin Ventes |
+|---|---|---|---|
+| `/chantiers/aujourdhui` | `chantiers/aujourdhui/` | refusée (serveur : 403) | ouverte |
+| `/chantiers` | `chantiers/` | ouverte | ouverte |
+| `/planification` | `chantiers/planning-semaine/` | refusée (serveur : 403) | ouverte |
+| `/chantiers/materiel` | `chantiers/materiel/` | ouverte | ouverte |
+| `/parc` | `chantiers/?parc=1` | ouverte | ouverte |
+
+Chaque page ouverte montre l'en-tête du module à son titre et le rail, qui offre exactement les pages ouvertes au profil ; une page refusée mène à `/403`, qui porte « Retour à l'accueil ». Test : `frontend/src/router/index.test.jsx`, un essai par couple (10). Contre-épreuve : règle des rôles retirée et rail masqué au Commercial, les huit essais des pages ouvertes échouent ; remis, tout est vert.
+
+**« Passer outre ».** Le saut confirmé part avec la marque ET `motif_passe_outre`, sans 409 muet : essai du vrai client et du vrai dialogue dans `ConfirmProvider.alternative.test.jsx`. Le recul de plusieurs étapes demande le motif par la même clé, donc par le même chemin.
+
+**Vu, non corrigé (hors de la demande).** C4-5, PLA4-F2, PLA4-F3 : titre collé en haut du dialogue « Passer outre » et texte long qui se répète (phrases servies par le serveur).
+
+**Vérifications.** Vitest entier 15 507 verts (1 168 fichiers) et 4 757 tests node verts après fusion de `ae2cef46ef` ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1` verts ; `check_test_placement` rouge sur 24 fichiers neufs, tous d'autres lots. L'intégration ayant avancé, seconde fusion avant la poussée : module, routeur, dialogue et calendrier rejoués. Pas de navigateur : à revoir sur la pile.
+
+## Garde des vocabulaires déclarés (PACT159) — 24/12/2026
+
+La promesse en prose de `moduleGating.js` est retirée. `gardesLecture.js` déclare sa source : `// source-choix: roles.permissions_registre.OCTROIS_LECTURE.installations.InstallationViewSet`.
+
+- `check_choices_declares.py` ne lisait que des listes ; `OCTROIS_LECTURE` est un dictionnaire par vue. La garde sait maintenant lire une entrée `(app, vue)`.
+- La garde ne refuse qu'un code inventé par l'écran. Son test ajoute l'égalité dans les deux sens. Contre-épreuves : code ajouté au registre du serveur → test rouge ; code remplacé → garde rouge.
+- Le rôle ouvert par son nom (Admin Ventes) est comparé à `SYSTEM_ROLE_PERIMETRES` du registre (`moduleGating.test.js`).
+- **Limite.** La réduction du Commercial à `materiel` (`LectureDeLEtatSeulement`, `apps/installations/permissions.py`) reste écrite à la main dans la table des tests d'écran : elle n'est pas comparée automatiquement au serveur.
+- Des trois lignes en suspens, une seule était de ce lot. Les deux autres étaient de simples phrases de test (« la copie de… ») prises pour des promesses : `InterventionFieldExecution.tour3.test.jsx` et `FinDeJournee.test.jsx`, commentaires reformulés, rien d'autre.
+
+**Vérifications.** Vitest entier 15 599 verts (1 171 fichiers), 4 757 tests node verts ; après la dernière fusion (`9c951d1bb4`), module, routeur, dialogue : 2 029 verts. `check_choices_declares` et ses 35 tests, `check_stages`, `check_ownership`, `check_api_shapes`, `check_forme_code` verts.
+**Encore rouge dans la tête intégrée, hors de ce lot :** `check_liste_page1`, `pages/installations/PlanningRecherche.jsx:20` (commit `c81706f21a`, Planning) : la recherche hors semaine lit la page 1 de la liste. À la lane du Planning.
+
+## Tour 6 — cadre du téléphone (T5-J4, T6-J6) et suivi GPS
+
+| Écart | Fait | Où |
+|---|---|---|
+| T5-J4, deux barres du bas | **fermé dans le code.** Au téléphone, pour qui a « Ma journée », tous les écrans du module servis dans la coque portent la barre « Ma journée / Mes chantiers / Plus » (Interventions, Planification, Parc, Demandes d'achat, Production…). Une seule règle, lue sur les routes du module, pour la barre montée et pour celle de l'ERP qui s'efface. | `coque/barreTelephone.js` (neuf), `CoqueChantiers.jsx`, `layout/BottomTabBar.jsx` |
+| T6-J6, « ERP Agentique » | **fermé.** `/planification` n'avait aucun titre déclaré : le nom de repli s'affichait avec ou sans réseau. Titres ajoutés aussi pour Atelier, Paramétrage des kits, Outillage, Demandes d'achat, Import & douane. Nom de repli : celui de la société (marque blanche), jamais une chaîne en dur. | `module.config.jsx`, `layout/routes.meta.js`, `i18n/catalogs/*.json` |
+| T6-J6, « Interv… » | **fermé, mesuré sur l'en-tête rendu avec la feuille de style construite, hors pile.** À 360 px, « Interventions » demande 107 px : 12 disponibles avant, 124 après, avec et sans réseau. Le menu, l'emblème et le fil d'Ariane s'effacent, « Plus » et « Mes chantiers » y mènent déjà ; un titre long passe à deux lignes. | `styles/chantiers/61-coque.css` |
+| ACHT1503, suivi GPS | **fermé.** Les deux listes montrent le nom servi (`nom`), plus l'identifiant. | `SuiviGpsPage.jsx` |
+
+Hors du brief d'origine, touchés parce que ce tour les nomme : `BottomTabBar.jsx`, `routes.meta.js`, les trois catalogues, `SuiviGpsPage.jsx`.
+
+Non touché, à router au lot `fiche` : `InstallationDetail.jsx:1862` et `:1920` écrivent `u.username ?? u.nom`, donc l'identifiant d'abord.
+
+Reste possible : si une cloche temporaire (export en cours, tâches liées) s'ajoute à l'en-tête à 360 px, « Interventions » peut encore se couper. À rejouer sur la pile par un relecteur : rien n'a été vu dans l'application en marche.
+
+Contrôles du tour 6 : `npm run test:unit` 15 788 verts (1 173 fichiers) ; eslint propre. Tests node : 4 759 verts, **1 rouge venu de l'intégration**, lot `journee` : `TourneeStopsDedup.test.mjs:38` cherche `getMaTournee(today)` alors que `MaJourneePage.jsx` appelle depuis le tour 5 `getMaTournee(today, { suppressErrorToast: true })` ; non touché, et corrigé depuis par l'intégration : ce test est vert après le dernier merge. Gardes choix, étapes, propriété, formes d'API, forme du code et listes page 1 vertes ; `check_test_placement` rouge sur les fichiers de test neufs du lot 3, dont un des miens (`CoqueChantiers.telephone.test.jsx`, tour 3).
+
+## CI `stage-names` rouge sur ff56ad77f1 — liste complète des gardes
+
+Liste jouée en entier sur la branche, intégration fusionnée (`scripts/ci_guards.py`, jobs `stage-names` et `backend-lint-fast`). Réglé : `check_platform` (repli de titre vide, l'appelant met le nom de la société) et `assistant_carte_erp --check` (carte régénérée). Restent rouges, hors placement des tests (31 fichiers) :
+
+| Rouge | Cause | Propriétaire |
+|---|---|---|
+| `check_forme_code` | `PlanificationPage.test.jsx`, 2 089 lignes : fichier-mur, à découper | lot `planning` |
+| test node `LeadCardDensity.apx2.test.mjs` (job frontend, hors `stage-names`) | `63-tous-les-chantiers.css:266`, `var(--ch-surface, #fff)` : retirer le repli `#fff` | lot `chantiers` |
+
+Non jugés comme défauts : `test_nightly_qa_scripts` échoue ici faute de `pwsh` ; `lint-imports` n'est pas sur le PATH ici, lancé à part : 22 contrats tenus, 0 rompu.
+
+## ACHT1993 — reprise après le contre-jugement (PARTIELLE)
+
+Le « Then » de la tâche est tenu : `Response([carte(x) for x in qs])` rend la liste de la forme d'une carte, comme `list(map(carte, qs))`, `list(carte(x) for x in qs)` et la même liste posée d'abord dans une variable. Avant le correctif, le nouveau test échoue sur ses six écritures (`None != {'intervention_id': …}`).
+
+Restent hors contrôle, exprès : une liste complétée après coup (`append`) ou dont les éléments reçoivent une clé en boucle, une vue qui rend tantôt une liste, tantôt un objet, et une liste de listes.
+
+Deux lecteurs d’objets JS sont passés dans `scripts/api_shapes_lecture.py`, pour que `check_api_shapes.py` ne grossisse pas.
+
+`docs/api-contracts.md` régénéré : 398 → 410 fonctions sous contrat, les nouvelles marquées `[liste]`, 0 dette, aucune forme mêlée. Entrées : comptes assignables (`crmApi`, `visitesApi`), checklist et documents échus de la GED, correspondances d'import, fournisseurs de supervision, comparaison de fournisseurs, lot à sortir d'abord, rapport de pertes, classement des créatifs, historique des entités et « mes entités ». Trois clés déjà suivies passent d'« inconnu » à « liste ».
+
+Un mock qui déclare un objet là où le serveur rend une liste nue rougit désormais ; l'enveloppe `{results}` reste tolérée.

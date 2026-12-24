@@ -5,9 +5,12 @@
 // `useFieldOutbox` câble le flush automatique au retour du réseau.
 
 import installationsApi from '../../../api/installationsApi'
-import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, repliHorsLigne } from './outbox'
+import { apiErrorMessage, premiereErreurDeLaCoupure } from '../../../lib/apiError'
+import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, estConflit, repliHorsLigne } from './outbox'
 import { notifyOfflineOutboxChange, purgeModuleOutboxes } from '../../../lib/offlineOutbox'
 import { createFieldOutboxStore, createBinaryOutboxStore } from './idbStore'
+import { suivreEnvoi } from './envoisEnCours'
+import { noterMotEnvoye } from '../terrain/etatJournee'
 
 // Types d'opérations — DOIVENT correspondre aux clés de FIELD_OP_HANDLERS du
 // backend (apps/installations/field_sync.py). Centralisés ici pour éviter les
@@ -28,7 +31,13 @@ export const FIELD_OPS = {
 
 // `sender` : envoie un paquet au point de synchro et renvoie {results}.
 async function sender(ops) {
-  const r = await installationsApi.syncField(ops)
+  // `cible` et `libelle` ne servent qu'au téléphone.
+  const r = await installationsApi.syncField(ops.map((op) => {
+    const envoi = { ...op }
+    delete envoi.cible
+    delete envoi.libelle
+    return envoi
+  }))
   // ACHT33 — une op `conflit` reste EN FILE (valeur serveur visible), elle
   // n'est jamais comptée comme appliquée.
   return conflitEnErreur(r.data)
@@ -38,6 +47,35 @@ export const fieldOutbox = new FieldOutbox({
   store: createFieldOutboxStore(),
   sender,
 })
+
+/* Tour 7 — un geste que la file garde se dit lui-même « enregistré, synchro au retour du réseau » : la coupure est alors
+   déjà annoncée, et le message commun « Connexion perdue… réessayez » ne vient ni sur ce geste, ni sur les lectures de
+   l'écran suivant. La première réponse du serveur rend la parole au message commun (`finDeCoupure`). */
+const coupureDejaDite = () => { premiereErreurDeLaCoupure() }
+const horsLigne = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
+/* Verdict du tour 6 — une écriture refusée en ligne n'est jamais montrée comme faite : elle est gardée dans la file,
+   marquée refusée, avec son motif et l'heure du geste. La pastille la compte « en échec » et la réessaie. `cible` = ce
+   que l'écriture vise : un nouvel essai sur la même cible remplace le refus gardé. */
+async function oublierRefus(cible) {
+  const gardes = (await fieldOutbox.pending()).filter((o) => o.cible === cible && o.serverError)
+  for (const o of gardes) await fieldOutbox.discard(o.client_op_id)
+  if (gardes.length) notifyOfflineOutboxChange()
+}
+async function garderRefus({ cible, libelle, opType, payload, clientOpId, clientTs, baseUpdatedAt, err }) {
+  await fieldOutbox._mutate((cur) => [...cur, { client_op_id: clientOpId, op_type: opType, client_ts: clientTs, payload,
+    ...(baseUpdatedAt && { base_updated_at: baseUpdatedAt }), cible, libelle, attempts: 1, serverError: apiErrorMessage(err, 'refusé par le serveur') }])
+  notifyOfflineOutboxChange()
+}
+
+/** Remet en file tout ce que le serveur a refusé, sauf un conflit : le rejouer écraserait la valeur du bureau, cela se
+    décide ligne par ligne. L'appelant vide la file ensuite. */
+export async function remettreRefus() {
+  for (const o of await fieldOutbox.failed()) if (!estConflit(o)) await fieldOutbox.rejouer(o.client_op_id)
+  // La clé est partagée avec les photos de calepinage : elles gardent leur propre rejeu.
+  await binaryOutbox._mutate((cur) => cur.map(({ serverError, ...o }) => (
+    serverError && !Object.values(BINARY_OPS).includes(o.op_type) ? { ...o, serverError } : o)))
+}
 
 // Ops actuellement en erreur serveur (message + compteur de tentatives) —
 // jamais retirées silencieusement, voir `Outbox.flush()` (VX119).
@@ -59,15 +97,36 @@ export const BINARY_OPS = {
   // l'uploader ne serait enregistré qu'au montage d'un écran serait refusé par
   // un flush survenu AVANT ce montage, et la photo marquée « refusée » à tort.
   PHOTO_VISITE: 'visite.photo',
+  // Verdict du tour 3 — le choix des photos du client, sans binaire (`bytes` vide). Il passe par cette file parce que
+  // `/installations/sync/` ne connaît pas ce geste : le rejeu reprend l'endpoint existant.
+  CHOIX_PHOTOS_CLIENT: 'intervention.photos_client',
+  // Verdict du tour 4 — le mot pour demain, sans binaire et pour la même raison.
+  MOT_POUR_DEMAIN: 'intervention.mot_demain',
+}
+/** Les types de cette file qui ne sont pas des photos : comptés comme des envois ordinaires. */
+export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN]
+
+/** Laisse le mot au journal du chantier (de l'intervention sans chantier). Une réponse perdue n'est pas un échec : le
+    renvoi porte la même `cle`, et le serveur n'écrit qu'une note par clé. Jamais de comparaison de textes : le journal
+    relu masque les montants pour le technicien. */
+export async function laisserMot({ chantier, intervention, corps, cle }) {
+  const r = await (chantier ? installationsApi.noterMuet(chantier, corps, cle)
+    : installationsApi.noterInterventionMuet(intervention, corps, cle))
+  noterMotEnvoye(intervention, r?.data?.id)
+  return r
 }
 
 const _binaryStore = createBinaryOutboxStore()
 
 async function binaryUploader(entry) {
+  if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
+    return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
+  }
+  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return laisserMot({ ...entry.meta, cle: entry.client_op_id })
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
-    return installationsApi.ajouterPhoto(
+    return installationsApi.ajouterPhotoMuet(
       entry.meta.intervention, file, entry.meta.slot, undefined, entry.meta.geo)
   }
   if (entry.op_type === BINARY_OPS.PHOTO_VISITE) {
@@ -95,22 +154,81 @@ export const binaryOutbox = new BinaryOutbox({
   accepte: (entry) => Object.values(BINARY_OPS).includes(entry.op_type),
 })
 
+/* Tour 5 — toute photo passe par la file : une photo prise pendant un envoi demande un second passage au lieu
+   d'attendre le prochain retour du réseau. Chaque appelant attend la fin du vidage complet. */
+const viderUneFois = binaryOutbox.flush.bind(binaryOutbox)
+let vidage = null
+let encore = false
+binaryOutbox.flush = () => {
+  if (vidage) { encore = true; return vidage }
+  vidage = (async () => {
+    try {
+      let total = await viderUneFois()
+      while (encore) {
+        encore = false
+        const suite = await viderUneFois()
+        total = { ...suite, flushed: total.flushed + suite.flushed, failed: total.failed + suite.failed }
+      }
+      return total
+    } finally { vidage = null; encore = false }
+  })()
+  return vidage
+}
+
 /**
- * EZ8 — met une photo COMPRESSÉE en file (ArrayBuffer). À n'appeler que sur un
- * échec RÉSEAU : une erreur applicative doit rester visible, pas être filée.
- * Relaie `OutboxQuotaError` (message français prêt à afficher).
+ * EZ8 — met une photo COMPRESSÉE en file (ArrayBuffer). `clientOpId` : la clé
+ * choisie par l'appelant, pour suivre SA photo. Relaie `OutboxQuotaError` (message français prêt à afficher).
  */
-export async function queuePhoto(blob, { intervention, slot, geo }) {
+export async function queuePhoto(blob, { intervention, slot, geo, clientOpId }) {
   const bytes = await blob.arrayBuffer()
   const id = await binaryOutbox.enqueue(
     BINARY_OPS.PHOTO_INTERVENTION,
     // La position et l'heure de la PRISE voyagent avec la photo, pas celles du renvoi.
     { intervention, slot, ...(geo && { geo }) },
     { bytes, name: blob.name || 'photo.jpg', type: blob.type || 'image/jpeg' },
+    { clientOpId },
   )
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
   return id
+}
+
+const estChoixDe = (intervention) => (op) => op.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT
+  && String(op.meta?.intervention) === String(intervention)
+
+/** Le choix de photos gardé sur le téléphone pour cette intervention (`null` = aucun). */
+export async function choixPhotosEnFile(intervention) {
+  return (await binaryOutbox.pending()).filter(estChoixDe(intervention)).at(-1)?.meta.photos ?? null
+}
+
+/** Oublie le choix gardé : le serveur en a reçu un plus récent. */
+export async function oublierChoixPhotos(intervention) {
+  const gardes = (await binaryOutbox.pending()).filter(estChoixDe(intervention))
+  for (const op of gardes) await binaryOutbox.discard(op.client_op_id)
+  if (gardes.length) notifyOfflineOutboxChange()
+}
+
+/** Garde le choix des photos du client. Le serveur REMPLACE le choix : seul le dernier attend. */
+export async function filerChoixPhotos(intervention, photos) {
+  const id = await binaryOutbox.enqueue(BINARY_OPS.CHOIX_PHOTOS_CLIENT, { intervention, photos },
+    { bytes: new ArrayBuffer(0), name: 'choix', type: 'application/json' })
+  for (const op of (await binaryOutbox.pending()).filter(estChoixDe(intervention))) {
+    if (op.client_op_id !== id) await binaryOutbox.discard(op.client_op_id)
+  }
+  if (horsLigne()) coupureDejaDite()
+  notifyOfflineOutboxChange()
+  requestBackgroundSync()
+}
+
+/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, cle }` :
+    la clé du premier essai sert au renvoi. */
+export async function filerMot({ cle, ...mot }) {
+  await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
+    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' }, { clientOpId: cle })
+  if (horsLigne()) coupureDejaDite()
+  notifyOfflineOutboxChange()
+  requestBackgroundSync()
 }
 
 export { OutboxQuotaError }
@@ -138,19 +256,43 @@ if (typeof window !== 'undefined') {
 // ACHT33 — l'op filée est horodatée à la SAISIE (`client_ts`, pris AVANT
 // l'appel en ligne : un timeout de 20 s ne décale pas l'instant du geste) ;
 // `meta.baseUpdatedAt` = `date_modification` de l'enregistrement chargé, pour
-// la détection de conflit côté serveur.
+// la détection de conflit côté serveur. `meta.refus` = `{ cible, libelle, saisie }` :
+// un refus du serveur est gardé (voir `garderRefus`), puis relancé tel quel.
 export async function withOfflineFallback(onlineCall, opType, payload, meta = {}) {
   // ADEP45 — `onlineCall(clientOpId)` reçoit la clé d'idempotence, réutilisée
   // pour la mise en file (voir `repliHorsLigne`). Les appels qui ne l'utilisent
   // pas (last-write-wins) l'ignorent : comportement inchangé.
-  return repliHorsLigne({
-    outbox: fieldOutbox, onlineCall, opType, payload, meta,
-    apresMiseEnFile: () => {
-      // NTMOB24 — le badge d'en-tête ET les badges de liste se rafraîchissent
-      // aussitôt (l'utilisateur voit sa modification « en attente » sur la ligne).
-      notifyOfflineOutboxChange()
-      requestBackgroundSync()
-    },
+  const { refus } = meta
+  const clientTs = new Date().toISOString()
+  let cle
+  return suivreEnvoi(async () => {
+    if (refus) await oublierRefus(refus.cible).catch(() => undefined)
+    try {
+      return await repliHorsLigne({
+        // Téléphone hors ligne : l'appel échouerait à coup sûr, avec « réessayez » pour une saisie gardée.
+        onlineCall: (clientOpId) => {
+          cle = clientOpId
+          coupureDejaDite() // avant l'appel : sans réponse, il finit dans la file
+          if (horsLigne()) return Promise.reject(new Error('hors ligne'))
+          return onlineCall(clientOpId)
+        },
+        outbox: fieldOutbox, opType, payload, meta,
+        apresMiseEnFile: () => {
+          // NTMOB24 — le badge d'en-tête ET les badges de liste se rafraîchissent
+          // aussitôt (l'utilisateur voit sa modification « en attente » sur la ligne).
+          notifyOfflineOutboxChange()
+          requestBackgroundSync()
+        },
+      })
+    } catch (err) {
+      // Une session expirée (401) se reconnecte : ce n'est pas un refus de la saisie.
+      // `saisie` : le formulaire garde le texte et dit le refus sous le champ ; seule une panne du serveur est gardée.
+      const statut = err?.response?.status
+      if (refus && statut && statut !== 401 && (!refus.saisie || statut >= 500)) {
+        await garderRefus({ ...refus, opType, payload, clientOpId: cle, clientTs, baseUpdatedAt: meta.baseUpdatedAt, err }).catch(() => undefined)
+      }
+      throw err
+    }
   })
 }
 

@@ -245,8 +245,11 @@
 .chantiers-v2 .cte-deplier svg { width: 18px; height: 18px; }
 
 /* ---- Cartes ---- */
+/* Tour 4 — `flex: none` : la hauteur minimale fixée ici laissait les cartes rétrécir et se
+   chevaucher dans une colonne pleine, au lieu de la faire défiler. */
 .chantiers-v2 .cte-ouvrir {
   display: block;
+  flex: none;
   width: 100%;
   min-height: var(--ch-cible);
   padding: 0;
@@ -260,7 +263,9 @@
   touch-action: manipulation;
 }
 .chantiers-v2 .cte-ouvrir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .cte-squelette { display: block; height: 145px; border-radius: 14px; background: var(--ch-surface); opacity: 0.6; }
 .chantiers-v2 .cte-ouvrir--source { opacity: 0.4; }
+.chantiers-v2 .cte-ouvrir[aria-busy='true'] { cursor: progress; opacity: 0.7; }
 .chantiers-v2 .cte-ouvrir--glisse { cursor: grabbing; box-shadow: var(--ch-actif-ombre); }
 .chantiers-v2 .cte-carte {
   display: flex;
@@ -270,6 +275,10 @@
   background: var(--ch-surface);
   box-shadow: 0 4px 12px rgba(12, 19, 53, 0.07);
 }
+/* Tour 7 (C7-2) — « type · puissance » sur une ligne : un type trop long se coupe (entier au survol). */
+.chantiers-v2 .cte-carte .cte-type { display: flex; min-width: 0; white-space: pre; }
+.chantiers-v2 .cte-carte .cte-type-mot { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .cte-carte :is(.cte-type-point, .cte-puissance) { flex: none; }
 .chantiers-v2 .cte-nom { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ville { font-size: 13px; line-height: 17px; color: var(--ch-texte-2); }
 .chantiers-v2 .cte-type { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ch-texte-3); }
@@ -285,8 +294,13 @@
   color: var(--ch-texte-1);
   text-wrap: pretty;
 }
+/* ACHT1904 — seconde ligne d'état d'une carte, serrée sous la première. */
+.chantiers-v2 .cte-carte .cte-etat + .cte-etat { margin-top: 4px; }
+/* Tour 5 — sous un « à régler », elle prend le corps du pied (12 px) : une seule ligne jusqu'à trois chiffres. */
+.chantiers-v2 .cte-carte .cte-etat--a_regler + .cte-etat { margin-top: 2px; font-size: 12px; line-height: 16px; }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
+.chantiers-v2 .cte-autres { display: block; }
 /* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
 .chantiers-v2 .cte-carte .cte-etat-texte {
   display: -webkit-box;
@@ -303,6 +317,10 @@
 .chantiers-v2 .cte-forme--tout_va_bien { fill: var(--ch-ok); }
 /* ACHT1400 — champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
 .chantiers-v2 .ch-entete__champ input { align-self: stretch; }
+/* Tour 5 (C5-5) — champ vide : la croix invisible du navigateur prenait la place de la dernière lettre de l'invite. */
+.chantiers-v2 .ch-entete__champ input:placeholder-shown::-webkit-search-cancel-button { display: none; }
+/* Tour 5 (C5-2) — dialogues ouverts d'ici : `.safe-top` (global) ramenait leur marge haute à 0, titre collé au bord. */
+body:has(.cte-corps) [role='alertdialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 .chantiers-v2 .cte-pied {
   display: flex;
   align-items: center;
@@ -448,6 +466,7 @@
   .chantiers-v2 .cte-ligne { grid-template-columns: minmax(0, 1fr); }
   /* lot 2 — une colonne sans carte reste (rien ne disparaît), plus étroite. */
   .chantiers-v2 .cte-col--sans-carte:not(.cte-col--repliee) { min-width: 132px; }
+  .chantiers-v2 .cte-corps:has(> .cte-vide--aucun) .cte-board { display: none; }
   .chantiers-v2 .cte-saut {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
     margin: 0 4px; font-size: 13px; color: var(--ch-texte-2);

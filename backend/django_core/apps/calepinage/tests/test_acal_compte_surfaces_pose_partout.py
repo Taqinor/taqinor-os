@@ -28,6 +28,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.calepinage.services.chaines import _pans_poses
 from apps.calepinage.services.production import _pans_du_layout
 from apps.ventes.services import pans_du_document
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SOL_340 = {
     'version': 2,

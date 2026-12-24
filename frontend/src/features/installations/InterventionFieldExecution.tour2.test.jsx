@@ -8,13 +8,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 // Tour 2 — « Sur le toit » sans réseau, avec la VRAIE file et la VRAIE copie (en mémoire sous jsdom).
 const api = vi.hoisted(() => Object.fromEntries([
-  'getMaTournee', 'getMonConsentementGps', 'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhoto',
+  'getMaTournee', 'getMonConsentementGps', 'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhoto', 'ajouterPhotoMuet',
   'getSerials', 'getSerialsAttendus', 'getMemos', 'getInstallation',
 ].map((nom) => [nom, vi.fn()])))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
-vi.mock('../../lib/monitoring', () => ({ captureException: vi.fn(), initMonitoring: vi.fn(), suivreSocieteDuStore: vi.fn() }))
-vi.mock('../../pages/preferences/prefs', async (vrai) => ({
-  ...(await vrai()), compressPhotoForUpload: async (f) => f }))
+vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJournee')).monitoringMuet())
+vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
 import { PhotosPanel, SurLeToit, SurLeToitPage } from './InterventionFieldExecution'
 import { binaryOutbox, fieldOutbox } from './offline/fieldOutbox'
@@ -45,6 +44,7 @@ function serveur() {
   ].map((libelle, i) => ({ cle: String(i), libelle, coche: true })) } })
   api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Rails posés', fait: false }] } })
   api.ajouterPhoto.mockResolvedValue({ data: {} })
+  api.ajouterPhotoMuet.mockResolvedValue({ data: {} })
   for (const nom of ['getSerials', 'getSerialsAttendus', 'getMemos']) api[nom].mockResolvedValue({ data: [] })
   api.getInstallation.mockResolvedValue({ data: {} })
 }
@@ -75,13 +75,13 @@ describe('Sur le toit — sans réseau (tour 2)', () => {
     coupure()
     await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
     const tuile = () => container.querySelector('.ch-toit__tuile')
-    await waitFor(() => expect(tuile()).toHaveAttribute('data-etat', 'en-file'))
+    await waitFor(() => expect(tuile()).toHaveAttribute('data-attente'))
     expect(screen.queryByText(/pas dans votre journée/)).not.toBeInTheDocument()
     expect(screen.queryByText('Tout est envoyé')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Check-list/ })).toBeInTheDocument()
     expect(screen.getByText('Rails posés')).toBeInTheDocument()
     const ecran = container.querySelector('.ch-toit')
-    api.ajouterPhoto.mockClear()
+    api.ajouterPhotoMuet.mockClear()
 
     serveur()
     api.getPhotos.mockResolvedValue(PHOTOS([PRISE]))
@@ -89,9 +89,9 @@ describe('Sur le toit — sans réseau (tour 2)', () => {
     await screen.findByRole('button', { name: 'Voir la photo Rails' })
     expect(await screen.findByText('Tout est envoyé')).toBeInTheDocument()
     expect(screen.queryByText(/à envoyer/)).not.toBeInTheDocument()
-    expect(api.ajouterPhoto).toHaveBeenCalledTimes(1)
+    expect(api.ajouterPhotoMuet).toHaveBeenCalledTimes(1)
     // La position et l'heure de la PRISE partent avec la photo gardée.
-    expect(api.ajouterPhoto.mock.calls[0][4]).toHaveProperty('client_ts')
+    expect(api.ajouterPhotoMuet.mock.calls[0][4]).toHaveProperty('client_ts')
     expect(container.querySelector('.ch-toit')).toBe(ecran)
     expect(api.getMaTournee).toHaveBeenLastCalledWith(todayLocalIso(), { suppressErrorToast: true })
   })
@@ -157,7 +157,7 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
   it('Trajet : l’heure seule pour un fait du jour, et le geste fait se dit fait', async () => {
     const depart = new Date().toISOString()
     toit({ ...ARRET, arrivee_site_le: null, depart_depot_le: depart })
-    expect(await screen.findByRole('button', { name: /Départ dépôt · déjà noté/ })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: /Changer l’heure du départ dépôt/ })).toBeEnabled()
     expect(screen.getByRole('button', { name: /Check-in \(arrivée\)$/ })).toBeInTheDocument()
     expect(screen.getByText('Départ dépôt', { selector: 'span' }).parentElement.textContent)
       .toMatch(/^Départ dépôt\s*\d{2}:\d{2}$/)
@@ -171,12 +171,67 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
     expect(container.querySelector('[data-horodatage]')).not.toHaveClass('truncate')
   })
 
-  it('feuille : « suivante » à 12 px, chevron hors colonne, « En cours » en Hanken', () => {
+  it('feuille : « suivante » à 12 px, chevron dans la colonne, « En cours » en Hanken', () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '68-sur-le-toit.css'), 'utf8')
     expect(css).toMatch(/\[data-etat='suivante'\] > small \{ font-size: 12px/)
-    expect(css).toMatch(/\.ch-toit__rang-lien > svg \{ position: absolute/)
+    expect(css).toMatch(/\.ch-toit__rang-lien svg \{ display: inline-block/)
     expect(css).toMatch(/font-family: var\(--font-brand\); font-size: 13px; font-weight: 600/)
     expect(css).toMatch(/label\.ch-toit__case:has\(> button\[role='checkbox'\]\) \{ gap: 12px/)
+  })
+})
+
+describe('Photos — rafale et état du réseau (tour 3)', () => {
+  const rafale = async (vue, n = 2) => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Rafale' }))
+    await userEvent.upload(vue.container.querySelector('input[type=file][multiple]'),
+      Array.from({ length: n }, (_, i) => new File([`jpg${i}`], `p${i}.jpg`, { type: 'image/jpeg' })))
+    await screen.findByRole('button', { name: `Envoyer ${n} photo${n > 1 ? 's' : ''}` })
+  }
+  beforeEach(() => { URL.createObjectURL ??= () => 'blob:x' })
+
+  it('T3-J2 — sans réseau, feuille fermée avant « Envoyer » : les photos sont dans la file', async () => {
+    const vue = onglet()
+    await rafale(vue)
+    coupure()
+    vue.unmount()
+    await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(2))
+    expect((await binaryOutbox.pending()).map((o) => o.meta.slot)).toEqual(['rails', 'rails'])
+    expect(api.ajouterPhoto).not.toHaveBeenCalled()
+  })
+
+  it('T3-J2 — avec réseau, feuille fermée avant « Envoyer » : elles partent, une fois chacune', async () => {
+    api.ajouterPhoto.mockResolvedValue({ data: {} })
+    const vue = onglet()
+    await rafale(vue)
+    vue.unmount()
+    await waitFor(() => expect(api.ajouterPhotoMuet).toHaveBeenCalledTimes(2))
+    await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(0))
+  })
+
+  it('T3-J2 — « Tout effacer » ou « Envoyer » puis fermer : rien n’est refilé', async () => {
+    api.ajouterPhoto.mockResolvedValue({ data: {} })
+    const vue = onglet()
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }))
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Envoyer/ })).not.toBeInTheDocument())
+    vue.unmount()
+    await act(async () => {})
+    expect(api.ajouterPhoto).toHaveBeenCalledTimes(1)
+    expect(await binaryOutbox.pending()).toHaveLength(0)
+  })
+
+  it('T3-J3, J7 — hors ligne : un seul état, et l’accord juste', async () => {
+    const vue = onglet()
+    await screen.findByRole('button', { name: 'Rafale' })
+    coupure()
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(await screen.findByTestId('offline-sync-indicator')).toHaveTextContent('Hors ligne — rien en attente d’envoi.')
+    expect(vue.container).not.toHaveTextContent('Connexion rétablie')
+    await rafale(vue, 1)
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    expect(await screen.findByTestId('offline-photos-pending')).toHaveTextContent(/^1 photo en attente/)
   })
 })
 

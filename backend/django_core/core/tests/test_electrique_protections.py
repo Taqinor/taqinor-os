@@ -70,9 +70,9 @@ class FusibleDeChaineAuSeuil(unittest.TestCase):
         self.assertFalse(resultat.fusibles_exiges)
         # La règle examinée sans se déclencher est une JUSTIFICATION (elle va
         # dans la note de calcul), pas une alerte de l'écran.
-        self.assertTrue(any("NON exigés" in j
+        self.assertTrue(any("non exigés" in j
                             for j in resultat.justifications))
-        self.assertFalse(any("NON exigés" in a for a in resultat.alertes))
+        self.assertFalse(any("non exigés" in a for a in resultat.alertes))
 
     def test_trois_chaines_en_parallele_prennent_un_fusible(self):
         resultat = _protections(_entree(nb_modules=18, longueur=6, n_mppt=1))

@@ -7,6 +7,16 @@ from .public_views import (
     InterventionRapportPhotoPublicView, InterventionRapportPublicView,
 )
 
+#: Secrets d'adresse déclarés à ``core.chemins_sensibles`` (``apps.ready``) :
+#: le jeton des liens publics du chantier, côté API (``…/public/installations/
+#: intervention/<jeton>/``) comme côté écran (``/intervention/<jeton>``, lu
+#: dans un ``Referer``). Un identifiant numérique court n'est pas touché.
+CHEMINS_SENSIBLES = ((
+    'installations.liens_publics',
+    r'((?:/|%2[Ff])(?:intervention-rapport|intervention|photo-client)'
+    r'(?:/|%2[Ff]))[A-Za-z0-9_.:-]{16,}',
+    r'\1<masqué>'),)
+
 urlpatterns = [
     # XFSM7 — suivi public « technicien en route » d'une intervention.
     path('intervention/<str:token>/',

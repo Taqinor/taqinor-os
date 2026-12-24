@@ -24,6 +24,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 
 from core.models import BackgroundJob
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from . import test_calx5_simulation as calx5
 from .test_api_liste import BaseApiCalepinage
 from .test_api_moteur import DOCUMENT, URL, CoutFactice

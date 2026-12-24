@@ -72,3 +72,18 @@ déploiement, aucune case cochée. Contrôles lancés dans `frontend/` après `n
   défaut D2 (écran Réception) n'est pas dans mes fichiers.
 - NON VÉRIFIÉ : la chaîne avec le vrai intercepteur `api/axios.js` et la pile réelle ; `check_forme_code.py` toujours
   inopérant dans ce clone.
+
+## Garde `check_frontend_errors` rouge sur APOD11 — CORRIGÉ (953b5563cb)
+- Défaut confirmé : `ChampClientChantier.jsx::enregistrer` avalait l'erreur du serveur (catch réduit à un commentaire).
+- Correction : la phrase du serveur s'affiche sous le champ (`frenchError`, `role="alert"`), le client choisi reste
+  sélectionné et le bouton reste offert ; un 409 marqué `passe_outre` annulé au dialogue commun ne dit rien et efface
+  le refus précédent (règle d'APOD12).
+- Tests (`InstallationDetail.acht57.test.jsx`) : refus 409 et refus 403 (`droit_manquant`), chacun avec sa phrase, choix
+  gardé, client du chantier inchangé, puis 409 marqué → aucun message. Mutant (affichage retiré) → 2 failed ; corrigé →
+  18 passed. `npx eslint` : rien. `python scripts/check_frontend_errors.py` → « OK - 1504 fichiers ».
+- `npm run test:unit` (toute la suite, 1 637 s) : 1 172 fichiers passés, 1 échoué ; 15 830 tests passés, 1 échoué :
+  `src/pages/stock/FournisseursStock.test.jsx` (« le lien Fiche 360… », lien introuvable). Rejoué seul : 31 passed.
+  Hors de mes fichiers ; instable sous charge sur cette machine (4 cœurs), cause non cherchée.
+- Les phrases des deux refus du test sont fictives (aucun exemple de contrat pour le PATCH `client` d'un chantier clôturé).
+- NON VÉRIFIÉ : le toast de l'intercepteur s'ajoute peut-être à la phrase sous le champ (double message) — à juger à
+  l'écran ; pile réelle non vue.

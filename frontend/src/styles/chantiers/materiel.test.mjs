@@ -39,7 +39,19 @@ test('Matériel — en plein cadre au bureau, chaque liste défile dans sa carte
   plein('.mat-defile', { 'min-height': '0' })
   plein('.mat-defile > ul', { 'min-height': '0', 'overflow-y': 'auto' })
   plein('.mat-bouton-or', { 'margin-top': 'auto' })
-  plein('.mat-charger', { 'overflow-y': 'auto' })
+  // Les articles et les équipes défilent, jamais les boutons.
+  plein('.mat-commande', { 'min-height': '296px' })
+  plein('.mat-commande__liste', { 'min-height': '0', 'overflow-y': 'auto' })
+  plein('.mat-commande > :not(.mat-commande__liste)', { flex: 'none' })
+  plein('.mat-charger__equipes', { 'min-height': '0', 'overflow-y': 'auto' })
+  plein('.mat-charger > .mat-geste', { flex: 'none' })
+})
+
+test('Matériel — ce qui dépasse à droite se voit : bord fondu, et une fenêtre basse se resserre', () => {
+  verifier('.chantiers-v2 [data-dessous]', { 'mask-image': 'linear-gradient(to top, transparent, var(--ch-texte-1) 28px)' })
+  const basse = '(min-width: 1366px) and (min-height: 760px) and (max-height: 859px)'
+  verifier(".ch-coque[data-cadre='plein'] .mat-commande", { 'min-height': '268px' }, basse)
+  verifier(".ch-coque[data-cadre='plein'] .mat-commande .mat-sous", { display: 'none' }, basse)
 })
 
 test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque » en or, signe sur 12 px', () => {
@@ -48,6 +60,11 @@ test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque
   // Sélecteur doublé : à poids égal, la règle grise écrite plus bas l'emportait.
   verifier('.chantiers-v2 .mat-sept__jour.mat-sept__jour--manque span', { color: 'color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte))' })
   verifier('.chantiers-v2 .mat-sept__jour span > b', { width: '12px' })
+})
+
+test('Matériel — six ou sept jours : une ligne par texte, le signe s\'efface quand la place manque', () => {
+  verifier('.chantiers-v2 .mat-sept__serre .mat-sept__jour', { flex: '1 1 0', padding: '0 4px', 'white-space': 'nowrap' })
+  verifier('.chantiers-v2 .mat-sept__serre .mat-sept__jour span > :is(b, svg)', { display: 'none' }, 'mat (max-width: 1239px)')
 })
 
 test('Matériel — textes, tuiles et jauge de la maquette', () => {
@@ -69,6 +86,9 @@ test('Matériel — le titre des dialogues ne colle pas au bord', () => {
 test('Matériel — à l\'impression, la feuille de chargement est seule ; à l\'écran, elle est invisible', () => {
   verifier('.mat-feuille', { display: 'none' })
   verifier('.chantiers-v2.mat-feuille', { display: 'block', 'color-scheme': 'light', color: 'CanvasText' }, 'print')
+  // Le titre « Manquant, pas en stock » (cellule unique, `colspan`) reste à gauche comme les articles.
+  verifier('.chantiers-v2.mat-feuille :is(th, td)', { 'text-align': 'left' }, 'print')
+  verifier('.chantiers-v2.mat-feuille :is(th, td):last-child:not([colspan])', { 'text-align': 'right' }, 'print')
   verifier('body:has(> .mat-feuille) > :not(.mat-feuille)', { display: 'none !important' }, 'print')
 })
 
@@ -76,6 +96,8 @@ test('Matériel — places réduites : nom sur sa ligne, impression pleine large
   const etroit = 'mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px)'
   verifier('.chantiers-v2 .mat-ligne', { 'flex-wrap': 'wrap' }, etroit)
   verifier('.chantiers-v2 .mat-ligne__texte', { 'flex-basis': 'calc(100% - 68px)' }, etroit)
+  verifier('.chantiers-v2 .mat-ligne > .mat-jauge', { flex: '1 1 136px', 'max-width': '150px' }, etroit)
+  verifier('.chantiers-v2 .mat-geste--vide', { display: 'none' }, etroit)
   verifier('.chantiers-v2 .mat-geste--large', { width: '100%' }, 'mat (max-width: 1239px)')
   verifier('.chantiers-v2.ch-coque:has(.mat)', { 'box-shadow': '0 0 0 100vmax var(--ch-fond)' }, '(max-width: 767px)')
 })

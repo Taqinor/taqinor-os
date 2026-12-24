@@ -164,3 +164,166 @@ Trois commits : 998c618001 (G4), 1bce52e49d (G6, G9), a12c56eec6 (le reste). Fai
 **Coût** : trois lectures de plus par arrêt à la première ouverture. La copie locale garde 30 fiches au total ; au-delà d'environ neuf arrêts par jour, les plus anciennes sortent.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+## Verdict du tour 3 — réponses
+`verdicts-3/TelJournee.md` et `preuve-3/TelJournee-*.png` n'étaient pas dans la tête d'intégration au moment du travail : corrigé d'après le message seul. Fait sans sous-agent, les points se partageant les mêmes fichiers.
+Commits : 7c0e6f967a (photos), 35deb800de (GPS), cdd9d66a5d (« Mes chantiers », barre du bas).
+
+| Point | Sort |
+|---|---|
+| T3-J2, rafale perdue | fermé : fermer la feuille (ou changer d'onglet) avant « Envoyer » met les photos dans la file d'envoi, avec leur emplacement et leur rotation, et le dit. Avec réseau, elles partent aussitôt. « Tout effacer » reste la seule façon de les jeter. Reste ouvert : si le navigateur est tué pendant que la rafale est à l'écran, elle est perdue. |
+| T3-J3, deux états | fermé : « Hors ligne — rien en attente d'envoi. ». « Connexion rétablie » ne pouvait s'afficher que hors ligne : retiré. |
+| Pastille GPS | « GPS à autoriser » ne sort que si le GPS est refusé et une intervention en route ou sur site ; journée finie : plus rien. Forme : un point et trois mots gris, sans l'icône bleue. **Écart au message, à trancher par Reda** : « Suivi actif » reste affiché pendant qu'une position est relevée. La notice que le technicien accepte dit « Un indicateur dans l'application vous le signale pendant le suivi », et le point figé 14 interdit un suivi caché. |
+| « Mes chantiers » | fermé, deux cas. Le technicien AVAIT un chantier (capture du tour 2 : « En cours · 1 »), caché à droite des colonnes vides : au téléphone le tableau s'ouvre sur la première étape remplie. S'il n'en a aucun : « Aucun chantier ne vous est confié pour le moment. » et plus de colonnes. « Pour le moment » et non « aujourd'hui » : la liste n'est pas celle du jour. |
+| J4, « Pourquoi ? » | fermé : toute la puce est le bouton, 104 × 48 px mesurés |
+| J5, conditions GPS | fermé : titre, carte, bouton or et barre de « Ma journée ». Le bouton d'accord reste APRÈS la notice, pas collé en bas : on la parcourt avant d'accepter. Même texte. Vaut aussi pour « Sur le toit » et « Fin de journée ». |
+| J6, barre du bas | fermé sur « Mes chantiers » et « Matériel » pour qui a « Ma journée », Directeur compris ; « Plus » s'allume sur Matériel. Les autres écrans du module gardent la barre générale. |
+| J7, accord | fermé : photos et actions de la ligne d'envoi |
+| T3-J1, second arrêt | pas touché |
+
+**Mesures** (Chromium 390×844, API simulée) : les neuf états de « Ma journée » tiennent en 844 px ; barre à 780-844 sur « Ma journée », conditions GPS, « Mes chantiers » et « Matériel ».
+
+**Tests** : 15 échouent sur l'ancien code et passent sur le nouveau. Suite complète : 2 437 verts, **1 rouge** : `PlanificationPage.test.jsx`, « ACHT1527 · charge lue sur premier_jour / dernier_jour » (« conflit: expected false to be true »). Il échoue aussi sans mes changements, sur la tête d'intégration fusionnée : au lot `planning`. eslint 0, construction du site réussie, `check_ownership.py` et `check_duplicats_litteraux.py` OK.
+
+**Fichiers hors de mon brief**, ouverts par le message : `InterventionFieldExecution.jsx`, `offline/OfflineSyncIndicator.jsx`, `ConsentementGpsBloquant.jsx`, `coque/CoqueChantiers.jsx`, `InstallationsPage.jsx`, `views/KanbanView.jsx`, `63-tous-les-chantiers.css`.
+
+**Vu, pas corrigé** : dans `PhotosPanel`, ouvrir « Rafale » sur un second emplacement avant d'avoir envoyé la première range toutes les photos dans le second.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+**Après le pli de l'intégration (tour 3)** : conflit dans `InterventionFieldExecution.tour2.test.jsx` résolu en gardant les deux blocs (15 tests ici, 13 côté lot, 11 communs, 17 après). `src/features/installations` et `src/pages/interventions` : 814 verts. `src/pages/installations` : 590 verts, le test rouge du Planning signalé plus haut passe désormais.
+
+## Verdict du tour 4 — réponses
+D'après `verdicts-4/TelJournee.md`. Fait sans sous-agent, les points se partageant les mêmes fichiers.
+Commits : 5c7b2cfd73 (hors ligne), 1d69085088 (Ma journée), 441f437cd5 (Interventions), 5db6ed713d (Bienvenue), 7c4a0b6a62 (Rafale), eaf0bd3846 (barre du bas), 55085afd27 (point figé 14).
+
+| Point | Sort |
+|---|---|
+| T4-J1, application perdue hors ligne | fermé. **Ce que j'ai trouvé** : les deux liens étaient déjà des navigations internes. La recharge venait de `lib/journalProblemes.js` (`vite:preloadError`) : quand le code d'un écran ne se charge pas, l'application se recharge une fois, utile après un déploiement, destructeur sans réseau. Le défaut touchait donc TOUS les écrans pas encore ouverts (rejoué aussi sur « Interventions »). Corrigé : jamais de recharge hors ligne ; un écran dont le code manque dit « Hors ligne », avec « Revenir » et « Réessayer », et se charge au retour du réseau ; « Mes chantiers » et « Matériel » sont chargés d'avance depuis « Ma journée » et disent eux-mêmes « Hors ligne ». |
+| T4-J2, « à renseigner » | fermé : sans préparation, « Ma journée » lit `a_charger` de `chantiers/materiel/` (même jour, même chantier) : ses lignes, « Rien, tout est déjà sorti », ou « Aucun article listé ». Gardé pour la lecture hors ligne. La phrase du verdict (« Rien à charger, tout est déjà sorti du dépôt ») était coupée à 390 px. |
+| T4-J3, « Technicien » vide | fermé : nom en texte sur la carte et dans le détail tant que la liste des comptes n'est pas reçue ; menu inchangé pour les autres. |
+| T4-J4, second accord GPS | fermé : la tournée lue avant l'accord disait encore « à accepter ». L'accord lu ou donné l'emporte ; la page revient en haut ; le bouton de la carte d'accord fait 44 px. Ma première correction gardait l'accord sous une clé commune au téléphone : voir « Point figé 14 ». |
+| T4-J5, prestation proposée | fermé à l'écran, sur l'intitulé (installation, mise en service, pose, transport, livraison, main-d'œuvre, déplacement, étude). **Cause au serveur, pas corrigée** : `field_services._sync_materiel` n'écarte que la catégorie `service` (`_nature_ligne_bom`) ; `materiel_chantiers._est_prestation` lit aussi le rôle déclaré du produit. La préparation devrait appeler la seconde. |
+| T4-J6, « Bienvenue » | partiel. Rien n'efface la marque « déjà vu » à la déconnexion, mais elle vit dans le navigateur : un navigateur neuf (celui d'un relecteur) la perd. Corrigé : noté dès l'affichage, plus montré à un compte de plus de 30 jours (règle des visites guidées), « Plus tard » à 44 px. Un compte récent dans un navigateur neuf le reverra : l'éviter demande de le garder au serveur. |
+| T4-J7, « Rafale » | fermé : « 2 photos à vérifier » au lieu de « en attente » ; tourner et retirer sous la vignette, 44 × 48 px. Fermé aussi le défaut signalé au tour 3 : chaque photo garde l'emplacement choisi. |
+| T4-J8 et T3-J6 | fermés : au chargement de « Mes chantiers », plus d'ancienne barre ; les titres « Chantiers » et « Matériel » sont entiers (74 px), le code « FR » cède sa place, le globe reste. |
+| T3-J1, deuxième arrêt | pas touché : décision de Reda |
+
+### Point figé 14 — « jamais de GPS à l'insu » (téléphone partagé)
+Le vérificateur avait raison : mon commit 1d69085088 gardait l'accord sous une clé commune. **Une seconde porte existait avant lui** : le champ `gps_consentement` d'une tournée est l'accord du technicien de l'intervention, pas de la personne connectée, et la copie hors ligne de la tournée est commune au téléphone. Sans réseau, B ouvrait la tournée de A et était suivi.
+- Seul `mon-consentement`, ou un accord gardé au nom du compte, ouvre le suivi. La tournée ne suffit plus.
+- L'accord gardé (`taqinor.gps-accord.<compte>`) est vidé à chaque déconnexion, par `session-bridge.js`, même si « Ma journée » n'a pas été ouverte.
+- Tant que le serveur n'a pas répondu : aucun relevé. S'il ne répond pas et que rien n'est gardé au nom du compte : une carte dit que les conditions n'ont pas pu être chargées et que la position n'est pas relevée, avec « Réessayer ». Le TEXTE de la notice vient du serveur : il ne s'affiche en entier qu'à sa réponse (bouton, ou retour du réseau).
+- Dans cet état rare, la carte pousse l'écran : il dépasse 844 px et défile.
+- Six essais échouent sur l'ancien code. Au navigateur, position autorisée et `mon-consentement` en panne : 0 suivi, 0 envoi.
+
+**Pas corrigé, à trancher** (existait avant) : (1) les positions de A restées en attente sur le téléphone (`gps-tampon-<intervention>`) partent à l'ouverture suivante, même si c'est B qui est connecté : les vider à la déconnexion perdrait des relevés de A ; (2) les copies hors ligne de A (tournée, photos, check-list) restent lisibles par B.
+
+**Essai ACHT1521 instable** : il lisait `watchPosition` dès l'affichage de la puce, alors que React lance l'effet juste après. Reproduit : 1 échec sur 150 sous charge (« 0 appel »). Il attend maintenant l'effet, date figée et stockage vidé.
+
+**Trois passages de suite** (`src/pages/interventions src/features/installations`) : 908 verts, 908 verts, 908 verts, 0 rouge, après fusion de l'intégration. Autres dossiers touchés (composants, routeur, session, chantiers, hors ligne) : 1 389 verts ; `node --test` : 4 741 verts ; eslint, `check_ownership.py`, `check_duplicats_litteraux.py` : OK.
+
+**Mesures** (site construit, Chromium 390×844, API simulée, réseau coupé, sans service worker). Avant : « Mes chantiers », « Voir la liste » et « Interventions » finissent sur `chrome-error://`. Après : les trois restent dans l'application, et la liste arrive seule au retour du réseau. « Ma journée » tient en 844 px, bouton or 716-772, barre 780-844.
+
+**Tests** : 21 essais échouent sur l'ancien code et passent sur le nouveau.
+
+**Fichiers hors de mon brief** : `RouteErrorBoundary.jsx`, `EcranHorsLigne.jsx` (neuf), `PageErreurChargement.jsx`, `lib/journalProblemes.js`, `router/prefetchMap.js`, `MaterielChantiers.jsx`, `65-materiel.css`, `installationsApi.js`, `InterventionsPage.jsx`, `WelcomeMoment.jsx`, `InterventionFieldExecution.jsx`, `BottomTabBar.jsx`, `CoqueChantiers.jsx`, `providers/session-bridge.js`. Les trois premiers et `journalProblemes.js` servent toute l'application.
+
+**Reste possible** : si le téléphone se dit connecté alors que rien ne répond, et avant que le bandeau « Hors ligne » l'ait vu, la recharge peut encore partir.
+
+**Non vérifié** : pile réelle, vrai téléphone, service worker de production, e2e, tests serveur.
+
+## Verdict du tour 5 — réponses
+`verdicts-5/TelJournee.md` n'était pas dans la tête d'intégration : corrigé d'après le message seul.
+Commits : 8410847bed et 480b4a3ead (« Ensuite », « À charger » : à prendre ensemble, le premier ne tient pas seul), 9c90b9c7f7 (ouverture), 39905555a9 (titres), 1c5c762d94 (accord), 753438ea08 (essais).
+
+| Point | Sort |
+|---|---|
+| T3-J1, deuxième arrêt | fermé : « Aujourd'hui · Omar Tazi » avant « Demain … », même ligne que la maquette, une par arrêt ; ordre de l'heure promise (`fenetre_debut`), puis les arrêts sans heure dans l'ordre de la tournée. Ni annulé ni fini. **À savoir** : chaque arrêt ajoute 53 px. Un arrêt : 844 px, inchangé. Deux arrêts : 896 px, l'écran défile et « Il me manque du matériel » passe en partie sous le bouton or. |
+| T5-J1, attente | fermé : « Chargement… » pendant la lecture ; lecture impossible : « Liste non chargée » ; « à renseigner » seulement si l'écran Matériel, lu, n'a rien pour demain. |
+| T5-J1, « tout est déjà sorti » | fermé, **la faute était à l'écran** : voir ci-dessous. |
+| T4-J4, seconde notice | essai ajouté : accord donné, tournée relue encore « a_accepter », écran rouvert : ni notice, ni bouton, un seul accord envoyé. Pas rejoué sur la pile. |
+| T5-J2, page vide | fermé. Cause : l'attente ne s'affichait qu'entre 300 et 500 ms, puis plus rien. La silhouette de l'écran est là dès la première image. **Même défaut, pas corrigé** : `InterventionsPage.jsx`, `MesActivitesPage.jsx`, `WarrantiesPage.jsx` (`showSpinner` lu sans `showSkeleton`). |
+| T5-J3, titres coupés hors ligne | fermé : l'état d'envoi s'ajoutait à la barre du haut et ne laissait que 17 à 34 px au titre. Hors ligne, au téléphone, l'emblème, « FR » et le Copilote (muet sans réseau) s'effacent : 114 px. Vaut pour tous les écrans de l'ERP au téléphone. |
+| T5-J4, autre barre du bas | **pas corrigé, la coque n'est pas à moi : à router à la transverse.** La liste des écrans est à deux endroits, à changer ensemble : `coque/CoqueChantiers.jsx` (`AVEC_BARRE`) et `layout/BottomTabBar.jsx` (`porteSaBarre`). Aujourd'hui : `/chantiers` et `/chantiers/materiel`. Vérifier que chaque écran ajouté passe bien par `CoqueChantiers`, sinon il n'aurait plus aucune barre. |
+| T5-J5, accord | fermé : « 1 photo requise », « 6 photos requises ». |
+
+### « À charger demain matin » : la clé lue
+- Je lisais `demain.a_charger` (`ma-tournee`), et sans préparation `a_charger.equipes` (`chantiers/materiel/`), **filtré sur le seul chantier `demain.installation`**.
+- Or `demain` ne porte que la PREMIÈRE intervention du lendemain (`journee_terrain.demain`, `.first()`). Son chantier est `deja_sorti` ; la seconde pose, avec ses panneaux et son onduleur, est un autre élément de `equipes`, que je jetais.
+- La liste de Matériel est donc bien servie. L'écran additionne maintenant toutes les sorties de demain ; la préparation du premier chantier garde la main pour lui, car elle sait ce qui est coché « chargé ».
+- Établi en lisant le code et rejoué avec une réponse simulée de cette forme ; les données de la pile ne me sont pas accessibles.
+- **Reste au serveur** : `demain` ne sert qu'une intervention. La ligne « Demain … » nomme donc un seul chantier quand il y en a deux.
+
+**Preuve** : 9 essais échouent sur l'ancien code et passent sur le nouveau. Chromium 390×844, API simulée, un arrêt : carte 72-285, « Ensuite » 516-643, « Il me manque » 653-701, or 716-772, barre 780-844, comme avant.
+
+**Suite entière, trois passages** (avant la fusion suivante de l'intégration) : 15 635 verts sur 15 635 à chaque passage, 1 171 fichiers ; `node:test` 4 741 verts, 0 échec ; eslint, propriété, doublons, étapes : verts.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+### Après le tour 5
+- **ACHT1515** (343da4f37b) : la maquette montre bien cette ligne (« Départ du dépôt à 07:30 »). Elle dit maintenant « Départ du dépôt : à renseigner » quand la clé est `null`, et l'heure quand elle existe ; sans intervention demain, pas de ligne. L'essai du cas `null` échoue sans le correctif ; celui de l'heure passait déjà. Mesuré à 390 px : rien ne bouge (« Ensuite » 516-643, page 844). La seconde ligne étant prise, le jour s'abrège (« Demain ven. 25 »), le nom reste entier. Reste vrai : personne ne peut encore saisir cette heure. Le texte de la tâche dans le plan (« l'écran omet la ligne ») contredit cette règle : plan non touché.
+- **CI rouge, `TourneeStopsDedup.test.mjs`** (0734a26e77) : l'essai lisait le texte du fichier et trouvait `getMaTournee(today)` dans `FinDeJourneePage`, pas dans « Ma journée ». Le commit 733c176e37 (« Fin de journée ») y a ajouté un argument, d'où le rouge. Remplacé par trois essais qui exécutent « Ma journée » et Planification avec le vrai client d'API : un seul appel de la tournée, l'arrêt affiché en vient, aucune autre adresse. Vérifié : ajouter un second appel le fait échouer.
+- **Second rouge signalé** (`InterventionFieldExecution.tour2.test.jsx`, T3-J3, J7) : pas mon fichier ; vert ici après fusion, seul et avec les dossiers voisins. Pas reproduit.
+
+## Verdict du tour 6 — réponses (ca63484c6e)
+`verdicts-6/TelJournee.md` n'était pas dans la tête d'intégration : corrigé d'après le message seul.
+
+| Point | Sort |
+|---|---|
+| T6-J1, matériel d'un autre chantier | fermé. **La faute était à l'écran, pas au serveur** : `a_charger.equipes` (`chantiers/materiel/`) sert une liste et un nom PAR chantier ; mon correctif du tour 5 les additionnait. Dès deux chantiers demain : une rangée par chantier, « À charger : … » dessous avec sa seule liste, puis « Départ du dépôt » et « Voir la liste ». L'écran ne garde que les chantiers de `demain.installations`. Liste non lue : « Demain aussi : 1 autre chantier ». |
+| T6-J2, bouton caché | fermé. Au téléphone, « Il me manque du matériel » vit dans le pied collant, au-dessus du bouton or. La forme se resserre dès deux arrêts ou deux chantiers demain (cibles de 44 px au moins). Un arrêt à 390×844 : au pixel près comme avant (carte 72-285, bouton 653-701, or 716-772). |
+| T6-J3, « jour 1 » | fermé : le rang ne s'affiche que si le chantier compte plusieurs jours, sur la carte comme dans « Ensuite ». |
+| T6-J4, ligne sans effet | fermé : la ligne est un bouton avec chevron et ouvre « Sur le toit » de cet arrêt, comme le nom sur la carte. |
+| T6-J5, deux lignes | fermé : « Appeler le client » tient sur une ligne à 360 et 320 px. |
+
+**Mesuré** (Chromium, API simulée) : un ou deux arrêts, un ou deux chantiers demain, à 390×844, 360×800, 360×640 et 320×568 : le bouton est entier et rien ne le couvre dans les 16 cas.
+
+**À savoir**
+- Écran de moins de 844 px de haut : la forme resserrée s'applique même à un arrêt, sinon le pied cacherait « À charger ». La taille de la maquette n'est pas concernée.
+- Deux arrêts ET deux chantiers demain à 360×800 : la page défile de 42 px, « Départ du dépôt » et « Voir la liste » sont sous le pied à l'ouverture.
+- La mesure à 360×800 est faite au navigateur, hors de la suite : jsdom ne calcule pas la mise en page. L'essai de la suite vérifie que le bouton est dans le pied collant et que la forme resserrée s'applique.
+- `demain.installations` ne compte que les interventions dont la personne est le technicien. Celles de son équipe, que l'écran Matériel montre, n'apparaissent pas dans « Ensuite ». À trancher au serveur : `journee_terrain.demain`, filtre `technicien=`.
+
+**Essais** : 7 échouent sur l'ancien code et passent sur le nouveau. `node:test` 4 743 verts, 0 échec ; eslint, propriété, doublons : verts. Suite entière (ca63484c6e) : 15 789 verts sur 15 789, 1 173 fichiers, un passage. Après la fusion suivante de l'intégration : interventions, installations et features/installations 1 643 verts, `node:test` 4 743 verts.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e.
+
+**`verdicts-6/TelJournee.md` relu après coup** : aucun point de plus pour cet écran. Un détail reste : le résumé « À charger » tient sur une ligne et peut se couper après le premier article (« 12 panneaux mono 550W, 1 on… »), comme la maquette le veut sur une ligne ; la liste entière est derrière « Voir la liste ». T6-J6 est au cadre commun.
+
+## Tour 7
+
+**Articles sans stock — corrigé (T7-J1, constaté aussi au tour 7 de Matériel).** Aucune route ni clé ne manquait :
+`GET /installations/chantiers/materiel/` sert déjà `a_charger.equipes[].lignes[].etat` (`a_charger` ou `manquant`),
+la clé que lit l'écran Matériel. Mon écran l'ignorait. Maintenant :
+- « À charger » ne compte que les lignes `a_charger` ; les autres sont dites dessous : « Manquant : … — prévenez le bureau » ;
+- une ligne sans `etat` se lit « … : disponibilité à renseigner », jamais « à charger » ;
+- tout manque : « Rien en stock » ; deux équipes sur le même chantier : la nomenclature n'est comptée qu'une fois ;
+- le texte passe à la ligne au lieu d'être coupé par « … ».
+
+**T4-FIN-2 — corrigé.** Ce n'est aucune requête de la page (tournée, matériel, accord et suivi GPS sont tous muets).
+C'est le CADRE de l'application : « Fin de journée » est un écran plein, donc le retour sur `/ma-journee` remonte le cadre,
+qui relit d'un coup ses compteurs. Rejeu au navigateur, réseau coupé, le message suit le premier échec non muet :
+**`GET /notifications/attention-summary/`** (`hooks/useApprobationsCount.js`), suivi de `core/jobs-status`,
+`notifications/unread-count`, `entites/mes-entites`, `adminops/impersonation/session-active`,
+`core/maintenance-windows/actives` et `core/theme/courant`. Les rendre muets un par un aurait laissé passer le suivant.
+La règle AVIS342 veut un seul message par coupure : la page, qui affiche déjà « Hors ligne · données de HH:MM » dans la
+ligne de la date, note la coupure comme dite. Avant : message affiché au retour. Après : 6 rejeux sur 6 sans message,
+« Journée terminée · Retour au dépôt à HH:MM » visible, encore 19 s plus tard. Le libellé « données de HH:MM » est gardé :
+« dernière mise à jour à HH:MM » ne tient pas à côté de « 1 à envoyer ».
+Limite : si le téléphone se croit en ligne et que la panne n'a encore touché aucune lecture de l'écran, un appel du cadre
+peut encore échouer le premier.
+
+**« Tournée indisponible » avec du réseau — corrigé.** Le code ne relisait jamais seul. Il relit toutes les 10 s tant que
+la lecture échoue sans réponse ou en 5xx, et aussitôt au retour du réseau. Un refus 4xx ne se relit pas.
+
+**T7-J2 — corrigé.** Le code d'Interventions est chargé d'avance avec celui de Chantiers et de Matériel : hors ligne, jamais
+ouvert, l'écran a sa barre du bas et dit « Hors ligne : cette liste se charge avec le réseau ». L'en-tête de l'ERP et le
+bandeau orange y restent : c'est l'écran Interventions lui-même, pas le mien.
+
+**T7-J3 — corrigé.** Sous 380 px, la date cède la place au nom : « Demain · Usine Atlas Plast, jour 3 » en entier à 360 px.
+
+**« Voir la liste » avec deux chantiers — corrigé.** Le lien est dans l'en-tête d'« Ensuite », visible sans défiler.
+En contrepartie, les lignes entières et « Manquant » allongent la carte : son bas demande encore de défiler dans ce cas.
+
+Fichier hors de mon brief : `router/prefetchMap.js` (une ligne, `/interventions`), déjà ouvert au T4-J1.

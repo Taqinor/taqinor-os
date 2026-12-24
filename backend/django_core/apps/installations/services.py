@@ -16,7 +16,9 @@ from apps.ventes.utils.references import create_with_reference
 # le nom reste importable d'ici.
 from core.passe_outre import est_directeur
 from core.verrous import sous_verrou
+from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
+from core import texte_libre
 from . import garde_absence
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
@@ -2178,47 +2180,30 @@ def compute_chantier_readiness(installation, besoins=None):
         })
 
     # ── Dossier réglementaire loi 82-21 ──────────────────────────────────────
+    # Tour 5, N-1 — une seule règle : ``carte_chantier.verdict_du_dossier``.
+    from .carte_chantier import DOSSIER_A_RENSEIGNER, verdict_du_dossier
     regime = installation.regime_8221
     # CIQ617 — état UNIQUE : le dossier réglementaire s'il existe, sinon la
     # saisie chantier ; un dossier refusé n'est jamais « en règle ».
     dossier_statut, dossier_refuse, _resume = etat_dossier_8221(installation)
-    NON_CONCERNE = Installation.Regime8221.NON_CONCERNE
-    dossier_requis = regime != NON_CONCERNE
-    # « Approuvé » ou « Compteur posé » = dossier en règle pour démarrer.
-    dossier_ok = (not dossier_requis) or (
-        not dossier_refuse and dossier_statut in _STATUTS_CHANTIER_APPROUVES)
-    statut_label = (RAISON_DOSSIER_REFUSE if dossier_refuse
-                    else Installation.DossierStatut(dossier_statut).label)
-    if not dossier_requis:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'ok',
-            'detail': 'Non concerné.',
-        })
-    elif dossier_ok:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'ok',
-            'detail': statut_label,
-        })
-    else:
-        checks.append({
-            'cle': 'dossier',
-            'libelle': 'Dossier réglementaire (loi 82-21)',
-            'statut': 'bloquant',
-            'detail': ('Dossier requis non approuvé '
-                       f'({statut_label}).'),
-        })
+    dossier_requis = regime != Installation.Regime8221.NON_CONCERNE
+    dossier_ok, dossier_detail = verdict_du_dossier(dossier_statut, dossier_refuse)
+    a_renseigner = dossier_detail == DOSSIER_A_RENSEIGNER and not dossier_requis
+    checks.append({
+        'cle': 'dossier',
+        'libelle': 'Dossier réglementaire (loi 82-21)',
+        'statut': ('ok' if dossier_ok
+                   else 'avertissement' if a_renseigner else 'bloquant'),
+        'detail': dossier_detail,
+    })
 
     # ── Planning ──────────────────────────────────────────────────────────────
-    planning_defini = installation.date_pose_prevue is not None
+    date_pose = date_de_pose(installation)  # la règle commune, pas l'estampille
     checks.append({
         'cle': 'planning',
         'libelle': 'Date de pose planifiée',
-        'statut': 'ok' if planning_defini else 'avertissement',
-        'detail': (str(installation.date_pose_prevue) if planning_defini
+        'statut': 'ok' if date_pose else 'avertissement',
+        'detail': (str(date_pose) if date_pose
                    else 'Aucune date de pose prévue.'),
     })
 
@@ -2236,9 +2221,8 @@ def compute_chantier_readiness(installation, besoins=None):
             'ok': dossier_ok,
         },
         'planning': {
-            'date_pose_prevue': (str(installation.date_pose_prevue)
-                                 if planning_defini else None),
-            'defini': planning_defini,
+            'date_pose_prevue': str(date_pose) if date_pose else None,
+            'defini': date_pose is not None,
         },
     }
 
@@ -2782,7 +2766,7 @@ def reserves_ouvertes(installation, *, bloquantes=None):
 
 
 def _descriptions_reserves(reserves):
-    return " ; ".join(r.description or f'réserve {r.id}' for r in reserves)
+    return " ; ".join(texte_libre.sans_montant(r.description) or f'réserve {r.id}' for r in reserves)
 
 
 def raison_reserves_bloquantes(installation):
@@ -2810,7 +2794,7 @@ def reserve_contrat(reserve):
     from .selectors_recette import retrait_reserve
     return {
         'id': reserve.id,
-        'description': reserve.description or '',
+        'description': texte_libre.sans_montant(reserve.description) or '',
         'origine': reserve.origine,
         'bloquante': reserve.bloquante,
         'date_echeance': (reserve.date_echeance.isoformat()
@@ -5187,14 +5171,14 @@ def creer_intervention_depuis_ticket(*, ticket, user, company,
         raise ChantierAnnuleError(
             'Ce chantier est annulé — impossible de créer une nouvelle intervention.')
 
-    interv = Intervention.objects.create(
+    interv = garde_absence.creer_depuis_ticket(  # gardes de la création à l'écran
+        user,
         company=company,
         installation_id=ticket.installation_id,
         ticket=ticket,
         type_intervention=type_intervention or Intervention.Type.DEPANNAGE,
         technicien=ticket.technicien_responsable,
         date_prevue=ticket.date_tournee,
-        created_by=user,
     )
     _notifier_intervention_assignee(interv, user)  # ACSV69 — effet de la porte principale (CHT9)
     return interv
@@ -5714,7 +5698,6 @@ def _stamp_statut_dates(inst, old_statut, date_saisie=None):
         setattr(inst, field, saisie or timezone.localdate())
         champs = [field]
         if field == 'date_pose_prevue':  # le jour du clic, pas une pose fixée
-            from .date_de_pose import marquer_estampille
             marquer_estampille(inst)
             champs.append('custom_data')
         inst.save(update_fields=champs)
@@ -7120,7 +7103,7 @@ def generer_interventions_recurrentes(company, *, aujourd_hui=None):
 
     from django.db import transaction
 
-    from .models import Intervention, RecurrenceIntervention
+    from .models import RecurrenceIntervention
 
     if aujourd_hui is None:
         aujourd_hui = _date.today()
@@ -7152,7 +7135,7 @@ def generer_interventions_recurrentes(company, *, aujourd_hui=None):
                     rec.save(update_fields=['actif'])
                     break
 
-                interv = Intervention.objects.create(
+                interv = garde_absence.creer_depuis_recurrence(
                     company=rec.company,
                     installation=rec.installation,
                     type_intervention=rec.type_intervention,

@@ -6,7 +6,7 @@ Lecture seule. Droits : un ``paiement`` n'existe que pour qui voit les ventes
 (omis, jamais masqué) ; aucun ``message_client`` ni ``visite`` n'est servi tant
 qu'aucune source vérifiée n'existe. Aucun prix d'achat, aucune position GPS.
 Nombre de requêtes constant quel que soit le nombre d'entrées."""
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
@@ -16,6 +16,7 @@ from apps.ventes.selectors import factures_de_la_vente, paiements_des_factures
 
 from .carte_chantier import comptes_materiel
 from .nom_client import nom_personne as _nom_personne
+from .photos_client import nombre_de_photos
 from .prochaine_action import voit_montants_vente
 from .selectors import chantier_photos
 
@@ -84,23 +85,53 @@ def _sorties_par_la_vente(lignes):
                       _nom(lot[0].user) if len(auteurs) == 1 else None)
 
 
-def _journal(installation):
+def _passages_a_planifie(activites):
+    """``({id du changement de statut: précision}, {ids des notes fondues})`` —
+    le passage à « Planifié » écrit deux lignes au journal (le changement, puis
+    « Chantier passé à Planifié, <date> ») : le fil n'en sert qu'UNE, le
+    changement, avec la date en détail. Même auteur, même geste (moins d'une
+    minute) ; une note seule reste servie. Rien n'est réécrit au journal."""
+    from .activity import PASSAGE_A_PLANIFIE
+    from .models import Installation
+    planifie = str(Installation.Statut.PLANIFIE.label)
+    changements = [a for a in activites if a.field == 'statut' and a.new_value == planifie]
+    precisions, fondues = {}, set()
+    for note in activites:
+        if note.kind != 'note' or not (note.body or '').startswith(PASSAGE_A_PLANIFIE):
+            continue
+        for a in changements:
+            if (a.id not in precisions and a.user_id == note.user_id
+                    and abs(note.created_at - a.created_at) < timedelta(minutes=1)):
+                suite = note.body.removeprefix(PASSAGE_A_PLANIFIE)
+                precisions[a.id] = suite[:1].upper() + suite[1:]
+                fondues.add(note.id)
+                break
+    return precisions, fondues
+
+
+def _journal(installation, user=None):
     from .services import _MARQUEUR_SOLDE_VENTE
+    from core.texte_libre import sans_montant
+
+    def lu(texte):  # P45-01 : aucun montant écrit sans le droit
+        return sans_montant(texte, user)
     activites = list(installation.activites.select_related('user').order_by('-created_at', '-id'))
     yield from _sorties_par_la_vente(
         [a for a in activites if a.field == _MARQUEUR_SOLDE_VENTE])
+    precisions, fondues = _passages_a_planifie(activites)
     for a in activites:
-        if a.field == _MARQUEUR_SOLDE_VENTE:
+        if a.field == _MARQUEUR_SOLDE_VENTE or a.id in fondues:
             continue
         if a.kind == 'note':
-            yield _entree(f'note-{a.id}', 'note', a.created_at, a.body or 'Note',
+            yield _entree(f'note-{a.id}', 'note', a.created_at, lu(a.body) or 'Note',
                           auteur=_nom(a.user))
         elif a.kind == 'creation':
             yield _entree(f'creation-{a.id}', 'creation', a.created_at,
-                          'Chantier créé', a.body, _auteur_hors_corps(a.body, a.user))
+                          'Chantier créé', lu(a.body), _auteur_hors_corps(a.body, a.user))
         else:
-            titre = f"{a.field_label or a.field} : {a.old_value or '—'} → {a.new_value or '—'}"
-            yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre, auteur=_nom(a.user))
+            titre = f"{a.field_label or a.field} : {lu(a.old_value) or '—'} → {lu(a.new_value) or '—'}"
+            yield _entree(f'stat-{a.id}', 'statut', a.created_at, titre,
+                          precisions.get(a.id), auteur=_nom(a.user))
 
 
 def _photos(photos):
@@ -173,7 +204,7 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
     photos = list(chantier_photos(installation.company, installation.id)
                   .select_related('uploaded_by'))
     bons = bcf_du_chantier(installation)
-    entrees = [*_journal(installation), *_photos(photos), *_materiel(bons)]
+    entrees = [*_journal(installation, user), *_photos(photos), *_materiel(bons)]
     if installation.devis_id and voit_montants_vente(user):
         entrees += _paiements(installation)
     entrees.sort(key=lambda e: e['date_heure'], reverse=True)
@@ -184,7 +215,8 @@ def fil_du_chantier(installation, user, page=1, taille=TAILLE_PAGE):
         e['date_heure'] = timezone.localtime(e['date_heure']).isoformat(timespec='seconds')
     return {
         'installation': installation.id,
-        'compteurs': {'materiel': _compteur_materiel(installation), 'photos': len(photos),
+        'compteurs': {'materiel': _compteur_materiel(installation),
+                      'photos': len(photos) + nombre_de_photos(installation),
                       'documents': _nombre_documents(installation)},
         'entrees': servies,
         'suite': max(0, len(entrees) - debut - len(servies)),

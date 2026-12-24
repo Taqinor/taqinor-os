@@ -23,7 +23,8 @@ from core.conflit_etat import ConflitEtat
 from .. import confirmation_pose
 from ..models import ReponseDatePose
 from ..permissions import (
-    FicheReserveeAuBureau, PHRASE_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
+    LectureDeLEtatSeulement,
+    FicheReserveeAuBureau, REFUS_VUE_ETAT, lit_seulement_l_etat, peut_modifier_la_fiche,
 )
 from . import _openapi as oa
 
@@ -45,11 +46,11 @@ class _DroitDeCocher:
 
     def _refuser_le_lecteur_de_l_etat(self, request):
         if lit_seulement_l_etat(request.user):
-            raise PermissionDenied(PHRASE_VUE_ETAT)
+            raise PermissionDenied(REFUS_VUE_ETAT)
 
 
 class ConfirmationDatePoseView(_DroitDeCocher, oa.JsonOnlyMixin, APIView):
-    permission_classes = [LectureDuModule]
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     def check_permissions(self, request):
         # Garde de l'écriture posée ici (AUD421), après la lecture du module :
@@ -91,7 +92,7 @@ class ConfirmationDatePoseView(_DroitDeCocher, oa.JsonOnlyMixin, APIView):
 
 
 class ConfirmationsDatePoseView(_DroitDeCocher, oa.JsonOnlyMixin, APIView):
-    permission_classes = [LectureDuModule]
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
 
     @oa.extend_schema(responses=oa.OBJ)
     def get(self, request):

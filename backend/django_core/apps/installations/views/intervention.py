@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from authentication.permissions import (
-    HasPermissionOrLegacy, IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole,
+    IsAnyRole, LectureDuModule, IsResponsableOrAdmin, IsAdminRole,
 )
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC50
 from core.champs_stricts import (
@@ -275,7 +275,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                     request.user.is_superuser):
                 from rest_framework.exceptions import PermissionDenied
                 raise PermissionDenied(
-                    "Export réservé aux rôles responsable/admin.")
+                    {'detail': "Export réservé aux rôles responsable/admin.", 'code': 'droit_manquant'})
             from apps.records.xlsx import build_xlsx_response
             from .. import selectors as _selectors
 
@@ -300,7 +300,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if self.action == 'commander_manques':
             # ACHT54 — crée un BCF : `achats_commander` en plus du module.
             return [IsResponsableOrAdmin(),
-                    HasPermissionOrLegacy('achats_commander')()]
+                    DroitDeLaGrille('achats_commander')()]  # refus avec droit_manquant
         if self.action in READ_ACTIONS + [
             'historique', 'preparation', 'photos',
             # Lectures du module de capture F9–F19 + F23.
@@ -455,9 +455,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         # F3 — équipe par défaut = l'installateur du chantier quand aucune
         # équipe n'a été fournie (posé côté serveur) ; ACSV8 — ni technicien.
         if not interv.equipe.exists() and installation is not None and technicien is None:
-            installer = installation.technicien_responsable
-            if installer is not None:
-                interv.equipe.add(installer)
+            intervention_liens.installateur_par_defaut(  # affecté puis jugé (absence)
+                interv, installation.technicien_responsable, self.request)
         # Chatter PROPRE de l'intervention + trace dans le chatter du chantier.
         intervention_activity.log_creation(interv, self.request.user)
         if installation is not None:
@@ -478,16 +477,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """YSERV1 / ACSV12 — une POSE DATÉE (création, ou PATCH qui la date ou
         en fait une pose) sur un chantier sans acompte encaissé : 409
         `date_prevue`, levable par `motif_override_acompte` (noté au chatter)."""
-        if installation is None or type_intervention != Intervention.Type.POSE or not date_prevue:
-            return
-        from ..services import verifier_gate_acompte_planification
-        raison = verifier_gate_acompte_planification(installation)
-        if raison:
-            motif_override = intervention_liens.motif_override_acompte(self.request)
-            if not motif_override:
-                raise ConflitEtat({'date_prevue': [raison]})
-            activity.log_note(installation, self.request.user,
-                              f'Intervention de pose planifiée sans acompte — motif : {motif_override}')
+        from .. import garde_acompte  # LA garde, commune à toutes les voies
+        garde_acompte.garder(installation, type_intervention, date_prevue, self.request,
+                             intervention_liens.motif_override_acompte(self.request))
 
     def perform_update(self, serializer):
         """ADAPTATEUR (AUD317) — le statut passe par le service unique.
@@ -607,10 +599,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         ``CommissioningRecord`` et ``PreuveLivraison``) — le signal générique
         `post_delete` journalise donc déjà toute suppression autorisée. Seule
         la garde manquait."""
-        message = self.destroy_guard_message(self.get_object())
-        if message:
-            return Response({'detail': message},
-                            status=status.HTTP_409_CONFLICT)
+        interv = self.get_object()  # refus marqué passable outre pour le Directeur
+        intervention_liens.garder_suppression(
+            interv, self.destroy_guard_message(interv), request)
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
@@ -1880,7 +1871,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                             status=oa.statut_inconnu(request.data.get('reserve')))
         fields = []
         if 'description' in request.data:
-            reserve.description = (request.data.get('description') or '').strip()
+            reserve.description = intervention_liens.description_ecrite(reserve, request)
             fields.append('description')
         if 'assignee' in request.data:
             from authentication.models import CustomUser
@@ -2485,7 +2476,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         intervs = list(qs)
         if not intervs:
             return Response({'date': jour, 'stops': [], 'fuseau': journee_terrain.FUSEAU,
-                             'demain': journee_terrain.demain(company, request.user, jour)})
+                             'demain': journee_terrain.demain(company, request.user, jour),
+                             'journee_terminee_le': journee_terrain.terminee_le(company, request.user, jour)})
         # Nearest-neighbour depuis (0,0) si aucun dépôt GPS connu (dépôt = départ
         # du premier point disponible — on part de coordonnées nulles).
         depot_lat, depot_lng = 0.0, 0.0
@@ -2536,7 +2528,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 **complements[iv.pk],
             })
         return Response({'date': jour, 'stops': stops, 'fuseau': journee_terrain.FUSEAU,
-                         'demain': journee_terrain.demain(company, request.user, jour)})
+                         'demain': journee_terrain.demain(company, request.user, jour),
+                         'journee_terminee_le': journee_terrain.terminee_le(company, request.user, jour)})
 
     # ── FG299 — plan de charge des équipes (capacité vs affecté) ─────────────
     @oa.extend_schema(

@@ -186,3 +186,190 @@ Le serveur des synthèses ajoute à la légende servie la clé `conflit` (« Cad
 Rejoué avec l'exemple de contrat de `lane/l5ch3-srv-syntheses` (91fe6f1b), car la tête d'intégration poussée (28abd382) ne le porte pas encore : ancien écran 2 rouges, dont l'erreur signalée ; écran corrigé 87 tests sur 87. L'exemple de contrat n'est pas modifié par cette branche.
 
 Contrôles : `src/pages/installations` 587 tests passés ; eslint, `check_api_contract`, `check_api_shapes`, `check_ownership` : code 0. Quatre tests de `MaterielChantiers.test.jsx` sont rouges, ainsi que la garde `check_tests_source_regex` (`frontend/src/styles/chantiers/fiche.test.mjs`, lot Fiche). Les mêmes rouges existent sur 28abd382 sans ce travail : à régler par les lots Matériel et Fiche.
+
+## Tour 4 : réponse au quatrième verdict PROCHE (24/12/2026)
+
+Écrit contre `verdicts-4/Planning.md`, tête d'intégration a3d1845ea3 fusionnée. **Rien n'a été vu dans un navigateur** : l'empilement du menu, les pixels et le glisser réel sont à juger sur la pile.
+
+Contrôles sur l'arbre fusionné : `npx vitest run src/pages/installations` : 42 fichiers, 611 tests passés ; `src/features/installations` : 43 fichiers, 742 passés ; eslint : code 0 ; `node --test` (PlanificationGrilleContrat et `styles/chantiers`) : 18 passés, 0 échec ; `check_tests_source_regex`, `check_api_contract`, `check_api_shapes`, `check_ownership`, `check_stages`, `check_routes_appelees` : code 0. Les 12 tests du tour 4 sont rouges sur l'écran d'avant (ae2cef46ef), plus un test adapté. Un quatorzième y est rouge aussi (« message WhatsApp prêt ») : son texte n'a pas changé, il ne compte donc pas comme preuve ; cause probable, une réponse simulée laissée par un test précédent en échec.
+
+### Gestes
+
+| n° | Ce qui change |
+|---|---|
+| J1 | Le panneau du planning est collant, donc il forme son propre plan, peint après le rail : il couvrait le menu « Plus ». Le rail passe devant, sur le Planning seulement, par la règle déjà posée pour « Tous les chantiers ». Menu commun non touché |
+| M1 | Une recherche sans résultat le dit (« Aucun résultat cette semaine pour « zzzz » »), puis cherche dans tous les chantiers : « Ferme Aït Lahcen : lundi 28 décembre, y aller ». Vaut aussi en vue Mois. Trois chantiers montrés, le reste est compté |
+| M2 | La fenêtre prévient avant l'envoi : « Équipe Karim est déjà sur Hôtel Al Kasbah le lundi 28 décembre ». Elle regarde l'équipe, ses membres et leurs autres équipes. Elle n'empêche rien |
+| M4 | Une pose sur une absence de sa ligne est un conflit : cadre rouge et ⚠, panneau « L'Équipe Hamza n'est pas disponible mardi 29 » avec « Régler le conflit », hachures rouges et phrase dans la charge, vue Mois. Calculé depuis les données servies, donc présent après rechargement et après un passe-outre |
+| M5 | Une pose de plusieurs jours se glisse ou se redate EN ENTIER. La fenêtre écrit chaque jour d'arrivée avant l'envoi ; les dimanches sont sautés, sauf si la pose en comptait un ; les jours commencés ne bougent pas. Un jour refusé en route est nommé. Si les jours ne peuvent pas être lus, rien n'est écrit |
+| M6 | Le panneau, la case « Proposé ici » et la fenêtre disent qu'un raccordement ou une mise en service est déjà fixé avant la fin de la pose |
+| M3 | Laissé, comme demandé |
+
+M5 vaut partout où cette fenêtre s'ouvre (Aujourd'hui, Matériel, fiche) : avant, elle ne déplaçait que le premier jour ouvert.
+
+### Forme
+
+| n° | Ce qui change |
+|---|---|
+| F1 | La proposition d'une autre semaine se range à côté de la pastille de l'équipe et n'agrandit plus la ligne. « Changer la date » tient sur une ligne ; sur une carte étirée, c'est un signe de calendrier dans la carte. La grille défile encore quand il y a beaucoup de lignes ; hauteur non mesurée |
+| F2 | « Prévenir … » : marge rendue au titre donné par le Planning. « Passer outre » est commun : voir plus bas |
+| F4 | « Changer la date » ne passe plus à la ligne |
+| F5 | Légende prévue sur une ligne à 1440 px : l'entrée du conflit s'écrit « Conflit », sa phrase servie reste dans l'infobulle et pour les lecteurs d'écran |
+| F6 | Le motif garde ses capitales : seule sa première lettre change |
+| F7 | « ne bougent pas tout seuls » |
+
+Les vues de la semaine sont sorties dans `PlanningSemaine.vues.jsx` et la recherche dans `PlanningRecherche.jsx` ; toutes les écritures restent dans la page.
+
+### Ce que le serveur ne sert pas
+
+- M2 et M6 : rien ne manque.
+- M4 : `equipes[].jours[].cartes[].technicien_id` (la personne affectée à la pose). Sans lui, l'absence d'UNE personne sur une pose rangée à la ligne de son équipe ne peut pas être signalée ; l'absence de toute l'équipe et celle d'une personne sur sa propre ligne le sont.
+- E15 : `conflits[].remede.raison`. Le calcul des créneaux connaît la charge et la distance de chaque proposition (`charge`, `distance_km`), mais `_remede` ne les transmet pas. L'écran dit toujours « premier créneau libre trouvé ».
+
+### À régler ailleurs
+
+- M5, serveur : `planifier-pose` ne déplace qu'un jour. L'écran déplace les autres un par un ; un refus au milieu laisse la pose à moitié déplacée (c'est dit). Une route qui déplace toute la pose d'un bloc l'éviterait.
+- M6, serveur : le calcul du remède ne tient pas compte du raccordement déjà daté ; l'écran prévient, il ne choisit pas une autre date.
+- Redater avec un technicien remplace le responsable du chantier (`_ecrire_chantier`), et aucun geste du Planning ne le rend (chantier 70 : Nadia Berrada remplacée par Hamza Chef). À décider : une nouvelle date doit-elle changer le responsable ?
+- F2 et F3 : la fenêtre « Passer outre » (marge du titre, `frontend/src/lib/passeOutre.js`) et ses phrases qui se répètent (`garde_absence.py`) sont communes.
+- Légende servie : « prise deux fois le même jour » ne parle pas encore d'une pose sur une absence.
+
+## Rejeu des droits, P43-03 (24/12/2026)
+
+Le détail `rejeu-p4-3/RAPPORT.md` n'était pas encore sur la branche d'intégration : corrigé d'après l'énoncé reçu et les gardes du serveur lues dans le code. **Rien n'a été vu dans un navigateur.**
+
+| Constat | Correction |
+|---|---|
+| « Indisponibilité » offerte à l'Admin Ventes, puis 403 | Déclarer et retirer une absence demandent le drapeau servi ET un droit d'écriture des chantiers (`installation_gerer`, `intervention_gerer`, `technicien_assign` ou `installation_export`, ou le palier admin) : la règle de la route (`SaisieIndisponibilite` / `IsResponsableOrAdmin`) |
+| Glisser une pose, « Changer la date », « Régler le conflit », « Valider », « Planifier » | Déjà gardés par `installation_gerer` et `intervention_gerer`, les droits de `planifier-pose`. Un test le fige pour l'Admin Ventes |
+| « Générer les interventions standard » (Outils chantier) offert à l'Admin Ventes, au Commercial et au Technicien | N'est plus offert à ces trois rôles, que la route refuse |
+| Choix du technicien offert sans `technicien_assign` | La fenêtre change la date seule |
+| « error : [object Object] » | La fenêtre lisait la première clé de la réponse, l'enveloppe `error`. Toutes les écritures de la page passent maintenant par `refusServeur`, bâti sur l'aide commune `getApiError` : `detail`, puis le champ refusé, puis `error.message`. Ni objet ni code machine à l'écran |
+
+Cinq tests nouveaux, rouges sur l'écran précédent (dont « error : [object Object] » reproduit) et verts ici.
+
+À régler ailleurs :
+
+- **Serveur** : `peut_saisir_indisponibilite` (`planning_semaine.py`) dit encore vrai à l'Admin Ventes, car il ne regarde que `is_responsable`, vrai dès qu'un rôle porte un droit d'écriture de n'importe quel module. L'écran compense ; le drapeau devrait suivre la garde de la route.
+- **Calendrier techniciens** : le glisser y demande `technicien_assign`, la route demande aussi `intervention_gerer`. Sans effet pour l'Admin Ventes (vue non proposée) ; un rôle sur mesure portant l'un sans l'autre verrait un refus, dit en clair.
+
+### Correctif CI (24/12/2026)
+
+`check_liste_page1` était rouge à cause de `PlanningRecherche.jsx` : la recherche était filtrée par le serveur (`search`) mais ne lisait que la première page de réponses. Elle lit maintenant toutes les pages (`lireToutesLesPages`), avec un test dont le troisième résultat vient de la page 2.
+
+## Tour 5 (24/12/2026)
+
+Corrigé d'après `verdicts-5/Planning.md` et ses captures. **Rien n'a été vu dans un navigateur** : les mesures en pixels restent à faire par le relecteur.
+
+| Point | Correction |
+|---|---|
+| PLA5-J1, Hôtel Al Kasbah ne se reporte pas | Le `jour_total` servi (4) est la durée PRÉVUE de la pose, pas un compte de journées (3) ; l'écran les comparait et refusait toujours. Une seule source maintenant : les interventions du chantier. Les journées commencées restent, les autres bougent, par « Changer la date » comme en glissant |
+| Phrases de blocage | « Réessayez » n'est dit que d'une lecture ou d'un envoi en échec. Toutes les journées commencées : la fenêtre le dit, les nomme, et le bouton est inactif. Journées passées jamais marquées commencées : elles bougent aussi, et c'est écrit |
+| PLA5-M1 | Les semaines déjà vues sont relues après chaque enregistrement ; « Proposé ici » reste, recalculé |
+| M3, météo | Une case par jour (les jours de même état se rejoignent) : risque annoncé, « Position du chantier à renseigner » avec lien, « Prévision pas encore disponible », « Aucun risque annoncé ». La bande reste toujours. Le Technicien ne la voit pas : la météo ne lui est pas servie, par règle |
+| E15 | Le remède dit pourquoi : ni chantier ni absence ce jour-là, parmi les moins chargés, matériel complet ou articles encore à commander. « Premier créneau libre » était inexact (le serveur classe par charge, puis distance) |
+| F1, ACHT1404 | La colonne de droite fait la hauteur de la fenêtre : la charge garde sa place, « À placer » défile dans son cadre. Au plus trois conflits écrits, les autres comptés. Bandes de la grille, têtes de jour et marges resserrées |
+| PLA5-F1, vue Mois | Les semaines étaient bornées à la hauteur de la fenêtre et coupaient les jours chargés (le 24, l'absence et la raison du conflit le 29). Chaque semaine prend la hauteur de son jour le plus chargé ; la vue défile dans son cadre si besoin |
+| PLA5-F2 | Bord rouge d'un chantier en retard, en Semaine et en Mois |
+| PLA5-F3 | Même jour, même personne, même équipe : rien n'est écrit ni annoncé. Exception : un chantier en retard, où confirmer la date efface la fin dépassée |
+| « Remettre » et le responsable (section 7) | Une pose rendue ou redatée avec la MÊME personne n'envoie plus cette personne : le serveur en faisait aussi le responsable du chantier (Nadia Berrada remplacée par Hamza Chef) |
+| Date passée (section 7) | La fenêtre le dit avant l'envoi |
+| « Remettre » (Bennani) | Chaque journée retrouve la date retenue pour ELLE avant le déplacement ; l'ordre ne dépend plus des dates du moment |
+
+Onze tests nouveaux, rouges sur l'écran jugé et verts ici ; trois tests d'avant suivent les nouvelles décisions (météo, hauteur de la colonne, phrase du remède).
+
+### Ce que le serveur ne sert pas
+
+- Météo : ni ciel ni température, et rien ne dit pour quel chantier et quel jour une prévision est connue (`meteo` est nul ou une liste de risques). « Aucun risque annoncé » veut dire : aucun risque servi ce jour-là.
+- E15 : `conflits[].remede.raison`, `charge` et `distance_km` ; la raison est dite sans chiffre.
+
+### À régler ailleurs
+
+- **Fiche** : la position d'un chantier (`gps_lat`, `gps_lng`) n'a AUCUN champ sur la fiche du bureau ; elle n'est que copiée du prospect à la création. Le lien « à renseigner » mène donc à une fiche où rien ne permet de la renseigner. C'est à ajouter pour que la météo et la carte servent.
+- **« Passer outre » (F2, F3)** : fenêtre commune, `frontend/src/providers/ConfirmProvider.jsx` (titre collé : la classe `safe-top` de `frontend/src/ui/AlertDialog.jsx` ramène la marge haute à zéro) et `frontend/src/lib/passeOutre.js` (phrases) ; les phrases du refus viennent de `garde_absence.py`. Dernière session à les avoir modifiés : « transverse ».
+- **Responsable du chantier** : donner la pose à une AUTRE personne remplace toujours le responsable au serveur (`planification_pose._ecrire_chantier`), et rien au Planning ne le rend.
+- « Remettre » rend les dates, pas la fin de pose dépassée qu'un report efface au serveur : après « Remettre », Al Kasbah n'est plus dit en retard.
+- F1 : avec cinq lignes et sept jours, la grille peut encore défiler dans son cadre. Le relevé à 1440×900 dira combien de lignes restent cachées.
+- `check_garde_contact` est rouge sur la tête d'intégration à cause de `backend/django_core/apps/installations/whatsapp_client.py:50` (lien WhatsApp sans garde de contact), hors de ce lot.
+
+## Tour 6 (24/12/2026)
+
+Corrigé d'après l'énoncé reçu, puis comparé au détail `verdicts-6/Planning.md` à son arrivée : mêmes points, rien à ajouter. **L'écran réel n'a pas été rejoué.** La mise en page a été mesurée dans Chromium à 1440×900 sur une page STATIQUE (le rendu du composant avec un jeu proche de la pile, les feuilles du dépôt, sans serveur ni coque du module).
+
+| Point | Cause | Correction |
+|---|---|---|
+| PLA6-M2, cartes bloquées par le dossier 82-21 | **Règle servie** : `carte_chantier.verdict_du_dossier` (commit `bd2b5e7fde`, tour 5) tient « Non concerné », valeur par défaut du champ, pour « à renseigner ». `selectors_lot.POINTS_AVANT_DATE` contient `dossier_82_21`, donc `a_placer[].prete` passe à faux | Écran : le dossier n'empêche plus de placer (`planifier-pose` ne le refuse pas, seul l'acompte bloque). « Non concerné » ne dit rien ; un dossier à renseigner ou à déposer est un avertissement sur la carte, avec le lien vers la fiche. Les cartes qui se placent viennent en premier |
+| PLA6-M1, météo | Écran | « Aucun risque annoncé » seulement si tous les chantiers du jour ont une position ; sinon « Météo inconnue pour N chantiers : position à renseigner » (« Inconnue pour N chantiers » dans la case d'un seul jour). Plus de lien : **aucun écran ne saisit cette position** |
+| PLA6-M3, proposition contredite | **Serveur** : `planning_semaine._remede` ne regarde pas les interventions qui suivent la pose | Écran : la proposition lit les mêmes interventions et la même règle que la fenêtre. Elle dit « déplace aussi son raccordement du … », et la validation le déplace (case cochée, à décocher au besoin), au même écart après la pose. Un créneau où l'équipe est déjà prise n'est plus proposé, et le panneau dit pourquoi. « Remettre » rend aussi sa date au raccordement |
+| F2, « Passer outre » collé au bord | Écran : la marge se règle dans la feuille de chaque écran, elle manquait dans celle du Planning. Mes rapports des tours 4 et 5 la donnaient à tort pour hors de ce lot | Marge de 20 px, mesurée |
+| F1, une carte « À placer » visible sur cinq | Écran | Trois entières et le haut d'une quatrième dans le jeu mesuré ; la page tient en 900 px et toute la charge est visible |
+| P45-07 | Écran | Un compte en lecture seule lit qui fixe les dates et qui règle le conflit |
+| PLA6-F1, grille périmée | Écran : fermée pendant l'écriture ou avant le message au client, la fenêtre ne relisait rien | La grille est relue dès que la pose est écrite ; la fenêtre ne se ferme pas pendant l'écriture |
+| PLA6-F2, enregistrement muet | Écran | « Enregistrement en cours… » aussitôt, puis « Pose enregistrée. Le message au client se prépare… » ; de même pour une absence saisie ou retirée |
+| PLA6-F3, 18 « Non visible » | Écran | Un compte sans équipe lit une phrase ; une ligne qu'un compte ne voit pas le dit une fois |
+| PLA6-F4, météo collée | Écran | Marge de 7 px en haut et en bas |
+
+**Correction de mon rapport du tour 5** : la vue Mois n'était pas réparée. La mesure montre qu'avec `grid-auto-rows: auto` les textes débordaient encore. La règle est maintenant `minmax(max-content, 1fr)` ; mesurée, plus aucun texte coupé dans le jeu d'essai.
+
+Onze cas de test nouveaux, rouges sur la tête jugée (`3d3e6c5a89`) et verts ici ; sept tests d'avant suivent les nouvelles phrases et la nouvelle hauteur des semaines du mois.
+
+### À envoyer au serveur
+
+- `selectors_lot.POINTS_AVANT_DATE` : retirer `dossier_82_21` si la décision est confirmée ; `a_placer[].prete`, `manques` et le compteur « prêts à dater » de la synthèse suivront. Tant que ce n'est pas fait, Aujourd'hui et Matériel peuvent compter autrement que le Planning.
+- `planning_semaine._remede` : écarter une date qui tombe après un raccordement ou une mise en service déjà datés, ou servir `remede.deplace_aussi`.
+- F3, texte de « Passer outre » : la phrase « Choisissez une autre date ou une autre équipe. » (`garde_absence.raison_pose_equipe_absente`, servie en `date_prevue` et reprise par la fenêtre) contredit l'effet annoncé juste après (`EFFET`, clé `passe_outre_effet`). Pour un Directeur, la servir sans ce conseil.
+
+### À envoyer à la session de la fiche
+
+- Un champ pour la position du chantier (`gps_lat`, `gps_lng`) : il n'existe sur aucun écran, la valeur n'est que copiée du prospect à la création.
+- Une adresse qui ouvre la fiche directement sur « Dossier réglementaire » : le champ existe, dans « Tout le détail », mais aucun lien ne peut y mener. L'avertissement mène à la fiche, où le bouton « Ouvrir le dossier réseau » (T6-2) mène au champ quand c'est la prochaine action ; sinon l'infobulle dit où chercher.
+
+### Reste
+
+- Semaine du 21 avec cinq lignes : la grille défile encore dans son cadre (764 px de contenu pour 690 visibles dans le jeu mesuré) ; la cinquième ligne n'est vue qu'en partie.
+- Les corrections touchent les mêmes fichiers et se croisent : un seul commit de code, pas un par point.
+
+### Découpage de `PlanificationPage.test.jsx` (garde FICHIER_MUR)
+
+128 tests avant, 128 après, mêmes titres, aucun affaibli. Le fichier revient à 332 lignes (351 sur `main`). Les tests de la campagne sont rangés par sujet, dans `frontend/src/pages/installations/` ; le montage commun est dans `frontend/src/test/planificationSemaineHarness.jsx`.
+
+`check_test_placement.py` demande que la tâche cochée cite chaque fichier neuf, avec « Nouveau fichier car : ». À écrire dans le plan par l'orchestrateur :
+
+- `frontend/src/pages/installations/PlanificationPage.grille.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.aPlacer.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.conflits.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.meteo.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.report.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.absences.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.droits.test.jsx`
+
+## Tour 7 (24/12/2026)
+
+Corrigé d'après l'énoncé reçu ; `verdicts-7/Planning.md` n'était pas sur la branche d'intégration à la dernière lecture. **L'écran réel n'a pas été rejoué** : la mise en page est mesurée à 1440×900 sur la même page statique qu'au tour 6, le reste par des tests de composant avec des réponses simulées.
+
+| Point | Cause | Correction |
+|---|---|---|
+| P45-02, bandeau « Accès réservé » de l'Admin Ventes | Écran, **régression de mon tour 6** : `GET /installations/interventions/?installation=<id>` était lu pour juger chaque proposition, quel que soit le compte | La route n'est plus appelée par un compte sans aucun code des chantiers. Le droit n'a pas besoin de s'ouvrir côté serveur |
+| PLA7-F1, retirer une pose | Le geste n'existait pas | Glisser la carte sur « À placer », ou « Changer la date » puis « Retirer du planning ». Après confirmation, la date s'efface sur les jours de pose et sur le chantier ; rien n'est supprimé, et le bandeau propose « Remettre au … ». Le raccordement garde sa date, et c'est dit. Une pose commencée ne se retire pas. Replacée, une pose de plusieurs jours reprend tous ses jours |
+| PLA7-F2, « Prête » alors que la fiche réclame le dossier | Écran : « Non concerné » faisait taire l'avertissement (choix du tour 6) | Même phrase que la fiche : « Renseigner le dossier réseau » ou « Faire avancer le dossier réseau : à déposer ». La carte reste plaçable |
+| PLA7-F3, congé nommé d'une autre équipe | **Serveur** : la réponse porte le nom et le motif | Écran seulement : rien des lignes « Non visible », et « Absent » sans motif pour sa propre équipe (semaine, mois, charge, conflits). **Les données partent encore au navigateur** |
+| Semaine du 21 sous le pli | « Changer la date » prenait une ligne sous chaque carte | Un signe dans le coin de la carte (cible de 44 px, même nom pour les lecteurs d'écran). Cinq lignes : 764 → 690 px pour 690 visibles, la page tient toujours en 900 px |
+| Grille à l'ancienne date après Échap | La grille attendait la relecture du serveur | La carte change de case dès l'écriture, « Mise à jour de la semaine… » s'affiche, puis la relecture fait foi. La charge, elle, attend la relecture |
+| L'avis couvre la charge | Avis du coin de l'écran en double du bandeau | Sur le Planning, le bandeau au-dessus de la grille le dit seul |
+
+Onze tests rouges sur la tête jugée (`ff56ad77f1`), verts ici. Trois tests de `report` attendent maintenant le bandeau au lieu de l'avis. `PlanificationGrilleContrat.test.mjs` tient la liste des écritures permises à la page : `retirerDatePose` y est ajouté avec sa raison (PATCH du chantier déjà existant).
+
+### Non corrigé ici : le fichier appartient à un autre lot
+
+- **PLA6-M1b, position à renseigner** : le champ N'EXISTE PAS sur la fiche du chantier, ni sur aucun autre écran des chantiers (`Installation.gps_lat` / `gps_lng` ne sont que lus). Pas de lien vers un champ absent. Session de la fiche : ajouter le champ et une adresse qui l'ouvre ; le Planning fera ensuite le lien.
+- **Champ « Non concerné » trompeur** : `frontend/src/pages/installations/InstallationDetail.jsx:308` prend `non_concerne` par défaut, alors que le serveur (`carte_chantier.verdict_du_dossier`) le lit comme « à renseigner ». Afficher « À renseigner » tant que rien n'est choisi.
+- **Texte de « Passer outre »** : `garde_absence.raison_pose_equipe_absente` (clé `date_prevue`) conseille « Choisissez une autre date ou une autre équipe. » à celui qui passe outre, et `garde_absence.EFFET` (clé `passe_outre_effet`) dit « l'absence de l'équipe » même pour une seule personne.
+- **PLA7-F3, côté serveur** : `planning_semaine.lire_indisponibilites`. Pour un compte borné, ne pas servir les absences des équipes en `lecture_partielle`, et vider `motif`, `type`, `type_libelle`, `libelle` pour la sienne ; de même `charge[].raisons_indisponibles` et `jours_indisponibles`.
+
+### Gardes
+
+Rouges pour une cause hors de ce lot : `check_frontend_query_params` (`InterventionFieldExecution.jsx:1244`, « MUET » non résolu) et `check_platform` (`frontend/src/components/layout/routes.meta.js`, marque en dur). `check_openapi_schema` ne se joue pas ici (Django absent) ; `check_cve_severite`, `check_lighthouse` et `check_mutation_score` attendent un fichier de résultats.
+
+`node --test` : 4758 passent, un seul rouge, déjà rouge sur l'intégration avant ce tour (`656b1b544f`) et vert sur `main` : `src/pages/crm/leads/views/LeadCardDensity.apx2.test.mjs` refuse toute couleur en dur dans la feuille assemblée. Les deux seules des feuilles du module : `36-avant-apres.css:36` (`#fff`) et `63-tous-les-chantiers.css:266` (`var(--ch-surface, #fff)`). Aucune n'est à ce lot.
+
+Vitest complet : 15 950 tests passent. `check_test_placement` attend toujours les lignes « Nouveau fichier car : » listées plus haut (et `materiel.test.mjs`, d'un autre lot).

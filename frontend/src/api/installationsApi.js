@@ -25,7 +25,7 @@ const installationsApi = {
   createInstallation: (data) => api.post('/installations/chantiers/', data),
   updateInstallation: (id, data) => api.patch(`/installations/chantiers/${id}/`, data),
   // Glisser du tableau « Tous les chantiers » : l'écran dit lui-même le refus, dans son bandeau (pas de seconde bulle).
-  deplacerChantier: (id, statut) => api.patch(`/installations/chantiers/${id}/`, { statut }, { suppressErrorToast: true }),
+  deplacerChantier: (id, statut) => api.patch(`/installations/chantiers/${id}/`, { statut }, { suppressErrorToast: true, passeOutreCourt: true }),
   deleteInstallation: (id, config) => api.delete(`/installations/chantiers/${id}/`, config),
   createFromDevis: (devisId) =>
     api.post('/installations/chantiers/creer-depuis-devis/', { devis: devisId }),
@@ -187,7 +187,7 @@ const installationsApi = {
       { params: tarifJour ? { tarif_jour: tarifJour } : undefined }),
 
   // Interventions (sorties chantier) — F3/F4
-  getInterventions: (params) => api.get('/installations/interventions/', { params }),
+  getInterventions: (params, config) => api.get('/installations/interventions/', { params, ...config }),
   getIntervention: (id) => api.get(`/installations/interventions/${id}/`),
   createIntervention: (data) => api.post('/installations/interventions/', data),
   updateIntervention: (id, data, config) => api.patch(`/installations/interventions/${id}/`, data, config),
@@ -702,7 +702,7 @@ const installationsApi = {
 
   // WIR112 — équipes terrain canoniques (DC40). CRUD depuis Paramètres ;
   // `membres` (M2M utilisateurs) + `chef` optionnel. Société posée serveur.
-  getEquipesTerrain: (params) => api.get('/installations/equipes/', { params }),
+  getEquipesTerrain: (params, config) => api.get('/installations/equipes/', { ...config, params }),
   saveEquipeTerrain: (id, data) => id
     ? api.patch(`/installations/equipes/${id}/`, data)
     : api.post('/installations/equipes/', data),
@@ -840,7 +840,7 @@ const installationsApi = {
 
   // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
   // prix). Contrat : contract_samples/chantiers_materiel.json.
-  getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
+  getChantiersMateriel: (config) => api.get('/installations/chantiers/materiel/', config),
   // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
   getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
 
@@ -904,6 +904,26 @@ const installationsApi = {
   // la ligne « client sans nouvelle » d'« Aujourd'hui » disparaît à la relecture.
   noterNouvelleDonnee: (id) =>
     api.post(`/installations/chantiers/${id}/nouvelle-donnee/`, null, { suppressErrorToast: true }),
+  // « Fin de journée » : l'écran garde le geste dans la file et le dit lui-même, jamais « Connexion perdue, réessayez ».
+  retourDepotMuet: (id) => api.post(`/installations/interventions/${id}/retour/`, {}, { suppressErrorToast: true }),
+  // `cle` : clé d'idempotence du téléphone ; un second envoi de la même note rend la première.
+  noterMuet: (id, body, cle) => api.post(`/installations/chantiers/${id}/noter/`, { body, client_op_id: cle }, { suppressErrorToast: true }),
+  noterInterventionMuet: (id, body, cle) =>
+    api.post(`/installations/interventions/${id}/noter/`, { body, client_op_id: cle }, { suppressErrorToast: true }),
+  getHistoriqueMuet: (id) => api.get(`/installations/chantiers/${id}/historique/`, { suppressErrorToast: true }),
+  getInterventionHistoriqueMuet: (id) =>
+    api.get(`/installations/interventions/${id}/historique/`, { suppressErrorToast: true }),
+  // P45-03 — suppression par le Directeur : la fiche dit elle-même un refus ; le passe-outre
+  // (intervention signée ou validée) et son motif restent ceux de l'intercepteur commun.
+  supprimerIntervention: (id) =>
+    api.delete(`/installations/interventions/${id}/`, { suppressErrorToast: true }),
+  // Photo rejouée par la file : gardée sur le téléphone, sa panne ne dit jamais « réessayez ».
+  ajouterPhotoMuet: (id, file, slot, phase, geo) =>
+    api.post(`/installations/interventions/${id}/ajouter-photo/`, formulairePhoto(file, slot, phase, geo),
+      { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true }),
+  // PLA7-F1 — « Retirer du planning » : le chantier perd sa date de pose (tracé au fil), il revient dans « À placer ».
+  retirerDatePose: (id) =>
+    api.patch(`/installations/chantiers/${id}/`, { date_pose_prevue: null, date_pose_fin_prevue: null }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

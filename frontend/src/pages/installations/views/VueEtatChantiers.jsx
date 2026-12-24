@@ -3,6 +3,7 @@ import { HardHat } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../../ui'
 import FriseEtapes from '../../../features/installations/coque/FriseEtapes'
+import { useCadrePlein } from '../../../features/installations/coque/contexteCoque'
 
 /* ACHT1427 — Décision fondateur 19/12/2026 : lecture ouverte au commercial,
    restreinte à l'état. Rendu quand le serveur SERT `vue: "etat"` (contrat
@@ -79,13 +80,14 @@ function FicheEtat({ id, onClose }) {
 }
 
 export default function VueEtatChantiers({ items, wantedId, onOpen, onClose }) {
+  // P42-02 — dans le cadre du module, l'en-tête dit déjà « Chantiers » : ici, le nombre et son nom.
+  const plein = useCadrePlein()
   if (wantedId) return <div className="page lp-page"><FicheEtat id={wantedId} onClose={onClose} /></div>
   return (
     <div className="page lp-page">
       <div className="page-header lp-header">
         <h2 className="flex flex-wrap items-center gap-2">
-          Chantiers
-          <Badge tone="primary">{items.length}</Badge>
+          {plein ? <><span className="sr-only">Chantiers</span> <span>{`${items.length} chantier${items.length > 1 ? 's' : ''}`}</span></> : <>Chantiers <Badge tone="primary">{items.length}</Badge></>}
         </h2>
       </div>
       <p className="mb-3 text-sm text-muted-foreground">{PHRASE_VUE_ETAT}</p>

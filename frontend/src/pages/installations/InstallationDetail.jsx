@@ -9,9 +9,17 @@ import {
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
 import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
-import PastilleReserves from '../../features/installations/fiche/PastilleReserves'
+import PastilleReserves, { ListeReserves } from '../../features/installations/fiche/PastilleReserves'
+import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
+import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
+import TableInterventions from '../../features/installations/fiche/TableInterventions'
+import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
+import { pourAnnulation } from '../../features/installations/fiche/interventions'
+import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
+import useContactClient from '../../features/installations/fiche/useContactClient'
+import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
@@ -29,6 +37,7 @@ import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
 import { estRefusFranchissable } from '../../lib/passeOutre' // APOD12 : « Annuler » du passe-outre ne laisse aucun message
 import { toast, useConfirmDialog } from '../../ui/confirm'
+import { useIsMobile } from '../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
 import { voice } from '../../lib/voice'
@@ -247,6 +256,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [ongletLocal, setOngletLocal] = useState('apercu')
   // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
   const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const isMobile = useIsMobile()
+  const reservesOuvertes = useReservesOuvertes(id, detailOuvert || !fiche, current)
   const tab = onglet ?? ongletLocal
   const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
@@ -257,7 +268,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   useEffect(() => {
     if (!demandeDetail || demandeDetail.n === demandeTraitee.current || !detailOuvert) return
     const { cible } = demandeDetail
-    if (cible && tab !== (cible === 'plan' ? 'apercu' : cible)) return
+    const ancre = ANCRES_APERCU[cible]
+    if (cible && tab !== (ancre ? 'apercu' : cible)) return
     const corps = document.getElementById('ch-tout-le-detail-corps')
     if (!corps || corps.hidden) return
     // Le panneau d'un onglet qu'on vient d'activer peut n'être monté qu'à
@@ -265,15 +277,15 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
     let essais = 0
     let image = null
     const agir = () => {
-      const plan = cible === 'plan' ? document.getElementById('ch-detail-plan-pose') : null
-      if (cible === 'plan' && !plan && essais < 10) {
+      const plan = ancre ? document.querySelector(ancre) : null
+      if (ancre && !plan && essais < 10) {
         essais += 1
         image = requestAnimationFrame(agir)
         return
       }
       demandeTraitee.current = demandeDetail.n
       const titre = document.getElementById('ch-tout-le-detail')
-      ;(plan || titre)?.scrollIntoView?.({ block: 'start' })
+      ;(plan || titre)?.scrollIntoView?.({ block: cible === 'dossier' ? 'center' : 'start' })
       const focus = plan || (cible ? corps.querySelector('[role="tab"][aria-selected="true"]') : titre)
       focus?.focus?.({ preventScroll: true })
     }
@@ -378,8 +390,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // G2 (ACHT1529) — redater, réaffecter ou annuler une intervention : bureau seul. Clé servie par
   // ligne ; absente (interventions imbriquées), `peut_modifier` du chantier porte la même règle.
   const droitInterv = (iv, cle) => iv[cle] ?? (current?.peut_modifier !== false)
+  const apresGesteInterv = async () => { await refreshInstallation(); loadHistorique() }
   // T3 — planifier (ajouter, chaîne standard, récurrences) est un geste du bureau (24/12/2026).
   const peutPlanifier = peutInterv && current?.peut_modifier !== false
+  const peutPlanning = usePeutOuvrirPlanning(current)
+  const contact = useContactClient(current, detailCharge)
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -802,14 +817,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // (le serveur tamponne date_reception et journalise l'ajout au parc).
   const [receptBusy, setReceptBusy] = useState(false)
   const marquerReceptionne = async () => {
-    // Avertissement (non bloquant) si la checklist n'est pas à 100 %.
-    const comp = current.checklist_completion
-    if (Number.isInteger(comp) && comp < 100
-        && !window.confirm(
-          `La checklist n'est complétée qu'à ${comp} %. `
-          + 'Passer quand même le chantier à « Réceptionné » ?')) {
-      return
-    }
+    // Avertissement (non bloquant) : réserves ouvertes nommées, checklist incomplète.
+    const question = await questionReception(id, current.checklist_completion)
+    if (question && !await confirmerMes(question)) return
     setReceptBusy(true)
     try {
       await dispatch(updateInstallation({
@@ -1109,7 +1119,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   }
   // « plan » : l'encart du plan de pose (CalepinageRetenuCard) vit dans l'Aperçu.
   const ouvrirOnglet = (cle) => {
-    const onglet = cle === 'plan' ? 'apercu' : cle
+    const onglet = ANCRES_APERCU[cle] ? 'apercu' : cle
     if (!cle || onglet === tab) { allerAuDetail(cle); return }
     confirmLeaveIfDirty(serieTapee(), SERIE_NON_ENREGISTREE)
       .then((ok) => { if (ok) { setTab(onglet); allerAuDetail(cle) } })
@@ -1129,8 +1139,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // action). « Mettre à jour » n'est or que s'il y a des modifications non
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
-  const actions = (
-    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+  const gestesDuChantier = (<>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
         <Button variant={fiche ? 'outline' : 'destructive'}
@@ -1144,6 +1153,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
           Marquer réceptionné
         </Button>
       )}
+  </>)
+  // Au téléphone, seuls « Mettre à jour » et « Fermer » restent collés en bas ; les autres défilent.
+  const actions = (<>
+    {fiche && isMobile && <div className="ch-fiche__gestes">{gestesDuChantier}</div>}
+    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+      {!(fiche && isMobile) && gestesDuChantier}
       <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
         <span className="self-center text-sm text-muted-foreground" role="status">Enregistré.</span>
@@ -1157,6 +1172,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         {saving ? 'Enregistrement…' : 'Mettre à jour'}
       </Button>}
     </FormActions>
+  </>
   )
   const champMotifReouverture = (
     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
@@ -1187,7 +1203,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
+          {fiche ? fiche({ installation: current, contact, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
@@ -1217,7 +1233,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               <TabsTrigger value="jalons" className="min-h-11 shrink-0">
                 <Milestone className="size-4" aria-hidden="true" />
                 Jalons
-                <PastilleReserves id={id} actif={detailOuvert || !fiche} version={current} />
+                <PastilleReserves reserves={reservesOuvertes} />
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
@@ -1378,11 +1394,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <div className="flex items-center gap-2">
                     <Input id="ch-contact-tel" value={fields.contact_site_telephone ?? ''}
                            onChange={(e) => set('contact_site_telephone', e.target.value)} />
-                    {telHref(fields.contact_site_telephone) && (
+                    {contact.appeler && telHref(fields.contact_site_telephone) && (
                       <a href={telHref(fields.contact_site_telephone)} title="Appeler"
                          className="link-blue whitespace-nowrap">☎</a>
                     )}
                   </div>
+                  {contact.motif && <p className="text-xs text-muted-foreground">{contact.motif}</p>}
                 </FormField>
                 <FormField label="Horaires d'accès" htmlFor="ch-horaires" className="sm:col-span-2">
                   <Input id="ch-horaires" value={fields.horaires_acces ?? ''}
@@ -1475,7 +1492,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                     </div>
                   ))}
                   <Button size="sm" variant="outline" className="self-start"
-                          onClick={() => navigate('/ventes/dossiers-reglementaires')}>
+                          id="ch-dossier-ouvrir" onClick={() => navigate('/ventes/dossiers-reglementaires')}>
                     Ouvrir le dossier réglementaire
                   </Button>
                 </div>
@@ -1519,7 +1536,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Select value={fields.dossier_statut ?? 'non_concerne'} onValueChange={(v) => set('dossier_statut', v)}>
                     <SelectTrigger id="ch-dstatut"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="non_concerne">Non concerné</SelectItem>
+                      <SelectItem value="non_concerne">À renseigner</SelectItem>
                       <SelectItem value="a_deposer">À déposer</SelectItem>
                       <SelectItem value="depose">Déposé</SelectItem>
                       <SelectItem value="approuve">Approuvé</SelectItem>
@@ -1559,6 +1576,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </TabsContent>
 
             <TabsContent value="jalons" className="flex flex-col gap-4">
+            <ListeReserves reserves={reservesOuvertes} />
             {/* ── CH6 — parcours d'étapes/gates guidé (remplace le simple statut) :
                 chaque étape du cycle de vie configurable (CH1), l'état de son
                 gate (CH2, raisons de blocage en français), la prochaine action
@@ -1787,7 +1805,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             <TabsContent value="photos" className="flex flex-col gap-4">
             {/* ── Photos & fichiers avant/pendant/après (N5) ── */}
             <Section icon={Camera} title="Photos & fichiers">
-              <ChantierPhotos installationId={id} />
+              <PhotosReservees><ChantierPhotos installationId={id} /></PhotosReservees>
             </Section>
             </TabsContent>
 
@@ -1810,76 +1828,18 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   >
                     Créer les interventions standard
                   </Button>}
-                  <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
+                  {peutPlanning && <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
                     Ouvrir la planification
-                  </Button>
+                  </Button>}
                 </span>
               )}
             >
               {interventions.length === 0 ? (
                 <Hint>Aucune intervention.</Hint>
               ) : (
-                <MiniTable head={['Type', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
-                  {interventions.map((iv) => {
-                    const editing = editInterv?.id === iv.id
-                    return (
-                      <tr key={iv.id} className="border-t border-border">
-                        <td className="px-3 py-2">{iv.type_intervention_display ?? iv.type_intervention}</td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Input type="date" aria-label="Prévue" value={editInterv.date_prevue}
-                                   onChange={(e) => setEditInterv(s => ({ ...s, date_prevue: e.target.value }))} />
-                          ) : formatDate(iv.date_prevue)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Input type="date" value={editInterv.date_realisee}
-                                   onChange={(e) => setEditInterv(s => ({ ...s, date_realisee: e.target.value }))} />
-                          ) : formatDate(iv.date_realisee)}
-                        </td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Select value={editInterv.technicien || ALL_NONE}
-                                    onValueChange={(v) => setEditInterv(s => ({ ...s, technicien: v === ALL_NONE ? '' : v }))}>
-                              <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={ALL_NONE}>—</SelectItem>
-                                {users.map((u) => (
-                                  <SelectItem key={u.id} value={String(u.id)}>
-                                    {u.username ?? u.nom ?? `#${u.id}`}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (iv.technicien_nom ?? '—')}
-                        </td>
-                        <td className="px-3 py-2">
-                          {editing ? (
-                            <Input value={editInterv.compte_rendu}
-                                   onChange={(e) => setEditInterv(s => ({ ...s, compte_rendu: e.target.value }))} />
-                          ) : (iv.compte_rendu ?? '—')}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          {!peutInterv ? null : editing ? (
-                            <span className="flex gap-1">
-                              <Button size="sm" loading={editIntervBusy} onClick={saveEditInterv}>
-                                Enregistrer
-                              </Button>
-                              <Button size="sm" variant="ghost" onClick={() => setEditInterv(null)}>
-                                Annuler
-                              </Button>
-                            </span>
-                          ) : (
-                            <span className="flex gap-1">
-                              {droitInterv(iv, 'peut_redater') && <Button size="sm" variant="outline" onClick={() => startEditInterv(iv)}>Éditer</Button>}
-                              {!iv.annulee && droitInterv(iv, 'peut_annuler') && <Button size="sm" variant="ghost" onClick={() => setAnnulerInterv(iv)}>Annuler l&apos;intervention</Button>}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </MiniTable>
+                <TableInterventions interventions={interventions} edition={editInterv} setEdition={setEditInterv} users={users}
+                  peutAgir={peutInterv} droit={droitInterv} occupe={editIntervBusy} onEnregistrer={saveEditInterv}
+                  onEditer={startEditInterv} onAnnuler={setAnnulerInterv} onSupprimee={apresGesteInterv} />
               )}
               {peutPlanifier && <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
                 <FormField label="Type" htmlFor="iv-type">
@@ -1899,18 +1859,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                          onChange={(e) => setInterv(s => ({ ...s, date_prevue: e.target.value }))} />
                 </FormField>
                 <FormField label="Technicien" htmlFor="iv-tech">
-                  <Select value={interv.technicien || ALL_NONE}
-                          onValueChange={(v) => setInterv(s => ({ ...s, technicien: v === ALL_NONE ? '' : v }))}>
-                    <SelectTrigger id="iv-tech"><SelectValue placeholder="—" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_NONE}>—</SelectItem>
-                      {users.map((u) => (
-                        <SelectItem key={u.id} value={String(u.id)}>
-                          {u.username ?? u.nom ?? `#${u.id}`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <ChoixTechnicien id="iv-tech" users={users} valeur={interv.technicien}
+                                   onChange={(v) => setInterv(s => ({ ...s, technicien: v }))} />
                 </FormField>
                 <FormField label="Compte rendu" htmlFor="iv-cr">
                   <Input id="iv-cr" value={interv.compte_rendu}
@@ -2106,8 +2056,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         </AlertDialogContent>
       </AlertDialog>
 
-      <AnnulerInterventionDialog intervention={annulerInterv} onClose={() => setAnnulerInterv(null)}
-        onDone={async () => { setAnnulerInterv(null); await refreshInstallation(); loadHistorique() }} />
+      <AnnulerInterventionDialog intervention={pourAnnulation(annulerInterv)} onClose={() => setAnnulerInterv(null)}
+        onDone={async () => { setAnnulerInterv(null); await apresGesteInterv() }} />
       {/* NTMOB16 — signature client tracée sur le bon de livraison chantier. */}
       <SignatureLivraisonDialog
         open={signatureOpen}

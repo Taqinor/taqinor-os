@@ -159,3 +159,118 @@ Fusion de `origin/dev-l5-chantiers-lot3` (92d11988ca), sans rebase. Tout le code
 - **Cause** : le serveur ne redit plus le conflit dans la ligne du matériel (« 2 articles manquent. »). La 6e ligne vue par le test était la seule à dire le conflit ; la retirer l'aurait caché. Le code de l'écran n'a pas changé.
 - **Test** : attente inchangée, l'ancien texte est posé dans le test. Nouveau test : le conflit a exactement une ligne, qu'il vienne du planning seul ou aussi de la journée.
 - **Non traité, nouveaux genres servis** (`pose_a_deplacer`, `pose_a_confirmer`) : ils s'affichent dans l'ordre servi, mais « Rien d'autre » reste tu même quand ils ont leur ligne, leur point est jaune, et « Confirmer la pose avec … » ouvre la fiche au lieu du message WhatsApp.
+
+## Verdict 4 du relecteur neuf (24/12, PROCHE)
+
+Fusion de `origin/dev-l5-chantiers-lot3` (ae2cef46ef), sans rebase. Code : commit 7ff5c21304. Pile relue : 5f8ff3793f, donc avant plusieurs correctifs déjà pliés.
+
+| Écart | Sort | Ce que fait l'écran |
+|---|---|---|
+| AU4-1 Admin Ventes refusé | déjà corrigé par la session transverse (99e7e9a1c4), après la tête relue | La garde n'est pas dans mes fichiers. `moduleGating.test.js` : Admin Ventes admis sur `/chantiers/aujourdhui` et `/planification`. |
+| AU4-2 numéro du client | **OUVERT, serveur** | Première version retirée : l'écran fabriquait le lien avec le numéro de la fiche, ce que `check_garde_contact.py` interdit. L'écran n'ouvre que le lien servi, dit « Ce chantier n'a pas de numéro de contact de site » et affiche le motif du serveur pour un client opposé. Voir « À faire ailleurs », 1. |
+| AU4-3 « pas encore facturées » | fermé | Recharger n'y changerait rien : le serveur compte les étapes dues et non payées, facturées ou non. Le texte dit « pas encore payées » (la maquette dit « facturées »). |
+| AU4-4 Coopérative Agdal | corrigé au serveur (6927f6606c), après la tête relue | La ligne dit « Mise en service aujourd'hui » et ouvre le planning. |
+| AU4-5 pose sans acompte | fermé pour qui voit les ventes, **reste au serveur** | L'écran absorbait ce fait dans la ligne de l'argent. Il a sa ligne rouge, avec les mots de la carte ; pose d'aujourd'hui : juste après les conflits. Voir « À faire ailleurs », 2. |
+| AU4-6 « Voir le détail » | fermé | La ligne dépliée remonte en haut de la liste. |
+| AU4-7 pas d'indice de défilement | fermé | Ombre au bord de la liste tant qu'il reste une suite, barre fine. |
+| AU4-9 ordre d'urgence | fermé | Lignes rouges avant les ambre, ordre du serveur à l'intérieur. |
+| AU4-11 double point | corrigé au serveur (`phrase_finie`), après la tête relue | |
+| AU4-12 réception | fermé | « Fixer la réception », comme le serveur et la maquette. Le tour 3 avait demandé l'inverse, car l'écran ouvert fait signer. |
+| AU4-13 bouton trop large | fermé | « Confirmer la pose » ; ligne de 83 px. |
+| AU4-14 « Tout est à jour » | fermé | x = 1093, comme sur Chantiers. Annule le calage à droite du tour 2. |
+| AU4-15 et tour 3 n° 16 | fermé | « Rien d'autre… » revient quand chaque point connu a sa ligne. Tu si le planning n'est pas lu, si l'argent est masqué, ou si `nb_a_regler` dépasse les lignes. |
+| AU4-16, AU4-17 | **OUVERTS, autres lanes** | Voir « À faire ailleurs », 3 et 4. |
+| Tour 3 n° 8 | fermé | « Facturer sur la fiche » quand c'est cette tranche qui reste à facturer, sinon « Ouvrir la fiche ». |
+| Tour 3 n° 12 | **OUVERT, serveur** | `client_prevenu_a` est toujours nul : aucun envoi n'est horodaté. |
+| AU4-8, AU4-10 | laissés tels quels | Décision de Reda. |
+
+**AU4-10, la règle de chaque écran.**
+- Accueil, « Prêts à poser » (`synthese_chantiers._prets_a_poser`) : chantier pas commencé, avec acompte reçu, matériel complet, dossier réseau en règle, date ET équipe fixées, puis date confirmée par le client.
+- Planning, « Prête » (`planning_semaine._a_placer`) : seulement les chantiers SANS date ; `manques_avant_pose` vide, soit matériel, acompte et dossier.
+- Un chantier « Prête » au Planning n'a pas de date : il ne peut donc jamais compter dans « Prêts à poser » de l'accueil.
+
+**À faire ailleurs :**
+1. Serveur, `whatsapp_client.lien_whatsapp_client` : il ne lit que `contact_site_telephone` ; la fiche (`entete_chantier.client_site`) prend ensuite `client.telephone`. Même repli à poser là : cela règle aussi « Prévenir » du Planning, « Donner des nouvelles » de Matériel et le rappel de la fiche.
+2. Serveur synthèses, `_a_regler` : « acompte non reçu » n'est servi que dans `etat` de la ligne `a_encaisser`, donc jamais sans `ventes_voir`, ni pour un chantier sans tranche d'acompte due (sans devis accepté). « Pose datée, dossier réseau non approuvé », rouge sur la carte, n'a de ligne pour personne. Il faut une ligne par chantier que `etape_utile` classe `a_regler` pour ces deux motifs.
+3. Lane Matériel, `GesteCommander` (`MaterielChantiers.jsx`) : `ouvrir` lit `getChantiersMateriel` sans rien montrer ; désactiver le bouton et écrire « Préparation… » pendant la lecture.
+4. Lane Réception, `ReceptionChantier.jsx` : la flèche mène toujours à la fiche et Échap n'est pas écouté. Mes liens transmettent déjà `state.retour = '/chantiers/aujourdhui'`.
+
+**Contrôles.** `features/installations` et `pages/installations` : 1329 tests passés avant le dernier test ajouté, puis ceux de l'écran rejoués ; eslint 0 ; gardes de dates, propriété, API, doublons, routes, page 1 : OK.
+
+**À juger à l'écran** : page STATIQUE seulement (1440 × 900 : page de 900 px, 9 lignes, liste qui défile). Jamais vus sur la pile réelle : le détail déplié et la ligne d'Omar Tazi.
+
+## Verdict 5 du relecteur neuf (24/12, PROCHE)
+
+Pile relue : 5ff2fc0376. Le fichier `verdicts-5/Aujourdhui.md` n'était pas encore poussé : travail fait sur le résumé de l'orchestrateur. Un commit par point.
+
+| Écart | Sort | Ce que fait l'écran |
+|---|---|---|
+| AU4-2 | écran fermé, **numéro : serveur** | Plus aucun lien sans destinataire. Lien nul, lien sans numéro ou refus 409 : le motif prend la place du bouton, après l'appui. Motif servi (`motif`) d'abord, sinon « WhatsApp indisponible : pas de contact de site sur ce chantier. » Une panne garde le bouton et dit l'erreur. Bouton sur une ligne de texte, 44 px. |
+| AU4-8 | fermé | « dont 9 à l'heure, 3 à régler et 1 en retard » : les trois parts servies (`a_l_heure`, `nb_a_regler`, `en_retard`). |
+| AU4-10 | **serveur** | Voir ci-dessous. |
+| AU4-16 | fermé (`MaterielChantiers.jsx`) | Dès l'appui : bouton inactif, « Préparation… ». |
+| AU4-17 | fermé (`ReceptionChantier.jsx`) | Flèche et Échap suivent `state.retour` (écran du module seulement), à défaut la fiche. Échap ne quitte ni un dialogue ni un champ. |
+| AU5-1 | cause trouvée par lecture du code, fermé (`PlanificationPage.jsx`, `installationsApi.js`) | Le Planning s'ouvre puis lit `equipes/`, que le serveur refuse vraiment à l'Admin Ventes (`EquipeViewSet` : `LectureDuModule`, sans octroi). Le bandeau global montrait ce refus ; l'écran sait s'en passer, il ne le montre plus. |
+| AU5-2 | fermé | Sans bouton servi : « Ouvrir la fiche » (client à confirmer), « Ouvrir le planning » (sans équipe, à déplacer). |
+| AU5-3 | fermé | Acompte et matériel du même chantier : une ligne, deux boutons, les articles manquants dits une fois. Un conflit garde sa ligne. |
+| AU5-4 | fermé | À partir de quatre cartes, elles se resserrent : cinq tiennent dans 463 px. |
+
+**AU4-10 : le serveur sert deux valeurs, le Planning a raison.**
+- Accueil : `synthese.prets_a_poser.nombre` (`synthese_chantiers._prets_a_poser`) exige aussi la date, l'équipe et la confirmation du client.
+- Planning : `a_placer[].prete` (`planning_semaine._a_placer`) = `manques_avant_pose` vide : acompte, matériel, dossier.
+- La maquette de l'accueil écrit « Villa Idrissi : matériel complet, acompte reçu, date à fixer » : un chantier SANS date y est prêt. L'exemple du contrat aussi.
+- À faire : `_prets_a_poser` retient les chantiers pas commencés dont `manques_avant_pose` est vide, et `resume` dit ce qui reste. `filtres.prets_a_poser` (écran Chantiers) suit, car il vient de la même liste. L'écran n'a rien à changer pour le nombre.
+- Pas contourné ici : lire le Planning depuis l'accueil laisserait le filtre de Chantiers sur l'autre nombre.
+
+**Fichiers d'autres lanes touchés**, à la demande de l'orchestrateur, un commit chacun : `MaterielChantiers.jsx` (AU4-16), `ReceptionChantier.jsx` (AU4-17), `PlanificationPage.jsx` et `installationsApi.js` (AU5-1).
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
+
+## Verdict 6 du relecteur neuf (24/12, PROCHE, aucun majeur)
+
+Pile relue : 3d3e6c5a89. `verdicts-6/Aujourdhui.md` pas encore poussé : travail fait sur le résumé de l'orchestrateur. Un commit par point.
+
+| Écart | Cause | Écran |
+|---|---|---|
+| AU6-1 | **serveur** | Prêt : toute ligne servie avec `etat.niveau` = `a_regler` est rouge et passe avant les ambre ; le genre `dossier` sans bouton mène à la fiche. La ligne n'apparaîtra qu'une fois servie. |
+| AU6-2 | **serveur** (jours manquants), écran (consigne) | Le technicien ne lit plus ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine. Conflits et absences restent dits. |
+| AU4-10 | **serveur** | Test du cas ajouté sur la forme attendue. Rien n'est additionné ici : le filtre de Chantiers lit la même liste et resterait sur l'autre nombre. |
+| AU6-3 | écran, fermé | L'écran lit `lien-whatsapp/` à l'affichage : en cas de 409, bouton inactif d'entrée et motif servi dessous (« Contact refusé : … »). Même chose sans numéro. |
+| AU6-4 | écran, fermé | « 6 à poser, aucun n'a tout : acompte, matériel, dossier réseau, date et équipe, accord du client ». Le nombre de points par chantier n'est pas servi : la phrase ne compte pas. |
+| Arrivée passée | écran, fermé | Heure dépassée à la lecture de la page : « arrivée prévue à 09:00 ». |
+| Date vide de « Replanifier » | écran, fermé | Le dialogue s'ouvre sur la journée de pose à venir affichée dans la semaine. Un retard sans journée à venir garde le champ vide : la date est à choisir, aucune n'est inventée. |
+
+**À router au serveur, `apps/installations/synthese_chantiers.py`**
+
+1. **AU6-1, `_a_regler`** : il ne connaît que retard, manque, réception, argent et client sans nouvelle. Un chantier que la carte dit `a_regler` pour son dossier réseau est compté dans `nb_a_regler`, mais n'a pas de ligne. Règle à tenir : tout chantier dont le niveau (`niveaux_des_chantiers`) est `a_regler` a au moins une ligne. Ligne attendue : `genre` `dossier`, `detail` et `etat` {niveau, libelle} avec les mots de `etape_utile`, `bouton` « Ouvrir la fiche », `geste` `voir_fiche` (l'écran connaît ces deux clés). Exemple à ajouter au contrat.
+2. **AU6-2, `aujourdhui()`** : `interventions` vient de `scoper_interventions` sur les chantiers de la portée ; `planifiees` vient de `qui_sort` avec `_miennes`, la lecture du Planning. Seule la première alimente `sur_le_terrain` et `jours` : le membre d'une équipe qui n'est pas le technicien désigné n'y voit pas ses poses. Les deux sections doivent partir de `planifiees`. Les tests à écrire : Omar Tazi aujourd'hui, Riad Fassi samedi et dimanche pour Hamza.
+3. **AU4-10, `_prets_a_poser` et `synthese()`** : le verdict `a_dater` (complet, sans date) sort dans `prets_a_dater`, à part. Il doit entrer dans `prets_a_poser` (`nombre`, `chantiers`), et `filtres.prets_a_poser` suivre. Le Planning dit déjà « Prête » par le même verdict.
+
+**Coût de AU6-3** : une lecture de plus par bouton WhatsApp affiché. Un motif servi sur la ligne d'`a_regler` l'éviterait.
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
+
+## Verdict 7 du relecteur neuf (24/12, PROCHE, aucun majeur)
+
+Pile relue : ff56ad77f1. `verdicts-7/Aujourdhui.md` pas encore poussé : travail fait sur le résumé de l'orchestrateur. Un commit par point.
+
+| Écart | Cause | Écran |
+|---|---|---|
+| AU6-1 | **serveur** | La liste n'est pas coupée à l'écran : les deux lignes ne sont pas servies. En attendant, « + 2 autres chantiers à régler » et « Voir les chantiers », depuis `synthese.nb_a_regler`. Disparaît dès que les lignes sont servies. |
+| AU6-2 | **serveur** | Rien à faire ici : les lignes manquent dans `jours` et `sur_le_terrain`. |
+| AU5-1 | écran, fermé | Le Planning lisait `interventions/?installation=` pour proposer un remède aux conflits, geste réservé à qui planifie. Sans ce droit, il ne lit plus. Le 403 du serveur est normal, aucun octroi à ajouter. |
+| AU7-1 | écran, fermé | « Karim : rentrée ». Noms sans « Équipe » : deux lignes. |
+| AU6-3, AU7-2 | écran, fermé | « Vérification… », bouton inactif, tant que le contact et la facturation ne sont pas connus ; puis le bon libellé d'emblée. |
+| AU7-3 | écran, fermé | « En route · attendue depuis 09:00 », ou « Prévue à 09:00, pas encore partie ». |
+| AU4-10 | écran, fermé sur l'accueil | Réunion des deux listes servies `prets_a_poser` et `prets_a_dater` (même verdict que « Prête » au Planning), chaque chantier une fois. |
+| Pieds de tuile | écran, fermé | Deux lignes (page statique). |
+
+**À router au serveur**, route `GET /api/django/installations/chantiers/aujourdhui/`, `synthese_chantiers.py` :
+1. AU6-1 : clé `a_regler[]`, fonction `_a_regler`. Tout chantier compté dans `synthese.nb_a_regler` doit y avoir une ligne (genre `dossier` pour Bennani et Idrissi).
+2. AU6-2 : clés `sur_le_terrain[]` et `jours[].lignes[]`. Partir de `planifiees` (`qui_sort` avec `_miennes`), pas de `scoper_interventions` seul.
+3. AU4-10, filtre de l'écran Chantiers : `synthese.prets_a_poser` et `synthese.filtres.prets_a_poser` ne comptent pas les complets sans date. L'accueil les compte déjà ; le filtre dira un nombre plus bas tant que le serveur ne les réunit pas.
+4. AU6-3 : le motif du contact servi sur la ligne (`a_regler[]`) supprimerait la lecture par bouton, donc l'attente « Vérification… ».
+
+**Fichiers d'une autre lane touchés** (AU5-1) : `PlanificationPage.jsx` et `installationsApi.js`.
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.

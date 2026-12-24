@@ -8718,6 +8718,72 @@ decisions:
     date: "2026-12-23"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026), réversible"
     taches: []
+  - id: D-ACAL-358
+    question: "Quel facteur d'émission du réseau le rapport d'étude du calepinage lit-il pour le CO₂ évité ?"
+    options:
+      - cle: reglage_societe_existant
+        texte: "Le réglage de la société déjà lu par le monitoring, les chantiers et le devis C&I (`apps.parametres.selectors.facteur_co2_reseau`) ; aucune valeur par défaut ; sans valeur ou sans source, la ligne n'est pas imprimée"
+      - cle: cle_calepinage
+        texte: "Une clé propre au calepinage (`facteur_emission_reseau_kg_kwh`), comme l'écrit le texte d'ACAL765 : deux réglages pour une même valeur"
+    reponse: reglage_societe_existant
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le tri : un seul chiffre par valeur ; le motif GATED d'ACAL765 tombe (aucun facteur n'est choisi par nous)"
+    taches: [ACAL765]
+  - id: D-ACAL-359
+    question: "La clause d'ACAL1312 « toutes les @media de la coque dans la feuille 56 » couvre-t-elle `tablette.css`, `58-telephone.css` et `roofbuilder.css` ?"
+    options:
+      - cle: mise_en_page_de_la_coque
+        texte: "Toutes celles de la mise en page de la coque : les blocs @media de `atelier/coque/tablette.css` passent dans la feuille 56 ; le téléphone (`58-telephone.css`) et `roofbuilder.css` gardent les leurs"
+      - cle: toutes_sans_exception
+        texte: "Toutes sans exception, téléphone et outil de toit compris"
+    reponse: mise_en_page_de_la_coque
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par la trace docs/audits/acceptation/ACAL/traces/2026-12-20-cloud/coque.md"
+    taches: [ACAL1312]
+  - id: D-ACAL-360
+    question: "Quel code HTTP pour une plage de plafond d'injection inversée ou qui en chevauche une autre (ACAL828, ACAL1675) ?"
+    options:
+      - cle: garder_409
+        texte: "Garder 409, comme le code et `test_calx190_autoconsommation.py` : une règle qui lie plusieurs valeurs est un conflit ; 400 reste pour un format invalide ; le texte d'ACAL828 est à corriger, pas le code"
+      - cle: passer_400
+        texte: "Passer à 400, comme l'écrit ACAL828"
+    reponse: garder_409
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; le texte d'ACAL1675 prévoit ce cas (corriger ACAL828, pas le code) ; D-ENF11-CRENEAU-400 et D-ENF11-WORKFLOW-BOUCLE-400 ne visent que leurs propres routes ; l'écran lit la clé d'erreur, pas le code"
+    taches: [ACAL1675]
+  - id: D-ACAL-361
+    question: "Après un repavage complet d'un pan, les numéros des panneaux repartent-ils de 1 à N (ACAL1720) ?"
+    options:
+      - cle: invariant_si_cable
+        texte: "Un pan câblé (ou dont la table n'a pas été lue) garde l'invariant « un numéro engagé désigne une place pour toujours » ; les autres pans repartent de 1 — état du code de la base"
+      - cle: toujours_1_a_n
+        texte: "Toujours 1…N après tout repavage complet, comme l'écrivait le texte d'origine de la tâche ; l'affectation manuelle des chaînes est alors purgée ou signalée"
+    reponse: invariant_si_cable
+    date: "2026-12-23"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (23/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; recommandation de la note du 21/12 dans la tâche ; S'ÉCARTE du « choix tranché » du texte d'origine d'ACAL1720 : un plan de pose câblé peut donc encore commencer après 1 ; aucun code changé"
+    taches: [ACAL1720]
+  - id: D-ACAL-362
+    question: "ACAL2025 et ACAL2013 disent que le devis n'est « jamais une source » : le devis lié peut-il encore donner l'onduleur quand la conception n'en désigne aucun ?"
+    options:
+      - cle: exception_onduleur_inscrite
+        texte: "Oui, seule exception : quand la conception ne désigne aucun onduleur, `devis_apercu.onduleur_du_calepinage_lie` lit celui du devis lié, par le lecteur commun (état du code, R92-12, tests existants) ; le texte d'ACAL2025 est à préciser, pas le code"
+      - cle: jamais_source
+        texte: "Non : sans onduleur désigné dans la conception, l'étude reste sans onduleur et le dit ; le repli R92-12 est retiré"
+    reponse: exception_onduleur_inscrite
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
+    taches: [ACAL2025]
+  - id: D-ACAL-363
+    question: "« Prêt à envoyer ? » : quand le calcul propose un onduleur que personne n'a désigné, la ligne est-elle « à régler » (texte d'ACAL858) ou une information ?"
+    options:
+      - cle: information_proposee
+        texte: "Une information « Proposé par le calcul » (état du code, commit 43e164e231, test `test_acal858_onduleur_du_calcul_est_propose_pas_designe`) ; sans aucun onduleur la ligne reste « à régler » ; le verdict global reste « À compléter », jamais « Publiable » ; le texte d'ACAL858 est à préciser, pas le code"
+      - cle: a_regler
+        texte: "« À régler : matériel non désigné », comme l'écrit ACAL858, même quand le calcul en propose un"
+    reponse: information_proposee
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; l'écart a été relevé par la vérification du 24/12 ; aucun code changé"
+    taches: [ACAL858]
   - id: D-ACAL-370
     question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
     options:
@@ -8762,6 +8828,17 @@ decisions:
     date: "2026-12-23"
     source: "réponse du fondateur le 23/12/2026 (soir), questions posées en session"
     taches: []
+  - id: D-ACAL-374
+    question: "CO₂ évité sur le rapport d'étude : que faire quand le facteur d'émission réglé n'a pas de date ou pas de source ?"
+    options:
+      - cle: ne_pas_imprimer
+        texte: "La ligne ne sort pas sur le document client ; l'écran nomme le réglage à renseigner ; un facteur daté et sourcé s'imprime avec sa source"
+      - cle: imprimer_sans_date
+        texte: "La ligne sort, la date (ou la source) est simplement omise"
+    reponse: ne_pas_imprimer
+    date: "2026-12-24"
+    source: "décision prise par l'orchestrateur le 24/12/2026, à confirmer par le fondateur ; ce n'est pas une réponse de Reda ; règle : un chiffre client est réel, traçable, ou omis"
+    taches: [ACAL765]
   - id: D-APOD-1
     question: "Le passe-outre du Directeur reconnaît le Directeur au droit « Voir le journal », que tout Administrateur peut octroyer à n'importe quel rôle : qui est Directeur ?"
     options:
@@ -9577,3 +9654,15 @@ decisions:
     date: "2026-12-23"
     source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; réponse complémentaire de la nuit du 23 au 24/12 : oui, avec trace"
     taches: [ACHT1528]
+
+  - id: D-CHL5-30
+    question: "Le Directeur rouvre-t-il un chantier clôturé d'un geste, ou par le dialogue commun « Passer outre » ?"
+    options:
+      - cle: dialogue_commun
+        texte: "Par le dialogue commun : refus marqué, motif écrit, ligne au journal ; les autres profils gardent le refus"
+      - cle: un_geste
+        texte: "D'un geste, comme avant"
+    reponse: dialogue_commun
+    date: "2026-12-24"
+    source: "répondu par Reda le 24/12/2026 par le questionnaire interactif (« Oui, dialogue commun ») ; d'abord noté par erreur sous le numéro D-CHL5-22, déjà pris (`docs/audits/l5-chantiers/lot4/DECISIONS-2412.md`)"
+    taches: [APOD16]

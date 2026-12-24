@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 93e6d4e4114bdca51540574b47f1fab29cfd6e54450d2ab9848a418faa4570e0
+Structure fingerprint: 7983f9454765b0aaca88584ab19f40646fb631a3409b0801ea891b60a56eff5f
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -465,7 +465,6 @@ commercial section above). Both JWT-protected, both no-op without their key.
 - Front, écrans neufs : `features/installations/ecrans/` (`AujourdhuiChantiers`, `MaterielChantiers`), `client/` (`SuiviClient`), `reception/` (`ReceptionChantier`) et `terrain/` (`FinDeJournee`, plus `SurLeToitPage` dans `InterventionFieldExecution.jsx`) ; routes d'écran `/chantiers/aujourdhui`, `/chantiers/materiel`, `/chantiers/reception`, `/ma-journee/sur-le-toit/:id`, `/ma-journee/fin-de-journee/:id`.
 - Serveur, routes neuves de `/api/django/installations/chantiers/` : `synthese/`, `aujourdhui/`, `materiel/`, `planning-semaine/` (niveau liste), `{id}/argent/`, `{id}/fil/`, `{id}/suivi-client/` (`views/chantier_synthese.py`, `views/chantier_fiche.py`) et `{id}/lien-whatsapp/` ; `interventions/{id}/lien-rapport/` rend aussi `wa_url`. Les liens WhatsApp vers le client passent par `whatsapp_client.py`, derrière `peut_contacter` (409 si le client est opposé).
 - Serveur : les réponses neuves (fil, argent, prêt à poser, ma tournée enrichie) ont leurs exemples sous `apps/installations/contract_samples/` ; les mocks de test les importent via `reponseContrat('installations', ...)`.
-- Lot 3 (12/2026), serveur : `apps/installations/` gagne `confirmation_pose.py` (le client confirme ou propose une date de pose, `views/confirmation_pose.py`), `photos_client.py` (trois photos choisies pour le client, `views/photos_client.py`), `indisponibilites.py` (absences d'équipe), `regles_etape.py` (règles de passage d'étape), `droits_intervention.py` (valider, annuler, redater : bureau seul), `models_suivi_client.py` ; une réserve se retire avec un motif (jamais supprimée) ; migrations 0142 à 0148 ; exemples de réponse sous `contract_samples/` (`chantier_reception`, `chantier_reserve_retirer`, `chantier_confirmation_date_pose`, `intervention_photos_client`, `chantier_changer_statut`).
 
 ## 5. Frontend
 
