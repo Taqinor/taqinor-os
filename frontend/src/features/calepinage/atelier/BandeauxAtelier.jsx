@@ -87,7 +87,7 @@ export default function BandeauxAtelier({
     {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. Avec un motif, `cal-alerte-entiere` :
         la bande repliée de la coque ne le cache ni ne le coupe (il dit pourquoi les boutons ont disparu). */}
     {lectureSeule && (
-      <div className={`rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5${raisonLectureSeule ? ' cal-alerte-entiere' : ''}`} data-testid="pv20-lecture-seule" data-alerte-nom="lecture seule">
+      <div className={`cal-bandeau-fermeture rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5${raisonLectureSeule ? ' cal-alerte-entiere' : ''}`} data-testid="pv20-lecture-seule" data-alerte-nom="lecture seule">
         <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
         <p className="mt-3 text-sm text-foreground" role="status">
           {raisonLectureSeule || (estCalepinage
