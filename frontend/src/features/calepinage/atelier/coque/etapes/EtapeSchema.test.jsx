@@ -38,6 +38,7 @@ import EtapePanneaux from './EtapePanneaux'
 import { oublierLecturesServies } from './panneaux/lectures'
 import CoqueAtelier from '../CoqueAtelier'
 import { declarerSource } from '../../simulationFraiche'
+import { publierEtatReseau } from '../../../../../lib/sondeReseau'
 import { premierOngletEtape } from '../../parcoursGuide'
 import { coqueSurRoute } from '../../../__tests__/montageCoque'
 
@@ -1170,5 +1171,55 @@ describe('Lot 69 (Y7) — bandeau « La pose a changé » : jamais un mot par li
       style.remove()
       boite.remove()
     }
+  })
+})
+
+/* ACAL2029 (clause « hors ligne ») à l'étape Résultats — les valeurs du dernier calcul lu restent, hors ligne comme au retour
+   du réseau : jamais « Résultats indisponibles » tant qu'un résultat a été lu. */
+describe('Étape Résultats — hors ligne, les valeurs du dernier calcul restent (ACAL2029)', () => {
+  const coupure = () => Promise.reject(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+  const reseau = async (present) => {
+    vi.stubGlobal('fetch', vi.fn(present ? () => Promise.resolve({}) : coupure))
+    await act(async () => { window.dispatchEvent(new Event(present ? 'online' : 'offline')) })
+  }
+  const ouvrir = (id) => render(<MemoryRouter><EtapeResultats calepinageId={id} /></MemoryRouter>)
+  beforeEach(() => {
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: { entrees: [] } })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.parametres.get.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat', 'exemple') })
+  })
+  afterEach(async () => { await reseau(true); vi.unstubAllGlobals() })
+
+  it('coupure ⇒ la mention ; réseau revenu et relecture en échec ⇒ les valeurs restent ; relecture réussie ⇒ plus de mention', async () => {
+    ouvrir(7701)
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(document.body).not.toHaveTextContent('valeurs du dernier calcul')
+    await reseau(false)
+    expect(await screen.findByText('valeurs du dernier calcul, hors ligne')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    await reseau(true)
+    expect(await screen.findByText('valeurs du dernier calcul, relecture impossible')).toBeInTheDocument()
+    expect(screen.getByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal236-erreur')).toBeNull()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('calepinage_resultat', 'exemple') })
+    fireEvent.click(screen.getByTestId('cal-reessayer-lecture'))
+    await waitFor(() => expect(document.body).not.toHaveTextContent('valeurs du dernier calcul'))
+  })
+
+  it('étape rouverte hors ligne ⇒ le dernier résultat lu est redit ; un refus du serveur ne le redit pas', async () => {
+    const { unmount } = ouvrir(7702)
+    await screen.findByTestId('cal-resultats-tuiles')
+    unmount()
+    act(() => publierEtatReseau(false)) // le bandeau général l'a constaté avant la réouverture
+    calepinageApi.calepinages.resultat.mockImplementation(coupure)
+    const rouverte = ouvrir(7702)
+    expect(await screen.findByTestId('cal-resultats-tuiles')).toBeInTheDocument()
+    expect(screen.getByText('valeurs du dernier calcul, hors ligne')).toBeInTheDocument()
+    rouverte.unmount()
+    calepinageApi.calepinages.resultat.mockRejectedValue({ response: { status: 404 } })
+    ouvrir(7702)
+    expect(await screen.findByTestId('cal236-erreur')).toBeInTheDocument()
   })
 })
