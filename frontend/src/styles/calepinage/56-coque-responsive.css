@@ -1861,6 +1861,31 @@
   .cal-coque .cal-panneau-etape-pied { padding: 8px 16px; }
 }
 
+/* TEL-COUCHE L1 — TOIT-INVISIBLE : couché, les chiffres sur deux rangées, la légende et le lecteur empilés ne laissaient du toit
+   qu'une bande. Chiffres sur une rangée serrée, légende et lecteur au ras du bas (côte à côte panneau replié), et les marges
+   de 8 px reportées sur le panneau replié et le calque des pièces, qui sortaient de l'écran. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) { margin: 0 -8px 0 0; }
+  .cal-coque.cal-coque[data-cadre='carte'][data-avance='0']:not([data-presentation='1']) .cal-coque-sur-carte { inset: -8px; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce.cal-pan-puce { top: 8px; left: 8px; min-height: 0; height: auto; max-width: calc(100% - 16px); padding: 4px 2px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce:not(:has(> .cal-pan-puce-phrase, > .cal-pan-puce-ligne)) { flex-wrap: nowrap; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur.cal-indicateur { flex-direction: row; align-items: center; gap: 6px; padding: 0 8px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { font-size: 1rem; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-coque-sur-carte .cal-pan-puce.cal-pan-puce { flex-wrap: nowrap; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-coque-sur-carte .cal-pan-puce > .cal-pan-puce-ligne { flex: 1 1 auto; order: 0; }
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { left: 8px; bottom: 8px; }
+  .cal-coque.cal-coque .cal-carte-soleil .cal-pan-lecteur.cal-pan-lecteur { left: 122px; right: 8px; bottom: 8px; }
+  .cal-coque.cal-coque .cal-carte-soleil .cal-pan-legende.cal-pan-legende { left: 8px; bottom: 72px; width: 220px; min-height: 0; gap: 1px; padding: 2px 10px 4px; }
+  .cal-coque .cal-carte-soleil .cal-pan-legende-titre { min-height: 20px; position: relative; }
+  .cal-coque .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
+  .cal-coque.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-carte-soleil .cal-pan-legende.cal-pan-legende { left: 122px; bottom: 8px; }
+  .cal-coque.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-carte-soleil .cal-pan-lecteur.cal-pan-lecteur { left: 350px; }
+  .rp9-host.cal-coque.cal-coque[data-etape='panneaux'][data-expert='0']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut {
+    top: 72px; bottom: auto; right: 0; left: auto; max-width: min(20rem, 100%);
+  }
+  .rp9-host.cal-coque.cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-panneau-etape[data-replie='1']:not([hidden])) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { top: 48px; }
+}
+
 /* TEL-FACTURE — au téléphone, une raison (« Production non calculée : renseignez la facture ») ou le total du site prend
    sa propre ligne sous les chiffres, au lieu de les écraser ou de déborder de la poignée. */
 @media (max-width: 1023px) {

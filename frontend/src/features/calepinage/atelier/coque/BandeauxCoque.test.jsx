@@ -1646,6 +1646,28 @@ describe('TEL-COUCHE — téléphone couché : la feuille de réglages monte à 
   })
 })
 
+/* TEL-COUCHE (L1 à L4) : jsdom ne met rien en page, les bords se mesurent à l'écran à 844 × 390. */
+const BLOC_COUCHE = (repere) => {
+  const css = FEUILLE_COQUE()
+  const debut = css.indexOf(repere)
+  expect(debut).toBeGreaterThan(-1)
+  const bloc = css.slice(debut, css.indexOf('\n}', debut))
+  expect(bloc).toContain('@media (orientation: landscape) and (max-height: 520px)')
+  return bloc
+}
+
+describe('TEL-COUCHE L1 — « Les panneaux » : le toit garde sa hauteur et rien ne sort de l’écran', () => {
+  it('chiffres serrés, pièces du bas au ras du bord, panneau replié et calque calés sur les marges de 8 px', () => {
+    const bloc = BLOC_COUCHE('L1 — TOIT-INVISIBLE')
+    expect(bloc).toContain(".cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) { margin: 0 -8px 0 0; }")
+    expect(bloc).toContain('.cal-coque-sur-carte { inset: -8px; }')
+    expect(bloc).toContain('.cal-pan-puce:not(:has(> .cal-pan-puce-phrase, > .cal-pan-puce-ligne)) { flex-wrap: nowrap; }')
+    expect(bloc).toContain('.cal-pan-lecteur { left: 122px; right: 8px; bottom: 8px; }')
+    expect(bloc).toContain('.cal-pan-legende { left: 122px; bottom: 8px; }')
+    expect(bloc).toContain('.cal-pan-lecteur { left: 350px; }')
+  })
+})
+
 describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
   it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
     const { default: PanneauEtape } = await import('./PanneauEtape')
