@@ -280,6 +280,36 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
         onduleur = self._item('brouillon', 60, None, 'Garantie constructeur 10 ans', 'Onduleur hybride Deye 8kW')
         self.assertEqual(onduleur['garantie'], '5 ans')
 
+    def test_le_champ_rempli_gagne_sur_un_texte_sans_n_ans(self):
+        """D-ACAL-356 : une durée écrite autrement que « N ans » (anglais, en
+        lettres, somme, arabe) ne l'emporte pas sur le champ rempli."""
+        panneau, onduleur = 'Panneau Jinko 710W', 'Onduleur hybride Deye 8kW'
+        for nom, mois, production, texte, attendu in (
+                (panneau, 144, 300, '12 years product, 30 years performance', '12 ans produit · 25 ans performance'),
+                (panneau, 144, 300, 'Garantie dix ans', '12 ans produit · 25 ans performance'),
+                (panneau, 144, 300, 'Garantie du fabricant', '12 ans produit · 25 ans performance'),
+                (panneau, None, 300, '30 years performance', '25 ans performance'),
+                (panneau, 144, None, 'Garantie 10 ans', '12 ans produit'),
+                (onduleur, 60, None, 'Garantie dix ans', '5 ans'), (onduleur, 60, None, '10 years warranty', '5 ans'),
+                (onduleur, 60, None, 'Garantie 10 (dix) ans', '5 ans'), (onduleur, 60, None, '5+5 ans', '5 ans'),
+                (onduleur, 60, None, '5 ans + 5 ans', '5 ans'), (onduleur, 60, None, 'ضمان 10 سنوات', '5 ans'),
+                (onduleur, 60, None, 'Garantie 5 ans, extension 10 years', '5 ans')):
+            for statut in ('brouillon', 'envoye'):
+                with self.subTest(texte=texte, mois=mois, production=production, statut=statut):
+                    self.assertEqual(self._item(statut, mois, production, texte, nom)['garantie'], attendu)
+
+    def test_texte_d_accord_ou_champ_vide_intact(self):
+        panneau, onduleur, batterie = 'Panneau Jinko 710W', 'Onduleur hybride Deye 8kW', 'Batterie Deye 16 kWh'
+        for nom, mois, production, texte in (
+                (panneau, 144, 360, self.TEXTE), (panneau, 144, None, self.TEXTE), (panneau, None, 360, self.TEXTE),
+                (panneau, None, 300, 'Garantie 12 ans'), (panneau, 144, None, '30 years performance'),
+                (onduleur, None, None, 'Garantie dix ans'), (onduleur, 60, None, ''),
+                (onduleur, 60, None, 'Garantie constructeur 5 ans'), (onduleur, 60, None, 'Garantie 60 mois'),
+                (batterie, 120, None, 'Garantie constructeur 10 ans (≥ 6000 cycles, EOL 70 %)'),
+                (batterie, 120, None, 'Garantie 10 ans · 8 000 cycles (0,2C, 25 °C, DoD 95 %, fin de vie 70 %)')):
+            with self.subTest(texte=texte, mois=mois, production=production):
+                self.assertEqual(self._item('envoye', mois, production, texte, nom)['garantie'], texte)
+
     def test_r104_8_champ_vide_le_texte_n_est_pas_lu(self):
         """Champs vides : texte et repli d'avant, aucune durée tirée du texte ;
         en pompage, aucune garantie (AGR305)."""
