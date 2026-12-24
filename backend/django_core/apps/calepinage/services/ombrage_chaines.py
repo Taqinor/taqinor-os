@@ -97,8 +97,9 @@ def motif_ombres_non_mesurees(layout):
         _compte(obstacles, 'obstacle', 'obstacles') if obstacles else '',
         _compte(voisins, 'objet voisin', 'objets voisins') if voisins else '')))
     # X2 (cloud4) — « non comptée » dit OÙ : l'étape Panneaux montre à côté l'estimation de l'outil (« ≈ 1 % »).
+    verbe = 'fait' if obstacles + voisins == 1 else 'font'
     return ('Ce toit porte %s qui %s de l’ombre, pas encore comptée dans la production simulée : ouvrez le calcul '
-            'des ombres du toit, puis relancez la simulation.' % (objets, 'fait' if obstacles + voisins == 1 else 'font'))
+            'des ombres du toit, puis relancez la simulation.' % (objets, verbe))
 
 
 MOTIF_ACCES_PERIME = (
