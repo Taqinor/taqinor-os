@@ -11,7 +11,7 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import type { LngLat } from '../../lib/roof';
-import { refusCoin } from './traceValide';
+import { refusCoin, repeteLeDernier } from './traceValide';
 import {
   availableOptionalLayers, FOND_SANS_IMAGERIE_CLAIR, FOND_SANS_IMAGERIE_SOMBRE, getOptionalLayer, imageryDisclosure, optionalLayerSourceSpec, resolveImageryProvider,
 } from '../../lib/roofConfig';
@@ -956,9 +956,8 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       if (finishBtn && !finishBtn.disabled) finishBtn.click();
       return;
     }
-    // CALX89 — le point cliqué passe d'abord par les AIDES AU TRACÉ (magnétisme angulaire).
-    // Puce éteinte (ou Alt maintenue) ⇒ `v` revient tel quel, donc le tracé est identique à
-    // celui d'aujourd'hui, point pour point.
+    // CALX89 — le point cliqué passe d'abord par les AIDES AU TRACÉ (magnétisme angulaire) ;
+    // puce éteinte (ou Alt maintenue) ⇒ `v` revient tel quel, point pour point.
     const p = appliquerAidesTrace(v);
     // W76 · E110-2 — refuse un point dont le côté croiserait le tracé (`traceValide.ts`).
     const refus = refusCoin(ctx.vertices, p);
@@ -967,6 +966,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       setStatus(dernierRefusCoin);
       return;
     }
+    if (repeteLeDernier(ctx.vertices, p)) return; // jamais deux fois le même coin (ce n'est pas un refus)
     ctx.vertices.push(p);
     localiserSiTraceVisible(ctx, zoomCourant()); // T4-U4-013 — un coin posé sur le toit VU localise le site
     redrawTrace();
@@ -1514,12 +1514,9 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       if (!p) {
         return { ok: false, motif: 'Coin non posé : le curseur de pose n’a pas encore de position sur la carte.' };
       }
-      const avant = ctx.vertices.length;
       addVertex([p[0], p[1]]);
-      if (ctx.vertices.length === avant) {
-        // Seule cause possible ici (le contour n'est pas fermé) : le garde W76.
-        return { ok: false, motif: dernierRefusCoin ?? t.pointWouldCross };
-      }
+      // Un coin seulement RÉPÉTÉ n'est pas un refus : l'annonce redit le coin déjà placé là.
+      if (dernierRefusCoin) return { ok: false, motif: dernierRefusCoin };
       // Le sommet réellement posé peut avoir été aimanté/contraint : le curseur le suit,
       // sinon la frappe suivante repartirait d'un point qui n'existe pas sur le tracé.
       const pose = ctx.vertices[ctx.vertices.length - 1];
