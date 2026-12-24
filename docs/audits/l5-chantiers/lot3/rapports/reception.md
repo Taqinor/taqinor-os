@@ -76,3 +76,18 @@ Côté serveur, dit sans corriger : durées de garantie panneaux et onduleur («
 Sous-agents : aucun lancé, tout ce tour tient dans les trois mêmes fichiers (écran, feuille, test), que deux agents ne peuvent pas se partager.
 
 Contrôles de ce tour : `npx vitest run src/features/installations/reception` → 32 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; `node --test src/styles/chantiers/jetons-v2.test.mjs` → 5 passés, 0 échec. Aucun navigateur : hauteur, défilement et place du refus sont à rejouer à l'écran.
+
+## Quatre jumeaux de l'onglet Contrats (vérificateur)
+
+Corrigés dans `ReceptionChantier.jsx` et son test seulement (plus une ligne de mise en forme dans `71-reception.css` pour la liste d'avertissements), un commit par point :
+
+1. **Client opposé (D-ACTR-12, jumeau d'ACTR47)**, commit 91928ff182 : le dialogue WhatsApp du PV affiche « Ce client a demandé à ne plus être contacté : n'envoyez que ce document contractuel. » quand le serveur sert `client_oppose`. L'envoi reste possible, jamais automatique. Test « D-ACTR-12 — envoi WhatsApp du PV… ».
+2. **Numéro et durée servis (jumeau d'ACTR46)**, commit ffc085049b : plus de « 30 jours » écrit dans l'écran. Le numéro (`phone`) et la durée (`duree_jours`) viennent de la réponse ; une clé absente est tue. Test « ACTR46 — dialogue WhatsApp du PV… ».
+3. **`avertissements_geste` à l'émission**, commit d6a0aa8721 : les phrases du serveur s'affichent dans la zone de signature et y restent. Test « émission du PV avec `avertissements_geste`… ». (L'écran n'avait pas de toast vert : il jetait simplement la réponse.)
+4. **« Annuler » du passe-outre** : un refus encore marqué franchissable n'est plus affiché (règle commune `estRefusFranchissable`, comme l'onglet Contrats), sur l'émission et sur tous les gestes de l'écran ; un refus non marqué reste affiché. Test « ACHT1428 — Directeur qui annule le passe-outre… ».
+
+**À savoir, côté serveur** : sur `dev-l5-chantiers-lot3` (cherché dans `apps/documents/views_contrats.py` et `services*.py`), la route WhatsApp de l'acte ne sert NI `client_oppose`, NI `phone`, NI `duree_jours`, et l'émission ne sert pas `avertissements_geste` ; ces clés n'existent que sur `origin/dev-l5-chantiers-lot4`. Tant que le lot 4 n'est pas plié : aucun avertissement d'opposition, aucun numéro et AUCUNE durée ne s'affichent (rien d'inventé). Les points 1 à 3 ne prennent effet qu'avec ce serveur.
+
+**Garde rouge qui n'est pas de ce lot** : `node --test src/styles/chantiers/jetons-v2.test.mjs` → 4 passés, 1 échec (« tout jeton --ch-* est déclaré sous .chantiers-v2 ») : `60-jetons-v2.css` pose `--ch-fond` sous `body:has(.chantiers-v2.ch-coque)` (commit caca9d1019, arrivé par la fusion de la branche d'intégration). Fichier hors de mon lot : non touché.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 36 tests passés ; `npx eslint src/features/installations/reception` → code 0. Rien vu à l'écran.

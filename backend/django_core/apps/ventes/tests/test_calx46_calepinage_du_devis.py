@@ -81,6 +81,7 @@ class ContratCalepinageDuDevisTest(SimpleTestCase):
                                  ('exemple_a_rejouer', False),
                                  ('exemple_inconnu', None),
                                  ('exemple_articles', False),
+                                 ('exemple_onduleur_trop_petit', True),
                                  ('exemple_non_repris', False)):
             self.assertIn(variante, doc, variante)
             bloc = doc[variante]['calepinage']
@@ -264,6 +265,111 @@ class CalepinageDuDevisServiTest(TestCase):
         self.assertEqual(servi(30532.0, statut='envoye'), [True, None])
         # Simulation faite sur une autre pose : rien n'est mesuré, le verdict de la pose reste.
         self.assertEqual(servi(30532.0, empreinte_pose_simulee=EMPREINTE_AUTRE), [True, None])
+
+    def _economies(self, au_devis, a_la_conception, *, pose='', nb=10, statut='brouillon'):
+        """R104-7 — ``(devis, calepinage)`` à pose égale : l'économie rangée du devis et celle de la conception."""
+        from apps.ventes.models import ConceptionLead
+
+        devis = self._devis()
+        devis.statut = statut
+        devis.etude_params = {'etude_horaire': {'annuel': {'economie_sans_mad': au_devis, 'consommation_kwh': 9000}}}
+        devis.save(update_fields=['statut', 'etude_params'])
+        calepinage = self._calepinage(devis, roof_layout={'result': {'count': 10}})
+        ConceptionLead.ranger(
+            calepinage_id=calepinage.pk, company=self.company, etat='complet', refus=None, marche='residentiel',
+            option_retenue='sans', blocs={}, entrees_utilisees={}, suppositions=[], empreinte='c' * 64,
+            empreinte_pose=pose, niveau_regles=14, version_moteur='essai', declencheur={},
+            valeurs={'sans': {'nb_panneaux': {'valeur': nb}, 'economies_annuelles': {'valeur': a_la_conception},
+                              'consommation_annuelle': {'valeur': 9000}}})
+        return devis, calepinage
+
+    def test_r104_7_une_autre_economie_n_est_pas_dite_a_jour(self):
+        """R104-7 — 9 229 MAD au devis, 8 141 à la conception (la fiche du lead) : l'écart est jugé et dit, le
+        brouillon n'est pas réécrit."""
+        from apps.ventes.selectors_conception import ecart_du_devis_lie
+
+        def lu(*args, **options):
+            devis, calepinage = self._economies(*args, **options)
+            avant = type(devis).objects.filter(pk=devis.pk).values().get()
+            servi = self._servi(devis)
+            self.assertEqual(ecart_du_devis_lie(devis, calepinage, servi['a_jour']),
+                             attendu_equipe(servi, options.get('statut')))
+            self.assertEqual(type(devis).objects.filter(pk=devis.pk).values().get(), avant)
+            return [servi['a_jour'], servi['ecart']]
+
+        def attendu_equipe(servi, statut):
+            return phrase if statut else servi['ecart']
+
+        phrase = ("L'économie annuelle n'est pas la même : 9\u202f229 MAD par an au devis, 8\u202f141 pour la "
+                  "conception du calepinage.")
+        self.assertEqual(lu(9229.2, 8141.4), [False, phrase])
+        self.assertEqual(lu(9229.2, 8141.4, pose=EMPREINTE), [False, phrase])
+        self.assertEqual(lu(9229.2, 9229.4), [True, None])
+        # Conception d'une autre pose ou d'une autre taille (pas encore refaite) : rien n'est comparé.
+        self.assertEqual(lu(9229.2, 8141.4, pose=EMPREINTE_AUTRE), [True, None])
+        self.assertEqual(lu(9229.2, 8141.4, nb=12), [True, None])
+        # Envoyé : le verdict ne bouge pas, l'équipe lit l'écart (``ecart_du_devis_lie``).
+        self.assertEqual(lu(9229.2, 8141.4, statut='envoye'), [True, None])
+
+    def test_r104_7_l_economie_ne_fait_pas_reprendre_une_etude_deja_a_jour(self):
+        """R104-7 — « Resynchroniser » refait les études d'un brouillon dont elles ne sont plus à jour ; déjà à
+        jour, l'écart d'économie seul est dit sans les refaire à chaque geste."""
+        from apps.ventes.domain.resynchronisation import brouillon_production_a_reprendre
+
+        devis, _calepinage = self._economies(9229.2, 8141.4)
+        for a_jour in (True, False):
+            with mock.patch('apps.ventes.domain.etudes._blocs_horaires_deja_a_jour', return_value=a_jour):
+                self.assertIs(brouillon_production_a_reprendre(devis), not a_jour)
+
+    def _onduleur_du_devis(self, pct=None, *, frais=True, meme_pose=True, panneaux=22, statut='brouillon'):
+        """Lot 69 — le bloc servi d'un devis au 5 kW : ``pct`` d'écrêtage rangé pour la pose simulée de 22 panneaux
+        (``frais`` : l'empreinte rangée est celle du jour), le même onduleur restant désigné."""
+        from apps.ventes.domain import ecretage_onduleur
+
+        devis = self._devis(roof_layout={'result': {'count': 22 if meme_pose else 8}})
+        nom = 'Onduleur réseau 5kW Monophasé'
+        LigneDevisFactory(devis=devis, designation=nom, quantite=1, prix_unitaire=9000,
+                          produit=(ProduitFactory._meta.model.objects.filter(company=self.company, nom=nom).first()
+                                   or ProduitFactory(company=self.company, nom=nom)))
+        if pct is not None:
+            devis.etude_params = {ecretage_onduleur.CLE: {'empreinte': 'du-jour', 'options': {'sans': {
+                'onduleur': {'designation': 'Onduleur réseau 5kW Monophasé'}, 'panneaux': panneaux,
+                'kwc_option': 12.1, 'kwc_calepinage': 12.1, 'histogramme': None, 'vendu': {'pct': pct, 'kwh_an': 9}}}}}
+        devis.statut = statut
+        devis.save(update_fields=['statut', 'etude_params'])
+        calepinage = self._calepinage(devis, empreinte=EMPREINTE if meme_pose else EMPREINTE_AUTRE,
+                                      roof_layout={'result': {'count': 22}})
+        avant = type(devis).objects.filter(pk=devis.pk).values().get()
+        with mock.patch.object(ecretage_onduleur, 'empreinte', return_value='du-jour' if frais else 'autre'), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            servi = self._servi(devis)
+            from apps.ventes.selectors_conception import ecart_du_devis_lie
+            if statut == 'brouillon':  # le calepinage dit la même phrase que la page du devis
+                self.assertEqual(ecart_du_devis_lie(devis, calepinage, servi['a_jour']), servi['ecart'])
+        self.assertEqual(type(devis).objects.filter(pk=devis.pk).values().get(), avant)  # rien n'est écrit
+        return [servi['a_jour'], servi['ecart']]
+
+    def test_lot69_l_onduleur_trop_petit_est_dit_par_son_ecretage(self):
+        """Pose passée de 8 à 22 panneaux, le 5 kW toujours désigné : l'écrêtage de la simulation le juge (2 %)."""
+        attendu = bloc_du_contrat('exemple_onduleur_trop_petit')['ecart']
+        self.assertIn('écrête 12,3 %', attendu)
+        self.assertEqual(self._onduleur_du_devis(12.34), [True, attendu])
+        self.assertEqual(self._onduleur_du_devis(2.0), [True, None])
+        panneaux = selectors_calepinage.ECART_PANNEAUX % (22, 8)
+        self.assertEqual(self._onduleur_du_devis(12.34, meme_pose=False), [False, f'{panneaux} {attendu}'])
+        self.assertEqual(self._onduleur_du_devis(1.5, meme_pose=False), [False, panneaux])
+        self.assertEqual(self._onduleur_du_devis(12.34, statut='envoye'), [True, None])  # envoyé : inchangé
+
+    def test_lot69_sans_simulation_a_jour_l_onduleur_n_est_pas_rejuge(self):
+        from apps.ventes.domain.choix_article import ONDULEUR_NON_REJUGE
+
+        panneaux = selectors_calepinage.ECART_PANNEAUX % (22, 8)
+        for options in ({}, {'pct': 1.5, 'frais': False}, {'pct': 12.34, 'frais': False}):
+            self.assertEqual(self._onduleur_du_devis(meme_pose=False, **options),
+                             [False, f'{panneaux} {ONDULEUR_NON_REJUGE}'], options)
+        # Devis déjà mis à jour à 22 panneaux, écrêtage rangé quand il en portait 8 : pas rejugé non plus.
+        self.assertEqual(self._onduleur_du_devis(1.5, frais=False, panneaux=8), [True, ONDULEUR_NON_REJUGE])
+        self.assertEqual(self._onduleur_du_devis(12.34, frais=False), [True, None])  # même pose : rien n'est affirmé
 
     # Rejeu 23 — devis ENVOYÉ 0162 : la pose corrigée dans l'atelier, la resynchronisation refusée par le contrôle
     # électrique. La page du devis le dit (la pose diffère, pourquoi elle n'a pas été reprise) ; le devis garde ses

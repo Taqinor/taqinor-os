@@ -47,6 +47,16 @@ export function poseAfficheeDuPan<R extends PoseDuPan>(
   return poseEnregistreeDuPan(a) ?? a.result;
 }
 
+/** P102-07 — les panneaux posés sur les pans autres que le pan ouvert (la lecture du Total des pans : pose enregistrée, sinon
+ *  plan de rendu, sinon instantané de la session). La cible du dossier se compare au total, jamais au seul pan ouvert. */
+export function panneauxDesAutresPans(ctx: { areas?: readonly AreaRecord[]; activeAreaId?: string }): number {
+  return (ctx.areas ?? []).reduce((somme, a) => {
+    if (a.id === ctx.activeAreaId) return somme;
+    const plan = a.renderPlan && Math.round(a.renderPlan.count) >= 1 ? Math.min(a.renderPlan.grid.panels.length, Math.round(a.renderPlan.count)) : null;
+    return somme + (poseEnregistreeDuPan(a)?.panels ?? plan ?? a.result?.panels ?? 0);
+  }, 0);
+}
+
 /**
  * Le plan de rendu d'un pan NON actif depuis sa géométrie enregistrée (même construction que la
  * visionneuse publique), pour que la carte le montre posé dès la réouverture. Le pan actif n'en

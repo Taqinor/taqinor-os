@@ -158,8 +158,11 @@ export const PHRASE_A_RECALCULER = PHRASE_CHAMP_A_RECALCULER
  * « Modules par table » d'un champ au sol = modules CÔTE À CÔTE le long de la rangée (`modules_par_rang` du moteur).
  * La clé `modules_par_table` du moteur compte, elle, les modules empilés DANS LA PENTE : 10 par table y devenait une
  * table de 10 modules de haut. L'ombrière (« Modules par travée ») garde cette lecture par `modulesDansLaPente`.
+ *
+ * P102-01 — `partiesCommunesM` : ce qu'un pan ou un autre champ occupe déjà (`partageDuChamp`, même repère que `contourM`) ;
+ * le moteur n'y pose rien.
  */
-export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null, modulesDansLaPente = false } = {}) {
+export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null, modulesDansLaPente = false, partiesCommunesM = [] } = {}) {
   // ACAL2073 — un champ TRACÉ est posé DANS son contour (`contourM`, surface `polygone` du moteur) ; largeur ×
   // profondeur ne valent que pour un champ non tracé.
   // J1 — le contour tracé part TOURNÉ dans le repère des rangées ; le rectangle saisi y est déjà.
@@ -225,7 +228,9 @@ export function demandeMoteur(saisie, { alleeParDefautM = null, contourM = null,
     }],
     parametres,
     obstacles: [],
-    zones: [],
+    zones: !contourM ? [] : partiesCommunesM.map((morceau, i) => ({
+      repere: `PARTIE-COMMUNE-${i + 1}`, nature: 'INTERDITE', sommets: contourVersRangees(morceau, saisie), hauteur_m: null, retrait_m: 0,
+    })),
   }
 }
 

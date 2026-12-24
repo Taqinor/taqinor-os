@@ -545,7 +545,7 @@ describe('atelier en lecture seule — chaque commande d’écriture de l’outi
     setBill('3000');
     traceRoof(fakeMaps[0], 16);
     $('#rp9-add-area').click();
-    traceRoof(fakeMaps[0], 14);
+    traceRoof(fakeMaps[0], 14, -7.6197); // à côté du premier : deux pans superposés ne portent pas deux fois les panneaux (P102-01)
     return { coque, api: () => api! };
   }
 
