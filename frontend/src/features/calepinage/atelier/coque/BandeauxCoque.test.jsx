@@ -1588,3 +1588,53 @@ describe('Attente de la simulation — plusieurs motifs servis, chacun fini par 
     expect(dite.motif).toBe('Part de la consommation non calculée : la simulation attend ceci — Choisissez le mode météo ; Choisissez la fenêtre d’années.')
   })
 })
+
+describe('Dossier archivé — dit dès l’ouverture, avec le geste qui le rend modifiable', () => {
+  const ARCHIVE = { archive: true, modifiable: false, permissions: { peut_modifier: true },
+    calepinage: { devis_lie: { id: 7, reference: 'DEV-1', statut: 'envoye' } }, geometrie: { source: 'calepinage', roof_layout: {} } }
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    for (const espace of [calepinageApi.calepinages, calepinageApi.parametres]) {
+      for (const [nom, f] of Object.entries(espace)) {
+        if (typeof f === 'function') vi.spyOn(espace, nom).mockImplementation(() => new Promise(() => {}))
+      }
+    }
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  const ouvrir = (contexte, onRecharger = vi.fn()) => {
+    render(
+      <MemoryRouter initialEntries={['/calepinage/1']}>
+        <CoqueAtelier calepinageId={1} titre="Pose" retour={{ to: '/calepinage', libelle: 'Calepinages' }} enregistrement={null}
+          ecranProps={{ builderApi: { serializeLayout: () => ({ zones: [] }) }, contexte, lectureSeule: true, outilsFermes: true, onRecharger }} />
+      </MemoryRouter>)
+    return onRecharger
+  }
+
+  it('le bandeau s’affiche seul, « Restaurer le dossier » restaure puis relit l’écran', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockResolvedValue({ data: {} })
+    const onRecharger = ouvrir(ARCHIVE)
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Dossier archivé')
+    expect(screen.queryByTestId('cal-devis-envoye')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restaurer le dossier' })) })
+    expect(calepinageApi.calepinages.restaurerCorbeille).toHaveBeenCalledWith(1)
+    expect(onRecharger).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus du serveur est dit, et l’écran n’est pas relu', async () => {
+    calepinageApi.calepinages.restaurerCorbeille.mockRejectedValue({ response: { status: 409, data: { detail: 'Restauration impossible.' } } })
+    const onRecharger = ouvrir(ARCHIVE)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restaurer le dossier' })) })
+    expect(screen.getByTestId('cal-dossier-archive-refus')).toHaveTextContent('Restauration impossible.')
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+
+  it('sans le droit de modifier : le bandeau, sans le bouton ; dossier actif : aucun bandeau', () => {
+    ouvrir({ ...ARCHIVE, permissions: { peut_modifier: false } })
+    expect(screen.getByTestId('cal-dossier-archive')).toHaveTextContent('Demandez sa restauration')
+    expect(screen.queryByRole('button', { name: 'Restaurer le dossier' })).toBeNull()
+    cleanup()
+    ouvrir({ ...ARCHIVE, archive: false })
+    expect(screen.queryByTestId('cal-dossier-archive')).toBeNull()
+  })
+})

@@ -10,7 +10,7 @@ import { libellePasseOutreDevisFige } from './projet'
 
 export default function BandeauDevisLie({ contexte, lectureSeule = false, onReviser = null, onPasserOutre = null }) {
   const lie = contexte?.calepinage?.devis_lie ?? null
-  if (lectureSeule || lie?.id == null) return null
+  if (lectureSeule || lie?.id == null || contexte.archive === true) return null // archivé : `BandeauArchive` le dit, seul
   const peutReviser = Boolean(onReviser) && contexte.revision_possible === true && contexte.permissions?.peut_modifier !== false
   const passerOutre = libellePasseOutreDevisFige(contexte)
   if (lie.statut === 'envoye') {

@@ -21,6 +21,7 @@ import {
 } from '../../commun/lecturePretAEnvoyer'
 import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
+import BandeauArchive from './BandeauArchive'
 import BandeauDevisLie from './BandeauDevisLie'
 import { simulationPartielle } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
@@ -610,6 +611,7 @@ export default function CoqueAtelier({
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={detailServi.enteteLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
+          <BandeauArchive contexte={ecranProps.contexte} calepinageId={calepinageId} onRecharger={ecranProps.onRecharger ?? null} />
           <BandeauDevisLie contexte={ecranProps.contexte} lectureSeule={ecranProps.lectureSeule === true}
             onReviser={onReviser} onPasserOutre={onPasserOutre} />
           <VersionCreee creee={lieu.state?.versionCreee} />
