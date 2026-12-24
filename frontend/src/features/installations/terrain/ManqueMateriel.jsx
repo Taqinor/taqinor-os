@@ -80,7 +80,7 @@ export default function ManqueMateriel({ stop, libelleIntervention, ouvert, onFe
       await installationsApi.soumettreDemandeAchat(id)
       reprise.current = { id: null, ligne: false }
       setDesignation(''); setQuantite('1'); setNote('')
-      onEnvoyee?.(`Demande de matériel envoyée à votre responsable : ${texte} × ${q}.`)
+      onEnvoyee?.(`Demande de matériel envoyée : ${q} × ${texte}`)
       onFermer()
     } catch (err) {
       setRefus(refusEnClair(err))

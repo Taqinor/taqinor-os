@@ -112,20 +112,11 @@ def assignable_users(request):
     fonctionner pour elle, pas seulement pour l'admin) — contrairement à
     /users/ réservé à l'admin. Avatar Odoo (initiales/photo), nom, prénom, poste.
     """
-    from authentication.avatars import presign_avatar
     from .collegues import collegues_assignables, filtrer_par_permission
+    from .selectors import ligne_assignable
     qs = filtrer_par_permission(collegues_assignables(request.user).order_by('username'),
                                 request.query_params.get('permission'), request.query_params.get('lead'), request.user)
-    return Response([
-        {
-            'id': u.id,
-            'username': u.username,
-            'first_name': u.first_name or '',
-            'poste': u.poste or None,
-            'avatar_url': presign_avatar(u.avatar_key),
-        }
-        for u in qs
-    ])
+    return Response([ligne_assignable(u) for u in qs])  # ACHT1504 — nom servi
 
 
 class _RepliIsAdminMixin:

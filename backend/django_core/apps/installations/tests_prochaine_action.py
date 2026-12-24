@@ -356,7 +356,16 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(frise['en_cours']['date'], '2026-12-23')
         self.assertEqual(frise['en_cours']['mention'], 'prévu 23 déc.')
         self.assertIsNone(frise['receptionne']['date'])
-        self.assertIsNone(frise['cloture']['mention'])
+        # ACHT1510 — la condition des deux dernières étapes, sans date.
+        self.assertEqual(frise['receptionne']['mention'], 'avec le client')
+        self.assertEqual(frise['cloture']['mention'], 'tout est payé')
+
+    def test_acht1510_signe_sans_date_lit_la_creation_du_chantier(self):
+        Installation.objects.filter(pk=self.inst.pk).update(
+            date_signature=None, date_creation=datetime.datetime(
+                2026, 11, 30, 10, 0, tzinfo=datetime.timezone.utc))
+        signe = self._detail()['frise'][0]
+        self.assertEqual((signe['cle'], signe['date']), ('signe', '2026-11-30'))
 
     def test_frise_installe_jamais_avant_la_date_de_pose(self):
         """Rejeu R6 (fiche Kasbah) — une fin de pose antérieure à la date de
@@ -409,6 +418,29 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual((entete['ville'], entete['type_libelle']), ('Casablanca', 'Résidentiel'))
         self.assertEqual(entete['client'], 'Youssef Bennani')
 
+    def test_acht1510_puissance_de_l_onduleur_lue_sur_sa_fiche(self):
+        from apps.stock.models import Categorie, FicheTechnique, Produit
+        cat = Categorie.objects.create(company=self.company, nom='Ond', type_equipement='onduleur')
+
+        def onduleur(nom, kw=None):
+            p = Produit.objects.create(company=self.company, nom=nom, categorie=cat,
+                                       sku=f'KW-{next(_seq)}', prix_vente=Decimal('9000'))
+            if kw is not None:
+                FicheTechnique.objects.create(company=self.company, produit=p,
+                                              type_fiche='onduleur', ond_ac_kw=Decimal(kw))
+            return p
+
+        def entete(*lignes):
+            Installation.objects.filter(pk=self.inst.pk).update(
+                puissance_installee_kwc=None,
+                bom=[{'produit_id': p.id, 'quantite': q} for p, q in lignes])
+            e = self._detail()['entete']
+            return e['resume_materiel'], e['onduleur_kw']
+        six, inconnu = onduleur('Onduleur A', '6'), onduleur('Onduleur B')
+        self.assertEqual(entete((six, 1)), ('1 onduleur 6 kW', 6))
+        self.assertEqual(entete((six, 2)), ('2 onduleurs 12 kW au total', 12))
+        self.assertEqual(entete((six, 1), (inconnu, 1)), ('2 onduleurs', None))
+
     def test_entete_une_batterie_rangee_dans_onduleurs_n_est_pas_un_onduleur(self):
         """Rejeu C5 — le catalogue démo range « Batterie 5 kWh » dans la
         catégorie « Onduleurs » : le résumé classe par le RÔLE du produit
@@ -441,6 +473,8 @@ class ComplementsDetailTests(TestCase):
         self.assertEqual(site['acces'], 'Portail vert')
         self.assertTrue(site['itineraire_possible'])
         self.assertIsNone(site['suivi_par'])  # ACHT1410 : le lead n'a pas de commercial
+        self.assertIsNone(site['suivi_par_telephone'])
+        self.inst.refresh_from_db()
         # ACHT1410 — le commercial du lead lié est servi (nom complet).
         commercial = User.objects.create_user(
             username=f'acht1410-{next(_seq)}', password='x',
@@ -448,6 +482,18 @@ class ComplementsDetailTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(lead_id=self.devis.lead_id)
         Lead.objects.filter(pk=self.devis.lead_id).update(owner=commercial)
         self.assertEqual(self._detail()['client_site']['suivi_par'], 'Salma Idrissi')
+        # ACHT1502 — son téléphone : null tant que le compte n'en porte pas.
+        from apps.installations.entete_chantier import conseiller_du_chantier
+        self.assertIsNone(self._detail()['client_site']['suivi_par_telephone'])
+        User.objects.filter(pk=commercial.pk).update(phone_number='+212661000000')
+        self.assertEqual(self._detail()['client_site']['suivi_par_telephone'], '+212661000000')
+        self.inst.refresh_from_db()
+        self.assertEqual(conseiller_du_chantier(self.inst), {
+            'prenom': 'Salma', 'nom': 'Salma Idrissi', 'telephone': '+212661000000'})
+        # D-CHL5-25 — un commercial sans prénom ni nom : son courriel, jamais l'identifiant.
+        User.objects.filter(pk=commercial.pk).update(
+            first_name='', last_name='', email='salma@example.invalid')
+        self.assertEqual(self._detail()['client_site']['suivi_par'], 'salma@example.invalid')
         role = Role.objects.create(company=self.company, nom='Sans PII',
                                    permissions=['installation_voir'])
         sans = User.objects.create_user(
@@ -456,6 +502,31 @@ class ComplementsDetailTests(TestCase):
         self.inst.technicien_responsable = sans
         self.inst.save(update_fields=['technicien_responsable'])
         self.assertIsNone(self._detail(_auth(sans))['client_site']['telephone'])
+
+    def test_acht1501_civilite_du_lead_servie_et_devant_le_nom(self):
+        """ACHT1501 — la civilité vient du lead lié ; non saisie : ``null`` et
+        le nom seul (jamais un genre supposé) ; jamais devant un simple
+        contact du site ; ``salutation_client`` sert la page publique."""
+        from apps.installations.entete_chantier import salutation_client
+        Installation.objects.filter(pk=self.inst.pk).update(lead_id=self.devis.lead_id)
+        site = self._detail()['client_site']
+        self.assertIsNone(site['civilite'])
+        self.assertEqual(site['nom'], 'Youssef Bennani')
+        self.inst.refresh_from_db()
+        self.assertEqual(salutation_client(self.inst)['appel'], 'Youssef')
+        Lead.objects.filter(pk=self.devis.lead_id).update(civilite='M.')
+        site = self._detail()['client_site']
+        self.assertEqual((site['civilite'], site['nom']), ('M.', 'M. Youssef Bennani'))
+        self.assertEqual(self._detail()['entete']['client'], 'Youssef Bennani')
+        self.assertEqual(salutation_client(self.inst), {
+            'civilite': 'M.', 'prenom': 'Youssef', 'nom': 'Bennani', 'appel': 'M. Bennani'})
+        # Sans fiche client : le contact du site ne reçoit pas la civilité du lead.
+        Installation.objects.filter(pk=self.inst.pk).update(
+            client=None, contact_site_nom='Gardien Hassan')
+        site = self._detail()['client_site']
+        self.assertEqual((site['civilite'], site['nom']), ('M.', 'Gardien Hassan'))
+        self.inst.refresh_from_db()
+        self.assertIsNone(salutation_client(self.inst)['appel'])
 
     def test_peut_modifier_suit_la_regle_des_ecritures(self):
         """Rejeu N2 — ``peut_modifier`` (détail) dit si CE compte peut écrire

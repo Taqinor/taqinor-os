@@ -243,17 +243,29 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
 }
 
 /* « À charger demain matin » : seule partie servie à un lecteur sans droit
-   d'approvisionnement (technicien, commercial : `{date, a_charger}`). */
+   d'approvisionnement (technicien, commercial : `{date, a_charger}`).
+   ACHT1403 écart 2 (lot 3, contrat ACHT1513) : une entrée par équipe et par
+   chantier qui SORT demain, la même lecture que le Planning. Une sortie sans
+   liste préparée (`lignes` vide) est dite « liste de chargement à préparer »,
+   avec ce que le serveur sert de la journée (« Pose, jour 4 sur 4 ») ; rien
+   n'est déduit ici. Pose datée sans équipe (`equipe` nul) : « équipe à
+   choisir », comme dans la liste. `equipes` vide = personne ne sort demain. */
+const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 function SectionCharger({ a_charger }) {
   if (!a_charger) return null
+  const equipes = a_charger.equipes ?? []
+  const aImprimer = equipes.some((e) => e.lignes?.length > 0)
   return (
     <section className="mat-carte mat-charger" aria-label="À charger demain matin">
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
-      {a_charger.equipes.length === 0 ? <p className="mat-vide">Aucun chargement prévu.</p> : a_charger.equipes.map((e) => (
-        <div key={`${e.equipe_id}-${e.chantier}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale}</span>
-          <div><strong>{e.equipe} · {e.chantier}</strong><span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span></div></div>
+      {equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
+        <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
+          <div><strong>{e.equipe || 'équipe à choisir'} · {e.chantier}</strong>
+            {e.lignes?.length > 0
+              ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
+              : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste de chargement à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
       ))}
-      {a_charger.equipes.length > 0 && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
     </section>
   )
 }
@@ -304,10 +316,13 @@ export default function MaterielChantiers(props) {
         </>)}
         {d && d.poses_7_jours && (<>
           <div className="mat-rangee">
+            {/* ACHT1403 écart 3 (lot 3) : la phrase tient sur UNE ligne dans les 500 px
+                de la maquette. « complets » est le mot des pastilles de jour juste
+                dessous ; jamais « prêt » (NEUF-4 : mot des chantiers prêts à poser). */}
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{p7.prets} au matériel complet</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{plur(p7.prets, 'complet', 'complets')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
                 <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'complet' : 'manque'}</span></li>
@@ -337,7 +352,7 @@ export default function MaterielChantiers(props) {
                 <span className="mat-sous">Tous les manques réunis, tous chantiers confondus</span>
                 <ul>{aCommander.map((a) => (
                   <li key={a.produit_id}><span className="mat-icone" aria-hidden="true">{createElement(iconeArticle(a.designation), { size: 20 })}</span>
-                    <div><strong>{mesure(a).designation} × {a.quantite}{unite(a)}</strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
+                    <div><strong>{mesure(a).designation} <span className="mat-fois">× {a.quantite}{unite(a)}</span></strong><span>{[(a.chantiers ?? []).map((c) => c.client).join(', '), a.fournisseur_nom || 'fournisseur à renseigner'].join(' · ')}</span></div>
                     <span className="mat-stock">en stock : {a.stock_total ?? 'à renseigner'}</span></li>
                 ))}{aCommander.length === 0 && <li className="mat-vide">{t ? 'Aucun article ne correspond à la recherche.' : 'Aucun manque : rien à commander.'}</li>}</ul>
                 {nbArticles > 0 && (peutAcheter ? (<>

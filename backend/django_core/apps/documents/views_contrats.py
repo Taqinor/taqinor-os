@@ -368,6 +368,16 @@ class ActeEmettreView(_ActeVue):
     @extend_schema(request=None,
                    responses={200: DetailActeSerializer, **_ERREURS})
     def post(self, request, pk):
+        if self.acte.type == T.RECEPTION:
+            # ACHT1428 — pas de PV de réception avant l'étape « Installé » :
+            # la règle (et le passe-outre du Directeur) vit côté chantiers.
+            from apps.installations.regles_etape import (
+                refus_emission_pv_reception,
+            )
+            refus = refus_emission_pv_reception(self.acte.chantier, request)
+            if refus:
+                return _erreur(services.ErreurActe(
+                    T.CODE_ETAT, refus[0], effet=refus[1]), request)
         return _emission(request, self.acte, services.emettre,
                          sans_montant=_sans_montant(request))
 

@@ -7,7 +7,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
-import { reponseContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ACHT1200 — la fiche v2 se rend DANS le dialogue gardé, au-dessus de « Tout le
    détail » : les 7 onglets restent rendus (mutant « fiche à la place des
@@ -348,5 +348,39 @@ describe('Fiche plein écran — rail de la coque', () => {
     rerender(<Provider store={store}><MemoryRouter initialEntries={['/chantiers']}>{fiche}</MemoryRouter></Provider>)
     expect(screen.queryByRole('navigation', { name: 'Vues du module' })).toBeNull()
     await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
+  })
+})
+
+describe('ACHT1902 — coche du responsable « le client a confirmé »', () => {
+  const contratPose = (nom) => exempleContrat('installations', 'chantier_confirmation_date_pose', nom)
+  const A_CONFIRMER = { ...contratPose('exemple_a_confirmer'), installation: 101 }
+  const CONFIRMEE = { ...contratPose('exemple'), installation: 101 }
+
+  it('relit la question, envoie la date de pose servie, puis relit la fiche et le fil', async () => {
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
+    api.confirmerDatePose = vi.fn(() => Promise.resolve({ data: CONFIRMEE }))
+    ouvrir()
+    await vi.waitFor(() => expect(vus.pret?.confirmation).toEqual(A_CONFIRMER))
+    const lectures = api.getInstallation.mock.calls.length
+    act(() => { vus.pret.onConfirmer() })
+    const dialogue = await screen.findByText('Le client a confirmé au téléphone ?')
+    expect(api.confirmerDatePose).not.toHaveBeenCalled()
+    expect(dialogue).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, il a confirmé' }))
+    await vi.waitFor(() => expect(vus.pret.confirmation).toEqual(CONFIRMEE))
+    expect(api.confirmerDatePose).toHaveBeenCalledWith(101, '2026-12-23')
+    await vi.waitFor(() => expect(api.getInstallation.mock.calls.length).toBeGreaterThan(lectures))
+  })
+
+  it('409 « la date a changé » : la phrase du serveur est dite et l’état relu', async () => {
+    const phrase = 'La date de pose a changé : elle est maintenant le 24/12/2026. Rechargez la page.'
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: A_CONFIRMER }))
+    api.confirmerDatePose = vi.fn(() => Promise.reject({ response: { status: 409, data: { detail: phrase } } }))
+    ouvrir()
+    await vi.waitFor(() => expect(vus.pret?.confirmation).toEqual(A_CONFIRMER))
+    act(() => { vus.pret.onConfirmer() })
+    await userEvent.click(await screen.findByRole('button', { name: 'Oui, il a confirmé' }))
+    await vi.waitFor(() => expect(vus.pret.refus).toBe(phrase))
+    expect(api.getConfirmationDatePose.mock.calls.length).toBeGreaterThan(1)
   })
 })

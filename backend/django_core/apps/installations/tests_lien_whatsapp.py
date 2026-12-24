@@ -154,6 +154,82 @@ class LienWhatsappTests(TestCase):
         attendu = 'Bonjour, voici le compte rendu de notre intervention : ' + corps['url']
         self.assertEqual(corps['wa_url'], f'https://wa.me/212612345678?text={quote(attendu)}')
 
+    # ── ACHT1906 / D-CHL5-15 — le technicien note, le lien reste au bureau ──
+    def test_technicien_de_l_intervention_ecrit_une_note(self):
+        iv = self._intervention()
+        r = _auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/noter/', {'body': 'Tuile fêlée côté nord.'},
+            format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['body'], 'Tuile fêlée côté nord.')
+
+    def test_lien_rapport_refuse_au_technicien_403_en_clair(self):
+        from apps.installations.views.intervention_liens import (
+            MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            contact_site_telephone='0612345678')
+        iv = self._intervention()
+        r = _auth(self.technicien).get(f'{INTERVENTIONS}{iv.pk}/lien-rapport/')
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.json()['detail'], MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        self.assertNotIn('wa_url', r.json())
+        self.assertNotIn('token', r.json())
+
+    def test_couper_le_lien_rapport_refuse_au_technicien_403(self):
+        iv = self._intervention()
+        iv.ensure_lien_rapport_token()
+        iv.refresh_from_db()
+        jeton = iv.lien_rapport_token
+        r = _auth(self.technicien).post(f'{INTERVENTIONS}{iv.pk}/couper-lien-rapport/')
+        self.assertEqual(r.status_code, 403, r.content)
+        iv.refresh_from_db()
+        self.assertEqual(iv.lien_rapport_token, jeton)  # rien de coupé
+
+    # ── Rejeu P4 n° 1 / D-CHL5-19 — le technicien coche et relève, il ne
+    #    modifie, ne valide, n'annule ni ne supprime une intervention ──────
+    def _refus_bureau(self, reponse):
+        from apps.installations.views.intervention_liens import (
+            MESSAGE_INTERVENTION_AU_BUREAU)
+        self.assertEqual(reponse.status_code, 403, reponse.content)
+        self.assertEqual(reponse.json()['detail'], MESSAGE_INTERVENTION_AU_BUREAU)
+
+    def test_technicien_ne_valide_pas_une_intervention_403(self):
+        iv = self._intervention()
+        avant = iv.statut
+        self._refus_bureau(_auth(self.technicien).patch(
+            f'{INTERVENTIONS}{iv.pk}/', {'statut': 'validee'}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.statut, avant)
+
+    def test_technicien_ne_modifie_pas_une_intervention_403(self):
+        iv = self._intervention()
+        avant = iv.date_prevue
+        self._refus_bureau(_auth(self.technicien).patch(
+            f'{INTERVENTIONS}{iv.pk}/',
+            {'statut': 'en_route', 'date_prevue': '2031-01-15'}, format='json'))
+        iv.refresh_from_db()
+        self.assertEqual(iv.date_prevue, avant)
+
+    def test_technicien_n_annule_pas_une_intervention_403(self):
+        iv = self._intervention()
+        self._refus_bureau(_auth(self.technicien).post(
+            f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Erreur'}, format='json'))
+        iv.refresh_from_db()
+        self.assertFalse(iv.annulee)
+
+    def test_technicien_ne_supprime_pas_une_intervention_403(self):
+        iv = self._intervention()
+        self._refus_bureau(_auth(self.technicien).delete(f'{INTERVENTIONS}{iv.pk}/'))
+        self.assertTrue(type(iv).objects.filter(pk=iv.pk).exists())
+
+    def test_technicien_change_le_statut_du_terrain(self):
+        """Le geste du terrain reste ouvert : la garde ne le refuse pas (la
+        machine à états peut encore répondre autre chose qu'un 403)."""
+        iv = self._intervention()
+        r = _auth(self.technicien).patch(
+            f'{INTERVENTIONS}{iv.pk}/', {'statut': 'en_route'}, format='json')
+        self.assertNotEqual(r.status_code, 403, r.content)
+
     def test_lien_rapport_client_oppose_409(self):
         iv = self._intervention()
         self._opposer()

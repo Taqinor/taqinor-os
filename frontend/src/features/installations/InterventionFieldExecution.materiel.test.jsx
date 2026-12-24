@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -40,8 +40,10 @@ vi.mock('./offline/fieldOutbox', () => ({
   binaryOutbox: { pending: () => Promise.resolve([
     { op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
 }))
+const file = vi.hoisted(() => ({ etat: null, flush: null }))
 vi.mock('./offline/useFieldOutbox', () => ({
-  useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true }),
+  useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true, flushing: false,
+    persistentPhotos: true, flush: file.flush, ...file.etat }),
 }))
 
 const api = vi.hoisted(() => ({
@@ -58,7 +60,13 @@ const api = vi.hoisted(() => ({
   getSerials: vi.fn(() => Promise.resolve({ data: [] })),
   getSerialsAttendus: vi.fn(() => Promise.resolve({ data: [] })),
   getMemos: vi.fn(() => Promise.resolve({ data: [] })),
+  getInstallation: vi.fn(() => Promise.resolve({ data: {} })),
 }))
+// « Arrivée » (TrajetPanel) lit le résumé client du SAV : rien à servir ici.
+vi.mock('../../api/savApi', () => ({ default: {
+  getEquipements: vi.fn(() => Promise.resolve({ data: [] })),
+  getTickets: vi.fn(() => Promise.resolve({ data: [] })),
+} }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -78,7 +86,7 @@ vi.mock('../../lib/monitoring', () => ({
   captureException: vi.fn(), initMonitoring: vi.fn(), suivreSocieteDuStore: vi.fn(),
 }))
 
-vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => null }))
+vi.mock('./offline/OfflineSyncIndicator', () => ({ default: () => <div data-testid="bandeau-synchro" /> }))
 
 import { PreparationPanel, PhotosPanel, SurLeToit } from './InterventionFieldExecution'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -103,6 +111,8 @@ function prepPayload(materielCharge) {
 }
 
 beforeEach(() => {
+  file.etat = null
+  file.flush = vi.fn()
   api.getPreparation.mockResolvedValue({ data: prepPayload([]) })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -153,6 +163,31 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+  })
+})
+
+describe('PhotosPanel — rejeu P4-1', () => {
+  const avecPhoto = { data: { groupes: { avant: [{ cle: 's1', libelle: 'Toiture avant pose', obligatoire: true, photos: [
+    { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: null }] }] }, autres: [], obligatoires_manquants: [] } }
+  it('défaut 7 — Photo, Rafale et Caméra passent à la ligne au lieu de sortir de l’écran', async () => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const gestes = (await screen.findByRole('button', { name: 'Caméra' })).parentElement
+    expect(within(gestes).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Photo', 'Rafale', 'Caméra'])
+    expect(gestes).toHaveClass('flex-wrap')
+    expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
+  })
+  it('défaut 1 — image en 404 : dite en clair, sur la vignette et en grand, jamais une image cassée', async () => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const vignette = await screen.findByRole('button', { name: 'Voir la photo p.jpg' })
+    fireEvent.error(within(vignette).getByRole('img'))
+    expect(vignette).toHaveTextContent('Image non affichée')
+    expect(within(vignette).queryByRole('img')).not.toBeInTheDocument()
+    await userEvent.click(vignette)
+    const grand = await screen.findByRole('dialog')
+    fireEvent.error(within(grand).getByRole('img', { name: 'p.jpg' }))
+    expect(grand).toHaveTextContent('La photo est enregistrée, mais son image ne s’affiche pas.')
   })
 })
 
@@ -235,18 +270,20 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByText('Pose et photos')).toBeInTheDocument()
   })
 
-  it('fin-tel A — « Tout le détail » s’ouvre ICI en plein écran, avec un retour « Sur le toit »', async () => {
+  it('lot 3 (ACHT1407 écart 3) — un temps fait se rouvre : « Tout le détail » s’ouvre ICI sur sa partie, retour « Sur le toit »', async () => {
     const user = userEvent.setup()
-    const { container } = render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31']}>
+    render(<MemoryRouter initialEntries={['/ma-journee/sur-le-toit/31']}>
       <SurLeToit intervention={STOP} retour="/ma-journee" /></MemoryRouter>)
     await screen.findByText('3 sur 3')
-    // Le lien est sous l'étape en cours, avant les étapes à venir (jamais en bas, sous le pied fixe).
-    const detail = screen.getByRole('button', { name: /Tout le détail/ })
-    expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
-    expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
-    await user.click(detail)
+    // Le lien « Tout le détail de l'intervention » n'est pas dans la maquette : plus rendu.
+    expect(screen.queryByText(/Tout le détail de l’intervention/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Arrivée, faite : 08:12. Rouvrir' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
     expect(screen.getByText('Tout le détail')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Sécurité' })).toHaveAttribute('aria-pressed', 'true')
+    // Les 12 parties restent atteignables d'ici.
+    expect(screen.getByRole('navigation', { name: 'Parties de l’intervention' }).querySelectorAll('button')).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Préparation' }))
     await waitFor(() => expect(api.getPreparation).toHaveBeenCalledWith(STOP.id))
     // Pas de saut vers la page bureau des demandes d'achat (champ « Prix estimé ») depuis le téléphone.
     expect(await screen.findByRole('button', { name: 'Confirmer « Tout est chargé »' })).toBeInTheDocument()
@@ -257,6 +294,17 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     await user.click(screen.getByRole('button', { name: 'Sur le toit' }))
     expect(screen.getByText('Pose et photos')).toBeInTheDocument()
     expect(screen.queryByText('Tout le détail')).not.toBeInTheDocument()
+  })
+
+  it('lot 3 (ACHT1407 écart 3) — avant l’arrivée (aucun temps fait), le lien vers le détail reste, sous l’étape en cours', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, arrivee_site_le: null }} /></MemoryRouter>)
+    const detail = await screen.findByRole('button', { name: /Tout le détail de l’intervention/ })
+    expect(detail.previousElementSibling).toBe(container.querySelector('.ch-toit__courante'))
+    expect(detail.nextElementSibling).toHaveAttribute('data-a-venir')
+    await user.click(detail)
+    expect(screen.getByRole('button', { name: 'Préparation' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('fix-tel S2 — « Scanner » ouvre la saisie des séries SUR l’écran', async () => {
@@ -279,6 +327,141 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(volet).toHaveTextContent('Elle part dès la fin de l’enregistrement.')
     expect(volet).not.toHaveTextContent(/demande du réseau/)
     await waitFor(() => expect(api.getMemos).toHaveBeenCalled())
+  })
+
+  it('lot 3 (ACHT1407 écart 1) — consignes : le bouclier ne s’écrase jamais (16 × 16, sans rétrécir)', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: [
+      { cle: 'epi', libelle: 'EPI portés', coche: false },
+      { cle: 'extincteur', libelle: 'Extincteur à poudre à moins de dix mètres de la zone de travail, vérifié ce matin', coche: false }] } })
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('EPI portés')
+    const boucliers = [...container.querySelectorAll('.ch-toit__courante label > svg')]
+    expect(boucliers).toHaveLength(2)
+    boucliers.forEach((b) => expect(b).toHaveClass('size-4', 'shrink-0'))
+  })
+
+  it('lot 3 (ACHT1407 écart 2) — le bandeau dit « Pose · jour 2 sur 4 » ; sans rang servi, le type seul', async () => {
+    const stop = { ...STOP, type_intervention_display: 'Pose' }
+    const { container, unmount } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(container.querySelector('.ch-toit__titre small')).toHaveTextContent(
+      `Pose · jour ${STOP.jour_chantier.n} sur ${STOP.jour_chantier.total}`)
+    unmount()
+    const sans = render(<MemoryRouter><SurLeToit intervention={{ ...stop, jour_chantier: null }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(sans.container.querySelector('.ch-toit__titre small').textContent).toBe('Pose')
+  })
+
+  it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    const temps4 = container.querySelector('[data-etape="Fin de journée"]')
+    expect(temps4).toHaveAttribute('data-etat', 'fait')
+    expect(temps4.querySelector('.ch-toit__ligne-tete')).toHaveTextContent('Fin de journée17:05')
+    expect(temps4).not.toHaveTextContent('à venir')
+    expect(temps4.querySelector('small')).toHaveTextContent('Journée terminée, retour au dépôt noté')
+    // La signature, elle, reste à venir ; le temps 4 mène toujours à l'écran Fin de journée.
+    expect(container.querySelector('[data-etape="Signature du client"]')).toHaveTextContent('à venir')
+    expect(screen.getByRole('link', { name: /Fin de journée/ })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
+  it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
+    expect(container.querySelector('.ch-toit__courante')).toBeNull()
+    expect(screen.queryByText('En cours')).not.toBeInTheDocument()
+    expect(screen.queryByText(/sur 5 aujourd/)).not.toBeInTheDocument()
+    expect(container.querySelector('.ch-toit__or')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Prendre la photo|Note vocale|Scanner/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-etape="Sécurité"]')).toHaveAttribute('data-etat', 'a-venir')
+    expect(container.querySelector('[data-etape="Pose et photos"]')).toHaveTextContent('5 sur 6 photos')
+    expect(screen.getByRole('link', { name: 'Voir le bilan du jour' })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
+  })
+
+  it('rejeu P4-1 (défaut 1) — tuile dont l’image est en 404 : « Image non affichée », libellé et coche gardés', async () => {
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    const tuile = await screen.findByRole('button', { name: 'Voir la photo Rails' })
+    fireEvent.error(tuile.querySelector('img'))
+    expect(tuile).toHaveTextContent('Image non affichéeRails')
+    expect(tuile.querySelector('img')).toBeNull()
+    expect(tuile.querySelector('.ch-toit__pastille[data-role="prise"]')).toBeInTheDocument()
+  })
+
+  it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
+    const { container } = render(<MemoryRouter>
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
+  })
+
+  it('lot 3 (ACHT1407) — « Pose et photos » dépliée : tuiles, pastilles, compteurs et Scanner comme la maquette', async () => {
+    const { container } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    // Photo prise : l'image, le libellé, la coche dans une pastille (plus un svg nu).
+    const prise = screen.getByRole('button', { name: 'Voir la photo Rails' })
+    expect(prise.querySelector('img')).toBeInTheDocument()
+    expect(prise.querySelector('.ch-toit__pastille[data-role="prise"] svg')).toBeInTheDocument()
+    expect(prise.querySelector(':scope > svg')).toBeNull()
+    // En file : pastille « à envoyer » ; à prendre : un appareil photo au-dessus du libellé.
+    const tuiles = [...container.querySelectorAll('.ch-toit__tuile')]
+    const enFile = tuiles.find((t) => t.dataset.etat === 'en-file')
+    expect(enFile.querySelector('.ch-toit__pastille[data-role="a-envoyer"]')).toBeInTheDocument()
+    const suivante = tuiles.find((t) => t.dataset.etat === 'suivante')
+    expect(suivante.firstElementChild.tagName.toLowerCase()).toBe('svg')
+    expect(suivante).toHaveTextContent("Vue d'ensemblesuivante")
+    // Numéros de série : deux lignes (libellé, « 148 / 216 »), sans troisième ligne.
+    const series = container.querySelector('[data-compteur="series"] > span')
+    expect([...series.children].map((e) => e.textContent)).toEqual(['Numéros de série', '148 / 216'])
+    // La feuille : tuiles de 62 px, carte cernée par un anneau, Scanner de 48 px, plus de filet au-dessus des séries.
+    const { readFileSync } = await import('node:fs')
+    const feuilleToit = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/68-sur-le-toit.css`, 'utf8')
+    const regle = (selecteur) => feuilleToit.split('}').find((r) => r.trim().split('{')[0].trim().endsWith(selecteur)) ?? ''
+    expect(regle('.chantiers-v2 .ch-toit__tuile')).toMatch(/height: 62px/)
+    expect(regle('.chantiers-v2 .ch-toit__grille')).toMatch(/grid-auto-rows: 62px/)
+    expect(regle('.chantiers-v2 .ch-toit__courante')).toMatch(/box-shadow: 0 0 0 2px var\(--ch-navy\)/)
+    expect(regle('.chantiers-v2 .ch-toit__courante')).not.toMatch(/border:/)
+    expect(regle('.chantiers-v2 .ch-toit__series button')).toMatch(/height: 48px/)
+    expect(regle('.chantiers-v2 .ch-toit__series')).not.toMatch(/border-top/)
+    expect(regle('.chantiers-v2.ch-toit')).toMatch(/width: 100%/)
+    // Aucun texte sous 13 px : la règle vise la racine (`.chantiers-v2.ch-toit`), pas un descendant introuvable.
+    expect(regle('.chantiers-v2.ch-toit small')).toMatch(/font-size: 13px/)
+    expect(feuilleToit).not.toMatch(/\.chantiers-v2 \.ch-toit small/)
+    expect(regle('.chantiers-v2 .ch-toit__courante h1 small::before')).toMatch(/background: var\(--ch-or\)/)
+  })
+
+  it('lot 3 (ACHT1407) — l’état d’envoi tient dans la pastille du bandeau : un appui envoie ; le bandeau détaillé ne reste que pour un refus ou un stockage fragile', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.queryByTestId('bandeau-synchro')).not.toBeInTheDocument()
+    const pastille = screen.getByRole('button', { name: '3 à envoyer. Envoyer maintenant' })
+    expect(pastille).toHaveClass('ch-toit__envoi')
+    await user.click(pastille)
+    expect(file.flush).toHaveBeenCalledTimes(1)
+    unmount()
+    // Un envoi refusé : le détail (rejouer, abandonner) reste affiché.
+    file.etat = { failed: [{ client_op_id: 'x' }] }
+    const refus = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByTestId('bandeau-synchro')).toBeInTheDocument()
+    refus.unmount()
+    // Photos en attente sur un stockage qui peut les perdre : l'avertissement reste.
+    file.etat = { persistentPhotos: false }
+    const fragile = render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByTestId('bandeau-synchro')).toBeInTheDocument()
+    fragile.unmount()
+    // Hors ligne ou rien en attente : un constat, pas un bouton.
+    file.etat = { pending: 0, pendingPhotos: 0 }
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByRole('status')).toHaveTextContent('Tout est envoyé')
+    expect(screen.queryByRole('button', { name: /Envoyer maintenant/ })).not.toBeInTheDocument()
   })
 
   it('lot 2 (ACHT1407, écart F) — le temps 4 « Fin de journée » mène à l’écran Fin de journée', async () => {

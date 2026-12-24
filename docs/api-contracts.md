@@ -261,13 +261,15 @@
 - frontend/src/api/installationsApi.js :: getChantierFil -> /api/django/installations/chantiers/<>/fil
     compteurs:objet, entrees:inconnu, installation:inconnu, page:inconnu, suite:inconnu
 - frontend/src/api/installationsApi.js :: getChantiersAujourdhui -> /api/django/installations/chantiers/aujourdhui
-    a_regler:inconnu, date:texte, equipes_sorties:objet, jour_libelle:inconnu, jours:inconnu, meteo_a_risque:liste, sur_le_terrain:inconnu, synthese:inconnu
+    a_regler:inconnu, date:texte, equipes_sorties:objet, jour_libelle:inconnu, jours:inconnu, meteo_a_risque:inconnu, sur_le_terrain:inconnu, synthese:inconnu
 - frontend/src/api/installationsApi.js :: getChantiersMateriel -> /api/django/installations/chantiers/materiel
     a_charger:objet, a_commander:liste, chantiers:inconnu, complets:objet, date:texte, deja_sur_chantier:liste, en_attente_livraison:objet, manques_a_commander:objet, poses_7_jours:objet, tronque:inconnu
 - frontend/src/api/installationsApi.js :: getChecklist -> /api/django/installations/chantiers/<>/checklist
     completion:inconnu, installation:inconnu, items:inconnu
 - frontend/src/api/installationsApi.js :: getCode -> /api/django/installations/interventions/<>/code
     intervention:inconnu, qr_svg:inconnu, token:inconnu
+- frontend/src/api/installationsApi.js :: getConfirmationsDatePose -> /api/django/installations/chantiers/confirmations-date-pose
+    confirmations:inconnu
 - frontend/src/api/installationsApi.js :: getConflitsAffectation -> /api/django/installations/interventions/conflits-affectation
     conflits:inconnu, debut:inconnu, fin:inconnu, totaux:objet
 - frontend/src/api/installationsApi.js :: getCrewTime -> /api/django/installations/interventions/<>/crew-time
@@ -305,7 +307,7 @@
 - frontend/src/api/installationsApi.js :: getPlanningCamionnettes -> /api/django/installations/interventions/planning-camionnettes
     camionnettes:inconnu, capacite_jour:inconnu, debut:inconnu, fin:inconnu, totaux:objet
 - frontend/src/api/installationsApi.js :: getPlanningSemaine -> /api/django/installations/chantiers/planning-semaine
-    a_confirmer_par_client:inconnu, a_placer:inconnu, charge:inconnu, conflits:inconnu, debut:texte, equipes:inconnu, indisponibilites:inconnu, jours:liste, meteo:inconnu
+    a_confirmer_par_client:inconnu, a_placer:inconnu, charge:inconnu, conflits:inconnu, debut:texte, equipes:inconnu, indisponibilites:inconnu, jours:liste, legende:liste, meteo:inconnu, peut_saisir_indisponibilite:inconnu
 - frontend/src/api/installationsApi.js :: getPresenceIntervention -> /api/django/installations/interventions/<>/presence
     derniere_position:inconnu, derniere_sortie:inconnu, duree_sur_site_min:inconnu, intervention:inconnu, nb_positions:inconnu, premiere_entree:inconnu, source_debut:inconnu
 - frontend/src/api/installationsApi.js :: getRecettePompage -> /api/django/installations/chantiers/<>/recette-pompage

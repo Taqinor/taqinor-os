@@ -6,8 +6,10 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
+import { toast } from '../../ui'
 import crmApi from '../../api/crmApi'
 import installationsReducer from '../../features/installations/store/installationsSlice'
+import { STATUS_COLORS } from '../../features/installations/statuses'
 import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
 import VUE_ETAT from '../../../../backend/django_core/apps/installations/contract_samples/chantier_vue_etat.json'
 
@@ -36,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   getChantiersSynthese: vi.fn(),
   getInstallation: vi.fn(),
   dnd: null,
+  plan: null,
 }))
 
 // Fin de lot L5 — le glisser n'est pas jouable sous jsdom (aucune géométrie) :
@@ -69,6 +72,18 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif'))
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
 
 vi.mock('../../api/ventesApi', async () => (await import('../../test/selectNatif')).ventesApiMock)
+
+// ACHT1400 — Leaflet n'est pas jouable sous jsdom : un faux `MapView` expose ses
+// marqueurs (l'échappement `escapeHtml` reste le vrai).
+vi.mock('../../components/MapView', async (importOriginal) => {
+  const { createElement: h } = await import('react')
+  return {
+    ...(await importOriginal()),
+    default: ({ markers, onMarkerClick, fitToMarkers }) => (mocks.plan = { markers, onMarkerClick }, h('ul', { 'data-testid': 'faux-plan', 'data-cadre': String(!!fitToMarkers) },
+      markers.map((m) => h('li', { key: m.id, 'data-position': `${m.lat},${m.lng}`, 'data-couleur': m.color, 'data-popup': m.popupHtml },
+        h('button', { type: 'button', onClick: () => onMarkerClick(m) }, m.label))))),
+  }
+})
 
 import InstallationsPage from './InstallationsPage'
 
@@ -299,8 +314,9 @@ describe('InstallationsPage (CHT28)', () => {
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     const inst = { id: 51, reference: 'CH-2026-0123', client_nom: 'Client G', statut: 'planifie',
       date_pose_prevue: `${ym}-12` }
-    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
-    mocks.updateInstallation.mockImplementation((id, data) => Promise.resolve({ data: { ...inst, ...data } }))
+    let enBase = inst
+    mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
+    mocks.updateInstallation.mockImplementation((id, data) => { enBase = { ...enBase, ...data }; return Promise.resolve({ data: enBase }) })
     const { container } = renderPage()
     const puce = await waitFor(() => {
       const el = container.querySelector('.cal-chip')
@@ -328,9 +344,10 @@ describe('InstallationsPage (CHT28)', () => {
     await waitFor(() => expect(container.querySelector('.cte-ecran')).not.toBeNull())
     expect(localStorage.getItem('taqinor.chantiers.view')).toBeNull()
     fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
-    await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
+    await waitFor(() => expect(container.querySelector('.cte-liste')).not.toBeNull())
     expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
     cleanup()
+    localStorage.clear() // ACHT1400 — navigateur neuf hors cadre : « Tableau »
     const hors = renderPage('/chantiers')
     await waitFor(() => expect(mocks.getInstallations).toHaveBeenCalled())
     expect(hors.container.querySelector('.cte-ecran')).toBeNull()
@@ -408,7 +425,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(colonne).toHaveTextContent('Aucun chantier clôturé chargé dans ce tableau.')
     fireEvent.click(within(colonne).getByRole('button', { name: 'Ouvrir la liste des chantiers clôturés' }))
     await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
-    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('tableau')
     // La Liste est filtrée sur Clôturé : le chantier « Signé » n'y figure pas.
     expect(screen.queryAllByText('CH-L5-071')).toHaveLength(0)
   })
@@ -476,5 +493,274 @@ describe('InstallationsPage (CHT28)', () => {
     renderPage()
     expect(await screen.findByText('Aucun chantier')).toBeInTheDocument()
     expect(mocks.getChantiersSynthese).not.toHaveBeenCalled()
+  })
+
+  // ACHT1522 — le calendrier lit LA date de pose servie (`date_pose`), la même
+  // que la liste et la fiche, jamais la seule date saisie (`date_pose_prevue`).
+  it('calendrier : le chantier paraît au jour de `date_pose`, pas de `date_pose_prevue`', async () => {
+    localStorage.setItem('taqinor.chantiers.view', 'calendrier')
+    const now = new Date()
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [
+      { id: 52, reference: 'CH-ACHT1522', client_nom: 'Client P', statut: 'planifie',
+        date_pose: `${ym}-24`, date_pose_prevue: `${ym}-10` },
+    ] } })
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector('.cal-chip')).not.toBeNull())
+    const jour = container.querySelector('.cal-chip').closest('.cal-cell').querySelector('.cal-day-number')
+    expect(jour.textContent).toBe('24')
+  })
+
+  // ACHT1522 — une intervention de pose datée fait foi : glisser la puce ne la
+  // déplace pas ; l'écran le dit et ne laisse aucune date écrite pour rien.
+  it.each([
+    ['date saisie différente : aucune requête', '10', []],
+    ['date saisie égale : la date saisie est remise', '24', ['19', '24']],
+  ])('dépôt calendrier, pose tenue par une intervention — %s', async (_, saisie, ecritures) => {
+    localStorage.setItem('taqinor.chantiers.view', 'calendrier')
+    const now = new Date()
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const erreur = vi.spyOn(toast, 'error')
+    let enBase = { id: 53, reference: 'CH-TENUE', client_nom: 'Client T', statut: 'planifie',
+      date_pose: `${ym}-24`, date_pose_prevue: `${ym}-${saisie}` }
+    mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
+    mocks.updateInstallation.mockImplementation((id, data) => {
+      enBase = { ...enBase, ...data }
+      return Promise.resolve({ data: { ...enBase, date_pose: undefined } }) // la réponse d'écriture ne la sert pas
+    })
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector('.cal-chip')).not.toBeNull())
+    const cible = [...container.querySelectorAll('.cal-cell:not(.cal-cell-out)')]
+      .find((c) => c.querySelector('.cal-day-number')?.textContent === '19')
+    fireEvent.dragStart(container.querySelector('.cal-chip'), { dataTransfer: { setData: vi.fn(), effectAllowed: '' } })
+    fireEvent.drop(cible)
+    const phrase = `La pose de CH-TENUE reste au 24/${ym.slice(5)} : une intervention de pose est planifiée ce jour-là. Déplacez-la dans le Planning.`
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith(phrase))
+    expect(mocks.updateInstallation.mock.calls.map(([, d]) => d.date_pose_prevue)).toEqual(ecritures.map((j) => `${ym}-${j}`))
+    expect(mocks.toastWithUndo).not.toHaveBeenCalled()
+    erreur.mockRestore()
+  })
+
+  // ACHT1400 écart 1 — la phrase d'état est celle du serveur (ACHT1512), mot pour
+  // mot ; elle revient après un glisser (la réponse d'écriture ne la sert pas).
+  it('Par étape : la phrase servie est affichée, et relue après un glisser', async () => {
+    let enBase = { id: 54, reference: 'CH-ETAT', client_nom: 'Client E', statut: 'signe',
+      etat_carte: { niveau: 'a_regler', libelle: 'Acompte reçu, matériel à commander' } }
+    mocks.getInstallations.mockImplementation(() => Promise.resolve({ data: { count: 1, results: [enBase] } }))
+    mocks.updateInstallation.mockImplementation((id, data) => {
+      enBase = { ...enBase, ...data, etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte reçu, date de pose à fixer' } }
+      return Promise.resolve({ data: { ...enBase, etat_carte: undefined } })
+    })
+    const { container } = renderPage('/chantiers', undefined, { plein: true })
+    await waitFor(() => expect(container.querySelector('.cte-etat')?.textContent).toBe('à régler : Acompte reçu, matériel à commander'))
+    await act(async () => {
+      mocks.dnd.onDragEnd({ active: { id: 54, data: { current: { inst: enBase } } }, over: { id: 'materiel_commande' } })
+    })
+    await waitFor(() => expect(container.querySelector('.cte-etat')?.textContent).toBe('à surveiller : Acompte reçu, date de pose à fixer'))
+  })
+
+  // ACHT1400 — « Liste » ouvre la liste de la maquette ; l'ancien écran est « Tableau ».
+  it('« Liste » : une ligne par chantier en ordre d’étape, sans Exporter Excel ; « Tableau » garde tout l’ancien écran', async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
+      { id: 61, reference: 'CH-L-061', client_nom: 'Posé Bis', statut: 'installe', date_pose: null, equipe_nom: null },
+      { id: 62, reference: 'CH-L-062', client_nom: 'Signé Un', statut: 'signe', ville: 'Ville Essai', type_libelle: 'Commerce',
+        puissance_kwc: 37, date_pose: '2027-03-12', equipe_nom: 'Équipe Essai', materiel_resume: { libelle: 'complet', etat: 'complet', manques: 0 },
+        etat_carte: { niveau: 'a_surveiller', libelle: 'Acompte attendu' } },
+    ] } })
+    const { container } = renderPage('/chantiers', { user: { id: 1 }, role: 'admin', permissions: ['installation_export'] }, { plein: true })
+    await screen.findByText('Signé Un')
+    fireEvent.click(within(screen.getByRole('group', { name: 'Choisir la vue' })).getByRole('button', { name: 'Liste' }))
+    const lignes = await waitFor(() => {
+      const l = container.querySelectorAll('.cte-ligne')
+      expect(l).toHaveLength(2)
+      return l
+    })
+    for (const texte of ['Signé Un', 'Ville Essai', 'Commerce · 37', 'Signé', 'Acompte attendu', 'Pose 12/03/2027', 'Matériel complet', 'Équipe Essai']) {
+      expect(lignes[0]).toHaveTextContent(texte)
+    }
+    for (const texte of ['Posé Bis', 'Ville à renseigner', 'Pose à fixer', 'Matériel à renseigner', 'Équipe à choisir']) {
+      expect(lignes[1]).toHaveTextContent(texte)
+    }
+    const vues = screen.getByRole('group', { name: 'Choisir la vue' })
+    expect(within(vues).getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
+    expect(screen.queryByText(/Entonnoir/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet : export Excel, actions groupées, calendrier' }))
+    expect(await screen.findByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
+    expect(container.querySelector('.cte-ecran')).toBeNull()
+    for (const vue of ['Par étape', 'Liste', 'Tableau', 'Kanban', 'Calendrier']) {
+      expect(screen.getByRole('radio', { name: vue })).toBeInTheDocument()
+    }
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('tableau')
+  })
+
+  it('« Liste » : une ligne ouvre la fiche ; les pastilles filtrent ; rien à montrer ⇒ une phrase', async () => {
+    localStorage.setItem('taqinor.chantiers.view', 'liste')
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [
+      { id: 63, reference: 'CH-L-063', client_nom: 'Sans Retard', statut: 'signe' },
+    ] } })
+    const { container } = renderPage()
+    await screen.findByText('Sans Retard')
+    fireEvent.click(screen.getByRole('button', { name: /^En retard/ }))
+    expect(container.querySelectorAll('.cte-ligne')).toHaveLength(0)
+    expect(screen.getByText(/Aucun chantier en cours ne correspond/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Tous/ }))
+    fireEvent.click(container.querySelector('.cte-ligne'))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  // ACHT1500 — le Directeur peut sauter des étapes au glisser : la requête part,
+  // le serveur répond et le dialogue commun « Passer outre » fait le reste.
+  it.each([
+    ['cadre plein, « Par étape »', 'etape', { plein: true }],
+    ['« Kanban »', 'kanban', null],
+  ])('%s : saut de deux étapes — Directeur : la requête part ; autre profil : refus dit, aucune requête', async (_, vue, coque) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const inst = { id: 73, reference: 'CH-L5-073', client_nom: 'Villa Saut', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.updateInstallation.mockResolvedValue({ data: { ...inst, statut: 'planifie' } })
+    const glisser = { active: { id: 73, data: { current: { inst } } }, over: { id: 'planifie' } }
+    const annonce = () => mocks.dnd.accessibility.announcements.onDragEnd(glisser)
+
+    renderPage('/chantiers', { user: { id: 3 }, role: 'admin', role_nom: 'Commercial', permissions: [] }, coque)
+    await screen.findByText('Villa Saut')
+    expect(annonce()).toMatch(/non déplacée/)
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+    cleanup()
+
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    await screen.findByText('Villa Saut')
+    expect(annonce()).not.toMatch(/non déplacée/)
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(73, { statut: 'planifie' }))
+    expect(screen.queryByText(/Mouvement impossible/)).toBeNull()
+  })
+
+  it.each([
+    ['cadre plein, « Par étape »', 'etape', { plein: true }],
+    ['« Kanban »', 'kanban', null],
+  ])('%s : recul de deux étapes — même le Directeur : refus dit, aucune requête', async (_, vue, coque) => {
+    localStorage.setItem('taqinor.chantiers.view', vue)
+    const inst = { id: 74, reference: 'CH-L5-074', client_nom: 'Villa Recul', statut: 'en_cours' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    const glisser = { active: { id: 74, data: { current: { inst } } }, over: { id: 'materiel_commande' } }
+
+    renderPage('/chantiers', { user: { id: 1 }, role: 'normal', role_nom: 'Directeur', permissions: ['journal_activite_voir'] }, coque)
+    await screen.findByText('Villa Recul')
+    expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/non déplacée/)
+    await act(async () => { mocks.dnd.onDragEnd(glisser) })
+    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
+    expect(mocks.updateInstallation).not.toHaveBeenCalled()
+  })
+})
+
+// ACHT1400 écart 2 — vue « Carte » : seulement quand des positions sont servies.
+describe('InstallationsPage · ACHT1400 : vue « Carte »', () => {
+  const chantiers = [
+    { id: 103, reference: 'CHT-103', client_nom: 'Riad Fassi', statut: 'planifie', retard: { en_retard: true, jours: 2 } },
+    { id: 108, reference: 'CHT-108', client_nom: 'Villa Idrissi', statut: 'signe' },
+  ]
+  const position = (installation_id, client, latitude, longitude, extra) => (
+    { installation_id, client, ville: 'Fès', statut: 'planifie', latitude, longitude, ...extra })
+  const positions = [
+    position(103, 'Riad Fassi', 34.0331, -5.0003, { ville: 'Fès <b>' }),
+    position(108, 'Villa Idrissi', 33.6, -7.6, { statut: 'signe' }),
+    position(999, 'Hors page', 33.1, -7.1),
+    position(107, 'Ferme Aït Lahcen', null, null),
+  ]
+  const ouvrir = async (servies) => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: chantiers } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: { positions: servies } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Riad Fassi')
+    await act(async () => {})
+  }
+  const boutonCarte = () => screen.queryByRole('button', { name: 'Carte' })
+  const marqueurs = (plan) => within(plan).getAllByRole('button').map((b) => b.textContent)
+
+  it.each([['clé absente', undefined], ['liste vide', []], ['aucune position renseignée', [position(107, 'X', null, null)]]])(
+    '%s : pas de bouton « Carte », vue mémorisée repliée sur « Par étape » sans la réécrire', async (_, servies) => {
+      localStorage.setItem('taqinor.chantiers.view', 'carte')
+      await ouvrir(servies)
+      expect(boutonCarte()).toBeNull()
+      expect(screen.getByRole('button', { name: 'Par étape' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByTestId('faux-plan')).toBeNull()
+      expect(localStorage.getItem('taqinor.chantiers.view')).toBe('carte')
+    })
+
+  it('positions servies : un marqueur par position non nulle, la phrase des absents, clic = fiche', async () => {
+    await ouvrir(positions)
+    fireEvent.click(boutonCarte())
+    const plan = await screen.findByTestId('faux-plan')
+    expect(boutonCarte()).toHaveAttribute('aria-pressed', 'true')
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('carte')
+    expect(plan).toHaveAttribute('data-cadre', 'true')
+    expect(marqueurs(plan)).toEqual(['Riad Fassi', 'Villa Idrissi', 'Hors page'])
+    const riad = within(plan).getByText('Riad Fassi').closest('li')
+    expect(riad).toHaveAttribute('data-position', '34.0331,-5.0003')
+    expect(riad.getAttribute('data-popup')).toContain('Fès &lt;b&gt;')
+    expect(riad.getAttribute('data-popup')).toContain('Planifié')
+    expect(riad.getAttribute('data-couleur')).toBe(STATUS_COLORS.planifie)
+    expect(screen.getByText('1 chantier sans position : renseignez la position du site dans la fiche.')).toBeInTheDocument()
+
+    fireEvent.click(within(plan).getByRole('button', { name: 'Hors page' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const avant = mocks.plan
+    fireEvent.click(within(plan).getByRole('button', { name: 'Riad Fassi' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    // Ouvrir la fiche ne redessine pas la carte (MapView recadre sur toute prop neuve).
+    expect(mocks.plan.markers).toBe(avant.markers)
+    expect(mocks.plan.onMarkerClick).toBe(avant.onMarkerClick)
+  })
+
+  it('un filtre actif restreint les marqueurs aux chantiers affichés ; rien à nommer quand tout est situé', async () => {
+    await ouvrir(positions)
+    fireEvent.click(boutonCarte())
+    await screen.findByTestId('faux-plan')
+    fireEvent.click(screen.getByRole('button', { name: 'En retard' }))
+    expect(marqueurs(screen.getByTestId('faux-plan'))).toEqual(['Riad Fassi'])
+    expect(screen.queryByText(/sans position/)).toBeNull()
+  })
+})
+
+// ACHT1400 — retouches : le filtre à pastilles et le badge « Nouveau » suivent les vues.
+describe('InstallationsPage · ACHT1400 : filtre et badge partagés par les vues', () => {
+  const chantiers = [
+    { id: 61, reference: 'CHT-061', client_nom: 'Villa Tard', statut: 'planifie', retard: { en_retard: true, jours: 2 } },
+    { id: 62, reference: 'CHT-062', client_nom: 'Villa Neuve', statut: 'signe', technicien_responsable: 1, date_creation: '2026-12-01T09:00:00Z' },
+  ]
+  const ouvrir = async () => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: chantiers } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: {
+      positions: [61, 62].map((id) => ({ installation_id: id, client: `P${id}`, ville: 'Fès', statut: 'signe', latitude: 34, longitude: -5 })),
+    } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Tard')
+    await act(async () => {})
+  }
+  const bouton = (name) => screen.getByRole('button', { name })
+
+  it('« En retard » survit à Par étape → Liste → Carte → Par étape ; « Tous » le retire', async () => {
+    await ouvrir()
+    fireEvent.click(bouton('En retard'))
+    for (const vue of ['Liste', 'Carte', 'Par étape']) {
+      fireEvent.click(bouton(vue))
+      if (vue === 'Carte') await screen.findByTestId('faux-plan')
+      expect(bouton('En retard')).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByText('Villa Neuve')).toBeNull()
+    }
+    fireEvent.click(bouton('Tous'))
+    fireEvent.click(bouton('Liste'))
+    expect(bouton('Tous')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Villa Neuve')).toBeInTheDocument()
+  })
+
+  it('la liste marque « Nouveau » le chantier qui m\'est assigné depuis ma dernière visite', async () => {
+    await ouvrir()
+    fireEvent.click(bouton('Liste'))
+    expect(within(screen.getByText('Villa Neuve').closest('button')).getByText('Nouveau')).toBeInTheDocument()
+    expect(within(screen.getByText('Villa Tard').closest('button')).queryByText('Nouveau')).toBeNull()
   })
 })

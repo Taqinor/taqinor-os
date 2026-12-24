@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import documentsApi from '../../../api/documentsApi'
+import recordsApi from '../../../api/recordsApi'
 import { formatDate, formatNumber, toNumber } from '../../../lib/format'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
-import BandeauChantier from '../coque/BandeauChantier'
-import Carte from '../coque/Carte'
 import SignatureActeDialog from '../../../pages/installations/contrats/SignatureActeDialog'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
 import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
 import pointsRecette from './pointsRecette'
 import { STATUS_LABELS, canonicalRank, canonicalStatus } from '../statuses'
 import usePeutLireVentes from '../usePeutLireVentes'
+import { useFieldOutbox } from '../offline/useFieldOutbox'
 
 /* ACHT1380 — « Réception avec le client » (tablette, maquette Reception) : les
    gestes EXISTANTS de la réception rangés sur un écran. Chaque geste appelle la
@@ -25,12 +25,69 @@ import usePeutLireVentes from '../usePeutLireVentes'
 // Le résultat de la recette dit les ESSAIS ; les réserves ont leur propre
 // temps, lu de la seule liste des réserves (jamais deux sources).
 const RESULTAT = { en_cours: 'Essais en cours', conforme: 'Essais conformes', reserves: 'Essais conformes', non_conforme: 'Essais non conformes' }
-const ETAT_ACTE = { brouillon: 'À émettre', emis: 'À faire signer', signe: 'Signée', annule: 'Annulée' }
+const ETAT_ACTE = { brouillon: 'À faire avec le client', emis: 'À faire avec le client', signe: 'Signée', annule: 'Annulée' }
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
-const dateFr = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
+const jourFr = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }) : null)
+const dateFr = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null)
 const lire = (r) => (r.status === 'fulfilled' ? r.value?.data ?? null : null)
 
 const PUCE = { oui: '✓', non: '✕', vide: '…', info: 'i' }
+// Pictos de la maquette (traits, couleur du texte courant).
+const Svg = ({ children, taille = 16, trait = 2 }) => (
+  <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={trait}
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>
+)
+const Coche = () => <Svg trait={2.6}><path d="M20 6L9 17l-5-5" /></Svg>
+const PictoPhoto = () => <Svg taille={18}><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10.5H4z" /><circle cx="12" cy="13.2" r="3.3" /></Svg>
+
+// ACHT1405 écart 6 — durée d'une garantie servie en mois, en mots (« 3 ans », « 18 mois »).
+const A_RENSEIGNER = 'à renseigner'
+const duree = (mois) => {
+  const n = toNumber(mois)
+  if (n === null || n <= 0) return A_RENSEIGNER
+  return n % 12 === 0 ? `${n / 12} an${n > 12 ? 's' : ''}` : `${n} mois`
+}
+/* Les pièces SERVIES du pack rangées comme la maquette. La pièce « garanties »
+   se lit en trois lignes (panneaux, onduleur, pose) hors chantier agricole
+   (pompage : ni panneaux-onduleur au sens du client). Durée des panneaux et de
+   l'onduleur : non servie par le pack → « à renseigner » ; durée de pose : celle
+   du chantier (`garantie_installation_mois`). La pièce « monitoring » devient
+   « Identifiants de l'application ». Le reste va sous « Autres pièces ». */
+function rangerPieces(pieces, inst) {
+  const principales = []
+  const autres = []
+  let identifiants = null
+  let detail = null
+  for (const p of pieces) {
+    if (p.type === 'garanties' && inst.type_installation !== 'agricole') {
+      detail = p.detail || null
+      principales.push(
+        { cle: 'garantie-panneaux', libelle: 'Garantie des panneaux', coche: !!p.present, droite: A_RENSEIGNER },
+        { cle: 'garantie-onduleur', libelle: "Garantie de l'onduleur", coche: !!p.present, droite: A_RENSEIGNER },
+        { cle: 'garantie-pose', libelle: 'Garantie de pose', coche: duree(inst.garantie_installation_mois) !== A_RENSEIGNER, droite: duree(inst.garantie_installation_mois) },
+      )
+    } else if (p.type === 'monitoring') {
+      identifiants = p
+      if (p.present) principales.push({ cle: p.type, libelle: "Identifiants de l'application", coche: true, droite: p.reference || null })
+    } else {
+      const ligne = { cle: p.type, libelle: p.type === 'as_built' ? "Schéma de l'installation" : p.libelle, coche: !!p.present,
+        droite: p.present ? (p.reference || null) : (p.obligatoire ? 'manque' : 'manque · facultatif'), sous: p.present ? null : (p.detail || null) }
+      if (p.type === 'as_built' || p.type === 'garanties') principales.push(ligne)
+      else autres.push(ligne)
+    }
+  }
+  // Ordre de la maquette : les garanties, puis le schéma, puis les identifiants.
+  const rang = (l) => (l.cle.startsWith('garantie') ? 0 : l.cle === 'monitoring' ? 2 : 1)
+  principales.sort((a, b) => rang(a) - rang(b))
+  return { principales, autres, identifiants, detail }
+}
+const lignePiece = (l) => (
+  <li key={l.cle} className="ch-reception__piece" data-present={l.coche ? 'oui' : 'non'}>
+    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : ''}</span>
+    <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
+    {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
+  </li>
+)
 
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
@@ -63,8 +120,21 @@ export default function ReceptionChantier() {
   const [suite, setSuite] = useState(null)
   const [notee, setNotee] = useState(null)
   const [aLever, setALever] = useState(null)
+  const [voirLevees, setVoirLevees] = useState(false)
+  // ACHT1528 — retrait d'une réserve saisie par erreur : la réserve visée, son motif, le refus du motif vide.
+  const [aRetirer, setARetirer] = useState(null)
+  const [motif, setMotif] = useState('')
+  const [motifRefuse, setMotifRefuse] = useState(false)
+  // ACHT1509 — photo d'une réserve : la réserve visée par le sélecteur de fichier
+  // (`null` = la réserve en cours de saisie), et la photo choisie avant « Ajouter ».
+  const champPhoto = useRef(null)
+  const ciblePhoto = useRef(null)
+  const [photoNouvelle, setPhotoNouvelle] = useState(null)
   const [wa, setWa] = useState(null) // message WhatsApp prêt à partir
   const peutLireVentes = usePeutLireVentes()
+  // Saisies de CETTE tablette encore en file (réseau absent) : compteur unique du terminal.
+  const file = useFieldOutbox()
+  const aEnvoyer = (file?.pending ?? 0) + (file?.pendingPhotos ?? 0)
 
   // Rejeu lot 2 V6 — le chantier d'abord : s'il n'est pas lisible pour ce
   // profil (404), les lectures qui en dépendent ne partent pas (elles
@@ -74,13 +144,15 @@ export default function ReceptionChantier() {
     installationsApi.getPackRemise(id), documentsApi.dossierContrats(id),
     // Rejeu direct 5 — sans le droit de lire les ventes, l'argent n'est pas demandé (pas de 403 en console).
     peutLireVentes ? installationsApi.getChantierArgent(id) : Promise.resolve({ data: null }),
+    // Temps B — date de pose, équipe, signature, photo et mémo des réserves (contrat chantier_reception).
+    installationsApi.getChantierReception(id),
   ]), () => null).then(async (r) => {
     if (!r) { const etat = { inst: null }; setD(etat); return etat }
     const inst = lire(r[0])
     const recette = inst ? await (inst.type_installation === 'agricole'
       ? installationsApi.getRecettePompage(id) : installationsApi.getRecette(id)).then((x) => x.data, () => null) : null
     const etat = { inst, recette, reserves: Array.isArray(lire(r[1])) ? lire(r[1]) : [], pack: lire(r[2]),
-      dossier: lire(r[3]), argent: lire(r[4]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
+      dossier: lire(r[3]), argent: lire(r[4]), reception: lire(r[5]), erreurDossier: r[3].status === 'rejected' ? await detailErreur(r[3].reason) : null }
     setD(etat)
     return etat
   }), [id, peutLireVentes])
@@ -105,16 +177,49 @@ export default function ReceptionChantier() {
   if (!d) return <main className="chantiers-v2 ch-reception"><p role="status">Chargement de la réception…</p></main>
   if (!d.inst) return <SansChantier>Ce chantier est introuvable ou vous n'y avez pas accès.</SansChantier>
 
-  const { inst, reserves, pack, dossier, argent } = d
+  const { inst, pack, dossier, argent } = d
   const annule = !!(inst.annule || dossier?.chantier?.annule)
+  const reception = d.reception ?? {}
+  // En-tête (ACHT1507) : la date de pose et l'équipe SERVIES, omises sans source.
+  const sousLigne = [inst.entete?.resume_materiel, jourFr(reception.date_pose), reception.equipe_nom].filter(Boolean).join(' · ')
+  /* UNE liste : celle de la route de la réception quand elle répond (réserves du chantier ET
+     de ses interventions, un seul modèle donc des identifiants uniques, avec photo, note
+     dictée et retrait) ; sinon celle des réserves du chantier. « Lever » et « Retirer »
+     du chantier acceptent les deux. */
+  const toutes = Array.isArray(reception.reserves) ? reception.reserves : d.reserves
+  // ACHT1528 — une réserve RETIRÉE (saisie par erreur) est rangée à part : elle ne compte plus.
+  const retirees = toutes.filter((r) => r.retrait)
+  const reserves = toutes.filter((r) => !r.retrait)
+  // Le serveur dit si CE compte peut retirer maintenant (bureau avant signature, Directeur après, jamais le Technicien).
+  const peutRetirer = reception.peut_retirer_reserve === true
+  // Qui remplit les cases du chantier joint une photo (`peut_remplir` servi par la fiche).
+  const peutPhoto = inst.peut_remplir === true && !annule
+  const envoyerPhoto = async (reserveId, fichier) => {
+    const piece = (await recordsApi.uploadAttachment('installations.installation', id, fichier)).data
+    await installationsApi.joindrePhotoReserveChantier(id, reserveId, piece.id)
+  }
+  const choisirPhoto = (reserve) => { ciblePhoto.current = reserve; champPhoto.current?.click() }
+  const photoChoisie = (e) => {
+    const fichier = e.target.files?.[0] ?? null
+    e.target.value = ''
+    if (!fichier) return
+    const reserve = ciblePhoto.current
+    if (reserve) geste('reserves', () => envoyerPhoto(reserve.id, fichier))
+    else setPhotoNouvelle(fichier)
+  }
+  // Signature servie (ACHT1508) : le tracé du procès-verbal signé, `null` sur papier.
+  const signature = reception.signature ?? null
   const { fiche, points } = pointsRecette(d.recette, { agricole: inst.type_installation === 'agricole' })
   const resultat = fiche ? (RESULTAT[fiche.resultat] ?? 'Fiche de recette ouverte') : null
   const juges = points.filter((p) => p.etat !== 'info')
   const conformes = juges.filter((p) => p.etat === 'oui').length
   const dateEssai = dateFr(fiche?.date_essai ?? fiche?.date_recette)
   const ouvertes = reserves.filter((r) => r.statut === 'ouverte')
+  const levees = reserves.filter((r) => r.statut !== 'ouverte')
+  const bloquanteOuverte = ouvertes.some((r) => r.bloquante)
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
   const remises = pieces.filter((p) => p.present).length
+  const remis = rangerPieces(pieces, inst)
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
@@ -171,12 +276,17 @@ export default function ReceptionChantier() {
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
     : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
+  // ACHT1405 écart 7 — chaque temps tient sur UNE ligne (maquette : « Fait · 6 sur 6 »,
+  // « En cours · 1 notée », « 6 sur 7 · 1 manque », « À faire avec le client ») : mots courts.
+  const manquantes = pieces.length - remises
   const etapes = [
-    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'Aucun essai saisi'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
-    ['reserves', 'Réserves', ouvertes.length ? `${pluriel(ouvertes.length, 'ouverte')}` : 'Aucune réserve ouverte', ouvertes.length === 0],
-    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length} prêts${remises < pieces.length ? ` · ${pieces.length - remises} manque${pieces.length - remises > 1 ? 'nt' : ''}` : ''}` : 'Pack à préparer', pieces.length > 0 && remises === pieces.length],
+    ['verifier', 'Vérifier ensemble', juges.length ? `${conformes} sur ${juges.length}` : (resultat ?? 'aucun essai'), fiche?.passe === true || ['conforme', 'reserves'].includes(fiche?.resultat)],
+    ['reserves', 'Réserves', ouvertes.length ? pluriel(ouvertes.length, 'ouverte') : (reserves.length ? 'toutes levées' : 'aucune'), ouvertes.length === 0],
+    ['documents', 'Documents remis', pieces.length ? `${remises} sur ${pieces.length}${manquantes ? ` · ${manquantes} manque${manquantes > 1 ? 'nt' : ''}` : ''}` : 'pack à préparer', pieces.length > 0 && manquantes === 0],
     ['signature', 'Signature', annule ? 'Chantier annulé' : (ETAT_ACTE[acte?.statut] ?? 'Acte à préparer'), acte?.statut === 'signe'],
   ]
+  // Part faite des documents : la barre du temps 3 se remplit d'autant (maquette : or sur 86 %).
+  const partDocuments = pieces.length && manquantes ? Math.round((remises / pieces.length) * 100) : null
   // Le temps EN COURS : le premier qui n'est pas fait. Lui seul porte l'anneau.
   const courant = etapes.find(([, , , fait]) => !fait)?.[0] ?? null
   const marque = (cle) => (courant === cle ? 'oui' : 'non')
@@ -189,29 +299,61 @@ export default function ReceptionChantier() {
   return (
     <main className="chantiers-v2 ch-reception">
       <h1 className="ch-reception__cache">Réception avec le client</h1>
-      {/* ACHT1405 (T1-7) — devant le client, le bandeau ne lit pas la référence
-          interne (maquette : panneaux · kWc · date · équipe). Date et équipe ne
-          sont pas servies dans `entete` : omises (clés manquantes). */}
-      <div className="ch-reception__bandeau">
-        <BandeauChantier entete={{ ...entete, client: `Réception — ${entete.client || inst.reference || 'chantier'}` }}
-          retard={inst.retard ?? null} annule={annule} retourVers={`/chantiers?id=${id}`} />
-      </div>
+      {/* ACHT1405 écart 4 — l'en-tête de la maquette : « Réception — client, ville »
+          (un seul tiret), sous-ligne panneaux · kWc (jamais la référence interne,
+          T1-7) ; à droite « Tout est enregistré sur la tablette » et, s'il reste
+          des saisies en file sur cette tablette, « N à envoyer » (même compteur
+          que Sur le toit). Date de pose et équipe : celles de la route de la réception. */}
+      <header className="ch-bandeau ch-reception__entete">
+        <Link to={`/chantiers?id=${id}`} className="ch-bandeau__retour" aria-label="Retour à la fiche du chantier">
+          <Svg taille={22}><path d="M15 18l-6-6 6-6" /></Svg>
+        </Link>
+        <span className="ch-bandeau__filet" aria-hidden="true" />
+        <div className="ch-bandeau__titres">
+          <span className="ch-bandeau__titre">{`Réception — ${[entete.client || inst.reference || 'chantier', entete.ville].filter(Boolean).join(', ')}`}</span>
+          {sousLigne ? <span className="ch-bandeau__sous">{sousLigne}</span> : null}
+        </div>
+        <span className="ch-bandeau__espace" />
+        {annule ? <span className="ch-bandeau__pastille">Annulé</span> : (
+          <>
+            <span className="ch-reception__enregistre"><Svg taille={18} trait={2.4}><path d="M20 6L9 17l-5-5" /></Svg>Tout est enregistré sur la tablette</span>
+            {aEnvoyer > 0 ? (
+              <span className="ch-reception__a-envoyer">
+                <Svg><path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.6A3.3 3.3 0 0117.5 18z" /><path d="M12 16v-5M9.8 13.2L12 11l2.2 2.2" /></Svg>
+                {`${aEnvoyer} à envoyer`}
+              </span>
+            ) : null}
+          </>
+        )}
+      </header>
       <div className="ch-reception__gauche">
         <nav className="ch-reception__etapes" aria-label="Étapes de la réception">
           <ol>
             {etapes.map(([cle, titre, etat, fait], i) => (
-              <li key={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
-                <a href={`#reception-${cle}`}><span className="ch-reception__barre" aria-hidden="true" />
-                  <span><strong>{`${i + 1} ${titre}`}</strong><small>{fait ? `Fait · ${etat}` : (courant === cle ? `En cours · ${etat}` : etat)}</small></span></a>
+              <li key={cle} data-etape={cle} data-fait={fait ? 'oui' : 'non'} data-courant={marque(cle)} aria-current={courant === cle ? 'step' : undefined}>
+                <a href={`#reception-${cle}`}>
+                  <span className="ch-reception__barre" aria-hidden="true"
+                    style={cle === 'documents' && partDocuments !== null ? { '--ch-reception-part': `${partDocuments}%` } : undefined} />
+                  <span><strong>{`${i + 1} ${titre}`}</strong>
+                    <small>{fait ? `Fait · ${etat}` : (courant === cle && cle !== 'signature' ? `En cours · ${etat}` : etat)}</small></span></a>
               </li>
             ))}
           </ol>
         </nav>
-        <div id="reception-verifier" data-courant={marque('verifier')}><Carte titre="Ce que nous avons vérifié ensemble" className="ch-reception__verifs"
-          compteur={juges.length ? { fait: conformes, total: juges.length } : null}>
-          {fiche && (resultat || dateEssai) ? (
-            <p className="ch-reception__note">{[resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}</p>
-          ) : null}
+        {/* ACHT1405 écart 1 — les deux cartes de gauche sont des éléments de la
+            colonne (plus d'enveloppe) : la colonne ne défile plus, seules la grille
+            des essais et la liste des réserves défilent si elles débordent. */}
+        <section id="reception-verifier" className="ch-carte ch-reception__verifs" data-courant={marque('verifier')}
+          data-dense={points.length > 6 ? 'oui' : 'non'} aria-label="Ce que nous avons vérifié ensemble">
+          <div className="ch-reception__tete">
+            <h2 className="ch-reception__titre">Ce que nous avons vérifié ensemble</h2>
+            {juges.length || resultat || dateEssai ? (
+              <span className="ch-reception__bilan" data-fait={juges.length > 0 && conformes === juges.length ? 'oui' : 'non'}>
+                {juges.length > 0 && conformes === juges.length ? <Coche /> : null}
+                {[juges.length ? `${conformes} sur ${juges.length}` : resultat, dateEssai ? `essais du ${dateEssai}` : null].filter(Boolean).join(' · ')}
+              </span>
+            ) : null}
+          </div>
           {points.length ? (
             <ul className="ch-reception__grille">
               {points.map((p) => (
@@ -230,40 +372,91 @@ export default function ReceptionChantier() {
               <a className="ch-reception__bouton ch-reception__bouton--lien" href={`/chantiers?id=${id}`}>Saisir les essais (fiche du chantier, onglet Jalons)</a>
             </div>
           )}
-        </Carte></div>
-        <div id="reception-reserves" data-courant={marque('reserves')}><Carte titre="Réserves" className="ch-reception__reserves">
-          <p className="ch-reception__note">{reserves.length ? `${pluriel(ouvertes.length, 'réserve')} ouverte${ouvertes.length > 1 ? 's' : ''} sur ${reserves.length} notée${reserves.length > 1 ? 's' : ''}.` : 'Aucune réserve notée.'}</p>
+        </section>
+        <section id="reception-reserves" className="ch-carte ch-reception__reserves" data-courant={marque('reserves')} aria-label="Réserves">
+          {/* ACHT1405 écart 5 — la forme de la maquette : titre, pastille « en cours »,
+              compte des réserves notées, la phrase, puis une carte par réserve. Les
+              réserves levées restent lisibles derrière « N levées » (rien n'est retiré). */}
+          <div className="ch-reception__tete">
+            <h2 className="ch-reception__titre">Réserves</h2>
+            {courant === 'reserves' ? <span className="ch-reception__pastille">en cours</span> : null}
+            <span className="ch-reception__espace" />
+            <span className="ch-reception__compte-reserves">{reserves.length ? `${pluriel(reserves.length, 'réserve')} notée${reserves.length > 1 ? 's' : ''}` : 'Aucune réserve notée'}</span>
+            {levees.length || retirees.length ? (
+              <button type="button" className="ch-reception__levees" aria-expanded={voirLevees} onClick={() => setVoirLevees((v) => !v)}>
+                {[levees.length ? `${levees.length} levée${levees.length > 1 ? 's' : ''}` : null,
+                  retirees.length ? `${retirees.length} retirée${retirees.length > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')}
+              </button>
+            ) : null}
+          </div>
+          {/* « Le client est prévenu quand elle est levée » (maquette) : omis, aucun
+              envoi au client n'existe à la levée. Avec une réserve bloquante ouverte,
+              la phrase n'est pas dite (elle serait fausse pour elle). */}
+          {bloquanteOuverte ? null : <p className="ch-reception__phrase">Une réserve n'empêche pas de signer.</p>}
           <ul className="ch-reception__liste">
-            {reserves.map((r) => (
-              <li key={r.id} className="ch-reception__reserve" data-statut={r.statut}>
+            {[...ouvertes, ...(voirLevees ? [...levees, ...retirees] : [])].map((r) => (
+              <li key={r.id} className="ch-reception__reserve" data-statut={r.retrait ? 'retiree' : r.statut}>
+                {r.photo?.url
+                  ? <img className="ch-reception__photo" src={r.photo.url} alt={`Photo de la réserve : ${r.description}`} loading="lazy" />
+                  : (peutPhoto && !r.retrait ? (
+                    <button type="button" className="ch-reception__photo ch-reception__photo--vide" disabled={occupe}
+                      aria-label={`Ajouter une photo à la réserve : ${r.description}`} onClick={() => choisirPhoto(r)}>
+                      <PictoPhoto />Photo
+                    </button>
+                  ) : null)}
                 <span><strong>{r.description}</strong>
-                  {r.responsable ? <small>Responsable : {r.responsable}</small> : null}
-                  <small className="ch-reception__statut">{r.statut === 'ouverte' ? `Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}` : 'Levée'}</small></span>
-                {r.statut === 'ouverte' && (
+                  {r.memo ? <small className="ch-reception__memo">{r.memo.transcription ? `« ${r.memo.transcription} »` : 'Note dictée, sans texte pour le moment'}</small> : null}
+                  {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
+                  <small className="ch-reception__statut">
+                    {r.retrait
+                      ? [`Retirée${r.retrait.le ? ` le ${dateFr(r.retrait.le)}` : ''}`, r.retrait.par ? `par ${r.retrait.par}` : null, r.retrait.motif ? `· motif : ${r.retrait.motif}` : null].filter(Boolean).join(' ')
+                      : r.statut === 'ouverte'
+                        ? <><Svg><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>{`Ouverte${r.bloquante ? ' · bloquante' : ''}${r.date_echeance ? ` · à lever avant le ${dateFr(r.date_echeance)}` : ''}`}</>
+                        : <><Coche />Levée</>}
+                  </small></span>
+                {!r.retrait && r.statut === 'ouverte' && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     onClick={() => setALever(r)}>Lever</button>
+                )}
+                {/* ACHT1528 — offert seulement si le serveur l'acceptera de ce compte. */}
+                {!r.retrait && peutRetirer && (
+                  <button type="button" className="ch-reception__bouton ch-reception__bouton--discret" disabled={occupe}
+                    aria-label={`Retirer la réserve : ${r.description}`}
+                    onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
                 )}
               </li>
             ))}
           </ul>
           {notee ? <p className="ch-reception__note ch-reception__notee" role="status">{`Réserve notée : « ${notee} ». Elle s'affiche dans la liste ci-dessus.`}</p> : null}
-          {/* Photo et Dicter (maquette) : omis. La route des réserves du CHANTIER
-              n'accepte ni ne sert de photo ni de mémo vocal (seules les réserves
-              d'intervention les portent) : un bouton ici ne garderait rien. */}
+          {/* « Photo » (maquette) : la photo choisie part avec la réserve qu'on ajoute (envoi
+              de la pièce, puis rattachement, ACHT1509). « Dicter » reste omis : le contrat
+              dit qu'une note dictée ne se joint pas à une réserve posée sur le chantier. */}
+          <input ref={champPhoto} type="file" accept="image/*" capture="environment" hidden
+            aria-label="Photo de la réserve" onChange={photoChoisie} />
           <form className="ch-reception__ajout" noValidate onSubmit={(e) => {
             e.preventDefault()
             const description = texte.trim()
             if (description) {
               setNotee(null)
               geste('reserves', async () => {
-                await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: null, responsable: '' })
+                const creee = (await installationsApi.ajouterReserveChantier(id, { description, origine: 'recette', bloquante: false, date_echeance: null, responsable: '' }))?.data
                 setTexte('')
+                // La réserve est notée ; sa photo part ensuite (un refus de la photo se lit sous le champ).
+                if (photoNouvelle && creee?.id) { setPhotoNouvelle(null); await envoyerPhoto(creee.id, photoNouvelle) }
                 setNotee(description)
               })
             }
           }}>
-            <label htmlFor="reception-reserve" className="ch-reception__cache">Ajouter une réserve</label>
-            <input id="reception-reserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve : ce qui reste à faire" />
+            <label className="ch-reception__champ">
+              <Svg taille={18} trait={2.2}><path d="M12 5v14M5 12h14" /></Svg>
+              <input id="reception-reserve" aria-label="Ajouter une réserve" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ajouter une réserve : ce qui reste à faire" />
+            </label>
+            {peutPhoto ? (
+              <button type="button" className="ch-reception__bouton ch-reception__bouton--picto" disabled={occupe}
+                aria-pressed={!!photoNouvelle} onClick={() => choisirPhoto(null)}>
+                <PictoPhoto />{photoNouvelle ? 'Photo prête' : 'Photo'}
+              </button>
+            ) : null}
             <button type="submit" className="ch-reception__bouton" disabled={occupe || !texte.trim()}>Ajouter</button>
           </form>
           {refusDe('reserves')}
@@ -271,43 +464,54 @@ export default function ReceptionChantier() {
             <span>Rien d'autre à noter ? Passez aux documents remis, à droite.</span>
             <button type="button" className="ch-reception__bouton" onClick={versDocuments}>Aucune autre réserve</button>
           </div>
-        </Carte></div>
+        </section>
       </div>
       <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
-        {/* Une seule carte, comme la maquette : les pièces du pack, puis la signature.
-            Les pièces sont celles du serveur (présentes ou non) : aucune route ne
-            garde une coche « remis », donc la liste se LIT, elle ne se coche pas. */}
+        {/* ACHT1405 écart 6 — « Remis au client aujourd'hui » à la forme de la maquette :
+            les garanties avec leur durée, le schéma, puis la carte « Identifiants de
+            l'application ». Tout vient des pièces SERVIES du pack (présentes ou non) :
+            aucune route ne garde une coche « remis », la case se LIT. Les pièces que
+            la maquette ne montre pas restent sous « Autres pièces du dossier », avec
+            « Générer le pack de remise » (rien n'est retiré). */}
         <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre" tabIndex={-1}>
           <div className="ch-reception__tete">
             <h2 id="reception-documents-titre" className="ch-reception__titre">Remis au client aujourd'hui</h2>
-            {pieces.length ? <span className="ch-reception__compte">{`${remises} sur ${pieces.length} prêt${remises > 1 ? 's' : ''}`}</span> : null}
+            {pieces.length ? <span className="ch-reception__compte" data-complet={remises === pieces.length ? 'oui' : 'non'}>{`${remises} sur ${pieces.length}`}</span> : null}
           </div>
           {pieces.length ? (
-            <ul className="ch-reception__pieces">
-              {pieces.map((p) => (
-                <li key={p.type} className="ch-reception__piece" data-present={p.present ? 'oui' : 'non'}>
-                  {/* lot 2 — une CASE comme la maquette : cochée si la pièce est servie
-                      présente (`present`), vide sinon ; jamais cochée d'office. */}
-                  <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{p.present ? '✓' : ''}</span>
-                  <span><strong>{p.libelle}</strong>
-                    {(p.present ? p.reference : p.detail) ? <small>{p.present ? p.reference : p.detail}</small> : null}</span>
-                  <span className="ch-reception__mot">{p.present ? 'Prêt' : (p.obligatoire ? 'Manquant' : 'Manquant · facultatif')}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="ch-reception__pieces">{remis.principales.map(lignePiece)}</ul>
+              {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
+            </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
-          <p className="ch-reception__note">{pieces.length
-            ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
-            : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
-          {pack && !pack.persiste && (
-            <button type="button" className="ch-reception__bouton" disabled={occupe}
-              onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
-          )}
+          {remis.autres.length || (pack && !pack.persiste) ? (
+            <details className="ch-reception__autres">
+              <summary>
+                <span>Autres pièces du dossier</span>
+                {remis.autres.length ? <span className="ch-reception__droit">{`${remis.autres.filter((l) => l.coche).length} sur ${remis.autres.length}`}</span> : null}
+              </summary>
+              {remis.autres.length ? <ul className="ch-reception__pieces">{remis.autres.map(lignePiece)}</ul> : null}
+              <p className="ch-reception__note">{pieces.length
+                ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
+                : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
+              {pack && !pack.persiste && (
+                <button type="button" className="ch-reception__bouton" disabled={occupe}
+                  onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
+              )}
+            </details>
+          ) : null}
+          {remis.identifiants && !remis.identifiants.present ? (
+            <div className="ch-reception__identifiants">
+              <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
+              {/* « Créer maintenant » (maquette) : omis, aucune route ne crée l'accès depuis cet écran. */}
+              <p>à créer avec le client</p>
+            </div>
+          ) : null}
           {refusDe('pack')}
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
-          <h2 id="reception-signature-titre" className="ch-reception__titre">Signature de la réception</h2>
+          <h2 id="reception-signature-titre" className="ch-reception__cache">Signature de la réception</h2>
           {annule ? <p className="ch-reception__refus" role="status">Ce chantier est annulé : la réception ne peut plus être signée.</p> : null}
           {tropTot ? (
             <p className="ch-reception__refus" role="status">
@@ -320,6 +524,9 @@ export default function ReceptionChantier() {
             <div className="ch-reception__signee" role="status">
               <span className="ch-reception__puce" aria-hidden="true">✓</span>
               <span><strong>Réception signée</strong>
+                {signature?.image
+                  ? <img className="ch-reception__trace" src={signature.image} alt={signature.signataire_nom || acte.signataire_nom ? `Signature de ${signature.signataire_nom || acte.signataire_nom}` : 'Signature du client'} />
+                  : (signature?.mode === 'papier' ? <span className="ch-reception__signee-qui">Signée sur papier</span> : null)}
                 {signeeLe || acte.signataire_nom
                   ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
                   : null}
@@ -328,14 +535,25 @@ export default function ReceptionChantier() {
           ) : (
             <>
               <button type="button" className="ch-reception__zone" disabled={!peutSigner} onClick={faireSigner}>
-                <strong>{dossier?.client || 'Le client'}</strong><small>le client</small><span>Signer ici</span>
+                <strong>{inst.client_site?.nom || dossier?.client || 'Le client'}</strong><small>le client</small><span><Svg taille={18}><path d="M4 20c3-1 4-4 6-4s1 3 3 3 3-3 5-3M14.5 4.5l3 3L9 16H6v-3z" /></Svg>Signer ici</span>
               </button>
-              <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>Faire signer la réception</button>
+              <button type="button" className="ch-reception__or" disabled={!peutSigner} onClick={faireSigner}>
+                <Svg taille={20} trait={2.2}><path d="M14.5 4.5l3 3L9 16H6v-3z" /><path d="M4 20h16" /></Svg>Faire signer la réception</button>
             </>
           )}
-          {explication ? <p className="ch-reception__note">{explication}</p> : null}
+          {/* ACHT1405 écart 2 — UN paragraphe sous le bouton doré, comme la maquette :
+              ce qui se passe à la signature, puis le reste à régler SERVI (rien sinon). */}
+          {explication || reste !== null ? (
+            <p className="ch-reception__note ch-reception__apres">
+              {explication}{explication && reste !== null ? ' ' : null}
+              {reste !== null ? (
+                <span data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
+                  {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</span>
+              ) : null}
+            </p>
+          ) : null}
           {lisible && !annule ? (
-            <p className="ch-reception__note">
+            <p className="ch-reception__note ch-reception__liens">
               {acte.sans_montant ? <strong data-sans-montant="">Version sans montant · </strong> : null}
               <button type="button" className="ch-reception__lien" disabled={occupe} onClick={apercuActe}>Aperçu du procès-verbal (PDF)</button>
               {acte.peut_envoyer ? <> · <button type="button" className="ch-reception__lien" disabled={occupe} onClick={envoyer}>{libelleAction('whatsapp', acte)}</button></> : null}
@@ -343,10 +561,6 @@ export default function ReceptionChantier() {
           ) : null}
           {suite ? <p className="ch-reception__note" role="status">{suite}</p> : null}
           {refusDe('acte')}
-          {reste !== null && (
-            <p className="ch-reception__note" data-solde="">Reste à régler sur la vente : <strong>{formatNumber(reste, { decimals: Number.isInteger(reste) ? 0 : 2 })} DH</strong>
-              {argent?.prochaine_echeance?.a_facturer === true && argent.prochaine_echeance.libelle ? ` · à facturer : ${argent.prochaine_echeance.libelle}` : ''}.</p>
-          )}
           {/* ACHT1405 (T1-10) — plus de « Tout le détail du chantier » : le retour du bandeau mène à la fiche. */}
         </section>
       </aside>
@@ -367,6 +581,26 @@ export default function ReceptionChantier() {
           setALever(null)
           setNotee(null)
           if (r) geste('reserves', () => installationsApi.leverReserveChantier(id, r.id))
+        }} />
+      {/* ACHT1528 — retirer une réserve saisie par erreur : UNE confirmation, un motif court
+          (obligatoire, 200 signes). L'écran n'efface rien : il appelle la route, qui marque le retrait. */}
+      <Confirmation open={!!aRetirer} titre="Retirer cette réserve ?"
+        description={aRetirer ? `« ${aRetirer.description} » a été saisie par erreur ? Elle ne comptera plus, mais reste lisible dans l'historique : rien n'est effacé.` : ''}
+        enfants={(
+          <label className="ch-reception__motif">Motif du retrait
+            <input value={motif} maxLength={200} aria-invalid={motifRefuse} placeholder="Par exemple : saisie en double"
+              onChange={(e) => { setMotif(e.target.value); setMotifRefuse(false) }} />
+            {motifRefuse ? <span role="alert">Écrivez un motif court dans ce champ avant de retirer la réserve.</span> : null}
+          </label>
+        )}
+        libelleConfirmer="Retirer la réserve" onRester={() => setARetirer(null)}
+        onConfirmer={(e) => {
+          const r = aRetirer
+          const raison = motif.trim()
+          if (!raison) { e?.preventDefault?.(); setMotifRefuse(true); return }
+          setARetirer(null)
+          setNotee(null)
+          if (r) geste('reserves', () => installationsApi.retirerReserveChantier(id, r.id, raison))
         }} />
       <ApercuWhatsAppDialog apercu={wa} titre={<>{wa?.signable ? 'Faire signer' : 'Envoyer'} par WhatsApp — {wa?.reference}</>}
         description="Rien n’est encore envoyé : vérifiez le texte, puis ouvrez WhatsApp. Le lien ouvre le procès-verbal sans compte, pendant 30 jours."

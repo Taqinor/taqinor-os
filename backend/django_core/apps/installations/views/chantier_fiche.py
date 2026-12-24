@@ -10,6 +10,8 @@ lecture du module (``LectureDuModule``) ; aucune écriture.
   ``contract_samples/chantiers_materiel.json``.
 * ``GET chantiers/planning-semaine/?debut=`` — ACHT1330, contrat
   ``contract_samples/chantiers_planning_semaine.json``.
+* ``GET chantiers/{id}/reception/`` — lot 3, ACHT1507 à 1509, contrat
+  ``contract_samples/chantier_reception.json``.
 """
 import re
 
@@ -33,7 +35,8 @@ from . import _openapi as oa
 #: (garde explicite exigée par le cliquet YRBAC4, ``core.action_permission_scan``,
 #: qui ne lit pas le ``get_permissions`` du viewset hôte d'un mixin) — même garde,
 #: le test ``tests_argent_chantier`` vérifie que les deux concordent.
-ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'suivi_client')
+ACTIONS_FICHE = ('argent', 'fil', 'materiel', 'planning_semaine', 'reception',
+                 'suivi_client')
 
 
 class ChantierFicheMixin:
@@ -96,3 +99,22 @@ class ChantierFicheMixin:
         hors portée ⇒ 404."""
         from ..suivi_client import suivi_client
         return Response(suivi_client(self.get_object(), request))
+
+    @oa.extend_schema(responses=oa.OBJ)
+    @action(detail=True, methods=['get'], url_path='reception',
+            permission_classes=[LectureDuModule])
+    def reception(self, request, pk=None):
+        """Lot 3 — ce que lit l'écran « Réception avec le client » : date de
+        pose et équipe, signature, réserves (contrat
+        ``chantier_reception.json``) ; autre société ou hors portée ⇒ 404."""
+        from core import passe_outre
+        from ..selectors_recette import (
+            pv_reception_signe, reception_du_chantier, retrait_disponible)
+        installation = self.get_object()
+        # ACHT1528 — la règle même de ``RetirerReserveView``.
+        peut_retirer = (
+            retrait_disponible() and self.peut_modifier_le_chantier(installation)
+            and (passe_outre.est_directeur(request.user)
+                 or not pv_reception_signe(installation)))
+        return Response({**reception_du_chantier(installation),
+                         'peut_retirer_reserve': bool(peut_retirer)})

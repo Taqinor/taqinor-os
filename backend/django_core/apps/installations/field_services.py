@@ -48,6 +48,10 @@ DEFAULT_SHOTLIST = [
 
 PHASE_ORDER = ['avant', 'pendant', 'apres']
 
+# ACHT1517 — créneau de la photo « chantier nettoyé » du bilan du soir : une
+# photo rangée sous cette clé est le seul fait qui dit le chantier nettoyé.
+CRENEAU_CHANTIER_NETTOYE = 'chantier_nettoye'
+
 
 def seed_shotlist_slots(company):
     """Amorce les créneaux de shot list par défaut une seule fois par société
@@ -450,6 +454,16 @@ def can_confirm_charge(prep):
 
 
 # ── F7/F8 — photos de l'intervention par créneau de shot list ────────────────
+def url_photo(intervention_id, attachment_id):
+    """Adresse du FICHIER d'une photo d'intervention, servie par le module
+    (``views.photos_client.PhotoInterventionView``) dans la portée de
+    l'intervention. L'adresse générique ``records/attachments/<id>/download/``
+    rend 404 à tout compte non administrateur : ``installations.intervention``
+    n'est pas une cible déclarée du module (rejeu P4 n° 1, défaut 1)."""
+    return (f'/api/django/installations/interventions/{intervention_id}'
+            f'/photos/{attachment_id}/fichier/')
+
+
 def intervention_photos(intervention):
     """F7 — pièces jointes (records.Attachment) de l'intervention, réutilisant
     le stockage objet générique. Renvoie le queryset trié (récentes d'abord)."""

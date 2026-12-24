@@ -1,0 +1,39 @@
+# Rapport — lane `toit-photos` (« Sur le toit » et « Fin de journée », 390 × 844)
+
+Contrôle commun, dernier état : `npx vitest run src/features/installations src/pages/interventions/MaJourneePage.test.jsx` → 30 fichiers, 344 tests verts ; `npx eslint src/features/installations src/api/installationsApi.js` → 0 erreur ; `check_forme_code.py --base origin/main` et `check_ownership.py` → OK. Tests des deux écrans : `InterventionFieldExecution.materiel.test.jsx` et `terrain/FinDeJournee.test.jsx`.
+
+**Fermés, « Sur le toit » (ACHT1407)**
+- Écart 1, bouclier écrasé : `d0cbd9c7b7`. Écart 2, « Pose · jour N sur M » : `8864e594f1`. Écart 3, lien « Tout le détail » : `6d11c55e99` (rendu avant l'arrivée seulement ; ensuite un temps fait se rouvre).
+- Forme de l'étape : `a0c57a1895` puis `8ad5641b1d` (état d'envoi dans la pastille du bandeau, un appui envoie). ACHT1521, heure du retour au dépôt au temps 4 : `8dc3b26662` + `884980d03d` (le premier ne compilait pas, corrigé par le second).
+
+**Fermés, « Fin de journée » (ACHT1408, ACHT1903 côté technicien)**
+- Écart 5, rond vide : `19ac319c5d`. Écart 2, en-tête : `1d30fc3dcc`. Forme : `36722561f6`, `fece420808`.
+- Écarts 1, 3 et 4 : `d91bb5687d` : bloc « Pour le client » (3 photos au plus, relues par le bureau, aucun envoi automatique), panneaux posés, « Chantier nettoyé, photo prise » (photo prise sur la ligne).
+- `ea839988a1` : libellés de créneau du serveur ; « Envoyer le compte rendu » retiré pour le Technicien, conséquence de D-CHL5-15 (ACHT1906), à relire.
+
+**Dépend du serveur** : le bloc « Pour le client » suit le contrat `intervention_photos_client.json` de `lane/l5ch3-srv-terrain`. À ma dernière lecture, seul le contrat était poussé, pas la route : testé sur réponses simulées, jamais contre le vrai serveur. Sans réponse, le bloc n'est pas rendu. Tests des deux écrans rejoués avec le nouveau `ma_tournee_journee.json` à l'état `d91bb5687d` : 47 verts.
+
+**Gardé, avec raison** : écart 4 (Sur le toit) et écart 6 (Fin de journée) = données semées ; mot « panneaux » omis sous les séries (le total compte tous les produits à numéro) ; « Le client reçoit… » omis (D-CHL5-4) ; compte de check-list du chantier + cochés du jour (rejeu 5) ; bouton « Dicter » (composant d'un autre propriétaire).
+
+**À juger à l'écran** (mesuré sur un rendu local à données fictives, pas sur la pile de revue) : les deux pages font 844 px ; carte de l'étape 410, tuiles 110 × 62, carte du bilan 201 (maquette 196). Regarder les libellés longs dans les tuiles, la tuile « à envoyer » sans vignette, la consigne de « Pour le client » sur deux lignes, et le choix de photos hors ligne (refusé en clair, pas mis en file).
+
+**Lecteurs** : `SafetyPanel` = `InterventionsPage`, `DetailSurLeToit`, `SurLeToit` ; `FinDeJournee` = `MaJourneePage` ; `envoyerPhoto` est maintenant exporté. **Fichier partagé** : `installationsApi.js`, ajout seul (`getPhotosClient`, `choisirPhotosClient`). `ChantierPhotos.jsx` et `ChantierChecklist.jsx` non touchés. Aucun Python, aucune PR.
+
+## Suite : après le pli des lots serveur dans `dev-l5-chantiers-lot3`
+
+- **Test rouge corrigé.** Le contrat plié sert `panneaux_poses` = 52 ; l'écran taisait alors toujours le relevé du jour. Il ne le tait plus que s'il est égal aux panneaux posés : un onduleur relevé en plus reste dit (test ajouté).
+- **Contrôles** sur `src/features/installations` et `src/pages/interventions` : tous mes tests sont verts, eslint 0 erreur. Restent 2 échecs dans `ecrans/AujourdhuiChantiers.test.jsx` (ACHT1901, ACHT1904), hors de mes fichiers et identiques sur la branche de campagne : non touchés.
+- **Route des trois photos : toujours pas poussée.** Sur `origin/lane/l5ch3-srv-terrain` (b6f87caef0) il y a le contrat, le modèle et la migration 0143, mais aucune route `photos-client`. Mes deux méthodes suivent le chemin écrit au contrat.
+- **`check_api_contract.py` ne prouve rien pour ces deux appels** : la garde classe tout le préfixe `installations/interventions` comme opaque et les saute. Vérifier la route à la main à son arrivée. Son seul échec actuel est `date-de-pose` (ACHT1902, autre lane), route pas encore servie.
+
+## Suite : défauts du rejeu P4 n°1
+
+- **Défaut 2, « Aucun mot laissé pour demain »** : `d6ad69bae1`. L'écran ne relisait le mot nulle part. Aucune clé ne le porte dans `ma-tournee` ; il est relu par `GET chantiers/<id>/historique/` (dernière note « Un mot pour demain : » du jour affiché ou du jour du retour). « Aucun mot » ne s'affiche que si l'historique a été relu ; sinon l'écran dit qu'il n'a pas pu le relire. Clé qui éviterait cette lecture, si le serveur la veut : `stops[].bilan_du_jour.mot_pour_demain`.
+- **Défaut 7, « Caméra » hors de l'écran** : `f107450cea`. Rendu local 390 × 844 : les trois boutons tiennent, plus aucun bouton au-delà de 386 px.
+- **Défaut 8, journée finie** : `e6f1186553`. Plus de bouton doré, de micro, de Scanner ni de « En cours » ; « Journée terminée », l'état réel des cinq temps (« non signée », « 4 sur 6 photos ») et « Voir le bilan du jour ». Règle unique dans `terrain/etatJournee.js`, lue par les deux écrans. Le dernier jour, retour noté mais intervention non « Terminée », garde ses gestes : on y revient pour compléter.
+  - `MaJourneePage.jsx` (autre lane) garde sa propre copie : un test compare les deux. Écart connu : la règle partagée rouvre la journée si le départ du dépôt est postérieur au retour. À faire lire depuis `etatJournee.js`.
+- **Défaut 12, coche sur « 0 sur 17 »** : `39fdd3a369`, tiret à la place. **Check-list « à renseigner » puis « 0 / 8 » : c'est le serveur**, comme le contrat l'écrit. `GET chantiers/<id>/checklist/` crée les points à la première lecture (`ensure_checklist_items`) ; avant, `ma-tournee` sert `checklist: null`. Rien changé à l'écran.
+- **Défaut 1, côté écran seulement** : `8c6aa63374`, `cbcc5a21d4`. Image en 404 : « Image non affichée » sur les vignettes, une phrase complète en plein écran. Le 404 lui-même reste au serveur.
+- **Contrôles** : `vitest` sur `src/features/installations` et `src/pages/interventions`, 494 tests verts, aucun échec ; après la dernière retouche de style, `InterventionFieldExecution.materiel.test.jsx` rejoué (21 verts). eslint, `check_forme_code.py`, `check_ownership.py` et `check_api_contract.py` OK (ce dernier saute toujours les appels `interventions/…`).
+- **Non vérifié** : rien n'a été rejoué sur la pile réelle ; rendus locaux à données fictives.
+- **Route des trois photos : arrivée** (pli de `srv-terrain`, fusionné ici). Relue à la main, puisque la garde d'API saute ces appels : `GET|POST interventions/<id>/photos-client/`, corps `{photos}`, réponse et refus 403 / 409 (`detail`) conformes à mes deux méthodes. Les 494 tests repassent après cette fusion. Reste à jouer « Pour le client » sur la pile réelle.

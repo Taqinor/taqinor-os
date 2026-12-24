@@ -51,3 +51,133 @@ def valeurs_attendues_du_chantier(installation, *, temperature_c=None,
             'isc_corrige_motif': ligne.get('isc_corrige_motif'),
         })
     return reponse
+
+
+def equipe_nom_du_chantier(installation):
+    """ACHT1507 — le nom à écrire après la date de pose : l'équipe du chantier
+    (``entete_chantier.equipe_du_chantier``, la même que l'en-tête de la
+    fiche), à défaut le technicien de la pose par son nom ; ``None`` sinon."""
+    from .date_de_pose import equipe_de_pose, intervention_de_pose
+    from .entete_chantier import equipe_du_chantier
+    equipe = equipe_du_chantier(installation)
+    if equipe is not None and (equipe.nom or '').strip():
+        return equipe.nom.strip()
+    return equipe_de_pose(intervention_de_pose(installation))
+
+
+def acte_de_reception_signe(installation):
+    """L'acte « Réception des travaux » SIGNÉ du dossier contractuel, le plus
+    récemment signé ; ``None`` sinon (relation inverse de
+    ``documents.ActeContractuel``, FK chaîne vers le chantier)."""
+    return (installation.actes_contractuels
+            .filter(type='pv_reception', statut='signe')
+            .order_by('-signe_le', '-id').first())
+
+
+def signature_de_reception(installation):
+    """ACHT1508 — ``{image, signataire_nom, signe_le, mode}`` une fois la
+    réception signée : l'acte signé fait foi, à défaut la signature posée sur
+    le chantier (``signer-client``) ; ``None`` avant. ``image`` ``None`` pour
+    une signature sur papier : il n'y a pas de tracé à montrer."""
+    from django.utils import timezone
+    acte = acte_de_reception_signe(installation)
+    if acte is not None:
+        source, mode = acte, acte.mode_signature or None
+    elif installation.signe_le and installation.signature_client:
+        source, mode = installation, 'sur_place'
+    else:
+        return None
+    return {
+        'image': source.signature_client or None,
+        'signataire_nom': (source.signataire_nom or '').strip() or None,
+        'signe_le': (timezone.localtime(source.signe_le).isoformat(timespec='seconds')
+                     if source.signe_le else None),
+        'mode': mode,
+    }
+
+
+def _piece(piece):
+    """``{id, url, nom}`` d'une pièce jointe ; l'URL est celle que sert
+    ``records``, jamais une adresse fabriquée ici. ``None`` sans pièce."""
+    from apps.records.serializers import AttachmentSerializer
+    if piece is None:
+        return None
+    return {'id': piece.pk, 'url': AttachmentSerializer().get_url(piece),
+            'nom': piece.filename}
+
+
+def _memo(memo):
+    """La note dictée d'une réserve ; ``transcription`` ``None`` tant qu'il
+    n'y a aucun texte (le libellé « Non transcrit… » n'en est pas un)."""
+    from .swappable import TRANSCRIPTION_NON_CONFIGUREE
+    if memo is None:
+        return None
+    texte = (memo.transcript or '').strip()
+    audio = _piece(memo.audio)
+    return {'id': memo.pk, 'url': audio['url'] if audio else None,
+            'transcription': texte if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None}
+
+
+def retrait_disponible():
+    """ACHT1528 — ``Reserve`` porte-t-elle les trois champs du retrait
+    (``retiree_le``, ``retiree_par``, ``motif_retrait``) ? Leur migration est
+    au lot srv-terrain ; sans eux, rien n'est retiré ni prétendu retiré."""
+    from .models import Reserve
+    champs = {f.name for f in Reserve._meta.get_fields()}
+    return {'retiree_le', 'retiree_par', 'motif_retrait'} <= champs
+
+
+def _retrait(reserve):
+    """ACHT1528 — ``{le, par, motif}`` d'une réserve retirée, ``None`` pour
+    une réserve en vigueur."""
+    from django.utils import timezone
+    from .nom_client import nom_personne
+    le = getattr(reserve, 'retiree_le', None)
+    if le is None:
+        return None
+    return {'le': timezone.localtime(le).isoformat(timespec='seconds'),
+            'par': nom_personne(reserve.retiree_par), 'motif': reserve.motif_retrait or ''}
+
+
+def pv_reception_signe(installation):
+    """Le PV de réception est-il signé (acte du dossier contractuel, ou
+    signature posée sur le chantier) ?"""
+    return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
+
+
+def ligne_reserve(reserve):
+    """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
+    ``reserves`` de ``recette_ci.json`` plus l'intervention d'où elle vient
+    (``None`` : posée sur le chantier), sa photo et sa note dictée."""
+    from .services import reserve_contrat
+    return {**reserve_contrat(reserve), 'intervention': reserve.intervention_id,
+            'photo': _piece(reserve.photo),
+            'memo': _memo(reserve.memo), 'retrait': _retrait(reserve)}
+
+
+def reserves_de_reception(installation):
+    """Toutes les réserves du chantier (les siennes et celles de ses
+    interventions), pièces chargées : une seule requête."""
+    from .services import reserves_chantier_qs
+    pieces = ['photo', 'memo__audio'] + (['retiree_par'] if retrait_disponible() else [])
+    return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
+            .select_related(*pieces)]
+
+
+def reception_du_chantier(installation):
+    """Lot 3 — ``GET chantiers/{id}/reception/`` (contrat
+    ``contract_samples/chantier_reception.json``). Lecture seule, aucun prix.
+
+    ACHT1507 : ``date_pose`` et ``date_pose_fin`` = la règle unique de
+    ``date_de_pose.py`` ; ``None`` sans source, jamais une date supposée."""
+    from .date_de_pose import date_de_pose, fin_de_pose
+    debut = date_de_pose(installation)
+    fin = fin_de_pose(installation, debut)
+    return {
+        'installation': installation.pk,
+        'date_pose': debut.isoformat() if debut else None,
+        'date_pose_fin': fin.isoformat() if fin else None,
+        'equipe_nom': equipe_nom_du_chantier(installation),
+        'signature': signature_de_reception(installation),
+        'reserves': reserves_de_reception(installation),
+    }

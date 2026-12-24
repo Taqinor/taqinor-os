@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, cleanup, act } from '@testing-library/react'
+import { render, screen, within, waitFor, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -226,11 +226,141 @@ describe('GpsTrackingToggle — suivi automatique (revue chantier 26/10/2026)', 
     expect(window.localStorage.getItem('gps-tampon-7')).toBeNull()
   })
 
+  it('ACHT1521 — journée finie : suivi coupé, aucune position envoyée, la puce le dit ; un nouveau départ le relance', async () => {
+    let rappel
+    watchPosition.mockImplementation((success) => { rappel = success; return 42 })
+    pingPosition.mockResolvedValue({ data: {} })
+    const surSite = interv({ statut: 'sur_site' })
+    const { rerender } = render(<GpsTrackingToggle intervention={surSite} />)
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+    expect(rappel).toBeTypeOf('function')
+
+    rerender(<GpsTrackingToggle intervention={surSite} journeeFinie />)
+    expect(clearWatch).toHaveBeenCalledWith(42)
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+    expect(pingPosition).not.toHaveBeenCalled()
+    const puce = screen.getByTestId('gps-suivi-puce')
+    expect(puce).toHaveTextContent('Suivi arrêté · journée terminée')
+    expect(puce).not.toHaveTextContent(/Suivi actif|interrompu/)
+
+    rerender(<GpsTrackingToggle intervention={surSite} />)
+    expect(watchPosition).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('gps-suivi-puce')).toHaveTextContent('Suivi actif')
+  })
+
+  it('ACHT1521 — journée finie hors ligne : les positions prises AVANT la fin partent au retour du réseau', async () => {
+    enLigne = false
+    let rappel
+    watchPosition.mockImplementation((success) => { rappel = success; return 3 })
+    pingPositionsBatch.mockResolvedValue({ data: { enregistrees: 1, doublons: 0 } })
+    const { rerender } = render(<GpsTrackingToggle intervention={interv()} />)
+    act(() => { rappel(position) })
+    rerender(<GpsTrackingToggle intervention={interv()} journeeFinie />)
+    enLigne = true
+    act(() => { window.dispatchEvent(new Event('online')) })
+    await waitFor(() => expect(pingPositionsBatch).toHaveBeenCalledTimes(1))
+    expect(pingPositionsBatch.mock.calls[0][1]).toHaveLength(1)
+    expect(pingPosition).not.toHaveBeenCalled()
+  })
+
   it('démonter arrête watchPosition (clearWatch)', () => {
     watchPosition.mockReturnValue(99)
     const { unmount } = render(<GpsTrackingToggle intervention={interv()} />)
     unmount()
     expect(clearWatch).toHaveBeenCalledWith(99)
+  })
+})
+
+describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
+  const puceCompacte = (court, entier) => {
+    const puce = screen.getByTestId('gps-suivi-puce')
+    expect(puce).toHaveClass('flex-nowrap', 'whitespace-nowrap')
+    expect(puce).not.toHaveClass('flex-wrap')
+    const visible = puce.querySelector('span.truncate')
+    expect(visible).toHaveTextContent(court)
+    expect(visible).toHaveAttribute('aria-hidden', 'true')
+    expect(visible).toHaveClass('min-w-0')
+    expect(puce.querySelector('.sr-only').textContent).toContain(entier)
+    expect(puce.getAttribute('title')).toContain(entier)
+    return puce
+  }
+
+  it('actif : « Suivi actif » sur une ligne, libellé entier lu et en infobulle', () => {
+    watchPosition.mockReturnValue(1)
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    const puce = puceCompacte('Suivi actif', 'Suivi actif')
+    expect(puce.getAttribute('title')).toContain('intervention CH-2026-007')
+  })
+
+  it('refusé : texte court, libellé entier, et la marche à suivre en tête du dialogue', async () => {
+    const user = userEvent.setup()
+    watchPosition.mockImplementation((_ok, echec) => { echec({ code: 1 }); return 8 })
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    puceCompacte('GPS refusé, à autoriser', 'Suivi interrompu — autorisez la géolocalisation')
+    await user.click(screen.getByRole('button', { name: /Pourquoi/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'Autorisez la géolocalisation pour ce site dans les réglages de votre navigateur.')
+  })
+
+  it('appareil sans GPS : texte court et libellé entier', () => {
+    vi.stubGlobal('navigator', { onLine: true })
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    puceCompacte('Pas de GPS sur cet appareil',
+      'Suivi interrompu — géolocalisation indisponible sur cet appareil')
+  })
+
+  it('journée finie : « Suivi arrêté », libellé entier conservé', () => {
+    render(<GpsTrackingToggle intervention={interv()} journeeFinie compact />)
+    puceCompacte('Suivi arrêté', 'Suivi arrêté · journée terminée')
+  })
+
+  it('erreur serveur : aucune ligne sous la puce, message dans le title et le dialogue', async () => {
+    const user = userEvent.setup()
+    watchPosition.mockImplementation((success) => { success(position); return 42 })
+    pingPosition.mockRejectedValue({ response: { status: 403 } })
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    await waitFor(() => expect(clearWatch).toHaveBeenCalledWith(42))
+    const puce = puceCompacte('Suivi interrompu', 'Suivi interrompu')
+    expect(puce.getAttribute('title')).toMatch(/refusé par le serveur/)
+    // Lu par les lecteurs d'écran, sans ligne visible de plus.
+    expect(screen.getByText(/refusé par le serveur/)).toHaveClass('sr-only')
+    expect(screen.getByTestId('gps-tracking-toggle').children).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: /Pourquoi/ }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).getByText(/refusé par le serveur/)).toHaveAttribute('role', 'status')
+  })
+
+  it('position indisponible : jamais « Suivi actif » visible, puis retour dès un relevé', () => {
+    let rappel
+    let echouer
+    watchPosition.mockImplementation((ok, echec) => { rappel = ok; echouer = echec; return 4 })
+    pingPosition.mockResolvedValue({ data: {} })
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    act(() => { echouer({ code: 2 }) })
+    const puce = puceCompacte('Position indisponible', 'Suivi actif')
+    expect(puce.getAttribute('title')).toContain('Position momentanément indisponible.')
+    expect(puce.querySelector('.sr-only')).toHaveTextContent('Position momentanément indisponible.')
+    act(() => { rappel(position) })
+    puceCompacte('Suivi actif', 'Suivi actif')
+  })
+
+  it('suivi non activé : la ligne tient sur une ligne', () => {
+    render(<GpsTrackingToggle intervention={interv({ gps_consentement: 'absent' })} compact />)
+    const ligne = screen.getByTestId('gps-non-active')
+    expect(ligne).toHaveClass('whitespace-nowrap')
+    expect(ligne.querySelector('.truncate'))
+      .toHaveTextContent('Suivi de position non activé pour vous')
+  })
+
+  it('sans « compact », le refus dit toujours le texte entier, sur le rendu actuel', () => {
+    watchPosition.mockImplementation((_ok, echec) => { echec({ code: 1 }); return 8 })
+    render(<GpsTrackingToggle intervention={interv()} />)
+    const puce = screen.getByTestId('gps-suivi-puce')
+    expect(puce).toHaveClass('flex-wrap')
+    expect(puce).not.toHaveClass('whitespace-nowrap')
+    expect(puce.querySelector('.truncate, .sr-only')).toBeNull()
+    expect(puce).toHaveTextContent('Suivi interrompu — autorisez la géolocalisation')
+    expect(puce).not.toHaveTextContent('GPS refusé')
   })
 })
 

@@ -279,3 +279,80 @@ class CarteChantierTests(TestCase):
                          ([pose.date_prevue], None))
         _acompte_paye(self.company, devis, client)
         self.assertEqual(self._liste()[inst.pk]['etat_carte']['niveau'], 'tout_va_bien')
+
+
+class PhraseDEtatUtileTests(TestCase):
+    """ACHT1512 — la carte dit l'étape utile, jamais le nom de sa colonne."""
+    setUp = CarteChantierTests.setUp
+    _chantier = CarteChantierTests._chantier
+    _liste = CarteChantierTests._liste
+
+    def test_installe_meme_phrase_carte_aujourdhui_et_geste_de_la_fiche(self):
+        """Les trois lecteurs : la carte, la ligne « À régler » d'Aujourd'hui
+        (même phrase, une source) et la prochaine action de la fiche (même
+        geste)."""
+        inst = self._chantier(statut=Installation.Statut.INSTALLE)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_reelle=datetime.date.today() - datetime.timedelta(days=9))
+        phrase = 'Installé depuis 9 jours, réception pas encore faite'
+        self.assertEqual(self._liste()[inst.pk]['etat_carte'],
+                         {'niveau': 'a_surveiller', 'libelle': phrase})
+        auj = self.api.get(f'{BASE}aujourdhui/').data['a_regler']
+        ligne = next(a for a in auj if a['genre'] == 'reception')
+        self.assertEqual(ligne['detail'], f'{phrase}.')
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
+        self.assertEqual(fiche['cle'], 'fixer_reception')
+
+    def test_signe_sans_date_dit_l_acompte_pas_la_colonne(self):
+        inst = self._chantier(requis=3, statut=Installation.Statut.SIGNE)
+        etat = self._liste()[inst.pk]['etat_carte']
+        self.assertEqual(etat, {'niveau': 'a_surveiller', 'libelle': 'Acompte attendu'})
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
+        self.assertEqual(fiche['cle'], 'demander_acompte')
+
+    def test_acompte_recu_matiere_a_commander_ou_date_a_fixer(self):
+        from apps.installations.carte_chantier import etat_et_action
+        manque = self._chantier(requis=8, statut=Installation.Statut.SIGNE)
+        complet = self._chantier(requis=3, statut=Installation.Statut.SIGNE)
+        faits = {'jour': datetime.date.today()}
+        etat, action = etat_et_action(
+            manque, {'manques': 1, 'etat': 'a_commander'}, None, None, None, (), faits)
+        self.assertEqual(etat, {'niveau': 'a_regler',
+                                'libelle': 'Acompte reçu, matériel à commander'})
+        self.assertEqual(action['geste'], 'commander_manques')
+        etat, _action = etat_et_action(
+            complet, {'manques': 0, 'etat': 'complet'}, None, None, None, (), faits)
+        self.assertEqual(etat, {'niveau': 'a_surveiller',
+                                'libelle': 'Acompte reçu, matériel complet : date de pose à fixer'})
+
+    def test_receptionne_avec_reste_a_encaisser_ne_dit_pas_tout_va_bien(self):
+        from unittest import mock
+
+        from apps.installations.models import Reserve
+        du = self._chantier(statut=Installation.Statut.RECEPTIONNE)
+        reserve = self._chantier(statut=Installation.Statut.RECEPTIONNE)
+        rien = self._chantier(statut=Installation.Statut.RECEPTIONNE)
+        Reserve.objects.create(company=self.company, installation=reserve,
+                               origine='reception', description='Goulotte à reprendre')
+        dues = [{'installation_id': du.pk, 'reference': du.reference, 'tranche': 'solde',
+                 'jalon_id': 1, 'jalon_libelle': 'Réception'}]
+        with mock.patch('apps.installations.services.chantiers_a_facturer',
+                        return_value=dues):
+            lignes = self._liste()
+        self.assertEqual(lignes[du.pk]['etat_carte'],
+                         {'niveau': 'a_surveiller', 'libelle': 'Solde à encaisser'})
+        self.assertEqual(lignes[reserve.pk]['etat_carte'],
+                         {'niveau': 'a_surveiller', 'libelle': '1 réserve ouverte'})
+        self.assertEqual(lignes[rien.pk]['etat_carte'],
+                         {'niveau': 'tout_va_bien', 'libelle': 'Réceptionné, chantier à clôturer'})
+
+    def test_en_cours_dit_le_jour_de_pose(self):
+        inst = self._chantier(statut=Installation.Statut.EN_COURS)
+        aujourd_hui = datetime.date.today()
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=aujourd_hui, duree_pose_jours=2)
+        Intervention.objects.create(
+            company=self.company, installation=inst, type_intervention='pose',
+            date_prevue=aujourd_hui)
+        self.assertEqual(self._liste()[inst.pk]['etat_carte'],
+                         {'niveau': 'tout_va_bien', 'libelle': 'Pose jour 1 sur 2'})
