@@ -164,3 +164,29 @@ Trois commits : 998c618001 (G4), 1bce52e49d (G6, G9), a12c56eec6 (le reste). Fai
 **Coût** : trois lectures de plus par arrêt à la première ouverture. La copie locale garde 30 fiches au total ; au-delà d'environ neuf arrêts par jour, les plus anciennes sortent.
 
 **Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
+
+## Verdict du tour 3 — réponses
+`verdicts-3/TelJournee.md` et `preuve-3/TelJournee-*.png` n'étaient pas dans la tête d'intégration au moment du travail : corrigé d'après le message seul. Fait sans sous-agent, les points se partageant les mêmes fichiers.
+Commits : 7c0e6f967a (photos), 35deb800de (GPS), cdd9d66a5d (« Mes chantiers », barre du bas).
+
+| Point | Sort |
+|---|---|
+| T3-J2, rafale perdue | fermé : fermer la feuille (ou changer d'onglet) avant « Envoyer » met les photos dans la file d'envoi, avec leur emplacement et leur rotation, et le dit. Avec réseau, elles partent aussitôt. « Tout effacer » reste la seule façon de les jeter. Reste ouvert : si le navigateur est tué pendant que la rafale est à l'écran, elle est perdue. |
+| T3-J3, deux états | fermé : « Hors ligne — rien en attente d'envoi. ». « Connexion rétablie » ne pouvait s'afficher que hors ligne : retiré. |
+| Pastille GPS | « GPS à autoriser » ne sort que si le GPS est refusé et une intervention en route ou sur site ; journée finie : plus rien. Forme : un point et trois mots gris, sans l'icône bleue. **Écart au message, à trancher par Reda** : « Suivi actif » reste affiché pendant qu'une position est relevée. La notice que le technicien accepte dit « Un indicateur dans l'application vous le signale pendant le suivi », et le point figé 14 interdit un suivi caché. |
+| « Mes chantiers » | fermé, deux cas. Le technicien AVAIT un chantier (capture du tour 2 : « En cours · 1 »), caché à droite des colonnes vides : au téléphone le tableau s'ouvre sur la première étape remplie. S'il n'en a aucun : « Aucun chantier ne vous est confié pour le moment. » et plus de colonnes. « Pour le moment » et non « aujourd'hui » : la liste n'est pas celle du jour. |
+| J4, « Pourquoi ? » | fermé : toute la puce est le bouton, 104 × 48 px mesurés |
+| J5, conditions GPS | fermé : titre, carte, bouton or et barre de « Ma journée ». Le bouton d'accord reste APRÈS la notice, pas collé en bas : on la parcourt avant d'accepter. Même texte. Vaut aussi pour « Sur le toit » et « Fin de journée ». |
+| J6, barre du bas | fermé sur « Mes chantiers » et « Matériel » pour qui a « Ma journée », Directeur compris ; « Plus » s'allume sur Matériel. Les autres écrans du module gardent la barre générale. |
+| J7, accord | fermé : photos et actions de la ligne d'envoi |
+| T3-J1, second arrêt | pas touché |
+
+**Mesures** (Chromium 390×844, API simulée) : les neuf états de « Ma journée » tiennent en 844 px ; barre à 780-844 sur « Ma journée », conditions GPS, « Mes chantiers » et « Matériel ».
+
+**Tests** : 15 échouent sur l'ancien code et passent sur le nouveau. Suite complète : 2 437 verts, **1 rouge** : `PlanificationPage.test.jsx`, « ACHT1527 · charge lue sur premier_jour / dernier_jour » (« conflit: expected false to be true »). Il échoue aussi sans mes changements, sur la tête d'intégration fusionnée : au lot `planning`. eslint 0, construction du site réussie, `check_ownership.py` et `check_duplicats_litteraux.py` OK.
+
+**Fichiers hors de mon brief**, ouverts par le message : `InterventionFieldExecution.jsx`, `offline/OfflineSyncIndicator.jsx`, `ConsentementGpsBloquant.jsx`, `coque/CoqueChantiers.jsx`, `InstallationsPage.jsx`, `views/KanbanView.jsx`, `63-tous-les-chantiers.css`.
+
+**Vu, pas corrigé** : dans `PhotosPanel`, ouvrir « Rafale » sur un second emplacement avant d'avoir envoyé la première range toutes les photos dans le second.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.
