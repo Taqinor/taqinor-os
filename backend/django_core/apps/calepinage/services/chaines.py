@@ -286,11 +286,10 @@ def _pans_poses(layout):
         return ()
     zones = (layout.get('zones') or layout.get('areas')
              or layout.get('pans') or [])
-    zones_par_cle = {}
-    for index, zone in enumerate(zones if isinstance(zones, list) else []):
-        if isinstance(zone, dict):
-            zones_par_cle[str(zone.get('id') or 'zone-%d' % (index + 1))] = (
-                zone)
+    zones_par_cle = {
+        str(zone.get('id') or 'zone-%d' % (index + 1)): zone
+        for index, zone in enumerate(zones if isinstance(zones, list) else [])
+        if isinstance(zone, dict)}
     numeros_par_pan = cles_des_modules(layout)
     pans = []
     # ACAL265 — la clé STABLE de chaque pan, alignée sur la primitive.
