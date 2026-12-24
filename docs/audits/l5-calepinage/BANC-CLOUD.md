@@ -924,3 +924,33 @@ Fusion locale, jamais poussée. Aucun conflit (8 fichiers, +296 −24). Les fich
 ## `lot69/cloud-assemble-80` @ `f46ec60c74` — l'assemblage proposé par le banc (CI complète en cours)
 
 `integration-80b` (`c57e71df7d`) + `lot69/cloud-banc80` (`863c6f1fc2`, les 3 rouges CI) + `lot69/cloud-toits-110-corrige` (`86c094f7c6`, tracé du site public) + `main` (`c18d34dc4a`). Fusions sans conflit, branche du banc, rien d'autre touché. Un vérificateur Opus y rejoue toute la CI (8 fragments Django, gardes, OpenAPI, lint-imports, node, eslint, vitest frontend et web, builds) et classe chaque rouge : apporté, hérité de `main`, ou propre au banc. Reste hors de cette branche : l'empreinte `docs/CODEMAP.md` (à l'orchestrateur, en dernier).
+
+## `delais-80`, `electrique-lecture`, `preuves-03-defauts`, `cloud4b-suite` (juge Opus ; base `f778bdb634`, 80b = `c57e71df7d`)
+
+Aucune des quatre n'a de fichier interdit ni de migration.
+
+### `lot69/delais-80` @ `9cbbdf4f2a` — **PEUT ENTRER**
+
+- Aucun rouge apporté ni hérité. Django 5 modules → 104 tests ; vitest frontend 679, web 173 + 75 ; `node --test` 4 749, 0 échec ; gardes rc 0.
+- Sur 80b, un conflit : `atelier/Rail.test.jsx:146` → prendre la ligne de la branche (`'1100px'`, `'2600px'`) : 139 verts ; avec la ligne de 80b, 1 échec.
+- Changer la forme du toit devient annulable ; un délai dépassé relit le serveur ; un toit plat n'écrit plus de pente.
+- **Ordre d'entrée** : fusionnée avec `preuves-03`, le test ACAL1312 (`langageVisuel.test.mjs`) devient rouge (1 échec sur 10, `coque/telephone.css`) — la seconde des deux à entrer doit déplacer ce `@media` dans `56-coque-responsive.css`.
+
+### `lot69/electrique-lecture` @ `f05e82e4af` — **NE PEUT PAS ENTRER** (correction de test seulement)
+
+- Son propre test neuf est rouge : `atelier/Rail.usage.test.jsx`, « Écrans guidés en lecture seule », étapes `resultats` et `documents` — 6 échecs, aussi sur 80b. Le produit n'est pas en cause : `LECTURES_GUIDE` ignore deux boutons qui ne font que naviguer, « Versions de la pose (1) » (`EtapeResultats.jsx:358`) et « Régler : Visite technique validée » (`ColonneDocuments.jsx:113`, venu de 79b). Ajouter ces deux libellés suffit.
+- Backend sans bloquant : Django 20 modules → 881 tests, 0 échec ; un dossier figé ou archivé n'est plus re-simulé par la relance (testé).
+- Optionnel (lu) : un dossier figé jamais simulé rend `None` dans `productible_de_la_pose` — la relance semble alors garder la production de la ville sans le dire.
+
+### `lot69/preuves-03-defauts` @ `86ae5ec0ec` — **NE PEUT PAS ENTRER** (un kWc change sans geste)
+
+- **Défaut produit, exécuté sur le vrai outil ouvert avec un devis** : `apps/web/.../zones.ts:371-373::poserModuleDeDepart` impose le module du document aux pans DÉJÀ posés. Ouvrir puis enregistrer sans aucun geste : 8,605 → 8,58 kWc ; autre document : 5,005 → 4,97. 80b garde 8,605 et 5,005. `layout_hash` change aussi (`3b8896f1a466` → `61c82ac88a54`) : la pose liée à un devis envoyé devient « différente ». Contredit la règle écrite cinq lignes plus bas (« son kWc ne change pas à l'ouverture »). Remède : limiter aux pans vides ou à un geste explicite.
+- 2 tests du contrat rouges, apportés : `estimatorRuntimePro10Pro11` « l'exemple du contrat ressort identique » (boot devis et boot lead : `moduleId` absent → `mod-1`, `annualKwh` 18 771 → 19 603,07).
+- `VERSION_RENDU` 8, empreintes 5 à 7 intactes. Hérité de 80b : garde des écrivains du layout.
+
+### `lot69/cloud4b-suite` @ `9f86db2343` — **NE PEUT PAS ENTRER** (numéros de panneaux divergents)
+
+- **Jumeau oublié, exécuté** : `selectors_chantier.py::_libelle_de_chaine` (~l. 94) garde les anciens numéros. Plan et tableur : 1–4 / 1–4 ; checklist chantier : « n°1, 2, 5, 6 » et « du n°13 au n°16 ». Sur la base les trois concordent : le poseur lirait des numéros absents du plan.
+- L'empreinte 5 de `main` est réécrite SANS monter `VERSION_RENDU`, alors que le rapport de la branche dit « le rendu imprimé change » — une version périmée serait resservie.
+- **Décision manquante** : D-ACAL-315 ne couvre que les chaînes ; D-ACAL-341 dit « repères stables, sans renumérotation » ; la branche fait l'inverse et retourne les attendus de 4 tests.
+- Aucun rouge de suite : Django 21 modules → 558 tests ; vitest web 321. Sur 80b, deux conflits (`alignementRangees.test.ts` : garder les deux ; `empreinte_livrable.py:101` : garder les empreintes de 80b, monter la version, refiger).
