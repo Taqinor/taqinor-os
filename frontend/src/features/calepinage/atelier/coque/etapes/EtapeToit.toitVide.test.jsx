@@ -295,6 +295,21 @@ describe('Lot 73 (sol-guide-2) — étape Panneaux d’un champ au sol', () => {
       expect(module).toHaveTextContent('Aucun panneau choisi sur le pan Zone 2')
       expect(module).not.toHaveTextContent('720')
     })
+    // R104-2 — des panneaux POSÉS sans module écrit sur le pan : la carte dit le module de la pose, jamais « 720 Wc » par défaut.
+    const POSES = { id: 'a2', label: 'Zone 2', vertices: T, geometry: { count: 5, kwc: 3.58 } }
+    it.each([
+      ['servi pour ce pan', 'Zone 2', 'Panneau 715', '715 Wc'],
+      ['servi pour un autre pan seulement', 'Zone 1', 'Modèle des panneaux posés non choisi', '5 panneaux posés'],
+    ])('panneaux posés, module %s', async (_cas, pan, nom, ligne) => {
+      document.getElementById('rp9-reco-panels').textContent = '5 × 720 W'
+      calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [{ module: { id: 'produit-9', libelle: 'Panneau 715', pmaxWc: 715 } }] } })
+      calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: { materiel: { modules_par_pan: [{ pan, designation: 'Panneau 715', produit_id: 9 }] } } })
+      rendrePanneaux({ activeAreaId: 'a2', zones: [Z1, POSES] })
+      const module = screen.getByTestId('cal-panneaux-module')
+      await waitFor(() => expect(module.querySelector('.cal-pan-module-nom')?.textContent).toBe(nom))
+      expect(module.querySelector('.cal-pan-module-ligne')?.textContent).toBe(ligne)
+      expect(module).not.toHaveTextContent(/720|Module par défaut|Aucun panneau choisi/)
+    })
     it('un seul pan tracé : « ce toit » reste la phrase', async () => {
       rendrePanneaux({ activeAreaId: 'a2', zones: [Z2] })
       const max = await screen.findByTestId('cal-panneaux-option-max')
@@ -397,5 +412,69 @@ describe('P99-05 — pompage : ni carte « Couvrir la facture » ni facture à r
     expect(await screen.findByText(/puissance de la pompe/)).toBeInTheDocument()
     expect(screen.queryByTestId('cal-panneaux-option-facture')).toBeNull()
     expect(screen.queryByText('Renseigner la facture du lead')).toBeNull()
+  })
+})
+
+// Lot 69 (guide) — M1 et M2 : ici parce que EtapeToit.test.jsx est au mur des 2 000 lignes.
+describe('M1 (lot 69) — une cote au-delà de 1 000 m', () => {
+  it('la phrase s’écrit sous le champ, rien ne part au script', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    const coter = vi.fn()
+    rendre({}, (hote) => {
+      hote.insertAdjacentHTML('beforeend', `<div id="rp9-pan-geometry"><input id="rp9-pan-largeur" value="8,6">
+        <input id="rp9-pan-longueur" value="12,4"><button id="rp9-pan-coter">Appliquer les cotes</button></div>`)
+    })
+    document.getElementById('rp9-pan-coter').addEventListener('click', coter)
+    await waitFor(() => expect(document.getElementById('cal-toit-longueur')).not.toBeNull())
+    const champ = document.getElementById('cal-toit-longueur')
+    fireEvent.change(champ, { target: { value: '5000' } })
+    fireEvent.submit(champ.closest('form'))
+    expect(screen.getByTestId('cal-toit-erreur-cote').textContent).toContain('Longueur : ')
+    expect(champ.getAttribute('aria-invalid')).toBe('true')
+    expect(champ.value).toBe('5000')
+    expect(coter).not.toHaveBeenCalled()
+  })
+})
+
+describe('M2 (lot 69) — une seule pente entre la carte et l’outil', () => {
+  it('pente saisie dans l’outil, pas encore enregistrée : la carte la montre, pas celle du document', async () => {
+    const zone = { id: 'area-1', label: 'Pan 1', roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: 180, vertices: [[0, 0], [10, 0], [10, 6]] }
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [zone] }, empreinte_document: 'jeton-1' } })
+    rendre({ builderApi: { panActifId: () => 'area-1', appliquerVue: vi.fn(), serializeLayout: () => ({ zones: [{ ...zone, pitchDeg: 35 }] }) } })
+    await waitFor(() => expect(screen.getByTestId('cal-toit-pente-carte').textContent).toContain('35°'))
+    expect(screen.getByTestId('cal-toit-pente-carte').textContent).not.toContain('22°')
+  })
+})
+
+describe('Y3 (lot 69) — une cote nulle ou négative se dit sous le champ, le bandeau le nomme', () => {
+  it('-5 : rien ne part au script, le champ est marqué', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    const coter = vi.fn()
+    rendre({}, (hote) => {
+      hote.insertAdjacentHTML('beforeend', `<div id="rp9-pan-geometry"><input id="rp9-pan-largeur" value="8,6">
+        <input id="rp9-pan-longueur" value="12,4"><button id="rp9-pan-coter">Appliquer les cotes</button></div>`)
+    })
+    document.getElementById('rp9-pan-coter').addEventListener('click', coter)
+    await waitFor(() => expect(document.getElementById('cal-toit-longueur')).not.toBeNull())
+    const champ = document.getElementById('cal-toit-longueur')
+    fireEvent.change(champ, { target: { value: '-5' } })
+    fireEvent.submit(champ.closest('form'))
+    expect(screen.getByTestId('cal-toit-erreur-cote').textContent).toContain('Longueur : écrivez un nombre')
+    expect(screen.getByText('À corriger dans Dimensions : Longueur.')).toBeInTheDocument()
+    expect(champ.getAttribute('aria-invalid')).toBe('true')
+    expect(coter).not.toHaveBeenCalled()
+  })
+})
+
+describe('Y2 (lot 69) — « Créer le toit » avec des champs vides', () => {
+  it('chaque champ vide dit qu’il est à remplir', async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    rendre({}, (hote) => {
+      hote.insertAdjacentHTML('beforeend', '<form id="rp9-toit-cotes"><input name="longueur" value=""><input name="largeur" value=""></form>')
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer le toit' }))
+    expect(screen.getAllByTestId('cal-toit-erreur-cote').map((n) => n.textContent))
+      .toEqual(['Longueur : à remplir, en mètres.', 'Largeur : à remplir, en mètres.'])
+    expect(screen.getByText('À corriger dans Dimensions : Longueur et Largeur.')).toBeInTheDocument()
   })
 })

@@ -32,6 +32,8 @@ export function violationLabel(v: FreeViolation): string {
       return 'il chevaucherait un autre panneau';
     case 'obstacle':
       return 'il tomberait sur un obstacle (ou son dégagement)';
+    case 'pan':
+      return 'un autre pan occupe déjà cet endroit';
     case 'setback':
       return 'il passerait sous le retrait de rive que vous avez fixé';
     case 'gap':

@@ -36,11 +36,6 @@ import { store } from '../../store'
 // `apps/calepinage`), c'est-à-dire sans devis exigé. Voir le bloc de
 // commentaire de `bootCalepinage` plus bas.
 import calepinageApi from '../../api/calepinageApi'
-import { cleDuCorps, oublierCle } from '../../features/calepinage/cleIdempotence'
-import { RAISON_SANS_DROIT_MODIFIER } from '../../features/calepinage/conflitEcriture'
-// Lot 2 critique #27 — lecture du calepinage d'un devis (fiche devis) quand la
-// porte de résolution est refusée (403, droit de VOIR seulement).
-import ventesApi from '../../api/ventesApi'
 // Lot 2 critique #23 / #29 — LE décodeur des refus du pont devis (partagé
 // avec « Générer / Resynchroniser le devis »).
 import {
@@ -68,7 +63,7 @@ import { suivreSimulationDuServeur } from '../../features/calepinage/production/
 import { creerGestionnaireBrouillon, estPanneReseau } from '../../features/calepinage/brouillon'
 import { messageRefus } from '../../features/calepinage/commun/refusServeur' // ACAL2167 (b) — le motif nommé du 400
 import { ECRITURE_LENTE, MESSAGE_ENREGISTREMENT_EXPIRE, ecrireOuRelire, estDelaiDepasse } from '../../features/calepinage/delaiReseau'
-import { creerStockageMiroir, libelleBrouillonPropose, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
+import { creerStockageMiroir, nomCompletUtilisateur, sansVue, empreinteSansVue, suivreGestes } from '../../features/calepinage/brouillonServeur' // ACAL400 ; H1 : sans l'état de vue ; ACAL1345
 import { creerGardeReleve } from '../../features/calepinage/gardeReleve' // ACAL1347 — une seule garde du relevé
 import { appliquerSectionEcrite } from '../../features/calepinage/useDocumentCalepinage' // ACAL1816
 import { toastInfo } from '../../lib/toast'
@@ -82,7 +77,8 @@ import { partDeLaConsommation } from '../../features/calepinage/client/vueClient
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
-import { useDirtyGuard, confirmLeaveIfDirty } from '../../ui/useDirtyGuard'
+import { useDirtyGuard, confirmLeaveIfDirty, rechargerSansGarde } from '../../ui/useDirtyGuard'
+import { nomDeCetAppareil } from '../../features/calepinage/commun/appareil.js'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
 import useVersion2AConfirmer, { donneesVersionAConfirmer } from '../../features/calepinage/useVersion2AConfirmer'
@@ -93,15 +89,17 @@ import { avecPasseOutre, estRefusFranchissable } from '../../lib/passeOutre'
 // L-MAP (fondateur 26/08/2026) — le contour dessiné par le client, VISIBLE sur
 // la carte du calepinage 3D (voir ToitClientOverlay.jsx pour le pourquoi).
 import { contourExploitable } from '../../features/crm/workspace/traceToit'
-import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 import { useConsultationPan, useReprisesBrouillon, usePhotoToit } from '../../features/calepinage/atelier/useAtelierAnnexes.js'
+import BandeauxAtelier from '../../features/calepinage/atelier/BandeauxAtelier.jsx'
+import NoteCalepinageAuto from '../../features/calepinage/atelier/NoteCalepinageAuto.jsx'
+import { lireEtapeMemorisee } from '../../features/calepinage/atelier/parcoursGuide.js'
 // CALX129 — bascule plein écran RÉVERSIBLE du conteneur de la scène 3D, MÊME
 // mécanique que celle de `Vue2DPlan.jsx` (CAL104) — voir l'en-tête du module.
 import {
-  dataUrlToBlob, repereDuLead, contourUtilisableDuLead, httpMessage,
+  dataUrlToBlob, httpMessage,
   stockageBrouillonLocal,
-  messageRefusRepere, libelleEcartRepere, libelleCibleEstimee, phraseToitureLead,
-  cibleActiveDuContexte, phraseSiteNonLocalise, estAtelierPompage, avertissementsDuContexte,
+  messageRefusRepere, libelleCibleEstimee,
+  cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
@@ -109,6 +107,7 @@ import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
 import { useRelireAuRetour } from '../../features/calepinage/commun/lecturePretAEnvoyer'
 import { valeursGardeesAffichees } from '../../features/calepinage/atelier/coque/etapes/panneaux/constructeur' // lot 55
+import { useResolutionDevis } from '../../features/calepinage/atelier/useResolutionDevis.js'
 import { useAtelierVues } from '../../features/calepinage/atelier/useAtelierVues.js'
 import { useAtelierBoot, pousserAffectationAtelier, MESSAGE_ACCES_REFUSE } from '../../features/calepinage/atelier/useAtelierBoot.js'
 import '../../styles/roofbuilder.css'
@@ -325,7 +324,6 @@ function AtelierToiture({
   // non bloquant).
   const [hashBaseBrouillon, setHashBaseBrouillon] = useState(null)
   const [brouillonPropose, setBrouillonPropose] = useState(null)
-  const [brouillonDetailOuvert, setBrouillonDetailOuvert] = useState(false) // lot 20 — détail du bandeau, replié au téléphone
   const gestionnaireBrouillonRef = useRef(null)
   const enregistrementEnVolRef = useRef(false) // T4-U4-025 — aucun brouillon pendant un enregistrement réel
   // Lot 56 (rejeu 24) — la file de « Enregistrer le calepinage » : un enregistrement en vol, et AU PLUS UN clic retenu
@@ -459,7 +457,7 @@ function AtelierToiture({
 
   // CALX68 — les gestes du bandeau de reprise et du « Réessayer » du catalogue (useAtelierAnnexes).
   const { reprendreBrouillon, reessayerCatalogue, ignorerBrouillon } = useReprisesBrouillon({
-    builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon,
+    builderApi, brouillonPropose, setBrouillonPropose, setGenError, calepinageId, utilisateurCourantId, hashBaseBrouillon, confirm,
   })
 
   // ACAL84 — en lecture seule, aucun brouillon n'est écrit : il n'y aurait
@@ -501,6 +499,7 @@ function AtelierToiture({
       hashBase: hashBaseBrouillon,
       intervalleSecondes: intervalleBrouillonSecondes,
       obtenirLayout: () => sansVue(builderApi.current?.serializeLayout?.() ?? null), // H1 — jamais un brouillon de vue
+      obtenirEtape: () => lireEtapeMemorisee(calepinageId), // R105-5 — le bandeau dira où le brouillon s'est arrêté
       enPause: () => builderApi.current?.ajoutDePanEnCours?.() === true // ACAL1329 — rien avant le dernier point
         || releveRef.current?.glisseEnCours() === true, // ACAL1347 — ni pendant un glissé : écrit après le relâchement
       hacher: empreinteSansVue, // ACAL1345 — choisir un pan dans la liste n'écrit aucun brouillon
@@ -564,7 +563,9 @@ function AtelierToiture({
   // vérifier » et son bouton Recommencer survivaient à l'enregistrement
   // jusqu'au F5. Mode lead : aucun contexte agrégé, rien à relire. Échec =
   // best-effort, l'écran garde le contexte précédent (jamais d'état inventé).
-  const rafraichirContexte = async () => {
+  // Lot 69 — `garderJeton` : le dessin à l'écran n'a pas été écrit par l'appelant, son jeton d'écriture reste le sien
+  // (un dessin changé ailleurs est toujours refusé à l'enregistrement, jamais écrasé).
+  const rafraichirContexte = async ({ garderJeton = false } = {}) => {
     try {
       let res = null
       if (estCalepinage && calepinageId) {
@@ -578,7 +579,7 @@ function AtelierToiture({
         setContexte(res.data)
         // Le jeton relu au serveur fait foi (ACAL23) : plus besoin de celui
         // rendu par la dernière écriture.
-        setEmpreinteEcrite(null)
+        setEmpreinteEcrite((ecrite) => (garderJeton ? ecrite ?? empreinteDocument : null))
       }
     } catch (err) {
       // Best-effort : le contexte précédent reste affiché ; ACAL2029 — l'outil garde ses dernières valeurs et le DIT.
@@ -893,7 +894,7 @@ function AtelierToiture({
           // ACAL945 — aucune réponse : le brouillon est écrit, jamais « erreur 0 », l'envoi repart au retour du réseau.
           gestionnaireBrouillonRef.current?.enregistrerMaintenant()
           setRenvoiReseau({ layout, empreinte: empreinteDocument })
-          setGenStatus('Pas de réseau — enregistré sur ce téléphone, envoi automatique au retour du réseau.')
+          setGenStatus(`Pas de réseau — enregistré sur ${nomDeCetAppareil()}, envoi automatique au retour du réseau.`) // R105-9
           return false
         }
         if (code === 409 && data?.code === 'document_modifie') {
@@ -1106,20 +1107,15 @@ function AtelierToiture({
     ? { id: contexte.calepinage.devis_lie.id, reference: contexte.calepinage.devis_lie.reference ?? '' }
     : null
 
-  // Fondateur 18/08 — bouton Fermer (X, haut-droite) : cette fenêtre de
-  // calepinage 3D n'avait aucune sortie visible une fois ouverte (lead,
-  // liste des devis, générateur, ou la nouvelle entrée « Conception 3D » du
-  // nav Ventes en amènent tous ici par un `navigate()` SPA). `navigate(-1)`
-  // referme exactement comme le geste qui a ouvert l'écran l'a amené — jamais
-  // une cible en dur qui pourrait diverger d'un appelant à l'autre. Le tracé
-  // en cours n'est jamais perdu silencieusement : rien n'est envoyé ici, on
-  // quitte seulement la vue (comme un retour navigateur).
-  // ACAL85 — une conception NON enregistrée n'est plus perdue en silence :
-  // « Fermer » confirme d'abord (calcul frais au clic, pas seulement le sondage).
-  const fermer = () => {
+  // Fondateur 18/08 — Fermer : la fenêtre de conception a toujours une sortie visible. ACAL85 — une conception NON
+  // enregistrée n'est jamais perdue en silence : on confirme d'abord (calcul frais au clic, pas seulement le sondage).
+  // R105-3 — un bouton qui NOMME sa destination (« ‹ Calepinages », « ‹ Devis » du bandeau) y mène : `navigate(-1)` n'était
+  // qu'un Retour du navigateur, qui revenait à l'étape précédente de l'atelier (et « Quitter » ne quittait pas). Le X sans
+  // destination (lead, appel d'offres : écran sans étapes) referme comme le geste qui l'a ouvert.
+  const fermer = (destination) => {
     const modifiee = sceneHydratee && !lectureSeuleContexte && sceneEstModifiee()
-    confirmLeaveIfDirty(modifiee,
-      'La conception porte des modifications non enregistrées — fermer quand même ?').then((ok) => ok && navigate(-1))
+    confirmLeaveIfDirty(modifiee, 'La conception porte des modifications non enregistrées — fermer quand même ?')
+      .then((ok) => ok && navigate(typeof destination === 'string' ? destination : -1))
   }
 
   // ACAL23 — L'UNIQUE rechargement de l'atelier (relayé par le Rail à chaque
@@ -1139,6 +1135,8 @@ function AtelierToiture({
         confirmLabel: 'Recharger quand même',
       })
       if (!ok) return
+      rechargerSansGarde() // R105-6 — déjà confirmé ici : la garde de sortie du navigateur ne redemande pas
+      return
     }
     window.location.reload()
   }
@@ -1193,10 +1191,6 @@ function AtelierToiture({
   // « Calepinage sans titre » côté serveur, pas ici).
   const calepinageTitre = (contexte?.calepinage?.titre ?? '').trim()
   const lectureSeule = estCalepinage && lectureSeuleContexte
-  const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
-    || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
-    || (sansDroitModifier ? RAISON_SANS_DROIT_MODIFIER : '')
-  const avertissements = avertissementsDuContexte(contexte, { toitDansOutil }) // lot 64 — sans la phrase « aucune géométrie » dès qu'un toit existe
   // ACAL192 (D-ACAL-13) — le GPS du lead a été corrigé APRÈS le tracé et l'épingle a été
   // posée à la main (ou sa provenance est inconnue) : le serveur dit « a_decider », la
   // bannière OFFRE les deux gestes. « automatique » est traité au boot (recentrage d'office),
@@ -1209,9 +1203,6 @@ function AtelierToiture({
     () => (calepinageId ? motifDuCadreTailleAffiche(calepinageId) : null))
   const cibleEstimee = estCalepinage && contexte?.cible?.refus && motifCadreTaille !== MOTIF_TAILLE_FACTURE_ABSENTE
     ? libelleCibleEstimee(contexte?.cible, { sansLead: !contexte?.calepinage?.lead }) : null // T4-X9-013
-  const toitureLead = estCalepinage ? phraseToitureLead(contexte?.toiture_lead) : null // R2-15 — lecture seule
-  const deriveRepere = estCalepinage ? contexte?.geometrie?.derive?.etat ?? null : null
-  const ecartRepere = libelleEcartRepere(contexte?.geometrie?.ecart_m)
   const gesteRepere = async (geste) => {
     if (!calepinageId || repereEnCours) return
     setRepereEnCours(true)
@@ -1227,18 +1218,6 @@ function AtelierToiture({
     // document relu — la carte se recentre sur la nouvelle épingle.
     window.location.reload()
   }
-
-  // Correction fondateur 24/08 — sans AUCUNE position (ni pin posé, ni GPS de
-  // fiche), la carte reste au niveau Maroc : comportement inchangé, mais on le
-  // DIT discrètement plutôt que de laisser deviner pourquoi la carte est loin
-  // de chez le client. Mode AO non concerné (affaire, pas de repli GPS ici).
-  const sansPositionGps = !loadError && (
-    (estLead && !!lead && !repereDuLead(lead))
-    || (estCalepinage && !!contexte && !contexte?.geometrie?.pin && siteLocalise === undefined)
-  )
-  // T4-U4-013 — calepinage : l'atelier SAIT que personne n'a localisé le site (tracé à l'échelle
-  // du pays, aucune adresse retenue) ; le bandeau le dit avec le geste, et s'efface dès qu'il est fait.
-  const siteNonLocalise = !loadError && estCalepinage && siteLocalise === null
 
   const inputClass =
     'w-full border border-border bg-muted px-3 py-3 text-base text-foreground outline-none focus:border-brass-400'
@@ -1260,48 +1239,6 @@ function AtelierToiture({
     : (estLead ? (lead?.roof_outline ?? null) : null)
   const toitClientPresent = useMemo(
     () => contourExploitable(contourClientBrut), [contourClientBrut])
-
-  // AP-F2 (fondateur 26/08/2026) — note « calepinage automatique » : visible quand
-  // les panneaux à l'écran viennent d'un SEMIS AUTOMATIQUE depuis le tracé client
-  // (roofPro11 applyHydration / applyDevisHydration, repli lead-like), jamais d'un
-  // calepinage enregistré par un commercial — celui-ci reste libre de VÉRIFIER avant
-  // d'envoyer. Mode lead : dès qu'un contour exploitable existe — MÊME garde que la
-  // bascule L-MAP (`toitClientPresent`), jamais un second prédicat. Mode devis :
-  // seulement si le devis n'a JAMAIS reçu de design enregistré (`roof_layout` sans
-  // zones — sinon un commercial a déjà calepiné et rien ne doit le recouvrir) ET
-  // qu'un contour exploitable existe (`contour_client`, sinon `outline` — même repli
-  // que le serveur quand `roof_layout` est absent, apps/ventes/selectors.py). Mode
-  // AO : jamais affichée (hors périmètre — une affaire n'a pas de tunnel public).
-  // AP2 — un devis créé AUTOMATIQUEMENT à l'arrivée du lead porte désormais la zone
-  // du client DANS son layout (apps/ventes/services.zone_toit_depuis_contour), donc
-  // `zones` n'est plus vide alors que PERSONNE n'a validé ce calepinage : le serveur
-  // l'estampille `_origine_calepinage: 'contour_client'`. Ce marqueur disparaît dès
-  // que le commercial enregistre sa conception (`sync-layout` REMPLACE le layout par
-  // la sérialisation du builder, qui ne l'émet jamais) — c'est exactement le moment
-  // où la note doit s'éteindre.
-  const layoutPoseAutomatiquement =
-    contexte?.geometrie?.roof_layout?._origine_calepinage === 'contour_client'
-  // Lot 66 (H813-1) — une surface de pose (champ au sol) vaut conception : pas de note.
-  const devisRoofLayoutSansZones = !(contexte?.geometrie?.roof_layout?.zones?.length > 0)
-    && !documentPorteUnePose(contexte?.geometrie?.roof_layout)
-  const contourClientOuOutlinePourNote = contourExploitable(contexte?.geometrie?.contour_client)
-    ? contexte?.geometrie?.contour_client
-    : contexte?.geometrie?.outline
-  // CAL37 — le mode calepinage suit la règle du mode DEVIS, pas celle du mode
-  // lead : son contexte porte aussi `geometrie.roof_layout`, donc dès qu'une
-  // conception avec zones existe, quelqu'un a déjà calepiné et la note
-  // « automatique » n'a plus lieu d'être.
-  const calepinageAutomatiqueVisible = estCalepinage
-    ? (layoutPoseAutomatiquement
-      || (devisRoofLayoutSansZones && contourExploitable(contourClientOuOutlinePourNote)))
-    : (estLead && toitClientPresent && contourUtilisableDuLead(lead))
-  // Le bouton « Recommencer » relit `opts.referenceContour`, c'est-à-dire le contour
-  // CLIENT et lui seul : il n'est proposé que si ce contour-là existe encore. Sans ce
-  // garde-fou la branche `layoutPoseAutomatiquement` pourrait afficher un bouton
-  // inerte (layout estampillé, mais tracé du lead effacé depuis).
-  const recommencerDisponible = estCalepinage
-    ? contourExploitable(contexte?.geometrie?.contour_client)
-    : (estLead && toitClientPresent && contourUtilisableDuLead(lead))
 
   // PV21 — le bloc « Prêt à envoyer » est PARTAGÉ par les deux modes : un devis
   // conçu depuis sa propre fiche se livre exactement comme un devis né d'un
@@ -1363,231 +1300,13 @@ function AtelierToiture({
   // Coque (22/11) — les bandeaux d'état et la note « calepinage automatique » : MÊMES blocs pour les deux
   // écrans (le lead les garde dans sa colonne, la coque du module en tête de son panneau d'étape).
   const bandeaux = (
-    <>
-        <p className={estCalepinage ? 'sr-only' : 'mt-2 text-sm text-muted-foreground'} aria-live="polite">{status}</p>
-        {apercuMessage && (
-          <p className="mt-1 text-sm text-primary-text" role="status" data-testid="apercu-3d-avertissement">
-            {apercuMessage}
-          </p>
-        )}
-
-        {/* CALX68 — LE BANDEAU DE REPRISE DE BROUILLON. N'existe QUE tant que
-            l'utilisateur n'a pas choisi. ACAL84 — NON BLOQUANT : l'atelier a
-            déjà booté sur la conception serveur ; « Reprendre » recharge sur
-            le brouillon, « Effacer ce brouillon » l'efface — « rien n'est
-            réhydraté sans le geste ». */}
-        {estCalepinage && brouillonPropose && (
-          <div className="cal-brouillon-bandeau rounded-xl border border-border bg-card mt-2 sm:mt-4 border-brass-400/40 p-3 sm:p-4"
-            data-testid="cal-brouillon-bandeau">
-            <p className="cal-brouillon-titre text-xs font-semibold uppercase tracking-wide text-primary-text">
-              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).titre}
-            </p>
-            <p className={`mt-1 text-sm text-foreground ${brouillonDetailOuvert ? '' : 'hidden'} sm:block`} role="status"
-              data-testid="cal-brouillon-detail">
-              Un brouillon non enregistré du{' '}
-              {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).quand} a été
-              trouvé {libelleBrouillonPropose(brouillonPropose, { nom: nomUtilisateurCourant }).lieu} — reprendre où vous en étiez, ou
-              l’effacer et garder la dernière conception enregistrée.
-            </p>
-            <button type="button" className="mt-1 text-xs font-semibold text-primary-text underline sm:hidden"
-              data-testid="cal-brouillon-detail-toggle" aria-expanded={brouillonDetailOuvert}
-              onClick={() => setBrouillonDetailOuvert((o) => !o)}>
-              {brouillonDetailOuvert ? 'Masquer le détail' : 'Voir le détail'}
-            </button>
-            <div className="cal-brouillon-actions mt-2 flex flex-wrap gap-2 sm:mt-3 sm:gap-3">
-              <button
-                type="button"
-                onClick={reprendreBrouillon}
-                data-testid="cal-brouillon-reprendre"
-                className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
-              >
-                {/* ACAL2155 — l'étiquette et la date sont deux lignes de la MÊME case : au téléphone la date ne passe plus sous le bouton. */}
-                <span className="cal-brouillon-bouton-libelle">Reprendre le brouillon</span>{' '}
-                <span className="cal-brouillon-bouton-date">{`du ${libelleBrouillonPropose(brouillonPropose).quand}`}</span>
-              </button>
-              <button
-                type="button"
-                onClick={ignorerBrouillon}
-                data-testid="cal-brouillon-ignorer"
-                className="cal-brouillon-bouton inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base"
-              >
-                Effacer ce brouillon
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Correction fondateur 24/08 — discret, jamais bloquant : dit
-            pourquoi la carte reste au niveau Maroc quand ni épingle ni GPS
-            de fiche n'existent, plutôt que de laisser deviner. */}
-        {sansPositionGps && (
-          <p className="mt-1 text-xs text-muted-foreground/70" data-testid="pv-sans-gps">
-            Pas de position GPS sur la fiche — carte au niveau Maroc.
-          </p>
-        )}
-        {siteNonLocalise && (
-          <p className="mt-1 text-sm text-foreground" role="status" data-testid="pv-sans-gps">
-            {phraseSiteNonLocalise(contexte?.calepinage?.site_de_repli, { avecLead: !!contexte?.calepinage?.lead })}
-            {!contexte?.calepinage?.site_de_repli && contexte?.calepinage?.lead && (
-              <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Ouvrir la fiche du lead</Link></>
-            )}
-          </p>
-        )}
-
-        {/* WIR227/QJ25 — le contour OSM n'a rien renvoyé pour cette épingle
-            (message SERVEUR, jamais rédigé ici) : le tracé manuel reste
-            disponible, un bouton relance simplement une nouvelle tentative
-            (l'atelier n'a pas d'API pour injecter un contour a posteriori —
-            même patron de rechargement que `window.__taqinorRoofBooted`). */}
-        {estLead && contourMessage && (
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground/70" data-testid="pv-contour-osm-absent">
-            <p>{contourMessage}</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="underline"
-            >
-              Relancer la détection du contour
-            </button>
-          </div>
-        )}
-
-        {loadError && (
-          <p className="mt-3 text-sm text-destructive" role="alert" data-testid="cal-erreur-chargement">{loadError}{estCalepinage && <> Rien n’a été modifié. <button type="button" className="ml-2 font-semibold underline" data-testid="cal-reessayer-chargement" onClick={() => window.location.reload()}>Réessayer</button></>}</p>
-        )}
-
-        {/* PV20 — LECTURE SEULE : le motif vient du serveur, jamais rédigé ici. */}
-        {lectureSeule && (
-          <div className="rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
-            <p className="mt-3 text-sm text-foreground" role="status">
-              {raisonLectureSeule || (estCalepinage
-                ? 'Ce calepinage ne peut plus être modifié.'
-                : 'Ce devis ne peut plus être modifié.')}
-            </p>
-            {/* La visionneuse 3D plein écran est une route DEVIS
-                (`/ventes/devis/:id/3d`) : hors mode devis elle n'existe pas,
-                et un lien mort serait pire que pas de lien. */}
-            {devisSynchronise && (
-              <Link
-                to={`/ventes/devis/${devisId}/3d`}
-                className="mt-4 inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text"
-              >
-                Voir en 3D
-              </Link>
-            )}
-            {/* ACAL93 — le serveur dit que la révision est possible : le
-                bandeau l'OFFRE (jamais masquée par rôle, jamais refusée). */}
-            {contexte?.revision_possible && devisARevise && !sansDroitModifier && (
-              <button
-                type="button"
-                onClick={() => reviser(devisARevise.id, devisARevise.reference)}
-                disabled={sending}
-                data-testid="acal-reviser-lecture-seule"
-                className="mt-4 ml-3 inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Réviser (nouvelle version)
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* ACAL192 (D-ACAL-13) — GPS du lead corrigé après le tracé : décider. */}
-        {deriveRepere === 'a_decider' && (
-          <div className="rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="acal-derive-repere">
-            <p className="text-sm text-primary-text" role="status">
-              {`Le GPS du lead a été corrigé${ecartRepere ? ` (${ecartRepere})` : ''}.`}
-            </p>
-            <p className="mt-1 text-xs text-foreground">
-              Recentrer déplace toute la conception sur le nouveau repère (une version est créée) ;
-              garder conserve l’emplacement dessiné.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => gesteRepere(calepinageApi.calepinages.recentrerSurLead)}
-                disabled={repereEnCours || lectureSeule}
-                data-testid="acal-derive-recentrer"
-                className="inline-flex items-center border border-brass-400 px-4 py-2 text-sm font-semibold text-primary-text disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Recentrer sur le GPS du lead
-              </button>
-              <button
-                type="button"
-                onClick={() => gesteRepere(calepinageApi.calepinages.garderRepere)}
-                disabled={repereEnCours || lectureSeule}
-                data-testid="acal-derive-garder"
-                className="inline-flex items-center border border-brass-400/60 px-4 py-2 text-sm font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Garder ce repère
-              </button>
-            </div>
-          </div>
-        )}
-        {estCalepinage && repereErreur && (
-          <p className="mt-3 text-sm text-destructive" role="alert" data-testid="acal-derive-erreur">
-            {repereErreur}
-          </p>
-        )}
-
-        {cibleEstimee && (
-          <p className="mt-3 text-xs text-foreground" role="status" data-testid="acal-cible-estimee">
-            {cibleEstimee}
-            {/* ACAL965 — le refus n'est dit qu'une fois ; le lien mène à la fiche pour le corriger. */}
-            {contexte?.cible?.refus && contexte?.calepinage?.lead != null && (
-              <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Ouvrir la fiche du lead</Link></>
-            )}
-          </p>
-        )}
-
-        {/* R2-15 / R2-01 (Q1) — ce que le lead déclare de sa toiture, en lecture : rien n'en est prérempli. */}
-        {toitureLead && (
-          <p className="mt-3 text-xs text-muted-foreground" data-testid="acal-toiture-lead">
-            {toitureLead}
-            {contexte?.calepinage?.lead != null && (
-              <> <Link className="inline-flex min-h-11 items-center underline" to={`/crm/leads/${contexte.calepinage.lead}`}>Voir la fiche du lead</Link></>
-            )}
-          </p>
-        )}
-
-        {/* PV20 — avertissements serveur (multi-villa, aucune ligne panneau…). */}
-        {estCalepinage && avertissements.length > 0 && (
-          <ul className="mt-4 space-y-1 text-xs text-muted-foreground" data-testid="pv20-avertissements">
-            {avertissements.map((a) => <li key={a}>{a}</li>)}
-          </ul>
-        )}
-    </>
+    <BandeauxAtelier
+      {...{ estCalepinage, estLead, status, apercuMessage, brouillonPropose, nomUtilisateurCourant, reprendreBrouillon, ignorerBrouillon }}
+      {...{ lead, contexte, siteLocalise, contourMessage, loadError, toitDansOutil, cibleEstimee, repereErreur, repereEnCours, gesteRepere }}
+      {...{ lectureSeule, lectureSeuleImposee, sansDroitModifier, devisSynchronise, devisId, devisARevise, reviser, sending }}
+    />
   )
-  const noteAuto = (
-    <>
-        {/* AP-F2 (fondateur 26/08/2026) — note explicite quand les panneaux à
-            l'écran viennent d'un SEMIS AUTOMATIQUE depuis le tracé client, jamais
-            d'un calepinage enregistré par un commercial (voir calepinageAutomatiqueVisible
-            ci-dessus). Le bouton reseme la zone active depuis CE MÊME contour et relance
-            l'optimiseur (roof-tool-pro11.ts recommencerDepuisTraceClient) — n'est rendu
-            que si un contour exploitable existe (la condition de la note l'implique déjà). */}
-        {calepinageAutomatiqueVisible && (
-          <div
-            className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-brass-400/40 p-4"
-            data-testid="rp9-calepinage-auto-note"
-          >
-            <p className="text-sm text-foreground" role="status">
-              Calepinage automatique depuis le tracé client — à vérifier
-            </p>
-            {recommencerDisponible && (
-              <button
-                type="button"
-                className={chipClass}
-                onClick={() => builderApi.current?.recommencerDepuisTraceClient?.()}
-                data-testid="rp9-recommencer-trace-client"
-              >
-                Recommencer depuis le tracé client
-              </button>
-            )}
-          </div>
-        )}
-    </>
-  )
+  const noteAuto = <NoteCalepinageAuto {...{ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass }} />
   const proprietesBuilder = {
     expert: !!etapeAtelier?.expert, // ACAL869 — « Réglages avancés » ouvert d'office en expert
     basculerPleinEcran3d, chipClass, contourClientBrut, inputClass, mapWrapRef, photoToit, photoToitVisible,
@@ -1672,6 +1391,8 @@ function AtelierToiture({
           builderApi: builderApiActuel,
           // ACON80 — en mode variante, lecture seule jusqu'à ce que la route connaisse les variantes.
           lectureSeule: lectureSeule || !!varianteId, onRecharger: rechargerAtelier, documentVivant,
+          // Lot 69 — un matériel du devis gardé change le calepinage : dossier et écrans d'étape relus, jamais la page.
+          onRafraichir: async () => { setEnregistreLe(heureDistincte(new Date().toISOString())); await rafraichirContexte({ garderJeton: true }) },
           // ACAL94 — Générer / Resynchroniser rangent d'abord l'écran ; Réviser sait s'il reste des retouches.
           enregistrerAvant: enregistrerCalepinage, aDesRetouches: atelierSansCarte ? null : () => sceneHydratee && sceneEstModifiee(),
           atelierPret: sceneHydratee || atelierSansCarte,
@@ -1803,97 +1524,8 @@ function AtelierToiture({
    enregistrement, la resynchronisation du devis (`sync-devis`). Plus aucune
    conception n'est éditée dans `Devis.roof_layout` depuis cet écran.
    ========================================================================== */
-function messageResolution(err) {
-  const code = err?.response?.status
-  const data = err?.response?.data
-  if (data && typeof data === 'object') {
-    if (typeof data.detail === 'string' && data.detail.trim()) return data.detail.trim()
-    const premier = Object.values(data).find((v) => v)
-    if (premier) return Array.isArray(premier) ? premier.join(' ') : String(premier)
-  }
-  if (code === 404) return 'Devis introuvable.'
-  return 'Impossible d’ouvrir la conception de ce devis — réessayez.'
-}
-
-/** Lot 2 critique #22 (ACAL92) — la notice d'un devis RÉVISÉ : la route d'une
- *  version remplacée ouvre la conception de la version EN VIGUEUR. */
-const noticeDevisRevise = (reference) => (
-  `Ce devis a été révisé — conception de la version en vigueur${reference ? ` (${reference})` : ''}`)
-
-/** Lot 2 critique #27 (ACAL37) — un utilisateur qui n'a que le droit de VOIR
- *  ouvre la conception du devis en LECTURE SEULE, par une porte de lecture. */
-const RAISON_LECTURE_SEULE_DROIT = 'Lecture seule : vous pouvez consulter cette conception, pas la modifier.'
-const AUCUNE_CONCEPTION_LECTURE = 'Aucune conception pour ce devis — un utilisateur habilité doit la créer.'
-
-/* Lot 70 — clé d'idempotence de la résolution « depuis-modele » d'un devis : au niveau du MODULE (et non du composant) pour survivre
-   au démontage / remontage d'un écran dont la réponse s'est perdue ; une clé neuve dès que le devis change ou qu'une réponse arrive. */
-const cleConception = { current: null }
-
 function ConceptionDuDevis() {
-  const { id: devisId } = useParams()
-  const navigate = useNavigate()
-  const [resolution, setResolution] = useState(() => (devisId
-    ? { calepinageId: null, erreur: null }
-    : { calepinageId: null, erreur: 'Aucun devis indiqué.' }))
-
-  useEffect(() => {
-    if (!devisId) return undefined
-    let annule = false
-    const corps = { devis_id: Number(devisId) }
-    Promise.resolve(calepinageApi.calepinages.depuisModele(corps, { idempotencyKey: cleDuCorps(cleConception, corps) }))
-      .then((res) => {
-        oublierCle(cleConception)
-        if (annule) return
-        const calepinageId = res?.data?.id ?? null
-        // Lot 2 critique #22 (ACAL92) — le calepinage résolu est lié à une
-        // AUTRE version (ce devis a été révisé, la conception suit la V2) :
-        // jamais l'atelier éditable sous l'URL de la version remplacée.
-        const lie = res?.data?.devis
-        if (calepinageId && lie?.id != null && String(lie.id) !== String(devisId)) {
-          // ACON80 — un second devis actif porté par une VARIANTE n'est pas une révision.
-          Promise.resolve()
-            .then(() => calepinageApi.calepinages.designContext(calepinageId, { devis: Number(devisId) }))
-            .catch(() => null)
-            .then((ctx) => {
-              if (annule) return
-              if (ctx?.data?.variante) {
-                setResolution({ calepinageId, erreur: null, varianteDuDevis: true })
-                return
-              }
-              toastInfo(noticeDevisRevise(lie.reference))
-              navigate(`/ventes/devis/${lie.id}/design`, { replace: true })
-            })
-          return
-        }
-        setResolution(calepinageId
-          ? { calepinageId, erreur: null }
-          : { calepinageId: null, erreur: 'Impossible d’ouvrir la conception de ce devis — réessayez.' })
-      })
-      .catch((err) => {
-        if (err?.response) oublierCle(cleConception)
-        if (annule) return
-        if (err?.response?.status !== 403) {
-          setResolution({ calepinageId: null, erreur: messageResolution(err) })
-          return
-        }
-        // Lot 2 critique #27 — la porte de résolution est une ÉCRITURE
-        // possible (créer / adopter) : sans ce droit, le calepinage existant
-        // est lu sur la fiche devis (`calepinage.id`, lecture), puis ouvert
-        // en LECTURE SEULE. Aucune écriture n'est tentée.
-        Promise.resolve(ventesApi.getDevisById(devisId))
-          .then((res) => {
-            if (annule) return
-            const lu = res?.data?.calepinage?.id ?? null
-            setResolution(lu
-              ? { calepinageId: lu, erreur: null, lectureSeule: true }
-              : { calepinageId: null, erreur: AUCUNE_CONCEPTION_LECTURE })
-          })
-          .catch((errLecture) => {
-            if (!annule) setResolution({ calepinageId: null, erreur: messageResolution(errLecture) })
-          })
-      })
-    return () => { annule = true }
-  }, [devisId, navigate])
+  const { devisId, resolution } = useResolutionDevis()
 
   if (resolution.calepinageId) {
     return (

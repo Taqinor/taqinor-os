@@ -119,9 +119,11 @@ function EnCours({ s }) {
    (l'écran n'en sait pas plus), s'ouvre dans WhatsApp où l'utilisateur le complète et
    l'envoie LUI-MÊME. Le lien est bâti par le serveur (ACRM50), qui refuse un client
    opposé : son motif est dit tel quel et aucun lien de repli n'est fabriqué ici.
+   Ouvrir WhatsApp note le geste au journal du chantier (`nouvelle-donnee`), puis relit la
+   journée : la ligne « sans nouvelle » disparaît. Fermer l'aperçu ne note rien.
    Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche du chantier. */
 const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
-function GesteNouvelles({ l, vers, className }) {
+function GesteNouvelles({ l, vers, className, onFait }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
@@ -137,14 +139,26 @@ function GesteNouvelles({ l, vers, className }) {
       toast.error(typeof d === 'string' ? d : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
     } finally { setOccupe(false) }
   }
+  const ecrire = async () => {
+    window.open(apercu.wa_url, '_blank', 'noopener')
+    setApercu(null)
+    setOccupe(true)
+    try {
+      await installationsApi.noterNouvelleDonnee(l.installation_id)
+      await onFait?.()
+    } catch (err) {
+      const d = err?.response?.data?.detail
+      toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
+    } finally { setOccupe(false) }
+  }
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{l.bouton}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${clientDe(l)}`}
       description={apercu?.tel === false
-        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous.'
-        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous.'}
+        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'
+        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'}
       onFermer={() => setApercu(null)}
-      onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); setApercu(null) }} />
+      onOuvrir={ecrire} />
   </>)
 }
 
@@ -154,7 +168,7 @@ function BoutonRegler({ l, vers, or, onFait }) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir' }} libelle={l.bouton} className={classe} onFait={onFait} />
   }
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
-  if (l.geste === 'donner_nouvelles') return <GesteNouvelles l={l} vers={vers} className={classe} />
+  if (l.geste === 'donner_nouvelles') return <GesteNouvelles l={l} vers={vers} className={classe} onFait={onFait} />
   return <Link to={vers} className={classe}>{l.bouton}</Link>
 }
 
