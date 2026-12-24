@@ -40,11 +40,12 @@ def _action(cle, libelle, detail, geste, montants):
 def preparation_chantier(installation, user):
     """``{'pret_a_poser': {...}, 'prochaine_action': {...}|None}`` d'UN
     chantier : la variante en lot appliquée à une liste d'un élément, donc la
-    MÊME définition que la synthèse, le planning et la fiche."""
-    return preparations_chantiers([installation], user)[installation.pk]
+    MÊME définition que la synthèse, le planning et la fiche. La fiche compte
+    en plus la réponse du client (``_point_du_client``)."""
+    return preparations_chantiers([installation], user, fiche=True)[installation.pk]
 
 
-def preparations_chantiers(installations, user):
+def preparations_chantiers(installations, user, fiche=False):
     """LA définition de « prêt à poser » (critique I4) : ``{pk: préparation}``
     pour une liste de chantiers. Quatre points : acompte reçu
     (``acompte_paye_pour_devis``), matériel sans manque, dossier 82-21, date et
@@ -54,8 +55,8 @@ def preparations_chantiers(installations, user):
     from apps.ventes.selectors import etat_vente_map
     from core.dates import aujourd_hui_local
     from .carte_chantier import (
-        _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
-    from .date_de_pose import poses_retenues
+        _ajouter_jours_de_pose, _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
+    from .date_de_pose import poses_par_chantier, poses_retenues
     from .permissions import peut_ecrire_au_client
 
     installations = list(installations)
@@ -65,18 +66,45 @@ def preparations_chantiers(installations, user):
     # Un devis d'une autre société n'est jamais lu.
     devis = _devis_de_la_societe(installations)
     etats = etat_vente_map(devis, user) if devis else {}
+    par = poses_par_chantier(installations)
     faits = faits_des_chantiers(
-        installations, resumes, poses_retenues(installations, jour), jour, etats,
+        installations, resumes, poses_retenues(installations, jour, par), jour, etats,
         user=user)
+    if fiche:   # pose commencée : son premier jour, pas la prochaine journée
+        _ajouter_jours_de_pose(faits, installations, par, jour)
     return {i.pk: _assembler(i, resumes.get(i.pk), etats.get(i.devis_id),
-                             faits[i.pk], montants, ecrire)
+                             faits[i.pk], montants, ecrire, fiche)
             for i in installations}
 
 
-def _assembler(installation, resume, etat, faits, montants, ecrire=False):
+def _point_du_client(confirmation):
+    """La cinquième condition de la fiche, « Le client a confirmé » : la même
+    pour TOUS les rôles (ni montant ni coordonnée), sinon le Technicien lisait
+    « 4 sur 4 » et le bureau « 4 sur 5 ». ``None`` quand rien n'est à confirmer
+    (pas de date, pose commencée). Comptée, mais hors de ``ok``, qui dit ce qui
+    dépend de nous : la synthèse exige en plus cette confirmation
+    (``synthese_chantiers._prets_a_poser``)."""
+    if not confirmation:
+        return None
+    from datetime import date as _date, datetime as _datetime
+
+    from django.utils import timezone
+    recue = confirmation['etat'] == 'confirmee'
+    valeur = None
+    if recue:
+        canal = 'au téléphone' if confirmation['canal'] == 'telephone' else 'par son lien'
+        le = timezone.localtime(_datetime.fromisoformat(confirmation['confirmee_le']))
+        valeur = f'{canal} · {_jour(le)}'
+    elif confirmation.get('date_proposee'):
+        valeur = f"propose le {_jour(_date.fromisoformat(confirmation['date_proposee']))}"
+    return ('confirmation_client', recue, 'Le client a confirmé', valeur)
+
+
+def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
-    équipe (``date_de_pose.equipe_de_pose``) ; sans équipe, la valeur le dit."""
-    acompte, date, equipe = faits['acompte'], faits['date'], faits['equipe']
+    équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
+    acompte, equipe = faits['acompte'], faits['equipe']
+    date = faits.get('debut_pose') or faits['date']
     points = [
         ('acompte', acompte, 'Acompte reçu',
          etat['paye_ttc'] if acompte and montants and etat else None),
@@ -89,7 +117,10 @@ def _assembler(installation, resume, etat, faits, montants, ecrire=False):
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
-    pret = {'ok': all(p[1] for p in points),
+    ok = all(p[1] for p in points)
+    du_client = _point_du_client(faits.get('confirmation')) if fiche else None
+    points += [du_client] if du_client else []
+    pret = {'ok': ok,
             'nombre_ok': sum(1 for p in points if p[1]), 'total': len(points),
             'points': [{'cle': c, 'ok': bool(ok), 'libelle': lib, 'valeur': val}
                        for c, ok, lib, val in points]}
@@ -151,7 +182,9 @@ def _prochaine(installation, faits, montants, ecrire=False):
     elif cle in ('confirmer_pose', 'poser'):
         return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire)
     elif cle == 'terminer_pose':
-        libelle, geste = 'Terminer la pose', 'donner_nouvelles'
+        # Fini sur le toit, pas par un message : aucun geste de la liste fermée
+        # ne termine une pose, donc aucun bouton (l'écran dit qui agit).
+        libelle, geste = 'Terminer la pose', None
     elif cle == 'mettre_en_service':
         libelle, geste = phrase, 'ouvrir_planning'
     elif cle == 'fixer_reception':
@@ -160,11 +193,12 @@ def _prochaine(installation, faits, montants, ecrire=False):
             detail = f'Réception notée le {_jour(installation.date_reception)}.'
     elif cle == 'facturer_etape':
         # La tranche vraiment due, celle de la carte ; à défaut la première
-        # échéance. Déjà facturée mais pas payée : la phrase de la carte.
+        # échéance. « À facturer » et « à encaisser » se comparent par la CLÉ
+        # de l'échéancier. Déjà facturée mais pas payée : la phrase de la carte.
         echeances = faits['echeances']
-        tranche = faits.get('tranche_due') or (echeances[0] if echeances else None)
-        a_facturer = tranche in echeances
-        libelle = f'Facturer : {tranche}' if a_facturer else phrase
+        cle_due = faits.get('tranche_due_cle') or (echeances[0]['cle'] if echeances else None)
+        a_facturer = next((e['libelle'] for e in echeances if e['cle'] == cle_due), None)
+        libelle = f'Facturer : {a_facturer}' if a_facturer else phrase
         detail, geste = f'{phrase}.' if a_facturer else None, 'facturer_etape'
     else:
         reserves = faits.get('reserves_ouvertes') or 0

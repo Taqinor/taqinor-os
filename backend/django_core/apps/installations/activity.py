@@ -90,3 +90,28 @@ def log_note(inst: Installation, user, body: str) -> InstallationActivity:
         company=inst.company, installation=inst, user=user,
         kind=InstallationActivity.Kind.NOTE, body=body,
     )
+
+
+def _jour_dit(valeur):
+    """« 28 déc. » (une date encore en texte est lue)."""
+    from datetime import date
+
+    from .entete_chantier import _jour
+    return _jour(date.fromisoformat(valeur) if isinstance(valeur, str) else valeur)
+
+
+def log_intervention_ajoutee(interv, user, precision=''):
+    """La création, avec sa date : le fil dit quand, pas seulement quoi."""
+    quand = f', prévue le {_jour_dit(interv.date_prevue)}' if interv.date_prevue else ''
+    return log_note(interv.installation, user, 'Intervention ajoutée : '
+                    f'{interv.get_type_intervention_display()}{quand}{precision}')
+
+
+def log_rendez_vous_deplace(interv, ancienne_date, user):
+    """Le fil du CHANTIER suit la date : sans cette ligne il gardait
+    l'ancienne pour toujours (seul le journal de l'intervention la disait)."""
+    if not interv.installation_id or not interv.date_prevue:
+        return None
+    geste = f'déplacé du {_jour_dit(ancienne_date)} au' if ancienne_date else 'fixé au'
+    return log_note(interv.installation, user, f'{interv.get_type_intervention_display()} : '
+                    f'rendez-vous {geste} {_jour_dit(interv.date_prevue)}')
