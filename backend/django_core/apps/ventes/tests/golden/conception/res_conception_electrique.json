@@ -192,7 +192,7 @@
    "protection T2 — Liaison équipotentielle des masses (structure, cadres modules, coffrets) : 6 mm² Cu minimum, quantité 1 (UTE C 15-712-1 / NF C 15-100 §542.4 — toutes les masses métalliques du champ sont reliées à la même barrette de terre)",
    "câble W1 — Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 conducteurs par paire descendante MPPT, + et −) : 6,0 mm² sur 30,0 m, Ib 17,5 A, In sans objet, Iz 70,0 A, chute de tension 1,17 % pour une cible de 1,5 % (critère dimensionnant : chute de tension)",
    "câble W2 — Câble AC U-1000 R2V cuivre (P + N + T, monophasé) : 6,0 mm² sur 15,0 m, Ib 21,7 A, In 25,0 A, Iz 54,0 A, chute de tension 0,87 % pour une cible de 1,0 % (critère dimensionnant : chute de tension)",
-   "Règle examinée, sans objet — fusibles de chaîne NON exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
+   "Règle examinée, sans objet — fusibles de chaîne non exigés : 2 chaîne(s) en parallèle au maximum, le seuil est de 3 (IEC 62548 §7.3.3)",
    "Règle examinée, sans objet — prise de terre non fournie par défaut (réputée déjà en place chez le client) — continuité de terre existante à vérifier, ≤ 100 Ω (NF C 15-100 §542) ; piquet et barrette de coupure en service en sus si absente",
    "bordereau : 12 ligne(s) de fournitures et quantités",
    "Alerte — entrée MPPT 1 : 2 chaînes en parallèle → Imp cumulé 26,3 A > courant d'entrée admissible 16,0 A (Isc cumulé 28,0 A) — écrêtage permanent, répartir une chaîne par entrée MPPT ou prendre un onduleur à entrées plus larges",

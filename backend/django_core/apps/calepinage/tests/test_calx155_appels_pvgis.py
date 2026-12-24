@@ -18,6 +18,7 @@ import unittest
 from apps.calepinage.services.chaine_pertes import (
     CLE_FOURNISSEUR_METEO, CLE_METEO_PARTAGEE, ChaineInvalide,
     appliquer_chaine)
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SERIE = {'pas_minutes': 60, 'points': [{'p_w': 1000.0}]}
 SITE = {'lat': 33.5731, 'lon': -7.5898}

@@ -440,19 +440,43 @@ class RpdfLegacyMiseEnPageTest(SimpleTestCase):
         html = G.render_html_for(self._donnees_767(hypotheses=3))
         self.assertIn(G.page3().strip(), html)
 
+    def test_r104_14_un_devis_accepte_avant_garde_la_page_qu_il_avait(self):
+        """Accepté ou signé AVANT la mise en service (``page_accord_d_avant``) : la dernière page sort octet pour
+        octet ``page3``, marge d'avant (28 px au devis final). Accepté DEPUIS (tampon posé, drapeau absent) : le
+        client a lu la page neuve, elle reste mise à l'échelle."""
+        from apps.ventes.quote_engine import generate_devis_premium as G
+
+        signe = {'accepte_par_nom': 'Client 767', 'date_acceptation': '12/12/2026'}
+        for nom, options, marge in (
+                ('devis', {}, 43),
+                ('final', {'devis_final': True, 'montants_tranches': self._TRANCHES}, 28)):
+            with self.subTest(document=nom):
+                html = G.render_html_for(self._donnees_767(**options, **signe, page_accord_d_avant=True))
+                self.assertIn(G.page3().strip(), html)
+                self.assertIn('margin-top:auto;margin-bottom:%dpx;' % marge, html)
+                self.assertEqual(G.PAGES_TOTAL, 4)
+                html = G.render_html_for(self._donnees_767(**options, **signe))
+                self.assertNotIn(G.page3().strip(), html)
+                self.assertIn('margin-top:auto;margin-bottom:43px;', html)
+                self.assertEqual(G.PAGES_TOTAL, 4)
+
     @tag('pdf')  # rendu WeasyPrint + PyMuPDF réel (WOW5)
     def test_r104_14_prochaines_etapes_entieres_au_dessus_du_bon_pour_accord(self):
         """Sur la feuille RÉELLE : les quatre étapes sont imprimées, au-dessus de
         « Bon pour accord », et la signature au-dessus du pied de page. Rouge
-        avant le correctif (étapes sous le titre, ou rognées)."""
+        avant le correctif (étapes sous le titre, ou rognées). En anglais, le bloc
+        d'accord est plus haut : la dernière ligne passait sous son titre dès
+        quatre hypothèses, au devis comme au devis final."""
         import fitz
         from weasyprint import HTML
         from apps.ventes.quote_engine import generate_devis_premium as G
         final = {'devis_final': True, 'montants_tranches': self._TRANCHES}
         deux = {'scenario': 'Les deux (Sans + Avec)'}
-        for langue, options in (('fr', {}), ('fr', deux), ('fr', final),
-                                ('fr', {**final, **deux}), ('en', {})):
-            with self.subTest(langue=langue, options=sorted(options)):
+        cas = [('fr', {}), ('fr', deux), ('fr', final), ('fr', {**final, **deux})]
+        cas += [('en', {**o, 'hypotheses': n}) for n in range(4, 9) for o in ({}, final)]
+        for langue, options in cas:
+            with self.subTest(langue=langue, options=sorted(options),
+                              hypotheses=options.get('hypotheses', 8)):
                 pdf = HTML(string=G.render_html_for(
                     self._donnees_767(langue, **options))).write_pdf()
                 with fitz.open(stream=pdf, filetype='pdf') as doc:
@@ -460,13 +484,15 @@ class RpdfLegacyMiseEnPageTest(SimpleTestCase):
                     page = doc[3]
                     accord = page.search_for(G._doc_text_langue('bpa_titre', 'bon_pour_accord'))
                     etape = page.search_for(G._L('res_mise_en_service'))
+                    derniere = page.search_for(G._L('lg_tests_formation'))
                     cachet = page.search_for(G._L('lg_cachet_societe'))
                     pied = page.rect.height - 40 * 0.75  # pied : 40 px
-                    self.assertTrue(accord and etape and cachet)
+                    self.assertTrue(accord and etape and derniere and cachet)
                     # Le premier « Bon pour accord » est l'en-tête, le dernier la mention.
                     titre = min((r for r in accord if r.y0 > page.rect.height / 2),
                                 key=lambda r: r.y0)
                     self.assertLess(etape[-1].y1, titre.y0)
+                    self.assertLess(max(r.y1 for r in derniere), titre.y0)
                     self.assertLess(cachet[-1].y1 + 2, pied)
 
 

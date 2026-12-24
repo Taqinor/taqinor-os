@@ -33,6 +33,7 @@ from apps.calepinage.services.courbe_charge import construire_courbe_charge
 from apps.parametres.models_tariff import TariffSettings
 from apps.parametres.tariff import kwh_depuis_facture
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage
 from .test_calx5_simulation import LAYOUT
 

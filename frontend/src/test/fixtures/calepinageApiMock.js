@@ -15,6 +15,8 @@ import { exempleContrat } from './contractSamples'
 
 export const espions = {
   layout: vi.fn(),
+  facteurCo2: vi.fn(), // D-ACAL-374
+  enregistrerFacteurCo2: vi.fn(),
   get: vi.fn(),
   enregistrerLayoutCalepinage: vi.fn(),
   enregistrerSectionLayout: vi.fn(),
@@ -80,6 +82,8 @@ export function apiParametres({ recalculer = false } = {}) {
   const parametres = {
     get: relais('getParametres'),
     update: relais('putParametres'),
+    facteurCo2: relais('facteurCo2'), // D-ACAL-374
+    enregistrerFacteurCo2: relais('enregistrerFacteurCo2'),
     // ACAL405 — le Démarrage rapide (profil de départ servi par ACAL403).
     profilDepart: relais('profilDepart'),
     appliquerProfilDepart: relais('appliquerProfilDepart'),

@@ -24,6 +24,7 @@ from apps.calepinage.services.chaine_pertes import (
     ORDRE_ETAPES, POSTE_PAR_ETAPE, POSTES_HORS_CHAINE, TOUJOURS_OMISES,
     appliquer_chaine)
 from apps.calepinage.services.pertes import CATALOGUE_PAR_POSTE
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SERIE = {
     'pas_minutes': 60,

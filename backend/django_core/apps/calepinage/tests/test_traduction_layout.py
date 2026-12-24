@@ -264,6 +264,44 @@ class LeRegimeDePreuveRemonteTelQuel(SimpleTestCase):
         self.assertEqual(obstacle['degagement_m'], 0.50)   # cheminée
         self.assertIn('non sourcée', obstacle['regle_appliquee'])
 
+    def _cheminee(self, **champs):
+        document = _document_or()
+        document['zones'][0]['obstacles'][0].update(champs)
+        return entree_depuis_layout(document).document['obstacles'][0]
+
+    def test_le_degagement_propre_de_l_obstacle_remplace_la_regle(self):
+        for valeur in (0, 0.1, 1.5, 5):
+            with self.subTest(valeur=valeur):
+                obstacle = self._cheminee(degagementM=valeur)
+                self.assertEqual(obstacle['degagement_m'], valeur)
+                self.assertIn('obstacle', obstacle['regle_appliquee'])
+                self.assertNotIn('non sourcée', obstacle['regle_appliquee'])
+
+    def test_la_source_portee_par_l_obstacle_est_dite(self):
+        obstacle = self._cheminee(degagementM=1.5,
+                                  sourceDegagement='Consigne de pose')
+        self.assertIn('Consigne de pose', obstacle['regle_appliquee'])
+
+    def test_un_degagement_propre_illisible_ou_hors_borne_est_ignore(self):
+        regle = self._cheminee()
+        for valeur in (None, -3, 'abc', float('nan'), 99, True):
+            with self.subTest(valeur=valeur):
+                self.assertEqual(self._cheminee(degagementM=valeur), regle)
+
+    def test_le_plancher_de_provenance_prime_sur_le_degagement_propre(self):
+        obstacle = self._cheminee(degagementM=0.1, provenance='DEVINE')
+        self.assertEqual(obstacle['degagement_m'], 0.50)
+
+    def test_la_contrainte_du_projet_prime_sur_le_degagement_propre(self):
+        document = _document_or()
+        document['zones'][0]['obstacles'][0]['degagementM'] = 0.1
+        contraintes = {'degagements_m': {'cheminee': 0.8},
+                       'source': {'document': 'Cahier des charges'}}
+        obstacle = entree_depuis_layout(
+            document,
+            contraintes_site=contraintes).document['obstacles'][0]
+        self.assertEqual(obstacle['degagement_m'], 0.8)
+
 
 class LaLatitudeDuSiteEstDeclaree(SimpleTestCase):
     """DÉCISION CAL78 : le traducteur DÉCLARE la latitude à ``AntiOmbrage``.
