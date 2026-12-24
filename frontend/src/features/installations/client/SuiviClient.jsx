@@ -60,7 +60,10 @@ const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(
 // sont jamais salués, la page dit « Bonjour, » seul.
 const SOCIETES = new Set(['hotel', 'usine', 'ferme', 'cooperative', 'societe', 'ste', 'sarl', 'sa', 'entreprise', 'ets',
   'etablissement', 'etablissements', 'groupe', 'domaine', 'ecole', 'clinique', 'pharmacie', 'boulangerie', 'restaurant',
-  'cafe', 'riad', 'villa', 'residence', 'syndic', 'association', 'atelier', 'station', 'garage', 'centre', 'complexe'])
+  'cafe', 'riad', 'villa', 'residence', 'syndic', 'association', 'atelier', 'station', 'garage', 'centre', 'complexe',
+  // PC6-02 — noms de lieu
+  'maison', 'immeuble', 'appartement', 'bureau', 'bureaux', 'magasin', 'dar', 'palais', 'mosquee', 'hammam', 'lotissement',
+  'chantier', 'depot', 'hangar'])
 const estSociete = (p) => SOCIETES.has(p.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[\s.'’-]/)[0])
 function appelClient(salutation) {
   const texte = (v) => (typeof v === 'string' ? v.trim() : '')
@@ -191,6 +194,8 @@ function lignesNouvelles(nouvelles) {
     if (photo && avant?.photos.length > 0 && avant.date === date) { avant.photos.push(photo); continue }
     lignes.push({ date, texte, photos: photo ? [photo] : [] })
   }
+  // PC6-01 — sans une seule nouvelle datée (ni photo), le bloc n'existe pas
+  if (!lignes.some((l) => l.date || l.photos.length > 0)) return []
   return lignes.map((l) => (l.photos.length > 1 && l.texte === 'Photo de votre chantier'
     ? { ...l, texte: 'Photos de votre chantier' } : l))
 }
@@ -529,7 +534,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
             <ol className="ch-suivi__nouvelles">
               {nouvelles.map((n) => (
                 <li key={`${n.date}|${n.texte}|${n.photos[0] || ''}`} className="ch-suivi__nouvelle">
-                  <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>
+                  {n.date && <span className="ch-suivi__nouvelle-date">{dateCourte(n.date)}</span>}
                   <span className="ch-suivi__nouvelle-texte">{n.texte}</span>
                   {n.photos.map((url, i) => (
                     <a key={url} className="ch-suivi__vignette" href={url} target="_blank" rel="noopener noreferrer"

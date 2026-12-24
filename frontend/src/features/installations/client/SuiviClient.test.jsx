@@ -267,6 +267,22 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     }
   }))
 
+  it('PC6-01 — signature sans date : la phrase sans date ; aucune nouvelle datée : pas de bloc « Dernières nouvelles »', () => le24(() => {
+    const suivi = (nouvelles) => ({ ...chantier(1, { date_debut: null, date_fin: null, a_venir: null }), nouvelles })
+    for (const vide of [[], [nouvelle('Votre devis est signé.', null)], [nouvelle('Votre devis est signé.', undefined)]]) {
+      render(<SuiviClient suivi={suivi(vide)} />)
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Votre devis est signé$/)
+      expect(within(etapes()).getAllByRole('listitem')[0]).toHaveTextContent(/^Devis signéVous êtes ici$/)
+      expect(screen.queryByText('Dernières nouvelles')).toBeNull()
+      expect(document.body.textContent).not.toMatch(/null|undefined|NaN|Invalid/)
+      cleanup()
+    }
+    render(<SuiviClient suivi={suivi([{ type: 'visite', date: '2026-11-10', texte: 'La visite technique est faite.', photo_url: null },
+      nouvelle('Votre devis est signé.', null)])} />)
+    expect(within(documents()).getAllByRole('listitem').map((li) => li.textContent.replace(/\s/g, ' ')))
+      .toEqual(['10 nov.La visite technique est faite.', 'Votre devis est signé.'])
+  }))
+
   it('PC4-02 — pose de plusieurs jours : le jour en cours et le premier jour ; un seul jour : rien à compter', () => le24(() => {
     render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } })}
       intervention={{ date_prevue: '2026-12-24' }} />)
@@ -405,7 +421,7 @@ describe('SuiviClient — relecture 3', () => {
       cleanup()
       return t
     }
-    for (const p of ['Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
+    for (const p of ['Maison', 'Immeuble', 'Dar', 'Hôtel', 'Usine', 'Ferme', 'Coopérative', 'École']) expect(salue(p)).toBe('Bonjour,')
     expect(salue('Youssef')).toBe('Bonjour Youssef')
     expect(salue('Salima')).toBe('Bonjour Salima')
     expect(salue('Ferme', 'M.')).toBe('Bonjour M. Atlas')
