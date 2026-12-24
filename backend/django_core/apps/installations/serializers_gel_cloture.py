@@ -19,10 +19,10 @@ Ce gel est une règle de l'équipe :
   par la vue APRÈS l'écriture, dans la même transaction (rien au journal si
   l'écriture échoue).
 
-APOD16 — l'ANNULATION d'un chantier clôturé suit le même chemin
-(``garder_annulation``) : la règle de l'équipe reste dans ``services`` (motif
-exigé, Directeur seul) ; le Directeur qui la satisfait reçoit le 409 marqué,
-et son oui laisse la ligne au journal.
+APOD16 — la RÉOUVERTURE et l'ANNULATION d'un chantier clôturé suivent le même
+chemin (``garder_reouverture``, ``garder_annulation``) : la règle de l'équipe
+reste dans ``services`` (motif exigé, Directeur seul) ; le Directeur qui la
+satisfait reçoit le 409 marqué, et son oui laisse la ligne au journal.
 """
 from rest_framework import serializers
 
@@ -112,8 +112,40 @@ def verifier_gel_cloture(serializer, attrs):
     raise serializers.ValidationError(errors)
 
 
-#: APOD16 — ce que le Directeur relit avant d'annuler un chantier clôturé.
+#: APOD16 — ce que le Directeur relit avant de rouvrir ou d'annuler.
 EFFET_AVAL = "facturation, garantie et parc en aval le considèrent clos"
+
+
+def garder_reouverture(avant, nouveau_statut, request, motif):
+    """APOD16 — garde HTTP du recul d'un chantier CLÔTURÉ (PATCH ``statut``).
+
+    La règle vit dans ``services.verifier_reouverture_cloture``. Équipe avec
+    motif : 403. Motif absent : rien ici, le service de transition refuse en
+    409 (non marqué). Directeur avec motif : passe-outre commun (409 marqué
+    sans l'en-tête ; avec, une ligne au journal). Hors clôture : rien."""
+    from rest_framework.exceptions import PermissionDenied
+
+    from core import passe_outre
+    from .models import Installation
+    from .services import verifier_reouverture_cloture
+    raison = verifier_reouverture_cloture(
+        avant, nouveau_statut, request.user, motif)
+    if raison:
+        if motif and not passe_outre.est_directeur(request.user):
+            raise PermissionDenied(raison)
+        return
+    clos = Installation.Statut.CLOTURE
+    if (Installation.canonical_statut(avant.statut) != clos
+            or Installation.canonical_statut(nouveau_statut) == clos):
+        return
+    phrase = "Ce chantier est CLÔTURÉ : seul un Directeur peut le rouvrir."
+    passe_outre.franchir(
+        {'detail': phrase, 'statut': [phrase]}, request=request, objet=avant,
+        geste=f'Réouverture du chantier clôturé {avant.reference} — {motif}',
+        effet=(f"Le chantier clôturé {avant.reference} sera rouvert, alors "
+               f"que {EFFET_AVAL}."),
+        changes=[{'field': 'statut', 'old': avant.statut,
+                  'new': str(nouveau_statut)}])
 
 
 def garder_annulation(chantier, request, motif):

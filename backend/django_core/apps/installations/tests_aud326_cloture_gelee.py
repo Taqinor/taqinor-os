@@ -108,19 +108,62 @@ class ClotureGeleeTests(TestCase):
             f'{BASE}/{self.inst.id}/',
             {'statut': Installation.Statut.EN_COURS}, format='json')
         self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)  # sans motif : non marqué
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
 
-    def test_recul_directeur_motive_passe_et_est_journalise_distinctement(self):
-        r = auth(self.directeur).patch(
+    ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+    @staticmethod
+    def _lignes():
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def _rouvrir(self, user, **entete):
+        return auth(user).patch(
             f'{BASE}/{self.inst.id}/',
-            {'statut': Installation.Statut.EN_COURS,
+            {'statut': Installation.Statut.EN_COURS, 'notes': 'Note du PATCH',
              'motif_reouverture': 'Réserve du client sur le raccordement'},
-            format='json')
+            format='json', **entete)
+
+    def test_recul_directeur_sans_entete_409_marque(self):
+        """APOD16 (D-CHL5-22) — le Directeur ne rouvre plus d'un geste : refus
+        marqué du passe-outre commun, effet annoncé, rien d'écrit (ni le
+        statut, ni un autre champ du même PATCH, ni le journal)."""
+        notes_avant = self.inst.notes
+        r = self._rouvrir(self.directeur)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('CLÔTURÉ', r.data['detail'])
+        self.assertIn(
+            'facturation, garantie et parc en aval le considèrent clos',
+            r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
+        self.assertTrue(self.inst.cloture_verrouillee)
+        self.assertEqual(self.inst.notes, notes_avant)
+        self.assertFalse(self._lignes().exists())
+
+    def test_recul_equipe_refuse_meme_avec_l_entete(self):
+        """APOD16 — l'en-tête ne donne rien à l'équipe : même 403, non
+        marqué, aucune ligne au journal."""
+        r = self._rouvrir(self.responsable, **self.ENTETE)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
+        self.assertFalse(self._lignes().exists())
+
+    def test_recul_directeur_motive_passe_et_est_journalise_distinctement(self):
+        r = self._rouvrir(self.directeur, **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
         self.assertFalse(self.inst.cloture_verrouillee)
+        ligne = self._lignes().get()  # APOD16 — ligne au journal central
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertEqual(ligne.user, self.directeur)
         notes = [a.body or '' for a in self.inst.activites.all()]
         self.assertTrue(
             any('rouvert' in n and 'Réserve du client' in n for n in notes),

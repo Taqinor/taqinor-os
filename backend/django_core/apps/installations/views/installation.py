@@ -507,8 +507,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         PATCH écrits en base — le comportement d'avant, où les gates
         tournaient avant la sauvegarde."""
         from django.db import transaction
-        from rest_framework.exceptions import PermissionDenied
-        from ..services import est_directeur, verifier_reouverture_cloture
+        from ..serializers_gel_cloture import garder_reouverture
 
         old = Installation.objects.get(pk=serializer.instance.pk)
         # Le statut ne passe PAS par le serializer : il est retiré du payload
@@ -568,11 +567,9 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             # AUD326 — la distinction 403 (autorité) / 400 (motif manquant)
             # est une décision HTTP : elle reste dans l'adaptateur, la RÈGLE
             # elle-même vit dans le service.
-            raison_reouverture = verifier_reouverture_cloture(
-                old, nouveau_statut, self.request.user, motif_reouverture)
-            if (raison_reouverture and motif_reouverture
-                    and not est_directeur(self.request.user)):
-                raise PermissionDenied(raison_reouverture)
+            # APOD16 — le Directeur passe par le passe-outre commun.
+            garder_reouverture(
+                old, nouveau_statut, self.request, motif_reouverture)
             # ACHT1500 — un pas par le service, ou le saut du Directeur ;
             # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
             # `etat_avant` : instantané d'AVANT la sauvegarde des autres

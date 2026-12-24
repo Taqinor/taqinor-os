@@ -13,7 +13,7 @@ conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s
 | APOD13 (serveur) | FAIT | 3c2bcf25a | `tests_aud304_suppression_chantier.py::SuppressionChantierGardeeTests::test_liste_serveur_des_etapes_sans_gel_egale_le_contrat` |
 | APOD15 | FAIT | 6d2edd75b | `…::SuppressionChantierPasseOutreTests::test_abonnement_actif_resilie_et_annonce`, `::test_sans_abonnement_actif_effet_et_geste_inchanges`, `::test_abonnement_actif_resilie_aussi_en_deca_de_planifie` |
 | APOD14 | FAIT | ba3761e21 | `tests_aud326_cloture_gelee.py::ChampsGelesPasseOutreTests::test_client_change_l_effet_nomme_les_documents_remis`, `::test_client_change_sans_document_partage_phrase_absente` |
-| APOD16 | annulation FAITE ; réouverture en ARRÊT (gel K10) | 0b412259a | `…::AnnulationChantierClotureTests::test_annulation_directeur_sans_entete_409_marque`, `::test_annulation_equipe_refusee_meme_avec_l_entete`, `::test_annulation_directeur_motivee_passe_et_est_journalisee` (réécrit avec l'en-tête) |
+| APOD16 | FAIT (annulation 0b412259a ; réouverture après D-CHL5-22, voir « Suite du 24/12 ») | 0b412259a + commit de réouverture | annulation : `…::AnnulationChantierClotureTests::test_annulation_directeur_sans_entete_409_marque`, `::test_annulation_equipe_refusee_meme_avec_l_entete`, `::test_annulation_directeur_motivee_passe_et_est_journalisee` ; réouverture : `…::ClotureGeleeTests::test_recul_directeur_sans_entete_409_marque`, `::test_recul_equipe_refuse_meme_avec_l_entete`, `::test_recul_directeur_motive_passe_et_est_journalise_distinctement` (réécrit avec l'en-tête) |
 
 - **APOD10** : `services.est_directeur` est maintenant l'import de `core.passe_outre.est_directeur` (nom gardé) ;
   `stage_config.IsDirecteur` et `views_contrats.EstDirecteur` rendent `passe_outre.est_directeur(request.user)`.
@@ -43,3 +43,28 @@ conforme (C20) »), `python scripts/check_api_shapes.py` (« OK : 395 endpoint(s
   (l'appel `installationsApi.annuler` passe par l'intercepteur commun, non rejoué ici).
 - Sous-agents : aucun lancé. Les tâches partagent deux modules de test (aud304, aud326) et font moins de 30 lignes
   chacune : faites en direct, un commit par tâche.
+
+## Suite du 24/12 — D-CHL5-22 : la réouverture passe par le dialogue commun
+- Branche d'intégration fusionnée (`git merge --no-ff origin/dev-l5-chantiers-lot4`, ce7fe0116), puis le correctif
+  `srv-directeur-apod16-reouverture.patch` appliqué tel quel : `serializers_gel_cloture.garder_reouverture`, appelée par
+  `InstallationViewSet.perform_update` dans sa transaction (un 409 n'écrit aucun champ du PATCH). Équipe avec motif :
+  403 ; sans motif, Directeur compris : 409 NON marqué du service ; Directeur avec motif : 409 marqué, puis fait avec
+  l'en-tête, ligne « Passe-outre du directeur » au journal. `services.py` inchangé. `views/installation.py` : 1 993 l.
+- Contrôles lancés : flake8 (aucune sortie), `py_compile`, `lint-imports` (22 kept, 0 broken), `check_forme_code` (OK),
+  `check_api_shapes` (OK). Tests à base : ÉCRITS, NON LANCÉS.
+- `test_gel_l5_chantiers.py` NON touché. Il est ROUGE sur cette branche tant que l'orchestrateur n'a pas recalé ses
+  deux attentes. Le `_patch` de cette classe (l.223-225) n'accepte pas d'en-tête ; le plus court est de lui en donner :
+  - l.223 : `    def _patch(self, user, corps):` → `    def _patch(self, user, corps, **entete):`
+  - l.224-225 : `…patch(f'{BASE}/chantiers/{self.inst.id}/', corps,` / `format='json')` → même appel avec
+    `format='json', **entete)`
+  - `test_directeur_avec_motif_200_note_et_verrou_leve`, l.247-248 :
+    `r = self._patch(self.dir, {'statut': 'en_cours',` / `'motif_reouverture': 'Réserve client'})` → ajouter
+    `, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')` après le dictionnaire. Le reste (200, statut, verrou levé, note
+    « Chantier CLÔTURÉ rouvert par un Directeur — motif : Réserve client ») ne change pas : la note vient du service.
+  - `test_reouverture_vers_n_importe_quel_rang`, l.257-258 :
+    `r = self._patch(self.dir, {'statut': 'signe',` / `'motif_reouverture': 'Erreur de saisie'})` → ajouter
+    `, HTTP_X_TAQINOR_PASSE_OUTRE='directeur')` après le dictionnaire. Attentes inchangées (200, statut `signe`).
+  - `test_sans_motif_409_texte_exact_pour_tous` et `test_non_directeur_avec_motif_403` restent verts sans retouche
+    (non vérifié par exécution).
+- Écran : `InstallationDetail.jsx` envoie `motif_reouverture` par `updateInstallation` ; le rejeu avec l'en-tête est
+  celui de l'intercepteur commun, non rejoué ici (à juger à l'écran).
