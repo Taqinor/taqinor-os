@@ -68,6 +68,7 @@ import TourneeStops from '../../features/installations/TourneeStops'
 import AFaireAujourdhui from '../../features/offlinesync/mobile/AFaireAujourdhui'
 import MeteoTerrainCard from '../../features/installations/MeteoTerrainCard'
 import { readCache } from '../../features/offlinesync/readCache'
+import { garderCopiesTerrain } from '../../features/installations/terrain/copieTerrain'
 import { etatJournee } from '../../features/installations/terrain/etatJournee'
 import DonneesHorsLigneBanner from '../../features/offlinesync/DonneesHorsLigneBanner'
 import OnboardingTerrain from '../../features/offlinesync/OnboardingTerrain'
@@ -620,6 +621,7 @@ export default function MaJourneePage() {
         .catch(() => gardeesRef.current.delete(id))
     }
   }, [])
+  const copiesRef = useRef(false)
   const load = useCallback(() => (!peutLire ? Promise.resolve([]) : installationsApi
     .getMaTournee(today)
     .then((r) => {
@@ -653,6 +655,7 @@ export default function MaJourneePage() {
       setErreur(false)
       readCache.put('tournee', today, stops)
       garderChecklists(stops)
+      if (!copiesRef.current) { copiesRef.current = true; garderCopiesTerrain(stops) }
       // EZ6 — `load()` rend les arrêts frais : le dérivateur de statut compare
       // l'avant/après sans re-lire un état React pas encore commis.
       return stops
