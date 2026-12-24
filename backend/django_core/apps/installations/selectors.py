@@ -3154,7 +3154,9 @@ def recette_ci_portail(company, client_id, chantier_id):
     from .services import (
         LIBELLE_PR, pr_mesure_recette, reception_contrat, reserves_ouvertes,
     )
-    from core.texte_libre import sans_montant
+    # Lu par le CLIENT, comme le PV (``pv_recette_ci``) : ``sans_montant`` ne
+    # retire rien à un compte portail.
+    from core.texte_libre import reserve_pour_document
     reception = reception_contrat(chantier)
     return {
         'date': (record.date_essai.isoformat()
@@ -3163,10 +3165,10 @@ def recette_ci_portail(company, client_id, chantier_id):
         'pr': pr_mesure_recette(record),
         'pr_libelle': LIBELLE_PR,
         'reserves_ouvertes': [
-            {'description': sans_montant(r.description) or '',
+            {'description': reserve_pour_document(r.description, rang) or '',
              'date_echeance': (r.date_echeance.isoformat()
                                if r.date_echeance else None)}
-            for r in reserves_ouvertes(chantier)],
+            for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
         'date_reception_provisoire': reception['date_reception_provisoire'],
         'date_reception_definitive': reception['date_reception_definitive'],
     }

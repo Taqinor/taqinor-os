@@ -75,6 +75,20 @@ class RecetteCIPortailTests(TestCase):
         self.assertEqual(vue['date_reception_provisoire'], '2026-10-13')
         self.assertIsNone(vue['date_reception_definitive'])
 
+    def test_g1_le_montant_d_une_reserve_n_arrive_jamais_au_portail(self):
+        """Critique finale lot 3 (G1) — ROUGE AVANT : le client lisait
+        « retenue de 4 500 DH » ; le défaut reste écrit, le montant part."""
+        Reserve.objects.filter(installation=self.chantier).update(
+            description='Goulotte fendue, retenue de 4 500 DH sur le sous-traitant')
+        res = self._get(self.chantier)
+        self.assertEqual(res.status_code, 200, res.data)
+        (reserve,) = res.data['recette_ci']['reserves_ouvertes']
+        self.assertIn('Goulotte fendue', reserve['description'])
+        self.assertEqual(reserve['date_echeance'], '2026-10-26')
+        servi = json.dumps(res.data['recette_ci'], ensure_ascii=False)
+        self.assertNotIn('4 500', servi)
+        self.assertNotIn('DH', servi)
+
     def test_reserve_levee_n_est_plus_listee(self):
         Reserve.objects.update(statut='resolue')
         vue = self._get(self.chantier).data['recette_ci']
