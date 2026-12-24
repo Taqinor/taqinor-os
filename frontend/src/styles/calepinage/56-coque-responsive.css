@@ -1511,9 +1511,6 @@
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child {
   grid-column: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; height: auto; overflow: visible;
 }
-/* ACAL2155 — « Reprendre le brouillon » puis « du 22/12/2026 à 05:49 » : deux lignes DANS le bouton, la date d'un bloc (jamais coupée, jamais sous la case). */
-.cal-coque[data-pl='1'] .cal-brouillon-bouton-libelle, .cal-coque[data-pl='1'] .cal-brouillon-bouton-date { display: block; }
-.cal-coque[data-pl='1'] .cal-brouillon-bouton-date { white-space: nowrap; }
 .cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 2; }
 
 /* M-1 — sous 480 px, tout s'empile : titre, « Voir le détail », détail, puis les deux boutons en pleine largeur. */
