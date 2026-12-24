@@ -147,6 +147,37 @@ def _sans_response(expression):
     return expression
 
 
+class FormeDeVue(dict):
+    """Forme d'une vue, plus les cles servies SEULEMENT par un refus.
+
+    ACHT1993 — `return Response({'detail': "Reserve au responsable."},
+    status=403)` entre dans l'union des `return` (le sens sur pour un mock :
+    une cle en trop ne rougit jamais). Mais l'echantillon de contrat decrit la
+    reponse de SUCCES : exiger qu'il porte `detail` serait un faux rouge.
+    `cles_de_refus` nomme ces cles ; seul le controle « l'exemple l'OMET » les
+    lit. Un exemple qui les porte quand meme reste accepte.
+    """
+
+    cles_de_refus: frozenset = frozenset()
+
+
+def _est_un_refus(expression) -> bool:
+    """`Response(x, status=403)` / `status=status.HTTP_4xx_…` / `HTTP_5xx_…`."""
+    if not (isinstance(expression, ast.Call)
+            and contract._call_name(expression) == "Response"):
+        return False
+    for mot in expression.keywords:
+        if mot.arg != "status":
+            continue
+        valeur = mot.value
+        if isinstance(valeur, ast.Constant) and isinstance(valeur.value, int):
+            return valeur.value >= 400
+        nom = valeur.attr if isinstance(valeur, ast.Attribute) else (
+            valeur.id if isinstance(valeur, ast.Name) else "")
+        return bool(re.match(r"HTTP_[45]\d\d_", nom))
+    return False
+
+
 class ShapeReader:
     """Lecteur AST d'une vue.
 
@@ -317,12 +348,14 @@ class ShapeReader:
         """
         module, node = found
         assignments = _local_assignments(node)
-        merged: dict[str, str] = {}
+        merged: dict[str, str] = FormeDeVue()
         seen = False
+        de_succes, de_refus = set(), set()
         for statement in _parcours_propre(node):
             if not isinstance(statement, ast.Return) or statement.value is None:
                 continue
             expression = statement.value
+            refus = _est_un_refus(expression)
             if isinstance(expression, ast.Call) and contract._call_name(expression) == "Response":
                 if not expression.args:
                     continue                       # Response(status=204)
@@ -332,11 +365,13 @@ class ShapeReader:
             if shape is None:
                 return None
             seen = True
+            (de_refus if refus else de_succes).update(shape)
             for field, kind in shape.items():
                 if field in merged and merged[field] != kind:
                     merged[field] = INCONNU
                 else:
                     merged.setdefault(field, kind)
+        merged.cles_de_refus = frozenset(de_refus - de_succes)
         return merged if seen and merged else None
 
     def _shape_of_expression(self, expression, module, assignments, depth,
@@ -1210,6 +1245,14 @@ def echantillons_de_contrat(shapes, racine: Path = None, lecteur_serveur=None):
                 f"`{FORME_SERVEUR}` vaut {declaration!r} : les seules valeurs "
                 f"declarables sont {' et '.join(repr(v) for v in FORMES_DECLARABLES)}"))
             continue
+        if declaration == FORME_PARTIELLE:
+            # ACHT1993 — l'echantillon ECRIT qu'il ne porte qu'un morceau de la
+            # reponse (une cle additive, ou UN element d'un tableau comme
+            # `visites/calendrier_visite.json`) : le confronter a la carte
+            # complete de sa route est un faux rouge par construction. Tant que
+            # la route n'etait pas lisible le silence le protegeait ; des
+            # qu'elle le devient, la declaration doit tenir.
+            continue
         forme = par_route.get(chemin)
         if forme is None and declaration == FORME_COMPLETE \
                 and lecteur_serveur is not None:
@@ -1234,7 +1277,8 @@ def echantillons_de_contrat(shapes, racine: Path = None, lecteur_serveur=None):
                 relatif, 1, fichier.stem, chemin, champ,
                 f"l'exemple declare '{champ}', que le serveur ne renvoie PAS "
                 f"(il renvoie : {', '.join(sorted(forme))})"))
-        for champ in sorted(set(forme) - set(exemple)):
+        refus = getattr(forme, "cles_de_refus", frozenset())
+        for champ in sorted(set(forme) - set(exemple) - refus):
             constats.append((
                 relatif, 1, fichier.stem, chemin, champ,
                 f"le serveur renvoie '{champ}' et l'exemple l'OMET : un "
@@ -1427,6 +1471,10 @@ def annonce_des_echantillons_poses(racine: Path = None):
 
 FIXTURE_CONTRAT = "test/fixtures/contractSamples"
 _IMPORTE_FIXTURE = re.compile(re.escape(FIXTURE_CONTRAT))
+#: `from '…/apps/<app>/contract_samples/<nom>.json'` -> (app, « nom.json »).
+_IMPORTE_ECHANTILLON = re.compile(
+    r"""from\s+['"][^'"]*/apps/([\w-]+)/""" + DOSSIER_ECHANTILLONS
+    + r"""/([\w.-]+\.json)['"]""")
 
 
 def _routes_sous_exemple(racine: Path = None) -> dict:
@@ -1441,6 +1489,10 @@ def _routes_sous_exemple(racine: Path = None) -> dict:
             continue
         entete = _ENDPOINT.match(str((document or {}).get("endpoint", "")).strip())
         if not entete:
+            continue
+        if (document or {}).get(FORME_SERVEUR) == FORME_PARTIELLE:
+            # ACHT1993 — un morceau de reponse ne peut pas etre importe a la
+            # place de la reponse : il n'oblige aucun test a le faire.
             continue
         route = normalise_call(entete.group("chemin"), "api/django")
         if route:
@@ -1469,6 +1521,7 @@ def mocks_litteraux_sous_contrat(shapes, racine: Path = None):
             continue
         if _IMPORTE_FIXTURE.search(source):
             continue        # le test lit deja le document partage
+        importes = set(_IMPORTE_ECHANTILLON.findall(source))
         relatif = path.relative_to(ROOT).as_posix()
         vus = set()
         for ligne, modules, nom, _forme in charges:
@@ -1479,6 +1532,12 @@ def mocks_litteraux_sous_contrat(shapes, racine: Path = None):
             vus.add(nom)
             route, fichier = candidats[0]
             app = fichier.parent.parent.name
+            if (app, fichier.name) in importes:
+                # ACHT1993 — `import DELAIS from '…/apps/visites/
+                # contract_samples/delais.json'` : le test lit le MEME document
+                # committe, sans passer par l'assistant de fixture. Ce n'est
+                # pas une deuxieme source de verite (VisitesDelaisPage.test).
+                continue
             constats.append((
                 relatif, ligne, nom, route, "<charge utile>",
                 f"charge utile ECRITE A LA MAIN pour {nom}() ({route}), alors "
