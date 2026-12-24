@@ -72,6 +72,18 @@ def pour_document(texte, user=None, langue='fr'):
     return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
 
 
+def reserve_pour_document(texte, numero, user=None, langue='fr'):
+    """PUBLIC — une RÉSERVE imprimée sur un document (PDF du compte rendu,
+    PV) demandé par ``user`` : pour un profil sans le droit, elle reste
+    imprimée — défaut, date, responsable — sans la seule proposition qui
+    porte le montant (``montants_ecrits.reserve_sans_montant``, la règle des
+    actes) ; ``numero`` est son rang, dit quand aucun mot du défaut ne reste."""
+    if not texte or not isinstance(texte, str) or not masque(user):
+        return texte
+    from . import montants_ecrits as M
+    return M.reserve_sans_montant(texte, numero, langue)
+
+
 #: Liste blanche EXPLICITE — les clés qui ne sont jamais du texte libre (une
 #: adresse web, un identifiant technique) : jamais relues par la règle. Tout
 #: le reste de la réponse l'est.
@@ -117,8 +129,17 @@ class SansMontantMixin:
         # Propriété du point de passage : qui masque en lecture refuse en
         # écriture le texte masqué (409, rien n'est écrit), quelle que soit
         # la vue qui porte ce sérialiseur.
-        refuser_reecriture(data, getattr(self.context.get('request'), 'user', None))
-        return super().to_internal_value(data)
+        user = getattr(self.context.get('request'), 'user', None)
+        refuser_reecriture(data, user)
+        valeurs = super().to_internal_value(data)
+        # … et un champ SERVI masqué ne s'écrit pas du tout, mention effacée
+        # ou retouchée comprise : on juge l'original en base, pas l'envoi.
+        objet = getattr(self, 'instance', None)
+        if masque(user) and hasattr(objet, '_meta') and isinstance(valeurs, dict):
+            for champ, valeur in valeurs.items():
+                if isinstance(valeur, str):
+                    refuser_ecriture(getattr(objet, champ, None), valeur, user)
+        return valeurs
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
@@ -141,6 +162,24 @@ def refuser_reecriture(corps, user=None):
     jamais par-dessus l'original : quand le corps reçu d'un profil sans le
     droit porte la mention neutre, 409 en clair, rien n'est écrit."""
     if masque(user) and _porte_la_mention(corps):
+        from core.conflit_etat import ConflitEtat
+        raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
+
+
+def servi_masque(original, user=None):
+    """PUBLIC — ``original`` (la valeur EN BASE) porte-t-il un montant que
+    ``user`` ne voit pas ? Si oui, ce champ lui a été servi masqué."""
+    from . import montants_ecrits as M
+    return isinstance(original, str) and masque(user) and bool(M.portees(original))
+
+
+def refuser_ecriture(original, nouveau, user=None):
+    """PUBLIC, ÉCRITURE EN LIGNE — un champ servi masqué à ce profil ne
+    s'écrit pas du tout (mention intacte, effacée ou retouchée : l'original
+    serait écrasé sans avoir été lu). 409 codé, rien n'est écrit. La décision
+    se lit sur la valeur en base, jamais sur le contenu envoyé. Hors ligne :
+    ``servi_masque`` et le champ est ignoré avec trace."""
+    if servi_masque(original, user) and nouveau != original:
         from core.conflit_etat import ConflitEtat
         raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
 

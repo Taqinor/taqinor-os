@@ -205,3 +205,73 @@ class EcritureTests(SimpleTestCase):
                 (gardees if issubclass(vue, T.EcritureSansMentionMixin) else sans_garde).append(vue.__name__)
         self.assertGreaterEqual(len(gardees), 4)
         self.assertEqual(sorted(sans_garde), [])
+
+
+class ChampServiMasqueTests(SimpleTestCase):
+    """Critique tour 7, G3 — un champ servi masqué ne s'écrit pas du tout :
+    on juge l'ORIGINAL en base, jamais le contenu envoyé."""
+    ORIGINAL = 'Onduleur à refixer, retenue de 900 DH'
+    RETOUCHES = ('Onduleur à refixer, retenue de [montant réservé au bureau]',   # intacte
+                 'Onduleur à refixer, retenue de',                                # mention effacée
+                 'Onduleur à refixer, retenue de montant réservé au bureau',      # crochets retirés
+                 'Onduleur à refixer, retenue de [Montant réservé au bureau]',    # majuscule
+                 'Onduleur à refixer,  retenue de [montant réservé  au bureau]',  # double espace
+                 '', 'Tout autre texte')
+
+    def test_aucune_retouche_n_ecrase_l_original(self):
+        from core.conflit_etat import ConflitEtat
+        for envoi in self.RETOUCHES:
+            with self.subTest(envoi=envoi):
+                with self.assertRaises(ConflitEtat) as refus:
+                    T.refuser_ecriture(self.ORIGINAL, envoi, TECH)
+                self.assertEqual(refus.exception.detail['code'], 'montant_reserve_au_bureau')
+        self.assertTrue(T.servi_masque(self.ORIGINAL, TECH))
+
+    def test_qui_voit_les_montants_ou_un_original_sans_montant_ecrit(self):
+        T.refuser_ecriture(self.ORIGINAL, 'Autre texte', BUREAU)
+        T.refuser_ecriture('Goulotte à refixer', 'Goulotte refixée', TECH)
+        T.refuser_ecriture(None, 'Premier texte', TECH)
+        T.refuser_ecriture(self.ORIGINAL, self.ORIGINAL, TECH)
+        self.assertFalse(T.servi_masque(self.ORIGINAL, BUREAU))
+        self.assertFalse(T.servi_masque('Prix du câble à revoir, rangée 3', TECH))
+
+    def test_le_serialiseur_refuse_sur_la_valeur_en_base(self):
+        from rest_framework import serializers
+        from core.conflit_etat import ConflitEtat
+
+        class _Reserve(T.SansMontantMixin, serializers.Serializer):
+            description = serializers.CharField(allow_blank=True)
+            statut = serializers.CharField(required=False)
+
+        objet = SimpleNamespace(_meta=object(), description=self.ORIGINAL, statut='ouverte')
+        for user, refuse in ((TECH, True), (BUREAU, False)):
+            for envoi in self.RETOUCHES[1:]:
+                with self.subTest(envoi=envoi, refuse=refuse):
+                    s = _Reserve(objet, data={'description': envoi}, partial=True,
+                                 context={'request': SimpleNamespace(user=user)})
+                    if refuse:
+                        with self.assertRaises(ConflitEtat):
+                            s.is_valid()
+                    else:
+                        self.assertTrue(s.is_valid(), s.errors)
+        # Un AUTRE champ du même objet reste modifiable par le profil masqué.
+        s = _Reserve(objet, data={'statut': 'levee'}, partial=True,
+                     context={'request': SimpleNamespace(user=TECH)})
+        self.assertTrue(s.is_valid(), s.errors)
+
+
+class ReserveSurDocumentTests(SimpleTestCase):
+    """Critique tour 7, G4 — PDF et PV tirés sans le droit : la réserve reste
+    imprimée, seule la proposition du montant part (la règle des actes)."""
+
+    def test_le_defaut_reste_imprime(self):
+        cas = (("Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)",
+                'Onduleur à refixer (avant le 15/01)'),
+               ('Retenue de 900 DH', 'Réserve n° 2 — détail au dossier du chantier'),
+               ('Prix du câble à revoir, rangée 3 panneau 12', 'Prix du câble à revoir, rangée 3 panneau 12'))
+        for rang, (texte, attendu) in enumerate(cas, start=1):
+            with self.subTest(texte=texte):
+                self.assertEqual(T.reserve_pour_document(texte, 2 if rang == 2 else rang, TECH), attendu)
+                self.assertEqual(T.reserve_pour_document(texte, rang, BUREAU), texte)
+                self.assertNotIn(T.MENTION, T.reserve_pour_document(texte, rang, TECH))
+        self.assertEqual(T.reserve_pour_document('', 1, TECH), '')
