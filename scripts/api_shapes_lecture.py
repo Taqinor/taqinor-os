@@ -12,6 +12,10 @@ from collections import deque
 
 import check_api_contract as contract
 
+#: Natures JSON d'une valeur.
+OBJET, LISTE, NOMBRE, TEXTE, BOOLEEN, INCONNU = (
+    "objet", "liste", "nombre", "texte", "booleen", "inconnu")
+
 
 def _sans_response(expression):
     """`Response(x, status=…)` -> `x`. Toute autre expression, inchangee.
@@ -116,3 +120,17 @@ _IMPORTE_ECHANTILLON = re.compile(
 def echantillons_importes(source: str) -> set:
     """Les exemples de contrat qu'un test frontend importe directement."""
     return set(_IMPORTE_ECHANTILLON.findall(source))
+
+
+def _nature_json(valeur) -> str:
+    if isinstance(valeur, bool):
+        return BOOLEEN
+    if isinstance(valeur, dict):
+        return OBJET
+    if isinstance(valeur, list):
+        return LISTE
+    if isinstance(valeur, (int, float)):
+        return NOMBRE
+    if isinstance(valeur, str):
+        return TEXTE
+    return INCONNU          # `null` : le serveur peut le rendre en toute nature

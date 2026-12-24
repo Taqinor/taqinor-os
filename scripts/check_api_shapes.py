@@ -101,7 +101,8 @@ from pathlib import Path
 import check_api_contract as contract
 from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
     FormeDeVue, _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
-    _sans_response, echantillons_importes)
+    _nature_json, _sans_response, echantillons_importes,
+    BOOLEEN, INCONNU, LISTE, NOMBRE, OBJET, TEXTE)
 import check_choices_declares as declares
 from check_api_contract import (HOLE, ROOT, FRONT_SRC, RouteTrie, scan_js,
                                 resolve_template, normalise_call)
@@ -111,8 +112,6 @@ BASELINE_PATH = ROOT / "scripts" / "api_shapes_allow.txt"
 CONTRACT_PATH = ROOT / "docs" / "api-contracts.md"
 
 # Natures comparables entre un dictionnaire Python et un litteral JS.
-OBJET, LISTE, NOMBRE, TEXTE, BOOLEEN, INCONNU = (
-    "objet", "liste", "nombre", "texte", "booleen", "inconnu")
 
 MAX_DEPTH = 4
 
@@ -1087,20 +1086,6 @@ def lecteur_serveur_des_echantillons(backend):
         return lecteur.shape_of_route(route, verbe.lower())
 
     return lire
-
-
-def _nature_json(valeur) -> str:
-    if isinstance(valeur, bool):
-        return BOOLEEN
-    if isinstance(valeur, dict):
-        return OBJET
-    if isinstance(valeur, list):
-        return LISTE
-    if isinstance(valeur, (int, float)):
-        return NOMBRE
-    if isinstance(valeur, str):
-        return TEXTE
-    return INCONNU          # `null` : le serveur peut le rendre en toute nature
 
 
 def fichiers_echantillons(racine: Path = None):
