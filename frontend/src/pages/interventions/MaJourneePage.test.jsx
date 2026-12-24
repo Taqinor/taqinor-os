@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
@@ -815,6 +816,34 @@ describe('MaJourneePage (ACHT1341)', () => {
       sessionStorage.setItem('mj.activeId', String(data.stops[1].id))
       monter(data)
       expect(await screen.findByRole('dialog')).toHaveTextContent('Usine Atlas Plast')
+    })
+  })
+
+  // Rejeu P4 n°1 (5) — « Sur site depuis 09:12 » pour 08:12Z le 24/12/2026 : le
+  // Maroc est à UTC+0 depuis le 20/09/2026. L'heure est celle du Maroc, quel que
+  // soit le fuseau du téléphone.
+  describe('rejeu P4 n°1 (5) — heure du Maroc', () => {
+    const avant = process.env.TZ
+    beforeEach(() => { process.env.TZ = 'Asia/Tokyo' })
+    afterEach(() => { if (avant === undefined) delete process.env.TZ; else process.env.TZ = avant })
+    const carte = async (champs, nom) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = arret(data)
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...base, stops: base.stops.map((s) => ({ ...s, ...champs })) } })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      return screen.findByRole('region', { name: nom })
+    }
+
+    it('hiver (UTC+0) : 08:12Z se lit 08:12', async () => {
+      expect(new Date('2026-12-24T08:12:00Z').getHours()).toBe(17) // le téléphone est bien ailleurs
+      expect(await carte({ arrivee_site_le: '2026-12-24T08:12:00Z' }, 'Maintenant'))
+        .toHaveTextContent('Sur site depuis 08:12')
+    })
+
+    it('été 2026 (UTC+1, avant le décret) : 08:12Z se lit 09:12, retour au dépôt compris', async () => {
+      expect(await carte({ retour_depot_le: '2026-07-24T08:12:00Z' }, 'Journée terminée'))
+        .toHaveTextContent('Retour au dépôt à 09:12')
     })
   })
 

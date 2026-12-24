@@ -6,6 +6,7 @@ import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import MicDicteeButton from '../../../components/MicDicteeButton'
 import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
+import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
 import { withOfflineFallback, FIELD_OPS } from '../offline/fieldOutbox'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
@@ -24,7 +25,8 @@ import { etatJournee } from './etatJournee'
    tout seul. Aucun prix. */
 const A_RENSEIGNER = 'à renseigner'
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
-const heure = (iso) => (iso ? new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : null)
+// L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
+const heure = (iso) => (iso ? heureMaroc(iso) || null : null)
 
 function Chiffre({ valeur, libelle }) {
   return (
@@ -172,7 +174,7 @@ function PourLeClient({ interventionId }) {
    jour du retour. `undefined` = pas encore relu, `null` = relu, aucun mot,
    `false` = relecture impossible (on ne dit alors JAMAIS « aucun mot »). */
 const PREFIXE_MOT = 'Un mot pour demain : '
-const jourLocal = (d) => (d ? new Date(d).toLocaleDateString('fr-CA') : null)
+const jourLocal = (d) => (d ? todayLocalIso(new Date(d), fuseauMaroc(d)) : null)
 function useMotLaisse(stop, date, actif) {
   const [mot, setMot] = useState(undefined)
   const { id, installation, retour_depot_le: retour } = stop

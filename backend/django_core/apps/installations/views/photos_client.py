@@ -148,13 +148,18 @@ class RelirePhotoClientView(_ChantierMixin, oa.JsonOnlyMixin, APIView):
     permission_classes = [IsResponsableOrAdmin, DroitDeLaGrille('installation_gerer'),
                           FicheReserveeAuBureau]
 
-    @oa.extend_schema(request=RelirePhotoRequete, responses={200: oa.OBJ, 400: oa.OBJ})
+    @oa.extend_schema(request=RelirePhotoRequete,
+                      responses={200: oa.OBJ, 400: oa.OBJ, 409: oa.OBJ})
     def post(self, request, pk, photo_id):
         installation = self._chantier(request, pk)
         decision = oa.corps_valide(RelirePhotoRequete, request)['decision']
         if not 1 <= int(photo_id) <= oa.ID_MAX:
             raise NotFound('Photo introuvable.')
-        ligne = photos_client.relire(installation, photo_id, decision == 'accepter', request.user)
+        try:
+            ligne = photos_client.relire(
+                installation, photo_id, decision == 'accepter', request.user)
+        except photos_client.ChoixRefuse as exc:
+            raise ConflitEtat({'detail': str(exc)})
         if ligne is None:
             raise NotFound('Photo introuvable.')
         return Response(ligne)

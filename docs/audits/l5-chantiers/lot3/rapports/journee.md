@@ -43,3 +43,49 @@ Lecteurs du statut « sur site », écran : `GpsTrackingToggle.jsx` (session ouv
 2. Dernier jour, retour noté mais intervention pas « Terminée » : la règle ne dit pas « finie », donc le suivi continue, comme avant.
 3. Retour noté SANS réseau : la page ne le sait qu'après synchronisation ; d'ici là le suivi continue si « Ma journée » est rouverte.
 À juger à l'écran : la puce « Suivi arrêté · journée terminée » dans le rang « Ensuite » à 390 px (elle peut passer à la ligne).
+
+## Rejeu P4 n°1 — défauts du lot (24/12)
+Après fusion `--no-ff` de `origin/dev-l5-chantiers-lot3`, deux fois, sans conflit. Chaque correctif a au moins un test rouge sur l'ancien code (joué dans un arbre à part), vert après.
+
+| Défaut | Sort | Commit | Preuve |
+|---|---|---|---|
+| 6 écran coupé | fermé, **mesuré** | 2f54490eb0, f8b5c6a5d1 | 3 tests, un par état (3 rouges avant) ; mesures ci-dessous |
+| 9 « Continuer », journée d'Atlas oubliée, mauvaise « Fin de journée » | fermé | d5ea965846, 6e981b3f1c | 4 tests (3 rouges avant ; « jour 2 : Continuer » garde l'existant) |
+| 10 liste du jour | fermé ; origine du « 1 » **non trouvée** | 9127ad1ca1 | 1 test (rouge avant) |
+| 11 volet rouvert seul | fermé | b72a2319d3 | 3 tests (2 rouges avant ; le 3e garde VX105) |
+| 3 réquisition | lien corrigé | b2e153d04a | 3 tests purs, 2 tests de clic (technicien rouge avant) |
+| 5 heures | fermé dans mes fichiers | 6d36293d36 | 3 tests, hiver et été, téléphone réglé sur Tokyo (3 rouges avant) |
+| 4 « Voir la liste » | rien d'inventé à l'écran ; **écart côté serveur** | aucun | lecture du code, ci-dessous |
+
+**Mesures (6).** Vraie application dans Chromium à 390×844, réponses de l'API simulées : pas la pile réelle, pas un vrai téléphone. `.layout-content` fait 844 pour 844 dans les sept cas.
+
+| État | « Il me manque » | Haut du pied |
+|---|---|---|
+| GPS accordé ; GPS refusé ; manque envoyé (désignation courte ou de 60 caractères) ; journée finie seule | 650 à 698 | 708 |
+| journée finie puis arrêt suivant | 641 à 689 | 699 |
+| idem, arrêt suivant avec sa barre de check-list | 650 à 698 | 708 |
+
+Le cas « manque envoyé, désignation courte » a été mesuré avant la dernière retouche de feuille, qui ne touche que l'état « arrêt suivant ». Non mesuré : refus de contact affiché sous la carte, bandeau hors ligne ; chacun ajoute une ligne et peut faire défiler l'écran.
+
+**Ce qui change**
+- 6 : la puce GPS tient toujours sur une ligne (`compact`) : « GPS refusé, à autoriser », « Suivi arrêté ». Le libellé entier reste dans l'info-bulle et pour les lecteurs d'écran ; la marche à suivre est dans « Pourquoi ? ». Après l'envoi, la réponse prend la place du bouton, avec « Autre demande » à côté.
+- 9 : « Commencer le chantier » tant qu'il n'y a ni départ, ni arrivée, ni statut « En route » ou plus, ni jour de pose précédent. Une ligne « Usine Atlas Plast : journée terminée » mène à son bilan. « Fin de journée » vise le chantier commencé, sinon le dernier fini. **Conséquence** : si rien n'est commencé ni fini, « Fin de journée » n'est plus proposée ici ; elle reste dans « Sur le toit ».
+- 10 : tous les arrêts, au rang du repère, et l'arrêt fini dit « Journée terminée ». Le serveur sert Omar (sans GPS) en premier, donc « 2 » est juste pour Atlas. Le code rejoué calculait déjà ce même rang : je n'explique pas le « 1 » de la capture. À revérifier au prochain rejeu. Le titre interne de la carte n'apparaît plus qu'au focus clavier.
+- 11 : la fiche d'un arrêt fini n'est plus rouverte ; quitter l'écran oublie la fiche ; un rechargement subi en pleine saisie la rouvre toujours.
+- 3 : qui ne peut pas approuver une demande d'achat va à `/chantiers/demandes-achat?da=<id>` ; un approbateur garde `/approbations`.
+
+**Lecteurs**
+- Puce GPS : `MaJourneePage.jsx` seul la monte ; `ConsentementGpsBloquant.jsx` n'en reprend que la notice. `e2e/acceptation/chantiers.spec.js` attend « Suivi actif » ou « interrompu » : le libellé entier est toujours dans le texte (e2e non lancé).
+- `mj.activeId` : `MaJourneePage.jsx` ; écrit aussi par `adep.spec.js`, `chantiers.spec.js`, `acht2.spec.js` avant un rechargement, cas conservé.
+- Rang d'un arrêt : liste du pli et `TourneeStops.helpers.js`, même ordre. L'onglet « Ma tournée » de la planification n'est pas touché.
+- `AFaireAujourdhui` : Ma journée, `CockpitHome`, `CommercialHome` (et `EquipeCommercialeHome`) ; seul le lien d'une réquisition change, pour qui ne peut pas l'approuver.
+- Titre interne de la carte : `MapView.jsx` (partagé, inchangé) ; masqué seulement dans Ma journée.
+- Heures : « depuis », « Retour au dépôt à » et « Mes positions du jour ».
+
+**Hors de mes fichiers**
+1. Approbations : l'écran `pages/approbations/ApprobationsPage.jsx` montre encore « Approuver » et « Refuser » à un technicien qui y arrive autrement. Lu dans le code, non rejoué : le serveur refuserait (403, réservé au Responsable ou à l'Admin). « Demandeur — » vient de `apps/reporting/approbations.py`, `_installations_items`, qui sert `demandeur: None` en dur.
+2. Demain (4) : « Demain vendredi 25 · Usine Atlas Plast, jour 3 » vient tel quel de `demain` servi par `ma-tournee`. `journee_terrain.demain` lit les interventions du technicien à cette date ; Matériel lit `planning_semaine.sorties_du_jour`. Deux lectures de « qui sort demain » : à unifier côté serveur. De plus, `demain.a_charger` n'exclut pas les prestations, alors que Matériel le fait.
+3. Heures : `InterventionFieldExecution.jsx` ligne 938 formate encore à l'heure du téléphone (« Sur le toit », lot `toit-photos`).
+4. `features/offlinesync/mobile/` n'est pas à mon lot : ouvert par l'orchestrateur pour ce seul lien.
+
+**Contrôles** : `npx vitest run` (interventions, terrain, puce GPS, `TourneeStops*`, offlinesync, `MapView`) → 202 verts ; `node --test` (offlinesync/mobile, dateLocale) → 24 verts ; eslint 0 ; `check_ownership.py` OK. Non lancés : e2e, tests serveur.

@@ -10,9 +10,8 @@ Couvre :
     entrera au parc a une durée de garantie), sinon son détail nomme les
     produits sans durée (« Garantie non renseignée : … ») — fin du cercle
     « il faut un équipement garanti pour passer la remise qui crée le parc » ;
-  * G5/G6 — le PV de réception et le bon de livraison figés au geste
-    « signer-client » sont partagés avec le client (« Mes documents » du
-    portail) ; l'e-mail « jalon Réception atteint » le dit ;
+  * G5/G6 — le bon de livraison figé au geste « signer-client » est partagé
+    avec le client (« Mes documents » du portail), lui seul (ACHT1532) ; l'e-mail « jalon Réception atteint » le dit ;
   * G14 — `avertissements_cloture` : phrases consultatives (jamais un
     blocage), exposées sur le détail d'un chantier « Réceptionné » seulement ;
   * P29 — la ligne d'historique « Chantier créé » dit l'acceptation client en
@@ -217,7 +216,7 @@ class GarantiesPieceTests(TestCase):
 
 
 class PortailDocumentsRemiseTests(TestCase):
-    """G5/G6 — le client retrouve le PV et le BL signés dans « Mes documents »."""
+    """G5/G6 — le client retrouve le BL signé dans « Mes documents »."""
 
     def setUp(self):
         self.company = make_company()
@@ -236,23 +235,23 @@ class PortailDocumentsRemiseTests(TestCase):
         from apps.ged.selectors import documents_partages_client_portail
         return list(documents_partages_client_portail(company, client.id))
 
-    def test_signature_partage_le_pv_et_le_bl_avec_le_client(self):
+    def test_signature_partage_le_seul_bl_avec_le_client(self):
         from apps.documents import builders
         from apps.ged import services as ged_services
         self.assertEqual(
             self._documents_portail(self.company, self.client_obj), [])
         r = self._signer()
         self.assertEqual(r.status_code, 200, r.data)
-        attendus = {
+        pv, bl = (
             ged_services.find_document_by_source(
-                self.company, source_type=source,
-                source_id=self.inst.pk).pk
+                self.company, source_type=source, source_id=self.inst.pk)
             for source in (builders.SOURCE_PV_RECEPTION,
-                           builders.SOURCE_BON_LIVRAISON)}
-        vus = {d.pk for d in self._documents_portail(
-            self.company, self.client_obj)}
-        self.assertEqual(len(attendus), 2)
-        self.assertEqual(vus, attendus)
+                           builders.SOURCE_BON_LIVRAISON))
+        self.assertIsNone(pv)  # ACHT1532 — aucun PV de réception par ce geste
+        self.assertIsNotNone(bl)
+        self.assertEqual(
+            [d.pk for d in self._documents_portail(
+                self.company, self.client_obj)], [bl.pk])
 
     def test_resignature_ne_duplique_pas_le_partage(self):
         from apps.ged.models import AclGed
@@ -266,23 +265,23 @@ class PortailDocumentsRemiseTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(
             AclGed.objects.filter(
-                company=self.company, client=self.client_obj).count(), 2)
+                company=self.company, client=self.client_obj).count(), 1)
 
     def test_changement_de_client_et_annulation_retirent_le_partage(self):
-        """ACSV96 (C-ACSV-043) — PATCH client A→B : A ne voit plus PV ni BL,
-        B les voit ; annuler : personne ; réactiver : le client courant.
-        ROUGE AVANT : A garde les 2 documents."""
+        """ACSV96 (C-ACSV-043) — PATCH client A→B : A ne voit plus le BL,
+        B le voit ; annuler : personne ; réactiver : le client courant.
+        ROUGE AVANT : A garde le document."""
         self.assertEqual(self._signer().status_code, 200)
         b = make_client(self.company)
         r = self.api.patch(f'{BASE}/{self.inst.pk}/', {'client': b.pk}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(self._documents_portail(self.company, self.client_obj), [])
-        self.assertEqual(len(self._documents_portail(self.company, b)), 2)
+        self.assertEqual(len(self._documents_portail(self.company, b)), 1)
         self.assertEqual(self.api.post(f'{BASE}/{self.inst.pk}/annuler/', {}, format='json').status_code, 200)
         self.assertEqual(self._documents_portail(self.company, b), [])
         self.assertEqual(self._documents_portail(self.company, self.client_obj), [])
         self.assertEqual(self.api.post(f'{BASE}/{self.inst.pk}/reactiver/', {}, format='json').status_code, 200)
-        self.assertEqual(len(self._documents_portail(self.company, b)), 2)
+        self.assertEqual(len(self._documents_portail(self.company, b)), 1)
 
     def test_un_autre_client_ou_une_autre_societe_ne_voit_rien(self):
         self.assertEqual(self._signer().status_code, 200)
@@ -302,7 +301,7 @@ class PortailDocumentsRemiseTests(TestCase):
         from apps.ged import services as ged_services
         self.assertEqual(self._signer().status_code, 200)
         document = ged_services.find_document_by_source(
-            self.company, source_type=builders.SOURCE_PV_RECEPTION,
+            self.company, source_type=builders.SOURCE_BON_LIVRAISON,
             source_id=self.inst.pk)
         a = ged_services.partager_document_avec_client_portail(
             document, self.client_obj.id)

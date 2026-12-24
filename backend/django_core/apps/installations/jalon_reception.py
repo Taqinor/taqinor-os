@@ -20,22 +20,66 @@ _STATUT_JALON_SUIVI = {
 #: ACHT1514 (D-CHL5-23) — clés d'échéance de la vente (``prochaines_echeances``,
 #: ``cle`` sans son suffixe ``#n``) que l'étape rend EXIGIBLES : la tranche
 #: matériel à « Matériel commandé », la tranche pose à « Installé ».
+#: ACHT1533 (Reda 24/12/2026) — à « Installé », c'est la tranche « mise en
+#: service » quand l'échéancier en a une ; sinon rien (le solde reste dû à la
+#: réception).
 CLES_TRANCHE_PAR_PHASE = {
     'appro': ('materiel', 'livraison_materiel'),
-    'pose': ('pose', 'installation'),
+    'pose': ('mise_en_service', 'pose', 'installation'),
 }
+#: ACHT1533 — champ de ``JalonProjet`` qui porte la CLÉ de l'échéance rendue
+#: exigible (texte court, vide autorisé). Sa migration est portée par le lot
+#: ``srv-terrain`` : tant qu'elle n'a pas atterri, rien n'est écrit ni lu.
+CHAMP_CLE_ECHEANCE = 'cle_echeance'
 TRANCHE_INTERMEDIAIRE = 'intermediaire'
 
 
-def tranche_exigible(installation, phase):
-    """ACHT1514 — la tranche de l'échéancier que ``phase`` rend exigible :
-    ``'intermediaire'`` si la vente a encore À FACTURER une échéance de cette
-    étape, sinon None (pas de devis, échéancier sans cette tranche, tranche
-    déjà facturée, devis remplacé). Lu par ``ventes.selectors.etat_vente`` ;
-    jamais deviné, ne lève jamais.
+def jalon_porte_la_cle():
+    """Le modèle ``JalonProjet`` a-t-il déjà le champ ``cle_echeance`` ?"""
+    from .models import JalonProjet
+    return any(f.name == CHAMP_CLE_ECHEANCE
+               for f in JalonProjet._meta.get_fields())
+
+
+def cle_du_jalon(jalon):
+    """La clé d'échéance que porte ``jalon`` ('' tant que le champ n'existe
+    pas ou qu'il est vide)."""
+    return getattr(jalon, CHAMP_CLE_ECHEANCE, None) or ''
+
+
+def jalons_non_factures(jalons, user=None):
+    """ACHT1533 — parmi des jalons atteints à tranche, ceux dont la tranche
+    n'est PAS encore facturée : par CLÉ d'échéance quand le jalon la porte
+    (encore « à venir » dans l'état de la vente), sinon par type de facture
+    (``ventes.selectors.tranches_facturees``, verdict d'avant). Lots chargés
+    une fois (APRF24) ; un jalon sans devis n'est jamais dû."""
+    from apps.ventes.selectors import echeances_a_venir, tranches_facturees
+    jalons = list(jalons)
+    devis_de = [getattr(j.installation, 'devis', None) for j in jalons]
+    facturees = tranches_facturees(devis_de)
+    a_venir = echeances_a_venir(
+        [d for j, d in zip(jalons, devis_de) if cle_du_jalon(j)], user)
+    dus = []
+    for jalon, devis in zip(jalons, devis_de):
+        if devis is None:
+            continue
+        cle = cle_du_jalon(jalon)
+        if (cle not in a_venir.get(devis.pk, ()) if cle else
+                jalon.tranche_echeancier in facturees.get(devis.pk, ())):
+            continue
+        dus.append(jalon)
+    return dus
+
+
+def echeance_exigible(installation, phase):
+    """ACHT1514 / ACHT1533 — l'échéance de la vente que ``phase`` rend
+    exigible : ``{'cle', 'type', ...}`` de la première échéance encore À
+    FACTURER de cette étape, sinon None (pas de devis, échéancier sans cette
+    tranche, tranche déjà facturée, devis remplacé). Lu par
+    ``ventes.selectors.etat_vente`` ; jamais deviné, ne lève jamais.
 
     Seule une tranche INTERMÉDIAIRE est posée ici : l'acompte et le solde
-    gardent leurs propres jalons (D-CHL5-11 inchangée)."""
+    gardent leurs propres jalons."""
     if not getattr(installation, 'devis_id', None):
         return None
     try:
@@ -49,8 +93,14 @@ def tranche_exigible(installation, phase):
     for echeance in echeances:
         if (str(echeance.get('cle') or '').split('#')[0] in cles
                 and str(echeance.get('type') or '') == TRANCHE_INTERMEDIAIRE):
-            return TRANCHE_INTERMEDIAIRE
+            return echeance
     return None
+
+
+def tranche_exigible(installation, phase):
+    """Le type de tranche (``'intermediaire'``) de ``echeance_exigible``, ou
+    None."""
+    return TRANCHE_INTERMEDIAIRE if echeance_exigible(installation, phase) else None
 
 
 def publier_jalon_statut(inst, canon_old, canon_new, user):
@@ -77,7 +127,8 @@ def publier_jalon_statut(inst, canon_old, canon_new, user):
     if canon_new == canon_old or canon_new not in _STATUT_JALON_SUIVI:
         return None
     phase, libelle, champ_date = _STATUT_JALON_SUIVI[canon_new]
-    tranche = tranche_exigible(inst, phase)
+    echeance = echeance_exigible(inst, phase)
+    tranche = TRANCHE_INTERMEDIAIRE if echeance else None
     try:
         with transaction.atomic():
             jalon, _ = JalonProjet.obtenir_ou_creer_phase(
@@ -94,6 +145,10 @@ def publier_jalon_statut(inst, canon_old, canon_new, user):
             if tranche and not jalon.tranche_echeancier:
                 jalon.tranche_echeancier = tranche
                 champs.append('tranche_echeancier')
+            if tranche and jalon_porte_la_cle() and not cle_du_jalon(jalon):
+                # ACHT1533 — la clé de SON échéance, dans la même écriture.
+                setattr(jalon, CHAMP_CLE_ECHEANCE, str(echeance['cle']))
+                champs.append(CHAMP_CLE_ECHEANCE)
             if champs:
                 jalon.save(update_fields=champs)
         services.synchroniser_jalon_portail(jalon, user)

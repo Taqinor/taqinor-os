@@ -88,6 +88,9 @@ class JalonProjet(models.Model):
     # YSERV7 — garde d'idempotence : une seule notification de rappel par
     # jalon (jamais deux nudges pour la même atteinte).
     rappel_facturation_envoye = models.BooleanField(default=False)
+    # ACHT1533 — clé de l'échéance du devis que ce jalon rend exigible (texte
+    # court, vide = jalon sans échéance liée). Rempli par les règles d'étape.
+    cle_echeance = models.CharField(max_length=40, blank=True, default='')
     date_creation = models.DateTimeField(auto_now_add=True)
     date_modification = models.DateTimeField(auto_now=True)
 
