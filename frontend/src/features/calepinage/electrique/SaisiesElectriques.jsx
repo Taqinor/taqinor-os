@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { SlidersHorizontal } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { refusParChamp } from './entreeElectrique'
+import { AvisConflit, AvisReseau, AvisRetrouvees } from './AvisSaisies'
 import {
-  CHAMPS, EXIGENCE, GRANDEURS, corpsDeSaisie, depuisEntree, nombreFr, propositionTemperatures,
+  CHAMPS, EXIGENCE, GRANDEURS, nombreFr, propositionTemperatures,
 } from './SaisiesElectriques.helpers'
+import { useSaisiesElectriques } from './useSaisiesElectriques'
 
 /* ============================================================================
    ACAL153 — L'ONGLET « SAISIES ÉLECTRIQUES » DE L'ATELIER.
@@ -15,8 +16,10 @@ import {
    Températures du site, longueurs de liaison, phases, régime de neutre, transformateur,
    exigence du marché et options du calcul — pré-remplis depuis l'entrée STOCKÉE
    (`GET entree-electrique/`), postés par `POST entree-electrique/` (fusion par clé côté
-   serveur). Le refus d'un champ s'affiche SOUS ce champ, mot pour mot ; un champ vidé
-   envoie `null`, JAMAIS 0. Aucun calcul, aucun appel stock côté écran.
+   serveur : seules les clés changées partent, avec le jeton de version lu ; l'état et
+   l'écriture vivent dans `useSaisiesElectriques`). Le refus d'un champ s'affiche SOUS ce
+   champ, mot pour mot ; un champ vidé envoie `null`, JAMAIS 0. Aucun calcul, aucun appel
+   stock côté écran.
    ========================================================================== */
 
 const idChamp = (cle) => `acal153-champ-${cle}`
@@ -57,28 +60,20 @@ function Champ({ cle, libelle, unite, genre, valeur, erreur, onChange, id = idCh
   )
 }
 
+/** Un calepinage, un formulaire : changer de calepinage repart d'un état neuf (la saisie de l'un ne passe pas à l'autre). */
 export default function SaisiesElectriques({ calepinageId, lectureSeule = false } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
+  return <FormulaireSaisies key={id} id={id} lectureSeule={lectureSeule} />
+}
 
-  const [entree, setEntree] = useState(null)
-  const [saisie, setSaisie] = useState(null)
-  const [erreurLecture, setErreurLecture] = useState(null)
-  const [erreurs, setErreurs] = useState({})
-  const [enregistrement, setEnregistrement] = useState(false)
+function FormulaireSaisies({ id, lectureSeule }) {
+  const {
+    entree, saisie, erreurs, erreurLecture, enregistrement, message, conflits, retrouvees, changer, enregistrer, quitterChamp,
+    garder, recharger, abandonner, horsLigne,
+  } = useSaisiesElectriques(id, { lectureSeule })
   // ACAL974 — la proposition du serveur (`temperatures` de evaluer-electrique), facultative.
   const [temperatures, setTemperatures] = useState(null)
-
-  const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
-    .then((res) => {
-      const lue = res?.data?.entree ?? {}
-      setEntree(lue)
-      setSaisie(depuisEntree(lue))
-      setErreurLecture(null)
-    })
-    .catch(() => setErreurLecture('Saisies électriques indisponibles.')), [id])
-
-  useEffect(() => { lire() }, [lire])
 
   // ACAL974 — rien à proposer quand une saisie est enregistrée ; une erreur n'affiche rien.
   const sansTemperatures = entree && entree.temperature_min_c == null && entree.temperature_max_c == null
@@ -92,26 +87,21 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
     return () => { monte = false }
   }, [id, sansTemperatures])
 
-  const poser = (cle, valeur) => setSaisie((s) => ({ ...s, [cle]: valeur }))
-  const poserSous = (bloc, cle, valeur) => setSaisie((s) => ({ ...s, [bloc]: { ...s[bloc], [cle]: valeur } }))
-  const poserGrandeur = (cle, champ, valeur) => setSaisie((s) => ({
+  const poser = (cle, valeur) => changer((s) => ({ ...s, [cle]: valeur }))
+  const poserSous = (bloc, cle, valeur) => changer((s) => ({ ...s, [bloc]: { ...s[bloc], [cle]: valeur } }))
+  const poserGrandeur = (cle, champ, valeur) => changer((s) => ({
     ...s,
     transformateur: { ...s.transformateur, [cle]: { ...s.transformateur[cle], [champ]: valeur } },
   }))
 
-  const enregistrer = (evenement) => {
+  const soumettre = (evenement) => {
     evenement.preventDefault()
-    setEnregistrement(true)
-    setErreurs({})
-    calepinageApi.calepinages.enregistrerEntreeElectrique(id, corpsDeSaisie(saisie, entree))
-      .then(() => lire())
-      .catch((err) => {
-        const parChamp = refusParChamp(err?.response?.data)
-        setErreurs(Object.keys(parChamp).length
-          ? parChamp
-          : { saisies: 'Saisies non enregistrées : le serveur n’a pas accepté la saisie.' })
-      })
-      .finally(() => setEnregistrement(false))
+    enregistrer()
+  }
+  // R105-1 — comme à l'étape Toit : le champ quitté s'enregistre. Le clic sur « Enregistrer » le fait déjà.
+  const surSortie = ({ target, relatedTarget, currentTarget }) => {
+    if (!target.matches('input, select') || relatedTarget?.type === 'submit') return
+    quitterChamp([...currentTarget.elements].some((el) => el.validity?.badInput))
   }
 
   if (erreurLecture) {
@@ -163,13 +153,16 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
         {sansChamp.length
           ? (
             <p role="alert" className="text-sm text-destructive" data-testid="acal153-bandeau">
-              {sansChamp.map(([, message]) => message).join(' ')}
+              {sansChamp.map(([, texte]) => texte).join(' ')}
             </p>
           ) : null}
+        <AvisReseau texte={horsLigne} enCours={enregistrement} onReessayer={() => enregistrer()} />
+        <AvisRetrouvees visibles={retrouvees} onAbandonner={abandonner} />
+        <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule} />
 
-        <form className="flex flex-col gap-4" onSubmit={enregistrer} data-testid="acal153-formulaire">
+        <form className="flex flex-col gap-4" onSubmit={soumettre} onBlur={surSortie} data-testid="acal153-formulaire">
           {groupes.map((groupe) => (
-            <fieldset key={groupe} className="flex flex-col gap-3">
+            <fieldset key={groupe} disabled={lectureSeule} className="flex flex-col gap-3">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{groupe}</legend>
               {groupe === 'Site' && proposition
                 ? (
@@ -186,7 +179,7 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
                             size="sm"
                             variant="outline"
                             data-testid="acal974-utiliser"
-                            onClick={() => setSaisie((s) => ({
+                            onClick={() => changer((s) => ({
                               ...s,
                               temperature_min_c: String(proposition.froid),
                               temperature_max_c: String(proposition.chaud),
@@ -216,7 +209,7 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
             </fieldset>
           ))}
 
-          <fieldset className="flex flex-col gap-3" data-testid="acal153-exigence">
+          <fieldset disabled={lectureSeule} className="flex flex-col gap-3" data-testid="acal153-exigence">
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exigence du marché</legend>
             <div className="grid gap-3 sm:grid-cols-3">
               {EXIGENCE.map((c) => (
@@ -234,7 +227,7 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
             </div>
           </fieldset>
 
-          <fieldset className="flex flex-col gap-3" data-testid="acal153-transformateur">
+          <fieldset disabled={lectureSeule} className="flex flex-col gap-3" data-testid="acal153-transformateur">
             <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Transformateur</legend>
             <Champ
               id={idChamp('transformateur-declare')}
@@ -271,10 +264,11 @@ export default function SaisiesElectriques({ calepinageId, lectureSeule = false 
             ))}
           </fieldset>
 
-          <div>
-            <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal153-enregistrer">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={enregistrement || lectureSeule || Boolean(conflits)} data-testid="acal153-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer les saisies'}
             </Button>
+            <p role="status" className="text-sm text-muted-foreground" data-testid="acal153-etat">{message}</p>
           </div>
         </form>
       </Card>

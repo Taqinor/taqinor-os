@@ -14,6 +14,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -270,7 +271,8 @@ class CarteChantierTests(TestCase):
         """Rejeu R5 (Omar Tazi) — chantier signé posé au planning par un
         technicien, acompte non reçu : la carte ne dit plus « tout va bien »
         mais « acompte non reçu », comme la fiche ; l'équipe de la carte est
-        celle de la pose (son technicien) ; acompte reçu : « tout va bien ».
+        celle de la pose (son technicien) ; acompte reçu : la date reste à
+        confirmer avec le client, puis « tout va bien » une fois confirmée.
         Une ``date_pose_prevue`` restée après la pose (ancien J+7) n'est pas un
         « jour 2 sur 2 » introuvable."""
         from apps.installations.entete_chantier import _jour
@@ -291,7 +293,16 @@ class CarteChantierTests(TestCase):
         self.assertEqual(jours_de_pose_par_chantier(self.company, [inst.pk])[inst.pk],
                          ([pose.date_prevue], None))
         _acompte_paye(self.company, devis, client)
+        self.assertEqual(self._liste()[inst.pk]['etat_carte'], {
+            'niveau': 'a_surveiller',
+            'libelle': f'Pose prévue le {_jour(demain)}, à confirmer avec le client'})
+        self._confirmer(inst, demain)
         self.assertEqual(self._liste()[inst.pk]['etat_carte']['niveau'], 'tout_va_bien')
+
+    def _confirmer(self, inst, jour):
+        from apps.installations.confirmation_pose import enregistrer_reponse
+        from apps.installations.models import ReponseDatePose
+        enregistrer_reponse(inst, jour, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
 
 
 class PhraseDEtatUtileTests(TestCase):
@@ -299,6 +310,73 @@ class PhraseDEtatUtileTests(TestCase):
     setUp = CarteChantierTests.setUp
     _chantier = CarteChantierTests._chantier
     _liste = CarteChantierTests._liste
+    _confirmer = CarteChantierTests._confirmer
+
+    def _pret(self, jour):
+        """Pose datée, équipe, acompte, matériel complet, dossier en règle ;
+        date de pose non confirmée par le client."""
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier, _pose_avec_technicien)
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        _pose_avec_technicien(self.company, inst, jour)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=jour, bom=[{'produit_id': self.produit.id, 'quantite': 1}])
+        inst.refresh_from_db()
+        return inst
+
+    def test_pose_non_confirmee_jamais_tout_va_bien_et_meme_cle_que_la_fiche(self):
+        """ACHT1902 — échoue sans la correction : la carte disait « Pose prévue
+        le X », « tout va bien », clé « poser », quand la fiche du même
+        chantier demandait de confirmer la pose."""
+        from apps.installations.carte_chantier import (
+            etape_utile, faits_des_chantiers, resumes_materiel)
+        from apps.installations.date_de_pose import poses_retenues
+        from apps.installations.entete_chantier import _jour
+        aujourd_hui = timezone.localdate()
+        demain = aujourd_hui + datetime.timedelta(days=1)
+        inst = self._pret(demain)
+
+        def verifier(cle, niveau, phrase):
+            self.assertEqual(self._liste()[inst.pk]['etat_carte'],
+                             {'niveau': niveau, 'libelle': phrase})
+            faits = faits_des_chantiers(
+                [inst], resumes_materiel([inst]), poses_retenues([inst], aujourd_hui),
+                aujourd_hui)[inst.pk]
+            self.assertEqual(faits['etat_materiel'], 'complet')
+            self.assertEqual(etape_utile(inst, faits), (cle, niveau, phrase))
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
+            self.assertEqual(fiche['cle'], cle)
+            # Matériel encore en route : la confirmation reste dite, et lui aussi.
+            return etape_utile(inst, {**faits, 'etat_materiel': 'en_route'})
+        pose = f'Pose prévue le {_jour(demain)}'
+        attente = f'{pose}, à confirmer avec le client'
+        self.assertEqual(
+            verifier('confirmer_pose', 'a_surveiller', attente),
+            ('confirmer_pose', 'a_surveiller', f'{attente}, matériel en route'))
+        self._confirmer(inst, demain)
+        self.assertEqual(verifier('poser', 'tout_va_bien', pose),
+                         ('poser', 'a_surveiller', 'Matériel en route'))
+
+    def test_confirmations_lues_en_lot(self):
+        """ACHT1902 — mutant : une confirmation (réponse ou poses) lue par
+        carte ⇒ le nombre de requêtes grandit ⇒ échec."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import ReponseDatePose
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        reponses, poses = (f'FROM "{m._meta.db_table}"' for m in (ReponseDatePose, Intervention))
+        pks = []
+
+        def compter(nombre):
+            pks.extend(self._pret(demain).pk for _ in range(nombre))
+            page = list(Installation.objects.filter(pk__in=pks).select_related('devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(len(cartes_de_la_page(page)), len(pks))
+            return tuple(sum(1 for q in ctx.captured_queries if table in q['sql'])
+                         for table in (reponses, poses))
+        avec_2 = compter(2)
+        self.assertEqual(avec_2[0], 1)
+        self.assertEqual(avec_2, compter(4))
 
     def test_installe_meme_phrase_carte_aujourdhui_et_geste_de_la_fiche(self):
         """Les trois lecteurs : la carte, la ligne « À régler » d'Aujourd'hui
@@ -375,8 +453,6 @@ class PhraseDEtatUtileTests(TestCase):
     def test_reserve_retiree_ne_compte_plus(self):
         """ACHT1528 — une réserve retirée garde le statut « ouverte ». Échoue
         sans la correction : la carte disait encore « 1 réserve ouverte »."""
-        from django.utils import timezone
-
         from apps.installations.models import Reserve
         inst = self._chantier(statut=Installation.Statut.RECEPTIONNE)
         reserve = Reserve.objects.create(

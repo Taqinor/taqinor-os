@@ -395,6 +395,7 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     await screen.findByText('À commander maintenant')
     const champ = within(emplacement).getByRole('searchbox', { name: /Rechercher un article/ })
     expect(within(emplacement).getByText('Ctrl K')).toBeTruthy()
+    expect(emplacement.querySelector('.ch-entete__ajour').textContent).toMatch(/^Tout est à jour · \d{2}:\d{2}$/)
     const u = userEvent.setup()
     await u.keyboard('{Control>}k{/Control}')
     expect(document.activeElement).toBe(champ)

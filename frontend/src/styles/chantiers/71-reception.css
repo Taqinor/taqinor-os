@@ -62,14 +62,6 @@
   margin: 0; font-size: 12px; line-height: 18px; color: var(--ch-texte-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.chantiers-v2 .ch-reception__autres { border-top: 1px solid var(--ch-filet); }
-.chantiers-v2 .ch-reception__autres summary {
-  min-height: var(--ch-cible); display: flex; align-items: center; gap: 12px; font-weight: 500; cursor: pointer;
-}
-.chantiers-v2 .ch-reception__autres summary > span:first-child { flex: 1 1 auto; }
-.chantiers-v2 .ch-reception__autres .ch-reception__note { margin: 8px 0; }
-.chantiers-v2 .ch-reception__autres .ch-reception__bouton { margin-bottom: 8px; }
-.chantiers-v2 .ch-reception__autres .ch-reception__pieces { margin: 0; }
 /* La carte « Identifiants de l'application » de la maquette (pièce qui manque). */
 .chantiers-v2 .ch-reception__identifiants {
   margin-top: 6px; padding: 8px 12px; border-radius: var(--ch-rayon-bouton);
@@ -215,7 +207,7 @@
   border: 0; border-radius: var(--ch-rayon-bouton);
   background: var(--ch-fond); color: var(--ch-texte-1); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.chantiers-v2 .ch-reception__docs .ch-reception__bouton { align-self: flex-start; }
+.chantiers-v2 .ch-reception__docs .ch-reception__bouton { align-self: flex-start; margin-top: 8px; }
 .chantiers-v2 .ch-reception__bouton:disabled,
 .chantiers-v2 .ch-reception__zone:disabled,
 .chantiers-v2 .ch-reception__or:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -294,6 +286,10 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
 @media (min-width: 961px) and (min-height: 640px) {
   .chantiers-v2.ch-reception {
     position: fixed; inset: 0; min-height: 0; overflow: hidden;
+    /* Rejeu (1) — prouvé sur la pile : « flex-start » (règle de base) restait actif sur la
+       page fixe et la laissait à sa hauteur de contenu (780 px, ou 898 px coupée). Étirée,
+       elle fait exactement la fenêtre et la liste des pièces défile à l'intérieur. */
+    align-self: stretch; height: auto;
     grid-template-rows: auto minmax(0, 1fr); align-items: stretch;
   }
   /* écart 1 — la colonne de gauche ne défile plus (maquette : 92 + 240 + le

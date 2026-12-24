@@ -33,8 +33,6 @@
 
 /* ACHT1404 écart 4 — en-tête de la maquette : recherche, « Tout est à jour · heure »,
    puis l'accès aux autres vues (rangé en dernier). Sélecteur « Affichage » de la barre. */
-.chantiers-v2 .pl-ajour { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
-.chantiers-v2 .ch-entete__outils .pl-autres { order: 3; }
 .chantiers-v2 .pl-outils { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
 .chantiers-v2 .pl-vues { flex: 0 0 auto; margin-left: auto; box-sizing: border-box; height: 44px; display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--ch-fond); }
 .chantiers-v2 .pl-vues__choix {

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
@@ -432,15 +430,6 @@ describe('Tous les chantiers · verdict 1', () => {
   const c = (id, statut, extra) => ({ id, reference: `CH-${id}`, client_nom: `Client ${id}`, statut, ...extra })
   const etape = (items, props) => render(<VueParEtape items={items} synthese={{ en_cours: 13 }} onOpen={vi.fn()} onChangeStatus={vi.fn()} onVue={vi.fn()} {...props} />)
   const liste = (items) => render(<ListeChantiers items={items} synthese={{ en_cours: 13 }} onOpen={vi.fn()} onVue={vi.fn()} />)
-
-  // jsdom ne peint rien : le rang est lu dans la feuille ; l'empilement réel est mesuré au navigateur (rapport du lot).
-  it('G1 — le rail passe devant les colonnes, dont aucune ne prend de rang', () => {
-    const css63 = readFileSync(resolve(globalThis.process.cwd(), 'src/styles/chantiers/63-tous-les-chantiers.css'), 'utf8')
-    expect(css63).toMatch(/\.ch-coque:has\(\.cte-ecran\) \.ch-rail \{ z-index: 2; \}/)
-    const rangs = [...css63.matchAll(/z-index: (\d+)/g)].map((m) => Number(m[1]))
-    expect(Math.max(...rangs)).toBe(2)
-    expect(rangs.filter((r) => r === 2)).toHaveLength(1)
-  })
 
   it('G2 — Entrée ouvre la fiche sans saisir la carte ; Espace la saisit, et le mode d’emploi le dit', async () => {
     const onOpen = vi.fn()

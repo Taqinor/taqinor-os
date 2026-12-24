@@ -1,6 +1,9 @@
 /* ACHT1100 — jetons v2 du module Chantiers : valeurs de calepinage/49-jetons-v2.css
    recopiées sous --ch- (aucun import croisé), limitées à .chantiers-v2 (rien sur
    :root, aucun autre écran ne bouge). Couleurs en rgb()/rgba() seulement. */
+/* Le fond seul est aussi lu par la page qui porte la coque (61-coque.css). */
+body:has(.chantiers-v2.ch-coque) { --ch-fond: rgb(245 244 240); }
+.dark body:has(.chantiers-v2.ch-coque) { --ch-fond: rgb(10 15 42); }
 .chantiers-v2 {
   --ch-fond: rgb(245 244 240);
   --ch-surface: rgb(255 255 255);
