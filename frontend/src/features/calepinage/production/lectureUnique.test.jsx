@@ -72,6 +72,7 @@ describe('UN-CHIFFRE-PROD — après l’enregistrement, le résultat d’avant 
   const ECRANS = [
     ['bandeau de provenance', (n) => <BandeauProvenanceProduction calepinageId={n} />],
     ['onglet Production', (n) => <PanneauProduction calepinageId={n} />],
+    ['diagramme de pertes', (n) => <DiagrammePertes calepinageId={n} />],
   ]
   let id = 900
   it.each(ECRANS.flatMap(([nom, ecran]) => [[nom, 'vol', ecran], [nom, 'échec', ecran]]))('%s, relecture en %s', async (_nom, mode, ecran) => {
