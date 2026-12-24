@@ -169,7 +169,7 @@ un bloc qui vient de la base elle-même (`PanneauMasseLestage.helpers.js:33-39` 
 rouge aussi sur `origin/lot69/base-73b` seule) : pas de cette branche, non touché.
 
 Confirmés, non corrigés ici :
-- « Annuler » après « Est-Ouest », « Paysage », « Pleine rive » ou un clic sur une carte : c'est le geste
+- (Tour 4 : `lot69/cloud5-brouillon` est maintenant dans la base fusionnée ; à rejouer à l'écran.) « Annuler » après « Est-Ouest », « Paysage », « Pleine rive » ou un clic sur une carte : c'est le geste
   d'avant (l'obstacle) qui est défait, le choix reste, « Annuler » devient gris. Cause `roofPro11/layoutHistory.ts:129`
   (la photo d'historique ne porte ni le choix ni les verrous) : fichier de la lane `lot69/cloud5-brouillon`, dont
   `c2e2db58a6` (R105-12) apporte le mécanisme. À rejouer après la réunion des deux branches.
@@ -180,6 +180,55 @@ Confirmés, non corrigés ici :
   Panneaux et Résultats sont à changer ensemble.
 - Suite voisine du serveur : `test_acal_horizon_document…test_simulation_accepte_le_profil_du_document`
   (`KeyError: 'userhorizon'`) échoue par intermittence, avec ou sans cette branche ; cause non cherchée.
+
+## Tour 4 (24/12)
+
+Base `origin/lot69/base-73b` (`54d65502cb`, avec `lot69/cloud5-brouillon` et son historique d'annulation) fusionnée
+(`1e45479798`) : deux conflits (`optimizer.ts` : notre version + la ligne de la base ; `constructeur.js` : version de
+la base, même effet que `de8cd62791`). Après fusion : outil de toit + pavage + parcours 2 948 verts, `frontend`
+calepinage 4 191 verts, `npm run check` sans dépassement, `VERSION_RENDU` 4.
+
+| Constat | Commit | Preuve exécutée |
+|---|---|---|
+| Téléphone, Expert 390 × 844 : la page grandissait sans fin (jusqu'à 213 996 px), 340 px vides au-dessus de la carte | `97cae555cd`, `580e2a7a32` | rouge 533/970/1407/1844 px au lieu de 96 × 4, puis vert ; à l'écran par la lane : scène 42 817 → 207 865 px avant, stable après |
+| Au doigt : Longueur / Largeur d'obstacle et « Réessayer » à 36 px | `abe0e6f85c`, `fa7e44e168` | essais sur les feuilles ; hauteur lue en style calculé |
+| Avis d'obstacle 496 px sous le champ fautif | `ab1aefa4f4` | `gestesCarte.test.ts` rouge puis vert |
+| « Touchez-le pour l'ajuster » ne montrait rien | `e337efa643` | la fiche remonte dans sa zone, la phrase dit vrai |
+| Guidé : « Production : au prochain enregistrement » restait après enregistrement | `4a7256c0ea` | 2 rouges puis verts ; même source que les cartes (`etatDeLaSimulation`) |
+| Deux phrases d'ombre contradictoires (« ≈ 1 % » et « non comptée ici ») | `309fb36516`, `800ec12cc4` | phrase du serveur : « pas encore comptée dans la production simulée », accordée ; 49 essais serveur verts |
+| Une infobulle couvrait la cause d'un refus pendant un glissé (E110-13) | `39676af63c` | rouge 1 (« Module 1 » au lieu de vide), puis 179 verts |
+| Deux pans : 15 panneaux perdus après l'étape Toit ; pan nord vide sans cause | `8c7a4eac69` | rouge puis vert ; une attente d'ACAL1945 changée dans `layoutEditor.test.ts` |
+| Cartes de variantes comptées sous « Pleine rive » alors que l'écran montre « Garder » ; le clic changeait la marge | `68fa54de48` | rouge (20 pour 12) puis vert |
+| Comparatif en pente sans facture : « 0 % » inventé | `5513f6f5d0` | rouge (quatre « 0 % ») puis vert, « — » |
+| Après « Effacer », l'ancienne pose libre revenait sur le toit neuf (E110-11) | `8cff81673d` | rouge (mode libre resté actif, toit effacé rétabli) puis vert |
+| En pose libre, « + » refusait toujours (E110-12) | `38c9a23c46` | place trouvée au ras du retrait puis arrondie au cm, donc refusée ; rouge puis vert ; refus dit |
+| Acrotère / relevés du bâtiment arrondis ou effacés par une saisie voisine (E110-9) | `b7bc714137`, `7b3d356f62` | 0,25 → 0,3, 0,04 effacé, 6,25 → 6,3 ; relevé d'un autre bâtiment mis à zéro ; 6 + 1 rouges puis verts |
+
+Contrôles à la tête `7b3d356f62` : outil de toit + pavage + parcours 2 974 verts, 4 dépassements du délai de 30 s dans
+`allerRetourDocument.test.ts` sous charge, relancés seuls : 58/58 verts ; `npm run check` sans dépassement ;
+`check_forme_code` et `check_test_placement` OK ; gros fichiers : `roof-tool-pro11.ts` 4 413 (= base),
+`optimizer.ts` 2 046 (= base), `layoutEditor.ts` 3 037, `shadingUi.ts` 1 983.
+
+Rejeu à l'écran du tour 3 (Playwright, 1440 × 900, pile locale) : réouverture TIENT (pente 10 × 8 : « Garder » 18 → 18,
+« Pleine rive » 24 → 24 ; plat 15 → 15, 24 → 24 ; besoin « — ») ; comparatif rouvert TIENT (4 lignes, pose inchangée) ;
+« Puissance » du guidé TIENT (15,84 kWc aux deux étapes). Les corrections du tour 4 ne sont PAS rejouées à l'écran.
+
+Non repris, à trancher : `a7d267c4f1` (local) remplace le « — » de la production non calculée par la raison dans la
+case ; il renverse T4-X9-007 (tiret en case, phrase une fois sous les cartes) et réécrit 11 attentes existantes.
+
+Non confirmés : lasso large « Sélection vide » (6/6 sélectionnés en vue de dessus ; pente en vue inclinée non
+vérifiable sans navigateur) ; cotes d'un pan « inversées » à la réouverture (la capture comparait deux pans ; les
+deux pans listent longueur et largeur dans un ordre différent, non corrigé).
+
+Demandés et absents : rangées décalées (aucun code) ; « retirer une rangée » (pas de bouton : double-clic puis
+Suppr) ; copier une pose : Ctrl+C / Ctrl+V en pose libre seulement.
+
+Restes du tour 4 : guidé au téléphone couché (toit de 10-20 px à l'étape Panneaux, carte couverte, refus rogné,
+bandeau de brouillon) en cours ; « Annuler » juste après « Effacer », plan ≠ vue 3D (E110-10), panneau Bâtiment non
+relu après rattachement : en cours ; « Annuler » ne défait pas une saisie de bâtiment ; gel d'environ 1,3 s au
+changement de zone (non profilé) ; « En savoir plus » disparu de la bande d'alertes à 1440 × 900 (clic non
+vérifié) ; en Expert au téléphone, « Annuler la dernière action » de l'outil reste hors écran ; cas ajoutés à
+`frontend/e2e/calepinage_tactile.spec.js` jamais lancés.
 
 ## Restes
 
