@@ -19,7 +19,7 @@ import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import {
-  Button, Badge, Spinner, Checkbox, Progress, toast,
+  Button, Badge, Spinner, Skeleton, Checkbox, Progress, toast,
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '../../ui'
 import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
@@ -49,7 +49,7 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
-import { etatJournee } from './terrain/etatJournee'
+import { etatJournee, finDeJourneeLe } from './terrain/etatJournee'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
 import { arretAvecSaisies, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { raisonEchec } from './terrain/raisonEchec'
@@ -1031,6 +1031,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const fileRef = useRef(null)
   const cible = useRef(null)
   const [safety, setSafety] = useState(null)
+  // P42-09 — tant que la sécurité n'est pas lue, aucun temps n'est dit « En cours ».
+  const [securiteLue, setSecuriteLue] = useState(false)
   const [slots, setSlots] = useState([])
   // Photos prises sans emplacement : elles comptent dans « N prises » (Ma journée), pas dans les demandées.
   const [horsListe, setHorsListe] = useState(0)
@@ -1056,7 +1058,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
 
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
-    lireSecurite(id).then((r) => setSafety(r.data)).catch(() => undefined),
+    lireSecurite(id).then((r) => setSafety(r.data)).catch(() => undefined).finally(() => setSecuriteLue(true)),
     lirePhotos(id)
       .then(({ data }) => {
         setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
@@ -1115,6 +1117,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const arrivee = heureDe(stop.arrivee_site_le)
   const consignes = safety?.items ?? []
   const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
+  const enLecture = !!arrivee && !securiteLue
   const suivante = slots.find((s) => !s.photos?.length && !enFile.includes(s.cle))
   const attente = pending + pendingPhotos
   const pd = stop.photos_demandees
@@ -1149,7 +1152,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
     { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
     { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} demandées` : 'à renseigner' },
-    { fait: true, valeur: retourLe ?? 'faite' },
+    { fait: true, valeur: heureDe(finDeJourneeLe(stop)) ?? 'faite' },
   ] : []
   const ouvrir = ['trajet', 'safety', 'photos']
   const ligne = (i) => {
@@ -1270,6 +1273,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             attente sur un stockage qui peut les perdre (EZ8). */}
         {(failed?.length > 0 || (pendingPhotos > 0 && !persistentPhotos)) && <OfflineSyncIndicator />}
         {/* fix-tel S2 — barres et compte sur UNE ligne : les 5 étapes tiennent à 844 px. */}
+        {enLecture ? (
+          <div className="flex flex-col gap-2" aria-busy="true">
+            <p className="sr-only" role="status">Chargement de la journée…</p>
+            <Skeleton className="h-5 rounded-full" /><Skeleton className="h-24 rounded-2xl" /><Skeleton className="h-96 rounded-2xl" />
+          </div>
+        ) : (<>
         <div className="ch-toit__progression">
           <div className="ch-toit__barres" aria-hidden="true">
             {ETAPES_TOIT.map(([nom], i) => (
@@ -1282,7 +1291,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {journeeFinie ? <ol className="ch-toit__liste">{[0, 1, 2, 3, 4].map(ligne)}</ol> : (<>
         {courant > 0 && <ol className="ch-toit__liste">{[0, 1].slice(0, courant).map(ligne)}</ol>}
         <section className="ch-toit__courante" data-etape={ETAPES_TOIT[courant][0]}>
-          <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}<small>En cours</small></h1>
+          <h1><span className="ch-toit__puce">{courant + 1}</span>{ETAPES_TOIT[courant][0]}
+            {(courant !== 1 || safety) && <small>En cours</small>}</h1>
           {courant === 0 && <TrajetPanel intervention={stop} onChanged={recharger} />}
           {courant === 1 && <SafetyPanel intervention={stop} onChanged={recharger} />}
           {courant === 2 && pose}
@@ -1293,6 +1303,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {courant === 0 && (
           <button type="button" className="ch-toit__detail" onClick={() => setDetail('prep')}>Tout le détail de l’intervention</button>)}
         <ol className="ch-toit__liste" data-a-venir="">{[0, 1, 2, 3, 4].slice(courant + 1).map(ligne)}</ol>
+        </>)}
         </>)}
       </main>
       <footer className="ch-toit__pied">
@@ -1308,7 +1319,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <button type="button" className="ch-toit__micro" disabled={!online}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
-          <button type="button" className="ch-toit__or" disabled={busy} onClick={() => prendre(suivante)}>
+          <button type="button" className="ch-toit__or" disabled={busy || enLecture} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
         </div>)}
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
