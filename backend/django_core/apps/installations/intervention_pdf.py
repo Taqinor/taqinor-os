@@ -192,6 +192,7 @@ def _serials_payload(intervention):
 def _consommation_payload(intervention):
     """Matériel réellement consommé — désignation + quantités + justification.
     JAMAIS de prix d'achat ni de marge."""
+    from core.texte_libre import pour_document
     cons = getattr(intervention, 'consommation', None)
     if cons is None:
         return []
@@ -201,7 +202,7 @@ def _consommation_payload(intervention):
             'quantite_prevue': li.quantite_prevue,
             'quantite_utilisee': li.quantite_utilisee,
             'variance': li.variance,
-            'justification': li.justification,
+            'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
         for li in cons.lignes.all()
@@ -264,11 +265,14 @@ def _acces_au_site(inst, public):
     if public:
         return {'contact_site_nom': '', 'contact_site_telephone': '',
                 'acces_instructions': '', 'horaires_acces': ''}
+    # P47-01 — un profil sans le droit des montants lit ces textes comme à
+    # l'écran : même point de masque, seule l'expression est remplacée.
+    from core.texte_libre import sans_montant
     return {
-        'contact_site_nom': getattr(inst, 'contact_site_nom', '') or '',
+        'contact_site_nom': sans_montant(getattr(inst, 'contact_site_nom', '') or ''),
         'contact_site_telephone': _telephone_imprime(inst),
-        'acces_instructions': getattr(inst, 'acces_instructions', '') or '',
-        'horaires_acces': getattr(inst, 'horaires_acces', '') or '',
+        'acces_instructions': sans_montant(getattr(inst, 'acces_instructions', '') or ''),
+        'horaires_acces': sans_montant(getattr(inst, 'horaires_acces', '') or ''),
     }
 
 
