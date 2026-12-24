@@ -8,7 +8,7 @@
  */
 import { aggregateAreas, areaLabel, type AreaResult } from '../../lib/roofAreas';
 import { annualSavingsMad } from '../../lib/estimatorBrainV2';
-import { fmt, fmtMad, esc } from './dom';
+import { fmt, fmtKwc, fmtMad, esc } from './dom';
 import { type Ctx } from './context';
 import { signalerPanActif } from './structurePose'; // ACAL1523 — les rubriques « Structure et pose » relisent le pan
 import { type AreaRecord, type GabaritZone } from './types';
@@ -751,7 +751,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
           <td class="px-1 py-1 text-white">${esc(p.label || p.id)}${etiquettePanExistant(ctx.areas.find((a) => a.id === p.id))}</td>
           ${multiBuilding ? `<td class="px-1 py-1 text-lune-faint">${esc(buildingLabel(p.buildingId, groupes.indexOf(p.buildingId) + 1))}</td>` : ''}
           <td class="px-1 py-1 text-right">${p.panels ? fmt(p.panels) : `0 <span class="text-lune-faint">(${esc(p.zeroReason)})</span>`}</td>
-          <td class="px-1 py-1 text-right">${p.kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</td>
+          <td class="px-1 py-1 text-right">${fmtKwc(p.kwc)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.azimuthDeg)}</td>
           <td class="px-1 py-1 text-right whitespace-nowrap">${fmtDeg(p.pitchDeg)}</td>
           <td class="px-1 py-1 text-right">${celluleSurfaceDuPan(p.areaM2, gardes.has(p.id))}</td>

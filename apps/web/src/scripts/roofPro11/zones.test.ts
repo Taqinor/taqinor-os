@@ -640,6 +640,22 @@ describe('ACAL1415 — module de départ « à confirmer » / module choisi, apr
   }
   const pan = () => [panDeTest('area-1', { renderPlan: plan, roofType: 'flat', moduleId: 'produit-7' })];
 
+  it('UN-CHIFFRE-CONSTRUCTEUR — le tableau par pan dit « 14,20 » (deux décimales), comme la carte et le tableau Site', () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><ul id="liste"></ul></div></body>').window.document;
+    try {
+      // Le pan NON ouvert est lu sur son plan de rendu : 20 × 710 W.
+      const vingt = { ...(plan as object), count: 20, grid: { panels: Array.from({ length: 20 }, (_, i) => ({ cx: i, cy: 0 })), kwc: 14.2 } } as unknown as AreaRecord['renderPlan'];
+      const areas = ['area-1', 'area-2'].map((id) => panDeTest(id, { renderPlan: vingt, roofType: 'flat', moduleId: 'produit-7' }));
+      const ctx = { ...ctxDeBase(areas, 'area-1'), opts: { modulesDisponibles: catalogue }, activeArea: () => areas[0], closed: true,
+        dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('liste') } } as unknown as Ctx;
+      createZones(ctx, { recalc: vi.fn(), setStatus: vi.fn() }).renderAreasPanel();
+      const cellules = [...document.querySelectorAll('[data-pan-stat="area-2"] td')].map((td) => td.textContent);
+      expect(cellules[2]).toBe('14,20');
+    } finally { g.document = avant; }
+  });
+
   // T4-U4-007 — un pan dont le module n'est pas dans ce sélecteur : le refus NOMME le module (libellé du document),
   // jamais l'identifiant interne `produit-<id>`.
   // T4-U4-026 — la LECTURE du catalogue a échoué (`modulesDisponibles: null`, useAtelierBoot) : jamais « ne figure plus
