@@ -25,7 +25,7 @@ vi.mock('../offline/fieldOutbox', () => ({
 }))
 // C8 — la liste de préparation existante s'ouvre sur place (ses appels sont testés chez elle).
 vi.mock('../InterventionFieldExecution', () => ({
-  envoyerPhoto: vi.fn(() => Promise.resolve()),
+  envoyerPhoto: vi.fn(() => Promise.resolve(true)),
   ImageChantier: ({ src }) => <img src={src} alt="" />,
   PreparationPanel: ({ intervention }) => <section aria-label="Liste de préparation">préparation {intervention.id}</section>,
 }))
@@ -213,12 +213,12 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(n).toBeLessThan(total)
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={onTerminee} />)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
-    expect(await screen.findByText('Journée terminée, envoyée.')).toBeInTheDocument()
+    expect(await screen.findByText('Journée terminée, envoyée. L’intervention reste ouverte.')).toBeInTheDocument()
     expect(installationsApi.retourDepot).toHaveBeenCalledWith(stop.id)
     // La journée est relue (null), aucune dérivation vers « Terminée ».
     expect(onTerminee).toHaveBeenCalledWith(null)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText(`Jour ${n} sur ${total} : l’intervention reste ouverte ; elle passe à « Terminée » le dernier jour de pose.`)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('le dernier jour de pose')
   })
 
   it('NEUF-C — jour intermédiaire rouvert après le retour : rien ne dit « pas passée à Terminée »', () => {
@@ -403,6 +403,108 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.queryAllByRole('button', { name: /Envoyer le compte rendu/ })).toHaveLength(attendu)
   })
 
+  describe('tour 2 téléphone — la page tient dans 844 px, et dit vrai', () => {
+    const feuille = async () => {
+      const { readFileSync } = await import('node:fs')
+      const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/69-fin-de-journee.css`, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+      return (selecteur) => css.split('}').find((r) => r.trim().split('{')[0].trim() === selecteur) ?? ''
+    }
+    const RESEAU = { message: 'Network Error' }
+    const terminee = () => ({ ...arret('exemple'), statut: 'terminee', retour_depot_le: '2026-12-18T17:30:00Z' })
+    const rendu = async (photos) => {
+      installationsApi.getPhotosClient.mockResolvedValue(photosClient(photos ? { photos } : {}))
+      const vue = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      return { ...vue, bloc: await screen.findByRole('region', { name: 'Photos pour le client' }) }
+    }
+    const pied = (container) => container.querySelector('.ch-fin__pied .ch-fin__aide')
+
+    it('C1 — « Un mot pour demain » : 12 + 20 + 8 + 60 + 12 = 112 px', async () => {
+      const regle = await feuille()
+      expect(regle('.chantiers-v2 .ch-fin__mot')).toMatch(/gap: 8px; padding: 12px 16px/)
+    })
+
+    it('C2 — « Dicter » : rond beige de 60 px, le libellé posé dedans sans prendre l’appui', async () => {
+      const regle = await feuille()
+      const rond = regle('.chantiers-v2 .ch-fin__dicter')
+      expect(rond).toMatch(/width: 60px; height: 60px/)
+      expect(rond).toMatch(/border: 0; border-radius: 30px; background: var\(--ch-fond\)/)
+      expect(regle('.chantiers-v2 .ch-fin__dicter svg')).toMatch(/width: 20px; height: 20px/)
+      expect(regle('.chantiers-v2 .ch-fin__dictee-libelle')).toMatch(/position: absolute;[^}]*pointer-events: none/)
+      expect(regle('.chantiers-v2 .ch-fin__dictee p')).toMatch(/font-size: 13px/)
+    })
+
+    it('C3 — sans photo retenue, le pied ne parle pas du client', async () => {
+      const libres = photosClient().data.photos.map((p) => ({ ...p, etat: null }))
+      const { container } = await rendu(libres)
+      expect(pied(container)).toHaveTextContent('Enregistre votre retour au dépôt et le mot pour demain.')
+      expect(container).not.toHaveTextContent('Le client verra')
+    })
+
+    it('C3 — avec une photo retenue : une seule phrase, sur ce que le client verra', async () => {
+      const { container } = await rendu()
+      await waitFor(() => expect(pied(container)).toHaveTextContent(
+        'Le client verra les photos relues par le bureau.'))
+      expect(container.querySelectorAll('.ch-fin__pied .ch-fin__aide')).toHaveLength(1)
+    })
+
+    it('C4 — la photo du chantier nettoyé tient sur la ligne, avec 44 px d’appui', async () => {
+      const regle = await feuille()
+      const bouton = regle('.chantiers-v2 .ch-fin__photo-nettoye')
+      expect(bouton).toMatch(/height: 20px/)
+      expect(bouton).not.toMatch(/min-height/)
+      expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
+    })
+
+    it('C5 — choix sans réseau : il est perdu, on le dit, sans promettre qu’il repartira', async () => {
+      installationsApi.choisirPhotosClient.mockRejectedValue(RESEAU)
+      const { bloc } = await rendu()
+      await userEvent.click(within(bloc).getByRole('button', { name: 'Photo Coffret, pas choisie' }))
+      expect(await within(bloc).findByRole('alert')).toHaveTextContent(
+        /^Choix non enregistré : pas de réseau, ou serveur injoignable\. Refaites-le avec du réseau\.$/)
+    })
+
+    it('C5 — mot pour demain sans réseau : rien ne « repartira », le texte reste ici', async () => {
+      installationsApi.noter.mockRejectedValueOnce(RESEAU)
+      render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
+      await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Rangée nord')
+      await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Un mot pour demain : note non enregistrée (pas de réseau, ou serveur injoignable). Le texte reste ici.')
+    })
+
+    it('C5 — lien du compte rendu sans réseau : même vérité', async () => {
+      installationsApi.getLienRapportIntervention.mockRejectedValue(RESEAU)
+      render(<FinDeJournee stop={terminee()} date={DATE} onRetour={() => {}} />)
+      await userEvent.click(screen.getByRole('button', { name: /Envoyer le compte rendu/ }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Compte rendu : lien non disponible (pas de réseau, ou serveur injoignable).')
+    })
+
+    it('C6 — une seule photo repliée : « Voir l’autre photo »', async () => {
+      const sept = Array.from({ length: 7 }, (_, i) => ({ id: 100 + i, url: `/p/${i}`, creneau: '', etat: null }))
+      const { bloc } = await rendu(sept)
+      expect(within(bloc).getByRole('button', { name: 'Voir l’autre photo' })).toBeInTheDocument()
+    })
+
+    it('C7 — le refus prend la place de la consigne, et s’efface au choix réussi suivant', async () => {
+      installationsApi.choisirPhotosClient.mockResolvedValue(photosClient())
+      const trois = photosClient().data.photos.map((p) => (p.id === 9102 ? { ...p, etat: 'choisie' } : p))
+      const { bloc } = await rendu(trois)
+      await userEvent.click(within(bloc).getByRole('button', { name: 'Photo Coffret, pas choisie' }))
+      const refus = within(bloc).getByRole('alert')
+      expect(refus).toHaveClass('ch-fin__consigne')
+      expect(refus.querySelector('svg')).not.toBeNull()
+      expect(bloc.querySelectorAll('p')).toHaveLength(1)
+      expect(bloc).not.toHaveTextContent('Choisissez 3 photos')
+      await userEvent.click(within(bloc).getByRole('button', { name: 'Photo Panneaux en pose, choisie en premier' }))
+      await waitFor(() => expect(within(bloc).queryByRole('alert')).not.toBeInTheDocument())
+      expect(bloc).toHaveTextContent('Choisissez 3 photos')
+      const regle = await feuille()
+      expect(regle('.chantiers-v2 .ch-fin__consigne')).toMatch(/min-height: 36px/)
+    })
+  })
+
   describe('lot 3 (ACHT1517) — bilan servi : panneaux posés et « Chantier nettoyé, photo prise »', () => {
     const avecBilan = (plus) => { const s = arret('exemple'); return { ...s, bilan_du_jour: { ...s.bilan_du_jour, ...plus } } }
     it('servis : « 52 panneaux posés » et la ligne cochée « Chantier nettoyé, photo prise »', () => {
@@ -412,7 +514,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(within(auj).queryByText('à renseigner')).not.toBeInTheDocument()
       const ligne = within(auj).getByText('Chantier nettoyé, photo prise').closest('li')
       expect(ligne).toHaveAttribute('data-fait', 'true')
-      expect(within(auj).queryByRole('button', { name: /Prendre la photo/ })).not.toBeInTheDocument()
+      expect(within(auj).queryByRole('button', { name: /prendre la photo/i })).not.toBeInTheDocument()
       // Le relevé du jour ne se répète pas sous le grand chiffre : la ligne du total tient sur une ligne.
       expect(auj).not.toHaveTextContent(/· 52 aujourd'hui/)
     })
@@ -424,19 +526,29 @@ describe('FinDeJournee (ACHT1361)', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
       const aides = [...container.querySelectorAll('.ch-fin__pied .ch-fin__aide')]
       expect(aides).toHaveLength(1)
-      expect(aides[0]).toHaveTextContent(/^Jour 2 sur 4 : l’intervention reste ouverte/)
+      expect(aides[0]).toHaveTextContent(/^Enregistre votre retour au dépôt et le mot pour demain\.$/)
     })
     it('photo pas encore prise : elle se prend ICI, au créneau « chantier_nettoye », puis la ligne se coche', async () => {
       const user = userEvent.setup()
       const stop = avecBilan({ chantier_nettoye: false })
       render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
       const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-      expect(auj).toHaveTextContent('Chantier nettoyé : photo à prendre')
-      expect(within(auj).getByRole('button', { name: /Prendre la photo/ })).toBeInTheDocument()
+      // Une seule ligne : le bouton est la fin de la phrase.
+      const bouton = within(auj).getByRole('button', { name: 'prendre la photo' })
+      expect(bouton.closest('li')).toHaveTextContent(/^Chantier nettoyé : prendre la photo$/)
+      expect(bouton.querySelector('svg')).toHaveClass('size-4')
       const photo = new File(['x'], 'propre.jpg', { type: 'image/jpeg' })
       await user.upload(within(auj).getByLabelText('Photo du chantier nettoyé'), photo)
       expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye')
       expect(await within(auj).findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
+    })
+    it('photo ni envoyée ni mise en file : la ligne ne se coche pas, la photo reste à prendre', async () => {
+      envoyerPhoto.mockResolvedValueOnce(false)
+      render(<FinDeJournee stop={avecBilan({ chantier_nettoye: false })} date={DATE} onRetour={() => {}} />)
+      const auj = screen.getByRole('region', { name: "Aujourd'hui" })
+      await userEvent.upload(within(auj).getByLabelText('Photo du chantier nettoyé'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }))
+      await waitFor(() => expect(within(auj).getByRole('button', { name: 'prendre la photo' })).toBeEnabled())
+      expect(within(auj).queryByText('Chantier nettoyé, photo prise')).not.toBeInTheDocument()
     })
     it('clé non servie (ancien serveur) : aucune ligne « Chantier nettoyé », rien d’inventé', () => {
       render(<FinDeJournee stop={avecBilan({ chantier_nettoye: undefined })} date={DATE} onRetour={() => {}} />)
@@ -448,7 +560,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     etatFile.courant = { online: true, pending: 0, pendingPhotos: 0, failed: [], flushing: false }
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} onTerminee={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
-    const constat = await screen.findByText('Journée terminée, envoyée.')
+    const constat = await screen.findByText('Journée terminée, envoyée. L’intervention reste ouverte.')
     expect(constat).toHaveAttribute('role', 'status')
     expect(screen.queryByRole('button', { name: /envoyée/ })).not.toBeInTheDocument()
   })
