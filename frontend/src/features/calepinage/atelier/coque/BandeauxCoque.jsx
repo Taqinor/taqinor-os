@@ -287,6 +287,48 @@ function useADeplier(ref) {
   return aDeplier
 }
 
+/* ACAL1807 — au téléphone la carte garde sa place : au-delà d'UN bandeau, les AUTRES alertes se rangent derrière « N alertes »
+   (`data-repliee`, masqué par 56-coque-responsive.css). Jamais repliés : ce qui bloque (`role=alert`), le brouillon (ses
+   gestes restent à un toucher), « Conception rapide », le GPS du lead corrigé, et « Site non localisé » tant qu'aucun
+   brouillon ne prend la place. `data-repli` dit à la feuille où poser la ligne : sous le brouillon (`brouillon`), à côté de
+   la seule alerte gardée (`cote`), ou en rangée pleine. Ses noms viennent de `data-alerte-nom`, sinon du texte. */
+const PHONE_REPLI = '(max-width: 599px)'
+const BROUILLON = '.cal-brouillon-bandeau'
+const JAMAIS_REPLIEE = `[role="alert"], [data-testid="cal-conception-rapide"], [data-testid="acal-derive-repere"], ${BROUILLON}`
+const nomAlerte = (e) => e.dataset.alerteNom || (e.textContent ?? '').trim().slice(0, 40)
+function useRepliAlertes(ref, deplie) {
+  const [repli, setRepli] = useState({ n: 0, gardees: 0, noms: '', forme: undefined })
+  const poser = useRef(null)
+  useEffect(() => {
+    const contenu = ref.current?.querySelector('.cal-coque-alertes-contenu')
+    if (!contenu) return undefined
+    const media = window.matchMedia?.(PHONE_REPLI)
+    poser.current = (ouvert) => {
+      const bandeaux = [...contenu.children].filter((e) => !e.classList.contains('sr-only') && !e.hidden)
+      const brouillon = bandeaux.some((e) => e.matches(BROUILLON))
+      const aRanger = media?.matches && bandeaux.length > 1
+        ? bandeaux.filter((e) => !e.matches(JAMAIS_REPLIEE) && !e.querySelector('[role="alert"]')
+          && (brouillon || e.dataset.testid !== 'pv-sans-gps')) : []
+      for (const e of contenu.children) {
+        if (!ouvert && aRanger.includes(e)) e.setAttribute('data-repliee', '1')
+        else e.removeAttribute('data-repliee')
+      }
+      const gardes = bandeaux.filter((e) => !aRanger.includes(e))
+      const forme = !aRanger.length ? undefined : gardes.length !== 1 ? '1' : brouillon ? 'brouillon' : 'cote'
+      const suite = { n: aRanger.length, gardees: gardes.length, noms: aRanger.map(nomAlerte).join(', '), forme }
+      setRepli((avant) => (Object.keys(suite).every((k) => avant[k] === suite[k]) ? avant : suite))
+    }
+    const relire = () => poser.current?.(contenu.parentElement.getAttribute('data-deplie') === '1')
+    relire()
+    const obs = typeof MutationObserver === 'function' ? new MutationObserver(relire) : null
+    obs?.observe(contenu, { childList: true, subtree: true })
+    media?.addEventListener?.('change', relire)
+    return () => { poser.current = null; obs?.disconnect(); media?.removeEventListener?.('change', relire) }
+  }, [ref])
+  useEffect(() => { poser.current?.(deplie) })
+  return repli
+}
+
 /* ACAL1980 — « module absent du catalogue » : le script (zones.ts::direRefusModule) écrit le motif dans
    `#rp9-pan-module-erreur` et le marque `data-ton="a-regler"`. Avant, il n'apparaissait que dans la pilule grise du bas de
    carte. La bande le dit au ton « À régler », avec le geste de réparation (choisir un module à l'étape Panneaux, où se
@@ -380,8 +422,18 @@ export function BandeauAlertes({ children, cache = false }) {
   usePlacementTelephone(bande)
   const aDeplier = useADeplier(bande)
   const motifARegler = useMotifARegler(bande)
+  const repli = useRepliAlertes(bande, deplie)
+  const compte = `${repli.gardees ? '+' : ''}${repli.n} alerte${repli.n > 1 ? 's' : ''}`
+  const nomLigne = repli.n ? `${compte} : ${repli.noms}` : undefined
+  const bouton = (aDeplier || deplie) && (
+    <button type="button" className="cal-coque-alertes-plus" aria-expanded={deplie} aria-label={deplie ? undefined : nomLigne}
+      onClick={() => setDeplie((d) => !d)}>
+      {deplie ? 'Réduire' : repli.n ? compte : 'En savoir plus'}
+    </button>
+  )
   return (
-    <div ref={bande} className="cal-coque-alertes" data-deplie={deplie ? '1' : '0'} hidden={cache || undefined}>
+    <div ref={bande} className="cal-coque-alertes" data-deplie={deplie ? '1' : '0'} data-repli={repli.forme}
+      hidden={cache || undefined}>
       <div className="cal-coque-alertes-contenu">
         {children}
         {motifARegler && (
@@ -389,12 +441,7 @@ export function BandeauAlertes({ children, cache = false }) {
         )}
         <LigneEcartModule bande={bande} />
       </div>
-      {(aDeplier || deplie) && (
-        <button type="button" className="cal-coque-alertes-plus" aria-expanded={deplie}
-          onClick={() => setDeplie((d) => !d)}>
-          {deplie ? 'Réduire' : 'En savoir plus'}
-        </button>
-      )}
+      {nomLigne ? <div role="status" aria-label={nomLigne} className="cal-coque-alertes-resume">{bouton}</div> : bouton}
     </div>
   )
 }
