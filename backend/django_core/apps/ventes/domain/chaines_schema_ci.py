@@ -28,11 +28,11 @@ def _appareils_vendus(devis, variante):
     from apps.stock.selectors import specs_for_produit
     from apps.ventes import electrical_service as service
 
-    from .bordereau import _boq_famille
+    from .onduleurs_du_schema import est_onduleur
 
     par_produit = {}
     for ligne in service._lignes_de_l_option(devis, variante):
-        if getattr(ligne, "optionnelle", False) or not service._est_onduleur(ligne):
+        if getattr(ligne, "optionnelle", False) or not est_onduleur(ligne):
             continue
         produit = getattr(ligne, "produit", None)
         quantite = int(getattr(ligne, "quantite", 0) or 0)
@@ -41,10 +41,6 @@ def _appareils_vendus(devis, variante):
         specs = specs_for_produit(produit) if produit is not None else {}
         spec = specs_onduleur(specs, getattr(produit, "nom", "") or "")[0] if specs else None
         if spec is None or not specs.get("ac_kw"):
-            if _boq_famille(ligne.designation):
-                # « Disjoncteur AC — sortie Onduleur … » : les mots-clés (et le rôle qu'ils ont
-                # figé) y lisent un onduleur ; sans fiche, c'est l'organe que son nom dit.
-                continue
             return []
         cle = getattr(produit, "pk", None) or 0
         vendu = par_produit.setdefault(cle, {

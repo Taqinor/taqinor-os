@@ -919,6 +919,21 @@ class ChainesDuDevisCITest(_FabriquesDevis, TestCase):
     def test_500_kwc(self):
         self._verifier(500)
 
+    def _document(self, devis):
+        return es.schema_electrique_du_devis(devis)["options"]["sans_batterie"]
+
+    def test_le_disjoncteur_de_sortie_n_est_pas_un_onduleur(self):
+        """« Disjoncteur AC … — sortie Onduleur … » porte le mot, jamais la fiche."""
+        devis, _decoupes = self._devis_ci(60)
+        sorties = devis.lignes.filter(designation__contains="sortie Onduleur")
+        self.assertTrue(sorties.exists())
+        vendus = self._quantite(devis, designation__startswith="Onduleur")
+        self.assertEqual([o["nombre"] for o in self._document(devis)["onduleurs"]], [vendus])
+        # Le rôle figé par les mots-clés, sans article au catalogue : toujours un organe.
+        sorties.update(produit=None, role_devis="onduleur_reseau")
+        devis = Devis.objects.get(pk=devis.pk)
+        self.assertEqual([o["nombre"] for o in self._document(devis)["onduleurs"]], [vendus])
+
     def test_signe_avant_la_date_et_saisie_gardent_le_calcul_d_avant(self):
         """D-ACAL-194 : signé électroniquement avant la règle ⇒ l'étude d'hier ; une longueur de
         chaîne SAISIE gagne sur la découpe du devis."""

@@ -35,7 +35,7 @@ import hashlib
 import json
 import logging
 
-from apps.ventes.domain import chaines_schema_ci
+from apps.ventes.domain import chaines_schema_ci, onduleurs_du_schema
 
 logger = logging.getLogger(__name__)
 
@@ -1638,21 +1638,6 @@ def _lignes_de_l_option(devis, variante):
     return filter_lines_for_option(_lignes_du_devis(devis), _cle_option(variante), devis=devis)
 
 
-def _est_onduleur(ligne):
-    from apps.ventes import solar_classification as sc
-    from core.product_roles import est_onduleur_devis
-
-    role = getattr(ligne, "role_devis", None)
-    if role:
-        return est_onduleur_devis(role)
-    produit = getattr(ligne, "produit", None)
-    if produit is not None and _flottant(_specs_produit(produit).get("ac_kw"), 0.0) > 0:
-        return True
-    # Sans rôle ni fiche : les mots-clés partagés (un câble n'est jamais un onduleur).
-    return (sc.is_any_inverter(ligne.designation or "")
-            or sc.is_any_inverter(getattr(produit, "nom", "") or ""))
-
-
 def _est_unite_de_batterie(ligne):
     """Une UNITÉ de batterie : le rôle stocké, sinon un produit dont la fiche
     publie une capacité — jamais le mot « batterie » d'un texte (« Câble
@@ -1669,7 +1654,7 @@ def _quantites_de_l_option(lignes):
     """``(unités de batterie, onduleurs)`` lues sur les lignes de l'option —
     ``None`` quand aucune ligne ne les porte (jamais un 1 supposé)."""
     unites = sum(_quantite_ligne(li) for li in lignes if _est_unite_de_batterie(li))
-    onduleurs = sum(_quantite_ligne(li) for li in lignes if _est_onduleur(li))
+    onduleurs = sum(_quantite_ligne(li) for li in lignes if onduleurs_du_schema.est_onduleur(li))
     return (int(round(unites)) or None), (int(round(onduleurs)) or None)
 
 
@@ -1678,7 +1663,8 @@ def _variantes_du_schema(devis):
     onduleur ; l'étude rangée va à l'option que ``_option_choisie`` retient (à
     défaut, l'unique option), l'autre est IMPOSÉE. Pompage : aucune."""
     dessinables = [v for v in ("sans", "avec")
-                   if any(_est_onduleur(li) for li in _lignes_de_l_option(devis, v))]
+                   if any(onduleurs_du_schema.est_onduleur(li)
+                          for li in _lignes_de_l_option(devis, v))]
     if not dessinables:
         return ()
     choisie = _option_choisie(devis)[1]
