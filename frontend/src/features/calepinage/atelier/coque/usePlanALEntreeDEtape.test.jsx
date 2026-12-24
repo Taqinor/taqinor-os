@@ -337,6 +337,49 @@ describe('usePlanALEntreeDEtape — Expert au téléphone : la carte cachée sou
     expect(defilement()).toBe(704 - 226)
     expect(cadrerDansZoneLibre).toHaveBeenCalled()
   })
+  // Lot 69 (saut) — dossier sans toit : rien à voir sur la carte à l'ouverture, et l'étape Toit commence par l'adresse,
+  // AU-DESSUS de la carte : défiler l'emportait hors de l'écran.
+  describe('selon ce que l’outil a à montrer', () => {
+    const PAN = { id: 'area-1', vertices: [[0, 0], [1, 0], [1, 1]] }
+    afterEach(() => { delete builder.serializeLayout })
+
+    it('aucun toit ni surface de pose : rien ne défile, le cadrage reste posé', async () => {
+      builder.serializeLayout = () => ({ zones: [], poseSurfaces: [] })
+      const defilement = monterCoque(704)
+      rendre({})
+      await laisserPasser(9000)
+      expect(defilement()).toBe(0)
+      expect(cadrerDansZoneLibre).toHaveBeenCalled()
+    })
+    it.each([['un pan tracé', { zones: [PAN] }], ['un champ au sol', { zones: [], poseSurfaces: [{ id: 'sol-1' }] }]])(
+      '%s : la carte est amenée en vue', async (_nom, doc) => {
+        builder.serializeLayout = () => doc
+        const defilement = monterCoque(704)
+        rendre({})
+        await laisserPasser(9000)
+        expect(defilement()).toBe(704 - 226)
+      })
+    it('le toit hydraté après le premier essai est amené en vue à un essai suivant', async () => {
+      let doc = { zones: [] }
+      builder.serializeLayout = () => doc
+      const defilement = monterCoque(704)
+      rendre({})
+      await laisserPasser()
+      expect(defilement()).toBe(0)
+      doc = { zones: [PAN] }
+      await laisserPasser(9000)
+      expect(defilement()).toBe(704 - 226)
+    })
+    it('un contour fermé dans l’outil suffit (même lecture que l’étape Toit)', async () => {
+      builder.serializeLayout = () => ({ zones: [] })
+      const defilement = monterCoque(704)
+      document.querySelector('.centre').insertAdjacentHTML('beforeend', '<button id="rp9-add-area"></button>')
+      rendre({})
+      await laisserPasser(9000)
+      expect(defilement()).toBe(704 - 226)
+    })
+  })
+
   it('carte déjà visible sur 118 px (haut à 566 px) : rien ne défile', async () => {
     const defilement = monterCoque(566)
     rendre({})

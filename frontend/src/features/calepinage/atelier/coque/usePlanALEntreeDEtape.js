@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { cadrerDansZoneLibre, defilerVersLaCarte } from './cadrageZoneLibre'
+import { documentADeQuoiPoser, lireOutils } from './etapes/EtapeToit.helpers'
 
 // Les gestes qui CHOISISSENT une vue (segment Plan/3D de la carte, vues de la feuille « Avancé », boussole) : après
 // l'un d'eux, la coque ne repose plus « Plan » d'office pour la séance. Le cadrage reste reposé à chaque étape.
@@ -27,6 +28,13 @@ function usePortrait() {
     return () => mq.removeEventListener('change', suivre)
   }, [])
   return portrait
+}
+
+/* Lot 69 (saut) — ne défiler vers la carte que s'il y a à y voir : un contour fermé ou une surface de pose. Sans toit,
+   l'étape Toit comprise, on commence par l'adresse, au-dessus de la carte. Lecture impossible : on laisse défiler. */
+function aUnToitAVoir(builder) {
+  if (lireOutils(document).ferme || typeof builder.serializeLayout !== 'function') return true
+  try { return documentADeQuoiPoser(builder.serializeLayout()) } catch { return true }
 }
 
 /** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
@@ -63,7 +71,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       const b = builderRef.current
       if (!b || touchee) return
       if (!vueChoisie.current) b.appliquerVue?.('dessus')
-      if (!defile && !agi.current) defile = defilerVersLaCarte(document)
+      if (!defile && !agi.current && aUnToitAVoir(b)) defile = defilerVersLaCarte(document)
       cadrerDansZoneLibre(b)
     }
     const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))
