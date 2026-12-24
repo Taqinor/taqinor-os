@@ -142,6 +142,24 @@ class DocumentsSignesFigesTests(TestCase):
         self._modifier_chantier()
         self.assertTrue(builders.pv_signe_est_fige(self.chantier))
 
+    def test_avant_installe_aucun_pv_fige_ni_a_proteger(self):
+        """ACHT1532 — avant « Installé », seul le bon de livraison est signé :
+        ``figer_documents_signes`` (passe-outre d'une recette verrouillée) ne
+        crée aucun PV et ``pv_signe_est_fige`` ne bloque pas le directeur ; à
+        partir de « Installé », le PV est de nouveau figé et exigé."""
+        self._signer()
+        self.chantier.statut = Installation.Statut.EN_COURS
+        self.assertEqual(
+            set(builders.figer_documents_signes(self.chantier)),
+            {'bon_livraison'})
+        self.assertIsNone(self._document(builders.SOURCE_PV_RECEPTION))
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+        self.chantier.statut = Installation.Statut.INSTALLE
+        self.assertFalse(builders.pv_signe_est_fige(self.chantier))
+        builders.figer_documents_signes(self.chantier)
+        self.assertIsNotNone(self._document(builders.SOURCE_PV_RECEPTION))
+        self.assertTrue(builders.pv_signe_est_fige(self.chantier))
+
     def test_pv_signe_identique_apres_modification_du_chantier(self):
         self._signer()
         builders.figer_documents_signes(self.chantier)
