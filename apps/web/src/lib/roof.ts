@@ -257,7 +257,7 @@ export function ringBBox(ring: LngLat[]): [number, number, number, number] {
 // partout ailleurs (pin client, adresse, géolocalisation → zoom 19) : un petit contour
 // ne zoome jamais plus près que ça. FIT_ZOOM_MIN borne le repli inverse (grand site) :
 // jamais la vue Maroc entière du bug d'origine (zoom ~5).
-const FIT_ZOOM_MIN = 15;
+export const FIT_ZOOM_MIN = 15;
 const FIT_ZOOM_MAX = 19;
 // Fenêtre utile assumée (px) pour cadrer le contour. Le conteneur RÉEL n'est pas fiable
 // à l'hydratation (React peut ne pas avoir donné sa taille finale — W113), donc on vise

@@ -15,13 +15,15 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import maplibreCssUrl from 'maplibre-gl/dist/maplibre-gl.css?url';
-import { isSimplePolygon, type LngLat } from '../../lib/roof';
+import { FIT_ZOOM_MIN, type LngLat } from '../../lib/roof';
 import { buildSatelliteStyle } from '../../lib/roofConfig';
 import type { RoofLayoutPublic } from '../../lib/roofLayoutPublic';
 import { GOLD, MOROCCO_CENTER } from './constants';
 import { $ } from './dom';
 import { type Ctx } from './context';
 import { createMapDraw, type CaptureStrings, CAPTURE_STRINGS_FR } from './mapDraw';
+import { metresParPixel } from './snap';
+import { contourFermable, memeEndroit, sansCoinRepete } from './traceValide';
 import { type InitOptions } from './types';
 
 // WJ41 — réexportés pour que les pages mon-toit.astro puissent importer le
@@ -169,6 +171,9 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
   let pin: LngLat | null = null;
   let vertices: LngLat[] = [];
   let closed = false;
+  let coinsAvantClic = 0; // coins posés avant le dernier `click` : le 2ᵉ d'un double-clic en a-t-il posé un ?
+  // Plus loin que le zoom d'un grand site, un toit entier tient dans 24 px : le pixel n'y départage plus deux coins.
+  const mParPx = () => metresParPixel(vertices[0]?.[1] ?? Number.NaN, Math.max(FIT_ZOOM_MIN, map.getZoom?.() ?? Number.NaN));
   // ACAL304 — pans déjà FERMÉS avant le pan courant (`vertices`/`closed`). Le pan courant
   // reste celui que le géocodeur partagé et le tracé existants manipulent.
   let pans: LngLat[][] = [];
@@ -285,8 +290,12 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
   function currentOutline(): Array<[number, number]> {
     // ACAL304 — `roofOutline` reste le PREMIER pan.
     if (pans.length > 0) return pans[0].map(([lng, lat]) => [lat, lng] as [number, number]);
-    if (vertices.length < 3) return [];
-    return vertices.map(([lng, lat]) => [lat, lng] as [number, number]);
+    // toits-110 (E110-2) — le tracé EN COURS peut se croiser par sa fermeture pas encore tracée : on ne
+    // transmet alors que ses premiers coins formant un contour simple (le serveur en tire le plafond de panneaux).
+    let n = vertices.length;
+    while (!closed && n >= 3 && !contourFermable(vertices.slice(0, n))) n -= 1;
+    if (n < 3) return [];
+    return vertices.slice(0, n).map(([lng, lat]) => [lat, lng] as [number, number]);
   }
 
   // W2 — annule un reverse-geocode en vol quand un nouveau repère est posé : seul le
@@ -425,6 +434,7 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
   // webhook (jamais d'écrasement d'une donnée déjà captée par du vide).
   map.on('click', (e) => {
     const lngLat: LngLat = [e.lngLat.lng, e.lngLat.lat];
+    coinsAvantClic = vertices.length;
     if (closed) {
       setStatus(t.outlineTraced);
       return;
@@ -485,7 +495,8 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
     const inputMode = opts.roofInputMode?.();
     if (inputMode && inputMode !== 'draw' && pans.length === 0) return;
     if (closed) return;
-    if (vertices.length >= 3 && isSimplePolygon(vertices)) {
+    vertices = sansCoinRepete(vertices, mParPx(), vertices.length > coinsAvantClic);
+    if (contourFermable(vertices)) {
       closed = true;
       redrawTrace();
       srcOf('rp9-line')?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: [...vertices, vertices[0]] }, properties: {} } as never);
@@ -504,7 +515,8 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
       pin = null;
       redrawPin();
     }
-    addVertex(start);
+    if (memeEndroit(vertices[vertices.length - 1], start, mParPx())) redrawTrace(); // les `click` du geste l'ont déjà posé
+    else addVertex(start);
     setStatus(t.traceOutline);
     notify();
     refreshAddressFromPin();
@@ -512,7 +524,8 @@ export function bootCaptureOnly(opts: CaptureOptions): void {
 
   finishBtn?.addEventListener('click', () => {
     if (closed || vertices.length < 3) return;
-    if (!isSimplePolygon(vertices)) {
+    vertices = sansCoinRepete(vertices, mParPx(), false); // dernier coin recliqué (double-clic trop lent, doigt)
+    if (!contourFermable(vertices)) {
       setStatus(t.outlineCrosses);
       return;
     }
