@@ -24,6 +24,7 @@ from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
 from .champs_detail import ComplementDetail
+from .serializers_droits import DroitsDuDetailMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from core.texte_libre import SansMontantMixin
@@ -582,7 +583,7 @@ _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action'
 
 class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
                              ChampsStrictsEntiersMixin, SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
-                             serializers.ModelSerializer):
+                             DroitsDuDetailMixin, serializers.ModelSerializer):
     # ASEC32 — technicien responsable d'une autre société = id absent (400).
     # ENF17 — + client, lead (FK cross-app bornées).
     # CI #993 api-fuzz — texte/booléen/décimal/entier stricts (``0`` pour un
@@ -646,12 +647,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     # Rejeu N2 — CE compte peut-il écrire CE chantier ? Règle même du PATCH
     # (``InstallationViewSet.peut_modifier_le_chantier``) ; DÉTAIL seulement.
     peut_modifier = serializers.SerializerMethodField()
-    # ACHT1432 — CE compte peut-il remplir les cases de terrain de CE chantier
-    # (``InstallationViewSet.peut_remplir_le_chantier``) ; DÉTAIL seulement.
-    peut_remplir = serializers.SerializerMethodField()
-    # RF-4 — CE compte peut-il lire ``confirmation-date-pose/`` ? Règle même de
-    # la route (``InstallationViewSet.peut_lire_la_confirmation``) ; DÉTAIL seulement.
-    peut_lire_confirmation = serializers.SerializerMethodField()
     # G14 (revue chantier 26/10/2026) — phrases CONSULTATIVES à lire avant de
     # clôturer (solde non facturé / non encaissé, réception définitive, séries
     # manquantes au parc, pack incomplet). Liste de textes, ``null`` en liste
@@ -873,17 +868,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
         regle = getattr(self.context.get('view'), 'peut_modifier_le_chantier',
                         None)
         return bool(regle(obj)) if regle is not None else False
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_peut_remplir(self, obj):
-        regle = getattr(self.context.get('view'), 'peut_remplir_le_chantier',
-                        None)
-        return bool(regle(obj)) if regle is not None else False
-
-    @extend_schema_field(serializers.BooleanField())
-    def get_peut_lire_confirmation(self, obj):
-        regle = getattr(self.context.get('view'), 'peut_lire_la_confirmation', None)
-        return bool(regle()) if regle is not None else False
 
     @extend_schema_field(serializers.DictField())  # {en_retard, jours|null}
     def get_retard(self, obj):

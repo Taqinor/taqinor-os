@@ -441,14 +441,6 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         return scoper_chantiers(Installation.objects.filter(
             pk=chantier.pk, company_id=chantier.company_id), user).exists()
 
-    def peut_lire_la_confirmation(self):
-        """RF-4 — ``peut_lire_confirmation`` du détail : les permissions de la
-        route ``confirmation-date-pose/`` elle-même, l'écran ne l'appelle pas
-        quand elle refusera (Admin Ventes, sans code du module)."""
-        from .confirmation_pose import ConfirmationDatePoseView
-        vue = ConfirmationDatePoseView()
-        return all(p.has_permission(self.request, vue) for p in vue.get_permissions())
-
     def destroy(self, request, *args, **kwargs):
         """AUD304 — garde de statut sur la suppression d'un chantier.
 
