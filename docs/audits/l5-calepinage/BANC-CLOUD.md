@@ -269,3 +269,34 @@ Les branches avancent pendant qu'on les juge : chaque verdict vaut pour la tête
 ### `lot69/cloud2-perf-grand` @ `9f79620141` — NE PEUT PAS ENTRER
 
 - **Non levé** : la branche n'ajoute qu'une fusion de la base. `limiteModules.ts:11` garde `PLAFOND_MODULES = 2000` en dur. Aucune décision écrite ne relève la limite de « Remplir » : D-ACON-4 ne porte que sur le dessin de la proposition publique, D-ACAL-345 (orchestrateur, à confirmer) sur le dimensionnement C&I. Pour lever : une ligne « fondateur » dans `decisions.yml`, ou une mesure datée dans le JSON, relu par le code.
+
+## Assemblage `lot69/integration-76` @ `744d28cc11` — **PAS PRÊT POUR LA CI** (juge Opus)
+
+Base `lot69/base-73b` @ `fe2e579907`, merge-base `9bb1d15e14` : **la base n'est pas ancêtre de l'assemblage, 13 commits manquent** (Annuler/Rétablir sur grand toit, plafond de 2 000, `grilleEmplacements.ts`, nettoyage de `PanneauMasseLestage`). `git merge-tree` base + assemblage : aucun conflit textuel. Branches entrées : `cloud6-resultats-serveur`, `cloud3-ci74c`, `cloud2-bandeau-position`, `cloud2-textes-serveur`, plus des commits directs.
+
+**À corriger avant la CI (3)** :
+
+1. **Garde rouge, due à l'assemblage** (`7ea46e7385`, venu de `cloud6`) : `python scripts/check_frontend_query_params.py` rc 1 — « NON RÉSOLU …/documents/PanneauDocuments.jsx:824 — identifiant OPTIONS_TELECHARGEMENT » (appel `frontend/src/api/calepinageApi.js:339`). Remède : le commentaire `// parametres-requete: …` comme sur `remettreDocument`.
+2. **Deux gardes rouges faute de la base** : `check_tests_source_regex` (`atelier/PanneauMasseLestage.test.jsx`) et `check_duplicats_litteraux` (`atelier/PanneauMasseLestage.helpers.js:33-39` = `reglages/profilDepart.js:154-160`). Vertes sur la base ; fusionner la base devrait les verdir (non rejoué sur l'arbre fusionné).
+3. **Mauvais public affiché** : `frontend/src/features/calepinage/documents/publics.js:11,13` classe `rapport_ombrage` et `document_asbuilt` en CLIENT ; D-ACAL-372 (`decisions.yml:8743`) les dit internes. La table serveur conforme (`publics_pieces.py`) n'est que sur `docs-107b` : la faire entrer ET retirer `publics.js`, sinon deux tables contradictoires.
+
+**Défauts connus du banc, présents ou non dans l'assemblage** :
+
+| Défaut | État |
+|---|---|
+| Carte Éco / Max sous-chiffrée (`composer_sonde` sans `pose_cablee`) | non entré — le câble réel au devis n'est que sur `cable-trace-devis-4`, qui transmet bien `pose_cablee` (l. 492) |
+| Pavage lent (`departRangees.ts`) | non entré (seulement sur `cloud4-obstacles`) |
+| Limite de « Remplir » à 2 000 en dur | absent de l'assemblage (il lit le JSON, 500) ; **mais présent dans la base** depuis `5b0168ef28`, avec une justification en commentaire |
+| Empreinte du rendu | à jour : `garde_rendu.py` rc 0, `VERSION_RENDU` 5 |
+| `data-testid` hors contrat | vert : `node --test` 4 749 tests, 0 échec |
+| flake8 | vert |
+
+**Gardes** : 107 des 110 commandes de `ci_guards.py` vertes (les 3 rouges ci-dessus) ; OpenAPI vert (8 267 opérations) ; `lint-imports` 22/0 ; eslint ; `npm run check` d'`apps/web`. Aucune migration.
+
+**Tests (échantillon, Postgres)** : Django 38 modules → 1 468 tests, puis 6 modules des devis acceptés/signés → 83 tests, 0 rouge ; vitest `frontend` 20 fichiers, 1 070 ; `apps/web` 3 fichiers, 149 ; 0 échec. Devis signés : dans les 8 références `accepte_signe` changées, seuls bougent le drapeau `page_accord_d_avant` et l'empreinte, aucun montant.
+
+**Optionnel** : les versions de rendu 4 et 5 ont la même empreinte (`empreinte_livrable.py:94-95`) — `planche_pan.py`, qui motive la version 5, n'est pas nommé dans `garde_rendu.py` ; `_hypotheses_conso` passe de `a_regler` à `info` avec « (à confirmer) ».
+
+**Non vérifié** : gardes et tests sur l'arbre base + assemblage ; suites complètes ; rendu visuel.
+
+**Remarque sur le plafond de 2 000** : le juge de `cloud2-perf-grand` n'a trouvé aucune décision écrite relevant la limite de « Remplir » (500 → 2 000) ; or ce changement est déjà dans `lot69/base-73b`. À couvrir par une décision écrite ou à retirer.
