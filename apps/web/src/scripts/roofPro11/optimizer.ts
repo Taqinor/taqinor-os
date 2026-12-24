@@ -854,7 +854,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
       chassis: optionChassis(ctx.activeArea?.()?.chassis), // ACAL1523 — le châssis N × M saisi, comme le solveur
     });
     // PV62 — pose MIXTE : grille dédiée du pack (repli meilleur uniforme si le mixte perd).
-    return { pack, setbackM, grid: w.layout === 'mixed' ? pack.mixed ?? pack.best : w.layout === 'portrait' ? pack.portrait : pack.landscape };
+    return { pack, setbackM, grid: w.layout === 'mixed' ? (w.parAiles && pack.ailes) || (pack.mixed ?? pack.best) : w.layout === 'portrait' ? pack.portrait : pack.landscape };
   }
   function renderLiveWinner(res: LiveSolveResult, isReco: boolean) {
     const w = res.winner;
