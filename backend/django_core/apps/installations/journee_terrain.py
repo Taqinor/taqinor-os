@@ -99,8 +99,33 @@ def _duree_sur_site(iv):
     return crew_time(iv)['duree_sur_site_min']
 
 
-def calculer_arrets(company, interventions):
-    """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour}}``."""
+def contact_site(installation, user):
+    """ACHT1516 — « Appeler le client » : ``{nom, telephone, peut_appeler,
+    motif}`` ou ``None`` sans nom ni téléphone. Même source que l'en-tête de
+    la fiche (``entete_chantier.client_site``) : le contact du site, à défaut
+    le client, et le téléphone seulement pour un compte qui voit les
+    coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
+    a demandé à ne plus être contactée n'a ni numéro ni appel, et le motif est
+    dit. Aucune requête si ``installation.lead`` / ``.client`` sont chargés."""
+    from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
+    client = installation.client if installation.client_id else None
+    nom = ((installation.contact_site_nom or '').strip()
+           or (nom_affiche_client(client.prenom, client.nom) if client else '') or None)
+    tel = None
+    if getattr(user, 'can_view_client_pii', False):
+        tel = ((installation.contact_site_telephone or '').strip()
+               or (getattr(client, 'telephone', None) or '').strip() or None)
+    if nom is None and tel is None:
+        return None
+    if not peut_contacter(installation):
+        return {'nom': nom, 'telephone': None, 'peut_appeler': False,
+                'motif': MOTIF_CONTACT_REFUSE}
+    return {'nom': nom, 'telephone': tel, 'peut_appeler': tel is not None, 'motif': None}
+
+
+def calculer_arrets(company, interventions, user=None):
+    """``{intervention_id: {photos_demandees, checklist, series, bilan_du_jour,
+    contact_site}}`` ; ``user`` : le compte qui lit (coordonnées client)."""
     from .field_services import active_shotlist
     if not interventions:
         return {}
@@ -123,8 +148,12 @@ def calculer_arrets(company, interventions):
         du_jour = (None if checklist is None else {
             'faits': faits_du_jour.get((iv.installation_id, iv.date_prevue), 0),
             'total': checklist['total']})
+        # Seulement pour le compte qui lit SA journée (``user``) : la synthèse
+        # du bureau appelle sans compte et ne lit ni contact ni fiche du lead.
+        contact = contact_site(iv.installation, user) if user is not None else None
         out[iv.pk] = {
             'jour_chantier': jour_sur_total(iv, jours_pose),
+            'contact_site': contact,
             'photos_demandees': _paire(couverts, len(obligatoires)),
             'checklist': checklist,
             'series': {'jour': series_jour[iv.pk], 'faits': cumul,
@@ -139,6 +168,10 @@ def calculer_arrets(company, interventions):
                 'duree_sur_site_min': _duree_sur_site(iv),
             },
         }
+        if contact is not None and contact['motif']:
+            # Contact refusé : le numéro ne sort par AUCUNE clé de l'arrêt
+            # (celles du sérialiseur d'intervention comprises).
+            out[iv.pk].update(contact_site_telephone=None, contact_site_nom=None)
     return out
 
 

@@ -109,6 +109,35 @@ class JourneeTerrainTests(TestCase):
         self.assertEqual(set(stop['series']),
                          set(exemple['stops'][0]['series']))
 
+    # ── ACHT1516 — « Appeler le client », derrière la règle de contact ────
+    def _avec_contact(self, **lead_kw):
+        from apps.crm.models import Lead
+        lead = Lead.objects.create(company=self.company, nom='Atlas', **lead_kw)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            lead=lead, contact_site_nom='M. Atlas', contact_site_telephone='0612345678')
+        self._iv()
+        return self._lire()['stops'][0]
+
+    def test_contact_du_site_servi_pour_appeler_le_client(self):
+        stop = self._avec_contact()
+        self.assertEqual(stop['contact_site'], CONTRAT['exemple']['stops'][0]['contact_site'])
+        self.assertEqual(stop['contact_site_telephone'], '0612345678')
+
+    def test_contact_refuse_aucun_numero_par_aucune_cle(self):
+        """Mutant : servir le numéro malgré ``ne_plus_contacter`` ⇒ échec."""
+        stop = self._avec_contact(ne_plus_contacter=True)
+        self.assertEqual(stop['contact_site'], CONTRAT['exemple_contact_refuse'])
+        self.assertIsNone(stop['contact_site_telephone'])
+        self.assertIsNone(stop['contact_site_nom'])
+        self.assertNotIn('0612345678', json.dumps(stop, default=str))
+
+    def test_sans_contact_null_et_nom_seul_sans_appel(self):
+        self._iv()
+        self.assertIsNone(self._lire()['stops'][0]['contact_site'])
+        Installation.objects.filter(pk=self.inst.pk).update(contact_site_nom='Gardien')
+        self.assertEqual(self._lire()['stops'][0]['contact_site'], {
+            'nom': 'Gardien', 'telephone': None, 'peut_appeler': False, 'motif': None})
+
     def test_client_nom_prenom_puis_nom(self):
         """ACHT1445 — « Omar Tazi », jamais « Tazi Omar » ; sans prénom, le
         seul nom, sans espace parasite."""
