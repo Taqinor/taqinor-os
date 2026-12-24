@@ -306,6 +306,26 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
   })
 })
 
+describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () => {
+  it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', nom: 'Salma Idrissi', telephone: '+212661000000' } }} />)
+    const pied = screen.getByRole('contentinfo')
+    expect(pied).toHaveTextContent('Salma,')
+    expect(pied).not.toHaveTextContent('Idrissi')
+    expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212661000000')
+    expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212661000000')
+    cleanup()
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', telephone: null } }} />)
+    expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
+  })
+
+  it('un rôle servi comme prénom : le pied reste à la société, avec le numéro de la société', () => {
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Responsable', telephone: '+212661000000' } }} />)
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('votre installateur')
+    expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
+  })
+})
+
 describe('InterventionSuiviPublicPage — ACHT1371', () => {
   const rendre = () => render(
     <MemoryRouter initialEntries={['/intervention/JETON']}>
