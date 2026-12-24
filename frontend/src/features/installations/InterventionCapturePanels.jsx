@@ -504,10 +504,14 @@ export function ConsommationPanel({ intervention, onChanged }) {
         </div>
       )}
 
-      {!data.valide && (
-        <Button size="sm" disabled={busy} onClick={valider}>
-          <ListChecks className="size-4" aria-hidden="true" /> Valider la consommation
-        </Button>
+      {/* ACHT1529 — sans le droit servi, le geste est retiré ; clé absente : comme avant. */}
+      {!data.valide && (intervention.peut_valider === false
+        ? <p className="text-[13px] text-muted-foreground">
+            La validation, qui sort le matériel du stock, se fait au bureau.
+          </p>
+        : <Button size="sm" disabled={busy} onClick={valider}>
+            <ListChecks className="size-4" aria-hidden="true" /> Valider la consommation
+          </Button>
       )}
     </div>
     </ErrorBoundary>
