@@ -99,11 +99,12 @@ export function phraseRetraits(s: PerimeterSetbacks): string {
 
 /** N1 — un retrait SAISI (lisible, même égal au défaut) choisit « Garder la marge » ; `true` si la marge change, donc à repaver.
  *  La valeur seule ne le dit pas : 0,5 retapé vaut le défaut, et la pleine rive revenait toute seule. */
-export function garderMargeSaisie(ctx: Pick<Ctx, 'roofType' | 'sel' | 'pinned' | 'pitchedLocks'>, saisie: string): boolean {
+export function garderMargeSaisie(ctx: Pick<Ctx, 'roofType' | 'sel' | 'pinned' | 'pitchedLocks'>, champ: { value: string }): boolean {
   const note = document.getElementById('rp9-setback-note');
   if (note) note.hidden = false;
-  const texte = saisie.replace(/\s/g, '').replace(',', '.');
+  const texte = champ.value.replace(/\s/g, '').replace(',', '.');
   if (!texte || !Number.isFinite(Number(texte))) return false;
+  champ.value = champ.value.replace('.', ','); // N5 — un point validé se relit à la virgule, la frappe reste la sienne
   const change = (ctx.roofType === 'pitched' ? ctx.pitchedLocks.margin : ctx.sel.margin) !== 'keep';
   ctx.pinned.add('margin');
   ctx.sel = { ...ctx.sel, margin: 'keep' };

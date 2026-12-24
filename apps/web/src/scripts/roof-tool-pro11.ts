@@ -3543,7 +3543,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     const el = document.getElementById(f.id) as HTMLInputElement | null;
     el?.addEventListener('change', () => {
       const { valueM, warning } = readSetbackInput(el.value, setbacks[f.key]);
-      const changed = garderMargeSaisie(ctx, el.value) || valueM !== setbacks[f.key]; // N1 — saisir un retrait le garde
+      const changed = garderMargeSaisie(ctx, el) || valueM !== setbacks[f.key]; // N1 — saisir un retrait le garde
       setbacks[f.key] = valueM;
       const note = setbackNoteEl();
       if (note) {
@@ -3554,7 +3554,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
           motsDuToit((warning && `${f.label.replace(' (m)', '')} : ${warning}`) ??
           phraseRetraits(setbacks), roofType);
       }
-      // On ne réécrit PAS le champ (la frappe de l'utilisateur reste la sienne) ; seul le
+      // Le champ n'est jamais réécrit en valeur (au plus point → virgule, N5) ; seul le
       // calepinage suit. Rien à recalculer si la valeur retenue n'a pas bougé.
       if (changed && closed) recalc();
     });

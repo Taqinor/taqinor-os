@@ -930,6 +930,10 @@ describe('suite pro-11 — ACAL1902 : les retraits saisis survivent à la réouv
     await lateral('0,5');
     expect(marge(), 'retapé à l’identique en pleine rive').toBe('keep');
     expect(note().hidden).toBe(false);
+    for (const [frappe, affiche] of [['0.3', '0,3'], [' 0.45 ', ' 0,45 '], ['abc.', 'abc.']]) { // N5 — à la validation, à la virgule
+      await lateral(frappe);
+      expect((document.getElementById('rp9-setback-lateral') as HTMLInputElement).value, frappe).toBe(affiche);
+    }
   }, 300000);
 
   it('ACAL1902 — plat 10 × 7 m, retraits saisis à 2 m : moins de panneaux, document à 2 m, rouvert ⇒ mêmes comptes pose et balayage', async () => {
