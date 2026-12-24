@@ -142,7 +142,10 @@ describe('ACHT1200 — FicheChantier dans le dialogue de la fiche', () => {
     )
     const dialogue = screen.getByRole('dialog')
     expect(within(dialogue).getByText('Chargement de la fiche…')).toBeInTheDocument()
-    expect(dialogue.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
+    // La fiche seule : « Tout le détail », replié dessous, a ses propres champs « À renseigner ».
+    const fiche = dialogue.querySelector('.ch-fiche')
+    expect(fiche).toHaveTextContent('Chargement de la fiche…')
+    expect(fiche.textContent).not.toMatch(/samedi 26 décembre|À renseigner|Rien dans le fil/)
     await vi.waitFor(() => expect(rendre).toBeTypeOf('function'))
     rendre({ data: { ...LIGNE, ...detail } })
     await vi.waitFor(() => expect(within(dialogue).queryByText('Chargement de la fiche…')).toBeNull())
@@ -794,6 +797,8 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le dossier réseau' }))
         await vi.waitFor(() => expect(document.activeElement?.id).toBe('ch-dstatut'))
         expect(document.activeElement).toBeEnabled()
+        // T7-4 — la valeur de départ se lit comme « Prêt à poser », jamais « Non concerné ».
+        expect(document.activeElement).toHaveTextContent('À renseigner')
         expect(vers).toHaveBeenLastCalledWith('ch-dstatut')
       } finally { Element.prototype.scrollIntoView = avant }
     })

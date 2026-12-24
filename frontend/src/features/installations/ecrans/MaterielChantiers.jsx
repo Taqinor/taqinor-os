@@ -731,7 +731,7 @@ function selonLePlanning(p7, cartes) {
 
 /* Le dossier réseau n'empêche pas de fixer une date (règle du Planning, `posable`) : la ligne
    complète qui n'attend que lui propose « Fixer la date » et dit le dossier en avertissement,
-   jamais quand il est « Non concerné » (`direDossier`). */
+   avec les mots mêmes de la carte du Planning (`direDossier`), rien quand il est en règle. */
 function sansBlocageDuDossier(c, { aPlacer, fiches }) {
   const p = c.etat === 'complet' && !c.geste && !c.date_pose ? aPlacer.find((x) => x.installation_id === c.installation_id) : null
   if (!p || p.prete || !posable(p)) return c
