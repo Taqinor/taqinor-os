@@ -10,16 +10,11 @@ DOCUMENT du client : jamais la mention interne (``pour_document``).
 AUCUN chemin — sérialiseur masqué, vue, synchro hors ligne.
 
 La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique)."""
-MENTION = '[montant réservé au bureau]'
+import logging
 
-#: Les clés de texte LIBRE masquées dans une réponse sérialisée (réserve,
-#: trace, chantier, intervention, note dictée, consommation, photo, retour
-#: d'outil, re-vérification, ticket SAV né d'une réserve).
-CLES = ('description', 'resolution', 'body', 'old_value', 'new_value',
-        'notes', 'mes_pv_notes', 'acces_instructions', 'motif_annulation',
-        'compte_rendu', 'transcript', 'transcription', 'justification',
-        'caption', 'note', 'observations', 'commentaire', 'commentaire_ecart',
-        'resume_resolution', 'instructions')
+logger = logging.getLogger(__name__)
+
+MENTION = '[montant réservé au bureau]'
 
 REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
                     "demandez au bureau de le modifier.")
@@ -81,30 +76,85 @@ def pour_document(texte, user=None, langue='fr'):
     return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
 
 
+def reserve_pour_document(texte, numero, user=None, langue='fr'):
+    """PUBLIC — une RÉSERVE imprimée sur un document (PDF du compte rendu,
+    PV) demandé par ``user`` : pour un profil sans le droit, elle reste
+    imprimée — défaut, date, responsable — sans la seule proposition qui
+    porte le montant (``montants_ecrits.reserve_sans_montant``, la règle des
+    actes) ; ``numero`` est son rang, dit quand aucun mot du défaut ne reste."""
+    if not texte or not isinstance(texte, str) or not masque(user):
+        return texte
+    from . import montants_ecrits as M
+    return M.reserve_sans_montant(texte, numero, langue)
+
+
+#: Liste blanche EXPLICITE — les clés qui ne sont jamais du texte libre (une
+#: adresse web, un identifiant technique) : jamais relues par la règle. Tout
+#: le reste de la réponse l'est.
+PAS_DU_TEXTE_LIBRE = ('url', 'reference', 'numero', 'email', 'telephone', 'code',
+                      'token', 'jeton', 'lien', 'slug', 'uuid', 'client_op_id')
+
+
+def _lecture(valeur, user, profondeur=0):
+    """``valeur`` (réponse sérialisée) telle que ``user`` la lit : TOUTE chaîne,
+    à toute profondeur (listes et objets imbriqués), passe par
+    ``sans_montant``. Pas de liste de champs à tenir : un texte libre ajouté
+    demain, ou servi sous un autre nom, est couvert d'office. Une chaîne sans
+    montant écrit (référence, date, libellé, adresse) ressort identique."""
+    if isinstance(valeur, str):
+        try:
+            return sans_montant(valeur, user)
+        except Exception:
+            # Le masque ne casse jamais une réponse, et ne sert jamais
+            # l'original à sa place : champ rendu vide, panne tracée.
+            logger.exception('texte_libre : masque en échec, champ rendu vide')
+            return ''
+    if profondeur > 8:
+        return valeur
+    if isinstance(valeur, dict):
+        for cle in valeur:
+            if not (isinstance(cle, str) and (cle in PAS_DU_TEXTE_LIBRE or cle.endswith('_url'))):
+                valeur[cle] = _lecture(valeur[cle], user, profondeur + 1)
+    elif isinstance(valeur, list):
+        valeur[:] = [_lecture(v, user, profondeur + 1) for v in valeur]
+    return valeur
+
+
+def lecture(donnees, user=None):
+    """PUBLIC — une réponse (objet, liste, imbriqués) telle que ``user``
+    (défaut : le lecteur de la requête en cours) la lit : toute chaîne passe
+    par ``sans_montant``. Pour une réponse bâtie hors d'une vue qui porte
+    ``LectureSansMontantMixin`` (résultats de recherche, charge d'un PDF
+    interne). Modifie et rend ``donnees``."""
+    return _lecture(donnees, lecteur(user)) if masque(user) else donnees
+
+
 class SansMontantMixin:
-    """Sérialiseur DRF — masque ``CLES`` (et le motif du ``retrait``) pour le
-    lecteur de la requête (celle du contexte, à défaut la requête en cours)."""
+    """Sérialiseur DRF — LE point de passage : en lecture, toute chaîne de la
+    réponse (imbriquée comprise) est servie sans montant écrit au lecteur de
+    la requête (celle du contexte, à défaut la requête en cours) ; en
+    écriture, un corps qui porte la mention est refusé."""
 
     def to_internal_value(self, data):
         # Propriété du point de passage : qui masque en lecture refuse en
         # écriture le texte masqué (409, rien n'est écrit), quelle que soit
         # la vue qui porte ce sérialiseur.
-        refuser_reecriture(data, getattr(self.context.get('request'), 'user', None))
-        return super().to_internal_value(data)
+        user = getattr(self.context.get('request'), 'user', None)
+        refuser_reecriture(data, user)
+        valeurs = super().to_internal_value(data)
+        # … et un champ SERVI masqué ne s'écrit pas du tout, mention effacée
+        # ou retouchée comprise : on juge l'original en base, pas l'envoi.
+        objet = getattr(self, 'instance', None)
+        if masque(user) and hasattr(objet, '_meta') and isinstance(valeurs, dict):
+            for champ, valeur in valeurs.items():
+                if isinstance(valeur, str):
+                    refuser_ecriture(getattr(objet, champ, None), valeur, user)
+        return valeurs
 
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
         user = getattr(self.context.get('request'), 'user', None)
-        if not masque(user):
-            return donnees
-        for cle in CLES:
-            if donnees.get(cle):
-                donnees[cle] = sans_montant(donnees[cle], user)
-        retrait = donnees.get('retrait')
-        if isinstance(retrait, dict) and retrait.get('motif'):
-            donnees['retrait'] = dict(
-                retrait, motif=sans_montant(retrait['motif'], user))
-        return donnees
+        return _lecture(donnees, user) if masque(user) else donnees
 
 
 def _porte_la_mention(valeur, profondeur=0):
@@ -126,6 +176,24 @@ def refuser_reecriture(corps, user=None):
         raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
 
 
+def servi_masque(original, user=None):
+    """PUBLIC — ``original`` (la valeur EN BASE) porte-t-il un montant que
+    ``user`` ne voit pas ? Si oui, ce champ lui a été servi masqué."""
+    from . import montants_ecrits as M
+    return isinstance(original, str) and masque(user) and bool(M.portees(original))
+
+
+def refuser_ecriture(original, nouveau, user=None):
+    """PUBLIC, ÉCRITURE EN LIGNE — un champ servi masqué à ce profil ne
+    s'écrit pas du tout (mention intacte, effacée ou retouchée : l'original
+    serait écrasé sans avoir été lu). 409 codé, rien n'est écrit. La décision
+    se lit sur la valeur en base, jamais sur le contenu envoyé. Hors ligne :
+    ``servi_masque`` et le champ est ignoré avec trace."""
+    if servi_masque(original, user) and nouveau != original:
+        from core.conflit_etat import ConflitEtat
+        raise ConflitEtat({'detail': REFUS_REECRITURE, 'code': 'montant_reserve_au_bureau'})
+
+
 def sans_reecriture(corps, user=None):
     """Synchro HORS LIGNE — pas de 409 qui bloquerait la file : ``(corps sans
     les champs qui portent la mention, [champs ignorés])``. L'élément est
@@ -136,9 +204,35 @@ def sans_reecriture(corps, user=None):
     return {c: v for c, v in corps.items() if c not in ignores}, ignores
 
 
-class EcritureSansMentionMixin:
-    """Vue DRF — toute écriture passe par ``refuser_reecriture`` (un seul
-    point de passage, après les permissions de la vue)."""
+class LectureSansMontantMixin:
+    """Vue DRF — LE point de passage des réponses : pour un profil interne
+    sans le droit des montants, TOUTE chaîne de la réponse JSON (sérialiseur
+    ou objet bâti à la main : en-tête, tournée, fiche d'arrivée, refus) est
+    servie sans montant écrit. Un fichier (PDF, photo) n'est pas touché."""
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # N'AUTHENTIFIE JAMAIS : lire ``request.user`` ici déclencherait
+        # l'authentification hors du circuit de DRF (un en-tête mal formé
+        # rendrait 500 au lieu de 401). On ne lit que le compte DÉJÀ résolu
+        # par ``initial()`` ; non résolu (404 de suffixe, 401…) ou réponse
+        # d'erreur : rien n'est touché.
+        user = getattr(request, '_user', None)
+        donnees = getattr(response, 'data', None)
+        if (user is not None and getattr(response, 'status_code', 500) < 400
+                and isinstance(donnees, (dict, list))):
+            try:
+                a_masquer = masque(user)
+            except Exception:
+                logger.exception('texte_libre : droit du lecteur illisible, réponse masquée')
+                a_masquer = getattr(user, 'is_authenticated', False) is True
+            if a_masquer:
+                _lecture(donnees, user)
+        return super().finalize_response(request, response, *args, **kwargs)
+
+
+class EcritureSansMentionMixin(LectureSansMontantMixin):
+    """Vue DRF — lecture ci-dessus, et toute écriture passe par
+    ``refuser_reecriture`` (un seul point de passage, après les permissions)."""
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)

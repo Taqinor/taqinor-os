@@ -9,7 +9,7 @@ import process from 'node:process'
    doublures réseau, le montage de l'écran, l'état d'avant chaque test (`preparer()`) et
    les semaines servies que plusieurs suites réutilisent. Toute la logique réseau est mockée. */
 
-const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain']))
+const api = await vi.hoisted(async () => (await import('./planificationApi')).apiPlanification(['getRegimeSuggestion', 'creerInterventionsStandard', 'getChantierCout', 'getPlanningSemaine', 'planifierPose', 'getInstallation', 'getLienWhatsappChantier', 'saisirIndisponibiliteEquipe', 'retirerIndisponibilitesEquipe', 'getConfirmationsDatePose', 'getIntervention', 'getInterventions', 'getEquipesTerrain', 'retirerDatePose']))
 const crm = vi.hoisted(() => ({ getAssignableUsers: vi.fn() }))
 
 vi.mock('../api/installationsApi', () => ({ default: api }))
@@ -19,6 +19,7 @@ vi.mock('../ui/confirm', () => ({ toast: { success: vi.fn(), error: vi.fn() } })
 vi.mock('../components/MapView', () => ({ default: ({ markers }) => <ul data-testid="carte-doublure">{markers.map((m) => <li key={m.id} data-lat={m.lat} data-lng={m.lng}>{m.label}</li>)}</ul> }))
 
 import PlanificationPage, { OutilsChantierTab } from '../pages/installations/PlanificationPage'
+import { decaler } from '../pages/installations/PlanningSemaine.helpers'
 import { renderAvecAuth } from './renderAvecAuth'
 import { reponseContrat } from './fixtures/contractSamples'
 
@@ -67,6 +68,7 @@ export function preparer() {
     api.getInterventions.mockResolvedValue({ data: [] })
     api.getEquipesTerrain.mockResolvedValue({ data: [] })
     api.updateIntervention.mockResolvedValue({ data: {} })
+    api.retirerDatePose.mockResolvedValue({ data: {} })
     api.getPlanningSemaine.mockResolvedValue(reponseContrat('installations', 'chantiers_planning_semaine'))
     crm.getAssignableUsers.mockResolvedValue({ data: [{ id: PROPOSE, username: 'karim.b', first_name: 'Karim' }] })
   })
@@ -138,7 +140,7 @@ export const ouvrirRemede = async () => {
 // Un remède de la semaine servie tombe la semaine suivante, que le serveur sert sans conflit.
 export const deuxSemaines = (d, date = '2026-12-29') => {
   d.conflits[0].remede = { ...d.conflits[0].remede, date, equipe_id: d.equipes[1].equipe_id, equipe_nom: d.equipes[1].nom }
-  const jours = d.jours.map((_, i) => ({ date: new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10) }))
+  const jours = d.jours.map((_, i) => ({ date: decaler('2026-12-28', i) }))
   const suivante = { ...lot3(), debut: '2026-12-28', jours, conflits: [], indisponibilites: [], a_placer: [], equipes: d.equipes.map((e) => ({ ...e, jours: jours.map((j) => ({ ...j, cartes: [] })) })) }
   api.getPlanningSemaine.mockImplementation((l) => Promise.resolve({ data: l === '2026-12-28' ? suivante : d }))
   return suivante

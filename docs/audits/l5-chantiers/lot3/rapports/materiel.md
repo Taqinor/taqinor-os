@@ -240,3 +240,31 @@ Preuves : vitest `src/features/installations` + `ChantierApprovisionnement` 804 
 - **r3** : `note` doit porter le raccordement prévu ; l'écran l'affiche dès qu'elle est servie.
 
 Preuves : `npm run test:unit` 15 783 passés (1 173 fichiers) ; styles 14 passés ; eslint 0 sur l'écran et sa feuille ; `check_api_shapes.py`, `check_frontend_errors.py`, `check_liste_page1.py`, `check_tests_source_regex.py`, `check_ownership.py` OK. Mesures en Chromium sur un rendu statique avec la feuille compilée ; l'imprimé est tenu par la règle CSS, sans PDF rejoué ; rien rejoué sur la pile.
+
+## Verdict 7 : PROCHE — 24/12/2026
+
+`verdicts-7/Materiel.md` n'est pas encore dans l'intégration : travaillé d'après le message ; `verdicts-6/Materiel.md` lu. Aucun fichier Python touché.
+
+| Constat | Sort à l'écran | Reste au serveur |
+|---|---|---|
+| T6-1 jour « prêt » à tort | fermé : l'écran lit la semaine du Planning (deux au plus) ; une carte du jour avec `materiel_manques` > 0, raccordement compris, rend le jour « manque », et les comptes suivent | `GET installations/chantiers/materiel/`, `poses_7_jours.par_jour[].etat`, `jours`, `prets`, `avec_manque` (`materiel_chantiers.py::materiel_tous_chantiers`, boucle « N8 ») ne parcourent que `jours_de_pose_par_chantier`. **Un jour de raccordement seul, sans pose, reste absent de la bande** |
+| T7-2 Villa Idrissi sans « Fixer la date » | fermé : `a_placer[].manques` du Planning et sa règle `posable`. La ligne dit « Date à fixer · dossier réseau à renseigner », ou rien du dossier quand il est « Non concerné » | `materiel_chantiers.py::_evaluer` met `geste` à `null` dès que `manques_avant_pose` cite `dossier_82_21` (`selectors_lot.POINTS_AVANT_DATE`). Un chantier déjà daté garde « attend le dossier réseau » |
+| r3 jour d'électricité | fermé : raccordement à venir du Planning quand `note` est vide, dans les semaines lues seulement | servir le raccordement dans `chantiers[].note` |
+| T7-1 serveur lent | fermé : délai dépassé ou erreur 5xx en ligne, message « Le serveur met du temps à répondre », l'affiché reste, nouvel essai seul après 15 s avec 60 s d'attente | |
+| T6-3 recherche « installation » | **ouvert** : rien ne distingue une prestation dans `chantiers[].designations` ; une liste de mots à l'écran serait une seconde définition | `materiel_chantiers.py::_designations` : écarter les lignes que reconnaît `est_prestation`, nature `service` comprise (idem `deja_sur_chantier[].designations`) |
+
+À l'ouverture : une ou deux lectures du Planning en plus, et la fiche de chaque chantier qui n'attend que son dossier ; aucune sans le droit `installation_voir`. Pendant cette lecture, ou si elle échoue, l'écran montre la réponse du Matériel telle quelle.
+
+Preuves : les 6 essais qui portent ces points échouent sur l'écran d'avant. vitest `installations` (écrans et pages) et `interventions` : 1 701 passés ; eslint 0 ; cinq gardes OK. `node --test "src/**/*.test.mjs"` : 4 758 passés, **1 rouge hors de ce lot** : `pages/crm/leads/views/LeadCardDensity.apx2.test.mjs` (cause : couleur en dur `#fff` dans `styles/chantiers/63-tous-les-chantiers.css` ligne 266, repli de `var(--ch-surface, #fff)` ; ce test lit toute la feuille après le bloc du CRM). Rien rejoué sur la pile.
+
+### Contre-jugement d'ACHT1403 : « chaque ligne mène à `/chantiers?id=` »
+
+Test écrit : il lit toutes les lignes rendues, à poser et déjà sur le chantier (deux de chaque sorte au moins), et exige sur le nom du client le lien `/chantiers?id=<chantier de la ligne>`. Preuve par quatre sabotages de l'écran, remis ensuite : lien retiré puis lien détourné, pour chacune des deux sortes ; le test échoue les quatre fois, et il est le seul à voir les liens détournés. L'essai facultatif « textes entiers » n'est pas écrit.
+
+### Après le pli : deux essais T7-2 rouges, cause et correction
+
+L'écran affiche les mots du Planning (`direDossier`). Le tour 7 du Planning (cb7e6e29b2, PLA7-F2) les a changés : « Renseigner le dossier réseau », et « Non concerné » sans état ne fait plus taire l'avertissement. Mes essais recopiaient l'ancienne phrase. Ils la lisent maintenant à la source, sur quatre cas : à renseigner, à déposer, « Non concerné » sans état, en règle. Dans les quatre, « Fixer la date » reste offert et la ligne ne dit jamais « attend le dossier ». Seul un commentaire change dans l'écran.
+
+**À trancher** : la consigne du tour 7 dit « Non concerné n'est jamais un manque » ; le Planning (PLA7-F2) et le serveur (`carte_chantier.verdict_du_dossier`, où « Non concerné » est aussi la valeur par défaut) disent « à renseigner ». Matériel suit le Planning, source commune : un avertissement, jamais un blocage.
+
+Rejoué après la fusion : vitest `src/features/installations` 935 passés, `node --test "src/**/*.test.mjs"` 4 759 passés, eslint 0, cinq gardes OK.

@@ -37,7 +37,9 @@ def preparations_chantiers(installations, user, fiche=False):
     """LA définition de « prêt à poser » (critique I4) : ``{pk: préparation}``
     pour une liste de chantiers. Quatre points : acompte reçu
     (``acompte_paye_pour_devis``), matériel sans manque, dossier 82-21, date et
-    équipe de pose. Les faits sont ceux de la carte
+    équipe de pose. Le dossier 82-21 avertit sans bloquer : son point reste
+    « pas en règle », ``ok`` ne le lit pas, ``avertissement_dossier`` le dit
+    (phrase, ou ``None``). Les faits sont ceux de la carte
     (``carte_chantier.faits_des_chantiers``), lus EN LOT : le nombre de
     requêtes ne grandit pas avec la liste."""
     from apps.ventes.selectors import acomptes_des_ventes, etat_vente_map
@@ -96,7 +98,7 @@ def _point_du_client(confirmation):
 def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
-    from .carte_chantier import date_de_pose_dite
+    from .carte_chantier import avertissement_dossier, date_de_pose_dite
     acompte, equipe = faits['acompte'], faits['equipe']
     date = date_de_pose_dite(faits)  # S3 — la date de la carte et de l'en-tête
     points = [
@@ -112,7 +114,8 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
-    ok = all(p[1] for p in points)
+    ok = all(p[1] for p in points if p[0] != 'dossier_82_21')
+    dossier = avertissement_dossier(faits)
     du_client = _point_du_client(faits.get('confirmation')) if fiche else None
     points += [du_client] if du_client else []
     pret = {'ok': ok,
@@ -120,6 +123,7 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
             'points': [{'cle': c, 'ok': bool(ok), 'libelle': lib, 'valeur': val}
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
+            'avertissement_dossier': f'{dossier[0].upper()}{dossier[1:]}' if dossier else None,
             'prochaine_action': _prochaine(installation, faits, montants, ecrire)}
 
 
@@ -156,7 +160,8 @@ def _confirmer_avec(installation):
 def _prochaine(installation, faits, montants, ecrire=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
-    from .carte_chantier import DOSSIER_A_RENSEIGNER, _pluriel, etape_utile, phrase_finie
+    from .carte_chantier import (
+        DOSSIER_A_RENSEIGNER, _pluriel, avertissement_dossier, etape_utile, phrase_finie)
     if installation.annule:
         return None
     cle, _niveau, phrase = etape_utile(installation, faits)
@@ -176,6 +181,8 @@ def _prochaine(installation, faits, montants, ecrire=False):
     elif cle == 'fixer_date_pose':
         libelle = "Choisir l'équipe de pose" if date else 'Fixer la date de pose'
         geste = 'fixer_date_pose'
+        dossier = avertissement_dossier(faits)
+        detail = phrase_finie(f'Attention : {dossier}') if dossier else None
     elif cle in ('confirmer_pose', 'poser'):
         return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire)
     elif cle == 'terminer_pose':

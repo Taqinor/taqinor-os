@@ -62,10 +62,18 @@ const aTrancher = (p, suggere) => p?.cle === 'dossier_82_21' && p.ok === true
   && /^non concerné\.?$/i.test(String(p.valeur ?? '').trim())
   && Boolean(suggere?.code) && suggere.code !== 'non_concerne'
 
-export default function PretAPoser({ pretAPoser = null, regimeSuggere = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
+// T7-5 — point matériel acquis SANS nombre : le serveur n'a compté aucun article
+// (`comptes_materiel` : liste vide, faite de prestations ou de lignes libres). Jamais
+// « Matériel complet » : rien à livrer si toute la liste est au catalogue, sinon liste à renseigner.
+const sansArticle = (p) => p?.cle === 'materiel' && p.ok === true && texteValeur(p.valeur) === null
+const direMateriel = (p, bom) => (Array.isArray(bom) && bom.length > 0 && bom.every((l) => l?.produit_id)
+  ? { ...p, libelle: 'Aucun matériel à livrer' } : { ...p, ok: false, libelle: 'Liste du matériel', valeur: 'à renseigner' })
+
+export default function PretAPoser({ pretAPoser = null, bom = null, regimeSuggere = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
   const recus = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
-  const servis = recus.map((p) => (aTrancher(p, regimeSuggere) ? { ...p, ok: false, valeur: 'à renseigner' } : p))
-  const decoches = recus.filter((p) => aTrancher(p, regimeSuggere)).length
+  const servis = recus.map((p) => (aTrancher(p, regimeSuggere) ? { ...p, ok: false, valeur: 'à renseigner' }
+    : sansArticle(p) ? direMateriel(p, bom) : p))
+  const decoches = recus.filter((p, i) => p?.ok === true && servis[i].ok === false).length
   const dejaServi = servis.some((p) => p?.libelle === LE_CLIENT_A_CONFIRME)
   const client = pretAPoser && !dejaServi ? pointDuClient(confirmation) : null
   const points = client ? [...servis, client] : servis

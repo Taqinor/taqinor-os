@@ -263,7 +263,7 @@
   touch-action: manipulation;
 }
 .chantiers-v2 .cte-ouvrir:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
-.chantiers-v2 .cte-squelette { display: block; height: 145px; border-radius: 14px; background: var(--ch-surface, #fff); opacity: 0.6; }
+.chantiers-v2 .cte-squelette { display: block; height: 145px; border-radius: 14px; background: var(--ch-surface); opacity: 0.6; }
 .chantiers-v2 .cte-ouvrir--source { opacity: 0.4; }
 .chantiers-v2 .cte-ouvrir[aria-busy='true'] { cursor: progress; opacity: 0.7; }
 .chantiers-v2 .cte-ouvrir--glisse { cursor: grabbing; box-shadow: var(--ch-actif-ombre); }
@@ -275,6 +275,10 @@
   background: var(--ch-surface);
   box-shadow: 0 4px 12px rgba(12, 19, 53, 0.07);
 }
+/* Tour 7 (C7-2) — « type · puissance » sur une ligne : un type trop long se coupe (entier au survol). */
+.chantiers-v2 .cte-carte .cte-type { display: flex; min-width: 0; white-space: pre; }
+.chantiers-v2 .cte-carte .cte-type-mot { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .cte-carte :is(.cte-type-point, .cte-puissance) { flex: none; }
 .chantiers-v2 .cte-nom { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ville { font-size: 13px; line-height: 17px; color: var(--ch-texte-2); }
 .chantiers-v2 .cte-type { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--ch-texte-3); }
@@ -296,6 +300,7 @@
 .chantiers-v2 .cte-carte .cte-etat--a_regler + .cte-etat { margin-top: 2px; font-size: 12px; line-height: 16px; }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
 .chantiers-v2 .cte-etat-texte { min-width: 0; }
+.chantiers-v2 .cte-autres { display: block; }
 /* Verdict 2 — deux lignes par phrase de carte ; verdict 3 (A1) — une troisième quand trois faits se cumulent. Entier au survol. */
 .chantiers-v2 .cte-carte .cte-etat-texte {
   display: -webkit-box;

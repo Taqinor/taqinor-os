@@ -223,7 +223,7 @@ La promesse en prose de `moduleGating.js` est retirée. `gardesLecture.js` décl
 | Écart | Fait | Où |
 |---|---|---|
 | T5-J4, deux barres du bas | **fermé dans le code.** Au téléphone, pour qui a « Ma journée », tous les écrans du module servis dans la coque portent la barre « Ma journée / Mes chantiers / Plus » (Interventions, Planification, Parc, Demandes d'achat, Production…). Une seule règle, lue sur les routes du module, pour la barre montée et pour celle de l'ERP qui s'efface. | `coque/barreTelephone.js` (neuf), `CoqueChantiers.jsx`, `layout/BottomTabBar.jsx` |
-| T6-J6, « ERP Agentique » | **fermé.** `/planification` n'avait aucun titre déclaré : le nom de repli s'affichait avec ou sans réseau. Titres ajoutés aussi pour Atelier, Paramétrage des kits, Outillage, Demandes d'achat, Import & douane. Nom de repli : TAQINOR, dans les trois langues. | `module.config.jsx`, `layout/routes.meta.js`, `i18n/catalogs/*.json` |
+| T6-J6, « ERP Agentique » | **fermé.** `/planification` n'avait aucun titre déclaré : le nom de repli s'affichait avec ou sans réseau. Titres ajoutés aussi pour Atelier, Paramétrage des kits, Outillage, Demandes d'achat, Import & douane. Nom de repli : celui de la société (marque blanche), jamais une chaîne en dur. | `module.config.jsx`, `layout/routes.meta.js`, `i18n/catalogs/*.json` |
 | T6-J6, « Interv… » | **fermé, mesuré sur l'en-tête rendu avec la feuille de style construite, hors pile.** À 360 px, « Interventions » demande 107 px : 12 disponibles avant, 124 après, avec et sans réseau. Le menu, l'emblème et le fil d'Ariane s'effacent, « Plus » et « Mes chantiers » y mènent déjà ; un titre long passe à deux lignes. | `styles/chantiers/61-coque.css` |
 | ACHT1503, suivi GPS | **fermé.** Les deux listes montrent le nom servi (`nom`), plus l'identifiant. | `SuiviGpsPage.jsx` |
 
@@ -234,3 +234,26 @@ Non touché, à router au lot `fiche` : `InstallationDetail.jsx:1862` et `:1920`
 Reste possible : si une cloche temporaire (export en cours, tâches liées) s'ajoute à l'en-tête à 360 px, « Interventions » peut encore se couper. À rejouer sur la pile par un relecteur : rien n'a été vu dans l'application en marche.
 
 Contrôles du tour 6 : `npm run test:unit` 15 788 verts (1 173 fichiers) ; eslint propre. Tests node : 4 759 verts, **1 rouge venu de l'intégration**, lot `journee` : `TourneeStopsDedup.test.mjs:38` cherche `getMaTournee(today)` alors que `MaJourneePage.jsx` appelle depuis le tour 5 `getMaTournee(today, { suppressErrorToast: true })` ; non touché, et corrigé depuis par l'intégration : ce test est vert après le dernier merge. Gardes choix, étapes, propriété, formes d'API, forme du code et listes page 1 vertes ; `check_test_placement` rouge sur les fichiers de test neufs du lot 3, dont un des miens (`CoqueChantiers.telephone.test.jsx`, tour 3).
+
+## CI `stage-names` rouge sur ff56ad77f1 — liste complète des gardes
+
+Liste jouée en entier sur la branche, intégration fusionnée (`scripts/ci_guards.py`, jobs `stage-names` et `backend-lint-fast`). Réglé : `check_platform` (repli de titre vide, l'appelant met le nom de la société) et `assistant_carte_erp --check` (carte régénérée). Restent rouges, hors placement des tests (31 fichiers) :
+
+| Rouge | Cause | Propriétaire |
+|---|---|---|
+| `check_forme_code` | `PlanificationPage.test.jsx`, 2 089 lignes : fichier-mur, à découper | lot `planning` |
+| test node `LeadCardDensity.apx2.test.mjs` (job frontend, hors `stage-names`) | `63-tous-les-chantiers.css:266`, `var(--ch-surface, #fff)` : retirer le repli `#fff` | lot `chantiers` |
+
+Non jugés comme défauts : `test_nightly_qa_scripts` échoue ici faute de `pwsh` ; `lint-imports` n'est pas sur le PATH ici, lancé à part : 22 contrats tenus, 0 rompu.
+
+## ACHT1993 — reprise après le contre-jugement (PARTIELLE)
+
+Le « Then » de la tâche est tenu : `Response([carte(x) for x in qs])` rend la liste de la forme d'une carte, comme `list(map(carte, qs))`, `list(carte(x) for x in qs)` et la même liste posée d'abord dans une variable. Avant le correctif, le nouveau test échoue sur ses six écritures (`None != {'intervention_id': …}`).
+
+Restent hors contrôle, exprès : une liste complétée après coup (`append`) ou dont les éléments reçoivent une clé en boucle, une vue qui rend tantôt une liste, tantôt un objet, et une liste de listes.
+
+Deux lecteurs d’objets JS sont passés dans `scripts/api_shapes_lecture.py`, pour que `check_api_shapes.py` ne grossisse pas.
+
+`docs/api-contracts.md` régénéré : 398 → 410 fonctions sous contrat, les nouvelles marquées `[liste]`, 0 dette, aucune forme mêlée. Entrées : comptes assignables (`crmApi`, `visitesApi`), checklist et documents échus de la GED, correspondances d'import, fournisseurs de supervision, comparaison de fournisseurs, lot à sortir d'abord, rapport de pertes, classement des créatifs, historique des entités et « mes entités ». Trois clés déjà suivies passent d'« inconnu » à « liste ».
+
+Un mock qui déclare un objet là où le serveur rend une liste nue rougit désormais ; l'enveloppe `{results}` reste tolérée.

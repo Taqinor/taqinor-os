@@ -7,7 +7,7 @@ import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, sansMotifs, cleLigne, alerteConflit, causesDe, raisonRemede, nomJalon,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -72,7 +72,7 @@ export function PlanningMois({ mois, q, saisie, juger, onSemaine, onMois }) {
   useEffect(() => {
     let vivant = true
     Promise.all(lundisDuMois(mois).map((l) => installationsApi.getPlanningSemaine(l)))
-      .then((rs) => { if (vivant) setSemaines(rs.map((r) => r.data)) })
+      .then((rs) => { if (vivant) setSemaines(rs.map((r) => sansMotifs(r.data))) })
       .catch(() => { if (vivant) setErreur(true) })
     return () => { vivant = false }
   }, [mois])
@@ -194,9 +194,9 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   )
   return (
     <div className={sansIntervention ? 'pl-rang pl-carte-bloc' : 'pl-rang'} data-du={jours[debut].date} data-au={jours[fin].date}
-      data-etiree={etiree && redatable ? 'oui' : undefined} data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(segment)} {...(redatable ? glisser(`pose:${c.intervention_id}`) : {})}>
+      data-etiree={etiree && redatable ? 'oui' : undefined} data-geste={!etiree && redatable ? 'oui' : undefined} data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(segment)} {...(redatable ? glisser(`pose:${c.intervention_id}`) : {})}>
       {lien}
-      {redatable && !etiree && <button type="button" className="pl-lien" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}>Changer la date</button>}
+      {redatable && !etiree && <button type="button" className="pl-lien pl-carte__geste" title="Changer la date" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}><Agenda /><span>Changer la date</span></button>}
       {/* Sur une carte étirée, le geste tient DANS la carte : la bande ne grandit pas. */}
       {redatable && etiree && <button type="button" className="pl-carte__date" title="Changer la date" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}><Agenda /></button>}
       {sansIntervention && onPlanifier && (

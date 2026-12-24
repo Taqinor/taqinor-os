@@ -5,7 +5,7 @@
 // `useFieldOutbox` câble le flush automatique au retour du réseau.
 
 import installationsApi from '../../../api/installationsApi'
-import { apiErrorMessage } from '../../../lib/apiError'
+import { apiErrorMessage, premiereErreurDeLaCoupure } from '../../../lib/apiError'
 import { FieldOutbox, BinaryOutbox, OutboxQuotaError, conflitEnErreur, estConflit, repliHorsLigne } from './outbox'
 import { notifyOfflineOutboxChange, purgeModuleOutboxes } from '../../../lib/offlineOutbox'
 import { createFieldOutboxStore, createBinaryOutboxStore } from './idbStore'
@@ -47,6 +47,12 @@ export const fieldOutbox = new FieldOutbox({
   store: createFieldOutboxStore(),
   sender,
 })
+
+/* Tour 7 — un geste que la file garde se dit lui-même « enregistré, synchro au retour du réseau » : la coupure est alors
+   déjà annoncée, et le message commun « Connexion perdue… réessayez » ne vient ni sur ce geste, ni sur les lectures de
+   l'écran suivant. La première réponse du serveur rend la parole au message commun (`finDeCoupure`). */
+const coupureDejaDite = () => { premiereErreurDeLaCoupure() }
+const horsLigne = () => typeof navigator !== 'undefined' && navigator.onLine === false
 
 /* Verdict du tour 6 — une écriture refusée en ligne n'est jamais montrée comme faite : elle est gardée dans la file,
    marquée refusée, avec son motif et l'heure du geste. La pastille la compte « en échec » et la réessaie. `cible` = ce
@@ -182,6 +188,7 @@ export async function queuePhoto(blob, { intervention, slot, geo, clientOpId }) 
     { bytes, name: blob.name || 'photo.jpg', type: blob.type || 'image/jpeg' },
     { clientOpId },
   )
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
   return id
@@ -209,6 +216,7 @@ export async function filerChoixPhotos(intervention, photos) {
   for (const op of (await binaryOutbox.pending()).filter(estChoixDe(intervention))) {
     if (op.client_op_id !== id) await binaryOutbox.discard(op.client_op_id)
   }
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }
@@ -218,6 +226,7 @@ export async function filerChoixPhotos(intervention, photos) {
 export async function filerMot({ cle, ...mot }) {
   await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
     { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' }, { clientOpId: cle })
+  if (horsLigne()) coupureDejaDite()
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }
@@ -263,7 +272,8 @@ export async function withOfflineFallback(onlineCall, opType, payload, meta = {}
         // Téléphone hors ligne : l'appel échouerait à coup sûr, avec « réessayez » pour une saisie gardée.
         onlineCall: (clientOpId) => {
           cle = clientOpId
-          if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new Error('hors ligne'))
+          coupureDejaDite() // avant l'appel : sans réponse, il finit dans la file
+          if (horsLigne()) return Promise.reject(new Error('hors ligne'))
           return onlineCall(clientOpId)
         },
         outbox: fieldOutbox, opType, payload, meta,

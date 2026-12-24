@@ -143,6 +143,26 @@ describe('PlanificationPage — Planning de la semaine : absences', () => {
     expect(charge.querySelectorAll('[data-etat="indisponible"]')).toHaveLength(x.jours.length)
   })
 
+  it('tour 7 (PLA7-F3) · un technicien lit « Absent » sans motif pour son équipe, rien des autres', async () => {
+    const d = lot3()
+    const [autre, sienne] = d.indisponibilites
+    d.equipes.find((e) => e.equipe_id === autre.equipe_id).lecture_partielle = true
+    servir(d)
+    renderPage('technicien', ['installation_voir'])
+    await screen.findByText('Semaine du 21 décembre')
+    const lit = () => {
+      const page = document.querySelector('.pl-planning')
+      expect(page).toHaveTextContent('Absent')
+      for (const x of [autre.libelle, sienne.libelle, ...autre.personnes]) expect(page).not.toHaveTextContent(new RegExp(x, 'i'))
+      expect(page).toHaveTextContent(sienne.personnes[0])
+    }
+    lit()
+    expect(bandeDe(autre.equipe_nom).querySelector('.pl-indispo')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Mois' }))
+    await screen.findByTestId('planning-mois')
+    lit()
+  })
+
   it('tour 3 (G1, G2) · équipe absente : le refus du serveur est dit, jamais « Pose planifiée »', async () => {
     const raison = 'Pose refusée le 24/12/2026 : Équipe Karim indisponible : formation. Choisissez une autre date ou une autre équipe.'
     const refus = { response: { status: 409, data: { date_prevue: [raison] } } }

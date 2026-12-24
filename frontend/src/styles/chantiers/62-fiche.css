@@ -159,6 +159,18 @@
   .chantiers-v2 .ch-fiche .ch-bandeau__autres { position: static; }
   .chantiers-v2 .ch-fiche .ch-bandeau__menu { left: 8px; right: 8px; min-width: 0; }
 }
+/* T7-6 — interventions au téléphone : une carte par ligne, chaque valeur sous son titre. */
+@media (max-width: 767px) {
+  .chantiers-v2 .ch-interv { overflow: visible; }
+  .chantiers-v2 .ch-interv thead { display: none; }
+  .chantiers-v2 .ch-interv :is(table, tbody, tr) { display: block; width: 100%; min-width: 0; }
+  .chantiers-v2 .ch-interv tr { padding: 8px 0; }
+  .chantiers-v2 .ch-interv td { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 12px; white-space: normal; overflow-wrap: anywhere; }
+  .chantiers-v2 .ch-interv td::before { content: attr(data-titre); font-size: 13px; color: var(--ch-texte-3); }
+  .chantiers-v2 .ch-interv td[data-titre='Gestes'] { display: block; }
+  .chantiers-v2 .ch-interv td[data-titre='Gestes']::before { content: none; }
+  .chantiers-v2 .ch-interv td[data-titre='Gestes'] > span { flex-wrap: wrap; }
+}
 .chantiers-v2 .ch-fil__vignette { display: block; border-radius: 8px; }
 .chantiers-v2 .ch-fil__vignette:focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: 2px; }
 .chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }

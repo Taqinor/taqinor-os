@@ -332,12 +332,20 @@ def _h_consommation_ligne(company, user, payload):
         if (not ligne.quantite_utilisee.is_finite()
                 or ligne.quantite_utilisee != ligne.quantite_utilisee.to_integral_value()):
             raise FieldOpError(field_capture.MESSAGE_QTE_ENTIERE_F11)  # AAPV52
+    sortie = {}
     if 'justification' in payload:
-        ligne.justification = (payload.get('justification') or '').strip()
+        nouvelle = (payload.get('justification') or '').strip()
+        if texte_libre.servi_masque(ligne.justification, user) and nouvelle != ligne.justification:
+            # Servie masquée à ce profil : jamais écrasée, quelle que soit la
+            # retouche envoyée ; la quantité, elle, est posée. L'op le dit.
+            sortie = {'champs_ignores': ['justification'],
+                      'motif_champs_ignores': texte_libre.REFUS_REECRITURE}
+        else:
+            ligne.justification = nouvelle
     ligne.save(update_fields=[
         'quantite_utilisee', 'justification', 'date_modification'])
-    return {'ligne': ligne.id,
-            'quantite_utilisee': str(ligne.quantite_utilisee)}
+    return dict(sortie, ligne=ligne.id,
+                quantite_utilisee=str(ligne.quantite_utilisee))
 
 
 def _h_reserve(company, user, payload):
@@ -346,6 +354,9 @@ def _h_reserve(company, user, payload):
     if not field_capture.intervention_modifiable(iv):  # ACHT30
         raise FieldOpError(field_capture.MESSAGE_INTERVENTION_VALIDEE)
     from .models import Reserve
+    if 'description' in payload.get('_champs_ignores', ()):
+        # Texte recopié d'une réserve lue masquée : jamais une réserve VIDE.
+        raise FieldOpError(texte_libre.REFUS_REECRITURE)
     reserve = Reserve.objects.create(
         company=company, intervention=iv,
         description=_texte_borne((payload.get('description') or '').strip(),
@@ -580,12 +591,14 @@ def _apply_one(company, user, op):
     # non plus : l'élément est accepté, le champ qui porte la mention garde
     # sa valeur d'origine, et le journal de l'opération le dit.
     payload, ignores = texte_libre.sans_reecriture(payload, user)
+    if ignores and isinstance(payload, dict):
+        payload['_champs_ignores'] = tuple(ignores)
     try:
         with transaction.atomic():
             result = handler(company, user, payload)
             if ignores and isinstance(result, dict):
-                result = dict(result, champs_ignores=ignores,
-                              motif_champs_ignores=texte_libre.REFUS_REECRITURE)
+                result = dict(result, motif_champs_ignores=texte_libre.REFUS_REECRITURE, champs_ignores=sorted(
+                    set(ignores) | set(result.get('champs_ignores') or ())))
             FieldOp.objects.create(
                 company=company, client_op_id=op_id, op_type=op_type,
                 target_type=target_type,
