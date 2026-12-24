@@ -446,6 +446,18 @@ describe('DiagrammePertes — cascade séquentielle (CALX48)', () => {
     )
   })
 
+  it('UN-CHIFFRE-EXPERT — sans étapes servies : les postes saisis, aucune « Énergie livrée » calculée à l’écran', async () => {
+    servirSansCascade()
+    rendre()
+
+    const cascade = await screen.findByTestId('cal143-cascade')
+    const table = within(cascade).getByRole('table')
+    // Une ligne d'en-tête et une par poste servi : ni départ 100 %, ni arrivée, ni cumul.
+    const postes = exempleContrat('calepinage', 'calepinage_resultat', 'exemple').pertes
+    expect(within(table).getAllByRole('row')).toHaveLength(postes.length + 1)
+    expect(screen.getByTestId('cal143-panneau')).not.toHaveTextContent(/Énergie livrée|78,1|cumulé/)
+  })
+
   // Lot 50 (rejeu 19) — une phrase par état : sans poste saisi comme avec, ni « Pertes non calculées » ni « pas encore ».
   it.each([['sans poste saisi', []], ['avec postes saisis', exempleContrat('calepinage', 'calepinage_resultat', 'exemple').pertes]])(
     'simulation périmée (CALX70), %s : le bandeau daté seul, jamais « non calculées »', async (_cas, pertes) => {
