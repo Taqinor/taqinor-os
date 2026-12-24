@@ -8784,6 +8784,19 @@ decisions:
     date: "2026-12-24"
     source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; l'écart a été relevé par la vérification du 24/12 ; aucun code changé"
     taches: [ACAL858]
+  - id: D-ACAL-365
+    question: "Liste des calepinages (ACAL2173) : faut-il juger la péremption depuis l'onduleur rangé à la simulation, et recalculer une fois les simulations anciennes ?"
+    options:
+      - cle: juger_a_l_ouverture
+        texte: "Non : la liste compare les saisies, pertes, réglages, pose et version rangés ; un onduleur qui serait retenu autrement aujourd'hui laisse « simulation du JJ/MM » (non vérifiée), et l'ouverture du dossier juge, verdict que la liste répète ; une simulation d'une ancienne version du calcul est dite périmée, sans chiffre ; une simulation de la version du jour sans onduleur rangé reste non vérifiée et datée"
+      - cle: signe_certain
+        texte: "En plus, la liste dit « périmée » quand l'onduleur rangé, non désigné à la main, est archivé ou n'a plus de prix ; demande une lecture du catalogue par page et de changer les tests a5, a16 et « catalogue changé »"
+      - cle: recalculer_dans_la_liste
+        texte: "La liste recompose un devis à blanc pour chaque ligne à juger (mesuré sur le banc : 50 lignes, environ 5 s et 3 050 requêtes, pour un plafond de 12)"
+    reponse: juger_a_l_ouverture
+    date: "2026-12-24"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-344 ; aucun code changé"
+    taches: [ACAL2173]
   - id: D-ACAL-370
     question: "Onduleurs Deye : la fiche dit 5 ans dans son champ et « 10 ans » dans son texte, quelle est la garantie ?"
     options:
