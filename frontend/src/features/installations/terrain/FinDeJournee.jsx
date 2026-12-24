@@ -18,6 +18,7 @@ import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFi
 import { interventionStatusLabel } from '../statuses'
 import { etatJournee, journeeTermineeIci, noterJourneeTerminee } from './etatJournee'
 import { arretAvecSaisies, useSaisiesEnAttente } from './saisiesEnAttente'
+import { makeOpId } from '../../../lib/offlineOutbox'
 import { useConfirm } from '../../../providers/confirm-context'
 import { raisonEchec } from './raisonEchec'
 
@@ -338,7 +339,11 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     const b = lireGarde(cleMot)
     return b?.jour === jourMot && typeof b.texte === 'string' ? b.texte : ''
   })
-  useEffect(() => { garder(cleMot, note.trim() ? { jour: jourMot, texte: note } : null) }, [cleMot, jourMot, note])
+  // Le dernier essai d'envoi { texte, cle } est gardé avec le brouillon : l'écran rouvert réessaie avec la même clé.
+  const essaiMot = useRef(lireGarde(cleMot)?.essai ?? null)
+  const garderBrouillon = useCallback((texte) => garder(cleMot,
+    texte.trim() ? { jour: jourMot, texte, essai: essaiMot.current } : null), [cleMot, jourMot])
+  useEffect(() => { garderBrouillon(note) }, [garderBrouillon, note])
   // fin-tel — le mot parti reste lu en écho (« Votre mot pour demain : … »).
   const [motGarde, setMotGarde] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -437,13 +442,17 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const envoyerMot = async () => {
     const texte = note.trim()
     if (!texte) return null
+    // Même texte réessayé, même clé : un essai peut-être déjà écrit ne l'est pas deux fois.
+    if (essaiMot.current?.texte !== texte) essaiMot.current = { texte, cle: makeOpId() }
+    garderBrouillon(note)
     const mot = { intervention: stop.id, chantier: stop.installation, corps: `${PREFIXE_MOT}${texte}`,
-      saisi_le: new Date().toISOString() }
+      cle: essaiMot.current.cle }
     try {
       await suivreEnvoi(() => laisserMot(mot).catch((err) => {
         if (err?.response) throw err
         return filerMot(mot)
       }))
+      essaiMot.current = null
       setMotGarde(texte)
       setNote('')
       return texte
