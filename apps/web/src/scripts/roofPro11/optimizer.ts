@@ -1173,7 +1173,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     set('rp9-reco-cover', modeErp() ? (cServie != null ? `${Math.round(cServie)} %` : '—') : d.pct > 0 ? `${Math.round(d.pct)} %` : '—');
     // R2-08 — l'ERP donne UNE estimation (la borne prudente) : la fourchette 75-100 % n'encadrait rien du calcul du serveur.
     set('rp9-reco-savings', economieAffichee(ctx, 'carte', factureInconnue ? '— facture inconnue' : modeErp() ? `≈ ${fmtMad(d.savingsLow)}/an` : `${fmtMad(d.savingsLow)} – ${fmtMad(d.savingsHigh)}/an`, kwc)); if (modeErp()) peindrePhraseTailles($('rp9-reco-savings')?.closest('dl'), 'rp9-reco-tailles', phraseTaillesDuChiffrage(etatEco(ctx).chiffrage, cePanEstLeSite(ctx.areas?.length ?? 0, ctx.surfacesPose) ? kwc : null)); // T4-X9-007 — la phrase UNE fois, sous les cartes ; R26-5 — un pan ne se compare jamais à la conception du site
-    etiquetteEconomie(); if (ctx.matrixResult && ctx.roofType === 'flat') renderVariantCards(); // T4-V2-021 — la variante posée suit la carte
+    etiquetteEconomie(); if (ctx.matrixResult) renderVariantCards(); // T4-V2-021 — la variante posée suit la carte ; V1 : en pente elle les vide (cartes du toit plat seul)
     // ACAL778 — la note « chiffre du devis » seulement si un devis est lié (option `devisLie`, jamais `cibleVendue`).
     const noteEco = $('rp9-reco-savings-note');
     if (noteEco) noteEco.hidden = !ctx.opts?.devisLie;

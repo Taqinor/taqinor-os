@@ -276,3 +276,22 @@ describe('lot 64 (ACAL547) — la production SERVIE n’est jamais celle d’une
     expect(vu()).toEqual(['keep', 'non', expect.stringContaining('la marge est gardée')]);
   });
 });
+
+describe('V1 — toit passé en pente : aucune carte de variante du toit plat ne reste', () => {
+  const monter = () => {
+    document.body.innerHTML = '<div id="rp9-results"><div id="rp9-variants"></div></div><p id="rp9-need-note"></p>';
+    const vertices = rotatedRect(20, 15, 0);
+    const { ctx, deps } = montagePlat(vertices, {}, 30);
+    const opt = createOptimizer(ctx, deps);
+    opt.buildMatrix(vertices as never, 900);
+    return { ctx, deps, opt };
+  };
+  it('la pose en pente repeinte vide et cache les cartes (chiffres calculés à 0°, sur un toit qui n’est plus plat)', () => {
+    const { ctx, opt } = monter();
+    const hote = document.getElementById('rp9-variants')!;
+    expect(hote.querySelectorAll('button[data-variant]').length).toBeGreaterThan(0);
+    Object.assign(ctx, { roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: 180, pitchedLocks: {}, pitchedYieldCache: new Map() });
+    opt.liveResolvePitched();
+    expect([hote.hidden, hote.querySelectorAll('button[data-variant]').length]).toEqual([true, 0]);
+  });
+});
