@@ -1126,16 +1126,16 @@ class ContratLot3FormeTests(SimpleTestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        from . import date_de_pose
+        from . import lien_suivi
         from .models import Installation, Intervention
         j1 = date(2026, 12, 20)
-        poses = [SimpleNamespace(date_prevue=j1 + timedelta(days=n)) for n in range(4)]
+        poses = [j1 + timedelta(days=n) for n in range(4)]
         chantier = SimpleNamespace(statut=Installation.Statut.EN_COURS, date_reception=None)
         lien = SimpleNamespace(date_prevue=j1, installation=chantier,
                                statut='planifiee', Statut=Intervention.Statut)
         expire = Intervention.lien_client_expire.fget
-        with mock.patch.object(date_de_pose, '_poses_du_chantier', return_value=poses), \
-                mock.patch.object(date_de_pose, 'aujourd_hui_local') as aujourd_hui:
+        with mock.patch.object(lien_suivi, '_jours_de_pose', return_value=poses), \
+                mock.patch.object(lien_suivi, 'aujourd_hui_local') as aujourd_hui:
             aujourd_hui.return_value = j1 + timedelta(days=2)       # jour 3 de la pose
             self.assertIs(expire(lien), False)
             aujourd_hui.return_value = j1 + timedelta(days=40)      # jamais réceptionné
@@ -1151,7 +1151,7 @@ class ContratLot3FormeTests(SimpleTestCase):
             self.assertIs(expire(lien), False)
             aujourd_hui.return_value = j1 + timedelta(days=5)
             self.assertIs(expire(lien), True)
-        self.assertEqual(date_de_pose.GRACE_LIEN_CLIENT, timedelta(days=1))
+        self.assertEqual(lien_suivi.GRACE_LIEN_CLIENT, timedelta(days=1))
 
     def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
         """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à

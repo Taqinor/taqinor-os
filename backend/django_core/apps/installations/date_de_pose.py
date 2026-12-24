@@ -245,28 +245,3 @@ def dates_de_pose(installations, jour=None):
     installations = list(installations)
     poses = poses_retenues(installations, jour)
     return {inst.pk: date_retenue(inst, poses[inst.pk]) for inst in installations}
-
-
-#: Le lien de suivi du client reste servi ce nombre de jours APRÈS son jour de
-#: référence (XFSM7 — durée inchangée).
-GRACE_LIEN_CLIENT = timedelta(days=1)
-
-
-def lien_de_suivi_expire(intervention, jour=None):
-    """PC5-01 — le lien de suivi d'une intervention DATÉE est-il éteint ?
-    Tant que le chantier n'est pas réceptionné : jamais (une pose de
-    plusieurs jours ne perd pas le lien de son premier jour). Ensuite, la
-    grâce (``GRACE_LIEN_CLIENT``) se compte depuis le DERNIER de ces jours :
-    la date de l'intervention, le dernier jour de pose planifié du chantier,
-    sa réception. La coupure à la main (jeton retiré) et l'annulation sont
-    jugées par l'appelant, comme avant."""
-    from .models import Installation
-    jour = jour or aujourd_hui_local()
-    chantier = intervention.installation
-    recu = Installation.canonical_statut(chantier.statut) in (
-        Installation.Statut.RECEPTIONNE, Installation.Statut.CLOTURE)
-    if not recu:
-        return False
-    jours = [intervention.date_prevue, chantier.date_reception,
-             *(p.date_prevue for p in _poses_du_chantier(chantier))]
-    return jour > max(j for j in jours if j) + GRACE_LIEN_CLIENT

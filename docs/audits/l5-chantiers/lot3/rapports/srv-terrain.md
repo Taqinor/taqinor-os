@@ -37,6 +37,22 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — Tour 5 vu à l'écran : PC5-01, PC5-02, PC5-03 (page publique du client)
+
+Un commit par point. Tests en base : écrits ou mis à jour, NON lancés ici. Tests sans base rejoués : voir la fin.
+
+- **PC5-01 — durée de vie du lien de suivi.** `Intervention.lien_client_expire` lit `lien_suivi.lien_de_suivi_expire` (module NEUF, feuille : le modèle ne peut pas importer `date_de_pose`, contrat d'imports M1). Règle : tant que le chantier n'est ni réceptionné ni clôturé, le lien d'une intervention datée ne s'éteint pas ; ensuite, un jour (durée inchangée, `GRACE_LIEN_CLIENT`) après le DERNIER de : date de l'intervention, dernier jour de pose planifié, date de réception. Inchangés : coupure à la main (jeton retiré), intervention ou chantier annulé, intervention sans date (éteinte à sa clôture). Même propriété lue par la photo publique (`photos_client._lien_du_client_servi`).
+  - Test sans base (`ContratLot3FormeTests.test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_reception`) : pose de 4 jours, lien du jour 1 lu le jour 3 → valide ; réceptionné + grâce écoulée → éteint.
+  - Trois tests en base attendaient l'ancienne règle (« lendemain de la date prévue ») : `tests_xfsm7_lien_client.test_expired_link_returns_404`, `tests_suivi_client` (jeton expiré, photo publique). Mis à jour : 200 tant que le chantier n'est pas réceptionné, 404 neutre après.
+  - CONSÉQUENCE À CONNAÎTRE : un chantier jamais réceptionné garde ses liens de suivi sans limite de date (c'est la règle demandée) ; seule la coupure à la main les éteint. Le lien d'une intervention qui n'est pas une pose (contrôle, mise en service) suit la même règle.
+  - Une requête de plus par lecture d'un lien, seulement une fois le chantier réceptionné.
+- **PC5-02 — même prochain jour de présence pour tous les liens.** Cause : l'écran (`SuiviClient.jsx`, `retourDeLEquipe`) écrit « Votre équipe revient … » avec la date de l'intervention DU LIEN ouvert. Serveur : `pose.prochain_jour` (NEUF, contrat `chantier_suivi_client.json` mis à jour) = le prochain jour de pose PLANIFIÉ du chantier après aujourd'hui (calcul de la carte, `pose_commencee`), `null` hors pose en cours. Aucun jour deviné : pas de calcul de jours ouvrés, le serveur ne sert que des jours réellement planifiés. Test en base : deux liens du même chantier, même `prochain_jour`.
+  - **RESTE À L'ÉCRAN (hors de mon lot)** : `SuiviClient.jsx` doit lire `pose.prochain_jour` à la place de `intervention.date_prevue` dans `retourDeLEquipe` ; tant que ce n'est pas fait, les deux liens disent encore deux jours différents. La fenêtre horaire de ce jour n'est pas servie (elle reste celle de l'intervention du lien).
+- **PC5-03 — une seule règle du prénom affichable.** `suivi_client.tire_de_l_identifiant(prenom, compte)` : sur un compte SANS nom de famille, un prénom qui n'est que le début de l'identifiant ou du courriel n'est pas servi. Appelée par `nom_public` (chef d'équipe, technicien du lien, compte rendu par le lien public) et par le conseiller. `nom_public` refuse aussi tout prénom en minuscules. Test sans base : « Rev » (`rev.chef`, `reviseur`) → aucun nom ; « Hamza » avec nom de famille, ou sans nom mais identifiant `tech-03` → « Hamza ».
+  - Les ACTES ne nomment personne par un compte (vérifié : aucun appel de prénom de compte dans `documents/contrats`).
+  - Limite : un vrai prénom saisi sans nom de famille sur un compte dont l'identifiant commence par ce prénom (« Hamza », `hamza`) n'est plus affiché ; il suffit de saisir le nom de famille.
+
 ## EN TÊTE — CI rouge du paquet 1 : date d'une nouvelle (photo) contre date de pose
 
 - `tests_suivi_client…test_le_bureau_relit_et_seule_l_acceptee_parait_chez_le_client` attendait la NOUVELLE datée du jour de pose, qui est dans trois jours dans ce jeu. Tranché par le sens (PC3-09) : une nouvelle ne se date jamais du futur ; la photo acceptée aujourd'hui se date d'aujourd'hui. L'attente du test est mise à jour, la raison écrite dans le test. Le code de `photos_client.py` n'est PAS changé.
