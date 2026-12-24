@@ -79,7 +79,7 @@ Preuve : 5 tests de rendu neufs, dont 3 rouges avant (les 2 autres gardent un co
 Preuve : tests de rendu pour chaque point ; spec des tailles 21 verts sur l'application construite (18 du suivi, 3 du compte rendu à 320, 390 et 1280 px) ; quatre états regardés à 390 × 844. Pile réelle : non rejouée ici.
 
 ## Relecture 4 (tête ae2cef46ef, verdict PROCHE) — suites du 24/12
-**`verdicts-4/PageClient.md` n'est sur aucune branche lue** (`dev-l5-chantiers-lot3` relue juste avant ce commit) : seuls les points décrits dans le message de l'orchestrateur sont traités. Branche du lot fusionnée avant de commencer.
+`verdicts-4/PageClient.md` lu (arrivé en fin de travail avec la dernière fusion de la branche du lot) et confronté point par point à ce qui suit.
 
 ### Clés que la route publique NE SERT PAS (`GET public/installations/intervention/<jeton>/`)
 | Besoin | Clé manquante | Ce que l'écran fait en attendant |
@@ -96,7 +96,7 @@ Preuve : tests de rendu pour chaque point ; spec des tailles 21 verts sur l'appl
 |---|---|
 | PC4-01 date de la pose | corrigé. Dès l'étape « Pose », l'étape et « La pose a commencé. » lisent `pose.date_debut`, jamais la date de l'étape. Cause au serveur : `pose_commencee` ne rend rien une fois le chantier sorti de « En cours », `etapes[].date` retombe alors sur l'horodatage du statut. Une étape antérieure datée APRÈS la pose (« Matériel commandé · 24 déc. » pour une pose du 16) a le même défaut : sa date est tue et sa nouvelle n'est plus montrée |
 | PC4-02 jour en cours | corrigé : « Aujourd'hui, jour 2 sur 4. », « Pose commencée … », « Fin de la pose prévue … » |
-| PC4-03 retour de l'équipe | PARTIEL, voir la clé manquante |
+| PC4-03 retour de l'équipe | PARTIEL, voir la clé manquante. « Pendant dix jours » (interruption comptée) n'est plus dit : pose commencée, seule la durée de `pose.jour.total` est lue |
 | PC4-04 passage sans heure | corrigé pour l'intervention du lien : le jour seul ; rien si elle est passée, déjà commencée ou finie, ou si c'est le jour de la pose déjà dit. PARTIEL pour le mot « contrôle » |
 | PC4-06 hors ligne | corrigé sur le suivi, le compte rendu et la réponse à la date : sans aucune réponse, « Vérifiez votre connexion internet, puis réessayez. » ; une vraie panne du serveur garde « Un souci de notre côté » |
 | PC4-07 deux fonds à 1440 | corrigé, un seul fond, sans défilement horizontal ; l'aperçu de la fiche n'est pas touché |
@@ -131,5 +131,5 @@ Preuve : tests de rendu pour chaque point ; spec des tailles 21 verts sur l'appl
 Essayé hors du dépôt, avec un nginx local et l'application construite, au `curl` : `/intervention/…` et `/intervention-rapport/…` rendent « Votre installation solaire » et la description du client ; `/login` et `/interventions` gardent le titre de l'ERP ; en-têtes de cache et de sécurité présents. NON essayé : l'image `nginx:1.27-alpine` de production et l'aperçu réel dans WhatsApp. Si le titre de `index.html` change un jour, le remplacement ne mord plus : une garde est à ajouter avec le bloc. Une pile qui sert l'écran sans ce nginx (`vite`) garde l'ancien titre.
 
 ### Preuve
-`src/features/installations`, `src/pages/installations`, `src/styles` : 85 fichiers, 1379 tests verts ; les 7 tests neufs du composant et le test de panne modifié rougissent sur l'ancien `SuiviClient.jsx` (8 rouges, 52 verts) ; spec des tailles 21 verts sur l'application construite ; six états mesurés à 390, 360 et 1440 (bas atteint à 360 × 640, aucun débordement horizontal), captures regardées ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_api_shapes` code 0. Deux tests existants disaient « notre côté » sans réponse du serveur : changés avec PC4-06.
+`src/features/installations`, `src/pages/installations`, `src/styles` : 85 fichiers, 1382 tests verts après la dernière fusion ; les 7 tests neufs du composant et le test de panne modifié rougissent sur l'ancien `SuiviClient.jsx` (8 rouges, 52 verts) ; spec des tailles 21 verts sur l'application construite ; six états mesurés à 390, 360 et 1440 (bas atteint à 360 × 640, aucun débordement horizontal), captures regardées ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_api_shapes` code 0. Deux tests existants disaient « notre côté » sans réponse du serveur : changés avec PC4-06.
 Pile réelle : non rejouée ici. Rouges trouvés sur la branche du lot, hors de mes fichiers, NON corrigés : `check_frontend_errors` (`ecrans/AujourdhuiChantiers.jsx`, `lienVersLeClient`, erreur avalée) et PACT159 (`router/moduleGating.js` ligne 96, `InterventionFieldExecution.tour3.test.jsx` ligne 182, `terrain/FinDeJournee.test.jsx` ligne 76).

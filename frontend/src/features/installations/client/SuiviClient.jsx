@@ -121,6 +121,8 @@ const entierPositif = (n) => Number.isInteger(n) && n > 0
 // Relecture 1 — durée de la pose : celle servie, sinon le nombre de jours du premier au
 // dernier jour servis, compris. Un dimanche au milieu rend ce compte douteux : rien n'est dit.
 function dureeDePose(pose) {
+  // PC4-03 — pose commencée : les jours de travail servis (`jour.total`), jamais l'interruption comptée.
+  if (pose?.commencee) return pose.jour?.total ?? null
   if (entierPositif(pose?.duree_jours)) return pose.duree_jours
   const a = lireDate(pose?.date_debut)
   const b = lireDate(pose?.date_fin)

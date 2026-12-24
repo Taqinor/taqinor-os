@@ -278,7 +278,7 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
   }))
 
   it('PC4-03 — pose interrompue : le retour de l’équipe ; sans passage servi, la fin prévue ; après la fin, un passage', () => le24(() => {
-    const pose = { date_debut: '2026-12-19', date_fin: '2026-12-27', commencee: true, jour: null }
+    const pose = { date_debut: '2026-12-19', date_fin: '2026-12-28', duree_jours: 10, commencee: true, jour: null }
     const rendu = (intervention) => {
       render(<SuiviClient suivi={chantier(4, pose)} intervention={intervention} />)
       const t = carte().textContent.replace(/\s/g, ' ')
@@ -289,7 +289,8 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     expect(rendu({ date_prevue: '2026-12-27' })).not.toMatch(/Fin de la pose|Passage/)
     expect(rendu({ date_prevue: '2026-12-27', fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }))
       .toMatch(/revient dimanche 27 décembre, entre 8 h et 9 h\.(?!.*Arrivée prévue)/)
-    expect(rendu(null)).toMatch(/Fin de la pose prévue dimanche 27 décembre\./)
+    expect(rendu(null)).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
+    expect(rendu(null)).toMatch(/Trois personnes\.$/) // jamais « pendant dix jours » : l'interruption n'est pas du travail
     expect(rendu({ date_prevue: '2026-12-30' })).toMatch(/Passage prévu mercredi 30 décembre\./)
     expect(rendu({ date_prevue: '2026-12-30' })).not.toContain('revient')
   }))
