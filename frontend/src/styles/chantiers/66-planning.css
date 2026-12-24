@@ -130,6 +130,7 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
 .chantiers-v2 .pl-lien { align-self: flex-start; min-height: var(--ch-cible); padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-align: left; text-decoration: underline; cursor: pointer; }
 /* Sur UNE ligne dans une carte de 93 px : elle ne touche plus le contour pointillé. */
 .chantiers-v2 .pl-rang > .pl-lien { margin: -6px 0 -8px; padding: 0 0 0 2px; white-space: nowrap; }
+.chantiers-v2 .pl-carte__geste > svg { display: none; }
 .chantiers-v2 .pl-ailleurs > .pl-lien { display: inline-flex; align-items: center; }
 /* Carte étirée : « Changer la date » est un signe de 44 px au bord droit de la carte. */
 .chantiers-v2 .pl-rang[data-etiree='oui'] { position: relative; }
@@ -394,7 +395,15 @@ body:has(.pl-page) [role='alertdialog'].safe-top { padding-top: max(20px, env(sa
   .ch-coque[data-cadre='plein'] .pl-pile > .pl-rang { margin: 0; }
   .ch-coque[data-cadre='plein'] .pl-pile[data-conflit='oui'] { padding-bottom: 4px; }
   .ch-coque[data-cadre='plein'] .pl-cadre-haut { margin-top: 4px; }
-  .ch-coque[data-cadre='plein'] .pl-rang > .pl-lien { margin: -12px 0 -14px; }
+  /* Plein cadre : « Changer la date » est un signe au coin bas droit de la carte (cible de 44 px),
+     plus une ligne sous elle : toute la semaine tient au-dessus du pli. */
+  .ch-coque[data-cadre='plein'] .pl-rang[data-geste='oui'] { position: relative; }
+  .ch-coque[data-cadre='plein'] .pl-rang > .pl-carte__geste { position: absolute; right: 0; bottom: 0; width: var(--ch-cible); height: var(--ch-cible); display: grid; place-items: end; margin: 0; padding: 0 5px 5px 0; }
+  .ch-coque[data-cadre='plein'] .pl-carte__geste > svg { display: block; width: 16px; height: 16px; }
+  .ch-coque[data-cadre='plein'] .pl-carte__geste > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ch-coque[data-cadre='plein'] .pl-rang[data-geste='oui'] > .pl-carte > :last-child { padding-right: 20px; }
+  /* Le retard se dit en toutes lettres sur une carte au bord rouge : son signe lui prenait deux lignes. */
+  .ch-coque[data-cadre='plein'] .pl-carte > .pl-case__alerte > svg { display: none; }
   .ch-coque[data-cadre='plein'] .pl-case { padding-top: 10px; }
   .ch-coque[data-cadre='plein'] .pl-carte { padding-top: 4px; padding-bottom: 5px; gap: 1px; }
   .ch-coque[data-cadre='plein'] .pl-carte__detail,

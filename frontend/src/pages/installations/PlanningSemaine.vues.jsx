@@ -194,9 +194,9 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   )
   return (
     <div className={sansIntervention ? 'pl-rang pl-carte-bloc' : 'pl-rang'} data-du={jours[debut].date} data-au={jours[fin].date}
-      data-etiree={etiree && redatable ? 'oui' : undefined} data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(segment)} {...(redatable ? glisser(`pose:${c.intervention_id}`) : {})}>
+      data-etiree={etiree && redatable ? 'oui' : undefined} data-geste={!etiree && redatable ? 'oui' : undefined} data-sans-intervention={sansIntervention ? 'oui' : undefined} style={place(segment)} {...(redatable ? glisser(`pose:${c.intervention_id}`) : {})}>
       {lien}
-      {redatable && !etiree && <button type="button" className="pl-lien" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}>Changer la date</button>}
+      {redatable && !etiree && <button type="button" className="pl-lien pl-carte__geste" title="Changer la date" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}><Agenda /><span>Changer la date</span></button>}
       {/* Sur une carte étirée, le geste tient DANS la carte : la bande ne grandit pas. */}
       {redatable && etiree && <button type="button" className="pl-carte__date" title="Changer la date" aria-label={`Changer la date : ${c.client}`} onClick={() => onRedater(c, jours[debut].date)}><Agenda /></button>}
       {sansIntervention && onPlanifier && (
