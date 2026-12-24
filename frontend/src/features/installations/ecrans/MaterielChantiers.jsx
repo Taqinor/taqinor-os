@@ -13,7 +13,7 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
-import { decaler, lundiDe } from '../../../pages/installations/PlanningSemaine.helpers'
+import { decaler, direDossier, lundiDe, minuscule, posable } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 
@@ -363,7 +363,7 @@ function LigneChantier({ c, aujourdhui, onFait }) {
         <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link>{detail && <span title={detail}>{detail}</span>}</div>
         {c.manque?.length > 0 && !sansListe
           ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
-          : <p>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
+          : <p title={sansListe ? undefined : c.ligne_etat ?? undefined}>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
@@ -687,7 +687,7 @@ const HORS_LIGNE = 'Hors ligne : le matériel se charge avec le réseau. Il s’
    carte du même jour (raccordement compris) dont le matériel manque le rend « manque ».
    Planning illisible : la réponse du Matériel reste affichée telle quelle. */
 function usePlanning(d, permis) {
-  const [lu, setLu] = useState({ cartes: [], aPlacer: [] })
+  const [lu, setLu] = useState({ cartes: [], aPlacer: [], fiches: {} })
   const debut = permis && d?.poses_7_jours ? d.date : null
   useEffect(() => {
     if (!debut) return undefined
@@ -696,10 +696,18 @@ function usePlanning(d, permis) {
       const lundis = [...new Set([lundiDe(debut), lundiDe(decaler(debut, 6))])]
       const semaines = await Promise.all(lundis.map(async (l) => (await installationsApi.getPlanningSemaine(l)).data))
       if (!vivant) return
-      setLu({
+      const aPlacer = semaines[0].a_placer ?? []
+      setLu((avant) => ({
+        ...avant,
         cartes: semaines.flatMap((s) => (s.equipes ?? []).flatMap((e) => (e.jours ?? []).flatMap((j) => (j.cartes ?? []).map((c) => ({ ...c, date: j.date }))))),
-        aPlacer: semaines[0].a_placer ?? [],
-      })
+        aPlacer,
+      }))
+      // Comme au Planning : ce que dit le dossier se lit sur la fiche, un chantier à la fois.
+      for (const p of aPlacer.filter((x) => posable(x) && !x.prete)) {
+        const r = await installationsApi.getInstallation(p.installation_id).catch(() => null)
+        if (!vivant) return
+        setLu((avant) => ({ ...avant, fiches: { ...avant.fiches, [p.installation_id]: r?.data ?? null } }))
+      }
     }
     lire().catch(() => {})
     return () => { vivant = false }
@@ -714,9 +722,20 @@ function selonLePlanning(p7, cartes) {
   return { ...p7, par_jour, avec_manque, prets: par_jour.length - avec_manque }
 }
 
+/* Le dossier réseau n'empêche pas de fixer une date (règle du Planning, `posable`) : la ligne
+   complète qui n'attend que lui propose « Fixer la date » et dit le dossier en avertissement,
+   jamais quand il est « Non concerné » (`direDossier`). */
+function sansBlocageDuDossier(c, { aPlacer, fiches }) {
+  const p = c.etat === 'complet' && !c.geste && !c.date_pose ? aPlacer.find((x) => x.installation_id === c.installation_id) : null
+  if (!p || p.prete || !posable(p)) return c
+  const fiche8221 = fiches[c.installation_id]
+  const dossier = fiche8221 === undefined ? null : direDossier(fiche8221)
+  return { ...c, ligne_etat: dossier ? `Complet, date à fixer · ${minuscule(dossier)}` : 'Complet, prêt à poser dès qu’une date est fixée', geste: p.peut_modifier === false ? null : 'fixer_date_pose' }
+}
 // Le jour d'électricité (maquette) : la note servie, à défaut le raccordement à venir du Planning.
-function completer(c, { cartes }, aujourdhui) {
-  const elec = c.note ? null : cartes.filter((x) => x.type === 'raccordement' && x.installation_id === c.installation_id && x.date >= aujourdhui).map((x) => x.date).sort()[0]
+function completer(servi, planning, aujourdhui) {
+  const c = sansBlocageDuDossier(servi, planning)
+  const elec = c.note ? null : planning.cartes.filter((x) => x.type === 'raccordement' && x.installation_id === c.installation_id && x.date >= aujourdhui).map((x) => x.date).sort()[0]
   return elec ? { ...c, note: `électricité ${jour(elec, { weekday: 'short', day: 'numeric' })}` } : c
 }
 

@@ -932,4 +932,28 @@ describe('MaterielChantiers — ACHT1403, verdict 7 du lot 3', () => {
     expect(screen.getByText(/ · électricité mar\. 22$/)).toBeTruthy()
     expect(screen.queryByText(/électricité mer\. 23/)).toBeNull()
   })
+
+  const attendDossier = () => reponse((d) => {
+    Object.assign(d.chantiers.find((c) => c.installation_id === 102), { etat: 'complet', date_pose: null, geste: null, ligne_etat: 'Complet, attend le dossier réseau (loi 82-21)' })
+  })
+  const ligneIdrissi = () => screen.getByRole('link', { name: /^Villa Idrissi/ }).closest('li')
+  it.each([
+    ['à renseigner', { regime_8221: null }, 'Complet, date à fixer · dossier réseau à renseigner'],
+    ['non concerné', { regime_8221: 'non_concerne' }, 'Complet, prêt à poser dès qu’une date est fixée'],
+  ])('T7-2 : dossier réseau %s, « Fixer la date » reste offert', async (_, fiche, phrase) => {
+    mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['dossier_82_21'], peut_modifier: true }]))
+    mocks.chantier.mockResolvedValue({ data: { ...fiche, pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur: null }] } } })
+    await rendre(attendDossier())
+    await waitFor(() => expect(within(ligneIdrissi()).getByText(phrase)).toBeTruthy())
+    expect(within(ligneIdrissi()).getByRole('button', { name: 'Fixer la date' }).getAttribute('data-chantier')).toBe('102')
+    expect(mocks.chantier.mock.calls.map(([id]) => id)).toEqual([102])
+  })
+
+  it('T7-2 : l’acompte manque aussi, la ligne garde la phrase servie et n’offre pas de date', async () => {
+    mocks.planning.mockResolvedValue(semaine([], [{ installation_id: 102, prete: false, manques: ['acompte', 'dossier_82_21'], peut_modifier: true }]))
+    await rendre(attendDossier())
+    await waitFor(() => expect(mocks.planning).toHaveBeenCalled())
+    expect(within(ligneIdrissi()).queryByRole('button', { name: 'Fixer la date' })).toBeNull()
+    expect(within(ligneIdrissi()).getByText(/attend le dossier réseau/)).toBeTruthy()
+  })
 })
