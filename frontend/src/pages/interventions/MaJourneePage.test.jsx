@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -599,6 +599,51 @@ describe('MaJourneePage (ACHT1341)', () => {
       const carte = await screen.findByRole('region', { name: 'Prochaine intervention' })
       expect(carte).toHaveTextContent('Villa Bennani')
       expect(container.querySelectorAll('.ch-journee__or')).toHaveLength(1)
+    })
+  })
+
+  // ACHT1521 (lot 3) — la journée finie arrête le suivi de position ; un nouveau
+  // départ le lendemain le relance ; un arrêt fini ne prive pas le suivant du sien.
+  describe('ACHT1521 — suivi GPS et journée finie', () => {
+    const watchPosition = vi.fn(() => 1)
+    const DEPART = '2026-12-22T07:30:00Z'
+    const RETOUR = '2026-12-22T17:42:00Z'
+    beforeEach(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true, value: { watchPosition, clearWatch: vi.fn() } })
+    })
+    // Démonter AVANT de retirer le mock : `clearWatch` est appelé au démontage.
+    afterEach(() => { cleanup(); delete navigator.geolocation; watchPosition.mockClear() })
+    const puce = async (champs) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = { ...arret(data).stops[0], gps_consentement: 'actif', depart_depot_le: DEPART, retour_depot_le: null }
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      return screen.findByTestId('gps-suivi-puce')
+    }
+
+    it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, la puce le dit', async () => {
+      expect(await puce([{ retour_depot_le: RETOUR }])).toHaveTextContent('Suivi arrêté · journée terminée')
+      expect(watchPosition).not.toHaveBeenCalled()
+    })
+
+    it('lendemain, arrêt du jour sans retour : le suivi repart', async () => {
+      expect(await puce([{ jour_chantier: { n: 3, total: 4 } }])).toHaveTextContent('Suivi actif')
+      expect(watchPosition).toHaveBeenCalledTimes(1)
+    })
+
+    it('lendemain, MÊME arrêt repris (départ après le retour de la veille) : le suivi repart', async () => {
+      expect(await puce([{ retour_depot_le: RETOUR, depart_depot_le: '2026-12-23T07:30:00Z' }]))
+        .toHaveTextContent('Suivi actif')
+      expect(watchPosition).toHaveBeenCalledTimes(1)
+    })
+
+    it('premier arrêt fini, second en route : c’est le second qui est suivi', async () => {
+      const p = await puce([{ retour_depot_le: RETOUR },
+        { statut: 'en_route', installation_reference: 'CH-SECOND' }])
+      expect(p).toHaveTextContent('Suivi actif')
+      expect(p.getAttribute('title')).toContain('CH-SECOND')
     })
   })
 

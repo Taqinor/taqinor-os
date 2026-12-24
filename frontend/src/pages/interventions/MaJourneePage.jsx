@@ -280,6 +280,13 @@ export function etatJournee(stop) {
   const jc = stop.jour_chantier
   return jc?.n > 0 && jc.n < jc.total ? 'finie' : 'retour'
 }
+// ACHT1521 (lot 3) — le suivi GPS s'arrête quand `etatJournee` dit « finie » ; un
+// nouveau départ du dépôt APRÈS ce retour (même arrêt repris le lendemain) le relance.
+function suiviTermine(stop) {
+  const reparti = stop.depart_depot_le && stop.retour_depot_le
+    && new Date(stop.depart_depot_le) > new Date(stop.retour_depot_le)
+  return etatJournee(stop) === 'finie' && !reparti
+}
 const PASTILLE_JOURNEE = { finie: 'Journée terminée', retour: 'Retour au dépôt noté' }
 
 function ChantierEnCours({ stop, onToit, onLigne }) {
@@ -651,8 +658,11 @@ export default function MaJourneePage() {
 
   // Revue chantier 26/10/2026 — l'intervention dont la session est OUVERTE
   // (en route / sur site) porte le suivi de position automatique.
-  const sessionGps = rows.find(
-    (r) => ['en_route', 'sur_site'].includes(r.statut) && !r.annulee) ?? null
+  // ACHT1521 (lot 3) — une session dont la journée est finie cède la place à la
+  // suivante ; seule, elle garde la puce, qui dit que le suivi est arrêté.
+  const sessions = rows.filter(
+    (r) => ['en_route', 'sur_site'].includes(r.statut) && !r.annulee)
+  const sessionGps = sessions.find((r) => !suiviTermine(r)) ?? sessions[0] ?? null
   // ACHT1341 — le chantier « Maintenant » : la session ouverte, sinon le premier
   // arrêt pas encore terminé. Les autres arrêts restent dans la liste du jour.
   // ACHT1521 (R5-3) — un arrêt dont la journée est finie (retour au dépôt noté)
@@ -762,7 +772,8 @@ export default function MaJourneePage() {
       {!loading && (
         <Ensuite demain={demain} aCote={sessionGps && (
           <div className="ch-journee__gps">
-            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps} />
+            <GpsTrackingToggle key={sessionGps.id} intervention={sessionGps}
+              journeeFinie={suiviTermine(sessionGps)} />
           </div>)} />)}
       {courant && (
         <button type="button" className="ch-journee__manque" onClick={() => demanderMateriel(courant)}>
