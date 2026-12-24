@@ -496,7 +496,7 @@ function GestesFermes({ fermeture, calepinageId }) {
   )
 }
 
-export default function VariantesCompare({ onRecharger = null, lectureSeule = false, fermeture = null } = {}) {
+export default function VariantesCompare({ onRecharger = null, lectureSeule = false, fermeture = null, raisonDite = false } = {}) {
   const { id } = useParams()
   const [erreurAction, setErreurAction] = useState(null)
   const [enCours, setEnCours] = useState(null)
@@ -683,7 +683,8 @@ export default function VariantesCompare({ onRecharger = null, lectureSeule = fa
         )}
       </div>
 
-      {lectureSeule ? <GestesFermes fermeture={fermeture ?? fermetureAtelier(null)} calepinageId={id} /> : null}
+      {/* `raisonDite` : le bandeau de l'atelier, juste au-dessus, la dit déjà avec le geste pour en sortir. */}
+      {lectureSeule && !raisonDite ? <GestesFermes fermeture={fermeture ?? fermetureAtelier(null)} calepinageId={id} /> : null}
 
       {/* ACAL109 (D-ACAL-2) — ce que « Retenir » change, et ce que le devis chiffre. */}
       <p className="text-sm text-muted-foreground" data-testid="cal-variantes-bandeau">

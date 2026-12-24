@@ -41,7 +41,7 @@ import RemplissageProuve from './RemplissageProuve'
 import PanneauAllees from './PanneauAllees'
 // CAL188 — le badge « calepinage périmé », lu du MÊME champ serveur.
 import BadgePerime from './BadgePerime'
-import { SORTIES_FERMETURE, fermetureAtelier } from './conflitEcriture'
+import { RAISON_SANS_DROIT_MODIFIER, SORTIES_FERMETURE, fermetureAtelier } from './conflitEcriture'
 import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
 /* CALX1 — LE RAIL D'ONGLETS. Treize écrans du module étaient servis par le
    routeur (`module.config.jsx`) sans qu'aucun lien du dépôt n'y mène : livrés
@@ -50,6 +50,7 @@ import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
    panneau = UNE ligne en fin de `atelier/onglets.js` ; ce fichier-ci n'est plus
    rouvert (décision D-CALX 3 et 13). */
 import Rail from './atelier/Rail'
+import { PARAM_ONGLET } from './atelier/onglets'
 // ACAL600 — le niveau expert, tenu ICI (un seul état) ; « Comparer d'autres modules ».
 import { PARAM_MODE, useModeExpert } from './atelier/modeExpert'
 import ComparerModules from './ComparerModules'
@@ -118,15 +119,20 @@ const GESTES_BANDEAU = { revisable: GESTE_REVISER, archive: SORTIES_FERMETURE.ar
 
 function BandeauVerrou({ contexte, calepinageId }) {
   const { etat, raison } = fermetureAtelier(contexte)
+  const [params] = useSearchParams() // le lien du principal revient sur l'onglet ouvert (la comparaison des variantes)
+  const onglet = params.get(PARAM_ONGLET)
+  // Sans droit avec un motif servi : le bandeau, seul à parler, dit aussi qui peut modifier.
+  const geste = GESTES_BANDEAU[etat] ?? (etat === 'sans_droit' && raison !== RAISON_SANS_DROIT_MODIFIER ? SORTIES_FERMETURE.sans_droit : null)
   return (
     <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
       <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
         {etat === 'revisable' || etat === 'fige' ? 'Conception figée' : 'Lecture seule'}
       </p>
       <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">{raison}</p>
-      {GESTES_BANDEAU[etat] ? <p className="mt-1 text-sm text-muted-foreground">{GESTES_BANDEAU[etat]}</p> : null}
+      {geste ? <p className="mt-1 text-sm text-muted-foreground">{geste}</p> : null}
       {etat === 'variante' ? (
-        <Link to={`/calepinage/${calepinageId}`} className="inline-flex min-h-[44px] items-center text-sm underline">
+        <Link to={`/calepinage/${calepinageId}${onglet ? `?${PARAM_ONGLET}=${onglet}` : ''}`}
+          className="inline-flex min-h-[44px] items-center text-sm underline">
           Ouvrir le calepinage principal
         </Link>
       ) : null}
@@ -347,6 +353,7 @@ export default function AtelierPanneaux({
         builderApi={builderApi}
         onRecharger={onRecharger}
         lectureSeule={enLectureSeule}
+        raisonDite={enLectureSeule} // `BandeauVerrou`, ci-dessus : aucun onglet ne la répète
         documentVivant={documentVivant}
         expert={expert}
         onBasculerExpert={basculerExpert}

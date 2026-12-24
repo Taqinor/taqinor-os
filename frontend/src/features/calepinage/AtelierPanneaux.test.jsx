@@ -299,6 +299,24 @@ describe('ACAL42 — bandeau de lecture seule', () => {
 
    ACAL415 — les outils et onglets de l'atelier dans la palette ⌘K.
    ========================================================================== */
+describe('FERMETURE — l’onglet des variantes sous le bandeau', () => {
+  it('la raison n’est dite qu’une fois, et le lien du principal revient sur la comparaison', async () => {
+    const { variante } = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${CTX.calepinage.id}?onglet=variantes&mode=expert`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={
+            <AtelierPanneaux calepinageId={CTX.calepinage.id} contexte={{ ...CTX, variante }} lectureSeule />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: 15_000 })
+    expect(screen.getAllByText('Vous êtes sur une variante du calepinage.', { exact: false })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Ouvrir le calepinage principal' }))
+      .toHaveAttribute('href', `/calepinage/${CTX.calepinage.id}?onglet=variantes`)
+  }, 20_000)
+})
+
 describe('ACAL415 — commandes ⌘K de l’atelier', () => {
   const ecouter = () => {
     const recus = []
