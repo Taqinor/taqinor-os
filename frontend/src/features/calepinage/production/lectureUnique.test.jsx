@@ -29,7 +29,7 @@ import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
-import { declarerSource } from '../atelier/simulationFraiche'
+import { declarerSource, publierResultat } from '../atelier/simulationFraiche'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -521,6 +521,51 @@ describe('Étape Résultats — pose à l’écran différente de la pose simul�
     await screen.findByTestId('cal-resultats-tuiles')
     expect(bandeau()).toBeNull()
     expect(document.querySelector('[data-tuile="heros"]')).not.toHaveTextContent('pose enregistrée')
+  })
+})
+
+/* N12 — après « Enregistrer » depuis Résultats, la coque relit et PUBLIE (simulation repartie), puis un autre lecteur publie
+   sa fin : l'étape montre la MÊME lecture que la mention « Simulation à jour » de l'en-tête, jamais le chiffre d'avant. */
+describe('Étape Résultats — enregistrement, relance du serveur, fin de simulation (N12)', () => {
+  // L'enveloppe axios passe par un helper : la garde des formes apparie par nom de fonction.
+  const lecture = (data) => ({ data })
+  const servi = (p50, plus = {}) => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' }, plus)
+    d.production.total = { ...d.production.total, p50_kwh: p50, complete: true }
+    return d
+  }
+  const relance = () => servi(16163, { simule: false, simulation_perimee: true, production_nature: 'simulation_perimee',
+    motif: 'le plan de pose a changé', simulation_automatique: { en_cours: true, job_id: 9, manquants: [] } })
+  const heros = () => document.querySelector('[data-tuile="heros"]')
+  const monter = async () => {
+    oublierLecturesServies()
+    declarerSource(1, `n12-${Math.random()}`)
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(servi(16163)))
+    render(<MemoryRouter><EtapeResultats calepinageId={1} intervalleMs={5} /></MemoryRouter>)
+    await screen.findByTestId('cal-resultats-tuiles')
+    expect(heros()).toHaveTextContent(/16\s163/)
+  }
+
+  it('la relance publiée retire l’ancien chiffre, l’étape la suit et montre la dernière lecture', async () => {
+    await monter()
+    let finir
+    calepinageApi.calepinages.resultat.mockReturnValue(new Promise((r) => { finir = r }))
+    act(() => publierResultat(1, relance()))
+    expect(document.querySelector('[data-zone="simulation-en-cours"]')).not.toBeNull()
+    expect(heros()).toBeNull()
+    calepinageApi.calepinages.resultat.mockResolvedValue(lecture(servi(17318)))
+    await act(async () => { finir(lecture(servi(17318))) })
+    await waitFor(() => expect(heros()).toHaveTextContent(/17\s318/))
+  })
+
+  it('la fin lue et publiée par un AUTRE écran change le chiffre de l’étape sans nouvelle lecture', async () => {
+    await monter()
+    const lues = calepinageApi.calepinages.resultat.mock.calls.length
+    act(() => publierResultat(1, servi(17318)))
+    expect(heros()).toHaveTextContent(/17\s318/)
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(lues)
   })
 })
 

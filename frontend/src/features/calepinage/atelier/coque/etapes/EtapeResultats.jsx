@@ -32,7 +32,7 @@ import OutilPosePompage from '../../../commun/OutilPosePompage'
 import { useModeExpert } from '../../modeExpert'
 import { PARAM_ONGLET } from '../../onglets'
 import { premierOngletEtape } from '../../parcoursGuide'
-import { relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
+import { ecouterResultat, relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
 import { publierRefus } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
@@ -687,10 +687,15 @@ export default function EtapeResultats({
   const [expert] = useModeExpert()
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
-  const { data, loading, error, refetch } = useResource(
+  const { data: lu, loading, error, refetch } = useResource(
     () => relireResultatPartage(id), id, // lecture partagée : une requête pour tous les écrans, publiée seulement si elle vaut pour la pose courante
     { select: (r) => r.data, errorMessage: messageResultatIndisponible },
   )
+  // N12 — la dernière lecture PUBLIÉE prime (relecture de l'enregistrement, fin de la simulation relancée, lue par la coque ou un
+  // autre écran) : « Simulation à jour » (en-tête) et le chiffre viennent de la MÊME lecture ; « en cours » publié se suit ici.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
+  const data = publie?.id === id ? publie.data : lu
   // T4-X8-013 — le résultat lu ici est celui que reprennent le résumé de la feuille « Avancé » et le Total du constructeur :
   // `relireResultatPartage` le publie, et jamais une lecture partie avant un enregistrement (critique K, A2).
   // ACAL1650 — en guidé le blocage vient de `simulation_automatique.manquants` (pas du bouton de calcul) : publié, le
