@@ -253,7 +253,7 @@ def _dates_sans_intervention(installations, debut, fin):
                  .filter(annule=False, statut__in=statuts_avant_pose(),
                          date_pose_prevue__range=(debut, fin))
                  .exclude(est_estampillee()).exclude(Exists(_pose_datee()))
-                 .select_related('client', 'devis').order_by('date_pose_prevue', 'pk')):
+                 .select_related('client', 'devis', 'lead').order_by('date_pose_prevue', 'pk')):
         par_jour[inst.date_pose_prevue].append(inst)
     return par_jour
 
@@ -472,7 +472,7 @@ def _a_placer(installations, user, peut=True):
               .filter(Q(date_pose_prevue__isnull=True) | est_estampillee(),
                       annule=False, statut__in=statuts_avant_pose())
               .exclude(Exists(_pose_datee()))
-              .select_related('client', 'devis', 'technicien_responsable')
+              .select_related('client', 'devis', 'lead', 'technicien_responsable')
               .order_by('date_creation', 'pk')[:MAX_A_PLACER])
     lignes = list(lignes)
     preparations = preparations_chantiers(lignes, user)

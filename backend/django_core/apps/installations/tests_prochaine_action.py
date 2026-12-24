@@ -870,6 +870,31 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             date_proposee=demain + datetime.timedelta(days=5))
         verifier('replanifier_prevenir')
 
+    def test_client_oppose_aucun_rappel_propose(self):
+        """Client opposé au contact : la fiche ne propose plus le rappel que
+        la route refuse ; s'il propose lui-même une date, le geste ouvre le
+        planning, sans le prévenir. Le témoin est joué avant l'opposition."""
+        from apps.installations import confirmation_pose
+        from apps.installations.models import ReponseDatePose
+        demain = timezone.localdate() + datetime.timedelta(days=1)
+        inst = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain,
+            contact_site_telephone='0612345678')
+        _pose_avec_technicien(self.company, inst, demain)
+
+        def verifier(geste, statut):
+            _carte, fiche = self._carte_et_fiche(inst)
+            self.assertEqual((fiche['cle'], fiche['geste']), ('confirmer_pose', geste))
+            r = self.api.get(f'{BASE}{inst.pk}/lien-whatsapp/?message=Bonjour')
+            self.assertEqual(r.status_code, statut, r.content)
+        verifier('envoyer_rappel_whatsapp', 200)
+        Lead.objects.filter(pk=inst.lead_id).update(ne_plus_contacter=True)
+        verifier(None, 409)
+        confirmation_pose.enregistrer_reponse(
+            inst, demain, canal=ReponseDatePose.Canal.LIEN_CLIENT,
+            date_proposee=demain + datetime.timedelta(days=5))
+        verifier('ouvrir_planning', 409)
+
     def test_la_reponse_du_client_est_la_cinquieme_condition_pour_tous_les_roles(self):
         """« 4 sur 5 » au bureau ET au Technicien (qui lisait « 4 sur 4 »),
         avec les mêmes mots ; ``ok`` (prêt de notre côté) n'en dépend pas. La
