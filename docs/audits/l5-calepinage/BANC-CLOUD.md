@@ -1984,3 +1984,32 @@ Contre `88b977a75d` (auteur) : lu, non exécuté — pas de gel, un devis signé
 - Hérité de 85 : « Lecture seule » sans droit déborde déjà en scène courte à 360 × 740 (même règle `:1484`).
 - Les 4 autres bandeaux : inchangés. Les trois bandeaux repliables à bouton sont **OPTIONNELS** : `pv21-reviser` et `cal-sync-bloquants` sont déjà masqués sur 85 derrière « En savoir plus » dès qu'un avertissement les précède, et un toucher sur « 2 alertes » rend le bouton ; « Devis envoyé » n'a pas de bouton.
 - Tests : `BandeauxCoque` 105/105 ; mutations tuées (2, 1, 2 rouges) ; 11 fichiers 638 verts, 6 rouges (les 6 `Rail.usage` de 85) ; gardes verts ; aucun conflit avec 85.
+
+## ASSEMBLAGE `integration-86` @ `091e03c848` — **PAS PRÊT : 10 points bloquants sur les 20 de 85** (juge Opus)
+
+**À SAVOIR D'ABORD**
+1. 86 n'est PAS « 85 + correctifs » : c'est `coches-85` (`d33b43d183`) + une fusion de `main`. Les fusions de 85 `cloud6b`, `cloud7b`, `cloud5b`, `cloud8-preuves` n'y sont plus — donc **plus aucune archive de traces (0 contre 27), plus de jetons JWT, plus de `.pdf.tmp`**, et `composition.py` Transport (`9a7210ec07`) est sorti.
+2. **Aucun correctif testé du banc n'y est** (`cloud-banc84`, `cloud-banc85`, `cloud-pose-en-l-corrige`, `cloud-trace-main`, `cloud-picker-*`). **Lane lancée : `lot69/cloud-banc86`** = 86 + `cloud-banc84` + `fa8b908389` (marge du L).
+3. Deux défauts vus d'un client restent : l'étude électrique d'un devis ENVOYÉ est réécrite (`preuves-04`, toujours dedans), et un toit en L reçoit des panneaux dans la marge.
+
+| Point | 86 | Preuve |
+|---|---|---|
+| 1 écrivains du layout | LEVÉ | garde rc 0 |
+| 2 goldens | **NON LEVÉ** | `test_conception_lead` 3 échecs / 219 (`ci_fiches_completes`) ; verts sur `main` |
+| 3 OpenAPI | **NON LEVÉ** | `--strict` rc 1 : manquent `DevisErreurFigeOuTotal`, `DevisErreurTailleOuTotal`, `DevisTotalConfirmeRequestRequest` |
+| 4 `setbacksPV63` | **NON LEVÉ** | 2 rouges / 44 (44/44 sur `main`) : L de 14 × 11 m, retrait 1,50 m → 20 panneaux à 0,50 m du bord (`main` : 18 à 1,50 m) |
+| 5 étude d'un ENVOYÉ réécrite | **NON LEVÉ** | sonde 40 panneaux : 2 chaînes de 20 → 4 de 10 après `rafraichir_conception_electrique_devis`, câble DC 30 → 22 m ; inchangé sur 83 |
+| 6 `chaines_ci._fenetre` | **NON LEVÉ** | rend `(6, 20, '')` : limite du matériel DC ignorée |
+| 7-8 `CODES_BLOQUANTS_DU_COUPLE` | **NON LEVÉ** | sans `CH_VOC_FROID_AU_DESSUS_ORGANES_DC`, aucune décision |
+| 9 seuils électriques | **NON LEVÉ** | rc 1 : `tensions_dc.py:20,26` sans source |
+| 10 `Rail.usage` | **NON LEVÉ** | 6 rouges / 69 (50/50 sur `main`) |
+| 11 composition Transport | LEVÉ | `9a7210ec07` absent (reste +18/−3 de `cable-trace-devis-4`) |
+| 12-16 | LEVÉS | money, override, ancres, filtre CI, clés du document : rc 0 |
+| 17 fichiers ≥ 2 000 lignes | **NON LEVÉ** (le garde, lui, rend rc 0) | `56-coque-responsive.css` 2 096 → 2 169 ; `electrical_service.py` 1 998 → **2 001** ; `BoutonDevis.test.jsx` +2 ; `chaines.py` +3 ; `offres_tailles.py` +5 |
+| N1, N2, N3 | LEVÉS | rc 0 ; aucun `.pdf.tmp` |
+
+Aucun constat neuf propre à 86 ; aucun test affaibli vu. Aucune des 9 branches refusées par le banc n'est entrée (vérifié par `git cherry` et par le code) — **sauf `preuves-04`, refusée plus tôt, qui y est avec son motif (points 5 à 9)**.
+
+Verts : `stage-names` 195/198 (seuils + son auto-test apportés ; pwsh propre au banc), `backend-lint`, `lint-imports`, migrations, `garde_rendu`, `VERSION_RENDU` 7 comme `main` ; Django 12 modules 450/450 ; frontend 13 fichiers 896/896 ; web 9 fichiers 513/513 + `npm run check`. Non couvert : suites complètes, e2e, pdf.
+
+**Par qui chaque point tombe** : 2, 3, 10 → `cloud-banc84` ; 4 → `cloud-pose-en-l-corrige` `fa8b908389` ; 5 à 9 → décision du fondateur sur `preuves-04` (ou la sortir de l'assemblage) ; 17 → à trancher (le garde passe).
