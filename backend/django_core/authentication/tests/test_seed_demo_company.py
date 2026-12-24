@@ -313,3 +313,20 @@ class SeedDemoNomsDesComptesTest(TestCase):
             CustomUser.objects.get(username='demo_resp').get_full_name(), 'Sara')
         autre.refresh_from_db()
         self.assertEqual(autre.get_full_name(), '')
+
+    def test_acht1506_les_comptes_de_la_societe_complete_ont_un_nom(self):
+        """Mutant : créer ``demo_admin_full`` sans prénom ni nom ⇒ échec."""
+        from authentication.management.commands.seed_demo import Command
+
+        def noms():
+            return [CustomUser.objects.get(username=u).get_full_name()
+                    for u in ('demo_admin_full', 'demo_resp_full')]
+        call_command('seed_demo_company', verbosity=0)
+        self.assertEqual(noms(), ['Salma Chraibi', 'Mehdi Lahlou'])
+        tous = list(Command.NOMS_DES_COMPTES.values())
+        self.assertEqual(len(set(tous)), len(tous), tous)
+        CustomUser.objects.filter(username='demo_admin_full').update(first_name='', last_name='')
+        CustomUser.objects.filter(username='demo_resp_full').update(first_name='Sara', last_name='')
+        for _ in range(2):  # le second passage ne change rien
+            call_command('seed_demo_company', verbosity=0)
+            self.assertEqual(noms(), ['Salma Chraibi', 'Sara'])
