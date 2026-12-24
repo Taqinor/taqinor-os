@@ -127,7 +127,7 @@ class RenduDesCinqPiecesTest(SimpleTestCase):
             ['plan_pose', 'plan_cablage', 'nomenclature',
              'manuel_proprietaire'])
         self.assertEqual(len(signalements), 1)
-        self.assertIn('Document as-built', signalements[0])
+        self.assertIn('Plan de recollement (as-built)', signalements[0])
 
 
 class RendusDossierFinChantierDeclareLesCinqPiecesTest(SimpleTestCase):

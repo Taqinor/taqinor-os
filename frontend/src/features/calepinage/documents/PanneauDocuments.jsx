@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { LECTURE_LENTE } from '../../../api/calepinage/simulation'
@@ -19,7 +19,7 @@ import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte, LienDAvis } from './ColonneDocuments'
-import { publicDe } from './publics'
+import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
 import Attente from './Attente'
 import DevisEnvoye from './DevisEnvoye'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -266,6 +266,13 @@ function ResultatPost({ resultat }) {
   )
 }
 
+/** D107-9 — le destinataire d'une pièce de la vue Expert ; rien quand son code n'est pas au registre. */
+function PublicDeLaPiece({ code, publics }) {
+  const destinataire = publicDeLaPiece(code, publics)
+  return destinataire
+    ? <p className="text-xs text-muted-foreground" data-testid={`cal-doc-public-${code}`}>{destinataire}</p> : null
+}
+
 /** Une carte de document (contrat `calepinage_documents.json`) : libellé,
     format, bouton de téléchargement (actif seulement si `disponible`), le
     motif SOUS le bouton quand il ne l'est pas — suivi de la liste `manque[]`
@@ -275,7 +282,7 @@ function ResultatPost({ resultat }) {
     entrées), Remettre (versionne), Aperçu HTML, DXF, méthode POST. */
 function CarteDocument({
   entree, calepinageId, enCours, enFond, onTelecharger, erreurs,
-  langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise,
+  langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise, publics,
 }) {
   const estPost = entree.methode === 'POST'
   const langues = entree.langues || []
@@ -288,7 +295,7 @@ function CarteDocument({
         <div>
           <p className="text-sm font-medium text-foreground">{entree.libelle}</p>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">{entree.format}</p>
-          <p className="text-xs text-muted-foreground" data-zone="public">{publicDe(entree.code)}</p>
+          <PublicDeLaPiece code={entree.code} publics={publics} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -555,16 +562,18 @@ const SORTIES_REMETTABLES = new Set([
     servie est affichée telle quelle (libellé, format, motif) ; l'`endpoint`
     vient de l'entrée, jamais reconstruit. */
 function SectionSorties({
-  sorties, enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise, carteDxf = null,
+  sorties = [], documents = [], rendreDocument, publics,
+  enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise, carteDxf = null,
 }) {
   const [expert] = useModeExpert()
-  if (!sorties?.length) return null
+  if (!sorties.length && !documents.length) return null
   const dxf = sorties.find((s) => s.code === 'dxf' && s.endpoint?.includes('export.dxf/'))
-  return (
-    <div className="rounded-md border border-border/60 p-3" data-testid="cal-doc-sorties">
-      <p className="text-sm font-medium text-foreground">Plans et exports</p>
-      <div className="mt-2 space-y-2">
-        {sorties.map((sortie) => {
+  const avecKml = expert && Boolean(dxf)
+  // D107-9 — UNE liste, groupée par public : documents et sorties d'un même destinataire côte à côte.
+  const groupes = grouperParPublic(
+    [...documents.map((d) => d.code), ...sorties.map((s) => s.code), ...(avecKml ? ['kml'] : [])], publics,
+  )
+  const carteSortie = (sortie) => {
           const pack = sortie.code === 'pack_technique'
           const rendu3d = sortie.code === 'image_3d'
           return (
@@ -577,7 +586,7 @@ function SectionSorties({
                 <div>
                   <p className="text-sm text-foreground">{sortie.libelle}</p>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">{sortie.format}</p>
-                  <p className="text-xs text-muted-foreground" data-zone="public">{publicDe(sortie.code)}</p>
+                  <PublicDeLaPiece code={sortie.code} publics={publics} />
                   {/* Lot 69 (ACAL1721) — la ligne DXF dit ce que dit la carte guidée : même description, même avis
                       (`cartesGuide`, `AvisDeCarte`), au lieu de l'ancienne carte qui taisait « Enregistrez le calepinage… ». */}
                   {sortie.code === 'dxf' && carteDxf ? (
@@ -641,14 +650,17 @@ function SectionSorties({
               <RetourRemise retour={retoursRemise?.[sortie.code]} code={sortie.code} />
             </div>
           )
-        })}
+  }
+  // ACAL536 (voir plus bas) : le KML n'est pas servi par l'inventaire, il se range avec son public.
+  const ligneKml = () => (
+    <>
         {/* ACAL536 — niveau expert : le KML pour Google Earth, par
             `calepinageApi.calepinages.exportKml` (même porte d'approbation que
             le DXF côté serveur) ; sans entrée DXF servie, pas de bouton. */}
-        {expert && dxf && (
-          <div className="flex flex-wrap items-center gap-2">
+        {avecKml && (
+          <div key="kml" className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-foreground">Export pour Google Earth (KML)</p>
-            <p className="text-xs text-muted-foreground" data-zone="public">{publicDe('kml')}</p>
+            <PublicDeLaPiece code="kml" publics={publics} />
             <Button
               size="sm"
               variant="outline"
@@ -663,7 +675,22 @@ function SectionSorties({
             <ErreursSortie erreurs={erreurs.kml} />
           </div>
         )}
-      </div>
+    </>
+  )
+  return (
+    <div className="rounded-md border border-border/60 p-3" data-testid="cal-doc-sorties">
+      <p className="text-sm font-medium text-foreground">Documents par destinataire</p>
+      {groupes.map((groupe) => (
+        <section key={groupe.cle} className="mt-3 space-y-2" data-testid={`cal-doc-groupe-${groupe.cle}`}>
+          {groupe.libelle && <h3 className="text-sm font-semibold text-foreground">{groupe.libelle}</h3>}
+          {groupe.codes.map((code) => {
+            const document = documents.find((d) => d.code === code)
+            if (document) return rendreDocument(document)
+            const sortie = sorties.find((s) => s.code === code)
+            return sortie ? carteSortie(sortie) : <Fragment key={code}>{ligneKml()}</Fragment>
+          })}
+        </section>
+      ))}
     </div>
   )
 }
@@ -1158,28 +1185,31 @@ function PanneauDocumentsDuCalepinage({
           {data.co2_omis.motif} <LienDAvis lien={LIEN_REGLAGE_CO2} testId="cal-doc-co2-lien" />
         </p>
       )}
-      {documents.map((entree) => (
-        <CarteDocument
-          key={entree.code}
-          entree={entree}
-          calepinageId={id}
-          enCours={Boolean(enCours[entree.code])}
-          enFond={enCours[entree.code] === 'fond'}
-          onTelecharger={() => telecharger(entree.code)}
-          erreurs={erreurs[entree.code]}
-          langue={langueDe(entree)}
-          onLangue={(l) => setLangues((precedent) => ({ ...precedent, [entree.code]: l }))}
-          onRemettre={() => remettre(entree.code)}
-          enRemise={enRemise === entree.code}
-          onApercu={() => apercu(entree.code)}
-          onAutreFormat={(format) => telechargerAutreFormat(entree.code, format)}
-          resultatPost={resultatsPost[entree.code]}
-          retourRemise={retoursRemise[entree.code]}
-        />
-      ))}
-      {/* ACAL228 — la section « Plans et exports » : l'inventaire `sorties/`. */}
+      {/* ACAL228 — les inventaires `documents/` et `sorties/` en une liste, groupée par public (D107-9). */}
       <SectionSorties
         sorties={inventaireSorties?.sorties}
+        publics={data?.publics}
+        documents={documents}
+        rendreDocument={(entree) => (
+            <CarteDocument
+              key={entree.code}
+              publics={data?.publics}
+              entree={entree}
+              calepinageId={id}
+              enCours={Boolean(enCours[entree.code])}
+              enFond={enCours[entree.code] === 'fond'}
+              onTelecharger={() => telecharger(entree.code)}
+              erreurs={erreurs[entree.code]}
+              langue={langueDe(entree)}
+              onLangue={(l) => setLangues((precedent) => ({ ...precedent, [entree.code]: l }))}
+              onRemettre={() => remettre(entree.code)}
+              enRemise={enRemise === entree.code}
+              onApercu={() => apercu(entree.code)}
+              onAutreFormat={(format) => telechargerAutreFormat(entree.code, format)}
+              resultatPost={resultatsPost[entree.code]}
+              retourRemise={retoursRemise[entree.code]}
+            />
+        )}
         enCours={enCoursSortie}
         enRemise={enRemiseSortie}
         erreurs={erreursSorties}
@@ -1228,6 +1258,7 @@ function PanneauDocumentsDuCalepinage({
         enFondDe={(c) => estDocument(c) && enCours[c.code] === 'fond'}
         apercuEnVolDe={(c) => apercuEnVol === c.code}
         erreursDe={(c) => (estDocument(c) ? erreurs[c.code] : erreursSorties[c.code])}
+        publics={data?.publics}
         onTelecharger={(c) => {
           if (c.livre === 'schema_unifilaire') return schemaPdf(c, false) // ACAL1723
           return estDocument(c) ? telecharger(c.code) : telechargerSortie(c.entree)
