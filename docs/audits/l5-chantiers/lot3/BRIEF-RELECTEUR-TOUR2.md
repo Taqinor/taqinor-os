@@ -22,3 +22,12 @@ liste exacte de ce qui sépare.
 Rappels qui ne bougent pas : les mots de passe se lisent depuis ton script (`comptes.txt`), jamais affichés ni
 recopiés, ni les jetons de session ; jamais la production ; ne signe aucun acte, n'envoie aucun message externe, ne
 supprime aucun chantier ; dis chaque donnée que tu as changée.
+
+## Connexion : une seule façon (ajout du 24/12, après trois fuites de mots de passe d'essai)
+Tu n'ouvres JAMAIS `comptes.txt` (ni `cat`, ni Read, ni `grep`, ni `readFileSync` dans ton script). Les profils sont :
+`demo_admin` et `rev_directeur` (Directeur), `rev_responsable`, `rev_technicien`, `rev_commercial`,
+`rev_adminventes`. Pour te connecter, ton script fait seulement :
+`import { ouvrir } from 'file:///C:/dev/taqinor-pile-chl5/connexion.mjs'` puis
+`const { browser, page } = await ouvrir('rev_technicien', { width: 390, height: 844 })`.
+N'affiche jamais le contenu d'une requête de connexion, d'un `localStorage`, d'un cookie ou d'un en-tête
+`Authorization`. Si `ouvrir` échoue, rends l'erreur telle quelle et arrête-toi : ne contourne pas.
