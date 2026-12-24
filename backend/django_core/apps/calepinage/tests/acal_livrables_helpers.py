@@ -23,10 +23,10 @@ from apps.calepinage.services.electrique import (
 )
 from apps.calepinage.services.simulation import simuler_calepinage
 
+from ._m0_en_attente import pvgis_injoignable, sans_pvgis  # noqa: F401 — réexportés aux essais
 from .test_cal171_planche import LAYOUT as _LAYOUT_PLANCHE
-from .test_calx5_simulation import (  # noqa: F401 — PVGIS : réexportés aux essais
+from .test_calx5_simulation import (
     LAYOUT as LAYOUT_SIMULABLE, MATERIEL, REGLAGES, _ClientRejoue,
-    pvgis_injoignable, sans_pvgis,
 )
 
 #: La conception dessinable des essais de planche (contour, sommets, modules

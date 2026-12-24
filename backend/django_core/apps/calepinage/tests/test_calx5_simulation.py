@@ -31,7 +31,6 @@ Run :
 """
 import json
 import pathlib
-import unittest
 from unittest import mock
 
 from django.test import SimpleTestCase, TestCase
@@ -41,26 +40,9 @@ from apps.calepinage.services.chaine_pertes import ORDRE_ETAPES
 from apps.calepinage.services.simulation import (
     SimulationRefusee, construire_contexte, simuler_calepinage,
 )
-from apps.calepinage.tests._m0_en_attente import (
-    EN_ATTENTE_SIMULATION as EN_ATTENTE, affirmer_non_servies, sans,
+from apps.calepinage.tests._m0_en_attente import (  # noqa: F401
+    EN_ATTENTE_SIMULATION as EN_ATTENTE, affirmer_non_servies, sans, sans_pvgis as setUpModule,
 )
-
-
-def pvgis_injoignable():
-    """Aucun essai n'appelle PVGIS : ``urlopen`` répond « hors réseau », comme un poste sans Internet."""
-    return mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau : PVGIS bouchonné'))
-
-
-def sans_pvgis():
-    """:func:`pvgis_injoignable` pour tout un module d'essais (importée sous le nom ``setUpModule``).
-
-    Posé par ``__enter__`` et non ``start()`` : un ``mock.patch.stopall`` d'essai ne le retire pas."""
-    bouchon = pvgis_injoignable()
-    bouchon.__enter__()
-    unittest.addModuleCleanup(bouchon.__exit__, None, None, None)
-
-
-setUpModule = sans_pvgis
 
 
 CONTRAT = json.loads(
