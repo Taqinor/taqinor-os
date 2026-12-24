@@ -872,6 +872,18 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
   })
 
+  it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {
+    const motif = 'Ce client a demandé à ne plus être contacté.'
+    argentServi(null)
+    installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+    const d = exemple()
+    d.a_regler = [LIGNE('acompte_attendu')]
+    rendre(d)
+    expect(await within(regler()).findByText(motif)).toHaveAttribute('title', motif)
+    expect(regle('.chantiers-v2 .ch-auj__motif')).toContain('text-overflow: ellipsis')
+    expect(regle('.chantiers-v2 .ch-auj__refus')).toContain('height: var(--ch-cible)')
+  })
+
   it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
     const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
     expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')

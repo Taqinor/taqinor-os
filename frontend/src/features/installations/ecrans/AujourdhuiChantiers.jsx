@@ -208,7 +208,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   if (motif) return (
     <div className="ch-auj__refus">
       <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
-      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status">{motif}</span>
+      <span id={`${idMotif}-motif`} className="ch-auj__motif" role="status" title={motif}>{motif}</span>
     </div>
   )
   return (<>

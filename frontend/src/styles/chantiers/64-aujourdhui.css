@@ -199,11 +199,13 @@
 /* Deux gestes pour un même chantier (acompte et matériel) : l'un sous l'autre. */
 .chantiers-v2 .ch-auj__gestes { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .chantiers-v2 .ch-auj__gestes > .ch-auj__refus { flex: none; max-width: 193px; }
-/* AU6-3 — bouton inactif et son motif dessous (client opposé, pas de numéro). */
-.chantiers-v2 .ch-auj__refus { flex: 0 0 193px; display: flex; flex-direction: column; gap: 4px; }
+/* AU6-3 — bouton inactif et son motif dessous (client opposé, pas de numéro) : à eux deux, la
+   hauteur d'un bouton, donc une ligne de même hauteur que les autres. Motif entier en infobulle. */
+.chantiers-v2 .ch-auj__refus { flex: 0 0 193px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; height: var(--ch-cible); }
+.chantiers-v2 .ch-auj__refus > .ch-auj__bouton { min-height: 26px; font-size: 13px; }
 .chantiers-v2 .ch-auj__bouton--attente,
 .chantiers-v2 .ch-auj__refus > .ch-auj__bouton:disabled { opacity: .55; cursor: not-allowed; }
-.chantiers-v2 .ch-auj__motif { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__motif { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 16px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {
   min-height: 52px;
   padding: 0 18px;
@@ -319,6 +321,9 @@ body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-are
   .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
   .chantiers-v2 .ch-auj__gestes,
   .chantiers-v2 .ch-auj__refus { flex: 1 1 100%; max-width: none; }
+  /* Au doigt, pas d'infobulle : le motif se lit en entier. */
+  .chantiers-v2 .ch-auj__refus { height: auto; gap: 4px; }
+  .chantiers-v2 .ch-auj__motif { white-space: normal; }
   .chantiers-v2 .ch-auj__bouton,
   .chantiers-v2 .ch-auj__lien-action { min-height: 48px; width: 100%; }
   .chantiers-v2 .ch-auj__bouton--or { min-height: 56px; }
