@@ -14,6 +14,32 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Verdict du tour 2 (Fiche = PROCHE) : ce qui est fait (24/12)
+`verdicts-2/Fiche.md` et `preuve-2/` n'étaient pas encore poussés : travail fait d'après le message de l'orchestratrice. Branche du lot fusionnée d'abord (`--no-ff`).
+
+| Écart | État | Ce qui change |
+|---|---|---|
+| F1 bouton WhatsApp | ÉCRAN PRÊT, VIENT AVEC srv-fiche | Le serveur servait `geste: null`. `lane/l5ch3-srv-fiche` sert désormais `envoyer_rappel_whatsapp` : bouton présent. L'écran avait bien un défaut : il retirait le bouton quand `peut_modifier` était faux, même geste servi. Corrigé : un geste servi a toujours son bouton. |
+| G1 « Annuler » du passe-outre | FERMÉ | Correctif APOD12 repris à l'identique (f27a01bcf0 et 57f58617d0), pour `InstallationDetail.jsx` et son test `cht22` SEULEMENT (les fichiers `contrats/` ne sont pas à moi). En plus : le champ Statut revient à sa valeur d'avant. |
+| G2 réserves de la recette | FERMÉ | Sans fiche enregistrée, la route sert `{record: null}` sans réserves. Elles sont relues sur le chantier à l'ouverture. Lecture en panne : c'est dit, jamais « Aucune réserve. ». |
+| F2 phrase de l'action | AU SERVEUR | Servi : « Pose du 28 déc. : le client n'a pas encore confirmé. ». Maquette : « Tout est prêt de notre côté. Il n'a pas encore répondu au message du 16. ». L'écran n'invente pas la date du message. |
+| F3 | FERMÉ | « 28 déc. · Hamza » (« Équipe 2 » garde son mot). |
+| F4 | FERMÉ | Surtitre : 119,8 px mesurés avec la police de la marque (127,95 avant). |
+| G3 équipe | VIENT AVEC srv-fiche | `equipes_des_chantiers` : une seule règle pour l'en-tête et la carte. Rien à changer à l'écran. |
+| G4 « Terminer la pose » | VIENT AVEC srv-fiche | Le serveur ne sert plus de geste ; l'écran dit « À faire sur place, par l'équipe de pose. ». |
+| G5 titres collés en haut | FERMÉ pour les dialogues ouverts depuis la fiche | Marge de 20 px mesurée. Cause : `.safe-top` (`styles/deploy/02-coquille.css`) met la marge haute à 0 pour TOUS les dialogues de l'ERP ; chaque écran le corrige chez lui. À régler une fois à la source, hors de mes fichiers. |
+| G6 jargon | FERMÉ dans mes fichiers | Plus de « § », « as-built », « string », « I-V », « Consultative », ni de code d'étape brut. La norme reste dans le titre du dialogue de recette (un essai e2e le lit). « Étape bloquée par un gate » est dans `ui/RaisonsBlocageGate.jsx`, pas à moi. |
+| G7 ligne technique au fil | NON TRAITÉ | Je ne sais pas quelle ligne : il me faut son texte exact. |
+| T1 « 4 sur 4 » | FERMÉ | Défaut de l'écran : ma correction G4 du tour 1 coupait la lecture au technicien, que le serveur lui ouvre maintenant. Rouverte, sans la coche. srv-fiche sert aussi le point dans `pret_a_poser` : pas de double compte. |
+| T2 champs sans enregistrement | FERMÉ | Champs du chantier et du dossier 82-21 en lecture seule, avec la phrase qui le dit ; formulaire d'équipement retiré à qui ne peut pas en ajouter. |
+| T3 ajout d'intervention | FERMÉ À L'ÉCRAN | Formulaire, chaîne standard et récurrences réservés au bureau. Le serveur accepte toujours la création par un technicien : garde à poser côté serveur. |
+| T4 téléphone | FERMÉ | À 390 px la prochaine action commence à y = 160 (716 avant). |
+
+**Au pli avec le lot 4** : `InstallationDetail.jsx` devrait passer sans conflit. `InstallationDetail.cht22.test.jsx` peut en avoir un : le lot 4 attend que le Statut reste sur la valeur refusée, ta demande dit l'inverse. Garder la version de cette branche.
+
+**Contrôles** : vitest 73 fichiers, 1 053 verts ; `fiche/` et `coque/` rejoués avec le contrat de srv-fiche copié puis retiré, 180 verts ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 205 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, pas contre un vrai serveur.
+**Sous-agents** : aucun ce tour-ci, les corrections étaient petites et presque toutes dans les mêmes fichiers.
+
 ## Verdict 1 du relecteur (Fiche = PROCHE) : ce qui est fait (24/12)
 Le fichier `verdicts-1/Fiche.md` n'est pas sur la branche ; travail fait d'après le message de l'orchestratrice et les captures `preuve-1/Fiche-*.png`.
 
