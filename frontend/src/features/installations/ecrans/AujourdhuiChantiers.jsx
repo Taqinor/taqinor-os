@@ -32,11 +32,15 @@ import { toast } from '../../../ui'
    message WhatsApp prêt (rien ne part seul) ; sans le droit de planifier, le
    bouton devient « Ouvrir le planning ». « Commander les manques » ouvre le MÊME
    dialogue « Préparer la commande » que la vue Matériel. « Donner des nouvelles »
-   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, il mène à la fiche. */
+   (ACHT1904) propose le message WhatsApp prêt ; sans ce droit, il mène à la fiche. « Fixer la réception »
+   ouvre l'écran de réception du chantier, pas sa fiche (qui redemandait le geste). */
 
 const A_RENSEIGNER = 'à renseigner'
 const PLANNING = '/planification'
 const fiche = (id) => `/chantiers?id=${id}`
+// Écran « Réception avec le client » : sa route est dans le routeur, pas dans module.config,
+// et n'a pas d'autre garde que l'accès au module (la même que la fiche).
+const RECEPTION = '/chantiers/reception'
 // Clé de geste servie → écran existant (et droit éventuel en plus de la route).
 const GESTES = {
   replanifier_prevenir: () => PLANNING,
@@ -46,7 +50,7 @@ const GESTES = {
   voir_demande: () => '/chantiers/demandes-achat',
   preparer_commande: fiche,
   imprimer_chargement: fiche,
-  fixer_reception: fiche,
+  fixer_reception: (id) => `${RECEPTION}?id=${id}`,
   donner_nouvelles: fiche,
   envoyer_rappel_whatsapp: fiche,
   facturer_etape: fiche,
@@ -445,7 +449,8 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const permis = (chemin) => {
-    const route = routes.find((r) => r.path === chemin.split('?')[0])
+    const nu = chemin.split('?')[0]
+    const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))
     return Boolean(route) && (!route.roles || estAutoriseEntree(route, role, permissions))
   }
   const cible = (geste, id) => {

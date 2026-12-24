@@ -21,7 +21,9 @@ vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourd
 vi.mock('../../../api/savApi', () => ({ default: { getEquipements: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
-const routesExistantes = new Set(config.routes.map((r) => r.path))
+// AUJ-3 — `/chantiers/reception` est déclarée dans le routeur, hors module.config.
+const ROUTEUR = readFileSync(`${globalThis.process.cwd()}/src/router/index.jsx`, 'utf8')
+const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...ROUTEUR.matchAll(/path: '(\/chantiers\/reception)'/g)].map((m) => m[1])])
 
 function Ou() { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
 
@@ -490,5 +492,12 @@ describe('ACHT1402 verdict 1 — AUJ-1, la recherche tient ce qu\'elle promet', 
     expect(screen.queryByRole('region', { name: 'Résultats de la recherche' })).toBeNull()
     await utilisateur.type(champ, 'riad{Enter}')
     expect(screen.getByTestId('ou').textContent).toBe('/chantiers?id=103')
+  })
+})
+
+describe('ACHT1402 verdict 1 — gestes et rechargement', () => {
+  it('AUJ-3 — « Fixer la réception » ouvre directement l\'écran de réception du chantier', () => {
+    rendre(exemple())
+    expect(screen.getByRole('link', { name: 'Fixer la réception' })).toHaveAttribute('href', '/chantiers/reception?id=106')
   })
 })
