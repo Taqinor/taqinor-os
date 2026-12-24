@@ -17,7 +17,7 @@ import {
 import Pourquoi from '../commun/Pourquoi'
 import { estDelaiDepasse } from '../commun/PretAEnvoyer.helpers'
 import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
-import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from './cartesGuide'
+import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2, MOTIF_SORTIES_ILLISIBLES } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte, LienDAvis } from './ColonneDocuments'
 import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
@@ -1180,10 +1180,17 @@ function PanneauDocumentsDuCalepinage({
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 
-  // Lot 69 — relecture ratée : le dernier inventaire lu reste à l'écran, dit « pas à jour ».
-  const avisLecture = error ? (
-    <AvisLectureEnEchec perimee message={error} onReessayer={refetch} testId="cal-doc-perime" />
-  ) : null
+  // Lot 69 — relecture ratée : le dernier inventaire lu reste à l'écran, dit « pas à jour » ; celui des plans
+  // et exports jamais lu se dit aussi, avec « Réessayer » (ses cartes restent, grisées).
+  const avisLecture = (
+    <>
+      {error ? <AvisLectureEnEchec perimee message={error} onReessayer={refetch} testId="cal-doc-perime" /> : null}
+      {erreurSorties ? (
+        <AvisLectureEnEchec perimee={Boolean(inventaireSorties)} message={MOTIF_SORTIES_ILLISIBLES}
+          onReessayer={relireSorties} testId="cal-doc-sorties-illisibles" />
+      ) : null}
+    </>
+  )
 
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">

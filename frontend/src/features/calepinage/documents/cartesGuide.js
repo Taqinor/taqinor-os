@@ -49,7 +49,7 @@ const PEREMPTION = /périmée|Simulation à jour de la conception/i
 
 /** ACAL1931 — le motif d'une pièce de `sorties/` quand l'inventaire entier n'a pas pu être lu : la carte
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
-export const MOTIF_SORTIES_ILLISIBLES = 'La liste des plans et exports n’a pas pu être lue : rechargez la page.'
+export const MOTIF_SORTIES_ILLISIBLES = 'La liste des plans et exports n’a pas pu être lue.'
 
 /** L62A ACAL1721 c2b — le DXF porte-t-il des chaînes ? Lu sur la MÊME donnée servie que l'export : `GET resultat/`
     › `electrique.affectation` (le DXF lit `resultat_calepinage(...)['electrique']['affectation']`). Vrai dès qu'un module

@@ -57,3 +57,25 @@ describe('Documents — inventaire relu en échec', () => {
       expect(api.documents.mock.calls.length).toBeGreaterThan(avant)
     })
 })
+
+describe('Documents — inventaire des plans et exports en échec', () => {
+  it.each([['guidée', true], ['expert', false]])('vue %s : premier échec dit, avec « Réessayer » qui relit', async (_nom, guide) => {
+    api.sorties.mockRejectedValueOnce(new Error('500'))
+    rendre(guide)
+    const avis = await screen.findByTestId('cal-doc-sorties-illisibles')
+    expect(avis).toHaveTextContent('La liste des plans et exports n’a pas pu être lue')
+    expect(screen.queryByText(/rechargez la page/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-doc-sorties-illisibles')).toBeNull())
+    expect(api.sorties).toHaveBeenCalledTimes(2)
+  })
+
+  it('relecture ratée : les cartes restent, dites « pas à jour »', async () => {
+    rendre()
+    await waitFor(() => expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5))
+    api.sorties.mockRejectedValueOnce(new Error('500'))
+    act(() => annoncerDevisGenere(1))
+    expect(await screen.findByTestId('cal-doc-sorties-illisibles')).toHaveTextContent('Affichage pas à jour')
+    expect(screen.getAllByTestId('cal-docs-carte')).toHaveLength(5)
+  })
+})
