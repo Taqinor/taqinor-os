@@ -500,19 +500,34 @@ def _line_to_item(ligne, taux_tva: Decimal, fiches=None, *,
     return item
 
 
+def _garde_sa_garantie(devis) -> bool:
+    """D-ACAL-356 — le texte de garantie de ce devis reste-t-il celui de son
+    rendu ? Oui s'il est ACCEPTÉ ou SIGNÉ électroniquement (D-ACAL-194), et
+    pour un devis AGRICOLE sorti du brouillon. Un devis envoyé, refusé ou expiré
+    sans signature prend la règle d'aujourd'hui (D-ACAL-181).
+
+    ``lambda: None`` : aucun instant de mise en service, tout devis accepté ou
+    signé garde son texte."""
+    if getattr(devis, "statut", "brouillon") == "brouillon":
+        return False
+    if getattr(devis, "mode_installation", None) == "agricole":
+        return True
+    from apps.ventes.domain.regles_calcul import accepte_ou_signe_avant_retrait
+    return accepte_ou_signe_avant_retrait(devis, lambda: None)
+
+
 def _item_du_devis(ligne, taux_tva: Decimal, devis) -> dict:
     """L'item de rendu d'une ligne de ``devis`` : fiches figées de l'envoi
     (ADVS7) et, pour les nouveaux rendus, description prouvée par la fiche
     (T4-V2-010, ``regles_calcul.protection_fiche_ouverte``).
 
-    P94-03, R104-8 — sur un BROUILLON, la garantie imprimée porte les durées
-    structurées de la fiche (:func:`garantie_imprimee`) ; un devis sorti du
-    brouillon garde le texte que son client a reçu (l'envoi fige celui du
-    brouillon, ``envoi.figer_reglages_rendu``)."""
+    P94-03, R104-8, D-ACAL-356 — la garantie imprimée porte les durées
+    structurées de la fiche (:func:`garantie_imprimee`), celles figées à l'envoi
+    pour un devis envoyé, sauf si :func:`_garde_sa_garantie`."""
     from apps.ventes.domain.regles_calcul import protection_fiche_ouverte
     item = _line_to_item(ligne, taux_tva, fiches_figees(devis),
                          protection_fiche=protection_fiche_ouverte(devis))
-    if getattr(devis, "statut", "brouillon") == "brouillon":
+    if not _garde_sa_garantie(devis):
         item["garantie"] = garantie_imprimee(
             item["garantie"], item["_produit_nom"], item["garantie_mois"],
             item["garantie_production_mois"])

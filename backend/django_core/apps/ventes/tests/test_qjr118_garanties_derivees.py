@@ -205,7 +205,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
 
     TEXTE = '12 ans produit · 30 ans performance linéaire (87,4 %)'
 
-    def _item(self, statut, mois=144, production=300, texte=None, nom='Panneau Jinko 710W'):
+    def _item(self, statut, mois=144, production=300, texte=None, nom='Panneau Jinko 710W', **champs_devis):
         from decimal import Decimal
         from types import SimpleNamespace
 
@@ -219,7 +219,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
             quantite=Decimal('4'), prix_unitaire=Decimal('100'), remise=0,
             taux_tva=None)
         devis = SimpleNamespace(statut=statut, clauses_appliquees=[],
-                                etude_params={}, date_envoi=None, pk=1)
+                                etude_params={}, date_envoi=None, pk=1, **champs_devis)
         return _item_du_devis(ligne, Decimal('20'), devis)
 
     def test_brouillon_le_texte_suit_la_duree_structuree(self):
@@ -234,8 +234,22 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
         self.assertEqual(self._item('brouillon', production=360)['garantie'], self.TEXTE)
         self.assertEqual(self._item('brouillon', None, None)['garantie'], self.TEXTE)
 
-    def test_devis_envoye_garde_le_texte_recu(self):
-        self.assertEqual(self._item('envoye')['garantie'], self.TEXTE)
+    def test_seul_un_devis_accepte_ou_signe_garde_son_texte(self):
+        """D-ACAL-181 : la correction touche aussi un devis envoyé, refusé ou
+        expiré ; un devis accepté ou signé garde son rendu, un devis agricole
+        déjà envoyé aussi."""
+        from datetime import date, datetime, timezone
+        from types import SimpleNamespace
+
+        neuf = '12 ans produit · 25 ans performance'
+        signature = SimpleNamespace(signed_at=datetime(2026, 12, 20, 10, tzinfo=timezone.utc))
+        for statut, champs, attendu in (
+                ('brouillon', {}, neuf), ('envoye', {}, neuf), ('refuse', {}, neuf), ('expire', {}, neuf),
+                ('accepte', {}, self.TEXTE), ('accepte', {'date_acceptation': date(2026, 12, 20)}, self.TEXTE),
+                ('accepte', {'signature': signature}, self.TEXTE), ('envoye', {'signature': signature}, self.TEXTE),
+                ('envoye', {'mode_installation': 'agricole'}, self.TEXTE)):
+            with self.subTest(statut=statut, champs=champs):
+                self.assertEqual(self._item(statut, **champs)['garantie'], attendu)
 
     #: R104-8 — des textes de fiche qui ne disent pas « 12 ans produit, 25 ans
     #: performance », la durée des champs structurés 144 / 300.
@@ -262,8 +276,7 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
                         pdf_mode='full', scenario='Sans batterie', sans_items=[item], avec_items=[]))
                     self.assertIn('12 ans produit · 25 ans performance', html)
                     self.assertNotRegex(html, r'(?i)30\s*ans\b[^<]*(performance|production)|performance garantie 30')
-                    # Un devis déjà envoyé garde le texte que son client a reçu.
-                    self.assertEqual(self._item('envoye', texte=texte, nom=nom)['garantie'], texte)
+                    self.assertEqual(self._item('accepte', texte=texte, nom=nom)['garantie'], texte)
         onduleur = self._item('brouillon', 60, None, 'Garantie constructeur 10 ans', 'Onduleur hybride Deye 8kW')
         self.assertEqual(onduleur['garantie'], '5 ans')
 
