@@ -486,7 +486,7 @@ function resumeCharge(charge) {
 // est libre, un nom long y passe au lieu d'être coupé ; avec une heure, la date et
 // le rang restent entiers et le nom finit par « … ». Le texte entier (avec
 // « sur M ») reste dans l'info-bulle.
-function LigneArret({ arret, quand, court = quand, heure = false }) {
+function LigneArret({ arret, quand, court = quand, heure = false, libre = !heure }) {
   const nom = arret.client_nom || arret.installation_reference || ''
   const j = arret.jour_chantier
   const rang = libelleJour(j)
@@ -495,7 +495,7 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
   // 280 px : le jour s'abrège (« ven. 25 »), jamais le nom. Sinon la date reste entière.
   const dit = heure && `${quand} · ${nom}, jour ${j?.n}`.length > 40 ? court : quand
   return (
-    <span className="ch-journee__demain" title={entier} data-deux-lignes={!heure || undefined}>
+    <span className="ch-journee__demain" title={entier} data-deux-lignes={libre || undefined}>
       <span className="ch-journee__demain-fixe">{dit === quand ? dit
         : <>{dit.split(' ')[0]}<span className="ch-journee__demain-date">{dit.slice(dit.indexOf(' '))}</span></>}{nom || rang ? ' ·\u00a0' : ''}</span>
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
@@ -503,8 +503,9 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
     </span>
   )
 }
-const LigneDemain = ({ demain }) => (
-  <LigneArret arret={demain} heure
+// `libre` : aucune seconde ligne dessous, un nom trop long y passe au lieu d'être coupé.
+const LigneDemain = ({ demain, libre = false }) => (
+  <LigneArret arret={demain} heure libre={libre}
     quand={`Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`}
     court={`Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}`} />)
 
@@ -614,12 +615,10 @@ function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
   const { chantiers, reste } = !demain ? { chantiers: [], reste: 0 }
     : materiel?.chantiers ? materiel : chantiersDeDemain(null, demain, materiel === undefined ? EN_LECTURE : NON_LUE)
   const plusieurs = chantiers.length + reste > 1
-  // ACHT1515 — la ligne de la maquette est toujours là : une heure que personne n'a enregistrée se
-  // dit, elle ne disparaît pas.
-  const depart = demain && (
-    <span className="ch-journee__petit">{demain.heure_depart_depot
-      ? <>Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></>
-      : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)
+  // ACHT1515 — la ligne n'est là que si le serveur sert une heure ; sinon elle est omise : le
+  // technicien ne peut pas la renseigner.
+  const depart = demain?.heure_depart_depot && (
+    <span className="ch-journee__petit">Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></span>)
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <div className="ch-journee__h2-rang">
@@ -637,7 +636,7 @@ function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
               <HorsCharge charge={c.charge} />
             </span>
           </div>))}
-        {plusieurs && (
+        {plusieurs && (reste > 0 || depart) && (
           <div className="ch-journee__ligne ch-journee__ligne--depart">
             {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
             {depart}
@@ -647,7 +646,7 @@ function Ensuite({ demain, illisible, materiel, suivants, onToit }) {
             <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
             <span className="ch-journee__libelle">
               {demain === undefined ? `Demain : ${illisible ? 'indisponible pour l’instant' : A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
-                : <LigneDemain demain={demain} />}
+                : <LigneDemain demain={demain} libre={!depart} />}
               {depart}
             </span>
           </div>)}

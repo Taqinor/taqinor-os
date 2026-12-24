@@ -1192,19 +1192,26 @@ describe('MaJourneePage (ACHT1341)', () => {
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
     expect(await within(ensuite).findByText('à renseigner')).toBeInTheDocument()
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
-    // ACHT1515 — aucune heure de départ n'est inventée ; la ligne le dit.
-    expect(ensuite).not.toHaveTextContent('Départ du dépôt à')
+    // ACHT1515 — aucune heure de départ n'est inventée : la ligne est omise.
+    expect(ensuite).not.toHaveTextContent('Départ du dépôt')
   })
 
-  it.each([[null, 'Départ du dépôt : à renseigner'], ['06:45', 'Départ du dépôt à 06:45']])(
-    'ACHT1515 — heure de départ de demain %s : « %s »', async (heure, dit) => {
+  it.each([['servie', '06:45'], ['null', null], ['clé absente', undefined]])(
+    'ACHT1515 — heure de départ de demain, %s : la ligne n’existe que si l’heure est servie', async (_cas, heure) => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
-      installationsApi.getMaTournee.mockResolvedValue({
-        data: { ...arret(data), demain: { ...data.demain, heure_depart_depot: heure } } })
+      const demain = { ...data.demain, heure_depart_depot: heure }
+      if (heure === undefined) delete demain.heure_depart_depot
+      installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain } })
       render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
       const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
       const ligne = ensuite.querySelector('.ch-journee__ligne--demain .ch-journee__petit')
-      expect(ligne).toHaveTextContent(new RegExp(`^${dit}$`))
+      if (heure) expect(ligne).toHaveTextContent(/^Départ du dépôt à 06:45$/)
+      else {
+        expect(ligne).toBeNull()
+        expect(ensuite).not.toHaveTextContent('Départ')
+      }
+      expect(ensuite.querySelector('.ch-journee__demain')).toBeInTheDocument()
+      expect(ensuite).toHaveTextContent('À charger demain matin')
     })
 
   it('ACHT1515 — aucune intervention demain : pas de ligne de départ', async () => {
@@ -1366,14 +1373,13 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     expect(css).toMatch(/gps-suivi-puce'\] button \{[^}]*min-height: 48px/)
   })
 
-  it('(3) sans heure de départ, la seconde ligne le dit : le jour s’abrège, le nom reste entier', async () => {
+  it('(3) sans heure de départ, la seconde ligne est libre : le jour s’abrège, un nom long y passe', async () => {
     const { data } = await chantier()
     installationsApi.getMaTournee.mockResolvedValue({ data: { ...data,
       demain: { ...data.demain, client_nom: 'Usine Atlas Plast', heure_depart_depot: null } } })
     rendre()
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
-    // ACHT1515 — la seconde ligne porte « Départ du dépôt : à renseigner » : même règle qu'avec une heure.
-    expect(ensuite.querySelector('.ch-journee__demain')).not.toHaveAttribute('data-deux-lignes')
+    expect(ensuite.querySelector('.ch-journee__demain')).toHaveAttribute('data-deux-lignes')
     expect(ensuite).toHaveTextContent(/Demain [a-z]{3}\. \d+ · Usine Atlas Plast, jour 3/)
     expect(css.slice(css.indexOf('.ch-journee__demain[data-deux-lignes] {')).split('}')[0]).toMatch(/white-space: normal/)
   })
@@ -1531,8 +1537,17 @@ describe('Ma journée — demain, accord GPS et hors ligne', () => {
       expect(await rangee(105)).toHaveTextContent('Rien, tout est déjà sorti')
       expect(await rangee(105)).not.toHaveTextContent('panneaux')
       const ensuite = screen.getByRole('region', { name: 'Ensuite' })
-      expect(ensuite).toHaveTextContent('Départ du dépôt : à renseigner')
+      expect(ensuite).not.toHaveTextContent('Départ du dépôt') // aucune heure servie
+      expect(ensuite.querySelector('.ch-journee__ligne--depart')).toBeNull()
       expect(screen.getAllByRole('link', { name: 'Voir la liste' })).toHaveLength(1)
+    })
+    it('deux chantiers demain, heure servie : une seule ligne « Départ du dépôt »', async () => {
+      servir(deux({ heure_depart_depot: '07:30' }), ATLAS, RIAD)
+      rendre()
+      await waitFor(async () => expect(await rangee(9)).toHaveTextContent('12 panneaux 550 Wc'))
+      const ensuite = screen.getByRole('region', { name: 'Ensuite' })
+      expect(ensuite.querySelector('.ch-journee__ligne--depart')).toHaveTextContent(/^Départ du dépôt à 07:30$/)
+      expect(within(ensuite).getAllByText(/Départ du dépôt/)).toHaveLength(1)
     })
     it('préparation du premier et seconde pose : le même article n’est pas additionné entre chantiers', async () => {
       const prep = [{ designation: 'Panneau 550 Wc', quantite: 60 }]
