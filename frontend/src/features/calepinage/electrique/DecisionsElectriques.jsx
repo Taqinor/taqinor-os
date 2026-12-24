@@ -4,7 +4,8 @@ import { ListChecks } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AvisConflit, AvisRelecture } from './AvisSaisies'
+import { lectureRelancable } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { TERRE_CHAMPS, corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
@@ -58,16 +59,18 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
   const [lecture, setLecture] = useState(null)
   const entree = lecture?.entree ?? {}
   const [etat, setEtat] = useState(null)
-  const [erreurLecture, setErreurLecture] = useState(null)
+  const [erreurLecture, setErreurLecture] = useState(null) // { relancable } : la dernière lecture a échoué
+  const [idLu, setIdLu] = useState(null) // le calepinage du contenu affiché : jamais gardé pour un autre
   const [erreurs, setErreurs] = useState({})
 
   const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
     .then((res) => {
       setLecture(res?.data ?? {})
       setEtat(depuisEntree(res?.data?.entree ?? {}))
+      setIdLu(id)
       setErreurLecture(null)
     })
-    .catch(() => setErreurLecture('Décisions électriques indisponibles.')), [id])
+    .catch((err) => setErreurLecture({ relancable: lectureRelancable(err) })), [id])
 
   useEffect(() => { lire() }, [lire])
   const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lire })
@@ -115,11 +118,16 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
     })
   }
 
-  if (erreurLecture) {
+  // Une relecture en échec garde le contenu lu (marqué « pas à jour ») ; sans rien à garder, l'échec se dit seul.
+  const garde = erreurLecture?.relancable && etat && idLu === id
+  if (erreurLecture && !garde) {
+    const texte = 'Décisions électriques indisponibles.'
     return (
       <>
         <RetourAtelier calepinageId={id} cle="decisions-electriques" />
-        <p className="text-sm text-destructive" data-testid="acal154-erreur">{erreurLecture}</p>
+        {erreurLecture.relancable
+          ? <AvisRelecture texte={texte} testid="acal154-erreur" onReessayer={lire} />
+          : <p className="text-sm text-destructive" data-testid="acal154-erreur">{texte}</p>}
       </>
     )
   }
@@ -164,6 +172,8 @@ export default function DecisionsElectriques({ calepinageId, lectureSeule = fals
             </p>
           </div>
         </header>
+
+        {garde ? <AvisRelecture testid="acal154-pas-a-jour" onReessayer={lire} /> : null}
 
         {generaux.length
           ? <p role="alert" className="text-sm text-destructive" data-testid="acal154-bandeau">{generaux.join(' ')}</p>

@@ -102,3 +102,15 @@ export function AvisReseau({ texte, enCours, onReessayer }) {
     </div>
   )
 }
+
+export const PAS_A_JOUR = 'Pas à jour : la dernière lecture a échoué. Ce qui est affiché date de la lecture précédente.'
+
+/** Une lecture en échec, avec le geste qui la relance : `texte` dit l'échec, ou que le contenu gardé n'est pas à jour. */
+export function AvisRelecture({ texte = PAS_A_JOUR, testid, onReessayer }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-destructive/40 p-3 text-sm">
+      <p data-testid={testid}>{texte}</p>
+      <Button type="button" size="sm" variant="outline" onClick={onReessayer}>Réessayer</Button>
+    </div>
+  )
+}

@@ -371,6 +371,46 @@ describe('DecisionsElectriques (ACAL154)', () => {
   })
 })
 
+describe('DecisionsElectriques — relecture en échec (ELEC-GARDE)', () => {
+  const lecture = () => calepinageApi.calepinages.entreeElectrique
+  const LUE = { data: { ...EXEMPLE, entree: { ...VIDE.entree, protections: { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] } } } }
+  const panne = (status) => Object.assign(new Error('panne'), status ? { response: { status, data: {} } } : {})
+  const relireEnEchec = async (erreur) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    lecture().mockResolvedValueOnce(LUE).mockRejectedValueOnce(erreur).mockResolvedValue(LUE)
+    rendre()
+    await userEvent.click(await screen.findByTestId('acal154-enregistrer'))
+    await waitFor(() => expect(lecture()).toHaveBeenCalledTimes(2))
+  }
+
+  it.each([['réseau', undefined], ['500', 500]])('%s : le contenu reste, « pas à jour » une fois, « Réessayer » relit', async (_, status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal154-pas-a-jour')).toHaveTextContent('Pas à jour')
+    expect(screen.getAllByText(/Pas à jour/)).toHaveLength(1)
+    expect(champ('ecarte-0-motif')).toHaveValue('Déjà posé')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull())
+    expect(lecture()).toHaveBeenCalledTimes(3)
+    expect(champ('ecarte-0-motif')).toHaveValue('Déjà posé')
+  })
+
+  it.each([403, 404])('%s : pas « pas à jour », l’échec seul comme avant', async (status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal154-erreur')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal154-formulaire')).toBeNull()
+    expect(screen.queryByTestId('acal154-pas-a-jour')).toBeNull()
+  })
+
+  it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
+    lecture().mockRejectedValueOnce(panne()).mockResolvedValue(LUE)
+    rendre()
+    expect(await screen.findByTestId('acal154-erreur')).toHaveTextContent('Décisions électriques indisponibles.')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal154-formulaire')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal154-erreur')).toBeNull()
+  })
+})
+
 describe('DecisionsElectriques — deux onglets (lot 69)', () => {
   it('protections changées ailleurs : la décision de l’autre onglet n’est pas effacée en silence', async () => {
     const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, EXEMPLE, VIDE.entree)

@@ -45,6 +45,9 @@ export const PORTE_RACCORDEMENT = {
 /** Vrai quand le serveur n'a rien refusé : pas de réponse (délai, réseau) ou erreur 5xx. Un refus est un 4xx. */
 export const sansRefus = (err) => !err?.response || err.response.status >= 500
 
+/** Une lecture échouée se retente (réseau, erreur serveur) ; un 403 ou un 404 ne changerait pas en réessayant. */
+export const lectureRelancable = (err) => ![403, 404].includes(err?.response?.status)
+
 /** Chaque clé envoyée se retrouve-t-elle telle quelle dans le document relu ? */
 export const estEnregistre = (corps, lu) => Object.entries(corps).every(([cle, v]) => (
   memeReglage(lu?.[cle], typeof v === 'string' ? v.trim() : v))) // le serveur range un texte sans ses espaces de bord
