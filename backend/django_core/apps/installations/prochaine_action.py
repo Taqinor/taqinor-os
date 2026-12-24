@@ -55,7 +55,8 @@ def preparations_chantiers(installations, user, fiche=False):
     from apps.ventes.selectors import acomptes_des_ventes, etat_vente_map
     from core.dates import aujourd_hui_local
     from .carte_chantier import (
-        _ajouter_jours_de_pose, _devis_de_la_societe, faits_des_chantiers, resumes_materiel)
+        _ajouter_jours_de_pose, _ajouter_pose_passee, _devis_de_la_societe,
+        faits_des_chantiers, resumes_materiel)
     from .date_de_pose import poses_par_chantier, poses_retenues
     from .permissions import peut_ecrire_au_client
 
@@ -73,6 +74,7 @@ def preparations_chantiers(installations, user, fiche=False):
     faits = faits_des_chantiers(
         installations, resumes, poses_retenues(installations, jour, par), jour, etats,
         user=user)
+    _ajouter_pose_passee(faits, installations, par, jour)  # le fait de la carte
     if fiche:   # pose commencée : son premier jour, pas la prochaine journée
         _ajouter_jours_de_pose(faits, installations, par, jour)
     return {i.pk: _assembler(i, resumes.get(i.pk), acomptes.get(i.devis_id),
