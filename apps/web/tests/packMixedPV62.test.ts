@@ -242,6 +242,46 @@ describe('pose par ailes d’un L ou d’un T', () => {
     return out;
   }
 
+  it('D9 — par ailes, aucun coin ni aucune fente du toit à moins de la marge d’un panneau', () => {
+    // 16 × 14 avec une fente de 0,6 m : ses bords traversent un panneau dont les quatre coins sont pourtant sur le toit.
+    const fente: Pt[] = [[0, 0], [16, 0], [16, 14], [8.3, 14], [8.3, 6], [7.7, 6], [7.7, 14], [0, 14]];
+    const fautifs: string[] = [];
+    let poses0 = 0;
+    const tournees = [{ nom: 'fente', pts: fente }, ...formes()].flatMap((f) => [0, 17, 90, 180, 270].map((deg) => {
+      const c = Math.cos(deg * DEG2RAD), s = Math.sin(deg * DEG2RAD);
+      return { nom: `${f.nom}@${deg}`, pts: f.pts.map(([x, y]): Pt => [x * c - y * s, x * s + y * c]) };
+    }));
+    for (const f of tournees) {
+      const pack = packConfig(geo(f.pts), LAT, { family: 'south', tiltDeg: 13, azimuthDeg: 180 });
+      const beta = (13 * Math.PI) / 180;
+      const poses: PoseAile<'portrait' | 'landscape'>[] = (['portrait', 'landscape'] as const).map((o) => ({
+        orient: o, largeurM: o === 'portrait' ? 1.303 : 2.384,
+        profondeurM: (o === 'portrait' ? 2.384 : 1.303) * Math.cos(beta), pasRangeeM: pack[o].rowPitchM,
+      }));
+      const ailes = auMieuxDesAiles([] as { cx: number; cy: number; orient?: 'portrait' | 'landscape' }[], {
+        anneau: pack.ringENU, azimutDeg: 180, obstructions: [], degagementM: OBSTACLE_CLEARANCE_M,
+        retraits: { lateralM: PERIMETER_SETBACK_M, extremityM: PERIMETER_SETBACK_M, parapetM: PERIMETER_SETBACK_M, jointM: 0 },
+        debordM: 0, tolM: 1e-3, jeuColonneM: 0.02,
+      }, poses);
+      poses0 += ailes.length;
+      ailes.forEach((p, i) => {
+        const q = poses.find((x) => x.orient === p.orient)!;
+        const hors = (x: number, y: number) =>
+          Math.hypot(Math.max(Math.abs(x - p.cx) - q.largeurM / 2, 0), Math.max(Math.abs(y - p.cy) - q.profondeurM / 2, 0));
+        pack.ringENU.forEach((a, k) => {
+          const b = pack.ringENU[(k + 1) % pack.ringENU.length];
+          for (let t = 0; t <= 1; t += 0.002)
+            if (hors(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])) < PERIMETER_SETBACK_M - 5e-3) {
+              fautifs.push(`${f.nom} ${i}`);
+              break;
+            }
+        });
+      });
+    }
+    expect(poses0).toBeGreaterThan(1000);
+    expect([...new Set(fautifs)]).toEqual([]);
+  }, 120000);
+
   it('mesure — pose unique contre pose par ailes', () => {
     for (const mode of ['pente', 'plat'] as const) {
       const ecarts: number[] = [];

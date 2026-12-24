@@ -201,6 +201,34 @@ export interface PanAPaver {
   jeuColonneM: number;
 }
 
+/** Le rectangle (quatre coins dans l'ordre) reste-t-il à `marge` des SOMMETS du contour, sans qu'aucune arête ne le
+ *  traverse ? Les quatre coins seuls ne le voient pas : coin rentrant ou fente passent entre eux. */
+function degageDuContour(anneau: Pt[], coins: Pt[], marge: number): boolean {
+  const [o, a, , b] = coins;
+  const L = Math.hypot(a[0] - o[0], a[1] - o[1]), H = Math.hypot(b[0] - o[0], b[1] - o[1]);
+  const local = anneau.map(([x, y]): Pt => [
+    ((x - o[0]) * (a[0] - o[0]) + (y - o[1]) * (a[1] - o[1])) / L,
+    ((x - o[0]) * (b[0] - o[0]) + (y - o[1]) * (b[1] - o[1])) / H,
+  ]);
+  return local.every((p, i) => {
+    if (Math.hypot(Math.max(-p[0], 0, p[0] - L), Math.max(-p[1], 0, p[1] - H)) < marge) return false;
+    // l'arête [p, q] entre-t-elle dans le rectangle rentré d'un millimètre ?
+    const q = local[(i + 1) % local.length];
+    let t0 = 0, t1 = 1;
+    for (const [k, taille] of [[0, L], [1, H]]) {
+      const d = q[k] - p[k];
+      if (Math.abs(d) < EPS) {
+        if (p[k] <= 1e-3 || p[k] >= taille - 1e-3) return true;
+      } else {
+        const x = (1e-3 - p[k]) / d, y = (taille - 1e-3 - p[k]) / d;
+        t0 = Math.max(t0, Math.min(x, y));
+        t1 = Math.min(t1, Math.max(x, y));
+      }
+    }
+    return t0 >= t1;
+  });
+}
+
 /** La pose par ailes si elle loge STRICTEMENT plus que `deja`, sinon `deja` tel quel. */
 export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends string>(
   deja: T[],
@@ -216,7 +244,9 @@ export function auMieuxDesAiles<T extends { cx: number; cy: number }, O extends 
     jeuColonneM: pan.jeuColonneM,
     lateralM: pan.retraits.lateralM,
     extremiteM: extremityTotalM(pan.retraits),
-    cellulePosable: (coins, centre) => t.cellInside(coins) && !t.hitsObstruction([...coins, centre]),
+    // Un débord autorisé fait dépasser le panneau du contour : le contrôle des sommets ne s'applique qu'à un toit sans débord.
+    cellulePosable: (coins, centre) => t.cellInside(coins) && !t.hitsObstruction([...coins, centre])
+      && (pan.debordM > 0 || degageDuContour(pan.anneau, coins, pan.retraits.parapetM - pan.tolM)),
   });
   return ailes.length > deja.length ? ailes : deja;
 }
