@@ -81,3 +81,52 @@ Rien trouvé sur le cloisonnement par société, le verrou, le 409 d'un devis ac
 - **R104-11** : la décision vit dans `services/ecart_devis.py` (le geste vient de `batterie_du_devis.py`), pas dans le seul `batterie_du_devis.py`. La vue client lit encore l'ancienne clé.
 - **R104-4** : sans lead, `cible` vaut `null` (aucun champ de l'atelier à viser).
 - **R104-10** (relecture, non corrigé, à trancher) : une simulation faite depuis « Retenir » est remplacée par l'ancienne sans avertissement ; avec une seule version conservée, « Avant de retenir » est purgée et l'offre n'existe jamais ; `retour_possible` reste servi sur un devis accepté alors que le geste répondra 409 ; A, B, jumelle de B, puis B : l'offre annonce A. Rendus PDF et page client d'un devis envoyé non prouvés après un retour ; deux requêtes simultanées non jouées ; bouton non rejoué dans un navigateur.
+
+## Troisième passe (23-24/12) : Documents, cycle de vie, téléphone, relectures adverses
+
+Base `54d65502cb` fusionnée sans conflit (fusion `47edc7bfd3`). Un commit par constat ; test rouge d'abord.
+
+| Constat | État | Commits |
+|---|---|---|
+| Documents : le public de chaque document | fait à l'écran (table `documents/publics.js`, aucune clé servie) ; la table et la liste appartiennent désormais à la lane `lot69/docs-107b`, qui applique la décision du fondateur du 24/12 | `4df79a4d9d`, `2c46741d26` |
+| Documents : deux versions d'un plan de pose indiscernables | partiel : la remise dit la version, la date et l'heure ; la liste des versions d'un plan de pose n'existe pas (le serveur ne sert pas `versions[]` pour cette sortie) | `fd3eb9817f`, `2417ce7222` |
+| Documents : l'attente dite avec sa durée | fait ; après un 202, « Préparation en cours » et le temps écoulé, sans maximum promis | `d519b0cd1d`, `162ce86961` |
+| Documents : échec du dossier de fin de chantier | fait : dit en clair avec « Réessayer » ; l'appel attend réellement deux minutes ; « à temps » seulement sur un vrai dépassement | `ec9db35204`, `4d58f423f3`, `7ea46e7385`, `858d28f77e` |
+| Devis envoyé lié, dit sur Résultats et Documents | déjà dit par la coque sur toutes les étapes (`BandeauDevisLie.jsx`) ; Documents ne dit plus que le devis reçu NON lié | `179c37996d`, `85a7a50640` |
+| Versions d'un dossier introuvables | fait : « Versions de la pose (N) » depuis Résultats en Guidé ; la version restaurée est dite ; l'étape d'origine reste allumée | `fe74df3ff5`, `93b94e4df6` |
+| Téléphone 390 px, Résultats et Documents | fait (CSS seul) : bascule de période, titres, postes, détails coupés, bandeau brouillon 255 → 109 px, sous-titre entier | `3738d76f36`, `f41d0796f8`, `0312699997`, `98da4fc05f`, `d2e24552c9`, `6a7c552f77` |
+| Appels PVGIS dans des tests existants | fait : bouchonnés (92 modules) | `1ae5af9547`, `b3bf0e3c3b` |
+
+Corrections issues des relectures adverses et du rejeu :
+
+- R104-4 : la cible du lien vise le champ nommé (`conso_mensuelle_kwh`), aussi dans « ce qui est supposé » : `2842420e58`, `8612c3ef3f`.
+- R104-3 : en Expert, une simulation à jour ne propose plus de la relancer : `6d49074619`.
+- R104-6 : une seule raison pour la part absente ; périmée ou jamais lancée, l'écran dit cette cause : `513bb32cc9`, `0925c6d13b`.
+- R104-11 : météo partielle, la batterie du devis et la consommation absente restent dites : `4a94943146`.
+- Bascule « Année / Journée type » : le choix en cours se voit (jetons du segment) : `14951f7201`, `6dd4c5a009`.
+- N12 (bloquant du rejeu) : après « Enregistrer » depuis Résultats, l'ancienne production restait sous « Simulation à jour » ; l'étape suit la dernière lecture publiée : `bbffcf09a9`.
+- N4 : « En savoir plus » absent quand rien n'est coupé : `e5087597f8`.
+
+### Rejeu dans un navigateur (commit `8612c3ef3f`, avant N12)
+
+Pile locale : Postgres, schéma depuis les modèles, `seed_demo`, PVGIS bouchonné (chiffres sans valeur réelle), pas de stockage de fichiers, pas de clé de carte. Rapport et captures hors dépôt.
+
+- PASS : consommation absente (raison, champ, lien qui ouvre la fiche sur le champ) ; batterie du devis dite une fois ; versions et restauration ; « ne plus retenir » (offre gardée après rechargement, 12 → 10 → 12 panneaux, même empreinte) ; publics lus sur chaque carte ; attente dite ; échec du dossier de fin de chantier dit avec « Réessayer » ; 390 px sans défilement horizontal.
+- FAIL au moment du rejeu : fraîcheur après enregistrement (N12, corrigé ensuite, **non rejoué dans un navigateur depuis**).
+- NON PROUVÉ : « Remettre » un document jusqu'au bout et un dépôt réussi du dossier de fin de chantier (pas de stockage).
+
+### Contrôles (tête `93b94e4df6`, après fusion de la base)
+
+- Vitest `src/features/calepinage` : 127 fichiers, 4 195 tests verts. Tout `frontend` non rejoué depuis la deuxième passe.
+- Node : `e2eHooks`, `themeAtelier`, clés d'API : 164 verts.
+- Django, modules touchés : 384 tests verts (schéma depuis les modèles).
+- `check_api_shapes`, `check_services_appeles`, `check_frontend_errors`, `check_forme_code --base origin/main`, `check_test_placement --base origin/main`, `check_openapi_schema` : OK.
+- Playwright de la CI (pile complète locale, sans Celery) : 9 cas sur 10 verts ; CALX386 rouge à l'identique sur la base (simulation jamais finie sans worker). Aucune spec jouée ne mesure Résultats ou Documents à 390 px.
+
+### Restes de la troisième passe
+
+- **Serveur, non fait ici** : clé `public` servie par `documents/` et `sorties/` ; heure d'enregistrement de la pose par version ; `versions[]` du plan de pose ; le contrat `calepinage_documents.json` liste v1 puis v2 alors que le serveur sert la plus récente d'abord.
+- **Constats du rejeu non corrigés** : « Devis à jour » en vert alors que l'Expert dit calepinage et devis différents sur la batterie (concordance : autre lane) ; « le toit est rempli : 7,10 kWc » sur un toit qui en accepte 60 (`services/pret_a_envoyer.py:1436`), sans bouton « Régler dans… » (`commun/PretAEnvoyer.helpers.js::cibleDuReglage`) ; Documents dit « Aucune hypothèse servie » quand Résultats en liste une (`_hypotheses_conso` lit une clé que la simulation ne sert pas) ; septembre vaut 1 037 kWh page 12 et 1 036 page 14 du rapport d'étude ; « Journée type » déborde de sa carte à 1 440 px ; en-tête et bandeau fixes prennent encore 275 à 295 px sur 844 au téléphone.
+- **Baselines d'écran** (`calepinage-mesures-ecran.baseline.json`) dépassées pour ACAL385 et ACAL478, déjà sur la base : à confirmer sur la vraie pile.
+- La lecture de `resultat/` par l'étape Documents peut lever un toast global en Expert (lecture partagée avec la coque, non changée).
+- Un `V1` reçu dont le brouillon `V2` est lié est dit « non lié » sur Documents.
