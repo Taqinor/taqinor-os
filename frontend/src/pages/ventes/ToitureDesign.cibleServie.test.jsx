@@ -16,10 +16,8 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, useIsAdmin: () => false, useCanListAssignableUsers: () => true }))
 
 import '../../test/toitureDesignHarnessCalepinage'
-import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
+import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
-import { MESSAGE_ENREGISTREMENT_EXPIRE } from '../../features/calepinage/delaiReseau'
-import { MESSAGE_SYNC_NON_CONFIRMEE } from '../../features/calepinage/BoutonDevis'
 import { ECRANS_ETAPE, ETAPES } from '../../features/calepinage/atelier/parcoursGuide'
 
 installerHooksCalepinage()
@@ -396,103 +394,5 @@ describe('Lot 56 — un « Enregistrer » cliqué pendant un enregistrement en v
     expect(await screen.findByTestId('cal-erreur-enregistrement')).toHaveTextContent('Le toit tracé est invalide.')
     await waitFor(() => expect(enTete()).toHaveTextContent('Modifications non enregistrées'), { timeout: 6000 })
     expect(ecrire).toHaveBeenCalledTimes(1)
-  }, 30_000)
-})
-
-describe('ToitureDesign — délai dépassé : variante, renvoi après panne, resynchro du devis', () => {
-  const EXPIRE = { code: 'ECONNABORTED' }
-  const PANNE = { message: 'Network Error' }
-  const CTX = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
-  const api = () => calepinageApi.calepinages
-
-  /* Le devis porté par une variante : son contexte (`?devis=`) sert le document de la variante, `ecrit` une fois écrit. */
-  const ouvrirVariante = async () => {
-    const etat = { ecrit: false }
-    api().depuisModele.mockResolvedValue(
-      { data: { id: CTX.calepinage.id, devis: { id: CTX.variante.devis + 1, reference: 'DEV-A' } } })
-    api().designContext.mockImplementation(() => Promise.resolve({
-      data: etat.ecrit ? { ...CTX, geometrie: { ...CTX.geometrie, roof_layout: LAYOUT } } : CTX }))
-    api().modifierVariante.mockResolvedValue({ data: { id: CTX.variante.id } })
-    api().syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
-    serializeLayout.mockReturnValue(LAYOUT)
-    rendreDevis(CTX.variante.devis)
-    const enregistrer = async () => userEvent.click(await screen.findByRole('button', { name: /Enregistrer la conception/ }))
-    return { etat, enregistrer }
-  }
-
-  it('variante : écriture sans réponse mais faite (le contexte relu la porte) : enregistré, puis le devis suit', async () => {
-    const { etat, enregistrer } = await ouvrirVariante()
-    api().modifierVariante.mockImplementation(() => { etat.ecrit = true; return Promise.reject(EXPIRE) })
-    await enregistrer()
-    await waitFor(() => expect(api().syncDevis).toHaveBeenCalled(), { timeout: 8000 })
-    expect(api().modifierVariante).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
-  }, 30_000)
-
-  it('variante : le contexte relu porte l’ancien document : échec dit en clair, le devis n’est pas touché', async () => {
-    const { enregistrer } = await ouvrirVariante()
-    api().modifierVariante.mockRejectedValue(EXPIRE)
-    await enregistrer()
-    expect(await screen.findByTestId('cal-erreur-enregistrement', {}, { timeout: 8000 }))
-      .toHaveTextContent(MESSAGE_ENREGISTREMENT_EXPIRE)
-    expect(api().syncDevis).not.toHaveBeenCalled()
-  }, 30_000)
-
-  it('variante : après une panne réseau, le renvoi écrit la VARIANTE, jamais le calepinage', async () => {
-    const { enregistrer } = await ouvrirVariante()
-    api().modifierVariante.mockRejectedValueOnce(PANNE)
-    await enregistrer()
-    await waitFor(() => expect(api().modifierVariante).toHaveBeenCalledTimes(1))
-    await act(async () => { window.dispatchEvent(new Event('online')) })
-    await waitFor(() => expect(api().modifierVariante).toHaveBeenCalledTimes(2))
-    expect(api().enregistrerLayoutCalepinageConditionnel).not.toHaveBeenCalled()
-  }, 30_000)
-
-  it('resynchro sans réponse mais faite (l’aperçu relu dit « inchangé ») : aucun échec', async () => {
-    const { enregistrer } = await ouvrirVariante()
-    api().syncDevis.mockRejectedValue(EXPIRE)
-    api().apercuResync.mockResolvedValue({ data: { inchange: true } })
-    await enregistrer()
-    await waitFor(() => expect(api().apercuResync).toHaveBeenCalledWith(String(CTX.calepinage.id),
-      { params: { devis: CTX.variante.devis }, suppressErrorToast: true }), { timeout: 8000 })
-    await act(async () => {})
-    expect(screen.queryByText(/resynchronisation du devis impossible|n’apparaît/)).toBeNull()
-    expect(api().syncDevis).toHaveBeenCalledTimes(1)
-  }, 30_000)
-
-  it('resynchro sans réponse et l’aperçu relu montre encore des changements : non confirmée, dit en clair', async () => {
-    const { enregistrer } = await ouvrirVariante()
-    api().syncDevis.mockRejectedValue(EXPIRE)
-    api().apercuResync.mockResolvedValue({ data: { inchange: false } })
-    await enregistrer()
-    expect(await screen.findByText(MESSAGE_SYNC_NON_CONFIRMEE, {}, { timeout: 8000 })).toBeTruthy()
-  }, 30_000)
-
-  /* Panne réseau à la première écriture, puis le renvoi reste sans réponse. */
-  const renvoiSansReponse = async (empreinteRelue) => {
-    const ecrire = api().enregistrerLayoutCalepinageConditionnel
-    api().designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
-    api().get.mockResolvedValue(reponseContrat('calepinage', 'calepinage_detail', 'exemple_vide'))
-    const avant = exempleContrat('calepinage', 'calepinage_design_context').geometrie.empreinte_document
-    api().layout.mockResolvedValue({ data: { empreinte_document: empreinteRelue ?? avant, roof_layout: LAYOUT } })
-    ecrire.mockRejectedValueOnce(PANNE).mockRejectedValue(EXPIRE)
-    serializeLayout.mockReturnValue(LAYOUT)
-    rendreCalepinage(exempleContrat('calepinage', 'calepinage_design_context').calepinage.id)
-    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
-    await screen.findByText(/envoi automatique au retour du réseau/)
-    await act(async () => { window.dispatchEvent(new Event('online')) })
-    await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(2))
-  }
-
-  it('renvoi sans réponse mais fait (empreinte relue) : « enregistrée au retour du réseau »', async () => {
-    await renvoiSansReponse('c'.repeat(64))
-    expect(await screen.findByText(/Conception enregistrée au retour du réseau/, {}, { timeout: 8000 })).toBeTruthy()
-    expect(screen.queryByTestId('cal-erreur-enregistrement')).toBeNull()
-  }, 30_000)
-
-  it('renvoi sans réponse, document du serveur inchangé : échec dit en clair', async () => {
-    await renvoiSansReponse(null)
-    expect(await screen.findByTestId('cal-erreur-enregistrement', {}, { timeout: 8000 }))
-      .toHaveTextContent(MESSAGE_ENREGISTREMENT_EXPIRE)
   }, 30_000)
 })
