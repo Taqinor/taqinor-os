@@ -46,6 +46,13 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — Tour 7, rejeu des droits : P47-02 FERMÉ (compte rendu public sans champ interne)
+
+- **CHOIX** : la section « Accès au site » (contact sur site et son téléphone, horaires d'accès, consignes d'accès) est RETIRÉE du compte rendu servi par le lien public du client — rien n'est remis au gabarit, ce n'est pas un masque. Par la route du bureau, elle reste (comportement XFSM8 inchangé). Raison : option la plus sûre demandée ; le client n'a pas à lire comment on entre chez lui ni un montant interne.
+- Code : `installations/intervention_pdf.py::_acces_au_site(inst, public)` ; `compte_rendu_pdf(…, prenoms=True)` (porte publique) l'appelle avec `public=True`.
+- Tests : sans base, `ContratLot3FormeTests.test_p47_02_compte_rendu_public_sans_section_acces_au_site` (le VRAI gabarit rendu pour les deux portes, texte « gardien 900 DH, reste 4 500 à encaisser ») — vert ici ; en base, par la route, `tests_zfsm2_lien_rapport…test_p47_02_pdf_public_sans_aucun_champ_interne_du_chantier` — NON lancé ici.
+
 ## EN TÊTE — CHOIX : les trois liens WhatsApp contractuels restent tels que le fondateur les a décidés (D-ACVI-10)
 
 - **CHOIX** : ne RIEN changer à `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559`, ni à la liste blanche de `check_garde_contact.py`.
