@@ -81,7 +81,7 @@ describe('PanneauProduction (CAL236)', () => {
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise(() => {}))
     rendre()
     const squelette = screen.getByRole('status', { name: 'Chargement…' })
-    expect(squelette.style.minHeight).toBe('720px')
+    expect(squelette.style.minHeight).toMatch(/^calc\(100vh/) // HAUTEUR_RESERVEE ; le contenu garde la même : DiagrammePertes.test.jsx
   })
 
   it('affiche les grandeurs de production EXACTEMENT telles que le contrat les sert', async () => {

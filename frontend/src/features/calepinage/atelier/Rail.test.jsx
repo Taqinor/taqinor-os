@@ -62,7 +62,7 @@ import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } fro
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles, vueParcours } from './parcoursGuide'
-import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
+import { HAUTEUR_RESERVEE, ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
    délai d'un test : on la paie ici, une fois, pour tout le fichier. */
@@ -140,7 +140,7 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 
   it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
-    for (const [cle, attendu] of [['production', '720px'], ['pertes', '720px'], ['pente', '']]) {
+    for (const [cle, attendu] of [['production', HAUTEUR_RESERVEE], ['pertes', HAUTEUR_RESERVEE], ['pente', '']]) {
       const entree = ONGLETS.find((o) => o.cle === cle)
       const original = entree.composant
       entree.composant = lazy(() => new Promise(() => {}))
