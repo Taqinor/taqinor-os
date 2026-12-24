@@ -35,6 +35,7 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { ContexteCoque } from '../coque/contexteCoque'
 
 beforeAll(polyfillResizeObserver)
@@ -554,4 +555,21 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Quitter' }))
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
+
+  // ACHT1512 — l'exemple de contrat de la CARTE, servi à la fiche sous `etat_fiche`.
+  it.each(['exemple', 'exemple_equipe_a_choisir_sans_materiel', 'exemple_manque', 'exemple_en_retard'])(
+    'carte et fiche : même phrase, même niveau (%s)', async (variante) => {
+      const carte = reponseContrat('installations', 'chantiers_liste_carte', variante).data
+      const { container } = render(<EtatCarte carte inst={carte} />)
+      const attendu = container.querySelector('.cte-etat')
+      const [phrase, classe] = [attendu.textContent, attendu.className]
+      expect(classe).toBe(`cte-etat cte-etat--${carte.etat_carte.niveau}`)
+      cleanup()
+      ouvrir({ servi: { ...detail, retard: carte.retard, etat_fiche: carte.etat_carte } })
+      await screen.findByTestId('bloc-fil')
+      const lu = document.querySelector('.ch-bandeau .cte-etat')
+      expect(lu.textContent).toBe(phrase)
+      expect(lu.className).toBe(classe)
+      expect(screen.queryByText("À l'heure")).toBeNull()
+    })
 })

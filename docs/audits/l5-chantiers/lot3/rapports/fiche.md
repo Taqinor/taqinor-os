@@ -14,6 +14,15 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## ACHT1512 : la fiche dit la phrase de la carte (24/12)
+Part de la fiche FAITE. L'en-tête affiche la ligne d'état de la carte elle-même (`EtatCarte`, `views/KanbanView.jsx`) à partir de `etat_fiche` : même phrase, même couleur, même forme. Avant, seul « à régler » était lu. « À l'heure » ne reste que si le serveur ne sert pas `etat_fiche`.
+
+- **Test** : les quatre exemples de `chantiers_liste_carte.json` sont rendus par la carte, puis servis à la fiche ; phrase et niveau comparés.
+- **Écart voulu avec la maquette** : pour Bennani, la maquette dit « À l'heure » ; la fiche dit maintenant la phrase de sa carte. Ceci remplace la note « à trancher » du tour 3.
+- **Limites** : l'égalité tient si le serveur sert la même valeur dans `etat_carte` et `etat_fiche`. Le titre de la prochaine action (« Commander le matériel manquant ») reste une consigne servie à part. La relance « Client sans nouvelle depuis N jours » de la carte vient de la synthèse, la fiche ne la reçoit pas.
+- **Contrôles** : eslint sans erreur ; vitest 1 219 verts, 1 rouge ; règles CSS 16 verts. En-tête seul rendu dans Chromium à 1440 et 390 px, pas de vrai serveur.
+- **Rouge hérité, pas à cette lane** : `ecrans/AujourdhuiChantiers.test.jsx`, « conflit déjà dit par la ligne du matériel ». Même échec sans mes changements, après fusion de `origin/dev-l5-chantiers-lot3`.
+
 ## Verdict du tour 3 (Fiche = PROCHE) : ce qui est fait (24/12)
 `verdicts-3/Fiche.md` et ses captures n'étaient pas encore poussés : travail fait d'après le message de l'orchestratrice. Branche du lot fusionnée d'abord (`--no-ff`).
 
