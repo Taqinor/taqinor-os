@@ -1186,3 +1186,29 @@ Aucune des deux n'entre telle quelle ; chacune a une sortie courte. Conflits tou
 - `VERSION_RENDU` arrive à 8 ; versions 3 à 7 identiques à 81. `garde_rendu.py` ne surveille pas `planche_pan.py` : seule la montée manuelle couvre ce changement d'imprimé. D-ACAL-365 « à confirmer par le fondateur ».
 - Django 8 modules → 426 tests ; vitest 404/404 et 238/238 ; `node --test` 4 754, 0 échec. Plan de pose plus lent mais acceptable (200 modules : 29/29/366 → 206/110/421 ms).
 - **4 conflits, recette** : (1) `services/empreinte_livrable.py` — garder l'historique 6 et 7 de 81, ajouter la ligne 8, `VERSION_RENDU = 8`, jeter l'empreinte 6 de 7b (`6f99fa…`), laisser `garde_rendu.py` écrire la 8 ; (2) `test_acal_empreinte_livrable.py` : attendu 8 ; (3) `decisions.yml` : D-ACAL-364 puis 365 ; (4) `coque/BandeauxCoque.test.jsx` : côté 81 — puis **reporter dans `coque/BarreProjet.test.jsx`** (fonction `ouvrir`, « feuille 42 ») le retrait de l'enveloppe `@layer base` et son `expect`, sinon 2 tests rougissent sans conflit signalé.
+
+## CONTRE-VÉRIFIÉES : `lot69/cloud-trace-main` @ `f9d485143d` et `lot69/cloud-banc81` @ `76cf28d3e2` — **PEUVENT ÊTRE REPRISES** (vérificateur Opus, aucune correction demandée)
+
+**`cloud-trace-main` est le correctif du tracé du site public à fusionner dans `main`.** Sondes jouées sur la branche ET sur `main` `6704bbaf48` :
+
+| Sonde | `cloud-trace-main` | `main` |
+|---|---|---|
+| Contour croisé non fermé, zooms 17 à 21 | 3 coins, 50 m² | 4 coins croisés, 10 m² |
+| Double-clic : 4 formes × 2 sens × 5 zooms × 6 décalages | **240 / 240** fermés au bon nombre de coins | **12 / 240** (89 non fermés) |
+| [A,B,B], [A,A,A], coins alignés, puis « Terminer » | rien transmis | fermé à 3 coins, 0 m² |
+| Dernier côté court (30 cm, 50 cm, 1 m), zooms 18-19 | 72 / 72 coins gardés | 8 / 72 |
+| 500 toits simples au hasard, double-clic | 411 exacts, 0 non fermé | 16 exacts, 87 non fermés |
+
+- Aucun cas où la branche fait pire que `main` au double-clic ni sur 2 000 toits simples au hasard.
+- Commit sauté (`86c094f7c6`) : rien de perdu — il ne touchait que l'import et `enMetres` de `traceValide.ts`, déjà dans `main` par `dd75036ba8`. Écarts avec `cloud-toits-110-corrige` tous expliqués par un commit de `main` (`dd75036ba8`, `48464b280f`).
+- Suite `apps/web` ENTIÈRE sur la branche : **366 fichiers, 11 713 tests, 0 échec, 0 sauté** ; `npm run check` rc 0. Diff contre `main` : 8 fichiers, tous sous `apps/web/` ; aucun `it`/`expect`/`describe` retiré, aucun `skip`.
+
+**`cloud-banc81`** : garde des écrivains rc 0 ; `ToitureDesign*.test.jsx` 15 fichiers, 319 tests, 0 échec, goldens compris ; 12 fichiers apportés comme annoncé ; fichiers du tracé identiques à `cloud-trace-main` ; `stage-names` : un seul échec (pwsh).
+
+**Optionnel, à arbitrer (seul comportement moins bon que `main`)** : `traceValide.ts::sansCoinRepete` — si la fermeture se croise et que le dernier coin est à moins de 24 px du précédent, « Terminer » retire ce coin sans le dire et affiche « Contour tracé », là où `main` répond « Votre tracé se croise ». Tracés au hasard refusés par `main` mais fermés par la branche : 107/170 aux zooms 17-18, 19/109 au zoom 19, 3/298 aux zooms 20-21. Non bloquant : l'aire transmise est la même avant et après « Terminer » (129/129) et l'arrivée sur une adresse impose au moins le zoom 19. Aussi : trois coins alignés → message « se croise », inexact ; dernier coin recliqué lentement puis « Terminer » → coin en double gardé (119/240, aire fausse de 11 % au plus ; `main` fait pareil ou refuse).
+
+**Non vérifié** : vrai navigateur, vrai MapLibre, tactile ; suites entières et Django sur `cloud-banc81` (passage complet en cours, `banc/f`).
+
+## Assemblage `lot69/integration-83` @ `86ead7b84b` apparu — sans les correctifs du banc
+
+= `integration-81` + `cable-trace-devis-4` @ `9d2bd1f336` + `pose-en-l` @ `60ec43799c` (deux têtes plus récentes que celles refusées ici) + empreinte CODEMAP. N'y sont pas : `cloud-banc81` (les deux bloquants de 81), `cloud-trace-main` (tracé public), le dernier commit de `main`. Jugement en cours.
