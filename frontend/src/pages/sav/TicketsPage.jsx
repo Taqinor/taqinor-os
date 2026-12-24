@@ -97,7 +97,7 @@ import {
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
 import useChampsFiche from './useChampsFiche'
-import { AvisMontantReserve, BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur } from './SavCommun'
+import { AvisMontantReserve, BandeauListePasAJour, BoutonExportExcel, ChampTypeTicket, CollapsibleSection, ErreurChargement, OptionsEquipement, SqueletteListe, ScannerQrPleinEcran, SupprimerTicketDirecteur, TicketsReserves } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -1579,7 +1579,7 @@ export default function TicketsPage() {
   // APAR54 — libellés de statuts réglés dans Paramètres › Statuts.
   useStatutConfig('sav')
   const dispatch = useDispatch()
-  const { items, loading, error } = useSelector((s) => s.tickets)
+  const { items, loading, error, refuse } = useSelector((s) => s.tickets)
   const [filters, setFilters] = useState(EMPTY_TICKET_FILTERS)
   const [selected, setSelected] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1591,7 +1591,7 @@ export default function TicketsPage() {
   const { createView: createTicketView } = useServerSavedViews(TP_ECRAN)
   // PACT174 — l'assistant ne propose « Partagée à l'équipe » qu'aux rôles qui
   // ont réellement ce droit (SavedViewViewSet répond 403 sinon).
-  const peutPartagerVue = useIsAdminOrResponsable(), peutGerer = useDroitMetier('sav_gerer'), peutReassigner = useDroitMetier('sav_reassign'), peutLireChantiersListe = useDroitMetier('installation_voir') // ADRG22 ; T4-U2-016
+  const peutPartagerVue = useIsAdminOrResponsable(), peutLire = useDroitMetier('sav_voir'), peutGerer = useDroitMetier('sav_gerer'), peutReassigner = useDroitMetier('sav_reassign'), peutLireChantiersListe = useDroitMetier('installation_voir') // ADRG22 ; T4-U2-016
   const saveCurrentTicketView = () => {
     const name = window.prompt('Nom de la vue enregistrée :')
     const trimmed = (name || '').trim()
@@ -1903,6 +1903,7 @@ export default function TicketsPage() {
     { id: 'technicien_nom', header: 'Technicien', width: 140, accessor: (r) => r.technicien_nom ?? '—' },
   ], [])
 
+  if (refuse && !peutLire) return <TicketsReserves /> // P49-03 — un refus de droit n'est pas une panne
   return (
     <TooltipProvider delayDuration={200}>
       <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1">
