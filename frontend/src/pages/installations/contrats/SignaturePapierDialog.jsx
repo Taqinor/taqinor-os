@@ -50,8 +50,8 @@ export default function SignaturePapierDialog({ open, onOpenChange, acte, onDone
         <DialogHeader>
           <DialogTitle>« {acte?.titre} » signé sur papier</DialogTitle>
           <DialogDescription>
-            Indiquez qui a signé et quel jour. Une fois marqué signé, l’acte ne se rouvre plus :
-            gardez l’exemplaire papier signé.
+            Indiquez qui a signé et quel jour. Une fois marqué signé, l’acte ne se rouvre plus,
+            sauf par le Directeur : gardez l’exemplaire papier signé.
           </DialogDescription>
         </DialogHeader>
 

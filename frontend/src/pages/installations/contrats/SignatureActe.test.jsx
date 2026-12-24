@@ -151,6 +151,15 @@ describe('Signature d’un acte', () => {
     expect(screen.getByRole('button', { name: 'Marquer signé' })).toBeDisabled()
   })
 
+  // ACTR75 — le Directeur rouvre un acte signé (règle du 03/12/2026) : les dialogues le disent.
+  it('les dialogues disent que le Directeur peut rouvrir', async () => {
+    const { unmount } = render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={vi.fn()} />)
+    expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+    unmount()
+    render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
+    expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+  })
+
   // ACTR45 — la date de « Signé sur papier » vit entre l'émission et aujourd'hui.
   describe('sur papier : date bornée par l’émission', () => {
     beforeEach(() => {

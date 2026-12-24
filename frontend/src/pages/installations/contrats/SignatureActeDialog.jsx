@@ -44,8 +44,8 @@ export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned
         <DialogHeader>
           <DialogTitle>Faire signer « {acte?.titre} »</DialogTitle>
           <DialogDescription>
-            Le client signe du doigt ou à la souris. Une fois signé, l’acte ne se rouvre plus :
-            la signature, le nom, la date et l’empreinte du texte sont conservés comme preuve.
+            Le client signe du doigt ou à la souris. Une fois signé, l’acte ne se rouvre plus,
+            sauf par le Directeur : la signature, le nom, la date et l’empreinte du texte sont conservés comme preuve.
           </DialogDescription>
         </DialogHeader>
 
