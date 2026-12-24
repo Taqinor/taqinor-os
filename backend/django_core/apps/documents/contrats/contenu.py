@@ -459,7 +459,7 @@ def situation(type_acte, variante, vente):
     # Critique tour 4 — l'encadré = la somme des tranches « à régler » de la
     # frise : le dû de l'étape se lit sur le COUVERT (un avoir compte), et
     # toute tranche non couverte jusqu'à l'étape est « à régler ».
-    exigible = min(max(ZERO, cible - couvert), reste)
+    exigible = du_a_l_etape(vente, cible, reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -1493,17 +1493,25 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             f'retenue à la source ou abandon de créance.')
 
 
-_POSE_DATEE = ('Pose le ', 'Pose commencée le ', 'Date de pose à convenir',
-               'التركيب يوم ', 'بدأ التركيب يوم ', 'تاريخ التركيب يُحدَّد')
+#: La phrase de pose telle que LE SYSTÈME l'écrit, entière (``_livraison_
+#: defaut``) : rien avant, rien après. Une phrase tapée qui commence pareil
+#: et continue (« Pose le 24 décembre 2026, après accord du syndic ») n'en
+#: est pas une.
+_POSE_DATEE = re.compile(
+    r'(?:Pose|Pose commencée) le \d{1,2}(?:er)? [^\W\d_]+ \d{4}'
+    r'|Date de pose à convenir'
+    r'|(?:بدأ التركيب|التركيب) يوم \d{1,2} \S+ \d{4}'
+    r'|تاريخ التركيب يُحدَّد باتفاق لاحق')
 
 
 def _date_de_pose_relue(contenu, chantier, langue):
     """Acte de LIVRAISON, contenu vivant : une phrase de pose DATÉE gardée par
     une personnalisation de la section (« Pose le X ») est relue à chaque
-    construction — une replanification ne laisse pas l'ancienne date. Une
-    phrase écrite autrement à la main n'est pas touchée."""
+    construction — une replanification ne laisse pas l'ancienne date. Seule
+    la phrase générée par le système, entière, est réécrite (``_POSE_DATEE``) ;
+    toute phrase tapée à la main reste telle quelle."""
     bloc = contenu.get('livraison') if contenu.get('type') == T.LIVRAISON else None
-    if bloc and str(bloc.get('suite') or '').startswith(_POSE_DATEE):
+    if bloc and _POSE_DATEE.fullmatch(str(bloc.get('suite') or '').strip()):
         bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
 
 
@@ -1590,8 +1598,46 @@ def contenu_de(acte, langue='fr', lecture=None):
 #: version sans montant (texte personnalisé, conditions, réserves).
 _MONTANT_ECRIT = re.compile(
     r'\d[\d\s.,\u00a0\u202f]*(?:DH\b|MAD\b|Dhs\b|درهم|دراهم)'
-    r'|dirhams?|درهم|دراهم',
+    r'|dirhams?|centimes?|euros?|€|درهم|دراهم',
     re.IGNORECASE)
+
+#: Ce qui remplace, dans la version sans montant, une phrase LIBRE qui porte
+#: un montant : la phrase entière part (jamais le seul mot « dirhams », qui
+#: laisserait le chiffre), la ligne reste.
+_MENTION_SANS_MONTANT = {
+    'fr': 'Mention portant un montant : non reproduite dans cette version.',
+    'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
+
+
+def _texte_sans_montant(texte, langue):
+    """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
+    écrit est remplacée EN ENTIER par la mention neutre."""
+    if not isinstance(texte, str) or not _MONTANT_ECRIT.search(texte):
+        return texte
+    mention = _MENTION_SANS_MONTANT.get(langue) or _MENTION_SANS_MONTANT['fr']
+    return '\n'.join(mention if _MONTANT_ECRIT.search(ligne) else ligne
+                     for ligne in texte.split('\n'))
+
+
+def _champs_libres_sans_montant(sortie):
+    """Tous les champs LIBRES d'un acte (réserves, conditions, suite de la
+    livraison, constats, délai de levée) passés par ``_texte_sans_montant``."""
+    langue = sortie.get('langue', 'fr')
+    for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
+        # Une réserve reste une réserve (la case « avec réserves » en dépend).
+        if sortie.get(cle):
+            sortie[cle] = [_texte_sans_montant(r, langue) for r in sortie[cle]]
+    if sortie.get('conditions_particulieres'):
+        sortie['conditions_particulieres'] = _texte_sans_montant(
+            sortie['conditions_particulieres'], langue)
+    for bloc, cles in (('livraison', ('suite', 'suite_detail')),
+                       ('reception', ('delai_levee_reserves',))):
+        for cle in cles:
+            if (sortie.get(bloc) or {}).get(cle):
+                sortie[bloc][cle] = _texte_sans_montant(sortie[bloc][cle], langue)
+    for constat in sortie.get('constats') or []:
+        if isinstance(constat, dict) and constat.get('texte'):
+            constat['texte'] = _texte_sans_montant(constat['texte'], langue)
 
 
 def _sans_paragraphe_chiffre(paragraphes):
@@ -1624,14 +1670,7 @@ def sans_montant(contenu):
         if article['paragraphes']:
             articles.append(article)
     sortie['articles'] = articles
-    for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
-        # Une réserve reste une réserve (la case « avec réserves » en
-        # dépend) : seul le montant qu'elle citerait en est ôté.
-        if sortie.get(cle):
-            sortie[cle] = [_MONTANT_ECRIT.sub('', r) if isinstance(r, str) else r
-                           for r in sortie[cle]]
-    if _MONTANT_ECRIT.search(sortie.get('conditions_particulieres') or ''):
-        sortie['conditions_particulieres'] = ''
+    _champs_libres_sans_montant(sortie)
     sortie['sans_montant'] = True
     return sortie
 
@@ -1826,7 +1865,7 @@ def avertissements(acte, contenu=None, lecture=None):
                 f"première étape (« {tranches[0]['libelle']} », "
                 f"{C.montant(cible)}).")
         if acte.variante == T.RESTE_A_REGLER:
-            du = min(max(ZERO, cible - vente['paye']), reste_du(vente))
+            du = du_a_l_etape(vente, cible)  # la somme que l'acte imprime
             if du > 0:
                 sortie.append(
                     f'La tranche « {tranches[i]["libelle"]} » n\'est pas '
@@ -1951,6 +1990,16 @@ def paiement_suppose(acte, vente):
     if vente['paye'] >= cible:
         return None
     return {'cible': cible, 'paye': vente['paye']}
+
+
+def du_a_l_etape(vente, cible, reste=None):
+    """Ce qui est dû à une étape dont la cible cumulée est ``cible`` : la
+    cible moins ce qui est COUVERT (prix − reste de ``solde_devis`` : payé,
+    avoir de réduction, retenue, abandon), borné au reste. UNE formule pour
+    l'encadré de l'acte et pour l'avertissement de l'éditeur."""
+    if reste is None:
+        reste = reste_du(vente)
+    return min(max(ZERO, cible - (vente['prix_ttc'] - reste)), reste)
 
 
 def reste_du(vente):

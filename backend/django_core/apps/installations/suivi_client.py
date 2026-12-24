@@ -233,11 +233,32 @@ def _conseiller(installation):
     identifiant ni un courriel."""
     lu = _de_l_entete('conseiller_du_chantier', installation) or {}
     prenom = (lu.get('prenom') or '').strip()
-    # Tout en minuscules : un début d'identifiant (« hkarim »), pas un prénom
-    # — l'écran dit alors « votre conseiller ».
-    if est_un_prenom(prenom) and not prenom.islower():
+    # Tout en minuscules (« hkarim ») ou tiré de l'identifiant (« Hkarim ») :
+    # pas un prénom — l'écran dit alors « votre conseiller ».
+    if est_un_prenom(prenom) and not prenom.islower() \
+            and not _tire_de_l_identifiant(prenom, installation):
         return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
     return None
+
+
+def _tire_de_l_identifiant(prenom, installation):
+    """Le « prénom » du compte du conseiller n'est que son identifiant (ou le
+    début de son identifiant ou de son courriel, avant « . », « _ », « - »,
+    « @ ») ET le compte ne porte aucun nom de famille : une saisie machinale,
+    pas un prénom renseigné. Avec un nom de famille, « Karim » de
+    « karim.benali » est bien un prénom."""
+    import re
+
+    from apps.crm.selectors import suivi_du_lead
+    compte = suivi_du_lead(getattr(installation, 'company', None),
+                           getattr(installation, 'lead_id', None))['commercial']
+    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
+        return False
+    debuts = set()
+    for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')):
+        identifiant = (identifiant or '').strip().lower()
+        debuts |= {identifiant, re.split(r'[._@-]', identifiant)[0]}
+    return prenom.lower() in debuts - {''}
 
 
 def _chemin_compte_rendu(jeton):

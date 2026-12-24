@@ -1075,6 +1075,29 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
 
+    def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
+        """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à
+        signer : le jeton de l'adresse est masqué (API, écran, Referer) ;
+        un identifiant de l'ERP ne l'est pas."""
+        from core.chemins_sensibles import masquer
+        jeton = 'Zk3vQ9x_8Lm2-PqR7sT0uVwXyZaBcDeFgHiJkLmNoPq'
+        for adresse in (
+                f'/api/django/public/installations/intervention/{jeton}/',
+                f'/api/django/public/installations/intervention/{jeton}/date-de-pose/',
+                f'/api/django/public/installations/intervention-rapport/{jeton}/pdf/',
+                f'/api/django/public/installations/photo-client/{jeton}/',
+                f'/api/django/public/documents/acte/eyJhIjoxfQ.1tXyZ9.{jeton}/signer/',
+                f'Referer: https://erp.example.invalid/intervention/{jeton}',
+                f'GET /acte/eyJhIjoxfQ:1tXyZ9:{jeton} HTTP/1.1'):
+            masque = masquer(adresse)
+            self.assertNotIn(jeton, masque, adresse)
+            self.assertNotIn('eyJhIjoxfQ', masque, adresse)
+            self.assertIn('<masqué>', masque, adresse)
+        self.assertTrue(masquer(f'/x/intervention-rapport/{jeton}/pdf/').endswith('<masqué>/pdf/'))
+        for intact in ('/api/django/installations/interventions/1234/',
+                       '/api/django/documents/actes/88/pdf/', '/acte/12/'):
+            self.assertEqual(masquer(intact), intact)
+
     def test_compte_rendu_imprime_sans_le_numero_d_un_client_oppose(self):
         """Critique tour 5 (S2) — le PDF du compte rendu n'imprime le numéro
         du client que passé par la garde de contact (opposé : rien)."""
@@ -1135,6 +1158,19 @@ class ContratLot3FormeTests(SimpleTestCase):
             with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
                                    return_value={'prenom': saisi, 'telephone': '0600'}):
                 self.assertIsNone(suivi_client._conseiller(None), saisi)
+        # Critique tour 5 (M3) — « Hkarim », l'identifiant recopié en prénom
+        # sur un compte sans nom de famille : aucun prénom ; « Karim Benali »
+        # (identifiant karim.benali) garde le sien.
+        from apps.crm import selectors as crm
+        for prenom, nom, identifiant, attendu in (
+                ('Hkarim', '', 'hkarim', None), ('Hkarim', '', 'hkarim.benali', None),
+                ('Karim', 'Benali', 'karim.benali', 'Karim'), ('Salma', '', 'sidrissi', 'Salma')):
+            compte = SimpleNamespace(first_name=prenom, last_name=nom, username=identifiant, email='')
+            with mock.patch.object(entete_chantier, 'conseiller_du_chantier', create=True,
+                                   return_value={'prenom': prenom, 'telephone': None}), \
+                    mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
+                lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
+            self.assertEqual(lu and lu['prenom'], attendu, identifiant)
         compte = SimpleNamespace(first_name='hkarim', username='hkarim.benali', email='')
         self.assertIsNone(suivi_client.nom_public(compte))
         compte.first_name = 'Karim'
