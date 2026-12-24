@@ -357,6 +357,71 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     });
   }
 
+  /* Reprise — un geste qui re-pave après la réouverture vaut le même geste sur un dossier jamais enregistré : le compte de
+     la pose rouverte n'est ni un besoin, ni un plafond. */
+  const cliquer = (sel: string) => (document.querySelector(sel) as HTMLElement).click();
+  const saisir = (id: string, v: string) => {
+    const el = document.getElementById(id) as HTMLInputElement;
+    el.value = v;
+    for (const e of ['input', 'change']) el.dispatchEvent(new Event(e, { bubbles: true }));
+  };
+  const besoin = () => (document.getElementById('rp9-need-input') as HTMLInputElement).value;
+  const lesGestes: Record<string, () => void> = {
+    'Pleine rive': () => choisir('remove'),
+    'Garder la marge': () => choisir('keep'),
+    'Paysage': () => cliquer('[data-orient="landscape"]'),
+    'Portrait': () => cliquer('[data-orient="portrait"]'),
+    'retrait latéral saisi': () => saisir('rp9-setback-lateral', '0.1'),
+    'Réinitialiser': () => cliquer('#rp9-optimum'),
+    'besoin tapé': () => saisir('rp9-need-input', '15'),
+  };
+  const resultat = (api: Api) => {
+    const doc = enregistrer(api), z = doc.zones[0];
+    return { pose: centres(doc), besoin: besoin(), neededAuto: z.neededAuto, neededPanels: z.neededPanels, marge: marge(), kwc: z.geometry.kwc };
+  };
+  const gestesDuToit: Record<string, Record<string, () => void>> = {
+    pitched: { 'pente': () => cliquer('[data-pitch="30"]') },
+    flat: { 'inclinaison': () => saisir('rp9-tilt-range', '20') },
+  };
+  for (const toit of ['pitched', 'flat']) {
+    for (const [nom, geste] of Object.entries({ ...lesGestes, ...gestesDuToit[toit] })) {
+      // Avec une facture, le besoin vient d'elle : deux gestes suffisent à le vérifier.
+      it.each(nom === 'Pleine rive' || nom === 'Réinitialiser' ? ['', '900'] : [''])(`${toit === 'flat' ? 'toit plat' : 'toit en pente'}, « ${nom} » après réouverture = « ${nom} » sur le dossier jamais enregistré (facture « %s »)`, async (facture) => {
+        const neuf = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 8))]), facture);
+        choisir('keep');
+        const enregistre = enregistrer(neuf), affiche = resultat(neuf);
+        geste();
+        const attendu = resultat(neuf);
+        const api = await ouvrir(enregistre, facture);
+        expect(resultat(api)).toEqual(affiche);
+        if (!facture) expect(besoin()).toBe('—');
+        geste();
+        expect(resultat(api)).toEqual(attendu);
+        // Un second aller-retour ne ramène pas l'ancien compte.
+        const encore = await ouvrir(enregistrer(api), facture);
+        expect(resultat(encore)).toEqual(attendu);
+      });
+    }
+  }
+
+  it.each(['pitched', 'flat'])('%s, deux pans : revoir un pan ou redessiner l’ombrage ne lui rend pas son compte pour besoin', async (toit) => {
+    const neuf = await ouvrir(documentDe([pan('z1', toit, rectangle(10, 8)), pan('z2', toit, rectangle(8, 6, 0, 40))]), '');
+    choisir('keep');
+    const enregistre = enregistrer(neuf);
+    choisir('remove');
+    const attendu = resultat(neuf);
+    const api = await ouvrir(enregistre, '');
+    api.appliquerSection('horizonProfile', { points: [{ azimuthDeg: 90, elevationDeg: 0 }, { azimuthDeg: 270, elevationDeg: 0 }] });
+    expect(besoin()).toBe('—');
+    voir('z2');
+    expect(besoin()).toBe('—');
+    voir('z1');
+    expect(besoin()).toBe('—');
+    expect(centres(enregistrer(api))).toEqual(centres(enregistre));
+    choisir('remove');
+    expect(resultat(api)).toEqual(attendu);
+  });
+
   it('un geste de marge après réouverture re-pave toujours', async () => {
     const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 7))]), '2500'));
     const api = await ouvrir(enregistre, '2500');

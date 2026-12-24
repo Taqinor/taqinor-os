@@ -104,7 +104,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; // O106-6
+import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -2785,7 +2785,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     }
     activeAreaId = id;
     const besoinEtaitAuto = target.neededAuto; chargerSansRetailler(ctx, target, () => loadArea(target, garderCamera));
-    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
+    neededAuto = modeDuBesoinApresChargement(besoinEtaitAuto, neededAuto); rendreBesoinAuto(ctx); // « Voir » ne fige pas le besoin du pan regardé (calcul de chargement)
     noterVu(); // ACAL2167 — sans pose au document : calculée pour l'écran, jamais émise
   }
 
@@ -2805,7 +2805,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (wasActive) {
       const next = areas[0];
       activeAreaId = next.id;
-      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); noterVu();
+      const auto = next.neededAuto; chargerSansRetailler(ctx, next, () => loadArea(next)); neededAuto = modeDuBesoinApresChargement(auto, neededAuto); rendreBesoinAuto(ctx); noterVu();
     } else {
       renderAreasPanel();
     }

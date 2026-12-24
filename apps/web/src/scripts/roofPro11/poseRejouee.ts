@@ -13,6 +13,7 @@
    n'ait épinglé, et ses gestes re-pavent comme avant.
    ========================================================================== */
 import { hasManualEdits } from '../../lib/layoutVariability';
+import { rendreBesoinAuto } from './besoinRouvert';
 import { DEG2M, DEG2RAD } from './constants';
 import type { Ctx } from './context';
 import { freeGeomFrom } from './freeMode';
@@ -221,6 +222,7 @@ export function paverEnTenant(ctx: Ctx, paver: () => void, repaver: () => void, 
   aRejouer.delete(ctx);
   if (!geo || ctx.opts?.chiffrage === undefined) return paver();
   paverPour(ctx, geo, paver, repaver);
+  rendreBesoinAuto(ctx);
   if (ctx.roofType !== 'flat' || !ctx.neededAuto || ctx.pinned.size) return;
   ctx.useRecommended = true;
   peindreLesPuces();
@@ -237,6 +239,7 @@ export function redessinerEnTenant(ctx: Ctx, resoudre: () => void): void {
     tiltDeg: plan.tiltDeg, family: plan.family, flush: plan.flush, poseManuelle: hasManualEdits(etat, ctx.layoutOptimalCount),
     kwc: plan.grid.panels.length ? (plan.grid.kwc / plan.grid.panels.length) * panels.length : undefined,
   }, resoudre, resoudre, margeVue(ctx));
+  rendreBesoinAuto(ctx);
 }
 
 /** Un recalcul qui n'est pas un geste de pose (la facture ne fait que proposer) : panneau de disposition fermé, la pose
