@@ -260,7 +260,7 @@ describe('FinDeJournee (ACHT1361)', () => {
 
   it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
     const base = arret('exemple')
-    const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, checklist_jour: { faits: 0, total: 11 }, chantier_nettoye: undefined } }
+    const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: null, series_jour: 0, checklist_jour: { faits: 0, total: 11 }, chantier_nettoye: undefined } }
     const { container } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
     expect(auj).not.toHaveTextContent(/Numéros de série relevés aujourd/)
@@ -382,7 +382,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   describe('lot 3 (ACHT1517) — bilan servi : panneaux posés et « Chantier nettoyé, photo prise »', () => {
     const avecBilan = (plus) => { const s = arret('exemple'); return { ...s, bilan_du_jour: { ...s.bilan_du_jour, ...plus } } }
     it('servis : « 52 panneaux posés » et la ligne cochée « Chantier nettoyé, photo prise »', () => {
-      render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, chantier_nettoye: true, series_jour: 40 })} date={DATE} onRetour={() => {}} />)
+      render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, chantier_nettoye: true, series_jour: 52 })} date={DATE} onRetour={() => {}} />)
       const auj = screen.getByRole('region', { name: "Aujourd'hui" })
       expect(within(auj).getByText('52').nextElementSibling).toHaveTextContent('panneaux posés')
       expect(within(auj).queryByText('à renseigner')).not.toBeInTheDocument()
@@ -390,7 +390,11 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(ligne).toHaveAttribute('data-fait', 'true')
       expect(within(auj).queryByRole('button', { name: /Prendre la photo/ })).not.toBeInTheDocument()
       // Le relevé du jour ne se répète pas sous le grand chiffre : la ligne du total tient sur une ligne.
-      expect(auj).not.toHaveTextContent(/aujourd'hui\s*$|· 40 aujourd'hui/)
+      expect(auj).not.toHaveTextContent(/· 52 aujourd'hui/)
+    })
+    it('un onduleur relevé en plus des panneaux : le relevé du jour (53) reste dit', () => {
+      render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/numéros relevés · 53 aujourd'hui/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
