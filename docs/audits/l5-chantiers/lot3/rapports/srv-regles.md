@@ -86,3 +86,90 @@ MINEURS
 5. **Saut du Directeur sans bon** : l'effet annoncé ajoute « Aucun bon de commande fournisseur de ce chantier n'est envoyé : ce sera inscrit aussi. » et la ligne du journal finit par « ; aucun bon de commande fournisseur envoyé » (tests sans base lancés + `test_saut_du_directeur_sans_bon_annonce_et_inscrit`).
 - `planifier-pose` crée une pose sans équipe : pas de garde possible à cet instant, l'équipe se choisit ensuite par le PATCH, qui est gardé. Inchangé.
 - `POST interventions/` avec un statut refusé laissait la ligne : la création tient maintenant dans une transaction (`CreationAtomiqueMixin`, test `test_statut_refuse_ne_laisse_aucune_ligne`).
+
+## Tour 3 du Planning (pile réelle, tête 8a8f175c96) — le défaut majeur restait
+
+**`verdicts-3/Planning.md` et ses captures n'étaient pas encore sur `origin/dev-l5-chantiers-lot3` à trois lectures** : j'ai travaillé depuis le message de l'orchestrateur. `critique/serveur-regles-tour2.md` est arrivé entre-temps : son tableau des chemins recoupe ce que j'avais couvert, rien à ajouter.
+
+Gardes vertes : flake8 backend, `lint-imports` (22 kept), `check_api_shapes.py`, `check_forme_code.py` (OK C20), `check_ownership.py`. 5 tests sans base lancés, verts. **Les tests à base ne sont pas lancés ici, et je n'ai pas de pile : je n'ai PAS rejoué le geste du tour 3 moi-même.** Gel non touché.
+
+Cause confirmée à la lecture : le geste de l'écran est `POST chantiers/<pk>/planifier-pose/` avec un technicien (`PlanificationPage.jsx`, « Pose planifiée le … »). Ma garde du tour 2 ne lisait que l'équipe déjà inscrite sur la pose, jamais la personne choisie.
+
+- **G1 — corrigé.** La garde (`garde_absence.py`) juge la CIBLE : l'équipe d'arrivée, puis chaque personne affectée (son absence propre, ou celle d'une équipe dont elle est membre). Refus type : « Pose refusée le 29/12/2026 : Hamza Ouazzani est membre de Équipe Youssef indisponible : véhicule au garage. Choisissez une autre date ou une autre personne. » Le refus quand la pose est rattachée à l'équipe absente, et le « Passer outre » du Directeur, sont inchangés. Tests : `test_g1_patch_confie_a_un_membre_de_l_equipe_absente_refuse`, `test_g1_absence_propre_de_la_personne_refuse` (création), `test_g1_planifier_pose_confiee_a_un_membre_absent_refuse` (le geste du rejeu, pose déplacée puis pose créée), plus les tests du tour 2 par chemin (PATCH, `confirmer-rdv`, masse, `planifier-pose`).
+- **G2 — corrigé.** Quand seule l'affectation change, seul ce qui ARRIVE est jugé (nouvelle équipe, nouveau technicien, nouveaux membres) ; l'équipe quittée ne refuse jamais. Test : `test_g2_quitter_l_equipe_absente_n_est_jamais_refuse` (PATCH de l'équipe, puis `planifier-pose` vers quelqu'un d'une équipe présente).
+- **G3 — corrigé.** `planifier-pose` avec un technicien pose la pose sur SON équipe (membre ou chef, quand il n'en a qu'une, équipe active), à la création comme au déplacement ; plus de ligne personnelle. S'il a zéro ou plusieurs équipes, aucune n'est devinée (ligne personnelle, comme avant). Tests : `test_g3_pose_creee_sur_l_equipe_du_technicien_choisi`, `test_g3_le_chef_d_equipe_appartient_a_son_equipe`.
+- **G4 — corrigé.** Les remèdes d'une même semaine partagent la liste des créneaux déjà proposés (`planning_semaine._remede`) : le conflit suivant prend la proposition suivante, ou aucun remède. Test sans base, lancé : `RemedesDistinctsTests`.
+- **G5 — fait.** `POST equipes/<pk>/indisponibilites/` : l'absence est enregistrée et, si elle tombe sur des poses (de l'équipe, ou confiées à un de ses membres ; non terminées, non annulées), le 201 porte EN PLUS `poses_touchees` (`intervention_id`, `installation_id`, `reference`, `client`, `date`) et `avertissement`. Sans pose touchée les deux clés sont absentes (le test existant qui compare les clés au contrat tient). Contrat complété : `chantiers_planning_semaine.json`, bloc `saisie_indisponibilite.avertissement_poses_touchees`. **À brancher par le lot d'écran** : aucun écran ne lit encore ces clés. Test : `test_g5_saisir_une_absence_avertit_des_poses_touchees`.
+- **G8 — NON reproduit, partiellement traité.** Sans le verdict je ne sais pas sur quel écran ni quel jour « Hamza Chef » est servi « Libre ». Hypothèse, non vérifiée : un chef d'équipe qui n'est pas dans les membres avait sa pose sur une ligne personnelle, donc son équipe se lisait libre. La correction G3 compte désormais le chef comme appartenant à son équipe pour le geste « planifie la pose ». Si le défaut vient d'ailleurs (lecture de la charge dans `planning_semaine`), il reste entier : à reprendre avec le verdict.
+
+Changement de comportement à connaître : en masse, une pose réaffectée à un technicien membre d'une équipe absente va elle aussi dans `non_resolues`.
+
+## CI rouge sur la tête 92d11988ca — deux causes dans ce lot, corrigées
+
+Tests à base toujours **non lancés ici** : la CI jugera. Gardes vertes (flake8, `lint-imports`, `check_api_shapes.py`, `check_forme_code.py`).
+
+1. **`CreationInterventionTests` (3 tests en erreur)** : la classe empruntait le `setUp` de `PoseSurEquipeAbsenteTests` sans ses dates. `JOUR` et `LIBRE` y sont maintenant définis. J'ai relu tous les tests écrits au tour 3 (attributs, aides, imports) : rien d'autre de ce genre trouvé à la lecture.
+2. **`apps/roles/tests.py::test_roles_systeme_suivent_la_grille`** (fichier non touché) : deux corrections.
+   - À la CRÉATION d'une intervention, la grille des rôles parle maintenant AVANT mon refus : un Technicien qui crée en affectant quelqu'un reçoit de nouveau le refus qui nomme `technicien_assign`. Sans affectation, il reçoit toujours « réservé au bureau ».
+   - Tous mes refus de rôle portent `code: 'droit_manquant'` : interventions (PATCH, POST, annuler, supprimer, masse, `confirmer-rdv` avec date) et agenda. **Aussi posé sur le refus partagé « Seul le bureau modifie la fiche du chantier. »** (`FicheReserveeAuBureau`, qui garde `planifier-pose`, `avancer-etape` et les autres écritures de la fiche) : ce refus n'est pas de mon lot, la phrase est inchangée, seule la clé `code` s'ajoute au corps. Les exemples de contrat qui le citent ne montrent que `detail` ; je ne les ai pas modifiés.
+
+## Conflit de pli, ACHT1428 (réémission), ACHT1500 (passe-outre motivé) — 24/12
+
+Tests à base toujours **non lancés ici**. Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. 16 tests sans base lancés, verts (dont `PasseOutreConstantesTests` du gel). Gel non touché.
+
+**Conflit sur `planification_pose.py` — résolu, poussé.** Les deux comportements sont gardés : ma garde d'absence sur la cible de l'écriture (équipe du technicien choisi, pose créée gardée) ET `trace_chantier=False` de l'autre côté dans l'appel à `replanifier`. La branche contient la tête du lot 3.
+
+**ACHT1428 — contournement fermé** (`apps/documents/views_contrats.py`, fichier déjà modifié par ce lot). Une seule garde `_emission_pv_gardee` sert maintenant trois routes : émettre, régénérer, et modifier un acte DÉJÀ émis (le PATCH le réémet). Un PV émis à « Installé » puis un chantier reculé : 409 en clair, marqué passable outre pour le Directeur seul ; avec l'en-tête, le geste passe et le passe-outre d'étape est inscrit au journal du chantier après la réémission réussie. Tests par route dans un fichier à part, `apps/documents/tests/test_acht1428_pv_par_route.py::PvReceptionParRouteTests` (`test_contrats_api.py` dépasse la taille permise, la garde de forme y refuse tout ajout) : `test_acht1428_emettre_le_pv_avant_installe_par_la_route`, `…_regenerer_le_pv_d_un_chantier_recule`, `…_modifier_le_pv_emis_d_un_chantier_recule` (chacun : Responsable, Directeur sans en-tête, en-tête d'un Responsable, puis passe-outre du Directeur par la route), et `…_a_installe_le_pv_se_regenere_sans_passe_outre`. Incertitude dite : le « 200 » du Directeur suppose que rien d'autre ne refuse l'émission du PV sur le jeu d'essai à l'étape « Signé » ; je ne l'ai pas exécuté.
+
+**ACHT1500 — clause « passe-outre motivé » construite (choix de l'orchestrateur du 24/12, pas une décision du fondateur).**
+- Le saut d'étapes du Directeur exige un motif non vide dans le corps : `motif_passe_outre`. En-tête sans motif : 409 « Saut d'étapes refusé : écrivez le motif de ce passe-outre… », toujours marqué passable outre, plus `motif_requis: "motif_passe_outre"` ; rien n'est écrit. Avec en-tête et motif : le saut passe.
+- UNE ligne au journal du chantier : étape quittée, étape atteinte, étapes traversées, auteur, « — motif : … » (et, déjà en place, l'absence de bon de commande quand le saut enjambe « Matériel commandé »). La note à l'historique du chantier porte le même motif.
+- Le premier 409 (sans en-tête) est inchangé, mot pour mot. Un seul pas en avant (dont le passage manuel sans bon, ACHT1531) ne demande pas de motif : la demande ne visait que le saut.
+- `core/passe_outre.py::tracer` : un seul argument optionnel `motif`, ajouté à la fin de la ligne ; rien d'autre.
+- Contrat : `chantier_changer_statut.json`, bloc `saut_motive`. Tests : `SautDEtapesReglesTests.test_saut_sans_motif_409_qui_le_demande_puis_motif_au_journal` (sans base, lancé), `MachineEtatsChantierTests.test_acht1500_saut_sans_motif_refuse_puis_motif_au_journal` (par la route). Mes tests de saut existants envoient désormais un motif.
+- **Gel : aucune attente cassée à la lecture.** `test_gel_l5_chantiers.py` ne fait aucun saut en avant avec l'en-tête ; son seul test de saut (`test_saut_en_avant_409_texte_exact`) est sans en-tête, donc inchangé.
+
+**POUR LA SESSION D'ÉCRAN — bloquant à l'écran tant que ce n'est pas fait.** Le dialogue commun « Passer outre » n'a AUCUN champ de motif : `frontend/src/providers/ConfirmProvider.jsx:56` ouvre une simple confirmation (`texteDuDialogue(message, effet)`, `frontend/src/lib/passeOutre.js:54`), et `frontend/src/api/axios.js:179-180` rejoue la MÊME requête avec l'en-tête seul (`avecPasseOutre`, `passeOutre.js:98`), une fois. Aujourd'hui donc, à l'écran, le Directeur qui confirme un saut reçoit le second 409 (motif demandé) sans moyen de l'écrire. À faire côté écran : quand le refus porte `motif_requis`, demander le motif et rejouer avec ce champ dans le corps.
+
+## Rejeu des droits (tête efd8759f37) — P42-04, le Directeur dans une impasse au recul
+
+Tests à base **non lancés ici** (dont les deux tests par route ci-dessous). Gardes vertes : flake8, `lint-imports`, `check_api_shapes.py`, `check_forme_code.py`. Tests sans base lancés, verts. **Gel non touché, aucune attente cassée à la lecture** : `test_recul_de_deux_rangs_409` du gel est joué par un Responsable, qui garde son 409 mot pour mot.
+
+**Corrigé (`regles_etape.py`).** Le recul de plus d'une étape suit maintenant la règle du saut en avant, par le PATCH **et** par `avancer-etape` (qui ne connaissait ni l'un ni l'autre : un changement de plusieurs rangs y sortait en « Étape bloquée par un gate », sans marque) :
+- équipe : le 409 « un pas à la fois » d'aujourd'hui, sans marque, même avec l'en-tête et un motif ;
+- Directeur sans en-tête : le même 409, marqué passable outre, avec l'effet annoncé (« Le chantier reculera dans l'ordre : En cours, Planifié… ») ;
+- Directeur avec l'en-tête sans motif : le 409 qui demande le motif (`motif_requis`) ;
+- Directeur avec l'en-tête et `motif_passe_outre` : le chantier recule étape par étape par le service d'écriture unique, dans une transaction, et UNE ligne du journal dit « Recul du chantier … de « Installé » à « Planifié » (étapes reculées dans l'ordre : En cours, Planifié) — motif : … », avec l'auteur.
+- Contrat : `chantier_changer_statut.json`, bloc `recul_de_plusieurs_etapes`.
+- Tests : sans base, lancés — `SautDEtapesReglesTests.test_recul_de_plusieurs_rangs_marque_puis_passe_motive` (remplace mon ancien `test_recul_de_deux_rangs_jamais_marque`, qui figeait l'impasse) et `test_avancer_par_etape_plusieurs_rangs_meme_regle`. Par route, non lancés — `MachineEtatsChantierTests.test_recul_de_deux_etapes_par_le_patch` et `test_recul_de_deux_etapes_par_avancer_etape` (Responsable 409 sans marque, Directeur 409 marqué, puis 200 avec passe-outre motivé). Incertitude dite : le « 200 » par `avancer-etape` suppose qu'aucun effet d'un recul intermédiaire ne refuse sur ce jeu d'essai.
+
+**Restent fermés pour tous, je n'en ai ouvert aucun :**
+- ceux que `core/passe_outre.py` nomme : cloisonnement par société, droits de lecture, vérité d'un document (montants d'un acte, paiement supposé), unicité d'un numéro légal ;
+- **un chantier annulé** : tout changement de statut y reste refusé, sans marque, Directeur compris (`raison_machine_etats`). Ce n'est pas dans la liste de `core/passe_outre.py` : c'est un refus de statut que je n'ai PAS ouvert, parce que le rouvrir revient à désannuler un chantier, un autre geste. **À trancher par l'orchestrateur.**
+- un Clôturé ne passe pas par ce chemin : il se rouvre par son verrou propre (`motif_reouverture`, Directeur), inchangé.
+
+**Les deux points « à vérifier », LUS dans le code, non joués :**
+- *Verrou de recette / étapes bloquantes* (`services.py::verifier_transition_statut` et `verifier_avancement_etape`) : quand la société a configuré ses étapes, une étape bloquante non satisfaite (checklist, photos, séries, essais, matériel, dossier 82-21, fiche de recette) refuse l'AVANCE à tout le monde, Directeur compris, sans marque passable. Le recul n'est jamais bloqué par ces verrous. Ce sont des conditions de travail, pas un gel par statut ; je ne les ai pas ouvertes. **À trancher** : le Directeur doit-il pouvoir les passer outre ?
+- *Saut arrêté en chemin* : oui, un saut du Directeur peut s'arrêter sur une de ces conditions (ou sur l'acompte, ou la convention 82-21) ; le 409 nomme l'étape et la raison, n'est pas marqué, rien n'est écrit. L'acompte et la convention 82-21 ont déjà leur propre motif de dérogation dans le corps (`motif_override_acompte`, `motif_derogation_8221`), transmis à chaque étape du saut ; les étapes bloquantes configurées n'en ont pas.
+
+**Rappel pour l'écran** : le recul du Directeur a besoin, comme le saut, du champ de motif que le dialogue « Passer outre » n'a pas encore.
+
+## Critique adverse du serveur, tour 3 (tête c746f99da1)
+
+Tests à base **non lancés ici** : les 10 tests de `apps/installations/tests_critique_tour3.py` (un par route) attendent la CI. Gardes vertes : flake8, `lint-imports` (22 kept), `check_api_shapes.py`, `check_ownership.py`, `check_forme_code.py`. 17 tests sans base lancés, verts. Gel non touché. Travail fait sans sous-agent : les sept points se croisent dans les mêmes fichiers (`services.py`, `views/installation.py`, `garde_absence.py`).
+
+**Point 3 — la clé du motif, pour la session transverse.** Nom exact : `motif_passe_outre`. Lue dans le **CORPS** de la requête (`request.data`), jamais dans un en-tête : `apps/installations/regles_etape.py::motif_du_saut`, constante `CHAMP_MOTIF_SAUT`. L'en-tête `X-Taqinor-Passe-Outre: directeur` reste nécessaire en plus. Quand le motif manque, le 409 porte `motif_requis: "motif_passe_outre"`. Routes qui la lisent : `PATCH chantiers/<id>/`, `POST chantiers/<id>/avancer-etape/`, `POST chantiers/<id>/mise-en-service/` ; en avant comme en arrière.
+
+1. **Routes sœurs fermées au Technicien** (403, `code: droit_manquant`) :
+   - `POST recurrences-intervention/` et `desactiver` : permission `PlanifierAuBureau` (`droits_intervention.py`) ajoutée à la vue.
+   - `POST chantiers/<id>/creer-interventions-standard/` : garde d'entrée de la vue chantier (`permissions.py::GardesDEntree`, liste `ACTIONS_DU_BUREAU_AVANT_TOUT`). Je ne l'ai pas mise dans `ACTIONS_FICHE_DU_BUREAU` : cette liste n'est appliquée que branche par branche.
+   - Ticket SAV : garde posée dans le service d'`installations` (`garde_absence.creer_depuis_ticket`, appelé par `services.creer_intervention_depuis_ticket`), **sans toucher `apps/sav`**. **Écart voulu, à trancher** : je ne refuse au Technicien que la POSE née d'un ticket ; le dépannage reste son geste (il porte `sav_gerer`, et la critique elle-même laisse ce point à l'orchestrateur). Pour tout fermer : une ligne dans `droits_intervention.refuser_pose_au_technicien`.
+2. **Installateur par défaut** : il est affecté d'abord, jugé ensuite (`garde_absence.affecter_installateur`). Absent ce jour-là : 409 qui le nomme, la création (atomique) est annulée ; passe-outre du Directeur inscrit.
+4. **Poses nées d'un ticket ou d'une récurrence** :
+   - ticket : garde d'absence (409, passable outre par le Directeur) et garde d'acompte (409) ;
+   - récurrence : c'est une tâche planifiée, personne à qui refuser. Quand le technicien par défaut est absent, la pose est créée SANS lui et son historique le dit (« Créée par la récurrence sans technicien : … À affecter. »). **Non fait, dit** : la garde d'acompte n'est pas appliquée aux récurrences (refuser dans la tâche ferait perdre l'occurrence en silence) ; à trancher si une récurrence de type pose doit exister.
+5. **Membre ajouté à la main** : jugé aussi quand une équipe est nommée et que la pose est déplacée (`personnes_de` et la validation du PATCH).
+6. **`mise-en-service`** : passe par `regles_etape.avancer_par_etape`. Le refus de rang revient marqué passable outre pour le Directeur, qui passe avec l'en-tête et un motif (étape par étape, les champs de mise en service écrits à l'arrivée). L'équipe garde son refus d'aujourd'hui, mot pour mot et dans la même forme (`raisons`) ; j'ai rétabli cette forme aussi pour `avancer-etape`, que mon envoi précédent avait changée pour l'équipe.
+7. **Code `droit_manquant`** ajouté : lien du compte rendu et sa coupure, suppression du chantier, `commander-besoin`. Pour ces deux derniers le Technicien reçoit maintenant « Seul le bureau modifie la fiche du chantier. » au lieu du refus générique.
+
+Point 8 (contrat de sortie) : non traité, il n'était pas dans la liste à fermer et le fichier n'est pas de mon lot.

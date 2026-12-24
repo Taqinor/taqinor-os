@@ -774,6 +774,15 @@ class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id in
     def get_livraison_prevue(self, obj):
         return self._carte(obj).get('livraison_prevue')
 
+    def to_representation(self, instance):
+        """L'estampille de « Planifié » (jour du clic) n'est jamais servie comme
+        une date de pose : ``date_de_pose.date_saisie``."""
+        from .date_de_pose import date_saisie
+        data = super().to_representation(instance)
+        if data.get('date_pose_prevue') and date_saisie(instance) is None:
+            data['date_pose_prevue'] = None
+        return data
+
     @extend_schema_field(serializers.DateField(allow_null=True))
     def get_date_pose(self, obj):
         # Rejeu C1 — LA date de pose servie (``date_de_pose``), lue par la carte.

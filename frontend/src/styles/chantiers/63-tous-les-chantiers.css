@@ -448,6 +448,7 @@
   .chantiers-v2 .cte-ligne { grid-template-columns: minmax(0, 1fr); }
   /* lot 2 — une colonne sans carte reste (rien ne disparaît), plus étroite. */
   .chantiers-v2 .cte-col--sans-carte:not(.cte-col--repliee) { min-width: 132px; }
+  .chantiers-v2 .cte-corps:has(> .cte-vide--aucun) .cte-board { display: none; }
   .chantiers-v2 .cte-saut {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
     margin: 0 4px; font-size: 13px; color: var(--ch-texte-2);

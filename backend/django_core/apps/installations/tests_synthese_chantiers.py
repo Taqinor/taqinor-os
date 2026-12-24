@@ -92,7 +92,27 @@ class SyntheseChantiersTests(TestCase):
         self.assertEqual(par['planifie'], 60)
         self.assertEqual(par['cloture'], 1)
         self.assertEqual(data['en_cours'], 60)
-        self.assertEqual(data['en_cours'], data['a_l_heure'] + data['en_retard'])
+        self.assertEqual(data['en_cours'],
+                         data['a_l_heure'] + data['en_retard'] + data['nb_a_regler'])
+
+    def test_carte_fiche_et_aujourdhui_disent_le_meme_etat(self):
+        """Pose dans 5 jours sans acompte : carte rouge « à régler », même état
+        pour la fiche, et Aujourd'hui ne compte pas ce chantier « à l'heure ».
+        Échoue sans la correction : ``a_l_heure`` valait ``en_cours`` moins les
+        retards (2 ici) et ``nb_a_regler`` n'existait pas. Un chantier en
+        retard, rouge lui aussi, n'est compté que dans les retards."""
+        from apps.installations.carte_chantier import cartes_de_la_page, etat_de_la_fiche
+        inst = self._chantier(date_pose_prevue=self.jour + timedelta(days=5))
+        self._chantier()  # sans date : « à surveiller », donc à l'heure
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=2))  # en retard
+        inst = Installation.objects.get(pk=inst.pk)
+        carte = cartes_de_la_page([inst], self.user)[inst.pk]['etat_carte']
+        self.assertEqual(carte['niveau'], 'a_regler')
+        self.assertEqual(etat_de_la_fiche(inst, self.user), carte)
+        for data in (self._get('synthese'), self._get('aujourdhui')['synthese']):
+            self.assertEqual(
+                (data['en_cours'], data['a_l_heure'], data['en_retard'], data['nb_a_regler']),
+                (3, 1, 1, 1))
 
     def test_retard_est_la_regle_unique(self):
         hier = self.jour - timedelta(days=1)
@@ -126,6 +146,33 @@ class SyntheseChantiersTests(TestCase):
         data = self._get('synthese')
         self.assertEqual(data['filtres']['materiel_manquant'], 1)
         self.assertEqual(data['badge_materiel'], 1)
+
+    def test_badge_materiel_ne_compte_que_les_chantiers_a_venir(self):
+        """Le badge et le filtre lisent ``chantiers_en_manque``, la source de
+        l'écran Matériel. Échoue sans la correction : un chantier « En cours »
+        avec un manque comptait 1 au badge, et l'écran ouvert était vide. Son
+        manque reste dit dans « À régler »."""
+        bom = [{'produit_id': self.produit.id, 'designation': 'P', 'quantite': 500}]
+        en_pose = self._chantier(Installation.Statut.EN_COURS, bom=bom)
+        data = self._get('aujourdhui')
+        self.assertEqual((data['synthese']['badge_materiel'],
+                          data['synthese']['filtres']['materiel_manquant']), (0, 0))
+        self.assertIn(('manque', en_pose.pk),
+                      [(x['genre'], x['installation_id']) for x in data['a_regler']])
+        self._chantier(bom=bom)
+        data = self._get('synthese')
+        self.assertEqual((data['badge_materiel'], data['filtres']['materiel_manquant']), (1, 1))
+        # S5 — la clé que le filtre de l'écran lit, carte par carte : le même
+        # compte. Échoue sans la correction : la clé n'existait pas, l'écran
+        # comptait ``materiel_resume.manques`` et montrait deux chantiers.
+        from apps.installations.carte_chantier import cartes_de_la_page
+        cartes = cartes_de_la_page(
+            list(Installation.objects.filter(company=self.company)), self.user)
+        self.assertEqual([bool(c['materiel_resume']['manques']) for c in cartes.values()],
+                         [True, True])
+        self.assertEqual(sum(c['materiel_manquant'] for c in cartes.values()),
+                         data['filtres']['materiel_manquant'])
+        self.assertIs(cartes[en_pose.pk]['materiel_manquant'], False)
 
     def test_a_encaisser_absent_sans_ventes_voir(self):
         from apps.roles.models import Role
@@ -335,32 +382,25 @@ class SyntheseChantiersTests(TestCase):
         terrain = {t['equipe']: t['statut'] for t in data['sur_le_terrain']}
         self.assertEqual(terrain, {'Youssef Technicien': 'en_route', 'Équipe Karim': 'pas_parti'})
 
-    def test_manque_dit_sans_droit_de_commander_avec_le_conflit(self):
-        """Lot 2, cohérence 4 — Riad Fassi (2 articles manquent, Équipe Hamza
-        prise ailleurs le même jour) n'était pas dans « À régler maintenant »
-        pour qui n'a pas ``achats_commander`` : la ligne est dite, sans
-        bouton, et le conflit d'équipe (règle du planning) est dans le détail."""
+    def test_manque_dit_sans_droit_de_commander(self):
+        """Lot 2, cohérence 4 — Riad Fassi (2 articles manquent) n'était pas
+        dans « À régler maintenant » pour qui n'a pas ``achats_commander`` : la
+        ligne est dite, sans bouton. Le conflit d'équipe a sa propre ligne,
+        il n'est plus redit dans celle-ci."""
         from types import SimpleNamespace as NS
 
         from apps.installations import synthese_chantiers as sc
         fassi = NS(pk=81, reference='CH-FASSI', client=None, site_ville='Fès',
                    statut=Installation.Statut.PLANIFIE)
-        jour_pose = self.jour + timedelta(days=2)
-        hamza = NS(nom='Équipe Hamza')
-        poses = [NS(installation_id=pk, equipe_ref_id=7, equipe_ref=hamza,
-                    type_intervention='pose', date_prevue=jour_pose) for pk in (81, 90)]
         donnees = {'retards': [], '_manquants': [fassi]}
         for peut in (False, True):
-            lignes = sc._a_regler(donnees, [fassi], {81: {'manques': 2}}, peut, self.jour, poses)
+            lignes = sc._a_regler(donnees, [fassi], {81: {'manques': 2}}, peut, self.jour)
             self.assertEqual(len(lignes), 1)
             self.assertEqual(lignes[0]['genre'], 'manque')
-            self.assertEqual(lignes[0]['detail'],
-                             "2 articles manquent, et l'Équipe Hamza est déjà prise "
-                             f"{sc._JOURS[jour_pose.weekday()].lower()}.")
+            self.assertEqual(lignes[0]['detail'], '2 articles manquent.')
             self.assertEqual(lignes[0]['geste'], 'commander_manques' if peut else None)
             self.assertEqual(bool(lignes[0]['bouton']), peut)
-        # Une seule pose de l'équipe ce jour-là : pas de conflit inventé.
-        seule = sc._a_regler(donnees, [fassi], {81: {'manques': 1}}, False, self.jour, poses[:1])
+        seule = sc._a_regler(donnees, [fassi], {81: {'manques': 1}}, False, self.jour)
         self.assertEqual(seule[0]['detail'], '1 article manque.')
 
     def test_carte_terrain_memes_chiffres_que_ma_journee(self):
@@ -501,8 +541,12 @@ class SyntheseChantiersTests(TestCase):
             lundi = self.jour - timedelta(days=self.jour.weekday())
             r = self.api.get(f'{BASE}planning-semaine/', {'debut': lundi.isoformat()})
             self.assertEqual(r.status_code, 200, r.data)
-            planning = [{k: v for k, v in c.items() if k != 'remede'} for c in r.data['conflits']]
+            planning = [{k: v for k, v in c.items() if k not in ('remede', 'conflit_id')}
+                        for c in r.data['conflits']]
             self.assertEqual([x['conflit'] for x in lignes], planning)
+            # ``conflit_id`` : la même identité, servie des deux côtés.
+            self.assertEqual([x['conflit_id'] for x in lignes],
+                             [c['conflit_id'] for c in r.data['conflits']])
             return lignes
         seul, en_equipe = poser(technicien=hamza), poser(equipe_ref=equipe)
         ailleurs = _societe('acht1310c')
@@ -520,6 +564,8 @@ class SyntheseChantiersTests(TestCase):
             'genre': 'personne', 'personnes': ['Hamza Chef'],
             'cartes': [seul.pk, en_equipe.pk]})
         self.assertEqual(lignes[0]['installation_id'], en_equipe.installation_id)
+        self.assertEqual(lignes[0]['installation_ids'],
+                         [seul.installation_id, en_equipe.installation_id])
         self.assertEqual(lignes[0]['detail'], "Conflit aujourd'hui : Hamza Chef aussi sur "
                                               f'{seul.installation.reference}.')
         with CaptureQueriesContext(connection) as un:
@@ -529,6 +575,171 @@ class SyntheseChantiersTests(TestCase):
             self._get('aujourdhui')
         self.assertEqual(len(deux), len(un))
         self.assertEqual([x['conflit']['genre'] for x in lire()], ['equipe', 'personne'])
+        # S6 — Équipe A sur deux chantiers, et Karim, l'un de ses membres, seul
+        # sur l'un des deux : deux conflits au Planning. Échoue sans la
+        # correction : Aujourd'hui retirait le second.
+        Intervention.objects.filter(company=self.company).update(annulee=True)
+        karim = User.objects.create_user(
+            username=f'acht1310-k-{next(_seq)}', password='x', company=self.company,
+            first_name='Karim', last_name='Poseur', role_legacy='technicien')
+        equipe_a = Equipe.objects.create(company=self.company, nom='Équipe A')
+        equipe_a.membres.set([karim])
+        premiere = poser(equipe_ref=equipe_a)
+        poser(equipe_ref=equipe_a)
+        Intervention.objects.create(
+            company=self.company, installation=premiere.installation,
+            type_intervention='controle', date_prevue=self.jour, technicien=karim)
+        self.assertEqual([(x['conflit']['genre'], x['conflit']['equipe_nom']) for x in lire()],
+                         [('equipe', 'Équipe A'), ('personne', 'Karim Poseur')])
+
+    def _equipe_et_deux_poses(self, date):
+        """« Équipe Hamza » (un membre) en pose sur deux chantiers le jour dit."""
+        from apps.installations.models import Equipe, Intervention
+        chef = User.objects.create_user(
+            username=f'chl5-c-{next(_seq)}', password='x', company=self.company,
+            first_name='Hamza', last_name='Chef', role_legacy='technicien')
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        equipe.membres.set([chef])
+        chantiers = [self._chantier(), self._chantier()]
+        for inst in chantiers:
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=date, equipe_ref=equipe)
+        return equipe, chef, chantiers
+
+    def test_poses_en_conflit_dites_par_le_conflit_seul(self):
+        """S6 — le chef a un travail à SON nom sur l'un des deux chantiers de
+        son équipe : deux conflits, comme au Planning (égalité prouvée par
+        ``test_conflits_de_la_semaine_identiques_au_planning``), jamais une
+        ligne retirée ici seulement. Les poses « à déplacer » à cause de ces
+        conflits n'ajoutent aucune ligne : le même fait n'est pas redit."""
+        from apps.installations.models import Intervention
+        equipe, chef, chantiers = self._equipe_et_deux_poses(self.jour + timedelta(days=1))
+        Intervention.objects.create(
+            company=self.company, installation=chantiers[0], type_intervention='controle',
+            date_prevue=self.jour + timedelta(days=1), technicien=chef)
+        lignes = self._get('aujourdhui')['a_regler']
+        dites = [x for x in lignes if x['genre'] in ('conflit', 'pose_a_deplacer')]
+        self.assertEqual([(x['genre'], x['conflit']['equipe_id']) for x in dites],
+                         [('conflit', equipe.pk), ('conflit', None)])
+
+    def test_m2_pose_et_controle_de_la_meme_equipe_a_deplacer_comme_le_conflit(self):
+        """M2 — l'équipe est en pose chez l'un et en contrôle chez l'autre le
+        même jour. Échoue sans la correction : la ligne ``conflit`` le disait,
+        la pose des 7 jours restait ``a_deplacer`` faux (elle ne comptait que
+        les poses et les raccordements). Le contrôle n'est jamais à déplacer."""
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        _equipe, _chef, (pose, controle) = self._equipe_et_deux_poses(demain)
+        Intervention.objects.filter(installation=controle).update(
+            type_intervention='controle')
+        data = self._get('aujourdhui')
+        self.assertEqual([x['conflit']['genre'] for x in data['a_regler']
+                          if x['genre'] == 'conflit'], ['equipe'])
+        jour = next(j for j in data['jours'] if j['date'] == demain.isoformat())
+        self.assertEqual({x['installation_id']: x['a_deplacer'] for x in jour['lignes']},
+                         {pose.pk: True, controle.pk: False})
+
+    def test_s4_deuxieme_journee_sans_affectation_garde_l_equipe_de_la_carte(self):
+        """S4 — l'Équipe Hamza a posé hier, la journée d'aujourd'hui n'a pas
+        d'affectation. Échoue sans la correction : la carte disait « Équipe
+        Hamza » et Aujourd'hui « pose sans équipe » en tête d'« À régler ». Un
+        chantier dont aucune pose n'a d'équipe reste dit sans équipe."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        from apps.installations.models import Equipe, Intervention
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        suivi, sans = (self._chantier(statut) for statut in (
+            Installation.Statut.EN_COURS, Installation.Statut.PLANIFIE))
+        for inst, date, champs in (
+                (suivi, self.jour - timedelta(days=1), {'equipe_ref': equipe, 'statut': 'terminee'}),
+                (suivi, self.jour, {}), (sans, self.jour, {})):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=date, **champs)
+        cartes = cartes_de_la_page(list(Installation.objects.filter(
+            pk__in=[suivi.pk, sans.pk])), self.user)
+        self.assertEqual(cartes[suivi.pk]['equipe_nom'], 'Équipe Hamza')
+        self.assertIsNone(cartes[sans.pk]['equipe_nom'])
+        data = self._get('aujourdhui')
+        self.assertEqual([x['installation_id'] for x in data['a_regler']
+                          if x['genre'] == 'pose_sans_equipe'], [sans.pk])
+        lues = data['sur_le_terrain'] + [li for j in data['jours'] for li in j['lignes']]
+        for inst in (suivi, sans):
+            self.assertEqual({x['equipe'] for x in lues if x['installation_id'] == inst.pk},
+                             {cartes[inst.pk]['equipe_nom']})
+
+    def test_conflit_apres_dimanche_dit_jusqu_a_j7(self):
+        """L'ancien texte du manque de matériel voyait un conflit d'équipe
+        jusqu'à J+7, la ligne ``conflit`` s'arrêtait au dimanche. Échoue sans
+        la correction : à J+7, toujours après ce dimanche, aucune ligne. La
+        date entière est dite, « jeudi » seul se lirait aujourd'hui."""
+        from apps.installations import synthese_chantiers as sc
+        date = self.jour + timedelta(days=7)
+        self._equipe_et_deux_poses(date)
+        lignes = [x for x in self._get('aujourdhui')['a_regler'] if x['genre'] == 'conflit']
+        self.assertEqual([x['conflit']['date'] for x in lignes], [date.isoformat()])
+        self.assertIn(f'Conflit {sc._libelle_jour(date).lower()} : Équipe Hamza',
+                      lignes[0]['detail'])
+
+    def test_pose_a_deplacer_dite_dans_a_regler(self):
+        """Une pose « (à déplacer) » des 7 jours n'avait aucune ligne dans
+        « À régler maintenant ». Échoue sans la correction : aucun genre
+        ``pose_a_deplacer``. Équipe absente : une ligne par chantier (deux
+        interventions ici), avec la raison ; un travail fini n'y est pas."""
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        equipe = ContratLot3SyntheseTests._equipe_absente(
+            self, 'Équipe Karim', demain, demain, motif='véhicule au garage', type_indispo='arret')
+        inst, finie = self._chantier(), self._chantier()
+        for chantier, genre, statut in ((inst, 'pose', 'a_preparer'),
+                                        (inst, 'raccordement', 'a_preparer'),
+                                        (finie, 'mise_en_service', 'terminee')):
+            Intervention.objects.create(
+                company=self.company, installation=chantier, type_intervention=genre,
+                date_prevue=demain, equipe_ref=equipe, statut=statut)
+        self._chantier(date_pose_prevue=self.jour - timedelta(days=3))   # un retard
+        data = self._get('aujourdhui')
+        genres = [x['genre'] for x in data['a_regler']]
+        self.assertEqual(genres.count('pose_a_deplacer'), 1)
+        self.assertLess(genres.index('pose_a_deplacer'), genres.index('retard'))
+        ligne = data['a_regler'][genres.index('pose_a_deplacer')]
+        attendu = AUJOURDHUI['exemple_ligne_pose_a_deplacer']
+        self.assertEqual(set(ligne), set(attendu))
+        self.assertEqual((ligne['installation_id'], ligne['bouton'], ligne['geste']),
+                         (inst.pk, attendu['bouton'], attendu['geste']))
+        self.assertTrue(ligne['detail'].endswith(
+            'à déplacer, Équipe Karim indisponible : véhicule au garage.'), ligne['detail'])
+        marquees = {x['installation_id'] for j in data['jours'] for x in j['lignes']
+                    if x['a_deplacer']}
+        self.assertEqual(marquees, {inst.pk})
+
+    def test_pose_a_confirmer_dite_dans_a_regler(self):
+        """Une pose des 7 jours que le client n'a pas confirmée n'avait aucune
+        ligne. Échoue sans la correction : aucun genre ``pose_a_confirmer``.
+        Même phrase et même geste que la « Prochaine action » de la fiche ; la
+        ligne part dès que le client confirme."""
+        from apps.installations.confirmation_pose import enregistrer_reponse
+        from apps.installations.models_suivi_client import ReponseDatePose
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier, _pose_avec_technicien)
+        date = self.jour + timedelta(days=3)
+        inst, devis, client = _chantier(self.company, self.user)
+        _acompte_paye(self.company, devis, client)
+        Installation.objects.filter(pk=inst.pk).update(date_pose_prevue=date)
+        inst.refresh_from_db()
+        _pose_avec_technicien(self.company, inst, date)
+
+        def lire():
+            return [x for x in self._get('aujourdhui')['a_regler']
+                    if x['genre'] == 'pose_a_confirmer']
+        lignes = lire()
+        self.assertEqual([x['installation_id'] for x in lignes], [inst.pk])
+        self.assertEqual(set(lignes[0]), set(AUJOURDHUI['exemple_ligne_pose_a_confirmer']))
+        action = self.api.get(f'{BASE}{inst.pk}/').data['prochaine_action']
+        self.assertEqual((lignes[0]['detail'], lignes[0]['geste']),
+                         (action['detail'], action['geste']))
+        enregistrer_reponse(inst, date, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+        self.assertEqual(lire(), [])
 
 
 class AEncaisserParTrancheTests(TestCase):
@@ -538,10 +749,10 @@ class AEncaisserParTrancheTests(TestCase):
 
     STANDARD = (('acompte', 'acompte'), ('materiel', 'intermediaire'), ('solde', 'solde'))
 
-    def _cle(self, nature, phase, cles=STANDARD, prises=()):
+    def _cle(self, nature, phase, cles=STANDARD, prises=(), **kw):
         from apps.installations.synthese_chantiers import _tranche_du_jalon
         tranches = [{'cle': c, 'type': t} for c, t in cles]
-        rang = _tranche_du_jalon(nature, phase, tranches, set(prises))
+        rang = _tranche_du_jalon(nature, phase, tranches, set(prises), **kw)
         return None if rang is None else tranches[rang]['cle']
 
     def test_chaque_jalon_prend_sa_tranche(self):
@@ -566,6 +777,27 @@ class AEncaisserParTrancheTests(TestCase):
 
     def test_une_tranche_prise_ne_l_est_plus(self):
         self.assertIsNone(self._cle('intermediaire', None, prises=(1,)))
+
+    def test_la_cle_portee_par_le_jalon_decide_seule(self):
+        """« À facturer » lit ``JalonProjet.cle_echeance`` : « À encaisser »
+        désigne la même tranche. Échoue sans la correction : le jalon libre
+        prenait la première intermédiaire, la livraison. Clé absente de la
+        vente : la règle de la phase. Déjà prise : rien d'autre."""
+        cles = (('livraison_materiel', 'intermediaire'), ('mise_en_service', 'intermediaire'))
+        self.assertEqual(self._cle('intermediaire', None, cles, cle='mise_en_service'),
+                         'mise_en_service')
+        self.assertEqual(self._cle('intermediaire', None, cles, cle='inconnue'),
+                         'livraison_materiel')
+        self.assertIsNone(self._cle('intermediaire', None, cles, prises=(1,),
+                                    cle='mise_en_service'))
+
+    def test_statut_seul_ne_prend_jamais_une_tranche_par_son_type(self):
+        """Déduite du statut, une tranche doit porter une clé connue : une
+        intermédiaire au nom inconnu n'est pas supposée due. Échoue sans
+        ``stricte`` : elle serait prise par son seul type."""
+        cles = (('etude_execution', 'intermediaire'), ('solde', 'solde'))
+        self.assertIsNone(self._cle('intermediaire', 'appro', cles, stricte=True))
+        self.assertEqual(self._cle('solde', 'reception', cles, stricte=True), 'solde')
 
 
 class ToutesTranchesExigiblesTests(TestCase):
@@ -640,7 +872,8 @@ class ToutesTranchesExigiblesTests(TestCase):
 
     def test_mise_en_service_exigible_comptee(self):
         """Échoue sans ACHT1530 : aucune règle ne reliait la phase « mes » à
-        sa tranche. L'état de la vente est simulé (échéancier C&I)."""
+        sa tranche. L'état de la vente est simulé (échéancier C&I). La
+        livraison est due aussi : le chantier est à « Matériel commandé »."""
         from unittest import mock
         self._jalon('intermediaire', 'mes')
         etat = {'factures': [], 'prochaines_echeances': [
@@ -651,6 +884,8 @@ class ToutesTranchesExigiblesTests(TestCase):
         with mock.patch('apps.ventes.selectors.etat_vente_map',
                         return_value={self.devis.pk: etat}):
             self.assertEqual(self._tranches(), [
+                {'installation_id': self.inst.pk, 'cle': 'livraison_materiel',
+                 'libelle': 'Livraison du matériel', 'montant_ttc': '5000.00'},
                 {'installation_id': self.inst.pk, 'cle': 'mise_en_service',
                  'libelle': 'Mise en service', 'montant_ttc': '2000.00'}])
 
@@ -682,16 +917,47 @@ class ToutesTranchesExigiblesTests(TestCase):
         self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
 
     def test_jalon_non_atteint_et_chantier_cloture(self):
-        """Un jalon défait n'est plus exigible ; un chantier clôturé garde la
-        tranche d'un jalon atteint, sans acompte supposé."""
+        """Un jalon défait ne rend rien exigible (le matériel l'est par le
+        statut) ; un chantier clôturé garde ses tranches dues, sans acompte
+        supposé."""
         jalon = self._jalon('solde', 'reception')
         type(jalon).objects.filter(pk=jalon.pk).update(atteint=False)
-        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte'])
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel'])
         type(jalon).objects.filter(pk=jalon.pk).update(atteint=True)
         Installation.objects.filter(pk=self.inst.pk).update(statut=Installation.Statut.CLOTURE)
-        self.assertEqual([t['cle'] for t in self._tranches()], ['solde'])
+        self.assertEqual([t['cle'] for t in self._tranches()], ['materiel', 'solde'])
         self.assertEqual([x['installation_id'] for x in self._get('aujourdhui')['a_regler']
                           if x['genre'] == 'a_encaisser'], [self.inst.pk])
+
+    def test_statut_atteint_sans_jalon_rend_la_tranche_exigible(self):
+        """Un chantier « à l'ancienne » (statut posé directement, aucun jalon)
+        doit sa livraison dès « Matériel commandé ». Échoue sans la correction :
+        seul l'acompte était dû. Rien n'est écrit ; avec le jalon, la même
+        liste sans doublon ; statut pas atteint, chantier annulé ou devis non
+        accepté : rien de plus."""
+        from apps.installations.models import JalonProjet
+        S = Installation.Statut
+        du = self._echeance('materiel')
+        self.assertIn({'installation_id': self.inst.pk, 'cle': 'materiel',
+                       'libelle': du['libelle'],
+                       'montant_ttc': f"{Decimal(du['montant_ttc']):.2f}"}, self._tranches())
+        self.assertFalse(JalonProjet.objects.filter(installation=self.inst).exists())
+        for statut, cles in ((S.SIGNE, ['acompte']),
+                             (S.MATERIEL_COMMANDE, ['acompte', 'materiel']),
+                             (S.EN_COURS, ['acompte', 'materiel']),
+                             (S.INSTALLE, ['acompte', 'materiel']),
+                             (S.RECEPTIONNE, ['acompte', 'materiel', 'solde'])):
+            with self.subTest(statut=statut):
+                Installation.objects.filter(pk=self.inst.pk).update(statut=statut)
+                self.assertEqual([t['cle'] for t in self._tranches()], cles)
+        self._jalon('intermediaire', 'appro')
+        self._jalon('solde', 'reception')
+        self.assertEqual([t['cle'] for t in self._tranches()], ['acompte', 'materiel', 'solde'])
+        Installation.objects.filter(pk=self.inst.pk).update(annule=True)
+        self.assertEqual(self._tranches(), [])
+        _inst, devis = self._vente()
+        type(devis).objects.filter(pk=devis.pk).update(statut='envoye')
+        self.assertEqual(self._tranches(), [])
 
     def test_a_regler_une_ligne_par_chantier_meme_source(self):
         """Échoue sans ACHT1530 : « À régler » n'avait aucune ligne d'argent."""
@@ -719,6 +985,105 @@ class ToutesTranchesExigiblesTests(TestCase):
                 ligne = next(x for x in data['a_regler'] if x['genre'] == 'a_encaisser')
                 for servi in (data['synthese']['a_encaisser'], ligne):
                     self.assertEqual((servi['nb_tranches'], servi['total_ttc']), (2, attendu))
+
+    def _facture_libre(self, devis=None, **kw):
+        """Facture émise et impayée de 3 600 TTC, hors échéancier par défaut."""
+        from apps.ventes.models import Facture
+        devis = devis or self.devis
+        champs = {'type_facture': 'complete', 'statut': 'emise', 'montant_ht': Decimal('3000'),
+                  'montant_tva': Decimal('600'), 'montant_ttc': Decimal('3600'), **kw}
+        return Facture.objects.create(
+            company=self.company, reference=f'FAC-S2-{next(_seq):04d}', devis=devis,
+            client=devis.client, taux_tva=Decimal('20'), **champs)
+
+    def _carte_ligne_et_bloc(self):
+        """Les mêmes faits lus par la carte, « À régler » et « À encaisser »."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        carte = cartes_de_la_page(
+            [Installation.objects.get(pk=self.inst.pk)], self.user)[self.inst.pk]['etat_carte']
+        data = self._get('aujourdhui')
+        lignes = [x for x in data['a_regler']
+                  if x['genre'] == 'a_encaisser' and x['installation_id'] == self.inst.pk]
+        return carte, lignes, data['synthese']['a_encaisser']
+
+    def test_s2_solde_de_la_carte_toujours_dans_a_encaisser(self):
+        """S2 — réceptionné, facturé en une facture complète, de BC ou
+        consolidée, impayée. Échoue sans la correction : la carte disait
+        « Solde à encaisser », Aujourd'hui n'avait aucune ligne et un total de
+        0. La nature est celle de ``etat_vente`` (BC et consolidée sont
+        substituées dans l'état réel de la vente, montants inchangés)."""
+        from unittest import mock
+        from apps.ventes import selectors as ventes
+        lire = ventes.etat_vente_map
+        facture = self._facture_libre(montant_ht=Decimal('10000'), montant_tva=Decimal('2000'),
+                                      montant_ttc=Decimal('12000'))
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.RECEPTIONNE)
+        for nature in ('complete', 'bc', 'consolidee'):
+            def servir(*args, _nature=nature, **kw):
+                etats = lire(*args, **kw)
+                for etat in etats.values():
+                    for f in etat['factures']:
+                        f['nature'] = _nature
+                return etats
+            with self.subTest(nature=nature), mock.patch(
+                    'apps.ventes.selectors.etat_vente_map', side_effect=servir):
+                carte, lignes, bloc = self._carte_ligne_et_bloc()
+                self.assertEqual(carte['libelle'], 'Solde à encaisser')
+                self.assertEqual(len(lignes), 1)
+                self.assertEqual(lignes[0]['total_ttc'], '12000.00')
+                self.assertEqual(bloc['tranches'], [{
+                    'installation_id': self.inst.pk, 'cle': 'solde', 'libelle': 'Solde',
+                    'montant_ttc': '12000.00'}])
+                self.assertEqual(bloc['total_ttc'], '12000.00')
+        # Payée : la carte et Aujourd'hui se taisent ensemble.
+        from apps.ventes.models import Paiement
+        Paiement.objects.create(
+            company=self.company, facture=facture, montant=Decimal('12000'),
+            date_paiement=self.jour, mode='virement')
+        type(facture).objects.filter(pk=facture.pk).update(statut='payee')
+        carte, lignes, bloc = self._carte_ligne_et_bloc()
+        self.assertNotIn('encaisser', carte['libelle'])
+        self.assertEqual((lignes, bloc['tranches']), ([], []))
+
+    def test_s2_facture_d_une_version_anterieure_comptee_une_fois(self):
+        """S2 — l'acompte est facturé sur la V1, le chantier est sur la V2 qui
+        la remplace. Échoue sans la correction : le total oubliait ces 3 600.
+        Réceptionné, le total est tout le reste à payer de la vente ; avant,
+        l'échéance pas encore exigible n'y est pas. Le chantier de la V1
+        n'ajoute pas la même somme une seconde fois."""
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import etat_vente
+        inst_v1, v1 = self._vente()
+        self._facture_libre(v1, type_facture='acompte', cle_tranche='acompte', libelle='Acompte')
+        Devis.objects.filter(pk=v1.pk).update(is_active=False, superseded_by=self.devis)
+        etat = etat_vente(Devis.objects.get(pk=self.devis.pk))
+        reste = Decimal(etat['reste_a_payer_ttc'])
+        S = Installation.Statut
+        a_venir = Decimal(self._echeance('solde')['montant_ttc'])
+        for statut, attendu in ((S.INSTALLE, reste - a_venir), (S.RECEPTIONNE, reste)):
+            with self.subTest(statut=statut):
+                Installation.objects.filter(pk=self.inst.pk).update(statut=statut)
+                Installation.objects.filter(pk=inst_v1.pk).update(annule=True)
+                _carte, lignes, bloc = self._carte_ligne_et_bloc()
+                self.assertEqual(len(lignes), 1)
+                self.assertEqual(Decimal(bloc['total_ttc']), attendu)
+                self.assertEqual(lignes[0]['total_ttc'], bloc['total_ttc'])
+        Installation.objects.filter(pk=inst_v1.pk).update(
+            annule=False, statut=S.RECEPTIONNE)
+        bloc = self._get('synthese')['a_encaisser']
+        self.assertEqual(Decimal(bloc['total_ttc']), reste)
+
+    def test_s2_facture_complete_avant_la_reception(self):
+        """S2 — chantier pas encore réceptionné, la facture complète est émise et
+        impayée : elle est à encaisser. Échoue sans la correction : aucune
+        tranche ne la nommait, donc aucune ligne. En brouillon : rien."""
+        facture = self._facture_libre(montant_ht=Decimal('10000'), montant_tva=Decimal('2000'),
+                                      montant_ttc=Decimal('12000'))
+        _carte, lignes, bloc = self._carte_ligne_et_bloc()
+        self.assertEqual((len(lignes), bloc['total_ttc']), (1, '12000.00'))
+        type(facture).objects.filter(pk=facture.pk).update(statut='brouillon')
+        self.assertNotIn('solde', [t['cle'] for t in self._tranches()])
 
     def _compte(self, *codes):
         from apps.roles.models import Role
@@ -778,6 +1143,26 @@ class ToutesTranchesExigiblesTests(TestCase):
             self._jalon('intermediaire', 'appro', inst)
             self._facture('materiel', 'intermediaire')
         self.devis = premier
+        self.assertEqual(mesure(), (7, un))
+
+    def test_nombre_de_requetes_constant_sans_jalon(self):
+        """La tranche déduite du statut ne coûte aucune requête par vente.
+        Échoue sans la correction : la livraison n'était pas dans la liste."""
+        from apps.installations import synthese_chantiers as sc
+
+        def mesure():
+            chantiers = list(Installation.objects.filter(company=self.company)
+                             .select_related('client', 'devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                servi = sc.tranches_a_encaisser(self.company, self.user, chantiers)
+            self.assertEqual({tuple(t['cle'] for t in lot) for lot in servi.values()},
+                             {('acompte', 'materiel')})
+            return len(servi), len(ctx)
+        mesure()  # caches chauds
+        nb, un = mesure()
+        self.assertEqual(nb, 1)
+        for _ in range(6):
+            self._vente()
         self.assertEqual(mesure(), (7, un))
 
 
@@ -1039,6 +1424,46 @@ class ContratLot3SyntheseTests(TestCase):
         bloc = self._get('aujourdhui')['equipes_sorties']
         self.assertEqual((bloc['sorties'], bloc['total'], len(bloc['detail'])), (1, 4, 5))
 
+    def test_equipier_non_designe_voit_son_equipe_sortie(self):
+        """L'équipe est sur site, le chef est le technicien désigné : son
+        équipier la voit sortie. Échoue sans la correction : seules les
+        interventions dont il est le technicien étaient lues, son équipe était
+        « dispo ». L'équipe d'un autre ne lui est pas montrée."""
+        from apps.installations.models import Equipe, Intervention
+        chef, equipier = self._profil('Technicien'), self._profil('Technicien')
+        hamza = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        hamza.membres.set([chef, equipier])
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        for equipe, tech in ((hamza, chef), (karim, self._profil('Technicien'))):
+            Intervention.objects.create(
+                company=self.company, installation=self._chantier(), type_intervention='pose',
+                date_prevue=self.jour, equipe_ref=equipe, technicien=tech, statut='sur_site')
+        bloc = self._get('aujourdhui', _api(equipier))['equipes_sorties']
+        self.assertEqual([(d['equipe_id'], d['statut']) for d in bloc['detail']],
+                         [(hamza.pk, 'sur_site')])
+        self.assertEqual((bloc['sorties'], bloc['total']), (1, 1))
+
+    def test_a_deplacer_pose_et_raccordement_de_la_meme_equipe(self):
+        """Une équipe attendue le même jour en pose chez l'un et en
+        raccordement chez l'autre : les deux lignes sont « à déplacer ». Échoue
+        sans la correction : seules les poses étaient comptées. Un contrôle
+        n'est pas un travail à déplacer."""
+        from apps.installations.models import Equipe, Intervention
+        demain = self.jour + timedelta(days=1)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Hamza')
+        types = {}
+        for type_intervention in ('pose', 'raccordement', 'controle'):
+            inst = self._chantier()
+            types[inst.pk] = type_intervention
+            Intervention.objects.create(
+                company=self.company, installation=inst, date_prevue=demain,
+                type_intervention=type_intervention, equipe_ref=equipe)
+        jour = next(j for j in self._get('aujourdhui')['jours']
+                    if j['date'] == demain.isoformat())
+        self.assertEqual(
+            {types[x['installation_id']]: x['a_deplacer'] for x in jour['lignes']},
+            {'pose': True, 'raccordement': True, 'controle': False})
+
     def test_terrain_arrivee_prevue_et_reste_a_faire_servis(self):
         """Les clés étaient ``null`` en dur : ``arrivee_prevue`` vient de la
         fenêtre promise (``fenetre_debut``), ``a_faire`` des points restants de
@@ -1107,8 +1532,9 @@ class ContratLot3SyntheseTests(TestCase):
     def test_acht1904_client_sans_nouvelle_depuis_7_jours_dit_dans_a_regler(self):
         """ACHT1904 — un chantier sans aucune nouvelle depuis 9 jours est servi
         dans la synthèse et dans « À régler » (forme du contrat) ; un chantier
-        de 6 jours ou d'aujourd'hui n'y est pas ; un chantier en retard garde
-        sa seule ligne de retard."""
+        de 6 jours ou d'aujourd'hui n'y est pas ; un chantier en retard ET
+        sans nouvelle a ses deux lignes, le retard d'abord. Échoue sans la
+        correction : ``_a_regler`` sautait les chantiers en retard."""
         muet = self._vieux_chantier(9, site_ville='Berrechid',
                                     date_pose_prevue=self.jour + timedelta(days=20))
         recent = self._vieux_chantier(6)
@@ -1120,18 +1546,81 @@ class ContratLot3SyntheseTests(TestCase):
             'derniere_nouvelle': (self.jour - timedelta(days=9)).isoformat()})
         self.assertNotIn(recent.pk, sans)
         self.assertNotIn(neuf.pk, sans)
-        self.assertIn(retard.pk, sans)   # le drapeau reste servi à la carte
+        self.assertEqual(sans[retard.pk]['jours'], 30)
         lignes = self._get('aujourdhui')['a_regler']
         les_miennes = [x for x in lignes if x['genre'] == 'client_sans_nouvelle']
-        self.assertEqual([x['installation_id'] for x in les_miennes], [muet.pk])
+        self.assertEqual([x['installation_id'] for x in les_miennes], [retard.pk, muet.pk])
         attendu = next(x for x in AUJOURDHUI['exemple']['a_regler']
                        if x['genre'] == 'client_sans_nouvelle')
-        self.assertEqual(set(les_miennes[0]), set(attendu))
+        self.assertEqual(set(les_miennes[1]), set(attendu))
         self.assertEqual(
-            (les_miennes[0]['detail'], les_miennes[0]['bouton'], les_miennes[0]['geste']),
+            (les_miennes[1]['detail'], les_miennes[1]['bouton'], les_miennes[1]['geste']),
             ('Client sans nouvelle depuis 9 jours.', 'Donner des nouvelles', 'donner_nouvelles'))
-        self.assertEqual([x['genre'] for x in lignes if x['installation_id'] == retard.pk],
-                         ['retard'])
+        deux_faits = AUJOURDHUI['exemple_retard_et_sans_nouvelle']
+        self.assertEqual(
+            [(x['genre'], x['detail'], x['geste']) for x in lignes
+             if x['installation_id'] == retard.pk],
+            [('retard', 'En retard de 4 jours.', deux_faits[0]['geste']),
+             ('client_sans_nouvelle', 'Client sans nouvelle depuis 30 jours.',
+              deux_faits[1]['geste'])])
+
+    def _lead(self):
+        from apps.crm.models import Lead
+        return Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+
+    def _appel_note(self, lead, jours):
+        from django.utils import timezone
+        from apps.crm.models import LeadActivity
+        a = LeadActivity.objects.create(
+            company=self.company, lead=lead, kind='appel', outcome='joint')
+        LeadActivity.objects.filter(pk=a.pk).update(
+            created_at=timezone.now() - timedelta(days=jours))
+
+    def test_acht1904_huit_jours_signale_aujourd_hui_et_sur_la_carte(self):
+        """ACHT1904 (Given de la tâche) — deux chantiers actifs, l'un sans
+        nouvelle depuis huit jours, l'autre avec un appel noté hier :
+        Aujourd'hui ET la carte signalent le premier avec son nombre de jours,
+        pas le second. Bornes : six jours, rien ; sept jours révolus, signalé ;
+        chantier clôturé ou annulé, rien. Échoue sans la correction : la carte
+        ne portait pas ``sans_nouvelle_jours``."""
+        from apps.installations.carte_chantier import cartes_de_la_page
+        huit = self._vieux_chantier(8)
+        lead = self._lead()
+        appele = self._vieux_chantier(8, lead=lead)
+        self._appel_note(lead, 1)
+        six, sept = self._vieux_chantier(6), self._vieux_chantier(7)
+        clos = self._vieux_chantier(20, statut=Installation.Statut.CLOTURE)
+        annule = self._vieux_chantier(20, annule=True)
+        self.assertEqual(
+            [(x['installation_id'], x['detail']) for x in self._get('aujourdhui')['a_regler']
+             if x['genre'] == 'client_sans_nouvelle'],
+            [(huit.pk, 'Client sans nouvelle depuis 8 jours.'),
+             (sept.pk, 'Client sans nouvelle depuis 7 jours.')])
+        cartes = cartes_de_la_page(
+            Installation.objects.filter(company=self.company).select_related('devis'), self.user)
+        self.assertEqual({pk: c['sans_nouvelle_jours'] for pk, c in cartes.items()},
+                         {huit.pk: 8, sept.pk: 7, appele.pk: None, six.pk: None,
+                          clos.pk: None, annule.pk: None})
+
+    def test_acht1904_visite_technique_recente_vaut_nouvelle(self):
+        """ACHT1904 (D-CHL5-5) — une visite technique réalisée il y a deux
+        jours remet le compteur à zéro ; une visite seulement prévue, ou celle
+        d'il y a dix jours, non. Ce test fige la règle : il tomberait si
+        ``dernieres_nouvelles`` cessait de lire ``visites.VisiteTerrain``."""
+        from django.utils import timezone
+        from apps.visites.models import VisiteTerrain
+
+        def visite(jours):
+            lead = self._lead()
+            VisiteTerrain.objects.create(
+                company=self.company, lead=lead, date_prevue=self.jour,
+                date_realisee=(timezone.now() - timedelta(days=jours)
+                               if jours is not None else None))
+            return self._vieux_chantier(12, lead=lead)
+        recente, prevue, ancienne = visite(2), visite(None), visite(10)
+        sans = self._sans_nouvelle()
+        self.assertNotIn(recente.pk, sans)
+        self.assertEqual((sans[prevue.pk]['jours'], sans[ancienne.pk]['jours']), (12, 10))
 
     def test_acht1904_message_appel_joint_et_passage_d_etape_valent_nouvelle(self):
         """ACHT1904 — un WhatsApp noté au CRM, un appel où le client a été
@@ -1167,18 +1656,24 @@ class ContratLot3SyntheseTests(TestCase):
 
     def test_acht1904_nombre_de_requetes_constant(self):
         """ACHT1904 — la dernière nouvelle se lit EN LOT : autant de requêtes
-        pour treize chantiers que pour un."""
+        pour treize chantiers que pour un, lead et appel noté compris."""
         from apps.installations import synthese_chantiers as sc
-        self._vieux_chantier(9)
+
+        def suivi():
+            lead = self._lead()
+            self._appel_note(lead, 9)
+            self._vieux_chantier(12, lead=lead)
+        suivi()
 
         def mesure():
             chantiers = list(Installation.objects.filter(company=self.company)
                              .select_related('devis'))
             with CaptureQueriesContext(connection) as ctx:
-                sc.dernieres_nouvelles(self.company, chantiers)
+                muets = sc.jours_sans_nouvelle(self.company, chantiers, self.jour)
+            self.assertEqual(set(muets.values()), {9})
             return len(ctx)
         un = mesure()
         for _ in range(12):
-            self._vieux_chantier(9)
+            suivi()
         self.assertEqual(mesure(), un)
         self.assertEqual(sc.SEUIL_SANS_NOUVELLE_JOURS, 7)

@@ -1,0 +1,99 @@
+"""ACHT1428 — le PV de réception ne se (ré)émet pas avant l'étape « Installé »,
+par CHAQUE route qui (ré)émet : émettre, régénérer, modifier un acte déjà
+émis. 409 en clair, marqué passable outre pour le Directeur seul ; le
+passe-outre du Directeur est joué par la route et inscrit au journal."""
+from unittest import mock
+
+from django.test import TestCase
+
+from apps.documents.contrats import services as S
+from apps.documents.contrats import types as T
+from apps.documents.tests.test_contrats_api import (
+    ACTE, PASSE_OUTRE, Vente, api, directeur_de, figer, lignes_passe_outre,
+)
+from apps.installations.models import Installation
+
+
+class PvReceptionParRouteTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+        self.api = api(self.v.user)  # Responsable (rôle hérité)
+        self.dir = api(directeur_de(self.v.company))
+
+    def _patch(self, acte, surcharges, client, **extra):
+        return client.patch(ACTE.format(acte.pk), {'surcharges': surcharges},
+                            format='json', **extra)
+
+    def _pv_emis_puis_chantier_recule(self):
+        """Un PV émis à « Installé », puis le chantier reculé d'étape."""
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            statut='signe')
+        return acte
+
+    def _refus_d_etape(self, appel, acte):
+        """Responsable : 409 nu ; Directeur sans en-tête : 409 marqué ;
+        en-tête d'un Responsable : 409 nu. Rien ne bouge, rien au journal."""
+        version = acte.version
+        for client, extra, marque in ((self.api, {}, False),
+                                      (self.dir, {}, True),
+                                      (self.api, PASSE_OUTRE, False)):
+            r = appel(client, **extra)
+            self.assertEqual((r.status_code, r.data['code']),
+                             (409, T.CODE_ETAT), r.data)
+            self.assertIn('« Installé »', r.data['detail'])
+            self.assertEqual(r.data.get('passe_outre'),
+                             'directeur' if marque else None)
+        frais = self.v.acte(T.RECEPTION)
+        self.assertEqual((frais.statut, frais.version), (acte.statut, version))
+        self.assertFalse(lignes_passe_outre().exists())
+
+    def _passe_par_le_directeur(self, appel):
+        """Avec l'en-tête, le Directeur n'est plus arrêté par l'étape ; si le
+        geste aboutit, le passe-outre d'étape est au journal du chantier."""
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 essai'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = appel(self.dir, **PASSE_OUTRE)
+        self.assertNotIn('« Installé »', str(r.data.get('detail', '')))
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(lignes_passe_outre().filter(
+            detail__contains="avant l'étape « Installé »",
+            object_id=str(self.v.chantier.pk)).exists())
+
+    def test_acht1428_emettre_le_pv_avant_installe_par_la_route(self):
+        acte = self.v.acte(T.RECEPTION)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            statut='signe')
+        url = ACTE.format(acte.pk) + 'emettre/'
+        self._refus_d_etape(lambda c, **e: c.post(url, **e), acte)
+        self._passe_par_le_directeur(lambda c, **e: c.post(url, **e))
+
+    def test_acht1428_regenerer_le_pv_d_un_chantier_recule(self):
+        """ROUGE AVANT : le PV émis était réémis sans garde ni passe-outre."""
+        acte = self._pv_emis_puis_chantier_recule()
+        url = ACTE.format(acte.pk) + 'regenerer/'
+        self._refus_d_etape(lambda c, **e: c.post(url, **e), acte)
+        self._passe_par_le_directeur(lambda c, **e: c.post(url, **e))
+
+    def test_acht1428_modifier_le_pv_emis_d_un_chantier_recule(self):
+        """Modifier un acte émis le réémet : même garde, par la route."""
+        acte = self._pv_emis_puis_chantier_recule()
+        corps = {'delai_levee_reserves': '15 jours'}
+        self._refus_d_etape(
+            lambda c, **e: self._patch(acte, {'reception': corps}, c, **e),
+            acte)
+        self._passe_par_le_directeur(
+            lambda c, **e: self._patch(acte, {'reception': corps}, c, **e))
+
+    def test_acht1428_a_installe_le_pv_se_regenere_sans_passe_outre(self):
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        Installation.objects.filter(pk=self.v.chantier.pk).update(
+            statut='installe')
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 essai'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = self.api.post(ACTE.format(acte.pk) + 'regenerer/')
+        self.assertNotIn('« Installé »', str(r.data.get('detail', '')))
+        self.assertFalse(lignes_passe_outre().exists())

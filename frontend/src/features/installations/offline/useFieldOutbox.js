@@ -16,7 +16,8 @@ import {
   discardModuleOp, flushModuleOutboxes, notifyOfflineOutboxChange, onOfflineOutboxChange,
   pendingModuleOps,
 } from '../../../lib/offlineOutbox'
-import { fieldOutbox, binaryOutbox } from './fieldOutbox'
+import { BINARY_OPS, fieldOutbox, binaryOutbox } from './fieldOutbox'
+import { useEnvoisEnCours } from './envoisEnCours'
 
 export function useFieldOutbox() {
   const [online, setOnline] = useState(
@@ -27,6 +28,8 @@ export function useFieldOutbox() {
   const [pendingPhotos, setPendingPhotos] = useState(0)
   const [failed, setFailed] = useState([])
   const [flushing, setFlushing] = useState(false)
+  // Envois partis en ligne, sans réponse : ils ne sont dans aucune file.
+  const enCours = useEnvoisEnCours()
 
   const refreshCount = useCallback(async () => {
     try {
@@ -34,11 +37,13 @@ export function useFieldOutbox() {
       const fail = all.filter((op) => !!op.serverError)
       const bin = await binaryOutbox.pending()
       const binFail = bin.filter((op) => !!op.serverError)
+      // Un choix de photos attend dans la file des photos, mais ce n'est pas une photo.
+      const choix = bin.filter((op) => !op.serverError && op.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT).length
       // NTMOB1 — files des autres modules : MÊME compteur, MÊME badge.
       const mods = await pendingModuleOps().catch(() => [])
       const modFail = mods.filter((op) => !!op.serverError)
-      setPending((all.length - fail.length) + (mods.length - modFail.length))
-      setPendingPhotos(bin.length - binFail.length)
+      setPending((all.length - fail.length) + (mods.length - modFail.length) + choix)
+      setPendingPhotos(bin.length - binFail.length - choix)
       setFailed([...fail, ...binFail, ...modFail])
     } catch { console.warn('useFieldOutbox (useFieldOutbox) : défensif') }
   }, [])
@@ -111,7 +116,7 @@ export function useFieldOutbox() {
   }, [refreshCount, flush])
 
   return {
-    online, pending, pendingPhotos, failed, flushing, flush, refreshCount,
+    online, pending, pendingPhotos, failed, flushing, enCours, flush, refreshCount,
     discard, persistentPhotos: binaryOutbox.persistent,
   }
 }
