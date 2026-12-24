@@ -27,3 +27,7 @@ export const toastMock = {
   success: vi.fn(), error: vi.fn(), info: vi.fn(), message: vi.fn(),
 }
 export const toasterMock = { toast: toastMock, Toaster: () => null, default: () => null }
+
+// Écrans terrain rendus pour de vrai : journal muet, photo jamais recompressée (jsdom n'a pas de canvas).
+export const monitoringMuet = () => ({ captureException: vi.fn(), initMonitoring: vi.fn(), suivreSocieteDuStore: vi.fn() })
+export const sansCompression = async (vrai) => ({ ...(await vrai()), compressPhotoForUpload: async (f) => f })

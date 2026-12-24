@@ -166,7 +166,7 @@ class LectureDeLEtatSeulement(BasePermission):
     ``ecritures_de_l_etat``) passent ; tout le reste (autres lectures,
     écritures, autres routes du module) → 403. Tout autre compte : sans effet."""
 
-    message = PHRASE_VUE_ETAT
+    message = {'detail': PHRASE_VUE_ETAT, 'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         if not lit_seulement_l_etat(getattr(request, 'user', None)):

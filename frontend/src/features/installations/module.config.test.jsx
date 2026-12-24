@@ -57,18 +57,17 @@ describe('installations — module.config (ODY18)', () => {
     expect(entree.perm).toBe(route.perm)
   })
 
-  it('fin-ecrans — Matériel : route et entrée gardées par la lecture du module, comme Aujourd\'hui', async () => {
+  it('Matériel : route et entrée ont la même garde ; technicien et commercial y entrent, pas un profil sans vente ni chantier', async () => {
     const { default: config } = await import('./module.config.jsx')
     const { estAutoriseEntree } = await import('../../router/moduleGating')
     const route = config.routes.find((r) => r.path === '/chantiers/materiel')
     const entree = config.nav.items.find((i) => i.to === '/chantiers/materiel')
-    const lecture = config.routes.find((r) => r.path === '/chantiers/aujourdhui')
     for (const cle of ['roles', 'perm', 'permRepliPalier']) {
-      expect(route[cle]).toEqual(lecture[cle])
-      expect(entree[cle]).toEqual(lecture[cle])
+      expect(entree[cle]).toEqual(route[cle])
     }
     expect(estAutoriseEntree(route, 'technicien', ['installation_voir', 'intervention_gerer'])).toBe(true)
-    expect(estAutoriseEntree(route, 'commercial', ['crm_voir'])).toBe(false)
+    expect(estAutoriseEntree(route, 'normal', ['crm_voir', 'ventes_voir'])).toBe(true)
+    expect(estAutoriseEntree(route, 'normal', ['crm_voir'])).toBe(false)
     // L'approvisionnement (prix, commandes) reste aux responsables.
     const appro = config.routes.find((r) => r.path === '/chantiers/approvisionnement')
     expect(estAutoriseEntree(appro, 'technicien', ['installation_voir'])).toBe(false)

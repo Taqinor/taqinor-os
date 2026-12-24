@@ -8,6 +8,7 @@ import { useCadrePlein } from '../coque/contexteCoque'
 import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { formatNumber, toNumber } from '../../../lib/format'
+import { waHref } from '../../../lib/contactLinks'
 import { normalise } from '../../../lib/apps/appSearch'
 import { useAppVisibility } from '../../../lib/apps/ActiveAppContext'
 import { ROUTE, useEntitySearch } from '../../../lib/search/entityRoutes'
@@ -65,10 +66,11 @@ const GESTES = {
 }
 const PERM_GESTE = { facturer_etape: 'ventes_voir', demander_acompte: 'ventes_voir' }
 const PLANIFIER = new Set(['replanifier_prevenir', 'fixer_date_pose'])
-// Verdict 3 (6, 7) — le bouton dit ce que son écran permet : « Planifier la pose » choisit un
-// technicien (jamais une équipe), et l'écran de réception fait signer (il ne fixe aucune date).
-const libelleDe = (l) => (l.bouton && (l.genre === 'pose_sans_equipe' ? 'Choisir le technicien'
-  : l.geste === 'fixer_reception' ? 'Faire la réception' : l.bouton))
+// Le bouton dit ce que son écran permet : « Planifier la pose » choisit un technicien, jamais une
+// équipe. « Fixer la réception » : le mot du serveur, de la fiche et de la maquette (verdict 4).
+// Le client est déjà nommé par la ligne : le bouton ne le redit pas (285 px de large sinon).
+const LIBELLES = { pose_sans_equipe: 'Choisir le technicien', pose_a_confirmer: 'Confirmer la pose' }
+const libelleDe = (l) => l.bouton && (LIBELLES[l.genre] ?? l.bouton)
 const clientDe = (l) => (l.titre ? l.titre.split(' — ')[0] : l.reference)
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -143,6 +145,21 @@ function GesteNouvelles({ l, vers, className, onFait }) {
   )
 }
 
+/* Verdict 4 (AU4-2) — le lien du serveur ne vise que le « contact de site ». Sans lui, le numéro
+   est celui que montre la fiche (`client_site.telephone`, servi selon les mêmes droits). Le serveur
+   a répondu AVANT : un client opposé a déjà été refusé (409), aucun lien n'est fabriqué pour lui. */
+async function lienVersLeClient(id, message) {
+  const { data } = await installationsApi.getLienWhatsappChantier(id, message)
+  const servi = data?.wa_url ?? ''
+  if (servi && !servi.includes('wa.me/?')) return { wa_url: servi, tel: true }
+  try {
+    const { data: c } = await installationsApi.getInstallation(id)
+    const direct = waHref(c?.client_site?.telephone || c?.contact_site_telephone, message)
+    if (direct) return { wa_url: direct, tel: true }
+  } catch { /* fiche illisible : WhatsApp s'ouvre sans destinataire, et l'aperçu le dit */ }
+  return { wa_url: servi, tel: false }
+}
+
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
    enregistre le geste quand le serveur sait le faire. */
 function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
@@ -154,8 +171,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   const ouvrir = async () => {
     setOccupe(true)
     try {
-      const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-      setApercu({ reference, message, url: null, wa_url: data?.wa_url ?? '', tel: Boolean(data?.wa_url) && !data.wa_url.includes('wa.me/?') })
+      setApercu({ reference, message, url: null, ...await lienVersLeClient(id, message) })
     } catch (err) {
       const d = err?.response?.data?.detail
       toast.error(typeof d === 'string' ? d : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
@@ -174,7 +190,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
     } finally { setOccupe(false) }
   }
   const adresse = apercu?.tel === false
-    ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
+    ? 'Aucun numéro trouvé sur la fiche, ni pour le site ni pour le client : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}
@@ -190,6 +206,7 @@ function BoutonRegler({ l, vers, or, jour, onFait }) {
     return <GestePlanifier cible={{ installation_id: l.installation_id, reference: l.reference, client: clientDe(l), replanifier: l.geste === 'replanifier_prevenir',
       ...(l.genre === 'pose_sans_equipe' ? { date: jour } : {}) }} libelle={libelleDe(l)} className={classe} onFait={onFait} />
   }
+  if (l.genre === 'acompte') return <GesteAcompte t={l.tranche} vers={vers} className={classe} />
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
   if (l.geste === 'donner_nouvelles') return <GesteNouvelles l={l} vers={vers} className={classe} onFait={onFait} />
   return <Link to={vers} state={DEPUIS_ICI} className={classe}>{libelleDe(l)}</Link>
@@ -218,35 +235,34 @@ function argentDu(donnees) {
 }
 
 /* Verdict 3 (4) — le mot de la fiche : « Demander l'acompte » tant qu'il n'est pas facturé,
-   « Relancer l'acompte » une fois facturé. La synthèse ne sert pas cet état : il est lu, au
-   dépliage, dans le bloc argent du chantier, où une échéance PAS ENCORE facturée est la
-   prochaine échéance « à facturer ». Illisible = « Demander », le mot du serveur. */
+   « Relancer l'acompte » une fois facturé. La synthèse ne sert pas cet état : il est lu dans le
+   bloc argent du chantier, dont la prochaine échéance est la première PAS ENCORE facturée.
+   `undefined` = pas lue ou illisible : « Demander », le mot du serveur. */
 const estAcompte = (t) => String(t.cle).split('#')[0] === 'acompte'
-const aFacturer = (e, t) => e?.a_facturer === true && e.libelle === t.libelle && toNumber(e.montant_ttc) === toNumber(t.montant_ttc)
+// Montant non servi à ce lecteur : le libellé seul décide.
+const aFacturer = (e, t) => e?.a_facturer === true && e.libelle === t.libelle
+  && (toNumber(t.montant_ttc) === null || toNumber(e.montant_ttc) === toNumber(t.montant_ttc))
 
-function useAcomptesFactures(tranches, ouvert) {
-  const [factures, setFactures] = useState(() => new Set())
+function useProchaineEcheance(id) {
+  const [echeance, setEcheance] = useState(undefined)
   useEffect(() => {
-    if (!ouvert) return undefined
     let vivant = true
-    const lire = async (t) => {
-      try {
-        const { data } = await installationsApi.getChantierArgent(t.installation_id)
-        return data && !aFacturer(data.prochaine_echeance, t) ? t.installation_id : null
-      } catch { return null }
-    }
-    Promise.all(tranches.filter(estAcompte).map(lire))
-      .then((ids) => { if (vivant) setFactures(new Set(ids.filter(Boolean))) })
+    Promise.resolve().then(() => installationsApi.getChantierArgent(id))
+      .then((r) => { if (vivant && r?.data) setEcheance(r.data.prochaine_echeance ?? null) })
+      .catch(() => {})
     return () => { vivant = false }
-  }, [tranches, ouvert])
-  return factures
+  }, [id])
+  return echeance
 }
 
-function GesteAcompte({ t, du, vers, facture }) {
+function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
+  const echeance = useProchaineEcheance(t.installation_id)
+  const facture = echeance !== undefined && !aFacturer(echeance, t)
+  const du = montant(t.montant_ttc)
   const verbe = facture ? 'Relancer' : 'Demander'
   const somme = du === null ? '' : ` (${du} DH TTC)`
   return (
-    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className="ch-auj__bouton" libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
+    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
       titre={`${verbe} l’acompte : ${clientDe(t)}`} conseil="Relisez le message, puis envoyez-le dans WhatsApp."
       message={facture
         ? `Bonjour, l’acompte de votre installation solaire${somme} reste à régler. N’hésitez pas à nous répondre ici pour toute question.`
@@ -254,7 +270,14 @@ function GesteAcompte({ t, du, vers, facture }) {
   )
 }
 
-function Tranche({ t, cible, facture }) {
+// La fiche porte le lien « à facturer » vers la vente : le bouton nomme ce geste quand c'est bien
+// cette tranche qui reste à facturer ; déjà facturée, ou état illisible, il ouvre la fiche.
+function LienTranche({ t, vers }) {
+  const echeance = useProchaineEcheance(t.installation_id)
+  return <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">{aFacturer(echeance, t) ? 'Facturer sur la fiche' : 'Ouvrir la fiche'}</Link>
+}
+
+function Tranche({ t, cible }) {
   const du = montant(t.montant_ttc)
   const acompte = estAcompte(t)
   const vers = cible(acompte ? 'demander_acompte' : 'facturer_etape', t.installation_id)
@@ -264,17 +287,18 @@ function Tranche({ t, cible, facture }) {
         <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__lien">{t.titre}</Link>
         <span className="ch-auj__detail">{t.libelle} · {du === null ? A_RENSEIGNER : `${du} DH`}</span>
       </div>
-      {!vers ? null : acompte ? <GesteAcompte t={t} du={du} vers={vers} facture={facture} />
-        : <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">Ouvrir la fiche</Link>}
+      {!vers ? null : acompte ? <GesteAcompte t={t} vers={vers} /> : <LienTranche t={t} vers={vers} />}
     </li>
   )
 }
 
 function LigneArgent({ argent, cible }) {
   const [ouvert, setOuvert] = useState(false)
-  const factures = useAcomptesFactures(argent.tranches, ouvert)
+  const ligne = useRef(null)
+  // AU4-6 — la ligne est souvent la dernière : dépliée, elle remonte en haut de la zone qui défile.
+  useEffect(() => { if (ouvert) ligne.current?.scrollIntoView?.({ block: 'start' }) }, [ouvert])
   return (
-    <li className="ch-auj__ligne ch-auj__ligne--argent">
+    <li ref={ligne} className="ch-auj__ligne ch-auj__ligne--argent">
       <span className="ch-auj__point" data-genre="a_encaisser" aria-hidden="true" />
       <div className="ch-auj__ligne-texte">
         <span className="ch-auj__fort">À encaisser : {argent.nb} {pluriel(argent.nb, 'tranche')} {pluriel(argent.nb, 'due')}, {argent.total} DH</span>
@@ -282,7 +306,7 @@ function LigneArgent({ argent, cible }) {
       <button type="button" className="ch-auj__bouton" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>{ouvert ? 'Masquer le détail' : 'Voir le détail'}</button>
       {ouvert ? (
         <ul className="ch-auj__tranches" aria-label="Tranches à encaisser">
-          {argent.tranches.map((t, i) => <Tranche key={`${t.installation_id}-${t.cle}-${i}`} t={t} cible={cible} facture={factures.has(t.installation_id)} />)}
+          {argent.tranches.map((t, i) => <Tranche key={`${t.installation_id}-${t.cle}-${i}`} t={t} cible={cible} />)}
         </ul>
       ) : null}
     </li>
@@ -324,11 +348,11 @@ function usePlanning(donnees, lisible) {
   useEffect(() => {
     if (!lisible || !donnees.date) return undefined
     let vivant = true
-    const attend = (c) => c.jour >= donnees.date && ['a_confirmer', 'autre_date_proposee'].includes(c.confirmation_client?.etat)
+    const attend = (c) => c.jour >= donnees.date && c.jour <= plusJours(donnees.date, 7) && ['a_confirmer', 'autre_date_proposee'].includes(c.confirmation_client?.etat)
     Promise.resolve()
       .then(() => Promise.all([0, 1].map((n) => installationsApi.getPlanningSemaine(lundiDe(donnees.date, n)))))
       .then((rs) => {
-        if (vivant) setPlanning({ conflits: rs.flatMap((r) => conflitsDe(r.data, donnees.date)), clientAttendu: rs.some((r) => cartesDe(r.data).some(attend)) })
+        if (vivant) setPlanning({ conflits: rs.flatMap((r) => conflitsDe(r.data, donnees.date)), clientAttendu: rs.flatMap((r) => cartesDe(r.data).filter(attend).map((c) => c.installation_id)) })
       })
       .catch(() => { if (vivant) setPlanning(null) })
     return () => { vivant = false }
@@ -336,17 +360,31 @@ function usePlanning(donnees, lisible) {
   return planning
 }
 
-/* Verdict 3 (2, 3) — l'ordre est CELUI DU SERVEUR (pose du jour sans équipe, conflits, retards,
-   manques, réceptions, argent, clients sans nouvelle). S'y ajoutent : l'argent en une ligne, à la
-   place de sa première ligne servie ; les conflits que seul le Planning donne (semaine suivante),
-   après les retards. Un conflit = une ligne : même identité, ou déjà dit par la ligne de manque de
-   l'un de ses chantiers (« … est déjà prise lundi »). */
+/* Verdict 4 (AU4-9) — « du plus urgent au moins urgent » : les lignes rouges avant les ambre, dans
+   l'ordre du serveur à l'intérieur de chaque couleur. Les genres rouges sont ceux de la feuille de
+   style (`.ch-auj__point`). Un acompte non reçu pour une pose d'AUJOURD'HUI suit les conflits.
+   L'argent dû tient en une ligne, à la place de sa première ligne servie ; mais une pose datée sans
+   acompte, rouge sur sa carte (`etat.niveau`), a aussi la sienne (AU4-5).
+   S'ajoutent les conflits que seul le Planning donne. Un conflit = une ligne : même identité, ou déjà
+   dit par la ligne de manque de l'un de ses chantiers. */
+const ROUGES = new Set(['pose_sans_equipe', 'conflit', 'pose_a_deplacer', 'acompte', 'retard', 'manque'])
 const URGENTS = ['pose_sans_equipe', 'conflit', 'retard']
-function lignesARegler(servies, conflits, argent) {
+const finie = (t) => (t.endsWith('.') ? t : `${t}.`)
+
+function ligneAcompte(l, donnees) {
+  const t = donnees.synthese?.a_encaisser?.tranches?.find((x) => x.installation_id === l.installation_id && estAcompte(x))
+  return {
+    ...l, genre: 'acompte', detail: finie(l.etat.libelle), bouton: 'Demander l’acompte', geste: 'demander_acompte',
+    tranche: { cle: 'acompte', libelle: 'Acompte', montant_ttc: null, ...t, installation_id: l.installation_id, reference: l.reference, titre: l.titre },
+  }
+}
+
+function lignesARegler(donnees, conflits, argent) {
   const vus = new Set()
   const lignes = []
-  for (const l of servies) {
+  for (const l of donnees.a_regler ?? []) {
     if (l.genre === 'a_encaisser') {
+      if (l.etat?.niveau === 'a_regler') lignes.push(ligneAcompte(l, donnees))
       if (argent && !vus.has('argent')) lignes.push({ genre: 'argent', argent })
       vus.add('argent')
       continue
@@ -361,27 +399,38 @@ function lignesARegler(servies, conflits, argent) {
   const poser = (avant, nouvelles) => { const i = lignes.findIndex(avant); lignes.splice(i < 0 ? lignes.length : i, 0, ...nouvelles) }
   if (argent && !vus.has('argent')) poser((l) => l.genre === 'client_sans_nouvelle', [{ genre: 'argent', argent }])
   poser((l) => !URGENTS.includes(l.genre), conflits.filter((c) => !dejaDit(c)))
-  return lignes
+  const duJour = new Set([...(donnees.sur_le_terrain ?? []), ...(donnees.jours ?? []).filter((j) => j.date === donnees.date).flatMap((j) => j.lignes)].map((x) => x.installation_id))
+  const rang = (l) => {
+    if (l.genre === 'pose_sans_equipe' || l.conflit) return 0
+    if (l.genre === 'acompte' && duJour.has(l.installation_id)) return 1
+    return ROUGES.has(l.genre) ? 2 : 3
+  }
+  return lignes.sort((a, b) => rang(a) - rang(b)) // tri stable : l'ordre servi reste à rang égal
 }
 
-/* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et aucun
-   point sans ligne ici (pose « à déplacer » hors conflit, pose qui attend la réponse du client). */
-function toutEstDit(donnees, planning, argent) {
-  if (!planning || planning.clientAttendu) return false
+/* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et chaque point
+   connu a sa ligne ici : pose « à déplacer » (conflit, équipe absente, retard), pose qui attend la
+   réponse du client, chantier que sa carte montre « à régler » (`nb_a_regler`, un compte servi). */
+function toutEstDit(donnees, planning, argent, lignes) {
+  if (!planning) return false
   if (!argent && (donnees.a_regler ?? []).some((l) => l.genre === 'a_encaisser')) return false
-  const couvert = (l, date) => planning.conflits.some((c) => c.jour === date && c.installations.includes(l.installation_id))
-  return (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || couvert(l, j.date)))
+  const de = (genres) => new Set(lignes.filter((l) => !genres || genres.includes(l.genre))
+    .flatMap((l) => [l.installation_id, ...(l.installation_ids ?? l.installations ?? [])]).filter(Boolean))
+  const dits = de(null)
+  const deplaces = de(['conflit', 'pose_a_deplacer', 'retard'])
+  return planning.clientAttendu.every((id) => dits.has(id))
+    && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
+    && de(['manque', 'acompte', 'pose_sans_equipe']).size >= (donnees.synthese?.nb_a_regler ?? 0)
 }
 
 function ARegler({ donnees, cible, voirPlanning, onFait }) {
-  const servies = donnees.a_regler ?? []
   const planning = usePlanning(donnees, voirPlanning)
   const argent = useMemo(() => argentDu(donnees), [donnees])
-  const lignes = lignesARegler(servies, planning?.conflits ?? [], argent)
+  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent)
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
-  const rienDAutre = toutEstDit(donnees, planning, argent)
+  const rienDAutre = toutEstDit(donnees, planning, argent, lignes)
   return (
     <section className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
       <div className="ch-auj__tete">
@@ -752,10 +801,11 @@ function phrasePrets(s) {
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
+  const roleNom = useSelector((st) => st.auth?.role_nom)
   const permis = (chemin) => {
     const nu = chemin.split('?')[0]
     const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))
-    return Boolean(route) && (!route.roles || estAutoriseEntree(route, role, permissions))
+    return Boolean(route) && (!route.roles || estAutoriseEntree(route, role, permissions, roleNom))
   }
   const cible = (geste, id) => {
     const vers = GESTES[geste]
@@ -790,10 +840,11 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         <Chiffre titre="Prêts à poser" valeur={entier(prets?.nombre) ? prets.nombre : null}
           unite={pluriel(prets?.nombre, 'chantier')}
           pied={phrasePrets(s)} />
+        {/* AU4-3 — le serveur compte les étapes dues et non PAYÉES, facturées ou non : le mot est « payées ». */}
         {encaisser !== undefined ? (
           <Chiffre titre="À encaisser" valeur={montant(encaisser?.montant_ttc)} unite="DH"
             pied={entier(encaisser?.nb_etapes) && encaisser.nb_etapes > 0
-              ? `${encaisser.nb_etapes} ${pluriel(encaisser.nb_etapes, 'étape')} ${encaisser.nb_etapes > 1 ? 'atteintes' : 'atteinte'}, pas encore ${encaisser.nb_etapes > 1 ? 'facturées' : 'facturée'}`
+              ? `${encaisser.nb_etapes} ${pluriel(encaisser.nb_etapes, 'étape')} ${encaisser.nb_etapes > 1 ? 'atteintes' : 'atteinte'}, pas encore ${encaisser.nb_etapes > 1 ? 'payées' : 'payée'}`
               : null} />
         ) : null}
       </div>

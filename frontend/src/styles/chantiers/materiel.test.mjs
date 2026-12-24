@@ -39,7 +39,10 @@ test('Matériel — en plein cadre au bureau, chaque liste défile dans sa carte
   plein('.mat-defile', { 'min-height': '0' })
   plein('.mat-defile > ul', { 'min-height': '0', 'overflow-y': 'auto' })
   plein('.mat-bouton-or', { 'margin-top': 'auto' })
-  plein('.mat-charger', { 'overflow-y': 'auto' })
+  // Les équipes défilent, jamais le bouton d'impression.
+  plein('.mat-commande', { 'min-height': '260px' })
+  plein('.mat-charger__equipes', { 'min-height': '0', 'overflow-y': 'auto' })
+  plein('.mat-charger > .mat-geste', { flex: 'none' })
 })
 
 test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque » en or, signe sur 12 px', () => {
