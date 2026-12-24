@@ -441,9 +441,23 @@ class CritiqueTour3Tests(TestCase):
         # commander les manques : le Technicien n'a pas « achats_commander ».
         self._refus_de_role(tech.post(
             f'{BASE}/interventions/{iv.id}/commander-manques/', {}, format='json'))
-        # note sur une intervention dont il n'est ni technicien ni membre.
-        self._refus_de_role(tech.post(
-            f'{BASE}/interventions/{iv.id}/noter/', {'body': 'x'}, format='json'))
+        # note — (a) intervention HORS de sa portée : 404, on ne révèle pas
+        # qu'elle existe ; (b) DANS sa portée (celle d'un collègue qu'il
+        # encadre) mais dont il n'est ni technicien ni membre : 403 codé.
+        r = tech.post(f'{BASE}/interventions/{iv.id}/noter/', {'body': 'x'},
+                      format='json')
+        self.assertEqual(r.status_code, 404, r.data)
+        encadre = User.objects.create_user(
+            username='encadre-t5', password='x', company=self.company,
+            supervisor=self.tech, role=self.tech.role)
+        vue = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=encadre,
+            type_intervention='controle', created_by=self.resp)
+        r = tech.post(f'{BASE}/interventions/{vue.id}/noter/', {'body': 'x'},
+                      format='json')
+        self._refus_de_role(r)
+        self.assertIn('seule son équipe y écrit une note', str(r.data['detail']))
+        self.assertFalse(vue.activites.exists())
         # configuration des étapes : réservée au Directeur.
         self._refus_de_role(tech.post(
             f'{BASE}/etapes-chantier/', {'nom': 'X'}, format='json'))
