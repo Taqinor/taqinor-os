@@ -342,8 +342,6 @@ La pile jugée (`6fbe5d202a`) ne contenait pas `723e357eb9`, le correctif du tou
 
 **Tests changés de sens** : les tests de la check-list doublent maintenant `cocherChecklistMuet` ; l'un attend le message avec son identifiant.
 
-**Rouges venus de la branche commune, non touchés** :
-- `MaterielChantiers.test.jsx` (T7-2, deux cas) et `PlanificationPage.droits.test.jsx` (P45-02) : rouges aussi sans mes changements, sur la branche fusionnée.
-- `check_duplicats_litteraux.py` : six lignes identiques entre `fiche/TableInterventions.jsx:43` et `pages/installations/InstallationDetail.jsx:1867`.
+**Rouge venu de la branche commune, non touché** : `PlanificationPage.droits.test.jsx` (P45-02), rouge aussi sans mes changements.
 
-**Vérification**, après fusion de `dev-l5-chantiers-lot3` : vitest entier, 16 041 verts et 3 rouges (ceux ci-dessus) ; `node --test`, 4 759 verts, 0 rouge ; eslint propre sur les chantiers, les interventions et `src/api` ; gardes vertes : paramètres de requête, contrat d'API, erreurs, propriété, étapes, plateforme, forme du code. `docs/api-contracts.md` régénéré (une entrée). Vu à 390 × 844 dans l'application bâtie, serveur simulé : photo prise, coche hors ligne, coche refusée puis renvoyée, renvoi seul après 15 s, fin de journée hors ligne puis « Ma journée ». Pile réelle et téléphone non rejoués.
+**Vérification**, après fusion de `dev-l5-chantiers-lot3` : vitest entier, 16 041 verts et 3 rouges, tous sur des fichiers d'autres lanes ; après une seconde fusion de la branche commune, périmètre chantiers, `src/api` et `src/lib` : 2 143 verts, 1 rouge (ci-dessus) ; `node --test`, 4 759 verts, 0 rouge ; eslint propre sur les chantiers, les interventions et `src/api` ; gardes vertes : paramètres de requête, contrat d'API, erreurs, propriété, étapes, plateforme, forme du code, doublons. `docs/api-contracts.md` régénéré (une entrée). Vu à 390 × 844 dans l'application bâtie, serveur simulé : photo prise, coche hors ligne, coche refusée puis renvoyée, renvoi seul après 15 s, fin de journée hors ligne puis « Ma journée ». Pile réelle et téléphone non rejoués.
