@@ -18,12 +18,17 @@ Ce qui est un montant :
   virgule entre eux (« retenue de 900 », « solde : 4 500 », « chèque de
   12 000 », « facture F-2026-0042 de 4 500 » : le numéro de facture reste) ;
 - un multiplicateur (« 12 mille DH », « 12 k DH », « acompte de 12k ») ;
-- un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »).
+- un nombre nu suivi d'un verbe d'argent (« reste 4 500 à encaisser »), de
+  « cash », « en espèces », « TTC » ou « HT » ;
+- un nombre que le mot d'argent annonce plus loin par deux-points, entre
+  parenthèses ou par « , soit » (« Coût des travaux du mur : 4 800 »).
 Ce qui n'en est pas un : un mot d'argent SANS nombre introduit (« Prix du
 câble à revoir, rangée 3 panneau 12 ») ; « remise en état » (pas une remise
 d'argent) ; un nombre suivi d'un nom d'objet ou d'un mois (« avoir 3 câbles »,
 « doit poser 4 chevrons », « le 15 janvier ») ; « doit revenir le 15 » ; un
-téléphone, même après « prix convenu » ; un nombre nu ailleurs
+téléphone, même après « prix convenu » ; « montant » pièce de structure
+(« Montant 45 tordu ») ; un rang ou une référence (« Tranche 2
+du chantier », « semaine 12 », « Facture ONEE 45872 ») ; un nombre nu ailleurs
 (« 96 panneaux », « 3 jours », « 10 mm² », une date, « 15 % du solde ») ; un
 mot qui commence comme une devise (« européenne », « Eurotherm »)."""
 import re
@@ -32,8 +37,8 @@ from decimal import Decimal
 _ESP = ' \u00a0\u202f'
 #: Un nombre écrit : chiffres, un seul séparateur entre deux groupes.
 _NOMBRE = rf"\d+(?:[{_ESP}.,']\d+)*"
-_DIRHAM = r"k?dhs?|k?d\.\s?h\.?|k?mad|dirhams?|درهم|دراهم"
-_DEVISE = rf"(?:{_DIRHAM}|euros?|eur|€)"
+_DIRHAM = r"k?dhs?|k?d\.\s?h\.?|k?mad|dirhams?|drh|درهم|دراهم"
+_DEVISE = rf"(?:{_DIRHAM}|euros?|eur|€|\$|usd|dollars?|riyals?|centimes)"
 _TAXE = r"(?:\s?(?:ht|ttc))?"
 _FIN = r"(?![^\W\d_])"          # la devise finit le mot (pas « Eurotherm »)
 _DEBUT = r"(?<![^\W_])"         # la devise commence le mot
@@ -45,30 +50,47 @@ _LETTRES = (r"z[ée]ro|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze
 AVEC_DEVISE = re.compile(
     rf"(?P<n>{_NOMBRE})[\s{_ESP}]*-?[\s{_ESP}]*(?:(?P<k>mille|k)[\s{_ESP}]+)?(?P<d>{_DEVISE}){_TAXE}{_FIN}"
     rf"|{_DEBUT}(?P<d2>{_DEVISE}){_TAXE}{_FIN}[\s{_ESP}]*[:.=]?[\s{_ESP}]*(?P<n2>{_NOMBRE})"
-    rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?|centimes?)\b"
+    rf"|(?:\b(?:{_LETTRES})\b[\s-]+)*(?:de\s+|d['’])?\b(?:dirhams?|euros?)\b"
+    rf"|(?:\b(?:{_LETTRES})\b[\s-]+)+(?:dhs?|mad)\b"
     rf"|درهم|دراهم",
     re.IGNORECASE)
 
 #: Les NOMS d'argent : un nombre NU qu'ils introduisent est un montant.
 _MOT_D_ARGENT = re.compile(
-    r"\b(?:retenues?|factures?|prix|montants?|acomptes?|soldes?|avoirs?\s+d[e'’]"
+    r"\b(?:retenues?|factures?|prix|acomptes?|soldes?|avoirs?\s+d[e'’]|totaux|total"
+    r"|montants?(?=\s*(?:[:=]|d[eu]\b|d['’]|des\b|total|ttc|ht|convenu|restant|pay|vers))"
+    r"|p[ée]nalit[ée]s?|marges?|tarifs?|cautions?|primes?"
     r"|remises?(?!\s+en\s+(?:[ée]tat|place|service|conformit[ée]|route|main|peinture))"
-    r"|co[uû]ts?|tranches?|devis\s+d[e'’]|ch[èe]ques?|virements?|esp[èe]ces"
+    r"|co[uû]ts?|tranches?|devis\s+(?:de\b|d['’]|[àa]\b)|ch[èe]ques?|virements?|esp[èe]ces"
     r"|r[èe]glements?|encaissements?|paiements?|reste\s+[àa]\s+(?:payer|r[ée]gler|verser|encaisser))",
     re.IGNORECASE)
 #: Les VERBES d'argent (payer, devoir, encaisser, verser, régler, rembourser,
 #: facturer) : ils gouvernent DIRECTEMENT le nombre (« paie 12 000 », « doit
 #: encore 3 200 ») — jamais « doit revenir le 15 ».
 _VERBE_D_ARGENT = re.compile(
-    r"\b(?:pa(?:ie|y)\w*|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s?|encaiss\w+|vers(?:e|é|er)\w*"
+    r"\b(?:pa(?:ie(?:nt|ra|s)?|y(?:e|é|ée|és|ées|er|ez|ons|ait|aient|ant|era|eront))|r[ée]cup[éè]r\w+"
+    r"|doi(?:t|s|vent)|d(?:oi)?ve\w*|devoir|devait|d[uû]e?s?|encaiss\w+|vers(?:e|é|er)\w*"
     r"|r[èeé]gl(?:e|é|er)\w*|rembours\w*|factur(?:e|é|er)\w*)(?![^\W\d_])", re.IGNORECASE)
 #: Un nombre nu SUIVI d'un verbe d'argent (« reste 4 500 à encaisser »).
-_A_PAYER = re.compile(r"[\s\u00a0\u202f]+[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)\b",
-                      re.IGNORECASE)
+_A_PAYER = re.compile(
+    r"[\s\u00a0\u202f]+(?:[àa]\s+(?:encaisser|payer|r[ée]gler|verser|facturer|rembourser)"
+    r"|cash|comptant|en\s+(?:esp[èe]ces|liquide)|ttc|ht)\b", re.IGNORECASE)
+#: Avant le nombre, ce qui en fait un RANG ou une RÉFÉRENCE (« semaine 12 »,
+#: « Pays 212 », « Facture ONEE 45872 » : un sigle, pas une devise).
+_RANG = re.compile(
+    r"(?:\b(?:semaine|rang[ée]e|panneau|[ée]tage|lot|phase|ligne|string|page|zone|num[ée]ro|pan|poste|pays|code"
+    r"|r[ée]f[ée]rence|r[ée]f|bon|dossier)|n[°o]\.?)\s*$", re.IGNORECASE)
+_SIGLE = re.compile(r"\b(?!(?:DHS?|MAD|TTC|HT|EUR|USD|TVA)\b)[A-Z]{2,}\s$")
+#: Un petit nombre suivi de « du / de la / des » est un rang (« Tranche 2 du
+#: chantier », « Montant 3 du portique »).
+_RANG_DU = re.compile(r"\s+(?:du|des|de\s+la|de\s+l['’])\b", re.IGNORECASE)
 #: Ce qui sépare le NOM d'argent du nombre qu'il introduit : trois mots au
 #: plus, ni virgule ni parenthèse (« Prix du câble à revoir, rangée 3… » :
 #: rien n'est introduit).
-_INTRODUIT = re.compile(r"[\s:=]*(?:[^\s,()]+\s+){0,3}[:=]?\s*")
+_INTRODUIT = re.compile(
+    r"[\s:=]*(?:[^\s,()]+\s+){0,3}[:=]?\s*"     # « prix convenu 4500 »
+    r"|[^,;()\n]*[:=]\s*"                        # « Coût des travaux de reprise du mur : 4 800 »
+    r"|\s*\(\s*|\s*,\s*soit\s+")                # « Solde (4 500) », « Solde, soit 4 500 »
 #: Ce qui sépare le VERBE d'argent du nombre : rien, ou de petits mots.
 _GOUVERNE = re.compile(
     r"[\s:=]*(?:(?:encore|toujours|d[ée]j[àa]|nous|vous|lui|leur|en|que|environ|bien|au\s+total|plus\s+de"
@@ -80,8 +102,8 @@ _QUANTITE = re.compile(
     r"[\s\u00a0\u202f]+(?!(?:sans|dans|mais|puis|vers|sous|plus|moins|alors|apr[èe]s|hors|toujours|jamais|nous|vous"
     r"|tous|toutes|depuis|pr[èe]s|tr[èe]s|parfois|vers[ée]s|pay[ée]e?s|remis|re[çc]ue?s|dus|dues|encaiss[ée]e?s"
     r"|r[ée]gl[ée]e?s|restante?s|nets|bruts|dirhams|euros|factur[ée]e?s|rembours[ée]e?s|convenue?s|pr[ée]vue?s"
-    r"|promise?s|comptants?)\b)"
-    r"(?:[^\W\d_]{3,}[sx]\b|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre"
+    r"|promise?s|comptants?|des|les|ces|ses|mes|tes|nos|vos|d[èe]s|pas|ils|cas|bas|ttc)\b)"
+    r"(?:[^\W\d_]{2,}[sx]\b|janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre"
     r"|novembre|d[ée]cembre|c[âa]ble|chevron|tuile|rail|crochet|panneau|module|onduleur|batterie|coffret"
     r"|disjoncteur|rang[ée]e|[ée]tage)\b",
     re.IGNORECASE)
@@ -102,8 +124,11 @@ _NU = re.compile(
 
 def _est_une_somme(texte, nombre):
     """Le nombre nu n'est ni un téléphone ni une quantité d'objets."""
+    avant = texte[:nombre.start()]
     return not (_TELEPHONE.match(texte, nombre.start())
-                or _QUANTITE.match(texte, nombre.end()))
+                or _QUANTITE.match(texte, nombre.end())
+                or _RANG.search(avant) or _SIGLE.search(avant)
+                or (len(nombre.group()) <= 2 and _RANG_DU.match(texte, nombre.end())))
 
 
 def portees(texte):
@@ -183,38 +208,100 @@ def sans_montant(texte, mention, expression=False):
     return '\n'.join(sortie)
 
 
-#: Ce qui ouvre la PROPOSITION qui porte un montant (retiré avec elle) …
-_OUVRE = re.compile(r"\s*[,;]\s*|\s+[-–—]\s+|\s+(?:avec|et)\s+", re.IGNORECASE)
-#: … et ce qui la borne sans partir avec elle (phrase, ligne, parenthèse).
-_BORNE = re.compile(r"[.!?](?:\s+|$)|\n|[()]")
-_FERME = re.compile(r"[,;()\n]|[.!?](?=\s|$)|\s[-–—]\s")
+#: Les BORNES d'une proposition dans un document du client : virgule, point,
+#: point-virgule, saut de ligne, parenthèse, « et », « mais », « puis ».
+_BORNE = re.compile(r"\s*[,;\n()]\s*|\s*[.!?](?:\s+|$)|\s+(?:et|mais|puis)\s+", re.IGNORECASE)
+#: Un mot de DÉFAUT : la proposition qui en porte un n'est jamais coupée.
+_DEFAUT = re.compile(
+    r"\b[àa]\s+(?!(?:payer|encaisser|r[ée]gler|verser|facturer|rembourser)\b)[^\W\d_]+(?:er|ir|re)\b"
+    r"|\b(?:manqu|ab[îi]m|tordu|cass|fendu|ray[ée]|fissur|fuit|d[ée]fectu|desserr|d[ée]coll|rouill|absent|perc"
+    r"|tach|d[ée]chir|[ée]caill|mal\s+(?:pos|fix|serr))",
+    re.IGNORECASE)
+_ARTICLE = re.compile(r"(?:\b(?:une?|la|le|les|des|du|de|avec|soit|dont)\s+|\bd['’]\s*)$", re.IGNORECASE)
+_PENDANT = re.compile(r"\s+(?:avec|et|mais|puis|de|pour|soit|sans|dont|ou)(?=\s*(?:[,;.!?()\n]|$))", re.IGNORECASE)
+
+
+def _groupe(texte, debut, fin):
+    """La portée du GROUPE du montant : le mot ou le verbe d'argent qui
+    l'introduit, son article, le montant, et « à encaisser » / « cash »."""
+    depart = max((m.end() for m in _BORNE.finditer(texte, 0, debut)), default=0)
+    for mots, lien in ((_MOT_D_ARGENT, _INTRODUIT), (_VERBE_D_ARGENT, _GOUVERNE)):
+        for mot in mots.finditer(texte, depart, debut):
+            if lien.fullmatch(texte, mot.end(), debut):
+                debut = min(debut, mot.start())
+    while True:
+        article = _ARTICLE.search(texte, depart, debut)
+        if not article:
+            break
+        debut = article.start()
+    suite = _A_PAYER.match(texte, fin)
+    return debut, (suite.end() if suite else fin)
+
+
+def _propre(texte):
+    """Ponctuation et espaces remis d'aplomb après un retrait."""
+    for _ in range(4):
+        texte = _PENDANT.sub('', texte)
+        texte = re.sub(r"[ \t]{2,}", ' ', texte)
+        texte = re.sub(r"[ \t]+([,.)])", r"\1", texte)
+        texte = re.sub(r"\n\s*\n", '\n', texte)
+        texte = re.sub(r"\(\s+", '(', texte)
+        texte = re.sub(r"([,;])(?:\s*[,;])+", r"\1", texte)
+        texte = re.sub(r"[,;]\s*([.!?])", r"\1", texte)
+        texte = re.sub(r"([.!?])(?:\s*[.!?,;])+", r"\1", texte)
+        texte = re.sub(r"(\s[-–—])(?:\s+[-–—])+(?=\s|$)", r"\1", texte)
+        texte = re.sub(r"\s+(?:et|mais|puis)\s+(?=(?:et|mais|puis)\s)", ' ', texte, flags=re.IGNORECASE)
+        texte = re.sub(r"\(\s*\)", '', texte)
+        texte = re.sub(r"[ \t]+\n|\n[ \t]+", '\n', texte)
+    texte = re.sub(r"^(?:[\s,;.!?–—-]|(?:et|mais|puis)\s)+", '', texte, flags=re.IGNORECASE)
+    texte = re.sub(r"[\s,;–—-]+$", '', texte)
+    texte = re.sub(r"[\s,;–—-]+(?=\s\()", '', texte)
+    return texte[:1].upper() + texte[1:]
 
 
 def sans_proposition(texte):
-    """Mode ACTE d'une RÉSERVE (gelé n° 40, règle précisée) — ``texte`` sans
-    la seule PROPOSITION qui porte un montant : du séparateur qui la précède
-    (virgule, point-virgule, tiret, « avec », « et ») jusqu'à sa fin, sans
-    mention de remplacement. Le défaut, la date et le responsable restent :
-    « Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le
-    15/01) » → « Onduleur à refixer (avant le 15/01) ». Peut rendre un texte
-    sans aucun mot du défaut : l'appelant le dit alors (jamais une ligne qui
-    disparaît)."""
+    """Mode DOCUMENT DU CLIENT d'une RÉSERVE (gelé n° 40) — ``texte`` sans la
+    SEULE proposition qui porte un montant, bornée DES DEUX CÔTÉS (virgule,
+    point, point-virgule, saut de ligne, parenthèse, « et », « mais »,
+    « puis ») ; tout le reste demeure, dans l'ordre, sans mention de
+    remplacement. Dans le doute — une borne manque d'un côté, ou la
+    proposition porte un mot de défaut (« à refixer », « abîmé », « manque »…)
+    — le défaut n'est JAMAIS coupé : seul le groupe du montant part
+    (« retenue de 900 DH »). Un second défaut ne disparaît donc jamais.
+    Peut rendre un texte sans aucun mot : l'appelant le dit alors."""
     for _ in range(20):
         trouvees = portees(texte)
         if not trouvees:
             break
-        debut_montant, fin_montant = trouvees[0]
-        avant = texte[:debut_montant]
-        borne = max((m.end() for m in _BORNE.finditer(avant)), default=0)
-        ouvre = [m for m in _OUVRE.finditer(avant) if m.start() >= borne]
-        debut = ouvre[-1].start() if ouvre else borne
-        ferme = _FERME.search(texte, fin_montant)
-        fin = ferme.start() if ferme else len(texte)
-        if not ouvre and ferme and ferme.group() in tuple(',;.!?'):
-            fin = ferme.end()        # proposition en tête : sa ponctuation part avec elle
-        gauche, droite = texte[:debut].rstrip(), texte[fin:].lstrip(' \t')
-        if not gauche or gauche.endswith(('\n', '(')) or gauche[-1] in '.!?':
-            droite = droite[:1].upper() + droite[1:]
-        colle = not gauche or not droite or droite[0] in ',.!?)\n' or gauche.endswith(('\n', '('))
-        texte = gauche + ('' if colle else ' ') + droite
-    return texte
+        debut, fin = _groupe(texte, *trouvees[0])
+        gauche = [m for m in _BORNE.finditer(texte, 0, debut)]
+        droite = _BORNE.search(texte, fin)
+        if gauche and droite and not _DEFAUT.search(texte, gauche[-1].end(), droite.start()):
+            # Proposition bornée, sans défaut : elle part avec la borne de gauche.
+            debut, fin = gauche[-1].start(), droite.start()
+            if gauche[-1].group().strip() in ('(', '.', '!', '?', ''):
+                debut, fin = gauche[-1].end(), droite.end() if droite.group().strip() in tuple(',;.!?') else fin
+        texte = texte[:debut] + ' ' + texte[fin:]
+    return _propre(texte)
+
+
+#: Une réserve dont il ne reste aucun mot du défaut une fois le montant
+#: retiré : elle reste imprimée (autant de lignes que de réserves ouvertes).
+RESERVE_SANS_DETAIL = {'fr': 'Réserve n° {n} — détail au dossier du chantier',
+                       'ar': 'تحفظ رقم {n} — التفاصيل في ملف الورش'}
+
+
+def reserve_sans_montant(ligne, numero, langue='fr'):
+    """Gelé n° 40 (règle précisée) — une RÉSERVE dans la version sans montant
+    d'un acte : elle reste imprimée (défaut, date limite, responsable) ; seule
+    la proposition qui porte le montant est retirée, sans mention. S'il ne
+    reste aucun mot du défaut : « Réserve n° N — détail au dossier du
+    chantier », suivie de sa date et de son responsable."""
+    if not isinstance(ligne, str) or not portees(ligne):
+        return ligne
+    reste = sans_proposition(ligne).strip()
+    defaut, parenthese, suite = reste.partition('(')
+    if any(c.isalpha() for c in defaut):
+        return reste
+    libelle = (RESERVE_SANS_DETAIL.get(langue) or RESERVE_SANS_DETAIL['fr']).format(n=numero)
+    return f'{libelle} {parenthese}{suite}'.strip() if parenthese else libelle

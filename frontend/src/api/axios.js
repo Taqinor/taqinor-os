@@ -225,6 +225,9 @@ api.interceptors.response.use(
         toastError(MESSAGE_DELAI_DEPASSE, { id: ID_TOAST_EXPIRATION })
         return Promise.reject(error)
       }
+      // T4-FIN-2 — téléphone hors ligne, une LECTURE ratée ne lève rien : le bandeau « Hors ligne » le dit déjà, et
+      // l'écran garde ses données. Une écriture perdue, elle, se dit toujours.
+      if (!error.response && navigator.onLine === false && (originalRequest.method || 'get') === 'get') return Promise.reject(error)
       // AVIS342 — sans réponse : « Connexion perdue » une fois par coupure.
       if (!error.response && !premiereErreurDeLaCoupure()) return Promise.reject(error)
       const status = error.response?.status

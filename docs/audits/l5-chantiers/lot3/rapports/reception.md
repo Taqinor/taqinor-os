@@ -301,3 +301,28 @@ Contrôles du tour 6 (après fusion de `origin/dev-l5-chantiers-lot3`) : `npm ru
 | 8 points du tour 2 | inchangés | E3, E5, E10, E14 (texte) : chez Reda. E7, E9 (vraie écriture), G2, G9, G11 : serveur ou fiche, raisons aux tours 5 et 6. G4 : ajout fait, édition = RC7-3. |
 
 Contrôles : écran Réception → 49 tests passés ; eslint → 0 ; `test_check_choices_declares` et les six gardes → OK. `node --test "src/**/*.test.mjs"` → 4 758 passés, **1 rouge qui n'est pas de mon fait** : `LeadCardDensity.apx2.test.mjs` (« tons de signaux »), sur `--auj-receptionne` dans `styles/chantiers/64-aujourdhui.css` (commit 6c77f92a7f, lot « Aujourd'hui », déjà sur `dev-l5-chantiers-lot3`). La suite vitest complète n'a pas été rejouée à ce tour (seulement l'écran).
+
+## Contre-jugement à l'aveugle de ACHT1405 (après le tour 7)
+
+Texte de la tâche relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (ligne 703). Un commit pour les deux clauses (elles partagent le fichier de test).
+
+| clause | sort | détail |
+|---|---|---|
+| « vocabulaire de technicien » | FAIT | `pointsRecette.js` : chaque titre en mots de tous les jours, la valeur et son unité à côté. « Mise à la terre vérifiée » (… Ω), « Isolation des câbles vérifiée » (… MΩ), « Câbles branchés dans le bon sens », « Contrôle visuel de l'installation », « Coupure d'urgence et étiquettes de sécurité », « Mise à la terre de l'installation », « Ensoleillement au moment de l'essai » (… W/m², l'unité reste), « Panneaux contrôlés à la caméra thermique », « Limite de l'électricité envoyée au réseau », « Arrêt automatique si le réseau est coupé », « Production de chaque rangée de panneaux contrôlée », « Mesure relevée » ; pompage : « Isolation du moteur vérifiée », « Moteur qui tourne dans le bon sens ». Les deux assertions du test sont corrigées et une troisième refuse les anciens mots. Ces libellés sont de moi, au-delà des cinq que le message donnait : à relire. |
+| « promesse après signature » | FAIT pour les mots internes | « Après la signature : le procès-verbal signé est conservé dans le dossier du chantier. » (plus de « figé » ni d'« onglet Contrats »), avec son test. Même retrait sur la ligne affichée une fois signé. Rien de neuf n'est promis ; le fond attend Reda. Deux phrases de consigne gardent « onglet Contrats » (acte pas encore préparé, acte émis mais pas ouvert à la signature) : elles s'adressent à l'équipe, je ne les ai pas touchées. |
+
+`verdicts-7/Reception.md` est arrivé avec la fusion et a été lu : il confirme RC7-3 « route serveur à créer » et RC7-9 « civilité à servir ». Précision ajoutée pour RC7-7 d'après lui : l'état (« manque ») ne se coupe plus, c'est le nom de la pièce qui s'abrège.
+
+Contrôles après fusion : écran → 50 tests passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_tests_source_regex`, `check_api_contract` → OK. **`check_liste_page1.py` → ROUGE, pas de mon fait** : `features/installations/fiche/ApercuClient.jsx` ligne 21 (lot fiche), arrivé par cette fusion.
+
+## Réponse au rappel du tour 7 : tout est déjà poussé
+
+Rien n'attend en local ; `8d13788106` est dans `origin/dev-l5-chantiers-lot3`. SHA par point :
+
+- RC7-2 (liste vide à 1180), RC7-5 (page qui remonte, annonce hors de vue), RC7-6 (« demander au bureau »), RC7-7 (ligne coupée) : `039a8fa649` ; RC7-7 complété (l'état ne se coupe plus) dans `8d13788106`.
+- Vocabulaire de technicien dans `pointsRecette.js` et test de la promesse après signature : `8d13788106`.
+- RC7-3 (« Modifier ») : pas de commit, la route serveur de chantier n'existe pas (le verdict 7 le dit lui-même : « route serveur à créer »).
+- RC7-4 (onglet Jalons) : mon lien porte `onglet=jalons` depuis `a6b7f928fc` ; il reste à `pages/installations/InstallationsPage.jsx` (lot « chantiers ») de le lire.
+- RC7-8 (« (Recette) ») : pas de commit, libellé du serveur. RC7-9 (« M. ») : pas de commit, civilité à servir (dit par le verdict 7).
+
+Aucune de ces reprises n'a été vue à l'écran : RC7-2 en particulier est à rejouer à 1180×820 sur 73, 81 et 82.

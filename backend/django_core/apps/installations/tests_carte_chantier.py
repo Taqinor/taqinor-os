@@ -719,6 +719,42 @@ class PhraseDEtatUtileTests(TestCase):
         self.assertEqual(str(cartes[commencee.pk]['date_pose']), debut.isoformat())
         self.assertEqual(cartes[commencee.pk]['etat_carte']['libelle'], 'Pose jour 3 sur 3')
 
+    def test_date_de_pose_en_cours_est_le_debut_reel_pas_la_date_prevue(self):
+        """Prévue J-5 sur trois jours, seule J-4 est faite : la carte de la
+        liste et la fiche (en-tête et frise) disent J-4 (la page du client :
+        ``tests_suivi_client``). Sans la correction : J-5, la date prévue."""
+        jour = timezone.localdate()
+        prevus = [jour - datetime.timedelta(days=n) for n in (5, 4, 3)]
+        inst = self._chantier(statut=Installation.Statut.EN_COURS, bom=False)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=prevus[0], duree_pose_jours=3)
+        for d in prevus:
+            faite = d == prevus[1]
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=d, date_realisee=d if faite else None,
+                statut='terminee' if faite else 'a_preparer')
+        debut = prevus[1].isoformat()
+        self.assertEqual(self._liste()[inst.pk]['date_pose'], debut)
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data
+        self.assertEqual((fiche['date_pose'], fiche['equipe_pose']['date_debut']), (debut, debut))
+        self.assertIs(fiche['equipe_pose']['commencee'], True)
+        self.assertEqual(
+            next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours'), debut)
+
+    def test_debuts_reels_de_pose_en_deux_requetes(self):
+        """Lecture en lot : poses puis journal, quel que soit le nombre de
+        chantiers. Mutant : une lecture par chantier ⇒ plus de deux."""
+        from apps.installations.selectors_lot import debuts_reels_de_pose
+        hier = timezone.localdate() - datetime.timedelta(days=1)
+        pks = [self._chantier(statut=Installation.Statut.EN_COURS, bom=False).pk
+               for _ in range(4)]
+        Intervention.objects.create(
+            company=self.company, installation_id=pks[0], type_intervention='pose',
+            date_prevue=hier, statut='sur_site')
+        with self.assertNumQueries(2):
+            self.assertEqual(debuts_reels_de_pose(self.company.pk, pks), {pks[0]: hier})
+
     def _receptionne(self):
         """Chantier réceptionné dont le devis vaut 1 200 TTC."""
         from apps.installations.tests_prochaine_action import _receptionne_vendu
@@ -788,6 +824,11 @@ class PhraseDEtatUtileTests(TestCase):
             Installation.objects.filter(pk=inst.pk).update(
                 regime_8221=autre, dossier_statut=saisie)
             pks.append(inst.pk)
+        dit = _chantier(self.company, self.user)[0]  # T7-4 : dit « non concerné »
+        Installation.objects.filter(pk=dit.pk).update(
+            regime_8221='non_concerne', dossier_statut='non_concerne',
+            custom_data={'dossier_non_concerne': True})
+        pks.append(dit.pk)
         for statut in Dossier.Statut:
             inst, devis, _client = _chantier(self.company, self.user)
             Dossier.objects.create(company=self.company, devis=devis, statut=statut)
@@ -800,6 +841,7 @@ class PhraseDEtatUtileTests(TestCase):
             check = next(k for k in compute_chantier_readiness(c)['checks']
                          if k['cle'] == 'dossier')
             self.assertEqual(lot[c.pk], (check['statut'] == 'ok', check['detail']), c.pk)
+        self.assertEqual(lot[dit.pk], (True, 'Non concerné'))
 
     def test_argent_reserves_et_dossiers_lus_en_lot(self):
         """ACHT1512 — mutant : une facture, une réserve ou un dossier lu par

@@ -1,6 +1,7 @@
 // Nouveau fichier car : règle partagée par la check-list du chantier et « Ma journée »
 // (les deux doivent dire le même compte hors réseau).
 import { useCallback, useEffect, useState } from 'react'
+import { toast } from '../../../ui/Toaster'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox } from '../offline/fieldOutbox'
 
@@ -66,12 +67,17 @@ export function useSaisiesEnAttente(onEnvoye) {
   useEffect(() => {
     let vivant = true
     let avant = [0, 0]
+    let refus = new Set()
     const relire = () => lire().then((s) => {
       if (!vivant) return
       const tout = [...s.ops, ...s.photos]
       const n = [tout.length, tout.filter((o) => !o.serverError).length]
       setSaisies(s)
-      if (n.some((x, i) => x < avant[i])) onEnvoye?.()
+      // Tour 8 — un refus renvoyé avec succès (ou reparti) n'affiche plus son message : `id` du message = `cible`.
+      const encore = new Set(s.ops.filter((o) => o.serverError && o.cible).map((o) => o.cible))
+      for (const cible of refus) if (!encore.has(cible)) toast.dismiss(cible)
+      refus = encore
+      if (n.some((x, i) => x < avant[i])) onEnvoye?.(s)
       avant = n
     })
     relire()

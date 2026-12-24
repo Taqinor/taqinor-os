@@ -3109,13 +3109,13 @@ def pv_recette_ci(chantier):
             'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
                        for champ, libelle in _ESSAIS_PV_CI],
         }
-    from core.texte_libre import pour_document  # N° 40 : document du client
+    from core.texte_libre import reserve_pour_document  # N° 40 : document du client
     return {
         'recette': recette,
-        'reserves': [{'description': pour_document(r.description) or '',
+        'reserves': [{'description': reserve_pour_document(r.description, rang) or '',
                       'date_echeance': r.date_echeance,
                       'responsable': r.responsable or ''}
-                     for r in reserves_ouvertes(chantier)],
+                     for rang, r in enumerate(reserves_ouvertes(chantier), start=1)],
     }
 
 
