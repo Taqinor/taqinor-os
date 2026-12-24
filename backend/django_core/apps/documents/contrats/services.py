@@ -1127,9 +1127,9 @@ def enregistrer_modele(acte, user=None):
     return message
 
 
-def texte_sans_montant(texte, langue='fr', mention=None):
+def texte_sans_montant(texte, langue='fr', mention=None, expression=False):
     """P45-01 — LA détection d'un montant écrit dans un texte libre, servie
     aux autres apps (fil et réserves du chantier) : chaque ligne qui en porte
     un est remplacée en entier par ``mention`` (défaut : celle des actes)."""
     from .faits_chantier import texte_sans_montant as _regle
-    return _regle(texte, langue, mention)
+    return _regle(texte, langue, mention, expression)
