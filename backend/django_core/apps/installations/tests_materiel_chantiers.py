@@ -1136,6 +1136,36 @@ class AChargerSansPreparationTests(TestCase):
              'etat': 'a_charger'}]))
         self.assertEqual(lus[vide.pk], ('nomenclature', []))
 
+    def test_installation_en_accessoires_ni_a_charger_ni_a_preparer(self):
+        """« Installation et mise en service » rangée dans « Accessoires » sans
+        rôle déclaré, comme dans le jeu de démonstration. ROUGE sans la
+        correction : « 1 à charger » à l'écran Matériel et sur la feuille
+        imprimée (même réponse), et proposée au technicien par la préparation,
+        qui gardait aussi la ligne libre « Transport »."""
+        from apps.installations import field_services
+        from apps.installations.models import Intervention
+        from apps.stock.models import Categorie
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+        pose, kit = (Produit.objects.create(
+            company=self.company, nom=nom, sku=sku, prix_vente=Decimal('3000'),
+            quantite_stock=99, categorie=accessoires) for nom, sku in (
+                ('Installation et mise en service', 'INST-ACC'),
+                ('Kit fixation toiture', 'FIX-ACC')))
+        inst = self._pose_en_cours('CH-ACC', [
+            {'produit_id': pose.id, 'designation': pose.nom, 'quantite': 1.0,
+             'nature': 'materiel'},
+            {'produit_id': kit.id, 'designation': kit.nom, 'quantite': 2.0,
+             'nature': 'materiel'},
+            {'produit_id': None, 'designation': 'Transport', 'quantite': 1.0},
+            {'produit_id': None, 'designation': 'Collier libre', 'quantite': 1.0}], {})
+        lignes = self._get()['a_charger']['equipes'][0]['lignes']
+        self.assertEqual([li['designation'] for li in lignes], ['Kit fixation toiture'])
+        prep = field_services.ensure_preparation(
+            Intervention.objects.filter(installation=inst).order_by('date_prevue').first())
+        self.assertEqual(set(prep.materiel.values_list('designation', flat=True)),
+                         {'Kit fixation toiture', 'Collier libre'})
+
     def test_prestation_declaree_par_role_hors_du_camion(self):
         """ROUGE sans la correction : « Installation × 1 » était à charger quand
         sa catégorie n'est pas une prestation, même avec le rôle DÉCLARÉ."""

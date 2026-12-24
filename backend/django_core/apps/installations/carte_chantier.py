@@ -194,20 +194,22 @@ def compte_des_lignes(etats):
 
 def _sans_prestations(chantiers, quantites):
     """``quantites`` (``{pk: {produit_id: besoin}}``) sans les prestations :
-    LA règle du stock (``stock.selectors_prestation``, par ``_est_prestation``),
-    nature gelée de la nomenclature du chantier comprise. Une requête par
-    société, aucune sans produit."""
-    from .field_services import _bom_lines
-    from .materiel_chantiers import _est_prestation, _produits
-    prestations = set()
-    for societe in {c.company_id for c in chantiers}:
-        ids = {pid for c in chantiers if c.company_id == societe for pid in quantites[c.pk]}
-        prestations |= {pid for pid, p in _produits(societe, ids).items() if _est_prestation(p)}
+    LA règle du stock (``stock.selectors_prestation.sans_prestations``, celle du
+    besoin matériel), nature gelée de la nomenclature du chantier comprise. Une
+    requête par société, aucune sans produit."""
+    from apps.stock.selectors_prestation import sans_prestations
+
+    from .materiel_chantiers import _produits
+    produits = {
+        societe: _produits(societe, {pid for c in chantiers if c.company_id == societe
+                                     for pid in quantites[c.pk]})
+        for societe in {c.company_id for c in chantiers}}
     restantes = {}
     for c in chantiers:
-        exclues = prestations | {li['produit_id'] for li in _bom_lines(c)
-                                 if li['nature'] == 'service'}
-        restantes[c.pk] = {pid: q for pid, q in quantites[c.pk].items() if pid not in exclues}
+        connus = produits[c.company_id]
+        materiel = sans_prestations(
+            {pid: connus[pid] for pid in quantites[c.pk] if pid in connus}, c.bom)
+        restantes[c.pk] = {pid: q for pid, q in quantites[c.pk].items() if pid in materiel}
     return restantes
 
 

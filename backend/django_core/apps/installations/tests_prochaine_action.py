@@ -410,6 +410,45 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         Installation.objects.filter(pk=inst.pk).update(**champs)
         return inst
 
+    def test_prete_au_planning_est_pret_a_dater_dans_la_synthese(self):
+        """« 0 prêt » sur Aujourd'hui alors que le Planning disait « Villa
+        Idrissi, Prête ». Deux périmètres : « prête » du Planning = il ne
+        manque que la date ; ``prets_a_poser`` exige date, équipe et accord du
+        client. Échoue sans la correction : aucune clé ne nommait les premiers."""
+        jour = timezone.localdate() + datetime.timedelta(days=5)
+        a_dater = self._avant_pose(True)
+        sans_acompte = self._avant_pose(False)
+        a_poser = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=jour)
+        _pose_avec_technicien(self.company, a_poser, jour)
+        sans_equipe = self._avant_pose(
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=jour)
+
+        def lire():
+            synthese = self.api.get(f'{BASE}synthese/').data
+            placer = self.api.get(f'{BASE}planning-semaine/').data['a_placer']
+            listes = []
+            for cle in ('prets_a_dater', 'prets_a_poser'):
+                ids = {c['installation_id'] for c in synthese[cle]['chantiers']}
+                self.assertEqual(synthese[cle]['nombre'], len(ids))
+                listes.append(ids)
+            pretes = {x['installation_id'] for x in placer if x['prete']}
+            self.assertEqual(pretes, listes[0])   # la parité, si et seulement si
+            self.assertFalse(pretes & listes[1])
+            for x in placer:
+                self.assertEqual(x['prete_libelle'],
+                                 'Prête, date de pose à fixer' if x['prete'] else None)
+            return listes
+        self.assertEqual(lire(), [{a_dater.pk}, set()])
+        from apps.installations.confirmation_pose import enregistrer_reponse
+        from apps.installations.models import ReponseDatePose
+        enregistrer_reponse(
+            a_poser, jour, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
+        self.assertEqual(lire(), [{a_dater.pk}, {a_poser.pk}])
+        self.assertNotIn(sans_equipe.pk, set.union(*lire()))
+        _acompte_paye(self.company, sans_acompte.devis, sans_acompte.client)
+        self.assertEqual(lire()[0], {a_dater.pk, sans_acompte.pk})
+
     def test_parite_carte_fiche(self):
         """Échoue sans la correction : la carte ignorait le dossier 82-21, les
         factures impayées et la confirmation du client (« tout va bien » quand
@@ -677,7 +716,8 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         call_command('init_roles', verbosity=0)
         demain = timezone.localdate() + datetime.timedelta(days=1)
         inst = self._avant_pose(
-            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain)
+            True, statut=Installation.Statut.PLANIFIE, date_pose_prevue=demain,
+            contact_site_telephone='0612345678')  # sans numéro, la route répond 409
         _pose_avec_technicien(self.company, inst, demain)
         tech = self._membre('Technicien')
         Installation.objects.filter(pk=inst.pk).update(technicien_responsable=tech)

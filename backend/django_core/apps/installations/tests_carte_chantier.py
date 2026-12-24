@@ -146,6 +146,39 @@ class CarteChantierTests(TestCase):
         self.assertEqual((ligne['etat'], ligne['articles_total'], ligne['manque']),
                          ('sans_nomenclature', None, []))
 
+    def test_installation_et_transport_en_accessoires_hors_du_compte(self):
+        """Riad Fassi (5 articles dont 3 en stock, plus l'installation) et Omar
+        Tazi (8 articles en stock, plus l'installation et le transport), avec
+        les fiches du jeu de démonstration : catégorie « Accessoires », stock
+        999, aucun rôle déclaré. ROUGE sans la correction : 4 / 6 et 10 / 10,
+        les prestations comptées comme des articles prêts."""
+        from apps.stock.models import Categorie
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+
+        def ligne(nom, stock):
+            produit = Produit.objects.create(
+                company=self.company, nom=nom, sku=f'DEMO-{next(_seq)}', prix_vente=500,
+                quantite_stock=stock, categorie=accessoires)
+            return {'produit_id': produit.id, 'designation': nom, 'quantite': 1,
+                    'nature': 'materiel'}
+        installation, transport = ligne('Installation', 999), ligne('Transport', 999)
+        riad, omar = self._chantier(bom=False), self._chantier(bom=False)
+        riad.bom = [ligne(f'Kit {i}', 5 if i < 3 else 0) for i in range(5)] + [installation]
+        omar.bom = [ligne(f'Pièce {i}', 5) for i in range(8)] + [installation, transport]
+        for inst in (riad, omar):
+            inst.save(update_fields=['bom'])
+        cartes = self._liste()
+        r = self.api.get(f'{BASE}materiel/')
+        self.assertEqual(r.status_code, 200, r.data)
+        ecran = {c['installation_id']: c for c in r.data['chantiers']}
+        for inst, prets, total in ((riad, 3, 5), (omar, 8, 8)):
+            with self.subTest(total=total):
+                resume = cartes[inst.pk]['materiel_resume']
+                self.assertEqual((resume['lignes_ok'], resume['lignes_total']), (prets, total))
+                self.assertEqual((ecran[inst.pk]['articles_ok'],
+                                  ecran[inst.pk]['articles_total']), (prets, total))
+
     def test_nomenclature_vide_est_null_et_installe_est_pose(self):
         vide = self._chantier(bom=False)
         pose = self._chantier(statut=Installation.Statut.INSTALLE)
