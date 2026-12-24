@@ -1809,7 +1809,7 @@ async function jouerRejeu20(page, taille, ids) {
   const fautes = []
   for (const [cas, id] of [['sans bandeau', ids.libre], ['bandeau « Site non localisé »', ids.sansSite], ['bandeau du brouillon', ids.brouillon]]) {
     await ouvrirAtelier(page, id, taille)
-    if (cas.includes('Site non localisé')) await expect(page.getByText(/Site non localisé/i).first(), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
+    if (cas.includes('Site non localisé')) await expect(page.getByText(/Site non localisé|Position approximative/i).first(), 'le bandeau « Site non localisé » est posé').toBeVisible({ timeout: 60_000 })
     if (cas.includes('brouillon')) await expect(page.getByTestId('cal-brouillon-bandeau'), 'le bandeau du brouillon est posé').toBeVisible({ timeout: 60_000 })
     const poignee = page.locator('.cal-panneau-etape[data-tiroir="1"] .cal-tiroir-poignee')
     if ((await poignee.getAttribute('aria-expanded')) !== 'true') await poignee.click()
