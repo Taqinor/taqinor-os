@@ -147,3 +147,32 @@ describe('DiffVersions — la restauration reste dans PanneauVersions (CALX346)'
     expect(screen.queryByRole('button', { name: /restaurer/i })).not.toBeInTheDocument()
   })
 })
+
+describe('DiffVersions — lectures en échec (lot 69)', () => {
+  const reessayer = () => userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+  it('liste des versions en échec : pas de chargement sans fin, « Réessayer » relit', async () => {
+    mocks.versions.mockRejectedValueOnce(new Error('réseau')).mockResolvedValue({ data: [] })
+    rendre()
+    await screen.findByTestId('cal-diff-versions-erreur-liste')
+    expect(screen.queryByText('Chargement des versions…')).toBeNull()
+    await reessayer()
+    expect(await screen.findByText('Aucune version à comparer')).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-diff-versions-erreur-liste')).toBeNull()
+  })
+
+  it('différentiel en échec : le tableau précédent reste, dit « pas à jour », « Réessayer » relit', async () => {
+    mocks.versions.mockResolvedValue({ data: [V3, V2, V1] })
+    mocks.versionsDiff.mockResolvedValue({ data: DIFF_CONTRE_COURANT })
+    rendre()
+    await screen.findByTestId('cal-diff-versions-tableau')
+    mocks.versionsDiff.mockRejectedValueOnce(new Error('réseau'))
+    await userEvent.selectOptions(screen.getByTestId('cal-diff-versions-gauche'), String(V1.id))
+
+    expect(await screen.findByTestId('cal-diff-versions-erreur')).toHaveTextContent('pas à jour')
+    expect(screen.getByTestId('cal-diff-versions-tableau')).toBeInTheDocument()
+    await reessayer()
+    await waitFor(() => expect(screen.queryByTestId('cal-diff-versions-erreur')).toBeNull())
+    expect(screen.getByTestId('cal-diff-versions-tableau')).toBeInTheDocument()
+  })
+})

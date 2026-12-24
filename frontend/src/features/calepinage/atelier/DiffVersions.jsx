@@ -5,6 +5,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import { EmptyState, Spinner } from '../../../ui'
 import { dateHeureMaroc } from '../../../lib/format'
 import { PARAM_ONGLET } from './onglets'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { TableauNu } from '../../../ui/TableauDefilant'
 
 /* ============================================================================
@@ -44,6 +45,7 @@ export default function DiffVersions({ calepinageId: idPropose } = {}) {
   const [diff, setDiff] = useState(null)
   const [chargement, setChargement] = useState(false)
   const [erreurDiff, setErreurDiff] = useState(null)
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     if (!calepinageId) return
@@ -51,12 +53,13 @@ export default function DiffVersions({ calepinageId: idPropose } = {}) {
       .then((res) => {
         const liste = Array.isArray(res?.data) ? res.data : []
         setVersions(liste)
+        setErreurListe(null)
         // Par défaut : la version la PLUS ANCIENNE des deux dernières contre
         // l'état courant — le cas le plus souvent utile à l'ouverture.
         setGaucheId((precedent) => precedent || (liste.length ? String(liste[liste.length > 1 ? 1 : 0].id) : ''))
       })
       .catch(() => setErreurListe('L’historique des versions n’a pas pu être chargé.'))
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const comparer = useCallback(() => {
     if (!calepinageId || !gaucheId) return undefined
@@ -66,7 +69,8 @@ export default function DiffVersions({ calepinageId: idPropose } = {}) {
       .then(() => { setChargement(true); setErreurDiff(null) })
       .then(() => calepinageApi.calepinages.versionsDiff(calepinageId, gaucheId, droiteId || undefined))
       .then((res) => setDiff(res?.data || null))
-      .catch(() => { setErreurDiff('Le différentiel n’a pas pu être calculé.'); setDiff(null) })
+      // Lot 69 — le tableau déjà lu reste, dit « pas à jour ».
+      .catch(() => setErreurDiff('Le différentiel n’a pas pu être calculé.'))
       .finally(() => setChargement(false))
   }, [calepinageId, gaucheId, droiteId])
 
@@ -93,17 +97,18 @@ export default function DiffVersions({ calepinageId: idPropose } = {}) {
       </p>
 
       {erreurListe && (
-        <p role="alert" className="mt-3 text-sm text-destructive" data-testid="cal-diff-versions-erreur-liste">
-          {erreurListe}
-        </p>
+        <div className="mt-3">
+          <AvisLectureEnEchec message={erreurListe} perimee={versions !== null} testId="cal-diff-versions-erreur-liste"
+            onReessayer={() => { setErreurListe(null); setEssai((n) => n + 1) }} />
+        </div>
       )}
 
-      {versions === null ? (
+      {versions === null ? (erreurListe ? null : (
         <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner />
           Chargement des versions…
         </div>
-      ) : versions.length < 1 ? (
+      )) : versions.length < 1 ? (
         <EmptyState
           icon={GitCompare}
           title="Aucune version à comparer"
@@ -149,9 +154,10 @@ export default function DiffVersions({ calepinageId: idPropose } = {}) {
           )}
 
           {erreurDiff && (
-            <p role="alert" className="mt-3 text-sm text-destructive" data-testid="cal-diff-versions-erreur">
-              {erreurDiff}
-            </p>
+            <div className="mt-3">
+              <AvisLectureEnEchec perimee={Boolean(diff)} onReessayer={comparer} testId="cal-diff-versions-erreur"
+                message={diff ? `${erreurDiff} Le résultat ci-dessous est celui de la comparaison précédente.` : erreurDiff} />
+            </div>
           )}
 
           {!chargement && diff && (
