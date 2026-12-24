@@ -49,6 +49,13 @@ export const SORTIES_FERMETURE = {
   revisable: '« Réviser (nouvelle version) » rouvre l’écriture.',
 }
 
+/** Le motif d'un bouton fermé : la raison de l'atelier et le geste pour en sortir. Sans `fermeture` : la phrase générique. */
+export function motifFermeture(fermeture) {
+  const { etat, raison } = fermeture ?? fermetureAtelier(null)
+  const sortie = etat === 'variante' ? 'Ouvrez le calepinage principal pour modifier.' : SORTIES_FERMETURE[etat]
+  return sortie ? `${raison} ${sortie}` : raison
+}
+
 /**
  * `null` quand l'erreur n'est pas un conflit d'écriture ; sinon
  * `{documentModifie: true}` ou `{documentModifie: false, motif}`.

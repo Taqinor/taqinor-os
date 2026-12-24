@@ -298,12 +298,13 @@ describe('ACAL136 — statuts, forçage signé, aller-retour sans perte', () => 
 describe('ACAL44 — lecture seule (devis lié figé)', () => {
   it('lecture seule : Enregistrer désactivé', async () => {
     pertes.mockResolvedValue({ data: REPONSE_VIDE })
-    render(<MemoryRouter><PanneauPertes calepinageId={1} lectureSeule /></MemoryRouter>)
+    render(<MemoryRouter><PanneauPertes calepinageId={1} lectureSeule
+      fermeture={{ etat: 'revisable', raison: 'Devis accepté : conception figée.' }} /></MemoryRouter>)
 
     const bouton = await screen.findByTestId('cal-pertes-enregistrer')
     expect(bouton).toBeDisabled()
     expect(screen.getByTestId('cal-pertes-lecture-seule'))
-      .toHaveTextContent('Conception figée')
+      .toHaveTextContent('Devis accepté : conception figée. « Réviser (nouvelle version) » rouvre l’écriture.')
     fireEvent.click(bouton)
     expect(enregistrerPertes).not.toHaveBeenCalled()
   })
@@ -378,5 +379,14 @@ describe('ACAL979 — la valeur héritée du réglage société', () => {
     rendre()
     await screen.findByTestId('cal-pertes-poste-iam')
     expect(screen.queryByTestId('acal979-societe-iam')).toBeNull()
+  })
+
+  it('FERMETURE — sur une variante, le motif est celui de l’atelier, pas « figée »', async () => {
+    pertes.mockResolvedValue({ data: REPONSE_VIDE })
+    render(<MemoryRouter><PanneauPertes calepinageId={1} lectureSeule
+      fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    const motif = await screen.findByTestId('cal-pertes-lecture-seule')
+    expect(motif).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+    expect(motif).not.toHaveTextContent(/figée|Réviser|révisez/)
   })
 })

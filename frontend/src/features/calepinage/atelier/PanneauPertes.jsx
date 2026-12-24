@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { motifFermeture } from '../conflitEcriture'
 
-/* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /* ============================================================================
    CALX18 / ACAL136 — L'ÉDITEUR DES POSTES DE PERTES, AVEC LE STATUT DE CHAQUE
@@ -432,7 +431,9 @@ function LignePoste({
   )
 }
 
-export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = false, onEnregistre = null }) {
+export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = false, fermeture = null, onEnregistre = null }) {
+  // ACAL44 / FERMETURE — le motif d'un bouton fermé : les mots de l'atelier.
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined
   /* Montable en panneau de l'atelier (le rail passe `calepinageId`) ou en
      écran à part entière — même repli que les autres panneaux du module. */
   const { id: idUrl } = useParams()
@@ -584,7 +585,7 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         type="button"
         onClick={enregistrer}
         disabled={enCours || lectureSeule}
-        title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+        title={motif}
         data-testid="cal-pertes-enregistrer"
         className="mt-4 rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text"
       >
@@ -593,7 +594,7 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
       {/* ACAL44 — lecture seule (devis lié figé) : le motif est DIT. */}
       {lectureSeule && (
         <p className="mt-2 text-xs text-primary-text" data-testid="cal-pertes-lecture-seule">
-          Conception figée : révisez le devis (nouvelle version) pour la modifier.
+          {motif}
         </p>
       )}
       {refus.length > 0 && (
