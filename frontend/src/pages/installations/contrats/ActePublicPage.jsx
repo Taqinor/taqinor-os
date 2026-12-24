@@ -149,7 +149,7 @@ function Formulaire({ etat, token, t, onSigne, onPerime }) {
 
 export default function ActePublicPage() {
   const { token } = useParams()
-  // chargement | pret | introuvable | panne
+  // chargement | pret | introuvable | trop (429) | panne
   const [phase, setPhase] = useState('chargement')
   const [etat, setEtat] = useState(null)
   const [pdf, setPdf] = useState(null)
@@ -174,7 +174,8 @@ export default function ActePublicPage() {
         )
       })
       .catch((err) => {
-        if (vivant) setPhase(err?.response?.status === 404 ? 'introuvable' : 'panne')
+        const statut = err?.response?.status
+        if (vivant) setPhase({ 404: 'introuvable', 429: 'trop' }[statut] || 'panne')
       })
     return () => { vivant = false }
   }, [token, tour])
@@ -214,11 +215,18 @@ export default function ActePublicPage() {
         <p lang="ar" dir="rtl">{LIEN_MORT.ar}</p>
       </div>
     )
-  } else if (phase === 'panne' || !etat) {
+  } else if (phase !== 'pret' || !etat) {
+    // L'état n'a pas été lu, donc la langue du lien non plus : les deux, comme
+    // le lien mort — et la vraie cause (trop de tentatives, ou une panne).
+    const cause = phase === 'trop' ? 'tropDeTentatives' : 'panne'
     corps = (
       <div className="acte-public__refus" role="alert">
-        <p>{TEXTES.fr.panne}</p>
+        <p>{TEXTES.fr[cause]}</p>
+        <p lang="ar" dir="rtl">{TEXTES.ar[cause]}</p>
         <Button type="button" variant="outline" onClick={relire}>{TEXTES.fr.recharger}</Button>
+        <Button type="button" variant="outline" lang="ar" dir="rtl" onClick={relire}>
+          {TEXTES.ar.recharger}
+        </Button>
       </div>
     )
   } else {

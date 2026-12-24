@@ -231,6 +231,45 @@ describe('Signature à distance : la page publique d’un acte', () => {
     expect(apiMock.etatActePublic).toHaveBeenCalledTimes(2)
   })
 
+  it('429 au chargement : trop de tentatives dans les deux langues', async () => {
+    apiMock.etatActePublic.mockRejectedValueOnce({ response: { status: 429, data: {} } })
+    const user = userEvent.setup()
+    monter()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(TEXTES.fr.tropDeTentatives)
+    expect(alerte).toHaveTextContent(TEXTES.ar.tropDeTentatives)
+    expect(screen.getByText(TEXTES.ar.tropDeTentatives)).toHaveAttribute('lang', 'ar')
+    expect(screen.getByText(TEXTES.ar.tropDeTentatives)).toHaveAttribute('dir', 'rtl')
+    // Ce n'est pas une panne de réseau : la page ne le dit pas.
+    expect(alerte).not.toHaveTextContent(TEXTES.fr.panne)
+    expect(alerte).not.toHaveTextContent(TEXTES.ar.panne)
+    expect(apiMock.pdfActePublic).not.toHaveBeenCalled()
+    // « Recharger » se lit aussi en arabe, et relit le lien.
+    await user.click(screen.getByRole('button', { name: TEXTES.ar.recharger }))
+    expect(await screen.findByRole('heading', { level: 1, name: etat().titre })).toBeInTheDocument()
+    expect(apiMock.etatActePublic).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['500', { response: { status: 500, data: {} } }],
+    ['503', { response: { status: 503, data: {} } }],
+    ['réseau coupé', new Error('Network Error')],
+  ])('panne au chargement (%s) : le message de panne en français et en arabe', async (_cas, refus) => {
+    apiMock.etatActePublic.mockRejectedValue(refus)
+    monter()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent(TEXTES.fr.panne)
+    expect(alerte).toHaveTextContent(TEXTES.ar.panne)
+    expect(screen.getByText(TEXTES.ar.panne)).toHaveAttribute('lang', 'ar')
+    expect(alerte).not.toHaveTextContent(TEXTES.fr.tropDeTentatives)
+    expect(alerte).not.toHaveTextContent(LIEN_MORT.fr)
+    expect(screen.getByRole('button', { name: TEXTES.fr.recharger })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: TEXTES.ar.recharger })).toBeInTheDocument()
+    // Rien de l'acte n'est à l'écran : ni titre, ni document, ni formulaire.
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(apiMock.pdfActePublic).not.toHaveBeenCalled()
+  })
+
   it('PDF non chargé : pas de formulaire — on ne signe que ce qu’on a pu lire', async () => {
     apiMock.pdfActePublic.mockRejectedValue(new Error('Network Error'))
     monter()
