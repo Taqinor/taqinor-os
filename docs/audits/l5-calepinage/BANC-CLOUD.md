@@ -954,3 +954,25 @@ Aucune des quatre n'a de fichier interdit ni de migration.
 - L'empreinte 5 de `main` est réécrite SANS monter `VERSION_RENDU`, alors que le rapport de la branche dit « le rendu imprimé change » — une version périmée serait resservie.
 - **Décision manquante** : D-ACAL-315 ne couvre que les chaînes ; D-ACAL-341 dit « repères stables, sans renumérotation » ; la branche fait l'inverse et retourne les attendus de 4 tests.
 - Aucun rouge de suite : Django 21 modules → 558 tests ; vitest web 321. Sur 80b, deux conflits (`alignementRangees.test.ts` : garder les deux ; `empreinte_livrable.py:101` : garder les empreintes de 80b, monter la version, refiger).
+
+## Passage complet du banc sur `b8fbad3093` (fusionnée dans `lot69/cloud-banc74` @ `0d9d970116`) — TERMINÉ
+
+| Commande | Résultat |
+|---|---|
+| Django, 8 fragments (`--parallel 3`) | **53 015 tests, 1 échec** : 7 348 / 7 376 / 7 452 / 7 264 / 960 (1 échec) / 7 056 / 7 818 / 7 741 |
+| `backend-lint-fast` | rc 0 |
+| `stage-names` | rc 1 — un seul garde en échec : `scripts.tests.test_nightly_qa_scripts` (pwsh absent, propre au banc) |
+| `check_openapi_schema`, `lint-imports` | rc 0 |
+| eslint, check-hex | rc 0 |
+| `node --test` | 4 749 tests, 0 échec |
+| vitest frontend | 14 819 / 14 820 — 1 échec |
+| `apps/web` check / build | rc 0 / rc 0 |
+| vitest `apps/web` | 364 fichiers verts sur 366 ; 11 610 / 11 623 — 13 échecs |
+
+**Rouges, classés** :
+1. `apps.ventes.tests.test_split_devis_solar…test_empreintes_html_identiques` — propre au banc (identique sur `main`).
+2. `scripts.tests.test_nightly_qa_scripts` — propre au banc (pwsh).
+3. vitest frontend `src/features/adsengine/ConsentScreen.test.jsx` « révoque un consentement et recharge » — **charge de la machine** : rejoué seul, 6/6 verts.
+4. vitest web, 13 échecs, **tous des dépassements du délai de 30 s, aucune assertion fausse** : `tests/estimatorRuntimePro10Pro11.test.ts` ×2 (« double-tap tactile au même endroit FERME le tracé », « double-clic desktop ferme SANS laisser de sommet parasite ») et `src/scripts/roofPro11/allerRetourDocument.test.ts` ×11 (O106-6, réouverture d'une pose de toit plat). Tombés pendant que deux suites complètes et trois agents tournaient (charge 8 sur 4 cœurs) ; verts au passage précédent (`ba88449308`) et verts dans la suite `apps/web` entière jouée par un vérificateur sur `integration-80b` + correctifs (11 719 verts, seuls rouges : 2 fichiers SEO faute de build). Rejeu isolé en cours.
+
+**Compte : 0 rouge propre au lot sur `b8fbad3093`**, sous réserve du rejeu isolé du point 4. **À surveiller** : les 11 tests O106-6 sont ceux du pavage, mesuré ≈ 3 fois plus lent que sur `main` par un juge — s'ils frôlent 30 s sur un runner de CI à 2 cœurs, ils deviendront instables ; la mesure de leur durée seule suit.
