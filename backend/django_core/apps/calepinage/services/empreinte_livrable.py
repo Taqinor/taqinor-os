@@ -84,7 +84,9 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: manque, et un métré partiel dit les tronçons à mesurer.
 #: 5 (24/12/2026) : le plan de pose n'imprime plus de cote fausse pour un
 #: obstacle au bord du pan (``planche_pan._cotes_des_obstacles``).
-VERSION_RENDU = 5
+#: 7 (24/12/2026) : le plan de pose dessine les obstacles à leur taille et à
+#: leur place (lot 69, obstacles). La 6 est réservée au lot 79.
+VERSION_RENDU = 7
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -92,6 +94,7 @@ VERSION_RENDU = 5
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    7: '4c2f44009a313414f2e9e7765e1c9076b263ea6d437123c86449b4aa9ff9315f',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
     4: '4765d4c7207c5cf3cedfb31d0123120774d9d7777fad84d99b2cdb0905d38335',
     3: '78fb1bb80754aa9c0311f14596ac58a1663457d27b88da3a1e3dedfc9a3f91b5',

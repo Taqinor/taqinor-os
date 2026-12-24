@@ -7,9 +7,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import BarreProjet from './BarreProjet'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
+import { PART_VOLUME_ATELIER } from '@roofpro/cadrageToit'
 import { readFileSync } from 'node:fs'
 import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouvertes, sceneEstCourte, placementPile, PILE_ZOOM_PX,
-  PILE_PLEIN_ECRAN_PX, PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX } from './cadrageZoneLibre'
+  PILE_PLEIN_ECRAN_PX, PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, placementTelephone, TOIT_MIN_PX, ORDRE_DE_REPLI,
+  PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante } from './cadrageZoneLibre'
 import BandeauDevisLie from './BandeauDevisLie'
 import BandeauBrouillon from '../BandeauBrouillon'
 import { CarteSoleil } from './etapes/EtapePanneaux'
@@ -1498,5 +1500,285 @@ describe('Toasts de l’atelier au téléphone (ACAL1346)', () => {
     const { readFileSync } = await import('node:fs')
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
     expect(css).toMatch(/@media \(max-width: 640px\) \{\s*body\[data-cal-atelier\] \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: calc\(env\(safe-area-inset-top, 0px\) \+ 176px\); \}/)
+  })
+})
+
+/* Lot 49 « téléphone » — UN SEUL placement décide qui occupe quoi sur la scène (cadrageZoneLibre.js::placementTelephone) :
+   bande du haut (pastille d'état dans le flux, rangée d'adresse, bulle, chiffres, légende des chaînes) et bande du bas (barre
+   d'outils avec Plan/3D, « Raccorder automatiquement », barre du soleil, carte du soleil, puce du soleil), rangs calculés ; la
+   zone libre est ce qui reste, le toit s'y cadre. Sans place pour TOIT_MIN_PX de toit, les pièces se replient dans l'ordre
+   ORDRE_DE_REPLI (le geste passe avant l'information), puis seulement le toit rétrécit. jsdom ne dispose rien : on juge la
+   fonction, l'état publié sur la coque et les règles de la vraie feuille 56 ; les pixels se mesurent en e2e (« Lot 49 »). */
+const posees = (pl) => Object.entries(pl.pieces).filter(([, p]) => p.etat === 'posee' || p.etat === 'compacte')
+// Intervalles verticaux [haut, bas[ de chaque pièce posée, en px depuis le haut de la scène.
+const intervalles = (pl, H) => posees(pl).map(([nom, p]) => (p.bande === 'haut'
+  ? { nom, a: p.haut, b: p.haut + p.hauteur } : { nom, a: H - p.bas - p.hauteur, b: H - p.bas }))
+function sansRecouvrement(pl, H) {
+  const iv = intervalles(pl, H)
+  for (let i = 0; i < iv.length; i += 1) for (let j = i + 1; j < iv.length; j += 1) {
+    if (Math.min(iv[i].b, iv[j].b) - Math.max(iv[i].a, iv[j].a) > 0) return `${iv[i].nom} / ${iv[j].nom}`
+  }
+  // Lot 52 (choix 3) : la carte du soleil ouverte PAR-DESSUS (`soleilDessus`) peut couvrir le toit, donc la zone libre.
+  const dessus = (nom) => pl.soleilDessus && (nom === 'soleil' || nom === 'lecteur')
+  for (const x of iv) if (!dessus(x.nom) && x.b > pl.libre.haut && x.a < pl.libre.bas) return `${x.nom} dans la zone libre`
+  return ''
+}
+const TOIT = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 62 }, outils: { present: true, hauteur: 56 } }
+const PANNEAUX = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 62 },
+  lecteur: { present: true, hauteur: 56 }, soleil: { present: true, hauteur: 54 } }
+const ELEC = { statut: { present: true, hauteur: 44 }, resume: { present: true, hauteur: 76 }, legende: { present: true, hauteur: 40 },
+  raccorder: { present: true, hauteur: 56 } }
+describe('Lot 49 — placementTelephone : un seul placement, bandes calculées, zone libre et toit minimal', () => {
+  it('390 × 664 sans brouillon (scène utile de 390 px) : rien ne se replie, le toit dispose d’au moins TOIT_MIN_PX', () => {
+    for (const pieces of [TOIT, PANNEAUX, ELEC]) {
+      const pl = placementTelephone({ hauteur: 390, pieces, toit: true })
+      expect(pl.replis).toEqual([])
+      expect(pl.toitMinimal).toBe(true)
+      expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(TOIT_MIN_PX)
+      expect(sansRecouvrement(pl, 390)).toBe('')
+    }
+    const pl = placementTelephone({ hauteur: 390, pieces: TOIT, toit: true })
+    expect(pl.pieces.statut).toMatchObject({ etat: 'posee', bande: 'haut', rang: 0, haut: 0 })
+    expect(pl.pieces.resume).toMatchObject({ etat: 'posee', bande: 'haut', rang: 1, haut: 52 })
+    expect(pl.pieces.outils).toMatchObject({ etat: 'posee', bande: 'bas', rang: 0, bas: 8 })
+  })
+
+  // ACAL1807 — fenêtre courte : lecteur et légende du soleil en puce d'emblée (la zone du toit suffirait), un toucher les rouvre.
+  it('fenêtre courte (replieSoleil) : lecteur et légende repliés en puce même avec la place, la carte ouverte les rend', () => {
+    const libre = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true })
+    expect(libre.pieces.lecteur.etat).toBe('posee')
+    const court = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true, replieSoleil: true })
+    expect(court.pieces.soleil.etat).toBe('puce')
+    expect(court.pieces.lecteur.etat).toBe('puce')
+    expect(court.pieces.puce).toMatchObject({ etat: 'posee', bande: 'bas', hauteur: 44 })
+    expect(sansRecouvrement(court, 390)).toBe('')
+    const ouvert = placementTelephone({ hauteur: 390, pieces: PANNEAUX, toit: true, replieSoleil: true, soleilOuvert: true })
+    expect(ouvert.pieces.lecteur.etat).toBe('posee')
+    expect(ouvert.pieces.soleil.etat).toBe('posee')
+  })
+
+  it('390 × 664 avec le bandeau du brouillon (128 px) : l’information se replie avant le geste, la barre d’outils reste', () => {
+    const pl = placementTelephone({ hauteur: 128, pieces: TOIT, toit: true })
+    expect(pl.pieces.outils.etat).toBe('posee')
+    expect(pl.pieces.statut.etat).toBe('masquee')
+    expect(pl.pieces.resume.etat).toBe('masquee')
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee', 'statut:masquee'])
+    expect(pl.toitMinimal).toBe(false) // plus rien à replier : le toit rétrécit, en dernier
+    expect(pl.deborde).toBe(false)
+    expect(sansRecouvrement(pl, 128)).toBe('')
+    const pan = placementTelephone({ hauteur: 128, pieces: PANNEAUX, toit: true })
+    expect(pan.pieces.soleil.etat).toBe('puce')
+    expect(pan.pieces.lecteur.etat).toBe('puce')
+    expect(pan.pieces.puce).toMatchObject({ etat: 'posee', bande: 'bas', bas: 8, hauteur: 44 })
+    expect(sansRecouvrement(pan, 128)).toBe('')
+    const elec = placementTelephone({ hauteur: 128, pieces: ELEC, toit: true })
+    expect(elec.pieces.raccorder).toMatchObject({ etat: 'posee', bas: 8 }) // « Raccorder automatiquement » ne se replie jamais
+    expect(elec.pieces.legende.etat).toBe('masquee')
+    expect(sansRecouvrement(elec, 128)).toBe('')
+  })
+
+  it('adresse longue, étape Toit sans toit : la rangée d’adresse et la barre d’outils ne se recouvrent jamais', () => {
+    const pieces = { statut: { present: true, hauteur: 44 }, adresse: { present: true, hauteur: 56 }, outils: { present: true, hauteur: 56 } }
+    const large = placementTelephone({ hauteur: 390, pieces, toit: false })
+    expect(large.replis).toEqual([])
+    expect(large.pieces.adresse).toMatchObject({ etat: 'posee', bande: 'haut', haut: 52 })
+    expect(sansRecouvrement(large, 390)).toBe('')
+    const courte = placementTelephone({ hauteur: 160, pieces, toit: false })
+    expect(courte.pieces.adresse.etat).toBe('posee') // la pastille cède d'abord
+    expect(courte.pieces.statut.etat).not.toBe('posee')
+    expect(sansRecouvrement(courte, 160)).toBe('')
+    // CI 50498196658 (Lot 48 brouillon) — sans toit, l'adresse EST le geste de l'étape : elle ne se replie jamais ; faute de
+    // place pour les deux, c'est la barre d'outils qui cède (avant : l'adresse masquée, la barre gardée).
+    const etroite = placementTelephone({ hauteur: 128, pieces, toit: false })
+    expect(etroite.pieces.adresse.etat).toBe('posee')
+    expect(etroite.pieces.outils.etat).toBe('masquee')
+    expect(etroite.deborde).toBe(false)
+    expect(sansRecouvrement(etroite, 128)).toBe('')
+    const avecToit = placementTelephone({ hauteur: 128, pieces, toit: true })
+    expect(avecToit.pieces.outils.etat).toBe('posee') // avec un toit, la barre d'outils ne cède jamais
+  })
+
+  it('scène de 40 px : seuls les gestes restent, le placement dit qu’il déborde et que le toit minimal n’est pas tenu', () => {
+    const pl = placementTelephone({ hauteur: 40, pieces: TOIT, toit: true })
+    expect(pl.pieces.outils.etat).toBe('posee')
+    expect(pl.pieces.statut.etat).toBe('masquee')
+    expect(pl.pieces.resume.etat).toBe('masquee')
+    expect(pl.deborde).toBe(true)
+    expect(pl.toitMinimal).toBe(false)
+  })
+
+  it('1980 (Panneaux, scène de 260 px) : le toit de 18 × 6 px devient au moins TOIT_MIN_PX, la carte du soleil se replie d’abord', () => {
+    const pl = placementTelephone({ hauteur: 260, pieces: PANNEAUX, toit: true })
+    expect(pl.toitMinimal).toBe(true)
+    expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(TOIT_MIN_PX)
+    expect(pl.replis[0]).toBe('soleil:puce')
+    // Zone de ZONE_TOIT_MIN_PX : à 260 px le lecteur passe aussi en puce, mais APRÈS toute l'information (geste en dernier).
+    expect(pl.replis.indexOf('lecteur:puce')).toBeGreaterThan(pl.replis.indexOf('statut:masquee'))
+    expect(sansRecouvrement(pl, 260)).toBe('')
+  })
+
+  it('carte du soleil ouverte d’un toucher : légende et barre reviennent, la puce reste pour refermer, d’autres pièces cèdent', () => {
+    const pl = placementTelephone({ hauteur: 370, pieces: PANNEAUX, toit: true, soleilOuvert: true })
+    expect(pl.pieces.soleil.etat).toBe('posee')
+    expect(pl.pieces.lecteur.etat).toBe('posee')
+    expect(pl.pieces.puce.etat).toBe('posee')
+    expect(pl.toitMinimal).toBe(true)
+    expect(sansRecouvrement(pl, 370)).toBe('')
+  })
+
+  // Lot 52 (choix 3, geste voulu) — un toucher sur la puce ouvre la carte du soleil TOUJOURS, quelle que soit la place. Si elle
+  // ne tient pas dans une bande, elle se pose PAR-DESSUS (`soleilDessus`) : elle peut couvrir le toit (la zone libre reste
+  // celle de la carte fermée, le toit ne bouge pas), jamais la barre d'outils (au-dessus de la puce, elle-même au-dessus des
+  // gestes) ni le tiroir (la boîte finit à son haut). Avant (CI 50508888148) : `masquee`, le toucher n'ouvrait rien.
+  it('carte du soleil ouverte : toujours posée, par-dessus le toit si la bande manque, jamais sur la barre d’outils ni sous la boîte', () => {
+    const avecOutils = { ...PANNEAUX, outils: { present: true, hauteur: 56 } }
+    for (const H of [128, 200, 260, 300]) {
+      const ferme = placementTelephone({ hauteur: H, pieces: avecOutils, toit: true })
+      const pl = placementTelephone({ hauteur: H, pieces: avecOutils, toit: true, soleilOuvert: true })
+      expect(pl.pieces.soleil.etat, `H ${H}`).toBe('posee')
+      expect(pl.pieces.lecteur.etat, `H ${H}`).toBe('posee')
+      expect(pl.pieces.puce.etat, `H ${H}`).toBe('posee') // pour la refermer
+      const outils = pl.pieces.outils
+      expect(outils).toMatchObject({ etat: 'posee', bas: 8 })
+      expect(pl.pieces.lecteur.bas, `H ${H}`).toBeGreaterThanOrEqual(pl.pieces.puce.bas + HAUTEUR_PUCE_PX + 8)
+      expect(pl.pieces.puce.bas, `H ${H}`).toBeGreaterThanOrEqual(outils.bas + outils.hauteur + 8)
+      if (pl.soleilDessus) expect(pl.libre, `H ${H}`).toEqual(ferme.libre)
+      if (!pl.deborde) expect(sansRecouvrement(pl, H), `H ${H}`).toBe('')
+    }
+    expect(placementTelephone({ hauteur: 128, pieces: avecOutils, toit: true, soleilOuvert: true }).soleilDessus).toBe(true)
+    expect(placementTelephone({ hauteur: 370, pieces: PANNEAUX, toit: true, soleilOuvert: true }).soleilDessus).toBeFalsy()
+  })
+
+  it('toutes hauteurs de 40 à 700 px, toutes étapes : jamais deux pièces sur le même pixel, sauf débordement annoncé', () => {
+    for (const pieces of [TOIT, PANNEAUX, ELEC, { ...TOIT, adresse: { present: true, hauteur: 56 }, bulle: { present: true, hauteur: 70 } }]) {
+      for (let H = 40; H <= 700; H += 6) {
+        for (const [toit, soleilOuvert] of [[true, false], [false, false], [true, true]]) {
+          const pl = placementTelephone({ hauteur: H, pieces, toit, soleilOuvert })
+          if (!pl.deborde) expect(sansRecouvrement(pl, H), `H ${H}`).toBe('')
+          if (pl.toitMinimal) expect(pl.libre.bas - pl.libre.haut).toBeGreaterThanOrEqual(toit ? ZONE_TOIT_MIN_PX : 0)
+        }
+      }
+    }
+  })
+
+  // CI 50498196658 (390 × 844) — toit cadré de 58 à 94 px alors que le placement disait « il tient » : le cadrage
+  // (cadrageToit.ts::cadrerToit, marges mesurées) ne donne au toit que PART_VOLUME_ATELIER = 0,72 du plus petit côté de la
+  // zone libre (69 px pour 96). Ce n'est pas le zoom maximal (z 24 : un toit de 10 m y ferait ≈ 2 500 px).
+  // CI 50498196658 (390 × 664, brouillon) — la puce était empilée AU-DESSUS de la carte ouverte : elle sortait de la scène,
+  // sous le bandeau du brouillon (« Reprendre » interceptait le toucher qui la referme). Elle reste désormais juste au-dessus
+  // des gestes (barre d'outils, « Raccorder »), à la même place carte ouverte ou fermée ; la carte s'empile au-dessus d'elle.
+  it('puce du soleil : même place carte ouverte ou fermée, juste au-dessus de la barre d’outils, jamais hors de la boîte', () => {
+    const avecOutils = { ...PANNEAUX, outils: { present: true, hauteur: 56 } }
+    let vues = 0
+    for (const H of [200, 260, 330, 390, 500]) {
+      const ferme = placementTelephone({ hauteur: H, pieces: avecOutils, toit: true })
+      const ouvert = placementTelephone({ hauteur: H, pieces: avecOutils, toit: true, soleilOuvert: true })
+      for (const pl of [ferme, ouvert]) {
+        if (pl.pieces.puce.etat !== 'posee') continue
+        vues += 1
+        expect(pl.pieces.puce.bas, `H ${H}`).toBe(8 + 56 + 8)
+        expect(pl.pieces.puce.bas + HAUTEUR_PUCE_PX, `H ${H}`).toBeLessThanOrEqual(H)
+      }
+    }
+    expect(vues).toBeGreaterThan(4)
+  })
+
+  it('scène de 40 px à Panneaux : la puce cède en tout dernier plutôt que de déborder de la scène', () => {
+    const pl = placementTelephone({ hauteur: 40, pieces: PANNEAUX, toit: true })
+    expect(pl.pieces.puce.etat).toBe('masquee')
+    expect(pl.deborde).toBe(false)
+    expect(sansRecouvrement(pl, 40)).toBe('')
+    expect(placementTelephone({ hauteur: 128, pieces: PANNEAUX, toit: true }).pieces.puce.etat).toBe('posee') // seulement pour ne pas déborder
+  })
+
+  // 390 × 560 avec le bandeau du brouillon : boîte de 63 px ; la puce (8 + 44) y tient, elle reste.
+  it('ACAL2121 : scène de 63 px à Panneaux, la puce du soleil tient dans la scène et reste posée', () => {
+    const pl = placementTelephone({ hauteur: 63, pieces: PANNEAUX, toit: true })
+    expect(pl.pieces.puce.etat).toBe('posee')
+    expect(pl.pieces.puce.bas + pl.pieces.puce.hauteur).toBeLessThanOrEqual(63)
+    expect(sansRecouvrement(pl, 63)).toBe('')
+  })
+
+  // CI 50498196658 (ACAL1824, 390 × 664) — la consigne du tracé (#rp9-etat-vide, « 1 · Localisez le toit… ») passait sous la
+  // barre d'outils : elle n'était pas dans le placement. Elle entre dans la bande du haut, sous l'adresse.
+  it('consigne du tracé : pièce de la bande du haut sous l’adresse, repliée après les chiffres, avant les gestes', () => {
+    const pieces = { statut: { present: true, hauteur: 44 }, adresse: { present: true, hauteur: 56 }, consigne: { present: true, hauteur: 48 },
+      outils: { present: true, hauteur: 56 } }
+    const large = placementTelephone({ hauteur: 390, pieces, toit: false })
+    expect(large.pieces.consigne).toMatchObject({ etat: 'posee', bande: 'haut', haut: 52 + 56 + 8, hauteur: 48 })
+    expect(sansRecouvrement(large, 390)).toBe('')
+    // CI 50508888148 (ACAL1824, 390 × 664 sans bandeau) — la consigne repliée laissait l'atelier sans son geste (« 1 · Localisez
+    // le toit… » masqué). C'est l'instruction de l'étape : elle ne se replie JAMAIS, l'information cède autour d'elle.
+    const avecToit = { ...TOIT, consigne: { present: true, hauteur: 48 } }
+    const pl = placementTelephone({ hauteur: 250, pieces: avecToit, toit: true })
+    expect(pl.pieces.consigne.etat).toBe('posee')
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee', 'statut:masquee'])
+    expect(sansRecouvrement(pl, 250)).toBe('')
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('consigne')
+    for (const H of [128, 200, 304]) expect(placementTelephone({ hauteur: H, pieces: avecToit, toit: true }).pieces.consigne.etat, `H ${H}`).toBe('posee')
+  })
+
+  // B62-G5-F1 (ACAL1272 c4, Expert, 390 × 664 et 390 × 844, deux coins posés) — « Terminer le tracé » et « Annuler le dernier
+  // point », remontés par la feuille 56 au-dessus du tiroir, couvraient la consigne du tracé (2 880 + 4 600 px²) : la barre
+  // n'était pas dans le placement. Elle entre dans la bande du haut, AU-DESSUS de la consigne (sous elle, elle paraissait au
+  // premier coin là où le doigt trace), et ne se replie jamais (geste).
+  it('barre du tracé : pièce de la bande du haut au-dessus de la consigne, jamais sur elle, jamais repliée', () => {
+    const pieces = { consigne: { present: true, hauteur: 96 }, trace: { present: true, hauteur: 44 }, outils: { present: true, hauteur: 56 } }
+    for (const H of [300, 390, 600]) {
+      const pl = placementTelephone({ hauteur: H, pieces, toit: false })
+      expect(pl.pieces.trace, `H ${H}`).toMatchObject({ etat: 'posee', bande: 'haut', hauteur: 44 })
+      expect(pl.pieces.consigne.haut, `H ${H}`).toBe(pl.pieces.trace.haut + 44 + 8)
+      expect(sansRecouvrement(pl, H), `H ${H}`).toBe('')
+    }
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('trace')
+    const serree = placementTelephone({ hauteur: 128, pieces: { ...TOIT, ...pieces }, toit: true })
+    expect(serree.pieces.trace.etat).toBe('posee')
+    expect(serree.pieces.consigne.haut).toBeGreaterThanOrEqual(serree.pieces.trace.haut + 44 + 8)
+  })
+
+  it('zone libre d’au moins TOIT_MIN_PX / 0,72 = 134 px : entre 96 et 134 px, l’information se replie encore', () => {
+    expect(PART_CADRAGE_TELEPHONE).toBe(PART_VOLUME_ATELIER) // la part que l’outil applique vraiment au cadrage
+    expect(ZONE_TOIT_MIN_PX).toBe(134)
+    expect(Math.round(ZONE_TOIT_MIN_PX * PART_CADRAGE_TELEPHONE)).toBeGreaterThanOrEqual(TOIT_MIN_PX)
+    const pl = placementTelephone({ hauteur: 304, pieces: TOIT, toit: true }) // tout posé : 110 px de zone, 79 px de toit
+    expect(pl.replis).toEqual(['statut:compacte', 'resume:masquee'])
+    expect(pl.toitMinimal).toBe(true)
+    expect(pl.libre.hauteur).toBeGreaterThanOrEqual(ZONE_TOIT_MIN_PX)
+  })
+
+  it('l’ordre de repli est explicite : l’information d’abord, les gestes (outils, raccordement) jamais', () => {
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('outils')
+    expect(ORDRE_DE_REPLI.map(([n]) => n)).not.toContain('raccorder')
+    const rang = (cle) => ORDRE_DE_REPLI.findIndex(([n, e]) => `${n}:${e}` === cle)
+    expect(rang('soleil:puce')).toBeLessThan(rang('lecteur:puce'))
+    expect(rang('statut:masquee')).toBeLessThan(rang('lecteur:puce'))
+    expect(rang('lecteur:puce')).toBeLessThan(rang('adresse:masquee'))
+  })
+})
+
+/* Lot 52 (choix 2 de l'orchestrateur) — CI 50561184133 à 390 × 500 : boîte de 40 px au Toit (0/49 points du toit visibles), de
+   0 px sous « Site non localisé » (la rangée d'adresse et la consigne sous le tiroir). Le placement se DÉCLARE trop petit
+   (`tropPetit`) : avec un toit, moins de 24 px de zone libre une fois tout replié ; sans toit, des pièces qui débordent. La
+   coque grandit alors jusqu'à `hauteurSuffisante` et défile : rien ne se recouvre, consigne et barre restent atteignables. */
+describe('Lot 52 — le placement se déclare trop petit, et la boîte qui suffit', () => {
+  const sansToit = { statut: { present: true, hauteur: 44 }, adresse: { present: true, hauteur: 56 }, consigne: { present: true, hauteur: 48 },
+    outils: { present: true, hauteur: 56 } }
+  it('tropPetit : vrai à 390 × 500 (boîte de 40 px au Toit, 0 px sans site), faux à 390 × 664 même avec le brouillon', () => {
+    expect(placementTelephone({ hauteur: 40, pieces: TOIT, toit: true }).tropPetit).toBe(true)
+    expect(placementTelephone({ hauteur: 0, pieces: sansToit, toit: false }).tropPetit).toBe(true)
+    expect(placementTelephone({ hauteur: 128, pieces: TOIT, toit: true }).tropPetit).toBe(false) // brouillon à 390 × 664
+    for (const pieces of [TOIT, PANNEAUX, ELEC]) expect(placementTelephone({ hauteur: 390, pieces, toit: true }).tropPetit).toBe(false)
+    expect(placementTelephone({ hauteur: 390, pieces: sansToit, toit: false }).tropPetit).toBe(false)
+  })
+  it('hauteurSuffisante : la plus petite boîte où le toit garde sa zone, rien ne déborde et la barre d’outils reste', () => {
+    expect(hauteurSuffisante({ hauteur: 40, pieces: TOIT, toit: true })).toBe(214) // 8 + ZONE_TOIT_MIN_PX + 8 + 56 + 8
+    expect(placementTelephone({ hauteur: 213, pieces: TOIT, toit: true }).toitMinimal).toBe(false)
+    const h = hauteurSuffisante({ hauteur: 0, pieces: sansToit, toit: false })
+    const pl = placementTelephone({ hauteur: h, pieces: sansToit, toit: false })
+    expect(pl.tropPetit).toBe(false)
+    for (const nom of ['adresse', 'consigne', 'outils']) expect(pl.pieces[nom].etat, nom).toBe('posee')
+    expect(sansRecouvrement(pl, h)).toBe('')
+    expect(placementTelephone({ hauteur: h - 1, pieces: sansToit, toit: false }).pieces.outils.etat).toBe('masquee')
+    expect(hauteurSuffisante({ hauteur: 390, pieces: TOIT, toit: true })).toBe(390) // rien à ajouter
   })
 })

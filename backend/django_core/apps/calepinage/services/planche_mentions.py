@@ -106,6 +106,66 @@ def _cotes_d_obstacle(obstacle):
     return cotes
 
 
+def annoter_degagements(calepinage, geometrie):
+    """G2 — pose sur chaque obstacle le dégagement de la règle du calcul (``traduction._degagement`` : le sien, sinon
+    celui du type ou de la société, relevé par la provenance et les contraintes du site). Rien n'est recalculé ici ;
+    une provenance illisible ne donne aucun chiffre. Sans calepinage, rien n'est posé."""
+    if calepinage is None:
+        return geometrie
+    from ..selectors import parametres_de_societe
+    from .traduction import TraductionRefusee, _degagement, _provenance
+
+    section = parametres_de_societe(getattr(calepinage, 'company', None)).get('degagements')
+    contraintes = getattr(calepinage, 'contraintes_site', None)
+    for obstacle in geometrie.get('obstacles') or ():
+        saisie = obstacle.get('saisie') or {}
+        try:
+            provenance = _provenance(saisie, 'obstacle')
+        except TraductionRefusee:
+            continue
+        obstacle['degagement_m'] = _degagement(saisie, provenance, section, contraintes)[0]
+    return geometrie
+
+
+def _texte_de_degagement(obstacle):
+    """« dégagement 0,50 m », ou ``''`` quand aucun n'est posé sur l'obstacle."""
+    from .planche import texte_de_longueur
+
+    valeur = obstacle.get('degagement_m') or 0
+    return 'dégagement %s' % texte_de_longueur(valeur) if valeur > 0 else ''
+
+
+def _coins_de_degagement(obstacle):
+    """Le pourtour à ``degagement_m`` de la forme réelle (coins arrondis : la distance mesurée par la pose), ou ``()``.
+    Une forme rentrante ne se trace pas : son enveloppe mentirait dans le creux."""
+    distance = obstacle.get('degagement_m') or 0
+    if distance <= 0:
+        return ()
+    forme = _coins_d_obstacle(obstacle)
+    if len(_enveloppe(forme)) != len(set(forme)):
+        return ()
+    angles = [2 * math.pi * i / _SOMMETS_D_UN_DISQUE for i in range(_SOMMETS_D_UN_DISQUE)]
+    return _enveloppe([(x + distance * math.cos(a), y + distance * math.sin(a)) for x, y in forme for a in angles])
+
+
+def _enveloppe(points):
+    """L'enveloppe convexe (chaîne monotone), sans les points alignés."""
+    tries = sorted(set(points))
+
+    def chaine(suite):
+        sortie = []
+        for c in suite:
+            while len(sortie) > 1:
+                a, b = sortie[-2], sortie[-1]
+                if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 1e-9:
+                    break
+                sortie.pop()
+            sortie.append(c)
+        return sortie[:-1]
+
+    return tuple(chaine(tries) + chaine(tries[::-1]))
+
+
 def _contour_d_obstacle(obstacle, local):
     """Les sommets enregistrés d'un obstacle polygonal, en mètres ; ``None`` sans contour d'au moins trois sommets."""
     contour = obstacle.get('contour') if obstacle.get('forme') == 'polygone' else None
@@ -135,17 +195,20 @@ def _coins_d_obstacle(obstacle):
 
 def _dessin_d_obstacle(obstacle, vers_feuille, **style):
     """La forme d'un obstacle sur la feuille, la même sur les deux plans : ``<circle>`` pour un rond, sinon le polygone
-    de ``_coins_d_obstacle``. ``style`` : celui de ``_polygone`` (contour, remplissage, tirets)."""
-    from .planche import _n, _polygone
+    de ``_coins_d_obstacle``. ``style`` : celui de ``_polygone`` (contour, remplissage, tirets). G2 — précédée du
+    pointillé de son dégagement quand il est posé sur l'obstacle."""
+    from .planche import NOIR, TRAIT_COTE, _n, _polygone
 
+    degagement = _polygone(_coins_de_degagement(obstacle), vers_feuille, contour=NOIR, trait=TRAIT_COTE,
+                           tirets='1.2 0.8').replace('<polygon ', '<polygon class="degagement" ', 1)
     trace = _polygone(_coins_d_obstacle(obstacle), vers_feuille, **style)
     rayon = obstacle.get('rayon_m')
     if not rayon or obstacle.get('contour_m'):
-        return trace.replace('<polygon ', '<polygon class="obstacle" ', 1)
+        return degagement + trace.replace('<polygon ', '<polygon class="obstacle" ', 1)
     cx, cy = obstacle['x'] + obstacle['largeur'] / 2.0, obstacle['y'] + obstacle['hauteur'] / 2.0
     x, y = vers_feuille((cx, cy))
     r = math.dist((x, y), vers_feuille((cx + rayon, cy)))
-    return '<circle class="obstacle" cx="%s" cy="%s" r="%s"%s' % (
+    return degagement + '<circle class="obstacle" cx="%s" cy="%s" r="%s"%s' % (
         _n(x), _n(y), _n(r), trace[trace.index(' fill='):])
 
 
@@ -158,6 +221,17 @@ def _modules_sur_la_feuille(geometrie, vers_feuille, coins_du_module):
             coins = coins_du_module(pan, centre)
             modules.append([vers_feuille(c) for c in (coins or (centre,) * 4)])
     return modules
+
+
+def place_de_la_fleche(cadre, modules):
+    """G3 — le coin ``(x, y)`` de la flèche du nord : en haut à droite du cadre, et quand un module y est dessiné,
+    en bas à droite, dans la bande que le tracé laisse à l'échelle."""
+    from .planche_pan import _libre
+
+    x, haut = cadre[0] + cadre[2] - 6.0, cadre[1] + 2.0
+    if _libre((x - 2.0, haut, x + 2.0, haut + 17.0), polygones=modules):
+        return x, haut
+    return x, cadre[1] + cadre[3] - 15.5
 
 
 def _boite_englobante(points):
@@ -181,14 +255,16 @@ def _noms_des_obstacles(obstacles, vers_feuille, modules=(), reserves=()):
     recouvrir un autre libellé, un obstacle ni un module. Aucune place libre : sous l'obstacle."""
     from .planche_pan import _libre
 
-    formes = [[vers_feuille(c) for c in _coins_d_obstacle(o)] for o in obstacles]
+    # G2 — un nom se pose hors du pointillé de dégagement, pas seulement hors de l'obstacle.
+    formes = [[vers_feuille(c) for c in _coins_de_degagement(o) or _coins_d_obstacle(o)] for o in obstacles]
     boites, textes = [], []
     for obstacle, forme in zip(obstacles, formes):
-        lignes = (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle))
+        lignes = [NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'), _cotes_d_obstacle(obstacle)]
+        lignes += [texte for texte in (_texte_de_degagement(obstacle),) if texte]
         demi = 0.3 * 2.6 * max(len(ligne) for ligne in lignes)
 
         def boite(place):
-            return (place[0] - demi, place[1] - 2.6, place[0] + demi, place[1] + 3.5)
+            return (place[0] - demi, place[1] - 2.6, place[0] + demi, place[1] + 2.9 * len(lignes) - 2.3)
 
         places = list(_places_d_un_libelle(_boite_englobante(forme), demi))
         x, y = next((p for p in places
