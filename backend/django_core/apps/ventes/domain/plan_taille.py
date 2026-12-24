@@ -52,6 +52,9 @@ MSG_TAILLE_INCALCULABLE = (
     "Le prix de la taille de %s panneaux n'a pas pu être calculé, et le devis ne peut donc pas "
     'la recevoir. Vérifiez que le matériel du devis est toujours au catalogue, ou choisissez '
     'une autre taille.')
+MSG_TAILLE_D_AVANT = (
+    "Cette taille a été calculée avant le changement du calcul des prix : le devis n'aurait pas "
+    "le prix affiché. Recalculez la taille pour l'appliquer.")
 MSG_MATERIEL_ADAPTE = (
     'Matériel adapté à %s panneaux : « %s » remplace « %s », au prix catalogue du jour.')
 MSG_SUBSTITUTION_NEGOCIEE = (
@@ -599,11 +602,15 @@ def _puissance(lignes):
 
 
 def _planifiable(contexte):
+    """Un contexte réel sur un devis dont une taille se déduit."""
+    devis = getattr(contexte, 'devis', None)
+    return (getattr(devis, 'pk', None) is not None and callable(getattr(contexte, 'composer', None))
+            and _se_recompose(devis))
+
+
+def _se_recompose(devis):
     """Un devis résidentiel composé : le seul dont une taille se déduit."""
     from apps.ventes.domain.resynchronisation import _kit_hors_composition_residentielle
-    devis = getattr(contexte, 'devis', None)
-    if getattr(devis, 'pk', None) is None or not callable(getattr(contexte, 'composer', None)):
-        return False
     mode = (getattr(devis, 'mode_installation', '') or '').strip().lower()
     return not _kit_hors_composition_residentielle(devis, mode == 'agricole', False)
 
@@ -644,6 +651,34 @@ def plan_de_la_carte(contexte, nb_panneaux, config=None):
     if not cartes_sur_les_lignes(getattr(contexte, 'devis', None), config):
         return None
     return plan_de_taille(contexte, nb_panneaux, config)
+
+
+def refus_du_plan(devis, plan, config):
+    """La phrase qui interdit d'écrire ce plan, ou ``None``. Une taille D'AVANT la mise en service d'abord :
+    sa carte garde le prix que le client a reçu, le plan écrirait un autre total."""
+    from apps.ventes.domain.regles_calcul import cartes_sur_les_lignes
+    if plan is None:
+        return None
+    return plan.blocage if cartes_sur_les_lignes(devis, config) else MSG_TAILLE_D_AVANT
+
+
+def dire_les_tailles_d_avant(devis, bloc):
+    """Le bloc du VENDEUR : ``a_recalculer`` sur chaque taille d'avant — la phrase de :func:`refus_du_plan` et la
+    configuration à réenregistrer telle quelle (matériel choisi compris) pour la recalculer. Rien sur un devis
+    qui ne reçoit plus de taille (accepté, signé) : il n'y a rien à recalculer."""
+    from apps.ventes.domain.cable_dc import refus_du_geste_taille
+    from apps.ventes.domain.regles_calcul import cartes_sur_les_lignes
+    from apps.ventes.offres_tailles import lire_config_stockee
+    if not bloc or not _se_recompose(devis) or refus_du_geste_taille(devis):
+        return bloc
+    stockees = lire_config_stockee(devis)
+    for offre in bloc.get('offres') or []:
+        config = (stockees.get(offre.get('cle')) or {}).get('config')
+        if not offre.get('est_le_devis') and not cartes_sur_les_lignes(devis, config):
+            offre['a_recalculer'] = {
+                'raison': MSG_TAILLE_D_AVANT,
+                'config': config or {'nb_panneaux': offre['config']['nb_panneaux']}}
+    return bloc
 
 
 def cartes_sans_composition(contexte, nb_panneaux, config, plan, avec_servable):

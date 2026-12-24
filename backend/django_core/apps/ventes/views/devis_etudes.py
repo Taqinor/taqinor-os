@@ -60,12 +60,13 @@ class DevisEtudesActionsMixin:
         dérivable répond ``editable: false`` avec sa raison EN CLAIR plutôt
         qu'une section muette.
         """
+        from ..domain.plan_taille import dire_les_tailles_d_avant
         from ..offres_tailles import deriver
         from ..quote_engine.builder import build_quote_data
 
         try:
             data = build_quote_data(devis, {'pdf_mode': 'full'})
-            bloc = deriver(devis, data)
+            bloc = dire_les_tailles_d_avant(devis, deriver(devis, data))
         except Exception:  # noqa: BLE001 — un écran d'édition ne tombe jamais (D-ENF22-BLE001)
             logger.warning(
                 "devis_etudes.DevisEtudesActionsMixin._offres_tailles_reponse "

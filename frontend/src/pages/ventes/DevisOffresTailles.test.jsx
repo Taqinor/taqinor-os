@@ -381,6 +381,49 @@ describe('PRIX-CARTE — une taille que le devis refuserait n\'affiche pas de pr
   })
 })
 
+describe('PRIX-CARTE — une taille d\'avant se recalcule avant de s\'appliquer', () => {
+  const D_AVANT = CONTRAT.api_vendeur.lecture.taille_d_avant.exemple
+  const bloc = (recommande) => ({
+    editable: true,
+    offres_tailles: { avec_servable: false, offres: [offre(), { ...OFFRE_RECOMMANDE, est_le_devis: false, ajuste: true, ...recommande }] },
+  })
+
+  it('la carte dit pourquoi, « Recalculer » garde le matériel choisi, puis « Appliquer » s\'ouvre', async () => {
+    const user = userEvent.setup()
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: bloc({ a_recalculer: D_AVANT }) })
+    ventesApi.patchOffreTailleConfig.mockResolvedValue({ data: bloc({}) })
+    ventesApi.appliquerOffreTailleAuDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    expect(screen.getByTestId('offre-taille-recommande-a-recalculer').textContent).toBe(D_AVANT.raison)
+    expect(screen.queryByTestId('offre-taille-recommande-appliquer')).toBeNull()
+    expect(screen.queryByTestId('offre-taille-eco-a-recalculer')).toBeNull()
+
+    await user.click(screen.getByTestId('offre-taille-recommande-recalculer'))
+    const appliquer = await screen.findByTestId('offre-taille-recommande-appliquer')
+    expect(ventesApi.patchOffreTailleConfig).toHaveBeenCalledExactlyOnceWith(42, 'recommande', D_AVANT.config)
+    expect(ventesApi.appliquerOffreTailleAuDevis).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('offre-taille-recommande-a-recalculer')).toBeNull()
+
+    await waitFor(() => expect(appliquer.disabled).toBe(false))
+    await user.click(appliquer)
+    await waitFor(() => expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalledWith(42, 'recommande'))
+    // La configuration recalculée n'est pas réécrite : le matériel choisi reste.
+    expect(ventesApi.patchOffreTailleConfig).toHaveBeenCalledTimes(1)
+  })
+
+  it('un recalcul refusé dit la raison du serveur et laisse la carte telle quelle', async () => {
+    const user = userEvent.setup()
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: bloc({ a_recalculer: D_AVANT }) })
+    ventesApi.patchOffreTailleConfig.mockRejectedValue({ response: { status: 409,
+      data: { detail: 'Ce devis est accepté.', revision_possible: true } } })
+    renderSection()
+    await user.click(await screen.findByTestId('offre-taille-recommande-recalculer'))
+    expect((await screen.findByTestId('offre-taille-recommande-erreur')).textContent).toBe('Ce devis est accepté.')
+    expect(screen.getByTestId('offre-taille-recommande-a-recalculer')).toBeTruthy()
+  })
+})
+
 // « APPLIQUER » N'EST PAS LE MÊME GESTE SELON LA CARTE (fondateur 29/08/2026).
 // Sur « Recommandé » — qui EST le devis — il RECOMPOSE le devis officiel ; sur
 // Éco et Max il ne configure que la carte d'exploration montrée au client. Un

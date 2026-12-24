@@ -126,7 +126,7 @@ function Stepper({ label, value, onChange, min, disabled, testId }) {
 
 function TierCard({
   offre, varianteAffichee, avecServable, roleOptions, pending,
-  onNbPanneaux, onBatterieModules, onEquipement, onAppliquer, onRegenerer,
+  onNbPanneaux, onBatterieModules, onEquipement, onAppliquer, onRecalculer, onRegenerer,
   saving, erreurs, avertissements, refusAppliquer,
 }) {
   const donneesVariante = varianteAffichee === 'avec' ? offre.avec : offre.sans
@@ -149,6 +149,9 @@ function TierCard({
     || pending.batterie_nb_modules != null
     || (pending.equipements && Object.keys(pending.equipements).length),
   )
+  // Une taille « Recommandé » réglée mais pas encore appliquée (elle vient d'être
+  // recalculée) s'applique sans autre retouche.
+  const applicable = aDesModifications || Boolean(offre.recommande && offre.ajuste)
   const remplissageKo = varianteAffichee === 'avec' && donneesVariante?.batterie
     && donneesVariante.batterie.remplissage_ok === false
   // Tout ce qui n'est PAS déjà affiché près d'un rôle catalogue précis
@@ -288,6 +291,14 @@ function TierCard({
           </div>
         )}
 
+        {/* PRIX-CARTE — devis envoyé : ce prix est celui que le client a reçu, le devis
+            en aurait un autre. La phrase du serveur, et le geste qui recalcule. */}
+        {offre.a_recalculer && (
+          <p className="text-xs text-warning" data-testid={`offre-taille-${offre.cle}-a-recalculer`}>
+            {offre.a_recalculer.raison}
+          </p>
+        )}
+
         {/* CE QUE « APPLIQUER » FAIT N'EST PAS LE MÊME GESTE SELON LA CARTE,
             et l'écran doit le DIRE. Sur « Recommandé » — qui EST le devis —
             le bouton recompose le DEVIS OFFICIEL : ses lignes, ses totaux,
@@ -303,12 +314,20 @@ function TierCard({
             : 'Cette taille est une exploration : l\'appliquer ne change que la carte montrée au client.'}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" disabled={!aDesModifications || Boolean(refusAppliquer)}
-                  loading={saving}
-                  data-testid={`offre-taille-${offre.cle}-appliquer`}
-                  onClick={onAppliquer}>
-            {offre.recommande ? 'Appliquer au devis' : 'Appliquer à la carte client'}
-          </Button>
+          {offre.a_recalculer ? (
+            <Button type="button" size="sm" disabled={Boolean(refusAppliquer)} loading={saving}
+                    data-testid={`offre-taille-${offre.cle}-recalculer`}
+                    onClick={onRecalculer}>
+              Recalculer la taille
+            </Button>
+          ) : (
+            <Button type="button" size="sm" disabled={!applicable || Boolean(refusAppliquer)}
+                    loading={saving}
+                    data-testid={`offre-taille-${offre.cle}-appliquer`}
+                    onClick={onAppliquer}>
+              {offre.recommande ? 'Appliquer au devis' : 'Appliquer à la carte client'}
+            </Button>
+          )}
           <Button type="button" size="sm" variant="outline" loading={saving}
                   data-testid={`offre-taille-${offre.cle}-regenerer`}
                   onClick={onRegenerer}>
@@ -425,6 +444,35 @@ export default function DevisOffresTailles({
     })
   }
 
+  // PRIX-CARTE — recalcule une taille d'avant : la configuration que le serveur a
+  // gardée (matériel choisi compris) est réenregistrée, avec les retouches en cours.
+  // Le devis ne change pas : « Appliquer » reste un second geste, sur un prix lu.
+  const recalculer = async (offre) => {
+    const { cle } = offre
+    const gardee = offre.a_recalculer.config
+    const edits = pending[cle] || {}
+    const config = { ...gardee, ...edits }
+    if (gardee.equipements || edits.equipements) {
+      config.equipements = { ...gardee.equipements, ...edits.equipements }
+    }
+    setTailleEnCours(cle)
+    setErreursParTaille(e => ({ ...e, [cle]: [] }))
+    try {
+      const { data } = await ventesApi.patchOffreTailleConfig(devisId, cle, config)
+      setBlock(data)
+      setPending(p => ({ ...p, [cle]: {} }))
+      toast.success(`Taille « ${offre.titre} » recalculée.`)
+    } catch (err) {
+      if (estRefusFranchissable(err)) return
+      const lues = flattenErrors(err?.response?.data).filter(e => e.path[0] !== 'revision_possible')
+      setErreursParTaille(e => ({
+        ...e, [cle]: lues.length ? lues : [{ path: [], message: 'Le recalcul a échoué.' }],
+      }))
+    } finally {
+      setTailleEnCours(null)
+    }
+  }
+
   const appliquer = async (offre) => {
     const cle = offre.cle
     const edits = pending[cle] || {}
@@ -470,7 +518,12 @@ export default function DevisOffresTailles({
     setErreursParTaille(e => ({ ...e, [cle]: [] }))
     setAvertissementsParTaille(a => ({ ...a, [cle]: [] }))
     try {
-      let { data } = await ventesApi.patchOffreTailleConfig(devisId, cle, config)
+      // Sans retouche, la configuration enregistrée est déjà la bonne : la réécrire
+      // depuis la carte y perdrait le matériel choisi.
+      let data = block
+      if (Object.keys(edits).length) {
+        ({ data } = await ventesApi.patchOffreTailleConfig(devisId, cle, config))
+      }
       // « RECOMMANDÉ » EST LE DEVIS : l'enregistrement de la configuration ne
       // suffit pas, il faut RECOMPOSER le devis officiel — sans ce second
       // appel, le vendeur ajustait une vignette et son devis ne bougeait pas
@@ -607,6 +660,7 @@ export default function DevisOffresTailles({
                 onBatterieModules={(v) => setPendingField(offre.cle, 'batterie_nb_modules', v)}
                 onEquipement={(role, id) => setPendingEquipement(offre.cle, role, id)}
                 onAppliquer={() => appliquer(offre)}
+                onRecalculer={() => recalculer(offre)}
                 onRegenerer={() => regenerer(offre)}
                 saving={tailleEnCours === offre.cle}
                 erreurs={erreursParTaille[offre.cle] || []}

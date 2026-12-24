@@ -298,6 +298,19 @@
           "puissance_kwc": 11.0,
           "prix_indisponible": "La quantité de la ligne « Panneau 550 W » a été saisie à la main : elle ne suit pas une taille de 20 panneaux. Corrigez cette quantité sur le devis, ou revenez à une taille qui la respecte."
         }
+      },
+      "taille_d_avant": {
+        "regle": "`a_recalculer` (objet, FACULTATIF) — présent SEULEMENT dans cette lecture vendeur, sur une taille d'un devis ENVOYÉ dont le prix date d'avant la mise en service du calcul sur les lignes du devis. La carte garde le prix que le client a reçu ; « Appliquer » est refusé avec `raison`. Le geste qui recalcule est l'écriture de la configuration ci-dessous, avec `config` telle quelle (les entrées enregistrées, matériel substitué compris) : la clé disparaît, et la carte porte au centime le total que le devis aura. Jamais sur un devis accepté ou signé, jamais dans la clé publique.",
+        "exemple": {
+          "raison": "Cette taille a été calculée avant le changement du calcul des prix : le devis n'aurait pas le prix affiché. Recalculez la taille pour l'appliquer.",
+          "config": {
+            "nb_panneaux": 16,
+            "batterie_nb_modules": 2,
+            "equipements": {
+              "batterie": 205
+            }
+          }
+        }
       }
     },
     "ecriture_config": {
@@ -340,7 +353,7 @@
       "corps": {"cle": "recommande"},
       "regles": [
         "Recompose les LIGNES du devis sur la configuration réglée de « Recommandé » : le total du devis devient, au centime, le prix que la carte affichait.",
-        "Un refus est un 409 `{detail, revision_possible}` : rien n'est écrit.",
+        "Un refus est un 409 `{detail, revision_possible}` : rien n'est écrit. Une taille qui porte `a_recalculer` est toujours refusée, avec la même phrase.",
         "`applique.avertissements` (liste de phrases, souvent vide) : ce que l'application a changé ou GARDÉ sur le devis et que le vendeur doit savoir. L'écran les affiche telles quelles."
       ],
       "reponse": "le MÊME objet que la lecture, plus `applique` et `updated_at`",

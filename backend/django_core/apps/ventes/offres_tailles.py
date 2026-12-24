@@ -1881,8 +1881,8 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
             % (int(contenance), nb_panneaux, int(contenance)))
 
     plan = plan_de_taille(contexte, nb_panneaux, config)
-    if plan is not None and plan.blocage:
-        raise ApplicationImpossible(plan.blocage)
+    if refus := refus_du_plan(devis, plan, config):
+        raise ApplicationImpossible(refus)
     pks_avant = {ligne.pk for ligne in devis.lignes.all()} if plan else set()
     panneaux_avant = _compter_panneaux_du_devis(devis)
     modules = int(_num(config.get('batterie_nb_modules'), 0))
@@ -2038,5 +2038,5 @@ from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de mod
 )
 from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     avec_la_raison, cartes_sans_composition, compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
-    sans_motif_vendeur,
+    refus_du_plan, sans_motif_vendeur,
 )

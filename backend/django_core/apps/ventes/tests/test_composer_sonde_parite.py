@@ -22,8 +22,10 @@ from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase, tag
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
@@ -648,6 +650,73 @@ class CartesDesDevisEnvoyesTests(_BasePrixCarte):
             carte = self.prix_des_cartes(devis)['recommande']
             self.appliquer(devis)
             self.assertEqual(carte, self.totaux(devis))
+
+    def _d_avant(self, statut='envoye'):
+        """Taille réglée il y a 30 jours, règle en service depuis une heure."""
+        devis = self._envoye(statut)
+        config = {**devis.offres_tailles_config}
+        config['recommande']['modifie_le'] = (timezone.now() - datetime.timedelta(days=30)).isoformat()
+        Devis.objects.filter(pk=devis.pk).update(offres_tailles_config=config)
+        cadre = self._instant(timezone.now() - datetime.timedelta(hours=1))
+        cadre.start()
+        self.addCleanup(cadre.stop)
+        return self.relire(devis)
+
+    def _api(self, devis, geste='', **corps):
+        """L'écran du vendeur : ``(statut HTTP, corps de la réponse)``."""
+        api = APIClient()
+        api.force_authenticate(get_user_model().objects.get_or_create(
+            username='vendeur-prix-carte', defaults={'company': self.company, 'role_legacy': 'responsable'})[0])
+        appel = {'': api.get, 'config/': api.patch, 'appliquer/': api.post}[geste]
+        with _sans_etude_horaire():
+            rendu = appel('/api/django/ventes/devis/%s/offres-tailles/%s' % (devis.pk, geste),
+                          corps or None, format='json')
+        return rendu.status_code, rendu.json()
+
+    @staticmethod
+    def _etat(devis):
+        return (list(devis.lignes.order_by('pk').values()),
+                Devis.objects.filter(pk=devis.pk).values('statut', 'offres_tailles_config', 'etude_params').get())
+
+    def test_taille_d_avant_appliquer_est_refuse_sans_rien_ecrire(self):
+        """La carte reçue disait 51 600, « Appliquer » écrivait un autre total."""
+        devis = self._d_avant()
+        avant, totaux = self._etat(devis), self.totaux(devis)
+        offres = {o['cle']: o for o in self._api(devis)[1]['offres_tailles']['offres']}
+        self.assertEqual({cle: o.get('a_recalculer') for cle, o in offres.items()}, {
+            cle: {'raison': plan_taille.MSG_TAILLE_D_AVANT, 'config': {'nb_panneaux': nb}}
+            for cle, nb in (('eco', 9), ('recommande', 12), ('max', 16))})
+        self.assertEqual(offres['recommande']['sans']['prix_ttc'], 51600.0)
+        statut, corps = self._api(devis, 'appliquer/', cle='recommande')
+        self.assertEqual((statut, corps['detail']), (409, plan_taille.MSG_TAILLE_D_AVANT))
+        self.assertEqual((self._etat(devis), self.totaux(devis)), (avant, totaux))
+        with _sans_etude_horaire():
+            client = ot.offres_tailles_publique(devis, build_quote_data(devis))
+        self.assertNotIn('a_recalculer', json.dumps(client, default=str))
+
+    def test_taille_d_avant_recalculee_puis_appliquee(self):
+        """Le geste existant (enregistrer la taille) la recalcule : la carte devient le devis."""
+        devis = self._d_avant()
+        lignes = self._etat(devis)[0]
+        lue = next(o for o in self._api(devis)[1]['offres_tailles']['offres'] if o['cle'] == 'recommande')
+        statut, corps = self._api(devis, 'config/', cle='recommande', config=lue['a_recalculer']['config'])
+        self.assertEqual(statut, 200, corps)
+        self.assertEqual(self._etat(devis)[0], lignes)
+        carte = next(o for o in corps['offres_tailles']['offres'] if o['cle'] == 'recommande')
+        self.assertNotIn('a_recalculer', carte)
+        self.assertNotEqual(carte['sans']['prix_ttc'], 51600.0)
+        statut, corps = self._api(devis, 'appliquer/', cle='recommande')
+        self.assertEqual(statut, 200, corps)
+        self.assertEqual({'sans': carte['sans']['prix_ttc']}, self.totaux(devis))
+
+    def test_devis_accepte_rien_ne_change_ni_ne_s_applique(self):
+        devis = self._d_avant('accepte')
+        avant, totaux, cartes = self._etat(devis), self.totaux(devis), self.bloc(devis)
+        self.assertEqual(self.prix_des_cartes(devis)['recommande'], {'sans': 51600.0})
+        self.assertEqual(self._api(devis)[1]['offres_tailles'], json.loads(json.dumps(cartes, default=str)))
+        for geste, corps in (('config/', {'config': {'nb_panneaux': 12}}), ('appliquer/', {})):
+            self.assertEqual(self._api(devis, geste, cle='recommande', **corps)[0], 409)
+        self.assertEqual((self._etat(devis), self.totaux(devis), self.bloc(devis)), (avant, totaux, cartes))
 
 
 class CarteEgaleDevisProprieteTests(_BasePrixCarte):
