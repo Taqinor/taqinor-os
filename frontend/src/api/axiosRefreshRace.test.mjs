@@ -20,7 +20,7 @@ import { estPanneDeRefresh, reprendreApresPanne } from './refreshCoordinator.js'
 import {
   ENTETE_PASSE_OUTRE, avecPasseOutre, brancherDemandePasseOutre,
   demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, messageDuRefus,
-  texteDuDialogue,
+  texteDuDialogue, rejeuAvecMotif,
 } from '../lib/passeOutre.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -213,7 +213,33 @@ test('axios.js : le refus de gel marqué est proposé puis rejoué avec l’en-t
   const src = CLIENTS['axios.js']
   assert.match(src, /if \(estRefusFranchissable\(error\)\) \{/)
   assert.match(src, /await demanderPasseOutre\(messageDuRefus\(error\), effetDuPasseOutre\(error\)\)/)
-  assert.match(src, /return api\(avecPasseOutre\(originalRequest\)\)/)
+  assert.match(src, /return api\(avecPasseOutre\(originalRequest, motif\)\)/)
+  assert.match(src, /if \(motifDemande\(error\)\) \{/)
+})
+
+test('P42-05 : le motif écrit entre dans le corps au seul endroit où le serveur le nomme, une fois', async () => {
+  const debrancher = brancherDemandePasseOutre(() => ({ motif: '  Pose en avance ' }))
+  const motif = await demanderPasseOutre('Une étape à la fois.')
+  debrancher()
+  assert.equal(motif, 'Pose en avance')
+  assert.equal(texteDuDialogue('Figé.').motif, true)
+
+  const config = avecPasseOutre({ data: '{"statut":"installe"}' }, motif)
+  assert.equal(config.data, '{"statut":"installe"}') // premier rejeu : corps intact (routes strictes)
+  const second = refusDeGel({ passe_outre: 'directeur', motif_requis: 'motif_passe_outre' }, config)
+  assert.deepEqual(rejeuAvecMotif(second).data, { statut: 'installe', motif_passe_outre: 'Pose en avance' })
+  assert.equal(rejeuAvecMotif(second), null) // jamais deux fois
+
+  // Refus sans demande de motif, ou sans passe-outre confirmé : rien ne repart.
+  assert.equal(rejeuAvecMotif(refusDeGel({ passe_outre: 'directeur' }, avecPasseOutre({}, 'x'))), null)
+  assert.equal(rejeuAvecMotif(refusDeGel({ motif_requis: 'motif_passe_outre' }, { data: '{}' })), null)
+  // Même code d'erreur ailleurs (`code: "motif_requis"`, paiements) : ce n'est pas cette demande.
+  assert.equal(rejeuAvecMotif(refusDeGel({ code: 'motif_requis' }, avecPasseOutre({}, 'x'))), null)
+  // Envoi de fichier : le champ s'ajoute au formulaire.
+  const form = new FormData()
+  form.set('statut', 'installe')
+  const rejoue = rejeuAvecMotif(refusDeGel({ motif_requis: 'motif_passe_outre' }, avecPasseOutre({ data: form }, 'x')))
+  assert.equal(rejoue.data.get('motif_passe_outre'), 'x')
 })
 
 test('passe-outre : deux questions en vol se suivent, la seconde ne ferme pas la première', async () => {

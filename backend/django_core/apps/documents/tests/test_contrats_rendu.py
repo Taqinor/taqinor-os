@@ -371,6 +371,40 @@ class RenduHtmlTests(unittest.TestCase):
 
 
 @tag('pdf')
+class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
+    """Tour 3 — réserves ouvertes portées à l'acte : imprimées, et la case
+    « avec réserves » cochée d'office ; sans réserve, aucune case cochée tant
+    que la réception n'est pas prononcée, puis « sans réserve »."""
+
+    def _cases(self, contenu):
+        html = html_de(contenu)
+        debut = html.index('Je prononce la réception sans réserve')
+        fin = html.index('Je prononce la réception avec les réserves')
+        sans = html[:debut].rsplit('<div class="case', 1)[1]
+        avec = html[debut:fin].rsplit('<div class="case', 1)[1]
+        return html, sans.startswith(' oui'), avec.startswith(' oui')
+
+    def test_reserves_ouvertes_imprimees_et_case_avec_reserves_cochee(self):
+        contenu = exemple('pv_reception')
+        contenu['reception']['prononcee'] = False
+        contenu['reception']['avec_reserves'] = True
+        contenu['reserves'] = ['Goulotte à refixer (signalée le 23/12/2026)',
+                               'Étiquette manquante (signalée le 24/12/2026)']
+        html, sans, avec = self._cases(contenu)
+        self.assertIn('Goulotte à refixer (signalée le 23/12/2026)', html)
+        self.assertIn('Étiquette manquante (signalée le 24/12/2026)', html)
+        self.assertEqual((sans, avec), (False, True))
+
+    def test_sans_reserve_encadre_vide_et_case_sans_reserve(self):
+        contenu = exemple('pv_reception')
+        contenu['reserves'] = []
+        contenu['reception'].pop('avec_reserves', None)
+        contenu['reception']['prononcee'] = False
+        self.assertEqual(self._cases(contenu)[1:], (False, False))
+        contenu['reception']['prononcee'] = True
+        self.assertEqual(self._cases(contenu)[1:], (True, False))
+
+
 class RenduPdfTests(unittest.TestCase):
     """Rendu WeasyPrint réel (palier « pdf », hors gate rapide)."""
 
@@ -818,6 +852,11 @@ class PorteeContratsParRoleTests(TestCase):
 
 
 # Rejeu 3, R1/R2 — D-ACAL-165 sur le RENDU des actes : rôle × sortie.
+def _pose_fixee(chantier):
+    from apps.installations.selectors_recette import date_de_pose_pour_acte
+    return date_de_pose_pour_acte(chantier) is not None
+
+
 class MontantsDesActesParRoleTests(TestCase):
     """Aucun rendu d'acte à montants (contenu JSON, éditeur, PDF, lien remis
     au client, échéances) à qui ne voit pas les prix de vente : 403 en
@@ -858,6 +897,59 @@ class MontantsDesActesParRoleTests(TestCase):
             technicien=self.affecte)
         Installation.objects.filter(pk=self.v.chantier.pk).update(
             technicien_responsable=self.tech_resp, created_by=self.responsable)
+
+    def test_pv_de_reception_imprime_les_reserves_ouvertes_du_chantier(self):
+        """Tour 3 — 2 réserves ouvertes + 1 levée + 1 retirée : le contenu
+        VIVANT du PV porte 2 lignes et ``avec_reserves`` ; sans réserve
+        ouverte, liste vide et aucune marque. Un acte figé ne recalcule rien."""
+        from django.utils import timezone
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import construire_contenu, contenu_de
+        from apps.installations.models import Reserve
+        acte = self.v.acte(T.RECEPTION)
+        vide = construire_contenu(acte)
+        self.assertEqual(vide['reserves'], [])
+        self.assertEqual(vide['reserves_chantier'], [])
+        self.assertNotIn('avec_reserves', vide['reception'])
+        # Critique tour 3 (S8) — acte de livraison sans pose fixée.
+        livraison = construire_contenu(self.v.acte(T.LIVRAISON))['livraison']
+        if not _pose_fixee(self.v.chantier):
+            self.assertEqual(livraison['suite'], 'Date de pose à convenir')
+
+        def reserve(texte, **kw):
+            return Reserve.objects.create(
+                company=self.v.company, installation=self.v.chantier,
+                description=texte, **kw)
+        goulotte = reserve('Goulotte à refixer côté nord')
+        reserve('Étiquette du coffret manquante')
+        reserve('Tuile remplacée', statut=Reserve.Statut.RESOLUE)
+        reserve('Saisie par erreur', retiree_le=timezone.now())
+        contenu = construire_contenu(acte)
+        self.assertEqual(len(contenu['reserves']), 2, contenu['reserves'])
+        self.assertTrue(contenu['reserves'][0].startswith('Goulotte à refixer côté nord'))
+        self.assertTrue(contenu['reserves'][1].startswith('Étiquette du coffret manquante'))
+        self.assertIs(contenu['reception']['avec_reserves'], True)
+        # Critique tour 3 (S2) — l'éditeur a ENREGISTRÉ la liste servie comme
+        # texte manuel, plus une ligne écrite à la main ; la goulotte est
+        # levée ensuite : elle sort du PV, la ligne écrite reste, à part.
+        from apps.documents.models import ActeContractuel
+        ActeContractuel.objects.filter(pk=acte.pk).update(surcharges={
+            'reserves': [*contenu['reserves'], 'Nettoyage du local à finir']})
+        Reserve.objects.filter(pk=goulotte.pk).update(statut=Reserve.Statut.RESOLUE)
+        acte.refresh_from_db()
+        relu = construire_contenu(acte)
+        self.assertEqual(len(relu['reserves_chantier']), 1, relu)
+        self.assertTrue(relu['reserves_chantier'][0].startswith('Étiquette du coffret'))
+        self.assertEqual(relu['reserves_ecrites'], ['Nettoyage du local à finir'])
+        self.assertEqual(relu['reserves'], relu['reserves_chantier'] + relu['reserves_ecrites'])
+        # M3 — PV arabe : les réserves s'impriment en français, c'est dit.
+        from apps.documents.contrats.contenu import _avertissements_arabe
+        self.assertTrue(any('réserves' in a for a in _avertissements_arabe(acte, None)))
+        ActeContractuel.objects.filter(pk=acte.pk).update(
+            statut=T.EMIS, contenu={**vide, 'reserves': []})
+        acte.refresh_from_db()
+        self.assertEqual(contenu_de(acte)['reserves'], [])  # figé : inchangé
 
     def _api(self, user):
         from apps.documents.tests.test_contrats_api import api

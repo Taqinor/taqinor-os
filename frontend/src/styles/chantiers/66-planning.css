@@ -66,6 +66,9 @@
   font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
 }
 .chantiers-v2 .pl-mois__carte[data-attente='oui'] { background: var(--ch-surface); border: 2px dashed var(--ch-texte-3); padding: 1px 5px; }
+.chantiers-v2 .pl-mois__carte[data-propose='oui'] { background: var(--ch-fond); border: 2px dashed var(--ch-navy); padding: 1px 5px; }
+.chantiers-v2 .pl-mois__absence { max-width: 100%; box-sizing: border-box; padding: 3px; border-radius: 6px; border: 1px solid var(--ch-filet); font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--ch-texte-2); overflow-wrap: anywhere; background: repeating-linear-gradient(135deg, var(--ch-surface-2) 0 6px, var(--ch-fond) 6px 12px); }
+.chantiers-v2 .pl-mois__absence > span { display: block; padding: 0 4px; border-radius: 4px; background: var(--ch-surface); }
 
 /* Le bleuté des cartes de la maquette : une pointe de bleu dans le bleu nuit (seul, il donne un gris). */
 .chantiers-v2 .pl-page { --pl-carte-fond: color-mix(in srgb, color-mix(in srgb, var(--ch-navy) 31%, var(--ch-lien)) 10%, var(--ch-surface)); }
@@ -114,8 +117,15 @@
 }
 .chantiers-v2 .pl-pile[data-conflit='oui'][data-sous='oui'] { margin-top: 0; padding-top: 0; border-top-width: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .chantiers-v2 .pl-cadre-haut { margin: 8px 4px 0; border: 2px solid var(--ch-refus); border-bottom: 0; border-radius: var(--ch-rayon-tuile) var(--ch-rayon-tuile) 0 0; pointer-events: none; }
-/* Pendant un glisser, la carte laisse passer le pointeur jusqu'à la case de son jour. */
-.chantiers-v2 .pl-grille[data-glisse='oui'] .pl-rang { pointer-events: none; }
+/* Geste discret sous une carte ou dans un dialogue (« Changer la date », « Valider »). */
+.chantiers-v2 .pl-lien { align-self: flex-start; min-height: var(--ch-cible); padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--ch-texte-2); text-align: left; text-decoration: underline; cursor: pointer; }
+.chantiers-v2 .pl-rang > .pl-lien { margin: -6px 0 -8px; }
+.chantiers-v2 .pl-rang[draggable='true'] { cursor: grab; }
+/* Une carte trouvée par la recherche s'arrête sous les têtes de jour collées. */
+.chantiers-v2 .pl-grille .pl-carte { scroll-margin: 56px 0 16px; }
+/* Pendant un glisser, une carte laisse passer le pointeur jusqu'à la case de son jour ; pas la
+   carte tirée elle-même : le navigateur arrêterait le geste. */
+.chantiers-v2 .pl-grille[data-glisse='oui'] .pl-rang:not([data-source='oui']) { pointer-events: none; }
 .chantiers-v2 .pl-grille__coin { align-self: center; font-size: 12px; font-weight: 600; color: var(--ch-texte-3); border-bottom: 1px solid var(--ch-filet); height: 100%; display: flex; align-items: center; }
 .chantiers-v2 .pl-grille__jour {
   display: flex; align-items: baseline; gap: 6px; padding-left: 10px;
@@ -195,9 +205,12 @@
 .chantiers-v2 .pl-carte__detail { min-width: 0; max-width: 100%; hyphens: manual; white-space: normal; overflow-wrap: anywhere; }
 .chantiers-v2 .pl-carte__client { line-height: 1.2; }
 /* « Proposé ici » de la maquette : contour bleu nuit pointillé, à valider. */
-.chantiers-v2 .pl-propose { box-sizing: border-box; min-height: var(--ch-cible); padding: 6px 8px; border: 2px dashed var(--ch-navy); border-radius: var(--ch-rayon-puce); background: var(--ch-fond); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.chantiers-v2 .pl-propose { box-sizing: border-box; min-height: var(--ch-cible); padding: 6px 8px; border-width: 2px; border-style: dashed; border-color: var(--ch-navy); border-radius: var(--ch-rayon-puce); background: var(--ch-fond); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .chantiers-v2 .pl-propose__titre, .chantiers-v2 .pl-propose__qui { display: block; }
 .chantiers-v2 .pl-propose__qui { margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--ch-texte-2); }
+/* Créneau proposé une autre semaine : même contour que sa case, il y mène. */
+.chantiers-v2 .pl-renvoi { box-sizing: border-box; min-height: var(--ch-cible); max-width: 100%; padding: 5px 7px; border: 2px dashed var(--ch-navy); border-radius: var(--ch-rayon-puce); background: var(--ch-fond); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--ch-texte-1); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.chantiers-v2 .pl-avis { margin: 0; padding: 10px 12px; border-radius: var(--ch-rayon-puce); background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface)); font-size: 13px; line-height: 1.45; color: var(--ch-texte-1); }
 .chantiers-v2 .pl-placee { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: var(--ch-rayon-tuile); background: var(--ch-fond); font-size: 13px; font-weight: 600; }
 .chantiers-v2 .pl-placee > span { flex: 1 1 auto; min-width: 0; }
 .chantiers-v2 .pl-legende {
@@ -218,16 +231,18 @@
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'],
 .chantiers-v2 .pl-charge__barre [data-etat='indisponible'] { background: repeating-linear-gradient(135deg, var(--ch-filet-fort) 0 3px, var(--ch-fond) 3px 6px); }
 .chantiers-v2 .pl-legende__forme[data-forme='indisponible'] { border: 1px solid var(--ch-filet); }
+.chantiers-v2 .pl-legende__forme[data-forme='conflit'] { border-width: 2px; border-style: solid; border-color: var(--ch-refus); }
+.chantiers-v2 .pl-legende__alerte { display: inline-flex; color: var(--ch-refus); }
 
 .chantiers-v2 .pl-cote { flex: 0 0 340px; width: 340px; display: flex; flex-direction: column; gap: 16px; }
 .chantiers-v2 .pl-cote__titre { margin: 0 0 12px; font: 600 18px var(--ch-police-titre); }
-.chantiers-v2 .pl-cote__titre span { margin-left: 6px; font-weight: 400; font-size: 13px; font-family: inherit; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-cote__titre span { margin-left: 6px; font: 400 13px 'Hanken Grotesk', system-ui, sans-serif; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-conflit {
   display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; border-radius: var(--ch-rayon-carte);
   background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 55%), var(--ch-navy);
   color: var(--ch-navy-texte); box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
 }
-.chantiers-v2 .pl-conflit__sur { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ch-or); }
+.chantiers-v2 .pl-conflit__sur { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte)); }
 .chantiers-v2 .pl-conflit__titre { margin: 0; font: 600 17px var(--ch-police-titre); }
 .chantiers-v2 .pl-conflit__texte { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ch-navy-detail); }
 .chantiers-v2 .pl-conflit__action {
@@ -247,11 +262,13 @@
 .chantiers-v2 .pl-placer__item[data-prete='non'] { border-style: dashed; border-color: var(--ch-filet-fort); background: var(--ch-fond); }
 .chantiers-v2 .pl-placer__item[data-prete='non'] .pl-placer__titre { color: var(--ch-texte-2); }
 .chantiers-v2 .pl-placer__item[draggable='true'] { cursor: grab; }
-.chantiers-v2 .pl-placer__texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chantiers-v2 .pl-placer__texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
 .chantiers-v2 .pl-placer__titre { font-size: 14px; font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
-.chantiers-v2 .pl-placer__detail { font-size: 12px; color: var(--ch-texte-2); }
-.chantiers-v2 .pl-placer__ok { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
-.chantiers-v2 .pl-placer__manque { margin-top: 5px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
+.chantiers-v2 .pl-placer__detail { font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .pl-placer__item[data-prete='non'] .pl-placer__detail { color: var(--ch-texte-3); }
+.chantiers-v2 .pl-placer__item .pl-placer__suite { font-size: 12px; }
+.chantiers-v2 .pl-placer__ok { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
+.chantiers-v2 .pl-placer__manque { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ch-or-texte); }
 .chantiers-v2 .pl-placer__aide { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 12px; color: var(--ch-texte-3); }
 /* La poignée garde 44 px au doigt ; ses marges négatives la calent sur le bord de la
    carte comme l'icône de 16 px de la maquette. */
@@ -272,14 +289,15 @@
 .chantiers-v2 .pl-bouton:disabled { opacity: 0.6; cursor: default; }
 .chantiers-v2 .pl-charge__equipe { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .chantiers-v2 .pl-charge__ligne { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; }
-.chantiers-v2 .pl-charge__ligne > span { flex: 1 1 auto; min-width: 0; }
+.chantiers-v2 .pl-charge__ligne > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chantiers-v2 .pl-charge__ligne strong { font: 700 16px var(--ch-police-titre); }
-.chantiers-v2 .pl-charge__ligne em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
+.chantiers-v2 .pl-charge__ligne em { white-space: nowrap; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ch-texte-3); }
 .chantiers-v2 .pl-charge__barre { display: flex; gap: 3px; }
 .chantiers-v2 .pl-charge__barre span { flex: 1; height: 8px; border-radius: 3px; background: var(--ch-surface-2); }
 .chantiers-v2 .pl-charge__barre [data-etat='occupe'] { background: var(--ch-navy); }
 .chantiers-v2 .pl-charge__barre [data-etat='double'] { background: var(--ch-refus); }
 .chantiers-v2 .pl-charge__double { font-size: 12px; font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .pl-charge__absence { font-size: 12px; color: var(--ch-texte-2); }
 .chantiers-v2 .pl-refus { font-size: 13px; color: var(--ch-refus); }
 .chantiers-v2.pl-dialogue { color: var(--ch-texte-1); }
 .chantiers-v2 .pl-dialogue__form { display: flex; flex-direction: column; gap: 14px; }
@@ -297,6 +315,7 @@
   .chantiers-v2 .pl-nav:hover,
   .chantiers-v2 .pl-mois__numero:hover,
   .chantiers-v2 .pl-bouton--doux:hover,
+  .chantiers-v2 .pl-renvoi:hover,
   .chantiers-v2 .pl-autres__bouton:hover,
   .chantiers-v2 .pl-autres__choix:hover,
   .chantiers-v2 .pl-placer__poignee:hover { background: var(--ch-surface-2); }

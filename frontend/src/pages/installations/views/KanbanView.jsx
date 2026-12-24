@@ -4,7 +4,7 @@
 // statut (optimistic) ; cette vue ne mute rien directement.
 // J43 — cartes portées sur le système de design (StatusPill, Progress, Select)
 // SANS toucher au câblage du drag (dnd-kit) : la structure kb-* est conservée.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Zap, CalendarDays, ChevronRight, ChevronLeft } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
@@ -32,6 +32,7 @@ import {
   SelectItem,
 } from '../../../ui'
 import { formatDate, formatNumber } from '../../../lib/format'
+import useEstTelephone from '../../../hooks/useEstTelephone'
 import { usePrefersReducedMotion } from '../../../hooks/usePrefersReducedMotion'
 import { ColonneStatut, SelectReaffectation } from '../../../ui/kanbanAffectation'
 
@@ -145,7 +146,7 @@ function DraggableCard({ inst, users, onReassign, isNew, onOpen, onChangeStatus 
   // d'étape, ni réaffectation (le serveur répondrait 403).
   const fige = inst.peut_modifier === false
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: inst.id, data: { inst }, disabled: fige,
+    id: inst.id, data: { inst }, disabled: fige, attributes: ROLE_CARTE,
   })
   return (
     <div ref={setNodeRef}
@@ -186,6 +187,10 @@ export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
   return passeOutre ? null : refus
 }
 
+const UN_PAS = "un chantier ne peut avancer ou reculer que d'une étape à la fois."
+// Verdict 3 (A9) — le lecteur d'écran entend le client, comme sur la carte, et un rôle en français.
+const nomDit = (inst) => inst?.client_nom || inst?.reference
+const ROLE_CARTE = { roleDescription: 'carte à déplacer' }
 const TOUCHES_GLISSER = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] }
 const MODE_EMPLOI_CLAVIER = {
   draggable: 'Entrée ouvre la fiche. Pour déplacer la carte au clavier : Espace pour la saisir, '
@@ -212,10 +217,10 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
     const byId = new Map((items ?? []).map((it) => [it.id, it]))
     const labelFor = (id) => {
       if (STATUS_LABELS[id]) return statusLabel(id)
-      const it = byId.get(id)
-      return it?.reference ?? String(id)
+      return nomDit(byId.get(id)) ?? String(id)
     }
-    const refus = (a, over) => refusDuDepot(a.data?.current?.inst, over.id, sautDirecteur)
+    const refus = (a, over) => refusDuDepot(a.data?.current?.inst, over.id, sautDirecteur) && (
+      `${labelFor(a.id)} reste à « ${statusLabel(canonicalStatus(a.data.current.inst.statut))} » : ${UN_PAS}`)
     // Verdict 2 (D2) — rien n'est annoncé « déplacé » avant la réponse du serveur : au survol la
     // carte est « au-dessus », au dépôt elle est « en cours d'enregistrement » ; l'issue suit.
     return {
@@ -239,9 +244,7 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
     // N2 — n'accepte qu'un mouvement d'un seul pas sur l'entonnoir : un dépôt
     // à plus d'un pas « snap back » (aucune mutation) avec un message FR.
     if (refusDuDepot(inst, over.id, sautDirecteur)) {
-      setRefusMsg(
-        'Mouvement impossible : un chantier ne peut avancer ou reculer que '
-        + "d'une étape à la fois.")
+      setRefusMsg(`Mouvement impossible : ${UN_PAS}`)
       return
     }
     // Fin de lot L5 — refus du SERVEUR (ex. acompte non encaissé) : la page
@@ -249,7 +252,7 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
     // revient d'elle-même dans sa colonne. Le message reste jusqu'au glisser suivant.
     Promise.resolve(onChangeStatus?.(inst, over.id, { auGlisser: true })).then((refus) => {
       if (typeof refus === 'string' && refus) { setRefusMsg(refus); return }
-      const nom = inst.reference ?? 'Ce chantier'
+      const nom = nomDit(inst) ?? 'Ce chantier'
       // `null` = enregistré ; `undefined` = la personne a répondu « Annuler » à la confirmation.
       setIssue(refus === null ? `${nom} est passé à « ${statusLabel(over.id)} ».`
         : `${nom} reste à « ${statusLabel(canonicalStatus(inst.statut))} ».`)
@@ -392,7 +395,9 @@ export function MaterielCarte({ inst }) {
   if (livraison && !['complet', 'pose'].includes(m?.etat)) return <span>Livraison <strong>{livraison}</strong></span>
   if (!m?.libelle) return <span>Matériel à renseigner</span>
   if (signe && m.etat === 'complet') return <span>Matériel en stock</span>
-  return <span>Matériel <strong className={['complet', 'pose'].includes(m.etat) ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
+  // Verdict 3 (A8) — rien ne manque : « complet », le compte servi reste au survol.
+  if (m.etat === 'complet') return <span title={`Matériel ${m.libelle}`}>Matériel <strong className="cte-ok">complet</strong></span>
+  return <span>Matériel <strong className={m.etat === 'pose' ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
 }
 
 // Phrase d'état SERVIE (`etat_carte`), préfixée du retard servi — carte et ligne.
@@ -420,7 +425,16 @@ const datesEntieres = (phrase, inst) => phrase.replace(DATE_DITE, (tout, mot = '
 })
 // Une carte n'a que deux lignes de texte : les tournures longues du serveur y prennent les mots de
 // la maquette, le texte servi reste entier au survol. Une phrase inconnue passe telle quelle.
+// Verdict 3 (A1) — quand tout ne tient pas, le chiffre et son nom passent devant ; ce qui saute est
+// dit ailleurs sur la carte (« Livraison » au pied) ou au survol.
 const TOURNURES_DE_CARTE = [
+  [/^Pose prévue le (\d+ \S+), acompte non reçu, (\d+ articles? manque(?:nt)?)$/, '$2, acompte non reçu, pose le $1'],
+  [/^Pose en cours, prochaine journée le (\d+ [^\s,]+), (\d+ articles? manque(?:nt)?)$/, '$2 pour le $1'],
+  [/^Pose en cours, prochaine journée le \d+ [^\s,]+, matériel en route.*$/, 'Pose en cours, matériel en route'],
+  [/^Pose prévue le \d+ [^\s,]+, le client propose plutôt le /, 'Le client propose plutôt le '],
+  [/^Pose prévue le \d+ [^\s,]+, à confirmer avec le client, matériel en route.*$/, 'Client à confirmer, matériel en route'],
+  [/^Acompte reçu, matériel en route.* : date/, 'Matériel en route, date'],
+  [/(, matériel en route), livraison \d+ \S+$/, '$1'],
   [/^Pose prévue le /, 'Pose le '],
   [/ pour la pose du /, ' pour le '],
   [/, à confirmer avec le client/, ', client à confirmer'],
@@ -472,7 +486,7 @@ export const sansEquipe = (inst) => (poseFaite(inst) ? 'Équipe non renseignée'
 // « type · puissance » servis ; rien de servi ⇒ omis. Verdict 1 (E4) — le libellé servi
 // « Industriel / Commercial » ne tient pas sur une ligne de carte, et rien de servi ne dit lequel
 // des deux : un seul mot vrai pour les deux, l'entier au survol.
-const TYPES_COURTS = { 'Industriel / Commercial': 'Professionnel' }
+const TYPES_COURTS = { 'Industriel / Commercial': 'Professionnel', 'Agricole (pompage)': 'Pompage agricole' }
 export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   const type = inst.type_libelle ?? inst.type_installation_display
@@ -498,8 +512,7 @@ function CarteEtape({ inst, sansNouvelle }) {
         <MaterielCarte inst={inst} />
         {inst.equipe_initiale
           ? <span className="cte-equipe" role="img" aria-label={inst.equipe_nom || `Équipe ${inst.equipe_initiale}`}>{inst.equipe_initiale}</span>
-          : poseFaite(inst) ? <span className="sr-only">{sansEquipe(inst)}</span>
-            : <span className="cte-equipe cte-equipe--vide" role="img" aria-label={sansEquipe(inst)} />}
+          : <span className="cte-equipe cte-equipe--vide" role="img" aria-label={sansEquipe(inst)} />}
       </span>
     </span>
   )
@@ -507,7 +520,7 @@ function CarteEtape({ inst, sansNouvelle }) {
 
 function CarteGlissable({ inst, onOpen, sansNouvelle }) {
   const fige = inst.peut_modifier === false // ACHT1426
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst }, disabled: fige })
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: inst.id, data: { inst }, disabled: fige, attributes: ROLE_CARTE })
   // Verdict 2 (D3) — une carte qu'on ne peut pas glisser s'ouvre quand même : dnd-kit la
   // déclarerait désactivée (`aria-disabled`). Elle reste un bouton simple.
   return (
@@ -565,7 +578,7 @@ const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoVie
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
 // sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
-export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, aucun = null, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
   const filtre = filtreImpose ?? filtreLocal
@@ -627,7 +640,10 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
       {/* Verdict 1 (G3) — messages posés PAR-DESSUS le tableau (63-tous-les-chantiers.css) : il ne descend plus. */}
       <div className="cte-corps" aria-busy={attente || undefined}>
         {children({ colonnes, actif, sansNouvelle })}
-        {actif && !attente && affiches === 0 && (
+        {aucun && !attente && (
+          <p className="cte-vide cte-vide--filtre cte-vide--aucun" role="status">{aucun}</p>
+        )}
+        {!aucun && actif && !attente && affiches === 0 && (
           <p className="cte-vide cte-vide--filtre" role="status">
             Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
           </p>
@@ -648,10 +664,21 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, sautDirecteur = false, filtre, onFiltre }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, aucun, sautDirecteur = false, filtre, onFiltre }) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const { dndProps, active, refusMsg, issue, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
+  // Tour 3 — au téléphone, le tableau s'ouvre sur la première étape qui a des chantiers.
+  const telephone = useEstTelephone()
+  const boardRef = useRef(null)
+  const amene = useRef(false)
+  useEffect(() => {
+    const board = boardRef.current
+    if (!telephone || amene.current || !board || !items?.length) return
+    amene.current = true
+    const col = board.querySelector('.cte-col:not(.cte-col--sans-carte)')
+    if (col) board.scrollLeft += col.getBoundingClientRect().left - board.getBoundingClientRect().left
+  }, [telephone, items])
   const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
     <span>
       Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
@@ -659,7 +686,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
   )
   return (
     <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine} filtre={filtre} onFiltre={onFiltre}
-      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} bandeau={<BandeauRefus msg={refusMsg} issue={issue} onFermer={fermerRefus} />} aide={aide}>
+      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} aucun={aucun} bandeau={<BandeauRefus msg={refusMsg} issue={issue} onFermer={fermerRefus} />} aide={aide}>
       {({ colonnes, actif, sansNouvelle }) => {
         const comptes = actif ? comptesAffiches(colonnes, synthese?.par_etape) : null
         const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
@@ -675,7 +702,7 @@ export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onM
             </nav>
           )}
           <DndContext {...dndProps}>
-            <div className="cte-board">
+            <div className="cte-board" ref={boardRef}>
               {INSTALLATION_STATUSES.map((cle) => (
                 <ColonneEtape key={cle} cle={cle} sautDirecteur={sautDirecteur} ligne={comptes ? comptes[cle] : synthese?.par_etape?.find((l) => l.cle === cle)}
                   replie={cle === 'cloture' && !clotureOuverte} sansCarte={colonnes[cle].length === 0}

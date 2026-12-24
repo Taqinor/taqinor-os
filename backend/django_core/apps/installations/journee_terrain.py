@@ -108,6 +108,15 @@ def _attendus(company, interventions):
 FUSEAU = settings.TIME_ZONE
 
 
+def terminee_le(company, user, jour):
+    """``journee_terminee_le`` de la réponse de « Ma journée » : l'instant où
+    ce technicien a terminé sa journée (``None`` : pas terminée). Tout
+    appareil du technicien le lit à l'ouverture : le suivi GPS est arrêté."""
+    from .gps_tracking_service import journee_terminee_le
+    fin = journee_terminee_le(company, user, jour=jour)
+    return timezone.localtime(fin).isoformat() if fin else None
+
+
 def _duree_sur_site(iv, maintenant=None):
     """Minutes arrivée -> retour déclarés (check-in, retour dépôt). Arrivée
     faite AUJOURD'HUI sans retour encore déclaré : minutes écoulées depuis
@@ -144,6 +153,41 @@ def contact_site(installation, user):
         return {'nom': nom, 'telephone': None, 'peut_appeler': False,
                 'motif': MOTIF_CONTACT_REFUSE}
     return {'nom': nom, 'telephone': tel, 'peut_appeler': tel is not None, 'motif': None}
+
+
+def telephone_servi_au_terrain(installation, user, telephone):
+    """ACHT1516 — LA règle du téléphone du client servi au terrain : ``None``
+    pour une personne qui a demandé à ne plus être contactée, sauf pour un
+    compte du bureau (``peut_modifier_la_fiche``), qui garde le numéro. Sans
+    compte connu (document imprimé) : traité comme le terrain. Lecteurs : la
+    fiche (``entete_chantier.client_site``), toute lecture d'une intervention
+    (``masquer_contact_refuse``), le compte rendu PDF."""
+    from apps.crm.selectors import peut_contacter
+
+    from .permissions import peut_modifier_la_fiche
+    if not telephone or installation is None:
+        return telephone or None
+    if user is not None and peut_modifier_la_fiche(user):
+        return telephone
+    return telephone if peut_contacter(installation) else None
+
+
+def masquer_contact_refuse(data, intervention, contexte):
+    """Applique ``telephone_servi_au_terrain`` à UNE intervention sérialisée
+    (``contact_site_telephone`` ; le nom du contact part avec le numéro). Le
+    verdict d'un chantier est gardé dans le contexte du sérialiseur : une
+    lecture par chantier, aucune pour un compte du bureau."""
+    tel = data.get('contact_site_telephone')
+    if not tel:
+        return
+    user = getattr(contexte.get('request'), 'user', None)
+    vus = contexte.setdefault('_telephone_terrain', {})
+    cle = intervention.installation_id
+    if cle not in vus:
+        vus[cle] = telephone_servi_au_terrain(intervention.installation, user, tel) is not None
+    if not vus[cle]:
+        data['contact_site_telephone'] = None
+        data['contact_site_nom'] = None
 
 
 def calculer_arrets(company, interventions, user=None):

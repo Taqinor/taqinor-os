@@ -24,6 +24,7 @@ export async function lireAvecCopie(type, id, appel) {
 
 const MUET = { suppressErrorToast: true } // l'écran dit lui-même ce qui n'a pas pu être lu
 export const lirePhotos = (id) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET))
+export const lirePhotosClient = (id) => lireAvecCopie('photos-client', id, () => installationsApi.getPhotosClient(id, MUET))
 export const lireSecurite = (id) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET))
 
 /* Numéros relevés et attendus partagent UNE fiche `{ lignes, attendus }`, gardée d'avance par « Ma journée » (la copie
