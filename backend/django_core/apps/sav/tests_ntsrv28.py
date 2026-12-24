@@ -113,7 +113,7 @@ class NTSRV28FicheTicketPdfTest(TestCase):
             self.assertEqual(rep.status_code, 200, chemin)
             return mock_pdf.call_args[0][0]
 
-    def test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien(self):
+    def test_p47_01_pdf_du_ticket_sans_montant_pour_le_technicien(self, _dl):
         """P47-01 — « Rapport d'intervention » et ``fiche-pdf`` téléchargés par
         un profil sans le droit des montants : description, compte rendu et
         journal passent par le point de masque de l'écran (l'expression part,
