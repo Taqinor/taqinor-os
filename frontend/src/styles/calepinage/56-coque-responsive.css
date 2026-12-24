@@ -2080,7 +2080,7 @@
 /* Le motif n'est jamais coupé, même en scène courte (ACAL1807 le mettrait sur une ligne) ; au téléphone (colonne), `flex: 1 1 0`
    le réduisait à 0 px de haut : chaque paragraphe y prend sa hauteur. */
 .cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { white-space: normal; overflow: visible; }
-@media (max-width: 639px) {
+@media all and (max-width: 639px) {
   .cal-coque.cal-coque.cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture.cal-bandeau-fermeture > p { flex: none; }
   .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
 }
