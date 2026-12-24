@@ -8,6 +8,9 @@ propage jusqu'au chantier.
 Run :
     python manage.py test apps.calepinage.tests.test_cal172_legende -v2
 """
+import html
+import re
+
 from django.test import SimpleTestCase
 
 # ACAL328 — la légende est un détail d'implémentation de la planche (son
@@ -16,7 +19,7 @@ from apps.calepinage.services.planche import _entrees_de_legende as entrees_de_l
 from apps.calepinage.services.planche import (
     CONTENU_IMPLANTATION, CONTENU_POSE, CONTENU_TOITURE, GRIS_MODULE, GRIS_MODULE_FOND,
     VERT_MODULE, VERT_MODULE_FOND,
-    LARGEUR_BARRE_MM, geometrie_de_planche,
+    FORMAT_A3_MM, LARGEUR_BARRE_MM, MARGE_MM, geometrie_de_planche,
     _lignes_d_orientation, _longueur_de_barre, svg_de_planche,
     _texte_d_orientation,
 )
@@ -116,6 +119,27 @@ class OrientationTest(SimpleTestCase):
         self.assertEqual(
             texte, 'Pan EO — versant Est : 3 panneaux, 1,65 kWc · '
                    'versant Ouest : 2 panneaux, 1,1 kWc · inclinaison 10°')
+
+    def test_p1_les_deux_versants_se_lisent_en_entier_dans_la_feuille(self):
+        """P1 (relecture du PDF) — la ligne « versant Est … · versant Ouest … » sortait du bord droit de la feuille :
+        sur les trois plans, chaque texte du bandeau finit avant la marge et les deux versants se relisent entiers."""
+        panneaux = [{'cx': 1.2 * rang, 'cy': 0.0, 'n': rang + 1, 'face': 'E' if rang < 10 else 'W'}
+                    for rang in range(20)]
+        layout = {'outline': LAYOUT['outline'], 'panelWatt': 720,
+                  'zones': [{'id': 'eo', 'label': 'Pan EO', 'vertices': LAYOUT['zones'][0]['vertices'],
+                             'geometry': {'family': 'eastwest', 'azimuthDeg': 90.0, 'tiltDeg': 10.0,
+                                          'count': 20, 'panels': panneaux}}]}
+        for contenu in (CONTENU_IMPLANTATION, CONTENU_POSE, CONTENU_TOITURE):
+            svg = svg_de_planche(geometrie_de_planche(layout), titre='Plan', contenu=contenu)
+            textes = re.findall(r'<text x="([^"]*)" y="[^"]*" font-size="([^"]*)" fill="[^"]*">([^<]*)</text>', svg)
+            textes = [(x, corps, html.unescape(texte)) for x, corps, texte in textes]
+            lus = ' '.join(texte for _x, _corps, texte in textes)
+            for attendu in ('versant Est : 10 panneaux, 7,2 kWc', 'versant Ouest : 10 panneaux, 7,2 kWc',
+                            'inclinaison 10°'):
+                self.assertIn(attendu, lus, contenu)
+            for x, corps, texte in textes:
+                self.assertLessEqual(float(x) + 0.6 * float(corps) * len(texte), FORMAT_A3_MM[0] - MARGE_MM,
+                                     (contenu, texte))
 
     def test_un_pan_sans_azimut_n_affiche_jamais_zero_degre(self):
         layout = {'outline': LAYOUT['outline'],

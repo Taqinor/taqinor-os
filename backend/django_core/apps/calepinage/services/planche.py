@@ -1551,10 +1551,11 @@ def _bandeau_svg(titre, sous_titre, lignes, geometrie,
                         'font-weight="bold" fill="%s">ORIENTATION DES PANS'
                         '</text>' % (_n(x), _n(y), NOIR))
         y += 5.0
-        for ligne in orientations:
-            morceaux.append('<text x="%s" y="%s" font-size="3.2" fill="%s">%s'
-                            '</text>' % (_n(x), _n(y), NOIR, escape(ligne)))
-            y += 4.4
+        for ligne in orientations:  # P1 — repliée aux mots : les deux versants d'une pose est-ouest sortaient
+            for rang, morceau in enumerate(_lignes_du_bandeau(ligne)):
+                morceaux.append('<text x="%s" y="%s" font-size="3.2" fill="%s">%s'
+                                '</text>' % (_n(x + (2.0 if rang else 0.0)), _n(y), NOIR, escape(morceau)))
+                y += 4.4
         y += 3.0
 
     # ACAL1003 — sur les feuilles qui DESSINENT les modules, le pan compté sans
