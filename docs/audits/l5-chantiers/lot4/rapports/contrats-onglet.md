@@ -1,5 +1,21 @@
 # Lot 4, lot `contrats-onglet` — rapport (24/12/2026)
 
+## Réponse aux quatre points de l'orchestrateur (24/12/2026, branche à jour de `dev-l5-chantiers-lot4` 2c4f857ed5)
+
+**Ligne prête pour le plan (point 1)** — à écrire en cochant ACTR46, ACTR47 et ACTR71 (et ACTR31, ACTR32, ACTR90 du plan documents, que ces tests servent) :
+
+> Nouveau fichier car : `test_contrats_api.py` (1 977 lignes) et `test_contrats_dossier.py` (1 999 lignes), les deux fichiers du même sujet, sont au plafond des 2 000 lignes — `backend/django_core/apps/documents/tests/test_contrats_signature.py`
+
+Mesuré par `wc -l` sur la branche : le fichier neuf fait 202 lignes, il ne tient dans aucun des deux. `test_contrats_rendu.py` (1 827 lignes) parle du rendu PDF, pas des routes : autre sujet. `check_test_placement.py` et `check_forme_code.py` répondent ici « clone superficiel : garde inopérante » : NON REJOUÉES de mon côté.
+
+**CHOIX : client opposé au contact (point 2) — je n'ai PAS éteint le bouton ni posé de 409.** La règle demandée (bouton éteint, route en 409, jamais de lien) contredit une décision écrite du fondateur : D-ACTR-12 (`docs/audits/decisions.yml`, 05/12/2026, tâches ACTR32 et ACTR47), réponse `permis_affiche` — « Envoi permis (document contractuel), l'opposition est affichée à l'agent avant d'ouvrir WhatsApp » ; l'option « 409, comme pour l'envoi d'un devis » y est écrite et n'a pas été retenue. Une session ne défait pas une décision du fondateur : l'option la plus sûre est de la garder et de lui poser la question. Ce qui est en place : le seul envoi de l'onglet est le lien d'un acte (une seule vue sert un `wa_url` dans `apps/documents` : `ActeWhatsappView`) ; il n'est jamais automatique ; l'opposition est lue par le sélecteur de `crm` (`peut_contacter`, `porte_une_opposition`, bornés à la société) et dite en alerte dans l'aperçu avant que l'agent n'ouvre WhatsApp (tests `test_whatsapp_dit_l_opposition_sans_refuser`, `test_opposition_d_une_autre_societe_ne_compte_pas`, et le test d'écran d'ACTR47). Si Reda revient sur D-ACTR-12, le changement tient en une garde dans `ActeWhatsappView.post` et un bouton éteint dans `ContratsChantier.jsx`.
+
+**Quitus jamais signable à distance (point 3) — DÉJÀ FAIT, rien ajouté.** Tests par la route déjà au dépôt, dans `test_contrats_api.py` : `test_etat_public_signable_trois_actes_jamais_le_quitus` (la page publique sert `signable: false` pour le quitus) et `test_signer_a_distance_409_document_refait_ou_quitus` (la route de signature répond 409). Non lancés ici (ni Docker ni base de test).
+
+**Rien d'interne dans un acte ni sur sa page publique (point 4).** Prix d'achat : DÉJÀ couvert (`test_contrats_dossier.py::SansPrixAchatTests`, deux tests, et `test_contrats_rendu.py`). Notes d'accès du chantier (`contact_site_nom`, `contact_site_telephone`, `acces_instructions`, `horaires_acces`) : aucun fichier de `apps/documents` hors tests ne lit ces champs (grep vide) et aucun test ne le gardait ; ajouté `RienDInterneAuClientTests::test_aucune_note_d_acces_dans_un_acte_ni_sur_sa_page_publique` (les quatre types d'acte et leurs variantes ; détail servi à l'écran, contenu figé FR et AR, état de la page publique FR et AR). Aucun écart de code trouvé, donc aucune correction. Test NON LANCÉ ici ; le PDF lui-même n'y est pas lu (il est rendu depuis le contenu figé, qui l'est).
+
+**Sous-agents : aucun.** Trois vérifications de lecture et un test de quarante lignes dans un seul fichier.
+
 ## Ce qui reste ouvert, tâche par tâche (relu le 24/12/2026, après la remise du lot 4 sur le lot 3)
 Rien n'est à construire. Ce qui manque à chaque tâche pour être jugée faite :
 | Tâche | Reste ouvert |

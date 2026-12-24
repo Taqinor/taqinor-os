@@ -149,3 +149,54 @@ class AvertissementsDuGesteTests(TestCase):
         self.assertEqual(montants_lus(
             json.dumps(r.data, ensure_ascii=False), 'fr',
             r.data['contenu']), [])
+
+
+class RienDInterneAuClientTests(TestCase):
+    """Les notes d'accès du chantier (contact sur site, téléphone, consignes,
+    horaires) servent l'équipe : aucune n'entre dans un acte, ni dans le
+    détail servi à l'écran, ni sur la page publique que le client ouvre."""
+
+    INTERNES = {
+        'contact_site_nom': 'Gardien ZZ-INTERNE-NOM',
+        'contact_site_telephone': '+212600990099',
+        'acces_instructions': 'Code du portail ZZ-INTERNE-4471',
+        'horaires_acces': 'ZZ-INTERNE après 18 h seulement',
+    }
+
+    def setUp(self):
+        self.v = Vente(self)
+        type(self.v.chantier).objects.filter(pk=self.v.chantier.pk).update(
+            **self.INTERNES)
+        self.api = api(self.v.user)
+
+    def _sans_interne(self, texte, ou):
+        for champ, valeur in self.INTERNES.items():
+            self.assertNotIn(valeur, texte, f'{champ} lu dans {ou}')
+
+    def test_aucune_note_d_acces_dans_un_acte_ni_sur_sa_page_publique(self):
+        import json
+
+        from rest_framework.test import APIClient
+
+        for type_acte in T.TYPES:
+            for acte in self.v.actes().filter(type=type_acte):
+                with self.subTest(type=type_acte, variante=acte.variante):
+                    r = self.api.get(ACTE.format(acte.pk))
+                    self.assertEqual(r.status_code, 200, r.data)
+                    self._sans_interne(
+                        json.dumps(r.data, default=str, ensure_ascii=False),
+                        'le détail')
+                    fige = figer(acte, T.EMIS)
+                    for langue, contenu in (('fr', fige.contenu),
+                                            ('ar', fige.contenu_ar)):
+                        self._sans_interne(
+                            json.dumps(contenu, default=str,
+                                       ensure_ascii=False),
+                            f'le contenu figé ({langue})')
+                        etat = APIClient().get(L.CHEMIN_PUBLIC.format(
+                            jeton=L.jeton_public(fige, langue)) + 'etat/')
+                        self.assertEqual(etat.status_code, 200, etat.data)
+                        self._sans_interne(
+                            json.dumps(etat.data, default=str,
+                                       ensure_ascii=False),
+                            f'la page publique ({langue})')
