@@ -46,7 +46,7 @@ import { toastWithUndo } from '../../lib/toast'
 import { formatDate } from '../../lib/format'
 import { HEURE_DEBUT, HEURE_FIN, NON_ASSIGNE, SLOT_PX, blocGeometry, chevauchements, colKey, deuxChiffres, moveInterventionLocal, payloadDeplacement } from './PlanificationPage.helpers'
 import {
-  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossier, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
+  jourFr, abrege, quantieme, moisFr, majuscule, minuscule, decaler, dateLongue, kwc, pluriel, norme, correspond, lundiDe, jalonsAvant, jalonsLus, jalonDeplace, joursOuverts, nomJalon, jugerRemede, NON_COMMENCEES, posable, attendAvantDate, direDossierCommeLaFiche, remedesDe, titreMois, moisVoisin, absencesDeLaLigne, conflitsDe, sansMotifs, placerCartes, joursSansDate, joursSuivis, joursDeplaces, dejaPris, direPris, duAu, cleLigne, ligneVisee, direAbsences, direPlaces, prenomDe, compteDuPropose, enPersonnes, raisonRemede, phraseConflit, bandeMeteo,
   refusServeur,
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
@@ -1539,16 +1539,15 @@ export function PlanningSemaine() {
     lire().catch(() => {})
     return () => { vivant = false }
   }, [sansPanneaux])
-  // AU5-1 — ces lectures ne servent qu'à proposer un remède : sans le droit de planifier, aucune.
-  const aJuger = !peutPlanifier ? '' : [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
+  // AU5-1 — un compte sans code des chantiers (Admin Ventes) ne demande rien : le serveur refuserait.
+  const aJuger = !litInterventions ? '' : [...new Set([...quittees, data].flatMap((s) => (s?.conflits ?? []).map((k) => k.remede?.installation_id)).filter((x) => x != null))].sort().join(',')
   useEffect(() => {
-    if (!litInterventions) return undefined
     let vivant = true
     Promise.all(aJuger.split(',').filter(Boolean).map(async (id) => {
       try { const l = await toutesLesPages((params) => installationsApi.getInterventions(params, { suppressErrorToast: true }), { installation: Number(id) }); return [id, Array.isArray(l) ? l : null] } catch { return [id, null] }
     })).then((l) => { if (vivant) setSuites(Object.fromEntries(l)) })
     return () => { vivant = false }
-  }, [aJuger, data, litInterventions])
+  }, [aJuger, data])
   if (erreur) {
     return <p role="alert" className="pl-refus">{erreur} <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setTour((t) => t + 1)}>Réessayer</button></p>
   }
@@ -1696,6 +1695,7 @@ export function PlanningSemaine() {
             {placee.avant && placee.avant.date >= todayISO()
               ? <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, replanifier: true, date: placee.avant.date, technicien_id: placee.avant.technicien_id, nom_personne: placee.avant.nom_personne, equipe_id: placee.avant.equipe_id, ancienne_date: placee.date })}>{placee.avant.date === placee.date ? 'Remettre comme avant' : `Remettre au ${abrege(placee.avant.date)} ${quantieme(placee.avant.date)}`}</button>
               : <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setCible({ ...placee, jours_avant: undefined, replanifier: true, ancienne_date: placee.date })}>Changer la date</button>}
+            {!placee.avant && <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setARetirer({ installation_id: placee.installation_id, reference: placee.reference, client: placee.client })}>Retirer du planning</button>}
             <button type="button" className="pl-bouton pl-bouton--doux" onClick={() => setPlacee(null)}>Masquer</button>
           </div>
         )}
@@ -1769,7 +1769,7 @@ export function PlanningSemaine() {
           {(data.a_placer ?? []).length > 0 && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
           {[...(data.a_placer ?? [])].sort((a, b) => posable(b) - posable(a)).map((p) => {
             const prete = posable(p)
-            const dossier = (p.manques ?? []).includes('dossier_82_21') && fiches[p.installation_id] !== undefined ? direDossier(fiches[p.installation_id]) : null
+            const dossier = (p.manques ?? []).includes('dossier_82_21') && fiches[p.installation_id] !== undefined ? direDossierCommeLaFiche(fiches[p.installation_id]) : null
             const manques = attendAvantDate(p).map((m) => MANQUES[m]).filter(Boolean)
             const placable = placables.includes(p)
             const nbPanneaux = p.nb_panneaux ?? panneaux[p.installation_id]
