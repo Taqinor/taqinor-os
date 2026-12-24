@@ -2028,3 +2028,16 @@ Verts : `stage-names` 195/198 (seuils + son auto-test apportés ; pwsh propre au
 - **Prix à connaître** : en scène courte le bandeau entier prend de la carte — 360 × 640, variante seule : scène 362 px (85) → 302 ; avec `role=alert` : 256 → 176. À juger par la contre-vérification.
 - Tests : 29 fichiers, 1 936 verts, 6 rouges (les `Rail.usage` de 85) ; `node --test` 151/151 ; gardes verts ; test de lecture des feuilles ajouté.
 - Non vérifié : WebKit, appareil réel, e2e.
+
+## `lot69/cloud-pose-en-l-corrige` @ `53e3422502` — page 3D client, plan 2D et sélecteur du mode libre lisent l'orientation de chaque panneau (lane du banc ; contre-vérification Opus lancée, ne pas reprendre avant)
+
+**VU D'UN CLIENT (dit par la lane)** : page 3D de la proposition, sur 192 documents mixtes : 167 avec chevauchements (2 à 48 paires) → 0. Le plan 2D et la visionneuse de repli (un troisième lecteur, non signalé jusqu'ici) avaient le même défaut : corrigés.
+
+- Commits : `51e327a05e` (3D, `viewerFullModel.ts::gridFromGeometry`), `6873a15069` (plan 2D, `modulesGeo.ts`), `32c27b5044` (visionneuse de repli, `proposition.ts`), `a6d872031d` (le sens écrit au pan = celui des modules libres), `53e3422502` (sélecteur en mode libre).
+- Lecteurs de l'orientation par panneau : `scene3d` oui ; `planche.py` oui si `'mixed'` ; `pose_modules.py` oui ; les trois lecteurs ci-dessus non → corrigés ; `frontend/src` : centres seuls.
+- Documents anciens non mixtes : 252 sur 252 identiques au millimètre (3D, 2D, repli).
+- Sélecteur en mode libre (L 13 × 12, puce paysage) : avant écran 21 panneaux / 15,12 kWc et document 24 / 17,28 ; après écran = document = relu = 21 / 15,12.
+- **ARBITRAGE pris par la lane, à qualifier** : après la confirmation « remplacera votre placement », le mode libre repart de la pose affichée — les positions posées à la main sont remplacées (annoncé ; un refus garde tout). L'autre chemin gardait les positions mais supprimait sans le dire celles qui ne tenaient plus.
+- Gros fichiers inchangés (`roof-tool-pro11.ts` 4 409, `layoutEditor.ts` 3 030, `prefill.ts` 2 040, `scene3d.ts` 3 165, `proposition.ts` 5 352). 104 fichiers 3 983/3 983 ; `allerRetourDocument` 58 ; `npm run check` et `build` verts ; gardes verts ; aucun conflit avec 85 ni `cloud-banc85`.
+- Restent, préexistants, non corrigés : « Aimantation » rallumée sans contrôle de collision ; `modulesDuDocument` dessine toujours le grand côté le long de la rangée (**anciens documents portrait rendus en paysage au plan 2D** — à qualifier) ; la visionneuse de repli devine le sens.
+- Non vérifié par la lane : chevauchements du document relu non mesurés géométriquement ; planche serveur non exécutée sur les nouveaux documents ; navigateur.
