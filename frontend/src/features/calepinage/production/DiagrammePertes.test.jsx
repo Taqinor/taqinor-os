@@ -66,6 +66,7 @@ describe('DiagrammePertes (CAL143)', () => {
     rendre()
     const etat = screen.getByRole('status', { name: 'Chargement…' })
     expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
+    expect(etat.style.minHeight, 'la hauteur du contenu est réservée').toBe('720px')
     expect(screen.queryByTestId('cal143-cascade')).toBeNull()
 
     const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
