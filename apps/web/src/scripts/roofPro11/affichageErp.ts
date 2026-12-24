@@ -1,6 +1,6 @@
 // R2-16/17 — textes de l'atelier ERP qui lisent le bloc `chiffrage` SERVI. Fonctions pures (aucun DOM, aucun calcul d'argent :
 // on affiche ce que le serveur a servi, ou l'estimation prudente déjà calculée par l'appelant). Site public : jamais appelées.
-import { fmt, fmtMad } from './dom';
+import { fmt, fmtKwc, fmtKwcCourt, fmtMad } from './dom';
 import { annualSavingsMad, degradationFactor, ANNUAL_DEGRADATION, LIFETIME_YEARS } from '../../lib/estimatorBrainV2';
 import { type CardData, type ChiffrageAtelier } from './types';
 import { memeTaille, phraseTailles, tailleDifferente } from './tailleConception'; // T4-X9 — LE prédicat de taille
@@ -236,6 +236,10 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
     an1: d.savingsHigh, an25: sav25.high,
   });
 }
+
+/** UN-CHIFFRE-CONSTRUCTEUR — le kWc d'une zone, d'un bâtiment ou du Total : en ERP comme la carte (`fmtKwc`, deux
+ *  décimales) ; site public : le texte d'avant. */
+export const texteKwcZone = (kwc: number, erp: boolean): string => `${(erp ? fmtKwc : fmtKwcCourt)(kwc)} kWc`;
 
 let blocLu: ChiffrageAtelier | null | undefined = null;
 /** Le bloc de la dernière `productionServie`, rendu UNE fois (`null` ensuite) : la pose n'en reçoit qu'un lecteur `(kwc) =>
