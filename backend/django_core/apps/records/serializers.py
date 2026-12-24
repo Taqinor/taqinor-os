@@ -9,6 +9,7 @@ from rest_framework import serializers
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import (
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie)
+from core.texte_libre import SansMontantMixin
 
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
@@ -136,8 +137,8 @@ class ActivityTypeSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
         read_only_fields = ['est_systeme']
 
 
-class ActivitySerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
-                         SameCompanyFKSerializerMixin,
+class ActivitySerializer(SansMontantMixin, IdInconnu404Mixin,
+                         ChampsStrictsSansDecimalMixin, SameCompanyFKSerializerMixin,
                          serializers.ModelSerializer):
     # ASEC6 — utilisateur assigné et type bornés à la société de la requête
     # (primitive AUD601/ACAL298 : un id étranger = « objet inexistant », 400).
@@ -242,7 +243,7 @@ class ActivitySerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
         return None
 
 
-class ChatterActivitySerializer(serializers.ModelSerializer):
+class ChatterActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     """ARC8/ARC9 — enveloppe de LECTURE uniforme d'une entrée de chatter.
 
     Sérialise une ``records.Activity`` portant une entrée de chatter (``kind``
@@ -338,7 +339,8 @@ class AttachmentSerializer(serializers.ModelSerializer):
         return f'/api/django/records/attachments/{obj.id}/download/'
 
 
-class CommentSerializer(ChampsStrictsSansDecimalMixin, serializers.ModelSerializer):
+class CommentSerializer(SansMontantMixin, ChampsStrictsSansDecimalMixin,
+                        serializers.ModelSerializer):
     """FG7 — Commentaire générique avec @mentions."""
     author_username = serializers.CharField(
         source='author.username', read_only=True, default=None, allow_null=True)
