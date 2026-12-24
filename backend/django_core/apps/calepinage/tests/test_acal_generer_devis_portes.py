@@ -928,6 +928,9 @@ class GenererDevisPortesTest(BaseApiCalepinage):
         phrase = str(refus.data['roof_layout'][0])
         self.assertIn('Le pan B recouvre le pan A sur 20,0 m²', phrase)
         self.assertIn('Corrigez le contour du pan B ou du pan A', phrase)
+        self.assertIn('Dans l’atelier, étape Toit', phrase)
+        self.assertIn('supprimez le pan en trop', phrase)
+        self.assertIn('Si l’un est un étage, donnez à chacun son bâtiment et la hauteur de ce bâtiment', phrase)
         self.assertEqual(Devis.objects.count(), avant)
 
         enregistrer_layout(self.original, copy.deepcopy(TOIT), user=self.user)
