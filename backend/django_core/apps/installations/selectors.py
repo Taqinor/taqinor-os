@@ -1173,9 +1173,10 @@ def reserve_resume(reserve):
     # CIQ628 — une réserve peut être posée directement sur le chantier.
     chantier_id = (getattr(intervention, 'installation_id', None)
                    or getattr(reserve, 'installation_id', None))
+    from .texte_libre import sans_montant
     return {
         'id': reserve.id,
-        'description': reserve.description or '',
+        'description': sans_montant(reserve.description) or '',
         'statut': reserve.statut,
         'intervention_id': reserve.intervention_id,
         'chantier_id': chantier_id,
@@ -3108,9 +3109,10 @@ def pv_recette_ci(chantier):
             'essais': [{'libelle': libelle, 'ok': getattr(record, champ)}
                        for champ, libelle in _ESSAIS_PV_CI],
         }
+    from .texte_libre import sans_montant
     return {
         'recette': recette,
-        'reserves': [{'description': r.description or '',
+        'reserves': [{'description': sans_montant(r.description) or '',
                       'date_echeance': r.date_echeance,
                       'responsable': r.responsable or ''}
                      for r in reserves_ouvertes(chantier)],
@@ -3152,6 +3154,7 @@ def recette_ci_portail(company, client_id, chantier_id):
     from .services import (
         LIBELLE_PR, pr_mesure_recette, reception_contrat, reserves_ouvertes,
     )
+    from .texte_libre import sans_montant
     reception = reception_contrat(chantier)
     return {
         'date': (record.date_essai.isoformat()
@@ -3160,7 +3163,7 @@ def recette_ci_portail(company, client_id, chantier_id):
         'pr': pr_mesure_recette(record),
         'pr_libelle': LIBELLE_PR,
         'reserves_ouvertes': [
-            {'description': r.description or '',
+            {'description': sans_montant(r.description) or '',
              'date_echeance': (r.date_echeance.isoformat()
                                if r.date_echeance else None)}
             for r in reserves_ouvertes(chantier)],

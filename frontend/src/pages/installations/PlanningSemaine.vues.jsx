@@ -7,7 +7,7 @@ import installationsApi from '../../api/installationsApi'
 import RechercheAilleurs from './PlanningRecherche'
 import { Spinner } from '../../ui'
 import {
-  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, cleLigne, alerteConflit, causesDe,
+  abrege, quantieme, moisFr, majuscule, decaler, dateLongue, kwc, pluriel, correspond, lundisDuMois, attenteClient, remedesDe, rangerBande, place, conflitsDe, cleLigne, alerteConflit, causesDe, raisonRemede,
 } from './PlanningSemaine.helpers'
 
 // La carte (Leaflet) est un gros module : chargée à la demande, comme « Ma tournée ».
@@ -31,6 +31,36 @@ export const Nuage = () => (
     <path d="M7 16a4 4 0 0 1 .6-7.95A5.5 5.5 0 0 1 18 9.5a3.25 3.25 0 0 1-.5 6.5z" /><path d="M9 19.5v1M13 19.5v1M17 19.5v1" />
   </svg>
 )
+
+// Bande météo (voir `bandeMeteo`) : une case par jour, ou par suite de jours de même état.
+export function BandeMeteo({ bande, jours }) {
+  const dire = (g) => {
+    if (g.etat === 'risque') {
+      const villes = [...new Set(g.risques.map((r) => r.ville).filter(Boolean))]
+      return (
+        <span className="pl-meteo__risque" title={g.risques.map((r) => r.texte).filter(Boolean).join(' ')}>
+          <Nuage />{[causesDe(g.risques).join(' et '), villes.length === 1 ? villes[0] : `${g.risques.length} ${pluriel(g.risques.length, 'site')}`].filter(Boolean).join(' · ')}
+        </span>
+      )
+    }
+    if (g.etat === 'attente') return 'Prévision pas encore disponible'
+    if (g.etat === 'calme') return 'Aucun risque annoncé'
+    if (g.etat === 'vide') return bande.length === 1 ? 'Aucune pose à venir ces jours-là : pas de prévision à lire' : null
+    // Position absente : le nom du chantier mène à sa fiche. Sur un seul jour, la case est étroite.
+    const noms = g.sans.map((c) => c.client).join(', ')
+    if (g.fin === g.debut) return <Link to={`/chantiers?id=${g.sans[0].installation_id}`} className="pl-meteo__lien" title={noms} aria-label={`Position du chantier à renseigner : ${noms}`}>Position à renseigner</Link>
+    return <>Position du chantier à renseigner :{g.sans.map((c) => <Link key={c.installation_id} to={`/chantiers?id=${c.installation_id}`} className="pl-meteo__lien">{c.client}</Link>)}</>
+  }
+  return (<>
+    <span className="pl-meteo__titre">Météo sur les sites</span>
+    {bande.map((g) => (
+      <span key={g.debut} className="pl-meteo__jour" data-etat={g.etat} data-du={jours[g.debut].date} data-au={jours[g.fin].date} style={{ gridColumn: `${g.debut + 2} / ${g.fin + 3}` }}
+        title={g.etat !== 'sans' && g.etat !== 'vide' && g.sans.length ? `Sans position : ${g.sans.map((c) => c.client).join(', ')}` : undefined}>
+        <span className="pl-meteo__dit">{dire(g)}</span>
+      </span>
+    ))}
+  </>)
+}
 
 // Vue « Mois » : les semaines qui couvrent le mois, lues par la MÊME route que la semaine
 // (six jours, sept quand on pose un dimanche). Un jour dit ses chantiers, toutes équipes
@@ -67,10 +97,10 @@ export function PlanningMois({ mois, q, saisie, onSemaine, onMois }) {
             {cartes.map((c) => {
               const attente = attenteClient(c)
               return (
-                <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte"
+                <Link key={c.intervention_id ?? `inst-${c.installation_id}`} to={`/chantiers?id=${c.installation_id}`} className="pl-mois__carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined}
                   data-attente={attente ? 'oui' : undefined}
                   data-hors-recherche={correspond(q, c.client, c.ville, c.reference, c.equipe) ? undefined : 'oui'}
-                  title={[c.client, c.ville, c.type_libelle, c.equipe, attente].filter(Boolean).join(' · ')}>{c.client}{attente && <span className="sr-only">{` : ${attente}`}</span>}</Link>
+                  title={[c.client, c.ville, c.type_libelle, c.equipe, c.retard_jours > 0 && `en retard de ${c.retard_jours} ${pluriel(c.retard_jours, 'jour')}`, attente].filter(Boolean).join(' · ')}>{c.client}{attente && <span className="sr-only">{` : ${attente}`}</span>}</Link>
               )
             })}
             {proposes.filter((x) => x.date === date).map((x) => <span key={`p${x.installation_id}`} className="pl-mois__carte" data-propose="oui">{`Proposé ici : ${x.client}`}</span>)}
@@ -150,7 +180,7 @@ export function CartePlanning({ segment, jours, onPlanifier, onRedater, glisser,
   // entier : la fenêtre dit chaque jour d'arrivée avant d'écrire (PLA4-M5).
   const redatable = Boolean(onRedater) && c.type === 'pose' && !sansIntervention
   const lien = (
-    <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
+    <Link to={`/chantiers?id=${c.installation_id}`} draggable={redatable ? false : undefined} className="pl-carte" data-retard={c.retard_jours > 0 ? 'oui' : undefined} data-conflit={conflit ? 'oui' : undefined} data-attente={attente ? 'oui' : undefined} data-hors-recherche={estompe ? 'oui' : undefined}
       title={[c.client, [c.ville, c.type_libelle, ...taille].filter(Boolean).join(' · '), quand, c.materiel_manques > 0 && `${c.materiel_manques} ${pluriel(c.materiel_manques, 'article')} à commander`].filter(Boolean).join(' — ')}>
       <span className="pl-carte__client">{etiree && c.ville ? `${c.client} — ${c.ville}` : c.client}</span>
       {detailLie && <span className="pl-carte__detail">{detailLie}</span>}
@@ -204,7 +234,7 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
     }
     if (g.propose) {
       return (
-        <div key={`p${g.propose.installation_id}`} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
+        <div key={`p${g.propose.installation_id}`} title={raisonRemede(g.propose)} className="pl-rang pl-propose" data-du={jours[g.debut].date} data-au={jours[g.fin].date}>
           <span className="pl-propose__titre">{`Proposé ici : ${g.propose.client}`}</span>
           {g.propose.jalon && <span className="pl-propose__qui">{`après ${g.propose.jalon.type === 'raccordement' ? 'son raccordement' : 'sa mise en service'} du ${abrege(g.propose.jalon.date)} ${quantieme(g.propose.jalon.date)}`}</span>}
           {g.propose.nom_personne && eq.technicien_id == null && <span className="pl-propose__qui">{`avec ${g.propose.nom_personne}`}</span>}
@@ -259,7 +289,8 @@ export function BandeEquipe({ eq, jours, absences, conflits, proposes, raisons, 
           {p.segments.map(segment)}
           {alertes[i].length > 0 && (
             <div className="pl-rang pl-rang--alerte" data-du={jours[i].date} data-au={jours[i].date}>
-              {alertes[i].map((t) => <span key={t} className="pl-case__alerte"><Alerte />{t}</span>)}
+              {/* Une case fait 93 px : « le même jour » se lit déjà à la colonne, il reste pour les lecteurs d'écran. */}
+              {alertes[i].map((t) => <span key={t} className="pl-case__alerte" title={t}><Alerte /><span>{t.replace(/ le même jour$/, '')}{t.endsWith(' le même jour') && <span className="sr-only"> le même jour</span>}</span></span>)}
             </div>
           )}
         </div>

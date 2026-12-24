@@ -69,21 +69,11 @@ export const BINARY_OPS = {
 /** Les types de cette file qui ne sont pas des photos : comptés comme des envois ordinaires. */
 export const SANS_PHOTO = [BINARY_OPS.CHOIX_PHOTOS_CLIENT, BINARY_OPS.MOT_POUR_DEMAIN]
 
-/** Laisse le mot au journal du chantier (de l'intervention sans chantier). */
-export const laisserMot = ({ chantier, intervention, corps }) => (chantier
-  ? installationsApi.noterMuet(chantier, corps) : installationsApi.noterInterventionMuet(intervention, corps))
-
-/* Une réponse perdue n'est pas un échec : le mot est peut-être déjà au journal. On relit avant de renvoyer, avec dix
-   minutes de tolérance entre l'horloge du téléphone et celle du serveur. */
-const TOLERANCE_HORLOGE_MS = 10 * 60000
-async function rejouerMot(meta) {
-  const lu = await (meta.chantier ? installationsApi.getHistoriqueMuet(meta.chantier)
-    : installationsApi.getInterventionHistoriqueMuet(meta.intervention)).catch(() => null)
-  const depuis = new Date(meta.saisi_le).getTime() - TOLERANCE_HORLOGE_MS
-  const deja = Array.isArray(lu?.data)
-    && lu.data.some((a) => a.body === meta.corps && new Date(a.created_at).getTime() >= depuis)
-  return deja ? null : laisserMot(meta)
-}
+/** Laisse le mot au journal du chantier (de l'intervention sans chantier). Une réponse perdue n'est pas un échec : le
+    renvoi porte la même `cle`, et le serveur n'écrit qu'une note par clé. Jamais de comparaison de textes : le journal
+    relu masque les montants pour le technicien. */
+export const laisserMot = ({ chantier, intervention, corps, cle }) => (chantier
+  ? installationsApi.noterMuet(chantier, corps, cle) : installationsApi.noterInterventionMuet(intervention, corps, cle))
 
 const _binaryStore = createBinaryOutboxStore()
 
@@ -91,11 +81,11 @@ async function binaryUploader(entry) {
   if (entry.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT) {
     return installationsApi.choisirPhotosClient(entry.meta.intervention, entry.meta.photos)
   }
-  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return rejouerMot(entry.meta)
+  if (entry.op_type === BINARY_OPS.MOT_POUR_DEMAIN) return laisserMot({ ...entry.meta, cle: entry.client_op_id })
   const file = new File([entry.bytes], entry.name || 'photo.jpg',
     { type: entry.type || 'image/jpeg' })
   if (entry.op_type === BINARY_OPS.PHOTO_INTERVENTION) {
-    return installationsApi.ajouterPhoto(
+    return installationsApi.ajouterPhotoMuet(
       entry.meta.intervention, file, entry.meta.slot, undefined, entry.meta.geo)
   }
   if (entry.op_type === BINARY_OPS.PHOTO_VISITE) {
@@ -123,18 +113,39 @@ export const binaryOutbox = new BinaryOutbox({
   accepte: (entry) => Object.values(BINARY_OPS).includes(entry.op_type),
 })
 
+/* Tour 5 — toute photo passe par la file : une photo prise pendant un envoi demande un second passage au lieu
+   d'attendre le prochain retour du réseau. Chaque appelant attend la fin du vidage complet. */
+const viderUneFois = binaryOutbox.flush.bind(binaryOutbox)
+let vidage = null
+let encore = false
+binaryOutbox.flush = () => {
+  if (vidage) { encore = true; return vidage }
+  vidage = (async () => {
+    try {
+      let total = await viderUneFois()
+      while (encore) {
+        encore = false
+        const suite = await viderUneFois()
+        total = { ...suite, flushed: total.flushed + suite.flushed, failed: total.failed + suite.failed }
+      }
+      return total
+    } finally { vidage = null; encore = false }
+  })()
+  return vidage
+}
+
 /**
- * EZ8 — met une photo COMPRESSÉE en file (ArrayBuffer). À n'appeler que sur un
- * échec RÉSEAU : une erreur applicative doit rester visible, pas être filée.
- * Relaie `OutboxQuotaError` (message français prêt à afficher).
+ * EZ8 — met une photo COMPRESSÉE en file (ArrayBuffer). `clientOpId` : la clé
+ * choisie par l'appelant, pour suivre SA photo. Relaie `OutboxQuotaError` (message français prêt à afficher).
  */
-export async function queuePhoto(blob, { intervention, slot, geo }) {
+export async function queuePhoto(blob, { intervention, slot, geo, clientOpId }) {
   const bytes = await blob.arrayBuffer()
   const id = await binaryOutbox.enqueue(
     BINARY_OPS.PHOTO_INTERVENTION,
     // La position et l'heure de la PRISE voyagent avec la photo, pas celles du renvoi.
     { intervention, slot, ...(geo && { geo }) },
     { bytes, name: blob.name || 'photo.jpg', type: blob.type || 'image/jpeg' },
+    { clientOpId },
   )
   notifyOfflineOutboxChange()
   requestBackgroundSync()
@@ -167,10 +178,11 @@ export async function filerChoixPhotos(intervention, photos) {
   requestBackgroundSync()
 }
 
-/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, saisi_le }`. */
-export async function filerMot(mot) {
+/** Garde le mot pour demain ; il part seul au retour du réseau. `mot` = `{ intervention, chantier, corps, cle }` :
+    la clé du premier essai sert au renvoi. */
+export async function filerMot({ cle, ...mot }) {
   await binaryOutbox.enqueue(BINARY_OPS.MOT_POUR_DEMAIN, mot,
-    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' })
+    { bytes: new ArrayBuffer(0), name: 'mot', type: 'application/json' }, { clientOpId: cle })
   notifyOfflineOutboxChange()
   requestBackgroundSync()
 }

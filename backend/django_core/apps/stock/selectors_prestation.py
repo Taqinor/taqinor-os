@@ -12,25 +12,37 @@ Module à part car ``selectors.py`` est un fichier mur
 #: Rôles de devis (``core.product_roles.ROLES_DEVIS``) qui sont des prestations.
 ROLES_PRESTATION = ('installation', 'transport', 'suivi')
 
+#: Familles de catégorie GÉNÉRIQUES (``Categorie.TypeEquipement``) : elles ne
+#: disent pas ce qu'est l'article. « accessoire » reçoit tout le petit matériel
+#: (et, dans le jeu de démonstration, « Installation » et « Transport ») ;
+#: « protection » est la catégorie fourre-tout du catalogue semé
+#: (``seed_catalogue.classify_categorie``). Une catégorie absente ou non typée
+#: est générique aussi. Toute autre famille est précise.
+FAMILLES_GENERIQUES = ('accessoire', 'protection')
 
-def est_prestation(produit, nature=None):
-    """La fiche d'abord : nature gelée de la nomenclature (``nature``) ou
-    catégorie de type ``service``, puis le rôle DÉCLARÉ ; le nom seulement en
-    dernier recours, par le classifieur du devis
-    (``core.product_roles.role_effectif``). ``produit`` avec sa catégorie
-    chargée (``select_related('categorie')``) ; ``None`` = ligne libre."""
+
+def est_prestation(produit, nature=None, designation=''):
+    """Du plus sûr au moins sûr : le rôle DÉCLARÉ de la fiche (un rôle de
+    matériel l'emporte toujours) ; la nature gelée de la nomenclature
+    (``nature``) ou la catégorie de type ``service`` ; une famille PRÉCISE
+    (panneau, onduleur, câble, pompe…), qui est du matériel quel que soit le
+    nom ; enfin, famille générique ou absente, le NOM, par le classifieur du
+    devis (``classer_produit_nom``), jamais une seconde liste de mots.
+
+    ``produit`` avec sa catégorie chargée (``select_related('categorie')``) ;
+    ``None`` = ligne libre, reconnue à sa ``designation``."""
     from apps.ventes.selectors import classer_produit_nom
-    from core.product_roles import role_effectif
-    type_equipement = getattr(
-        getattr(produit, 'categorie', None), 'type_equipement', None)
-    if 'service' in (nature, type_equipement):
+    from core.product_roles import role_declare
+    declare = role_declare(getattr(produit, 'role_devis', None))
+    if declare:
+        return declare in ROLES_PRESTATION
+    famille = getattr(getattr(produit, 'categorie', None), 'type_equipement', None)
+    if 'service' in (nature, famille):
         return True
-    if produit is None:
+    if famille and famille not in FAMILLES_GENERIQUES:
         return False
-    role, _source = role_effectif(
-        role_devis=produit.role_devis, type_equipement=type_equipement,
-        nom=produit.nom, classer_nom=classer_produit_nom)
-    return role in ROLES_PRESTATION
+    nom = designation if produit is None else produit.nom
+    return classer_produit_nom(nom or '') in ROLES_PRESTATION
 
 
 def sans_prestations(produits, bom):
@@ -40,4 +52,4 @@ def sans_prestations(produits, bom):
     geles = {ligne.get('produit_id') for ligne in bom or ()
              if isinstance(ligne, dict) and ligne.get('nature') == 'service'}
     return {pk: produit for pk, produit in produits.items()
-            if pk not in geles and not est_prestation(produit)}
+            if not est_prestation(produit, 'service' if pk in geles else None)}

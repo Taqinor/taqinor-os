@@ -198,3 +198,30 @@ Fusion de `origin/dev-l5-chantiers-lot3` (ae2cef46ef), sans rebase. Code : commi
 **Contrôles.** `features/installations` et `pages/installations` : 1329 tests passés avant le dernier test ajouté, puis ceux de l'écran rejoués ; eslint 0 ; gardes de dates, propriété, API, doublons, routes, page 1 : OK.
 
 **À juger à l'écran** : page STATIQUE seulement (1440 × 900 : page de 900 px, 9 lignes, liste qui défile). Jamais vus sur la pile réelle : le détail déplié et la ligne d'Omar Tazi.
+
+## Verdict 5 du relecteur neuf (24/12, PROCHE)
+
+Pile relue : 5ff2fc0376. Le fichier `verdicts-5/Aujourdhui.md` n'était pas encore poussé : travail fait sur le résumé de l'orchestrateur. Un commit par point.
+
+| Écart | Sort | Ce que fait l'écran |
+|---|---|---|
+| AU4-2 | écran fermé, **numéro : serveur** | Plus aucun lien sans destinataire. Lien nul, lien sans numéro ou refus 409 : le motif prend la place du bouton, après l'appui. Motif servi (`motif`) d'abord, sinon « WhatsApp indisponible : pas de contact de site sur ce chantier. » Une panne garde le bouton et dit l'erreur. Bouton sur une ligne de texte, 44 px. |
+| AU4-8 | fermé | « dont 9 à l'heure, 3 à régler et 1 en retard » : les trois parts servies (`a_l_heure`, `nb_a_regler`, `en_retard`). |
+| AU4-10 | **serveur** | Voir ci-dessous. |
+| AU4-16 | fermé (`MaterielChantiers.jsx`) | Dès l'appui : bouton inactif, « Préparation… ». |
+| AU4-17 | fermé (`ReceptionChantier.jsx`) | Flèche et Échap suivent `state.retour` (écran du module seulement), à défaut la fiche. Échap ne quitte ni un dialogue ni un champ. |
+| AU5-1 | cause trouvée par lecture du code, fermé (`PlanificationPage.jsx`, `installationsApi.js`) | Le Planning s'ouvre puis lit `equipes/`, que le serveur refuse vraiment à l'Admin Ventes (`EquipeViewSet` : `LectureDuModule`, sans octroi). Le bandeau global montrait ce refus ; l'écran sait s'en passer, il ne le montre plus. |
+| AU5-2 | fermé | Sans bouton servi : « Ouvrir la fiche » (client à confirmer), « Ouvrir le planning » (sans équipe, à déplacer). |
+| AU5-3 | fermé | Acompte et matériel du même chantier : une ligne, deux boutons, les articles manquants dits une fois. Un conflit garde sa ligne. |
+| AU5-4 | fermé | À partir de quatre cartes, elles se resserrent : cinq tiennent dans 463 px. |
+
+**AU4-10 : le serveur sert deux valeurs, le Planning a raison.**
+- Accueil : `synthese.prets_a_poser.nombre` (`synthese_chantiers._prets_a_poser`) exige aussi la date, l'équipe et la confirmation du client.
+- Planning : `a_placer[].prete` (`planning_semaine._a_placer`) = `manques_avant_pose` vide : acompte, matériel, dossier.
+- La maquette de l'accueil écrit « Villa Idrissi : matériel complet, acompte reçu, date à fixer » : un chantier SANS date y est prêt. L'exemple du contrat aussi.
+- À faire : `_prets_a_poser` retient les chantiers pas commencés dont `manques_avant_pose` est vide, et `resume` dit ce qui reste. `filtres.prets_a_poser` (écran Chantiers) suit, car il vient de la même liste. L'écran n'a rien à changer pour le nombre.
+- Pas contourné ici : lire le Planning depuis l'accueil laisserait le filtre de Chantiers sur l'autre nombre.
+
+**Fichiers d'autres lanes touchés**, à la demande de l'orchestrateur, un commit chacun : `MaterielChantiers.jsx` (AU4-16), `ReceptionChantier.jsx` (AU4-17), `PlanificationPage.jsx` et `installationsApi.js` (AU5-1).
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
