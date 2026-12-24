@@ -1320,7 +1320,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     const free = freeOn ? 0 : emptyIndices(layoutState).length;
     // ACAL1520 — la puissance du module DÉSIGNÉ du pan actif (comme la pastille) ; sans choix : défaut atelier.
     // Lot 22 (reprise) — la MÊME résolution que la carte, la ligne du pan, le total et le tableau.
-    const moduleDuPan = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument));
+    const moduleDuPan = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
     const kwc = (!estRefus(moduleDuPan) && kwcDuPan(count, moduleDuPan)) || count * PANEL_KWC;
     if (layoutCountEl) layoutCountEl.textContent = fmt(count);
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;

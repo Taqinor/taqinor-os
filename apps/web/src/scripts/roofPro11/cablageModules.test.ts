@@ -614,6 +614,24 @@ describe('853 — un pan sans module dans un dossier à un seul module', () => {
     expect(enregistre.result?.kwc).toBeCloseTo(8.605, 9);
   });
 
+  it('posé en 720 W, dossier [715] annoncé à 720 : le pan sans module garde son 720', () => {
+    const doc = { version: 2, activeAreaId: 'b', modules: [m715], panelWatt: 720, result: { panels: 16, kwc: 11.52 },
+      zones: [pan('b', 16, 720, rectRing(24, 8))] };
+    const lu = hydrateFromDevis({ id: null, geometrie: { roof_layout: doc } as never, cibleVendue: false });
+    const areas = lu.zones as AreaRecord[];
+    poserModuleDeDepart(areas, doc.zones, null, doc);
+    areas.push(panDeTest('c'));
+    document.body.innerHTML = '<div id="rp9-areas"><ul id="liste"></ul></div>';
+    const total = document.createElement('span');
+    const ctx = { ...ctxDeBase(areas, 'c'), activeArea: () => areas[1], closed: true, surfacesPose: [], documentRelu: lu.documentRelu,
+      modulesDuDocument: lu.modulesDuDocument, dom: { areasWindowEl: document.getElementById('rp9-areas'),
+        areasListEl: document.getElementById('liste'), areasTotalKwcEl: total,
+        areasTotalPanelsEl: document.createElement('span') } } as unknown as Ctx;
+    createZones(ctx, { setStatus: vi.fn() }).renderAreasPanel();
+    expect(total.textContent).toBe('11,52 kWc');
+    expect(areas[0].moduleId).toBeUndefined();
+  });
+
   it('pose recalculée puis enregistrée : le pan sans module s’écrit à la fiche du dossier', () => {
     const { ctx, areas } = ouvrir();
     areas[1].renderPlan = { pack: { azimuthDeg: 180, origin: [-7.6, 33.5] }, tiltDeg: 15, family: 'south', flush: false, count: 5,

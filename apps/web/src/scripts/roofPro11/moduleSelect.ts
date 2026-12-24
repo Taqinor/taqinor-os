@@ -265,16 +265,17 @@ export function moduleDeclare(doc: { modules?: unknown; panelWatt?: unknown } | 
 
 /**
  * Le module d'un pan pour sa PUISSANCE : le sien ; un pan sans `moduleId`, dans un document qui ne déclare qu'UN module,
- * prend celui-là (la règle du lecteur serveur `core/calepinage/pans_poses.py`). Jamais pour une installation existante.
+ * prend celui-là s'il est à la puissance `panelWatt` du document (rien sans `panelWatt`) (la règle du lecteur serveur `core/calepinage/pans_poses.py`). Jamais pour une installation existante.
  * N'écrit rien sur le pan.
  */
 export function moduleIdDuPan(
   pan: { moduleId?: string | null; existant?: boolean } | null | undefined,
   modulesDuDocument: readonly unknown[] | null | undefined,
+  panelWatt: unknown,
 ): string | undefined {
   if (pan?.moduleId) return pan.moduleId;
-  const seul = !pan?.existant && modulesDuDocument?.length === 1 ? modulesDuDocument[0] as Partial<ModuleDocument> : null;
-  return seul?.id && positif(seul.pmaxWc) ? seul.id : undefined;
+  const seul = pan?.existant ? null : moduleDeclare({ modules: modulesDuDocument, panelWatt });
+  return seul && positif(seul.pmaxWc) ? seul.id : undefined;
 }
 
 /** ACAL1273 — document relu SANS aucun module : le module de départ sur chaque pan (hors installation

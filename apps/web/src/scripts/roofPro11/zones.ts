@@ -1234,7 +1234,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
    * `computePanStats` ne mesure l'empreinte que sur des cotes présentes.
    */
   function moduleDuPan(a: AreaRecord): ModuleDocument | null {
-    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, moduleIdDuPan(a, ctx.modulesDuDocument));
+    const module = moduleEffectifDuPan(catalogueAtelier.choisissables, ctx.modulesDuDocument, moduleIdDuPan(a, ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
     return estRefus(module) || module.id === ID_MODULE_PAR_DEFAUT ? null : module;
   }
 

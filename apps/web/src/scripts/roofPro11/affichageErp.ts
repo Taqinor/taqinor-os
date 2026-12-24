@@ -152,7 +152,7 @@ export function cibleDeLAtelier(ctx: { opts?: { chiffrage?: unknown; hydrate?: {
 /** La puissance (Wc) du module posé sur le pan actif — le même résolveur que la pastille du panneau de pose (`layoutEditor`) ;
  *  `null` quand le module désigné est refusé. Sert à compter LA cible dans ce module. */
 export function wattDuPanActif(ctx: { opts?: { modulesDisponibles?: unknown } | null; modulesDuDocument?: Array<Record<string, unknown>>; activeArea?: () => { moduleId?: string | null } | undefined }): number | null {
-  const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument));
+  const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
   return estRefus(m) ? null : m.pmaxWc;
 }
 

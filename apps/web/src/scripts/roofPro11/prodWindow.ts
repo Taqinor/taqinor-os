@@ -170,7 +170,7 @@ export function createProdWindow(ctx: Ctx, dom: ProdWindowDom, deps: ProdWindowD
   /** Demande croisée — kWc d'UN panneau : le module DÉSIGNÉ du pan actif, même résolution que le bandeau (layoutEditor,
    *  ACAL1520) ; sans choix ou sans puissance renseignée : le défaut de l'atelier (720 W). */
   const kwcParPanneau = (): number => {
-    const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument));
+    const m = resoudreModuleDuPan(catalogueAvecModulesDuDocument(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument).catalogue, moduleIdDuPan(ctx.activeArea?.(), ctx.modulesDuDocument, ctx.documentRelu?.panelWatt));
     return (!estRefus(m) && kwcDuPan(1, m)) || PANEL_KWC;
   };
 
