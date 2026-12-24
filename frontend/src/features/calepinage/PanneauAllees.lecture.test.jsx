@@ -20,7 +20,7 @@ describe('PanneauAllees — réglages de la société illisibles', () => {
     expect(avis).toHaveTextContent('n’a pas pu être lu')
     expect(screen.queryByTestId('cal-allees-non-reglee')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    await vi.waitFor(() => expect(screen.getByTestId('cal-allees-actuelle')).toHaveTextContent('0,9'))
+    await vi.waitFor(() => expect(screen.getByTestId('cal-allees-actuelle')).toHaveTextContent('0.9 m'))
     expect(screen.queryByTestId('cal-allees-lecture-echec')).toBeNull()
   })
 })
