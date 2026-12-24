@@ -28,6 +28,8 @@ import { publierConceptionRefusee } from './refusPublie'
 import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import ResultatHeros from './ResultatHeros'
+import TuilesResultat from './TuilesResultat'
+import { sousTitrePose } from '../atelier/coque/projet'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
@@ -820,5 +822,27 @@ describe('UN-CHIFFRE-EXPERT — la « Puissance installée » est la puissance p
       <MemoryRouter><ResultatHeros total={d.production.total} simule resultat={d} /></MemoryRouter>)
     expect(container).toHaveTextContent('8,64 kWc')
     expect(container).not.toHaveTextContent('5,76')
+  })
+})
+
+describe('UN-CHIFFRE-EXPERT — parité : en-tête, Résultats et Expert, mêmes chaînes', () => {
+  it('panneaux non raccordés : même kWc (en-tête et Expert), mêmes pertes totales (Résultats et Expert)', () => {
+    const d = avecNonRaccordes()
+    const texte = (element) => {
+      const { container } = render(<MemoryRouter>{element}</MemoryRouter>)
+      const lu = container.textContent.replace(/\s+/g, ' ')
+      cleanup()
+      return lu
+    }
+    const enTete = sousTitrePose(d).replace(/\s+/g, ' ')
+    const tuiles = texte(<TuilesResultat data={d} />)
+    const expert = texte(<ResultatHeros total={d.production.total} simule resultat={d} />)
+    const kwc = /(\d[\d ]*,\d+) kWc/
+    const pertes = (bloc, libelle) => bloc.match(new RegExp(`${libelle}\\s*(\\d+,\\d+) ?%`))?.[1]
+
+    expect(enTete.match(kwc)?.[1]).toBe('8,64')
+    expect(expert.match(new RegExp(`Puissance installée${kwc.source}`))?.[1]).toBe(enTete.match(kwc)[1])
+    expect(pertes(tuiles, 'Pertes au total')).toBe('20,1')
+    expect(pertes(expert, 'Pertes totales')).toBe(pertes(tuiles, 'Pertes au total'))
   })
 })
