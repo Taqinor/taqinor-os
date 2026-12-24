@@ -41,7 +41,6 @@ import RemplissageProuve from './RemplissageProuve'
 import PanneauAllees from './PanneauAllees'
 // CAL188 — le badge « calepinage périmé », lu du MÊME champ serveur.
 import BadgePerime from './BadgePerime'
-import { RAISON_SANS_DROIT_MODIFIER, SORTIES_FERMETURE, fermetureAtelier } from './conflitEcriture'
 import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
 /* CALX1 — LE RAIL D'ONGLETS. Treize écrans du module étaient servis par le
    routeur (`module.config.jsx`) sans qu'aucun lien du dépôt n'y mène : livrés
@@ -50,7 +49,7 @@ import { CLASSES_PASTILLE_PERIMEE } from './BadgePerime.helpers'
    panneau = UNE ligne en fin de `atelier/onglets.js` ; ce fichier-ci n'est plus
    rouvert (décision D-CALX 3 et 13). */
 import Rail from './atelier/Rail'
-import { PARAM_ONGLET } from './atelier/onglets'
+import BandeauVerrou from './atelier/BandeauVerrou'
 // ACAL600 — le niveau expert, tenu ICI (un seul état) ; « Comparer d'autres modules ».
 import { PARAM_MODE, useModeExpert } from './atelier/modeExpert'
 import ComparerModules from './ComparerModules'
@@ -86,16 +85,6 @@ function valeur(brut, suffixe = '') {
 }
 
 
-/* ============================================================================
-   ACAL42 — LE BANDEAU DE LECTURE SEULE : LE MOTIF DU SERVEUR, AUCUNE PORTE.
-   ----------------------------------------------------------------------------
-   Le verrou du calepinage EST le verdict ventes du geste CALEPINAGE (un devis
-   envoyé se corrige ; accepté, refusé, expiré ou remplacé se RÉVISE). Il n'y a
-   plus de « Déverrouiller » (CALX27 retiré) : le seul geste qui rouvre une
-   conception figée est « Réviser (v2) », porté par `BoutonDevis` (même
-   `reviserEtOuvrir`, jamais un second). Le motif est `contexte.raison_lecture_seule`,
-   la phrase du serveur reprise MOT POUR MOT — aucun état local.
-   ========================================================================== */
 /* Recette V1-01 — ce que « Resynchroniser » fera du devis lié, selon son statut (règle QJR5, miroir
    de `ventes/domain/resynchronisation.py`) : le brouillon se corrige sur place ; accepté, refusé,
    expiré se révisent (V2), jamais modifiés.
@@ -110,34 +99,6 @@ function libelleDevisPerime(statut) {
     return `Devis ${LIBELLES_DEVIS_FIGES[statut]} : il ne sera pas modifié — créez une révision`
   }
   return 'Devis périmé — à resynchroniser'
-}
-
-/* FERMETURE — la raison (et son état) vient de `fermetureAtelier`, les mêmes mots que les panneaux ; « figée » et
-   « Réviser » ne se disent que d'un devis figé. Le compte sans droit : sa raison dit déjà qui peut modifier. */
-const GESTE_REVISER = 'Pour changer cette conception, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.'
-const GESTES_BANDEAU = { revisable: GESTE_REVISER, archive: SORTIES_FERMETURE.archive }
-
-function BandeauVerrou({ contexte, calepinageId }) {
-  const { etat, raison } = fermetureAtelier(contexte)
-  const [params] = useSearchParams() // le lien du principal revient sur l'onglet ouvert (la comparaison des variantes)
-  const onglet = params.get(PARAM_ONGLET)
-  // Sans droit avec un motif servi : le bandeau, seul à parler, dit aussi qui peut modifier.
-  const geste = GESTES_BANDEAU[etat] ?? (etat === 'sans_droit' && raison !== RAISON_SANS_DROIT_MODIFIER ? SORTIES_FERMETURE.sans_droit : null)
-  return (
-    <div className="mt-4 border border-brass-400/40 p-3" data-testid="cal-bandeau-lecture-seule">
-      <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">
-        {etat === 'revisable' || etat === 'fige' ? 'Conception figée' : 'Lecture seule'}
-      </p>
-      <p className="mt-1 text-sm text-foreground" data-testid="cal-bandeau-lecture-seule-raison">{raison}</p>
-      {geste ? <p className="mt-1 text-sm text-muted-foreground">{geste}</p> : null}
-      {etat === 'variante' ? (
-        <Link to={`/calepinage/${calepinageId}${onglet ? `?${PARAM_ONGLET}=${onglet}` : ''}`}
-          className="inline-flex min-h-[44px] items-center text-sm underline">
-          Ouvrir le calepinage principal
-        </Link>
-      ) : null}
-    </div>
-  )
 }
 
 export default function AtelierPanneaux({
@@ -291,8 +252,8 @@ export default function AtelierPanneaux({
       {expert && !enLectureSeule && calepinageId && <ComparerModules calepinageId={calepinageId} />}
 
       {/* ACAL42 — le bandeau de lecture seule : le motif du serveur. */}
-      {/* FERMETURE — dans la coque, un dossier archivé est dit une fois, par `BandeauArchive`. */}
-      {enLectureSeule && !(dansCoque && contexte?.archive === true) && (
+      {/* FERMETURE — dans la coque, la raison est dite une fois, par le bandeau de la coque (archive, lecture seule, variante). */}
+      {enLectureSeule && !dansCoque && (
         <BandeauVerrou contexte={contexte} calepinageId={calepinageId} />
       )}
 
@@ -354,7 +315,7 @@ export default function AtelierPanneaux({
         builderApi={builderApi}
         onRecharger={onRecharger}
         lectureSeule={enLectureSeule}
-        raisonDite={enLectureSeule} // `BandeauVerrou`, ci-dessus : aucun onglet ne la répète
+        raisonDite={enLectureSeule} // le bandeau (coque ou `BandeauVerrou`) la dit : aucun onglet ne la répète
         documentVivant={documentVivant}
         expert={expert}
         onBasculerExpert={basculerExpert}

@@ -37,6 +37,7 @@ import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
 import { fermetureAtelier, raisonLectureSeule } from '../../conflitEcriture'
+import BandeauVerrou from '../BandeauVerrou'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -640,6 +641,10 @@ export default function CoqueAtelier({
               <p><strong>À régler</strong></p>
               <p>{REFUS_SANS_TOIT}</p>
             </div>
+          )}
+          {/* FERMETURE — atelier fermé sans que la route le soit (variante) : la raison et le lien du principal, ici. */}
+          {ecranProps.lectureSeule === true && ecranProps.outilsFermes !== true && (
+            <BandeauVerrou contexte={ecranProps.contexte} calepinageId={calepinageId} />
           )}
           {alertes}
         </BandeauAlertes>
