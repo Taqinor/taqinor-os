@@ -10,6 +10,7 @@ import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, toast } from '../../../ui'
 import { useIsAdminOrResponsable } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../sav/useDroitMetier'
+import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
@@ -520,7 +521,7 @@ const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.i
 function SectionCharger({ a_charger, clients }) {
   const [impression, setImpression] = useState(false)
   const [liste, setListe] = useState(null)
-  const litChantiers = useDroitMetier('installation_voir')
+  const litChantiers = useLitChantiers()
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))

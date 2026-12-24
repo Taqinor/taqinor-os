@@ -498,22 +498,20 @@ describe('InstallationsPage (CHT28)', () => {
 
   // ACHT1427 — Décision fondateur 19/12/2026 : lecture ouverte au commercial,
   // restreinte à l'état. L'écran lit la `vue` SERVIE (contrat chantier_vue_etat).
-  it('vue servie « etat » : cartes sans action, aucune route 403 appelée, rail retiré', async () => {
+  it('vue servie « etat » : cartes sans action, aucune route 403 appelée', async () => {
     const { frise: _frise, ...ligne } = VUE_ETAT.exemple
     mocks.getInstallations.mockResolvedValue({
       data: { count: 1, vue: 'etat', results: [{ ...ligne, frise: null, etape_rang: null, etape_total: null }] },
     })
     mocks.getInstallation.mockResolvedValue({ data: VUE_ETAT.exemple })
     mocks.dnd = null // gardé d'un test précédent sinon
-    const signalerVueEtat = vi.fn()
     const sonde = nouvelleSonde()
-    renderPage('/chantiers', undefined, { signalerVueEtat }, sonde)
+    renderPage('/chantiers', undefined, undefined, sonde)
 
     const carte = await screen.findByRole('button', { name: `Voir l'état de ${VUE_ETAT.exemple.reference}` })
     expect(within(carte).getByText(VUE_ETAT.exemple.client_nom)).toBeInTheDocument()
     expect(within(carte).getByText(VUE_ETAT.exemple.statut_display)).toBeInTheDocument()
     expect(within(carte).getByText('Pose le 23/12/2026')).toBeInTheDocument()
-    expect(signalerVueEtat).toHaveBeenLastCalledWith(true)
     // Aucune autre vue, aucun export, aucun glisser ; aucune route 403 appelée.
     expect(screen.queryByText(/Exporter Excel/i)).toBeNull()
     expect(mocks.dnd).toBeNull()

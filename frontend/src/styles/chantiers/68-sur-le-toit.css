@@ -61,6 +61,9 @@
   color: color-mix(in srgb, var(--ch-or-texte) 66%, var(--ch-texte-1));
 }
 .chantiers-v2 .ch-toit__envoi svg { color: var(--ch-or-texte); }
+/* Plus rien à envoyer : un constat neutre, coche verte ; l'or reste à ce qui attend. */
+.chantiers-v2 .ch-toit__envoi[data-etat='tout'] { border-color: var(--ch-filet); background: var(--ch-surface); color: var(--ch-texte-1); }
+.chantiers-v2 .ch-toit__envoi[data-etat='tout'] svg { color: var(--ch-ok); }
 /* lot 3 (ACHT1407) — la pastille est un bouton quand un envoi attend : 32 px à
    l'œil (maquette), 48 px sous le pouce (zone d'appui étendue). */
 .chantiers-v2 button.ch-toit__envoi { position: relative; flex: none; }
@@ -202,12 +205,14 @@
 }
 .chantiers-v2 .ch-toit__tuile > svg { flex: none; width: 22px; height: 22px; color: var(--ch-or-texte); }
 .chantiers-v2 .ch-toit__tuile > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chantiers-v2 .ch-toit__tuile > .ch-toit__nom > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.chantiers-v2 .ch-toit__tuile > .ch-toit__nom[data-suffixe] > span { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] { padding: 0; border: 0; background: var(--ch-navy); color: var(--ch-navy-texte); }
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] > span {
-  position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; height: 26px; padding: 9px 4px 4px;
+  position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; height: 26px; padding: 7px 4px 3px;
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ch-navy) 82%, transparent));
-  line-height: 13px;
+  line-height: 16px;
 }
 /* Verdict du tour 1 (forme 1) — libellé long : deux lignes, jamais coupé (« avant » et « après » se
    distinguent). L'icône et l'état (« suivante », « à envoyer ») partagent alors la première ligne. */
@@ -219,12 +224,12 @@
 .chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > svg { width: 15px; height: 15px; }
 .chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > small { line-height: 15px; }
 .chantiers-v2 .ch-toit__tuile[data-long] > .ch-toit__pastille[data-role='a-envoyer'] { position: static; width: 15px; height: 15px; min-width: 0; padding: 0; border: 0; background: transparent; }
-.chantiers-v2 .ch-toit__tuile[data-long][data-etat='prise'] > span:not(.ch-toit__illisible) { height: auto; padding-top: 12px; }
-/* Rejeu P4-1 (défaut 1) — image non chargée : dit en clair, au-dessus du libellé. */
+.chantiers-v2 .ch-toit__tuile[data-long][data-etat='prise'] > span:not(.ch-toit__illisible) { height: auto; padding-top: 10px; line-height: 14px; }
+/* Image non chargée, sans vignette : une icône dans le coin, jamais sur le nom. */
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] > .ch-toit__illisible {
-  top: 0; bottom: auto; right: 28px; height: auto; padding: 6px 4px 0 6px; background: none;
-  white-space: normal; text-align: start; font-size: 13px; line-height: 15px;
+  top: 5px; right: auto; bottom: auto; left: 5px; height: auto; padding: 0; background: none;
 }
+.chantiers-v2 .ch-toit__illisible svg { display: block; width: 18px; height: 18px; }
 .chantiers-v2 .ch-visionneuse__repli {
   display: flex; align-items: center; justify-content: center; padding: 24px;
   text-align: center; font-size: 16px; line-height: 24px; color: var(--ch-texte-1);
@@ -330,6 +335,7 @@
   margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--ch-texte-2);
 }
 .chantiers-v2 .ch-toit__pied p svg { color: var(--ch-ok); }
+.chantiers-v2 .ch-toit__pied p > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chantiers-v2 .ch-toit__pied > div { display: flex; gap: 10px; }
 .chantiers-v2 .ch-toit__micro {
   display: inline-flex;
@@ -375,9 +381,10 @@
    font 48 px comme toute cible du téléphone. */
 .chantiers-v2.ch-volet :is(select, input:not([type='checkbox'], [type='radio'], [type='file'])) { min-height: 48px; }
 .chantiers-v2.ch-volet button:not([aria-label='Fermer']) { min-height: 48px; }
-/* lot 2 (ACHT1407, écart E) — sur le toit, un toast du haut se pose SOUS le
-   bandeau de 64 px (le nom du chantier reste lisible). */
-body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: 72px; }
+/* Sur le toit, un toast du téléphone se pose AU-DESSUS du pied : en haut, il couvrait la barre d'avancement
+   et la ligne « Arrivée ». `toast` vient du composant commun, qui le place en haut sur écran étroit. */
+body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: auto; bottom: calc(98px + max(14px, env(safe-area-inset-bottom))); }
+body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] [data-sonner-toast] { top: auto; bottom: 0; --lift: -1; --lift-amount: calc(-1 * var(--gap)); }
 /* fin-tel A — « Tout le détail » plein écran sur le téléphone, retour « Sur le toit ». */
 /* La rangée d'onglets défile seule : sa largeur ne doit pas élargir la coque
    (élément flex à largeur de contenu) au-delà des 390 px du téléphone ; sur le
@@ -436,6 +443,8 @@ body:has(.ch-toit) [data-sonner-toaster][data-y-position='top'] { top: 72px; }
 }
 /* Rangées d'actions des panneaux (Photo, Rafale, Caméra…) : à la ligne plutôt que coupées. */
 .chantiers-v2 .ch-toit-detail__corps .flex:not(.flex-col) { flex-wrap: wrap; }
+/* …mais un long libellé reste à côté de sa case. */
+.chantiers-v2 .ch-toit-detail__corps label.flex:has(> button[role='checkbox']) { flex-wrap: nowrap; }
 .chantiers-v2 .ch-toit-detail__corps :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='file'])) {
   min-height: var(--toit-cible);
 }
