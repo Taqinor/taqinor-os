@@ -1601,3 +1601,29 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                 montre = Decimal(str(cartes['max']['sans']['prix_ttc']))
                 # Carte et devis arrondissent chacun à la centaine : 100 DH d'écart au plus, avec ou sans longueur.
                 self.assertAlmostEqual(montre, self._chiffrer(longueur, 18).total_ttc, delta=Decimal('100'))
+
+    def _composer_au_generateur(self, devis, panneaux):
+        return self.api.post('/api/django/ventes/devis/composition/', {
+            'nb_panneaux': panneaux, 'panel_watt': 550, 'scenario': 'sans', 'lead': self.lead.pk, 'devis': devis.pk,
+        }, format='json')
+
+    def test_le_generateur_compose_le_kit_du_calepinage_a_la_meme_longueur(self):
+        from apps.ventes.domain.catalogue import PHRASE_LONGUEUR_DC_INHABITUELLE
+
+        for panneaux, longueur in ((14, None), (14, 12), (14, 600), (22, 100), (8, 100)):
+            with self.subTest(panneaux=panneaux, longueur=longueur):
+                devis = self._chiffrer(longueur, panneaux)
+                reponse = self._composer_au_generateur(devis, panneaux)
+                self.assertEqual(reponse.status_code, 200, reponse.data)
+                self.assertEqual(
+                    sorted((li['designation'], Decimal(li['quantite']), Decimal(li['prix_unitaire_ht']))
+                           for li in reponse.data['lignes']),
+                    sorted((li.designation, li.quantite, li.prix_unitaire) for li in devis.lignes.all()))
+                self.assertEqual(any(PHRASE_LONGUEUR_DC_INHABITUELLE.split('%')[0] in phrase
+                                     for phrase in reponse.data['avertissements']), (longueur or 0) >= 100)
+
+    def test_le_generateur_ne_lit_pas_le_devis_d_une_autre_societe(self):
+        devis = self._chiffrer(600)
+        Devis.objects.filter(pk=devis.pk).update(company=self.autre)
+        reponse = self._composer_au_generateur(devis, 14)
+        self.assertEqual((reponse.status_code, reponse.data['detail']), (404, 'Devis inconnu.'))

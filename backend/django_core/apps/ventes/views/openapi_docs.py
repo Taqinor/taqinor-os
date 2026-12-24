@@ -512,6 +512,9 @@ CompositionRequest = {
             'hors_reseau': {'type': 'boolean'},
             'lead': {'type': 'integer', 'nullable': True, 'minimum': 1,
                      'maximum': 2147483647},
+            # Le devis modifié à l'écran : son calepinage lié donne la longueur de câble.
+            'devis': {'type': 'integer', 'nullable': True, 'minimum': 1,
+                      'maximum': 2147483647},
             # COP2-V3 — la composition IMPOSÉE, mêmes champs et mêmes bornes
             # que ``POST devis/auto/`` (règle U3 : même kit à l'aperçu).
             'panneau_produit_id': {'type': 'integer', 'nullable': True,
