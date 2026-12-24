@@ -241,7 +241,9 @@ class _Atelier:
 
     @staticmethod
     def _poser(ligne, kit, variante):
-        ligne.quantite = _decimal(kit.quantite)
+        from apps.ventes.domain.lignes import poser_quantite
+
+        poser_quantite(ligne, _decimal(kit.quantite))
         if variante is not None:
             ligne.variante = variante
 
@@ -256,6 +258,8 @@ class _Atelier:
 
     def _ajuster(self, groupe, total, forcer):
         """Porte la somme de ``groupe`` à ``total`` par ses lignes libres, la plus grosse d'abord."""
+        from apps.ventes.domain.lignes import poser_quantite
+
         libres = sorted((li for li in groupe if forcer or not getattr(li, 'quantite_manuelle', False)),
                         key=_qte, reverse=True)
         ecart = _decimal(total) - _somme(groupe)
@@ -264,7 +268,7 @@ class _Atelier:
                 break
             nouvelle = max(Decimal(0), _qte(ligne) + ecart)
             ecart -= nouvelle - _qte(ligne)
-            ligne.quantite = nouvelle
+            poser_quantite(ligne, nouvelle)
             if nouvelle == 0:
                 self._retirer(ligne)
         return ecart == 0
@@ -358,7 +362,9 @@ class _Atelier:
                 (kit, None if any(li.variante == '' for li in actuelles) or not self.deux else 'avec')
                 for kit in voulues])
         elif modules:
-            max(actuelles, key=_qte).quantite = Decimal(modules)
+            from apps.ventes.domain.lignes import poser_quantite
+
+            poser_quantite(max(actuelles, key=_qte), Decimal(modules))
         if modules:
             self.plan.batterie_modules = modules
 

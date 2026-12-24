@@ -820,6 +820,16 @@ def porter_quantite(ligne, quantite):
     ligne.save(update_fields=['quantite'])
 
 
+def poser_quantite(ligne, quantite):
+    """QJR6 — l'ÉCRIVAIN SANCTIONNÉ d'une quantité posée SANS persister.
+
+    Pendant de :func:`porter_quantite` pour un plan EN MÉMOIRE (``plan_taille``) :
+    pose ``quantite`` TELLE QUELLE ; l'appelant enregistre, et la garde des
+    quantités TAPÉES (``quantite_manuelle``) reste chez lui.
+    """
+    ligne.quantite = quantite
+
+
 def poser_prix_unitaire(ligne, prix):
     """QJR6 — l'ÉCRIVAIN SANCTIONNÉ d'un prix unitaire qui suit le catalogue.
 
