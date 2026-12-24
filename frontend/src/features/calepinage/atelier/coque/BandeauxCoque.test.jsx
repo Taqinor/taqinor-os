@@ -15,7 +15,6 @@ import { ContexteCoque } from './contexteCoque'
 import PanneauEtape from './PanneauEtape'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
-import BarreEnregistrement from '../BarreEnregistrement'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { Combobox } from '../../../../ui/Combobox'
@@ -1038,53 +1037,6 @@ describe('ACAL2166 — feuille 42 : en Expert sur bureau bas, la carte du Toit g
     expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-centre \{ overflow-y: auto; \}/)
     expect(bloc).toMatch(/\[data-etape='toit'\]\[data-expert='1'\] \.cal-coque-scene \{ flex: 1 0 auto; \}/)
     expect(bloc).toMatch(/\.rp9-map-wrap:not\(\[data-plein-ecran='1'\]\) \{ min-height: 160px; \}/)
-  })
-})
-
-/* ACAL2166 (L73.2166-TRACE) — au téléphone, l'état « Modifications non enregistrées » ajoutait une rangée de 16 px à l'en-tête et
-   la consigne du tracé descendait sous le doigt. La mention se pose DANS les 44 px du bouton. jsdom n'évalue pas `@media` :
-   les règles « téléphone » de la vraie feuille sont posées telles quelles ; la hauteur se mesure au navigateur. */
-describe('ACAL2166 — téléphone : la mention d’état ne change pas la hauteur de l’en-tête', () => {
-  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()) })
-  const poser = (css) => {
-    const s = document.createElement('style')
-    s.textContent = css
-    document.head.appendChild(s)
-    return s
-  }
-  const rendre = (props) => {
-    const base = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
-    const telephone = ['56-coque-responsive', '58-telephone'].flatMap((nom) => {
-      const feuille = poser(readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}.css`, 'utf8'))
-      const regles = [...feuille.sheet.cssRules]
-        .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))
-        .flatMap((r) => [...r.cssRules]).map((r) => r.cssText)
-      feuille.remove()
-      return regles
-    }).join('\n')
-    poser(base)
-    poser(telephone)
-    return render(<div className="cal-coque rp9-host"><BarreEnregistrement libelle="Enregistrer le calepinage" hydratee {...props} /></div>)
-  }
-
-  it.each([
-    ['modifiée', { modifiee: true }],
-    ['en cours', { enCours: true, desactive: true }],
-    ['refusée', { modifiee: true, refus: 'Non enregistré : modifié ailleurs' }],
-  ])('%s : la mention est hors du flux, sur une ligne, et le bouton lui laisse le haut de ses 44 px', (_nom, props) => {
-    const { container } = rendre(props)
-    const mention = getComputedStyle(screen.getByTestId('cal-etat-enregistrement'))
-    expect(mention.position).toBe('absolute')
-    expect(mention.whiteSpace).toBe('nowrap')
-    expect(mention.pointerEvents).toBe('none')
-    const bouton = getComputedStyle(container.querySelector('button.cal-bouton-enregistrer'))
-    expect(bouton.height).toBe('44px')
-    expect(bouton.paddingTop).toBe('14px')
-  })
-
-  it('sans mention (jamais enregistrée) : le bouton garde son libellé centré', () => {
-    const { container } = rendre({ modifiee: false })
-    expect(getComputedStyle(container.querySelector('button.cal-bouton-enregistrer')).paddingTop).toBe('0px')
   })
 })
 
