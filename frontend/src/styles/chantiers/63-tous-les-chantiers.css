@@ -10,6 +10,8 @@
   /* Verdict 1 (E2) — ambre des phrases « à surveiller » et de leur forme, valeurs de la maquette. */
   --cte-ambre-texte: rgb(91 74 18);
   --cte-ambre: rgb(201 154 43);
+  /* Verdict 2 — ombre des pastilles, des lignes et du bouton de Clôturé dans la maquette. */
+  --cte-ombre-fine: 0 1px 2px rgba(12, 19, 53, 0.08);
 }
 .dark .chantiers-v2 .cte-ecran { --cte-ambre-texte: var(--ch-or-texte); --cte-ambre: var(--ch-or); }
 /* Verdict 1 (E1) — la zone des vues de l'ERP est grise ; ici, le crème du module. */
@@ -49,7 +51,7 @@
   border: 0;
   border-radius: var(--ch-rayon-carte);
   background: var(--ch-surface);
-  box-shadow: var(--ch-ombre-posee);
+  box-shadow: var(--cte-ombre-fine);
   color: var(--ch-texte-1);
   font-family: inherit;
   font-weight: 600;
@@ -60,7 +62,7 @@
 .chantiers-v2 .cte-pilule[aria-pressed='true'] {
   background: var(--ch-navy);
   color: var(--ch-navy-texte);
-  box-shadow: var(--ch-actif-ombre);
+  box-shadow: none;
 }
 .chantiers-v2 .cte-pilule-n { font-family: var(--ch-police-titre); font-weight: 700; font-size: 13px; }
 .chantiers-v2 .cte-pilule-n--tous { color: var(--ch-texte-2); }
@@ -99,6 +101,7 @@
 .chantiers-v2 .cte-vues button svg { width: 16px; height: 16px; }
 .chantiers-v2 .cte-vues button[aria-pressed='true'] {
   background: var(--ch-navy);
+  box-shadow: 0 2px 6px rgba(12, 19, 53, 0.2);
   color: var(--ch-navy-texte);
 }
 .chantiers-v2 .cte-vues button[aria-pressed='true'] svg { color: var(--ch-actif-picto); }
@@ -141,7 +144,6 @@
   gap: 10px;
   min-height: 0;
   overflow-x: auto;
-  padding-bottom: 2px;
 }
 .chantiers-v2 .cte-col {
   position: relative;
@@ -168,7 +170,7 @@
   font: 600 14px/1.2 var(--ch-police-titre);
   color: var(--ch-texte-1);
 }
-.chantiers-v2 .cte-compte { font-family: var(--ch-police-titre); font-weight: 700; font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .cte-compte { font-family: var(--ch-police-titre); font-weight: 700; font-size: 14px; line-height: 15px; color: var(--ch-texte-2); }
 .chantiers-v2 .cte-col-sous { font-size: 12px; line-height: 16px; color: var(--ch-texte-2); }
 .chantiers-v2 .cte-col-sous strong { font-family: var(--ch-police-titre); font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-col-corps {
@@ -231,7 +233,7 @@
   border: 0;
   border-radius: 12px;
   background: var(--ch-surface);
-  box-shadow: var(--ch-ombre-posee);
+  box-shadow: var(--cte-ombre-fine);
   color: var(--ch-texte-1);
   cursor: pointer;
 }
@@ -284,6 +286,14 @@
   text-wrap: pretty;
 }
 .chantiers-v2 .cte-etat .cte-forme { flex: 0 0 auto; margin-top: 3px; }
+.chantiers-v2 .cte-etat-texte { min-width: 0; }
+/* Verdict 2 — deux lignes au plus par phrase de carte ; le texte entier au survol. */
+.chantiers-v2 .cte-carte .cte-etat-texte {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .chantiers-v2 .cte-etat--a_regler { color: var(--ch-refus); }
 .chantiers-v2 .cte-etat--a_surveiller { color: var(--cte-ambre-texte); }
 .chantiers-v2 .cte-etat--tout_va_bien { color: var(--ch-ok); }
@@ -298,6 +308,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 33px;
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--ch-filet);
@@ -364,7 +375,7 @@
   border: 0;
   border-radius: var(--ch-rayon-tuile);
   background: var(--ch-surface);
-  box-shadow: 0 1px 2px rgba(12, 19, 53, 0.08);
+  box-shadow: var(--cte-ombre-fine);
   color: var(--ch-texte-2);
   font-family: inherit;
   font-size: 13px;
@@ -381,8 +392,8 @@
 .chantiers-v2 .cte-ligne strong { font-weight: 600; color: var(--ch-texte-1); }
 .chantiers-v2 .cte-ligne strong.cte-refus { color: var(--ch-refus); }
 .chantiers-v2 .cte-ligne strong.cte-ok { color: var(--ch-ok); }
-/* Lien du pied vers l'ancien écran : cible tactile sans grandir la légende. */
-.chantiers-v2 .cte-legende .cte-tableau { min-height: var(--ch-cible); margin-block: -14px; }
+/* Lien du pied vers l'ancien écran : cible tactile sans grandir la légende, discret (absent de la maquette). */
+.chantiers-v2 .cte-legende .cte-tableau { min-height: var(--ch-cible); margin-block: -14px; color: var(--ch-texte-3); font-weight: 400; }
 
 /* ---- Légende ---- */
 .chantiers-v2 .cte-legende {
@@ -390,8 +401,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 18px;
-  padding: 2px 4px;
+  padding: 0 4px;
   font-size: 13px;
+  line-height: 20px;
   color: var(--ch-texte-3);
 }
 .chantiers-v2 .cte-legende > span { display: inline-flex; align-items: center; gap: 6px; }
