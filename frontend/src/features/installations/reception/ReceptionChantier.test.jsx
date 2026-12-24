@@ -147,6 +147,18 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(documentsApi.signerActe).not.toHaveBeenCalled()
   })
 
+  // Jumeau de l'onglet Contrats — l'émission peut réussir AVEC un avertissement du serveur : il se lit à l'écran et reste.
+  it('émission du PV avec `avertissements_geste` : la phrase du serveur est affichée, jamais jetée', async () => {
+    preparer()
+    documentsApi.emettreActe.mockResolvedValue({ data: { avertissements_geste: ["Le PDF du procès-verbal n'a pas pu être rangé dans les documents du chantier."] } })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer la réception' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    const phrase = await screen.findByText("Le PDF du procès-verbal n'a pas pu être rangé dans les documents du chantier.")
+    expect(phrase.closest('[role="alert"]')).not.toBeNull()
+    expect(phrase.closest('.ch-reception__signature')).not.toBeNull()
+  })
+
   it('réception signée : « Signée le … par … » à la place de la zone et du bouton doré', async () => {
     const base = dossier().data
     const signe = { data: { ...base, actes: base.actes.map((a) => (a.type === 'pv_reception'
@@ -333,6 +345,27 @@ describe('ACHT1380 — Réception avec le client', () => {
     await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
   })
 
+  // Jumeau de l'onglet Contrats (APOD12) — « Annuler » au dialogue du passe-outre : l'intercepteur rend le refus
+  // encore marqué `passe_outre` ; c'est un choix, aucun refus ne reste à l'écran. Un vrai refus, lui, s'affiche.
+  it('ACHT1428 — Directeur qui annule le passe-outre : aucun refus ne reste affiché ; un refus non franchissable s\'affiche', async () => {
+    const detail = 'Le PV de réception ne peut pas encore être émis : le chantier est à l\'étape « Signé » et la pose n\'est pas terminée.'
+    preparer({ inst: chantier({ statut: 'signe' }) })
+    documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail, passe_outre: 'directeur' } }, config: {} })
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['journal_activite_voir'] })
+    const bouton = await screen.findByRole('button', { name: 'Faire signer la réception' })
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    await waitFor(() => expect(documentsApi.emettreActe).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(bouton).toBeEnabled())
+    expect(screen.queryByText(/ne peut pas encore être émis/)).toBeNull()
+    expect(document.querySelector('.ch-reception__signature [role="alert"]')).toBeNull()
+    // Le même 409 SANS marque (rejeu refusé, ou autre profil) reste un refus affiché.
+    documentsApi.emettreActe.mockRejectedValue({ response: { status: 409, data: { detail } }, config: {} })
+    fireEvent.click(bouton)
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuer' }))
+    expect(await screen.findByText(/ne peut pas encore être émis/)).toBeInTheDocument()
+  })
+
   it('ACHT1428 — réception trop tôt, Responsable : bouton éteint, la phrase dit l\'étape qui manque', async () => {
     preparer({ inst: chantier({ statut: 'planifie' }) })
     monter({ role: 'responsable', role_nom: 'Responsable', permissions: ['installation_gerer', 'ventes_voir'] })
@@ -367,6 +400,44 @@ describe('ACHT1380 — Réception avec le client', () => {
     await waitFor(() => expect(documentsApi.whatsappActe).toHaveBeenCalledWith(pv.id, 'fr'))
     expect(await screen.findByText(/Faire signer par WhatsApp —/)).toBeInTheDocument()
     expect(screen.queryByText(/DH/)).toBeNull()
+  })
+
+  // Jumeau d'ACTR47 (D-ACTR-12) — client opposé : l'agent est AVERTI dans le dialogue, l'envoi reste possible et n'est jamais automatique.
+  it('D-ACTR-12 — envoi WhatsApp du PV : avertissement si le client a demandé à ne plus être contacté, envoi encore possible', async () => {
+    const reponse = { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true }
+    documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, client_oppose: true } })
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { unmount } = monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    const alerte = await screen.findByText(/Ce client a demandé à ne plus être contacté : n’envoyez que ce document contractuel\./)
+    expect(alerte).toHaveAttribute('role', 'alert')
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeEnabled()
+    unmount()
+    // Sans opposition servie : aucun avertissement.
+    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    await screen.findByText(/Faire signer par WhatsApp —/)
+    expect(screen.queryByText(/ne plus être contacté/)).toBeNull()
+    ouvrir.mockRestore()
+  })
+
+  // Jumeau d'ACTR46 — le numéro du destinataire et la durée du lien viennent du serveur ; une clé absente est tue (plus de « 30 jours » écrit ici).
+  it('ACTR46 — dialogue WhatsApp du PV : numéro et durée SERVIS ; sans clé servie, aucune durée affichée', async () => {
+    const reponse = { message: 'Bonjour', url: 'https://x/acte/j', wa_url: 'https://wa.me/?text=x', signable: true }
+    documentsApi.whatsappActe.mockResolvedValue({ data: { ...reponse, phone: '+212 6 61 00 00 00', duree_jours: 14 } })
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    const { unmount } = monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    expect(await screen.findByText(/À : \+212 6 61 00 00 00\. Le lien ouvre le procès-verbal sans compte, pendant 14 jours\./)).toBeInTheDocument()
+    unmount()
+    documentsApi.whatsappActe.mockResolvedValue({ data: reponse })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Faire signer par WhatsApp' }))
+    const texte = await screen.findByText(/Le lien ouvre le procès-verbal sans compte\.$/)
+    expect(texte.textContent).not.toMatch(/jours?|À :/)
   })
 
   it('D-CHL5-18 — acte non lisible ou sans peut_envoyer : ni aperçu ni envoi', async () => {
