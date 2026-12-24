@@ -42,6 +42,15 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — CI rouge (tête 3d3e6c5a89) : trois tests sur `equipe` de la page du client — trace et correction
+
+- **Trace, lue ligne à ligne.** `test_technicien_nomme_au_client_jamais_un_compte` : `public_views` → `nom_public(interv.technicien)` ; `suivi_client._equipe_montree` → `_prenom(chef)` → `nom_public`. Depuis MON commit PC5-03 (« une seule règle du prénom affichable »), `nom_public` appelle `tire_de_l_identifiant` : compte SANS nom de famille dont le prénom est le début de l'identifiant → aucun nom. Le chef du jeu de données de la classe était exactement ce cas : prénom « Hamza », identifiant `hamza.connexion`, PAS de nom de famille. D'où `None` aux trois endroits (l.451, l.164, l.123). Ce n'est ni la fenêtre du lien, ni le masque de texte libre (il ne passe sur aucun prénom), ni le pli de la fiche.
+- **Le code n'est PAS faux : c'est la règle demandée.** Le cas vu à l'écran (verdict `verdicts-5/PageClient.md`, PC5-03) est le compte `rev_solo`, prénom « Rev », sans nom : même forme que « Hamza » / `hamza.connexion`. Aucune règle ne peut refuser l'un et servir l'autre. Critique M3 du tour 5 (« Hkarim » / `hkarim.benali`) : même forme encore.
+- **Ce qui est recalé, et la décision qui le porte : PC5-03 (décision de l'orchestrateur, tour 5 : « sans prénom réellement saisi, aucun nom ; votre équipe »).** Je n'ai changé AUCUNE attente : le JEU DE DONNÉES de `SuiviClientTests` donne maintenant un nom de famille au chef (« Hamza Alami », identifiant `hamza.connexion` gardé pour prouver qu'il ne sort jamais). Les trois tests attendent toujours « Hamza » et l'effectif. Ajouts : le nom de famille n'est jamais sur la page publique ; le cas « Hamza » sans nom de famille est épinglé → aucun nom.
+- **À TRANCHER si la règle paraît trop dure** : tout technicien dont le compte n'a pas de nom de famille et dont l'identifiant commence par son prénom devient « votre équipe » pour le client. Remède côté bureau : saisir le nom de famille sur le compte. Autre règle possible (à décider, pas faite) : ne refuser que le prénom ÉGAL à l'identifiant entier — mais « Rev » / `rev_solo` repasserait.
+- Tests en base : NON lancés ici.
+
 ## EN TÊTE — Cochage à l'aveugle (tour 5) : deux preuves refaites, comportement inchangé
 
 Deux tests EN BASE ajoutés, NON lancés ici (ni Docker ni base de test) : la prochaine CI dit s'ils passent. Aucun code de production changé.

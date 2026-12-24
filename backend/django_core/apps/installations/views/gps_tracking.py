@@ -170,8 +170,8 @@ def _intervention_du_ping(request, points_rattrapage=None):
     if intervention is None:
         raise ValidationError({'intervention': 'Intervention inconnue.'})
     if not gps_tracking_service.membre_de_l_intervention(intervention, request.user):
-        raise PermissionDenied(
-            "Vous n'êtes ni le technicien ni un membre de l'équipe de cette intervention.")
+        raise PermissionDenied({'detail': (
+            "Vous n'êtes ni le technicien ni un membre de l'équipe de cette intervention."), 'code': 'droit_manquant'})
     if intervention.annulee or (
             intervention.statut not in GPS_TRACKING_REQUIRED_STATUTS
             and not (points_rattrapage
@@ -555,8 +555,8 @@ class InterventionPresenceView(oa.JsonOnlyMixin, APIView):
         superviseur = IsResponsableOrAdmin().has_permission(request, self)
         if not superviseur and not gps_tracking_service.membre_de_l_intervention(
                 intervention, request.user):
-            raise PermissionDenied(
-                "Présence réservée aux membres de l'intervention et à leur responsable.")
+            raise PermissionDenied({'detail': (
+                "Présence réservée aux membres de l'intervention et à leur responsable."), 'code': 'droit_manquant'})
         presence = gps_tracking_service.presence_intervention(intervention)
         derniere = presence['derniere_position'] if superviseur else None
         return Response({
