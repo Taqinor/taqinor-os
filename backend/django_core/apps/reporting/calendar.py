@@ -21,6 +21,7 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
+from apps.installations.selectors_lot import chantiers_poses_entre
 from authentication.permissions import IsAnyRole, IsResponsableOrAdmin
 from core.throttling import IdentIpPartageeMixin
 from drf_spectacular.types import OpenApiTypes
@@ -225,16 +226,15 @@ def calendar_events(request):
     inst_qs = scoper_chantiers(Installation.objects.filter(**co), request.user).select_related(
         'technicien_responsable', 'client')
     if want('pose'):
-        qs = inst_qs.filter(date_pose_prevue__gte=start,
-                            date_pose_prevue__lte=end)
+        qs = inst_qs
         if assignee_id:
             qs = qs.filter(technicien_responsable_id=assignee_id)
-        for i in qs:
+        for i, pose_le in chantiers_poses_entre(qs, start, end):
             events.append({
                 'id': f'pose-{i.id}', 'type': 'pose',
                 'type_label': 'Pose prévue',
                 'title': f"Pose — {i.reference}",
-                'date': i.date_pose_prevue.isoformat(),
+                'date': pose_le.isoformat(),
                 'assignee_id': i.technicien_responsable_id,
                 'assignee_nom': _user_label(i.technicien_responsable),
                 'editable': True, 'obj_id': i.id,
@@ -402,6 +402,8 @@ def calendar_reschedule(request):
             from apps.installations.services import replanifier
             iv = scoper_interventions(
                 Intervention.objects.filter(**co), request.user).get(pk=obj_id)
+            from apps.installations.garde_acompte import memoriser_requete
+            memoriser_requete(request)  # motif du passe-outre lisible par la garde
             replanifier(iv, new_date, 'Agenda — glisser-déposer', request.user)
         else:  # activite — ACHT139 : hors de la vue des activités = 404
             act = _activites_visibles(request.user, co).get(pk=obj_id)
@@ -504,10 +506,9 @@ def _user_calendar_events(user):
 
     inst_qs = Installation.objects.filter(
         **co, technicien_responsable_id=user.pk).select_related('client')
-    for i in inst_qs.filter(date_pose_prevue__gte=start,
-                            date_pose_prevue__lte=end):
+    for i, pose_le in chantiers_poses_entre(inst_qs, start, end):
         events.append({
-            'uid': f'pose-{i.id}', 'date': i.date_pose_prevue,
+            'uid': f'pose-{i.id}', 'date': pose_le,
             'summary': f"Pose — {i.reference}",
             'description': f"Pose prévue — {getattr(i.client, 'nom', '') or ''}".strip(' —'),
         })

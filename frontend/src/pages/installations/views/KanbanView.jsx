@@ -341,7 +341,7 @@ const SOUS_TITRES = {
 const FILTRES = [
   { cle: 'tous', libelle: 'Tous', garde: () => true },
   { cle: 'en_retard', libelle: 'En retard', forme: 'a_regler', garde: (it) => it.retard?.en_retard === true },
-  { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => (it.materiel_resume?.manques ?? 0) > 0 },
+  { cle: 'materiel_manquant', libelle: 'Matériel manquant', forme: 'a_regler', garde: (it) => it.materiel_manquant === true },
   { cle: 'prets_a_poser', libelle: 'Prêts à poser', forme: 'tout_va_bien', garde: (it, prets) => prets.has(it.id) },
 ]
 // ACHT1400 — pictogramme « Par étape » de la maquette (trois colonnes de hauteurs inégales, celui du rail).

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import installationsApi from '../../api/installationsApi'
+import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { dateLongue } from './PlanningSemaine.helpers'
 
 const MONTRES = 3
@@ -15,11 +16,8 @@ export default function RechercheAilleurs({ saisie, trouve, periode, dansLaPerio
   useEffect(() => {
     if (!absent || texte.length < 2) return undefined
     let vivant = true
-    const lire = async () => {
-      const { data } = await installationsApi.getInstallations({ search: texte, annule: 'sans' })
-      const liste = Array.isArray(data) ? data : data.results ?? []
-      return { texte, liste, total: data.count ?? liste.length }
-    }
+    // Filtré par le serveur (`search`), et toutes les pages de la réponse : jamais la première seule.
+    const lire = async () => ({ texte, liste: await lireToutesLesPages((p) => installationsApi.getInstallations({ search: texte, annule: 'sans', ...p })) })
     // Une pause : on ne demande pas au serveur chaque lettre tapée.
     const attente = setTimeout(() => {
       lire().catch(() => ({ texte, erreur: true })).then((r) => { if (vivant) setReponse(r) })
@@ -29,7 +27,7 @@ export default function RechercheAilleurs({ saisie, trouve, periode, dansLaPerio
   if (!absent) return null
   const lue = reponse?.texte === texte ? reponse : null
   const liste = (lue?.liste ?? []).slice(0, MONTRES)
-  const reste = (lue?.total ?? 0) - liste.length
+  const reste = (lue?.liste?.length ?? 0) - liste.length
   const quand = (d) => `${dateLongue(d)}${Number(d.slice(0, 4)) === annee ? '' : ` ${d.slice(0, 4)}`}`
   return (
     <div className="pl-placee pl-ailleurs" role="status">

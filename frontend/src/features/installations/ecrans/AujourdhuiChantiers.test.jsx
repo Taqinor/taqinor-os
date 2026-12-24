@@ -420,7 +420,7 @@ describe('lot 3 temps B — affichage sur le contrat actuel', () => {
   it('ACHT1904 — sans numéro au contact du chantier, le dialogue le dit', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
     await donnerDesNouvelles()
-    expect(within(await screen.findByRole('dialog')).getByText(/Aucun numéro trouvé sur la fiche/)).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByText(/n’a pas de numéro de contact de site/)).toBeInTheDocument()
   })
   it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
     const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
@@ -714,7 +714,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(within(lignes[2]).getByRole('link', { name: 'Ouvrir la fiche' })).toBeInTheDocument()
   })
 
-  // AU4-2 — le serveur ne vise que le contact de site ; la fiche montre le numéro du client.
+  // AU4-2 — la garde de contact est au serveur : l'écran n'ouvre que le lien servi.
   const demander = async () => {
     argentServi(NON_FACTURE)
     const { utilisateur, lignes } = await deplier()
@@ -722,17 +722,17 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     return utilisateur
   }
 
-  it('sans contact de site, WhatsApp s\'ouvre sur le numéro du client que montre la fiche', async () => {
+  it('sans contact de site, l\'aperçu le dit et WhatsApp ouvre le lien servi, tel quel : aucun numéro n\'est ajouté à l\'écran', async () => {
     installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
-    installationsApi.getInstallation.mockReset().mockResolvedValue({ data: { client_site: { telephone: '0600000613' }, contact_site_telephone: '' } })
+    installationsApi.getInstallation.mockReset()
     const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
     try {
       const utilisateur = await demander()
       const dialogue = await screen.findByRole('dialog')
-      expect(installationsApi.getInstallation).toHaveBeenCalledWith(103)
-      expect(dialogue.textContent).not.toContain('Aucun numéro')
+      expect(dialogue.textContent).toContain('n’a pas de numéro de contact de site')
       await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
-      expect(ouvrir.mock.calls[0][0]).toMatch(/^https:\/\/wa\.me\/212600000613\?text=Bonjour/)
+      expect(ouvrir.mock.calls[0][0]).toBe('https://wa.me/?text=x')
+      expect(installationsApi.getInstallation).not.toHaveBeenCalled()
     } finally { ouvrir.mockRestore() }
   })
 
