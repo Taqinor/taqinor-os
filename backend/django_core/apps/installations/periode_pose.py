@@ -8,7 +8,9 @@ Trois situations, dans l'ordre du chantier :
 - pose commencée (« En cours » avec un fait réel) : son début réel, sa fin prévue ;
 - pose FINIE (installé, réceptionné, clôturé) avec un fait réel : le premier et
   le dernier jour RÉELLEMENT faits (``jours_reels.jours_reels_de_pose``), dits
-  en toutes lettres dans ``periode`` : « pose du 10 au 12 déc. »."""
+  en toutes lettres dans ``periode`` : « pose du 10 au 12 déc. » ;
+- pose FINIE sans fait réel : la date PRÉVUE, dite comme telle, « pose prévue
+  le 10 déc. — terminée » ; sans aucune date, rien."""
 from .models import Installation
 
 _ORDRE = list(Installation.STATUT_ORDER)
@@ -35,7 +37,7 @@ def phrase_de_periode(debut, fin):
 
 def periode_de_pose(chantier):
     """``{debut, fin, faite, periode, en_cours}`` : ``debut`` / ``fin`` = dates
-    ou ``None`` ; ``faite`` = les deux sont des jours réellement faits ;
+    ou ``None`` ; ``faite`` = ``debut`` est un jour réel, pas prévu ;
     ``periode`` = la phrase, ``None`` tant que la pose n'est pas finie ;
     ``en_cours`` = ``carte_chantier.pose_commencee``. Sans dernier jour connu
     (seule la date saisie sur le chantier l'est), ``fin`` est ``None``, jamais
@@ -51,5 +53,9 @@ def periode_de_pose(chantier):
                     'periode': phrase_de_periode(debut, fin)}
     en_cours = pose_commencee(chantier)
     debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(chantier)})
+    periode = None
+    if debut is not None and pose_finie(chantier):
+        from .entete_chantier import _jour
+        periode = f'pose prévue le {_jour(debut)} — terminée'
     return {'debut': debut, 'fin': fin_de_pose(chantier, debut), 'faite': False,
-            'en_cours': en_cours, 'periode': None}
+            'en_cours': en_cours, 'periode': periode}

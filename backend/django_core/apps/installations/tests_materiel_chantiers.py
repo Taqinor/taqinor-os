@@ -185,6 +185,8 @@ class MaterielChantiersTests(TestCase):
                              (today + timedelta(days=2), 'a_preparer')):
             Intervention.objects.create(company=self.company, installation=inst,
                                         type_intervention='pose', date_prevue=jour,
+                                        arrivee_site_le=(timezone.now() - timedelta(days=6)
+                                                         if statut == 'terminee' else None),
                                         statut=statut)
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual(set(pose), set(CONTRAT['exemple']['deja_sur_chantier'][0]))
@@ -196,6 +198,8 @@ class MaterielChantiersTests(TestCase):
         """S3 / N5 — pose commencée à J-4, reprise à J+3 : la carte disait le
         premier jour, le Matériel la reprise. ROUGE sans la correction : les
         deux ``date_pose`` diffèrent."""
+        from django.utils import timezone
+
         from core.dates import aujourd_hui_local
         from apps.installations.carte_chantier import cartes_de_la_page
         from apps.installations.models import Intervention
@@ -206,7 +210,8 @@ class MaterielChantiersTests(TestCase):
         for n, statut in ((-4, 'terminee'), (3, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=en_pose, type_intervention='pose',
-                date_prevue=jour + timedelta(days=n), statut=statut)
+                date_prevue=jour + timedelta(days=n), statut=statut,
+                arrivee_site_le=timezone.now() - timedelta(days=4) if n < 0 else None)
         data = self._get()
         servis = {c['installation_id']: (c['date_pose'], c['prochaine_journee'])
                   for c in data['chantiers'] + data['deja_sur_chantier']}
