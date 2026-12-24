@@ -643,7 +643,19 @@ def _ventes_sans_facture_active(company):
     return devis_signes_en_vigueur(company).exclude(Exists(actives))
 
 
-def tranche_facturee(devis, type_facture):
+def echeances_a_venir(devis_list, user=None):
+    """ACHT1533 — ``{devis.pk: {cle, ...}}`` : les clés des échéances encore
+    À FACTURER de chaque vente (``etat_vente.prochaines_echeances``, clé
+    exacte, suffixe ``#n`` compris), chargées en lot. Lecture seule."""
+    from .vente_facturation import etat_vente_map
+    uniques = {d.pk: d for d in devis_list if getattr(d, 'pk', None) is not None}
+    etats = etat_vente_map(list(uniques.values()), user) if uniques else {}
+    return {pk: {str(e.get('cle') or '')
+                 for e in (etats.get(pk) or {}).get('prochaines_echeances') or []}
+            for pk in uniques}
+
+
+def tranche_facturee(devis, type_facture, cle_echeance=None):
     """YSERV7 — la facture d'échéancier ``type_facture`` (acompte/
     intermediaire/solde) existe-t-elle déjà pour ce devis ? Lecture seule,
     point d'entrée cross-app sanctionné pour ``apps.installations`` (jamais un
@@ -652,9 +664,17 @@ def tranche_facturee(devis, type_facture):
 
     VNT87 — lue sur la VENTE (``factures_de_la_vente`` : toute la chaîne de
     versions — ``installation.devis`` est souvent la V1 après révision) et
-    ÉMISES seulement : un brouillon de tranche reste « à émettre »."""
+    ÉMISES seulement : un brouillon de tranche reste « à émettre ».
+
+    ACHT1533 — ``cle_echeance`` (clé de l'échéance que le jalon porte) : le
+    verdict se rend alors PAR CLÉ — facturée dès que cette échéance n'est
+    plus « à venir » dans l'état de la vente — et non par type de facture :
+    deux tranches intermédiaires (matériel, mise en service) se distinguent
+    une fois l'une facturée."""
     if devis is None or not type_facture:
         return False
+    if cle_echeance:
+        return cle_echeance not in echeances_a_venir([devis]).get(devis.pk, ())
     from .vente_facturation import STATUTS_EMIS, factures_de_la_vente
     return any(f.type_facture == type_facture and f.statut in STATUTS_EMIS
                for f in factures_de_la_vente(devis))

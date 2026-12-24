@@ -1,0 +1,2371 @@
+{
+ "version": "8b5af2567",
+ "front": "http://127.0.0.1:5261",
+ "profil": "rev_technicien",
+ "ecran": "390x844",
+ "horloge": "2026-12-24T10:30 Africa/Casablanca",
+ "verdict": "FAIL",
+ "notes": [
+  "Une premiere connexion en 401 est due a mon script (mauvais champ du fichier de comptes), pas au produit ; elle n a pas ete conservee dans les traces.",
+  "ERR_ABORTED sur chantiers/?page=1 (s6) : ma navigation a interrompu la requete.",
+  "photos-client 404 : annonce comme attendu par la mission.",
+  "s10 (phase simule) : reponse ma-tournee modifiee dans mon navigateur, rien d ecrit."
+ ],
+ "requetes_echouees": [
+  {
+   "session": "s2",
+   "phase": "fin",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/4/photos-client/",
+   "s": 404,
+   "body": "{\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"b0c69934c8cb4eb8a8971b07b8be0148\"}}"
+  },
+  {
+   "session": "s4",
+   "phase": "detail_photos",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/records/attachments/153/download/",
+   "s": 404,
+   "body": "{\"detail\":\"No Attachment matches the given query.\",\"error\":{\"code\":\"not_found\",\"message\":\"Ressource introuvable.\",\"fields\":null,\"request_id\":\"ce0f81d719bb4c35970f98f9dff2b945\"}}"
+  },
+  {
+   "session": "s5",
+   "phase": "rejeu_photo_404",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/records/attachments/153/download/",
+   "s": 404,
+   "body": "{\"detail\":\"No Attachment matches the given query.\",\"error\":{\"code\":\"not_found\",\"message\":\"Ressource introuvable.\",\"fields\":null,\"request_id\":\"3690ced84f174de187f888b10b78ef20\"}}"
+  },
+  {
+   "session": "s5",
+   "phase": "fin_avant",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/4/photos-client/",
+   "s": 404,
+   "body": "{\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"c56660f8d39248a08bb8eb9e12d7ce14\"}}"
+  },
+  {
+   "session": "s5",
+   "phase": "fin_apres",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/4/photos-client/",
+   "s": 404,
+   "body": "{\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"3a124c426f344f07867985e4ab473824\"}}"
+  },
+  {
+   "session": "s6",
+   "phase": "plus_fin",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/2/photos-client/",
+   "s": 404,
+   "body": "{\"detail\": \"Ressource introuvable.\", \"error\": {\"code\": \"not_found\", \"message\": \"Ressource introuvable.\", \"fields\": null, \"request_id\": \"0df16c2365a64d9191395edc24c99206\"}}"
+  },
+  {
+   "session": "s6",
+   "phase": "19_fiche_chantier",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/installations/chantiers/?page=1&page_size=200",
+   "err": "net::ERR_ABORTED"
+  },
+  {
+   "session": "s9",
+   "phase": "fiche",
+   "m": "GET",
+   "u": "http://127.0.0.1:5261/api/django/records/attachments/153/download/",
+   "s": 404,
+   "body": "{\"detail\":\"No Attachment matches the given query.\",\"error\":{\"code\":\"not_found\",\"message\":\"Ressource introuvable.\",\"fields\":null,\"request_id\":\"dc472b23f168453585ab11e35693179e\"}}"
+  }
+ ],
+ "erreurs_console": [
+  {
+   "session": "s2",
+   "phase": "fin",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/installations/interventions/4/photos-client/"
+  },
+  {
+   "session": "s4",
+   "phase": "detail_photos",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/records/attachments/153/download/"
+  },
+  {
+   "session": "s5",
+   "phase": "rejeu_photo_404",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/records/attachments/153/download/"
+  },
+  {
+   "session": "s5",
+   "phase": "fin_avant",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/installations/interventions/4/photos-client/"
+  },
+  {
+   "session": "s5",
+   "phase": "fin_apres",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/installations/interventions/4/photos-client/"
+  },
+  {
+   "session": "s6",
+   "phase": "plus_fin",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/installations/interventions/2/photos-client/"
+  },
+  {
+   "session": "s9",
+   "phase": "fiche",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "l": "http://127.0.0.1:5261/api/django/records/attachments/153/download/"
+  }
+ ],
+ "pageerrors": [],
+ "ecritures": [
+  {
+   "session": "s1",
+   "phase": "login",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/crm/appareils-equipe/ce-navigateur/",
+   "s": 200,
+   "post": "{\"appareil_id\":\"\",\"navigateur\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\"}",
+   "body": "{\"id\":1,\"appareil_id\":\"24259973-bdb1-43ff-975f-b0288f72d9e2\",\"libelle\":\"Hamza Chef — Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)\",\"cree_par\":6166,\"cree_par_nom\":\"Hamza Chef\",\"created_at\":\"2026-12-24T00:21:49.583696Z\"}"
+  },
+  {
+   "session": "s2",
+   "phase": "consentement",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/gps-consentements/mon-consentement/accepter/",
+   "s": 200,
+   "post": "{}",
+   "body": "{\"existe\":true,\"actif\":true,\"statut\":\"actif\",\"accepte_le\":\"2026-12-24T00:22:35.320043Z\",\"notice\":{\"version\":\"v2\",\"titre\":\"Information sur la géolocalisation pendant vos interventions\",\"texte\":\"Pendant vos missions, votre position est relevée automatiquement par l'application, uniquement lorsque l'intervention est « en route » ou « sur site ». Elle n'est jamais relevée en dehors de ces périodes. Un indicateur dans l'application vous le signale pendant le suivi. L'acceptation de ces conditions est nécessaire pour utiliser l'application de terrain.\",\"responsable\":\"La société qui vous confie la mi"
+  },
+  {
+   "session": "s4",
+   "phase": "checklist",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/chantiers/73/cocher-checklist/",
+   "s": 200,
+   "post": "{\"cle\":\"l5_07\",\"fait\":true}",
+   "body": "{\"items\":[{\"id\":1,\"cle\":\"l5_01\",\"libelle\":\"Repérage du toit\",\"ordre\":1,\"capture_serie\":false,\"photo_obligatoire\":false,\"fait\":true,\"fait_par_nom\":\"Hamza Chef\",\"fait_le\":\"2026-12-24T08:00:00Z\",\"photos_count\":0},{\"id\":2,\"cle\":\"l5_02\",\"libelle\":\"Pose des rails\",\"ordre\":2,\"capture_serie\":false,\"photo_obligatoire\":false,\"fait\":true,\"fait_par_nom\":\"Hamza Chef\",\"fait_le\":\"2026-12-24T08:10:00Z\",\"photos_count\":0},{\"id\":3,\"cle\":\"l5_03\",\"libelle\":\"Pose des crochets\",\"ordre\":3,\"capture_serie\":false,\"photo_obligatoire\":false,\"fait\":true,\"fait_par_nom\":\"Hamza Chef\",\"fait_le\":\"2026-12-24T09:20:00Z\",\"photos_c"
+  },
+  {
+   "session": "s4",
+   "phase": "photo_pied",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/4/ajouter-photo/",
+   "s": 201,
+   "post": "",
+   "body": "{\"id\":153,\"filename\":\"photo_test_p4.jpg\",\"url\":\"/api/django/records/attachments/153/download/\",\"slot\":\"toiture_avant\",\"phase\":\"avant\",\"lat\":null,\"lng\":null,\"accuracy_m\":null,\"horodatage_serveur\":\"2026-12-24T00:25:52.756014Z\",\"client_ts\":\"2026-12-24T09:30:00Z\"}"
+  },
+  {
+   "session": "s4",
+   "phase": "serie",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/4/ajouter-serial/",
+   "s": 201,
+   "post": "------WebKitFormBoundaryP1IY89eYKWuRZaVB..Content-Disposition: form-data; name=\"client_op_id\"....e99f5b0d-8075-450f-8ce9-ded3975404ba..------WebKitFormBoundaryP1IY89eYKWuRZaVB..Content-Disposition: form-data; name=\"produit\"....22792..------WebKitFormBoundaryP1IY89eYKWuRZaVB..Content-Disposition: for",
+   "body": "{\"id\":97,\"intervention\":4,\"produit\":22792,\"produit_nom\":\"Onduleur réseau 10kW\",\"designation\":\"Onduleur réseau 10kW\",\"slot_cle\":\"\",\"numero_serie\":\"SN-REJEU-P4-0001\",\"plaque_attachment\":null,\"plaque_url\":null,\"serie_ocr\":false,\"caracteristiques\":{},\"capture_source\":\"saisie\",\"pousse_parc\":false,\"date_creation\":\"2026-12-24T00:26:03.627630Z\",\"replayed\":false}"
+  },
+  {
+   "session": "s4",
+   "phase": "manque",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/demandes-achat/",
+   "s": 201,
+   "post": "{\"objet\":\"Besoin non prévu . intervention #4\",\"chantier\":73,\"priorite\":\"normale\",\"note\":\"Test rejeu P4-1\\nDemandé depuis « Ma journée ».\"}",
+   "body": "{\"id\":30,\"reference\":\"DA-202612-0001\",\"objet\":\"Besoin non prévu — intervention #4\",\"chantier\":73,\"programme\":null,\"fournisseur_suggere\":null,\"bon_commande\":null,\"priorite\":\"normale\",\"priorite_display\":\"Normale\",\"date_besoin\":null,\"statut\":\"brouillon\",\"statut_display\":\"Brouillon\",\"motif_refus\":null,\"approuvee_par\":null,\"date_decision\":null,\"note\":\"Test rejeu P4-1\\nDemandé depuis « Ma journée ».\",\"lignes\":[],\"created_by\":6166,\"date_creation\":\"2026-12-24T00:26:13.944992Z\",\"date_modification\":\"2026-12-24T00:26:13.944995Z\",\"archivee\":false,\"epinglee\":false,\"date_archivage\":null,\"a_revoir_v2\":false,"
+  },
+  {
+   "session": "s4",
+   "phase": "manque",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/demandes-achat-lignes/",
+   "s": 201,
+   "post": "{\"demande\":30,\"designation\":\"Crochets de toit inox\",\"quantite\":3}",
+   "body": "{\"id\":30,\"demande\":30,\"produit\":null,\"produit_nom\":null,\"designation\":\"Crochets de toit inox\",\"quantite\":\"3.00\"}"
+  },
+  {
+   "session": "s4",
+   "phase": "manque",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/demandes-achat/30/soumettre/",
+   "s": 200,
+   "post": "{}",
+   "body": "{\"id\":30,\"reference\":\"DA-202612-0001\",\"objet\":\"Besoin non prévu — intervention #4\",\"chantier\":73,\"programme\":null,\"fournisseur_suggere\":null,\"bon_commande\":null,\"priorite\":\"normale\",\"priorite_display\":\"Normale\",\"date_besoin\":null,\"statut\":\"soumise\",\"statut_display\":\"Soumise\",\"motif_refus\":null,\"approuvee_par\":null,\"date_decision\":null,\"note\":\"Test rejeu P4-1\\nDemandé depuis « Ma journée ».\",\"lignes\":[{\"id\":30,\"demande\":30,\"produit\":null,\"produit_nom\":null,\"designation\":\"Crochets de toit inox\",\"quantite\":\"3.00\"}],\"created_by\":6166,\"date_creation\":\"2026-12-24T00:26:13.944992Z\",\"date_modification"
+  },
+  {
+   "session": "s5",
+   "phase": "terminer",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/chantiers/73/noter/",
+   "s": 201,
+   "post": "{\"body\":\"Un mot pour demain : Rejeu P4-1 : reste 4 points de check-list.\"}",
+   "body": "{\"id\":134,\"kind\":\"note\",\"field\":null,\"field_label\":null,\"old_value\":null,\"new_value\":null,\"body\":\"Un mot pour demain : Rejeu P4-1 : reste 4 points de check-list.\",\"user_nom\":\"Hamza Chef\",\"created_at\":\"2026-12-24T00:28:02.919295Z\"}"
+  },
+  {
+   "session": "s5",
+   "phase": "terminer",
+   "m": "POST",
+   "u": "http://127.0.0.1:5261/api/django/installations/interventions/4/retour/",
+   "s": 200,
+   "post": "{}",
+   "body": "{\"id\":4,\"gps_tracking_required\":true,\"gps_consentement\":\"actif\",\"gps_suivi_interrompu_depuis_min\":null,\"type_intervention_display\":\"Pose\",\"statut_display\":\"Sur site\",\"statut_ordre\":3,\"technicien_nom\":\"Hamza Chef\",\"equipe_noms\":[\"Anas Poseur\",\"Mehdi Poseur\",\"Hamza Chef\"],\"camionnette_nom\":null,\"installation_reference\":\"CHT-202612-0006\",\"client_nom\":\"Usine Atlas Plast\",\"devis_reference\":\"DEV-L5-05\",\"site_ville\":\"Mohammedia\",\"gps_lat\":null,\"gps_lng\":null,\"contact_site_nom\":null,\"contact_site_telephone\":null,\"acces_instructions\":null,\"horaires_acces\":null,\"distance_site_km\":null,\"preparation_compl"
+  }
+ ],
+ "mesures_etape1": {
+  "refuse": {
+   "sh": 844,
+   "layout": {
+    "sh": 860,
+    "ch": 844,
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "width": 390,
+     "height": 844,
+     "top": 0,
+     "right": 390,
+     "bottom": 844,
+     "left": 0
+    }
+   },
+   "gps": {
+    "top": 533,
+    "bottom": 553,
+    "h": 20
+   },
+   "rang": {
+    "top": 513,
+    "bottom": 553,
+    "h": 40
+   },
+   "manque": {
+    "top": 670,
+    "bottom": 718,
+    "h": 48
+   },
+   "zone": {
+    "top": 712,
+    "bottom": 844,
+    "h": 132
+   },
+   "or": {
+    "top": 716,
+    "bottom": 772,
+    "h": 56
+   },
+   "barre": {
+    "top": 780,
+    "bottom": 844,
+    "h": 64
+   },
+   "gpstxt": "Suivi interrompu — autorisez la géolocalisation\nPourquoi ?",
+   "hitManqueBas": "ch-journee__zone-or",
+   "onglets": [
+    [
+     "Ma journée",
+     19.5,
+     "19.5px"
+    ],
+    [
+     "Mes chantiers",
+     19.5,
+     "19.5px"
+    ],
+    [
+     "Plus",
+     19.5,
+     "19.5px"
+    ]
+   ],
+   "pings": [],
+   "c": [],
+   "f": []
+  },
+  "textes": {
+   "charger": "/chantiers/materiel\n(pas de dialogue)",
+   "photos": "/ma-journee\nPhotos du jour\n\nLes photos du chantier : touchez un emplacement pour prendre la photo.\n\nVoir aussi les photos du chantier\nPhotos obligatoires manquantes\nToiture avant pose\nTableau électrique (avant)\nToiture après pose\nOnduleur installé et raccordé\nTableau électrique (après)\nVue d'ensemble de l'installation\n\nRequises avant de passer l'intervention à « Terminée ».\n\nAvant\nToiture avant pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nEmplacement onduleur (avant)\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (avant)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nPendant\nStructure de fixation posée\nPhoto\nRafale\nCaméra\nAucune photo.\nPose des panneaux\nPhoto\nRafale\nCaméra\nAucune photo.\nCâblage DC/AC\nPhoto\nRafale\nCaméra\nAucune photo.\nAprès\nToiture après pose\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nOnduleur installé et raccordé\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nTableau électrique (après)\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.\nCompteur / point de comptage\nPhoto\nRafale\nCaméra\nAucune photo.\nVue d'ensemble de l'installation\nObligatoire\nPhoto\nRafale\nCaméra\nAucune photo.",
+   "checklist": "/ma-journee\nCheck-list\n\nCochez chaque point fait : c'est gardé sur le téléphone, même sans réseau.\n\n55%\nRepérage du toit\npar Hamza Chef le 24/12/2026\nPose des rails\npar Hamza Chef le 24/12/2026\nPose des crochets\npar Hamza Chef le 24/12/2026\nPose des panneaux\npar Hamza Chef le 24/12/2026\nCâblage DC\npar Hamza Chef le 24/12/2026\nMise à la terre\npar Hamza Chef le 24/12/2026\nCoffret DC\nOnduleur\nCâblage AC\nTests de mise en tension\nNettoyage du site",
+   "series": "/ma-journee\nNuméros de série\n\nScannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.\n\nN° de série : 96/222 relevés\nPanneau mono 550W 96/216\nOnduleur réseau 10kW 0/6\n\nChoisissez le composant, scannez ou saisissez son numéro de série et photographiez la plaque. Le numéro peut rester vide — il ne bloque jamais la suite.\n\nChoisir le composant…\nPanneau mono 550W (96/216)\nOnduleur réseau 10kW (0/6)\nAutre composant\nScanner\nCaractéristiques\nPhoto de la plaque\nChoisir une photo\nAucune photo choisie\nAjouter le relevé\nPanneau 550 W\nSN-ATLAS-0001\nPanneau 550 W\nSN-ATLAS-0002\nPanneau 550 W\nSN-ATLAS-0003\nPanneau 550 W\nSN-ATLAS-0004\nPanneau 550 W\nSN-ATLAS-0005\nPanneau 550 W\nSN-ATLAS-0006\nPanneau 550 W\nSN-ATLAS-0007\nPanneau 550 W\nSN-ATLAS-0008\nPanneau 550 W\nSN-ATLAS-0009\nPanneau 550 W\nSN-ATLAS-0010\nPanneau 550 W\nSN-ATLAS-0011\nPanneau 550 W\nSN-ATLAS-0012\nPanneau 550 W\nSN-ATLAS-0013\nPanneau 550 W\nSN-ATLAS-0014\nPanneau 550 W\nSN-ATLAS-0015\nPanneau 550 W\nSN-ATLAS-0016\nPanneau 550 W\nSN-ATLAS-0017\nPanneau 550 W\nSN-ATLAS-0018\nPanneau 550 W\nSN-ATLAS-0019\nPanneau 550 W\nSN-ATLAS-0020\nPanneau 550 W\nSN-ATLAS-0021\nPanneau 550 W\nSN-ATLAS-0022\nPanneau 550 W\nSN-ATLAS-0023\nPanneau 550 W\nSN-ATLAS-0024\nPanneau 550 W\nSN-ATLAS-0025\nPanneau 550 W\nSN-ATLAS-0026\nPanneau 550 W\nSN-ATLAS-0027\nPanneau 550 W\nSN-ATLAS-0028\nPanneau 550 W\nSN-ATLAS-0029\nPanneau 550 W\nSN-ATLAS-0030\nPanneau 550 W\nSN-ATLAS-0031\nPanneau 550 W\nSN-ATLAS-0032\nPanneau 550 W\nSN-ATLAS-0033\nPanneau 550 W\nSN-ATLAS-0034\nPanneau 550 W\nSN-ATLAS-0035\nPanneau 550 W\nSN-ATLAS-0036\nPanneau 550 W\nSN-ATLAS-0037\nPanneau 550 W\nSN-ATLAS-0038\nPanneau 550 W\nSN-ATLAS-0039\nPanneau 550 W\nSN-ATLAS-0040\nPanneau 550 W\nSN-ATLAS-0041\nPanneau 550 W\nSN-ATLAS-0042\nPanneau 550 W\nSN-ATLAS-0043\nPanneau 550 W\nSN-ATLAS-0044\nPanneau 550 W\nSN-ATLAS-0045\nPanneau 550 W\nSN-ATLAS-0046\nPanneau 550 W\nSN-ATLAS-0047\nPanneau 550 W\nSN-ATLAS-0048\nPanneau 550 W\nSN-ATLAS-0049\nPanneau 550 W\nSN-ATLAS-0050\nPanneau 550 W\nSN-ATLAS-0051\nPanneau 550 W\nSN-ATLAS-0052\nPanneau 550 W\nSN-ATLAS-0053\nPanneau 550 W\nSN-ATLAS-0054\nPanneau 550 W\nSN-ATLAS-0055\nPanneau 550 W\nSN-ATLAS-0056\nPanneau 550 W\nSN-ATLAS-0057\nPanneau 550 W\nSN-ATLAS-0058\nPanneau 550 W\nSN-ATLAS-0059\nPanneau 550 W\nSN-ATLAS-0060\nPanneau 550 W\nSN-ATLAS-0061\nPanneau 550 W\nSN-ATLAS-0062\nPanneau 550 W\nSN-ATLAS-0063\nPanneau 550 W\nSN-ATLAS-0064\nPanneau 550 W\nSN-ATLAS-0065\nPanneau 550 W\nSN-ATLAS-0066\nPanneau 550 W\nSN-ATLAS-0067\nPanneau 550 W\nSN-ATLAS-0068\nPanneau 550 W\nSN-ATLAS-0069\nPanneau 550 W\nSN-ATLAS-0070\nPanneau 550 W\nSN-ATLAS-0071\nPanneau 550 W\nSN-ATLAS-0072\nPanneau 550 W\nSN-ATLAS-0073\nPanneau 550 W\nSN-ATLAS-0074\nPanneau 550 W\nSN-ATLAS-0075\nPanneau 550 W\nSN-ATLAS-0076\nPanneau 550 W\nSN-ATLAS-0077\nPanneau 550 W\nSN-ATLAS-0078\nPanneau 550 W\nSN-ATLAS-0079\nPanneau 550 W\nSN-ATLAS-0080\nPanneau 550 W\nSN-ATLAS-0081\nPanneau 550 W\nSN-ATLAS-0082\nPanneau 550 W\nSN-ATLAS-0083\nPanneau 550 W\nSN-ATLAS-0084\nPanneau 550 W\nSN-ATLAS-0085\nPanneau 550 W\nSN-ATLAS-0086\nPanneau 550 W\nSN-ATLAS-0087\nPanneau 550 W\nSN-ATLAS-0088\nPanneau 550 W\nSN-ATLAS-0089\nPanneau 550 W\nSN-ATLAS-0090\nPanneau 550 W\nSN-ATLAS-0091\nPanneau 550 W\nSN-ATLAS-0092\nPanneau 550 W\nSN-ATLAS-0093\nPanneau 550 W\nSN-ATLAS-0094\nPanneau 550 W\nSN-ATLAS-0095\nPanneau 550 W\nSN-ATLAS-0096",
+   "manque": "/ma-journee\nIl me manque du matériel\n\nVotre responsable reçoit la demande. Le chantier et l’intervention sont déjà renseignés.\n\nChantier\nUsine Atlas Plast · CHT-202612-0006\nIntervention\nPose du jeudi 24 décembre\nChoisir dans le matériel du chantier\n— Choisir —\nPanneau mono 550W\nOnduleur réseau 10kW\nKit fixation toiture\nCrochets de toit inox\nStructures acier\nTableau De Protection AC/DC\nInstallation et mise en service\nDésignation\nQuantité\nNote\nAnnuler\nEnvoyer la demande",
+   "plus": "/ma-journee\nPlus\n\nLes autres écrans de CHANTIERS.\n\nFin de journée\nCarte et liste du jour\nDemandes d'achat\nInterventions\nPlanification\nParc installé\nAtelier\nProduction\nOutillage\nAujourd'hui\nMatériel\nToutes les apps"
+  },
+  "f2": [],
+  "c2": [],
+  "accorde": {
+   "sh": 844,
+   "layout": {
+    "sh": 844,
+    "ch": 844,
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "width": 390,
+     "height": 844,
+     "top": 0,
+     "right": 390,
+     "bottom": 844,
+     "left": 0
+    }
+   },
+   "gps": {
+    "top": 513,
+    "bottom": 533,
+    "h": 20
+   },
+   "rang": {
+    "top": 513,
+    "bottom": 533,
+    "h": 20
+   },
+   "manque": {
+    "top": 650,
+    "bottom": 698,
+    "h": 48
+   },
+   "zone": {
+    "top": 708,
+    "bottom": 840,
+    "h": 132
+   },
+   "or": {
+    "top": 712,
+    "bottom": 768,
+    "h": 56
+   },
+   "barre": {
+    "top": 776,
+    "bottom": 840,
+    "h": 64
+   },
+   "gpstxt": "Suivi actif\nPourquoi ?",
+   "hitManqueBas": "ch-journee__manque",
+   "onglets": [
+    [
+     "Ma journée",
+     19.5,
+     "19.5px"
+    ],
+    [
+     "Mes chantiers",
+     19.5,
+     "19.5px"
+    ],
+    [
+     "Plus",
+     19.5,
+     "19.5px"
+    ]
+   ],
+   "pings": [
+    "http://127.0.0.1:5261/api/django/installations/positions-techniciens/ping/"
+   ],
+   "c": [],
+   "f": []
+  }
+ },
+ "mesures": {
+  "s1": {
+   "mj": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "sh": 844,
+    "ch": 844,
+    "sw": 390,
+    "layout": {
+     "sh": 1129,
+     "ch": 735,
+     "rect": {
+      "x": 0,
+      "y": 53,
+      "width": 390,
+      "height": 735.125,
+      "top": 53,
+      "right": 390,
+      "bottom": 788.125,
+      "left": 0
+     }
+    },
+    "scrollers": [
+     {
+      "c": "MAIN.layout-content",
+      "sh": 1129,
+      "ch": 735
+     }
+    ],
+    "btns": [
+     {
+      "t": "Aller au contenu",
+      "al": null,
+      "x": -1,
+      "y": -1,
+      "w": 1,
+      "h": 1,
+      "sw": 117,
+      "lines": 1,
+      "cls": "sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top"
+     },
+     {
+      "t": "CHANTIERS",
+      "al": "Application CHANTIERS — aller à son écran d'accueil",
+      "x": -277,
+      "y": 56,
+      "w": 264,
+      "h": 48,
+      "sw": 261,
+      "lines": 3,
+      "cls": "sidebar-app"
+     },
+     {
+      "t": "Ma journée",
+      "al": null,
+      "x": -269,
+      "y": 148,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item active"
+     },
+     {
+      "t": "Chantiers",
+      "al": null,
+      "x": -269,
+      "y": 184,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Demandes d'achat",
+      "al": null,
+      "x": -269,
+      "y": 220,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Interventions",
+      "al": null,
+      "x": -269,
+      "y": 256,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Planification",
+      "al": null,
+      "x": -269,
+      "y": 291,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Parc installé",
+      "al": null,
+      "x": -269,
+      "y": 327,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Atelier",
+      "al": null,
+      "x": -269,
+      "y": 363,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Production",
+      "al": null,
+      "x": -269,
+      "y": 399,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Outillage",
+      "al": null,
+      "x": -269,
+      "y": 435,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Aujourd'hui",
+      "al": null,
+      "x": -269,
+      "y": 471,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Matériel",
+      "al": null,
+      "x": -269,
+      "y": 507,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Toutes les apps",
+      "al": "Toutes les apps",
+      "x": -268,
+      "y": 740,
+      "w": 245,
+      "h": 38,
+      "sw": 243,
+      "lines": 2,
+      "cls": "sidebar-apps-exit"
+     },
+     {
+      "t": "Déconnexion",
+      "al": null,
+      "x": -269,
+      "y": 792,
+      "w": 248,
+      "h": 44,
+      "sw": 246,
+      "lines": 2,
+      "cls": "sidebar-logout"
+     },
+     {
+      "t": "",
+      "al": "Ouvrir le menu",
+      "x": 20,
+      "y": 4,
+      "w": 42,
+      "h": 44,
+      "sw": 42,
+      "lines": 1,
+      "cls": "header-menu-btn"
+     },
+     {
+      "t": "",
+      "al": "Accueil — ERP",
+      "x": 76,
+      "y": 4,
+      "w": 30,
+      "h": 44,
+      "sw": 30,
+      "lines": 1,
+      "cls": "header-brand"
+     },
+     {
+      "t": "",
+      "al": "Ouvrir le Copilote",
+      "x": 192,
+      "y": 4,
+      "w": 33,
+      "h": 44,
+      "sw": 33,
+      "lines": 1,
+      "cls": "nb-btn"
+     },
+     {
+      "t": "",
+      "al": "Notifications : 0",
+      "x": 231,
+      "y": 4,
+      "w": 33,
+      "h": 44,
+      "sw": 33,
+      "lines": 1,
+      "cls": "nb-btn"
+     },
+     {
+      "t": "FR",
+      "al": "Langue : FR",
+      "x": 271,
+      "y": 4,
+      "w": 49,
+      "h": 44,
+      "sw": 49,
+      "lines": 2,
+      "cls": "nb-btn header-lang-btn"
+     },
+     {
+      "t": "R",
+      "al": "R rev_technicien — Menu utilisateur",
+      "x": 326,
+      "y": 4,
+      "w": 44,
+      "h": 44,
+      "sw": 44,
+      "lines": 2,
+      "cls": "header-usermenu-trigger"
+     },
+     {
+      "t": "J'ai lu et j'accepte",
+      "al": null,
+      "x": 43,
+      "y": 1030,
+      "w": 303,
+      "h": 44,
+      "sw": 303,
+      "lines": 1,
+      "cls": "inline-flex items-center justify-center gap-2 whitespace-now"
+     },
+     {
+      "t": "Apps",
+      "al": null,
+      "x": 0,
+      "y": 789,
+      "w": 78,
+      "h": 55,
+      "sw": 78,
+      "lines": 3,
+      "cls": "bottom-tab bottom-tab-apps"
+     },
+     {
+      "t": "Ma journée",
+      "al": null,
+      "x": 78,
+      "y": 789,
+      "w": 78,
+      "h": 55,
+      "sw": 78,
+      "lines": 3,
+      "cls": "bottom-tab active"
+     },
+     {
+      "t": "Chantiers",
+      "al": null,
+      "x": 156,
+      "y": 789,
+      "w": 78,
+      "h": 55,
+      "sw": 78,
+      "lines": 3,
+      "cls": "bottom-tab"
+     },
+     {
+      "t": "Demandes d'achat",
+      "al": null,
+      "x": 234,
+      "y": 789,
+      "w": 78,
+      "h": 55,
+      "sw": 78,
+      "lines": 3,
+      "cls": "bottom-tab"
+     },
+     {
+      "t": "Plus",
+      "al": "Plus de sections de CHANTIERS",
+      "x": 312,
+      "y": 789,
+      "w": 78,
+      "h": 55,
+      "sw": 78,
+      "lines": 3,
+      "cls": "bottom-tab bottom-tab-more"
+     },
+     {
+      "t": "Commencer",
+      "al": null,
+      "x": 141,
+      "y": 494,
+      "w": 107,
+      "h": 44,
+      "sw": 105,
+      "lines": 1,
+      "cls": "btn inline-flex items-center justify-center rounded-lg bg-pr"
+     },
+     {
+      "t": "Plus tard",
+      "al": null,
+      "x": 171,
+      "y": 546,
+      "w": 47,
+      "h": 44,
+      "sw": 47,
+      "lines": 1,
+      "cls": "text-xs text-muted-foreground hover:text-foreground"
+     }
+    ]
+   },
+   "toit": {
+    "url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/4",
+    "sh": 946,
+    "ch": 844,
+    "sw": 390,
+    "layout": null,
+    "scrollers": [],
+    "btns": [
+     {
+      "t": "J'ai lu et j'accepte",
+      "al": null,
+      "x": 29,
+      "y": 873,
+      "w": 332,
+      "h": 44,
+      "sw": 332,
+      "lines": 1,
+      "cls": "inline-flex items-center justify-center gap-2 whitespace-now"
+     },
+     {
+      "t": "Commencer",
+      "al": null,
+      "x": 141,
+      "y": 494,
+      "w": 107,
+      "h": 44,
+      "sw": 105,
+      "lines": 1,
+      "cls": "btn inline-flex items-center justify-center rounded-lg bg-pr"
+     },
+     {
+      "t": "Plus tard",
+      "al": null,
+      "x": 171,
+      "y": 546,
+      "w": 47,
+      "h": 44,
+      "sw": 47,
+      "lines": 1,
+      "cls": "text-xs text-muted-foreground hover:text-foreground"
+     }
+    ]
+   },
+   "fin": {
+    "url": "http://127.0.0.1:5261/ma-journee/fin-de-journee/4",
+    "sh": 946,
+    "ch": 844,
+    "sw": 390,
+    "layout": null,
+    "scrollers": [],
+    "btns": [
+     {
+      "t": "J'ai lu et j'accepte",
+      "al": null,
+      "x": 29,
+      "y": 873,
+      "w": 332,
+      "h": 44,
+      "sw": 332,
+      "lines": 1,
+      "cls": "inline-flex items-center justify-center gap-2 whitespace-now"
+     },
+     {
+      "t": "Commencer",
+      "al": null,
+      "x": 141,
+      "y": 494,
+      "w": 107,
+      "h": 44,
+      "sw": 105,
+      "lines": 1,
+      "cls": "btn inline-flex items-center justify-center rounded-lg bg-pr"
+     },
+     {
+      "t": "Plus tard",
+      "al": null,
+      "x": 171,
+      "y": 546,
+      "w": 47,
+      "h": 44,
+      "sw": 47,
+      "lines": 1,
+      "cls": "text-xs text-muted-foreground hover:text-foreground"
+     }
+    ]
+   }
+  },
+  "s2": {
+   "mj": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "sh": 844,
+    "ch": 844,
+    "sw": 390,
+    "layout": {
+     "sh": 860,
+     "ch": 844,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "top": 0,
+      "right": 390,
+      "bottom": 844,
+      "left": 0
+     }
+    },
+    "scrollers": [
+     {
+      "c": "MAIN.layout-content",
+      "sh": 860,
+      "ch": 844
+     }
+    ],
+    "btns": [
+     {
+      "t": "Aller au contenu",
+      "al": null,
+      "x": -1,
+      "y": -1,
+      "w": 1,
+      "h": 1,
+      "sw": 117,
+      "lines": 1,
+      "cls": "sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top"
+     },
+     {
+      "t": "CHANTIERS",
+      "al": "Application CHANTIERS — aller à son écran d'accueil",
+      "x": -277,
+      "y": 56,
+      "w": 264,
+      "h": 48,
+      "sw": 261,
+      "lines": 3,
+      "cls": "sidebar-app"
+     },
+     {
+      "t": "Ma journée",
+      "al": null,
+      "x": -269,
+      "y": 148,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item active"
+     },
+     {
+      "t": "Chantiers",
+      "al": null,
+      "x": -269,
+      "y": 184,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Demandes d'achat",
+      "al": null,
+      "x": -269,
+      "y": 220,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Interventions",
+      "al": null,
+      "x": -269,
+      "y": 256,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Planification",
+      "al": null,
+      "x": -269,
+      "y": 291,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Parc installé",
+      "al": null,
+      "x": -269,
+      "y": 327,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Atelier",
+      "al": null,
+      "x": -269,
+      "y": 363,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Production",
+      "al": null,
+      "x": -269,
+      "y": 399,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Outillage",
+      "al": null,
+      "x": -269,
+      "y": 435,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Aujourd'hui",
+      "al": null,
+      "x": -269,
+      "y": 471,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Matériel",
+      "al": null,
+      "x": -269,
+      "y": 507,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Toutes les apps",
+      "al": "Toutes les apps",
+      "x": -268,
+      "y": 740,
+      "w": 245,
+      "h": 38,
+      "sw": 243,
+      "lines": 2,
+      "cls": "sidebar-apps-exit"
+     },
+     {
+      "t": "Déconnexion",
+      "al": null,
+      "x": -269,
+      "y": 792,
+      "w": 248,
+      "h": 44,
+      "sw": 246,
+      "lines": 2,
+      "cls": "sidebar-logout"
+     },
+     {
+      "t": "Tout est envoyé",
+      "al": null,
+      "x": 218,
+      "y": 14,
+      "w": 156,
+      "h": 48,
+      "sw": 154,
+      "lines": 3,
+      "cls": "ch-journee__envoi"
+     },
+     {
+      "t": "Usine Atlas Plast",
+      "al": null,
+      "x": 34,
+      "y": 113,
+      "w": 200,
+      "h": 48,
+      "sw": 200,
+      "lines": 1,
+      "cls": ""
+     },
+     {
+      "t": "Itinéraire",
+      "al": "Ouvrir l'itinéraire vers Mohammedia",
+      "x": 34,
+      "y": 221,
+      "w": 322,
+      "h": 48,
+      "sw": 320,
+      "lines": 1,
+      "cls": ""
+     },
+     {
+      "t": "Photos du jour\n6\nprises",
+      "al": null,
+      "x": 16,
+      "y": 321,
+      "w": 358,
+      "h": 60,
+      "sw": 358,
+      "lines": 4,
+      "cls": "ch-journee__ligne"
+     },
+     {
+      "t": "Check-list\n5\npoints restants",
+      "al": null,
+      "x": 16,
+      "y": 382,
+      "w": 358,
+      "h": 60,
+      "sw": 358,
+      "lines": 4,
+      "cls": "ch-journee__ligne"
+     },
+     {
+      "t": "Numéros de série\n96\nsur 222",
+      "al": null,
+      "x": 16,
+      "y": 443,
+      "w": 358,
+      "h": 60,
+      "sw": 358,
+      "lines": 4,
+      "cls": "ch-journee__ligne"
+     },
+     {
+      "t": "Pourquoi ?",
+      "al": null,
+      "x": 308,
+      "y": 519,
+      "w": 62,
+      "h": 48,
+      "sw": 62,
+      "lines": 1,
+      "cls": "text-primary underline underline-offset-2"
+     },
+     {
+      "t": "Voir la liste",
+      "al": null,
+      "x": 279,
+      "y": 614,
+      "w": 91,
+      "h": 44,
+      "sw": 91,
+      "lines": 1,
+      "cls": "ch-journee__voir"
+     },
+     {
+      "t": "Il me manque du matériel",
+      "al": null,
+      "x": 16,
+      "y": 670,
+      "w": 358,
+      "h": 48,
+      "sw": 356,
+      "lines": 1,
+      "cls": "ch-journee__manque"
+     },
+     {
+      "t": "Continuer le chantier",
+      "al": null,
+      "x": 16,
+      "y": 716,
+      "w": 358,
+      "h": 56,
+      "sw": 358,
+      "lines": 1,
+      "cls": "ch-journee__or"
+     },
+     {
+      "t": "Ma journée",
+      "al": null,
+      "x": 0,
+      "y": 780,
+      "w": 130,
+      "h": 64,
+      "sw": 130,
+      "lines": 3,
+      "cls": "ch-barre__onglet is-actif"
+     },
+     {
+      "t": "Mes chantiers",
+      "al": null,
+      "x": 130,
+      "y": 780,
+      "w": 130,
+      "h": 64,
+      "sw": 130,
+      "lines": 3,
+      "cls": "ch-barre__onglet"
+     },
+     {
+      "t": "Plus",
+      "al": null,
+      "x": 260,
+      "y": 780,
+      "w": 130,
+      "h": 64,
+      "sw": 130,
+      "lines": 3,
+      "cls": "ch-barre__onglet"
+     }
+    ]
+   },
+   "toit": {
+    "url": "http://127.0.0.1:5261/ma-journee/sur-le-toit/4",
+    "sh": 1458,
+    "ch": 844,
+    "sw": 390,
+    "layout": null,
+    "scrollers": [],
+    "btns": [
+     {
+      "t": "",
+      "al": "Retour à Ma journée",
+      "x": 4,
+      "y": 8,
+      "w": 48,
+      "h": 48,
+      "sw": 48,
+      "lines": 1,
+      "cls": "ch-toit__retour"
+     },
+     {
+      "t": "Arrivée\n09:12\nArrivée déclarée, sans position",
+      "al": "Arrivée, faite : 09:12. Rouvrir",
+      "x": 24,
+      "y": 105,
+      "w": 340,
+      "h": 48,
+      "sw": 340,
+      "lines": 5,
+      "cls": "ch-toit__ligne-lien"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 223,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 297,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 371,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 445,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 519,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 593,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 675,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 757,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 831,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 905,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 979,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "",
+      "al": null,
+      "x": 33,
+      "y": 1053,
+      "w": 48,
+      "h": 48,
+      "sw": 44,
+      "lines": 0,
+      "cls": "peer size-4.5 shrink-0 rounded border border-input bg-card s"
+     },
+     {
+      "t": "Signer les consignes",
+      "al": null,
+      "x": 24,
+      "y": 1118,
+      "w": 342,
+      "h": 48,
+      "sw": 342,
+      "lines": 1,
+      "cls": "inline-flex items-center justify-center gap-2 whitespace-now"
+     },
+     {
+      "t": "4\nFin de journée\nà venir\nChantier nettoyé, photo, note pour ",
+      "al": null,
+      "x": 25,
+      "y": 1247,
+      "w": 338,
+      "h": 48,
+      "sw": 338,
+      "lines": 6,
+      "cls": "ch-toit__ligne-lien"
+     },
+     {
+      "t": "",
+      "al": "Note vocale",
+      "x": 12,
+      "y": 774,
+      "w": 56,
+      "h": 56,
+      "sw": 56,
+      "lines": 1,
+      "cls": "ch-toit__micro"
+     },
+     {
+      "t": "Prendre la photo suivante",
+      "al": null,
+      "x": 78,
+      "y": 774,
+      "w": 300,
+      "h": 56,
+      "sw": 300,
+      "lines": 2,
+      "cls": "ch-toit__or"
+     }
+    ]
+   },
+   "fin": {
+    "url": "http://127.0.0.1:5261/ma-journee/fin-de-journee/4",
+    "sh": 844,
+    "ch": 844,
+    "sw": 390,
+    "layout": null,
+    "scrollers": [],
+    "btns": [
+     {
+      "t": "",
+      "al": "Retour à Ma journée",
+      "x": 16,
+      "y": 14,
+      "w": 48,
+      "h": 48,
+      "sw": 48,
+      "lines": 1,
+      "cls": "ch-fin__retour"
+     },
+     {
+      "t": "",
+      "al": "Dicter",
+      "x": 302,
+      "y": 310,
+      "w": 56,
+      "h": 56,
+      "sw": 54,
+      "lines": 1,
+      "cls": "inline-flex size-8 shrink-0 items-center justify-center roun"
+     },
+     {
+      "t": "Terminer la journée",
+      "al": null,
+      "x": 16,
+      "y": 732,
+      "w": 358,
+      "h": 56,
+      "sw": 358,
+      "lines": 1,
+      "cls": "ch-fin__or"
+     }
+    ]
+   }
+  },
+  "s4": {
+   "camera": [
+    [
+     "Photo",
+     164,
+     251
+    ],
+    [
+     "Rafale",
+     257,
+     348
+    ],
+    [
+     "Caméra",
+     354,
+     456
+    ],
+    [
+     "Photo",
+     123,
+     210
+    ],
+    [
+     "Rafale",
+     216,
+     307
+    ],
+    [
+     "Caméra",
+     313,
+     414
+    ]
+   ],
+   "dlgscroll": [
+    [
+     "DIV",
+     "fixed z-[var(--z-modal)] flex flex-col gap-4 border-border b",
+     487,
+     390,
+     "auto"
+    ],
+    [
+     "DIV",
+     "ch-journee__series",
+     467,
+     350,
+     "visible"
+    ],
+    [
+     "DIV",
+     "flex flex-col gap-4 py-2 text-sm",
+     467,
+     350,
+     "visible"
+    ],
+    [
+     "DIV",
+     "flex flex-col gap-2",
+     455,
+     350,
+     "visible"
+    ],
+    [
+     "DIV",
+     "rounded border border-border p-2",
+     435,
+     348,
+     "visible"
+    ],
+    [
+     "DIV",
+     "mb-1.5 flex items-center justify-between gap-2",
+     427,
+     332,
+     "visible"
+    ],
+    [
+     "DIV",
+     "rounded border border-border p-2",
+     393,
+     348,
+     "visible"
+    ],
+    [
+     "DIV",
+     "mb-1.5 flex items-center justify-between gap-2",
+     385,
+     332,
+     "visible"
+    ]
+   ],
+   "nbox": 11,
+   "boucliers": [
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ],
+    [
+     16,
+     16
+    ]
+   ],
+   "mj_apres_manque": {
+    "url": "http://127.0.0.1:5261/ma-journee",
+    "sh": 844,
+    "ch": 844,
+    "sw": 390,
+    "layout": {
+     "sh": 934,
+     "ch": 844,
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "top": 0,
+      "right": 390,
+      "bottom": 844,
+      "left": 0
+     }
+    },
+    "scrollers": [
+     {
+      "c": "MAIN.layout-content",
+      "sh": 934,
+      "ch": 844
+     }
+    ],
+    "btns": [
+     {
+      "t": "Aller au contenu",
+      "al": null,
+      "x": -1,
+      "y": -1,
+      "w": 1,
+      "h": 1,
+      "sw": 117,
+      "lines": 1,
+      "cls": "sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top"
+     },
+     {
+      "t": "CHANTIERS",
+      "al": "Application CHANTIERS — aller à son écran d'accueil",
+      "x": -277,
+      "y": 56,
+      "w": 264,
+      "h": 48,
+      "sw": 261,
+      "lines": 3,
+      "cls": "sidebar-app"
+     },
+     {
+      "t": "Ma journée",
+      "al": null,
+      "x": -269,
+      "y": 148,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item active"
+     },
+     {
+      "t": "Chantiers",
+      "al": null,
+      "x": -269,
+      "y": 184,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Demandes d'achat",
+      "al": null,
+      "x": -269,
+      "y": 220,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Interventions",
+      "al": null,
+      "x": -269,
+      "y": 256,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Planification",
+      "al": null,
+      "x": -269,
+      "y": 291,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Parc installé",
+      "al": null,
+      "x": -269,
+      "y": 327,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Atelier",
+      "al": null,
+      "x": -269,
+      "y": 363,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Production",
+      "al": null,
+      "x": -269,
+      "y": 399,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Outillage",
+      "al": null,
+      "x": -269,
+      "y": 435,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 3,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Aujourd'hui",
+      "al": null,
+      "x": -269,
+      "y": 471,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Matériel",
+      "al": null,
+      "x": -269,
+      "y": 507,
+      "w": 248,
+      "h": 36,
+      "sw": 248,
+      "lines": 2,
+      "cls": "sidebar-nav-item"
+     },
+     {
+      "t": "Toutes les apps",
+      "al": "Toutes les apps",
+      "x": -268,
+      "y": 740,
+      "w": 245,
+      "h": 38,
+      "sw": 243,
+      "lines": 2,
+      "cls": "sidebar-apps-exit"
+     },
+     {
+      "t": "Déconnexion",
+      "al": null,
+      "x": -269,
+      "y": 792,
+      "w": 248,
+      "h": 44,
+      "sw": 246,
+      "lines": 2,
+      "cls": "sidebar-logout"
+     },
+     {
+      "t": "Tout est envoyé",
+      "al": null,
+      "x": 218,
+      "y": 14,
+      "w": 156,
+      "h": 48,
+      "sw": 154,
+      "lines": 3,
+      "cls": "ch-journee__envoi"
+     },
+     {
+      "t": "Usine Atlas Plast",
+      "al": null,
+      "x": 34,
+      "y": 113,
+      "w": 200,
+      "h": 48,
+      "sw": 200,
+      "lines": 1,
+      "cls": ""
+     },
+     {
+      "t": "Itinéraire",
+      "al": "Ouvrir l'itinéraire vers Mohammedia",
+      "x": 34,
+      "y": 221,
+      "w": 322,
+      "h": 48,
+      "sw": 320,
+      "lines": 1,
+      "cls": ""
+     },
+     {
+      "t": "Photos du jour\n7\nprises",
+      "al": null,
+      "x": 16,
+      "y": 321,
+      "w": 358,
+      "h": 60,
+      "sw": 358,
+      "lines": 4,
+      "cls": "ch-journee__ligne"
+     },
+     {
+      "t": "Check-list\n4\npoints restants",
+      "al": null,
+      "x": 16,
+      "y": 382,
+      "w": 358,
+      "h": 60,
+      "sw": 358,
+      "lines": 4,
+      "cls": "ch-journee__ligne"
+     },
+     {
+      "t": "Numéros de série\n97\nsur 222",
+      "al": null,
+      "x": 16,
+      "y": 443,
+      "w": 358,
+      "h": 60,
+      "sw": 358,
+      "lines": 4,
+      "cls": "ch-journee__ligne"
+     },
+     {
+      "t": "Pourquoi ?",
+      "al": null,
+      "x": 308,
+      "y": 519,
+      "w": 62,
+      "h": 48,
+      "sw": 62,
+      "lines": 1,
+      "cls": "text-primary underline underline-offset-2"
+     },
+     {
+      "t": "Voir la liste",
+      "al": null,
+      "x": 279,
+      "y": 614,
+      "w": 91,
+      "h": 44,
+      "sw": 91,
+      "lines": 1,
+      "cls": "ch-journee__voir"
+     },
+     {
+      "t": "Il me manque du matériel",
+      "al": null,
+      "x": 16,
+      "y": 670,
+      "w": 358,
+      "h": 48,
+      "sw": 356,
+      "lines": 1,
+      "cls": "ch-journee__manque"
+     },
+     {
+      "t": "Continuer le chantier",
+      "al": null,
+      "x": 16,
+      "y": 716,
+      "w": 358,
+      "h": 56,
+      "sw": 358,
+      "lines": 1,
+      "cls": "ch-journee__or"
+     },
+     {
+      "t": "Ma journée",
+      "al": null,
+      "x": 0,
+      "y": 780,
+      "w": 130,
+      "h": 64,
+      "sw": 130,
+      "lines": 3,
+      "cls": "ch-barre__onglet is-actif"
+     },
+     {
+      "t": "Mes chantiers",
+      "al": null,
+      "x": 130,
+      "y": 780,
+      "w": 130,
+      "h": 64,
+      "sw": 130,
+      "lines": 3,
+      "cls": "ch-barre__onglet"
+     },
+     {
+      "t": "Plus",
+      "al": null,
+      "x": 260,
+      "y": 780,
+      "w": 130,
+      "h": 64,
+      "sw": 130,
+      "lines": 3,
+      "cls": "ch-barre__onglet"
+     }
+    ]
+   }
+  },
+  "s5": {
+   "imgs": [
+    [
+     "photo_test_p4.jpg",
+     "http://127.0.0.1:5261/api/django/records/attachments/153/download/",
+     0
+    ]
+   ],
+   "pick_fin_avant": {
+    "url": "/ma-journee/fin-de-journee/4",
+    "past": [],
+    "depuis": [],
+    "nom": [],
+    "or": [
+     [
+      "Terminer la journée",
+      732,
+      788
+     ]
+    ],
+    "bilan": [],
+    "manque": [],
+    "layout": null,
+    "sh": 844
+   },
+   "pick_terminee": {
+    "url": "/ma-journee/fin-de-journee/4",
+    "past": [],
+    "depuis": [],
+    "nom": [],
+    "or": [
+     [
+      "Journée terminée",
+      705,
+      761
+     ]
+    ],
+    "bilan": [],
+    "manque": [],
+    "layout": null,
+    "sh": 844
+   },
+   "pick_10_ma_journee_apres_fin": {
+    "url": "/ma-journee",
+    "past": [
+     [
+      "Prochaine intervention",
+      90,
+      112
+     ]
+    ],
+    "depuis": [],
+    "nom": [
+     [
+      "Omar Tazi",
+      122,
+      152
+     ]
+    ],
+    "or": [
+     [
+      "Continuer le chantier",
+      716,
+      772
+     ]
+    ],
+    "bilan": [],
+    "manque": [
+     [
+      "Il me manque du matériel",
+      661,
+      709
+     ]
+    ],
+    "layout": [
+     851,
+     844
+    ],
+    "sh": 844
+   },
+   "pick_11_ma_journee_rechargee": {
+    "url": "/ma-journee",
+    "past": [
+     [
+      "Prochaine intervention",
+      90,
+      112
+     ]
+    ],
+    "depuis": [],
+    "nom": [
+     [
+      "Omar Tazi",
+      122,
+      152
+     ]
+    ],
+    "or": [
+     [
+      "Continuer le chantier",
+      716,
+      772
+     ]
+    ],
+    "bilan": [],
+    "manque": [
+     [
+      "Il me manque du matériel",
+      661,
+      709
+     ]
+    ],
+    "layout": [
+     851,
+     844
+    ],
+    "sh": 844
+   },
+   "pick_12_sur_le_toit_apres_fin": {
+    "url": "/ma-journee/sur-le-toit/4",
+    "past": [],
+    "depuis": [],
+    "nom": [],
+    "or": [
+     [
+      "Prendre la photo suivante",
+      774,
+      830
+     ]
+    ],
+    "bilan": [],
+    "manque": [],
+    "layout": null,
+    "sh": 1458
+   },
+   "pick_13_fin_de_journee_rouverte": {
+    "url": "/ma-journee/fin-de-journee/4",
+    "past": [],
+    "depuis": [],
+    "nom": [],
+    "or": [
+     [
+      "Journée terminée",
+      708,
+      764
+     ]
+    ],
+    "bilan": [],
+    "manque": [],
+    "layout": null,
+    "sh": 844
+   },
+   "pick_15_liste_du_jour": {
+    "url": "/ma-journee",
+    "past": [
+     [
+      "Prochaine intervention",
+      -538,
+      -516
+     ]
+    ],
+    "depuis": [],
+    "nom": [
+     [
+      "Omar Tazi",
+      -506,
+      -476
+     ]
+    ],
+    "or": [
+     [
+      "Continuer le chantier",
+      716,
+      772
+     ]
+    ],
+    "bilan": [],
+    "manque": [
+     [
+      "Il me manque du matériel",
+      33,
+      81
+     ]
+    ],
+    "layout": [
+     1719,
+     844
+    ],
+    "sh": 844
+   }
+  },
+  "s6": {
+   "16_apres_continuer_le_chantier": "http://127.0.0.1:5261/ma-journee/sur-le-toit/2",
+   "17_plus_fin_de_journee": "http://127.0.0.1:5261/ma-journee/fin-de-journee/2",
+   "15b_liste_atlas": "http://127.0.0.1:5261/ma-journee",
+   "18_mes_chantiers": "http://127.0.0.1:5261/chantiers",
+   "19_fiche_chantier": "http://127.0.0.1:5261/chantiers/73",
+   "20_materiel": "http://127.0.0.1:5261/chantiers/materiel",
+   "21_interventions": "http://127.0.0.1:5261/interventions",
+   "22_aujourdhui": "http://127.0.0.1:5261/chantiers/aujourdhui"
+  },
+  "s7": {
+   "18_mes_chantiers": "http://127.0.0.1:5261/chantiers",
+   "22_aujourdhui": "http://127.0.0.1:5261/chantiers/aujourdhui",
+   "23_demandes_achat": "http://127.0.0.1:5261/chantiers/demandes-achat"
+  },
+  "s8": {
+   "15c_liste_bas": "http://127.0.0.1:5261/ma-journee",
+   "24_atlas_depuis_la_liste": "http://127.0.0.1:5261/ma-journee",
+   "carte": [
+    [
+     "SPAN",
+     "cte-nom",
+     null,
+     null,
+     ""
+    ],
+    [
+     "SPAN",
+     "cte-carte",
+     null,
+     null,
+     ""
+    ],
+    [
+     "BUTTON",
+     "cte-ouvrir",
+     false,
+     "true",
+     ""
+    ],
+    [
+     "DIV",
+     "cte-col-corps",
+     null,
+     null,
+     ""
+    ],
+    [
+     "SECTION",
+     "cte-col",
+     null,
+     null,
+     ""
+    ],
+    [
+     "DIV",
+     "cte-board",
+     null,
+     null,
+     ""
+    ]
+   ],
+   "18b_mes_chantiers_liste": "http://127.0.0.1:5261/chantiers",
+   "19_fiche_chantier": "http://127.0.0.1:5261/chantiers?id=73"
+  },
+  "s9": {
+   "22b_aujourdhui_sur_le_terrain": "http://127.0.0.1:5261/chantiers/aujourdhui",
+   "kanban_tap": "http://127.0.0.1:5261/chantiers?id=73",
+   "19_fiche_chantier": "http://127.0.0.1:5261/chantiers?id=73",
+   "fiche_boutons": [
+    "Aller au contenu",
+    "CHANTIERS",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Interventions",
+    "Planification",
+    "Parc installé",
+    "Atelier",
+    "Production",
+    "Outillage",
+    "Aujourd'hui",
+    "Matériel",
+    "Toutes les apps",
+    "Déconnexion",
+    "Ouvrir le menu",
+    "Accueil — ERP",
+    "Ouvrir le Copilote",
+    "1",
+    "FR",
+    "R",
+    "Tous 1",
+    "En retard 0",
+    "Matériel manquant 0",
+    "Prêts à poser 0",
+    "Mes chantiers",
+    "Par étape",
+    "Liste",
+    "En cours · 1",
+    "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 kWc CHT-202612-0006 tout va bien : Pose prévue le 24 déc. Matériel 7 / 7 H",
+    "Déplier la colonne Clôturé",
+    "Tableau complet : export Excel, actions groupées, calendrier",
+    "Apps",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Plus",
+    "Retour aux chantiers",
+    "Ce que voit le client",
+    "Autres actions : toutes les commandes du chantier",
+    "Écrire sur WhatsApp",
+    "Matériel 7 / 7",
+    "Photos 0",
+    "Documents 0",
+    "Plan de pose",
+    "Tout le détail",
+    "Noter [off]",
+    "Appeler",
+    "WhatsApp",
+    "Itinéraire",
+    "Ouvrir tout le détail"
+   ],
+   "19b_fiche_tout_le_detail": "http://127.0.0.1:5261/chantiers?id=73",
+   "detail_boutons": [
+    "Aller au contenu",
+    "CHANTIERS",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Interventions",
+    "Planification",
+    "Parc installé",
+    "Atelier",
+    "Production",
+    "Outillage",
+    "Aujourd'hui",
+    "Matériel",
+    "Toutes les apps",
+    "Déconnexion",
+    "Ouvrir le menu",
+    "Accueil — ERP",
+    "Ouvrir le Copilote",
+    "1",
+    "FR",
+    "R",
+    "Tous 1",
+    "En retard 0",
+    "Matériel manquant 0",
+    "Prêts à poser 0",
+    "Mes chantiers",
+    "Par étape",
+    "Liste",
+    "En cours · 1",
+    "Usine Atlas Plast Mohammedia Industriel / Commercial · 120 kWc CHT-202612-0006 tout va bien : Pose prévue le 24 déc. Matériel 7 / 7 H",
+    "Déplier la colonne Clôturé",
+    "Tableau complet : export Excel, actions groupées, calendrier",
+    "Apps",
+    "Ma journée",
+    "Chantiers",
+    "Demandes d'achat",
+    "Plus",
+    "Retour aux chantiers",
+    "Ce que voit le client",
+    "Autres actions : toutes les commandes du chantier",
+    "Écrire sur WhatsApp",
+    "Matériel 7 / 7",
+    "Photos 0",
+    "Documents 0",
+    "Plan de pose",
+    "Tout le détail",
+    "Noter [off]",
+    "Appeler",
+    "WhatsApp",
+    "Itinéraire",
+    "Replier le détail",
+    "Aperçu",
+    "Jalons & gates",
+    "Matériel",
+    "Photos",
+    "Interventions",
+    "Documents & historique",
+    "Contrats",
+    "C Chantier : CHT-202612-0006",
+    "Voir le client",
+    "En cours",
+    "Non renseigné",
+    "Non concerné",
+    "Appliquer",
+    "Non renseigné",
+    "Non concerné",
+    "Fermer"
+   ],
+   "tabs": [
+    "Aperçu",
+    "Jalons & gates",
+    "Matériel",
+    "Photos",
+    "Interventions",
+    "Documents & historique",
+    "Contrats"
+   ],
+   "24_atlas_depuis_la_liste": "http://127.0.0.1:5261/ma-journee"
+  },
+  "s10": {
+   "25_requisition_ouverte": "http://127.0.0.1:5261/approbations",
+   "req": [
+    "Ouvrir le Copilote",
+    "1",
+    "FR",
+    "R",
+    "File",
+    "Demandes ad-hoc",
+    "Délégations",
+    "Toutes les sources",
+    "Toutes",
+    "Par défaut (source, id)",
+    "8/8",
+    "",
+    "Réquisition DA-202612-0001",
+    "Approuver",
+    "Refuser",
+    "Sélectionner la ligne 1",
+    "Page précédente [off]",
+    "Page suivante [off]",
+    "Apps",
+    "Approbations"
+   ],
+   "26_SIMULE_atlas_seul_arret": "http://127.0.0.1:5261/ma-journee",
+   "pick": [
+    [
+     ".ch-journee__pastille",
+     "Journée terminée"
+    ],
+    [
+     ".ch-journee__depuis",
+     "Retour au dépôt à 01:28"
+    ],
+    [
+     ".ch-journee__nom",
+     "Usine Atlas Plast"
+    ],
+    [
+     ".ch-journee__or"
+    ],
+    [
+     ".ch-journee__bilan",
+     "Voir le bilan du jour"
+    ]
+   ],
+   "pick2": [
+    [
+     ".ch-journee__pastille",
+     "Journée terminée"
+    ],
+    [
+     ".ch-journee__depuis",
+     "Retour au dépôt à 01:28"
+    ],
+    [
+     ".ch-journee__or"
+    ],
+    [
+     ".ch-journee__bilan",
+     "Voir le bilan du jour"
+    ]
+   ],
+   "touche": 2
+  },
+  "s11": {
+   "b": [
+    [
+     " Approuver",
+     false,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     " Refuser",
+     false,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     "Approuver",
+     false,
+     137.875,
+     596.390625,
+     241.390625,
+     640.390625
+    ],
+    [
+     "Refuser",
+     false,
+     249.390625,
+     596.390625,
+     336.609375,
+     640.390625
+    ]
+   ]
+  }
+ }
+}

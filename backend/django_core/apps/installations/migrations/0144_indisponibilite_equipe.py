@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('installations', '0143_photo_client'),
+        ('installations', '0143_photo_client_choisie'),
     ]
 
     operations = [

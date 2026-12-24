@@ -9,18 +9,18 @@ serveur (jamais lus du corps). Les cibles (membres, chef) sont validées tenant 
 elles doivent appartenir à la société de l'utilisateur.
 
 ACHT1900 — indisponibilité d'une ÉQUIPE (``indisponibilites/`` : lecture,
-saisie ; ``indisponibilites/retirer/``). Le modèle (FG302) enregistre l'absence
-d'une personne : tant que la cible ÉQUIPE du modèle manque (``planning_semaine
-.cible_equipe`` ; migration du lot ``srv-terrain``), la saisie pose, en UN
-geste, la même absence pour chaque membre de l'équipe (ces lignes sont déjà
-respectées par la proposition de créneau) ; dès qu'elle existe, UNE ligne vise
-l'équipe. La lecture regroupe les deux formes (``planning_semaine.lire_indisponibilites``,
-LA lecture du Planning et d'« Aujourd'hui »). Saisie et retrait : qui planifie
-(écriture des équipes), jamais le rôle Technicien."""
+saisie ; ``indisponibilites/retirer/``). Un geste écrit UNE ligne qui vise
+l'équipe (``IndisponibiliteRessource.equipe``) ; elle vaut pour chacun de ses
+membres partout où une absence est lue (``selectors.absences_des_personnes``).
+Retirer MARQUE la ligne (``retiree_le``, ``retiree_par``) : rien n'est
+supprimé, et une ligne retirée n'est plus lue par aucun écran
+(``selectors.indisponibilites_actives``). Lecture : ``planning_semaine
+.lire_indisponibilites``, celle du Planning et d'« Aujourd'hui ». Saisie et
+retrait : qui planifie (écriture des équipes), jamais le rôle Technicien."""
 import datetime
 
 from django.db import transaction
-from django.db.models import Q
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -37,7 +37,8 @@ from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 
 from ..models import Equipe, IndisponibiliteRessource
 from ..permissions import FicheReserveeAuBureau
-from ..planning_semaine import cible_equipe, lire_indisponibilites
+from ..planning_semaine import lire_indisponibilites
+from ..selectors import indisponibilites_actives
 from ..serializers import EquipeSerializer
 from . import _openapi as oa
 
@@ -45,6 +46,8 @@ READ_ACTIONS = ['list', 'retrieve']
 #: ACHT1900 — fenêtre lue par défaut (jours) et longueur maximale d'un motif.
 FENETRE_INDISPO_JOURS = 60
 MOTIF_INDISPO_MAX = 200
+#: Borne d'une absence saisie (un an) : une date de fin lointaine ne casse aucun écran.
+DUREE_INDISPO_MAX_JOURS = 366
 #: Corps publiés (contrat ``chantiers_planning_semaine.json``,
 #: ``saisie_indisponibilite``) : dates ISO, type du modèle FG302.
 CORPS_INDISPONIBILITE = {
@@ -185,6 +188,9 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
         if au < du:
             raise ValidationError({'au': ['La date de fin doit être postérieure ou égale '
                                           'à la date de début.']})
+        if (au - du).days > DUREE_INDISPO_MAX_JOURS:
+            raise ValidationError({'au': [
+                f'Une indisponibilité dure {DUREE_INDISPO_MAX_JOURS} jours au plus.']})
         motif = oa.texte_corps(request, 'motif')
         if len(motif) > MOTIF_INDISPO_MAX:
             raise ValidationError(
@@ -192,23 +198,15 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
         types = IndisponibiliteRessource.Type
         type_indispo = oa.choix_corps(
             request, 'type', types.values, types.AUTRE.value if motif else types.CONGE.value)
-        # Membres de la société seulement (jamais l'absence d'un autre tenant).
-        membres = [m for m in equipe.membres.all() if m.company_id == company.id]
-        commun = dict(company=company, type_indispo=type_indispo, date_debut=du, date_fin=au)
-        # Rejouer le même geste ne double rien : seul ce qui manque est posé.
+        # UNE ligne vise l'équipe. Rejouer le même geste ne double rien : la
+        # ligne ACTIVE identique est rendue telle quelle.
+        commun = dict(company=company, equipe=equipe, type_indispo=type_indispo,
+                      date_debut=du, date_fin=au)
         with transaction.atomic():
-            if cible_equipe():
-                cibles = [{'equipe': equipe}]
-            elif membres:
-                cibles = [{'technicien': m} for m in membres]
-            else:
-                raise ValidationError({'equipe': [
-                    "Cette équipe n'a aucun membre : ajoutez d'abord ses poseurs."]})
-            for cible in cibles:
-                if not any((r.motif or '').strip() == motif for r in
-                           IndisponibiliteRessource.objects.filter(**commun, **cible)):
-                    IndisponibiliteRessource.objects.create(
-                        **commun, **cible, motif=motif or None, created_by=request.user)
+            if not any((r.motif or '').strip() == motif
+                       for r in indisponibilites_actives().filter(**commun)):
+                IndisponibiliteRessource.objects.create(
+                    **commun, motif=motif or None, created_by=request.user)
         lignes, _pleins = lire_indisponibilites(company, [equipe], du, au)
         ligne = next(x for x in lignes if (x['du'], x['au'], x['type'], x['motif'] or '') == (
             du.isoformat(), au.isoformat(), type_indispo, motif))
@@ -220,15 +218,18 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
             permission_classes=[SaisieIndisponibilite])
     def retirer_indisponibilites(self, request, pk=None):
         """POST ``{"ids": [...]}`` (les ``ids`` d'une ligne lue) : retire ces
-        absences, celles des membres de CETTE équipe seulement ; 204."""
+        absences — celles de CETTE équipe seulement (jamais l'absence
+        personnelle d'un membre, qui se retire sur sa propre ligne) ; 204.
+        La ligne est MARQUÉE retirée (qui, quand), jamais supprimée."""
         equipe = self.get_object()
         ids = oa.ids_entiers(oa.corps_objet(request).get('ids'), 'ids')
-        cibles = Q(technicien__in=equipe.membres.all())
-        if cible_equipe():
-            cibles |= Q(equipe=equipe)
-        lignes = IndisponibiliteRessource.objects.filter(
-            cibles, company=request.user.company, id__in=ids)
+        lignes = indisponibilites_actives().filter(
+            equipe=equipe, company=request.user.company, id__in=ids)
         if not lignes.exists():
             raise NotFound('Indisponibilité introuvable pour cette équipe.')
-        lignes.delete()
+        if not any(f.name == 'retiree_le' for f in IndisponibiliteRessource._meta.get_fields()):
+            # Champs de retrait (migration 0146) pas encore posés : on refuse
+            # plutôt que de supprimer une ligne.
+            raise ValidationError({'ids': ["Le retrait n'est pas encore disponible."]})
+        lignes.update(retiree_le=timezone.now(), retiree_par=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

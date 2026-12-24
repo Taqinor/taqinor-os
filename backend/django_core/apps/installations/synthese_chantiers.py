@@ -42,6 +42,7 @@ from core.dates import aujourd_hui_local
 from .carte_chantier import initiale_equipe, phrase_reception, position_du_site, resumes_materiel
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .models import Equipe, Installation, Intervention
+from .nom_client import nom_personne
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
 from .selectors_lot import statuts_avant_pose
@@ -50,6 +51,10 @@ from .selectors_lot import statuts_avant_pose
 SEUIL_SANS_NOUVELLE_JOURS = 7
 #: Prises de contact du CRM qui valent une nouvelle donnée au client.
 _CONTACTS_CRM = ('appel', 'whatsapp', 'email')
+#: Marque (champ ``field`` du journal du chantier) de la nouvelle donnée au
+#: client depuis « Donner des nouvelles » : c'est CET événement qui retire la
+#: ligne « sans nouvelle » (``noter_nouvelle_donnee``).
+MARQUE_NOUVELLE_CLIENT = 'nouvelle_client'
 
 _JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
 _MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
@@ -215,7 +220,8 @@ def dernieres_nouvelles(company, chantiers):
     courriel notés au CRM, avis de livraison en route), un appel noté où le
     client a été joint (un appel « non joint » n'est pas une nouvelle), une
     visite (visite technique réalisée, arrivée de l'équipe sur le site) et un
-    passage d'étape du chantier. Plancher : la création du chantier (un
+    passage d'étape du chantier ; et la nouvelle donnée depuis « Donner des
+    nouvelles » (``noter_nouvelle_donnee``). Plancher : la création du chantier (un
     chantier neuf n'est pas « sans nouvelle »).
 
     CRM et visites sont lus par leur nom de modèle (``apps.get_model``, comme
@@ -234,7 +240,8 @@ def dernieres_nouvelles(company, chantiers):
     from .models import InstallationActivity
     livraison = django_apps.get_model('installations', 'Livraison')
     for pk, instant in (InstallationActivity.objects
-                        .filter(company=company, installation_id__in=ids, field='statut')
+                        .filter(company=company, installation_id__in=ids,
+                                field__in=('statut', MARQUE_NOUVELLE_CLIENT))
                         .values('installation_id').annotate(d=Max('created_at'))
                         .values_list('installation_id', 'd')):
         retenir(pk, instant)
@@ -274,6 +281,17 @@ def dernieres_nouvelles(company, chantiers):
             for pk in par_lead[lead_id]:
                 retenir(pk, instant)
     return {pk: d or aujourd_hui_local() for pk, d in dernier.items()}
+
+
+def noter_nouvelle_donnee(chantier, user):
+    """S7 — « Donner des nouvelles » enregistre le geste : une ligne du journal
+    du chantier (visible dans son fil), marquée ``MARQUE_NOUVELLE_CLIENT``.
+    ``dernieres_nouvelles`` la lit : le chantier sort de « sans nouvelle »."""
+    from .models import InstallationActivity
+    return InstallationActivity.objects.create(
+        company=chantier.company, installation=chantier, user=user,
+        kind=InstallationActivity.Kind.NOTE, field=MARQUE_NOUVELLE_CLIENT,
+        field_label='Nouvelles au client', body='Nouvelles données au client.')
 
 
 def _causes_des_retards(company, retards, par, jour):
@@ -365,14 +383,18 @@ def aujourdhui(queryset, user, company, peut_commander, aujourd_hui=None):
     sorties = sum(1 for d in detail if d['statut'] in ('sur_site', 'en_route'))
     a_regler = _a_regler(donnees, actifs, materiel, peut_commander, jour, interventions)
     terrain, sur_le_terrain_ids = _sur_le_terrain(company, du_jour)
+    # S5 — les poses datées SANS intervention (la seule ``date_pose_prevue``)
+    # que le Planning et le Matériel montrent : la même lecture.
+    from .planning_semaine import _dates_sans_intervention
+    datees = _dates_sans_intervention(queryset, jour, jour + timedelta(days=FENETRE_JOURS))
     jours = _sept_jours(interventions, sur_le_terrain_ids, absences,
-                        {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']})
+                        {d['equipe_id']: d['nom'] for d in detail if d['equipe_id']}, datees)
     return {
         'date': jour.isoformat(), 'jour_libelle': _libelle_jour(jour),
         'synthese': _public(donnees),
         'equipes_sorties': {'sorties': sorties, 'total': len(detail), 'detail': detail},
         'a_regler': a_regler, 'sur_le_terrain': terrain,
-        'meteo_a_risque': _meteo_a_risque(interventions), 'jours': jours,
+        'meteo_a_risque': _meteo_a_risque(interventions, datees, user, jour), 'jours': jours,
     }
 
 
@@ -409,12 +431,16 @@ def _equipes_sorties(interventions, du_jour, company, user):
     return detail
 
 
-def _meteo_a_risque(interventions):
+def _meteo_a_risque(interventions, datees, user, jour):
     """ACHT1901 — poses et travaux électriques des 7 jours dont la prévision
     EN CACHE dépasse un seuil (``weather``, règle unique) ; la lecture du
-    Planning, aucun appel réseau. Sans prévision : aucune entrée."""
-    from .planning_semaine import meteo_des_travaux
-    risques, _connues = meteo_des_travaux(interventions)
+    Planning, aucun appel réseau. Sans prévision : aucune entrée. Bureau
+    seulement (D-CHL5-2) : rien pour le rôle Technicien. Un travail terminé
+    n'est plus « à revoir »."""
+    from .planning_semaine import meteo_des_travaux, voit_la_meteo_a_risque
+    if not voit_la_meteo_a_risque(user):
+        return []
+    risques, _connues = meteo_des_travaux(interventions, datees, jour)
     return [{'jour': r['jour'].isoformat(), 'ville': r['ville'],
              'installation_id': r['installation_id'], 'texte': r['texte'],
              'nature': r['nature'], 'causes': r['causes']} for r in risques]
@@ -541,13 +567,19 @@ def _sur_le_terrain(company, du_jour):
     return terrain, sur_le_terrain_ids
 
 
-def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=None):
+def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=None,
+                datees=None):
     """Les 7 prochains jours : aujourd'hui (hors « sur le terrain ») à J+7.
 
     ACHT1900 — une équipe entièrement absente un jour y a SA ligne (« Équipe
     Youssef en congé », ``installation_id`` ``null``), après les chantiers du
     jour ; une pose prévue ce jour-là pour cette équipe est « à déplacer »."""
     absences, noms_equipes = absences or {}, noms_equipes or {}
+    # Pose datée sans intervention : sa ligne, sans équipe (« équipe à choisir »).
+    sans_intervention = {
+        d: [{'libelle': f'{_client(c) or c.reference}, {Intervention.Type.POSE.label}',
+             'installation_id': c.pk, 'equipe': None, 'a_deplacer': False} for c in chantiers]
+        for d, chantiers in (datees or {}).items()}
     lignes_par_jour = {}
     for i in interventions:
         if i.pk not in sur_le_terrain_ids:
@@ -560,7 +592,7 @@ def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=N
                 'equipe': noms_equipes.get(equipe_id), 'a_deplacer': False})
     jours = []
     pris = _poses_par_equipe(i for lignes in lignes_par_jour.values() for i in lignes)
-    for d in sorted(set(lignes_par_jour) | set(absents_par_jour)):
+    for d in sorted(set(lignes_par_jour) | set(absents_par_jour) | set(sans_intervention)):
         jours.append({'date': d.isoformat(), 'lignes': [{
             'libelle': f'{_client(i.installation) or i.installation.reference}, {i.get_type_intervention_display()}',
             'installation_id': i.installation_id,
@@ -568,7 +600,8 @@ def _sept_jours(interventions, sur_le_terrain_ids, absences=None, noms_equipes=N
             'a_deplacer': bool(i.equipe_ref_id and i.type_intervention == 'pose'
                                and (len(pris.get((d, i.equipe_ref_id), ())) > 1
                                     or d in absences.get(i.equipe_ref_id, {}))),
-        } for i in lignes_par_jour.get(d, [])] + absents_par_jour.get(d, [])})
+        } for i in lignes_par_jour.get(d, [])] + sans_intervention.get(d, [])
+            + absents_par_jour.get(d, [])})
     return jours
 
 
@@ -615,7 +648,7 @@ def _nom_technicien(user):
     sans technicien (jamais un nom inventé)."""
     if user is None:
         return None
-    return (user.get_full_name() or '').strip() or user.username
+    return nom_personne(user)  # ACHT1503
 
 
 def _pks_clotures(queryset):

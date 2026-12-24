@@ -105,18 +105,93 @@ class ArgentChantierTests(TestCase):
         self.assertEqual(r.data['prochaine_echeance']['pourcentage'], 40)
         self.assertEqual(set(r.data['cout']), set(attendu['cout']))
 
-    def test_acht1510_depense_lue_sur_le_materiel_sorti_du_stock(self):
-        """Sans consommation validée : 2 panneaux sortis à 1 000 = 2 000 ; un
-        article sorti sans prix d'achat ⇒ ``null``, jamais un total partiel."""
-        from unittest import mock
-        pid = self.inst.bom[0]['produit_id']
-        with mock.patch('apps.installations.selectors.quantites_deja_sorties_chantier',
-                        return_value={pid: 2}):
-            cout = self._argent(self.directeur).data['cout']
-            self.assertEqual((cout['depense'], cout['source']), ('2000.00', 'materiel_sorti'))
-            Produit.objects.filter(pk=pid).update(prix_achat=0)
-            cout = self._argent(self.directeur).data['cout']
-            self.assertEqual((cout['depense'], cout['source']), (None, None))
+    def _depense(self):
+        cout = self._argent(self.directeur).data['cout']
+        return cout['depense'], cout['source']
+
+    def _article(self, prix_achat):
+        n = next(_seq)
+        return Produit.objects.create(
+            company=self.company, nom=f'Article {n}', sku=f'ART-1510-{n}',
+            prix_vente=Decimal('100'), prix_achat=Decimal(prix_achat), quantite_stock=0)
+
+    def _sortir(self, produit_id, quantite, note=''):
+        """Une sortie de stock sous la référence du chantier."""
+        from apps.stock.models import MouvementStock
+        MouvementStock.objects.create(
+            company=self.company, produit_id=produit_id,
+            type_mouvement=MouvementStock.TypeMouvement.SORTIE, quantite=quantite,
+            quantite_avant=quantite, quantite_apres=0,
+            reference=self.inst.reference, note=note)
+
+    def _consommer(self, *lignes):
+        """Une consommation VALIDÉE : ``(produit_id ou None, quantité utilisée)``."""
+        from .models import ConsommationLigne, Intervention, MaterielConsommation
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst,
+            type_intervention=Intervention.Type.POSE)
+        conso = MaterielConsommation.objects.create(
+            company=self.company, intervention=pose, valide=True)
+        for produit_id, quantite in lignes:
+            ConsommationLigne.objects.create(
+                company=self.company, consommation=conso, produit_id=produit_id,
+                designation='Article', quantite_utilisee=Decimal(quantite))
+
+    def test_acht1510_consommation_toute_chiffree_total_exact(self):
+        """2 x 1 000 + 3 x 12,50 ; une ligne non utilisée ne coûte rien."""
+        panneau = self.inst.bom[0]['produit_id']
+        self._consommer((panneau, '2'), (self._article('12.50').id, '3'), (None, '0'))
+        self.assertEqual(self._depense(), ('2037.50', 'consommation_validee'))
+
+    def test_acht1510_consommation_avec_article_sans_prix_null(self):
+        """Ni total partiel, ni repli sur le matériel sorti (chiffrable ici)."""
+        panneau = self.inst.bom[0]['produit_id']
+        self._sortir(panneau, 2)
+        self.assertEqual(self._depense(), ('2000.00', 'materiel_sorti'))
+        self._consommer((panneau, '2'), (self._article('0').id, '1'))
+        self.assertEqual(self._depense(), (None, None))
+
+    def test_acht1510_consommation_avec_ligne_hors_catalogue_null(self):
+        panneau = self.inst.bom[0]['produit_id']
+        self._sortir(panneau, 2)
+        self._consommer((panneau, '2'), (None, '1'))
+        self.assertEqual(self._depense(), (None, None))
+
+    def test_acht1510_materiel_sorti_tout_chiffre_hors_nomenclature_compris(self):
+        self._sortir(self.inst.bom[0]['produit_id'], 2)
+        self._sortir(self._article('12.50').id, 4)
+        self.assertEqual(self._depense(), ('2050.00', 'materiel_sorti'))
+
+    def test_acht1510_materiel_sorti_avec_article_sans_prix_null(self):
+        """Article prévu ou hors nomenclature : même règle."""
+        panneau = self.inst.bom[0]['produit_id']
+        self._sortir(panneau, 2)
+        hors_nomenclature = self._article('0')
+        self._sortir(hors_nomenclature.id, 1)
+        self.assertEqual(self._depense(), (None, None))
+        Produit.objects.filter(pk=hors_nomenclature.pk).update(prix_achat=5)
+        self.assertEqual(self._depense(), ('2005.00', 'materiel_sorti'))
+        Produit.objects.filter(pk=panneau).update(prix_achat=0)
+        self.assertEqual(self._depense(), (None, None))
+
+    def test_acht1510_materiel_sorti_chantier_sans_devis(self):
+        """Sans devis, la sortie au passage « Installé » suit la même règle, et
+        le compte reste celui de l'écran Matériel."""
+        from .argent_chantier import _quantites_sorties
+        from .selectors import quantites_deja_sorties_chantier
+        from .services import _note_consommation_n14
+        Installation.objects.filter(pk=self.inst.pk).update(devis=None)
+        self.inst.refresh_from_db()
+        panneau, note = self.inst.bom[0]['produit_id'], _note_consommation_n14(self.inst)
+        self._sortir(panneau, 3, note)
+        self.assertEqual(self._depense(), ('3000.00', 'materiel_sorti'))
+        hors_nomenclature = self._article('0')
+        self._sortir(hors_nomenclature.id, 1, note)
+        self.assertEqual(self._depense(), (None, None))
+        sorties = _quantites_sorties(self.inst)
+        self.assertEqual(sorties, {panneau: 3, hors_nomenclature.id: 1})
+        self.assertEqual(
+            sorties, quantites_deja_sorties_chantier(self.inst, list(sorties)))
 
     def test_directeur_sans_prix_achat_voir_sans_cout(self):
         role = self.directeur.role

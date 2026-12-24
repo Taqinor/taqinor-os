@@ -8,13 +8,11 @@ const api = vi.hoisted(() => ({
   getInterventionPubliqueSilencieuse: vi.fn(), getLienWhatsappChantier: vi.fn(),
 }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import PhotosDuClient from './PhotosDuClient'
 
-/* ACHT1903 — `exemple_bureau` de intervention_photos_client.json (lot
-   srv-terrain, pas encore dans la branche d'intégration : à remplacer par
-   `reponseContrat` au pli). */
-const CHOISIE = { id: 57, intervention: 31, jour: '2026-12-18', etat: 'choisie', url: '/api/django/records/attachments/9104/download/',
-  choisie_par: 'Hamza Alami', choisie_le: '2026-12-18T17:05:00+00:00', relue_par: null, relue_le: null }
+/* ACHT1903 — la photo de `exemple_bureau` (intervention_photos_client.json). */
+const CHOISIE = exempleContrat('installations', 'intervention_photos_client', 'exemple_bureau').photos[0]
 const ACCEPTEE = { ...CHOISIE, etat: 'acceptee', relue_par: 'Salma Idrissi', relue_le: '2026-12-18T18:00:00+00:00' }
 const servir = (photos, peut_relire = true) => api.getPhotosClientChantier
   .mockResolvedValue({ data: { installation: 12, peut_relire, photos } })
