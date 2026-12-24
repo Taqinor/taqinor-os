@@ -1,21 +1,20 @@
 // E110-2 · E110-3 — ce qu'un tracé EN COURS refuse, et la phrase qui nomme le côté fautif.
 // Seul le NOUVEAU côté est jugé : la fermeture implicite (dernier coin → premier) n'existe pas
 // encore, la juger refusait des coins légitimes selon le coin par lequel on commençait.
-import type { LngLat } from '../../lib/roof';
+import { metresParDegre, type LngLat } from '../../lib/roof';
 import { DOUBLE_TAP_PX } from './constants';
 import { pointsProches } from './snap';
 
 type Pt = [number, number];
 
-const M_PAR_DEG = 111_320;
 /** Contact : moins d'un centimètre (la précision à laquelle les cotes sont tenues). */
 const CONTACT_M = 0.01;
 
 /** Coins en mètres locaux autour du premier (projection plane, suffisante à l'échelle d'un toit). */
 function enMetres(coins: readonly LngLat[]): Pt[] {
   const [lng0, lat0] = coins[0];
-  const k = M_PAR_DEG * Math.cos((lat0 * Math.PI) / 180);
-  return coins.map(([lng, lat]) => [(lng - lng0) * k, (lat - lat0) * M_PAR_DEG]);
+  const m = metresParDegre(lat0);
+  return coins.map(([lng, lat]) => [(lng - lng0) * m.lng, (lat - lat0) * m.lat]);
 }
 
 const produit = (a: Pt, b: Pt, c: Pt): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
