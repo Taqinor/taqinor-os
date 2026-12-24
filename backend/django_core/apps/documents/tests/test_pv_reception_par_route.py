@@ -11,7 +11,7 @@ from apps.documents.contrats import types as T
 from apps.documents.tests.test_contrats_api import (
     ACTE, DOSSIER, PASSE_OUTRE, Vente, api, directeur_de, figer, lignes_passe_outre,
 )
-from apps.installations.models import Installation
+from apps.installations.models import Installation, Reserve
 
 
 class PvReceptionParRouteTests(TestCase):
@@ -114,6 +114,43 @@ class PvReceptionParRouteTests(TestCase):
             acte)
         self._passe_par_le_directeur(
             lambda c, **e: self._patch(acte, {'reception': corps}, c, **e))
+
+    def test_b1_le_pv_emis_par_le_directeur_ne_porte_pas_le_montant_d_une_reserve(self):
+        """Critique finale lot 3 (B1) — ROUGE AVANT : émis par un Directeur (ou
+        un Responsable), le PV remis au client portait « 4 500 DH ». Le défaut
+        reste écrit, le montant part, en français comme en arabe ; un acte
+        enregistré avec la ligne brute ne la réimprime pas."""
+        from apps.documents.contrats import contenu as K
+        Reserve.objects.create(
+            company=self.v.company, installation=self.v.chantier,
+            description='Goulotte fendue, retenue de 4 500 DH sur le sous-traitant')
+        Installation.objects.filter(pk=self.v.chantier.pk).update(statut='installe')
+        acte = self.v.acte(T.RECEPTION)
+        brute = K.Lecture(acte.chantier).reserves_ouvertes()[0][0]
+        self.assertIn('4 500 DH', brute)
+        type(acte).objects.filter(pk=acte.pk).update(surcharges={'reserves': [brute]})
+
+        def verifier(contenu):
+            for cle in ('reserves', 'reserves_chantier'):
+                self.assertEqual(len(contenu[cle]), 1, contenu[cle])
+                self.assertIn('Goulotte fendue', contenu[cle][0])
+                self.assertNotIn('500', contenu[cle][0])
+                self.assertNotIn('DH', contenu[cle][0])
+            self.assertEqual(contenu['reserves_ecrites'], [])
+            self.assertIs(contenu['reception']['avec_reserves'], True)
+        for client in (self.dir, self.api):
+            for langue in ('fr', 'ar'):
+                r = client.get(ACTE.format(acte.pk), {'langue': langue})
+                self.assertEqual(r.status_code, 200, r.data)
+                verifier(r.data['contenu'])
+        with mock.patch('apps.documents.contrats.rendu.pdf_de',
+                        return_value=b'%PDF-1.4 essai'), \
+                mock.patch.object(S, '_deposer_langue', return_value=[]):
+            r = self.dir.post(ACTE.format(acte.pk) + 'emettre/')
+        self.assertEqual(r.status_code, 200, r.data)
+        fige = self.v.acte(T.RECEPTION)
+        self.assertEqual(fige.statut, T.EMIS)
+        verifier(K.contenu_de(fige))
 
     def test_acht1428_a_installe_le_pv_se_regenere_sans_passe_outre(self):
         acte = figer(self.v.acte(T.RECEPTION), T.EMIS)

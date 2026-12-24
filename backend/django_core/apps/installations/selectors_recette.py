@@ -166,7 +166,7 @@ def reserves_pour_acte(installation):
     lignes = []
     for reserve in reserves:
         # N° 40 — l'acte part du texte d'ORIGINE : jamais le texte masqué pour
-        # l'émetteur ; sa version sans montant est faite par l'acte (mode ACTE).
+        # l'émetteur ; l'acte en retire le montant pour TOUT émetteur (``contrats``).
         libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
         jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
         if reserve.date_echeance:
