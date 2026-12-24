@@ -710,3 +710,27 @@ Correctifs déjà dans la base `b8fbad3093` (lus, pas encore rejoués par le ban
 **Rouges propres au banc** : `test_split_devis_solar…test_empreintes_html_identiques` (mêmes 3 empreintes sur la base), `scripts.tests.test_nightly_qa_scripts` (pwsh absent). `test_cal224_perf` vert cette fois.
 
 **Non couvert** : sceau RLS (lancé sans `POSTGRES_RLS_ENABLED=1`, 9 tests sur 10 sautés) ; tests `pdf` et `slow` ; semgrep, dependency-audit, images-prod, fuzz API, e2e.
+
+## `lot69/cloud-banc79` @ `247bd8042e` — double-clic jugé en pixels (lane Opus ; contre-vérification Opus en cours)
+
+**En tête : un comportement vu par le visiteur du site public change.** Un double-clic dont le 2ᵉ clic tombe 1 à 4 px à côté ferme le toit avec les bons coins, au lieu de « Votre tracé se croise ». Au clavier, un coin répété est annoncé « Coin 4 placé », plus « croiserait ».
+
+- `d26c6b3936` — clavier : `mapDraw.ts:969` et `:1519`, clé existante `cornerPlaced` (FR/EN/AR).
+- `7de0a97f14` — double-clic : `traceValide.ts:72-88`, `captureBoot.ts:176, 498, 518, 527`. Règle de l'atelier (`pointsProches`, `DOUBLE_TAP_PX` = 24, constante désormais partagée), appliquée seulement au geste « terminer », sans délai : au double-clic, le coin posé par le 2ᵉ clic part s'il est à moins de 24 px du précédent ; ensuite, et sur « Terminer », un dernier coin proche ne part que s'il empêche de fermer.
+- `247bd8042e` — hors demande : `traceValide.ts` recopiait 111 320 (venu de `e004360281`), d'où un rouge déjà présent dans `roof.projection.test.ts` ; il utilise `metresParDegre`.
+
+**Mesures de la lane** (balayage : zooms 18 à 22, décalages de -4 à +4 px, 2 sens, 2 coins de départ, 500 cas) :
+
+| | fermés | dont 4 coins et bonne aire |
+|---|---|---|
+| avant (`b66e3ce1a8`) | 380 | 60 |
+| `origin/main` | 500 | 130 |
+| après (`247bd8042e`) | 500 | 500 |
+
+Chromium réel (build local, fond de carte simulé) : 10/10 « Contour tracé » dès le double-clic, dont les écarts (+1,+1) et (+2,+1) refusés auparavant. Petits coins gardés : encoche de 5 cm au zoom 22 et toit de 12 × 2 m au zoom 18 (`main` échoue à ces deux tests). vitest 82 fichiers : 3 139/3 139 ; `npm run check` et `npm run build` rc 0 ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0.
+
+**Deux écarts à la consigne, à valider** : pixels calculés par `metresParPixel(lat, zoom)` et non `map.project` (équivalent tant que la carte publique est à plat) ; sous le zoom 15, l'échelle est figée à celle du zoom 15 (`FIT_ZOOM_MIN`, exporté de `lib/roof.ts`), sinon 24 px couvrent un toit entier.
+
+**Reste avoué** : 4 coins déjà posés PUIS double-clic décalé (ou 4ᵉ coin recliqué puis « Terminer ») → 500/500 fermés, mais 5 coins dans 320 cas et aire fausse de plus de 1 % dans 140 (`main` : 370 et 150) — pas pire que `main`, pas corrigé : retirer ce coin d'office supprimerait aussi de vrais petits côtés. Toit de 2 × 2 m au zoom 18 : comme `main`, le 4ᵉ clic retombe sur le 1ᵉʳ coin et ferme un triangle de 2 m². Non essayé : tactile, vraies tuiles.
+
+Commits de la lane signés « Claude Opus 5.6 ». Le vérificateur cherche si le seuil de 24 px peut manger un vrai coin (dernier côté court à faible zoom) — **ne pas reprendre `7de0a97f14` avant son verdict.**
