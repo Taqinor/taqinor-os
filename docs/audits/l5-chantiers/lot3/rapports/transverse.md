@@ -232,3 +232,5 @@ Hors du brief d'origine, touchés parce que ce tour les nomme : `BottomTabBar.js
 Non touché, à router au lot `fiche` : `InstallationDetail.jsx:1862` et `:1920` écrivent `u.username ?? u.nom`, donc l'identifiant d'abord.
 
 Reste possible : si une cloche temporaire (export en cours, tâches liées) s'ajoute à l'en-tête à 360 px, « Interventions » peut encore se couper. À rejouer sur la pile par un relecteur : rien n'a été vu dans l'application en marche.
+
+Contrôles du tour 6 : `npm run test:unit` 15 788 verts (1 173 fichiers) ; eslint propre. Tests node : 4 759 verts, **1 rouge venu de l'intégration**, lot `journee` : `TourneeStopsDedup.test.mjs:38` cherche `getMaTournee(today)` alors que `MaJourneePage.jsx` appelle depuis le tour 5 `getMaTournee(today, { suppressErrorToast: true })` ; non touché. Gardes choix, étapes, propriété, formes d'API, forme du code et listes page 1 vertes ; `check_test_placement` rouge sur les fichiers de test neufs du lot 3, dont un des miens (`CoqueChantiers.telephone.test.jsx`, tour 3).
