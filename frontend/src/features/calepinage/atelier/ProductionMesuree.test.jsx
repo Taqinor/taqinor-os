@@ -123,3 +123,20 @@ describe('ProductionMesuree (ACAL888)', () => {
     expect(screen.getByTestId('acal888-sans-droit')).toBeTruthy()
   })
 })
+
+describe('ProductionMesuree — lecture en échec (lot 69)', () => {
+  it('interdit l’enregistrement, le dit, et « Réessayer » relit', async () => {
+    calepinageApi.calepinages.productionMesuree.mockRejectedValueOnce(new Error('réseau'))
+    rendre()
+    expect(await screen.findByTestId('acal888-erreur-lecture')).toHaveTextContent('n’a pas pu être lue')
+    expect(screen.getByTestId('acal888-enregistrer')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('acal888-enregistrer'))
+    expect(calepinageApi.calepinages.enregistrerProductionMesuree).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+    expect(await screen.findByTestId('acal888-tableau')).toBeTruthy()
+    expect(screen.queryByTestId('acal888-erreur-lecture')).toBeNull()
+    expect(screen.getByTestId('acal888-enregistrer')).not.toBeDisabled()
+  })
+})

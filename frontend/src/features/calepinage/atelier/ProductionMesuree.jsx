@@ -5,6 +5,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Button, Card } from '../../../ui'
 import Pourquoi from '../commun/Pourquoi'
 import CelluleEcart from '../commun/CelluleEcart'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { refusServeur } from '../commun/refusServeur'
 import { MOIS, nombre, valeurSaisie } from '../commun/mesuresMensuelles'
 import ZoneEcriture from '../commun/ZoneEcriture'
@@ -49,6 +50,9 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
   const [erreurs, setErreurs] = useState({})
   const [erreurLecture, setErreurLecture] = useState(null)
   const [envoi, setEnvoi] = useState(false)
+  // Lot 69 — tant que les mesures de CE calepinage n'ont pas été lues, la grille vide ne s'enregistre pas.
+  const [idLu, setIdLu] = useState(null)
+  const [essai, setEssai] = useState(0)
 
   const appliquer = (donnees) => {
     setEtat(donnees)
@@ -60,10 +64,10 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
     if (!id) return undefined
     let vivant = true
     Promise.resolve(calepinageApi.calepinages.productionMesuree(id))
-      .then((res) => { if (vivant) appliquer(res?.data) })
+      .then((res) => { if (vivant) { appliquer(res?.data); setIdLu(id); setErreurLecture(null) } })
       .catch(() => { if (vivant) setErreurLecture('La production mesurée de ce calepinage n’a pas pu être lue.') })
     return () => { vivant = false }
-  }, [id])
+  }, [id, essai])
 
   // Une colonne collée (retours à la ligne, tabulations, points-virgules) remplit les mois à partir du champ visé.
   const coller = (debut) => (e) => {
@@ -114,7 +118,10 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
         </p>
       </header>
 
-      {erreurLecture ? <p role="alert" className="text-sm text-destructive" data-testid="acal888-erreur-lecture">{erreurLecture}</p> : null}
+      {erreurLecture ? (
+        <AvisLectureEnEchec message={erreurLecture} perimee={idLu === id} testId="acal888-erreur-lecture"
+          onReessayer={() => setEssai((n) => n + 1)} />
+      ) : null}
 
       <div className="flex flex-col gap-1">
         <label className="text-sm text-muted-foreground" htmlFor="acal888-annee">Année des mesures</label>
@@ -168,7 +175,7 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
         ? (
           <div>
             <ZoneEcriture>
-            <Button type="button" className="min-h-11" onClick={enregistrer} disabled={envoi} data-testid="acal888-enregistrer">
+            <Button type="button" className="min-h-11" onClick={enregistrer} disabled={envoi || idLu !== id} data-testid="acal888-enregistrer">
               Enregistrer et comparer
             </Button>
             </ZoneEcriture>
