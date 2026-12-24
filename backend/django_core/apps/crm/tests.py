@@ -675,6 +675,18 @@ class TestAssignableUsers(TestCase):
         self.assertEqual(collegue['poste'], 'Technicien')
         self.assertIn('first_name', collegue)
 
+    def test_acht1504_forme_du_contrat_nom_servi(self):
+        """ACHT1504 — chaque ligne suit ``contract_samples/assignable_users.json`` :
+        le nom à afficher est servi, plus seulement le prénom."""
+        import json
+        from pathlib import Path
+        contrat = json.loads((Path(__file__).resolve().parent / 'contract_samples'
+                              / 'assignable_users.json').read_text(encoding='utf-8'))
+        resp = self.api.get('/api/django/crm/assignable-users/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        for ligne in resp.data:
+            self.assertEqual(set(ligne), set(contrat['exemple']))
+
     def test_reassign_owner_is_logged(self):
         from apps.crm.models import LeadActivity
         lead = Lead.objects.create(
