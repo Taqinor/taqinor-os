@@ -959,6 +959,8 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
 // lot 3 (ACHT1407 écart 2) — « jour 2 sur 4 » : rang servi par `jour_chantier`
 // {n, total} (contrat ma_tournee_journee, même règle que Ma journée) ; absent
 // ou null = rien d'affiché, jamais un rang inventé.
+// Au-delà, un libellé ne tient pas sur une ligne de tuile (104 px) : il en prend deux, jamais coupé.
+const estLong = (libelle) => (libelle ?? '').length > 15
 const libelleJour = (j) => (j && j.n > 0 && j.total > 0 ? `jour ${j.n} sur ${j.total}` : null)
 // L'heure du Maroc (formateur commun), jamais celle du téléphone ni de sa base de fuseaux.
 const heureDe = (iso) => (iso ? heureMaroc(iso) || null : null)
@@ -1120,7 +1122,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
           // fin-tel B — la photo prise s'ouvre SUR PLACE, en plein écran (jamais un nouvel onglet).
-          <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise"
+          <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise" data-long={estLong(s.libelle) || undefined}
             aria-label={`Voir la photo ${s.libelle}`}
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
             {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
@@ -1129,7 +1131,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (
-          <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy}
+          <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy} data-long={estLong(s.libelle) || undefined}
             data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
             onClick={() => prendre(s)}>
             {enFile.includes(s.cle)

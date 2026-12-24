@@ -96,7 +96,13 @@
   background: color-mix(in srgb, var(--ch-navy) 80%, transparent); color: var(--ch-navy-texte);
   font-size: 13px; font-weight: 500; line-height: 22px;
 }
-.chantiers-v2 .ch-fin__client .ch-fin__secondaire, .chantiers-v2 .ch-fin__client .ch-fin__refus { margin-top: 10px; }
+.chantiers-v2 .ch-fin__photo-nom[data-long] {
+  left: 4px; bottom: 4px; max-width: calc(100% - 8px); height: auto; padding: 1px 6px; text-align: start; line-height: 15px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;
+}
+.chantiers-v2 .ch-fin__photo-nom:has(> span) { display: block; }
+.chantiers-v2 .ch-fin__photo-nom > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chantiers-v2 .ch-fin__client .ch-fin__secondaire { margin-top: 10px; }
 
 .chantiers-v2 .ch-fin__secondaire {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

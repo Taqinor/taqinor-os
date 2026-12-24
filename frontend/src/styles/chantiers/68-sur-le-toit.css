@@ -206,6 +206,17 @@
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ch-navy) 82%, transparent));
   line-height: 13px;
 }
+/* Verdict du tour 1 (forme 1) — libellé long : deux lignes, jamais coupé (« avant » et « après » se
+   distinguent). L'icône et l'état (« suivante », « à envoyer ») partagent alors la première ligne. */
+.chantiers-v2 .ch-toit__tuile[data-long] > span { white-space: normal; text-wrap: balance; }
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) {
+  flex-flow: row wrap; align-content: center; justify-content: center; gap: 0 4px; padding: 0 2px;
+}
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) > span { order: 1; flex: 0 0 100%; max-width: 100%; line-height: 14px; }
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) > svg { width: 15px; height: 15px; }
+.chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise']) > small { line-height: 15px; }
+.chantiers-v2 .ch-toit__tuile[data-long] > .ch-toit__pastille[data-role='a-envoyer'] { position: static; width: 15px; height: 15px; min-width: 0; padding: 0; border: 0; background: transparent; }
+.chantiers-v2 .ch-toit__tuile[data-long][data-etat='prise'] > span:not(.ch-toit__illisible) { height: auto; padding-top: 12px; }
 /* Rejeu P4-1 (défaut 1) — image non chargée : dit en clair, au-dessus du libellé. */
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] > .ch-toit__illisible {
   top: 0; bottom: auto; right: 28px; height: auto; padding: 6px 4px 0 6px; background: none;

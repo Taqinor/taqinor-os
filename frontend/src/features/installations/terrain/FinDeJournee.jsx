@@ -65,6 +65,12 @@ const nomCreneau = (cle) => {
   return mots ? mots[0].toUpperCase() + mots.slice(1) : ''
 }
 
+// « Tableau électrique (avant) » et « (après) » : la fin qui les distingue garde sa ligne, jamais coupée.
+function NomPhoto({ nom }) {
+  const [, debut, fin] = /^(.+) (\([^)]+\))$/.exec(nom) ?? []
+  return fin ? <><span>{debut}</span> <span>{fin}</span></> : nom
+}
+
 function PourLeClient({ interventionId, onRetenues }) {
   const [donnees, setDonnees] = useState(null)
   const [choix, setChoix] = useState([])
@@ -159,7 +165,7 @@ function PourLeClient({ interventionId, onRetenues }) {
                   {etat === 'choisie' ? rang + 1 : etat === 'relue' ? <Check /> : null}
                 </span>
                 {(nom || etat === 'retiree') && (
-                  <span className="ch-fin__photo-nom">{etat === 'retiree' ? 'Retirée par le bureau' : nom}</span>)}
+                  <span className="ch-fin__photo-nom" data-long={nom.length > 12 || undefined}>{etat === 'retiree' ? 'Retirée par le bureau' : <NomPhoto nom={nom} />}</span>)}
               </button>
             )
           })}
