@@ -43,9 +43,7 @@ def avancer_apres_commande(installation, user):
     if not bon_envoye_existe(installation):
         return RAISON_BON_AU_BROUILLON
     _avance, raison = services.avancer_materiel_commande_si_couvert(
-        installation, user, exiger_couverture=False,
-        note=("Chantier passé à « Matériel commandé » (un bon de commande "
-              "fournisseur de ce chantier est envoyé)."))
+        installation, user, exiger_couverture=False)
     return raison
 
 
@@ -177,17 +175,27 @@ def refus_emission_pv_reception(installation, request=None):
     """Pour un chemin d'émission qui sert ses refus dans SA forme (les actes
     du dossier contractuel, ``apps/documents``) : ``(phrase, effet)`` quand
     l'émission du PV de réception est refusée, sinon None. Le passe-outre
-    d'un Directeur (en-tête commun) laisse passer et inscrit une ligne au
-    journal d'activité."""
+    d'un Directeur (en-tête commun) laisse passer ; rien n'est inscrit ici :
+    l'appelant appelle ``tracer_emission_pv_reception`` APRÈS l'émission
+    réussie."""
     from core import passe_outre
     raison = raison_pv_reception_avant_installe(installation)
-    if raison is None:
-        return None
-    if passe_outre.accorde(request):
-        passe_outre.tracer(installation, _geste_pv_avant_installe(installation),
-                           request=request)
+    if raison is None or passe_outre.accorde(request):
         return None
     return raison, EFFET_PV_AVANT_INSTALLE
+
+
+def tracer_emission_pv_reception(installation, request=None):
+    """Après une émission RÉUSSIE du PV de réception : si elle a eu lieu avant
+    « Installé » par passe-outre du Directeur, une ligne au journal
+    d'activité. Rend vrai quand la ligne est écrite."""
+    from core import passe_outre
+    if (raison_pv_reception_avant_installe(installation) is None
+            or not passe_outre.accorde(request)):
+        return False
+    passe_outre.tracer(installation, _geste_pv_avant_installe(installation),
+                       request=request)
+    return True
 
 
 def garder_emission_pv_reception(installation, request=None, user=None):

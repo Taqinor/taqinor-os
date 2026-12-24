@@ -294,7 +294,18 @@ class PvReceptionAvantInstalleTests(SimpleTestCase):
             self.assertEqual(
                 effet, pv['exemple_409_directeur'][passe_outre.CLE_EFFET])
         with mock.patch('core.passe_outre.tracer') as trace:
+            # Accordé : laisse passer SANS rien inscrire (l'émission peut
+            # encore être refusée pour une autre raison).
             self.assertIsNone(regles_etape.refus_emission_pv_reception(
+                chantier, self._requete(True, True)))
+            trace.assert_not_called()
+            # Après l'émission réussie : la ligne, pour le seul passe-outre.
+            self.assertFalse(regles_etape.tracer_emission_pv_reception(
+                chantier, self._requete(True, False)))
+            self.assertFalse(regles_etape.tracer_emission_pv_reception(
+                self._chantier(self.S.INSTALLE), self._requete(True, True)))
+            trace.assert_not_called()
+            self.assertTrue(regles_etape.tracer_emission_pv_reception(
                 chantier, self._requete(True, True)))
         self.assertIn('PV de réception du chantier CH-1428',
                       trace.call_args.args[1])
