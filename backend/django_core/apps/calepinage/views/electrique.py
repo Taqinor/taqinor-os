@@ -156,7 +156,7 @@ class ElectriqueActionsMixin:
             # Le devis lié et ses lignes, lus une fois pour tout le résultat (comme ``selectors.resultat_servi``).
             with selectors.lignes_lues_une_fois():
                 if variante is None:
-                    servi = avec_nature(resultat_calepinage(calepinage))
+                    servi = avec_nature(resultat_calepinage(calepinage), calepinage)
                     ranger_jugement(calepinage, servi)
                     servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
                     return Response(_avec_note_interne(_avec_refus_de_conception(
@@ -165,7 +165,7 @@ class ElectriqueActionsMixin:
                 # variante (ACAL112 l'écrit sur ``variante.resultat``).
                 servi = avec_nature(resultat_calepinage(
                     calepinage, layout=variante.roof_layout,
-                    porteur_simulation=variante))
+                    porteur_simulation=variante), variante)
                 servi = dict(avec_consommation_a_renseigner(
                     avec_batterie_du_devis(servi, calepinage), calepinage))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}

@@ -371,6 +371,25 @@ def production_servie(calepinage):
     return resultat
 
 
+def nature_rangee(porteur):
+    """R104-3-P50 — la nature que la LISTE dit d'une énergie rangée SANS ``hash_entree`` (``resultat/`` n'a
+    alors aucune empreinte à juger et ne servait rien) ; ``None`` dans tous les autres cas. Une variante n'est
+    pas dans la liste : rien ne la vérifie."""
+    from .electrique import CLE_SIMULATION
+
+    resultat = porteur.resultat if isinstance(porteur.resultat, dict) else {}
+    en_tete, production = resultat.get(CLE_SIMULATION), resultat.get('production')
+    total = production.get('total') if isinstance(production, dict) else None
+    if (isinstance(en_tete, dict) and en_tete.get('hash_entree')) or not isinstance(total, dict) or all(
+            nombre(total.get(cle)) is None for cle in ('p50_kwh', 'periode_kwh')):
+        return None
+    if hasattr(porteur, 'calepinage_id'):
+        return NATURE_SIMULATION_NON_VERIFIEE
+    ligne = type(porteur).objects.filter(company_id=porteur.company_id, pk=porteur.pk).annotate(
+        **_extraits()).first()
+    return None if ligne is None else production_servie(ligne)[1]
+
+
 def production_annuelle(calepinage):
     """P50 enregistré (kWh/an, entier) ; ``None`` sans simulation lisible, quand le
     nombre de modules simulés n'est plus celui du document, (ACAL1309) quand elle a

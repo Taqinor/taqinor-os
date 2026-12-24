@@ -8,7 +8,10 @@ Deux lectures la servent sous la même clé, ``production_nature`` :
   rangé contredit la simulation (ou que la dernière ouverture du dossier l'a dite périmée), sinon
   ``simulation_non_verifiee``. Elle ne dit jamais « à jour ».
 
-``None`` : aucune simulation. Calcul pur, aucune lecture en base.
+Un P50 rangé SANS ``hash_entree`` (ancien format) n'a pas d'empreinte à juger : ``resultat/`` sert alors la
+nature de la liste (R104-3-P50, ``lecture_liste.nature_rangee`` — la seule lecture en base d'ici).
+
+``None`` : aucune simulation.
 """
 from __future__ import annotations
 
@@ -36,9 +39,25 @@ def nature_de_la_simulation(*, energie, contredite, jugee=False):
     return NATURE_SIMULATION_A_JOUR if jugee else NATURE_SIMULATION_NON_VERIFIEE
 
 
-def avec_nature(servi):
+#: R104-3-P50 — la phrase qui remplace « pas encore calculée » quand un chiffre ancien est rangé.
+_PHRASES_SANS_EMPREINTE = {
+    NATURE_SIMULATION_NON_VERIFIEE: 'Simulation non vérifiée : relancez la simulation.',
+    NATURE_SIMULATION_PERIMEE: 'Simulation périmée : relancez la simulation.',
+}
+
+
+def avec_nature(servi, porteur=None):
     """``servi`` (``electrique.resultat_calepinage``) et sa ``production_nature``. Posée pour la réponse de
     ``GET resultat/`` seule : dans le résultat lui-même, elle changerait l'empreinte des documents déjà remis
-    (``empreinte_livrable`` y lit toutes les clés)."""
-    return dict(servi, production_nature=nature_de_la_simulation(
-        energie=bool(servi.get('simule')), contredite=bool(servi.get('simulation_perimee')), jugee=True))
+    (``empreinte_livrable`` y lit toutes les clés). ``porteur`` : le calepinage ou la variante servis."""
+    nature = nature_de_la_simulation(
+        energie=bool(servi.get('simule')), contredite=bool(servi.get('simulation_perimee')), jugee=True)
+    if nature is None and porteur is not None:
+        from .lecture_liste import nature_rangee
+
+        nature = nature_rangee(porteur)
+        if nature is not None:
+            autres = [m for m in servi.get('avertissements') or []
+                      if not m.startswith("La production n'est pas encore calculée")]
+            servi = dict(servi, avertissements=[_PHRASES_SANS_EMPREINTE[nature], *autres])
+    return dict(servi, production_nature=nature)

@@ -1810,6 +1810,18 @@ class FraicheurListeEtResultatTest(BaseApiCalepinage):
         pk = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Nu').pk
         self.assertEqual(self._natures(pk), (None, None, None))
 
+    def test_p50_range_sans_empreinte_les_deux_ecrans_disent_non_verifiee(self):
+        """R104-3-P50 — un ancien P50 rangé sans ``hash_entree`` : la liste disait « non vérifiée » et
+        ``resultat/`` rien du tout."""
+        pk = self._dossier(p50_kwh=10106.4)
+        Calepinage.objects.filter(pk=pk).update(resultat={'production': {'total': {'p50_kwh': 10106.4}}})
+        self.assertEqual(self._natures(pk), ('simulation_non_verifiee',) * 3)
+        servi = self.api.get(f'{URL}{pk}/resultat/').data
+        self.assertEqual(servi['avertissements'][0], 'Simulation non vérifiée : relancez la simulation.')
+        self.assertNotIn("pas encore calculée", ' '.join(servi['avertissements']))
+        self.assertFalse(servi['simule'])
+        self.assertNotIn('10106', str(servi['production'].get('total') if servi['production'] else None))
+
     def test_periode_partielle_la_liste_ne_dit_pas_jamais_simulee(self):
         """Un fichier météo de moins de douze mois : simulée, sans P50 annuel (aucun chiffre sur la carte)."""
         pk = self._dossier(p50_kwh=None, periode_kwh=5200.0)
