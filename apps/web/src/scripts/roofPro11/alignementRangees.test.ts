@@ -1018,6 +1018,28 @@ describe('FAIT A — outil monté : Annuler rend le panneau retiré, Rétablir l
     ctx.annulerGeste!.annuler();
     expect(pose(ctx)).toEqual(depart);
   });
+
+  it('M1 — la note de pose dit toujours le compte à l’écran : retrait, Annuler, Rétablir, puis changement de marge', async () => {
+    const ctx = await poser();
+    const dit = () => Number(/(\d+) (?:panneaux? )?posés?/.exec(txt('rp9-layout-note'))?.[1] ?? NaN);
+    const aLEcran = () => Number(txt('rp9-layout-count'));
+    const marge = async (m: string) => { cliquer(`[data-margin="${m}"]`); await attendre(300); };
+    cliquer('#rp9-layout-minus');
+    cliquer('#rp9-layout-undo');
+    cliquer('#rp9-layout-redo');
+    expect(dit()).toBe(aLEcran());
+    const avant = aLEcran();
+    await marge('remove');
+    expect(aLEcran(), 'le changement de marge repave').not.toBe(avant);
+    expect(txt('rp9-layout-note')).toBe(`${aLEcran()} panneaux posés.`);
+    for (const bouton of ['#rp9-layout-undo', '#rp9-layout-redo']) {
+      cliquer(bouton);
+      expect(dit()).toBe(aLEcran());
+    }
+    ctx.annulerGeste!.annuler();
+    await marge('keep');
+    expect(dit()).toBe(aLEcran());
+  });
 });
 
 describe('lot 69 — un pan qui mêle portrait et paysage (pose par ailes)', () => {

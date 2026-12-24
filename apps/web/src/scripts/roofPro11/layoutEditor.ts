@@ -52,7 +52,7 @@ import {
   DEG2RAD,
   DEG2M,
 } from './constants';
-import { $, fmt, fmtKwc, renommerDt } from './dom';
+import { $, fmt, fmtKwc, renommerDt } from './dom'; import { redireCompte } from './noteDePose';
 import { type Ctx } from './context';
 import { type LngLat, pointInPolygon } from '../../lib/roof';
 import { type LayoutPlan, type ProdConfig, type RenderSceneFn } from './types';
@@ -1322,7 +1322,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     // Lot 22 (reprise) — la MÊME résolution que la carte, la ligne du pan, le total et le tableau.
     const moduleDuPan = moduleEffectifDuPan(lireModulesDisponibles(ctx.opts?.modulesDisponibles).choisissables, ctx.modulesDuDocument, ctx.activeArea?.()?.moduleId);
     const kwc = (!estRefus(moduleDuPan) && kwcDuPan(count, moduleDuPan)) || count * PANEL_KWC;
-    if (layoutCountEl) layoutCountEl.textContent = fmt(count);
+    if (layoutCountEl) layoutCountEl.textContent = fmt(count); redireCompte(layoutNoteEl, count, fmt); // M1
     if (layoutKwcEl) layoutKwcEl.textContent = `${fmtKwc(kwc)} kWc`;
     if (layoutFreeEl) layoutFreeEl.textContent = fmt(free);
     const cover = posesSurCible(count, ctx, estRefus(moduleDuPan) ? null : moduleDuPan.pmaxWc); // la cible du dossier face à tous les pans
