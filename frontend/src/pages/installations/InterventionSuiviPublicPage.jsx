@@ -28,6 +28,11 @@ export default function InterventionSuiviPublicPage() {
   // fin-ecrans T2-2 — lecture sans toast global : la page dit elle-même la panne.
   const { etat, data, panne, erreur } = usePagePublique(installationsApi.getInterventionPubliqueSilencieuse, token)
 
+  // ACHT1902 — la réponse du client à sa date de pose part avec le jeton du lien ;
+  // le serveur rend le nouvel état (`confirmation_client`), rien n'est supposé ici.
+  const repondre = (corps) => installationsApi.repondreDatePosePublique(token, corps)
+    .then((r) => r?.data?.confirmation_client ?? null)
+
   if (etat === 'loading') {
     return (
       <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
@@ -91,7 +96,8 @@ export default function InterventionSuiviPublicPage() {
     return (
       <SuiviClient suivi={data.suivi_client}
         arrivee={apporte ? { en_route: enRoute, eta_minutes: data.eta_minutes, distance_km: data.distance_km } : null}
-        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }} />
+        intervention={{ date_prevue: data.date_prevue, fenetre_debut: data.fenetre_debut, fenetre_fin: data.fenetre_fin }}
+        onRepondre={repondre} />
     )
   }
 

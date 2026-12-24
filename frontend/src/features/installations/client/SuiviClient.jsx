@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatNumber, normalizePhoneE164 } from '../../../lib/format'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 
@@ -6,10 +7,13 @@ import useDocumentTitle from '../../../hooks/useDocumentTitle'
    chantier_suivi_client.json (clé `suivi_client` de la page publique à jeton,
    ou GET chantiers/<id>/suivi-client/ pour l'aperçu interne). Aucun appel
    réseau. Rien que la liste blanche du contrat : les étapes avec les mots du
-   client tels que servis, aucun prix, aucun identifiant. Décisions attendues :
-   confirmation de la date (ACHT1902) → aucun bouton « Je confirme » ; nouvelles
-   et photos (ACHT1903) → zone omise. `children` : bloc libre de la page hôte
-   (ex. l'intervention du jour sur la page publique), rendu sous les étapes. */
+   client tels que servis, aucun prix, aucun identifiant.
+   ACHT1902 (D-CHL5-3) — `pose.confirmation_client` servi : le client confirme sa
+   date de pose ou en propose une autre. Le composant n'appelle pas le réseau :
+   la page hôte passe `onRepondre(corps)` (rend le nouvel état servi) ; sans lui
+   (aperçu interne), les gestes sont montrés mais inertes.
+   `children` : bloc libre d'une page hôte, rendu sous les étapes (la page
+   publique n'en pose plus : ACHT1406 écart 2). */
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre',
@@ -48,10 +52,12 @@ const estPrenom = (p) => typeof p === 'string' && p.trim() !== '' && !ROLES.has(
 // fenêtre d'arrivée : dite quand la pose ne la sert pas déjà. Rien sans heure.
 // ACHT1406 écart 5 — une arrivée « prévue » un jour déjà passé n'est jamais dite
 // (le lien vit jusqu'au lendemain de la date prévue) : la ligne est omise.
-function aujourdhuiIso() {
+function isoLocal(decalageJours = 0) {
   const n = new Date()
+  n.setDate(n.getDate() + decalageJours)
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
 }
+const aujourdhuiIso = () => isoLocal(0)
 function ligneFenetre(intervention) {
   const debut = heure(intervention?.fenetre_debut)
   if (!debut) return null
@@ -115,6 +121,105 @@ const Icone = ({ d, taille = 18, trait = 2 }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
 )
 
+/* ACHT1902 — la réponse du client à sa date de pose. États servis :
+   a_confirmer / confirmee / autre_date_proposee (rien à confirmer = `null`, le
+   bloc n'existe pas). Le serveur écrit tout : la confirmation, ou la tâche du
+   responsable quand une autre date est proposée (le planning ne bouge pas).
+   Un refus est dit avec les mots du serveur quand il en donne. */
+const ETATS_CONFIRMATION = new Set(['a_confirmer', 'confirmee', 'autre_date_proposee'])
+const DELAI_MAX_JOURS = 180
+
+function motsDuRefus(e) {
+  const statut = e?.response?.status
+  const corps = e?.response?.data
+  if (!statut || statut >= 500) return 'Un souci de notre côté, réessayez dans un instant.'
+  if (statut === 404) return "Ce lien n'est plus valide. Répondez au message qui vous l'a transmis pour en recevoir un nouveau."
+  if (statut === 429) return "Trop d'essais à la suite. Réessayez dans une minute."
+  if (typeof corps?.detail === 'string' && corps.detail.trim()) return corps.detail
+  const champ = corps && typeof corps === 'object'
+    ? Object.values(corps).map((v) => (Array.isArray(v) ? v[0] : v)).find((v) => typeof v === 'string' && v.trim())
+    : null
+  if (champ) return champ
+  return statut === 409
+    ? "Cette date n'est plus à confirmer. Rechargez la page."
+    : "Votre réponse n'a pas pu être enregistrée. Rechargez la page et réessayez."
+}
+
+function ConfirmationDate({ confirmation, onRepondre }) {
+  const [reponse, setReponse] = useState(null)
+  const [ouvert, setOuvert] = useState(false)
+  const [proposee, setProposee] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const [refus, setRefus] = useState(null)
+  const c = reponse && ETATS_CONFIRMATION.has(reponse.etat) ? reponse : confirmation
+  const inerte = typeof onRepondre !== 'function'
+  const jourPose = dateLongue(c.date)
+
+  const envoyer = async (corps) => {
+    if (inerte || envoi) return
+    setEnvoi(true)
+    setRefus(null)
+    try {
+      const suite = await onRepondre(corps)
+      if (suite && ETATS_CONFIRMATION.has(suite.etat)) { setReponse(suite); setOuvert(false); setProposee('') }
+    } catch (e) {
+      setRefus(motsDuRefus(e))
+    } finally {
+      setEnvoi(false)
+    }
+  }
+  const proposer = (ev) => {
+    ev.preventDefault()
+    if (!proposee) { setRefus('Choisissez le jour qui vous conviendrait.'); return }
+    if (proposee === c.date) { setRefus('Choisissez un jour différent de la date prévue.'); return }
+    envoyer({ reponse: 'autre_date', date: c.date, date_proposee: proposee })
+  }
+
+  let etat = null
+  if (c.etat === 'confirmee') {
+    etat = c.canal === 'telephone' ? 'Date confirmée avec vous par téléphone.' : 'Vous avez confirmé cette date. Merci.'
+  } else if (c.etat === 'autre_date_proposee') {
+    const jour = dateLongue(c.date_proposee)
+    etat = `${jour ? `Vous avez proposé ${jour}. ` : ''}Votre demande est transmise à la personne qui suit votre dossier.`
+      + ` Tant qu'une nouvelle date n'est pas fixée avec vous, la pose reste prévue${jourPose ? ` ${jourPose}` : ''}.`
+  }
+
+  return (
+    <div className="ch-suivi__reponse" data-etat={c.etat}>
+      {etat && <p className="ch-suivi__reponse-etat" role="status">{etat}</p>}
+      {ouvert ? (
+        <form className="ch-suivi__proposer" onSubmit={proposer} noValidate>
+          <label className="ch-suivi__proposer-champ">
+            <span>Quel jour vous conviendrait ?</span>
+            <input type="date" value={proposee} min={isoLocal(1)} max={isoLocal(DELAI_MAX_JOURS)}
+              onChange={(ev) => { setProposee(ev.target.value); setRefus(null) }} />
+          </label>
+          <div className="ch-suivi__gestes">
+            <button type="submit" className="ch-suivi__confirmer" disabled={envoi}>
+              {envoi ? 'Envoi…' : 'Envoyer cette date'}
+            </button>
+            <button type="button" className="ch-suivi__autre" disabled={envoi}
+              onClick={() => { setOuvert(false); setRefus(null) }}>Annuler</button>
+          </div>
+        </form>
+      ) : (
+        <div className="ch-suivi__gestes">
+          {c.etat !== 'confirmee' && (
+            <button type="button" className="ch-suivi__confirmer" disabled={inerte || envoi}
+              onClick={() => envoyer({ reponse: 'confirmer', date: c.date })}>
+              <Icone taille={18} trait={2.4} d="M20 6L9 17l-5-5" />
+              {envoi ? 'Envoi…' : c.etat === 'autre_date_proposee' ? 'Garder la date prévue' : 'Confirmer cette date'}
+            </button>
+          )}
+          <button type="button" className="ch-suivi__autre" disabled={inerte || envoi}
+            onClick={() => { setOuvert(true); setRefus(null) }}>Proposer une autre date</button>
+        </div>
+      )}
+      {refus && <p className="ch-suivi__reponse-refus" role="alert">{refus}</p>}
+    </div>
+  )
+}
+
 /* fin-ecrans T2-5 — `arrivee` (facultatif) : { en_route, eta_minutes, distance_km }
    de l'intervention du jour. En route (défaut quand `en_route` n'est pas dit), la
    carte du haut le dit d'abord ; minutes et distance ne viennent que du serveur,
@@ -122,7 +227,8 @@ const Icone = ({ d, taille = 18, trait = 2 }) => (
    un bloc « Votre intervention » ajouté, avec le nom d'un compte : bloc retiré. */
 /* fid-tel-2 — `intervention` (facultatif) : { date_prevue, fenetre_debut,
    fenetre_fin } de l'intervention du lien, servis à la racine de la page publique. */
-export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null }) {
+export default function SuiviClient({ suivi, niveauTitre = 1, children = null, arrivee = null, intervention = null,
+  onRepondre = null }) {
   const s = suivi || {}
   const etapes = Array.isArray(s.etapes) ? s.etapes : []
   const documents = Array.isArray(s.documents) ? s.documents : []
@@ -135,9 +241,8 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const Sous = `h${Math.min(niveauTitre + 1, 6)}`
   // ACHT1406 — onglet nommé sur la page publique seulement (niveau 1) ; l'aperçu
   // interne (niveau 3, fiche) laisse l'onglet de l'ERP tel quel. Marque = nom servi.
-  // Phrase « Nous vous écrivons à chaque étape… » et ligne des garanties de la
-  // maquette OMISES : aucun envoi WhatsApp automatique ni avis de date changée
-  // n'existe (services.py::_notifier_client_jalon_atteint), aucune garantie servie.
+  // Phrase « Nous vous écrivons à chaque étape… » de la maquette OMISE (D-CHL5-24,
+  // Reda 23/12/2026) : aucun envoi automatique ni avis de date changée n'existe.
   useDocumentTitle(niveauTitre === 1
     ? `Suivi de votre installation${s.societe?.nom ? ` · ${s.societe.nom}` : ''}` : null)
 
@@ -163,6 +268,12 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
     !surPlace && !(avantPose && heure(s.pose?.fenetre_debut)) ? ligneFenetre(intervention) : null,
   ].filter(Boolean)
 
+  // ACHT1902 — la question n'est posée que si le serveur la sert, avant la pose,
+  // et jamais par-dessus « votre équipe arrive » ou « est sur place ».
+  const confirmation = rang != null && rang < 4 && !enRoute && !surPlace
+    && ETATS_CONFIRMATION.has(s.pose?.confirmation_client?.etat)
+    ? s.pose.confirmation_client : null
+
   const e164 = normalizePhoneE164(s.societe?.telephone)
   const prenom = estPrenom(s.conseiller?.prenom) ? s.conseiller.prenom.trim() : null
   const nomContact = prenom ? `${prenom},` : s.societe?.nom || null
@@ -187,6 +298,9 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
           <Titre className="ch-suivi__titre">{titre}</Titre>
           {lignes.length > 0 && (
             <p className="ch-suivi__detail">{lignes.map((l) => <span key={l}>{l}</span>)}</p>
+          )}
+          {confirmation && (
+            <ConfirmationDate key={confirmation.date} confirmation={confirmation} onRepondre={onRepondre} />
           )}
         </div>
       </section>

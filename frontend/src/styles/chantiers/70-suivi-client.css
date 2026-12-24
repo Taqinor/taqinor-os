@@ -67,6 +67,67 @@
 }
 .chantiers-v2 .ch-suivi__detail > span { display: block; }
 
+/* ACHT1902 — la réponse en un geste (maquette : bouton or de 52 px, lien
+   souligné « Proposer une autre date » sur deux lignes) */
+.chantiers-v2 .ch-suivi__reponse { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.chantiers-v2 .ch-suivi__reponse-etat,
+.chantiers-v2 .ch-suivi__reponse-refus { margin: 0; font-size: 14px; line-height: 19px; }
+.chantiers-v2 .ch-suivi__reponse-etat { font-weight: 600; }
+.chantiers-v2 .ch-suivi__reponse-refus {
+  padding: 8px 10px;
+  border-radius: var(--ch-rayon-puce);
+  background: var(--ch-refus);
+  color: var(--ch-refus-texte);
+}
+.chantiers-v2 .ch-suivi__gestes { display: flex; align-items: center; gap: 14px; }
+.chantiers-v2 .ch-suivi__confirmer {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ch-or);
+  color: var(--ch-action-texte);
+  font: 700 16px 'Hanken Grotesk', system-ui, sans-serif;
+  box-shadow: var(--ch-action-ombre);
+  cursor: pointer;
+}
+.chantiers-v2 .ch-suivi__autre {
+  flex: none;
+  max-width: 7.5em;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 13px/17px 'Hanken Grotesk', system-ui, sans-serif;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chantiers-v2 .ch-suivi__gestes > .ch-suivi__autre:only-child { max-width: none; }
+.chantiers-v2 .ch-suivi__confirmer:disabled,
+.chantiers-v2 .ch-suivi__autre:disabled { cursor: default; opacity: 0.6; }
+.chantiers-v2 .ch-suivi__proposer { display: flex; flex-direction: column; gap: 10px; }
+.chantiers-v2 .ch-suivi__proposer-champ { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.chantiers-v2 .ch-suivi__proposer-champ > input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--ch-filet-fort);
+  border-radius: 14px;
+  background: var(--ch-surface);
+  color: var(--ch-texte-1);
+  font: 600 16px 'Hanken Grotesk', system-ui, sans-serif;
+}
+
 /* Cartes posées */
 .chantiers-v2 .ch-suivi__carte {
   padding: 12px 16px 12px 14px;

@@ -1,12 +1,13 @@
 // Nouveau fichier car : composant partagé neuf (page publique à jeton + aperçu interne).
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { INSTALLATION_STATUSES, statusLabel } from '../statuses'
 
-const api = vi.hoisted(() => ({ getInterventionPublique: vi.fn() }))
+const api = vi.hoisted(() => ({ getInterventionPublique: vi.fn(), repondreDatePosePublique: vi.fn() }))
 // fin-ecrans — la page de suivi lit par la variante silencieuse (même endpoint).
 api.getInterventionPubliqueSilencieuse = api.getInterventionPublique
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
@@ -17,7 +18,16 @@ import InterventionSuiviPublicPage from '../../../pages/installations/Interventi
 /* ACHT1371 — « Suivi du client » : les sept étapes avec les MOTS DU CLIENT
    servis par le contrat ; rien que la liste blanche (aucun montant) ; pas de
    « Je confirme » (ACHT1902) ; documents = seulement ceux servis. */
-const SUIVI = reponseContrat('installations', 'chantier_suivi_client').data
+/* Lot 3 — l'exemple du contrat gagne `confirmation_client`, `nouvelles`, `garanties`
+   (lane/l5ch3-srv-terrain, commit « contrat d'abord » 99f54bc4). SUIVI = l'exemple
+   SANS ces clés du lot 3 (les tests d'avant passent avec l'ancien exemple comme
+   avec le nouveau) ; chaque test du lot 3 pose la clé qu'il lit, copiée du contrat. */
+const EXEMPLE = reponseContrat('installations', 'chantier_suivi_client').data
+const SUIVI = { ...EXEMPLE, pose: { ...EXEMPLE.pose, confirmation_client: null }, nouvelles: [], garanties: [] }
+const A_CONFIRMER = { etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: null }
+const CONFIRMEE = { etat: 'confirmee', date: '2026-12-23', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'lien_client', date_proposee: null }
+const AUTRE_DATE = { etat: 'autre_date_proposee', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: '2026-12-28' }
+const avecConfirmation = (c) => ({ ...SUIVI, pose: { ...SUIVI.pose, a_venir: true, confirmation_client: c } })
 const DOCUMENT = exempleContrat('installations', 'chantier_suivi_client', 'exemple_document')
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -127,6 +137,95 @@ describe('SuiviClient — ACHT1371', () => {
   })
 })
 
+describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
+  it('à confirmer : « Confirmer cette date » enregistre et le dit ; aucun prix', async () => {
+    const onRepondre = vi.fn().mockResolvedValue(CONFIRMEE)
+    const { container } = render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
+    const une = screen.getByRole('region', { name: 'Votre prochaine étape' })
+    expect(within(une).getByRole('button', { name: 'Proposer une autre date' })).toBeEnabled()
+    await userEvent.click(within(une).getByRole('button', { name: 'Confirmer cette date' }))
+    expect(onRepondre).toHaveBeenCalledWith({ reponse: 'confirmer', date: '2026-12-23' })
+    expect(await within(une).findByRole('status')).toHaveTextContent('Vous avez confirmé cette date. Merci.')
+    expect(within(une).queryByRole('button', { name: 'Confirmer cette date' })).toBeNull()
+    expect(within(une).getByRole('button', { name: 'Proposer une autre date' })).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
+  })
+
+  it('« Proposer une autre date » : le jour choisi part au serveur, la suite est dite en mots simples', async () => {
+    const onRepondre = vi.fn().mockResolvedValue(AUTRE_DATE)
+    render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Proposer une autre date' }))
+    const champ = screen.getByLabelText('Quel jour vous conviendrait ?')
+    // sans jour choisi : dit en clair, rien n'est envoyé
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer cette date' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Choisissez le jour qui vous conviendrait.')
+    expect(onRepondre).not.toHaveBeenCalled()
+    fireEvent.change(champ, { target: { value: '2026-12-28' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer cette date' }))
+    expect(onRepondre).toHaveBeenCalledWith({ reponse: 'autre_date', date: '2026-12-23', date_proposee: '2026-12-28' })
+    const etat = await screen.findByRole('status')
+    expect(etat).toHaveTextContent('Vous avez proposé lundi 28 décembre.')
+    expect(etat).toHaveTextContent('Votre demande est transmise à la personne qui suit votre dossier.')
+    expect(etat).toHaveTextContent('la pose reste prévue mercredi 23 décembre.')
+    expect(screen.getByRole('button', { name: 'Garder la date prévue' })).toBeInTheDocument()
+  })
+
+  it('états servis au chargement : confirmée (lien ou téléphone), autre date proposée', () => {
+    render(<SuiviClient suivi={avecConfirmation(CONFIRMEE)} onRepondre={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Vous avez confirmé cette date. Merci.')
+    cleanup()
+    render(<SuiviClient suivi={avecConfirmation({ ...CONFIRMEE, canal: 'telephone' })} onRepondre={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Date confirmée avec vous par téléphone.')
+    expect(screen.queryByRole('button', { name: 'Confirmer cette date' })).toBeNull()
+    cleanup()
+    render(<SuiviClient suivi={avecConfirmation(AUTRE_DATE)} onRepondre={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Vous avez proposé lundi 28 décembre.')
+  })
+
+  it('refus du serveur (409) : ses mots sont dits, l’état ne change pas', async () => {
+    const detail = 'La date de pose a changé : elle est maintenant le 24/12/2026. Rechargez la page.'
+    const onRepondre = vi.fn().mockRejectedValue({ response: { status: 409, data: { detail } } })
+    render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    expect(screen.getByRole('button', { name: 'Confirmer cette date' })).toBeEnabled()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('panne : « un souci de notre côté » ; lien coupé (404) : dit sans numéro inventé', async () => {
+    const onRepondre = vi.fn().mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
+    render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté, réessayez dans un instant.')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
+    expect(await screen.findByText(/Ce lien n'est plus valide/)).toBeInTheDocument()
+  })
+
+  it('rien à confirmer (clé nulle), pose commencée, équipe en route ou sur place : aucun geste', () => {
+    const sansGeste = () => expect(screen.queryByRole('button')).toBeNull()
+    render(<SuiviClient suivi={SUIVI} onRepondre={vi.fn()} />)
+    sansGeste()
+    cleanup()
+    const etapes = SUIVI.etapes.map((e, i) => ({ ...e, etat: i < 3 ? 'fait' : i === 3 ? 'en_cours' : 'a_venir' }))
+    render(<SuiviClient suivi={{ ...avecConfirmation(A_CONFIRMER), etape_courante: 4, etapes }} onRepondre={vi.fn()} />)
+    sansGeste()
+    cleanup()
+    render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} arrivee={{ eta_minutes: 12 }} onRepondre={vi.fn()} />)
+    sansGeste()
+    cleanup()
+    const surPlace = avecConfirmation(A_CONFIRMER)
+    render(<SuiviClient suivi={{ ...surPlace, pose: { ...surPlace.pose, equipe_sur_place: true } }} onRepondre={vi.fn()} />)
+    sansGeste()
+  })
+
+  it('aperçu interne (sans `onRepondre`) : les gestes sont montrés mais inertes', () => {
+    render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} niveauTitre={3} />)
+    expect(screen.getByRole('button', { name: 'Confirmer cette date' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Proposer une autre date' })).toBeDisabled()
+  })
+})
+
 describe('InterventionSuiviPublicPage — ACHT1371', () => {
   const rendre = () => render(
     <MemoryRouter initialEntries={['/intervention/JETON']}>
@@ -155,8 +254,12 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
       statut: 'planifiee', technicien_nom: 'Hamza', eta_minutes: null, distance_km: null,
       date_prevue: '2026-12-23', fenetre_debut: '09:00:00', fenetre_fin: '10:00:00', suivi_client: suivi,
     } })
-    rendre()
-    expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 22, 10, 0))
+      rendre()
+      expect(await screen.findByText('Arrivée prévue mercredi 23 décembre, entre 9 h et 10 h.')).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
   })
 
   it('ACHT1406 écart 5 — une arrivée prévue un jour passé n’est jamais dite ; le jour même, elle l’est', async () => {
@@ -184,6 +287,15 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     const pied = screen.getByRole('contentinfo')
     expect(pied).not.toHaveTextContent('Responsable')
     expect(pied).toHaveTextContent('votre installateur')
+  })
+
+  it('ACHT1902 — la page publique envoie la réponse avec le jeton du lien et affiche l’état servi', async () => {
+    api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: avecConfirmation(A_CONFIRMER) } })
+    api.repondreDatePosePublique.mockResolvedValue({ data: { confirmation_client: CONFIRMEE } })
+    rendre()
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer cette date' }))
+    expect(api.repondreDatePosePublique).toHaveBeenCalledWith('JETON', { reponse: 'confirmer', date: '2026-12-23' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Vous avez confirmé cette date. Merci.')
   })
 
   it('en route sans minutes servies → « Votre équipe est en route », aucun chiffre inventé', async () => {
