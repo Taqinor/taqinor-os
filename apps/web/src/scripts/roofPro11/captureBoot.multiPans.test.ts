@@ -186,3 +186,33 @@ describe('ACAL304 — capture multi-pans', () => {
     expect(s.outline).toEqual(sauve[0]);
   });
 });
+
+describe('toits-110 — un contour en cours qui se croise n’est jamais transmis', () => {
+  /** Coin (x, y) en mètres autour de (-7.6, 33.5) : la même valeur sert au clic et à l'attendu. */
+  const coin = (x: number, y: number): [number, number] => [
+    -7.6 + x / (111_320 * Math.cos((33.5 * Math.PI) / 180)),
+    33.5 + y / 111_320,
+  ];
+  const tracer = (...metres: Array<[number, number]>) => metres.forEach(([x, y]) => click(...coin(x, y)));
+  const attendu = (...metres: Array<[number, number]>) => metres.map(([x, y]) => coin(x, y).reverse());
+  const TROIS: Array<[number, number]> = [[0, 0], [10, 0], [10, 10]];
+
+  it.each<[number, number]>([[14, 6], [15, 5]])('4ᵉ coin (%d, %d) croisant la fermeture : le dernier contour simple reste transmis', (x, y) => {
+    monter();
+    tracer(...TROIS, [x, y]);
+    expect(dernier().outline).toEqual(attendu(...TROIS));
+    expect(dernier().pans).toEqual([]);
+  });
+
+  it('quatre coins simples non fermés : transmis tous les quatre', () => {
+    monter();
+    tracer(...TROIS, [0, 10]);
+    expect(dernier().outline).toEqual(attendu(...TROIS, [0, 10]));
+  });
+
+  it('un 5ᵉ coin qui redresse le tracé : tout le contour est de nouveau transmis', () => {
+    monter();
+    tracer(...TROIS, [14, 6], [14, 16]);
+    expect(dernier().outline).toEqual(attendu(...TROIS, [14, 6], [14, 16]));
+  });
+});
