@@ -124,16 +124,27 @@ function EnCours({ s }) {
    Mêmes droits que la route `lien-whatsapp` ; sans eux, la fiche du chantier. */
 const MESSAGE_NOUVELLES = 'Bonjour, nous revenons vers vous au sujet de votre installation solaire. N’hésitez pas à nous répondre ici pour toute question.'
 function GesteNouvelles({ l, vers, className, onFait }) {
+  return (
+    <GesteMessage id={l.installation_id} reference={l.reference} vers={vers} className={className} libelle={l.bouton} repli={l.bouton}
+      titre={`Donner des nouvelles à ${clientDe(l)}`} message={MESSAGE_NOUVELLES}
+      conseil="Complétez le message dans WhatsApp avec l’avancement du chantier." noteAuJournal="Ouvrir WhatsApp note au journal que vous avez donné des nouvelles."
+      noter={async () => { await installationsApi.noterNouvelleDonnee(l.installation_id); await onFait?.() }} />
+  )
+}
+
+/* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
+   enregistre le geste quand le serveur sait le faire. */
+function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
-  if (!responsable || !gerer) return <Link to={vers} className={className}>{l.bouton}</Link>
+  if (!responsable || !gerer) return <Link to={vers} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
-      const { data } = await installationsApi.getLienWhatsappChantier(l.installation_id, MESSAGE_NOUVELLES)
-      setApercu({ reference: l.reference, message: MESSAGE_NOUVELLES, url: null, wa_url: data?.wa_url ?? '', tel: Boolean(data?.wa_url) && !data.wa_url.includes('wa.me/?') })
+      const { data } = await installationsApi.getLienWhatsappChantier(id, message)
+      setApercu({ reference, message, url: null, wa_url: data?.wa_url ?? '', tel: Boolean(data?.wa_url) && !data.wa_url.includes('wa.me/?') })
     } catch (err) {
       const d = err?.response?.data?.detail
       toast.error(typeof d === 'string' ? d : 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.')
@@ -142,21 +153,21 @@ function GesteNouvelles({ l, vers, className, onFait }) {
   const ecrire = async () => {
     window.open(apercu.wa_url, '_blank', 'noopener')
     setApercu(null)
+    if (!noter) return
     setOccupe(true)
     try {
-      await installationsApi.noterNouvelleDonnee(l.installation_id)
-      await onFait?.()
+      await noter()
     } catch (err) {
       const d = err?.response?.data?.detail
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
+  const adresse = apercu?.tel === false
+    ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
   return (<>
-    <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{l.bouton}</button>
-    <ApercuWhatsAppDialog apercu={apercu} titre={`Donner des nouvelles à ${clientDe(l)}`}
-      description={apercu?.tel === false
-        ? 'Aucun numéro de contact sur la fiche du chantier : WhatsApp s’ouvre sans destinataire, choisissez le client. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'
-        : 'Complétez le message dans WhatsApp avec l’avancement du chantier. Rien ne part sans vous. Ouvrir WhatsApp note au journal que vous avez donné des nouvelles.'}
+    <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
+    <ApercuWhatsAppDialog apercu={apercu} titre={titre}
+      description={[adresse, 'Rien ne part sans vous.', noteAuJournal].filter(Boolean).join(' ')}
       onFermer={() => setApercu(null)}
       onOuvrir={ecrire} />
   </>)
@@ -176,11 +187,120 @@ function BoutonRegler({ l, vers, or, onFait }) {
    urgente ne reste pas une impasse, elle mène à la liste des manques. Commander reste au droit. */
 const sansImpasse = (l) => (l.genre === 'manque' && !l.bouton ? { ...l, bouton: 'Voir les manques', geste: 'voir_manques' } : l)
 
-function ARegler({ lignes: servies, cible, onFait }) {
-  const lignes = servies.map(sansImpasse)
-  const avecBouton = lignes.map((l) => (l.bouton ? cible(l.geste, l.installation_id) : null))
+/* Verdict 2 (1), choix de l'orchestrateur du 24/12 — l'argent dû tient en UNE ligne (nombre
+   et total servis), ses tranches à un clic. `null` : rien de dû, ou montant non servi à ce
+   lecteur (la ligne ne lui est pas montrée). */
+function argentDu(donnees) {
+  const a = donnees.synthese?.a_encaisser
+  const total = montant(a?.montant_ttc)
+  if (total === null || !a.tranches?.length) return null
+  const connus = chantiersConnus(donnees, [])
+  const titres = new Map((donnees.a_regler ?? []).map((l) => [l.installation_id, l.titre]))
+  return {
+    nb: a.nb_etapes, total,
+    tranches: a.tranches.map((t) => {
+      const c = connus.get(t.installation_id)
+      return { ...t, reference: c?.reference, titre: titres.get(t.installation_id) ?? ([c?.client, c?.ville].filter(Boolean).join(' — ') || c?.titre || c?.reference || 'Chantier') }
+    }),
+  }
+}
+
+function Tranche({ t, cible }) {
+  const du = montant(t.montant_ttc)
+  const acompte = String(t.cle).split('#')[0] === 'acompte'
+  const vers = cible(acompte ? 'demander_acompte' : 'facturer_etape', t.installation_id)
+  return (
+    <li className="ch-auj__tranche">
+      <div className="ch-auj__ligne-texte">
+        <Link to={fiche(t.installation_id)} className="ch-auj__lien">{t.titre}</Link>
+        <span className="ch-auj__detail">{t.libelle} · {du === null ? A_RENSEIGNER : `${du} DH`}</span>
+      </div>
+      {!vers ? null : acompte ? (
+        <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className="ch-auj__bouton" libelle="Relancer l’acompte" repli="Voir l’argent"
+          titre={`Relancer l’acompte de ${clientDe(t)}`} conseil="Relisez le message, puis envoyez-le dans WhatsApp."
+          message={`Bonjour, l’acompte de votre installation solaire${du === null ? '' : ` (${du} DH TTC)`} reste à régler. N’hésitez pas à nous répondre ici pour toute question.`} />
+      ) : <Link to={vers} className="ch-auj__bouton">Voir l’argent</Link>}
+    </li>
+  )
+}
+
+function LigneArgent({ argent, cible }) {
+  const [ouvert, setOuvert] = useState(false)
+  return (
+    <li className="ch-auj__ligne ch-auj__ligne--argent">
+      <span className="ch-auj__point" data-genre="a_encaisser" aria-hidden="true" />
+      <div className="ch-auj__ligne-texte">
+        <span className="ch-auj__fort">À encaisser : {argent.nb} {pluriel(argent.nb, 'tranche')} {pluriel(argent.nb, 'due')}, {argent.total} DH</span>
+      </div>
+      <button type="button" className="ch-auj__bouton" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>{ouvert ? 'Masquer le détail' : 'Voir le détail'}</button>
+      {ouvert ? (
+        <ul className="ch-auj__tranches" aria-label="Tranches à encaisser">
+          {argent.tranches.map((t, i) => <Tranche key={`${t.installation_id}-${t.cle}-${i}`} t={t} cible={cible} />)}
+        </ul>
+      ) : null}
+    </li>
+  )
+}
+
+/* Verdict 2 (2) — conflits du Planning (équipe OU personne prise sur deux chantiers le même
+   jour). La synthèse ne les sert pas : ils sont lus à LEUR source, `planning-semaine`, sur les
+   deux semaines que couvrent les 7 jours. `null` = pas (encore) lus : l'écran n'affirme rien. */
+const lundiDe = (iso, semaines = 0) => {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 7 * semaines)
+  return d.toISOString().slice(0, 10)
+}
+const enMots = (noms) => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms.join(''))
+
+function conflitsDe(semaine, jour) {
+  const cartes = new Map((semaine.equipes ?? []).flatMap((e) => e.jours.flatMap((j) => j.cartes)).map((c) => [c.intervention_id, c]))
+  return (semaine.conflits ?? []).filter((c) => c.date >= jour).map((c) => {
+    const prises = c.cartes.map((id) => cartes.get(id)).filter(Boolean)
+    const chantiers = [...new Map(prises.map((x) => [x.installation_id, x.client || x.reference])).values()]
+    return {
+      genre: 'conflit', cle: `${c.date}-${c.equipe_id ?? c.equipe_nom}-${c.cartes.join('.')}`, jour: c.date,
+      installations: prises.map((x) => x.installation_id), titre: c.equipe_nom,
+      detail: `En double ${jourLong(c.date)}${chantiers.length ? ` : ${enMots(chantiers)}` : ''}.`, bouton: 'Ouvrir le planning',
+    }
+  })
+}
+
+function useConflits(donnees, lisible) {
+  const [conflits, setConflits] = useState(null)
+  useEffect(() => {
+    if (!lisible || !donnees.date) return undefined
+    let vivant = true
+    Promise.resolve()
+      .then(() => Promise.all([0, 1].map((n) => installationsApi.getPlanningSemaine(lundiDe(donnees.date, n)))))
+      .then((rs) => { if (vivant) setConflits(rs.flatMap((r) => conflitsDe(r.data, donnees.date))) })
+      .catch(() => { if (vivant) setConflits(null) })
+    return () => { vivant = false }
+  }, [donnees, lisible])
+  return conflits
+}
+
+/* Les lignes dans l'ordre d'urgence servi : retards, conflits, manques, réceptions, argent,
+   clients sans nouvelle. Un conflit déjà dit par la ligne de manque de l'un de ses chantiers
+   (« … est déjà prise lundi ») n'est pas répété. */
+function lignesARegler(servies, conflits, argent) {
+  const autres = servies.filter((l) => l.genre !== 'a_encaisser').map(sansImpasse)
+  const dejaDit = (c) => autres.some((l) => l.genre === 'manque' && c.installations.includes(l.installation_id)
+    && l.detail?.includes('déjà prise') && l.detail.includes(jourDe(c.jour).nom))
+  const rang = (l) => ['retard', 'conflit', 'manque', 'reception', 'argent'].indexOf(l.genre) + 1 || 9
+  return [...autres, ...(conflits ?? []).filter((c) => !dejaDit(c)), ...(argent ? [{ genre: 'argent', argent }] : [])]
+    .sort((a, b) => rang(a) - rang(b))
+}
+
+function ARegler({ donnees, cible, voirPlanning, onFait }) {
+  const servies = donnees.a_regler ?? []
+  const conflits = useConflits(donnees, voirPlanning)
+  const argent = argentDu(donnees)
+  const lignes = lignesARegler(servies, conflits, argent)
+  const avecBouton = lignes.map((l) => (l.genre === 'conflit' ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
+  // « Rien d'autre » seulement quand c'est su : planning lu et sans conflit, aucune ligne tue.
+  const rienDAutre = conflits?.length === 0 && (argent || !servies.some((l) => l.genre === 'a_encaisser'))
   return (
     <section className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
       <div className="ch-auj__tete">
@@ -189,19 +309,19 @@ function ARegler({ lignes: servies, cible, onFait }) {
       </div>
       {n === 0 ? <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p> : (
         <ul className="ch-auj__liste">
-          {lignes.map((l, i) => (
-            <li key={`${l.genre}-${l.installation_id}`} className="ch-auj__ligne">
+          {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
+            <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
               <span className="ch-auj__point" data-genre={l.genre} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
-                <Link to={fiche(l.installation_id)} className="ch-auj__lien">{l.titre || l.reference}</Link>
+                <Link to={l.genre === 'conflit' ? PLANNING : fiche(l.installation_id)} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
               {avecBouton[i] ? <BoutonRegler l={l} vers={avecBouton[i]} or={i === premier} onFait={onFait} /> : null}
             </li>
-          ))}
+          )))}
         </ul>
       )}
-      <p className="ch-auj__note">Une ligne disparaît dès qu&apos;elle est réglée. Rien d&apos;autre ne demande votre attention.</p>
+      <p className="ch-auj__note">Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
     </section>
   )
 }
@@ -265,6 +385,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
     <section className="ch-auj__panneau ch-auj__terrain" aria-label="Sur le terrain aujourd'hui">
       <h2 className="ch-auj__titre">Sur le terrain aujourd&apos;hui</h2>
       {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
+      <div className="ch-auj__cartes">
       {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} />)}
       {restees.map((e) => (
         <article key={e.equipe_id} className="ch-auj__equipe ch-auj__equipe--libre">
@@ -282,6 +403,7 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
           </div>
         </article>
       ))}
+      </div>
       {meteo.length ? (
         <div className="ch-auj__meteo-zone">
           {meteo.map((m) => (
@@ -513,7 +635,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         ) : null}
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
-        <ARegler lignes={donnees.a_regler || []} cible={cible} onFait={onRecharger} />
+        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
           voirPlanning={voirPlanning} />
         <Semaine jours={donnees.jours || []} voirPlanning={voirPlanning} />
