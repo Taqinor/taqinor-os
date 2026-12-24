@@ -392,6 +392,13 @@ export function creerGestionnaireBrouillon({
     },
     notifierGeste,
     enregistrerMaintenant,
+    /* Lot 69 — avant une question de sortie : écrit ce qui a changé et dit si le document à l'écran EST au brouillon. */
+    garder() {
+      ecrireSiChange()
+      const layout = lireLayout()
+      const range = lireBrouillon(storage, cle)
+      return layout != null && range != null && hacher(range.layout) === hacher(layout)
+    },
     /* Lot 69 — consulter un pan (« Voir ») n'est pas une modification : appelée AVANT le geste, rend la suite qui prend
        le document d'APRÈS pour référence — seulement si rien n'attendait d'être écrit. */
     preparerConsultation() {

@@ -716,4 +716,58 @@ describe('Lot 69 — quitter l’atelier avec un travail non enregistré', () =>
     expect(confirmMock).not.toHaveBeenCalled()
     expect(await screen.findByText('la liste')).toBeInTheDocument()
   }, 30_000)
+
+  // La phrase de la question (bouton : texte ; navigation : élément lu à l'ouverture de la boîte).
+  const lue = () => {
+    const { description } = confirmMock.mock.calls.at(-1)[0]
+    if (typeof description === 'string') return description
+    return render(<p>{description}</p>).container.textContent
+  }
+  const GARDE = /seront gardées en brouillon sur \S+ \S+ et reproposées à la prochaine ouverture/
+  const cles = () => Object.keys(window.localStorage).filter((k) => /^calepinage_brouillon(_garde)?:/.test(k))
+
+  it('les trois questions (lien, « ‹ Calepinages », « Recharger ») disent que le travail est gardé en brouillon, et il l’est', async () => {
+    cles().forEach((k) => window.localStorage.removeItem(k))
+    try {
+      const { serveur } = serveurDuDocument()
+      const routeur = await monter()
+      await boutonEnregistrer()
+      modifierLaPose(9)
+      confirmMock.mockResolvedValue(false)
+      await aller(routeur, '/liste')
+      expect(lue()).toMatch(GARDE)
+      expect(cles()).not.toEqual([])
+      await userEvent.click(screen.getByTestId('cal-retour-liste'))
+      expect(lue()).toMatch(GARDE)
+      expect(lue()).toContain('Fermer quand même ?')
+      serveur.jeton = DU_COLLEGUE
+      await userEvent.click(await boutonEnregistrer())
+      await userEvent.click(await screen.findByRole('button', { name: /^Recharger/ }))
+      expect(lue()).toMatch(GARDE)
+      expect(lue()).not.toContain('perdues')
+    } finally {
+      cles().forEach((k) => window.localStorage.removeItem(k))
+    }
+  }, 30_000)
+
+  it('stockage refusé : aucun brouillon promis', async () => {
+    cles().forEach((k) => window.localStorage.removeItem(k))
+    const ecrireVraiment = Storage.prototype.setItem
+    const refus = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function ecrire(cle, valeur) {
+      if (cle.startsWith('calepinage_brouillon')) throw new Error('QuotaExceededError')
+      return ecrireVraiment.call(this, cle, valeur)
+    })
+    try {
+      serveurDuDocument()
+      const routeur = await monter()
+      await boutonEnregistrer()
+      modifierLaPose(9)
+      confirmMock.mockResolvedValue(false)
+      await aller(routeur, '/liste')
+      expect(lue()).toContain('pourraient être perdues')
+      expect(lue()).not.toContain('gardées')
+    } finally {
+      refus.mockRestore()
+    }
+  }, 30_000)
 })

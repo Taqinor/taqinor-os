@@ -102,7 +102,7 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
-import { useGardeSortie } from '../../features/calepinage/atelier/gardeSortie'
+import { useGardeSortie, phraseDeSortie } from '../../features/calepinage/atelier/gardeSortie'
 import { ecrireConception, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
@@ -1105,7 +1105,7 @@ function AtelierToiture({
   // destination (lead, appel d'offres : écran sans étapes) referme comme le geste qui l'a ouvert.
   // Lot 69 — la même garde retient le Retour du navigateur et les liens internes (une seule question par sortie).
   const quitter = useGardeSortie(() => sceneHydratee && !lectureSeuleContexte && !loadError
-    && (repriseBrouillon || sceneEstModifiee()), navigate)
+    && (repriseBrouillon || sceneEstModifiee()), navigate, () => gestionnaireBrouillonRef.current)
   const fermer = (destination) => quitter(typeof destination === 'string' ? destination : -1)
 
   // ACAL23 — L'UNIQUE rechargement de l'atelier (relayé par le Rail à chaque
@@ -1121,7 +1121,7 @@ function AtelierToiture({
     if (modifiee) {
       const ok = await confirm({
         title: 'Modifications non enregistrées',
-        description: 'La scène porte des modifications non enregistrées : elles seront perdues. Recharger quand même ?',
+        description: `${phraseDeSortie(gestionnaireBrouillonRef.current)} Recharger quand même ?`,
         confirmLabel: 'Recharger quand même',
       })
       if (!ok) return
