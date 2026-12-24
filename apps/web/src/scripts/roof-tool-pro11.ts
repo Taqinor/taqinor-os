@@ -4327,10 +4327,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     // ACAL26 — un onglet du Rail applique UNE section du document par la même fonction que
     // le boot (horizonProfile, poseSurfaces, underlay, environment).
     appliquerSection: (cle: CleSectionAtelier, valeur: unknown) => {
-      if (cle === 'horizonProfile') {
-        shadingUi.setHorizonProfile(deserializeHorizonProfileFromLayout({ horizonProfile: valeur }));
-        return;
-      }
+      if (cle === 'horizonProfile') return void shadingUi.setHorizonProfile(deserializeHorizonProfileFromLayout({ horizonProfile: valeur }));
       if (cle === 'underlay') return void semerFondDepuisDocument({ underlay: valeur });
       appliquerHydratation(hydratationDeSection(cle, valeur));
       if (cle === 'zones') [syncPitchChips, syncFacingChips, syncFacingSlider].forEach((f) => f()); // ACAL366
