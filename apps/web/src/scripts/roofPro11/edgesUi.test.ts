@@ -714,7 +714,14 @@ describe('Face et égout — la note de face suit l’égout désigné, jamais u
 
   it('égout déduit et rangé dans le document : la face corrigée à 90° ou 270° n’affiche rien sur l’égout', async () => {
     await rouvrir(180, [{ index: 0, type: 'egout' }, { index: 1, type: 'inconnue' }, { index: 2, type: 'inconnue' }, { index: 3, type: 'inconnue' }]);
-    for (const az of ['90', '270', '135']) { face(az); expect(note()).toBe('Face réglée à la main (votre choix est tenu pour cette zone).'); }
+    for (const az of ['90', '270', '135']) { face(az); expect(note()).toBe('Face tenue pour ce pan (forme du toit ou votre réglage) : elle ne change pas toute seule.'); } // E110-7
+  });
+
+  it('E110-7 — pan nord rouvert actif : le curseur « Sens de la pente » dit la face du pan (Nord · 0°), et la note ne prétend pas à un réglage', async () => {
+    await rouvrir(0, []);
+    expect(document.getElementById('rp9-facing-value')!.textContent).toBe('Nord · 0°');
+    expect((document.getElementById('rp9-facing-range') as HTMLInputElement).value).toBe('0');
+    expect(note()).not.toContain('réglée à la main');
   });
 
   it('égout désigné et rangé dans le document : dite à l’ouverture, sans nombre de panneaux ; muette à 180°', async () => {

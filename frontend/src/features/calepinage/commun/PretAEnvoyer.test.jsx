@@ -30,6 +30,8 @@ import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
 import ApercuMaterielDevis from './ApercuMaterielDevis'
+import ColonneDocuments from '../documents/ColonneDocuments'
+import { LIBELLE_LECTURE_PRET, publierLecturePret, signalerPoseDifferente } from './lecturePretAEnvoyer'
 import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import {
@@ -1375,6 +1377,87 @@ describe('M3 (lot 69) — « Terre et protections » : le motif à côté de « 
     const li = await screen.findByTestId('cal-pret-ligne-terre_protections')
     expect(li).toHaveTextContent('Aucune prise de terre n’est au devis')
     expect(li).toHaveTextContent('Un approbateur peut déroger.')
+  })
+})
+
+describe('Lot 69 — une carte de document ne dit pas « Prêt » quand un contrôle bloque', () => {
+  const CARTE = {
+    cle: 'pose', code: 'plan_pose_pdf', titre: 'Plan de pose', description: 'Pour l’équipe.', vignette: 'pose',
+    disponible: true, entree: { format: 'PDF', disponible: true },
+  }
+  const BLOQUE = {
+    ...ligne(modeleBloquant, 'terre_protections'), etat: 'bloquant', libelle: 'Terre et protections',
+    cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' },
+  }
+  const Onglet = () => <output data-testid="onglet">{new URLSearchParams(useLocation().search).get('onglet')}</output>
+  const monter = (id) => render(
+    <MemoryRouter>
+      <ColonneDocuments calepinageId={id} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+        onTelecharger={() => {}} onApercu={() => {}} />
+      <Onglet />
+    </MemoryRouter>,
+  )
+  const pastille = () => screen.getByTestId('cal-docs-pastille-pose')
+
+  it('dit le contrôle qui bloque et le geste qui le lève', async () => {
+    publierLecturePret(9101, null, [BLOQUE])
+    monter(9101)
+    expect(pastille().textContent).toBe('Bloqué : Terre et protections')
+    await userEvent.click(screen.getByTestId('cal-docs-lever'))
+    expect(screen.getByTestId('onglet').textContent).toBe('materiel-electrique')
+  })
+
+  it('contrôles tous passés : « Prêt », sans geste', () => {
+    publierLecturePret(9102, null, [ligne(modeleOk, 'tension_froid')])
+    monter(9102)
+    expect(pastille().textContent).toBe('Prêt · PDF')
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('pose changée : ni « Prêt » ni « Bloqué », les mots du reste de l’écran', () => {
+    publierLecturePret(9103, null, [BLOQUE])
+    signalerPoseDifferente(9103, true)
+    monter(9103)
+    expect(pastille().textContent).toBe(`Contrôles : ${LIBELLE_LECTURE_PRET.a_relire}`)
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+    signalerPoseDifferente(9103, false)
+  })
+
+  // La colonne « Prêt à envoyer ? » et les cartes montées ensemble, comme à l'écran Documents.
+  const monterEcran = (id, signe = false) => render(
+    <MemoryRouter>
+      <ContexteDevisSigne.Provider value={signe}>
+        <PretAEnvoyer calepinageId={id} testIdCompte="compte" groupes />
+        <ColonneDocuments calepinageId={id} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+          onTelecharger={() => {}} onApercu={() => {}} />
+      </ContexteDevisSigne.Provider>
+    </MemoryRouter>,
+  )
+
+  it('devis signé : la carte ne dit pas « Bloqué » quand la colonne dit « pour information »', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([BLOQUE]))
+    monterEcran(9104, true)
+    expect(await screen.findByTestId('compte')).toHaveTextContent('à la signature, pour information')
+    expect(pastille().textContent).toBe('Prêt · PDF')
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('lecture pas encore arrivée : la carte le dit, ni « Prêt » ni « Bloqué »', () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockReturnValue(new Promise(() => {}))
+    monterEcran(9105)
+    expect(pastille().textContent).toBe(`Contrôles : ${LIBELLE_LECTURE_PRET.en_cours}`)
+    expect(screen.queryByTestId('cal-docs-lever')).toBeNull()
+  })
+
+  it('lecture en échec : la carte le dit et « Réessayer » relit le contrôle', async () => {
+    calepinageApi.calepinages.pretAEnvoyer.mockRejectedValueOnce(Object.assign(new Error('500'), { response: { status: 500 } }))
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([BLOQUE]))
+    monterEcran(9106)
+    const carte = screen.getByTestId('cal-docs-carte')
+    expect(await within(carte).findByText(MESSAGE_ECHEC)).toBeTruthy()
+    expect(pastille().textContent).toBe('Contrôle non lu')
+    await userEvent.click(within(carte).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(pastille().textContent).toBe('Bloqué : Terre et protections'))
   })
 })
 

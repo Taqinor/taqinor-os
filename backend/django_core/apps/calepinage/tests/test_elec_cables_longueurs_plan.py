@@ -643,7 +643,7 @@ class LaLectureMontreCeQueLaSimulationACalcule(SimpleTestCase):
         base = _conception()
         saisie = dataclasses.replace(base, entree=dataclasses.replace(base.entree, dc_m=28.0, ac_m=0.0))
         services = 'apps.calepinage.services.'
-        for decalage, longueur, imprimee in ((-1, 0.0, 'non calculée'), (0, 28.0, '112,0 m')):
+        for decalage, longueur, imprimee in ((-1, 0.0, 'à mesurer à la visite'), (0, 28.0, '112,0 m')):
             with self.subTest(decalage=decalage):
                 jour = _jour_longueurs_saisies(decalage)
                 pivot = _Pivot(LAYOUT, {'simulation': {'hash_entree': 'h'}})
