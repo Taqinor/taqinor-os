@@ -28,7 +28,7 @@ from django.utils import timezone
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
 from apps.ventes import offres_tailles as ot
-from apps.ventes.domain import etape_composer, pipeline, regles_calcul
+from apps.ventes.domain import etape_composer, pipeline, plan_taille, regles_calcul
 from apps.ventes.domain.lignes import supprimer_ligne
 from apps.ventes.models import Devis, ParametresGammes
 from apps.ventes.quote_engine.builder import build_quote_data
@@ -585,6 +585,31 @@ class CarteSansPrixTests(_BasePrixCarte):
     def test_taille_que_les_villas_ne_portent_pas(self):
         devis = self.poser_tailles(self.villas(self.dossier(12)), 20, 28)
         self._refus(devis, 9, 'villa par villa')
+
+    def test_calcul_en_panne(self):
+        """Le plan lève : la carte retombait en silence sur le prix du kit neuf."""
+        for scenario in SCENARIOS:
+            for etape in ('_planifiable', '_Atelier.composer', '_Atelier.forfaits'):
+                with self.subTest(scenario=scenario, etape=etape), self.assertLogs(
+                        plan_taille.logger, 'WARNING'), mock.patch(
+                            'apps.ventes.domain.plan_taille.' + etape, side_effect=RuntimeError('panne')):
+                    devis = self.poser_tailles(self.dossier(12, scenario), 10, 16)
+                    self._refus(devis, 20, "n'a pas pu être calculé",
+                                **({} if scenario == 'sans' else {'batterie_nb_modules': 2}))
+                    carte = next(o for o in self.bloc(devis)['offres'] if o['cle'] == 'recommande')
+                    self.assertEqual({v for v in ('sans', 'avec') if v in carte}, set(self.totaux(devis)))
+                    # La taille réglée reste lisible, donc modifiable et régénérable.
+                    self.assertEqual(carte['config']['nb_panneaux'], 20)
+                    self.assertEqual(carte['config']['batterie_nb_modules'], 0 if scenario == 'sans' else 2)
+
+    def test_repere_introuvable(self):
+        """Le système actuel ne se recompose plus au catalogue : le kit neuf n'est pas ce devis."""
+        composer = ot._Contexte.composer
+
+        def sans_repere(contexte, nb, **options):
+            return None if nb == 12 else composer(contexte, nb, **options)
+        with mock.patch.object(ot._Contexte, 'composer', sans_repere):
+            self._refus(self.poser_tailles(self.dossier(12), 10, 16), 20, "n'a pas pu être calculé")
 
 
 class CartesDesDevisEnvoyesTests(_BasePrixCarte):

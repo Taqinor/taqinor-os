@@ -48,6 +48,10 @@ RAISON_PRIX_DIFFERENT = 'porte un prix différent du catalogue actuel'
 MSG_VILLAS_NON_REPARTIES = (
     'Ce devis compte plusieurs villas : %s panneaux ne peuvent pas être répartis entre elles '
     'automatiquement. Corrigez le nombre de panneaux villa par villa sur le devis.')
+MSG_TAILLE_INCALCULABLE = (
+    "Le prix de la taille de %s panneaux n'a pas pu être calculé, et le devis ne peut donc pas "
+    'la recevoir. Vérifiez que le matériel du devis est toujours au catalogue, ou choisissez '
+    'une autre taille.')
 MSG_MATERIEL_ADAPTE = (
     'Matériel adapté à %s panneaux : « %s » remplace « %s », au prix catalogue du jour.')
 MSG_SUBSTITUTION_NEGOCIEE = (
@@ -607,22 +611,30 @@ def _planifiable(contexte):
 def plan_de_taille(contexte, nb_panneaux, config=None):
     """LE plan de la taille ``nb_panneaux`` (:class:`PlanTaille`), ou ``None``.
 
-    ``None`` : ce devis ne se recompose pas (hors résidentiel, sans panneau, composition
-    impossible) — l'appelant garde alors son comportement d'avant.
+    ``None`` : ce devis ne se recompose pas (hors résidentiel, sans panneau) — l'appelant
+    garde alors son comportement d'avant. Un calcul qui échoue, lui, rend un plan BLOQUÉ :
+    ni la carte ni l'application ne retombent sur un autre chiffre.
     ``config`` : ``{'batterie_nb_modules', 'equipements'}`` de la taille ajustée.
     """
     from apps.ventes.domain.dimensionnement_devis import lignes_vendues
 
-    if not _planifiable(contexte):
-        return None
-    vendues = lignes_vendues(contexte.devis)
-    villas = any((getattr(ligne, 'groupe_index', None) or 0) >= 1 for ligne in vendues)
-    atelier = (_AtelierVillas if villas else _Atelier)(contexte, nb_panneaux, config, vendues)
-    if not all(atelier.avant.values()) or not atelier.etapes():
-        return None
-    if atelier.plan.blocage:
-        atelier.plan.prix.clear()
-    return atelier.plan
+    try:
+        if not _planifiable(contexte):
+            return None
+        vendues = lignes_vendues(contexte.devis)
+        villas = any((getattr(ligne, 'groupe_index', None) or 0) >= 1 for ligne in vendues)
+        atelier = (_AtelierVillas if villas else _Atelier)(contexte, nb_panneaux, config, vendues)
+        if not any(atelier.avant.values()):
+            return None
+        if all(atelier.avant.values()) and atelier.etapes():
+            if atelier.plan.blocage:
+                atelier.plan.prix.clear()
+            return atelier.plan
+        logger.warning('plan de taille : aucune composition pour %s panneaux', nb_panneaux)
+    except Exception:  # noqa: BLE001 — la taille est refusée avec sa raison (D-ENF22-BLE001)
+        logger.warning('plan de taille impossible à %s panneaux', nb_panneaux, exc_info=True)
+    return PlanTaille(nb_panneaux=int(nb_panneaux), lignes=[],
+                      blocage=MSG_TAILLE_INCALCULABLE % nb_panneaux)
 
 
 def plan_de_la_carte(contexte, nb_panneaux, config=None):
@@ -631,11 +643,27 @@ def plan_de_la_carte(contexte, nb_panneaux, config=None):
     from apps.ventes.domain.regles_calcul import cartes_sur_les_lignes
     if not cartes_sur_les_lignes(getattr(contexte, 'devis', None), config):
         return None
-    try:
-        return plan_de_taille(contexte, nb_panneaux, config)
-    except Exception:  # noqa: BLE001 — une carte impossible ne casse pas la page (D-ENF22-BLE001)
-        logger.warning('plan de taille impossible à %s panneaux', nb_panneaux, exc_info=True)
-        return None
+    return plan_de_taille(contexte, nb_panneaux, config)
+
+
+def cartes_sans_composition(contexte, nb_panneaux, config, plan, avec_servable):
+    """Les cartes d'une taille sans matériel connu : aucune, ou — calcul en échec — sa taille,
+    sa raison et la banque réglée, pour que le vendeur puisse la corriger ou la régénérer."""
+    from apps.ventes.utils.options import has_two_options
+    cartes = {'sans': None, 'avec': None}
+    if plan is None or not plan.blocage:
+        return cartes
+    options = ['avec'] if avec_servable else ['sans']
+    if avec_servable and has_two_options(contexte.devis):
+        options.insert(0, 'sans')
+    for option in options:
+        cartes[option] = avec_la_raison({
+            'nb_panneaux': int(nb_panneaux),
+            'puissance_kwc': round(nb_panneaux * contexte.panel_watt / 1000.0, 3)}, plan)
+    modules, kwh = (config or {}).get('batterie_nb_modules'), contexte.module_batterie_kwh
+    if avec_servable and modules and kwh:
+        cartes['avec']['batterie'] = {'nb_modules': int(modules), 'module_kwh': round(float(kwh), 2)}
+    return cartes
 
 
 def avec_la_raison(carte, plan):

@@ -292,7 +292,7 @@
         "raison_non_editable": "présent SEULEMENT quand `editable` est faux — ex. « devis non résidentiel »"
       },
       "carte_sans_prix": {
-        "regle": "`prix_indisponible` (chaîne, FACULTATIVE) — présent SEULEMENT dans cette lecture vendeur, sur une carte `sans` / `avec` dont le devis REFUSERAIT la taille (quantité de panneaux saisie à la main, remplacement d'un matériel au prix négocié, taille que plusieurs villas ne portent pas). La carte ne porte alors NI `prix_ttc`, NI `prix_par_kwc_ttc`, NI `payback_annees`, NI `economies_cumulees_25_ans_mad` ; la phrase est celle que rend « Appliquer ». La clé publique ne la porte JAMAIS : la page du client dit « Prix communiqué par votre conseiller ».",
+        "regle": "`prix_indisponible` (chaîne, FACULTATIVE) — présent SEULEMENT dans cette lecture vendeur, sur une carte `sans` / `avec` dont le devis REFUSERAIT la taille (quantité de panneaux saisie à la main, remplacement d'un matériel au prix négocié, taille que plusieurs villas ne portent pas, taille dont le calcul a échoué : la carte se réduit alors à sa taille, à la phrase et à la banque réglée, sans matériel). La carte ne porte alors NI `prix_ttc`, NI `prix_par_kwc_ttc`, NI `payback_annees`, NI `economies_cumulees_25_ans_mad` ; la phrase est celle que rend « Appliquer ». La clé publique ne la porte JAMAIS : la page du client dit « Prix communiqué par votre conseiller ».",
         "exemple": {
           "nb_panneaux": 20,
           "puissance_kwc": 11.0,

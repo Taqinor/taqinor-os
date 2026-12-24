@@ -892,12 +892,11 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         (config or {}).get('equipements'),
         company=(contexte.entrees or {}).get('company'))
 
-    # PRIX-CARTE — le système ET le prix de la carte sont ceux que le devis AURA
-    # s'il la reçoit : le plan même qu'``appliquer_au_devis`` écrit.
+    # PRIX-CARTE — système ET prix sont ceux que le devis AURA : le plan même qu'``appliquer_au_devis`` écrit.
     plan = plan_de_la_carte(contexte, nb_panneaux, config)
     lignes_sans, lignes_avec = compositions_de_la_carte(contexte, nb_panneaux, config, plan, avec_servable)
     if lignes_sans is None and lignes_avec is None:
-        return {'sans': None, 'avec': None}
+        return cartes_sans_composition(contexte, nb_panneaux, config, plan, avec_servable)
 
     # APAR79 — repli TVA d'une ligne : le taux du devis, puis la société.
     tva = (contexte.devis.taux_tva, (contexte.entrees or {}).get('company'))
@@ -2033,5 +2032,6 @@ from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de mod
     _layout_de_la_taille, _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
 )
 from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    avec_la_raison, compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille, sans_motif_vendeur,
+    avec_la_raison, cartes_sans_composition, compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
+    sans_motif_vendeur,
 )
