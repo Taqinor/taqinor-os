@@ -1,19 +1,31 @@
 """CIQ117 — clés ``etude_params`` C&I v2 au schéma, propriétaire ``moteur_ci`` ;
 le calepinage n'écrit plus d'économies sur un devis commercial/industriel.
 
-SimpleTestCase : aucune base. Les clés viennent du contrat partagé
+Clés : SimpleTestCase, aucune base. Les clés viennent du contrat partagé
 ``contract_samples/etude_ci_preview.json`` (``cles_etude_params_ci_v2``).
 """
 import json
 import os
+from datetime import timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
+from apps.crm.models import Client
+from apps.stock.models import FicheTechnique, Produit
+from apps.ventes import electrical_service, selectors_deploiement, tarif_ci
 from apps.ventes.domain import etude_schema as es
 from apps.ventes.domain.etudes import (
     CLES_DERIVEES_NON_COPIEES, etude_params_pour_copie)
+from apps.ventes.models import Devis, DevisSignature, LigneDevis
+from apps.ventes.services import build_devis_auto
+from apps.ventes.tests.test_ciq120_devis_auto_ci import _Base, _semer_batterie, _tarif_grille
+from apps.ventes.utils.options import option_totaux
+from authentication.models import Company
+from core.models import IdempotencyKey
 
 _CONTRAT = os.path.join(os.path.dirname(__file__), os.pardir,
                         'contract_samples', 'etude_ci_preview.json')
@@ -234,3 +246,128 @@ class LayoutParMarcheTest(SimpleTestCase):
         self.assertEqual(es.cles_etude_du_layout('residentiel', vide['result'], vide)['production_annuelle'],
                          40424)
         self.assertEqual(es.cles_etude_du_layout('industriel', {}, self.TOIT_ET_SOL), {})
+
+
+class OnduleursAnnoncesCiTest(_Base):
+    """Le disjoncteur « sortie Onduleur … » n'est pas un onduleur : le schéma, l'annexe
+    et la page annonçaient « 4 × 50 kW » pour 2 onduleurs vendus."""
+
+    def setUp(self):
+        super().setUp()
+        FicheTechnique.objects.filter(produit=self.panneau).update(
+            temp_coeff_voc_pct_c=Decimal('-0.260'), temp_coeff_pmax_pct_c=Decimal('-0.340'))
+        selectors_deploiement.oublier_instant_retrait_coupures()
+        self.addCleanup(selectors_deploiement.oublier_instant_retrait_coupures)
+
+    def _devis_100_kwc(self):
+        with mock.patch.object(tarif_ci, 'tarif_applicable', side_effect=_tarif_grille):
+            return build_devis_auto(lead=self._lead(conso_mensuelle_kwh=Decimal('60000')),
+                                    user=self.user, company=self.co, target_kwc=Decimal('100'))
+
+    def _compte(self, devis, variante='sans'):
+        frais = Devis.objects.get(pk=devis.pk)
+        return electrical_service._quantites_de_l_option(
+            electrical_service._lignes_de_l_option(frais, variante))[1]
+
+    def _disjoncteurs(self, devis):
+        return devis.lignes.filter(produit=self.disjoncteur)
+
+    def _ecrit_avant(self):
+        """Le devis tel que l'ancien code l'écrivait : disjoncteur rangé en onduleur."""
+        devis = self._devis_100_kwc()
+        self._disjoncteurs(devis).update(role_devis='onduleur_reseau')
+        return devis
+
+    def test_devis_neuf_role_compte_et_schema(self):
+        devis = self._devis_100_kwc()
+        self.assertEqual([li.role_devis for li in self._disjoncteurs(devis)], ['tableau'])
+        self.assertEqual(self._compte(devis), 2)
+        electrical_service.build_electrical_design(Devis.objects.get(pk=devis.pk))
+        svg = str(electrical_service.rendre_schema_electrique_du_devis(Devis.objects.get(pk=devis.pk)))
+        self.assertIn('2 × 50 kW', svg)
+        self.assertNotIn('4 × 50 kW', svg)
+
+    def test_devis_ecrit_avant_brouillon_et_envoye_corriges(self):
+        devis = self._ecrit_avant()
+        for statut in (Devis.Statut.BROUILLON, Devis.Statut.ENVOYE):
+            with self.subTest(statut=statut):
+                Devis.objects.filter(pk=devis.pk).update(statut=statut)
+                self.assertEqual(self._compte(devis), 2)
+
+    def test_devis_accepte_ou_signe_avant_garde_son_compte(self):
+        devis = self._ecrit_avant()
+        Devis.objects.filter(pk=devis.pk).update(
+            statut=Devis.Statut.ACCEPTE, date_acceptation=timezone.localdate())
+        # Mise en service pas encore posée, puis posée le jour même : rien ne change.
+        self.assertEqual(self._compte(devis), 4)
+        IdempotencyKey.objects.create(cle=selectors_deploiement.CLE_ONDULEURS_FICHE)
+        selectors_deploiement.oublier_instant_retrait_coupures()
+        self.assertEqual(self._compte(devis), 4)
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.EXPIRE)
+        DevisSignature.objects.create(
+            company=self.co, devis=devis, signataire_nom='Client', consentement_explicite=True,
+            signed_at=timezone.now() - timedelta(days=30))
+        self.assertEqual(self._compte(devis), 4)
+
+    def test_devis_accepte_apres_la_mise_en_service_corrige(self):
+        devis = self._ecrit_avant()
+        IdempotencyKey.objects.create(cle=selectors_deploiement.CLE_ONDULEURS_FICHE)
+        IdempotencyKey.objects.filter(cle=selectors_deploiement.CLE_ONDULEURS_FICHE).update(
+            created_at=timezone.now() - timedelta(days=10))
+        Devis.objects.filter(pk=devis.pk).update(
+            statut=Devis.Statut.ACCEPTE, date_acceptation=timezone.localdate())
+        self.assertEqual(self._compte(devis), 2)
+
+    def test_un_onduleur_nomme_coffret_reste_un_onduleur(self):
+        devis = self._devis_100_kwc()
+        Produit.objects.filter(pk=self.onduleur.pk).update(nom='Coffret onduleur hybride Deye 8kW')
+        devis.lignes.filter(produit=self.onduleur).update(designation='Coffret onduleur hybride Deye 8kW')
+        self.assertEqual(self._compte(devis), 2)
+
+    def test_deux_options_le_role_suit_la_fusion(self):
+        _semer_batterie(self)
+        lead = self._lead(conso_mensuelle_kwh=Decimal('6000'), categorie_commerciale='boulangerie',
+                          jours_ouverture=list(range(1, 8)), heure_debut=7, heure_fin=21,
+                          surface_toiture_m2=Decimal('200'))
+        devis = self._auto(lead)
+        disjoncteurs = devis.lignes.filter(designation__startswith='Disjoncteur AC')
+        self.assertEqual(sorted((li.variante, li.role_devis) for li in disjoncteurs),
+                         [('avec', 'tableau'), ('sans', 'tableau')])
+        for variante in ('sans', 'avec'):
+            with self.subTest(variante=variante):
+                onduleurs = devis.lignes.filter(variante=variante, designation__startswith='Onduleur')
+                self.assertEqual(self._compte(devis, variante), sum(li.quantite for li in onduleurs))
+
+
+class TotauxResidentielsFigesTest(TestCase):
+    """La correction du compte des onduleurs ne touche AUCUN panier : le total d'un devis
+    résidentiel à deux options portant un coffret « onduleur réseau / hybride » est figé."""
+
+    def test_les_deux_totaux_ne_dependent_pas_de_la_fiche_du_coffret(self):
+        co = Company.objects.create(slug='ciq117-res', nom='CIQ117 RES')
+        devis = Devis.objects.create(
+            company=co, reference='DEV-CIQ117-RES', statut=Devis.Statut.ENVOYE,
+            client=Client.objects.create(company=co, nom='Client'),
+            etude_params={'scenario': 'Les deux (Sans + Avec)'})
+        coffret = Produit.objects.create(company=co, nom='Coffret', prix_vente=Decimal('1500'),
+                                         prix_achat=Decimal('1'))
+        for designation, role, prix, produit in (
+                ('Panneau 550W', 'panneau', '10000', None),
+                ('Onduleur réseau 5kW', 'onduleur_reseau', '14000', None),
+                ('Onduleur hybride 5kW', 'onduleur_hybride', '17000', None),
+                ('Batterie 5 kWh', 'batterie', '17000', None),
+                ('Coffret de protection AC onduleur réseau / hybride', None, '1500', coffret)):
+            LigneDevis.objects.create(
+                devis=devis, designation=designation, role_devis=role, quantite=Decimal('1'),
+                prix_unitaire=Decimal(prix), produit=produit or coffret)
+
+        def totaux():
+            frais = Devis.objects.get(pk=devis.pk)
+            return [option_totaux(frais, option=o)['ht'] for o in ('sans_batterie', 'avec_batterie')]
+
+        attendus = totaux()
+        self.assertEqual(attendus, [Decimal('24000.00'), Decimal('44000.00')])
+        for role_ci in ('coffret_ac', 'protection_ac', None):
+            with self.subTest(role_ci=role_ci):
+                Produit.objects.filter(pk=coffret.pk).update(role_ci=role_ci or '')
+                self.assertEqual(totaux(), attendus)
