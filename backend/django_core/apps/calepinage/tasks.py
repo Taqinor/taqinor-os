@@ -496,7 +496,8 @@ def simuler_calepinage(job_id=None, company_id=None, calepinage_id=None,
              soft_time_limit=preparation_rapport.LIMITE_DOUCE_S,
              time_limit=preparation_rapport.LIMITE_DURE_S)
 def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
-                           langue=None, cle=None):
+                           langue=None, cle=None,
+                           document='rapport_etude'):
     """ACAL2174 — met en page le rapport d'étude hors requête et publie
     l'issue (``pret`` avec le PDF, ou ``echec`` avec le champ et le motif
     français) sous la clé d'état que la route relit. Aucune version remise
@@ -527,13 +528,14 @@ def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
         return echec('resultat', motif_livraison)
     job.marquer_progression(5)
     try:
-        octets = preparation_rapport.octets_du_rapport(calepinage, langue)
+        octets = preparation_rapport.octets_du_document(
+            calepinage, document, langue)
     except RapportRefuse as refus:
         return echec(refus.champ or 'resultat', str(refus))
     except Exception:  # l'issue est publiée, pas avalée
         logger.exception('calepinage.preparer_rapport : calepinage #%s en échec',
                          calepinage_id)
-        return echec('resultat', preparation_rapport.MOTIF_ECHEC)
+        return echec('resultat', preparation_rapport.MOTIFS[document])
     preparation_rapport.publier(job.company_id, cle, preparation_rapport.PRET,
                                 octets=bytes(octets))
     job.marquer_termine(cle)

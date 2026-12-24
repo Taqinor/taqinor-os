@@ -190,7 +190,7 @@ function CarteAccord({ onAccepte }) {
       </p>
       <NoticeGeoloc notice={notice} />
       {erreur && <p className="text-[12px] text-warning" role="alert">{erreur}</p>}
-      <Button size="sm" onClick={accepter} loading={busy} disabled={busy}>
+      <Button className="min-h-11" onClick={accepter} loading={busy} disabled={busy}>
         J&apos;ai lu et j&apos;accepte
       </Button>
     </div>
@@ -326,6 +326,8 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
   }, [suivi, journeeFinie, viderTampon])
 
   if (!sessionOuverte || !consentement) return null
+  // Tour 3 — téléphone : plus de suivi, plus de puce (la maquette n'en montre pas).
+  if (compact && journeeFinie) return null
 
   const ref = intervention?.installation_reference || `#${interventionId}`
 
@@ -339,7 +341,7 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
         data-testid="gps-non-active">
         <LocateFixed className={compact ? 'size-3.5 shrink-0' : 'size-3.5'} aria-hidden="true" />
         {compact
-          ? <span className="min-w-0 truncate">Suivi de position non activé pour vous</span>
+          ? <span className="min-w-0 truncate" title="Suivi de position non activé pour vous">Suivi GPS non activé</span>
           : 'Suivi de position non activé pour vous'}
       </p>
     )
@@ -359,9 +361,9 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
   const libelleCourt = journeeFinie
     ? 'Suivi arrêté'
     : !geoDisponible
-    ? 'Pas de GPS sur cet appareil'
+    ? 'Pas de GPS'
     : geoRefusee
-      ? 'GPS refusé, à autoriser'
+      ? 'GPS à autoriser'
       : arrete ? 'Suivi interrompu' : panne ? 'Position indisponible' : 'Suivi actif'
   const titre = compact
     ? `${libelle} — intervention ${ref}${panne ? ` — ${panne}` : ''}`
@@ -372,18 +374,23 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
       <p className={`flex w-fit ${compact ? 'min-w-0 max-w-full flex-nowrap whitespace-nowrap' : 'flex-wrap'} items-center gap-1 text-[13px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
         role="status" data-testid="gps-suivi-puce"
         title={titre}>
-        <span aria-hidden="true"
-          className={`inline-block size-2 rounded-full ${compact ? 'shrink-0 ' : ''}${journeeFinie ? 'bg-muted-foreground' : interrompu ? 'bg-warning' : 'bg-success'}`} />
+        {!compact && <span aria-hidden="true"
+          className={`inline-block size-2 rounded-full ${journeeFinie ? 'bg-muted-foreground' : interrompu ? 'bg-warning' : 'bg-success'}`} />}
         {compact ? (
-          <>
+          <button type="button" className="inline-flex min-w-11 max-w-full items-center justify-end gap-1.5"
+            onClick={() => setPourquoi(true)} aria-haspopup="dialog">
+            <span aria-hidden="true"
+              className={`inline-block size-2 shrink-0 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
             <span className="min-w-0 truncate" aria-hidden="true">{libelleCourt}</span>
-            <span className="sr-only">{panne ? `${libelle} — ${panne}` : libelle}</span>
+            <span className="sr-only">{`${panne ? `${libelle} — ${panne}` : libelle}. Pourquoi ?`}</span>
+          </button>
+        ) : (
+          <>
+            {libelle}
+            <button type="button" className="text-primary underline underline-offset-2"
+              onClick={() => setPourquoi(true)} aria-haspopup="dialog">Pourquoi ?</button>
           </>
-        ) : libelle}
-        <button type="button" className={`text-primary underline underline-offset-2${compact ? ' shrink-0' : ''}`}
-          onClick={() => setPourquoi(true)} aria-haspopup="dialog">
-          Pourquoi ?
-        </button>
+        )}
       </p>
       {!compact && panne && (
         <p className="flex items-center gap-1 text-[13px] text-warning">
@@ -393,15 +400,16 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
       {pourquoi && (
         <ResponsiveDialog open onOpenChange={(o) => { if (!o) setPourquoi(false) }}
           title={notice?.titre || 'Information sur la géolocalisation pendant vos interventions'}
-          className="sm:max-w-lg">
+          className="ch-notice-gps sm:max-w-lg">
           <div className="max-h-[70vh] overflow-y-auto px-1 pb-2">
             {compact && geoRefusee && !journeeFinie && (
-              <p className="pb-2 text-[13px] font-medium text-warning">
+              <p className="flex gap-2 pb-2 text-[14px] font-semibold text-foreground">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
                 Autorisez la géolocalisation pour ce site dans les réglages de votre navigateur.
               </p>
             )}
             {compact && panne && (
-              <p className="pb-2 text-[13px] text-warning" role="status">{panne}</p>
+              <p className="pb-2 text-[14px] font-semibold text-foreground" role="status">{panne}</p>
             )}
             <NoticeGeoloc notice={notice} />
           </div>

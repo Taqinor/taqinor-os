@@ -44,6 +44,10 @@
     buckets:inconnu, date:texte, granularity:inconnu, period:inconnu, total:inconnu
 - frontend/src/api/automationApi.js :: proposeDraft -> /api/django/agent/actions/automation-draft
     action_type:inconnu, detail:texte, enabled:inconnu, id:inconnu, nom:inconnu, trigger_type:inconnu
+- frontend/src/api/calepinageApi.js :: enregistrerFacteurCo2 -> /api/django/calepinage/parametres/facteur-co2
+    complet:booleen, date:inconnu, source:inconnu, valeur_kg_kwh:inconnu
+- frontend/src/api/calepinageApi.js :: facteurCo2 -> /api/django/calepinage/parametres/facteur-co2
+    complet:booleen, date:inconnu, source:inconnu, valeur_kg_kwh:inconnu
 - frontend/src/api/calepinageApi.js :: pose -> /api/django/calepinage/moteur/pose
     anti_ombrage:inconnu, engageable:inconnu, hash_entree:inconnu, kwc:inconnu, marges:inconnu, motifs_non_engageable:inconnu, plans:inconnu, preuve:inconnu, repere:inconnu, schema_version:inconnu, total_modules:inconnu, verdict:inconnu, version_moteur:inconnu
 - frontend/src/api/calepinageApi.js :: profilsTypes -> /api/django/calepinage/parametres/profils-types
@@ -238,6 +242,8 @@
     accepte_le:inconnu, actif:booleen, existe:booleen, notice:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: ajouterPhoto -> /api/django/installations/interventions/<>/ajouter-photo
     accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, phase:inconnu, slot:inconnu, url:texte
+- frontend/src/api/installationsApi.js :: ajouterPhotoMuet -> /api/django/installations/interventions/<>/ajouter-photo
+    accuracy_m:inconnu, client_ts:inconnu, detail:inconnu, filename:inconnu, horodatage_serveur:inconnu, id:inconnu, lat:inconnu, lng:inconnu, phase:inconnu, slot:inconnu, url:texte
 - frontend/src/api/installationsApi.js :: appliquerCoutStockDossier -> /api/django/installations/dossiers-import/<>/appliquer-cout-stock
     bon_commande_id:inconnu, detail:texte, lignes:inconnu, lignes_maj:inconnu
 - frontend/src/api/installationsApi.js :: besoinMateriel -> /api/django/installations/chantiers/<>/besoin-materiel
@@ -257,7 +263,7 @@
 - frontend/src/api/installationsApi.js :: getApprovisionnement -> /api/django/installations/chantiers/<>/approvisionnement
     bons_commande:inconnu, demandes_achat:inconnu, installation:inconnu, lignes:inconnu, reference:inconnu, reservations:inconnu, resume:objet, statut:inconnu
 - frontend/src/api/installationsApi.js :: getChantierArgent -> /api/django/installations/chantiers/<>/argent
-    cout:objet, encaisse_ttc:inconnu, installation:inconnu, prochaine_echeance:inconnu, reference:inconnu, reste_ttc:inconnu, vendu_ttc:inconnu
+    acompte_recu:inconnu, acompte_ttc:inconnu, cout:objet, encaisse_ttc:inconnu, installation:inconnu, prochaine_echeance:inconnu, reference:inconnu, reste_ttc:inconnu, vendu_ttc:inconnu
 - frontend/src/api/installationsApi.js :: getChantierCout -> /api/django/installations/chantiers/<>/cout
     devis_total_ht:inconnu, devis_total_ttc:inconnu, installation:inconnu, labour:objet, marge:inconnu, marge_taux:inconnu, materiel:objet, reference:inconnu
 - frontend/src/api/installationsApi.js :: getChantierFil -> /api/django/installations/chantiers/<>/fil
@@ -265,7 +271,7 @@
 - frontend/src/api/installationsApi.js :: getChantiersAujourdhui -> /api/django/installations/chantiers/aujourdhui
     a_regler:inconnu, date:texte, equipes_sorties:objet, jour_libelle:inconnu, jours:inconnu, meteo_a_risque:inconnu, sur_le_terrain:inconnu, synthese:inconnu
 - frontend/src/api/installationsApi.js :: getChantiersMateriel -> /api/django/installations/chantiers/materiel
-    a_charger:objet, a_commander:liste, chantiers:inconnu, complets:objet, date:texte, deja_sur_chantier:liste, en_attente_livraison:objet, manques_a_commander:objet, poses_7_jours:objet, tronque:inconnu
+    a_charger:objet, a_commander:liste, chantiers:inconnu, complets:objet, date:texte, deja_sur_chantier:liste, demandes_terrain:inconnu, en_attente_livraison:objet, manques_a_commander:objet, poses_7_jours:objet, tronque:inconnu
 - frontend/src/api/installationsApi.js :: getChecklist -> /api/django/installations/chantiers/<>/checklist
     completion:inconnu, installation:inconnu, items:inconnu
 - frontend/src/api/installationsApi.js :: getCode -> /api/django/installations/interventions/<>/code
@@ -289,11 +295,11 @@
 - frontend/src/api/installationsApi.js :: getLienClientIntervention -> /api/django/installations/interventions/<>/lien-client
     detail:inconnu, path:inconnu, token:inconnu, url:inconnu
 - frontend/src/api/installationsApi.js :: getLienRapportIntervention -> /api/django/installations/interventions/<>/lien-rapport
-    path:inconnu, token:inconnu, url:inconnu, wa_url:inconnu
+    motif:inconnu, path:inconnu, token:inconnu, url:inconnu, wa_url:inconnu
 - frontend/src/api/installationsApi.js :: getLienWhatsappChantier -> /api/django/installations/chantiers/<>/lien-whatsapp
     wa_url:inconnu
 - frontend/src/api/installationsApi.js :: getMaTournee -> /api/django/installations/interventions/ma-tournee
-    date:inconnu, demain:inconnu, stops:inconnu
+    date:inconnu, demain:inconnu, fuseau:inconnu, journee_terminee_le:inconnu, stops:inconnu
 - frontend/src/api/installationsApi.js :: getMonConsentementGps -> /api/django/installations/gps-consentements/mon-consentement
     accepte_le:inconnu, actif:booleen, existe:booleen, notice:inconnu, statut:inconnu
 - frontend/src/api/installationsApi.js :: getNivellementCharge -> /api/django/installations/interventions/nivellement-charge
@@ -339,7 +345,7 @@
 - frontend/src/api/installationsApi.js :: planifierPose -> /api/django/installations/chantiers/<>/planifier-pose
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: prononcerReceptionDefinitive -> /api/django/installations/chantiers/<>/reception-definitive
-    date_definitive_prevue:inconnu, date_reception_definitive:inconnu, date_reception_provisoire:inconnu, definitive_possible:booleen, detail:texte
+    code:texte, date_definitive_prevue:inconnu, date_reception_definitive:inconnu, date_reception_provisoire:inconnu, definitive_possible:booleen, detail:texte
 - frontend/src/api/installationsApi.js :: syncField -> /api/django/installations/sync
     applied:inconnu, detail:texte, errors:inconnu, replayed:inconnu, results:inconnu
 - frontend/src/api/monitoringApi.js :: emailOmReport -> /api/django/monitoring/configs/<>/email-om-report

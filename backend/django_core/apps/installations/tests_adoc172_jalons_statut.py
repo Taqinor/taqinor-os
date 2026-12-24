@@ -2,7 +2,6 @@
 publie les jalons « Matériel » / « Installation » du suivi client (phases
 portail ``appro`` / ``pose``) via ``synchroniser_jalon_portail``."""
 import datetime
-import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -290,8 +289,41 @@ class JalonsStatutTests(TestCase):
         self.assertEqual(JalonProjet.objects.filter(
             installation=self.chantier, phase=JalonProjet.Phase.APPRO).count(), 1)
 
-    @unittest.skipUnless(jalon_reception.jalon_porte_la_cle(),
-                         'champ JalonProjet.cle_echeance : migration du lot srv-terrain')
+    def test_acht1514_installe_rend_la_tranche_de_pose_exigible_vrai_echeancier(self):
+        """Cochage à l'aveugle (tour 5) — la tranche « pose » (clé réelle des
+        réglages : ``mise_en_service``) avec un VRAI échéancier, sans état de
+        vente simulé : le devis industriel a les tranches commande, livraison
+        du matériel, mise en service, réception définitive. « Installé » rend
+        la tranche de mise en service exigible sur le jalon de pose ; le recul
+        la retire ; ré-avancer la rend de nouveau, sur le MÊME jalon."""
+        from apps.ventes.models import Devis
+        from apps.ventes.selectors import etat_vente
+        self._ligne_de_vente()
+        Devis.objects.filter(pk=self.devis.pk).update(mode_installation='industriel', echeancier=None)
+        self.devis.refresh_from_db()
+        self.chantier.refresh_from_db()
+        cles = [e['cle'] for e in etat_vente(self.devis)['prochaines_echeances']]
+        self.assertIn('livraison_materiel', cles)
+        self.assertIn('mise_en_service', cles)  # la clé RÉELLE de la tranche de pose
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        self.assertFalse(JalonProjet.objects.filter(
+            installation=self.chantier, phase=JalonProjet.Phase.POSE, atteint=True).exists())
+        self._passer(Installation.Statut.INSTALLE)
+        pose = JalonProjet.objects.get(
+            installation=self.chantier, phase=JalonProjet.Phase.POSE)
+        self.assertTrue(pose.atteint)
+        self.assertEqual(pose.cle_echeance, 'mise_en_service')
+        self.assertEqual(pose.tranche_echeancier, 'intermediaire')
+        self.assertIn(('intermediaire', pose.pk), self._dus())
+        # Recul : la tranche de pose n'est plus exigible.
+        self._passer(Installation.Statut.MATERIEL_COMMANDE)
+        self.assertNotIn(pose.pk, [jalon for _t, jalon in self._dus()])
+        # Ré-avancer : exigible de nouveau, une seule fois, sur le même jalon.
+        self._passer(Installation.Statut.INSTALLE)
+        self.assertEqual([jalon for _t, jalon in self._dus()].count(pose.pk), 1)
+        self.assertEqual(JalonProjet.objects.filter(
+            installation=self.chantier, phase=JalonProjet.Phase.POSE).count(), 1)
+
     def test_acht1533_materiel_facture_puis_installe_rappel_mise_en_service(self):
         """ACHT1533 — échéancier à tranche « mise en service » : matériel
         FACTURÉ, puis « Installé » → la mise en service devient due (rappel),

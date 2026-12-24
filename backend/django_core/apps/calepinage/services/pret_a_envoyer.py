@@ -394,9 +394,10 @@ def _depuis_motifs(code, libelle, motifs, *, geste):
     etats = [_ETAT_DU_MOTIF.get(m['statut'], 'a_regler') for m in motifs]
     pire = max(etats, key=_RANG.get)
     defaut = {'etape': 'electrique', 'onglet': _ONGLET_DU_CONTROLE.get(code, 'schema'), 'champ': ''}
+    # P102-03 — un motif qui connaît SA case (``cible``) y mène, avec son geste.
     return _elec(code, libelle, pire, _synthese._points(len(motifs)),
-                 cause=motifs[0]['libelle'], geste=geste,
-                 cible=_cible_du_code(motifs[0].get('code'), defaut))
+                 cause=motifs[0]['libelle'], geste=motifs[0].get('geste') or geste,
+                 cible=motifs[0].get('cible') or _cible_du_code(motifs[0].get('code'), defaut))
 
 
 def _geste_et_onglet(code, libelle, defaut):
@@ -796,19 +797,77 @@ def _ratio_de_la_conception(jugement, *, devis_recu=False):
                        devis_recu=devis_recu, cause=cause)
 
 
-def _chutes(troncons):
+def _ratio_hors_usage(controle, ratio, *, devis_recu=False):
+    """P100-06 — un champ BIEN au-delà de l'usage face à l'onduleur de CE calepinage bloque
+    l'envoi, dit avec ses deux puissances. Lu sur le bloc SERVI (``ratio_dc_ac`` : panneaux et
+    onduleurs réellement en place), quoi que dise la conception rangée : elle peut manquer, ou
+    juger un autre nombre d'onduleurs. Un devis déjà reçu : information seulement. En deçà du
+    seuil (``ratio_devis.seuil_hors_usage``), ou borne tenue, ``controle`` est rendu tel quel."""
+    from core.electrique.types import fr
+
+    from .ratio_devis import MOTIF_HYBRIDE_SANS_CAPACITE, seuil_hors_usage
+
+    ratio = ratio or {}
+    valeur, borne, dc, ac = (ratio.get(c) for c in ('valeur', 'borne', 'puissance_dc_kwc', 'puissance_ac_kw'))
+    if (ratio.get('dans_bornes') is not False or None in (valeur, borne, dc, ac)
+            or valeur <= seuil_hors_usage(borne, ratio.get('seuil_alerte'))):
+        return controle
+    texte = ('Champ de %s kWc pour %s kW d’onduleur : ratio %s, bien au-delà de l’usage (%s au plus, %s)'
+             % (fr(dc, 1), fr(ac, 1), fr(valeur, 2), fr(borne, 2), ratio.get('borne_source')))
+    # La fiche hybride à compléter reste dite : elle peut suffire à lever le point. L'autre cause aussi, à la
+    # SUITE : le parcours guidé montre la cause seule quand il y en a une, et tairait alors le champ.
+    fiche = MOTIF_HYBRIDE_SANS_CAPACITE if MOTIF_HYBRIDE_SANS_CAPACITE in controle['valeur_texte'] else ''
+    grave = _elec('ratio_dc_ac', LIBELLE_RATIO, 'info' if devis_recu else 'bloquant',
+                  ' ; '.join(filter(None, (texte, '' if devis_recu else controle['cause'], fiche))),
+                  cause=controle['cause'] if devis_recu else '',
+                  geste='Prendre un onduleur plus puissant ou plusieurs onduleurs', cible=CIBLE_MATERIEL)
+    grave['seuil_source'] = ratio.get('borne_source')
+    return grave
+
+
+#: P102-03 — le geste d'un point que la longueur d'une liaison règle (onglet « Saisies électriques »).
+GESTE_LONGUEUR_LIAISON = 'Renseigner la longueur de la liaison'
+
+
+def _chutes_dites(troncons):
+    """P102-03 — « courant continu : 1,42 % sur 80,0 m » par côté jugé : la chute du verdict et sa longueur
+    (somme des tronçons du côté). Rien sans verdict."""
+    from core.electrique.types import fr
+
+    dites = []
+    for verdict in (troncons or {}).get('verdicts') or ():
+        longueurs = [t.get('longueur_m') for t in (troncons or {}).get('troncons') or ()
+                     if t.get('cote') == verdict.get('cote')]
+        if verdict.get('valeur_pct') is None or not longueurs or None in longueurs:
+            continue
+        dites.append('%s : %s %% sur %s m' % (
+            {'dc': 'courant continu', 'ac': 'courant alternatif'}.get(verdict.get('cote'), verdict.get('libelle')),
+            fr(verdict['valeur_pct'], 2), fr(sum(longueurs), 1)))
+    return ' ; '.join(dites)
+
+
+def _chutes(troncons, conception=None, materiel=None):
+    from .troncons import cible_de_l_omission, cible_du_verdict
+
     libelle = 'Chutes de tension des câbles'
+    servis = (troncons or {}).get('troncons') or ()
     lignes = [{'statut': 'bloquant' if v.get('bloquant') else 'alerte',
-               'libelle': v.get('detail') or v.get('libelle') or ''}
+               'libelle': v.get('detail') or v.get('libelle') or '',
+               'cible': cible_du_verdict(v, servis, conception)}
               for v in (troncons or {}).get('verdicts') or ()
               if not v.get('conforme')]
-    lignes += [{'statut': 'omis', 'libelle': o.get('motif') or ''}
+    lignes += [{'statut': 'omis', 'libelle': o.get('motif') or '',
+                'cible': cible_de_l_omission(o, conception, materiel)}
                for o in (troncons or {}).get('omissions') or ()]
+    for ligne in lignes:
+        ligne['geste'] = GESTE_LONGUEUR_LIAISON if ligne['cible'] else ''
     # M3 — des longueurs saisies sans tracé lèvent le point, et l'écran le dit.
-    servis = (troncons or {}).get('troncons') or ()
-    if not lignes and servis and all(t.get('longueur_origine') == 'saisie' for t in servis):
-        return _elec('chutes_tension', libelle, 'ok',
-                     'Aucun point relevé (longueurs saisies, non tracées sur le plan)')
+    if not lignes and servis:
+        valeur = 'Aucun point relevé%s' % (
+            ' (longueurs saisies, non tracées sur le plan)'
+            if all(t.get('longueur_origine') == 'saisie' for t in servis) else '')
+        dites = _chutes_dites(troncons)
+        return _elec('chutes_tension', libelle, 'ok', '%s — %s' % (valeur, dites) if dites else valeur)
     return _depuis_motifs('chutes_tension', libelle, lignes,
                           geste='Revoir les sections de câble')
 
@@ -868,9 +927,10 @@ def controles_electriques(calepinage):
     en est le seul calcul : son matériel est gardé pour ACAL906)."""
     if _pompage(calepinage):
         return []  # lot 11 — ni onduleur, ni chaînes MPPT : le variateur n'est pas un onduleur
-    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING
+    from .electrique import CODE_FICHE_INCOMPLETE, CODE_POLYSTRING, entree_stockee
     from .devis_retenu import conception_du_devis_lie  # ACAL1954
     from .equipements import conception_en_recalcul  # lot 69 : la seule source
+    from .onduleurs_minimum import nombre_saisi
     from .troncons import troncons_du_calepinage
 
     publication, conception, resolu = _rapport(calepinage)
@@ -898,6 +958,9 @@ def controles_electriques(calepinage):
         # ACAL858 — la MÊME parole que l'étape Électrique (``CarteOnduleur`` : « Onduleur à désigner » tant que rien
         # n'est désigné à la main) : un onduleur qui vient du calcul n'est pas « Désigné ». Information seulement.
         cause = 'L’onduleur vient du calcul, pas d’un choix de la commerciale.'
+        saisi = nombre_saisi(entree_stockee(calepinage))[0]
+        if saisi is not None:  # lot 74 : ce nombre va au devis avec l'onduleur proposé
+            cause += ' Nombre d’onduleurs saisi à l’étape Électrique : %d.' % saisi
         if conception_en_recalcul(calepinage):
             cause += ' La conception se recalcule : il peut encore changer.'
         materiel = _controle('materiel_designe', 'Matériel électrique désigné',
@@ -932,11 +995,13 @@ def controles_electriques(calepinage):
         _courant_entree(verdicts, pourquoi),
         _depuis_motifs('orientation_mppt', 'Une seule orientation par entrée',
                        poly, geste='Revoir l’affectation des chaînes'),
-        (_ratio_dc_ac(resultat.get('ratio_dc_ac'), pourquoi=pourquoi_ratio, devis_recu=devis_recu,
-                      verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
-         if getattr(calepinage, 'appel_offre_id', None) else
-         _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu)),
-        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True)),
+        _ratio_hors_usage(
+            _ratio_dc_ac(resultat.get('ratio_dc_ac'), pourquoi=pourquoi_ratio, devis_recu=devis_recu,
+                         verdict=next((v for v in verdicts if v.get('code') == 'ratio_dc_ac'), None))
+            if getattr(calepinage, 'appel_offre_id', None) else
+            _ratio_de_la_conception(_verdicts_de_la_conception(calepinage), devis_recu=devis_recu),
+            resultat.get('ratio_dc_ac'), devis_recu=devis_recu),
+        _chutes(troncons_du_calepinage(calepinage, longueurs_saisies=True), conception, resolu),
         _depuis_motifs('terre_protections', 'Terre et protections', terre,
                        geste='Compléter la check-list de terre'),
     ]
@@ -1040,14 +1105,17 @@ def _dossier_pieces(calepinage):
                      cause=', '.join(pieces), geste='Joindre les pièces')
 
 
-def _hypotheses_conso(consommation):
+def _hypotheses_conso(suppose):
+    # DOC-HYPOTHESES — la source est ``resultat.suppose[]``, celle que l'étape Résultats liste
+    # (``suppositions.supposition_conso_du_lead``) : le bloc ``consommation`` ne sert aucune hypothèse.
     libelle = 'Hypothèses de consommation'
-    hypotheses = (consommation or {}).get('hypotheses') \
-        if isinstance(consommation, dict) else None
-    if not isinstance(hypotheses, list) or not hypotheses:
+    hypotheses = [entree['libelle'] for entree in suppose or ()
+                  if entree.get('code') == 'consommation_facture_lead']
+    if not hypotheses:
         return _controle('hypotheses_conso', libelle, 'info',
                          'Aucune hypothèse servie', cible=CIBLE_KWH)
-    return _controle('hypotheses_conso', libelle, 'a_regler',
+    # Pour information : la facture du lead est la source normale, elle ne retient pas le dossier (à confirmer).
+    return _controle('hypotheses_conso', libelle, 'info',
                      '%d hypothèse(s) à confirmer' % len(hypotheses),
                      cause=str(hypotheses[0]),
                      geste='Confirmer la consommation', cible=CIBLE_KWH)
@@ -1063,7 +1131,7 @@ def controles_du_resultat(calepinage):
             _ombrage_chiffre(resultat.get('cascade'),
                              getattr(calepinage, 'roof_layout', None)),
             _dossier_pieces(calepinage),
-            _hypotheses_conso(resultat.get('consommation'))]
+            _hypotheses_conso(resultat.get('suppose'))]
 
 
 # ── ACAL863 — un obstacle qui dépasse de son pan (dedans ou dehors, aucune
@@ -1222,6 +1290,47 @@ def controle_obstacle_hors_pan(calepinage):
                      cible=CIBLE_OBSTACLES)
 
 
+# ── P102-01 — deux tracés au même endroit : leurs panneaux seraient comptés deux fois.
+def _traces_au_meme_niveau(layout):
+    """``[(nom, contour [(lng, lat)])]`` des pans et des champs au sol. Une façade est verticale et une
+    ombrière peut couvrir ce qui est dessous : ni l'une ni l'autre n'est comparée."""
+    from .planche import _points_geo, _zones
+
+    surfaces = layout.get('poseSurfaces')
+    sols = [s for s in surfaces if isinstance(s, dict) and s.get('kind') == 'sol'] \
+        if isinstance(surfaces, (list, tuple)) else []
+    traces = [(_le_pan(z.get('label') or z.get('id') or '—'), z) for z in _zones(layout)]
+    traces += [('champ au sol %s' % (s.get('label') or s.get('id') or '—'), s) for s in sols]
+    return [(nom, [(lng, lat) for lat, lng in _points_geo(trace.get('vertices'), 'lnglat')])
+            for nom, trace in traces]
+
+
+def controle_pans_superposes(calepinage):
+    """P102-01 — ``pans_superposes`` : un même endroit ne porte des panneaux qu'une fois. Lecture seule."""
+    from core.calepinage.recouvrement import aire_commune_m2
+    from core.electrique.types import fr
+
+    libelle = 'Pans sans superposition'
+    layout = getattr(calepinage, 'roof_layout', None) or {}
+    traces = _traces_au_meme_niveau(layout)
+    paires = [(nom, autre, aire_commune_m2(contour, contour_autre))
+              for rang, (autre, contour_autre) in enumerate(traces)
+              for nom, contour in traces[rang + 1:]]
+    phrases = ['Le %s recouvre le %s sur %s m²' % (nom, autre, fr(max(aire, 0.1), 1))
+               for nom, autre, aire in paires if aire]
+    if phrases:
+        nom, autre = next((nom, autre) for nom, autre, aire in paires if aire)
+        return _controle('pans_superposes', libelle, 'bloquant', phrases[0],
+                         cause='%s : un même endroit ne peut porter des panneaux qu’une fois' % ' ; '.join(phrases),
+                         geste='Corrigez le contour du %s ou du %s' % (nom, autre), cible=CIBLE_OBSTACLES)
+    sans_contour = [nom for nom, contour in traces if len(contour) < 3]
+    if sans_contour and len(traces) > 1:
+        return _controle('pans_superposes', libelle, 'info',
+                         'Non vérifiable : contour absent (%s)' % ', '.join(sans_contour), cible=CIBLE_OBSTACLES)
+    return _controle('pans_superposes', libelle, 'ok',
+                     'Aucune superposition' if traces else 'Aucun pan dessiné', cible=CIBLE_OBSTACLES)
+
+
 # ── ACAL864 — les pans laissés vides, nommés avec le motif servi.
 CIBLE_PANNEAUX = {'etape': 'panneaux', 'onglet': '', 'champ': ''}
 
@@ -1361,10 +1470,17 @@ def controle_taille_sans_facture(calepinage):
                          'Puissance inconnue', cible=CIBLE_FACTURE)
     return _controle(
         'taille_sans_facture', libelle, 'a_regler',
-        'le toit est rempli : %s kWc' % fr(kwc, 2),
+        'taille non vérifiée faute de facture : %s kWc posés' % fr(kwc, 2),
         cause='aucune facture ni taille souhaitée : le système n’est pas '
               'dimensionné sur la consommation',
-        geste='Saisir la facture', cible=CIBLE_FACTURE)
+        geste='Saisir la facture', cible=_cible_facture(calepinage))
+
+
+def _cible_facture(calepinage):
+    """La facture se saisit sur la fiche du lead : la cible porte son id (``lienManque`` y mène). Sans lead,
+    aucun lien inventé."""
+    lead_id = getattr(calepinage, 'lead_id', None)
+    return dict(CIBLE_FACTURE, lead=lead_id) if lead_id else CIBLE_FACTURE
 
 
 # ── ACAL1171 — le chiffre que le PDF du devis imprimera : la pose réelle ou la

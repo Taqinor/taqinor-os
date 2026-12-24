@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Link2, FileText, Package, Hammer, ClipboardList, Camera, Wrench, Zap,
   History, Send, ScrollText, Download, ExternalLink, WifiOff, TriangleAlert,
@@ -8,7 +8,14 @@ import {
 } from 'lucide-react'
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
+import ChampsDeLaFiche from '../../features/installations/fiche/ChampsDeLaFiche'
+import PastilleReserves, { ListeReserves } from '../../features/installations/fiche/PastilleReserves'
+import useReservesOuvertes, { questionReception } from '../../features/installations/fiche/useReservesOuvertes'
+import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
+import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
+import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
+import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
@@ -26,6 +33,7 @@ import { openPdfInGesture } from '../../utils/pdfBlob'
 import { errorMessageFrom } from '../../lib/toast'
 import { estRefusFranchissable } from '../../lib/passeOutre' // APOD12 : « Annuler » du passe-outre ne laisse aucun message
 import { toast, useConfirmDialog } from '../../ui/confirm'
+import { useIsMobile } from '../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers, useCanLireVentes, useEstDirecteur, useHasPermission } from '../../hooks/useHasPermission'
 // VX156 — le moment « chantier terminé » (mise en service) porte la voix Taqinor.
 import { voice } from '../../lib/voice'
@@ -228,6 +236,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   useStatutConfig('chantier')
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const lieu = useLocation()
   const id = installation.id
 
   // État local éditable + version courante (rafraîchie après interventions).
@@ -243,6 +252,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const [ongletLocal, setOngletLocal] = useState('apercu')
   // Fiche v2 : « Tout le détail » replié à l'ouverture (déplié si un onglet est imposé).
   const [detailOuvert, setDetailOuvert] = useState(Boolean(onglet))
+  const isMobile = useIsMobile()
+  const reservesOuvertes = useReservesOuvertes(id, detailOuvert || !fiche, current)
   const tab = onglet ?? ongletLocal
   const setTab = (v) => { setOngletLocal(v); onOngletChange?.(v) }
   // N1 — pastille / geste → « Tout le détail » : une fois le corps RENDU
@@ -374,6 +385,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // G2 (ACHT1529) — redater, réaffecter ou annuler une intervention : bureau seul. Clé servie par
   // ligne ; absente (interventions imbriquées), `peut_modifier` du chantier porte la même règle.
   const droitInterv = (iv, cle) => iv[cle] ?? (current?.peut_modifier !== false)
+  const apresGesteInterv = async () => { await refreshInstallation(); loadHistorique() }
+  // T3 — planifier (ajouter, chaîne standard, récurrences) est un geste du bureau (24/12/2026).
+  const peutPlanifier = peutInterv && current?.peut_modifier !== false
+  const peutPlanning = usePeutOuvrirPlanning(current)
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -646,6 +661,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         onSaved?.()
       }
     } catch (err) {
+      // « Annuler » du passe-outre : le champ Statut revient à la valeur du chantier.
+      if (err?.passe_outre === 'directeur') setFields((f) => ({ ...f, statut: initialFields.statut }))
       // CHT22 — une transition de statut refusée par les gates CH2 renvoie
       // `{statut: [raisons...]}` (`views/installation.py:perform_update` →
       // `ValidationError({'statut': exc.raisons})`) : mêmes raisons FR que
@@ -794,14 +811,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // (le serveur tamponne date_reception et journalise l'ajout au parc).
   const [receptBusy, setReceptBusy] = useState(false)
   const marquerReceptionne = async () => {
-    // Avertissement (non bloquant) si la checklist n'est pas à 100 %.
-    const comp = current.checklist_completion
-    if (Number.isInteger(comp) && comp < 100
-        && !window.confirm(
-          `La checklist n'est complétée qu'à ${comp} %. `
-          + 'Passer quand même le chantier à « Réceptionné » ?')) {
-      return
-    }
+    // Avertissement (non bloquant) : réserves ouvertes nommées, checklist incomplète.
+    const question = await questionReception(id, current.checklist_completion)
+    if (question && !await confirmerMes(question)) return
     setReceptBusy(true)
     try {
       await dispatch(updateInstallation({
@@ -1086,7 +1098,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       body: actionSuivante,
     },
   ].filter(Boolean)
-  const fermer = () => confirmLeaveIfDirty(saisieEnCours).then((ok) => ok && onClose?.())
+  // Fiche ouverte depuis « Aujourd'hui » : Échap, le retour et « Fermer » y ramènent.
+  const retourVers = retourDeLaFiche(lieu, id)
+  const fermer = () => confirmLeaveIfDirty(saisieEnCours || serieTapee(), saisieEnCours ? undefined : SERIE_NON_ENREGISTREE)
+    .then((ok) => ok && (retourVers ? navigate(retourVers, { replace: true }) : onClose?.()))
+  // Changer d'onglet démonte la checklist : même avertissement qu'à la fermeture.
+  const changerOnglet = (v) => confirmLeaveIfDirty(serieTapee(), SERIE_NON_ENREGISTREE)
+    .then((ok) => ok && setTab(v))
   // N1 — le défilement attend que le détail soit RENDU déplié (effet plus haut) :
   // appelé tout de suite, il butait sur un corps encore masqué (60 px).
   const allerAuDetail = (cible = null) => {
@@ -1095,8 +1113,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   }
   // « plan » : l'encart du plan de pose (CalepinageRetenuCard) vit dans l'Aperçu.
   const ouvrirOnglet = (cle) => {
-    if (cle) setTab(cle === 'plan' ? 'apercu' : cle)
-    allerAuDetail(cle)
+    const onglet = cle === 'plan' ? 'apercu' : cle
+    if (!cle || onglet === tab) { allerAuDetail(cle); return }
+    confirmLeaveIfDirty(serieTapee(), SERIE_NON_ENREGISTREE)
+      .then((ok) => { if (ok) { setTab(onglet); allerAuDetail(cle) } })
   }
   const ouvrirAnnulation = () => { setAnnulerMotif(''); setAnnulerParcConfirm(false); setAnnulerOpen(true) }
   // Fiche v2 : gestes rares du « … » du bandeau. « Annuler ce chantier… » ouvre
@@ -1113,8 +1133,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // action). « Mettre à jour » n'est or que s'il y a des modifications non
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
-  const actions = (
-    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+  const gestesDuChantier = (<>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
         <Button variant={fiche ? 'outline' : 'destructive'}
@@ -1128,6 +1147,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
           Marquer réceptionné
         </Button>
       )}
+  </>)
+  // Au téléphone, seuls « Mettre à jour » et « Fermer » restent collés en bas ; les autres défilent.
+  const actions = (<>
+    {fiche && isMobile && <div className="ch-fiche__gestes">{gestesDuChantier}</div>}
+    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+      {!(fiche && isMobile) && gestesDuChantier}
       <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
         <span className="self-center text-sm text-muted-foreground" role="status">Enregistré.</span>
@@ -1141,6 +1166,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         {saving ? 'Enregistrement…' : 'Mettre à jour'}
       </Button>}
     </FormActions>
+  </>
   )
   const champMotifReouverture = (
     <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
@@ -1171,13 +1197,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
+          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, retourVers, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
               prochaine action (sinon deux réponses à la même question). */}
           <ZoneDetail actif={Boolean(fiche)} ouvert={detailOuvert} pied={actions}
-            onBasculer={() => setDetailOuvert((o) => !o)}>
+            onBasculer={() => (detailOuvert ? setDetailOuvert(false) : allerAuDetail())}>
           {fiche && !current.prochaine_action && bannieres((a) => a.key === 'next-action')}
 
 
@@ -1192,7 +1218,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 contrats —             Dossier contractuel (4 actes : contrat, livraison, réception, clôture)
               Radix démonte le panneau inactif : le scroll d'un onglet vaut ~1/3
               du mur précédent, et chaque sous-écran ne charge que ses données. */}
-          <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-2">
+          <Tabs value={tab} onValueChange={changerOnglet} className="flex flex-col gap-2">
             <TabsList className="flex w-full max-w-full justify-start overflow-x-auto">
               <TabsTrigger value="apercu" className="min-h-11 shrink-0">
                 <Hammer className="size-4" aria-hidden="true" />
@@ -1201,6 +1227,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               <TabsTrigger value="jalons" className="min-h-11 shrink-0">
                 <Milestone className="size-4" aria-hidden="true" />
                 Jalons
+                <PastilleReserves reserves={reservesOuvertes} />
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
@@ -1308,6 +1335,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             )}
             {/* ── Infos & édition ── */}
             <Section icon={Hammer} title="Chantier">
+              {!peutGerer && <Hint>Lecture seule : ces informations se modifient au bureau.</Hint>}
+              <ChampsDeLaFiche ouverts={peutGerer}>
               <div className="grid gap-3 sm:grid-cols-3">
                 <FormField label="Référence" htmlFor="ch-ref">
                   <Input id="ch-ref" value={current.reference ?? '—'} readOnly />
@@ -1378,6 +1407,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <Textarea id="ch-notes" rows={2} value={fields.notes ?? ''}
                           onChange={(e) => set('notes', e.target.value)} />
               </FormField>
+              </ChampsDeLaFiche>
               {/* CHT22 — même format que le stepper CH6 (ChantierGateTimeline)
                   quand la transition de statut est bloquée par un gate : une
                   liste à puces des raisons, jamais un message brut. */}
@@ -1410,6 +1440,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </Section>
             {/* ── Dossier réglementaire loi 82-21 / Article 33 (N40/N42) ── */}
             <Section icon={ScrollText} title="Dossier réglementaire (loi 82-21)">
+              <ChampsDeLaFiche ouverts={peutGerer}>
               {current.type_installation === 'industriel' && (
                 <div className="grid gap-3 sm:grid-cols-3" data-testid="ch-tension">
                   <FormField label="Niveau de tension" htmlFor="ch-niveau">
@@ -1532,11 +1563,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               </div>
                 </>
               )}
+              </ChampsDeLaFiche>
               <Hint>Joignez les pièces du dossier dans « Photos &amp; fichiers » ci-dessous.</Hint>
             </Section>
             </TabsContent>
 
             <TabsContent value="jalons" className="flex flex-col gap-4">
+            <ListeReserves reserves={reservesOuvertes} />
             {/* ── CH6 — parcours d'étapes/gates guidé (remplace le simple statut) :
                 chaque étape du cycle de vie configurable (CH1), l'état de son
                 gate (CH2, raisons de blocage en français), la prochaine action
@@ -1563,9 +1596,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* FG386/N91/F21 — état de la synchro terrain hors-ligne (silencieux
                   si en ligne et file vide). */}
               <OfflineSyncIndicator />
+              <Hint>Un numéro de série s’enregistre quand vous cochez son étape.</Hint>
+              <div id="ch-checklist">
               <ChantierChecklist installationId={id} produits={produits}
                                  series={equipements.map((eq) => eq.numero_serie).filter(Boolean)}
                                  onChanged={() => { refreshInstallation(); loadEquipements() }} />
+              </div>
             </Section>
             {/* ── Mise en service ── (ACHT3 : masquée sur un chantier annulé) */}
             {!current.annule && (
@@ -1705,7 +1741,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               )}
               {/* L578 — filtre de slot par TYPE (n'apparaît que si des catégories
                   du BOM sont typées). Choisir un type restreint le picker. */}
-              {equipTypes.length > 0 && (
+              {peutEquip && equipTypes.length > 0 && (
                 <FormField label="Type d'équipement" htmlFor="eq-slot">
                   <Select value={equipSlot || ALL_NONE}
                           onValueChange={(v) => {
@@ -1727,7 +1763,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   </Select>
                 </FormField>
               )}
-              <div className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+              {peutEquip && <div className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
                 <FormField label="Produit" htmlFor="eq-prod">
                   <ProduitPicker produits={equipProduits}
                                  value={equip.produit ?? ''}
@@ -1741,10 +1777,10 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Input id="eq-dp" type="date" value={equip.date_pose}
                          onChange={(e) => setEquip(s => ({ ...s, date_pose: e.target.value }))} />
                 </FormField>
-                {peutEquip && <Button variant="outline" loading={equipBusy} disabled={!equip.produit} onClick={addEquipement}>
+                <Button variant="outline" loading={equipBusy} disabled={!equip.produit} onClick={addEquipement}>
                   Ajouter
-                </Button>}
-              </div>
+                </Button>
+              </div>}
               {garantieManquante && (
                 <p className="text-xs text-warning-foreground">
                   Garantie non renseignée pour ce produit — l&apos;horloge de garantie
@@ -1773,7 +1809,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               title="Interventions"
               action={(
                 <span className="flex flex-wrap items-center gap-2">
-                  {peutInterv && <Button
+                  {peutPlanifier && <Button
                     size="sm"
                     variant="outline"
                     loading={standardBusy}
@@ -1785,21 +1821,22 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   >
                     Créer les interventions standard
                   </Button>}
-                  <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
+                  {peutPlanning && <Button size="sm" variant="ghost" onClick={() => navigate('/planification')}>
                     Ouvrir la planification
-                  </Button>
+                  </Button>}
                 </span>
               )}
             >
               {interventions.length === 0 ? (
                 <Hint>Aucune intervention.</Hint>
               ) : (
-                <MiniTable head={['Type', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
+                <MiniTable head={['Type', 'État', 'Prévue', 'Réalisée', 'Technicien', 'Compte rendu', '']}>
                   {interventions.map((iv) => {
                     const editing = editInterv?.id === iv.id
                     return (
                       <tr key={iv.id} className="border-t border-border">
                         <td className="px-3 py-2">{iv.type_intervention_display ?? iv.type_intervention}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{etatIntervention(iv)}</td>
                         <td className="px-3 py-2">
                           {editing ? (
                             <Input type="date" aria-label="Prévue" value={editInterv.date_prevue}
@@ -1821,7 +1858,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                                 <SelectItem value={ALL_NONE}>—</SelectItem>
                                 {users.map((u) => (
                                   <SelectItem key={u.id} value={String(u.id)}>
-                                    {u.username ?? u.nom ?? `#${u.id}`}
+                                    {nomDuCollegue(u)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1845,10 +1882,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                               </Button>
                             </span>
                           ) : (
-                            <span className="flex gap-1">
-                              {droitInterv(iv, 'peut_redater') && <Button size="sm" variant="outline" onClick={() => startEditInterv(iv)}>Éditer</Button>}
-                              {!iv.annulee && droitInterv(iv, 'peut_annuler') && <Button size="sm" variant="ghost" onClick={() => setAnnulerInterv(iv)}>Annuler l&apos;intervention</Button>}
-                            </span>
+                            <GestesIntervention iv={iv} peutRedater={droitInterv(iv, 'peut_redater')} peutAnnuler={droitInterv(iv, 'peut_annuler')}
+                              onEditer={() => startEditInterv(iv)} onAnnuler={() => setAnnulerInterv(iv)} onSupprimee={apresGesteInterv} />
                           )}
                         </td>
                       </tr>
@@ -1856,7 +1891,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   })}
                 </MiniTable>
               )}
-              <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
+              {peutPlanifier && <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto]">
                 <FormField label="Type" htmlFor="iv-type">
                   <Select value={interv.type_intervention || ALL_NONE}
                           onValueChange={(v) => onChangeIntervType(v === ALL_NONE ? '' : v)}>
@@ -1881,7 +1916,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                       <SelectItem value={ALL_NONE}>—</SelectItem>
                       {users.map((u) => (
                         <SelectItem key={u.id} value={String(u.id)}>
-                          {u.username ?? u.nom ?? `#${u.id}`}
+                          {nomDuCollegue(u)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1891,13 +1926,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   <Input id="iv-cr" value={interv.compte_rendu}
                          onChange={(e) => setInterv(s => ({ ...s, compte_rendu: e.target.value }))} />
                 </FormField>
-                {peutInterv && <Button variant="outline" loading={intervBusy} disabled={!interv.type_intervention}
+                <Button variant="outline" loading={intervBusy} disabled={!interv.type_intervention}
                         onClick={addIntervention}>
                   Ajouter
-                </Button>}
-              </div>
+                </Button>
+              </div>}
             </Section>
-            <Section icon={Wrench} title="Interventions récurrentes"><RecurrencesInterventionSection installationId={id} peutGerer={peutInterv} /></Section>
+            <Section icon={Wrench} title="Interventions récurrentes"><RecurrencesInterventionSection installationId={id} peutGerer={peutPlanifier} /></Section>
             {/* ── Tickets SAV ── */}
             <Section icon={Wrench} title="Tickets SAV">
               {tickets.length === 0 ? (
@@ -2081,8 +2116,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
         </AlertDialogContent>
       </AlertDialog>
 
-      <AnnulerInterventionDialog intervention={annulerInterv} onClose={() => setAnnulerInterv(null)}
-        onDone={async () => { setAnnulerInterv(null); await refreshInstallation(); loadHistorique() }} />
+      <AnnulerInterventionDialog intervention={pourAnnulation(annulerInterv)} onClose={() => setAnnulerInterv(null)}
+        onDone={async () => { setAnnulerInterv(null); await apresGesteInterv() }} />
       {/* NTMOB16 — signature client tracée sur le bon de livraison chantier. */}
       <SignatureLivraisonDialog
         open={signatureOpen}

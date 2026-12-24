@@ -221,6 +221,26 @@ describe('AVIS336 — CalendarPage : heure, repli « +N », légende', () => {
   })
 })
 
+describe('P42-07 — CalendarPage : glisser offert à qui peut changer la date', () => {
+  const jour = `${new Date().toISOString().slice(0, 8)}15`
+  const ev = (type, title, n) => ({ id: `${type}-${n}`, type, type_label: type, title, date: jour, editable: true, obj_id: n })
+  const EVENEMENTS = [ev('pose', 'Pose — CH-1', 1), ev('intervention', 'Contrôle Atlas', 2), ev('activite', 'Rappeler Samira', 3)]
+  const glissables = async (auth) => {
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: EVENEMENTS } })
+    const { unmount } = rendre(auth)
+    await screen.findByText('Contrôle Atlas')
+    const recu = EVENEMENTS.map((e) => screen.getByText(e.title).closest('.cp-event').getAttribute('draggable'))
+    unmount()
+    return recu
+  }
+
+  it('Technicien : ni pose ni intervention à glisser, son activité oui ; Technicien responsable : tout', async () => {
+    const permissions = ['installation_voir', 'installation_gerer', 'intervention_gerer']
+    expect(await glissables({ role: 'normal', role_nom: 'Technicien', permissions })).toEqual(['false', 'false', 'true'])
+    expect(await glissables({ role: 'responsable', role_nom: 'Technicien responsable', permissions })).toEqual(['true', 'true', 'true'])
+  })
+})
+
 describe('ADRG113 — CalendarPage : employés assignables selon les droits', () => {
   it('Technicien : aucune lecture des employés assignables', async () => {
     rendre({ role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'sav_gerer'] })

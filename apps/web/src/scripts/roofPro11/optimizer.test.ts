@@ -2542,7 +2542,7 @@ describe('R93 — le départage ne pose jamais un module sur un obstacle (emprei
   ];
 
   for (const { nom, setbackM } of pavages) {
-    const pack = packConfig(rectRing(30, 26), 33.5, { ...baseOpts, setbackM });
+    const pack = packConfig(rectRing(30.2, 26), 33.5, { ...baseOpts, setbackM }); // O106-3 — à 26 m, 8 rangées portrait tiennent (7 × 3,305 + 2,323 = 25,46 m) : 30,2 m laisse 1,11 m de mou en largeur
     const entree = (obstacles?: EntreeDepartage['obstacles']): EntreeDepartage => ({
       ringENU: pack.ringENU,
       panels: pack.best.panels,
@@ -2629,7 +2629,7 @@ describe('R93 — le départage ne pose jamais un module sur un obstacle (emprei
   it('câblage de production : la priorité de pose reçoit les obstacles de `freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx))`', () => {
     const src = readFileSync(fileURLToPath(new URL('../roof-tool-pro11.ts', import.meta.url)), 'utf8');
     const bloc = src.slice(src.indexOf('const entree: EntreeDepartage'), src.indexOf('departagerRemplissage(entree, priorite)'));
-    expect(bloc).toMatch(/obstacles: freeGeomFrom\(ctx\.layoutPlan, obstaclesDuPan\(ctx\)\)\?\.obstacles/);
+    expect(bloc).toMatch(/obstacles: avecAutresPans\(freeGeomFrom\(ctx\.layoutPlan, obstaclesDuPan\(ctx\)\), ctx\)\?\.obstacles/);
   });
 });
 import { retraitAlignementM } from './alignementRangees';

@@ -520,8 +520,12 @@ def etude_a_contenu():
     e = getattr(_g, "ETUDE", None)
     if not isinstance(e, dict) or not e:
         return False
-    if any(e.get(k) not in (None, "") for k in (
-            "production_annuelle", "conso_annuelle", "prix_kwc", "economies_annuelles")):
+    # R104-15 — production et prix par kWc sont répétés de la page 1 : seuls, ils ne
+    # font pas une étude (devis 767, page 3 aux trois quarts blanche).
+    _cles = ("conso_annuelle", "economies_annuelles")
+    if not _g.ETUDE_SAISIE_REQUISE:
+        _cles += ("production_annuelle", "prix_kwc")
+    if any(e.get(k) not in (None, "") for k in _cles):
         return True
     if len(e.get("prod_mensuelle") or []) == 12 and len(e.get("conso_mensuelle") or []) == 12:
         return True
@@ -540,6 +544,18 @@ def etude_rendue():
     """RPDF20 \u2014 la page \u00c9tude est-elle rendue (et compt\u00e9e) ? Source unique du
     compte de pages (``apply_quote_data``) et du rendu (``build_html``)."""
     return bool(_g.INCLUDE_ETUDE and _g.ETUDE) and etude_a_contenu()
+
+
+def page_confiance():
+    """R104-14 — ``page3`` (Confiance, garanties & Bon pour accord), son contenu
+    à l'échelle de la place que laisse le « Bon pour accord » : « Prochaines
+    étapes » n'est plus rognée. Contenu qui tient : octet pour octet ``page3``.
+    Un devis accepté ou signé AVANT la mise en service (``page_accord_d_avant``,
+    ``regles_calcul.drapeau_page_accord_d_avant``) garde la page qu'il avait."""
+    from .densite_confiance import a_l_echelle
+    if _g.PAGE_ACCORD_D_AVANT:
+        return _g.page3()
+    return a_l_echelle(_g.page3())
 
 
 def page_etude():
@@ -565,6 +581,8 @@ def page_etude():
         v = e.get(key)
         if v in (None, ""):
             return ""
+        if _g.ETUDE_SAISIE_REQUISE and key != "payback":
+            v = _g.fnum(v)  # R104-15 — « 9 609 kWh », jamais « 9609 kWh »
         return card(label, f"{v}{suffix}", accent=accent, fig=fig)
 
     # Sans consommation r\u00e9elle, les taux n'ont pas de sens : on les omet

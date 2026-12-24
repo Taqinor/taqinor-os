@@ -3,11 +3,13 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
+import { act, render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { todayLocalIso } from '../../lib/dateLocale'
 import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { noterJourneeTerminee } from '../../features/installations/terrain/etatJournee'
 import MaJourneePage, { contactSite, etatJournee } from './MaJourneePage'
 
 // Lot 3 — la feuille de l'écran, lue comme texte (jsdom ne calcule pas la mise en page).
@@ -47,6 +49,7 @@ vi.mock('../../api/installationsApi', async () => ({
     // Fondateur 27/10/2026 — accord géolocalisation (undefined par défaut :
     // rien ne bloque dans les autres tests).
     getMonConsentementGps: vi.fn(),
+    getChantiersMateriel: vi.fn(),
     accepterConsentementGps: vi.fn(),
     getPlanPose: vi.fn(),
     getInstallation: vi.fn(() => Promise.reject(new Error('non mocké'))),
@@ -85,7 +88,13 @@ import { ouvrirFiche } from './ouvrirFiche.aide'
 // reset, ses compteurs d'appels s'accumulent d'un test à l'autre et cassent les
 // assertions toHaveBeenCalledTimes. clearAllMocks vide l'historique d'appels
 // mais PRÉSERVE les implémentations (les stubs `rejected` des panneaux).
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  localStorage.clear()
+  // L'accord de la personne connectée décide seul du suivi : donné par défaut dans ces essais.
+  installationsApi.getMonConsentementGps.mockResolvedValue({
+    data: { ...exempleContrat('installations', 'gps_mon_consentement'), statut: 'actif' } })
+})
 
 /* VX42 — Terrain un-tap : boutons directs Appeler/Itinéraire sur chaque
    carte (masqués si la donnée manque), FAB « Photo rapide » (masqué sans
@@ -328,6 +337,21 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
     await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThanOrEqual(2))
   })
 
+  it('tour 3 (J5) — au téléphone : cadre et bouton or de « Ma journée », avec sa barre du bas', async () => {
+    installationsApi.getMonConsentementGps.mockResolvedValue(reponseContrat('installations', 'gps_mon_consentement'))
+    installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const auth = { role: 'normal', permissions: ['installation_voir'] }
+      render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+        <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+      const ecran = await screen.findByTestId('gps-consentement-bloquant')
+      expect(ecran).toHaveClass('chantiers-v2', 'ch-journee')
+      expect(within(ecran).getByRole('button', { name: /J'ai lu et j'accepte/ })).toHaveClass('ch-journee__or')
+      expect(within(ecran).getByRole('navigation', { name: 'Navigation du téléphone' })).toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
+  })
+
   it("accord retiré : écran bloquant SANS bouton d'acceptation", async () => {
     const contrat = reponseContrat('installations', 'gps_mon_consentement')
     installationsApi.getMonConsentementGps.mockResolvedValue({
@@ -492,9 +516,11 @@ describe('MaJourneePage (ACHT1341)', () => {
     // DU CHANTIER (`checklist`, celle de la ligne, de la feuille et du
     // Responsable) ; les points cochés ce jour se disent à part, sans « / total ».
     const ckJour = stop.bilan_du_jour.checklist_jour
-    // Lot 3, écart 2 — le libellé tient sur UNE ligne (maquette : « Check-list du
-    // jour ») : « Check-list · N cochés aujourd’hui », jamais coupé en deux.
-    const libelleCk = within(maintenant).getByText(`Check-list · ${ckJour.faits} cochés aujourd’hui`)
+    // Lot 3, écart 2 et verdict P4 n°1 — le libellé de la maquette, sur UNE ligne ; le
+    // compte du jour reste dans l'info-bulle et pour les lecteurs d'écran.
+    const libelleCk = maintenant.querySelector('.ch-journee__ck-libelle')
+    expect(libelleCk).toHaveTextContent(/^Check-list du jour/)
+    expect(libelleCk).toHaveAttribute('title', `${ckJour.faits} cochés aujourd’hui`)
     expect(libelleCk).toHaveClass('ch-journee__ck-libelle')
     expect(css.slice(css.indexOf('.ch-journee__ck-libelle {')).split('}')[0]).toMatch(/white-space: nowrap/)
     expect(maintenant.querySelector('.ch-journee__ck-val'))
@@ -515,14 +541,14 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(ligneDemain).toHaveAttribute('title', expect.stringContaining('Usine Atlas Plast, jour 3 sur 4'))
     expect(ligneDemain.querySelector('.ch-journee__demain-nom')).toHaveTextContent('Usine Atlas Plast')
     expect(css.slice(css.indexOf('.ch-journee__demain-nom {')).split('}')[0]).toMatch(/text-overflow: ellipsis/)
-    // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
+    // ACHT1342 — heure de départ servie => affichée (null, le cas réel : ACHT1515 plus bas).
     expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
     // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
     // ACHT1342 — « 60 panneaux 550 Wc, 4 rails de fixation » (pluriel français).
     const [a, b] = data.demain.a_charger
     expect([a.designation, b.designation]).toEqual(['Panneau 550 Wc', 'Rail de fixation'])
-    expect(within(ensuite).getByText(
+    expect(await within(ensuite).findByText(
       `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation`)).toBeInTheDocument()
 
     const or = container.querySelectorAll('.ch-journee__or')
@@ -587,7 +613,9 @@ describe('MaJourneePage (ACHT1341)', () => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       const { container } = monter(avec(data, {
         retour_depot_le: '2026-12-22T17:42:00Z', jour_chantier: { n: 4, total: 4 } }))
-      await screen.findByRole('region', { name: 'Retour au dépôt noté' })
+      const carte = await screen.findByRole('region', { name: 'Retour au dépôt noté' })
+      expect(carte).toHaveTextContent(/Retour au dépôt noté\s*à 17:42/)
+      expect(carte).not.toHaveTextContent(/depuis/)
       expect(screen.queryByText('Journée terminée')).not.toBeInTheDocument()
       expect(container.querySelector('.ch-journee__or')).toBeNull()
     })
@@ -627,7 +655,7 @@ describe('MaJourneePage (ACHT1341)', () => {
       refuserGps()
       await ecran()
       const puce = await screen.findByTestId('gps-suivi-puce')
-      await waitFor(() => expect(puce).toHaveTextContent('GPS refusé'))
+      await waitFor(() => expect(puce).toHaveTextContent('GPS à autoriser'))
       expect(puce.closest('.ch-journee__h2-rang')).not.toBeNull()
       expect(puce).toHaveClass('whitespace-nowrap')
       expect(puce).not.toHaveClass('flex-wrap')
@@ -654,13 +682,10 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
     })
 
-    it('journée finie, GPS refusé : la puce tient sur une ligne et n’accuse plus le GPS', async () => {
+    it('journée finie, GPS refusé : rien à l’écran', async () => {
       refuserGps()
       await ecran({ retour_depot_le: '2026-12-22T17:42:00Z' })
-      const puce = await screen.findByTestId('gps-suivi-puce')
-      expect(puce).toHaveTextContent('Suivi arrêté')
-      expect(puce).not.toHaveTextContent('GPS refusé')
-      expect(puce).toHaveClass('whitespace-nowrap')
+      expect(screen.queryByTestId('gps-suivi-puce')).not.toBeInTheDocument()
     })
   })
 
@@ -854,40 +879,71 @@ describe('MaJourneePage (ACHT1341)', () => {
     const DEPART = '2026-12-22T07:30:00Z'
     const RETOUR = '2026-12-22T17:42:00Z'
     beforeEach(() => {
+      // Horloge figée (la date seule : les attentes de Testing Library gardent leurs minuteries).
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T10:00:00Z') })
+      localStorage.clear()
       Object.defineProperty(navigator, 'geolocation', {
         configurable: true, value: { watchPosition, clearWatch: vi.fn() } })
     })
     // Démonter AVANT de retirer le mock : `clearWatch` est appelé au démontage.
-    afterEach(() => { cleanup(); delete navigator.geolocation; watchPosition.mockClear() })
-    const puce = async (champs) => {
+    afterEach(() => { cleanup(); delete navigator.geolocation; watchPosition.mockClear(); vi.useRealTimers() })
+    const ouvrir = async (champs) => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       const base = { ...arret(data).stops[0], gps_consentement: 'actif', depart_depot_le: DEPART, retour_depot_le: null }
       installationsApi.getMaTournee.mockResolvedValue({
         data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
       render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
-      return screen.findByTestId('gps-suivi-puce')
+      await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    }
+    // React affiche la puce AVANT de lancer l'effet qui ouvre le suivi : attendre l'effet, jamais
+    // le lire aussitôt (« 0 appel » une fois sur 150 sous charge).
+    const suiviOuvert = async () => {
+      const p = await screen.findByTestId('gps-suivi-puce')
+      await waitFor(() => expect(watchPosition).toHaveBeenCalledTimes(1))
+      expect(p).toHaveTextContent('Suivi actif')
+      return p
+    }
+    // Aucun suivi : constaté une fois l'accord lu et ses effets passés, sinon l'essai ne prouve rien.
+    const aucunSuivi = async () => {
+      await waitFor(() => expect(installationsApi.getMonConsentementGps).toHaveBeenCalled())
+      await act(async () => {})
+      expect(screen.queryByTestId('gps-suivi-puce')).toBeNull()
+      expect(watchPosition).not.toHaveBeenCalled()
     }
 
-    it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, la puce le dit', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR }])).toHaveTextContent('Suivi arrêté · journée terminée')
-      expect(watchPosition).not.toHaveBeenCalled()
+    it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, aucune puce', async () => {
+      await ouvrir([{ retour_depot_le: RETOUR }])
+      await aucunSuivi()
     })
 
     it('lendemain, arrêt du jour sans retour : le suivi repart', async () => {
-      expect(await puce([{ jour_chantier: { n: 3, total: 4 } }])).toHaveTextContent('Suivi actif')
-      expect(watchPosition).toHaveBeenCalledTimes(1)
+      await ouvrir([{ jour_chantier: { n: 3, total: 4 } }])
+      await suiviOuvert()
     })
 
     it('lendemain, MÊME arrêt repris (départ après le retour de la veille) : le suivi repart', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR, depart_depot_le: '2026-12-23T07:30:00Z' }]))
-        .toHaveTextContent('Suivi actif')
-      expect(watchPosition).toHaveBeenCalledTimes(1)
+      await ouvrir([{ retour_depot_le: RETOUR, depart_depot_le: '2026-12-23T07:30:00Z' }])
+      await suiviOuvert()
+    })
+
+    // Verdict du tour 2 — la position était encore relevée après « Terminer la journée ».
+    it('dernier jour, retour noté sans « Terminée » : plus aucun relevé', async () => {
+      await ouvrir([{ retour_depot_le: RETOUR, jour_chantier: { n: 4, total: 4 } }])
+      await aucunSuivi()
+    })
+    it('journée terminée sur ce téléphone, retour pas encore reçu par le serveur : plus aucun relevé', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      noterJourneeTerminee({ id: data.stops[0].id, depart_depot_le: DEPART })
+      try {
+        await ouvrir([{}])
+        await aucunSuivi()
+      } finally { localStorage.clear() }
     })
 
     it('premier arrêt fini, second en route : c’est le second qui est suivi', async () => {
-      const p = await puce([{ retour_depot_le: RETOUR },
+      await ouvrir([{ retour_depot_le: RETOUR },
         { statut: 'en_route', installation_reference: 'CH-SECOND' }])
-      expect(p).toHaveTextContent('Suivi actif')
+      const p = await suiviOuvert()
       expect(p.getAttribute('title')).toContain('CH-SECOND')
     })
   })
@@ -1000,7 +1056,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     await screen.findByRole('region', { name: 'À faire sur ce chantier' })
     await userEvent.click(screen.getByRole('button', { name: /Photos du jour/ }))
     expect(await screen.findByRole('dialog', { name: 'Photos du jour' })).toBeInTheDocument()
-    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id)
+    expect(installationsApi.getPhotos).toHaveBeenCalledWith(data.stops[0].id, expect.anything())
     expect(screen.queryByText(/Sur le toit n°/)).not.toBeInTheDocument()
   })
 
@@ -1030,7 +1086,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: { ...data.demain, a_charger: charge } } })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
-    expect(within(ensuite).getByText(
+    expect(await within(ensuite).findByText(
       `${a.quantite} panneaux 550 Wc, ${b.quantite} rails de fixation et 2 autres`)).toBeInTheDocument()
     expect(ensuite).not.toHaveTextContent('Onduleur')
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
@@ -1115,12 +1171,32 @@ describe('MaJourneePage (ACHT1341)', () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee')
     installationsApi.getMaTournee.mockResolvedValue({
       data: { ...arret(data), demain: { ...data.demain, a_charger: null, heure_depart_depot: null } } })
+    // Tour 5 — l'écran Matériel, lu, ne dit rien non plus pour demain : là, la donnée est absente.
+    installationsApi.getChantiersMateriel.mockResolvedValue({ data: exempleContrat('installations', 'chantiers_materiel', 'exemple_vide') })
     render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
-    expect(within(ensuite).getByText('à renseigner')).toBeInTheDocument()
+    expect(await within(ensuite).findByText('à renseigner')).toBeInTheDocument()
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
-    // ACHT1515 — le serveur ne porte aucune heure de départ prévue : la ligne est omise.
-    expect(ensuite).not.toHaveTextContent('Départ du dépôt')
+    // ACHT1515 — aucune heure de départ n'est inventée ; la ligne le dit.
+    expect(ensuite).not.toHaveTextContent('Départ du dépôt à')
+  })
+
+  it.each([[null, 'Départ du dépôt : à renseigner'], ['06:45', 'Départ du dépôt à 06:45']])(
+    'ACHT1515 — heure de départ de demain %s : « %s »', async (heure, dit) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...arret(data), demain: { ...data.demain, heure_depart_depot: heure } } })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+      const ligne = ensuite.querySelector('.ch-journee__ligne--demain .ch-journee__petit')
+      expect(ligne).toHaveTextContent(new RegExp(`^${dit}$`))
+    })
+
+  it('ACHT1515 — aucune intervention demain : pas de ligne de départ', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: null } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    expect(await screen.findByRole('region', { name: 'Ensuite' })).not.toHaveTextContent('Départ')
   })
 
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {
@@ -1172,3 +1248,174 @@ describe('MaJourneePage (ACHT1341)', () => {
   })
 })
 
+describe('MaJourneePage — verdict P4 n°1', () => {
+  const chantier = async (champs = {}) => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    const stop = { ...data.stops[0], client_nom: 'Usine Atlas Plast', site_ville: 'Mohammedia', installation: 12,
+      statut: 'sur_site', annulee: false, retour_depot_le: null,
+      checklist: { faits: 6, total: 11 }, series: { ...data.stops[0].series, faits: 96, total: 222 } }
+    stop.bilan_du_jour = { ...stop.bilan_du_jour, photos: 6 }
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [stop], ...champs } })
+    return { stop, data }
+  }
+  const files = () => import('../../features/installations/offline/fieldOutbox')
+  const reseau = () => import('../../lib/sondeReseau')
+  const cache = async () => (await import('../../features/offlinesync/readCache')).readCache
+  const rendre = () => render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+  const compte = () => screen.getByRole('region', { name: 'Maintenant' }).querySelector('.ch-journee__ck-val')
+
+  beforeEach(async () => {
+    sessionStorage.clear()
+    const { fieldOutbox, binaryOutbox } = await files()
+    await fieldOutbox.clear(); await binaryOutbox.clear()
+    await (await cache()).vider()
+  })
+  afterEach(async () => {
+    cleanup()
+    const { fieldOutbox, binaryOutbox } = await files()
+    await fieldOutbox.clear(); await binaryOutbox.clear()
+    ;(await reseau()).publierEtatReseau(true)
+    installationsApi.getChecklist.mockImplementation(() => Promise.reject(new Error('non mocké')))
+  })
+
+  it('(1) hors ligne : dit dans l’en-tête, sans bandeau ; la puce reste courte, le prénom entier', async () => {
+    await chantier()
+    const { fieldOutbox, FIELD_OPS } = await files()
+    for (const cle of ['a', 'b', 'c']) {
+      await fieldOutbox.enqueue(FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle, fait: true })
+    }
+    ;(await reseau()).publierEtatReseau(false)
+    const { container } = rendre()
+    expect(await screen.findByRole('button', { name: '3 à envoyer' })).toBeInTheDocument()
+    expect(container.querySelector('.ch-journee__date')).toHaveTextContent(/^Hors ligne · \S+ \d+ \S+$/)
+    expect(css).toMatch(/\.layout:has\(\.ch-journee\) > \.layout-main > \[role="status"\]\.bg-warning \{ display: none; \}/)
+  })
+
+  it('(G2) ouverte avec du réseau, la check-list s’ouvre ensuite sans réseau, jamais ouverte avant', async () => {
+    const { stop } = await chantier()
+    installationsApi.getChecklist.mockResolvedValue({ data: { completion: 0, items: [
+      { id: 1, cle: 'a', libelle: 'Structure fixée', fait: false, photos_count: 0 }] } })
+    rendre()
+    await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+    const garde = await cache()
+    await waitFor(async () => expect(await garde.get('checklist', stop.installation)).not.toBeNull())
+    expect(installationsApi.getChecklist).toHaveBeenCalledWith(stop.installation, { suppressErrorToast: true })
+    installationsApi.getChecklist.mockRejectedValue(new Error('Network Error'))
+    await userEvent.click(screen.getByRole('button', { name: /^Check-list/ }))
+    const feuille = await screen.findByRole('dialog', { name: 'Check-list' })
+    expect(await within(feuille).findByRole('checkbox', { name: 'Structure fixée' })).toBeInTheDocument()
+    expect(within(feuille).queryByText(/indisponible/)).not.toBeInTheDocument()
+  })
+
+  it('(G3) les comptes comprennent les saisies en attente, puis la tournée est relue après l’envoi', async () => {
+    const { stop } = await chantier()
+    const { fieldOutbox, binaryOutbox, BINARY_OPS, FIELD_OPS } = await files()
+    const { notifyOfflineOutboxChange } = await import('../../lib/offlineOutbox')
+    rendre()
+    await waitFor(() => expect(compte()).toHaveTextContent('6 / 11'))
+    const coche = (cle, fait) => fieldOutbox.enqueue(FIELD_OPS.COCHER_CHECKLIST, { chantier: 12, cle, fait })
+    await coche('a', true); await coche('b', true); await coche('c', true)
+    await coche('d', true); await coche('d', false) // cochée puis décochée : rien
+    await fieldOutbox.enqueue(FIELD_OPS.COCHER_CHECKLIST, { chantier: 99, cle: 'z', fait: true }) // autre chantier
+    await fieldOutbox.enqueue(FIELD_OPS.SERIAL, { intervention: stop.id, numero_serie: 'SN1' })
+    await binaryOutbox.enqueue(BINARY_OPS.PHOTO_INTERVENTION, { intervention: stop.id, slot: 'toit' },
+      { bytes: new ArrayBuffer(4), name: 'p.jpg', type: 'image/jpeg' })
+    notifyOfflineOutboxChange()
+    await waitFor(() => expect(compte()).toHaveTextContent('9 / 11'))
+    const afaire = screen.getByRole('region', { name: 'À faire sur ce chantier' })
+    expect([...afaire.querySelectorAll('.ch-journee__valeur')].map((v) => v.textContent))
+      .toEqual(['7prises', '2points restants', '97sur 222'])
+
+    const lectures = installationsApi.getMaTournee.mock.calls.length
+    await fieldOutbox.clear(); await binaryOutbox.clear()
+    notifyOfflineOutboxChange()
+    await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBe(lectures + 1))
+  })
+
+  it('(G5) toucher « Tout est envoyé » dit ce qu’il en est', async () => {
+    await chantier()
+    rendre()
+    await userEvent.click(await screen.findByRole('button', { name: 'Tout est envoyé' }))
+    const feuille = await screen.findByRole('dialog', { name: 'Envoi au bureau' })
+    expect(within(feuille).getByText(/rien n’attend sur ce téléphone/)).toBeInTheDocument()
+  })
+
+  it('(2) la puce GPS est dans « À faire sur ce chantier », plus dans « Ensuite »', async () => {
+    const { data } = await chantier()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, stops: [
+      { ...data.stops[0], statut: 'sur_site', annulee: false, gps_consentement: 'actif', retour_depot_le: null }] } })
+    rendre()
+    const puce = await screen.findByTestId('gps-suivi-puce')
+    expect(screen.getByRole('region', { name: 'À faire sur ce chantier' })).toContainElement(puce)
+    expect(within(puce).getByRole('button', { name: /Pourquoi \?/ })).toBeInTheDocument()
+    expect(css).toMatch(/gps-suivi-puce'\] button \{[^}]*min-height: 48px/)
+  })
+
+  it('(3) sans heure de départ, la seconde ligne le dit : le jour s’abrège, le nom reste entier', async () => {
+    const { data } = await chantier()
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data,
+      demain: { ...data.demain, client_nom: 'Usine Atlas Plast', heure_depart_depot: null } } })
+    rendre()
+    const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+    // ACHT1515 — la seconde ligne porte « Départ du dépôt : à renseigner » : même règle qu'avec une heure.
+    expect(ensuite.querySelector('.ch-journee__demain')).not.toHaveAttribute('data-deux-lignes')
+    expect(ensuite).toHaveTextContent(/Demain [a-z]{3}\. \d+ · Usine Atlas Plast, jour 3/)
+    expect(css.slice(css.indexOf('.ch-journee__demain[data-deux-lignes] {')).split('}')[0]).toMatch(/white-space: normal/)
+  })
+
+  it('tour 2 (G5) — hors réseau, « Demain » et « À charger » gardent leur dernière valeur', async () => {
+    const { data } = await chantier()
+    const demain = { ...data.demain, client_nom: 'Usine Atlas Plast', heure_depart_depot: '07:30',
+      a_charger: [{ quantite: 60, designation: 'panneau 550 Wc' }] }
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...data, demain } })
+    const garde = await cache()
+    const { unmount } = rendre()
+    await waitFor(async () => expect(await garde.get('demain', todayLocalIso())).not.toBeNull())
+    unmount()
+    installationsApi.getMaTournee.mockRejectedValue(new Error('Network Error'))
+    rendre()
+    expect(await screen.findByTestId('bandeau-hors-ligne')).toBeInTheDocument()
+    const ensuite = screen.getByRole('region', { name: 'Ensuite' })
+    expect(ensuite).toHaveTextContent(/Demain .*Usine Atlas Plast/)
+    expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
+    expect(ensuite).toHaveTextContent('60 panneaux 550 Wc')
+    expect(ensuite).not.toHaveTextContent('à renseigner')
+    cleanup()
+    // Au téléphone, l'âge de la copie se dit dans la ligne de la date, sans bandeau.
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const store = configureStore({ reducer: { auth: (s = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }) => s } })
+      const { container } = render(<Provider store={store}><MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+      await waitFor(() => expect(container.querySelector('.ch-journee__date')).toHaveTextContent(/données de \d\d:\d\d|Données gardées de \d\d:\d\d/i))
+      expect(screen.queryByTestId('bandeau-hors-ligne')).not.toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
+  })
+
+  it('tour 2 (G6, G9, G10) — liens lisibles, croix de 48 px, heure des photos entière', () => {
+    expect(css).toMatch(/body:has\(\.ch-journee\) \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: 68px; \}/)
+    expect(css).toMatch(/__jour-contenu \.text-primary \{ color: var\(--ch-lien\); \}/)
+    expect(css.slice(css.indexOf(".ch-notice-gps > button[aria-label='Fermer'] {")).split('}')[0]).toMatch(/width: 48px; height: 48px/)
+    expect(css).toMatch(/__series \.max-w-20\.truncate \{[^}]*white-space: normal/)
+  })
+
+  it('tour 2 (G1, G2) — les photos et les numéros de série de l’arrêt sont gardés dès l’ouverture, sans message', async () => {
+    const { stop } = await chantier()
+    const muet = { suppressErrorToast: true }
+    const lignes = [{ id: 1, numero_serie: 'SN1' }]
+    const attendus = { produits: [{ produit_id: 5, designation: 'Panneau', attendu: 222, releve: 96 }] }
+    const photos = { groupes: { avant: [{ cle: 'toit', libelle: 'Toit', photos: [] }] } }
+    installationsApi.getSerials.mockResolvedValue({ data: lignes })
+    installationsApi.getSerialsAttendus = vi.fn(() => Promise.resolve({ data: attendus }))
+    installationsApi.getPhotos.mockResolvedValue({ data: photos })
+    rendre()
+    const garde = await cache()
+    await waitFor(async () => {
+      expect((await garde.get('photos', stop.id))?.data).toEqual(photos)
+      expect((await garde.get('series', stop.id))?.data).toEqual({ lignes, attendus })
+    })
+    expect(installationsApi.getMaTournee).toHaveBeenCalledWith(todayLocalIso(), muet)
+    for (const lire of ['getPhotos', 'getSerials', 'getSerialsAttendus']) {
+      expect(installationsApi[lire]).toHaveBeenCalledWith(stop.id, muet)
+    }
+  })
+})

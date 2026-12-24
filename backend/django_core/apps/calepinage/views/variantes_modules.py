@@ -20,14 +20,17 @@ from rest_framework.response import Response
 
 from drf_spectacular.utils import extend_schema
 
-from ..permissions import PeutLireOuEcrireCalepinage
+from .. import selectors
+from ..permissions import PeutGererCalepinage, PeutLireOuEcrireCalepinage
 from ..serializers import forme_du_contrat
 from ..services.modules_stock import PREFIXE_ID
-from ..services.variantes import VarianteRefusee
+from ..services.variantes import VarianteRefusee, ne_plus_retenir
 from ..services.variantes_modules import creer_variantes_par_module
-from .calepinages import CalepinageViewSet, _statut_refus_variante
+from .calepinages import (
+    CalepinageViewSet, _identifiant_ou_404, _param_chemin, _statut_refus_variante,
+)
 
-__all__ = ['variantes_par_module', 'RequeteParModule']
+__all__ = ['variantes_par_module', 'ne_plus_retenir_la_variante', 'RequeteParModule']
 
 #: Au plus trois modules : un comparatif reste lisible (ACAL600).
 MODULES_MAX = 3
@@ -79,4 +82,30 @@ def variantes_par_module(self, request, pk=None):
     }, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    parameters=[_param_chemin('variante_id', "L'identifiant de la variante à ne plus retenir.")],
+    request=None,
+    responses={200: forme_du_contrat(
+        'CalepinageVarianteNePlusRetenir', 'calepinage_variante_ne_plus_retenir.json')})
+@action(detail=True, methods=['post'],
+        url_path=r'variantes/(?P<variante_id>[^/.]+)/ne-plus-retenir',
+        permission_classes=[PeutGererCalepinage])
+def ne_plus_retenir_la_variante(self, request, pk=None, variante_id=None):
+    """R104-10 — l'inverse de ``variantes/<id>/retenir/`` : mêmes droits, mêmes refus, même idempotence. Vit ici
+    parce que ``views/calepinages.py`` est au plafond de lignes."""
+    calepinage = self.get_object()
+    variante = selectors.variantes(calepinage).filter(pk=_identifiant_ou_404(variante_id)).first()
+    if variante is None:
+        return Response({'detail': 'Variante introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+
+    def defaire():
+        try:
+            return Response(ne_plus_retenir(variante, user=request.user))
+        except VarianteRefusee as refus:
+            return Response({refus.champ or 'variante': str(refus)}, status=_statut_refus_variante(refus))
+
+    return self.executer_idempotent(request, defaire)
+
+
 CalepinageViewSet.variantes_par_module = variantes_par_module
+CalepinageViewSet.ne_plus_retenir_la_variante = ne_plus_retenir_la_variante

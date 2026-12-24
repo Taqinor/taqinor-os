@@ -9,7 +9,10 @@ exception non gérée et passe par le VRAI ``taqinor_exception_handler``
 import copy
 import pickle
 import unittest
+import urllib.error
+import urllib.request
 from types import SimpleNamespace
+from unittest import mock
 
 from django.db import ProgrammingError, IntegrityError
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase
@@ -420,3 +423,22 @@ class EchecTransmissibleTest(SimpleTestCase):
         self.assertIn("cas='un'", relu.id())
         self.assertEqual(relu.test_case.repere, 'gardé')
         self.assertFalse(hasattr(relu.test_case, 'api'))
+
+
+class GardePvgisTest(SimpleTestCase):
+    """ACAL1606 — ``core.test_runner`` : aucun test ne sort vers PVGIS."""
+
+    def test_acal1606_un_appel_pvgis_est_refuse_avant_toute_connexion(self):
+        url = 'https://re.jrc.ec.europa.eu/api/v5_3/tmy?lat=33.6&lon=-7.6'
+        for appel in (url, urllib.request.Request(url)):
+            with self.subTest(appel=type(appel).__name__), \
+                    mock.patch('socket.getaddrinfo',
+                               side_effect=AssertionError('sortie réseau tentée')):
+                with self.assertRaisesRegex(urllib.error.URLError, 'aucune sortie vers PVGIS'):
+                    # nosec B310 : la garde refuse l'appel avant toute connexion.
+                    urllib.request.urlopen(appel, timeout=1)  # nosec B310
+
+    def test_acal1606_les_autres_adresses_passent(self):
+        # nosec B310 : URL « data: » littérale, sans réseau ni fichier.
+        with urllib.request.urlopen('data:,ok') as reponse:  # nosec B310
+            self.assertEqual(reponse.read(), b'ok')

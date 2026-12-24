@@ -49,7 +49,7 @@ vi.mock('../../features/installations/offline/OfflineSyncIndicator', async () =>
 const nouveauStore = () => configureStore({
   reducer: {
     stock: (state = { produits: [{ id: 1, nom: 'Panneau' }] }) => state,
-    auth: (state = { permissions: ['installation_gerer', 'intervention_gerer', 'achats_commander'], role_nom: 'admin' }) => state, // ADRG21
+    auth: (state = { permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer', 'achats_commander'], role_nom: 'admin' }) => state, // ADRG21
   },
 })
 const arbre = (installation, store) => (

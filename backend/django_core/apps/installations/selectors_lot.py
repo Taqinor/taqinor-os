@@ -50,6 +50,33 @@ def dates_de_pose_chantiers(installations, jour=None):
     return dates_de_pose(installations, jour)
 
 
+def chantiers_poses_entre(chantiers, debut=None, fin=None, jour=None):
+    """``[(installation, date de pose qui fait foi)]`` pour les chantiers de
+    ``chantiers`` (queryset DÉJÀ borné à la société et à la portée de
+    l'appelant) dont cette date (``dates_de_pose_chantiers``) tombe entre
+    ``debut`` et ``fin``, bornes comprises (``None`` : pas de borne ; sans
+    date : jamais retenu). La requête présélectionne (une pose dans la plage,
+    ou la date saisie, jamais l'estampille), la règle tranche ensuite : une
+    pose ou une colonne restée hors de la date retenue ne compte pas. Deux
+    requêtes, dans l'ordre du queryset."""
+    from datetime import date
+    from django.db.models import Exists, OuterRef, Q
+    from .date_de_pose import date_saisie_sql
+    from .models import Intervention
+    debut, fin = debut or date.min, fin or date.max
+    pose_dans_la_plage = Intervention.objects.filter(
+        installation=OuterRef('pk'), company_id=OuterRef('company_id'),
+        type_intervention=Intervention.Type.POSE, annulee=False,
+        date_prevue__range=(debut, fin))
+    candidats = list(
+        chantiers.annotate(date_saisie_lot=date_saisie_sql())
+        .filter(Q(Exists(pose_dans_la_plage))
+                | Q(date_saisie_lot__range=(debut, fin))))
+    dates = dates_de_pose_chantiers(candidats, jour)
+    return [(i, dates[i.pk]) for i in candidats
+            if dates[i.pk] is not None and debut <= dates[i.pk] <= fin]
+
+
 def chantiers_en_retard_qs(company, aujourd_hui):
     """ACHT1992 — chantiers EN RETARD de ``company`` au jour ``aujourd_hui``,
     selon la règle unique ``retard_chantier.retard_du_chantier`` traduite en
@@ -134,6 +161,23 @@ def manques_avant_pose(preparation):
     return [c for c in POINTS_AVANT_DATE if not points.get(c)]
 
 
+def verdict_de_pose(preparation):
+    """LA lecture de « prêt », partagée par « À placer » du Planning (``prete``)
+    et la synthèse d'« Aujourd'hui » : ``a_confirmer`` (le client n'a pas
+    confirmé la date), ``pret`` (prêt à poser), ``manque`` (acompte, matériel ou
+    dossier), ``a_dater`` (rien ne manque que la date de pose) ou
+    ``sans_equipe`` (daté, équipe à choisir)."""
+    if (preparation.get('prochaine_action') or {}).get('cle') == 'confirmer_pose':
+        return 'a_confirmer'
+    if preparation['pret_a_poser']['ok']:
+        return 'pret'
+    if manques_avant_pose(preparation):
+        return 'manque'
+    # « Date et équipe » n'a de valeur qu'avec une date (``_assembler``).
+    date = next((p for p in preparation['pret_a_poser']['points'] if p['cle'] == 'date_equipe'), {})
+    return 'sans_equipe' if date.get('valeur') else 'a_dater'
+
+
 def jours_de_pose_par_chantier(company, installation_ids):
     """ACHT1342 / critique C4 — ``{installation_id: (jours, duree)}`` en UNE
     requête : ``jours`` = dates de pose prévues du chantier, triées et
@@ -144,20 +188,22 @@ def jours_de_pose_par_chantier(company, installation_ids):
     « jour 1 sur 2 » sans jour 2 nulle part. ``duree`` = ``duree_pose_jours``
     (``None`` si non renseignée). Seuls les chantiers qui ont une pose datée
     y figurent ; aucune requête sans id."""
+    from .date_de_pose import saisie_ou_rien
     from .models import Intervention
     ids = list(installation_ids)
     if not ids:
         return {}
     lus = {}
-    for inst_id, jour, debut, duree in (
+    for inst_id, jour, debut, duree, custom in (
             Intervention.objects.actives()
             .filter(company=company, installation_id__in=ids,
                     type_intervention=Intervention.Type.POSE,
                     date_prevue__isnull=False)
             .values_list('installation_id', 'date_prevue',
                          'installation__date_pose_prevue',
-                         'installation__duree_pose_jours')):
-        lus.setdefault(inst_id, (set(), duree, debut))[0].add(jour)
+                         'installation__duree_pose_jours',
+                         'installation__custom_data')):
+        lus.setdefault(inst_id, (set(), duree, saisie_ou_rien(debut, custom)))[0].add(jour)
     return {i: (sorted(jours | ({debut} if debut and debut <= min(jours) else set())), duree)
             for i, (jours, duree, debut) in lus.items()}
 

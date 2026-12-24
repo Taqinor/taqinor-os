@@ -16,14 +16,16 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
   fiche technique (``ac_kw``) ; ``None`` dès qu'un onduleur n'en a pas.
 - ``frise`` : les sept statuts de ``STATUT_ORDER`` ; date réelle d'un passage
   = champ jalon du modèle (``date_signature``, ``date_materiel_commande``,
-  ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut la date
-  du changement de statut au journal (``InstallationActivity``), à défaut
-  pour « Signé » la date de création du chantier (ACHT1510 : un chantier naît
-  à cette étape) ; date PRÉVUE
-  des étapes à venir = la date de pose du chantier (``date_de_pose``, règle
-  unique) / ``date_pose_fin_prevue``.
-- ``equipe_pose`` : l'intervention de pose retenue par ``date_de_pose``
-  (préchargée).
+  ``date_pose_reelle``, ``date_reception``, ``date_cloture``), à défaut pour
+  « Signé » l'acceptation du devis lié, à défaut la date du changement de
+  statut au journal (``InstallationActivity``) ; « En cours » : le premier jour
+  de pose (M3), à défaut le journal ; sans source, ``None`` (ACHT1520 : la
+  création du chantier ne date jamais « Signé ») ; date
+  PRÉVUE des étapes à venir = la date de pose du chantier (``date_de_pose``,
+  règle unique) / ``date_pose_fin_prevue``.
+- ``equipe_pose`` : la date de ``date_de_pose`` (pose commencée : son premier
+  jour et le jour courant, ``carte_chantier.pose_commencee``) et l'équipe de
+  ``equipes_des_chantiers`` (la même que « Date et équipe »).
 - ``client_site`` : client, adresse et accès du site ; ``telephone`` seulement
   avec ``client_pii_voir`` ; ``civilite`` (ACHT1501) = celle du lead lié,
   portée aussi devant ``nom`` ; ``suivi_par`` = le commercial du lead lié
@@ -37,7 +39,7 @@ Lecture seule, toutes les valeurs viennent d'une source réelle ; sans source,
 from django.utils import timezone
 from django.apps import apps as django_apps
 
-from .date_de_pose import date_de_pose, fin_de_pose, intervention_de_pose
+from .date_de_pose import date_de_pose, equipe_de_pose, fin_de_pose, intervention_de_pose
 from .models import Installation
 from .nom_client import nom_personne
 
@@ -241,11 +243,19 @@ _MENTION_A_VENIR = {
 
 
 def _date_atteinte(inst, statut, journal):
+    """La date ENREGISTRÉE du passage, ``None`` sans source. ACHT1520 : la
+    création du chantier n'est pas une date de signature, jamais un repli."""
     champ = _DATE_PASSAGE.get(statut)
-    date = (getattr(inst, champ) if champ else None) or journal.get(statut)
-    if date is None and statut == Installation.Statut.SIGNE and inst.date_creation:
-        return timezone.localtime(inst.date_creation).date()
-    return date
+    date = getattr(inst, champ) if champ else None
+    if date is None and statut == Installation.Statut.SIGNE:
+        # Chantier créé avant ou sans la date : l'acceptation du devis signé.
+        date = getattr(inst.devis, 'date_acceptation', None)
+    if statut == Installation.Statut.EN_COURS:
+        # M3 — le premier jour de pose connu, comme ``equipe_pose`` et la page
+        # du client ; le clic noté au journal seulement à défaut.
+        from .carte_chantier import premier_jour_de_pose
+        date = premier_jour_de_pose(inst)
+    return date or journal.get(statut)
 
 
 def _date_prevue(inst, statut, pose):
@@ -284,33 +294,69 @@ def _plus_recente(interventions):
                                              i.date_prevue or 0, i.pk))
 
 
+def _avec_equipe(chantiers):
+    """``{pk: [interventions non annulées portant une équipe]}`` : le
+    préchargement ``interventions`` s'il existe, sinon UNE requête."""
+    par, a_lire = {}, []
+    for c in chantiers:
+        if 'interventions' in (getattr(c, '_prefetched_objects_cache', None) or {}):
+            par[c.pk] = [i for i in c.interventions.all() if i.equipe_ref_id and not i.annulee]
+        else:
+            par[c.pk] = []
+            a_lire.append(c)
+    if a_lire:
+        from .models import Intervention
+        for i in (Intervention.objects.filter(
+                installation_id__in=[c.pk for c in a_lire],
+                company_id__in={c.company_id for c in a_lire},
+                equipe_ref__isnull=False, annulee=False).select_related('equipe_ref')):
+            par[i.installation_id].append(i)
+    return par
+
+
+def equipes_des_chantiers(chantiers, poses):
+    """ACHT1423 / G3 — LA lecture de « qui pose », ``{pk: nom | None}``, lue
+    par la carte, l'en-tête de la fiche, « Date et équipe » et la Réception :
+    l'équipe de la pose retenue (``poses`` = ``{pk: intervention | None}``), à
+    défaut son technicien par son nom ; à défaut l'équipe de la dernière pose
+    qui en porte une ; à défaut, une fois la pose FAITE seulement, celle de la
+    dernière intervention. Avant la pose, l'équipe d'une visite n'est pas une
+    équipe choisie pour poser : « équipe à choisir » reste dit partout."""
+    noms = {c.pk: _texte(equipe_de_pose(poses.get(c.pk))) for c in chantiers}
+    sans = [c for c in chantiers if noms[c.pk] is None]
+    ordre = Installation.STATUT_ORDER
+    pose_faite = ordre.index(Installation.Statut.INSTALLE)
+    avec = _avec_equipe(sans) if sans else {}
+    for c in sans:
+        retenues = [i for i in avec[c.pk] if i.type_intervention == 'pose']
+        statut = Installation.canonical_statut(c.statut)
+        if not retenues and statut in ordre and ordre.index(statut) >= pose_faite:
+            retenues = avec[c.pk]
+        if retenues:
+            noms[c.pk] = _texte(_plus_recente(retenues).equipe_ref.nom)
+    return noms
+
+
 def equipe_du_chantier(inst):
-    """ACHT1423 — LA définition de l'équipe de pose d'un chantier (carte de la
-    liste et entête de la fiche la lisent toutes deux) : l'équipe de
-    l'intervention de pose retenue par ``date_de_pose`` ; à défaut, de la
-    dernière intervention de pose portant une équipe ; à défaut, de la
-    dernière intervention (tout type) portant une équipe. Objet ``Equipe`` ou
-    ``None``. Lit les interventions préchargées (aucune requête de plus)."""
-    pose = intervention_de_pose(inst)
-    if pose is not None and pose.equipe_ref_id:
-        return pose.equipe_ref
-    avec = [i for i in inst.interventions.all()
-            if i.equipe_ref_id and not getattr(i, 'annulee', False)]
-    poses = [i for i in avec if i.type_intervention == 'pose']
-    retenues = poses or avec
-    return _plus_recente(retenues).equipe_ref if retenues else None
+    """Le nom de l'équipe d'UN chantier (``equipes_des_chantiers``)."""
+    return equipes_des_chantiers([inst], {inst.pk: intervention_de_pose(inst)})[inst.pk]
 
 
 def equipe_pose(inst):
-    """``{equipe_nom, date_debut, date_fin}`` de la pose planifiée, ``None``
-    tant que ni intervention de pose ni date de pose n'existe."""
-    debut = date_de_pose(inst)
-    equipe = equipe_du_chantier(inst)
-    nom = _texte(equipe.nom) if equipe is not None else None
+    """``{equipe_nom, date_debut, date_fin, commencee, jour}`` de la pose,
+    ``None`` tant que ni intervention de pose ni date de pose n'existe. Pose
+    commencée (« En cours ») : ``date_debut`` = son premier jour, jamais la
+    prochaine journée ; ``jour`` = ``{n, total}`` de la carte, ``None`` sans
+    pose aujourd'hui."""
+    from .carte_chantier import date_de_pose_dite, pose_commencee
+    en_cours = pose_commencee(inst)
+    debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(inst)})
+    nom = equipe_du_chantier(inst)
     if debut is None and nom is None:
         return None
     return {'equipe_nom': nom, 'date_debut': _iso(debut),
-            'date_fin': _iso(fin_de_pose(inst, debut))}
+            'date_fin': _iso(fin_de_pose(inst, debut)),
+            'commencee': bool(en_cours), 'jour': en_cours.get('pose_du_jour')}
 
 
 def _adresse(inst):
@@ -325,7 +371,9 @@ def client_site(inst, user):
     acces = ' · '.join(filter(None, [_texte(inst.acces_instructions),
                                      _texte(inst.horaires_acces)])) or None
     pii = bool(user is not None and getattr(user, 'can_view_client_pii', False))
-    tel = _texte(inst.contact_site_telephone) or _texte(getattr(inst.client, 'telephone', None))
+    from .journee_terrain import telephone_servi_au_terrain  # ACHT1516
+    from .whatsapp_client import numero_du_chantier
+    tel = telephone_servi_au_terrain(inst, user, numero_du_chantier(inst))
     suivi = _suivi(inst)
     civilite = suivi['civilite']
     conseiller = _conseiller(suivi['commercial'])

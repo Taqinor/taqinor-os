@@ -135,7 +135,7 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     expect(screen.getByTestId('rapport-consommation')).toHaveTextContent('Câble 6mm²')
     expect(screen.getByTestId('rapport-reserves')).toHaveTextContent('Reprise étanchéité')
     expect(screen.getByTestId('rapport-signature')).toHaveTextContent('M. Client')
-    expect(screen.getByRole('link', { name: /Télécharger le compte-rendu/ }))
+    expect(screen.getByRole('link', { name: /Télécharger le compte rendu/ }))
       .toHaveAttribute('href', RAPPORT.pdf_url)
     // ERR-CHT-RAPPORT-PUBLIC-EQUIPE — les techniciens nommés, comme le PDF.
     expect(screen.getByTestId('rapport-equipe'))
@@ -149,6 +149,44 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
     renderRoute('/intervention-rapport/NOPE', '/intervention-rapport/:token',
       <InterventionRapportPublicPage />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a été révoqué/)
+  })
+
+  it('PC3-04 — mise en forme de la page du client (compte rendu, refus, panne), plus de page nue', async () => {
+    const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
+    const { container, unmount } = ouvre()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Maintenance')
+    expect(container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+    expect(container.querySelector('.ui-root')).toBeNull()
+    expect(screen.getByRole('link', { name: /Télécharger/ })).toHaveClass('ch-suivi__confirmer')
+    expect(container.querySelector('[data-testid="rapport-photos-avant"] img')).toHaveAttribute('src', RAPPORT.photos.avant[0].url)
+    expect(document.title).toBe('Compte rendu d’intervention')
+    unmount()
+    api.getInterventionRapportPublic.mockRejectedValue({ response: { status: 503 } })
+    const panne = ouvre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
+    expect(screen.queryByText(/révoqué/)).toBeNull()
+    expect(panne.container.querySelector('.chantiers-v2.ch-suivi')).not.toBeNull()
+    panne.unmount()
+    // PC4-06 — aucune réponse : la connexion du lecteur, pas « notre côté »
+    api.getInterventionRapportPublic.mockRejectedValue(new Error('Network Error'))
+    ouvre()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez votre connexion internet, puis réessayez.')
+    expect(document.body.textContent).not.toMatch(/notre côté|révoqué/)
+  })
+
+  it('PC3-04 — marque et contact de la société si le serveur les sert ; sinon ni l’un ni l’autre', async () => {
+    const ouvre = () => renderRoute('/intervention-rapport/JETON', '/intervention-rapport/:token', <InterventionRapportPublicPage />)
+    api.getInterventionRapportPublic.mockResolvedValue({ data: RAPPORT })
+    const sans = ouvre()
+    await screen.findByRole('heading', { level: 1 })
+    expect(sans.container.querySelector('footer')).toBeNull()
+    sans.unmount()
+    const societe = { nom: 'Atlas Solaire', telephone: '0522000000' }
+    api.getInterventionRapportPublic.mockResolvedValue({ data: { ...RAPPORT, societe } })
+    ouvre()
+    expect(await screen.findAllByText('Atlas Solaire')).toHaveLength(2) // en-tête et pied
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+212522000000')
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212522000000')
   })
 
   it('équipe absente → « Non renseignée. », comme le PDF', async () => {

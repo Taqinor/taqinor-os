@@ -14,6 +14,137 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Réserves du cochage à l'aveugle (ACHT1503, ACHT1510) : ce qui est fait (24/12)
+| Réserve | État | Détail |
+|---|---|---|
+| ACHT1503 listes de techniciens | FERMÉ SUR LA FICHE | Les deux listes de l'onglet Interventions (ajouter, éditer) affichent le `nom` servi par `crm/assignable-users/`, jamais l'identifiant ; un cas de test par liste, sur l'exemple du contrat. **`SuiviGpsPage.jsx:162` et `:328` : pas fait**, ce fichier n'est dans aucun brief du lot (à envoyer à la session transverse ; même clé `nom`, déjà servie). |
+| ACHT1510 « Signé » sans date | ÉCRAN PRÊT, ATTEND LE SERVEUR | La frise dit « à renseigner » sous « Signé » quand la date servie est nulle (« date non notée » reste pour une autre étape, peut-être sautée). Mais la date de création vient du SERVEUR : `backend/django_core/apps/installations/entete_chantier.py`, fonction `_date_atteinte`, les deux lignes qui rendent `inst.date_creation`, et la docstring du module. Tant qu'elles restent, l'écran reçoit une date et l'affiche : il ne peut pas la reconnaître. |
+
+## Rejeu des droits du tour 5 (P45-03, 05, 06, 07) : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| P45-03 « Supprimer » une intervention | FERMÉ SUR LA FICHE | Onglet Interventions, une action par ligne, pour le seul Directeur (`useEstDirecteur`), à tout état. La confirmation dit type, date et état, et avertit pour une pose à venir. Signée ou validée : le dialogue commun « Passer outre » s'ouvre ensuite et demande le motif. Le serveur garde une note au fil du chantier. **Écran Interventions : pas fait**, il n'est pas dans les fichiers de cette lane. |
+| P45-05 état et confirmation d'annulation | FERMÉ | Colonne « État » sur chaque ligne (« Annulée » comprise). L'annulation nomme l'intervention : « Attention, cette pose est encore à venir : Pose du samedi 26 décembre…, état « Prête » ». |
+| P45-06 photo cassée | FERMÉ dans le fil et « Photos pour le client » | « Photo non accessible », ou « 4 photos non accessibles » en une phrase. Pas « réservée » : l'écran ne distingue pas un refus d'une panne de réseau. |
+| P45-07 « Ouvrir le planning » | FERMÉ | Offert si la garde de la route l'autorise (`LECTURE_CHANTIERS`) ET si `peut_modifier` est servi vrai. Cette garde laisse passer le Technicien (`installation_voir`) : à elle seule elle n'aurait rien retiré. Le rail lui montre toujours « Planning », en lecture. |
+
+**Au serveur, à signaler** : la note de suppression dit seulement « Intervention supprimée : Pose », sans date ni état (`views/intervention.py`, `perform_destroy`).
+**Limites** : la suite « Passer outre » puis motif est celle de l'intercepteur commun, lue dans le code et non rejouée ici contre un serveur. `rejeu-p4-5/RAPPORT.md` n'était pas encore poussé : travail fait d'après le message.
+**Contrôles** : lot fusionné, vitest 1 602 verts (chantiers, styles, api), eslint sans erreur, gardes `check_tests_source_regex`, `check_ownership`, `check_routes_appelees` et `check_api_shapes` vertes, `InstallationDetail.jsx` à 2 230 lignes, rendu Chromium à 1440 et 390 sans débordement.
+
+## Verdict du tour 5 (Fiche = PROCHE, aucun majeur) : ce qui est fait (24/12)
+| Point | État | Détail |
+|---|---|---|
+| F-12 case vide | FERMÉ | Une étape faite que le serveur sert sans date ni mention dit « date non notée ». |
+| N-1 dossier réseau coché | FERMÉ À L'ÉCRAN | « Non concerné » avec un `regime_suggere` servi différent : rond et « à renseigner », et le compteur suit les coches visibles. LIMITE : « non concerné » est aussi la valeur de départ du régime ; un choix volontaire contraire à la suggestion reste donc « à renseigner ». Les listes, elles, comptent encore ce point comme acquis (`carte_chantier.dossiers_en_lot`). Le vrai correctif est au serveur. |
+| N-2 « Photos 0 » | CONTRADICTION FERMÉE, COMPTE AU SERVEUR | Deux sources différentes, lues dans le code : `fil_chantier.py` ne compte que les pièces jointes du chantier ; la galerie « Photos pour le client » montre celles des interventions. À zéro, la pastille n'affiche plus de nombre. Un compte commun reste à servir : avec 2 photos au chantier et 3 aux interventions, elle dirait encore « 2 ». |
+| Invite de la note à 390 | FERMÉ | « Écrire une note… » au téléphone. |
+| « 26 déc.. » | FERMÉ À L'ÉCRAN | Vient du serveur, `confirmation_pose.py`, lignes 314 et 318 (`{_jour(date)}.`). L'écran nettoie aussi les lignes déjà enregistrées. |
+| « Planifié » écrit deux fois | AU SERVEUR | `services.py`, vers la ligne 6114 : `log_changes` écrit le changement de statut, puis `log_passage_a_planifie` ajoute une note. Rien masqué à l'écran. |
+| F-10 « Technicien », date actuelle | NON FAIT, LOT PLANNING | `DialoguePlanifier` est dans `PlanificationPage.jsx`, fichier du brief planning, interdit à cette lane. |
+| F-9 « Émettre » | RIEN À CHANGER ICI | `contrats/ActeEtape.jsx` suit déjà `peut_emettre` : le bouton suivra dès que le serveur appliquera l'étape. |
+| F-2 acompte | ATTEND LE CONTRAT | Aucune clé séparée servie dans la branche du lot à ce jour. |
+| D-1 | PAS TOUCHÉ | Attend Reda. |
+
+**Vu en passant, non corrigé** : à 390 px, dans le fil, le titre « 9 photos ajoutées » est serré contre ses quatre vignettes et passe dessous.
+**Contrôles** : lot fusionné, vitest 1 419 verts (chantiers et styles), eslint sans erreur, gardes `check_tests_source_regex` et `check_ownership` vertes, rendu Chromium à 1440 et 390 avec les données des contrats : positions inchangées à 1440, aucun débordement. Pas de vrai serveur. `verdicts-5/Fiche.md` n'était pas encore poussé : travail fait d'après le message.
+
+## Verdict du tour 4 (Fiche = PROCHE) : ce qui est fait (24/12)
+**F-9 : le bouton « Émettre » du Technicien n'a jamais été retiré.** Rien à remettre : la première consigne contredisait D-CHL5-22 (réponse de Reda du 23/12).
+
+| Point | État | Ce qui change |
+|---|---|---|
+| F-1 fil dit vide | FERMÉ | Trois états : « Chargement du fil… », « Le fil n'a pas pu être chargé. » avec « Réessayer », vide. Une relecture en panne garde le fil déjà lu et le dit. La fiche n'attend plus le fil pour s'afficher. |
+| « À l'heure » pendant le chargement | FERMÉ | « Chargement… », neutre. Détail illisible : l'état de la ligne de liste (`etat_carte`), jamais « À l'heure » par défaut quand cet état est servi. |
+| F-2 « Acompte reçu 56 700 DH » | AU SERVEUR | Libellé ET montant servis : `pret_a_poser.points[cle=acompte].libelle` et `.valeur`. `prochaine_action.py`, lignes 109-110 : la valeur est `etat['paye_ttc']`, tout l'encaissé. |
+| F-3 « Replanifier » à 390 | FERMÉ, RÈGLE À CONFIRMER | Dans « … » : fenêtre à une date (`fiche/ReplanifierTelephone.jsx`), route `planifier-pose` du bureau, refus du serveur dit. L'équipe se change au bureau. Le planning, lui, écrit toujours « la replanification se fait au bureau » sur téléphone. |
+| F-4 phrase de 72 | DÉJÀ AU LOT, À REJOUER | `6927f6606c`, absent de la pile relue, sert à la carte la même date qu'à la fiche. Rien changé ici. |
+| F-5 « Marquer réceptionné » | FERMÉ | Dialogue de l'ERP : réserves ouvertes nommées, checklist en %. Réserves illisibles : c'est dit. |
+| F-6 réserves dans Jalons | FERMÉ | Liste en tête de l'onglet : description, bloquante, responsable, échéance. |
+| F-7 pied à 390 | FERMÉ | 69 px au lieu de 276 : « Mettre à jour » et « Fermer » côte à côte ; les autres gestes au-dessus, dans la page. |
+| F-8 Article 33 | FERMÉ | Zone de 179 × 44 px. |
+| F-10 Replanifier à date vide | FERMÉ pour la date | Part de la journée encore à faire (règle de `planification_pose._pose_ouverte`) ; vide si elle est passée. Le rappel de la date actuelle et le mot « Technicien » sont dans `PlanificationPage.jsx`, lot planning. |
+| F-11 frise à 390 | FERMÉ | 296 px au lieu d'environ 450 : une ligne par étape. |
+| F-12 pastille « 3 / 5 » verte | FERMÉ | Verte seulement quand tout y est. « Planifié » sans mention : `frise` ne sert ni date ni mention, au serveur. |
+
+**F-9, ce que j'ai vérifié (lecture du code, rien exécuté côté serveur)**
+- « Deux fois sur 73 » : deux actes différents (livraison, réception), un bouton chacun.
+- **Défaut du serveur** : `documents/contrats/selectors.py::_drapeaux` annonce `peut_emettre` sur la réception sans regarder l'étape, alors que la vue refuse l'émission avant « Installé » (ACHT1428, `views_contrats.py`, 409). Sur 73, en cours, le bouton de la réception mène donc à un refus. Correctif : appliquer la même garde d'étape dans `_drapeaux`.
+- **Absent sur 69** : l'écran suit `peut_emettre`. Cause non établie sans les données : droit d'écriture, devis accepté, paiement non enregistré ou autre version déjà émise.
+- **Version sans montant** : déjà testée côté serveur, émission, PDF fr et ar, lien et signature (`test_contrats_rendu.py::test_d_chl5_18_emis_remis_et_signe_par_le_lien_sans_montant`), et à l'écran (`ContratsChantier.test.jsx`, « D-CHL5-18 »). Pas de doublon ajouté.
+- Ni `documents/*` ni `contrats/*` ne sont à cette lane : rien modifié.
+
+**`/chantiers/<id>`** : aucun lien de ce type trouvé dans `frontend/src` ni `backend/django_core`.
+**Contrôles** : vitest 1 333 verts (chantiers et styles), eslint sans erreur, gardes `check_tests_source_regex` et `check_ownership` vertes, `InstallationDetail.jsx` à 2 226 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats : à 1440 les blocs n'ont pas bougé (haut 188, colonne à x = 994, 430 px), aucun débordement. Pas de vrai serveur.
+**Sous-agents** : aucun, les corrections touchent les mêmes fichiers. Aucun nouveau fichier de test.
+
+## Garde ATST53 : `styles/chantiers/fiche.test.mjs` supprimé (24/12)
+Ce fichier lisait le texte de la feuille de style. Il est supprimé, sans exception ajoutée. Ses points passent dans un test de rendu EXISTANT, `features/installations/fiche/FicheChantier.test.jsx` (« avec la feuille de la fiche ») : la vraie feuille est posée dans la page, le style CALCULÉ des éléments est lu.
+
+- **Couvert** : T3-F1 (adresse longue, les deux boutons), T3-F4 (rang de la fiche sous le voile), T3-F9 (case non étirée). Deux tests, rouges quand les règles sont retirées.
+- **Plus couvert par un test** : ombres de la colonne (T3-F3, sous `@media`) et cible de 44 px (`::before`). jsdom n'applique ni l'un ni l'autre ; mesurés dans Chromium au tour 3, à rejuger à l'écran.
+- **« Nouveau fichier car »** : rien à citer, la branche n'ajoute plus aucun fichier de test.
+
+## ACHT1512 : la fiche dit la phrase de la carte (24/12)
+Part de la fiche FAITE. L'en-tête affiche la ligne d'état de la carte elle-même (`EtatCarte`, `views/KanbanView.jsx`) à partir de `etat_fiche` : même phrase, même couleur, même forme. Avant, seul « à régler » était lu. « À l'heure » ne reste que si le serveur ne sert pas `etat_fiche`.
+
+- **Test** : les quatre exemples de `chantiers_liste_carte.json` sont rendus par la carte, puis servis à la fiche ; phrase et niveau comparés.
+- **Écart voulu avec la maquette** : pour Bennani, la maquette dit « À l'heure » ; la fiche dit maintenant la phrase de sa carte. Ceci remplace la note « à trancher » du tour 3.
+- **Limites** : l'égalité tient si le serveur sert la même valeur dans `etat_carte` et `etat_fiche`. Le titre de la prochaine action (« Commander le matériel manquant ») reste une consigne servie à part. La relance « Client sans nouvelle depuis N jours » de la carte vient de la synthèse, la fiche ne la reçoit pas.
+- **Contrôles** : eslint sans erreur ; vitest 1 219 verts, 1 rouge ; règles CSS 16 verts. En-tête seul rendu dans Chromium à 1440 et 390 px, pas de vrai serveur.
+- **Rouge hérité, pas à cette lane** : `ecrans/AujourdhuiChantiers.test.jsx`, « conflit déjà dit par la ligne du matériel ». Même échec sans mes changements, après fusion de `origin/dev-l5-chantiers-lot3`.
+
+## Verdict du tour 3 (Fiche = PROCHE) : ce qui est fait (24/12)
+`verdicts-3/Fiche.md` et ses captures n'étaient pas encore poussés : travail fait d'après le message de l'orchestratrice. Branche du lot fusionnée d'abord (`--no-ff`).
+
+| Écart | État | Ce qui change |
+|---|---|---|
+| T3-F1 fenêtre du rappel | FERMÉ | L'adresse se coupe, un message long défile dans son cadre. Mesuré avec une adresse d'environ 200 caractères : fenêtre de 512 px à 1440, de 358 px à 390, sans débordement, bouton vert entier. Corrigé pour les fenêtres ouvertes DEPUIS LA FICHE (`62-fiche.css`) ; la source commune `components/ApercuWhatsAppDialog.jsx` (Réception, Aujourd'hui, Matériel, factures…) a le même défaut et n'est pas à moi. |
+| T3-F2 « Replanifier la pose » | FERMÉ | Dans la rangée d'actions de l'en-tête : le fil remonte à y = 292, comme sur un chantier planifié. Au téléphone, la règle du Planning ne propose pas ce geste (inchangé). |
+| T3-F8 n° de série | FERMÉ AUTREMENT, À RELIRE | Le serveur ACCEPTE cette écriture du technicien affecté : le numéro part avec la coche de son étape (`cocher-checklist`). Ni lecture seule, ni second bouton : l'écran dit « Un numéro de série s'enregistre quand vous cochez son étape. » et avertit à la fermeture ET au changement d'onglet, pour tous les rôles. |
+| T3-F6 pose commencée | ÉCRAN PRÊT, VIENT AVEC srv-fiche | Lit `equipe_pose.commencee` et `jour` (`19336ac037`) : « pose depuis le 23 déc. · jour 2 sur 4 ». Sans pose aujourd'hui, le début seul. « Replanifier » s'ouvre alors sans date : le premier jour est passé. |
+| F3 ombres | FERMÉ | La colonne de droite garde 16 px pour les ombres ; les cartes ne bougent pas (x = 994, 430 px). |
+| F4 fond non assombri | FERMÉ | Le voile passait derrière la fiche. |
+| F5 détail hors de l'écran à 390 px | FERMÉ | « Ouvrir tout le détail » amène son titre en haut de l'écran. |
+| F7 « Signé » sans date | FERMÉ | Sans date saisie, celle que la frise sert. |
+| F9 cases 24 × 44 | FERMÉ | Case de 24 × 24, cible de 44 × 44. |
+| Réserves sur l'onglet Jalons | FERMÉ | « 2 réserves ouvertes » ; retirées et levées non comptées ; rien si la lecture échoue. |
+| Retour vers « Aujourd'hui » | FERMÉ | Échap, flèche et « Fermer » lisent `state.retour`, pour cette fiche sur `/chantiers` et un chemin interne seulement. |
+| Phrases de la prochaine action et du fil | AU SERVEUR | L'écran affiche ce qui est servi. |
+| Bouton « Émettre » du Technicien | RIEN CHANGÉ : DÉCISION DE REDA | D-CHL5-22 (23/12) : le Technicien émet la livraison et la réception, sans montant. L'onglet Contrats n'est pas à moi (`lane/l5ch4-contrats-onglet`). |
+
+**En plus, demandé par le contrat** : l'en-tête lit `etat_fiche`. Un chantier « à régler » (carte rouge) ne dit plus « À l'heure » mais sa raison. « À surveiller » garde « À l'heure », comme la maquette pour Bennani ; le contrat demande l'état dans tous les cas : à trancher.
+**Débordement de 4 px à droite** du détail à 1440 (barre des boutons) : corrigé.
+
+**Contrôles** : vitest 79 fichiers, 1 202 verts ; règles CSS 4 verts (fichier supprimé depuis, voir « Garde ATST53 ») ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 220 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, sans le rail, pas contre un vrai serveur.
+**Sous-agents** : aucun, presque toutes les corrections touchent les trois mêmes fichiers.
+
+## Verdict du tour 2 (Fiche = PROCHE) : ce qui est fait (24/12)
+`verdicts-2/Fiche.md` et `preuve-2/` n'étaient pas encore poussés : travail fait d'après le message de l'orchestratrice. Branche du lot fusionnée d'abord (`--no-ff`).
+
+| Écart | État | Ce qui change |
+|---|---|---|
+| F1 bouton WhatsApp | ÉCRAN PRÊT, VIENT AVEC srv-fiche | Le serveur servait `geste: null`. `lane/l5ch3-srv-fiche` sert désormais `envoyer_rappel_whatsapp` : bouton présent. L'écran avait bien un défaut : il retirait le bouton quand `peut_modifier` était faux, même geste servi. Corrigé : un geste servi a toujours son bouton. |
+| G1 « Annuler » du passe-outre | FERMÉ | Correctif APOD12 repris à l'identique (f27a01bcf0 et 57f58617d0), pour `InstallationDetail.jsx` et son test `cht22` SEULEMENT (les fichiers `contrats/` ne sont pas à moi). En plus : le champ Statut revient à sa valeur d'avant. |
+| G2 réserves de la recette | FERMÉ | Sans fiche enregistrée, la route sert `{record: null}` sans réserves. Elles sont relues sur le chantier à l'ouverture. Lecture en panne : c'est dit, jamais « Aucune réserve. ». |
+| F2 phrase de l'action | AU SERVEUR | Servi : « Pose du 28 déc. : le client n'a pas encore confirmé. ». Maquette : « Tout est prêt de notre côté. Il n'a pas encore répondu au message du 16. ». L'écran n'invente pas la date du message. |
+| F3 | FERMÉ | « 28 déc. · Hamza » (« Équipe 2 » garde son mot). |
+| F4 | FERMÉ | Surtitre : 119,8 px mesurés avec la police de la marque (127,95 avant). |
+| G3 équipe | VIENT AVEC srv-fiche | `equipes_des_chantiers` : une seule règle pour l'en-tête et la carte. Rien à changer à l'écran. |
+| G4 « Terminer la pose » | VIENT AVEC srv-fiche | Le serveur ne sert plus de geste ; l'écran dit « À faire sur place, par l'équipe de pose. ». |
+| G5 titres collés en haut | FERMÉ pour les dialogues ouverts depuis la fiche | Marge de 20 px mesurée. Cause : `.safe-top` (`styles/deploy/02-coquille.css`) met la marge haute à 0 pour TOUS les dialogues de l'ERP ; chaque écran le corrige chez lui. À régler une fois à la source, hors de mes fichiers. |
+| G6 jargon | FERMÉ dans mes fichiers | Plus de « § », « as-built », « string », « I-V », « Consultative », ni de code d'étape brut. La norme reste dans le titre du dialogue de recette (un essai e2e le lit). « Étape bloquée par un gate » est dans `ui/RaisonsBlocageGate.jsx`, pas à moi. |
+| G7 ligne technique au fil | NON TRAITÉ | Je ne sais pas quelle ligne : il me faut son texte exact. |
+| T1 « 4 sur 4 » | FERMÉ | Défaut de l'écran : ma correction G4 du tour 1 coupait la lecture au technicien, que le serveur lui ouvre maintenant. Rouverte, sans la coche. srv-fiche sert aussi le point dans `pret_a_poser` : pas de double compte. |
+| T2 champs sans enregistrement | FERMÉ | Champs du chantier et du dossier 82-21 en lecture seule, avec la phrase qui le dit ; formulaire d'équipement retiré à qui ne peut pas en ajouter. |
+| T3 ajout d'intervention | FERMÉ À L'ÉCRAN | Formulaire, chaîne standard et récurrences réservés au bureau. Le serveur accepte toujours la création par un technicien : garde à poser côté serveur. |
+| T4 téléphone | FERMÉ | À 390 px la prochaine action commence à y = 160 (716 avant). |
+
+**Au pli avec le lot 4** : `InstallationDetail.jsx` passe sans conflit. `InstallationDetail.cht22.test.jsx` en a un (vérifié par une fusion à blanc) : le lot 4 attend que le Statut reste sur la valeur refusée, ta demande dit l'inverse. Garder la version de cette branche.
+
+**Contrôles** : vitest 73 fichiers, 1 053 verts ; `fiche/` et `coque/` rejoués avec le contrat de srv-fiche copié puis retiré, 180 verts ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` à 2 205 lignes. Rendu dans Chromium à 1440 et 390 px avec les données des contrats, pas contre un vrai serveur.
+**Sous-agents** : aucun ce tour-ci, les corrections étaient petites et presque toutes dans les mêmes fichiers.
+
 ## Verdict 1 du relecteur (Fiche = PROCHE) : ce qui est fait (24/12)
 Le fichier `verdicts-1/Fiche.md` n'est pas sur la branche ; travail fait d'après le message de l'orchestratrice et les captures `preuve-1/Fiche-*.png`.
 

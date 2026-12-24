@@ -140,12 +140,23 @@ describe('PretAPoser — point final d’une valeur texte', () => {
     expect(rendre('Non concerné.')).toBe('Non concerné')
   })
 
-  it('une date suivie d’une équipe reste intacte', () => {
-    expect(rendre('23 déc. · Équipe X')).toBe('23 déc. · Équipe X')
+  it.each([['28 déc. · Équipe Hamza', '28 déc. · Hamza'], ['28 déc. · Équipe 2', '28 déc. · Équipe 2'],
+    ['28 déc. · équipe à choisir', '28 déc. · équipe à choisir']])('date et équipe : « %s » se lit « %s »', (servi, lu) => {
+    expect(rendre(servi)).toBe(lu)
   })
 
   it.each(['janv.', 'févr.', 'avr.', 'juil.', 'sept.', 'oct.', 'nov.', 'déc.'])(
     'l’abréviation « %s » en fin de valeur garde son point', (mois) => {
       expect(rendre(`23 ${mois}`)).toBe(`23 ${mois}`)
+    })
+
+  it.each([['declaration_bt', false], ['non_concerne', true], [null, true]])(
+    '« Non concerné » avec le régime suggéré %s : coché = %s', (code, coche) => {
+      const points = exemple.points.map((p) => (p.cle === 'dossier_82_21' ? { ...p, ok: true, valeur: 'Non concerné.' } : p))
+      const { container } = render(<PretAPoser pretAPoser={{ ...exemple, points }} regimeSuggere={code && { code, label: code }} />)
+      const ligne = container.querySelector('[data-cle="dossier_82_21"]')
+      expect(within(ligne).getByRole('img', { name: coche ? 'fait' : 'à faire' })).toBeInTheDocument()
+      expect(ligne).toHaveTextContent(coche ? 'Non concerné' : 'à renseigner')
+      expect(compteur(container)).toBe(`${exemple.nombre_ok - (coche ? 0 : 1)} sur ${exemple.total}`)
     })
 })

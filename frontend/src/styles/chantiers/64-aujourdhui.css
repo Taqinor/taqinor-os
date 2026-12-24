@@ -49,13 +49,31 @@
 .chantiers-v2 .ch-auj__rangee { display: flex; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-auj__rangee--haut { min-height: 176px; }
 .chantiers-v2 .ch-auj__rangee--bas { flex: 1 1 auto; min-height: 520px; }
-/* ACHT1402 (lot 3, écart 1) — maquette : la rangée basse descend jusqu'à 16 px du bas de la
-   fenêtre (y = 884 à 1440 × 900). En plein cadre, l'écran prend la hauteur de la fenêtre moins
-   l'en-tête du module (56 + écart 16 + marges 32 = 104 px, le même calcul que « Tous les
-   chantiers ») ; la rangée basse (flex 1) prend le reste. `min-height` : un contenu plus long
-   pousse toujours la page, rien n'est rogné. Sous 1100 px les panneaux s'empilent : sans objet. */
+/* ACHT1402 (lot 3, écart 1 ; verdict 2) — maquette : la page a la hauteur de la fenêtre et la
+   rangée basse descend à 16 px du bas. L'écran prend EXACTEMENT la fenêtre moins l'en-tête du
+   module (56 + écart 16 + marges 32 = 104 px) ; un panneau trop plein défile DANS son cadre.
+   Fenêtre très basse : la rangée garde 320 px et la page défile. Sous 1100 px : panneaux empilés. */
 @media (min-width: 1100px) {
-  .ch-coque[data-cadre='plein'] .ch-auj { min-height: calc(100vh - 104px); }
+  .ch-coque[data-cadre='plein'] .ch-auj { height: max(calc(100vh - 104px), 512px); }
+  .ch-coque[data-cadre='plein'] .ch-auj__rangee--haut { flex: none; }
+  .ch-coque[data-cadre='plein'] .ch-auj__rangee--bas { flex: 1 1 0; min-height: 0; }
+  /* La zone défile jusqu'aux bords du panneau : l'ombre du bouton doré n'est pas rognée. */
+  .ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes, .ch-auj__jours) {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-inline: -22px; padding-inline: 22px;
+  }
+  /* AU4-7 — il y a une suite : une ombre au bord de la zone, cachée par un voile qui défile avec le
+     contenu dès que ce bord est atteint, et une barre fine comme sur Chantiers et Planning. */
+  .ch-coque[data-cadre='plein'] :is(.ch-auj__liste, .ch-auj__cartes) {
+    --auj-ombre: color-mix(in srgb, var(--ch-texte-1) 22%, transparent);
+    scrollbar-width: thin;
+    background:
+      linear-gradient(var(--ch-surface) 40%, transparent) top / 100% 36px no-repeat local,
+      linear-gradient(transparent, var(--ch-surface) 60%) bottom / 100% 36px no-repeat local,
+      linear-gradient(var(--auj-ombre), transparent) top / 100% 12px no-repeat scroll,
+      linear-gradient(transparent, var(--auj-ombre)) bottom / 100% 12px no-repeat scroll;
+  }
+  .ch-coque[data-cadre='plein'] :is(.ch-auj__tete, .ch-auj__note, .ch-auj__titre, .ch-auj__bouton--plein) { flex: none; }
+  .ch-coque[data-cadre='plein'] .ch-auj__meteo-zone { flex: 0 1 auto; min-height: 44px; max-height: 40%; overflow-y: auto; }
 }
 /* ACHT1402 (verdict 1, forme 4) — la coque est un enfant flex de #root, haut d'UNE fenêtre :
    étirée, elle s'arrêtait à 900 px et un contenu plus long en sortait (marge du bas perdue,
@@ -133,8 +151,21 @@
 .chantiers-v2 .ch-auj__liste,
 .chantiers-v2 .ch-auj__jours { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__ligne { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--ch-filet); }
+/* Lignes et cartes gardent leur hauteur : c'est la zone qui défile. */
+.chantiers-v2 :is(.ch-auj__ligne, .ch-auj__equipe, .ch-auj__jours > li) { flex: none; }
+.chantiers-v2 .ch-auj__cartes { display: flex; flex-direction: column; gap: 14px; }
+.chantiers-v2 .ch-auj__cartes:empty { display: none; }
+/* L'argent dû : une ligne, ses tranches dépliées dessous. */
+.chantiers-v2 .ch-auj__ligne--argent { flex-wrap: wrap; }
+.chantiers-v2 .ch-auj__ligne--argent > .ch-auj__ligne-texte { flex: 1 1 0; }
+.chantiers-v2 .ch-auj__tranches { flex: 1 1 100%; list-style: none; margin: 0; padding: 0 0 0 24px; }
+.chantiers-v2 .ch-auj__tranche { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-auj__point { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--auj-ambre); }
+.chantiers-v2 .ch-auj__point[data-genre='pose_sans_equipe'],
+.chantiers-v2 .ch-auj__point[data-genre='pose_a_deplacer'],
+.chantiers-v2 .ch-auj__point[data-genre='acompte'],
 .chantiers-v2 .ch-auj__point[data-genre='retard'],
+.chantiers-v2 .ch-auj__point[data-genre='conflit'],
 .chantiers-v2 .ch-auj__point[data-genre='manque'] { background: var(--ch-refus); }
 .chantiers-v2 .ch-auj__ligne-texte { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .chantiers-v2 .ch-auj__lien { font-weight: 600; color: var(--ch-texte-1); text-decoration: none; }
@@ -142,6 +173,7 @@
 .chantiers-v2 .ch-auj__fort { font-weight: 600; }
 .chantiers-v2 .ch-auj__bouton {
   flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -163,6 +195,11 @@
   text-decoration: none;
   cursor: pointer;
 }
+/* Deux gestes pour un même chantier (acompte et matériel) : l'un sous l'autre. */
+.chantiers-v2 .ch-auj__gestes { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.chantiers-v2 .ch-auj__gestes > .ch-auj__motif { flex: none; max-width: 193px; }
+/* Le motif qui remplace un bouton (client opposé, pas de contact de site). */
+.chantiers-v2 .ch-auj__motif { flex: 0 1 180px; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__bouton--or {
   min-height: 52px;
   padding: 0 18px;
@@ -195,11 +232,14 @@
 .chantiers-v2 .ch-auj__equipe--libre .ch-auj__initiale { background: var(--ch-surface-2); color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__etat { flex: none; font-size: 12px; font-weight: 600; color: var(--ch-ok); }
 .chantiers-v2 .ch-auj__etat[data-statut='en_route'] { color: var(--ch-or-texte); }
-.chantiers-v2 .ch-auj__progression { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
+.chantiers-v2 .ch-auj__etat[data-statut='pas_parti'] { color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__progression { margin-top: 10px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
-.chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
-/* lot 3 (écart 7) — maquette : 8 px sous la barre, 10 px quand la carte n'a pas de barre. */
-.chantiers-v2 .ch-auj__progression + .ch-auj__faits { margin-top: 8px; }
+.chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-auj__cartes[data-serre='oui'] { gap: 6px; }
+.chantiers-v2 .ch-auj__cartes[data-serre='oui'] .ch-auj__equipe { padding: 6px 16px; }
+.chantiers-v2 .ch-auj__cartes[data-serre='oui'] .ch-auj__progression { margin-top: 6px; }
+.chantiers-v2 .ch-auj__cartes[data-serre='oui'] .ch-auj__faits { margin-top: 4px; }
 .chantiers-v2 .ch-auj__faits strong { color: var(--ch-texte-1); }
 /* lot 2 — clé non servie : la mention reste en texte secondaire, sans graisse. */
 .chantiers-v2 .ch-auj__faits .ch-auj__a-renseigner { color: var(--ch-texte-2); font-weight: 400; font-style: italic; }
@@ -229,6 +269,10 @@
   font-size: 13px;
 }
 .chantiers-v2 .ch-auj__meteo svg { flex: none; }
+
+/* Verdict 3 (17) — dialogues ouverts d'ici : `.safe-top` (global) ramenait leur marge haute à 0,
+   titre collé au bord (même règle que la fiche et la réception). */
+body:has(.ch-auj) [role='dialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
 
 /* Les 7 prochains jours. */
 .chantiers-v2 .ch-auj__jours { margin-top: 12px; margin-bottom: 16px; font-size: 13px; }
@@ -267,6 +311,7 @@
   .chantiers-v2 .ch-auj__sous,
   .chantiers-v2 .ch-auj__date { font-size: 13px; }
   .chantiers-v2 .ch-auj__ligne { flex-wrap: wrap; }
+  .chantiers-v2 .ch-auj__gestes { flex: 1 1 100%; }
   .chantiers-v2 .ch-auj__bouton,
   .chantiers-v2 .ch-auj__lien-action { min-height: 48px; width: 100%; }
   .chantiers-v2 .ch-auj__bouton--or { min-height: 56px; }
@@ -299,12 +344,9 @@
   font: inherit; font-size: 13px; font-weight: 600; text-align: left; color: var(--ch-lien); cursor: pointer;
 }
 .chantiers-v2 .ch-auj__resultats :is(a, button):focus-visible { outline: 2px solid var(--ch-texte-1); outline-offset: -2px; }
-/* ACHT1402 (verdict 1, forme 3) — maquette à 1440 : champ de 380 × 40 px en x = 699, puis « Tout
-   est à jour », puis « Nouveau chantier » (non affiché, D-CHL5-12) dont la place fait 168 px.
+/* Maquette à 1440 : champ de 380 × 40 px en x = 699, « Tout est à jour » en x = 1093, comme sur
+   l'écran Chantiers (AU4-14) : la place de « Nouveau chantier » reste celle de la coque.
    Pointeur fin seulement : au doigt, le champ garde la cible de 44 px. */
-@media (min-width: 1200px) {
-  .ch-coque .ch-entete:has(.ch-auj__cherche) .ch-entete__reserve { min-width: 168px; }
-}
 @media (min-width: 768px) and (pointer: fine) {
   .chantiers-v2 .ch-auj__cherche .ch-entete__champ { height: 40px; }
 }

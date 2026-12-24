@@ -25,7 +25,16 @@ def _nom_client_facing(user, company):
     return nom_intervenant(user, company)
 
 
-def _equipe_payload(intervention):
+def _nom_servi(user, company, prenoms):
+    """Nom d'un intervenant : complet (APDF41), ou le PRÉNOM seul quand le
+    document sort par le lien public du client (choix du lot 3, 24/12)."""
+    if prenoms:
+        from .suivi_client import nom_public
+        return nom_public(user) or ''
+    return _nom_client_facing(user, company)
+
+
+def _equipe_payload(intervention, prenoms=False):
     """ACHT42 — intervenants RÉELS (``selectors.membres_intervention`` :
     technicien principal + équipe canonique ``equipe_ref``, repli sur le M2M
     historique), technicien principal en tête (c'est lui que le bloc
@@ -42,7 +51,7 @@ def _equipe_payload(intervention):
     ordre = [i for i in ([intervention.technicien_id]
                          + sorted(ids - {intervention.technicien_id}))
              if i in users]
-    noms = [_nom_client_facing(users[i], intervention.company) for i in ordre]
+    noms = [_nom_servi(users[i], intervention.company, prenoms) for i in ordre]
     return [n for n in noms if n]
 
 
@@ -199,16 +208,17 @@ def _consommation_payload(intervention):
     ]
 
 
-def _reserves_payload(intervention):
+def _reserves_payload(intervention, prenoms=False):
+    from .texte_libre import sans_montant  # P45-01 : selon qui demande le PDF
     return [
         {
-            'description': r.description,
+            'description': sans_montant(r.description),
             'statut': r.get_statut_display(),
             # APDF41 — jamais l'identifiant de connexion sur un document
             # client (nom complet, sinon raison sociale).
-            'assignee': (_nom_client_facing(r.assignee, intervention.company)
+            'assignee': (_nom_servi(r.assignee, intervention.company, prenoms)
                          or None) if r.assignee_id else None,
-            'resolution': r.resolution,
+            'resolution': sans_montant(r.resolution),
         }
         for r in intervention.reserves.all() if r.retiree_le is None  # ACHT1528
     ]
@@ -234,8 +244,18 @@ def _signature_payload(intervention):
     }
 
 
-def compte_rendu_pdf(intervention):
-    """Génère le compte-rendu d'intervention (PDF, octets). Client-facing."""
+def _telephone_imprime(inst, numero=None):
+    """ACHT1516 — un document imprimé circule : numéro d'un client opposé
+    absent. ``numero`` : celui du client ; sans lui, le contact sur site."""
+    from .journee_terrain import telephone_servi_au_terrain
+    if numero is None:
+        numero = getattr(inst, 'contact_site_telephone', '')
+    return telephone_servi_au_terrain(inst, None, numero or '') or ''
+
+
+def compte_rendu_pdf(intervention, prenoms=False):
+    """Génère le compte-rendu d'intervention (PDF, octets). Client-facing.
+    ``prenoms`` : porte publique du client — intervenants par leur prénom."""
     inst = intervention.installation
     client = getattr(inst, 'client', None)
     context = _company_context(company=intervention.company)
@@ -245,6 +265,7 @@ def compte_rendu_pdf(intervention):
         'statut': intervention.get_statut_display(),
         'chantier_reference': inst.reference if inst else '',
         'client': client,
+        'client_telephone': _telephone_imprime(inst, getattr(client, 'telephone', '')),
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else ''),
         'site_ville': getattr(inst, 'site_ville', '') or '',
@@ -252,7 +273,7 @@ def compte_rendu_pdf(intervention):
         # XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
         # ressaisies) sur le compte-rendu.
         'contact_site_nom': getattr(inst, 'contact_site_nom', '') or '',
-        'contact_site_telephone': getattr(inst, 'contact_site_telephone', '') or '',
+        'contact_site_telephone': _telephone_imprime(inst),
         'acces_instructions': getattr(inst, 'acces_instructions', '') or '',
         'horaires_acces': getattr(inst, 'horaires_acces', '') or '',
         'date_prevue': intervention.date_prevue,
@@ -260,11 +281,11 @@ def compte_rendu_pdf(intervention):
         'arrivee_site_le': intervention.arrivee_site_le,
         'depart_depot_le': intervention.depart_depot_le,
         'retour_depot_le': intervention.retour_depot_le,
-        'equipe': _equipe_payload(intervention),
+        'equipe': _equipe_payload(intervention, prenoms),
         'photos': _photos_payload(intervention),
         'serials': _serials_payload(intervention),
         'consommation': _consommation_payload(intervention),
-        'reserves': _reserves_payload(intervention),
+        'reserves': _reserves_payload(intervention, prenoms),
         'signature': _signature_payload(intervention),
     })
     # APDF37 — photos EMBARQUÉES (data URI) : le rendu PDF n'a pas de base

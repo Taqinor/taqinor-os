@@ -1,5 +1,26 @@
 # Lot 4, lot `contrats-onglet` — rapport (24/12/2026)
 
+## Ce qui reste ouvert, tâche par tâche (relu le 24/12/2026, après la remise du lot 4 sur le lot 3)
+Rien n'est à construire. Ce qui manque à chaque tâche pour être jugée faite :
+| Tâche | Reste ouvert |
+|---|---|
+| ACTR45 | À juger à l'écran : la phrase rouge sous le champ date. Mutant non lancé. |
+| ACTR46 | Test serveur `test_whatsapp_sert_la_duree_du_lien` NON LANCÉ (clé `duree_jours`, tâche serveur ACTR31). Preuve en direct absente. |
+| ACTR47 | Test serveur `test_whatsapp_dit_l_opposition_sans_refuser` NON LANCÉ (clé `client_oppose`, tâche serveur ACTR32). À juger à l'écran : l'encadré d'avertissement du dialogue. |
+| ACTR70 | Rien côté test. Preuve en direct (PDF signé « par Karim Alaoui, Gérant ») absente. |
+| ACTR71 | Quatre tests serveur NON LANCÉS, dont celui du technicien sans prix (clé `avertissements_geste`, tâche serveur ACTR90). À juger à l'écran : le toast d'avertissement qui reste. Jumeau non traité, autre lot : `ReceptionChantier.jsx`. |
+| ACTR72 | Rien côté test. Preuve en direct absente. |
+| ACTR73 | Rien (mutant lancé). Preuve en direct (deux onglets) absente. |
+| ACTR74 | Rien (mutant lancé). Preuve en direct absente. |
+| ACTR75 | Rien. |
+| ACTR76 | Rien côté test. Preuve en direct absente. |
+| ACTR77 | Rien côté test. Preuve en direct absente. |
+| APOD12 | Dépend d'APOD16 (lot `srv-directeur`) pour que l'annulation d'un chantier clôturé rende le 409 marqué ; l'écran, lui, est prouvé par ses tests. Preuve en direct absente. |
+
+Communs aux douze : les sept tests de `apps/documents/tests/test_contrats_signature.py` n'ont jamais tourné ici (ni
+Docker ni base de test) ; aucune preuve en direct (je ne vois pas la pile) ; `check_forme_code.py` inopérant ici.
+ACTR31, ACTR32 et ACTR90 (plan Documents) sont construites par ce lot mais restent à relire avant d'être cochées.
+
 Branche `lane/l5ch4-contrats-onglet`. Douze tâches : douze FAIT, aucune DÉJÀ FAIT, aucun ARRÊT.
 Contrôles lancés sur la tête (`f27a01bcf`) : `npx vitest run src/pages/installations/contrats
 src/pages/installations/InstallationDetail.cht22.test.jsx` → 4 fichiers, 134 tests verts ; `npx eslint` sur les
@@ -72,3 +93,11 @@ test_technicien_sans_les_prix_recoit_le_rate_du_geste` (technicien responsable, 
 l'avertissement est servi, aucun montant dans la réponse). **NON LANCÉ** ici, comme les six autres tests serveur.
 Contrôles lancés : `flake8 --select=E9,F,W6 apps/documents` sans message, `lint-imports` « 22 kept, 0 broken »,
 `check_api_shapes.py` OK. Aucun changement d'écran : `annoncerGeste` lit déjà cette clé.
+
+## Garde des duplicats (24/12/2026)
+`check_duplicats_litteraux.py` rouge sur le bloc [35e6c9bd33cc] (les espions de toast, copiés dans
+`ContratsChantier.test.jsx` et `SignatureActe.test.jsx`). Extrait dans `contrats/aidesDeTest.js::espionnerToasts`,
+importé par les deux ; rien ajouté à `scripts/duplicats_litteraux_allow.txt`. `SignatureActe.test.jsx` est partagé
+avec le lot `acte-public` : seuls mes cas ACTR71 y sont touchés, déplacement sans changement de comportement.
+Lancés : la garde → « OK : 130 bloc(s) dupliqué(s), tous dans la base de dette » ; `npx vitest run
+src/pages/installations/contrats` → 3 fichiers, 124 tests verts ; eslint sans message ; `check_ownership.py` OK.

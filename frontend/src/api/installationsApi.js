@@ -24,6 +24,8 @@ const installationsApi = {
   getPlanPose: (id) => api.get(`/installations/chantiers/${id}/plan-pose/`),
   createInstallation: (data) => api.post('/installations/chantiers/', data),
   updateInstallation: (id, data) => api.patch(`/installations/chantiers/${id}/`, data),
+  // Glisser du tableau « Tous les chantiers » : l'écran dit lui-même le refus, dans son bandeau (pas de seconde bulle).
+  deplacerChantier: (id, statut) => api.patch(`/installations/chantiers/${id}/`, { statut }, { suppressErrorToast: true }),
   deleteInstallation: (id, config) => api.delete(`/installations/chantiers/${id}/`, config),
   createFromDevis: (devisId) =>
     api.post('/installations/chantiers/creer-depuis-devis/', { devis: devisId }),
@@ -43,7 +45,7 @@ const installationsApi = {
   // ACSV4 — annule UNE intervention (motif obligatoire).
   annulerIntervention: (id, motif) => api.post(`/installations/interventions/${id}/annuler/`, { motif }),
   // N4/N9 — checklist d'exécution + saisie de n° de série.
-  getChecklist: (id) => api.get(`/installations/chantiers/${id}/checklist/`),
+  getChecklist: (id, config) => api.get(`/installations/chantiers/${id}/checklist/`, config),
   cocherChecklist: (id, payload) =>
     api.post(`/installations/chantiers/${id}/cocher-checklist/`, payload),
   // NTMOB11 — métadonnées (étape + géoloc/horodatage) d'une photo de
@@ -238,7 +240,7 @@ const installationsApi = {
   retourDepot: (id) => api.post(`/installations/interventions/${id}/retour/`, {}),
 
   // F7/F8 — Photos guidées par shot list (stockage objet générique).
-  getPhotos: (id) => api.get(`/installations/interventions/${id}/photos/`),
+  getPhotos: (id, config) => api.get(`/installations/interventions/${id}/photos/`, config),
   // Revue chantier 26/10/2026 — geo optionnel : lat, lng, accuracy_m,
   // client_ts (best-effort, jamais requis).
   ajouterPhoto: (id, file, slot, phase, geo) => {
@@ -264,7 +266,7 @@ const installationsApi = {
   deleteTypeIntervention: (id) => api.delete(`/installations/types-intervention/${id}/`),
 
   // ── F9 — N° de série par composant (+ OCR swappable no-op) ──
-  getSerials: (id) => api.get(`/installations/interventions/${id}/serials/`),
+  getSerials: (id, config) => api.get(`/installations/interventions/${id}/serials/`, config),
   ajouterSerial: (id, {
     produit, designation, slot, numero_serie, file, client_op_id,
     caracteristiques, capture_source,
@@ -342,7 +344,7 @@ const installationsApi = {
     api.post(`/installations/interventions/${id}/confirmer-tool-return/`, {}),
 
   // ── F18 — Consignes de sécurité (sign-off) ──
-  getSafety: (id) => api.get(`/installations/interventions/${id}/safety/`),
+  getSafety: (id, config) => api.get(`/installations/interventions/${id}/safety/`, config),
   cocherSafety: (id, cle, coche) =>
     api.post(`/installations/interventions/${id}/cocher-safety/`, { cle, coche }),
   signerSafety: (id) =>
@@ -700,7 +702,7 @@ const installationsApi = {
 
   // WIR112 — équipes terrain canoniques (DC40). CRUD depuis Paramètres ;
   // `membres` (M2M utilisateurs) + `chef` optionnel. Société posée serveur.
-  getEquipesTerrain: (params) => api.get('/installations/equipes/', { params }),
+  getEquipesTerrain: (params, config) => api.get('/installations/equipes/', { ...config, params }),
   saveEquipeTerrain: (id, data) => id
     ? api.patch(`/installations/equipes/${id}/`, data)
     : api.post('/installations/equipes/', data),
@@ -809,8 +811,8 @@ const installationsApi = {
 
   // Revue chantier 26/10/2026 — séries attendues vs relevées d'une
   // intervention (contrat intervention_serials_attendus.json).
-  getSerialsAttendus: (id) =>
-    api.get(`/installations/interventions/${id}/serials-attendus/`),
+  getSerialsAttendus: (id, config) =>
+    api.get(`/installations/interventions/${id}/serials-attendus/`, config),
 
   // ── Revue chantier 26/10/2026 — suivi GPS automatique (loi 09-08 / CNDP
   // 17-2014). Le technicien lit la notice et en accuse réception UNE fois ;
@@ -819,8 +821,8 @@ const installationsApi = {
   // lot ; il consulte ses propres positions (droit d'accès). Contrats :
   // apps/installations/contract_samples/gps_mon_consentement.json et
   // intervention_presence.json. ──
-  getMonConsentementGps: () =>
-    api.get('/installations/gps-consentements/mon-consentement/'),
+  getMonConsentementGps: (config) =>
+    api.get('/installations/gps-consentements/mon-consentement/', config),
   accepterConsentementGps: () =>
     api.post('/installations/gps-consentements/mon-consentement/accepter/', {}),
   // `positions` : [{ lat, lng, accuracy_m, captured_at }] (≤ 20) ; les
@@ -838,7 +840,7 @@ const installationsApi = {
 
   // ACHT1321 — vue « Matériel » de tous les chantiers (lecture seule, aucun
   // prix). Contrat : contract_samples/chantiers_materiel.json.
-  getChantiersMateriel: () => api.get('/installations/chantiers/materiel/'),
+  getChantiersMateriel: (config) => api.get('/installations/chantiers/materiel/', config),
   // ACHT1301 — compteurs serveur (par étape, filtres, à encaisser) sur TOUS les chantiers.
   getChantiersSynthese: () => api.get('/installations/chantiers/synthese/'),
 
@@ -902,6 +904,23 @@ const installationsApi = {
   // la ligne « client sans nouvelle » d'« Aujourd'hui » disparaît à la relecture.
   noterNouvelleDonnee: (id) =>
     api.post(`/installations/chantiers/${id}/nouvelle-donnee/`, null, { suppressErrorToast: true }),
+  // « Fin de journée » : l'écran garde le geste dans la file et le dit lui-même, jamais « Connexion perdue, réessayez ».
+  retourDepotMuet: (id) => api.post(`/installations/interventions/${id}/retour/`, {}, { suppressErrorToast: true }),
+  // `cle` : clé d'idempotence du téléphone ; un second envoi de la même note rend la première.
+  noterMuet: (id, body, cle) => api.post(`/installations/chantiers/${id}/noter/`, { body, client_op_id: cle }, { suppressErrorToast: true }),
+  noterInterventionMuet: (id, body, cle) =>
+    api.post(`/installations/interventions/${id}/noter/`, { body, client_op_id: cle }, { suppressErrorToast: true }),
+  getHistoriqueMuet: (id) => api.get(`/installations/chantiers/${id}/historique/`, { suppressErrorToast: true }),
+  getInterventionHistoriqueMuet: (id) =>
+    api.get(`/installations/interventions/${id}/historique/`, { suppressErrorToast: true }),
+  // P45-03 — suppression par le Directeur : la fiche dit elle-même un refus ; le passe-outre
+  // (intervention signée ou validée) et son motif restent ceux de l'intercepteur commun.
+  supprimerIntervention: (id) =>
+    api.delete(`/installations/interventions/${id}/`, { suppressErrorToast: true }),
+  // Photo rejouée par la file : gardée sur le téléphone, sa panne ne dit jamais « réessayez ».
+  ajouterPhotoMuet: (id, file, slot, phase, geo) =>
+    api.post(`/installations/interventions/${id}/ajouter-photo/`, formulairePhoto(file, slot, phase, geo),
+      { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true }),
 }
 
 export default installationsApi

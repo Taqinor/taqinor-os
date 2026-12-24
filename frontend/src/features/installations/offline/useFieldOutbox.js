@@ -13,9 +13,11 @@
 // VX105 : jamais un 2ᵉ badge, jamais un 2ᵉ compteur).
 import { useCallback, useEffect, useState } from 'react'
 import {
-  discardModuleOp, flushModuleOutboxes, onOfflineOutboxChange, pendingModuleOps,
+  discardModuleOp, flushModuleOutboxes, notifyOfflineOutboxChange, onOfflineOutboxChange,
+  pendingModuleOps,
 } from '../../../lib/offlineOutbox'
-import { fieldOutbox, binaryOutbox } from './fieldOutbox'
+import { SANS_PHOTO, fieldOutbox, binaryOutbox } from './fieldOutbox'
+import { useEnvoisEnCours } from './envoisEnCours'
 
 export function useFieldOutbox() {
   const [online, setOnline] = useState(
@@ -26,6 +28,8 @@ export function useFieldOutbox() {
   const [pendingPhotos, setPendingPhotos] = useState(0)
   const [failed, setFailed] = useState([])
   const [flushing, setFlushing] = useState(false)
+  // Envois partis en ligne, sans réponse : ils ne sont dans aucune file.
+  const enCours = useEnvoisEnCours()
 
   const refreshCount = useCallback(async () => {
     try {
@@ -33,11 +37,13 @@ export function useFieldOutbox() {
       const fail = all.filter((op) => !!op.serverError)
       const bin = await binaryOutbox.pending()
       const binFail = bin.filter((op) => !!op.serverError)
+      // Un choix de photos ou un mot attend dans la file des photos, mais ce n'est pas une photo.
+      const autres = bin.filter((op) => !op.serverError && SANS_PHOTO.includes(op.op_type)).length
       // NTMOB1 — files des autres modules : MÊME compteur, MÊME badge.
       const mods = await pendingModuleOps().catch(() => [])
       const modFail = mods.filter((op) => !!op.serverError)
-      setPending((all.length - fail.length) + (mods.length - modFail.length))
-      setPendingPhotos(bin.length - binFail.length)
+      setPending((all.length - fail.length) + (mods.length - modFail.length) + autres)
+      setPendingPhotos(bin.length - binFail.length - autres)
       setFailed([...fail, ...binFail, ...modFail])
     } catch { console.warn('useFieldOutbox (useFieldOutbox) : défensif') }
   }, [])
@@ -53,6 +59,8 @@ export function useFieldOutbox() {
       // écran », il synchronise son terminal).
       const mods = await flushModuleOutboxes().catch(() => null)
       await refreshCount()
+      // Les autres compteurs montés (badge, « Ma journée ») relisent la file vidée.
+      notifyOfflineOutboxChange()
       const sortie = bin ? { ...res, photos: bin } : res
       return mods ? { ...sortie, modules: mods } : sortie
     } finally {
@@ -108,7 +116,7 @@ export function useFieldOutbox() {
   }, [refreshCount, flush])
 
   return {
-    online, pending, pendingPhotos, failed, flushing, flush, refreshCount,
+    online, pending, pendingPhotos, failed, flushing, enCours, flush, refreshCount,
     discard, persistentPhotos: binaryOutbox.persistent,
   }
 }

@@ -6,6 +6,11 @@ savoir la première à partir d'aujourd'hui (aujourd'hui compris), à défaut la
 plus récente déjà passée ; sans intervention de pose datée, c'est
 ``Installation.date_pose_prevue``. Égalité de date : la plus petite clé.
 
+ESTAMPILLE : le passage à « Planifié » écrit le jour du clic dans
+``date_pose_prevue`` vide (comportement gelé, K10). Ce n'est pas une pose
+fixée : ``custom_data[CLE_ESTAMPILLE]`` retient cette date, et tant que le champ
+la porte encore ``date_saisie`` rend ``None``. Toute autre date est une saisie.
+
 Lue par : l'en-tête (``equipe_pose``), la frise, « Prêt à poser ? » et la
 prochaine action, la synthèse et « Aujourd'hui », le Matériel, le planning
 (« À placer »), la carte de la liste, le suivi client et la page publique.
@@ -18,6 +23,78 @@ from datetime import timedelta
 from core.dates import aujourd_hui_local
 
 FENETRE_JOURS = 7
+
+# Clé interne de ``custom_data`` (jamais écrivable par le PATCH).
+CLE_ESTAMPILLE = 'date_pose_estampillee'
+
+
+def saisie_ou_rien(date_pose_prevue, custom_data):
+    """``date_pose_prevue``, ou ``None`` si ce n'est que l'estampille."""
+    if date_pose_prevue is None:
+        return None
+    marque = custom_data.get(CLE_ESTAMPILLE) if isinstance(custom_data, dict) else None
+    return None if marque == str(date_pose_prevue) else date_pose_prevue
+
+
+def date_saisie(installation):
+    """``date_pose_prevue`` fixée par quelqu'un, jamais l'estampille."""
+    return saisie_ou_rien(installation.date_pose_prevue,
+                          getattr(installation, 'custom_data', None))
+
+
+def est_estampillee():
+    """« ``date_pose_prevue`` n'est que l'estampille », en condition SQL : la
+    traduction de ``saisie_ou_rien`` (textes comparés : aucune conversion d'une
+    valeur JSON en date)."""
+    from django.db.models import Q, TextField
+    from django.db.models.fields.json import KeyTextTransform
+    from django.db.models.functions import Cast
+    from django.db.models.lookups import Exact
+    # Les deux « non nul » : sans eux, ``exclude`` écarterait aussi un chantier
+    # sans ``custom_data`` (NON NULL = NULL en SQL).
+    return Q(custom_data__isnull=False, date_pose_prevue__isnull=False,
+             custom_data__has_key=CLE_ESTAMPILLE) & Q(Exact(
+                 Cast(KeyTextTransform(CLE_ESTAMPILLE, 'custom_data'), TextField()),
+                 Cast('date_pose_prevue', TextField())))
+
+
+def date_saisie_sql():
+    from django.db.models import Case, DateField, F, Value, When
+    return Case(When(est_estampillee(), then=Value(None, output_field=DateField())),
+                default=F('date_pose_prevue'), output_field=DateField())
+
+
+def marquer_estampille(installation):
+    installation.custom_data = {**(installation.custom_data or {}),
+                                CLE_ESTAMPILLE: str(installation.date_pose_prevue)}
+
+
+def date_fixee(custom_data):
+    """``custom_data`` sans la marque : quelqu'un vient de fixer la date,
+    fût-ce celle du clic."""
+    return {k: v for k, v in (custom_data or {}).items() if k != CLE_ESTAMPILLE} or None
+
+
+def regler_patch(champs, ancien):
+    """PATCH du chantier (``champs`` validés, modifiés sur place) : les clés
+    internes de ``custom_data`` viennent de la base ; une date envoyée devient
+    une saisie ; une date vide renvoyée par un formulaire qui n'a jamais reçu
+    l'estampille (servie vide) ne l'efface pas."""
+    from .jalon_reception import CLE_RECEPTION_DEFAITE
+    internes = (CLE_RECEPTION_DEFAITE, CLE_ESTAMPILLE)
+    garde = ancien.custom_data or {}
+    if 'custom_data' in champs:
+        envoye = champs['custom_data'] or {}
+        champs['custom_data'] = {
+            **{k: v for k, v in envoye.items() if k not in internes},
+            **{k: garde[k] for k in internes if k in garde}}
+    if 'date_pose_prevue' not in champs:
+        return
+    if champs['date_pose_prevue'] is not None:
+        if CLE_ESTAMPILLE in garde:
+            champs['custom_data'] = date_fixee(champs.get('custom_data', garde))
+    elif ancien.date_pose_prevue is not None and date_saisie(ancien) is None:
+        champs.pop('date_pose_prevue')
 
 
 def dans_les_7_jours(d, jour):
@@ -63,7 +140,7 @@ def date_de_pose(installation, jour=None, poses=None):
     (``poses_par_chantier`` d'une liste) évite la requête par ligne."""
     poses = _poses_du_chantier(installation) if poses is None else poses
     pose = _choisir(poses, jour or aujourd_hui_local())
-    return pose.date_prevue if pose is not None else installation.date_pose_prevue
+    return pose.date_prevue if pose is not None else date_saisie(installation)
 
 
 def fin_de_pose(installation, debut, poses=None):
@@ -72,31 +149,34 @@ def fin_de_pose(installation, debut, poses=None):
     interventions de pose actives datées, lues s'il le faut), sans retenir
     une date qui précède la date de pose ``debut`` (une pose replanifiée plus
     tard rend l'ancienne fin caduque). ``None`` sans aucune des deux. Lue par
-    l'en-tête (``equipe_pose``), la frise (« Installé prévu ») et le retard."""
+    l'en-tête (``equipe_pose``), la frise (« Installé prévu ») et le suivi
+    client ; le retard lit ``fin_retenue``."""
     poses = _poses_du_chantier(installation) if poses is None else poses
     dates = [installation.date_pose_fin_prevue] + [i.date_prevue for i in poses]
     return max((d for d in dates if d and (debut is None or d >= debut)), default=None)
 
 
 def fin_retenue(installation, jour, poses=None):
-    """ACHT1992 / N3 — LA fin de pose qui fait foi au jour ``jour`` : la fin de
-    pose de la date de pose retenue (règle du module), à défaut cette date.
-    Le retard la lit (``retard_chantier``) ; ``fin_retenue_sql`` en est la
-    traduction en requête, équivalente pour tout jour où le chantier est en
-    retard."""
+    """D-CHL5-6 — LA date dont le dépassement fait le retard : la fin de pose
+    prévue saisie (``date_pose_fin_prevue``), qu'il reste ou non une journée de
+    pose à venir ; à défaut le dernier jour de pose planifié ; à défaut la
+    date de pose saisie. Une fin saisie qui précède la date de pose saisie est
+    incohérente (un report l'efface, ``planification_pose``) : ignorée. Lue par
+    ``retard_chantier`` ; ``fin_retenue_sql`` en est la traduction à
+    l'identique. La réponse ne dépend plus de ``jour`` (signature gardée)."""
+    fin, debut = installation.date_pose_fin_prevue, date_saisie(installation)
+    if fin is not None and (debut is None or fin >= debut):
+        return fin
     poses = _poses_du_chantier(installation) if poses is None else poses
-    pose = _choisir(poses, jour)
-    debut = pose.date_prevue if pose is not None else installation.date_pose_prevue
-    return fin_de_pose(installation, debut, poses) or debut
+    return max((i.date_prevue for i in poses if i.date_prevue), default=debut)
 
 
 def fin_retenue_sql():
-    """``fin_retenue`` en expression SQL, par chantier : avec une pose datée,
-    la plus tardive du dernier jour de pose et de la fin prévue ; sans pose,
-    la plus tardive de la date et de la fin prévues. Quand une pose est à
-    venir, les deux règles donnent une date à venir : aucun retard."""
-    from django.db.models import Max, OuterRef, Subquery
-    from django.db.models.functions import Coalesce, Greatest
+    """``fin_retenue`` en expression SQL, par chantier, mot pour mot : la fin
+    prévue saisie si elle ne précède pas la date de pose saisie, à défaut le
+    dernier jour de pose planifié, à défaut la date de pose saisie."""
+    from django.db.models import Case, DateField, F, Max, OuterRef, Q, Subquery, When
+    from django.db.models.functions import Coalesce
     from .models import Intervention
     derniere = Subquery(
         Intervention.objects.filter(
@@ -104,8 +184,12 @@ def fin_retenue_sql():
             type_intervention=Intervention.Type.POSE, annulee=False,
             date_prevue__isnull=False)
         .values('installation').annotate(d=Max('date_prevue')).values('d')[:1])
-    return Greatest(Coalesce(derniere, 'date_pose_prevue', 'date_pose_fin_prevue'),
-                    Coalesce('date_pose_fin_prevue', derniere, 'date_pose_prevue'))
+    sans_debut = Q(date_pose_prevue__isnull=True) | est_estampillee()
+    return Case(
+        When(Q(date_pose_fin_prevue__isnull=False)
+             & (sans_debut | Q(date_pose_fin_prevue__gte=F('date_pose_prevue'))),
+             then=F('date_pose_fin_prevue')),
+        default=Coalesce(derniere, date_saisie_sql()), output_field=DateField())
 
 
 def poses_par_chantier(installations):
@@ -153,7 +237,7 @@ def equipe_de_pose(pose):
 
 def date_retenue(installation, pose):
     """La règle du module appliquée à une pose déjà lue (``poses_retenues``)."""
-    return pose.date_prevue if pose is not None else installation.date_pose_prevue
+    return pose.date_prevue if pose is not None else date_saisie(installation)
 
 
 def dates_de_pose(installations, jour=None):

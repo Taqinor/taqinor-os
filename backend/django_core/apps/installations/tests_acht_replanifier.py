@@ -113,6 +113,103 @@ class ReplanifierTests(TestCase):
         self.iv.refresh_from_db()
         self.assertEqual(self.iv.rdv_reschedule_count, 2)
 
+    def test_le_fil_du_chantier_suit_chaque_changement_de_date(self):
+        """Échoue sans la correction : une pose déplacée ne laissait au
+        chantier que « Intervention modifiée : Pose », sans aucune date ; une
+        annulation du déplacement, rien."""
+        inst = self.iv.installation
+
+        def notes():
+            return list(inst.activites.filter(body__contains='rendez-vous')
+                        .order_by('id').values_list('body', flat=True))
+        url = f'{BASE}/{self.iv.id}/'
+        gestes = (
+            (self.api.patch, url, {'date_prevue': '2026-11-09'}),
+            (self.api.patch, url, {'date_prevue': '2026-11-02', 'annulation_deplacement': True}),
+            (self.api.post, f'{url}confirmer-rdv/', {'date_prevue': '2026-11-05'}))
+        for appel, adresse, corps in gestes:
+            r = appel(adresse, corps, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(notes(), [
+            'Pose : rendez-vous déplacé du 2 nov. au 9 nov.',
+            'Pose : rendez-vous déplacé du 9 nov. au 2 nov.',
+            'Pose : rendez-vous déplacé du 2 nov. au 5 nov.'])
+        r = self.api.post(f'{BASE}/', {'installation': inst.id, 'type_intervention': 'controle',
+                                       'date_prevue': '2026-11-20'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertTrue(inst.activites.filter(
+            body__startswith='Intervention ajoutée : ', body__endswith=', prévue le 20 nov.').exists())
+
+    def _planifie(self, reference, saisie=None, pose=None):
+        S = Installation.Statut
+        inst = Installation.objects.create(
+            company=self.company, reference=reference, statut=S.MATERIEL_COMMANDE,
+            date_pose_prevue=saisie)
+        if pose:
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=pose)
+        services.changer_statut_chantier(inst, S.PLANIFIE, self.user, verifier_gates=False)
+        inst.refresh_from_db()
+        return inst
+
+    def _dit(self, inst):
+        """(date dite par la fiche, notes « Planifié », lignes de date)."""
+        r = self.api.get(f'/api/django/installations/chantiers/{inst.pk}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['date_pose'], (r.data['equipe_pose'] or {}).get('date_debut'))
+        return (r.data['date_pose'], r.data['date_pose_prevue'],
+                list(inst.activites.filter(body__startswith='Chantier passé à Planifié')
+                     .values_list('body', flat=True)),
+                inst.activites.filter(field='date_pose_prevue').count())
+
+    def test_l_estampille_de_planifie_n_est_jamais_dite_comme_date_de_pose(self):
+        """Le passage à « Planifié » estampille toujours le jour du clic (gel
+        K10), mais ni la fiche ni le fil ne le disent : la date est celle de
+        l'intervention de pose, à défaut « à fixer ». Échoue sans la
+        correction (« Pose prévue le 24 décembre » sur des poses d'un autre
+        jour)."""
+        from django.utils import timezone
+        clic = timezone.localdate()
+        nu = self._planifie('CH-ACHT38-A')
+        self.assertEqual(nu.date_pose_prevue, clic)  # gelé
+        a_fixer = ['Chantier passé à Planifié, date de pose à fixer']
+        self.assertEqual(self._dit(nu), (None, None, a_fixer, 0))
+        pose = datetime.date(2030, 11, 28)
+        self.assertEqual(self._dit(self._planifie('CH-ACHT38-B', pose=pose)), (
+            '2030-11-28', None,
+            ['Chantier passé à Planifié, pose prévue le 28 nov.'], 0))
+        self.assertEqual(self._dit(self._planifie('CH-ACHT38-C', saisie=pose)), (
+            '2030-11-28', '2030-11-28', [], 0))
+        # Un formulaire renvoie la date vide qu'il a reçue : l'estampille reste.
+        url = f'/api/django/installations/chantiers/{nu.pk}/'
+        r = self.api.patch(url, {'date_pose_prevue': None}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        nu.refresh_from_db()
+        self.assertEqual(nu.date_pose_prevue, clic)
+        # Le même jour, mais choisi : c'est une vraie date, dite et journalisée.
+        r = self.api.patch(url, {'date_pose_prevue': str(clic)}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._dit(nu), (str(clic), str(clic), a_fixer, 1))
+
+    def test_l_estampille_en_sql_comme_en_python(self):
+        """Planning (« À placer », grille) et retard lisent la même règle ; un
+        chantier sans ``custom_data`` n'est écarté d'aucune liste."""
+        from apps.installations import planning_semaine as P
+        from apps.installations.date_de_pose import est_estampillee, fin_retenue_sql
+        nu = self._planifie('CH-ACHT38-D')
+        date = self._planifie('CH-ACHT38-E', saisie=nu.date_pose_prevue)
+        self.assertIsNone(date.custom_data)
+        qs = Installation.objects.filter(pk__in=[nu.pk, date.pk])
+        self.assertEqual(list(qs.filter(est_estampillee())), [nu])
+        self.assertEqual(list(qs.exclude(est_estampillee())), [date])
+        self.assertEqual(
+            dict(qs.annotate(fin=fin_retenue_sql()).values_list('pk', 'fin')),
+            {nu.pk: None, date.pk: date.date_pose_prevue})
+        jour = nu.date_pose_prevue
+        self.assertEqual(P._dates_sans_intervention(qs, jour, jour), {jour: [date]})
+        self.assertEqual([x['installation_id'] for x in P._a_placer(qs, self.user)], [nu.pk])
+
     def test_patch_date_reinitialise_confirmation(self):
         r = self.api.patch(f'{BASE}/{self.iv.id}/',
                            {'date_prevue': '2026-11-09'}, format='json')

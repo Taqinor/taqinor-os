@@ -23,7 +23,10 @@ import datetime
 
 from django.db import transaction
 
+from core import audit_registry
+
 from . import activity, intervention_activity
+from .date_de_pose import date_fixee
 
 MOTIF_ASSISTANT = "Planifiée par l'assistant"
 
@@ -116,15 +119,84 @@ def _garde_acompte(inst, pose):
                           "depuis la fiche du chantier.")
 
 
+def effacer_fin_caduque(inst, date_pose, user):
+    """D-CHL5-6 — LA règle : une pose DÉPLACÉE au-delà de la fin de pose saisie
+    rend cette fin caduque ; elle est effacée, et le fil du chantier garde la
+    date retirée. Pose l'attribut sans l'enregistrer (l'appelant enregistre) ;
+    ``True`` si une fin a été effacée."""
+    fin = inst.date_pose_fin_prevue
+    if fin is None or fin >= date_pose:
+        return False
+    inst.date_pose_fin_prevue = None
+    activity.log_note(
+        inst, user,
+        f'Fin de pose prévue le {activity._jour_dit(fin)} effacée : la pose est '
+        f'déplacée au {activity._jour_dit(date_pose)}.')
+    return True
+
+
+def deplacement_a_suivre(intervention, champs):
+    """À lire AVANT l'enregistrement : la nouvelle date si celui-ci déplace une
+    pose active au-delà de la fin saisie de son chantier, sinon ``None``. Une
+    pose créée, ou datée pour la première fois, ne déplace rien. Une journée
+    AJOUTÉE après la fin peut encore glisser : tant qu'une autre pose du
+    chantier reste avant la fin, la fin saisie tient (Kasbah)."""
+    if intervention._state.adding or (champs is not None and 'date_prevue' not in champs):
+        return None
+    modele = type(intervention)
+    nouvelle = modele._meta.get_field('date_prevue').to_python(intervention.date_prevue)
+    if nouvelle is None:
+        return None
+    poses = modele.objects.filter(
+        company_id=intervention.company_id, type_intervention=modele.Type.POSE,
+        annulee=False, date_prevue__isnull=False)
+    avant = (poses.filter(pk=intervention.pk, installation__date_pose_fin_prevue__lt=nouvelle)
+             .exclude(date_prevue=nouvelle)
+             .values('date_prevue', 'installation_id',
+                     'installation__date_pose_fin_prevue').first())
+    if avant is None:
+        return None
+    fin = avant['installation__date_pose_fin_prevue']
+    if avant['date_prevue'] > fin and poses.filter(
+            installation_id=avant['installation_id'],
+            date_prevue__lte=fin).exclude(pk=intervention.pk).exists():
+        return None
+    return nouvelle
+
+
+def suivre_deplacement(intervention, nouvelle):
+    """La pose vient d'être déplacée à la date ``nouvelle`` : la fin caduque du
+    chantier est effacée. L'auteur est celui de la requête (aucun hors
+    requête)."""
+    from .models import Installation
+    user = getattr(audit_registry.current_request(), 'user', None)
+    if not getattr(user, 'is_authenticated', False):
+        user = None
+    with transaction.atomic():
+        inst = Installation.objects.select_for_update().filter(
+            pk=intervention.installation_id, company_id=intervention.company_id).first()
+        if inst is None:
+            return
+        if effacer_fin_caduque(inst, nouvelle, user):
+            inst.save(update_fields=['date_pose_fin_prevue'])
+    # L'exemplaire tenu par l'intervention ne réécrira pas l'ancienne fin.
+    tenu = intervention._state.fields_cache.get('installation')
+    if tenu is not None:
+        tenu.date_pose_fin_prevue = inst.date_pose_fin_prevue
+
+
 def _ecrire_chantier(inst, user, date_pose, date_fin, tech):
     """Date(s) et technicien du chantier, tracés au chatter ; le nouveau
     technicien responsable est notifié. Une fin devenue antérieure au début
-    est effacée."""
+    est effacée (:func:`effacer_fin_caduque`)."""
     avant = copy.copy(inst)
     inst.date_pose_prevue = date_pose
-    if date_fin is not None or (inst.date_pose_fin_prevue or date_pose) < date_pose:
+    if date_fin is not None:
         inst.date_pose_fin_prevue = date_fin
-    champs = ['date_pose_prevue', 'date_pose_fin_prevue']
+    else:
+        effacer_fin_caduque(inst, date_pose, user)
+    inst.custom_data = date_fixee(inst.custom_data)
+    champs = ['date_pose_prevue', 'date_pose_fin_prevue', 'custom_data']
     nouveau = tech is not None and tech.pk != inst.technicien_responsable_id
     if nouveau:
         inst.technicien_responsable = tech
@@ -141,26 +213,40 @@ def _ecrire_pose(inst, user, pose, date_pose, tech):
     reports, confirmation du rendez-vous remise à zéro, trace) ou crée la pose
     (même effets que la création à l'écran). Le technicien affecté est
     notifié."""
+    from . import garde_absence
     from .models import Intervention
     from .services import _notifier_intervention_assignee, replanifier
+    # Tour 3 du Planning (G3) — la pose confiée à quelqu'un va sur SON équipe
+    # (quand il n'en a qu'une), plus sur une ligne personnelle ; la garde
+    # d'absence juge cette cible (G1), jamais l'équipe quittée (G2).
+    equipe = garde_absence.equipe_du_technicien(inst.company, tech)
     if pose is not None:
-        ancien = pose.technicien_id
+        ancien, ancienne_equipe = pose.technicien_id, pose.equipe_ref_id
+        if tech is not None and tech.pk != ancien:
+            pose.equipe_ref = equipe
         replanifier(pose, date_pose, MOTIF_ASSISTANT, user,
-                    technicien_id=tech.pk if tech is not None else None)
+                    technicien_id=tech.pk if tech is not None else None,
+                    trace_chantier=False)  # ``_ecrire_chantier`` vient de le dire
+        if pose.equipe_ref_id != ancienne_equipe:
+            pose.save(update_fields=['equipe_ref'])
         if tech is not None and tech.pk != ancien:
             _notifier_intervention_assignee(pose, user)
         return pose
+    installateur = None if tech is not None else inst.technicien_responsable
+    franchi = garde_absence.garder_pose(
+        inst.company, Intervention.Type.POSE, equipe, date_pose,
+        personnes=[p for p in (tech, installateur) if p is not None])
     pose = Intervention.objects.create(
         company_id=inst.company_id, installation=inst,
         type_intervention=Intervention.Type.POSE, date_prevue=date_pose,
-        technicien=tech, created_by=user)
+        technicien=tech, equipe_ref=equipe, created_by=user)
+    garde_absence.tracer(pose, franchi)
     if tech is not None:
         _notifier_intervention_assignee(pose, user)
     elif inst.technicien_responsable_id:
         pose.equipe.add(inst.technicien_responsable_id)
     intervention_activity.log_creation(pose, user)
-    activity.log_note(inst, user, f'Intervention ajoutée : '
-                                  f'{pose.get_type_intervention_display()} ({MOTIF_ASSISTANT.lower()})')
+    activity.log_intervention_ajoutee(pose, user, f' ({MOTIF_ASSISTANT.lower()})')
     return pose
 
 

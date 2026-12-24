@@ -110,6 +110,14 @@ def photos_du_chantier(installation, peut_relire=False):
             'photos': [_ligne_bureau(p) for p in _du_chantier(installation)]}
 
 
+def nombre_de_photos(installation):
+    """Tour 5, N-2 — combien de photos la galerie de la fiche montre
+    (``photos_du_chantier``) : le compteur « Photos » du fil les ajoute à
+    celles jointes au chantier (les siennes sont jointes aux interventions,
+    donc jamais comptées deux fois)."""
+    return _du_chantier(installation).count()
+
+
 def relire(installation, photo_id, accepter, user):
     """Le bureau accepte ou retire une photo proposée ; ``None`` si elle n'est
     pas de ce chantier. Idempotent ; revenir sur une décision est permis."""
@@ -151,16 +159,21 @@ def compteurs_par_intervention(company, intervention_ids):
 
 def nouvelles_du_chantier(installation):
     """Les photos ACCEPTÉES du chantier en lignes de « Dernières nouvelles »
-    (page du client) : ``date`` = jour de l'intervention, jeton de la photo."""
+    (page du client) : ``date`` = jour de l'intervention, jamais un jour à
+    venir (photo d'une intervention datée plus tard : le jour où elle a été
+    acceptée) ; jeton de la photo."""
+    from django.utils import timezone
+    aujourd_hui = timezone.localdate()
     lignes = []
-    for token, jour in (PhotoClient.objects
-                        .filter(installation=installation,
-                                company_id=installation.company_id,
-                                etat=PhotoClient.Etat.ACCEPTEE,
-                                intervention__annulee=False,
-                                intervention__date_prevue__isnull=False)
-                        .order_by('intervention__date_prevue', 'id')
-                        .values_list('token', 'intervention__date_prevue')):
+    photos = (PhotoClient.objects
+              .filter(installation=installation, company_id=installation.company_id,
+                      etat=PhotoClient.Etat.ACCEPTEE, intervention__annulee=False,
+                      intervention__date_prevue__isnull=False)
+              .order_by('intervention__date_prevue', 'id')
+              .values_list('token', 'intervention__date_prevue', 'relue_le'))
+    for token, jour, relue in photos:
+        if jour > aujourd_hui:  # PC3-09 — aucune nouvelle datée dans le futur
+            jour = min(timezone.localtime(relue).date() if relue else aujourd_hui, aujourd_hui)
         lignes.append({'type': 'photo', 'date': jour.isoformat(), 'texte': TEXTE_NOUVELLE,
                        'photo_url': URL_PUBLIQUE.format(token=token)})
     return lignes
@@ -174,10 +187,26 @@ def photo_de_l_intervention(intervention, attachment_id):
 
 def photo_publique(token):
     """La pièce jointe d'une photo ACCEPTÉE servie au client par ``token``, ou
-    ``None`` (jeton inconnu, photo non relue ou retirée, chantier annulé)."""
-    photo = (PhotoClient.objects.select_related('attachment', 'installation')
+    ``None`` (jeton inconnu, photo non relue ou retirée, chantier annulé).
+    Critique M2 — même garde que la liste de la page : intervention de la
+    photo non annulée et datée, ET le chantier a encore un lien du client
+    servi (ni coupé, ni expiré) ; sinon ``None`` (404 neutre)."""
+    photo = (PhotoClient.objects
+             .select_related('attachment', 'installation', 'intervention')
              .filter(token=token, etat=PhotoClient.Etat.ACCEPTEE).first())
     if (photo is None or photo.installation.annule
-            or not (photo.attachment.mime or '').startswith('image/')):
+            or photo.intervention.annulee or photo.intervention.date_prevue is None
+            or not (photo.attachment.mime or '').startswith('image/')
+            or not _lien_du_client_servi(photo.installation)):
         return None
     return photo.attachment
+
+
+def _lien_du_client_servi(installation):
+    """Vrai si une intervention non annulée du chantier porte un lien du
+    client encore servi (jeton présent, non expiré) : la page qui montre la
+    photo existe toujours."""
+    from .models import Intervention
+    return any(not i.lien_client_expire for i in Intervention.objects.filter(
+        installation=installation, company_id=installation.company_id,
+        annulee=False, lien_client_token__isnull=False))

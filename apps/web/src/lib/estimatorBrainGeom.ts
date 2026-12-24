@@ -109,9 +109,10 @@ export function latticeDims(
 ): { ohRows: number; ohCols: number; rows: number; cols: number } | null {
   const ohRows = overhangM > 0 ? Math.ceil(overhangM / rowPitchM) : 0;
   const ohCols = overhangM > 0 ? Math.ceil(overhangM / colPitch) : 0;
-  const rows = Math.floor((b.vMax - b.vMin) / rowPitchM) + 2 * ohRows;
-  const cols = Math.floor((b.uMax - b.uMin) / colPitch) + 2 * ohCols;
-  if (rows <= 0 || cols <= 0 || (rows + 1) * (cols + 1) > maxCells) return null;
+  // O106-3 — la dernière rangée n'a pas besoin de l'écart qui suivrait : `+ 1`, le balayage écarte ce qui dépasse.
+  const rows = Math.floor((b.vMax - b.vMin) / rowPitchM) + 1 + 2 * ohRows;
+  const cols = Math.floor((b.uMax - b.uMin) / colPitch) + 1 + 2 * ohCols;
+  if (!(rows > 0 && cols > 0) || rows * cols > maxCells) return null;
   return { ohRows, ohCols, rows, cols };
 }
 

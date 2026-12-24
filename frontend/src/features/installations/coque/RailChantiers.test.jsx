@@ -9,9 +9,10 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import config from '../module.config.jsx'
 import { estAutoriseEntree } from '../../../router/moduleGating'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, registrePermissions } from '../../../test/fixtures/contractSamples'
 import RailChantiers from './RailChantiers'
 import CoqueChantiers from './CoqueChantiers'
+import VueEtatChantiers from '../../../pages/installations/views/VueEtatChantiers'
 import { ActionEnteteModule, AJourModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import installationsApi from '../../../api/installationsApi'
@@ -191,6 +192,27 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     mockMatchMedia(false)
   })
 
+  it('P42-02 · Commercial sur /chantiers : en-tête et rail montés ; le rail n’offre que ce qu’il peut ouvrir', () => {
+    mockMatchMedia(false)
+    const permissions = Object.fromEntries(registrePermissions().registres_roles.CANONICAL_SYSTEM_ROLES).Commercial
+    const store = configureStore({ reducer: { auth: (s = { role: 'normal', role_nom: 'Commercial', permissions }) => s } })
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/chantiers']}>
+          <CoqueChantiers config={config}><VueEtatChantiers items={[]} /></CoqueChantiers>
+        </MemoryRouter>
+      </Provider>,
+    )
+    expect(container.querySelector('.ch-coque')).toHaveAttribute('data-cadre', 'plein')
+    expect(screen.getByTestId('ch-entete-module')).toHaveTextContent('Chantiers')
+    expect(screen.getByRole('heading', { name: /Chantiers/ }).querySelector('.sr-only')).toHaveTextContent('Chantiers')
+    expect(vuesRail()).toEqual(['/chantiers', '/chantiers/materiel', '/parc'])
+    ouvrirPlus()
+    for (const ferme of ['/interventions', '/ma-journee', '/chantiers/demandes-achat', '/chantiers/approvisionnement']) {
+      expect(liensPlus()).not.toContain(ferme)
+    }
+  })
+
   it('vue du rail sur bureau : en-tête du module, date en toutes lettres ; la sortie vers les applications est dans « Plus »', () => {
     mockMatchMedia(false)
     const { container } = rendreCoque('/planification')
@@ -288,7 +310,9 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/61-coque.css'), 'utf8')
     const plein = css.slice(css.indexOf(".chantiers-v2.ch-coque[data-cadre='plein'] {"))
     expect(plein.slice(0, plein.indexOf('}'))).toMatch(/align-self: flex-start;[\s\S]*min-height: 100vh;/)
-    expect(css).toMatch(/body:has\(\.chantiers-v2\.ch-coque\),\s*\.layout-content:has\(\.chantiers-v2\.ch-coque\) \{ background: var\(--ch-fond\); \}/)
+    expect(css).toMatch(/\.chantiers-v2\.ch-coque \{ background: var\(--ch-fond\); \}/)
+    expect(css).toMatch(/\.chantiers-v2\.ch-coque:not\(\[data-cadre='plein'\]\) \{ box-shadow: 0 0 0 100vmax var\(--ch-fond\); \}/)
+    expect(css).not.toMatch(/(body|\.layout-content):has\([^{]*\{ background/)
     expect(css).toMatch(/\.ch-coque \.lp-view-area \{ background: transparent; \}/)
   })
 

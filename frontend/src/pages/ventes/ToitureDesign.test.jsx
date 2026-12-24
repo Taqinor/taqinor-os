@@ -28,6 +28,9 @@ vi.mock('../../features/calepinage/atelier/coque/etapes/panneaux/constructeur', 
   const vrai = await original()
   return { ...vrai, usePoseVivante: (actif, api) => vrai.usePoseVivante(isoler.lecteurs ? false : actif, api) }
 })
+// R105-6 — « Recharger » confirmé recharge SANS la seconde demande (celle du navigateur) : on observe l'appel, jsdom ne recharge pas.
+const rechargerSansGardeMock = vi.hoisted(() => vi.fn())
+vi.mock('../../ui/useDirtyGuard', async (original) => ({ ...(await original()), rechargerSansGarde: rechargerSansGardeMock }))
 vi.mock('../../features/calepinage/brouillon', async (original) => {
   const vrai = await original()
   const minuteurCoupe = { definir: (tic) => { isoler.ticBrouillon = tic; return 1 }, annuler: () => {} }
@@ -47,6 +50,7 @@ import ventesApi from '../../api/ventesApi'
 import crmApi from '../../api/crmApi'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
+import { emitSessionRestored } from '../../providers/session-bridge'
 import ToitureDesign from './ToitureDesign'
 import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
 import { publierPoseModifiee } from '../../features/calepinage/atelier/simulationFraiche' // ACAL2112
@@ -67,7 +71,9 @@ function servirConceptionDevis(reponse = reponseContrat('calepinage', 'calepinag
 beforeEach(() => {
   reinitialiserBoot()
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false; isoler.ticBrouillon = null })
+// Un brouillon non choisi n'est jamais effacé (constats 3 et 4) : celui d'un test serait proposé au suivant.
+const oublierBrouillons = () => Object.keys({ ...window.localStorage }).filter((cle) => cle.startsWith('calepinage_brouillon')).forEach((cle) => window.localStorage.removeItem(cle))
+afterEach(() => { cleanup(); oublierBrouillons(); vi.clearAllMocks(); isoler.lecteurs = false; isoler.brouillon = false; isoler.ticBrouillon = null })
 
 describe('ToitureDesign — mode devis (PV20)', () => {
   it('résout le calepinage lié puis boote sur SON design-context (ACAL37)', async () => {
@@ -233,10 +239,70 @@ describe('ToitureDesign — mode devis (PV20)', () => {
     const fermer = await screen.findByTestId('cal-retour-liste') // Coque (22/11) : « ‹ Devis » du bandeau referme l'atelier
     expect(fermer).toBeInstanceOf(HTMLButtonElement)
     await userEvent.click(fermer)
-    // `navigate(-1)` : on referme exactement comme le geste qui a ouvert cet
-    // écran (lead, liste des devis, générateur…) l'a amené — jamais une
-    // cible en dur.
-    expect(navigateMock).toHaveBeenCalledWith(-1)
+    // R105-3 — le bouton mène où il le DIT (« ‹ Devis » → le devis) : `navigate(-1)` n'était qu'un Retour du navigateur,
+    // qui revenait à l'étape précédente de l'atelier au lieu de le quitter.
+    expect(fermer).toHaveTextContent('Devis')
+    expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`)
+    expect(navigateMock).not.toHaveBeenCalledWith(-1)
+  })
+
+  it('R105-3 — « ‹ Calepinages » mène à la liste des calepinages, jamais un Retour du navigateur', async () => {
+    calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    const retour = await screen.findByTestId('cal-retour-liste')
+    expect(retour).toHaveTextContent('Calepinages')
+    await userEvent.click(retour)
+    expect(navigateMock).toHaveBeenCalledWith('/calepinage')
+    expect(navigateMock).not.toHaveBeenCalledWith(-1)
+  })
+
+  it('R105-2 — brouillon d’avant un enregistrement fait ailleurs : proposé avec « le dossier a été modifié depuis », jamais purgé en silence', async () => {
+    const id = CTX_CAL.calepinage.id
+    const ancienne = `calepinage_brouillon:${id}:anonyme:${'0'.repeat(64)}`
+    window.localStorage.setItem(ancienne, JSON.stringify({ layout: { version: 2, zones: [{ id: 'mon-travail' }] }, horodatage: '2026-10-01T09:00:00.000Z' }))
+    try {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      rendreCalepinage(id)
+      expect(await screen.findByTestId('cal-brouillon-perime')).toHaveTextContent(/le dossier a été modifié depuis/)
+      expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/Brouillon non enregistré du 01\/10\/2026/)
+      expect(screen.getByTestId('cal-brouillon-reprendre')).toHaveTextContent(/Reprendre mon brouillon sur la nouvelle version/)
+      expect(screen.getByTestId('cal-brouillon-reprendre').textContent).toBe('Reprendre mon brouillon sur la nouvelle version') // téléphone — la date vit dans le titre, jamais sur le bouton
+      expect(screen.getByTestId('cal-brouillon-detail')).toHaveTextContent(/il remplacera ce qui a été enregistré entre-temps/)
+      expect(window.localStorage.getItem(ancienne)).not.toBeNull() // l'ouverture ne l'a pas retiré
+      await userEvent.click(screen.getByTestId('cal-brouillon-ignorer')) // effacé parce que l'utilisateur l'a choisi
+      expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull()
+      expect(window.localStorage.getItem(ancienne)).toBeNull()
+      expect(calepinageApi.calepinages.effacerBrouillon).toHaveBeenCalledWith(String(id))
+    } finally {
+      window.localStorage.removeItem(ancienne)
+    }
+  })
+
+  it('R105-5 — le bandeau dit ce que le brouillon contient ; « Effacer ce brouillon » demande confirmation', async () => {
+    const id = CTX_CAL.calepinage.id
+    const cle = `calepinage_brouillon:${id}:anonyme:${CTX_CAL.geometrie.empreinte_document}`
+    const layout = { version: 2, zones: [{ id: 'z1', geometry: { panels: [{ cx: 0, cy: 0 }, { cx: 1, cy: 0 }] } }] }
+    window.localStorage.setItem(cle, JSON.stringify({ layout, horodatage: '2026-10-05T09:00:00.000Z', etape: 'panneaux' }))
+    try {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      rendreCalepinage(id)
+      expect(await screen.findByTestId('cal-brouillon-resume')).toHaveTextContent('2 panneaux posés · étape Panneaux')
+      confirmMock.mockClear()
+      confirmMock.mockResolvedValueOnce(false) // « Garder le brouillon »
+      await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
+      await waitFor(() => expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({
+        title: 'Effacer ce brouillon ?', confirmLabel: 'Effacer le brouillon', cancelLabel: 'Garder le brouillon',
+        description: expect.stringMatching(/05\/10\/2026.*2 panneaux posés · étape Panneaux/),
+      })))
+      expect(screen.getByTestId('cal-brouillon-bandeau')).toBeTruthy()
+      expect(window.localStorage.getItem(cle)).not.toBeNull()
+      expect(calepinageApi.calepinages.effacerBrouillon).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByTestId('cal-brouillon-ignorer')) // confirmé (OUI par défaut du harnais)
+      await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+      expect(window.localStorage.getItem(cle)).toBeNull()
+    } finally {
+      window.localStorage.removeItem(cle)
+    }
   })
 
   /* ACAL85 — une conception NON enregistrée ne se perd plus en silence :
@@ -276,10 +342,12 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         await userEvent.click(fermer)
         await waitFor(() => expect(confirmMock).toHaveBeenCalledWith(
           expect.objectContaining({ title: 'Quitter sans enregistrer ?' })))
-        expect(navigateMock).not.toHaveBeenCalledWith(-1)
+        expect(navigateMock).not.toHaveBeenCalled() // « Rester » : on reste
 
+        // R105-3 — « Quitter » quitte : vers le devis que le bouton nomme, jamais l'étape précédente de l'atelier.
         await userEvent.click(fermer)
-        await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(-1))
+        await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`))
+        expect(navigateMock).not.toHaveBeenCalledWith(-1)
         expect(natif).not.toHaveBeenCalled()
       } finally {
         natif.mockRestore()
@@ -413,6 +481,168 @@ describe('ToitureDesign — mode devis (PV20)', () => {
       }
     }, 40000)
 
+    it('session expirée : la phrase part dès la reconnexion sur place, sans attendre le clic suivant', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockRejectedValue({ response: { status: 401, data: { detail: 'Token is invalid or expired' } } })
+      bootHydrate()
+      rendreCalepinage(CTX_CAL.calepinage.id)
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+      expect((await screen.findAllByText(/Votre session a expiré/)).length).toBeGreaterThan(0)
+      act(() => emitSessionRestored())
+      await waitFor(() => expect(screen.queryByText(/Votre session a expiré/)).toBeNull())
+    })
+
+    it('R105-6 — « Recharger » sur une scène modifiée : UNE seule confirmation, puis le rechargement sans celle du navigateur', async () => {
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockRejectedValue(
+        { response: { status: 409, data: exempleContrat('calepinage', 'calepinage_layout_section', 'exemple_conflit_409') } })
+      bootHydrate()
+      rendreCalepinage(CTX_CAL.calepinage.id)
+      await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'z1', neededAuto: false, neededPanels: 9 }] })
+      await waitFor(() => expect(beforeunloadArme()).toBe(true), { timeout: 5000 })
+      await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+      confirmMock.mockClear()
+      await userEvent.click(await screen.findByTestId('cal-document-modifie-recharger'))
+      await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalledTimes(1))
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Modifications non enregistrées', confirmLabel: 'Recharger quand même' }))
+    })
+
+    /* Constats 3, 4 et 10 — le brouillon PROPOSÉ (reconnu par son horodatage) n'est ni écrasé ni effacé sans le geste qui le
+       vise, et le travail en cours reste rangé. `place` est l'unique place du serveur, tenue par les vrais appels de l'écran. */
+    const ID = CTX_CAL.calepinage.id
+    const CLE = `calepinage_brouillon:${ID}:anonyme:${CTX_CAL.geometrie.empreinte_document}`
+    const PROPOSE = { layout: { version: 2, zones: [{ id: 'travail-propose' }] }, horodatage: '2026-10-05T09:00:00.000Z' }
+    const COURANT = { ...LAYOUT, zones: [{ id: 'travail-courant', neededAuto: false, neededPanels: 9 }] }
+    const ouvrirAvecPlace = async (place, { bandeau = true } = {}) => {
+      isoler.brouillon = true
+      calepinageApi.calepinages.brouillon.mockImplementation(async () => ({ data: place.v }))
+      calepinageApi.calepinages.envoyerBrouillon.mockImplementation(async (_id, corps) => { place.v = corps; return { data: corps } })
+      calepinageApi.calepinages.effacerBrouillon.mockImplementation(async () => { place.v = null; return { data: null } })
+      calepinageApi.calepinages.designContext.mockResolvedValue(reponseContrat('calepinage', 'calepinage_design_context'))
+      bootHydrate()
+      rendreCalepinage(ID)
+      if (bandeau) await screen.findByTestId('cal-brouillon-bandeau')
+      await waitFor(() => expect(isoler.ticBrouillon).toBeTypeOf('function'))
+    }
+    const travailler = async (layout = COURANT) => {
+      fireEvent.pointerDown(document.body)
+      serializeLayout.mockReturnValue(layout)
+      await act(async () => { isoler.ticBrouillon(); isoler.ticBrouillon() })
+    }
+    const rouvrir = async (place, options) => {
+      cleanup(); reinitialiserBoot(); isoler.ticBrouillon = null; initRoofToolPro8.mockClear()
+      await ouvrirAvecPlace(place, options)
+    }
+    const local = () => Object.values({ ...window.localStorage }).join('\n')
+    const viderStockages = () => { window.localStorage.clear(); window.sessionStorage.clear(); calepinageApi.calepinages.brouillon.mockResolvedValue({ data: null }) }
+
+    it('Constats 3 et 4 — travailler sans choisir garde le brouillon proposé ; « Effacer » n’efface que lui, le travail en cours reste rangé des deux côtés', async () => {
+      const place = { v: { ...PROPOSE, base_empreinte: CTX_CAL.geometrie.empreinte_document } }
+      window.localStorage.setItem(CLE, JSON.stringify(PROPOSE))
+      try {
+        await ouvrirAvecPlace(place)
+        await travailler()
+        expect(JSON.parse(window.localStorage.getItem(CLE)).layout.zones[0].id).toBe('travail-courant') // le filet du travail en cours
+        expect(place.v.layout.zones[0].id).toBe('travail-courant')
+        expect(local()).toContain('travail-propose')
+        await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
+        await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+        await attendre(50)
+        expect(local()).not.toContain('travail-propose')
+        expect(JSON.parse(window.localStorage.getItem(CLE)).layout.zones[0].id).toBe('travail-courant')
+        expect(place.v?.layout.zones[0].id).toBe('travail-courant')
+      } finally { viderStockages() }
+    }, 20000)
+
+    it('Constats 3 et 4 — travailler puis « Reprendre » : l’atelier repart du brouillon proposé, le travail en cours est proposé ensuite', async () => {
+      const place = { v: null }
+      window.localStorage.setItem(CLE, JSON.stringify(PROPOSE))
+      try {
+        await ouvrirAvecPlace(place)
+        await travailler()
+        await userEvent.click(screen.getByTestId('cal-brouillon-reprendre'))
+        await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalled())
+        await rouvrir(place, { bandeau: false })
+        expect(JSON.stringify(initRoofToolPro8.mock.calls[0][0].hydrate)).toContain('travail-propose')
+        // La suite du brouillon repris le remplace ; le travail mis de côté, lui, reste.
+        await travailler({ ...LAYOUT, zones: [{ id: 'suite-du-repris', neededAuto: false, neededPanels: 7 }] })
+        expect(local()).toContain('suite-du-repris')
+        expect(local()).toContain('travail-courant')
+        expect(local()).not.toContain('travail-propose')
+      } finally { viderStockages() }
+    }, 20000)
+
+    it('Constats 3 et 4 — brouillon du SEUL serveur : le premier geste puis un enregistrement ne le perdent pas, il est reproposé', async () => {
+      const place = { v: { ...PROPOSE, base_empreinte: CTX_CAL.geometrie.empreinte_document } }
+      try {
+        await ouvrirAvecPlace(place)
+        expect(local()).not.toContain('travail-propose') // ouvrir n'écrit rien
+        await travailler()
+        expect(place.v.layout.zones[0].id).toBe('travail-courant')
+        expect(local()).toContain('travail-propose')
+        calepinageApi.calepinages.enregistrerLayoutCalepinageConditionnel.mockResolvedValue({ data: { inchange: false, version: 3 } })
+        await userEvent.click(await screen.findByRole('button', { name: /Enregistrer le calepinage/ }))
+        await waitFor(() => expect(screen.queryByTestId('cal-brouillon-bandeau')).toBeNull())
+        await rouvrir(place)
+        expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/05\/10\/2026/)
+        expect(local()).not.toContain('travail-courant') // enregistré : plus de brouillon
+      } finally { viderStockages() }
+    }, 20000)
+
+    it('Constat 10 — un brouillon local ancien ne cache pas celui, plus récent, d’un autre appareil ; l’ancien reste et est proposé à son tour', async () => {
+      const place = { v: { layout: { version: 2, zones: [{ id: 'travail-du-telephone' }] }, horodatage: '2026-10-06T09:00:00.000Z', base_empreinte: CTX_CAL.geometrie.empreinte_document } }
+      window.localStorage.setItem(CLE, JSON.stringify(PROPOSE))
+      try {
+        await ouvrirAvecPlace(place)
+        await waitFor(() => expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/06\/10\/2026/))
+        await userEvent.click(screen.getByTestId('cal-brouillon-ignorer'))
+        await waitFor(() => expect(place.v).toBeNull())
+        expect(local()).toContain('travail-propose')
+        await rouvrir(place)
+        expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/05\/10\/2026/)
+      } finally { viderStockages() }
+    }, 20000)
+
+    it.each([['proposé', false], ['repris', true]])('Constat 10 — brouillon local plus récent (%s) : la copie plus ancienne du serveur n’est pas écrasée en silence par le premier geste', async (_nom, repris) => {
+      const place = { v: { layout: { version: 2, zones: [{ id: 'travail-du-telephone' }] }, horodatage: '2026-10-04T09:00:00.000Z', base_empreinte: CTX_CAL.geometrie.empreinte_document } }
+      window.localStorage.setItem(CLE, JSON.stringify(PROPOSE))
+      try {
+        await ouvrirAvecPlace(place)
+        expect(screen.getByTestId('cal-brouillon-bandeau').textContent).toMatch(/05\/10\/2026/)
+        if (repris) {
+          await userEvent.click(screen.getByTestId('cal-brouillon-reprendre'))
+          await waitFor(() => expect(rechargerSansGardeMock).toHaveBeenCalled())
+          await rouvrir(place, { bandeau: false })
+        }
+        await attendre(50)
+        await travailler()
+        expect(place.v.layout.zones[0].id).toBe('travail-courant')
+        expect(local()).toContain('travail-du-telephone')
+      } finally { viderStockages() }
+    }, 20000)
+
+    it('Constat 6 — quitter l’atelier (Retour, lien interne) avant tout tic garde le dernier travail ; sans geste, rien', async () => {
+      const place = { v: null }
+      try {
+        await ouvrirAvecPlace(place, { bandeau: false })
+        serializeLayout.mockReturnValue({ ...LAYOUT, zones: [{ id: 'recalcul-de-l-outil' }] })
+        cleanup()
+        expect(window.localStorage.getItem(CLE)).toBeNull()
+        serializeLayout.mockReturnValue(LAYOUT)
+        await rouvrir(place, { bandeau: false })
+        fireEvent.pointerDown(document.body)
+        await attendre(5)
+        serializeLayout.mockReturnValue(COURANT)
+        cleanup()
+        expect(JSON.parse(window.localStorage.getItem(CLE)).layout.zones[0].id).toBe('travail-courant')
+        expect(place.v.layout.zones[0].id).toBe('travail-courant')
+      } finally { viderStockages() }
+    }, 20000)
+
     it('scène inchangée → Fermer sans confirmation, beforeunload désarmé', async () => {
       servirConceptionDevis(
         reponseContrat('calepinage', 'calepinage_design_context'))
@@ -424,7 +654,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         await waitFor(() => expect(serializeLayout).toHaveBeenCalled())
         await userEvent.click(fermer)
         expect(confirmer).not.toHaveBeenCalled()
-        expect(navigateMock).toHaveBeenCalledWith(-1)
+        expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`)
         expect(beforeunloadArme()).toBe(false)
       } finally {
         confirmer.mockRestore()
@@ -454,7 +684,7 @@ describe('ToitureDesign — mode devis (PV20)', () => {
         await waitFor(() => expect(beforeunloadArme()).toBe(false))
         await userEvent.click(fermer)
         expect(confirmer).not.toHaveBeenCalled()
-        expect(navigateMock).toHaveBeenCalledWith(-1)
+        expect(navigateMock).toHaveBeenCalledWith(`/ventes/devis/${DEVIS_ID}`)
       } finally {
         confirmer.mockRestore()
       }

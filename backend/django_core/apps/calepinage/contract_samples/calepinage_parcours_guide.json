@@ -10,6 +10,7 @@
       {"cle": "resultats", "etat": "bloque"},
       {"cle": "documents", "etat": "a_faire"}
     ],
+    "ombres_a_compter": false,
     "manque": [
       {
         "code": "reglage_manquant",
@@ -45,6 +46,7 @@
       {"cle": "resultats", "etat": "a_faire"},
       {"cle": "documents", "etat": "a_faire"}
     ],
+    "ombres_a_compter": false,
     "manque": []
   }
 }

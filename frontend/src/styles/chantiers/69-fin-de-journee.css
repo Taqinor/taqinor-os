@@ -10,7 +10,7 @@
   background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px;
 }
 .chantiers-v2 .ch-fin__entete {
-  display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px 14px 4px 4px;
+  display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 4px 14px 4px 4px;
   border-radius: var(--ch-rayon-entete); background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
@@ -26,7 +26,7 @@
 .chantiers-v2 .ch-fin__jour { font-size: 13px; font-weight: 600; color: var(--ch-texte-2); flex-shrink: 0; }
 .chantiers-v2 .ch-fin__jour::first-letter { text-transform: uppercase; }
 
-.chantiers-v2 .ch-fin__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 0 4px; }
+.chantiers-v2 .ch-fin__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 4px 4px 0; }
 .chantiers-v2 .ch-fin__carte {
   display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px;
   border-radius: var(--ch-rayon-panneau); background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
@@ -41,7 +41,7 @@
 .chantiers-v2 .ch-fin__chiffre:first-child { flex: 1.35; padding-left: 0; }
 .chantiers-v2 .ch-fin__chiffre + .ch-fin__chiffre { border-left: 1px solid var(--ch-filet); }
 .chantiers-v2 .ch-fin__nombre { font-family: var(--ch-police-titre); font-size: 26px; font-weight: 700; line-height: 30px; }
-.chantiers-v2 .ch-fin__h { font-size: 14px; font-weight: 500; }
+.chantiers-v2 .ch-fin__h { font-size: 14px; font-weight: 500; line-height: 0; }
 .chantiers-v2 .ch-fin__vide { font-size: 15px; font-weight: 600; line-height: 30px; color: var(--ch-texte-2); font-style: italic; }
 .chantiers-v2 .ch-fin__libelle { font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__lignes {
@@ -52,21 +52,28 @@
 .chantiers-v2 .ch-fin__ligne svg { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__ligne[data-fait] svg { color: var(--ch-ok); }
 
-/* lot 3 (ACHT1517) — la photo « chantier nettoyé » se prend sur la ligne. */
-.chantiers-v2 .ch-fin__nettoye { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+/* lot 3 (ACHT1517) — la photo « chantier nettoyé » se prend sur la ligne, qui
+   garde les 26 px des autres ; l'appui est étendu à 44 px par le ::before. */
 .chantiers-v2 .ch-fin__photo-nettoye {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px;
-  border-radius: 13px; background: var(--ch-fond); color: var(--ch-texte-1); font-size: 15px; font-weight: 600;
+  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0;
+  vertical-align: top; color: var(--ch-texte-1); font-size: 14px; line-height: 20px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
 }
+.chantiers-v2 .ch-fin__photo-nettoye::before { content: ''; position: absolute; inset: -12px -4px; }
+.chantiers-v2 .ch-fin__ligne .ch-fin__photo-nettoye svg { color: inherit; }
 
 /* lot 3 (ACHT1903) — « Pour le client » (maquette TelPhotos) : grille de 3,
    vignettes de 66 px, rayon 12 ; choisie = cerne navy de 3 px et rang dans un
    rond plein ; pas choisie = rond vide cerclé de blanc ; libellé en pastille. */
 .chantiers-v2 .ch-fin__client { gap: 0; padding: 14px 16px; }
+.chantiers-v2 .ch-fin__attente { min-height: 238px; box-sizing: border-box; }
 .chantiers-v2 .ch-fin__client .ch-fin__tete { align-items: center; min-height: 20px; }
 .chantiers-v2 .ch-fin__compte { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__compte[data-complet] { color: var(--ch-ok); }
-.chantiers-v2 .ch-fin__consigne { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-fin__consigne { margin-top: 4px; min-height: 36px; font-size: 13px; line-height: 18px; color: var(--ch-texte-2); }
+/* Le refus, à la place de la consigne : texte à 7:1, le signe porte la couleur. */
+.chantiers-v2 .ch-fin__consigne[data-refus] { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-fin__consigne[data-refus] svg { margin-top: 1px; color: var(--ch-refus); }
 .chantiers-v2 .ch-fin__photos { margin-top: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 66px; gap: 8px; }
 .chantiers-v2 .ch-fin__photo {
   position: relative; overflow: hidden; padding: 0; border: 0; border-radius: 12px; background: var(--ch-surface-2);
@@ -90,13 +97,21 @@
 .chantiers-v2 .ch-fin__photo-rond svg { width: 14px; height: 14px; stroke-width: 3; }
 .chantiers-v2 .ch-fin__photo[data-etat='retiree'] .ch-fin__photo-rond { display: none; }
 .chantiers-v2 .ch-fin__photo[data-etat='retiree'] img { opacity: 0.45; }
+/* Une ligne de 22 px en bas à gauche : la pastille ne mange jamais la photo. Marges
+   de 4 px : un nom court tient entier dans une case de 103 px. */
 .chantiers-v2 .ch-fin__photo-nom {
-  position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); box-sizing: border-box; height: 22px;
-  display: inline-block; padding: 0 7px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  position: absolute; left: 4px; bottom: 6px; max-width: calc(100% - 8px); box-sizing: border-box; height: 22px;
+  display: flex; gap: 3px; padding: 0 3px; border-radius: 7px; overflow: hidden; white-space: nowrap;
   background: color-mix(in srgb, var(--ch-navy) 80%, transparent); color: var(--ch-navy-texte);
   font-size: 13px; font-weight: 500; line-height: 22px;
 }
-.chantiers-v2 .ch-fin__client .ch-fin__secondaire, .chantiers-v2 .ch-fin__client .ch-fin__refus { margin-top: 10px; }
+.chantiers-v2 .ch-fin__photo-nom > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chantiers-v2 .ch-fin__photo-nom > .ch-fin__moment { flex: none; }
+/* « Voir les N autres » : une case de la grille, pas une rangée de plus. */
+.chantiers-v2 .ch-fin__autres {
+  padding: 4px; border-radius: 12px; background: var(--ch-surface-2); border: 1px solid var(--ch-filet);
+  color: var(--ch-texte-1); font-size: 13px; line-height: 18px; font-weight: 600;
+}
 
 .chantiers-v2 .ch-fin__secondaire {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -106,7 +121,7 @@
 }
 /* ACHT1408 D (TelPhotos) — la carte garde la hauteur de la maquette (champ de
    60px, « Dicter » à côté) au lieu de s'étirer. */
-.chantiers-v2 .ch-fin__mot { flex: none; padding: 12px 16px; }
+.chantiers-v2 .ch-fin__mot { flex: none; gap: 8px; padding: 12px 16px; }
 .chantiers-v2 .ch-fin__saisie { display: flex; align-items: flex-start; gap: 10px; }
 .chantiers-v2 .ch-fin__saisie textarea {
   /* lot 3 (ACHT1408) — champ sans bordure ni poignée (maquette) : fond de page, rayon 12. */
@@ -115,10 +130,30 @@
   color: var(--ch-texte-1); font-size: 14px; line-height: 20px;
 }
 .chantiers-v2 .ch-fin__saisie textarea::placeholder { color: var(--ch-texte-2); }
-.chantiers-v2 .ch-fin__dicter { min-width: 56px; min-height: 56px; border-radius: 28px; }
-.chantiers-v2 .ch-fin__dictee { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* « Dicter » (maquette) : rond de 60 px, icône de 20 et libellé dedans. Le
+   libellé est posé sur le bouton sans prendre l'appui. */
+.chantiers-v2 .ch-fin__dicter {
+  box-sizing: border-box; width: 60px; height: 60px; min-width: 60px; min-height: 60px; padding: 0 0 18px;
+  border: 0; border-radius: 30px; background: var(--ch-fond); color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-fin__dicter svg { width: 20px; height: 20px; }
+/* Pendant l'écoute : un carré « arrêter » cerclé, à la place du micro barré qui se lit « micro coupé ». */
+.chantiers-v2 .ch-fin__dicter[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--ch-refus); }
+.chantiers-v2 .ch-fin__dicter[aria-pressed='true'] svg { display: none; }
+.chantiers-v2 .ch-fin__dicter[aria-pressed='true']::after {
+  content: ''; display: block; flex: none; width: 16px; height: 16px; border-radius: 3px; background: var(--ch-refus);
+}
+.chantiers-v2 .ch-fin__dictee { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; }
 .chantiers-v2 .ch-fin__dictee:not(:has(button)) { display: none; }
-.chantiers-v2 .ch-fin__dictee-libelle { font-size: 13px; font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-fin__dictee-libelle {
+  position: absolute; top: 33px; left: 0; right: 0; pointer-events: none;
+  text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--ch-texte-1);
+}
+.chantiers-v2 .ch-fin__dictee-libelle[data-ecoute='oui'] { display: none; }
+.chantiers-v2 .ch-fin__dictee:has(button[aria-pressed='true']) .ch-fin__dictee-libelle[data-ecoute='oui'] { display: block; }
+.chantiers-v2 .ch-fin__dictee:has(button[aria-pressed='true']) .ch-fin__dictee-libelle[data-ecoute='non'] { display: none; }
+/* Micro refusé : le message du composant reste lisible, sous le rond. */
+.chantiers-v2 .ch-fin__dictee p { font-size: 13px; line-height: 16px; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-fin__echo { font-size: 15px; line-height: 22px; color: var(--ch-texte-1); overflow-wrap: anywhere; }
 
 .chantiers-v2 .ch-fin__etat {
@@ -144,8 +179,11 @@
 }
 
 /* L'unique bouton or, collé au bas de l'écran (zone du pouce). */
+.chantiers-v2 .ch-fin__bas { position: sticky; bottom: 0; margin-top: auto; }
+/* Fond plein : ce qui défile dessous ne se lit pas entre le bandeau et le pied. */
+.chantiers-v2 .ch-fin__messages { display: flex; flex-direction: column; gap: 8px; margin: 0 -12px; padding: 0 16px 14px; background: var(--ch-fond); }
 .chantiers-v2 .ch-fin__pied {
-  position: sticky; bottom: 0; margin: auto -12px 0; padding: 12px 16px 14px;
+  margin: 0 -12px; padding: 12px 16px 14px;
   display: flex; flex-direction: column; gap: 6px;
   /* lot 3 (ACHT1408) — pied posé par une ombre vers le HAUT (maquette). */
   background: var(--ch-surface);
@@ -160,14 +198,24 @@
 .chantiers-v2 .ch-fin__or:disabled { opacity: 0.75; }
 /* fix-tel S2 — confirmation après « Terminer la journée ». */
 .chantiers-v2 .ch-fin__confirme {
-  display: flex; align-items: center; gap: 8px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 4px;
   font-size: 14px; font-weight: 600; color: var(--ch-texte-1);
 }
 .chantiers-v2 .ch-fin__confirme svg { color: var(--ch-ok); }
 .chantiers-v2 .ch-fin__confirme[data-en-file] svg { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-fin__pied .ch-fin__secondaire { width: 100%; }
-.chantiers-v2 .ch-fin__aide { font-size: 13px; line-height: 18px; text-align: center; color: var(--ch-texte-2); }
+/* La phrase du pied est centrée sur ses 36 px (milieu à y 812), sur une ligne comme sur deux. */
+.chantiers-v2 .ch-fin__aide {
+  display: flex; align-items: center; justify-content: center; min-height: 36px;
+  font-size: 13px; line-height: 18px; text-align: center; color: var(--ch-texte-2);
+}
 @media (hover: hover) {
   .chantiers-v2 .ch-fin__retour:hover,
+  .chantiers-v2 .ch-fin__autres:hover,
   .chantiers-v2 .ch-fin__secondaire:hover { background: color-mix(in srgb, var(--ch-navy) 5%, var(--ch-surface)); }
 }
+
+/* Fenêtre de confirmation, en portail hors `.chantiers-v2` : `.safe-top` ramenait sa marge haute à 0 (titre à 1 px
+   du bord), et ses boutons faisaient 40 px pour un doigt ganté. */
+body:has(.ch-fin, .ch-toit) [role='alertdialog'].safe-top { padding-top: max(20px, env(safe-area-inset-top)); }
+body:has(.ch-fin, .ch-toit) [role='alertdialog'].safe-top button { min-height: 48px; }

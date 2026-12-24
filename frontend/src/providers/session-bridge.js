@@ -52,6 +52,13 @@ export function emitSessionExpired() {
   window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT))
 }
 
+// La reconnexion SUR PLACE a réussi (SessionProvider) : les écrans restés ouverts retirent leur phrase
+// « session expirée » sans attendre le geste suivant (atelier de calepinage).
+export const SESSION_RESTORED_EVENT = 'taqinor:session-restored'
+export function emitSessionRestored() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SESSION_RESTORED_EVENT))
+}
+
 // AERR51 — une ÉCRITURE refusée par l'expiration n'est pas partie : posé par
 // l'intercepteur juste avant `emitSessionExpired()`, lu (et remis à faux) par
 // le SessionProvider après la reconnexion. Jamais de rejeu automatique.
@@ -85,7 +92,9 @@ export const SW_MEDIA_CACHE = 'taqinor-media-v1'
 // déconnexion, quel que soit l'écran ouvert. Les écouteurs du module n'existent que s'il a été chargé ; ici,
 // rien du module n'est importé (préfixes de clés et nom de file seulement : le paquet initial ne grossit pas).
 // ACAL1949 — et le brouillon / pan en attente du RELEVÉ de visite (`calepinage/releve/useBrouillonReleve.js`).
-export const PREFIXES_VIDES_A_LA_DECONNEXION = ['taches:', 'taqinor:draft:taches:', 'taqinor.releve.']
+export const PREFIXES_VIDES_A_LA_DECONNEXION = ['taches:', 'taqinor:draft:taches:', 'taqinor.releve.',
+  // Accord GPS gardé par « Ma journée » : sur un téléphone partagé, il ne vaut que pour la session de son auteur.
+  'taqinor.gps-accord.']
 export const FILES_VIDEES_A_LA_DECONNEXION = ['taches']
 // ACAL1949 (revue) — photos et relevés de visite gardés hors ligne par le CALEPINAGE (file binaire partagée) : vidés à
 // chaque déconnexion, même quand aucun écran du calepinage n'a été ouvert depuis le rechargement (son module n'est

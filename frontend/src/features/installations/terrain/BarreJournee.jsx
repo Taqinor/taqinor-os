@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
-import { LayoutGrid, MoreHorizontal, SquareKanban, Sun } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { LayoutGrid, MoreHorizontal, Sun } from 'lucide-react'
 import { useActiveApp, HOME_MENU_PATH } from '../../../lib/apps/ActiveAppContext'
 import { VoletSurPlace } from '../InterventionFieldExecution'
 
@@ -19,13 +19,22 @@ import { VoletSurPlace } from '../InterventionFieldExecution'
    puis l'écran agit. */
 const JOURNEE = '/ma-journee'
 const CHANTIERS = '/chantiers'
+// Les trois colonnes libres de la maquette (la bibliothèque les met dans un carré).
+const COLONNES = (
+  <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+    <rect x="3.5" y="4.5" width="5" height="15" rx="1.5" /><rect x="10" y="4.5" width="5" height="10" rx="1.5" />
+    <rect x="16.5" y="4.5" width="4" height="7" rx="1.5" />
+  </svg>)
 
 export default function BarreJournee({ actions = [] }) {
   const app = useActiveApp()
+  const { pathname } = useLocation()
   const [plus, setPlus] = useState(false)
   const items = app?.items ?? []
   const chantiers = items.some((i) => i.to === CHANTIERS)
   const autres = items.filter((i) => i.to !== JOURNEE && !(chantiers && i.to === CHANTIERS))
+  // Un écran rangé sous « Plus » (Matériel…) allume « Plus » : on sait toujours où l'on est.
+  const dansPlus = autres.some((i) => i.to === pathname)
   const onglet = ({ isActive }) => `ch-barre__onglet${isActive ? ' is-actif' : ''}`
   const picto = (icone) => <span className="ch-barre__pastille" aria-hidden="true">{icone}</span>
   return (
@@ -36,9 +45,9 @@ export default function BarreJournee({ actions = [] }) {
         </NavLink>
         {chantiers && (
           <NavLink to={CHANTIERS} end className={onglet}>
-            {picto(<SquareKanban className="size-5" />)}<span>Mes chantiers</span>
+            {picto(COLONNES)}<span>Mes chantiers</span>
           </NavLink>)}
-        <button type="button" className="ch-barre__onglet" aria-haspopup="dialog" onClick={() => setPlus(true)}>
+        <button type="button" className={onglet({ isActive: dansPlus })} aria-haspopup="dialog" onClick={() => setPlus(true)}>
           {picto(<MoreHorizontal className="size-5" />)}<span>Plus</span>
         </button>
       </nav>

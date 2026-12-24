@@ -113,9 +113,11 @@ def cles_ecart_devis(calepinage, p50, complete=True, blocs=None):
     ecart, motif = _ecart_devis_et_motif(calepinage, p50, complete)
     lie = devis_lie_et_pose(calepinage)
     non_simulee = _batterie_du_devis_non_simulee(calepinage, blocs)
+    autre_conso = _consommation_autre_que_le_devis(calepinage, blocs)
     return {'ecart_devis': ecart, 'ecart_devis_motif': motif,
             'devis_lie_reference': (lie or {}).get('reference') or '',
-            **({'batterie_du_devis_non_simulee': non_simulee} if non_simulee else {})}
+            **({'batterie_du_devis_non_simulee': non_simulee} if non_simulee else {}),
+            **({'consommation_autre_que_le_devis': autre_conso} if autre_conso else {})}
 
 
 #: P94-02 (D-ACAL-311) — le devis lié vend une batterie que la simulation de la pose n'a pas comptée : la
@@ -145,10 +147,127 @@ def _batterie_du_devis_non_simulee(calepinage, blocs):
             'geste': geste_pour_la_compter(blocs.get('batterie'), calepinage)}
 
 
+#: R104-12 — la simulation et l'étude du devis n'ont pas lu la même consommation : les deux valeurs, et leur origine.
+PHRASE_CONSOMMATIONS = (
+    "Consommation comptée par an : %s kWh au calepinage%s, d'après « %s » ; %s kWh au devis%s, d'après « %s ». "
+    "La part de la consommation couverte n'est pas calculée sur la même base.")
+PHRASE_APPAREILS_AJOUTES = ' (dont %s kWh d’appareils ajoutés)'
+
+#: En dessous, le même chiffre : arrondis des douze mois, année bissextile du fichier météo (0,3 %).
+ECART_CONSO_PCT = 1.0
+ECART_CONSO_KWH = 12.0
+
+
+def _source_de_la_consommation(calepinage, blocs):
+    """D'où vient la consommation SIMULÉE, en mots : la conception du lead (posée par le serveur sans saisie), le champ
+    de la fiche du lead, sinon l'origine de la courbe telle que le rapport d'étude l'écrit."""
+    from .consommation import _lire_lead, champ_facture_du_lead
+    from .etapes.autoconsommation import CLE_CONSO_SIMULEE
+    from .rapport.consommation import _origine
+
+    if (blocs.get('autoconsommation') or {}).get(CLE_CONSO_SIMULEE):
+        return 'conception du lead'
+    bloc = blocs['consommation']
+    lead_id = getattr(calepinage, 'lead_id', None)
+    if bloc.get('courbe_origine') == 'facture_lead' and lead_id:
+        lead = _lire_lead(calepinage.company, lead_id)
+        if lead is not None:
+            return champ_facture_du_lead(lead, calepinage.company)
+    return _origine(bloc, 'fr')
+
+
+def _consommation_autre_que_le_devis(calepinage, blocs):
+    """R104-12 — ``{reference, calepinage_kwh, devis_kwh, phrase}`` quand la consommation annuelle SERVIE n'est pas
+    celle que l'étude rangée du devis lié a lue ; sinon ``None``. Lecture pure : celle du devis ne change pas."""
+    if not isinstance(blocs, dict) or not getattr(calepinage, 'devis_id', None):
+        return None
+    bloc = blocs.get('consommation') or {}
+    simulee = bloc.get('total_kwh')
+    if not isinstance(simulee, (int, float)) or isinstance(simulee, bool) or not bloc.get('courbe_origine'):
+        return None
+    from apps.ventes.selectors_conception import consommation_du_devis
+
+    from .batterie_du_dossier import devis_et_lignes
+    from .periode_meteo import periode_partielle
+    from .rapport import energie_kwh_fr
+
+    devis, _lignes = devis_et_lignes(calepinage)
+    lue = consommation_du_devis(devis) if devis is not None else None
+    if lue is None or periode_partielle(blocs):  # sept mois de météo ne font pas une année de consommation
+        return None
+    du_devis, champ = lue
+    if abs(simulee - du_devis) <= max(ECART_CONSO_KWH, du_devis * ECART_CONSO_PCT / 100.0):
+        return None
+    ajoutes, reference = bloc.get('total_charges_kwh') or 0, devis.reference or ''
+    return {'reference': reference, 'calepinage_kwh': float(simulee), 'devis_kwh': du_devis,
+            'phrase': PHRASE_CONSOMMATIONS % (
+                energie_kwh_fr(simulee), PHRASE_APPAREILS_AJOUTES % energie_kwh_fr(ajoutes) if ajoutes > 0 else '',
+                _source_de_la_consommation(calepinage, blocs),
+                energie_kwh_fr(du_devis), ' ' + reference if reference else '', champ)}
+
+
 def _ecart_devis(calepinage, p50):
     """ACAL104 (C-ACAL-101) — l'écart seul, ou ``None`` (voir
     :func:`_ecart_devis_et_motif`)."""
     return _ecart_devis_et_motif(calepinage, p50)[0]
+
+
+#: R104-11 — la même batterie dite SANS condition sur la consommation, et pour le devis du lead non lié. Une option
+#: que le devis n'a pas retenue se dit « propose », jamais « comporte ».
+PHRASE_DEVIS_AVEC_BATTERIE = 'Le devis%s comporte une batterie : ces résultats sont calculés sans batterie.'
+PHRASE_DEVIS_OPTION_BATTERIE = (
+    'Le devis%s propose une option avec batterie : ces résultats sont calculés sans batterie.')
+
+
+def _devis_du_dossier(calepinage):
+    """``(devis, lignes, conception retenue, lié)`` : le devis lié, sinon — sans devis lié — le dernier devis reçu
+    du lead (``devis_retenu._devis_recu_du_calepinage``) ; ``(None, [], {}, False)`` sans devis de la société."""
+    from .batterie_du_dossier import devis_et_lignes
+    from .devis_retenu import _devis_recu_du_calepinage, conception_du_devis_lie
+
+    if getattr(calepinage, 'devis_id', None):
+        devis, lignes = devis_et_lignes(calepinage)
+        return devis, lignes, (conception_du_devis_lie(calepinage) if lignes else None) or {}, True
+    retenue = _devis_recu_du_calepinage(calepinage)
+    if not retenue:
+        return None, [], {}, False
+    from apps.ventes.selectors_calepinage import devis_lu_par_pk
+
+    from .arbitrage_devis import _lignes_du_devis
+
+    devis = devis_lu_par_pk(retenue['devis'])
+    if devis is None or devis.company_id != getattr(calepinage, 'company_id', None):
+        return None, [], {}, False
+    return devis, _lignes_du_devis(devis), retenue, False
+
+
+def _batterie_retenue(lignes, conception):
+    """Vrai : l'option retenue du devis (ou sa seule option) porte la batterie. L'option « sans » d'un devis à deux
+    options n'en a jamais, même quand la ligne est commune (scénario « Les deux », ``domain.lignes``)."""
+    option = conception.get('option')
+    if conception.get('deux_options') and option == 'sans':
+        return False
+    return any((ligne.get('variante') or option) == option for ligne in lignes)
+
+
+def avec_batterie_du_devis(servi, calepinage):
+    """R104-11 — ``servi`` (``GET resultat/``) avec ``batterie_du_devis`` ``{reference, lie, phrase, geste}`` quand une
+    simulation SANS batterie est servie alors que le devis du dossier en vend une ; ``servi`` inchangé sinon. Posée par
+    la vue seule : dans ``resultat_calepinage`` elle changerait l'empreinte des documents remis. Lecture pure."""
+    if not servi.get('simule') or (servi.get('batterie') or {}).get('groupes'):
+        return servi
+    devis, lignes, conception, lie = _devis_du_dossier(calepinage)
+    batteries = [ligne for ligne in lignes if ligne['element'] == 'batterie']
+    if not batteries:
+        return servi
+    from .batterie_du_devis import geste_pour_la_compter
+
+    phrase = (PHRASE_DEVIS_AVEC_BATTERIE if _batterie_retenue(batteries, conception)
+              else PHRASE_DEVIS_OPTION_BATTERIE)
+    reference = devis.reference or ''
+    return dict(servi, batterie_du_devis={
+        'reference': reference, 'lie': lie, 'phrase': phrase % (' ' + reference if reference else ''),
+        'geste': geste_pour_la_compter(servi.get('batterie'), calepinage)})
 
 
 def suivre_le_calepinage(devis, elements):
@@ -166,3 +285,19 @@ def refus_choix_article(articles):
     from apps.ventes.services import refus_choix_article as refus
 
     return refus(articles)
+
+
+def ligne_comparee_au_calepinage(devis, element, produit_id, nom):
+    """Lot 69 — l'identifiant de LA ligne du devis comparée à l'article désigné par le calepinage
+    (``apps.ventes.services.ligne_comparee_au_calepinage``). Même cliquet."""
+    from apps.ventes.services import ligne_comparee_au_calepinage as ligne
+
+    return ligne(devis, element, produit_id, nom)
+
+
+def onduleur_du_devis_sur_la_pose(devis, calepinage):
+    """R104 — la phrase sur l'onduleur du devis trop petit pour la pose
+    (``apps.ventes.selectors_conception.onduleur_du_devis_sur_la_pose``). Même cliquet."""
+    from apps.ventes.selectors_conception import onduleur_du_devis_sur_la_pose as juger
+
+    return juger(devis, calepinage)

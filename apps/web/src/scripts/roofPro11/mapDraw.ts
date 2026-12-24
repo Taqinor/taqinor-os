@@ -21,6 +21,7 @@ import {
   type CoordonneesCollees,
 } from './coordonneesCollees'; // ACAL506 / ACAL507
 import { type Ctx } from './context';
+import { signalerPansSuperposes } from './panneauxEnDouble'; // P102-01
 import { aimanterAuxZones, contraindreAngle, metresParPixel, pointDepuisCap, PAS_ANGLE_DEG } from './snap';
 import {
   calagePourDocument,
@@ -210,7 +211,7 @@ export const MAPLIBRE_LAYERS_PAR_CALQUE: Readonly<Record<string, readonly string
   photo: [UNDERLAY_PHOTO_LAYER_ID],
   plan: [UNDERLAY_PLAN_LAYER_ID],
   trace_client: ['rp9-ref-contour-fill', 'rp9-ref-contour-line'],
-  obstacles: ['rp9-obs', 'rp9-obs-outline', 'rp9-obs-label'],
+  obstacles: ['rp9-obs', 'rp9-obs-outline', 'rp9-obs-label', 'rp9-obs-degagement'],
   zones: ['rp9-zones', 'rp9-zones-outline', 'rp9-zones-label'],
   panneaux: [],
   ombres: [],
@@ -765,6 +766,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     if (undoPointBtn) undoPointBtn.hidden = ctx.closed || ctx.vertices.length < 1;
     syncCoteBox(); // CALX90 — la saisie cotée suit les mêmes conditions d'affichage
     updateAreaReadout();
+    signalerPansSuperposes(ctx, map); // P102-01 — dit dès le tracé
   }
 
   // ————————————————————————————————————————————————————————————————————————

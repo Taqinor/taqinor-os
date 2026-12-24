@@ -52,6 +52,7 @@ from apps.calepinage.services.modules_stock import (
 )
 from apps.calepinage.services.raccordement import bloc_raccordement
 from apps.calepinage.services.reglementaire import _composer_dossiers
+from apps.calepinage.services.resultat import empreinte_entree
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 ECHANTILLONS = RACINE / 'contract_samples'
@@ -78,12 +79,17 @@ AVEC_PRODUCTEUR_PUR = ('calepinage_equipements.json',
                        # ACAL56 — l'entrée électrique servie : producteur
                        # PUR sur un calepinage nu
                        # (``services/electrique.py::entree_electrique_servie``).
-                       'calepinage_entree_electrique.json')
+                       'calepinage_entree_electrique.json',
+                       # D-ACAL-374 — le facteur CO₂ saisi : sans société, la
+                       # vue rend la forme vide sans aucune base.
+                       'calepinage_facteur_co2.json')
 
 #: Les autres, avec la RAISON — aucun n'est oublié, chacun est un choix.
 SANS_PRODUCTEUR_PUR = {
     # ENF15 (routes_sous_contrat) — formes lues en base ou rendues par une vue :
     # chacune a sa route vérifiée par ``CheminDeclareTest``.
+    'calepinage_variante_ne_plus_retenir.json':
+        'réponse de « Ne plus retenir », lue en base après le retour à la conception d\'avant (R104-10)',
     'calepinage_apercu_document.json':
         'HTML du document, mis en page depuis le calepinage en base (CALX323)',
     'calepinage_export_kml.json':
@@ -1310,6 +1316,11 @@ class ClesServiesTest(unittest.TestCase):
             for ligne in servi[liste]:
                 self.assertEqual(sorted(ligne), sorted(attendu[liste][0]))
 
+    def test_facteur_co2(self):
+        from apps.calepinage.views.facteur_co2 import _reponse
+        for cle in ('exemple', 'exemple_vide'):
+            self._comparer('calepinage_facteur_co2.json', _reponse(None), cle)
+
     def test_parametres_de_societe(self):
         # ``kits`` est une clé DÉRIVÉE (CAL246), publiée par la vue et jamais
         # stockée : le sélecteur ne la rend pas, le contrat la porte.
@@ -1325,7 +1336,8 @@ class ClesServiesTest(unittest.TestCase):
         # CALX244 — ``bloc_raccordement`` est PUR : une conception absente,
         # aucun tronçon, aucun réglage, et les trois blocs sortent quand
         # même (les cinq verdicts omis en nommant ce qui manque).
-        servi = bloc_raccordement(None, {}, [], {})
+        # Lot 69 — la vue y ajoute le jeton de version de la saisie.
+        servi = dict(bloc_raccordement(None, {}, [], {}), empreinte=empreinte_entree(None))
         self._comparer('calepinage_raccordement.json', servi)
         self._comparer('calepinage_raccordement.json', servi, 'exemple_vide')
 

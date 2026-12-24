@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
-import { toast } from '../../../ui'
+import { espionnerToasts } from './aidesDeTest'
 
 const { documentsApiMock } = vi.hoisted(() => ({
   documentsApiMock: {
@@ -401,13 +401,7 @@ describe('Onglet Contrats', () => {
     const detailActe = (surcharges) => ({
       data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), ...surcharges },
     })
-    let succes
-    let avertir
-    beforeEach(() => {
-      succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
-      avertir = vi.spyOn(toast, 'warning').mockImplementation(() => {})
-    })
-    afterEach(() => { succes.mockRestore(); avertir.mockRestore() })
+    const toasts = espionnerToasts()
 
     const emettre = async (user) => {
       monter()
@@ -421,10 +415,10 @@ describe('Onglet Contrats', () => {
       expect(detailActe().data.avertissements_geste).toEqual([])
       documentsApiMock.emettreActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE, 'Seconde phrase.'] }))
       await emettre(userEvent.setup())
-      expect(avertir).toHaveBeenCalledTimes(2)
-      expect(avertir).toHaveBeenNthCalledWith(1, RATE, expect.objectContaining({ duration: Infinity }))
-      expect(avertir).toHaveBeenNthCalledWith(2, 'Seconde phrase.', expect.objectContaining({ duration: Infinity }))
-      expect(succes).not.toHaveBeenCalled()
+      expect(toasts.avertir).toHaveBeenCalledTimes(2)
+      expect(toasts.avertir).toHaveBeenNthCalledWith(1, RATE, expect.objectContaining({ duration: Infinity }))
+      expect(toasts.avertir).toHaveBeenNthCalledWith(2, 'Seconde phrase.', expect.objectContaining({ duration: Infinity }))
+      expect(toasts.succes).not.toHaveBeenCalled()
     })
 
     it('émettre : sans raté du geste, le toast de succès — même si le résumé porte des avertissements', async () => {
@@ -432,8 +426,8 @@ describe('Onglet Contrats', () => {
         avertissements: ['La traduction arabe ne suit pas vos changements.'], avertissements_geste: [],
       }))
       await emettre(userEvent.setup())
-      expect(succes).toHaveBeenCalledWith('Acte émis.', undefined)
-      expect(avertir).not.toHaveBeenCalled()
+      expect(toasts.succes).toHaveBeenCalledWith('Acte émis.', undefined)
+      expect(toasts.avertir).not.toHaveBeenCalled()
     })
 
     it('rouvrir et régénérer (Directeur, acte signé) : le raté du geste remplace le succès', async () => {
@@ -443,11 +437,11 @@ describe('Onglet Contrats', () => {
       monter({}, DIRECTEUR)
       await screen.findByText("Contrat d'installation")
       await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Rouvrir' }))
-      await waitFor(() => expect(avertir).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(toasts.avertir).toHaveBeenCalledTimes(1))
       await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Régénérer' }))
-      await waitFor(() => expect(avertir).toHaveBeenCalledTimes(2))
-      expect(avertir).toHaveBeenLastCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
-      expect(succes).not.toHaveBeenCalled()
+      await waitFor(() => expect(toasts.avertir).toHaveBeenCalledTimes(2))
+      expect(toasts.avertir).toHaveBeenLastCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+      expect(toasts.succes).not.toHaveBeenCalled()
     })
   })
 

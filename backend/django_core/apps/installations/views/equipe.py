@@ -35,8 +35,10 @@ from core.permissions import declared_action_permissions
 from core.viewsets import CompanyScopedModelViewSet
 from apps.core.destroy_mixins import UsageGuardedDestroyMixin
 
+from .. import garde_absence
+from ..droits_intervention import EquipesAuBureau
 from ..models import Equipe, IndisponibiliteRessource
-from ..permissions import FicheReserveeAuBureau
+from ..permissions import FicheReserveeAuBureau, lit_seulement_l_etat
 from ..planning_semaine import lire_indisponibilites
 from ..indisponibilites import indisponibilites_actives
 from ..serializers import EquipeSerializer
@@ -61,6 +63,26 @@ CORPS_RETRAIT_INDISPONIBILITE = {
     'type': 'object', 'required': ['ids'],
     'properties': {'ids': {'type': 'array', 'minItems': 1, 'maxItems': 500,
                            'items': {'type': 'integer', 'minimum': 1}}}}
+
+
+class LectureDesEquipes(LectureDuModule):
+    """P45-02 (décision de l'orchestrateur, rejeu des droits du tour 5) — la
+    LISTE des équipes se lit par tout profil qui ouvre le Planning : un rôle
+    du module, ou celui qui lit les chantiers par l'octroi de la vue chantier
+    (Admin Ventes) sans être réduit à la vue d'état (Commercial). Lecture
+    seule : des noms, aucun coût ; rien d'autre de la route n'est ouvert."""
+
+    def has_permission(self, request, view):
+        if super().has_permission(request, view):
+            return True
+        user = getattr(request, 'user', None)
+        role = getattr(user, 'role', None)
+        if role is None or not getattr(user, 'is_authenticated', False) or (
+                lit_seulement_l_etat(user)):
+            return False
+        from apps.roles.permissions_registre import OCTROIS_LECTURE
+        octroi = OCTROIS_LECTURE.get(('installations', 'InstallationViewSet'), ())
+        return bool(set(octroi) & set(role.permissions or []))
 
 
 class SaisieIndisponibilite(BasePermission):
@@ -111,9 +133,11 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
         declared = declared_action_permissions(self)
         if declared is not None:
             return declared          # la garde de l'@action prime (AUD421)
+        if self.action == 'list':
+            return [LectureDesEquipes()]  # P45-02 : qui ouvre le Planning
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
+        return [IsResponsableOrAdmin(), EquipesAuBureau()]  # jamais le Technicien
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -225,6 +249,12 @@ class EquipeViewSet(oa.JsonOnlyMixin, UsageGuardedDestroyMixin, CompanyScopedMod
         lignes, _pleins = lire_indisponibilites(company, [equipe], du, au)
         ligne = next(x for x in lignes if (x['du'], x['au'], x['type'], x['motif'] or '') == (
             du.isoformat(), au.isoformat(), type_indispo, motif))
+        # Tour 3 du Planning (G5) — l'absence tombe sur des poses déjà
+        # placées : on AVERTIT avec leur liste (clés servies seulement alors).
+        touchees = garde_absence.poses_touchees(company, equipe, du, au)
+        if touchees:
+            ligne = dict(ligne, poses_touchees=touchees,
+                         avertissement=garde_absence.avertissement_poses_touchees(touchees))
         return Response(ligne, status=status.HTTP_201_CREATED)
 
     @oa.extend_schema(request={'application/json': CORPS_RETRAIT_INDISPONIBILITE},

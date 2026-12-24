@@ -48,6 +48,7 @@ from .acal_livrables_helpers import (
 )
 from .test_cal171_planche import LAYOUT
 from .test_cal173_empreinte import MOMENT, FauxCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 RESULTAT = json.loads(
@@ -1643,10 +1644,11 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
     # (modules, par chaine, colonnes) : 5 chaines de 6 (le cas rejoue), une chaine de 3 et une de 9.
     CAS = ((30, 6, 3), (30, 6, 10), (15, 3, 5), (18, 9, 6), (18, 9, 3))
 
-    def svg(self, nombre, par_chaine, colonnes):
+    def svg(self, nombre, par_chaine, colonnes, *, ordre_saisi=False):
         from apps.calepinage.services.planche_pan import _svgs_de_pans
 
-        feuilles = _svgs_de_pans(layout_en_grille(nombre, colonnes), chaines_de(nombre, par_chaine), pied='x')
+        table = chaines_de(nombre, par_chaine)
+        feuilles = _svgs_de_pans(layout_en_grille(nombre, colonnes), table[::-1] if ordre_saisi else table, pied='x')
         self.assertEqual(len(feuilles), 1)
         return feuilles[0]
 
@@ -1668,9 +1670,12 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
         return traces, numeros
 
     def test_acal1719_aucun_numero_cache_par_une_fleche_de_chaine(self):
-        for nombre, par_chaine, colonnes in self.CAS:
-            with self.subTest(modules=nombre, par_chaine=par_chaine, colonnes=colonnes):
-                traces, numeros = self.fleches_et_numeros(self.svg(nombre, par_chaine, colonnes))
+        # P100-11 — tracée de voisin en voisin, une chaîne de 3 en rangées de 5 ne croise plus aucun
+        # numéro : c'est un ordre SAISI (table rangée autrement, gardée telle quelle) qui en croise encore.
+        for nombre, par_chaine, colonnes, ordre_saisi in [cas + (False,) for cas in self.CAS] + [(15, 3, 5, True)]:
+            with self.subTest(modules=nombre, par_chaine=par_chaine, colonnes=colonnes, ordre_saisi=ordre_saisi):
+                traces, numeros = self.fleches_et_numeros(
+                    self.svg(nombre, par_chaine, colonnes, ordre_saisi=ordre_saisi))
                 self.assertEqual(len(traces), nombre // par_chaine)
                 self.assertEqual(len(numeros), nombre)
                 croises = 0
@@ -1687,7 +1692,8 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                                         and fond[2] >= boite[2] and fond[3] >= boite[3],
                                         'le fond du numero %s ne couvre pas sa boite' % texte)
                 # le cas rejoue : des fleches croisent bien des numeros (le test n'est pas vide).
-                if (nombre, par_chaine, colonnes) in ((30, 6, 3), (15, 3, 5), (18, 9, 6)):
+                if (nombre, par_chaine, colonnes, ordre_saisi) in (
+                        (30, 6, 3, False), (15, 3, 5, True), (18, 9, 6, False)):
                     self.assertGreater(croises, 0)
 
     def test_acal1719_les_numeros_sont_tous_apres_toutes_les_fleches(self):
@@ -1697,7 +1703,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
                 self.assertGreater(min(rang for rang, _b, _f, _t in numeros), max(rang for rang, _t in traces))
 
     def test_acal1719_le_plan_de_cablage_garde_sa_fleche(self):
-        """Le plan de cablage n'est pas touche : fleche foncee sur liseré clair par chaine, aucun fond de numero."""
+        """Fleche foncee sur liseré clair par chaine ; P102-15 : chaque module porte son numero."""
         from apps.calepinage.services.documents.plan_cablage import _plan_de_cablage, _svg_de_plan_cablage
 
         plan = _plan_de_cablage(layout_en_grille(30, 3), chaines_de(30, 6))
@@ -1708,7 +1714,7 @@ class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):
             self.assertEqual(re.findall(r'<polyline[^>]*stroke="([^"]+)"[^>]*stroke-width="([^"]+)"', groupe),
                              [('#ffffff', '2.4'), ('#111111', '1.2')])
             self.assertEqual(groupe.count('<polygon'), 1)
-        self.assertNotIn('fond-numero', svg)
+        self.assertEqual(svg.count('class="fond-numero"'), 30)
 
 
 class PlancheTeinteeParChaineTest(SimpleTestCase):

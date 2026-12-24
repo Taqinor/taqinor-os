@@ -11,6 +11,7 @@ import { act, render, screen, cleanup, within, waitFor } from '@testing-library/
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import process from 'node:process'
 import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { formatNumber } from '../../../lib/format'
 
@@ -27,6 +28,7 @@ import BandeauProvenanceProduction, {
 } from './BandeauProvenanceProduction'
 import { estIncomplet, nomDeComposante } from './BandeauProvenanceProduction.helpers'
 import { libelleSource } from './DiagrammePertes.helpers'
+import { LIBELLES_REGLAGES } from '../reglages/profilDepart'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 
 const servir = (variante) => {
@@ -428,7 +430,7 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     expect(ligneDe('Mode météo')).toHaveTextContent('Plusieurs années réelles')
     expect(ligneDe('Mode météo')).toHaveTextContent('Réglage société')
     expect(ligneDe('Fenêtre d’années météo')).toHaveTextContent('de 2005 à 2023')
-    expect(ligneDe('Perte des premières heures de soleil')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
+    expect(ligneDe('Vieillissement de la première année')).toHaveTextContent('Cellules HJT : 1 % · Cellules PERC : 1,5 %')
     expect(ligneDe('Échauffement selon la pose'))
       .toHaveTextContent('Dos isolé : Uc 15 W/m²K, Uv 0 W·s/m³K · Pose libre : Uc 29 W/m²K, Uv 0 W·s/m³K')
     expect(ligneDe('Qualité des panneaux à la sortie d’usine')).toHaveTextContent('Un quart de l’écart, comme PVsyst')
@@ -438,6 +440,16 @@ describe('ReglagesUtilises — en mots de l’écran (ACAL1654)', () => {
     lignes.forEach((l) => {
       expect(l.textContent).not.toMatch(/texte|societe|[a-z]+_[a-z_]+|[{}"]/)
     })
+  })
+
+  /* ACAL1806 (D-ACAL-233, la v2 fait foi) — les rangées ajoutées après la v2 se lisent comme la maquette les écrit.
+     « Taille minimale… » reste : l'un des onze mots validés tels qu'écrits (D-ACAL-79). */
+  it('ACAL1806 — Démarrage rapide : salissure, première année et câbles côté panneaux dans les mots de la v2', () => {
+    const v2 = readFileSync(join(process.cwd(), '../docs/audits/l5-calepinage/maquettes-v2/DemarrageRapide.dc.html'), 'utf8')
+      .replace(/'/g, '’')
+    for (const cle of ['salissure_mensuelle_pct', 'lid_par_techno', 'ohmique_dc_conception_pct']) {
+      for (const mot of LIBELLES_REGLAGES[cle]) expect(v2).toContain(`>${mot}</span>`)
+    }
   })
 
   it('ACAL2170 — l’infobulle d’une valeur de départ ne dit ni « fondateur » ni numéro de décision', async () => {
@@ -632,7 +644,7 @@ describe('Suppose — « Ce qui est supposé » (ACAL980)', () => {
       .toHaveAttribute('href', '/calepinage/7?onglet=materiel-electrique')
     const lead = etiquette('consommation_facture_lead')
     expect(lead).toHaveTextContent(/^À vérifier : /)
-    expect(within(lead).getByRole('link', { name: /fiche du lead/ })).toHaveAttribute('href', '/crm/leads/42')
+    expect(within(lead).getByRole('link', { name: /fiche du lead/ })).toHaveAttribute('href', '/crm/leads/42?champ=facture_hiver')
     expect(screen.queryAllByText(/À renseigner/)).toHaveLength(1)
   })
 
@@ -836,6 +848,14 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(t).not.toContain('annonce')
   })
 
+  it('R104-7 — l’écart servi du devis lié est dit tel quel, jamais « ne porte pas la pose »', async () => {
+    simule(bloc({ devis: 162, reference: 'DEV-202611-0162', statut: 'brouillon', a_jour: false, ecart: 'L’économie annuelle n’est pas la même.' }))
+    rendreAvec(ville, true)
+    const t = await texte()
+    expect(t).toContain('Le devis DEV-202611-0162 : L’économie annuelle n’est pas la même.')
+    expect(t).not.toContain('ne porte pas la pose')
+  })
+
   it('D-ACAL-275 — devis lié encore en BROUILLON, même à jour : la colonne Expert ne dit pas « Le devis annonce » (un seul chiffre)', async () => {
     simule(bloc({ devis: 162, reference: 'DEV-202611-0162', statut: 'brouillon', a_jour: true }))
     rendreAvec(ville, true)
@@ -845,12 +865,14 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     expect(screen.getByTestId('calx65-bandeau')).not.toHaveTextContent('annonce')
   })
 
-  it('T4-X7-013 — aucun devis lié servi : « aucun devis lié à ce calepinage », jamais « Le devis annonce » (même si le contexte disait lié)', async () => {
+  it('T4-X7-013 — aucun devis lié servi : le devis envoyé du lead est dit « pas lié à ce calepinage », jamais « Le devis annonce » (même si le contexte disait lié)', async () => {
     simule(bloc(null))
     rendreAvec(ville, true)
     const t = await texte()
     expect(t).toContain(`Le futur devis annoncerait : ${chiffreVille()}`)
-    expect(t).toContain('Pose enregistrée : 71,00 kWc ; aucun devis lié à ce calepinage.'.replace(/\s/g, ' '))
+    // R104-13 — le bloc servi cite un devis ENVOYÉ du lead (`devis_envoye`) : il est nommé, jamais « aucun devis lié ».
+    expect(t).toContain('Pose enregistrée : 71,00 kWc ; le devis DEV-202611-0001 envoyé du lead n’est pas lié à ce calepinage.'.replace(/\s/g, ' '))
+    expect(t).not.toContain('aucun devis lié')
     expect(t).not.toContain('Moteur du devis')
     expect(t).not.toContain('Le devis annonce')
   })
@@ -1027,6 +1049,21 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     expect(screen.getAllByTestId('acal995-devis-annonce')).toHaveLength(1)
     expect(ligne.closest('[data-zone="avance"]')).toBeNull()
     expect(ligne.closest('[data-zone="etape-resultats"]')).not.toBeNull()
+  })
+
+  // R104-13 — un devis ENVOYÉ du lead est cité par l'étape (`conception.devis_envoye`) sans être lié à ce calepinage
+  // (`conception.devis_lie: null`) : la ligne ne dit plus « aucun devis lié », elle nomme CE devis et dit qu'il n'est pas lié.
+  it('R104-13 — devis envoyé du lead cité, non lié au calepinage : jamais « aucun devis lié », le devis est nommé', async () => {
+    servirSansDevis()
+    const r = await calepinageApi.calepinages.resultat()
+    const envoye = { devis: 412, reference: 'DEV-202610-0042', statut: 'envoye', envoye_le: null, option: 'sans', production_annuelle_kwh: 12600, ecart_devis: [], version_plus_recente: null, raison_ecart: null }
+    r.data.conception = { production_annuelle_kwh: 13200, puissance_kwc: 71, designations: [], devis_envoye: envoye, devis_lie: null }
+    r.data.production_devis = { devis: 412, reference: 'DEV-202610-0042', statut: 'envoye', production_annuelle_kwh: 12600 }
+    const { container } = render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={contexte} /></MemoryRouter>)
+    const ligne = await screen.findByTestId('acal995-devis-annonce', {}, { timeout: 4000 })
+    expect(container.querySelector('[data-zone="production-conception"]')).toHaveTextContent('DEV-202610-0042')
+    expect(ligne.textContent).not.toMatch(/aucun devis lié/i)
+    expect(ligne).toHaveTextContent('le devis DEV-202610-0042 envoyé du lead n’est pas lié à ce calepinage')
   })
 
   it('avec le bandeau de la colonne « Avancé » monté en même temps : toujours UNE seule ligne', async () => {

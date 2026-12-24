@@ -11,7 +11,7 @@ from pathlib import Path
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.installations.carte_chantier import _faits_de_la_page
+from apps.installations.carte_chantier import _reserves_ouvertes
 from apps.installations.intervention_pdf import _reserves_payload
 from apps.installations.models import (
     CommissioningRecord, Installation, Intervention, Reserve, StageModele,
@@ -91,8 +91,8 @@ class ReserveRetireeTests(TestCase):
         self.assertEqual(textes(recette_ci_portail(
             self.company, self.inst.client_id, self.inst.id)['reserves_ouvertes']), attendu)
         self.assertEqual(textes(_reserves_payload(self.interv)), attendu)
-        faits = _faits_de_la_page([self.inst], {}, timezone.localdate())
-        self.assertEqual(faits[self.inst.pk]['reserves_ouvertes'], 1)
+        # Le compteur de la carte et de la fiche (lu par ``faits_des_chantiers``).
+        self.assertEqual(_reserves_ouvertes([self.inst]), {self.inst.pk: 1})
         self.assertEqual(self.api.get(f'{self.iv}/').data['reserves_ouvertes'], 1)
         r = self.api.get(f'{BASE}/interventions/')
         ligne = next(x for x in (r.data['results'] if 'results' in r.data else r.data)

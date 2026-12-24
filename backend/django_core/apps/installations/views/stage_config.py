@@ -30,7 +30,7 @@ READ_ACTIONS = ['list', 'retrieve']
 class IsDirecteur(BasePermission):
     """Réservé au Directeur : la règle est celle, unique, de
     ``core.passe_outre.est_directeur`` (jamais recopiée ici)."""
-    message = "Configuration réservée au Directeur."
+    message = {'detail': "Configuration réservée au Directeur.", 'code': 'droit_manquant'}
 
     def has_permission(self, request, view):
         return passe_outre.est_directeur(request.user)

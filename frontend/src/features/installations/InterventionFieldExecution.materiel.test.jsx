@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
 /* ERR-QAH-CHANTIERS-PREPARATION-MATERIEL-DISAPPEARS — cocher la première
    ligne de matériel dans l'onglet « Préparation » faisait disparaître les 10
@@ -31,16 +31,18 @@ const outbox = vi.hoisted(() => ({
   },
 }))
 
+const file = vi.hoisted(() => ({ etat: null, flush: null, photos: null }))
 vi.mock('./offline/fieldOutbox', () => ({
   withOfflineFallback: outbox.withOfflineFallback,
   FIELD_OPS: outbox.FIELD_OPS,
+  BINARY_OPS: { PHOTO_INTERVENTION: 'intervention.photo' },
+  fieldOutbox: { pending: () => Promise.resolve([]) },
   queuePhoto: vi.fn(),
   OutboxQuotaError: class OutboxQuotaError extends Error {},
   // ACHT1350 — état d'envoi PAR photo : la file binaire existante.
-  binaryOutbox: { pending: () => Promise.resolve([
-    { op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
+  binaryOutbox: { pending: () => Promise.resolve(file.photos ?? [
+    { client_op_id: 'p1', op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
 }))
-const file = vi.hoisted(() => ({ etat: null, flush: null }))
 vi.mock('./offline/useFieldOutbox', () => ({
   useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true, flushing: false,
     persistentPhotos: true, flush: file.flush, ...file.etat }),
@@ -111,7 +113,7 @@ function prepPayload(materielCharge) {
 }
 
 beforeEach(() => {
-  file.etat = null
+  file.etat = null; file.photos = null
   file.flush = vi.fn()
   api.getPreparation.mockResolvedValue({ data: prepPayload([]) })
 })
@@ -231,7 +233,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.getByText('08:12')).toBeInTheDocument()
     expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('5 sur 6')
     expect(container.querySelector('[data-compteur="checklist"]')).toHaveTextContent('11 / 11')
-    expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / 216')
+    expect(container.querySelector('[data-compteur="series"]')).toHaveTextContent('148 / 216 appareils')
     expect(screen.getByRole('button', { name: /Scanner/ })).toBeInTheDocument()
     // État d'envoi : la photo en file est marquée sur sa vignette.
     expect(await screen.findByText('à envoyer', { selector: '.ch-toit__tuile *' })).toBeInTheDocument()
@@ -379,7 +381,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(screen.queryByRole('button', { name: /Prendre la photo|Note vocale|Scanner/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(container.querySelector('[data-etape="Sécurité"]')).toHaveAttribute('data-etat', 'a-venir')
-    expect(container.querySelector('[data-etape="Pose et photos"]')).toHaveTextContent('5 sur 6 photos')
+    expect(container.querySelector('[data-etape="Pose et photos"]')).toHaveTextContent('5 sur 6 demandées')
     expect(screen.getByRole('link', { name: 'Voir le bilan du jour' })).toHaveAttribute('href', `/ma-journee/fin-de-journee/${STOP.id}`)
   })
 
@@ -400,9 +402,61 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: instant }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(screen.getByRole('button', { name: `Arrivée, faite : ${attendu}. Rouvrir` })).toBeInTheDocument()
-    // « Tout le détail », onglet Trajet : la date et l'heure par le même formateur.
+    // La feuille « Arrivée », ouverte sur place : l'heure par le même formateur.
     await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
-    expect(await screen.findByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
+    const feuille = await screen.findByRole('dialog', { name: 'Arrivée' })
+    expect(within(feuille).getByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
+  })
+
+  it('verdict tour 1 — une étape cochée par erreur se décoche dans la liste entière, ouverte ici', async () => {
+    api.cocherChecklist.mockResolvedValue({ data: { items: [], completion: 0 } })
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Check-list : 11 sur 11. Voir tout, cocher ou décocher' }))
+    const volet = await screen.findByRole('dialog', { name: 'Check-list' })
+    const faite = await within(volet).findByRole('checkbox', { name: 'Rails posés' })
+    expect(faite).toBeChecked()
+    await userEvent.click(faite)
+    expect(api.cocherChecklist).toHaveBeenCalledWith(12, { cle: 'a', fait: false })
+  })
+
+  it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {
+    const Retour = () => { const n = useNavigate(); return <button type="button" onClick={() => n(-1)}>Retour du téléphone</button> }
+    render(<MemoryRouter initialEntries={['/ma-journee', '/ma-journee/sur-le-toit/31']} initialIndex={1}>
+      <Retour />
+      <Routes>
+        <Route path="/ma-journee" element={<p>Ma journée</p>} />
+        <Route path="/ma-journee/sur-le-toit/:id" element={<SurLeToit intervention={STOP} />} />
+      </Routes></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
+    expect(screen.getByText('Tout le détail')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Retour du téléphone' }))
+    expect(await screen.findByText('Pose et photos')).toBeInTheDocument()
+    // « Sur le toit » à l'écran referme aussi, sans laisser le détail derrière lui.
+    await userEvent.click(await screen.findByRole('button', { name: 'Sécurité, faite : 3 sur 3. Rouvrir' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sur le toit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Retour du téléphone' }))
+    expect(await screen.findByText('Ma journée')).toBeInTheDocument()
+  })
+
+  it('verdict tour 3 — photos sans emplacement : un seul compte, « 0 sur 6 », sans « prises »', async () => {
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [{ id: 1 }, { id: 2 }] }],
+      sans_creneau: [3, 4, 5, 6].map((id) => ({ id })), obligatoires_manquants: [] } })
+    const stop = { ...STOP, photos_demandees: { faits: 0, total: 6 }, bilan_du_jour: { ...STOP.bilan_du_jour, photos: 6 } }
+    const { container } = render(<MemoryRouter><SurLeToit intervention={stop} /></MemoryRouter>)
+    await waitFor(() => expect(container.querySelector('[data-compteur="photos"]')).toHaveTextContent('0 sur 6'))
+    expect(container.querySelector('[data-compteur="photos"]')).not.toHaveTextContent('prise')
+  })
+
+  it('verdict tour 1 — libellé long marqué pour deux lignes ; après l’arrivée, « Check-in » n’est plus plein', async () => {
+    api.getPhotos.mockResolvedValue({ data: { groupes: { avant: [
+      { cle: 'tav', libelle: 'Tableau électrique (avant)', obligatoire: true, photos: [] },
+      { cle: 'r', libelle: 'Rails', obligatoire: true, photos: [] }] }, autres: [], obligatoires_manquants: [] } })
+    render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /Tableau électrique \(avant\)/ })).toHaveAttribute('data-long')
+    expect(screen.getByRole('button', { name: /^Rails/ })).not.toHaveAttribute('data-long')
+    await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+    const depart = await screen.findByRole('button', { name: /départ dépôt/i })
+    expect(screen.getByRole('button', { name: /Check-in|heure d’arrivée/ }).className).toBe(depart.className)
   })
 
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
@@ -422,14 +476,14 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(prise.querySelector(':scope > svg')).toBeNull()
     // En file : pastille « à envoyer » ; à prendre : un appareil photo au-dessus du libellé.
     const tuiles = [...container.querySelectorAll('.ch-toit__tuile')]
-    const enFile = tuiles.find((t) => t.dataset.etat === 'en-file')
+    const enFile = tuiles.find((t) => 'attente' in t.dataset)
     expect(enFile.querySelector('.ch-toit__pastille[data-role="a-envoyer"]')).toBeInTheDocument()
     const suivante = tuiles.find((t) => t.dataset.etat === 'suivante')
     expect(suivante.firstElementChild.tagName.toLowerCase()).toBe('svg')
     expect(suivante).toHaveTextContent("Vue d'ensemblesuivante")
     // Numéros de série : deux lignes (libellé, « 148 / 216 »), sans troisième ligne.
     const series = container.querySelector('[data-compteur="series"] > span')
-    expect([...series.children].map((e) => e.textContent)).toEqual(['Numéros de série', '148 / 216'])
+    expect([...series.children].map((e) => e.textContent)).toEqual(['Numéros de série', '148 / 216 appareils'])
     // La feuille : tuiles de 62 px, carte cernée par un anneau, Scanner de 48 px, plus de filet au-dessus des séries.
     const { readFileSync } = await import('node:fs')
     const feuilleToit = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/68-sur-le-toit.css`, 'utf8')
@@ -471,6 +525,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     fragile.unmount()
     // Hors ligne ou rien en attente : un constat, pas un bouton.
     file.etat = { pending: 0, pendingPhotos: 0 }
+    file.photos = []
     render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(screen.getByRole('status')).toHaveTextContent('Tout est envoyé')
@@ -486,5 +541,20 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     const temps4 = container.querySelector('[data-etape="Fin de journée"]')
     expect(temps4.querySelector('.ch-toit__ligne-tete')).toHaveTextContent('Fin de journéeà venir')
     expect(temps4.querySelector('small')).toHaveTextContent('Chantier nettoyé, photo, note pour demain')
+  })
+})
+
+describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
+  it('les photos sans emplacement servies par le serveur se voient', async () => {
+    const photo = (id) => ({ id, filename: `p${id}.jpg`, url: `/api/django/installations/interventions/11/photos/${id}/fichier/` })
+    api.getPhotos.mockResolvedValue({ data: {
+      groupes: { avant: [{ cle: 'toit', libelle: 'Toit', phase: 'avant', obligatoire: true, photos: [] }], pendant: [], apres: [] },
+      autres: [], sans_creneau: [photo(1), photo(2)], obligatoires_manquants: [] } })
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    // Tour 2 — chaque photo UNE fois, donc une seule corbeille par photo.
+    for (const n of ['p1.jpg', 'p2.jpg']) {
+      expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(1)
+    }
   })
 })

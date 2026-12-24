@@ -35,6 +35,7 @@ from .acal_livrables_helpers import (
     calepinage_simule_reel,
     modifier_la_conception, patch_materiel, texte_des_lignes_svg,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 SITE = {'ville': 'Casablanca', 'adresse': '', 'source': 'roof_point'}
 

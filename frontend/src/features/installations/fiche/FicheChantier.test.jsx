@@ -1,10 +1,11 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { act, render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { polyfillResizeObserver } from '../../../test/selectNatif'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -35,6 +36,7 @@ vi.mock('../../../api/savApi', async () => (await import('../../../test/selectNa
 
 import InstallationDetail from '../../../pages/installations/InstallationDetail'
 import FicheChantier from './FicheChantier'
+import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { ContexteCoque } from '../coque/contexteCoque'
 
 beforeAll(polyfillResizeObserver)
@@ -43,8 +45,10 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); Object.keys(vus).forEach((k) =>
 const detail = reponseContrat('installations', 'chantier_pret_a_poser').data
 const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annule: false, client_nom: 'Villa Bennani' }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] } } = {}) {
-  api.getInstallation = vi.fn(() => Promise.resolve({ data: { ...LIGNE, ...servi } }))
+const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer'] }, entree = '/', lireDetail } = {}) {
+  api.getInstallation = vi.fn(lireDetail ?? (() => Promise.resolve({ data: { ...LIGNE, ...servi } })))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
   const onClose = vi.fn()
@@ -53,8 +57,8 @@ function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chan
     stock: (s = { produits: [{ id: 1, nom: 'Panneau' }] }) => s,
   } })
   render(
-    <Provider store={store}><MemoryRouter><ConfirmProvider>
-      <InstallationDetail installation={LIGNE} onClose={onClose} onSaved={() => {}}
+    <Provider store={store}><MemoryRouter initialEntries={[entree]}><ConfirmProvider><Ou />
+      <InstallationDetail installation={ligne} onClose={onClose} onSaved={() => {}}
         fiche={(contexte) => <FicheChantier {...contexte} />} />
     </ConfirmProvider></MemoryRouter></Provider>,
   )
@@ -414,16 +418,30 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).toBeNull()
   })
 
-  it('G4 — `peut_modifier` faux : ni la confirmation de pose ni les photos du client ne sont demandées', async () => {
-    api.getConfirmationDatePose = vi.fn(() => Promise.reject({ response: { status: 404 } }))
+  it('T1 — `peut_modifier` faux : la confirmation est lue sans coche (« N sur M » commun), jamais les photos à relire', async () => {
+    const servie = exempleContrat('installations', 'chantier_confirmation_date_pose', 'exemple_a_confirmer')
+    api.getConfirmationDatePose = vi.fn(() => Promise.resolve({ data: { ...servie, peut_confirmer: false } }))
     api.getPhotosClientChantier = vi.fn(() => Promise.reject({ response: { status: 404 } }))
-    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: ACTION } })
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: null } } })
     await screen.findByTestId('bloc-pret')
     expect(screen.queryByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeNull()
     expect(screen.getByText('À faire par le bureau : il appelle ou écrit au client.')).toBeInTheDocument()
     await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() })
-    expect(api.getConfirmationDatePose).not.toHaveBeenCalled()
+    expect(api.getConfirmationDatePose).toHaveBeenCalled()
+    await vi.waitFor(() => expect(vus.pret.confirmation).toEqual({ ...servie, peut_confirmer: false }))
     expect(api.getPhotosClientChantier).not.toHaveBeenCalled()
+  })
+
+  it('« Terminer la pose » : l’écran dit qui agit, jamais un bouton WhatsApp', async () => {
+    ouvrir({ servi: { ...detail, prochaine_action: { cle: 'terminer_pose', libelle: 'Terminer la pose', detail: null, geste: null } } })
+    expect(await screen.findByText('À faire sur place, par l’équipe de pose.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Écrire sur WhatsApp' })).toBeNull()
+  })
+
+  it('un geste SERVI a toujours son bouton, même quand la fiche ne se modifie pas', async () => {
+    ouvrir({ servi: { ...detail, peut_modifier: false, prochaine_action: { ...ACTION, geste: 'envoyer_rappel_whatsapp' } } })
+    expect(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' })).toBeInTheDocument()
+    expect(screen.queryByText(/À faire par le bureau/)).toBeNull()
   })
 
   it('G5 — une note tapée dans le fil retient Échap : « Rester » garde la fiche ouverte', async () => {
@@ -448,5 +466,234 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(onClose).not.toHaveBeenCalled()
     await userEvent.keyboard('{Escape}')
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  const DEPUIS_ACCUEIL = { pathname: '/chantiers', search: `?id=${LIGNE.id}`, state: { retour: '/chantiers/aujourdhui' } }
+
+  it('ouverte depuis « Aujourd’hui » : Échap et le retour y ramènent', async () => {
+    const { onClose } = ouvrir({ entree: DEPUIS_ACCUEIL })
+    await screen.findByTestId('bloc-fil')
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.getByTestId('ou')).toHaveTextContent(/^\/chantiers\/aujourdhui$/))
+    cleanup()
+    ouvrir({ entree: DEPUIS_ACCUEIL })
+    await screen.findByTestId('bloc-fil')
+    const retour = screen.getByRole('link', { name: 'Retour à l’écran précédent' })
+    expect(retour).toHaveAttribute('href', '/chantiers/aujourdhui')
+    await userEvent.click(retour)
+    await vi.waitFor(() => expect(screen.getByTestId('ou')).toHaveTextContent(/^\/chantiers\/aujourdhui$/))
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['sans origine', { ...DEPUIS_ACCUEIL, state: null }],
+    ['origine d’une autre fiche', { ...DEPUIS_ACCUEIL, search: '?id=7' }],
+    ['ouverte sur le planning', { ...DEPUIS_ACCUEIL, pathname: '/planification' }],
+    ['adresse extérieure', { ...DEPUIS_ACCUEIL, state: { retour: '//ailleurs.example' } }],
+  ])('%s : la fermeture d’avant, inchangée', async (_nom, entree) => {
+    const { onClose } = ouvrir({ entree })
+    await screen.findByTestId('bloc-fil')
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('pose commencée : « pose depuis le 23 déc. · jour 2 sur 4 » ; « Replanifier » dans l’en-tête, sans date passée préremplie', async () => {
+    const commencee = { ...detail.equipe_pose, commencee: true, jour: { n: 2, total: 4 } }
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: commencee }, auth: { role: 'responsable', permissions: [] } })
+    const bouton = await screen.findByRole('button', { name: 'Replanifier la pose' })
+    expect(bouton.closest('.ch-bandeau')).not.toBeNull()
+    expect(document.querySelector('.ch-frise__sous').textContent)
+      .toBe(`étape 4 sur 7 · pose depuis le 23 déc. · jour 2 sur 4, ${detail.equipe_pose.equipe_nom}`)
+    await userEvent.click(bouton)
+    expect(await screen.findByLabelText('Date de pose')).toHaveValue('')
+  })
+
+  it('pose commencée sans pose aujourd’hui : le début seul, aucun rang inventé', async () => {
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null } } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-frise__sous')?.textContent).toMatch(/pose depuis le 23 déc\., /))
+  })
+
+  it('onglet Jalons : les réserves ouvertes sont annoncées, pas les retirées', async () => {
+    api.getReservesChantier = vi.fn(() => Promise.resolve({ data: [
+      { id: 1, statut: 'ouverte', retrait: null }, { id: 2, statut: 'ouverte', retrait: null },
+      { id: 3, statut: 'ouverte', retrait: { motif: 'doublon' } }, { id: 4, statut: 'levee', retrait: null },
+    ] }))
+    ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    expect(await screen.findByRole('tab', { name: 'Jalons 2 réserves ouvertes' })).toBeInTheDocument()
+  })
+
+  it('« Ouvrir tout le détail » amène le détail à l’écran', async () => {
+    const vers = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vers
+    try {
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      await vi.waitFor(() => expect(vers).toHaveBeenCalled())
+      expect(vers.mock.contexts[0]).toHaveAttribute('id', 'ch-tout-le-detail')
+    } finally { Element.prototype.scrollIntoView = avant }
+  })
+
+  it('n° de série tapé sans cocher : changer d’onglet ou fermer avertit', async () => {
+    for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+    api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
+      { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, capture_serie: true, photos_count: 0 }] } }))
+    const { onClose } = ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(screen.getByRole('tab', { name: /^Jalons/ }))
+    expect(screen.getByText('Un numéro de série s’enregistre quand vous cochez son étape.')).toBeInTheDocument()
+    const champ = await screen.findByPlaceholderText(/^N° de série/)
+    await userEvent.type(champ, 'SN-1')
+    await userEvent.click(screen.getByRole('tab', { name: /^Interventions/ }))
+    expect(await screen.findByText(/Le numéro de série tapé n’est pas enregistré/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Rester' }))
+    expect(screen.getByPlaceholderText(/^N° de série/)).toHaveValue('SN-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Quitter' }))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  // ACHT1512 — l'exemple de contrat de la CARTE, servi à la fiche sous `etat_fiche`.
+  it.each(['exemple', 'exemple_equipe_a_choisir_sans_materiel', 'exemple_manque', 'exemple_en_retard'])(
+    'carte et fiche : même phrase, même niveau (%s)', async (variante) => {
+      const carte = reponseContrat('installations', 'chantiers_liste_carte', variante).data
+      const { container } = render(<EtatCarte carte inst={carte} />)
+      const attendu = container.querySelector('.cte-etat')
+      const [phrase, classe] = [attendu.textContent, attendu.className]
+      expect(classe).toBe(`cte-etat cte-etat--${carte.etat_carte.niveau}`)
+      cleanup()
+      ouvrir({ servi: { ...detail, retard: carte.retard, etat_fiche: carte.etat_carte } })
+      await screen.findByTestId('bloc-fil')
+      const lu = document.querySelector('.ch-bandeau .cte-etat')
+      expect(lu.textContent).toBe(phrase)
+      expect(lu.className).toBe(classe)
+      expect(screen.queryByText("À l'heure")).toBeNull()
+    })
+
+  it('pendant le chargement : « Chargement… », aucun verdict ; détail illisible : l’état de la ligne de liste', async () => {
+    let refuser
+    ouvrir({ lireDetail: () => new Promise((_ok, ko) => { refuser = ko }), ligne: { ...LIGNE, retard: { en_retard: false, jours: null }, etat_carte: { niveau: 'a_regler', libelle: 'Acompte attendu' } } })
+    const entete = await vi.waitFor(() => { const e = document.querySelector('.ch-bandeau'); expect(e).not.toBeNull(); return e })
+    expect(within(entete).getByText('Chargement…')).toHaveAttribute('data-ton', 'neutre')
+    expect(within(entete).queryByText("À l'heure")).toBeNull()
+    await act(async () => { refuser(new Error('panne')) })
+    expect(await within(entete).findByText('Acompte attendu')).toBeInTheDocument()
+    expect(within(entete).queryByText("À l'heure")).toBeNull()
+  })
+
+  it('F-6 — les réserves ouvertes sont nommées dans Jalons', async () => {
+    api.getReservesChantier = vi.fn(() => Promise.resolve({ data: [
+      { id: 1, description: 'Goulotte à refixer', statut: 'ouverte', retrait: null, bloquante: true, date_echeance: '2026-12-28' },
+      { id: 2, description: 'Doublon', statut: 'ouverte', retrait: { motif: 'x' } }] }))
+    for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+    ouvrir()
+    await screen.findByTestId('bloc-fil')
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Jalons 1 réserve ouverte' }))
+    const liste = screen.getByRole('region', { name: 'Réserves ouvertes' })
+    expect(liste).toHaveTextContent('Goulotte à refixer')
+    expect(liste).toHaveTextContent('bloquante · à lever pour le 28 déc.')
+    expect(liste).not.toHaveTextContent('Doublon')
+  })
+
+  describe('au téléphone', () => {
+    const mm = window.matchMedia
+    beforeEach(() => { window.matchMedia = (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) })
+    afterEach(() => { window.matchMedia = mm })
+    const EN_POSE = { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null },
+      interventions: [{ ...POSE, id: 7, date_prevue: '2099-01-05', statut: 'a_preparer' }, { ...POSE, id: 6, statut: 'terminee' }] }
+
+    it('F-3 — « … » garde « Replanifier la pose » : la journée à faire, même route que le bureau, refus dit', async () => {
+      api.planifierPose = vi.fn().mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Équipe Hamza est prise ce jour-là.' } } }).mockResolvedValueOnce({ data: {} })
+      ouvrir({ servi: EN_POSE, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Replanifier la pose' }))
+      const champ = await screen.findByLabelText('Nouvelle date')
+      expect(champ).toHaveValue('2099-01-05')
+      await userEvent.clear(champ)
+      await userEvent.type(champ, '2099-01-08')
+      const lectures = api.getInstallation.mock.calls.length
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la date' }))
+      expect(await screen.findByText('Équipe Hamza est prise ce jour-là.')).toBeInTheDocument()
+      expect(api.planifierPose).toHaveBeenCalledWith(101, { date_pose_prevue: '2099-01-08' })
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la date' }))
+      await vi.waitFor(() => expect(screen.queryByLabelText('Nouvelle date')).toBeNull())
+      expect(api.getInstallation.mock.calls.length).toBeGreaterThan(lectures)
+    })
+
+    it('F-3 — chantier que la fiche ne laisse pas modifier : pas de « Replanifier »', async () => {
+      ouvrir({ servi: { ...EN_POSE, peut_modifier: false }, auth: { role: 'responsable', permissions: ['installation_gerer', 'intervention_gerer'] } })
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions/ }))
+      expect(screen.queryByRole('button', { name: 'Replanifier la pose' })).toBeNull()
+    })
+
+    it('F-7 — le pied collé ne porte que « Fermer » et « Mettre à jour » ; les autres gestes restent au-dessus', async () => {
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      const pied = document.querySelector('.ch-fiche__actions')
+      expect([...pied.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Fermer', 'Mettre à jour'])
+      expect(within(document.querySelector('.ch-fiche__gestes')).getByRole('button', { name: 'Annuler le chantier' })).toBeInTheDocument()
+    })
+  })
+
+  it('F-10 — Replanifier une pose commencée part de la journée encore à faire', async () => {
+    ouvrir({ servi: { ...detail, statut: 'en_cours', equipe_pose: { ...detail.equipe_pose, commencee: true, jour: null },
+      interventions: [{ ...POSE, id: 7, date_prevue: '2099-01-05', statut: 'a_preparer' }] }, auth: { role: 'responsable', permissions: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Replanifier la pose' }))
+    expect(await screen.findByLabelText('Date de pose')).toHaveValue('2099-01-05')
+  })
+
+  // La vraie feuille est posée dans la page : on lit le style CALCULÉ des éléments rendus.
+  // jsdom n'applique ni `@media` ni `::before` : ombres de la colonne et cible de 44 px se jugent à l'écran.
+  describe('avec la feuille de la fiche', () => {
+    let feuille
+    beforeEach(() => {
+      feuille = document.createElement('style')
+      feuille.textContent = readFileSync('src/styles/chantiers/62-fiche.css', 'utf8')
+      document.head.append(feuille)
+    })
+    afterEach(() => feuille.remove())
+
+    it('T3-F1, T3-F4 : l’adresse longue du rappel se coupe et défile dans son cadre ; la fiche passe sous le voile', async () => {
+      const longue = `https://exemple.test/intervention/${'eyJhbGciOiJIUzI1NiJ9'.repeat(10)}`
+      api.getLienClientIntervention = vi.fn(() => Promise.resolve({ data: { token: 't', url: longue } }))
+      api.getLienWhatsappChantier = vi.fn(() => Promise.resolve({ data: { wa_url: 'https://wa.me/212600000000?text=x' } }))
+      ouvrir({ servi: { ...detail, prochaine_action: ACTION, interventions: [POSE] } })
+      await userEvent.click(await screen.findByRole('button', { name: 'Envoyer le rappel par WhatsApp' }))
+      const message = await screen.findByText((texte) => texte.includes(longue))
+      expect(getComputedStyle(message).overflowWrap).toBe('anywhere')
+      expect(getComputedStyle(message).overflowY).toBe('auto')
+      expect(screen.getByRole('button', { name: /Ouvrir WhatsApp/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ne pas envoyer' })).toBeInTheDocument()
+      expect(getComputedStyle(document.querySelector('.ch-fiche-dialogue')).zIndex).toBe('var(--z-overlay)')
+    })
+
+    it('T3-F9 : la case de la liste de contrôle n’est pas étirée à la hauteur des boutons', async () => {
+      api.getChecklist = vi.fn(() => Promise.resolve({ data: { completion: 0, items: [
+        { id: 1, cle: 'pan', libelle: 'Panneaux posés', fait: false, photos_count: 0 }] } }))
+      for (const lecture of ['getEtapesChantier', 'getRecette', 'getPackRemise']) api[lecture] = vi.fn(() => Promise.resolve({ data: null }))
+      ouvrir()
+      await screen.findByTestId('bloc-fil')
+      await userEvent.click(screen.getByRole('button', { name: 'Ouvrir tout le détail' }))
+      const onglet = screen.getByRole('tab', { name: /^Jalons/ })
+      await userEvent.click(onglet)
+      expect(getComputedStyle(onglet).minHeight).toBe('var(--ch-cible)')
+      expect(getComputedStyle((await screen.findAllByRole('checkbox'))[0]).minHeight).not.toBe('var(--ch-cible)')
+    })
+  })
+
+  it.each([[true, 1], [false, 0]])('P45-07 — « Ouvrir le planning » suit le droit d’agir sur le chantier (peut_modifier %s)', async (peut_modifier, n) => {
+    ouvrir({ servi: { ...detail, peut_modifier, prochaine_action: { cle: 'poser', libelle: 'Poser le 23 déc.', detail: null, geste: 'ouvrir_planning' } },
+      auth: { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] } })
+    await screen.findByTestId('bloc-fil')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Poser le 23 déc.')
+    expect(screen.queryAllByRole('button', { name: 'Ouvrir le planning' })).toHaveLength(n)
   })
 })

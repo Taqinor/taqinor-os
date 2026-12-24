@@ -13,7 +13,9 @@ durée sur site vient des heures d'arrivée / retour DÉCLARÉES.
 from collections import defaultdict
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.db.models import Count, Q
+from django.utils import timezone
 
 from .nom_client import nom_affiche_client
 from .field_services import CRENEAU_CHANTIER_NETTOYE
@@ -101,35 +103,91 @@ def _attendus(company, interventions):
     return nb_series_attendues_chantiers(company, list(chantiers.values()))
 
 
-def _duree_sur_site(iv):
-    """Minutes arrivée -> retour déclarés (check-in, retour dépôt) ; ``None``
-    sans les deux heures. Jamais déduite d'une position GPS."""
-    from .field_capture import crew_time
-    return crew_time(iv)['duree_sur_site_min']
+#: Fuseau de la société (nom IANA) : l'écran affiche les heures servies (des
+#: instants avec leur décalage) à l'heure de la société, pas du téléphone.
+FUSEAU = settings.TIME_ZONE
+
+
+def terminee_le(company, user, jour):
+    """``journee_terminee_le`` de la réponse de « Ma journée » : l'instant où
+    ce technicien a terminé sa journée (``None`` : pas terminée). Tout
+    appareil du technicien le lit à l'ouverture : le suivi GPS est arrêté."""
+    from .gps_tracking_service import journee_terminee_le
+    fin = journee_terminee_le(company, user, jour=jour)
+    return timezone.localtime(fin).isoformat() if fin else None
+
+
+def _duree_sur_site(iv, maintenant=None):
+    """Minutes arrivée -> retour déclarés (check-in, retour dépôt). Arrivée
+    faite AUJOURD'HUI sans retour encore déclaré : minutes écoulées depuis
+    l'arrivée (calculable dès l'arrivée). ``None`` sans heure d'arrivée.
+    Jamais déduite d'une position GPS."""
+    from .field_capture import _minutes_between, crew_time
+    duree = crew_time(iv)['duree_sur_site_min']
+    if duree is None and iv.arrivee_site_le is not None and iv.retour_depot_le is None:
+        maintenant = maintenant or timezone.now()
+        if timezone.localtime(iv.arrivee_site_le).date() == timezone.localtime(maintenant).date():
+            return _minutes_between(iv.arrivee_site_le, maintenant)
+    return duree
 
 
 def contact_site(installation, user):
     """ACHT1516 — « Appeler le client » : ``{nom, telephone, peut_appeler,
     motif}`` ou ``None`` sans nom ni téléphone. Même source que l'en-tête de
-    la fiche (``entete_chantier.client_site``) : le contact du site, à défaut
-    le client, et le téléphone seulement pour un compte qui voit les
-    coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
+    la fiche (``whatsapp_client.numero_du_chantier``), et le téléphone
+    seulement pour un compte qui voit les coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
     a demandé à ne plus être contactée n'a ni numéro ni appel, et le motif est
     dit. Aucune requête si ``installation.lead`` / ``.client`` sont chargés."""
     from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
+
+    from .whatsapp_client import numero_du_chantier
     client = installation.client if installation.client_id else None
     nom = ((installation.contact_site_nom or '').strip()
            or (nom_affiche_client(client.prenom, client.nom) if client else '') or None)
     tel = None
     if getattr(user, 'can_view_client_pii', False):
-        tel = ((installation.contact_site_telephone or '').strip()
-               or (getattr(client, 'telephone', None) or '').strip() or None)
+        tel = numero_du_chantier(installation)
     if nom is None and tel is None:
         return None
     if not peut_contacter(installation):
         return {'nom': nom, 'telephone': None, 'peut_appeler': False,
                 'motif': MOTIF_CONTACT_REFUSE}
     return {'nom': nom, 'telephone': tel, 'peut_appeler': tel is not None, 'motif': None}
+
+
+def telephone_servi_au_terrain(installation, user, telephone):
+    """ACHT1516 — LA règle du téléphone du client servi au terrain : ``None``
+    pour une personne qui a demandé à ne plus être contactée, sauf pour un
+    compte du bureau (``peut_modifier_la_fiche``), qui garde le numéro. Sans
+    compte connu (document imprimé) : traité comme le terrain. Lecteurs : la
+    fiche (``entete_chantier.client_site``), toute lecture d'une intervention
+    (``masquer_contact_refuse``), le compte rendu PDF."""
+    from apps.crm.selectors import peut_contacter
+
+    from .permissions import peut_modifier_la_fiche
+    if not telephone or installation is None:
+        return telephone or None
+    if user is not None and peut_modifier_la_fiche(user):
+        return telephone
+    return telephone if peut_contacter(installation) else None
+
+
+def masquer_contact_refuse(data, intervention, contexte):
+    """Applique ``telephone_servi_au_terrain`` à UNE intervention sérialisée
+    (``contact_site_telephone`` ; le nom du contact part avec le numéro). Le
+    verdict d'un chantier est gardé dans le contexte du sérialiseur : une
+    lecture par chantier, aucune pour un compte du bureau."""
+    tel = data.get('contact_site_telephone')
+    if not tel:
+        return
+    user = getattr(contexte.get('request'), 'user', None)
+    vus = contexte.setdefault('_telephone_terrain', {})
+    cle = intervention.installation_id
+    if cle not in vus:
+        vus[cle] = telephone_servi_au_terrain(intervention.installation, user, tel) is not None
+    if not vus[cle]:
+        data['contact_site_telephone'] = None
+        data['contact_site_nom'] = None
 
 
 def calculer_arrets(company, interventions, user=None):
@@ -198,25 +256,30 @@ def calculer_arrets(company, interventions, user=None):
 
 def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
-    la préparation pas encore chargées. ``None`` sans intervention ; ``a_charger``
+    la préparation pas encore chargées ; ``installations`` = tous ses chantiers
+    du lendemain. ``None`` sans intervention ; ``a_charger``
     ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
     from .selectors import interventions_actives
     lendemain = date.fromisoformat(str(jour)) + timedelta(days=1)
     # Rejeu P4 n° 1 (défaut 4) — LA lecture de « qui sort ce jour-là » du
     # Planning et du Matériel (``selectors.interventions_actives``, celle de
     # ``planning_semaine.qui_sort``), bornée au technicien.
-    iv = (interventions_actives(company, lendemain, lendemain)
-          .prefetch_related(None).filter(technicien=technicien)
-          .select_related('installation', 'installation__client')
-          .prefetch_related('preparation__materiel')
-          .order_by('id').first())
-    if iv is None:
+    toutes = list(interventions_actives(company, lendemain, lendemain)
+                  .prefetch_related(None).filter(technicien=technicien)
+                  .select_related('installation', 'installation__client')
+                  .prefetch_related('preparation__materiel')
+                  .order_by('id'))
+    if not toutes:
         return None
+    iv = toutes[0]
     prep = getattr(iv, 'preparation', None)
     client = getattr(iv.installation, 'client', None)
     return {
         'date': str(lendemain),
         'installation': iv.installation_id,
+        # TOUS les chantiers du lendemain du technicien, dans l'ordre : l'écran
+        # y filtre le « à charger » du Matériel (deux poses = deux chantiers).
+        'installations': list(dict.fromkeys(i.installation_id for i in toutes)),
         'installation_reference': iv.installation.reference,
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else None),
