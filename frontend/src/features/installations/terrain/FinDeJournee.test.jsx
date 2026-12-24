@@ -26,6 +26,9 @@ vi.mock('../../../api/installationsApi', () => ({
 }))
 vi.mock('../offline/fieldOutbox', () => ({
   FIELD_OPS: { RETOUR: 'intervention.retour' },
+  BINARY_OPS: { CHOIX_PHOTOS_CLIENT: 'intervention.photos_client' },
+  filerChoixPhotos: vi.fn(() => Promise.resolve()),
+  oublierChoixPhotos: vi.fn(() => Promise.resolve()),
   withOfflineFallback: vi.fn((appel) => appel().then((data) => ({ queued: false, data }))),
 }))
 // C8 — la liste de préparation existante s'ouvre sur place (ses appels sont testés chez elle).
@@ -41,6 +44,7 @@ vi.mock('../offline/useFieldOutbox', () => ({
 }))
 
 import installationsApi from '../../../api/installationsApi'
+import { readCache } from '../../offlinesync/readCache'
 import { withOfflineFallback } from '../offline/fieldOutbox'
 import { envoyerPhoto } from '../InterventionFieldExecution'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -66,9 +70,11 @@ const photosClient = (extra = {}) => ({ data: {
   ...extra,
 } })
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks()
   localStorage.clear()
+  // La copie de lecture d'un cas ne sert pas au suivant.
+  await readCache.vider()
   etatFile.courant = fileHorsLigne
   delete window.SpeechRecognition
 })
@@ -93,7 +99,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(within(auj).getAllByText('à renseigner')).toHaveLength(1)
     expect(within(auj).getAllByText(/^Check-list/)).toHaveLength(1)
     expect(auj).not.toHaveTextContent('Check-list du chantier')
-    expect(within(auj).getByText(String(b.series_jour))).toBeInTheDocument()
+    // Tour 3 : le relevé du jour n'est plus dit, la ligne du total tient sur une ligne.
     expect(within(auj).getByText(String(b.series_total))).toBeInTheDocument()
     expect(container.querySelectorAll('.ch-fin__or')).toHaveLength(1)
     // ACHT1903 en attente : aucun choix de photos pour le client.
@@ -172,7 +178,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     fireEvent.click(bouton)
     await userEvent.click(bouton)
     finir({ data: {} })
-    expect(await screen.findByText(/Journée terminée, en attente d’envoi/)).toBeInTheDocument()
+    expect(await screen.findByText(/Journée terminée à \d\d:\d\d, en attente d’envoi/)).toBeInTheDocument()
     expect(installationsApi.retourDepot).toHaveBeenCalledTimes(1)
     expect(withOfflineFallback).toHaveBeenCalledTimes(1)
   })
@@ -260,9 +266,9 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = arret('exemple')
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} séries relevées`)
+    expect(auj.textContent).toContain(`Au total : ${stop.bilan_du_jour.series_total} sur ${stop.series.total} appareils relevés`)
     // Maquette TelPhotos : la ligne du total est un relevé fait (coche), pas un rond vide.
-    const ligne = within(auj).getByText(/séries relevées/).closest('li')
+    const ligne = within(auj).getByText(/appareils relevés/).closest('li')
     expect(ligne).toHaveAttribute('data-fait', 'true')
     expect(within(ligne).getByRole('img', { name: 'fait' })).toBeInTheDocument()
   })
@@ -282,19 +288,19 @@ describe('FinDeJournee (ACHT1361)', () => {
     const base = arret('exemple')
     const stop = { ...base, series: { jour: 0, faits: 0, total: 17 }, bilan_du_jour: { ...base.bilan_du_jour, series_jour: 0, series_total: 0 } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
-    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/séries relevées/).closest('li')
-    expect(ligne).toHaveTextContent('Au total : 0 sur 17 séries relevées')
+    const ligne = within(screen.getByRole('region', { name: "Aujourd'hui" })).getByText(/appareils relevés/).closest('li')
+    expect(ligne).toHaveTextContent('Au total : 0 sur 17 appareils relevés')
     expect(ligne).not.toHaveAttribute('data-fait')
-    expect(within(ligne).getByRole('img', { name: 'aucune série relevée' })).toHaveClass('lucide-minus')
+    expect(within(ligne).getByRole('img', { name: 'aucun appareil relevé' })).toHaveClass('lucide-minus')
   })
 
-  it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui se dit sur la ligne du total, sans ligne à part', () => {
+  it('lot 3 (ACHT1408 écart 5) — aucun rond vide : 0 relevé aujourd’hui : la ligne du total reste seule, sans ligne à part', () => {
     const base = arret('exemple')
     const stop = { ...base, bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: null, series_jour: 0, checklist_jour: { faits: 0, total: 11 }, chantier_nettoye: undefined } }
     const { container } = render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
     expect(auj).not.toHaveTextContent(/Numéros de série relevés aujourd/)
-    expect(auj.textContent).toContain(`séries relevées · 0 aujourd'hui`)
+    expect(auj.textContent).not.toContain(`· 0 aujourd'hui`)
     expect(auj.querySelectorAll('.ch-fin__ligne')).toHaveLength(2)
     // Plus aucun cercle (lucide « circle ») ni libellé « pas terminé » : un tiret neutre.
     expect(container.querySelector('svg.lucide-circle')).toBeNull()
@@ -330,7 +336,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       const stop = arret('exemple')
       render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
       const bloc = await screen.findByRole('region', { name: 'Photos pour le client' })
-      expect(installationsApi.getPhotosClient).toHaveBeenCalledWith(stop.id)
+      expect(installationsApi.getPhotosClient).toHaveBeenCalledWith(stop.id, { suppressErrorToast: true })
       expect(within(bloc).getByRole('heading', { name: 'Pour le client' })).toBeInTheDocument()
       // Une choisie + une déjà relue par le bureau = 2 sur 3.
       expect(within(bloc).getByText('2 sur 3 choisies')).not.toHaveAttribute('data-complet')
@@ -462,14 +468,6 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
     })
 
-    it('C5 — choix sans réseau : il est perdu, on le dit, sans promettre qu’il repartira', async () => {
-      installationsApi.choisirPhotosClient.mockRejectedValue(RESEAU)
-      const { bloc } = await rendu()
-      await userEvent.click(within(bloc).getByRole('button', { name: 'Photo Coffret, pas choisie' }))
-      expect(await within(bloc).findByRole('alert')).toHaveTextContent(
-        /^Choix non enregistré : pas de réseau, ou serveur injoignable\. Refaites-le avec du réseau\.$/)
-    })
-
     it('C5 — mot pour demain sans réseau : rien ne « repartira », le texte reste ici', async () => {
       installationsApi.noter.mockRejectedValueOnce(RESEAU)
       render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -524,9 +522,9 @@ describe('FinDeJournee (ACHT1361)', () => {
       // Le relevé du jour ne se répète pas sous le grand chiffre : la ligne du total tient sur une ligne.
       expect(auj).not.toHaveTextContent(/· 52 aujourd'hui/)
     })
-    it('un onduleur relevé en plus des panneaux : le relevé du jour (53) reste dit', () => {
+    it('un onduleur relevé en plus des panneaux : « appareils » le dit, le relevé du jour n’ajoute pas de ligne', () => {
       render(<FinDeJournee stop={avecBilan({ panneaux_poses: 52, series_jour: 53 })} date={DATE} onRetour={() => {}} />)
-      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/séries relevées · 53 aujourd'hui/)
+      expect(screen.getByRole('region', { name: "Aujourd'hui" })).toHaveTextContent(/sur \d+ appareils relevésChantier|sur \d+ appareils relevés$/)
     })
     it('jour intermédiaire, avant « Terminer » : une seule phrase sous le bouton or', () => {
       const { container } = render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
@@ -611,7 +609,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const stop = { ...base, series: { ...base.series, total: null } }
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} />)
     const auj = screen.getByRole('region', { name: "Aujourd'hui" })
-    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} séries relevées · total à renseigner`)
+    expect(auj.textContent).toContain(`${stop.bilan_du_jour.series_total} appareils relevés · total à renseigner`)
     expect(auj.textContent).not.toMatch(/relevées sur/)
   })
 
