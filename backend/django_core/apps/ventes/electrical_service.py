@@ -1772,6 +1772,7 @@ def _document_de_l_option(devis, variante, imposee, standard):
     entree, resultat = objets
     return document_schema_electrique(
         entree, resultat, option=cle, source=SOURCE_CONCEPTION_DEVIS,
+        chaines=chaines_schema_ci.chaines_par_onduleur(entree, resultat),
         standard=standard, unites_batterie=unites, nombre_onduleurs=nombre,
         **_options_de_dessin(devis)), origine
 

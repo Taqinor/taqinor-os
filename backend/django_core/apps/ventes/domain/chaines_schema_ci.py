@@ -122,3 +122,19 @@ def chaines_du_devis_font_foi(devis):
     design = getattr(devis, "electrical_design", None)
     source = design.get("source_entree") if isinstance(design, dict) else None
     return isinstance(source, dict) and source.get("chaines") == SOURCE_CHAINES_DEVIS
+
+
+def chaines_par_onduleur(entree, resultat):
+    """Les chaînes de l'étude, chacune sur SON onduleur et SON entrée (la forme de la table du
+    calepinage) ; ``None`` sans numérotation par onduleur : le document lit alors le résultat."""
+    from core.electrique.schema_electrique import chaines_du_resultat
+    from core.electrique.types import onduleur_et_entree
+
+    par = entree.onduleur.mppt_par_onduleur
+    if not par:
+        return None
+    chaines = []
+    for chaine in chaines_du_resultat(resultat):
+        numero, locale = onduleur_et_entree(chaine["entree"], par)
+        chaines.append(dict(chaine, onduleur=numero, entree=locale))
+    return tuple(chaines)
