@@ -245,12 +245,12 @@ export default function ChantierPhotos({ installationId }) {
     ...interventionPhotos.filter((p) => p.phase === key),
   ]
 
-  // VX44 — compteur de complétion : total de fichiers + nombre de phases
+  // VX44 — compteur de complétion : total de photos (images seulement, un PDF n'en est pas une) + nombre de phases
   // couvertes (avant/pendant/après), pour voir d'un coup d'œil ce qu'il reste
   // à documenter sans quitter l'écran. Reste volontairement scopé au chantier
   // (sa propre obligation documentaire) — les photos d'intervention ne sont
   // pas SA documentation, seulement visibles en galerie unifiée à côté.
-  const totalFiles = items.length
+  const totalPhotos = items.filter(isImage).length
   const phasesCouvertes = PHASES.filter((p) => byPhase(p.key).length > 0).length
 
   // N4/APX27 — visionneuse : images de la phase, chantier + interventions
@@ -310,7 +310,7 @@ export default function ChantierPhotos({ installationId }) {
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <Images className="size-3.5" aria-hidden="true" />
         <span>
-          {totalFiles} photo{totalFiles > 1 ? 's' : ''} · {phasesCouvertes}/{PHASES.length} phase
+          {totalPhotos} photo{totalPhotos > 1 ? 's' : ''} · {phasesCouvertes}/{PHASES.length} phase
           {phasesCouvertes > 1 ? 's' : ''} couverte{phasesCouvertes > 1 ? 's' : ''}
         </span>
       </div>
