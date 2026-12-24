@@ -3,6 +3,7 @@ import { messageRefus, refusServeur } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { StateBlock } from '../../../components/StateBlock'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { cleDuCorps, oublierCle } from '../cleIdempotence'
 import { useConfirmDialog } from '../../../ui/confirm'
 import { creerRepere, lngLatVersMetres, ORDRE_LNGLAT } from '../repere'
@@ -321,6 +322,8 @@ function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectu
   const [mesureCle, setMesureCle] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [retour, setRetour] = useState(null)
+  const [echecConception, setEchecConception] = useState(false) // Lot 69 — non lue : dite, avec « Réessayer »
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -330,10 +333,11 @@ function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectu
         if (!vivant) return
         setConception(res?.data?.roof_layout ?? null)
         setEmpreinte(res?.data?.empreinte_document ?? null)
+        setEchecConception(false)
       })
-      .catch(() => {})
+      .catch(() => { if (vivant) setEchecConception(true) })
     return () => { vivant = false }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const zones = (Array.isArray(conception?.zones) ? conception.zones : [])
     .filter((z) => z && Array.isArray(z.vertices) && z.vertices.length >= 3)
@@ -341,6 +345,12 @@ function AppliquerCoteAuPan({ calepinageId, releve, documentVivant = null, lectu
   const cotes = cotesDuPan(zone)
   const mesures = mesuresDuReleve(releve)
   const mesure = mesures.find((m) => m.cle === mesureCle && !m.aConfirmer) ?? null
+  if (releve?.id && mesures.length > 0 && echecConception) {
+    return (
+      <AvisLectureEnEchec testId="cal-releve-cote-illisible" onReessayer={() => setEssai((n) => n + 1)}
+        message="La conception n’a pas pu être lue : la cote ne peut pas être appliquée au pan." />
+    )
+  }
   if (!releve?.id || zones.length === 0 || mesures.length === 0) return null
 
   const appliquer = () => {
@@ -452,6 +462,8 @@ function AppliquerAzimutAuPan({
   const [zoneId, setZoneId] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [retour, setRetour] = useState(null)
+  const [echecConception, setEchecConception] = useState(false) // Lot 69 — non lue : dite, avec « Réessayer »
+  const [essai, setEssai] = useState(0)
 
   useEffect(() => {
     if (!calepinageId) return undefined
@@ -461,16 +473,24 @@ function AppliquerAzimutAuPan({
         if (!vivant) return
         setConception(res?.data?.roof_layout ?? null)
         setEmpreinte(res?.data?.empreinte_document ?? null)
+        setEchecConception(false)
       })
-      .catch(() => {})
+      .catch(() => { if (vivant) setEchecConception(true) })
     return () => { vivant = false }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const azimut = releve?.azimut
   const precision = azimut?.precision_deg
   const zones = (Array.isArray(conception?.zones) ? conception.zones : [])
     .filter((z) => z && z.id !== undefined && z.id !== null)
-  if (!azimut || azimut.deg == null || precision == null || zones.length === 0) return null
+  if (!azimut || azimut.deg == null || precision == null) return null
+  if (echecConception) {
+    return (
+      <AvisLectureEnEchec testId="cal-releve-azimut-illisible" onReessayer={() => setEssai((n) => n + 1)}
+        message="La conception n’a pas pu être lue : l’azimut ne peut pas être appliqué au pan." />
+    )
+  }
+  if (zones.length === 0) return null
   const zone = zones.find((z) => String(z.id) === zoneId) ?? null
 
   const appliquer = () => {
@@ -581,6 +601,8 @@ export default function PanneauReleve({
   const [photosSite, setPhotosSite] = useState([])
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
+  const [echecPhotos, setEchecPhotos] = useState(false) // Lot 69 — relues seules : la saisie en cours reste
+  const [essaiPhotos, setEssaiPhotos] = useState(0)
   const [photoIds, setPhotoIds] = useState([])
   const [obstacles, setObstacles] = useState([]) // lot 69 — ceux du relevé affiché, tels que servis (lecture seule ici)
 
@@ -609,11 +631,17 @@ export default function PanneauReleve({
         }
       })
       .catch(() => { if (vivant) setEchecLecture(true) })
-    Promise.resolve(calepinageApi.calepinages.photos?.(calepinageId))
-      .then((res) => { if (vivant) setPhotosSite(res?.data?.photos ?? []) })
-      .catch(() => {})
     return () => { vivant = false }
   }, [calepinageId, essai])
+
+  useEffect(() => {
+    if (!calepinageId) return undefined
+    let vivant = true
+    Promise.resolve(calepinageApi.calepinages.photos?.(calepinageId))
+      .then((res) => { if (vivant) { setPhotosSite(res?.data?.photos ?? []); setEchecPhotos(false) } })
+      .catch(() => { if (vivant) setEchecPhotos(true) })
+    return () => { vivant = false }
+  }, [calepinageId, essaiPhotos])
 
   const relire = () => { setEchecLecture(false); setEssai((n) => n + 1) }
 
@@ -779,6 +807,11 @@ export default function PanneauReleve({
       >
         + Ajouter une chaîne
       </button>
+
+      {echecPhotos && (
+        <AvisLectureEnEchec testId="cal-releve-photos-illisibles" perimee={photosSite.length > 0}
+          message="Les photos du site n’ont pas pu être lues." onReessayer={() => setEssaiPhotos((n) => n + 1)} />
+      )}
 
       {photosSite.length > 0 && (
         <fieldset className="mt-4 border-t border-border pt-3" data-testid="cal-releve-photos">
