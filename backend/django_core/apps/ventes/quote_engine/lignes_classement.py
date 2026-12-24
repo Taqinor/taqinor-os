@@ -349,6 +349,13 @@ _GARANTIE_NUE_RE = re.compile(
     rf"(?:{_DUREE_DITE}|garantie|warranty|panneaux?|modules?|panels?|d[eu]\b|[\s:])+", re.IGNORECASE)
 
 
+#: Un objet qui a SA garantie, ni celle du produit ni celle de la performance.
+_AUTRE_OBJET_RE = re.compile(
+    r"\b(?:connecteurs?|connectors?|c[âa]bl(?:es?|age)|main[- ]d['’]?\s*(?:œ|oe)uvre|labou?r|pose|installation"
+    r"|(?:micro-?)?onduleurs?|(?:micro-?)?inverters?|optimiseurs?|batteries?|structures?|fixations?|accessoires?)\b",
+    re.IGNORECASE)
+
+
 def _morceaux_garantie(texte) -> list:
     """Le texte découpé en ``[séparateur, morceau]``. Un morceau qui parle du produit
     ET de la performance (« 15 ans produit 30 ans performance ») est coupé là où
@@ -374,7 +381,10 @@ def _morceaux_garantie(texte) -> list:
 
 def _nature_garantie(morceau):
     """La garantie dont parle un morceau : « produit », « performance », « les deux »,
-    « constructeur », « nue » (sans objet), « nombre » (« 15 » de « 15/30 ans ») ou None."""
+    « constructeur », « nue » (sans objet), « nombre » (« 15 » de « 15/30 ans »), ou None :
+    un autre objet (« connecteurs 10 ans ») garde sa garantie telle quelle."""
+    if _AUTRE_OBJET_RE.search(re.sub(r"\([^)]*\)", "", morceau)):
+        return None
     produit, performance = _PRODUIT_DIT_RE.search(morceau), _PERFORMANCE_DITE_RE.search(morceau)
     if produit:
         return "les deux" if performance else "produit"
