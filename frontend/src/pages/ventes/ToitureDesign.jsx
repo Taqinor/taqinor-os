@@ -1306,7 +1306,7 @@ function AtelierToiture({
       {...{ lectureSeule, lectureSeuleImposee, sansDroitModifier, devisSynchronise, devisId, devisARevise, reviser, sending }}
     />
   )
-  const noteAuto = <NoteCalepinageAuto {...{ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass }} />
+  const noteAuto = <NoteCalepinageAuto {...{ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass, lectureSeule }} />
   const proprietesBuilder = {
     expert: !!etapeAtelier?.expert, // ACAL869 — « Réglages avancés » ouvert d'office en expert
     basculerPleinEcran3d, chipClass, contourClientBrut, inputClass, mapWrapRef, photoToit, photoToitVisible,

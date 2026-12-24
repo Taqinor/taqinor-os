@@ -1,10 +1,16 @@
 // Extrait de `pages/ventes/ToitureDesign.jsx` — la note « calepinage automatique » et
-// sa règle d'affichage. Aucun état, aucun hook.
+// sa règle d'affichage. Aucun état ; seul `useId` (lien bouton / raison).
+import { useId } from 'react'
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
+import { raisonLectureSeule } from '../conflitEcriture'
 import { contourExploitable } from '../../crm/workspace/traceToit'
 import { contourUtilisableDuLead } from './contexteAtelier.js'
 
-export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass }) {
+export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass, lectureSeule = false }) {
+  // Lecture seule : « Recommencer » ÉCRIT le dessin (l'outil le refuse, `roofPro11/lectureSeule.ts`) —
+  // fermé ici avec la raison dite par les autres commandes de l'atelier.
+  const idRaison = useId()
+  const raison = lectureSeule ? raisonLectureSeule(contexte) : undefined
   // AP-F2 (fondateur 26/08/2026) — note « calepinage automatique » : visible quand
   // les panneaux à l'écran viennent d'un SEMIS AUTOMATIQUE depuis le tracé client
   // (roofPro11 applyHydration / applyDevisHydration, repli lead-like), jamais d'un
@@ -67,11 +73,17 @@ export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, l
           <button
             type="button"
             className={chipClass}
+            disabled={lectureSeule}
+            title={raison}
+            aria-describedby={lectureSeule ? idRaison : undefined}
             onClick={() => builderApi.current?.recommencerDepuisTraceClient?.()}
             data-testid="rp9-recommencer-trace-client"
           >
             Recommencer depuis le tracé client
           </button>
+        )}
+        {recommencerDisponible && lectureSeule && (
+          <p id={idRaison} className="w-full text-xs text-muted-foreground">{raison}</p>
         )}
       </div>
     )}

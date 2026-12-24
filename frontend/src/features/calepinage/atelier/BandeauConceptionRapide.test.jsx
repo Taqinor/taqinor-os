@@ -239,6 +239,26 @@ describe('NoteCalepinageAuto — la note « calepinage automatique » sortie de 
     expect(recommencerDepuisTraceClient).toHaveBeenCalledTimes(1)
   })
 
+  it('lecture seule : « Recommencer » reste lisible mais désactivé, avec la raison servie', () => {
+    const recommencerDepuisTraceClient = vi.fn()
+    const servi = { ...contexte({ _origine_calepinage: 'contour_client', zones: [{}] }), raison_lecture_seule: 'Devis envoyé : révisez-le.' }
+    render(<NoteCalepinageAuto estCalepinage lectureSeule contexte={servi}
+      builderApi={{ current: { recommencerDepuisTraceClient } }} chipClass="rp9-chip" />)
+    const bouton = screen.getByTestId('rp9-recommencer-trace-client')
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAttribute('title', 'Devis envoyé : révisez-le.')
+    expect(bouton).toHaveAccessibleDescription('Devis envoyé : révisez-le.')
+    expect(screen.getByText('Devis envoyé : révisez-le.')).toBeInTheDocument()
+    fireEvent.click(bouton)
+    expect(recommencerDepuisTraceClient).not.toHaveBeenCalled()
+  })
+
+  it('lecture seule faute de droit : la phrase du droit, la même que celle des outils de la coque', () => {
+    render(<NoteCalepinageAuto estCalepinage lectureSeule builderApi={{ current: null }}
+      contexte={{ ...contexte({ _origine_calepinage: 'contour_client' }), permissions: { peut_modifier: false } }} />)
+    expect(screen.getByTestId('rp9-recommencer-trace-client')).toHaveAccessibleDescription(/seul un compte qui gère les calepinages/)
+  })
+
   it('une conception avec zones, sans estampille : rien', () => {
     render(<NoteCalepinageAuto estCalepinage contexte={contexte({ zones: [{}] })} builderApi={{ current: null }} />)
     expect(screen.queryByTestId('rp9-calepinage-auto-note')).toBeNull()
