@@ -1747,8 +1747,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     recalculer: (affiner) => { if (roofType === 'pitched') { pitchedRecompute(affiner); syncFacingNote(); } else recompute(affiner); },
     affiner: () => void (roofType === 'pitched' ? optimizer.refinePitchedPvgis() : computeMatrixPvgis()), apresResultats: () => { if (roofType === 'flat') { paintComparison(); renderMatrixOptimumCard(); optimizer.renderVariantCards(); } },
     panneaux: () => syncProductionWindow(), totaux: () => renderAreasPanel(), redessiner: () => { redrawTrace(); redrawObstacles(); },
-    champs: () => { refleterTypeDeToitPlatOuPente(); syncChips(); syncFacingSlider(); syncFacingNote(); optimizer.syncEwUi(); syncPrioriteRemplissage(); },
-    refermer: () => { closed = true; masquerMarqueur(clientPinMarker); if (finishBtn) finishBtn.disabled = true; if (undoPointBtn) undoPointBtn.hidden = true; if (configPanel) configPanel.hidden = false; }, vider: () => { clearEditorState(); renderAreasPanel(); }, // Z1
+    champs: () => { refleterTypeDeToitPlatOuPente(); syncChips(); syncFacingSlider(); syncFacingNote(); optimizer.syncEwUi(); syncPrioriteRemplissage(); }, refermer: () => { closed = true; masquerMarqueur(clientPinMarker); if (finishBtn) finishBtn.disabled = true; if (undoPointBtn) undoPointBtn.hidden = true; if (configPanel) configPanel.hidden = false; }, vider: () => { clearEditorState(); renderAreasPanel(); }, // Z1
   });
 
   // — Carte / tracé —
