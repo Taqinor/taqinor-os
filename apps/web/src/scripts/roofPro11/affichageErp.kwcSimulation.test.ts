@@ -8,6 +8,7 @@ import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
 import { createOptimizer } from './optimizer';
 import { createZones } from './zones';
+import { chiffresDeLaPose } from './chiffresVariante';
 import { type Ctx } from './context';
 import { phraseVerdictOmbrage } from './verdictOmbrage';
 import { cePanEstLeSite, kwcDuSite } from './tailleConception';
@@ -399,5 +400,26 @@ describe('UN-CHIFFRE-CONSTRUCTEUR — simulation à jour, 18 raccordés sur 22, 
     expect(r.total).toBe(r.carte);
     expect(r.bande).toContain(`Année 1 ~${kwhAn(20781)} (simulation)`);
     for (const texte of [r.carte, r.bande, r.total, r.variante]) expect(texte).not.toContain(kwhAn(Math.round((20781 * 18) / 22)));
+  });
+});
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — la pose reçoit le P50 en paramètre, jamais de la dernière lecture faite ailleurs', () => {
+  const carte = { count: 22, kwc: 15.62, annualKwh: 26000 };
+  const autre = SIMULEE(9999) as never;
+  const lu = (k: number | null) => p50ADate(SIMULEE(20781) as never, k);
+  const prodServie = (k: number | null) => {
+    const servie = productionServie(SIMULEE(20781) as never, k);
+    productionServie(autre, k); // une autre lecture, entre la sienne et le P50
+    return servie;
+  };
+  it('une lecture d’un autre bloc ne change pas le nombre de la carte', () => {
+    expect(chiffresDeLaPose(carte, null, prodServie, null, lu).annualKwh).toBe(20781);
+    productionServie(autre, 15.62);
+    expect(chiffresDeLaPose(carte, null, () => null, null, lu).annualKwh).toBe(20781);
+  });
+  it('deux appels de mêmes arguments rendent le même résultat', () => {
+    const une = chiffresDeLaPose(carte, null, () => null, null, lu);
+    expect(chiffresDeLaPose(carte, null, () => null, null, lu)).toEqual(une);
+    expect(une).toMatchObject({ annualKwh: 20781, simulee: true, estimee: false });
   });
 });

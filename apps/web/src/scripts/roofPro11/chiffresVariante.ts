@@ -3,7 +3,6 @@
 // compte aux cotes du module de RÉFÉRENCE de l'atelier (2,384 × 1,303 m), son kWc au module du pan (ACAL1514, R74-O4) ; la pose et le total, avec le module CHOISI
 // du pan (« 10 × 710 W · 7,1 kWc »). La carte de la variante POSÉE lit donc les chiffres de la pose (mêmes panneaux,
 // même module, même production) ; une autre carte reste une estimation du balayage, dite telle quelle.
-import { blocDeLaDerniereLecture, p50ADate } from './affichageErp';
 import { kwcDuPan, MODULE_PAR_DEFAUT_ATELIER, type ModuleDocument } from './moduleSelect';
 
 /** Ce que la carte de la pose affiche : nombre posé, kWc du module posé, watt, production (`null` = rien à dire). */
@@ -86,12 +85,12 @@ export function chiffresDeLaPose(
   // ACAL1914 — la production ne compte que la part RACCORDÉE du pan (`partRaccordeeDuPan`) ; lot 11 : la servie aussi
   // (elle est calculée au kWc de TOUS les posés : un panneau non raccordé ne produit rien).
   partRaccordee: number | null = null,
+  // Le P50 à jour pour le kWc de la pose (`p50ADate`), lu quand la conception n'est pas servie ; le site public n'en a pas.
+  p50Lu: (kwc: number | null) => number | null = () => null,
 ): ChiffresPose {
   const kwc = choisi ? kwcDuPan(d.count, choisi) : d.kwc;
-  blocDeLaDerniereLecture(); // jamais le bloc d'une lecture précédente (site public : `prodServie` n'en lit aucun)
   const servie = prodServie(kwc);
-  const bloc = blocDeLaDerniereLecture();
-  const p50 = servie == null ? p50ADate(bloc, kwc) : null; // UN-CHIFFRE-CONSTRUCTEUR — le nombre de la carte et du Total
+  const p50 = servie == null ? p50Lu(kwc) : null; // UN-CHIFFRE-CONSTRUCTEUR — le nombre de la carte et du Total
   const base = servie != null ? servie : d.annualKwh > 0 ? d.annualKwh : null;
   return {
     count: d.count,
