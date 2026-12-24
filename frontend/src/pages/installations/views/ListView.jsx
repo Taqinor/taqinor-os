@@ -13,7 +13,7 @@ import {
   equipeDe,
   INSTALLATION_STATUSES,
 } from '../../../features/installations/statuses'
-import { CadreTousLesChantiers, EtatCarte, MaterielCarte, TypePuissance, estSituee } from './KanbanView'
+import { CadreTousLesChantiers, EtatCarte, MaterielCarte, TypePuissance, estSituee, niveauDe, NIVEAUX, sansEquipe } from './KanbanView'
 import { escapeHtml } from '../../../components/MapView'
 import {
   DataTable, StatusPill, Button, Badge,
@@ -334,6 +334,14 @@ export default function ListView({
 // « Par étape », une ligne par chantier en ordre d'étape. Clés SERVIES seulement
 // (`GET chantiers/`) ; absente ⇒ « à renseigner » ou omise. Le tableau ci-dessus
 // (export, actions groupées) reste la vue « Tableau ».
+const ENTETES = ['Client', 'Type et puissance', 'Étape', 'État', 'Pose', 'Matériel', 'Équipe']
+const jourDePose = (iso) => {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('fr-FR', {
+    weekday: 'short', day: 'numeric', month: 'short', ...(y === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  })
+}
+
 function LigneChantier({ inst, onOpen, sansNouvelle, nouveau }) {
   const pose = datePoseDe(inst)
   return (
@@ -346,22 +354,25 @@ function LigneChantier({ inst, onOpen, sansNouvelle, nouveau }) {
       </span>
       <span><TypePuissance inst={inst} /></span>
       <span>{statusLabel(canonicalStatus(inst.statut))}</span>
-      <span><EtatCarte inst={inst} sansNouvelle={sansNouvelle} /></span>
-      <span>{pose ? `Pose ${formatDate(pose)}` : 'Pose à fixer'}</span>
+      <span><EtatCarte inst={inst} sansNouvelle={sansNouvelle} sansDate={pose} /></span>
+      <span>{pose ? <><span className="cte-cle">Pose </span>{jourDePose(pose)}</> : 'Pose à fixer'}</span>
       <MaterielCarte inst={inst} />
-      <span>{equipeDe(inst) || 'Équipe à choisir'}</span>
+      <span>{equipeDe(inst) || sansEquipe(inst)}</span>
     </button>
   )
 }
 
-export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, filtre, onFiltre, nouveauxIds }) {
+export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, attente, filtre, onFiltre, nouveauxIds }) {
   return (
-    <CadreTousLesChantiers vue="liste" items={items} synthese={synthese} mine={mine} onMine={onMine}
+    <CadreTousLesChantiers vue="liste" attente={attente} items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
       {({ colonnes, actif, sansNouvelle }) => {
         const lignes = INSTALLATION_STATUSES.flatMap((s) => colonnes[s])
         return (
           <div className="cte-liste">
+            {lignes.length > 0 && (
+              <div className="cte-ligne-tete" aria-hidden="true">{ENTETES.map((t) => <span key={t}>{t}</span>)}</div>
+            )}
             {lignes.map((inst) => <LigneChantier key={inst.id} inst={inst} onOpen={onOpen} sansNouvelle={sansNouvelle.get(inst.id)} nouveau={nouveauxIds?.has(inst.id)} />)}
             {lignes.length === 0 && !actif && <p className="cte-vide">Aucun chantier à afficher dans cette liste.</p>}
           </div>
@@ -375,19 +386,26 @@ export function ListeChantiers({ items, synthese, onOpen, mine, onMine, onTous, 
 // position devinée depuis la ville). `colonnes` = chantiers retenus par un filtre
 // actif, null sinon. Marqueurs et clic restent stables d'un rendu à l'autre :
 // MapView redessine et recadre à chaque prop neuve.
+// Verdict 1 (E13) — l'épingle porte la couleur de l'état (à régler, à surveiller, tout va
+// bien), comme la carte et la ligne ; le mot est aussi dans le libellé, jamais la couleur seule.
+const COULEURS_NIVEAU = { a_regler: 'var(--ch-refus)', a_surveiller: 'var(--ch-or)', tout_va_bien: 'var(--ch-ok)' }
+
 function PlanChantiers({ positions, colonnes, items, onOpen }) {
   const retenues = useMemo(() => {
     const ids = colonnes && new Set(Object.values(colonnes).flat().map((it) => it.id))
     return (positions ?? []).filter((p) => !ids || ids.has(p.installation_id))
   }, [positions, colonnes])
+  const niveaux = useMemo(() => new Map((items ?? []).map((it) => [it.id, niveauDe(it)])), [items])
   const marqueurs = useMemo(() => retenues.filter(estSituee).map((p) => {
     const etape = canonicalStatus(p.statut)
+    const niveau = niveaux.get(p.installation_id)
     return {
-      id: p.installation_id, lat: p.latitude, lng: p.longitude, label: p.client || 'Client à renseigner',
-      color: STATUS_COLORS[etape],
+      id: p.installation_id, lat: p.latitude, lng: p.longitude,
+      label: [p.client || 'Client à renseigner', NIVEAUX[niveau]].filter(Boolean).join(' · '),
+      color: COULEURS_NIVEAU[niveau] ?? STATUS_COLORS[etape],
       popupHtml: `<br>${escapeHtml(p.ville || 'Ville à renseigner')}<br>${escapeHtml(statusLabel(etape))}`,
     }
-  }), [retenues])
+  }), [retenues, niveaux])
   const courant = useRef({ items, onOpen })
   useEffect(() => { courant.current = { items, onOpen } })
   const ouvrir = useCallback((m) => {
@@ -407,9 +425,9 @@ function PlanChantiers({ positions, colonnes, items, onOpen }) {
   )
 }
 
-export function CarteChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, filtre, onFiltre }) {
+export function CarteChantiers({ items, synthese, onOpen, mine, onMine, onTous, onVue, restreint, attente, filtre, onFiltre }) {
   return (
-    <CadreTousLesChantiers vue="carte" items={items} synthese={synthese} mine={mine} onMine={onMine}
+    <CadreTousLesChantiers vue="carte" attente={attente} items={items} synthese={synthese} mine={mine} onMine={onMine}
       onTous={onTous} onVue={onVue} restreint={restreint} filtre={filtre} onFiltre={onFiltre}>
       {({ colonnes, actif }) => (
         <PlanChantiers positions={synthese?.positions} items={items} onOpen={onOpen}

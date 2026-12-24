@@ -76,3 +76,47 @@ Branche fusionnée avec `origin/dev-l5-chantiers-lot3` (`ac8247a0`, sans conflit
 - **Écran** (`AujourdhuiChantiers.jsx`) : « N étapes atteintes, pas encore facturées » devient faux, dire « N tranches à encaisser » ; style du genre `a_encaisser` à poser.
 
 **Contrôles relancés sur le tout (24/12, après fusion de `origin/dev-l5-chantiers-lot3`)** — `check_forme_code.py --base origin/main` : « OK — forme du code conforme (C20) » ; `lint-imports` : « Contracts: 22 kept, 0 broken. » ; `check_ownership.py` : OK ; `check_action_permission_override.py` : OK ; `check_api_contract.py` : OK (2426 appels) ; `check_api_shapes.py` : OK après `--write` (`docs/api-contracts.md`, 2 lignes) ; flake8 et `py_compile` sans message sur chaque fichier. Gel : `test_gel_l5_chantiers.py` et `test_regime.py` non touchés. **Aucun test Django lancé.**
+
+## Relecture sur la pile réelle (Aujourd'hui, Planning, Matériel) — clé par clé
+
+Trois morceaux à fichiers disjoints, un sous-agent chacun, diffs relus. **Aucun test Django lancé** (Django absent) : tout test cité est écrit, non exécuté.
+
+### Aujourd'hui (`ed19bdec`)
+| Point | État | Source ou raison |
+|---|---|---|
+| `arrivee_prevue` | servie | début de la fenêtre promise au client (`Intervention.fenetre_debut`), sinon `null` |
+| `a_faire` | servie | points restants de la check-list (« 5 points à faire ») ; « Essai de débit à faire » de la maquette n'a aucun champ |
+| `client_prevenu_a` | nulle documentée | aucun envoi « nous arrivons » n'est horodaté en base ; il faudrait un geste daté sur l'intervention (migration + écran) |
+| rang « jour N » des 7 jours | servi | `jour_rang` / `jour_total` (`selectors_lot.jour_sur_total`, en lot) ; libellé « Client, jour 3 » dès le 2e jour |
+| `meteo_a_risque` vide | pas de défaut de code trouvé | le cache n'est rempli que par le balayage `installations.meteo_planning_j3` (06:30, accès à api.open-meteo.com requis) ; sur un banc sans balayage : vide. Commande : `python manage.py shell -c "from apps.installations.tasks import meteo_planning_j3; print(meteo_planning_j3())"`. Non vérifié sur le banc. |
+| « équipes sur N » | corrigé | le total compte les ÉQUIPES actives ; un technicien seul n'y entre (numérateur et dénominateur) que lorsqu'il est sorti |
+| AUJ-2 « Donner des nouvelles » 403 au responsable | **non reproduit** | gardes jouées hors Django sur les rôles du registre : Directeur, Administrateur, Responsable, Technicien responsable passent ; Technicien et Commercial refusés. Gardes identiques à `RetirerReserveView`. Cause probable : le rôle du compte du banc (à lire par `GET /auth/me`, ou `init_roles` à relancer). Aucune garde changée ; test par profil ajouté. |
+| `planifier-pose` 403 au responsable | vérifié seulement | « Responsable » et « Technicien responsable » ont les droits requis (`permissions_registre.py`) ; « Commercial responsable » n'a aucun des trois ; « Technicien » est barré par `FicheReserveeAuBureau`. Même piste : le rôle du compte du banc. |
+
+### Planning (commit de cette section)
+| Point | État | Source ou raison |
+|---|---|---|
+| G1 technicien « Libre » un jour où il pose | corrigé | il reçoit, une à une, les interventions de sa portée (`scoper_interventions`) ET celles d'une équipe dont il est membre ou chef (extension propre au planning) ; jamais celles d'un autre ; `meteo` reste `null`, aucun montant. `equipes[].lecture_partielle` dit qu'une ligne n'est pas lue en entier. |
+| G2 une personne sur deux chantiers | servi | `conflits[].genre` (`equipe` / `personne`) et `personnes` ; cartes `conflit: true` ; `jours_en_double` suit |
+| G3 confirmation du client | servie | `cartes[].confirmation_client` {etat, date, date_proposee} sur tous les jours de la pose (lecture du lot voisin) ; la vue Mois lit la même route |
+| G5 dimanche | servi | 7e jour seulement s'il porte une carte |
+| `nb_panneaux`, `materiel_manques`, `retard_jours` | servies | nomenclature gelée, `resumes_materiel`, `retard_du_chantier` ; `null` sans source |
+| « véhicule au garage » | servie | `charge[].raisons_indisponibles` (libellé, phrase, jusqu'au) |
+| « proposé ici » | servie en partie | `remede.equipe_id` / `remede.technicien_id` pour placer la carte |
+| ciel et température par jour | impossible aujourd'hui | le cache météo ne garde que pluie et rafales ; aucune clé créée |
+
+### Matériel (`547d601b`)
+| Point | État | Source ou raison |
+|---|---|---|
+| MAT-1 trois chiffres | corrigé pour carte, écran Matériel et « Matériel complet » de la fiche | `carte_chantier.comptes_materiel` = LE compte (total, prêts, en route, manques) ; un article en route n'est plus compté prêt (effet : un chantier en route n'est plus « prêt » dans « À placer ») |
+| MAT-6 commercial 403 | corrigé côté API | `materiel` ajouté à `LECTURES_VENTES_CONSERVEES` (`permissions.py`) ; il lit « à charger » SEULEMENT, sur les chantiers de ses ventes, même avec un droit d'achat |
+| `note` | servie | `Livraison.note` de la prochaine livraison ni livrée ni annulée |
+| `demande` | servie | objet de la dernière demande d'achat soumise du chantier |
+
+**Fichiers hors lot touchés pour MAT-6, à valider par l'orchestrateur** : `permissions.py` (une ligne), `tests_acht79_balai_permissions.py` et `tests_argent_chantier.py` (attentes 403 → 200 « à charger » pour le commercial).
+
+**Reste hors de mes fichiers**
+- Écran Planning (`PlanificationPage.jsx`) : ne pas écrire « Libre » / « 0 jour » si `lecture_partielle` (sans cela le technicien lit encore « Libre » sur les AUTRES équipes) ; marquer les cases par `cartes[].conflit` ; lire `confirmation_client` (Semaine et Mois) ; grille du Mois à 6 ou 7 jours ; nouvelles clés.
+- « Aujourd'hui » garde la règle de conflit « équipe seule » : pas de conflit de personne.
+- Écran Matériel fermé au commercial côté interface (`module.config.jsx` exige `installation_voir`).
+- Pastille « 0/2 » du fil (`fil_chantier.py` l.151 et 185 : compte les lignes de bon fournisseur) ; `services.py::compute_chantier_readiness` dit « tout le matériel est disponible » même en route.

@@ -12,23 +12,31 @@ Date de pose d'un chantier = ``date_de_pose`` (règle unique, rejeu C1) ;
 bandeau « poses des 7 prochains jours » = ``dans_les_7_jours`` (aujourd'hui
 et J+7 compris, rejeu C9), la même fenêtre que « Aujourd'hui ».
 
-Le technicien (ni ``stock_modifier`` ni ``achats_commander``) ne lit que
-``{date, a_charger}`` (ACHT1320 : « le technicien ⇒ ``a_charger`` seulement »)."""
+Le technicien et le commercial (ni ``stock_modifier`` ni ``achats_commander``)
+ne lisent que ``{date, a_charger}`` (ACHT1320, D-CHL5-10), chacun dans SA portée.
+
+MAT-1 — le compte d'un chantier (prêts, en route, manques) vient de
+``carte_chantier.comptes_materiel``, la même source que la carte et la fiche."""
 from collections import OrderedDict
 from datetime import date, timedelta
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from core.scoping import visible_user_ids
 
-from .models import Installation, Intervention, PreparationMaterielLigne
+from .models import (
+    DemandeAchat, Installation, Intervention, Livraison, PreparationMaterielLigne,
+)
+from .permissions import lit_seulement_l_etat
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
-from .carte_chantier import initiale_equipe
+from .carte_chantier import (
+    compte_des_lignes, comptes_materiel, etat_de_ligne, initiale_equipe,
+)
 from .date_de_pose import dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
 from .selectors import (
-    approvisionnement_chantier, scoper_chantiers, scoper_interventions,
-    serials_attendus_intervention,
+    approvisionnement_chantier, scoper_chantiers, scoper_chantiers_etat,
+    scoper_interventions, serials_attendus_intervention,
 )
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 
@@ -85,38 +93,62 @@ def _livraison(bons):
     return min(dates) if dates else None
 
 
-def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None):
+def _notes_de_livraison(company, ids):
+    """``{installation_id: note}`` : la note de la prochaine livraison dépôt →
+    site (``Livraison.note``) ni livrée ni annulée ; une requête."""
+    notes = {}
+    for iid, note in (Livraison.objects.filter(
+            company=company, installation_id__in=ids, note__gt='',
+            statut__in=(Livraison.Statut.PLANIFIEE, Livraison.Statut.EN_TRANSIT))
+            .order_by(F('date_prevue').asc(nulls_last=True), 'pk')
+            .values_list('installation_id', 'note')):
+        if note.strip():
+            notes.setdefault(iid, note.strip())
+    return notes
+
+
+def _demandes_en_attente(company, ids):
+    """``{installation_id: {libelle}}`` : l'objet de la dernière demande d'achat
+    SOUMISE du chantier (ni décidée ni archivée) ; une requête, aucun prix."""
+    demandes = {}
+    for iid, objet in (DemandeAchat.objects.filter(
+            company=company, chantier_id__in=ids, archivee=False,
+            statut=DemandeAchat.Statut.SOUMISE)
+            .order_by('-date_creation', '-pk').values_list('chantier_id', 'objet')):
+        if (objet or '').strip():
+            demandes.setdefault(iid, {'libelle': objet.strip()})
+    return demandes
+
+
+def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=None, note=None):
     """Une ligne de ``chantiers[]`` + ses manques ; nomenclature vide ⇒ état dit.
     Matériel complet : « prêt à poser » n'est dit que si les autres points
     avant date (acompte, dossier 82-21) sont en règle, lus par
-    ``selectors_lot.manques_avant_pose`` comme « À placer » du planning."""
+    ``selectors_lot.manques_avant_pose`` comme « À placer » du planning.
+    MAT-1 — ``compte`` = celui de ``comptes_materiel`` ; les lignes
+    d'approvisionnement ne servent qu'à NOMMER ce qui manque ou est attendu
+    (même règle, ``etat_de_ligne``)."""
     lignes = appro['lignes']
-    total = len(lignes)
+    etats = [etat_de_ligne(li['requis'], li['deja_sorti'], li['disponible'],
+                           li.get('en_commande_envoye', 0)) for li in lignes]
+    compte = compte or compte_des_lignes(etats)
     base = {
         'installation_id': inst.pk, 'reference': inst.reference,
         'client': _client(inst), 'ville': _ville(inst),
         'date_pose': date_pose.isoformat() if date_pose else None,
-        'equipe': equipe, 'note': None, 'livraison_prevue': None,
+        'equipe': equipe, 'note': note, 'livraison_prevue': None,
     }
-    if not total:
+    if not compte:
         return dict(base, articles_ok=None, articles_total=None, manque=[],
                     etat='sans_nomenclature', geste=None,
                     ligne_etat='Nomenclature vide : à renseigner'), []
-    manques, attente, ok = [], [], 0
-    for li in lignes:
-        if li['manque'] > 0:
-            manques.append(li)
-            continue
-        brut = li['requis'] - li['deja_sorti'] - li['disponible']
-        if brut > 0:  # couvert par un bon ENVOYÉ, pas encore reçu
-            attente.append(li)
-        else:
-            ok += 1
+    manques = [li for li, e in zip(lignes, etats) if e == 'manque']
+    attente = [li for li, e in zip(lignes, etats) if e == 'en_route']
     nommes = [{'designation': li['designation'], 'quantite': li['manque'],
               'unite': unite(inst.company, li['produit_id'])} for li in manques]
-    if manques:
+    if compte['etat'] == 'a_commander':
         etat, ligne, geste, livraison = 'a_commander', 'À commander', 'commander_manques', None
-    elif attente:
+    elif compte['etat'] == 'en_route':
         livraison = _livraison(appro['bons_commande'])
         noms = ' et '.join(li['designation'] for li in attente[:2])
         quand = (f"attendus le {_jour(date.fromisoformat(livraison))}"
@@ -138,7 +170,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None):
                      if appro['resume']['pret_a_poser']
                      else 'Matériel complet, pose pas encore prête')
             geste = 'imprimer_chargement'
-    return dict(base, articles_ok=ok, articles_total=total, manque=nommes,
+    return dict(base, articles_ok=compte['prets'], articles_total=compte['total'], manque=nommes,
                 etat=etat, ligne_etat=ligne, livraison_prevue=livraison,
                 geste=geste), manques
 
@@ -151,7 +183,9 @@ def _portee_a_charger(company, user, jour, base):
     intervention visible (``miennes``, ses clés). Ils sont lus depuis la table :
     ``base`` vient du ``get_queryset``, déjà borné aux chantiers du compte.
     Nombre de requêtes constant."""
-    if visible_user_ids(user) is None:  # portée « tout » : rien à ajouter
+    # Portée « tout » : rien à ajouter. MAT-6 — le commercial lit SES ventes
+    # (``scoper_chantiers_etat``), jamais élargies par une intervention.
+    if visible_user_ids(user) is None or lit_seulement_l_etat(user):
         return base, set(), set()
     visibles = dict(scoper_interventions(
         Intervention.objects.filter(
@@ -223,7 +257,7 @@ def _a_charger(company, user, jour, base):
     return {'jour': jour.isoformat(), 'equipes': equipes}
 
 
-def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose):
+def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose, demande=None):
     """Lot 2, cohérence 7 — « jour N sur M » = ``selectors_lot.jour_sur_total``
     (LA règle) sur la pose du jour ; ``None`` sans pose datée aujourd'hui.
     NEUF-5 — ``date_pose`` = LA date de pose (``date_de_pose``) : sans pose ce
@@ -240,7 +274,7 @@ def _en_pose(inst, interv, equipe, pose_du_jour, jours_pose, date_pose):
             'client': _client(inst), 'ville': _ville(inst), 'equipe': equipe,
             'jour': jour, 'jours_total': total, 'series': series,
             'date_pose': date_pose.isoformat() if date_pose else None,
-            'pourcentage': pct, 'demande': None}
+            'pourcentage': pct, 'demande': demande}
 
 
 def _borne(qs, plafond):
@@ -257,10 +291,15 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     """``chantiers_qs`` = chantiers visibles de l'appelant (société + portée)."""
     today = today or timezone.localdate()
     company = user.company
-    base = (scoper_chantiers(chantiers_qs.filter(company=company, annule=False), user)
+    # MAT-6 (D-CHL5-10) — le commercial lit les chantiers de SES ventes, la
+    # portée même de sa liste ; il n'est responsable technique d'aucun.
+    scoper = scoper_chantiers_etat if lit_seulement_l_etat(user) else scoper_chantiers
+    base = (scoper(chantiers_qs.filter(company=company, annule=False), user)
             .select_related('client', 'company', 'devis', 'technicien_responsable'))
     demain = today + timedelta(days=1)
-    if not voit_l_approvisionnement(user):
+    # D-CHL5-10 — le lecteur de l'état (commercial) : « à charger » SEULEMENT,
+    # quel que soit un droit d'achat porté par ailleurs.
+    if lit_seulement_l_etat(user) or not voit_l_approvisionnement(user):
         return {'date': today.isoformat(),
                 'a_charger': _a_charger(company, user, demain, base)}
     a_venir, total_a_venir = _borne(base.filter(statut__in=STATUTS_A_VENIR), PLAFOND_A_VENIR)
@@ -293,10 +332,13 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     lignes_ch, manques_par, regroupe = [], [], OrderedDict()
     par_jour = OrderedDict()
     preparations = preparations_chantiers(a_venir, user)  # LA définition, en lot
+    comptes = comptes_materiel(a_venir)  # MAT-1 : LE compte, en lot
+    notes = _notes_de_livraison(company, [i.pk for i in a_venir])
+    demandes = _demandes_en_attente(company, [i.pk for i in en_pose])
     for inst in a_venir:
         appro = approvisionnement_chantier(inst, preparations[inst.pk])
         ligne, manques = _evaluer(inst, appro, equipes_pose.get(inst.pk), unite, dates[inst.pk],
-                                  preparations[inst.pk])
+                                  preparations[inst.pk], comptes[inst.pk], notes.get(inst.pk))
         lignes_ch.append(ligne)
         if manques:
             manques_par.append({'installation_id': inst.pk, 'client': ligne['client'],
@@ -332,7 +374,8 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
                                 'chantiers': len(manques_par), 'par_chantier': manques_par},
         'chantiers': lignes_ch,
         'deja_sur_chantier': [_en_pose(i, interventions.get(i.pk), equipes.get(i.pk),
-                                       poses_du_jour.get(i.pk), jours_pose, dates[i.pk])
+                                       poses_du_jour.get(i.pk), jours_pose, dates[i.pk],
+                                       demandes.get(i.pk))
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
         'tronque': tronque,

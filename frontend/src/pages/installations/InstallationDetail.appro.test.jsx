@@ -220,7 +220,7 @@ describe('InstallationDetail — AERR91 changement de chantier', () => {
     const B = { ...CHANTIER, id: 2, reference: 'CH-002' }
     const store = nouveauStore()
     const { rerender } = render(arbre(A, store))
-    await userEvent.setup().click(await screen.findByRole('tab', { name: /Jalons & gates/ }))
+    await userEvent.setup().click(await screen.findByRole('tab', { name: /Jalons/ }))
     fireEvent.change(await screen.findByLabelText('Date de mise en service'), { target: { value: '2026-11-01' } })
     expect(document.getElementById('mes-date')).toHaveValue('2026-11-01')
     rerender(arbre(B, store))

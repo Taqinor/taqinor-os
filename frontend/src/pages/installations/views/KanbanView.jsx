@@ -20,7 +20,6 @@ import {
 } from '../../../features/installations/statuses'
 import {
   buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
 } from '../../../features/kanban/kanbanA11y'
 import {
   StatusPill,
@@ -188,12 +187,19 @@ export function refusDuDepot(inst, versStatut, sautDirecteur = false) {
   return passeOutre ? null : refus
 }
 
+const TOUCHES_GLISSER = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] }
+const MODE_EMPLOI_CLAVIER = {
+  draggable: 'Entrée ouvre la fiche. Pour déplacer la carte au clavier : Espace pour la saisir, '
+    + 'les flèches pour la déplacer entre les colonnes, Espace ou Entrée pour la déposer, Échap pour annuler.',
+}
+
 function useGlisser(items, onChangeStatus, sautDirecteur = false) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
-    // VX192 — 0 dépendance : sensor clavier natif de @dnd-kit/core.
-    useSensor(KeyboardSensor),
+    // VX192 — 0 dépendance : sensor clavier natif de @dnd-kit/core. Verdict 1 (G2) —
+    // Espace saisit ; Entrée, jamais prise au départ, ouvre la fiche comme un clic.
+    useSensor(KeyboardSensor, { keyboardCodes: TOUCHES_GLISSER }),
   )
   const [active, setActive] = useState(null)
   // VX192 — remplace window.alert (bloquant, inaccessible) par un bandeau
@@ -224,7 +230,6 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
       setRefusMsg(
         'Mouvement impossible : un chantier ne peut avancer ou reculer que '
         + "d'une étape à la fois dans l'entonnoir.")
-      window.setTimeout(() => setRefusMsg(''), 4000)
       return
     }
     // Fin de lot L5 — refus du SERVEUR (ex. acompte non encaissé) : la page
@@ -237,22 +242,22 @@ function useGlisser(items, onChangeStatus, sautDirecteur = false) {
 
   const dndProps = {
     sensors,
-    accessibility: { announcements, screenReaderInstructions: kanbanScreenReaderInstructions },
+    accessibility: { announcements, screenReaderInstructions: MODE_EMPLOI_CLAVIER },
     onDragStart: ({ active: a }) => { setRefusMsg(''); setActive(a.data.current?.inst ?? null) },
     onDragEnd: handleDragEnd,
     onDragCancel: () => setActive(null),
   }
-  return { dndProps, active, refusMsg }
+  return { dndProps, active, refusMsg, fermerRefus: () => setRefusMsg('') }
 }
 
-function BandeauRefus({ msg }) {
+// Verdict 1 (G6) — le refus reste affiché jusqu'à « Fermer » ou au glisser suivant
+// (il s'effaçait en 4 s, trop court pour le lire).
+function BandeauRefus({ msg, onFermer }) {
   if (!msg) return null
   return (
-    <div
-      className="kb-recul-msg mb-2 rounded-lg border border-destructive/30 bg-destructive/12 px-3 py-1.5 text-[13px] font-semibold text-destructive"
-      role="status"
-    >
-      {msg}
+    <div className="kb-recul-msg mb-2 flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/12 px-3 py-1.5 text-[13px] font-semibold text-destructive">
+      <span role="status">{msg}</span>
+      <button type="button" className="cte-fermer" onClick={onFermer}>Fermer</button>
     </div>
   )
 }
@@ -262,7 +267,7 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
   // échappent tous deux au garde global CSS (transforms/animations posés
   // impérativement par dnd-kit).
   const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
+  const { dndProps, active, refusMsg, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
 
   const columns = useMemo(() => {
     const byCol = Object.fromEntries(INSTALLATION_STATUSES.map((s) => [s, []]))
@@ -278,7 +283,7 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
 
   return (
     <DndContext {...dndProps}>
-      <BandeauRefus msg={refusMsg} />
+      <BandeauRefus msg={refusMsg} onFermer={fermerRefus} />
       <div className="kb-board">
         {columns.map((col) => (
           <ColonneStatut key={col.key} col={col} vide="Aucun chantier">
@@ -306,7 +311,8 @@ export default function KanbanView({ items, onOpen, onChangeStatus, users, onRea
 // Compteurs (titre, filtres, colonnes, « DH à encaisser ») = `chantiers/synthese/`
 // calculée par le serveur sur TOUS les chantiers : rien n'est recompté ici.
 // Cartes = clés servies de `GET chantiers/` ; absente ⇒ « à renseigner » ou omise.
-const NIVEAUX = { a_regler: 'à régler', a_surveiller: 'à surveiller', tout_va_bien: 'tout va bien' }
+// eslint-disable-next-line react-refresh/only-export-components -- mots partagés avec la vue « Carte »
+export const NIVEAUX = { a_regler: 'à régler', a_surveiller: 'à surveiller', tout_va_bien: 'tout va bien' }
 // Repli quand aucun montant « à encaisser » n'est servi (le montant garde la priorité).
 const SOUS_TITRES = {
   signe: 'Acompte, puis commande', materiel_commande: 'En attente de livraison', planifie: 'Pose à venir',
@@ -361,9 +367,13 @@ function Forme({ niveau, taille = 12 }) {
 export function MaterielCarte({ inst }) {
   const m = inst.materiel_resume
   const livraison = inst.livraison_prevue ? jourCourt(inst.livraison_prevue) : null
-  if (m?.manques > 0) return <span>Manque <strong className="cte-refus">{m.manques}</strong></span>
+  // Verdict 1 (E7) — à l'étape Signé, rien n'est encore commandé ni sorti : ce qui manque
+  // est « à commander » ; tout trouvé en stock se dit ainsi, sans le vert du matériel prêt.
+  const signe = canonicalStatus(inst.statut) === INSTALLATION_STATUSES[0]
+  if (m?.manques > 0) return signe ? <span>Matériel à commander</span> : <span><strong className="cte-refus">Manque {m.manques}</strong></span>
   if (livraison && !['complet', 'pose'].includes(m?.etat)) return <span>Livraison <strong>{livraison}</strong></span>
   if (!m?.libelle) return <span>Matériel à renseigner</span>
+  if (signe && m.etat === 'complet') return <span>Matériel en stock</span>
   return <span>Matériel <strong className={['complet', 'pose'].includes(m.etat) ? 'cte-ok' : undefined}>{m.libelle}</strong></span>
 }
 
@@ -372,10 +382,19 @@ export function MaterielCarte({ inst }) {
 // surveiller » de la maquette. Elle s'ajoute à la phrase servie, qui dit un fait
 // utile (ACHT1512 : date ou jour de pose…), et se tait si l'état est déjà
 // « à régler » ou le dit déjà.
-export function EtatCarte({ inst, sansNouvelle }) {
-  const etat = inst.etat_carte
+// `sansDate` (Liste) : la date de pose a sa colonne, la phrase ne la répète pas.
+const DATE_DANS_PHRASE = /^(Pose prévue|\d+ articles? manquent? pour la pose) (?:le|du) (\d{1,2}) [^\s,]+/
+const phraseSansDate = (libelle, iso) => {
+  const m = DATE_DANS_PHRASE.exec(libelle ?? '')
+  return m && Number(m[2]) === Number(String(iso ?? '').slice(8, 10)) ? libelle.replace(m[0], m[1]) : libelle
+}
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Carte »
+export const niveauDe = (inst) => (libelleRetard(inst?.retard) ? 'a_regler' : inst?.etat_carte?.niveau)
+
+export function EtatCarte({ inst, sansNouvelle, sansDate }) {
+  const etat = inst.etat_carte && { ...inst.etat_carte, libelle: phraseSansDate(inst.etat_carte.libelle, sansDate) }
   const retard = libelleRetard(inst.retard)
-  const niveau = retard ? 'a_regler' : etat?.niveau
+  const niveau = niveauDe(inst)
   const phrase = retard && !etat?.libelle?.includes(retard) ? [retard, etat?.libelle].filter(Boolean).join(' · ') : etat?.libelle
   const relance = Number.isInteger(sansNouvelle) && niveau !== 'a_regler' && !/sans nouvelle/i.test(etat?.libelle ?? '')
     ? `Client sans nouvelle depuis ${sansNouvelle} jour${sansNouvelle > 1 ? 's' : ''}` : null
@@ -394,7 +413,15 @@ function LigneEtat({ niveau, phrase }) {
   )
 }
 
-// « type · puissance » servis ; rien de servi ⇒ omis.
+// Verdict 1 (E11) — « à choisir » tant que la pose n'est pas faite ; après, il n'y a
+// plus rien à choisir.
+// eslint-disable-next-line react-refresh/only-export-components -- règle pure, lue aussi par la vue « Liste »
+export const sansEquipe = (inst) => (
+  canonicalRank(inst.statut) >= INSTALLATION_STATUSES.indexOf('installe') ? 'Équipe non renseignée' : 'Équipe à choisir')
+
+// « type · puissance » servis ; rien de servi ⇒ omis. Verdict 1 (E4) — le libellé servi
+// « Industriel / Commercial » ne tient pas sur une ligne de carte : abrégé à l'œil, entier au survol.
+const TYPES_COURTS = { 'Industriel / Commercial': 'Ind. / Commerce' }
 export function TypePuissance({ inst }) {
   const kwc = inst.puissance_kwc ?? inst.puissance_installee_kwc
   const type = inst.type_libelle ?? inst.type_installation_display
@@ -402,8 +429,8 @@ export function TypePuissance({ inst }) {
   const puissance = kwc != null && kwc !== '' ? `${nombreFr(kwc)}\u00a0kWc` : null
   if (!type && !puissance) return null
   return (
-    <span className="cte-type">
-      {type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
+    <span className="cte-type" title={TYPES_COURTS[type] && type}>
+      {TYPES_COURTS[type] ?? type}{type && puissance ? ' · ' : null}{puissance && <span className="cte-puissance">{puissance}</span>}
     </span>
   )
 }
@@ -420,7 +447,7 @@ function CarteEtape({ inst, sansNouvelle }) {
         <MaterielCarte inst={inst} />
         {inst.equipe_initiale
           ? <span className="cte-equipe" role="img" aria-label={inst.equipe_nom || `Équipe ${inst.equipe_initiale}`}>{inst.equipe_initiale}</span>
-          : <span className="cte-equipe cte-equipe--vide" role="img" aria-label="Équipe à choisir" />}
+          : <span className="cte-equipe cte-equipe--vide" role="img" aria-label={sansEquipe(inst)} />}
       </span>
     </span>
   )
@@ -482,7 +509,7 @@ const allerA = (cle) => document.getElementById(`cte-col-${cle}`)?.scrollIntoVie
 
 // ACHT1400 — cadre commun à « Par étape » et « Liste » : titre, filtres à pastilles,
 // sélecteur de vue, message « rien à montrer » et pied (légende, lien « Tableau »).
-export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
+export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTous, onVue, restreint = false, attente = false, bandeau, aide, children, filtre: filtreImpose, onFiltre }) {
   // La page tient la pastille pour qu'elle suive les vues ; sans elle, état local.
   const [filtreLocal, setFiltreLocal] = useState('tous')
   const filtre = filtreImpose ?? filtreLocal
@@ -504,7 +531,11 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   const actif = filtre !== 'tous' || restreint
   const affiches = INSTALLATION_STATUSES.filter((s) => s !== 'cloture').reduce((n, s) => n + colonnes[s].length, 0)
   let titre = 'Tous les chantiers'
-  if (Number.isInteger(enCours)) titre = actif ? `${pluriel(affiches)} affiché${affiches > 1 ? 's' : ''} sur ${enCours} en cours` : `${pluriel(enCours)} en cours`
+  // Verdict 1 (G3) — le titre garde la largeur du titre plein (`data-gabarit`) : les
+  // pastilles ne bougent pas quand un filtre s'active.
+  const plein = Number.isInteger(enCours) ? `${pluriel(enCours)} en cours` : titre
+  if (attente) titre = 'Chargement…'
+  else if (Number.isInteger(enCours)) titre = actif ? `${affiches} affiché${affiches > 1 ? 's' : ''} sur ${enCours}` : plein
   // lot 2 (G1) — « Tous » retire TOUT : le filtre de la vue et, via la page,
   // « Mes chantiers » et la recherche. Il n'est pressé que si rien ne restreint.
   const choisir = (cle) => { setFiltre(cle); if (cle === 'tous') onTous?.() }
@@ -512,7 +543,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
   return (
     <div className="cte-ecran">
       <div className="cte-rangee">
-        <h1 className="cte-titre">{titre}</h1>
+        <h1 className="cte-titre" data-gabarit={plein}>{titre}</h1>
         <div role="group" aria-label="Filtrer les chantiers" className="cte-filtres">
           {FILTRES.map(({ cle, libelle, forme }) => (
             <button key={cle} type="button" className="cte-pilule" aria-pressed={presse(cle)} onClick={() => choisir(cle)}>
@@ -522,7 +553,7 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
               )}
             </button>
           ))}
-          {onMine && <button type="button" className="cte-pilule" aria-pressed={!!mine} onClick={onMine}>Mes chantiers</button>}
+          {onMine && <button type="button" className="cte-pilule" aria-pressed={!!mine} aria-busy={attente || undefined} onClick={onMine}>Mes chantiers</button>}
         </div>
         {onVue && (
           <div role="group" aria-label="Choisir la vue" className="cte-vues">
@@ -537,38 +568,42 @@ export function CadreTousLesChantiers({ vue, items, synthese, mine, onMine, onTo
           </div>
         )}
       </div>
-      {bandeau}
-      {actif && affiches === 0 && (
-        <p className="cte-vide cte-vide--filtre" role="status">
-          Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
-        </p>
-      )}
-      {children({ colonnes, actif, sansNouvelle })}
-      <div className="cte-legende">
-        {aide}
-        {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
-        {onVue && (
-          <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}>
-            Tableau complet : export Excel, actions groupées, calendrier
-          </button>
+      {/* Verdict 1 (G3) — messages posés PAR-DESSUS le tableau (63-tous-les-chantiers.css) : il ne descend plus. */}
+      <div className="cte-corps" aria-busy={attente || undefined}>
+        {children({ colonnes, actif, sansNouvelle })}
+        {actif && !attente && affiches === 0 && (
+          <p className="cte-vide cte-vide--filtre" role="status">
+            Aucun chantier en cours ne correspond à ces filtres ou à cette recherche.{onTous ? ' « Tous » les retire.' : ''}
+          </p>
         )}
+        {bandeau}
+      </div>
+      <div className="cte-legende">
+        <span className="cte-legende-texte">
+          {aide}
+          {onVue && (
+            <button type="button" className="cte-lien cte-tableau" onClick={() => onVue('tableau')}
+              title="Export Excel, actions groupées, calendrier">Tableau complet</button>
+          )}
+        </span>
+        {Object.entries(NIVEAUX).map(([niveau, mot]) => <span key={niveau}><Forme niveau={niveau} taille={11} />{mot}</span>)}
       </div>
     </div>
   )
 }
 
-export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, sautDirecteur = false, filtre, onFiltre }) {
+export function VueParEtape({ items, synthese, onOpen, onChangeStatus, mine, onMine, onTous, onVue, onListeStatut, restreint = false, attente, sautDirecteur = false, filtre, onFiltre }) {
   const prefersReducedMotion = usePrefersReducedMotion()
-  const { dndProps, active, refusMsg } = useGlisser(items, onChangeStatus, sautDirecteur)
+  const { dndProps, active, refusMsg, fermerRefus } = useGlisser(items, onChangeStatus, sautDirecteur)
   const [clotureOuverte, setClotureOuverte] = useState(false)
   const aide = (items ?? []).some((it) => it.peut_modifier !== false) && ( // ACHT1441 — même lecture que DraggableCard (ACHT1426)
-    <span className="cte-legende-texte">
+    <span>
       Glisser une carte d&apos;une colonne à la suivante fait avancer le chantier ; si quelque chose manque, l&apos;écran dit quoi.
     </span>
   )
   return (
     <CadreTousLesChantiers vue="etape" items={items} synthese={synthese} mine={mine} onMine={onMine} filtre={filtre} onFiltre={onFiltre}
-      onTous={onTous} onVue={onVue} restreint={restreint} bandeau={<BandeauRefus msg={refusMsg} />} aide={aide}>
+      onTous={onTous} onVue={onVue} restreint={restreint} attente={attente} bandeau={<BandeauRefus msg={refusMsg} onFermer={fermerRefus} />} aide={aide}>
       {({ colonnes, actif, sansNouvelle }) => {
         const comptes = actif ? comptesAffiches(colonnes) : null
         const remplies = INSTALLATION_STATUSES.filter((s) => colonnes[s].length > 0)
