@@ -327,7 +327,8 @@ export async function withOfflineFallback(onlineCall, opType, payload, meta = {}
       // `saisie` : le formulaire garde le texte et dit le refus sous le champ ; seule une panne du serveur est gardée.
       const statut = err?.response?.status
       if (refus && statut && statut !== 401 && (!refus.saisie || statut >= 500)) {
-        await garderRefus({ ...refus, opType, payload, clientOpId: cle, clientTs, baseUpdatedAt: meta.baseUpdatedAt, err }).catch(() => undefined)
+        await garderRefus({ ...refus, opType, payload, clientOpId: cle, clientTs, baseUpdatedAt: meta.baseUpdatedAt, err })
+          .then(() => { err.refusGarde = true }).catch(() => undefined)
       }
       throw err
     }

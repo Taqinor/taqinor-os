@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { Camera, Check, ChevronLeft, CloudUpload, FileText, Minus, TriangleAlert } from 'lucide-react'
 import installationsApi from '../../../api/installationsApi'
@@ -13,6 +13,7 @@ import {
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { suivreEnvoi } from '../offline/envoisEnCours'
 import { readCache } from '../../offlinesync/readCache'
+import { copieDeTournee, surTourneeTardive } from '../../offlinesync/lectureRapide'
 import { lirePhotos, lirePhotosClient } from './copieTerrain'
 import { ImageChantier, PreparationPanel, envoyerPhoto } from '../InterventionFieldExecution'
 import { interventionStatusLabel } from '../statuses'
@@ -127,20 +128,22 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
   // Sans réseau : la dernière copie gardée sur le téléphone.
   const relire = useCallback(() => {
     const avant = gestes.current
-    lirePhotosClient(interventionId).then(({ data, copieDu }) => {
+    const poser = ({ data, copieDu }) => {
       if (!vivant.current || !data?.photos) return
       setDonnees(data)
       setEchec(null)
       // Seule une réponse du serveur, sans geste depuis, remplace le choix fait ici.
       if (!copieDu && avant === gestes.current) setGeste(null)
-    }).catch((err) => {
+    }
+    lirePhotosClient(interventionId, (data) => poser({ data, copieDu: null })).then(poser).catch((err) => {
       if (!vivant.current) return
       if ([401, 403, 404].includes(err?.response?.status)) { setDonnees(null); setEchec(null) } else setEchec(err)
     }).finally(() => { if (vivant.current) setLu(true) })
-    lirePhotos(interventionId).then(({ data }) => {
+    const nommer = (data) => {
       const creneaux = Object.values(data?.groupes ?? {}).flat()
       if (vivant.current) setLibelles(Object.fromEntries(creneaux.map((c) => [c.cle, c.libelle])))
-    }).catch(() => {})
+    }
+    lirePhotos(interventionId, nommer).then(({ data }) => nommer(data)).catch(() => {})
   }, [interventionId])
   useEffect(() => {
     vivant.current = true
@@ -375,6 +378,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   useEffect(() => { relire.current = onTerminee }, [onTerminee])
   const rafraichir = useCallback(() => { Promise.resolve(relire.current?.(null)).catch(() => null) }, [])
   const saisies = useSaisiesEnAttente(rafraichir)
+  // Tour 9 — réseau muet ou coupé : la journée vient de la copie, avec son heure ; la réponse tardive la remplace.
+  useEffect(() => surTourneeTardive(rafraichir), [rafraichir])
+  const copieDu = useSyncExternalStore(copieDeTournee.suivre, copieDeTournee.lire)
   const vu = arretAvecSaisies(stop, saisies)
   const choixGarde = saisies.photos.filter((o) => o.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT && !o.serverError
     && String(o.meta?.intervention) === String(stop.id)).at(-1)?.meta.photos ?? null
@@ -577,7 +583,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         <section aria-label="Aujourd'hui" className="ch-fin__carte">
           <div className="ch-fin__tete">
             <h2 className="ch-fin__h2">Aujourd'hui</h2>
-            <span className="ch-fin__note">rempli par l'appli</span>
+            <span className="ch-fin__note" role={copieDu ? 'status' : undefined}>{copieDu ? `données de ${heure(new Date(copieDu).toISOString())}` : 'rempli par l\'appli'}</span>
           </div>
           <div className="ch-fin__chiffres">
             <Chiffre valeur={b.panneaux_poses} libelle="panneaux posés" />

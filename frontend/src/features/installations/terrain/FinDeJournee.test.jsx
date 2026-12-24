@@ -1062,6 +1062,12 @@ describe('Fin de journée — photos, mot et pied sans réseau', () => {
   })
 
   describe('forme', () => {
+    it('un message passager se pose sous l’en-tête, jamais sur le nom du chantier', () => {
+      const css = readFileSync('src/styles/chantiers/69-fin-de-journee.css', 'utf8')
+      const [, haut] = /body:has\(\.ch-fin\) \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: (\d+)px/.exec(css)
+      expect(Number(haut)).toBeGreaterThanOrEqual(10 + 56) // marge du cadre + en-tête
+    })
+
     it('« Au total » : une seule phrase, « appareils », sans le relevé du jour', () => {
       ouvrir(arret({ bilan_du_jour: { ...base.bilan_du_jour, panneaux_poses: 97, series_jour: 98, series_total: 98 }, series: { total: 222, faits: 98, jour: 98 } }))
       const ligne = screen.getByText(/^Au total/).closest('li')

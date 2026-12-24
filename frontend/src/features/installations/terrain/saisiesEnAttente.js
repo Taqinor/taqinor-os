@@ -2,6 +2,7 @@
 // (les deux doivent dire le même compte hors réseau).
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from '../../../ui/Toaster'
+import { toastError } from '../../../lib/toast'
 import { onOfflineOutboxChange } from '../../../lib/offlineOutbox'
 import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox } from '../offline/fieldOutbox'
 
@@ -9,6 +10,23 @@ import { BINARY_OPS, binaryOutbox, FIELD_OPS, fieldOutbox } from '../offline/fie
    Une saisie REFUSÉE par le serveur (`serverError`) n'est pas « en attente » : elle
    est dite « en échec » ailleurs et n'entre dans aucun compte. */
 const meme = (a, b) => String(a) === String(b)
+
+/* Tour 9 (T8-TOIT-1) — le message d'un refus gardé ne survit pas à son renvoi, même parti AVANT que le message sorte. */
+const refusDits = new Set()
+const retirerRefusPartis = (ops) => {
+  const encore = new Set(ops.filter((o) => o.serverError && o.cible).map((o) => o.cible))
+  for (const cible of refusDits) if (!encore.has(cible)) { refusDits.delete(cible); toast.dismiss(cible) }
+}
+/** Dit un refus ; `cible` = celle donnée à la file. Rend `false`, sans rien dire, si la saisie est déjà repartie et acceptée. */
+export async function direRefus(cible, message, err) {
+  if (!err?.refusGarde) { toastError(message, { id: cible }); return true }
+  const refusee = (ops) => ops.some((o) => o.serverError && o.cible === cible)
+  if (!refusee(await fieldOutbox.pending())) return false
+  toastError(message, { id: cible })
+  refusDits.add(cible)
+  retirerRefusPartis(await fieldOutbox.pending())
+  return refusDits.has(cible)
+}
 
 /** Dernière coche gardée par point : `Map(cle -> { avant, fait })`. `avant` = l'état
     d'avant la première coche gardée (une coche inverse toujours l'état affiché). */
@@ -67,16 +85,13 @@ export function useSaisiesEnAttente(onEnvoye) {
   useEffect(() => {
     let vivant = true
     let avant = [0, 0]
-    let refus = new Set()
     const relire = () => lire().then((s) => {
       if (!vivant) return
       const tout = [...s.ops, ...s.photos]
       const n = [tout.length, tout.filter((o) => !o.serverError).length]
       setSaisies(s)
       // Tour 8 — un refus renvoyé avec succès (ou reparti) n'affiche plus son message : `id` du message = `cible`.
-      const encore = new Set(s.ops.filter((o) => o.serverError && o.cible).map((o) => o.cible))
-      for (const cible of refus) if (!encore.has(cible)) toast.dismiss(cible)
-      refus = encore
+      retirerRefusPartis(s.ops)
       if (n.some((x, i) => x < avant[i])) onEnvoye?.(s)
       avant = n
     })

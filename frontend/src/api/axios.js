@@ -26,6 +26,8 @@ import {
 import { signalerErreurRequete } from '../lib/journalProblemes'
 // COP-D2 — tampon de diagnostic en mémoire (assistant, « Signaler un bug »).
 import { noterRequete } from '../lib/tamponDiagnostic'
+// Tour 9 — la relecture qui suit une saisie de terrain acceptée attend la réponse, jamais la copie du téléphone.
+import { noterEcritureAcceptee } from '../features/offlinesync/lectureRapide'
 // Passe-outre du directeur (03/12/2026) — module pur, branché par ConfirmProvider.
 import {
   avecPasseOutre, demanderPasseOutre, effetDuPasseOutre, estRefusFranchissable, motifDemande, rejeuAvecMotif,
@@ -104,6 +106,7 @@ api.interceptors.response.use(
   (response) => {
     noterDansTampon(response.config, response)
     finDeCoupure() // AVIS342 — le serveur répond : la coupure est finie
+    if (response.config?.method !== 'get' && response.config?.url?.startsWith('/installations/')) noterEcritureAcceptee()
     return response
   },
   async (error) => {

@@ -10,6 +10,7 @@ import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { lireAvecCopie, lireSeries, lireSeriesAttendues } from '../terrain/copieTerrain'
 import { readCache } from '../../offlinesync/readCache'
+import { APRES_ECRITURE_MS, ATTENTE_MS, ATTENTE_MUET_MS, noterEcritureAcceptee, surTourneeTardive, tourneeRapide } from '../../offlinesync/lectureRapide'
 
 function Temoin() {
   const { enCours, pending, pendingPhotos } = useFieldOutbox()
@@ -210,5 +211,64 @@ describe('copieTerrain — la dernière copie gardée, jamais un écran vidé', 
     lignes.mockRejectedValue(new Error('Network Error')); attendus.mockRejectedValue(new Error('Network Error'))
     expect(await lireSeries('4')).toEqual({ data: [{ id: 1 }], copieDu: 99 })
     expect(await lireSeriesAttendues('4')).toEqual({ data: { produits: [] }, copieDu: 99 })
+  })
+})
+
+describe('réseau muet — la copie d’abord, la réponse ensuite', () => {
+  const JOUR = '2026-03-10'
+  const pendante = () => { let ok; let ko; const p = new Promise((a, b) => { ok = a; ko = b }); return { p, ok, ko } }
+  const suivre = (promesse) => { const vu = { etat: 'attend' }; promesse.then((r) => { vu.etat = r }, (e) => { vu.etat = e.code ?? e.message }); return vu }
+  const avancer = (ms) => vi.advanceTimersByTimeAsync(ms)
+  beforeEach(async () => {
+    await readCache.vider()
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('avec une copie : la main est rendue vite, puis la réponse tardive sert sans nouvelle requête', async () => {
+    await readCache.put('tournee', JOUR, [{ id: 1 }])
+    const premiere = pendante()
+    const appel = vi.fn(() => premiere.p)
+    const vu = suivre(tourneeRapide(JOUR, appel))
+    await avancer(ATTENTE_MS - 1)
+    expect(vu.etat).toBe('attend')
+    await avancer(1)
+    expect(vu.etat).toBe('REPLI_COPIE')
+    // Le réseau est connu muet : la lecture suivante attend encore moins.
+    const seconde = pendante()
+    const vu2 = suivre(tourneeRapide(JOUR, () => seconde.p))
+    await avancer(ATTENTE_MUET_MS)
+    expect(vu2.etat).toBe('REPLI_COPIE')
+    let relue
+    const cesser = surTourneeTardive(() => { relue = tourneeRapide(JOUR, appel) })
+    premiere.ok({ data: { stops: [{ id: 2 }] } })
+    await avancer(0)
+    expect(relue).toBeUndefined() // une lecture plus récente est partie : sa réponse seule s'affiche
+    const reponse = { data: { stops: [{ id: 3 }] } }
+    seconde.ok(reponse)
+    await avancer(0)
+    expect(await relue).toBe(reponse)
+    expect(appel).toHaveBeenCalledTimes(1)
+    expect((await readCache.get('tournee', JOUR)).data).toEqual([{ id: 3 }])
+    cesser()
+  })
+
+  it('sans copie, ou juste après une saisie acceptée : la réponse est attendue', async () => {
+    const seule = pendante()
+    const vu = suivre(tourneeRapide(JOUR, () => seule.p))
+    await avancer(10000)
+    expect(vu.etat).toBe('attend')
+    seule.ko(new Error('Network Error'))
+    await avancer(0)
+    expect(vu.etat).toBe('Network Error')
+    await readCache.put('tournee', JOUR, [{ id: 1 }])
+    noterEcritureAcceptee()
+    const apres = pendante()
+    const vu2 = suivre(tourneeRapide(JOUR, () => apres.p))
+    await avancer(10000)
+    expect(vu2.etat).toBe('attend')
+    apres.ok('fraîche')
+    await avancer(APRES_ECRITURE_MS)
+    expect(vu2.etat).toBe('fraîche')
   })
 })

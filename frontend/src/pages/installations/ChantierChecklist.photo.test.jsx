@@ -21,6 +21,8 @@ vi.mock('../../ui', async (importOriginal) => {
   return { ...actual, toast: { ...actual.toast, success: toasts.success, error: toasts.error } }
 })
 
+vi.mock('../../lib/toast', async (vrai) => ({ ...(await vrai()), toastError: toasts.error }))
+
 import ChantierChecklist from './ChantierChecklist'
 
 const item = (over) => ({
