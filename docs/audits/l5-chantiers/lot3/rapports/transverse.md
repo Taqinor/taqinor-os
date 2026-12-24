@@ -134,3 +134,16 @@ accepte un `calc()` ancré sur le barème : `z-index: calc(var(--z-base) + 2);`.
 **`check_test_placement`** reste rouge sur 6 fichiers d'autres lots : `tests_reserve_retiree.py`,
 `HistoriqueChantier.test.jsx`, `PhotosDuClient.test.jsx`, `useConfirmationPose.test.jsx`, `etatJournee.test.js`,
 `VueParEtape.menuPlus.test.jsx` (« Nouveau fichier car : » à porter sur une tâche cochée).
+
+## Suite Django, groupe 6 : empreinte de `assignable_users`
+
+- **Changement voulu.** Commit 346ddffb12 (ACHT1504) : seule différence de `crm/views.py` avec `main`. La réponse gagne
+  `last_name` et `nom` ; les cinq clés d'avant gardent la même valeur, la portée et l'ordre ne bougent pas.
+- **Autres lecteurs.** Un seul effet visible hors du Planning : `PlanifierVisiteModal.jsx` (planifier une visite depuis
+  le suivi commercial) écrivait déjà « prénom + nom » si le nom est servi ; sa liste montre donc maintenant le nom
+  complet au lieu du prénom seul. `InstallationDetail.jsx` et `kanbanAffectation.jsx` lisent `username` avant `nom` :
+  inchangés.
+- **Empreinte.** `golden/scission_crm/ast__views.py.json`, clé `assignable_users` seule. La commande documentée
+  (`UPDATE_GOLDEN=1 python manage.py test …`) demande Django et une base : recalcul hors Django, en exécutant les
+  fonctions du test elles-mêmes sous Python 3.11 (version de la CI). L'ancien corps redonne l'ancienne empreinte ; avant,
+  le seul écart est celui de la CI ; après, 165 symboles comparés, aucun écart. Le test Django n'a pas été lancé ici.
