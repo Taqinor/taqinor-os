@@ -38,3 +38,24 @@ SERVEUR (seul `moteur/calculer/` change, il n'écrit rien), permuter latéral et
 `entreeMoteur.ts::rivesDe`, corriger « total rive+acrotère », ajouter un fichier de cas partagé pour la parité sur
 50 toits. Aligner l'atelier sur la somme ferait au contraire baisser chaque nouveau pavage aux défauts
 (15 × 10 portrait : 30 → 27, voire 18) et contredirait `setbacksPV63.test.ts`.
+
+## 3. Annuler après « Retirer un panneau » — tenait déjà
+
+Outil réel en jsdom (vrai solveur) : 15 panneaux « 10,80 kWc » → retrait 14 « 10,08 » → Annuler 15 → Rétablir 14 ;
+aussi après trois retraits, et après un retrait suivi d'un changement de marge. Aucun code produit changé ; le test
+est ajouté (`949129b217`). Restes vus, non corrigés : après un changement de marge, la note de pose garde l'ancien
+texte (« Action rétablie — 14 panneaux posés. » avec 15 à l'écran) ; le changement de marge repave en abandonnant le
+retrait. Rien joué en vrai navigateur sur cette branche (le rejeu de cloud4 l'avait vu tenir).
+
+## 4. « Aligner les rangées » — propriété sur 200 toits, deux causes corrigées
+
+Test de propriété à graine fixe (`73d9d14811`, environ 15 s) : 200 tirages, 181 avec une pose, plats et en pente,
+retraits variés, avec et sans obstacle, chaque mode d'alignement. Rouge sur l'ancien code : 280 échecs sur 518
+alignements. Vert : 0 échec sur 516.
+- `048c1a632a` : l'alignement ne respectait que le retrait latéral ; des modules entraient dans le retrait
+  d'acrotère ou de pourtour (cas nommé graine 1).
+- `bf7f4edd4d` : une rangée à trous plus large que la place libre était déplacée en bloc et sortait de la marge
+  (cas nommé graine 35) ; elle reste en place.
+Aucun contre-exemple de chevauchement ni de panneau dans un obstacle ; le compte ne change à aucun alignement.
+Exécuté à la tête assemblée : `alignementRangees.test.ts` + parcours 146 verts, `npm run check` sans dépassement,
+forme et placement OK ; par la lane : `roofPro11` + parcours 2 736 verts. Non joué à l'écran.
