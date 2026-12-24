@@ -228,10 +228,11 @@ def _hors_stock(chantiers, restes):
     return hors
 
 
-def _avertissement_dossier(inst, preparation):
+def _avertissement_dossier(preparation):
     """La phrase d'avertissement du dossier réseau 82-21, ou ``None``. Lue
-    dans le point ``dossier_82_21`` de la préparation de la fiche. « Non
-    concerné » (régime ET statut) n'est jamais un manque : rien à dire."""
+    dans le point ``dossier_82_21`` de la préparation de la fiche
+    (``carte_chantier.verdict_du_dossier``) : « Non concerné » dit par
+    quelqu'un est acquis, donc sans avertissement."""
     if not preparation:
         return None
     point = next((p for p in preparation['pret_a_poser']['points']
@@ -240,8 +241,6 @@ def _avertissement_dossier(inst, preparation):
         return None
     detail = point.get('valeur') or ''
     if detail == DOSSIER_A_RENSEIGNER:
-        if inst.regime_8221 == Installation.Regime8221.NON_CONCERNE:
-            return None
         return f'Dossier réseau (loi 82-21) {detail}'
     return f'Loi 82-21 : {detail}' if detail else 'Dossier réseau (loi 82-21) non approuvé'
 
@@ -281,7 +280,7 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None, compte=Non
         'date_pose': date_pose.isoformat() if date_pose else None,
         'equipe': equipe, 'note': note, 'livraison_prevue': None,
         'designations': _designations(inst, lignes),
-        'avertissement': _avertissement_dossier(inst, preparation),
+        'avertissement': _avertissement_dossier(preparation),
     }
     if not compte:
         return dict(base, articles_ok=None, articles_total=None, manque=[],

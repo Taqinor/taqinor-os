@@ -360,7 +360,7 @@ def _deplacer_pose(request, inst, new_date):
     try:
         deplacer_pose_par_l_agenda(inst, request.user, new_date)
     except PoseRefusee as refus:
-        motif = {'detail': refus.detail, 'field': refus.champ, 'code': refus.code}
+        motif = refus.corps(request)  # gel de statut : marqué pour le Directeur
         raise (ConflitEtat(motif) if refus.statut_http == 409
                else serializers.ValidationError(motif)) from refus
 
