@@ -414,7 +414,7 @@ const phraseSansDate = (libelle, iso) => {
 // Verdict 2 — une date dite dans une phrase servie ne se coupe jamais (« 24 / déc. ») et prend son
 // jour de semaine quand une date servie de la carte (pose, livraison) la confirme.
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
-const DATE_DITE = /(le |du )?\b(\d{1,2}) (janv\.|févr\.|mars|avr\.|mai|juin|juil\.|août|sept\.|oct\.|nov\.|déc\.)/g
+const DATE_DITE = /(?:(?:lun|mar|mer|jeu|ven|sam|dim)\. )?(le |du )?\b(\d{1,2}) (janv\.|févr\.|mars|avr\.|mai|juin|juil\.|août|sept\.|oct\.|nov\.|déc\.)/g
 const datesEntieres = (phrase, inst) => phrase.replace(DATE_DITE, (tout, mot = '', jour, mois) => {
   const iso = [datePoseDe(inst), inst.livraison_prevue].find((d) => {
     const [, m, j] = String(d ?? '').slice(0, 10).split('-').map(Number)
