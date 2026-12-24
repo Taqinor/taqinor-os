@@ -646,10 +646,10 @@ def _prets_a_poser(avant, user):
 
     Le dossier réseau 82-21 avertit sans bloquer : ``avertissement_dossier``
     (« Dossier réseau non approuvé »), ``None`` quand il est en règle."""
-    from .prochaine_action import preparations_chantiers
+    from .prochaine_action import liste_a_renseigner, preparations_chantiers
     preparations = preparations_chantiers(avant, user)
-    listes = {'pret': ([], 'Matériel complet, acompte reçu, date et équipe fixées'),
-              'a_dater': ([], 'Matériel complet, acompte reçu, date de pose à fixer')}
+    listes = {'pret': ([], 'acompte reçu, date et équipe fixées'),
+              'a_dater': ([], 'acompte reçu, date de pose à fixer')}
     a_confirmer = []
     for c in avant:
         verdict = verdict_de_pose(preparations[c.pk])
@@ -657,9 +657,13 @@ def _prets_a_poser(avant, user):
             a_confirmer.append((c, preparations[c.pk]['prochaine_action']))
         elif verdict in listes:
             liste, resume = listes[verdict]
+            # T7-5 — sans liste de matériel, jamais « Matériel complet ».
+            sans_liste = any(liste_a_renseigner(p['cle'], p.get('valeur')) for p in
+                             preparations[c.pk]['pret_a_poser'].get('points', ()))
+            materiel = 'Liste du matériel à renseigner' if sans_liste else 'Matériel complet'
             liste.append({'installation_id': c.pk, 'reference': c.reference,
                           'client': _client(c), 'ville': c.site_ville or None,
-                          'resume': resume,
+                          'resume': f'{materiel}, {resume}',
                           'avertissement_dossier': preparations[c.pk].get('avertissement_dossier')})
     return listes['pret'][0], a_confirmer, listes['a_dater'][0]
 

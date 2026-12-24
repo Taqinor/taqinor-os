@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { documentContrat } from '../../test/fixtures/contractSamples'
 
 const { apiChecklist } = vi.hoisted(() => ({
-  apiChecklist: { cocherChecklist: vi.fn(), getChecklist: vi.fn() },
+  apiChecklist: { cocherChecklistMuet: vi.fn(), getChecklist: vi.fn() },
 }))
 vi.mock('../preferences/prefs', () => ({
   compressPhotoForUpload: vi.fn((f) => Promise.resolve(f)),
@@ -49,7 +49,7 @@ beforeEach(async () => {
   await fieldOutbox.clear()
   await readCache.vider()
   // Coupure réseau : pas de `response` sur l'erreur.
-  apiChecklist.cocherChecklist.mockRejectedValue(new Error('Network Error'))
+  apiChecklist.cocherChecklistMuet.mockRejectedValue(new Error('Network Error'))
 })
 afterEach(() => cleanup())
 

@@ -46,7 +46,7 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
     && { libelle: 'Ouvrir la vente', onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
   const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
-  // Le lien SERVI derrière la garde de contact, jamais bâti depuis le numéro.
+  // Ouvert par la garde servie (`client_site.peut_appeler`), jamais par le numéro seul.
   const lienWa = contact?.whatsapp
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
