@@ -908,6 +908,36 @@ class GenererDevisPortesTest(BaseApiCalepinage):
             company=self.company, lead_id=self.lead.pk, titre='QA-ACAL89-A')
         enregistrer_layout(self.original, copy.deepcopy(TOIT), user=self.user)
 
+    def _toit_superpose(self):
+        """Deux pans de 100 m² qui ont 20 m² en commun."""
+        from core.calepinage.geo import deprojeteur_local
+
+        vers_degres = deprojeteur_local((-7.6, 33.5))
+        zones = [{'id': nom, 'label': nom, 'roofType': 'flat', 'pitch': 10, 'azimuth': 180, 'obstacles': [],
+                  'vertices': [list(vers_degres((x + dx, y + dy)))
+                               for dx, dy in ((0, 0), (10, 0), (10, 10), (0, 10))]}
+                 for nom, x, y in (('A', 0, 0), ('B', 6, 5))]
+        return dict(copy.deepcopy(TOIT), areas=copy.deepcopy(zones), zones=zones)
+
+    def test_pans_superposes_refuses_a_la_generation_et_a_la_resynchro(self):
+        """« Prêt à envoyer ? » dit ce point bloquant : la génération du devis le refuse aussi, et n'écrit rien."""
+        enregistrer_layout(self.original, self._toit_superpose(), user=self.user)
+        avant = Devis.objects.count()
+        refus = self._generer(self.original)
+        self.assertEqual(refus.status_code, 409, refus.data)
+        phrase = str(refus.data['roof_layout'][0])
+        self.assertIn('Le pan B recouvre le pan A sur 20,0 m²', phrase)
+        self.assertIn('Corrigez le contour du pan B ou du pan A', phrase)
+        self.assertEqual(Devis.objects.count(), avant)
+
+        enregistrer_layout(self.original, copy.deepcopy(TOIT), user=self.user)
+        self.assertEqual(self._generer(self.original).status_code, 201)
+        self.original.refresh_from_db()
+        enregistrer_layout(self.original, self._toit_superpose(), user=self.user)
+        refus = self.api.post(f'{url_detail(self.original.pk)}sync-devis/', {}, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        self.assertIn('recouvre', str(refus.data['roof_layout'][0]))
+
     def _generer(self, calepinage):
         return self.api.post(url_generer(calepinage.pk), {}, format='json')
 
