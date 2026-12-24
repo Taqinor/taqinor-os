@@ -3,6 +3,45 @@
 Branche `lot69/cloud8-preuves`. Aucune tâche n'est cochée par cette session. PVGIS est bouchonné (réponse figée,
 `pile/bouchon_pvgis.py`) : aucun chiffre de production n'est prouvé, seulement des écrans, phrases, états et égalités.
 
+## FAIT FOI — rejeu sur l'arbre fusionné (`origin/lot69/base-73b` b8fbad3093 + les specs), 24/12/2026
+Tout ce qui suit cette section est l'historique des rejeux précédents (d6783e354, a7553a71e, 9c4be7175) : leurs enregistrements sont retirés, leurs sorties restent dans `sorties-*/` et `etapes-*.json`. Seul `../../2026-12-24-b8fbad309.md` couvre des tâches.
+
+Arbre joué : la branche `lot69/cloud8-preuves` après fusion de b8fbad3093 (aucun fichier du produit n'y diffère de b8fbad3093). Pile : celle de `pile/README.md`, remontée après un redémarrage du conteneur, base propre recopiée. Une seule exécution à la fois (deux exécutions simultanées se volent le fichier de connexion : `acal20-pileA.txt` en est la trace, sans valeur de preuve).
+
+### Réponse aux quatre points du second jugement
+1. **`check_test_placement.py --base origin/main` : ÉCHEC, 10 fichiers — non corrigeable sans cocher.** Le code de la garde (`juger`) n'admet un fichier de test neuf que par une ligne de tâche COCHÉE par la PR ; une ligne dans le fichier de test n'est pas lue. Essai fait sur une copie jetable (jamais poussée) : en cochant ACAL2153 et en ajoutant à sa ligne « Nouveau dossier car : les parcours de preuve en direct des lots 73 à 75 vont par lane dans `frontend/e2e/acceptation/acal11.spec.js` à `acal20.spec.js`, les specs ACAL existantes dépassant déjà 900 lignes. », la garde rend `OK — placement des tests conforme (AMET84)`, rc=0. La session qui coche n'a que cette phrase à poser.
+2. **ACAL2162 / ACAL2172 : pas de contradiction dans le produit.** Le test du produit `test_cal211_plan_pose.py::test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende` lit « aucune cote dans la légende » comme « aucun texte d'un groupe de cote au-delà de x = 214 mm ». La spec affirme cela (aucune valeur tournée ni lettre seule dans la colonne) ; les lignes « Sud : 0,04 m » de la légende sont la liste en toutes lettres d'ACAL2172. La preuve fausse était l'enregistrement d6783e354 (ancienne assertion) : retiré. Les deux étapes sont vertes sur la base à jour.
+3. **Sorties brutes** : `sorties-b8fbad309/acalNN.txt`, commande en première ligne, heure de début, code de sortie en dernière ligne. ACAL2154 et ACAL2174 : `acal11.txt`.
+4. **Traces Playwright** : `playwright-b8fbad309/<étape>.zip`, une par étape couverte (27), ouvrables par `npx playwright show-trace`. Les images du film en sont retirées pour le poids (20 Mo au lieu de 57) ; instantanés du DOM, réseau et console y sont. Les étapes non couvertes n'ont pas leur trace au dépôt. ACAL1252 et ACAL385 : non jouées en navigateur par moi (voir plus bas).
+
+### Verdicts sur l'arbre fusionné
+| Tâche | Verdict | Étapes | Remarque |
+|---|---|---|---|
+| ACAL2153, 2154, 2161, 2171, 2172, 2174, 2175, 2177 | PROUVÉES | toutes vertes | |
+| ACAL2162 | PROUVÉE | L73.2162 | lecture du point 2 |
+| ACAL2176 | PROUVÉE | TEL, BUREAU | vertes 3 fois ; 1 rouge au rejeu des traces = nettoyage de la spec (suppression du lead refusée par une clé étrangère), `acal14-traces.txt` |
+| ACAL2163, ACAL2052 | PROUVÉES | C7.2163, C7.2052 | 2163 : la carte écrit désormais le % avant le nombre ; l'assertion n'impose plus l'ordre, les trois valeurs restent exigées |
+| ACAL2152, ACAL1298 | PROUVÉES | C7.2152, P75.panneaux-bureau | en défaut sur les bases précédentes, corrigées par la base |
+| ACAL2170 | PROUVÉE à l'écran | L73.2170, P75.resultats-mois | le test nommé par la tâche n'est plus en `fixme` ; il n'a pas été lancé ici |
+| ACAL1253, 1713, 1311 | PROUVÉES | P76.copie-onduleur, schema-sans-norme, demarrage-rapide | 1253 sur des données de démonstration (pas « le calepinage 9 ») ; 1713 : 320 px non mesuré |
+| ACAL385 | PROUVÉE par la lane I, non rejouée par l'orchestrateur | spec existante `calepinage-mesures-ecran` | hors enregistrement ; détail dans `RAPPORT-lane-I.md` |
+| ACAL2167 | DÉFAUT (recul) | L73.2167-AUTO rouge 2 fois | après l'aller-retour, la note du pan passe de « Aucune cible de puissance… » à « 126 posés / 126 à poser. » ; verte sur a7553a71e |
+| ACAL2158, 2159, 2160, 2166, 2146, 2164, 2035, 2088, 1312, 1835 | DÉFAUT | inchangé | voir « Défauts trouvés » |
+| ACAL2178 | DÉFAUT | L74.2178-* rouges | les trois étapes L73 sont vertes |
+| ACAL700 | DÉFAUT | P76.resultat-incomplet | « Renseigner » n'ouvre pas le champ servi (`ResultatIncomplet.jsx::ficheDuPanneau`, `lienManque.js`, `StockList.jsx`) |
+| ACAL935 | DÉFAUT sur « même phrase » | P76.a-completer | cadre « 5 points (toutes les étapes) », résumé « 3 points » ; voulu par le commit 02b77c0646 : tâche ou produit à réaligner |
+| ACAL1917 | DÉFAUT | C7.1917 rouge 3 fois | |
+| ACAL2173 | PARTIEL | L73.2173-TEL rouge, P75.liste-TEL verte | |
+| ACAL2150 | PARTIEL | C7.2150 verte | la spec n'affirme pas la ligne « Écart simulation / devis 0,0 % » du PDF |
+| ACAL1641, ACAL2165 | À REJOUER | vertes ici, rouges sur a7553a71e | course à l'ouverture pendant un recalcul |
+| ACAL792, 813, 815, 1314, 1280 | PARTIEL | vertes | clauses non jouées listées dans `RAPPORT-lane-I.md` et, pour 1314 et 1280, ci-dessous |
+| ACAL1252 | PARTIEL | hors navigateur | `--dry-run` rend 0 ligne concernée sur la démonstration (`../../captures/P76-ACAL1252-dryrun-demo.txt`) ; liste de production non jouable ici |
+| Pans superposés (P102-01) | DÉFAUT | 2 rouges | le serveur rend 201 |
+| R105-7, R104-9, P102-12 | verts | | constats du lot 74, dans aucun `couvre:` ; R104-9-APRES-ENREGISTREMENT est verte ici (rouge sur a7553a71e) |
+
+ACAL1314 : sans devis, « Envoyer le lien » est grisé avec sa raison au lieu d'être absent ; le bouton du relevé s'appelle « Voir en 3D ». ACAL1280 : `Tuile` n'a aucun consommateur dans le calepinage ; pastille et carte d'étape non mesurées.
+C7.2164-LISTE est rouge par la pile seule (images du toit perdues par le stockage au redémarrage, 404) ; ACAL2164 reste en défaut par C7.2164-ACCORDS.
+
 ## Où lire quoi
 - Enregistrements (tâches PROUVÉES seulement dans `couvre:`) : `../../2026-12-24-a7553a71e.md` (tête de `main`, lot 74
   fusionné, base propre) et `../../2026-12-24-d6783e354.md` (premier rejeu, `main` avant le lot 74).

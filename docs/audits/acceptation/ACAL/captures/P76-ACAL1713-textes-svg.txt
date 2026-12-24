@@ -45,8 +45,7 @@ Schéma de principe
 Client
 cloud8-J original my1cxcxe1
 Référence
-cloud8-J original my1cxdvb2 — Provisoire — conception
-en recalcul
+cloud8-J original my1cxdvb2
 Puissance crête
 11,36 kWc
 Modules

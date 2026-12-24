@@ -1,0 +1,191 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal18.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18 
+début 2026-12-24T09:11:03Z
+
+Running 12 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.5s)
+[cloud8-H] calepinage 1016 simulé avec les réglages en place
+[ACAL2170] série mensuelle servie : 12 mois
+[ACAL2170] mesure {"mois":{"haut":444,"bas":704,"hauteur":260},"noms":{"haut":670,"bas":688,"hauteur":18},"pied":{"haut":698.5,"bas":866,"hauteur":167.5},"ecran":900}
+[ACAL2170] intérieur du graphique {"defile":260,"boite":260,"texte":"Mois par mois Juillet 979 kWh produits 372 kWh consommés Année Journée type 0 500 1 000 1 500 J F M A M J J A S O N D Valeurs mensuelles Mois Production Consommation Jan 628 kWh 372 kWh Fév 681 kWh 348 kWh Mar 752 kWh 372 kWh Avr 803 kWh 360 kWh Mai 950 kWh 372 kWh Juin 899 kWh 360 kWh Juil 979 kWh 372 kWh Août 916 kWh 372 kWh Sep 830 kWh 360 kWh Oct 717 kWh 372 kWh Nov 575 kWh 360 kWh Déc 515 kWh 372 kWh"}
+  ✓   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.resultats-mois — ACAL2170 (8.9s)
+[cloud8-H] calepinage 1017 simulé avec les réglages en place
+[ACAL2173] 49 calepinages simulés en 54 s
+[ACAL2173] 50 simulés, 50 portent l'onduleur retenu
+[ACAL2173] liste (Django, dans le processus) : {"statut":200,"durees":[2.042,2.081],"lignes":50,"files":[],"apercus":0}
+[ACAL2173] ancienne simulation sans la clé : {"retirees":1,"apercus_par_lecture":[0,0,0],"statuts":[200,200,200]}
+[ACAL2173] HTTP 2.085 s pour 50 lignes
+[ACAL2173 BUREAU] écran : compteur « 50 projets » en 2.926 s ; signaux visibles : []
+[ACAL2173 BUREAU] journal celery : 292194 -> 292509 octets ; lignes neuves « received » ou calepinage : ["[2026-12-24 09:12:32,201: INFO/MainProcess] Task ventes.relancer_conception[61f393a6-73af-4d09-93dd-aab724df09b0] received"]
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.liste-BUREAU — ACAL2173 (1.3m)
+[ACAL2173] 50 simulés, 50 portent l'onduleur retenu
+[ACAL2173] liste (Django, dans le processus) : {"statut":200,"durees":[2.178,2.036],"lignes":50,"files":[],"apercus":0}
+[ACAL2173] ancienne simulation sans la clé : {"retirees":1,"apercus_par_lecture":[0,0,0],"statuts":[200,200,200]}
+[ACAL2173] HTTP 2.058 s pour 50 lignes
+[ACAL2173 TEL] écran : compteur « 50 projets » en 2.982 s ; signaux visibles : []
+[ACAL2173 TEL] journal celery : 294137 -> 296073 octets ; lignes neuves « received » ou calepinage : ["[2026-12-24 09:12:56,816: INFO/MainProcess] Task ventes.suivre_la_conception[22fde098-e339-48ab-a07f-2778fb4381bc] received","[2026-12-24 09:12:56,822: INFO/MainProcess] Task ventes.relancer_conception[15431e68-2fdc-45f7-b207-0c5080532657] received","[2026-12-24 09:12:59,670: INFO/MainProcess] Task ventes.relancer_conception[62f554d0-926a-47d4-9d14-5396500c3125] received","[2026-12-24 09:12:59,674: INFO/MainProcess] Task ventes.suivre_la_conception[6fdaea40-db18-4750-80ac-6d3a94684f13] received","[2026-12-24 09:13:01,361: INFO/MainProcess] Task ventes.suivre_la_conception[cb5f317d-a6a4-4c5f-982f-89b9bacd7aa6] received","[2026-12-24 09:13:01,361: INFO/MainProcess] Task ventes.relancer_conception[1171734c-5b48-4cca-b22b-370155cf5fab] received"]
+  ✓   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.liste-TEL — ACAL2173 (23.8s)
+[ACAL2173 ancien] liste AVANT ouverture : production_nature=simulation_non_verifiee
+[ACAL2173 ancien] ouverture du dossier : simulation_perimee=true motif=null
+[ACAL2173 ancien] trois relectures de la liste : {"apercus":0,"files":[],"natures":[["simulation_perimee"],["simulation_perimee"],["simulation_perimee"]]}
+  ✓   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.ancienne-simulation — ACAL2173 (17.9s)
+[ACAL1298] panneau d'étape : "Étape 2 sur 5 Les panneaux Panneau Panneau Canadian Solar 710W En stock · 710 Wc · 2,38 × 1,3 m Panneau Canadian Solar 710W — module de départ, à confirmer Combien de panneaux ? Pose actuelle : 12 panneaux · 8,52 kWc Couvrir la facture calcul en cours Calcul en cours — cette page se met à jour toute seule. Le plus de panneaux 126 panneaux 89,46 kWc Part de la consommation non calculée à cette taille : aucune simulation à jour : lancez la simulation. Sens de pose Au mieux · portrait retenu Portrait Paysage Au mieux Toit terrasse Inclinaison des panneaux : 30° Espacement entre rangées : 4,19 m Marge gardée : côtés 0,5 m · bouts 0,5 m · acrotère 0,5 m Modifier Masse et lestage Personnaliser la disposition Raccorder les panneaux"
+[ACAL1298] ordre vertical [{"nom":"Étape 2 sur 5","y":192,"bas":210},{"nom":"Les panneaux","y":212,"bas":242},{"nom":"carte Panneau","y":256,"bas":390},{"nom":"Combien de panneaux ?","y":408,"bas":423},{"nom":"Couvrir la facture","y":433,"bas":511},{"nom":"Le plus de panneaux","y":548,"bas":626},{"nom":"Sens de pose","y":698,"bas":748},{"nom":"bouton or","y":814,"bas":866}]
+[ACAL1298] 4 options, ex. [{"nom":"Module par défaut de l'atelier","ligne":"720 Wc · 2,38 × 1,3 m","grise":false},{"nom":"Panneau Canadian Solar 710W","ligne":"En stock · 710 Wc · 2,38 × 1,3 m","grise":false},{"nom":"Panneau Jinko 710W","ligne":"En stock · 710 Wc · 2,38 × 1,3 m","grise":false},{"nom":"cloud8-G Module 720","ligne":"En stock · 720 Wc · 2,38 × 1,3 m","grise":false}]
+[ACAL1298] carte fermée : "Panneau Canadian Solar 710W En stock · 710 Wc · 2,38 × 1,3 m" ; servi en stock : true
+[ACAL1298] enregistrement fini à l'écran en 2 s ; barre "Calepinages cloud8-H 1298 c8h my1cghre5 — Casablanca 12 panneaux · 8,52 kWc · onduleur à désigner Montrer au client Enregistré à 09:13 Mode expert Guidé Expert Générer le devis"
+[ACAL1298] persistance : « Panneau Canadian Solar 710W » → « Panneau Jinko 710W », document et écran rechargé concordent
+[ACAL1298] après clic « Module par défaut de l'atelier » (depuis « Panneau Jinko 710W ») la carte dit : "Panneau Jinko 710W 710 Wc · 2,38 × 1,3 m" (liste : {"nom":"Module par défaut de l'atelier","ligne":"720 Wc · 2,38 × 1,3 m","grise":false})
+[ACAL1298] expert : ["cal-fiches-incompletes","cal-fiches-sans-devis","cal-fiches-panneau","cal-fiches-onduleur","cal-fiches-batterie","cal-fiches-optimiseur","cal-fiches-materiel-calcul","cal-fiches-materiel-module","cal-fiches-materiel-onduleur","cal-fiches-materiel-optimiseur"]
+  ✓   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.panneaux-bureau — ACAL1298 (54.2s)
+[tablette] rail {"x":16,"y":160,"l":68,"h":644,"rayon":"20px","police":"14px","graisse":"400","fond":"rgba(255, 255, 255, 0.86)","visible":true}
+[tablette] tuiles [{"cle":"cal-etape-toit","tag":"BUTTON","l":52,"h":52,"fond":"rgba(0, 0, 0, 0)","vus":[],"actif":null},{"cle":"cal-etape-panneaux","tag":"BUTTON","l":52,"h":52,"fond":"rgb(12, 19, 53)","vus":[],"actif":"step"},{"cle":"cal-etape-electrique","tag":"BUTTON","l":52,"h":52,"fond":"rgba(0, 0, 0, 0)","vus":[],"actif":null},{"cle":"cal-etape-resultats","tag":"BUTTON","l":52,"h":52,"fond":"rgba(0, 0, 0, 0)","vus":[],"actif":null},{"cle":"cal-etape-documents","tag":"BUTTON","l":52,"h":52,"fond":"rgba(0, 0, 0, 0)","vus":[],"actif":null}]
+[tablette] panneau {"x":820,"y":160,"l":344,"h":644,"rayon":"22px","police":"14px","graisse":"400","fond":"rgb(255, 255, 255)","visible":true} poignée {"x":792,"y":440,"l":28,"h":64,"rayon":"14px","police":"14px","graisse":"400","fond":"rgb(255, 255, 255)","visible":true}
+[tablette] barre {"x":16,"y":16,"l":1148,"h":60,"rayon":"18px","police":"14px","graisse":"400","fond":"rgba(255, 255, 255, 0.86)","visible":true} carte {"x":100,"y":160,"l":704,"h":644,"rayon":"0px","police":"14px","graisse":"400","fond":"rgba(0, 0, 0, 0)","visible":true} soleil {"x":84,"y":144,"l":736,"h":676,"rayon":"0px","police":"14px","graisse":"400","fond":"rgba(0, 0, 0, 0)","visible":true}
+[tablette] bouton {"x":840,"y":730,"l":304,"h":56,"rayon":"15px","police":"16px","graisse":"700","fond":"rgb(226, 181, 74)","visible":true}
+[tablette] module {"x":840,"y":283,"l":304,"h":64,"rayon":"12px","police":"14px","graisse":"400","fond":"rgb(255, 255, 255)","visible":true} facture {"x":840,"y":435,"l":304,"h":80,"rayon":"14px","police":"14px","graisse":"400","fond":"rgb(255, 255, 255)","visible":true} max {"x":840,"y":524,"l":304,"h":78,"rayon":"14px","police":"14px","graisse":"400","fond":"rgb(255, 255, 255)","visible":true}
+[tablette] 28 contrôles : ["button:Calepinages","button:Guidé","button:Expert","summary:Plus","button:Générer le devis","a:Ouvrir la fiche du lead","button:Toit (en cours)","button:Panneaux (fait)","button:Électrique (en cours)","button:Résultats (à faire)","button:Documents (à faire)","button:Avancé","button:Zoomer","button:Dézoomer","button:Remettre le nord en haut","button:Plein écran","button:Ensoleillement de chaque pan","button:Lire la journée","input:Heure du soleil","button:Hiver","button:Été","summary:non calculée","summary:Plus : d’où viennent ces chi","button:Replier le panneau de l'étap","button:Panneau Canadian Solar 710W ","button:Couvrir la facture Recommand","button:Le plus de panneaux 126 pann","button:Raccorder les panneaux"]
+[tablette] écran : "Calepinages cloud8-H 1835 c8h my1chnpx6 — Casablanca 30 panneaux · 21,30 kWc · onduleur à désigner Enregistré à 09:14 Mode expert Guidé Expert Plus Générer le devis Calepinage cloud8-H 1835 c8h my1chnpx6 chargé. Ajustez la conception, puis « Enregistrer le calepinage ». Calcul de la conception du lead en cours. Ouvrir la fiche du lead Toit en cours 1 à régler Panneaux fait Électrique en cours 4 à régler Résultats à faire 1 à régler Documents à faire Avancé Utilisez deux doigts pour déplacer la carte Plein écran Ensoleillement de chaque panneau Ombragé Plein soleil 8 h 21 décembre · 12 h 16 h Hiver Été Panneaux 30 Puissance 21,30 kWc Production au prochain enregistrement De la consommation — non calculée Plus : d’où viennent ces chiffres ? Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement. Étape 2 sur 5 Les panneaux Panneau Panneau Canadian Solar 710W En stock · 710 Wc · 2,38 × 1,3 m Panneau Canadian Solar 710W — module de départ, à confirmer Combien de panneaux ? Pose actuelle : 30 panneaux · 21,30 kWc Couvrir la facture Recommandé 6 panneaux 4,26 kWc Factures du lead Le plus de panneaux 126 panneaux 89,46 kWc Les deux cartes : part de la consommation non calculée à cette taille : aucune simulation à jour : lancez la simulation. Sens de pose Au mieux · portrait retenu Toit terrasse Inclinaison des panneaux : 30° Espacement entre rangées : 4,19 m Marge gardée : côtés 0,5 m · bouts 0,5 m · acrotère 0,5 m Plus : réglages du toit Plus : sens de pos"
+[tablette] légende {"x":100,"y":712,"l":238,"h":80,"rayon":"18px","police":"14px","graisse":"400","fond":"rgba(255, 255, 255, 0.9)","visible":true} lecteur {"x":350,"y":736,"l":392,"h":56,"rayon":"18px","police":"14px","graisse":"400","fond":"rgba(255, 255, 255, 0.9)","visible":true}
+[tablette] ancres sans texte ["<a class=\"cal-barre-entree\" data-testid=\"cal-barre-releve\" title=\"Relevé de visite\" href=\"/calepinage/1069/releve\" data-discover=\"true\"><svg width=\"20\" height=\"","<a class=\"cal-barre-entree\" data-testid=\"cal-barre-montrer-client\" title=\"Montrer au client\" href=\"/calepinage/1069/client\" data-discover=\"true\"><svg width=\"20\""]
+[tablette] replié {"panneau":{"x":1180,"y":160,"l":0,"h":644,"rayon":"22px","police":"14px","graisse":"400","fond":"rgba(0, 0, 0, 0)","visible":false},"scene":{"x":100,"y":160,"l":1080,"h":644,"rayon":"0px","police":"14px","graisse":"400","fond":"rgba(0, 0, 0, 0)","visible":true}}
+[tablette] à 1440 × 900 : {"rail":{"x":16,"y":88,"l":76,"h":796,"rayon":"20px","police":"14px","graisse":"400","fond":"rgba(255, 255, 255, 0.86)","visible":true},"panneau":{"x":1040,"y":88,"l":384,"h":796,"rayon":"20px","police":"14px","graisse":"400","fond":"rgb(255, 255, 255)","visible":true}}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › tablette 1180 × 820 tactile › P75.panneaux-tablette — ACAL1312, ACAL1835 (25.9s)
+[ACAL2088 retraits] dégagements société AVANT {}
+[ACAL549] statut « Toit créé : 3 × 1,5 m. » ; note « Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. » ; toit plat pressé true
+[ACAL549] besoin saisi 4 : note « 0 posés / 4 à poser — seuls 0 tiennent en Plein sud — Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. »
+[ACAL549] document motifsPansVides {"area-1":{"code":"retrait_rive","message":"Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large","mesures":{"retraitM":0.5,"coteModuleM":1.3,"largeurPanM":1.5,"largeurUtileM":0}}}
+[ACAL1504] document arêtes [[{"type":"rive","index":0,"retraitM":0.8,"retraitOrigine":"societe"},{"type":"rive","index":1,"retraitM":0.8,"retraitOrigine":"societe"},{"type":"rive","index":2,"retraitM":0.8,"retraitOrigine":"societe"},{"type":"rive","index":3,"retraitM":0.8,"retraitOrigine":"societe"}]]
+[ACAL1504] 3 × 1,5 : panneaux au document 0
+[ACAL549] note après rechargement « 0 posés / 4 à poser — seuls 0 tiennent en Plein sud — Aucun module : les retraits saisis sur 4 arêtes (0,80 m, 0,80 m, 0,80 m et 0,80 m) ne laissent aucune surface posable sur ce pan de 1,50 m de large. »
+[ACAL1504] 10×7 [{"id":"area-1","type":"flat","pente":22,"face":180,"existant":false,"module":"produit-31","moduleZone":null,"n":12}] arêtes [[{"type":"rive","index":0,"retraitM":0.8,"retraitOrigine":"societe"},{"type":"rive","index":1,"retraitM":0.8,"retraitOrigine":"societe"},{"type":"rive","index":2,"retraitM":0.8,"retraitOrigine":"societe"},{"type":"rive","index":3,"retraitM":0.8,"retraitOrigine":"societe"}]] ; note « Posé d’après les factures du lead : 12 panneaux · 8,52 kWc sur 16 — seuls 12 tiennent en Plein sud (toit ou obstacles) ; ajustez si besoin. »
+[ACAL2088 retraits] dégagements société restaurés
+  ✓   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-retraits — ACAL2088 (25.1s)
+[ACAL554] modules {"un":"Panneau Jinko 710W","autres":"Panneau Canadian Solar 710W"} ; tableau des pans : []
+[ACAL554] boîte « Appliquer le module, le type de toit, la pente et la face de Zone 1 à :Zone 2Zone 3Déjà réglés à la main, ils seront écrasés : Zone 2, Zone 3. 2 pans seront re-pavés.Confirmer Annuler »
+[ACAL554] AVANT [{"id":"z1","type":"flat","pente":17,"face":216,"existant":false,"module":"produit-32","moduleZone":"produit-32","n":6},{"id":"z2","type":"pitched","pente":15,"face":180,"existant":false,"module":"produit-31","moduleZone":"produit-31","n":126},{"id":"z3","type":"pitched","pente":15,"face":180,"existant":false,"module":"produit-31","moduleZone":"produit-31","n":126}]
+[ACAL554] APRÈS [{"id":"z1","type":"flat","pente":17,"face":216,"existant":false,"module":"produit-32","moduleZone":"produit-32","n":6},{"id":"z2","type":"flat","pente":17,"face":216,"existant":false,"module":"produit-32","moduleZone":"produit-31","n":126},{"id":"z3","type":"flat","pente":17,"face":216,"existant":false,"module":"produit-32","moduleZone":"produit-31","n":126}]
+[ACAL554] après ↶ statut « Action annulée. »
+[ACAL554] RENDU [{"id":"z1","type":"flat","pente":17,"face":216,"existant":false,"module":"produit-32","moduleZone":"produit-32","n":6},{"id":"z2","type":"pitched","pente":15,"face":180,"existant":false,"module":"produit-31","moduleZone":"produit-31","n":126},{"id":"z3","type":"pitched","pente":15,"face":180,"existant":false,"module":"produit-31","moduleZone":"produit-31","n":126}]
+[ACAL574] case cochée {"pente":"22°","statut":"Imagerie satellite indisponible — fond neutre : tracez et enregistrez normalement.","erreur":"","pans":["Zone 1 · Existant (année non saisie)\n6 panneaux · 4,26 kWc\nAppliquer ces réglages à…\nVerrouiller\n● active\n×","Zone 2\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×","Zone 3\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×"]}
+[ACAL574] « Déplacer les panneaux » grisé true motif « Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier »
+[ACAL574] pivoter {"pente":"22°","statut":"Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier","erreur":"Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier","pans":["Zone 1 · Existant (année non saisie)\n6 panneaux · 4,26 kWc\nAppliquer ces réglages à…\nVerrouiller\n● active\n×","Zone 2\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×","Zone 3\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×"]}
+[ACAL574] curseur de pente masqué (pan plat) : puce d’inclinaison 15° à la place
+[ACAL574] pente {"pente":"22°","statut":"Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier","erreur":"Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier","pans":["Zone 1 · Existant (année non saisie)\n6 panneaux · 4,26 kWc\nAppliquer ces réglages à…\nVerrouiller\n● active\n×","Zone 2\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×","Zone 3\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×"]}
+[ACAL574] type de toit plat/pente true/false → true/false ; {"pente":"22°","statut":"Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier","erreur":"Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier","pans":["Zone 1 · Existant (année non saisie)\n6 panneaux · 4,26 kWc\nAppliquer ces réglages à…\nVerrouiller\n● active\n×","Zone 2\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×","Zone 3\n126 panneaux · 89,46 kWc\nAppliquer ces réglages à…\nVerrouiller\nVoir\n×"]}
+[ACAL574] redimensionner erreur « Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier » statut « Zone 1 : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier »
+[ACAL574] document après les gestes [{"id":"z1","type":"flat","pente":17,"face":216,"existant":true,"module":"produit-32","moduleZone":"produit-32","n":6},{"id":"z2","type":"pitched","pente":15,"face":180,"existant":false,"module":"produit-31","moduleZone":"produit-31","n":126},{"id":"z3","type":"pitched","pente":15,"face":180,"existant":false,"module":"produit-31","moduleZone":"produit-31","n":126}]
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-report — ACAL2088 (1.8m)
+[ACAL1408] à l'entrée true « Carte d’accès solaire (année entière) : teinte de chaque panneau selon la légende ci-dessous, de l’ombre (0 %) au plein soleil (100 %) toute l’année (calcul astronomique, pondéré par l’irradiation réelle du lieu). Obstacles de toiture à hauteur saisie, objets d’environnement et ombres tracées la font varier. »
+[ACAL1408] après true « Carte d’accès solaire (année entière) : teinte de chaque panneau selon la légende ci-dessous, de l’ombre (0 %) au plein soleil (100 %) toute l’année (calcul astronomique, pondéré par l’irradiation réelle du lieu). Obstacles de toiture à hauteur saisie, objets d’environnement et ombres tracées la font varier. »
+[ACAL1515] Été : bascule true « Carte d’accès solaire (année entière) : teinte de chaque panneau selon la légende ci-dessous, de l’ombre (0 %) au plein soleil (100 %) toute l’année (calcul astronomique, pondéré par l’irradiation réelle du lieu). Obstacles de toiture à hauteur saisie, objets d’environnement et ombres tracées la font varier. »
+[ACAL1515] Hiver : bascule true « Carte d’accès solaire (année entière) : teinte de chaque panneau selon la légende ci-dessous, de l’ombre (0 %) au plein soleil (100 %) toute l’année (calcul astronomique, pondéré par l’irradiation réelle du lieu). Obstacles de toiture à hauteur saisie, objets d’environnement et ombres tracées la font varier. »
+  ✓  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-soleil — ACAL2088 (40.9s)
+[ACAL1422] statut « Toit créé : 12,4 × 8,6 m. » ; mesure {"toit":269,"carte":916,"pente":0,"sources":{"rp9-zones":0,"rp9-line":0,"rp9-pts":4,"rp9-pans":0}} ; étape toit
+[ACAL1422] Guidé avant fermeture : mesure {"toit":450,"carte":1440,"pente":0,"sources":{"rp9-zones":0,"rp9-line":0,"rp9-pts":4,"rp9-pans":0}}
+[ACAL1422] Guidé tracé 450 px puis « Terminer le tracé » : statut « Calcul prêt. Comparez les configurations et faites pivoter la 3D. » ; mesure {"toit":705,"carte":1440,"pente":0,"sources":{"rp9-zones":0,"rp9-line":0,"rp9-pts":4,"rp9-pans":0}}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-cadrage — ACAL2088 (40.3s)
+[ACAL1828] {"sombre":true,"etapeActive":{"fond":"rgb(226, 181, 74)","texte":"rgb(12, 19, 53)","rayon":"14px","flou":"none"},"panneau":{"fond":"rgb(18, 26, 63)","texte":"rgb(243, 245, 251)","rayon":"20px","flou":"none"},"bandeau":{"fond":"rgba(12, 19, 53, 0.82)","texte":"rgb(243, 245, 251)","rayon":"16px","flou":"blur(18px) saturate(1.3)"},"devis":{"fond":"oklch(0.193 0.028 270)","texte":"rgb(231, 236, 246)","rayon":"10px","flou":"none"}}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-toit-sombre — ACAL2088 (16.9s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › tablette 1180 × 820 tactile › P75.panneaux-tablette — ACAL1312, ACAL1835 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "28 contrôles visibles (≤ 22)",
+    + ]
+
+       at acceptation/acal18.spec.js:765
+
+      763 |     console.log(`[tablette] à 1440 × 900 : ${J(large)}`)
+      764 |     await capture(page, 'ACAL1312-BUREAU-1440')
+    > 765 |     expect(ecarts).toEqual([])
+          |                    ^
+      766 |   })
+      767 | })
+      768 |
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal18.spec.js:765:20
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/error-context.md
+
+    attachment #7: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-tablett-6fc04-ablette-—-ACAL1312-ACAL1835-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-cadrage — ACAL2088 ──────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "1422 : toit 269 px sur carte 916 px (< 40 %)",
+    + ]
+
+       at acceptation/acal18.spec.js:1119
+
+      1117 |   if (!g || g.toit < 0.4 * g.carte || g.pente > 1) ecarts.push(`1422 Guidé : toit ${g?.toit} px sur carte ${g?.carte} px, inclinaison ${g?.pente}`)
+      1118 |   await capture(page, 'ACAL2088-1422-guide')
+    > 1119 |   expect(ecarts).toEqual([])
+           |                  ^
+      1120 | })
+      1121 |
+      1122 | etape('P75.rejeu-toit-sombre', ['ACAL2088'], async ({ page, context, suivi }) => {
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal18.spec.js:1119:18
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/error-context.md
+
+    attachment #7: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal18/acceptation-acal18-P75-rejeu-cadrage-—-ACAL2088-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › tablette 1180 × 820 tactile › P75.panneaux-tablette — ACAL1312, ACAL1835 
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › P75.rejeu-cadrage — ACAL2088 ───────────────
+  10 passed (7.8m)
+exit 1

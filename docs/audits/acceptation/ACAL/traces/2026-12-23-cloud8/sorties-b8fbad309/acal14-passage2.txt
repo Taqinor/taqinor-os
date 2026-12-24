@@ -1,0 +1,70 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal14.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14 --grep "L73.2167-AUTO"
+début 2026-12-24T09:32:30Z
+
+Running 2 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.2s)
+[2167-AUTO] B0 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"— panneaux · non calculé"}
+[2167-AUTO] A0 {"actif":"z1","neededAuto":true,"neededPanels":126,"poses":126,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-AUTO] B1 {"actif":"z2","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"Aucune pose enregistrée · proposition de 126 panneaux, non comptée"}
+[2167-AUTO] B2 {"actif":"z1","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"126 posés / 126 à poser.","ligne":"— panneaux · non calculé"}
+[2167-AUTO] A2 {"actif":"z1","neededAuto":true,"neededPanels":126,"poses":126,"champ":"—","note":"126 posés / 126 à poser.","ligne":"126 panneaux · 89,46 kWc"}
+[2167-AUTO] B3 {"actif":"z2","neededAuto":true,"neededPanels":0,"poses":null,"champ":"—","note":"Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.","ligne":"Aucune pose enregistrée · proposition de 126 panneaux, non comptée"}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-AUTO — ACAL2167 (20.6s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-AUTO — ACAL2167 ──────────────────
+
+    Error: pan A inchangé par l’aller-retour
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+    @@ -2,8 +2,8 @@
+        "actif": "z1",
+        "champ": "—",
+        "ligne": "126 panneaux · 89,46 kWc",
+        "neededAuto": true,
+        "neededPanels": 126,
+    -   "note": "Aucune cible de puissance sur ce calepinage — on pose ce qui tient (126). Saisissez un nombre pour le plafonner.",
+    +   "note": "126 posés / 126 à poser.",
+        "poses": 126,
+      }
+
+       at acceptation/acal14.spec.js:599
+
+      597 |     expect(journal.B2.poses, 'pan seulement regardé : aucune pose écrite').toBe(journal.B0.poses)
+      598 |     expect(journal.B2.ligne, 'la ligne du pan B est celle d’avant').toBe(journal.B0.ligne)
+    > 599 |     expect(journal.A2, 'pan A inchangé par l’aller-retour').toEqual(journal.A0)
+          |                                                             ^
+      600 |
+      601 |     // Regarder n'est pas modifier : rien à enregistrer, et le document stocké est inchangé.
+      602 |     await expect(page.getByTestId('cal-barre-projet').getByText(ENREGISTRE), 'regarder un pan ne modifie pas le document').toBeVisible(T)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal14.spec.js:599:61
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal14/acceptation-acal14-L73-2167-AUTO-—-ACAL2167-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2167-AUTO — ACAL2167 ───────────────────
+  1 passed (25.7s)
+exit 1

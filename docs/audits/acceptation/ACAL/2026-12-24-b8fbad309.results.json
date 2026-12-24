@@ -1,15 +1,21 @@
 {
-  "sha": "a7553a71e7219fb4ee1ab2f04d4b262d845c8206",
+  "sha": "b8fbad3093e84ff8825dc86565a249564b4fa493",
   "date": "2026-12-24",
   "groupe": "ACAL",
   "verdict": "PASS",
   "couvre": [
+    "ACAL1253",
+    "ACAL1298",
+    "ACAL1311",
+    "ACAL1713",
     "ACAL2052",
+    "ACAL2152",
     "ACAL2153",
     "ACAL2154",
     "ACAL2161",
+    "ACAL2162",
     "ACAL2163",
-    "ACAL2167",
+    "ACAL2170",
     "ACAL2171",
     "ACAL2172",
     "ACAL2174",
@@ -19,6 +25,190 @@
   ],
   "couvre_avec_ecart": [],
   "etapes": [
+    {
+      "id": "L73.2154-SANS",
+      "taches": [
+        "ACAL2154"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2154-SANS.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2154-AVEC",
+      "taches": [
+        "ACAL2154"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2154-AVEC.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2172-BUREAU",
+      "taches": [
+        "ACAL2172"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2172-BUREAU.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2172-TEL",
+      "taches": [
+        "ACAL2172"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2172-TEL.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2162",
+      "taches": [
+        "ACAL2162"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2162.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2174-BUREAU",
+      "taches": [
+        "ACAL2174"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2174-BUREAU.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2174-TEL",
+      "taches": [
+        "ACAL2174"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2174-TEL.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "L73.2161",
+      "taches": [
+        "ACAL2161"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2161.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
     {
       "id": "L73.2153",
       "taches": [
@@ -112,14 +302,14 @@
       "notes": ""
     },
     {
-      "id": "C7.2163",
+      "id": "L73.2170",
       "taches": [
-        "ACAL2163"
+        "ACAL2170"
       ],
       "verdict": "PASS",
       "base_verdict": null,
       "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-C7.2163.jpg",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2170.jpg",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
@@ -227,14 +417,14 @@
       "notes": ""
     },
     {
-      "id": "L73.2167-AUTO",
+      "id": "P75.resultats-mois",
       "taches": [
-        "ACAL2167"
+        "ACAL2170"
       ],
       "verdict": "PASS",
       "base_verdict": null,
       "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2167-AUTO.jpg",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-P75.resultats-mois.jpg",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
@@ -250,14 +440,14 @@
       "notes": ""
     },
     {
-      "id": "L73.2167-NEUF",
+      "id": "P75.panneaux-bureau",
       "taches": [
-        "ACAL2167"
+        "ACAL1298"
       ],
       "verdict": "PASS",
       "base_verdict": null,
       "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2167-NEUF.jpg",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-P75.panneaux-bureau.jpg",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
@@ -273,14 +463,129 @@
       "notes": ""
     },
     {
-      "id": "L73.2167-MAIN",
+      "id": "P76.copie-onduleur",
       "taches": [
-        "ACAL2167"
+        "ACAL1253"
       ],
       "verdict": "PASS",
       "base_verdict": null,
       "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2167-MAIN.jpg",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-P76.copie-onduleur.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "P76.schema-sans-norme",
+      "taches": [
+        "ACAL1713"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-P76.schema-sans-norme.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "P76.demarrage-rapide",
+      "taches": [
+        "ACAL1311"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-P76.demarrage-rapide.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "C7.2163",
+      "taches": [
+        "ACAL2163"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-C7.2163.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "C7.2152",
+      "taches": [
+        "ACAL2152"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-C7.2152.jpg",
+      "oracles": {
+        "1": "PASS",
+        "2": "PASS",
+        "3": "PASS",
+        "4": "PASS",
+        "5": "NA",
+        "6": "NA",
+        "7": "NA",
+        "8": "PASS",
+        "9": "NA",
+        "10": "NA"
+      },
+      "notes": ""
+    },
+    {
+      "id": "C7.2052",
+      "taches": [
+        "ACAL2052"
+      ],
+      "verdict": "PASS",
+      "base_verdict": null,
+      "corps": "PASS",
+      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-C7.2052.jpg",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
@@ -327,190 +632,6 @@
       "base_verdict": null,
       "corps": "PASS",
       "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2176-BUREAU.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "C7.2052",
-      "taches": [
-        "ACAL2052"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-C7.2052.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2154-SANS",
-      "taches": [
-        "ACAL2154"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2154-SANS.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2154-AVEC",
-      "taches": [
-        "ACAL2154"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2154-AVEC.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2172-BUREAU",
-      "taches": [
-        "ACAL2172"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2172-BUREAU.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2172-TEL",
-      "taches": [
-        "ACAL2172"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2172-TEL.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2174-BUREAU",
-      "taches": [
-        "ACAL2174"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2174-BUREAU.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2174-TEL",
-      "taches": [
-        "ACAL2174"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2174-TEL.jpg",
-      "oracles": {
-        "1": "PASS",
-        "2": "PASS",
-        "3": "PASS",
-        "4": "PASS",
-        "5": "NA",
-        "6": "NA",
-        "7": "NA",
-        "8": "PASS",
-        "9": "NA",
-        "10": "NA"
-      },
-      "notes": ""
-    },
-    {
-      "id": "L73.2161",
-      "taches": [
-        "ACAL2161"
-      ],
-      "verdict": "PASS",
-      "base_verdict": null,
-      "corps": "PASS",
-      "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L73.2161.jpg",
       "oracles": {
         "1": "PASS",
         "2": "PASS",
