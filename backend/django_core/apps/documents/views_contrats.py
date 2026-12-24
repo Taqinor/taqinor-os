@@ -520,7 +520,8 @@ class ActeWhatsappView(_ActeVue):
     le geste écrit une ligne à l'historique du chantier. D-ACAL-165 : le
     lien rendu ouvre l'acte et ses montants — refusé à qui ne les voit pas ;
     D-CHL5-18 : livraison et réception, le lien ouvre leur version sans
-    montant."""
+    montant. Client opposé au contact : 409, aucun lien, une ligne à
+    l'historique du chantier (``installations.whatsapp_client``)."""
 
     @extend_schema(request=CorpsWhatsappSerializer,
                    responses={200: EnvoiWhatsappSerializer, **_ERREURS})
@@ -539,6 +540,11 @@ class ActeWhatsappView(_ActeVue):
                 "mention PROJET." if acte.statut == T.BROUILLON
                 else "Cet acte est annulé : il ne s'envoie pas.",
                 status.HTTP_409_CONFLICT)
+        from apps.installations.whatsapp_client import DETAILS_REFUS, refuser_envoi
+        refus = refuser_envoi(acte.chantier, request.user,
+                              f'{acte.reference or T.TITRES[acte.type]}')
+        if refus:
+            return _refus(refus, DETAILS_REFUS[refus], status.HTTP_409_CONFLICT)
         telephone = liens.telephone_du_client(acte.chantier)
         if not telephone:
             # Le numéro vient de la fiche, pas du corps : refus d'état (409).
