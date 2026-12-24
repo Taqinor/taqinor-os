@@ -185,7 +185,7 @@ class TestLienClientToken(TestCase):
         la clôture puis rend 404 une fois l'intervention Terminée / Validée."""
         sans_date = Intervention.objects.create(
             company=self.company, installation=self.inst,
-            type_intervention='pose', created_by=self.user,
+            type_intervention='controle', created_by=self.user,
             technicien=self.user, date_prevue=None)
         token = sans_date.ensure_lien_client_token()
         pub = APIClient()
@@ -196,6 +196,20 @@ class TestLienClientToken(TestCase):
             resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
             self.assertEqual(resp.status_code, 404, statut)
             self.assertEqual(resp.data['detail'], 'Lien invalide ou expiré.')
+        # Une POSE sans date garde la page du client jusqu'à la réception, un
+        # jour de grâce compris. Mutant : l'éteindre à « Terminée » ⇒ échec.
+        Intervention.objects.filter(pk=sans_date.pk).update(type_intervention='pose')
+        chantier = type(self.inst).objects.filter(pk=self.inst.pk)
+        Intervention.objects.filter(pk=self.interv.pk).update(
+            date_prevue=date.today() - timedelta(days=9))
+        for champs, code in (
+                ({'statut': 'installe'}, 200),
+                ({'statut': 'receptionne', 'date_reception': date.today()}, 200),
+                ({'date_reception': date.today() - timedelta(days=2)}, 404)):
+            chantier.update(**champs)
+            resp = pub.get(f'{PUBLIC_BASE}/intervention/{token}/')
+            self.assertEqual(resp.status_code, code, champs)
+        chantier.update(statut='installe', date_reception=None)
         # Une intervention DATÉE garde la règle « lendemain de la date prévue ».
         Intervention.objects.filter(pk=self.interv.pk).update(
             statut=Intervention.Statut.TERMINEE)

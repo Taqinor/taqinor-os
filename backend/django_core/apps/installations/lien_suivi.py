@@ -22,17 +22,18 @@ def _jours_de_pose(intervention):
 
 
 def lien_de_suivi_expire(intervention, jour=None):
-    """Le lien de suivi d'une intervention DATÉE est-il éteint ? Tant que le
+    """Le lien de suivi d'une intervention datée, ou d'une pose, est-il éteint ? Tant que le
     chantier n'est pas réceptionné : jamais (une pose de plusieurs jours ne
     perd pas le lien de son premier jour). Ensuite, la grâce
     (``GRACE_LIEN_CLIENT``) se compte depuis le DERNIER de ces jours : la date
     de l'intervention, le dernier jour de pose planifié du chantier, sa
-    réception. La coupure à la main (jeton retiré) et l'annulation sont
+    réception ; réceptionné sans aucune de ces dates : éteint. La coupure à la main (jeton retiré) et l'annulation sont
     jugées par l'appelant, comme avant."""
     from .models_installation import Installation
     chantier = intervention.installation
     if Installation.canonical_statut(chantier.statut) not in (
             Installation.Statut.RECEPTIONNE, Installation.Statut.CLOTURE):
         return False
-    jours = [intervention.date_prevue, chantier.date_reception, *_jours_de_pose(intervention)]
-    return (jour or aujourd_hui_local()) > max(j for j in jours if j) + GRACE_LIEN_CLIENT
+    jours = [j for j in (intervention.date_prevue, chantier.date_reception,
+                         *_jours_de_pose(intervention)) if j]
+    return not jours or (jour or aujourd_hui_local()) > max(jours) + GRACE_LIEN_CLIENT
