@@ -105,6 +105,85 @@ class ChiffrerConceptionTest(SimpleTestCase):
         self.assertIsNone(self._chiffrer(sur_la_pose)[0]['plan_conception'])
         self.assertIsNone(self._chiffrer(_conception(sur_la_pose=False))[0]['plan_conception'])
 
+    def _plan_servi(self, marche, blocs, *, option='sans', source='moteur'):
+        conception = _conception(marche=marche, option=option, sur_la_pose=False)
+        conception['valeurs'][option]['production_annuelle']['source'] = source
+        conception['blocs'] = blocs
+        return self._chiffrer(conception)[0]['plan_conception']
+
+    def test_p08_1_le_plan_reellement_calcule_est_servi_en_residentiel(self):
+        """P08-1 — le plan est celui que le calcul a lu : la pose dessinée (liste si plusieurs
+        pans), le plan par défaut (inclinaison de la fiche comprise), sinon la ville ; rien
+        d'inventé sur une base qui ne dit pas son plan."""
+        from apps.ventes.horaire.base import bloc_base_production
+        from apps.ventes.horaire.productible_pose import base_depuis_servi
+
+        def bloc(base):
+            return {'etude_horaire': {'inclinaison_deg': 20, 'base_production': base}}
+
+        dessinee = {'source': 'pose_dessinee', 'plans': [
+            {'angle_deg': 10.0, 'aspect_deg': -90.0, 'part': 0.5},
+            {'angle_deg': 10.0, 'aspect_deg': 90.0, 'part': 0.5}]}
+        self.assertEqual(self._plan_servi('residentiel', bloc(dessinee)), [
+            {'inclinaison_deg': 10.0, 'azimut_deg': 90.0}, {'inclinaison_deg': 10.0, 'azimut_deg': 270.0}])
+        # du productible servi par le plan par défaut jusqu'au bloc horaire rangé : le plan voyage
+        servi = {'source': 'plan_par_defaut', 'kwh_kwc_annuel': 1500.0, 'kwh_kwc_mensuel': [125.0] * 12,
+                 'pertes_et_ombrage_inclus': True, 'plan_pose': {'inclinaison_deg': 32.0, 'azimut_deg': 180.0}}
+        rangee = bloc_base_production(base_depuis_servi(servi)[0])
+        self.assertEqual(self._plan_servi('residentiel', bloc(rangee), source='plan_par_defaut'),
+                         {'inclinaison_deg': 32.0, 'azimut_deg': 180.0})
+        # une base ancienne sans son plan : rien n'est affirmé
+        self.assertIsNone(self._plan_servi('residentiel', bloc({'source': 'plan_par_defaut'}),
+                                           source='plan_par_defaut'))
+
+    def test_p08_1_le_plan_reellement_calcule_est_servi_en_commercial_et_industriel(self):
+        """P08-1 — C&I : la série 8 760 h dit son plan (ou ses pans), le repli en journées
+        moyennes est plein sud à l'angle des tables, la pose rasante de l'option « avec » est la
+        sienne ; agricole : rien."""
+        from apps.ventes.moteur_ci.production import METHODE_8760, METHODE_JOURNEES_MOYENNES
+
+        def production(methode=METHODE_8760, **cles):
+            return dict({'source': 'pvgis', 'methode_autoconso': methode, 'inclinaison_deg': 15.0,
+                         'azimut_deg': 45.0, 'inclinaison_supposee_deg': 20.0}, **cles)
+
+        pans = [{'angle_deg': 10.0, 'aspect_deg': -90.0, 'part': 0.5},
+                {'angle_deg': 10.0, 'aspect_deg': 90.0, 'part': 0.5}]
+        plan_defaut = {'source': 'calepinage', 'plan_pose': {'inclinaison_deg': 32.0, 'azimut_deg': 180.0}}
+        for marche in ('commercial', 'industriel'):
+            with self.subTest(marche=marche):
+                def servi(bloc, **kw):
+                    return self._plan_servi(marche, {'etude_ci': {'production': bloc}}, **kw)
+
+                self.assertEqual(servi(production()), {'inclinaison_deg': 15.0, 'azimut_deg': 225.0})
+                self.assertEqual(servi(production(azimut_deg=None, plans=pans)), [
+                    {'inclinaison_deg': 10.0, 'azimut_deg': 90.0}, {'inclinaison_deg': 10.0, 'azimut_deg': 270.0}])
+                self.assertIsNone(servi(production(azimut_deg=None)))
+                self.assertEqual(servi(production(METHODE_JOURNEES_MOYENNES)),
+                                 {'inclinaison_deg': 20.0, 'azimut_deg': 180.0})
+                self.assertEqual(servi(plan_defaut, source='plan_par_defaut'),
+                                 {'inclinaison_deg': 32.0, 'azimut_deg': 180.0})
+                rasante = self._plan_servi(marche, {
+                    'etude_ci': {'production': production(), 'option_avec': {'inclinaison_retenue_deg': 10.0}},
+                    'production_figee_rasante': production(inclinaison_deg=10.0, azimut_deg=0.0)}, option='avec')
+                self.assertEqual(rasante, {'inclinaison_deg': 10.0, 'azimut_deg': 180.0})
+        self.assertIsNone(self._plan_servi('agricole', {'etude_ci': {'production': production()}}))
+
+    def test_p08_1_la_production_ci_range_ses_pans(self):
+        """P08-1 — une étude C&I sur plusieurs pans les range (aucun azimut unique) ; sur la base
+        du plan par défaut, elle range le plan de cette base."""
+        from apps.parametres.pvgis_profils import SAISONS
+        from apps.ventes.moteur_ci.production import HEURES_AN, bloc_production_ci
+
+        pans = [{'angle_deg': 10.0, 'aspect_deg': a, 'part': 0.5} for a in (-90.0, 90.0)]
+        communs = {'productible_mensuel': [120.0] * 12, 'derate': 1.0, 'coordonnees_figees': None,
+                   'formes_saison': {s: [1 / 24] * 24 for s in SAISONS}}
+        plan = {'angle_deg': 10.0, 'aspect_deg': None, 'montage': 'free', 'source_angle': 'x', 'plans': pans}
+        serie = {'kwh_kwc': [0.1] * HEURES_AN, 'annees': []}
+        self.assertEqual(bloc_production_ci(serie=serie, plan=plan, **communs)[0]['plans'], pans)
+        plan_pose = {'inclinaison_deg': 32.0, 'azimut_deg': 180.0}
+        calepinage = {'id': 'plan_par_defaut', 'kwh_kwc_mensuel': [125.0] * 12, 'plan_pose': plan_pose}
+        self.assertEqual(bloc_production_ci(calepinage=calepinage, **communs)[0]['plan_pose'], plan_pose)
+
     def test_adev155_production_du_plan_par_defaut_jamais_dite_de_la_ville(self):
         """ADEV155 (niveau 15) — la conception rangée d'un lead sans toit tracé reste servie quand
         un calepinage SANS pose est ouvert (empreinte inchangée : ``calepinage_du_lead`` ne pose

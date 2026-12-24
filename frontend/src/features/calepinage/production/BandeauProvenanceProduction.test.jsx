@@ -1207,14 +1207,26 @@ describe('P08-1 — la production affichée est-elle celle de cette pose ?', () 
     expect(productionHorsPose({ chiffrage: chiffrageServi(), plans: zones }).pose).toBe('Est-Ouest 10°')
   })
 
-  it('plan de la conception non servi : « oui » seulement pour la pose du défaut, 20° plein sud', () => {
+  it('plan de la conception non servi : « non », quelle que soit la pose — l’écran ne suppose rien', () => {
     for (const source of ['standard_ville', 'plan_par_defaut']) {
-      expect(productionHorsPose({ chiffrage: chiffrageServi(source, null), plans: [planSud(20)] }), source).toBeNull()
+      for (const plan of [null, [], { inclinaison_deg: null, azimut_deg: 180 }]) {
+        expect(productionHorsPose({ chiffrage: chiffrageServi(source, plan), plans: [planSud(20)] })?.pose, source).toBe('plein sud 20°')
+      }
     }
-    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', null), plans: [planSud(10)] }).phrase)
-      .toBe('estimation pour une pose plein sud ; votre pose plein sud 10° n’est pas encore simulée, lancez la simulation (étape Résultats)')
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', null), plans: [planSud(20)] }).phrase)
+      .toBe('estimation sans plan de pose connu ; votre pose plein sud 20° n’est pas encore simulée, lancez la simulation (étape Résultats)')
     expect(productionHorsPose({ chiffrage: chiffrageServi('plan_par_defaut', null), plans: [{ inclinaisonDeg: 20, azimutDeg: 90 }] }).phrase)
       .toBe('estimation sur un toit supposé (plan par défaut) ; votre pose orientée est 20° n’est pas encore simulée, lancez la simulation (étape Résultats)')
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', null), plans: [] })).toBeNull() // rien de posé
+  })
+
+  it('plusieurs plans servis : « oui » seulement quand chaque pan a son plan et chaque plan son pan', () => {
+    const servis = [{ inclinaison_deg: 10, azimut_deg: 90 }, { inclinaison_deg: 10, azimut_deg: 270 }]
+    const eo = [90, 270].map((azimutDeg) => ({ inclinaisonDeg: 10, azimutDeg, estOuest: true }))
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', servis), plans: eo })).toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', servis), plans: [eo[0]] })).not.toBeNull()
+    expect(productionHorsPose({ chiffrage: chiffrageServi('standard_ville', servis), plans: [planSud(20)] }).phrase)
+      .toBe('estimation pour une pose orientée est 10° et orientée ouest 10° ; votre pose plein sud 20° n’est pas encore simulée, lancez la simulation (étape Résultats)')
   })
 
   it('lit les pans servis par le résultat', () => {

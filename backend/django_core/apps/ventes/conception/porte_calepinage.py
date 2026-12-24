@@ -403,6 +403,8 @@ def productible_du_plan_par_defaut(company, lead, kwc, produits):
     return {'perime': False, 'motif': '', 'source': SOURCE_PLAN_PAR_DEFAUT, 'kwc_simule': None,
             'kwh_kwc_annuel': rendement,
             'kwh_kwc_mensuel': par_mois,
+            # P08-1 — le plan simulé (boussole), dit avec le chiffre qu'il a produit.
+            'plan_pose': {'inclinaison_deg': plan.get('pente_deg'), 'azimut_deg': azimut},
             'complete': True, 'pertes_et_ombrage_inclus': True}, suppositions, ''
 
 
