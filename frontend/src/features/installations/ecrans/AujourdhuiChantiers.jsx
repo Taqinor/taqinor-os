@@ -456,17 +456,24 @@ function regrouper(lignes) {
 /* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et chaque point
    connu a sa ligne ici : pose « à déplacer » (conflit, équipe absente, retard), pose qui attend la
    réponse du client, chantier que sa carte montre « à régler » (`nb_a_regler`, un compte servi). */
+const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
+// AU6-1 — chantiers comptés « à régler » par le serveur (hors retards) dont il n'a servi aucune ligne.
+function autresARegler(donnees, lignes) {
+  const enRetard = new Set((donnees.synthese?.retards ?? []).map((r) => r.installation_id))
+  const dits = new Set(lignes.filter((l) => aRegler(l) && !enRetard.has(l.installation_id)).map((l) => l.installation_id))
+  return Math.max(0, (donnees.synthese?.nb_a_regler ?? 0) - dits.size)
+}
+
 function toutEstDit(donnees, planning, argent, lignes) {
   if (!planning) return false
   if (!argent && (donnees.a_regler ?? []).some((l) => l.genre === 'a_encaisser')) return false
-  const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
-  const de = (genres, garde = (l) => !genres || genres.includes(l.genre)) => new Set(lignes.filter(garde)
+  const de = (genres) => new Set(lignes.filter((l) => !genres || genres.includes(l.genre))
     .flatMap((l) => [l.installation_id, ...(l.installation_ids ?? l.installations ?? [])]).filter(Boolean))
   const dits = de(null)
   const deplaces = de(['conflit', 'pose_a_deplacer', 'retard'])
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
-    && de(null, aRegler).size >= (donnees.synthese?.nb_a_regler ?? 0)
+    && autresARegler(donnees, lignes) === 0
 }
 
 function Gestes({ l, vers, cible, ...reste }) {
@@ -485,6 +492,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
+  const autres = autresARegler(donnees, lignes)
   const rienDAutre = toutEstDit(donnees, planning, argent, lignes)
   return (
     <section className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
@@ -492,7 +500,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
         <h2 className="ch-auj__titre">À régler maintenant</h2>
         {n > 1 ? <span className="ch-auj__sous">{n}, du plus urgent au moins urgent</span> : null}
       </div>
-      {n === 0 ? <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p> : (
+      {n === 0 ? (autres > 0 ? null : <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p>) : (
         <ul className="ch-auj__liste">
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
@@ -506,6 +514,12 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
           )))}
         </ul>
       )}
+      {autres > 0 ? (
+        <p className="ch-auj__autres">
+          <span>+ {autres} {pluriel(autres, 'autre')} {pluriel(autres, 'chantier')} à régler</span>
+          <Link to="/chantiers" state={DEPUIS_ICI} className="ch-auj__lien-action">Voir les chantiers</Link>
+        </p>
+      ) : null}
       <p className="ch-auj__note">Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
     </section>
   )

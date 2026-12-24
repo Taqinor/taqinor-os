@@ -862,6 +862,25 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(await ouvrir()).toBe('')
   })
 
+  it('AU6-1 — chantiers comptés « à régler » sans ligne servie : « + 2 autres » et leur accès ; compte couvert : rien', () => {
+    const d = exemple()
+    d.synthese.nb_a_regler = 3 // le manque de Riad Fassi (103) a sa ligne, deux chantiers n'en ont pas
+    const autres = () => regler().querySelector('.ch-auj__autres')
+    const v = rendre(d)
+    expect(autres().firstChild.textContent).toBe('+ 2 autres chantiers à régler')
+    expect(within(autres()).getByRole('link', { name: 'Voir les chantiers' })).toHaveAttribute('href', '/chantiers')
+    v.unmount()
+    d.a_regler = []
+    d.synthese.a_encaisser = null
+    const vide = rendre(d)
+    expect(regler().textContent).not.toContain('Rien à régler')
+    vide.unmount()
+    const complet = exemple()
+    complet.synthese.nb_a_regler = 1
+    rendre(complet)
+    expect(autres()).toBeNull()
+  })
+
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
     const d = exemple()
     const muette = (cle) => ({ ...LIGNE(cle), bouton: null, geste: null })

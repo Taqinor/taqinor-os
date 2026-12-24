@@ -213,6 +213,7 @@
   box-shadow: var(--ch-action-ombre);
 }
 .chantiers-v2 .ch-auj__bouton--plein { margin-top: auto; width: 100%; }
+.chantiers-v2 .ch-auj__autres { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; border-top: 1px solid var(--ch-filet); font-weight: 600; color: var(--ch-refus); }
 .chantiers-v2 .ch-auj__note { margin: auto 0 0; padding-top: 12px; border-top: 1px solid var(--ch-filet); font-size: 13px; color: var(--ch-texte-3); }
 
 /* Sur le terrain. */
