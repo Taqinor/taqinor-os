@@ -465,9 +465,11 @@ class ContratLot3PlanningTests(TestCase):
         self.assertIsNone(self._get(api, debut=lundi).data['meteo'])
         # Semaine passée : prévision en cache, mais plus rien « à revoir ».
         self.assertEqual(self._get(debut=passe.date_prevue).data['meteo'], None)
-        # Pose terminée : plus de risque.
+        # Pose terminée : plus aucun travail exposé dans la semaine, donc
+        # ``meteo`` ``null`` (règle de ``_meteo`` : jamais « pas de risque »
+        # sans prévision lue pour un travail à venir).
         Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
-        self.assertEqual(self._get(debut=lundi).data['meteo']['risques'], [])
+        self.assertIsNone(self._get(debut=lundi).data['meteo'])
 
 
 class RelectureProduitPlanningTests(TestCase):
