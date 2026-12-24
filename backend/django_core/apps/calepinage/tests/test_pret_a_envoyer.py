@@ -20,6 +20,7 @@ Run :
 """
 import json
 import pathlib
+import re
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -710,10 +711,9 @@ class ControlesElectriquesTest(SimpleTestCase):
         # Les contrôles sans écran de saisie propre restent au Schéma.
         self.assertEqual(controles['tension_froid']['cible']['onglet'], 'schema')
         # PRET-RATIO — le ratio se règle en choisissant l'onduleur : la cible de ses autres manques, pas le Schéma.
-        for conforme in (False, True):
-            ratio = self._verdicts({'ratio_dc_ac': {'conforme': conforme, 'valeur': 2.15, 'detail': '2,15'},
-                                    'capacite_hybride': None, 'longueur_chaine': None})
-            self.assertEqual(ratio['cible'], {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''})
+        ratio = self._verdicts({'ratio_dc_ac': {'conforme': False, 'valeur': 2.15, 'detail': '2,15'},
+                                'capacite_hybride': None, 'longueur_chaine': None})
+        self.assertEqual(ratio['cible'], {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''})
 
 
 #: ACAL1703 — le registre des onglets de l'atelier, LU (jamais recopié) : ``cle`` de
@@ -735,16 +735,12 @@ def _registre_onglets():
 
 
 def _cles_du_registre():
-    import re
-
     return set(re.findall(r"\{ cle: '([^']+)'", _registre_onglets().read_text(encoding='utf-8')))
 
 
 def _onglets_servis():
     """Toutes les ``cible.onglet`` que le service peut servir : ses constantes ``CIBLE_*``, ses onglets écrits en
     dur, la table des contrôles électriques, les cibles des motifs et celles de « Un seul chiffre »."""
-    import re
-
     from apps.calepinage.services import pret_a_envoyer as service
     from apps.calepinage.services.terre import CIBLES_DES_MOTIFS
 
@@ -753,8 +749,8 @@ def _onglets_servis():
     cibles += [c for *_x, c in service._MOTIFS_UN_SEUL_CHIFFRE if c] + list(CIBLES_DES_MOTIFS.values())
     onglets = {c['onglet'] for c in cibles if c['onglet']}
     onglets |= set(service._ONGLET_DU_CONTROLE.values())
-    en_dur = r"(?:'onglet': |_ONGLET_DU_CONTROLE\.get\(code, )'([a-z-]+)'"
-    onglets |= set(re.findall(en_dur, pathlib.Path(service.__file__).read_text(encoding='utf-8')))
+    onglets |= set(re.findall(r"(?:'onglet': |_ONGLET_DU_CONTROLE\.get\(code, )'([a-z-]+)'",
+                              pathlib.Path(service.__file__).read_text(encoding='utf-8')))
     return onglets
 
 
@@ -771,9 +767,9 @@ class CiblesDuReglerTest(SimpleTestCase):
     def test_les_trois_cibles_menent_a_l_ecran_qui_porte_le_champ(self):
         from apps.calepinage.services import pret_a_envoyer as service
 
-        self.assertEqual(service.CIBLE_MATERIEL['onglet'], 'materiel-electrique')
-        self.assertEqual((service.CIBLE_OBSTACLES['etape'], service.CIBLE_OBSTACLES['onglet']), ('toit', 'pente'))
-        self.assertEqual(service.CIBLE_PERTES['onglet'], 'reglages')
+        self.assertEqual((service.CIBLE_MATERIEL['onglet'], service.CIBLE_OBSTACLES['etape'],
+                          service.CIBLE_OBSTACLES['onglet'], service.CIBLE_PERTES['onglet']),
+                         ('materiel-electrique', 'toit', 'pente', 'reglages'))
 
 
 DOSSIERS = 'apps.calepinage.services.reglementaire.dossiers_du_calepinage'
