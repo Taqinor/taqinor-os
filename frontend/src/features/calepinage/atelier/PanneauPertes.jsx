@@ -442,7 +442,7 @@ function LignePoste({
   )
 }
 
-export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = false, fermeture = null, onEnregistre = null }) {
+export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = false, fermeture = null, raisonDite = false, onEnregistre = null }) {
   // ACAL44 / FERMETURE — le motif d'un bouton fermé : les mots de l'atelier.
   const motif = lectureSeule ? motifFermeture(fermeture) : undefined
   /* Montable en panneau de l'atelier (le rail passe `calepinageId`) ou en
@@ -624,7 +624,7 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         {enCours ? 'Enregistrement…' : 'Enregistrer les postes de pertes'}
       </button>
       {/* ACAL44 — lecture seule (devis lié figé) : le motif est DIT. */}
-      {lectureSeule && (
+      {lectureSeule && !raisonDite && (
         <p className="mt-2 text-xs text-primary-text" data-testid="cal-pertes-lecture-seule">
           {motif}
         </p>

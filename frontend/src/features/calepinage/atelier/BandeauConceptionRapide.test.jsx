@@ -206,6 +206,12 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
     expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
   })
 
+  it('FERMETURE — sans droit, motif servi : le bandeau, seul à parler, dit aussi qui peut modifier', () => {
+    rendre({ estCalepinage: true, lectureSeule: true,
+      contexte: { raison_lecture_seule: 'Devis accepté.', permissions: { peut_modifier: false } } })
+    expect(screen.getByTestId('pv20-lecture-seule')).toHaveTextContent('Demandez la modification à un compte commercial ou direction.')
+  })
+
   it.each([
     ['porte de lecture (droit de voir seulement)', { lectureSeuleImposee: true }, 'Vous consultez ce calepinage'],
     ['compte sans droit', { sansDroitModifier: true, contexte: { permissions: { peut_modifier: false } } }, 'Vous consultez ce calepinage'],

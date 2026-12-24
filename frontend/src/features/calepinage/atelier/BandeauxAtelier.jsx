@@ -2,7 +2,7 @@
 // Rendu seul : aucun état, aucun hook ; l'écran décide et passe les valeurs.
 import { Link } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
-import { fermetureAtelier } from '../conflitEcriture'
+import { RAISON_SANS_DROIT_MODIFIER, SORTIES_FERMETURE, fermetureAtelier } from '../conflitEcriture'
 import BandeauBrouillon from './BandeauBrouillon.jsx'
 import {
   avertissementsDuContexte, libelleEcartRepere, phraseSiteNonLocalise, phraseToitureLead, repereDuLead,
@@ -91,6 +91,10 @@ export default function BandeauxAtelier({
           <p className="mt-3 text-sm text-foreground" role="status">
             {fermeture.raison}
           </p>
+          {/* FERMETURE — sans droit avec un motif servi : ce bandeau, seul à parler, dit qui peut modifier. */}
+          {fermeture.etat === 'sans_droit' && fermeture.raison !== RAISON_SANS_DROIT_MODIFIER && (
+            <p className="mt-1 text-sm text-muted-foreground">{SORTIES_FERMETURE.sans_droit}</p>
+          )}
         </>)}
         {/* La visionneuse 3D plein écran est une route DEVIS
             (`/ventes/devis/:id/3d`) : hors mode devis elle n'existe pas,

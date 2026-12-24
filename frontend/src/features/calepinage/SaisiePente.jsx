@@ -73,6 +73,7 @@ export default function SaisiePente({
   calepinageId: idPropose, onChange = null, persister = true, documentVivant = null,
   lectureSeule = false,
   fermeture = null, // FERMETURE — la raison de l'atelier (`fermetureAtelier`)
+  raisonDite = false, // un bandeau la dit déjà
   zoneInitiale = '', // maquette Main — le pan ACTIF de l'atelier quand l'étape Toit ouvre ce formulaire (« Modifier »)
   onEnregistre = null, // appelé après une pente enregistrée (la carte de l'étape Toit relit son document)
 }) {
@@ -476,7 +477,7 @@ export default function SaisiePente({
       </dl>
       )}
 
-      {persister && lectureSeule && (
+      {persister && lectureSeule && !raisonDite && (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-pente-lecture-seule">
           {motifFermeture(fermeture)}
         </p>
