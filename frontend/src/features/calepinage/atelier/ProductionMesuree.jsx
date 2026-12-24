@@ -7,6 +7,7 @@ import Pourquoi from '../commun/Pourquoi'
 import CelluleEcart from '../commun/CelluleEcart'
 import { refusServeur } from '../commun/refusServeur'
 import { MOIS, nombre, valeurSaisie } from '../commun/mesuresMensuelles'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    ACAL888 — L'ONGLET « LIVRÉ ET PRÉVU » (étape Résultats, niveau expert).
@@ -117,6 +118,7 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
 
       <div className="flex flex-col gap-1">
         <label className="text-sm text-muted-foreground" htmlFor="acal888-annee">Année des mesures</label>
+        <ZoneEcriture>
         <input
           id="acal888-annee"
           data-testid="acal888-annee"
@@ -126,6 +128,7 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
           onChange={(e) => setAnnee(e.target.value)}
           className="min-h-11 w-32 rounded border border-border bg-background px-2 text-sm"
         />
+        </ZoneEcriture>
         {erreurs.annee ? <p className="text-sm text-destructive" data-testid="acal888-erreur-annee">{erreurs.annee}</p> : null}
       </div>
 
@@ -133,6 +136,7 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
         {MOIS.map((mois, i) => (
           <div key={mois} className="flex flex-col gap-1">
             <label className="text-sm text-muted-foreground" htmlFor={`acal888-${i + 1}`}>{mois} (kWh)</label>
+            <ZoneEcriture>
             <input
               id={`acal888-${i + 1}`}
               data-testid={`acal888-champ-${i + 1}`}
@@ -143,6 +147,7 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
               onChange={(e) => setSaisies((avant) => avant.map((v, j) => (j === i ? e.target.value : v)))}
               className="min-h-11 rounded border border-border bg-background px-2 text-sm"
             />
+            </ZoneEcriture>
             {parMois[i + 1]
               ? <p className="text-sm text-destructive" data-testid={`acal888-erreur-${i + 1}`}>{parMois[i + 1]}</p>
               : null}
@@ -162,9 +167,11 @@ export default function ProductionMesuree({ calepinageId: idPropose = null }) {
       {peutGerer
         ? (
           <div>
+            <ZoneEcriture>
             <Button type="button" className="min-h-11" onClick={enregistrer} disabled={envoi} data-testid="acal888-enregistrer">
               Enregistrer et comparer
             </Button>
+            </ZoneEcriture>
           </div>
         )
         : <p className="text-sm text-muted-foreground" data-testid="acal888-sans-droit">Lecture seule : vous ne pouvez pas enregistrer de mesures.</p>}

@@ -118,7 +118,7 @@ export const simulation = {
     // (`source_limite`, `phases`… — les noms du bloc `saisie`, comme
     // `refus_limite_sans_source` du contrat) : une limite ou un cos φ sans
     // leur provenance n'entre jamais en base.
-    raccordement: (id) => api.get(`${pivot(id)}raccordement/`, LECTURE_LENTE),
+    raccordement: (id, config) => api.get(`${pivot(id)}raccordement/`, config ? { ...LECTURE_LENTE, ...config } : LECTURE_LENTE),
     // ACAL2062 — `config` porte `libelleDeChamp` (le libellé du refus dans l'alerte flottante).
     enregistrerRaccordement: (id, corps, config) =>
       api.post(`${pivot(id)}raccordement/`, corps, config),
