@@ -11,7 +11,7 @@ Aucun repli ⇒ liste vide. ACAL1608 (décision du 15/12/2026) : la consommation
 tirée de la facture du lead, faute de saisie dans l'atelier, y est dite avec le
 champ de la fiche d'où elle vient (:func:`supposition_conso_du_lead`). Décision
 du 15/12/2026 : l'onduleur CHOISI dans l'atelier, avec lequel la production est
-calculée, y est nommé quand une option du devis en porte un autre
+calculée, y est nommé quand une option (devis, ou conception calculée) en porte un autre
 (:func:`_supposition_onduleur_de_l_atelier`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
 (rien n'est désigné à l'étape Électrique) y est nommé avec l'étape où le fixer
 (:func:`_supposition_onduleur_propose`).
@@ -215,9 +215,11 @@ def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     désignation de l'étape Électrique passe avant l'option du moteur) ET qu'une option de la
     conception courante en porte un autre ; sinon ``[]`` (aucun choix dans l'atelier : la
     production suit l'option retenue, comme avant). ``valeur`` : la désignation de l'onduleur de
-    l'atelier ; le libellé nomme, option par option, l'onduleur différent que le devis porte."""
+    l'atelier ; le libellé nomme, option par option, l'autre onduleur — « du devis » seulement
+    quand un devis du dossier le porte, sinon la conception calculée qui le propose (N3)."""
     from .devis_apercu import LIBELLE_OPTION
     from .devis_retenu import conception_du_calepinage
+    from .ecart_devis import _devis_du_dossier
     from .electrique import PROVENANCE_EXPLICITE
     from .equipements import _designation_gardee
 
@@ -228,15 +230,22 @@ def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     conception = conception_du_calepinage(calepinage) if calepinage is not None else None
     if choisi is None or not conception or conception.get('etat') != 'complet':
         return []
-    autres = []
+    autres, lignes = [], None
     for option, valeurs in (conception.get('valeurs') or {}).items():
         valeurs = valeurs if isinstance(valeurs, dict) else {}
         produit = (valeurs.get('onduleur_produit') or {}).get('valeur')
         if produit in (None, '') or produit == choisi:
             continue
         nom = _designation_gardee(valeurs, 'onduleur', produit)
-        autres.append("l'option %s du devis porte un autre onduleur%s" % (
-            str(LIBELLE_OPTION.get(option) or option).lower(), " (« %s »)" % nom if nom else ''))
+        if lignes is None:
+            lignes = _devis_du_dossier(calepinage)[1]
+        libelle = str(LIBELLE_OPTION.get(option) or option).lower()
+        nom = " (« %s »)" % nom if nom else ''
+        porte = any(ligne['element'] == 'onduleur' and ligne['produit'] == produit
+                    and ligne['variante'] in ('', option) for ligne in lignes)
+        autres.append("l'option %s du devis porte un autre onduleur%s" % (libelle, nom) if porte else
+                      "la conception calculée pour ce %s propose un autre onduleur pour l'option %s%s" % (
+                          'lead' if calepinage.lead_id else 'calepinage', libelle, nom))
     if not autres:
         return []
     designation = str((materiel.get('designations') or {}).get('onduleur') or '').strip()
