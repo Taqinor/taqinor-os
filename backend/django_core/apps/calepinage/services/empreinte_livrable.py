@@ -92,8 +92,8 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: leur place (lot 69, obstacles).
 #: 8 (24/12/2026) : un écart devis de 0,0 % ne s'imprime plus au rapport
 #: (ACAL2150) ; le plan de pose sort en marge la valeur d'une cote sans place
-#: (ACAL2162) ; les taux de la conception servis à l'écran sont repris au rapport
-#: (ACAL2024).
+#: (ACAL2162) ; les taux de la conception servis à l'écran de l'atelier ne
+#: s'impriment pas au rapport (ACAL2024, garde de ``taux_du_rapport``).
 VERSION_RENDU = 8
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
