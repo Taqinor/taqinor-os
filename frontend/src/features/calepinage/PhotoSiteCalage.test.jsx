@@ -253,3 +253,30 @@ describe('ACAL424 — fichier de calage monde (.jgw/.pgw/.wld)', () => {
     expect(await screen.findByText('ortho.jgw')).toBeInTheDocument()
   })
 })
+describe('Lot 69 — une relecture des photos en échec garde la liste et le dit', () => {
+  it('garde la photo lue, dit « pas à jour » et « Réessayer » relit', async () => {
+    photos.mockResolvedValueOnce({ data: { photos: [NON_CALEE] } })
+      .mockRejectedValueOnce(new Error('panne'))
+      .mockResolvedValue({ data: { photos: [NON_CALEE] } })
+    calerPhoto.mockResolvedValue({ data: {} })
+    rendre()
+    await screen.findByTestId('cal-photo-calage-carte')
+    act(() => { globalThis.__marqueursCalage203.at(-1).gestionnaires.dragend() })
+    fireEvent.click(screen.getByTestId('cal-photo-calage-enregistrer'))
+
+    expect(await screen.findByText(/pas à jour/)).toBeTruthy()
+    expect(screen.getByTestId('cal-photo-calage-carte')).toBeTruthy()
+    expect(screen.queryByTestId('cal-photo-calage-vide')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(/pas à jour/)).toBeNull())
+    expect(photos).toHaveBeenCalledTimes(3)
+  })
+
+  it('première lecture en échec : une erreur et « Réessayer », jamais « Aucune photo »', async () => {
+    photos.mockRejectedValue(new Error('panne'))
+    rendre()
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeTruthy()
+    expect(screen.queryByTestId('cal-photo-calage-vide')).toBeNull()
+  })
+})
