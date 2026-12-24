@@ -59,6 +59,7 @@ import {
   hauteurExtrusion,
   idBatimentDuPan,
   mentionEtages,
+  provenanceSansHauteur,
   propositionOsm,
   type Batiment,
   type BatimentOsmServeur,
@@ -900,6 +901,7 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     box.innerHTML = [
       '<p class="text-lune-faint">Bâtiment — ce qui est saisi ici voyage avec le dossier ; ce qui est vide reste vide.</p>',
       champ('rp11-bat-source', 'Provenance de la hauteur', 'mesurée au télémètre, lue sur le permis…', 'text'),
+      '<p id="rp11-bat-source-manque" class="text-alert-300"></p>',
       champ('rp11-bat-etages', 'Nombre d’étages (information d’écran)', 'non renseigné', 'number', '1'),
       champ('rp11-bat-hauteur-etage', 'Hauteur d’un étage (m)', 'non renseignée'),
       champ('rp11-bat-acrotere', 'Relevé d’acrotère (m)', 'non renseigné'),
@@ -928,6 +930,8 @@ export function createShadingUi(ctx: Ctx, deps: ShadingUiDeps): ShadingUi {
     poser(batAcrotereEl, bat?.hauteurAcrotereM);
     if (batSourceEl && document.activeElement !== batSourceEl) batSourceEl.value = bat?.source ?? '';
     if (batNoteEl) batNoteEl.textContent = mentionEtages(bat) ?? '';
+    const manque = $('rp11-bat-source-manque');
+    if (manque) manque.textContent = provenanceSansHauteur(bat) ?? '';
     renderPropositionOsm();
   }
 

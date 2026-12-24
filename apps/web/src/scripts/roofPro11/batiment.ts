@@ -169,6 +169,10 @@ export function hauteurExtrusion(batiment?: Batiment | null): HauteurExtrusion {
   };
 }
 
+/** W1 — une provenance seule ne voyage pas (le contrat CALX84 la veut absente sans hauteur) : l'écran le dit. */
+export const provenanceSansHauteur = (b?: Batiment | null): string | null =>
+  b?.source?.trim() && !estMesure(b.hauteurM) ? 'Saisissez la hauteur pour garder sa provenance.' : null;
+
 /**
  * CALX100 — la mention d'ÉCRAN du couple étages × hauteur d'étage, ou `null` si l'un des
  * deux manque. C'est une LECTURE, jamais une hauteur de remplacement : le contrat CALX84

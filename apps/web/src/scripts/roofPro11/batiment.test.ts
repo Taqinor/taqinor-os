@@ -590,6 +590,18 @@ describe('BAT-HAUTEURS — une saisie ne vide ni son champ ni celui d’à côt�
     expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurM: 6.5, source: 'mesurée au télémètre' }]);
     expect(document.getElementById('rp9-shade-height-note')?.textContent).toContain('Hauteur saisie');
   });
+
+  it('W1 — provenance sans hauteur : le champ le DIT sous lui au lieu de l’oublier en silence', () => {
+    const { ctx, ui } = monter();
+    const dessous = () => champ('rp11-bat-source').closest('label')!.nextElementSibling?.textContent;
+    saisir('rp11-bat-source', 'relevé sur place');
+    ui.syncHeightUi();
+    expect(dessous()).toBe('Saisissez la hauteur pour garder sa provenance.');
+    saisir('rp9-shade-height', '6,5');
+    ui.syncHeightUi();
+    expect(dessous()).toBe('');
+    expect(emettreBatiments(ctx.batiments).buildings).toMatchObject([{ hauteurM: 6.5, source: 'relevé sur place' }]);
+  });
 });
 
 // E110-9 — « l'acrotère d'un toit plat est effacé par un geste voisin » : je règle le relevé, je fais le geste, il est toujours là.
