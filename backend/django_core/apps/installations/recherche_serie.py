@@ -38,7 +38,7 @@ def filtrer_par_serie(qs, request):
     numéro de série, relevé ou au parc, contient le fragment demandé (casse
     ignorée). Sans fragment ou sans le droit : ``qs`` inchangé. Sous-requêtes,
     jamais de jointure : un chantier sort une seule fois."""
-    from apps.sav.selectors import chantiers_par_fragment_de_serie
+    from apps.sav.selectors_chantier import chantiers_par_fragment_de_serie
     fragment = serie_demandee(request)
     if not fragment or not lit_les_series(request.user):
         return qs

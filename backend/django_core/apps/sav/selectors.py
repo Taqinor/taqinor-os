@@ -1038,22 +1038,6 @@ def equipements_series_du_chantier(company, installation_id):
         .values('id', 'produit_id', 'numero_serie'))
 
 
-def chantiers_par_fragment_de_serie(company, fragment):
-    """Sous-requête des ids de chantiers de ``company`` dont un équipement du
-    parc (ni remplacé, ni au rebut) porte un n° de série contenant
-    ``fragment`` (casse ignorée). Lu par
-    ``installations.recherche_serie.filtrer_par_serie`` ; vide sans société ou
-    sans fragment."""
-    if company is None or not fragment:
-        return Equipement.objects.none().values('installation_id')
-    return (
-        Equipement.objects
-        .filter(company=company, installation__isnull=False,
-                mis_au_rebut=False, numero_serie__icontains=fragment)
-        .exclude(statut=Equipement.Statut.REMPLACE)
-        .values('installation_id'))
-
-
 def equipement_scoped_by_serial(company, numero_serie):
     """XSTK7 — un ``sav.Equipement`` scopé société, par n° de série (lecture
     seule). Point d'entrée cross-app pour le rapport de traçabilité
