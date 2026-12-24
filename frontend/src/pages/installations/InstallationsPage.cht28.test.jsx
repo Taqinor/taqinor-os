@@ -377,7 +377,7 @@ describe('InstallationsPage (CHT28)', () => {
     try {
       renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: emplacement })
       expect(await within(emplacement).findByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
-      expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville, référence ou numéro de série')
+      expect(within(emplacement).getByRole('searchbox')).toHaveAttribute('placeholder', 'Client, ville ou référence')
       expect(document.title).toBe('Chantiers — Tous les chantiers')
     } finally { emplacement.remove() }
   })
@@ -839,7 +839,7 @@ describe('InstallationsPage (CHT28)', () => {
   })
 
   it.each([
-    ['avec le droit de lire le parc', ['equipement_voir'], 'Client, ville, référence ou numéro de série'],
+    ['avec le droit de lire le parc', ['equipement_voir'], 'Client, ville ou référence'],
     ['sans ce droit', [], 'Client, ville ou référence'],
   ])('C4-7 — recherche par numéro de série, %s', async (_, permissions, invite) => {
     const lire = vi.spyOn(savApi, 'getEquipements').mockResolvedValue({ data: { count: 2, results: [

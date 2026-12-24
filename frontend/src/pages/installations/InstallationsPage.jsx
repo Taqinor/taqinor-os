@@ -759,8 +759,9 @@ export default function InstallationsPage() {
           (même filtre `q`, celui de FilterBar, masquée ici) passe dans l'en-tête du module. */}
       {enCadre && (
         <DansEnteteModule>
-          {/* Phrase de la maquette ; le numéro de série n'est promis qu'à qui peut lire le parc. */}
-          <ChampRechercheModule libelle="Rechercher un chantier" placeholder={voitParc ? 'Client, ville, référence ou numéro de série' : 'Client, ville ou référence'}
+          {/* Tour 8 (C5-1) — « numéro de série » (maquette) reviendra quand le serveur cherchera AUSSI les numéros relevés
+              pendant la pose : d'ici là l'écran ne le promet pas (le parc posé, lui, est toujours cherché). */}
+          <ChampRechercheModule libelle="Rechercher un chantier" placeholder="Client, ville ou référence"
             valeur={filters.q} onChange={(q) => setFilters((f) => ({ ...f, q }))} />
           <AJourModule heure={chargeA && heureFr(chargeA)} />
         </DansEnteteModule>
