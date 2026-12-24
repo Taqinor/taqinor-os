@@ -273,3 +273,17 @@ Autres commits ACAL de la branche. Ce document ne dit pas s'ils ont été relus.
 - 265cd28db2 — ACAL2152 : Retirer les derniers mots d'insistance courts en capitales des textes servis des étapes
 - 1b20324ae5 — ACAL2178 : la pompe du devis et celle du calcul : l'atelier demande laquelle garder (D-ACAL-322)
 - ac04e3af57 — ACAL2088 : « Appliquer ces réglages à… » ne réécrit plus un pan « existant »
+
+## Dernier passage du vérificateur (VG, tête `c2b06e0b24`)
+
+Les trois corrections que personne n'avait rejugées tiennent, sans régression vue.
+
+- ACAL2019 (`a7723b5619`) : TIENT. Variante et pose principale en micro-onduleurs seuls : calcul rendu. Aucun chemin trouvé vers un devis sans onduleur. Une variante liée à un devis envoyé ou accepté n'en change aucun chiffre.
+- ACAL1807 (`c3c7e94c87`) : TIENT. Tous les « ? » visibles répondent au toucher, de 360 à 430 px de large, à 664 et 844 de haut. Carte libre : 337 px à 390 × 664. Elle fait 297 px à 360 et 375 × 664, soit 44,7 % ; la tâche ne chiffre le seuil qu'à 390 × 664.
+- ACAL1348 (`0139a44290`) : TIENT. La garde ACAL989 mord à 1180 × 820, aucun seuil touché.
+
+Restes notés, non corrigés :
+
+- Micro-onduleurs + onduleur de chaîne désigné sans fiche technique : la pose est dite complète et le résultat affiche « aucun onduleur de chaîne » ; « prêt à envoyer » reste faux dans le cas d'essai.
+- La garde ACAL989 ne protège que 4 éléments sur 6 (deux sont masqués aux trois appareils). C'était déjà le cas.
+- Non produits : le cas « une phrase avec simulation à jour » ; le dépli « Plus : d'où viennent ces chiffres ? » à 1180 × 820.
