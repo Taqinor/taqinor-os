@@ -17,14 +17,18 @@ Le technicien (ni ``stock_modifier`` ni ``achats_commander``) ne lit que
 from collections import OrderedDict
 from datetime import date, timedelta
 
+from django.db.models import Q
 from django.utils import timezone
+
+from core.scoping import visible_user_ids
 
 from .models import Installation, Intervention, PreparationMaterielLigne
 from .prochaine_action import EQUIPE_A_CHOISIR, _jour, preparations_chantiers
 from .carte_chantier import initiale_equipe
 from .date_de_pose import dans_les_7_jours, date_retenue, equipe_de_pose, poses_par_chantier, poses_retenues
 from .selectors import (
-    approvisionnement_chantier, scoper_chantiers, serials_attendus_intervention,
+    approvisionnement_chantier, scoper_chantiers, scoper_interventions,
+    serials_attendus_intervention,
 )
 from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, manques_avant_pose
 
@@ -139,16 +143,47 @@ def _evaluer(inst, appro, equipe, unite, date_pose, preparation=None):
                 geste=geste), manques
 
 
-def _a_charger(company, jour, chantiers):
+def _portee_a_charger(company, user, jour, base):
+    """ACHT1513 — la portée de « À charger » est celle des INTERVENTIONS du
+    compte (``scoper_interventions``), pas seulement celle des chantiers dont il
+    est responsable : ``(chantiers, ajoutes, miennes)``. ``ajoutes`` = les
+    chantiers hors ``base`` qui entrent parce qu'ils portent ce jour-là une
+    intervention visible (``miennes``, ses clés). Ils sont lus depuis la table :
+    ``base`` vient du ``get_queryset``, déjà borné aux chantiers du compte.
+    Nombre de requêtes constant."""
+    if visible_user_ids(user) is None:  # portée « tout » : rien à ajouter
+        return base, set(), set()
+    visibles = dict(scoper_interventions(
+        Intervention.objects.filter(
+            company=company, annulee=False, date_prevue=jour,
+            installation__company=company, installation__annule=False),
+        user).values_list('pk', 'installation_id'))
+    ids = set(visibles.values())
+    ajoutes = ids - set(base.filter(pk__in=ids).values_list('pk', flat=True)) if ids else set()
+    if not ajoutes:
+        return base, set(), set()
+    chantiers = (Installation.objects.filter(company=company, annule=False)
+                 .filter(Q(pk__in=base.values('pk')) | Q(pk__in=ajoutes))
+                 .select_related('client', 'company', 'devis', 'technicien_responsable'))
+    return chantiers, ajoutes, set(visibles)
+
+
+def _a_charger(company, user, jour, base):
     """ACHT1513 — « À charger demain matin » : UNE lecture de « qui sort »
     avec le Planning (``planning_semaine.sorties_du_jour``). Chaque sortie du
     jour est servie, même sans liste de chargement préparée (``lignes`` vide :
     l'écran dit « liste à préparer », jamais « Aucun chargement prévu » quand
-    une équipe sort). ``chantiers`` = queryset de la portée de l'appelant."""
+    une équipe sort). ``base`` = chantiers de la portée de l'appelant, élargis
+    pour ce seul bloc par ``_portee_a_charger``."""
     from collections import defaultdict
     from .date_de_pose import equipe_de_pose
     from .planning_semaine import sorties_du_jour
-    sorties = sorties_du_jour(company, chantiers, jour)
+    chantiers, ajoutes, miennes = _portee_a_charger(company, user, jour, base)
+    # Sur un chantier ajouté, seules MES sorties : ni celle d'un autre
+    # technicien ou d'une autre équipe, ni une pose datée sans intervention.
+    sorties = [s for s in sorties_du_jour(company, chantiers, jour)
+               if s['installation'].pk not in ajoutes
+               or any(iv.pk in miennes for iv in s['interventions'])]
     par_intervention = defaultdict(list)
     ids = [iv.pk for s in sorties for iv in s['interventions']]
     if ids:
@@ -227,7 +262,7 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
     demain = today + timedelta(days=1)
     if not voit_l_approvisionnement(user):
         return {'date': today.isoformat(),
-                'a_charger': _a_charger(company, demain, base)}
+                'a_charger': _a_charger(company, user, demain, base)}
     a_venir, total_a_venir = _borne(base.filter(statut__in=STATUTS_A_VENIR), PLAFOND_A_VENIR)
     en_pose, total_en_pose = _borne(base.filter(statut__in=STATUTS_EN_POSE), PLAFOND_EN_POSE)
     tronque = None
@@ -301,5 +336,5 @@ def materiel_tous_chantiers(chantiers_qs, user, today=None):
                               for i in en_pose],
         'a_commander': list(regroupe.values()),
         'tronque': tronque,
-        'a_charger': _a_charger(company, demain, base),
+        'a_charger': _a_charger(company, user, demain, base),
     }

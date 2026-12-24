@@ -333,6 +333,7 @@ def _faits_de_la_page(chantiers, par, jour):
     from django.db.models import Count
     from .models import Reserve
     from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+    from .selectors_recette import filtre_reserves_ouvertes
     S = Installation.Statut
     faits = {c.pk: {'jour': jour} for c in chantiers}
     canon = {c.pk: Installation.canonical_statut(c.statut) for c in chantiers}
@@ -358,7 +359,7 @@ def _faits_de_la_page(chantiers, par, jour):
         ouvertes = {}
         for champ in ('installation_id', 'intervention__installation_id'):
             for pk, n in (Reserve.objects
-                          .filter(statut=Reserve.Statut.OUVERTE, **{f'{champ}__in': ids})
+                          .filter(filtre_reserves_ouvertes(), **{f'{champ}__in': ids})
                           .values_list(champ).annotate(n=Count('id'))):
                 ouvertes[pk] = ouvertes.get(pk, 0) + n
         for c in recus:

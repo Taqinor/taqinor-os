@@ -178,6 +178,71 @@ class SautDEtapesReglesTests(SimpleTestCase):
                     self._requete(), etat_avant=self._chantier('receptionne'))
         self.assertNotIn(passe_outre.CLE, ctx.exception.detail)
 
+    def test_acht1531_pas_manuel_sans_bon_envoye(self):
+        """« Signé » → « Matériel commandé » à la main, aucun bon envoyé :
+        409 du contrat (équipe : non marqué ; Directeur : marqué), le service
+        d'écriture n'est pas appelé ; avec un bon envoyé, le pas passe."""
+        c = _contrat()['passage_manuel_sans_bon_envoye']
+        equipe = self._requete()
+        equipe.user = SimpleNamespace(
+            is_authenticated=True, is_superuser=False, role_id=None,
+            is_admin_role=False)
+        cible = self.S.MATERIEL_COMMANDE
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        return_value={'nouveau': cible}) as ecrit, \
+                mock.patch.object(regles_etape, 'bon_envoye_existe',
+                                  return_value=False):
+            for requete, attendu in (
+                    (equipe, c['exemple_409_equipe']),
+                    (self._requete(entete=False), c['exemple_409_directeur'])):
+                with self.assertRaises(ConflitEtat) as ctx:
+                    regles_etape.changer_ou_sauter(
+                        self._chantier(), cible, requete,
+                        etat_avant=self._chantier())
+                self.assertEqual(
+                    json.loads(json.dumps(ctx.exception.detail)), attendu)
+            ecrit.assert_not_called()
+            # Un chantier annulé garde le refus de la machine d'états.
+            self.assertFalse(regles_etape.passage_manuel_sans_bon(
+                self._chantier(annule=True), cible))
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        return_value={'nouveau': cible}) as ecrit, \
+                mock.patch.object(regles_etape, 'bon_envoye_existe',
+                                  return_value=True), \
+                mock.patch('core.passe_outre.tracer') as trace:
+            regles_etape.changer_ou_sauter(
+                self._chantier(), cible, equipe, etat_avant=self._chantier())
+        self.assertEqual(ecrit.call_count, 1)
+        trace.assert_not_called()
+
+    def test_acht1531_directeur_passe_outre_inscrit_apres_le_passage(self):
+        cible = self.S.MATERIEL_COMMANDE
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        return_value={'nouveau': cible}) as ecrit, \
+                mock.patch.object(regles_etape, 'bon_envoye_existe',
+                                  return_value=False), \
+                mock.patch('core.passe_outre.tracer') as trace, \
+                mock.patch('apps.installations.activity.log_note') as note:
+            regles_etape.changer_ou_sauter(
+                self._chantier(), cible, self._requete(),
+                etat_avant=self._chantier())
+        self.assertEqual(ecrit.call_count, 1)
+        self.assertIn('sans bon de commande fournisseur envoyé',
+                      trace.call_args.args[1])
+        self.assertTrue(note.call_args.args[2].startswith(
+            passe_outre.PREFIXE_JOURNAL))
+        # Passage refusé par une autre garde : rien n'est inscrit.
+        with mock.patch('apps.installations.services.changer_statut_chantier',
+                        side_effect=TransitionRefusee(['Étape bloquée.'])), \
+                mock.patch.object(regles_etape, 'bon_envoye_existe',
+                                  return_value=False), \
+                mock.patch('core.passe_outre.tracer') as trace:
+            with self.assertRaises(ConflitEtat):
+                regles_etape.changer_ou_sauter(
+                    self._chantier(), cible, self._requete(),
+                    etat_avant=self._chantier())
+        trace.assert_not_called()
+
     def test_saut_arrete_par_une_condition_nomme_l_etape(self):
         raison = ("Planification refusée : l'acompte de ce devis n'est pas "
                   'encore encaissé (réglage société « acompte avant '
@@ -294,7 +359,18 @@ class PvReceptionAvantInstalleTests(SimpleTestCase):
             self.assertEqual(
                 effet, pv['exemple_409_directeur'][passe_outre.CLE_EFFET])
         with mock.patch('core.passe_outre.tracer') as trace:
+            # Accordé : laisse passer SANS rien inscrire (l'émission peut
+            # encore être refusée pour une autre raison).
             self.assertIsNone(regles_etape.refus_emission_pv_reception(
+                chantier, self._requete(True, True)))
+            trace.assert_not_called()
+            # Après l'émission réussie : la ligne, pour le seul passe-outre.
+            self.assertFalse(regles_etape.tracer_emission_pv_reception(
+                chantier, self._requete(True, False)))
+            self.assertFalse(regles_etape.tracer_emission_pv_reception(
+                self._chantier(self.S.INSTALLE), self._requete(True, True)))
+            trace.assert_not_called()
+            self.assertTrue(regles_etape.tracer_emission_pv_reception(
                 chantier, self._requete(True, True)))
         self.assertIn('PV de réception du chantier CH-1428',
                       trace.call_args.args[1])
@@ -435,7 +511,18 @@ class MachineEtatsChantierTests(TestCase):
         jalon.refresh_from_db()
         self.assertFalse(jalon.rappel_facturation_envoye)
 
+    def _bon_envoye(self):
+        """ACHT1531 — un bon de commande fournisseur ENVOYÉ de ce chantier."""
+        from apps.stock.models import BonCommandeFournisseur, Fournisseur
+        fournisseur = Fournisseur.objects.create(
+            company=self.company, nom='Fournisseur ACHT1531')
+        return BonCommandeFournisseur.objects.create(
+            company=self.company, reference=f'BCF-ACHT1531-{self.inst.pk}',
+            fournisseur=fournisseur, chantier_origine=self.inst,
+            statut=BonCommandeFournisseur.Statut.ENVOYE)
+
     def test_temoin_pas_a_pas(self):
+        self._bon_envoye()  # ACHT1531 : le pas manuel exige un bon envoyé
         for statut in (Installation.Statut.MATERIEL_COMMANDE,
                        Installation.Statut.PLANIFIE,
                        Installation.Statut.EN_COURS,
@@ -577,3 +664,43 @@ class MachineEtatsChantierTests(TestCase):
         self.inst.refresh_from_db()
         self.assertIsNone(self.inst.date_materiel_commande)
         self.assertFalse(self._journal_saut().exists())
+
+    # ── ACHT1531 — le passage manuel à « Matériel commandé » exige un bon envoyé ──
+
+    def test_acht1531_patch_manuel_sans_bon_refuse_puis_passe(self):
+        """ROUGE AVANT : 200 sans aucun bon. Sans bon : 409 en clair, rien
+        écrit ; un bon au brouillon ne suffit pas ; un bon envoyé : 200."""
+        from apps.stock.models import BonCommandeFournisseur
+        resas = self._resas()
+        r = self._patch(Installation.Statut.MATERIEL_COMMANDE)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("aucun bon de commande fournisseur de ce chantier "
+                      "n'est envoyé", str(r.data['statut'][0]))
+        self.assertNotIn('passe_outre', r.data)
+        self._assert_rien_ecrit(Installation.Statut.SIGNE, resas)
+        bon = self._bon_envoye()
+        BonCommandeFournisseur.objects.filter(pk=bon.pk).update(
+            statut=BonCommandeFournisseur.Statut.BROUILLON)
+        self.assertEqual(
+            self._patch(Installation.Statut.MATERIEL_COMMANDE).status_code, 409)
+        BonCommandeFournisseur.objects.filter(pk=bon.pk).update(
+            statut=BonCommandeFournisseur.Statut.ENVOYE)
+        r = self._patch(Installation.Statut.MATERIEL_COMMANDE)
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_acht1531_directeur_passe_outre_sans_bon(self):
+        api = self._directeur()
+        url = f'{BASE}{self.inst.id}/'
+        corps = {'statut': Installation.Statut.MATERIEL_COMMANDE}
+        r = api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        r = api.patch(url, corps, format='json',
+                      HTTP_X_TAQINOR_PASSE_OUTRE='directeur')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut,
+                         Installation.Statut.MATERIEL_COMMANDE)
+        self.assertEqual(self._journal_saut().count(), 1)
+        self.assertIn('sans bon de commande fournisseur envoyé',
+                      self._journal_saut().get().detail)

@@ -22,6 +22,7 @@ from core.unicite import UniciteEn409Mixin
 
 from .listes_prechargees import totaux_temps_memo
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
+from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -458,7 +459,7 @@ class InterventionSerializer(ClientNomInterventionMixin, SansJetonsPublicsMixin,
         prefetch = getattr(obj, '_reserves_ouvertes_prefetch', None)
         if prefetch is not None:
             return len(prefetch)
-        return obj.reserves.filter(statut=Reserve.Statut.OUVERTE).count()
+        return obj.reserves.filter(filtre_reserves_ouvertes()).count()
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_series_manquantes(self, obj):
@@ -1096,6 +1097,7 @@ class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerialize
     photo_url = serializers.SerializerMethodField()
     statut_display = serializers.CharField(
         source='get_statut_display', read_only=True)
+    retrait = serializers.SerializerMethodField()
 
     class Meta:
         model = Reserve
@@ -1105,7 +1107,7 @@ class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerialize
                   'devis_repare_id', 'date_creation',
                   # CIQ628 — réserve de chantier (origine, bloquante, …).
                   'installation', 'origine', 'bloquante', 'date_echeance',
-                  'responsable', 'levee_par']
+                  'responsable', 'levee_par', 'retrait']
         read_only_fields = ['intervention', 'suivi_intervention', 'ticket',
                             'devis_repare_id', 'resolue_le', 'date_creation',
                             'installation', 'levee_par']
@@ -1115,6 +1117,11 @@ class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerialize
         if not obj.photo_id:
             return None
         return f'/api/django/records/attachments/{obj.photo_id}/download/'
+
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_retrait(self, obj):
+        """ACHT1528 — ``{le, par, motif}`` d'une réserve retirée, sinon ``null``."""
+        return retrait_reserve(obj)
 
 
 # ── XFSM13 — re-vérification IEC 62446-2 vs baseline ────────────────────────

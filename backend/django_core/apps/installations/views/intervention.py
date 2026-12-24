@@ -42,7 +42,7 @@ from ..serializers import (
 from ..services import enregistrer_reverification, lever_reserve_chantier
 from .. import field_services, journee_terrain
 from .. import field_capture
-from .. import field_sync, nom_client
+from .. import field_sync, nom_client, selectors_recette
 from . import _openapi as oa, intervention_liens, livraison  # APUB6 : mixin hors fichier-mur (C20)
 from ..serializers import PhotoAnnotationSerializer
 
@@ -76,7 +76,7 @@ def dispatch_prefetches(prefixe=''):
         f'{prefixe}preparation__outils',
         Prefetch(
             f'{prefixe}reserves',
-            queryset=Reserve.objects.filter(statut=Reserve.Statut.OUVERTE),
+            queryset=Reserve.objects.filter(selectors_recette.filtre_reserves_ouvertes()),
             to_attr=RESERVES_OUVERTES_ATTR),
     )
 
@@ -930,7 +930,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return {
                 'id': att.id,
                 'filename': field_services.display_filename(att),
-                'url': f'/api/django/records/attachments/{att.id}/download/',
+                'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
@@ -1033,7 +1033,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response({
             'id': att.id,
             'filename': field_services.display_filename(att),
-            'url': f'/api/django/records/attachments/{att.id}/download/',
+            'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
             'lat': geo['lat'], 'lng': geo['lng'],
             'accuracy_m': geo['accuracy_m'],
@@ -1742,7 +1742,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F16 — réserves (punch-list) de l'intervention."""
         interv = self.get_object()
         return Response(ReserveSerializer(
-            interv.reserves.all(), many=True,
+            interv.reserves.select_related('retiree_par'), many=True,
             context={'request': request}).data)
 
     @oa.extend_schema(
@@ -1877,7 +1877,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     def modifier_reserve(self, request, pk=None):
         """F16 — édite une réserve (description, assignee). Corps : reserve, ..."""
         interv = self.get_object()
-        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
+        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'modification')
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))
@@ -1906,7 +1906,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         """F16 — résout (ou ré-ouvre) une réserve. Corps : reserve, resolution,
         [statut]."""
         interv = self.get_object()
-        reserve = interv.reserves.filter(id=oa.id_ou_none(request.data.get('reserve'))).first()
+        reserve = intervention_liens.reserve_en_vigueur(interv, request.data.get('reserve'), 'changement de statut')
         if reserve is None:
             return Response({'detail': 'Réserve inconnue.'},
                             status=oa.statut_inconnu(request.data.get('reserve')))

@@ -898,6 +898,10 @@ const installationsApi = {
   // (contrat chantier_reserve_photo.json).
   joindrePhotoReserveChantier: (id, reserveId, photo) =>
     api.post(`/installations/chantiers/${id}/reserves/${reserveId}/photo/`, { photo }, { suppressErrorToast: true }),
+  // ACHT1904 (S7) — « Donner des nouvelles » : note le geste au journal du chantier ;
+  // la ligne « client sans nouvelle » d'« Aujourd'hui » disparaît à la relecture.
+  noterNouvelleDonnee: (id) =>
+    api.post(`/installations/chantiers/${id}/nouvelle-donnee/`, null, { suppressErrorToast: true }),
 }
 
 export default installationsApi

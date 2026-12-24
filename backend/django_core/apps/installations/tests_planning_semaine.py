@@ -354,6 +354,7 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(set(r.data), set(CONTRAT['indisponibilites'][0]))
         self.assertIs(r.data['toute_l_equipe'], True)
+        self.assertEqual(len(r.data['ids']), 1)   # UNE ligne vise l'équipe
         self.assertEqual(r.data['personnes'], ['Youssef Amrani', 'Anas Tahiri'])
         self.assertEqual((r.data['libelle'], r.data['motif']), ('Congé', None))
         self.assertEqual(r.data['jours'], [vendredi.isoformat()])
@@ -408,18 +409,22 @@ class ContratLot3PlanningTests(TestCase):
         from unittest.mock import patch
         from django.core.cache import cache
         from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        # Une semaine À VENIR : un travail passé n'est plus « à revoir ».
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
         a = self._chantier('Riad Fassi', gps_lat=Decimal('34.033100'),
                            gps_lng=Decimal('-5.000300'))
-        iv = self._interv(a, LUNDI)
+        iv = self._interv(a, lundi)
         calme = self._chantier('Usine', gps_lat=Decimal('33.570000'), gps_lng=Decimal('-7.590000'))
-        self._interv(calme, LUNDI, equipe=False)
+        self._interv(calme, lundi, equipe=False)
         with patch.object(weather, '_fetch_json', side_effect=AssertionError('réseau')) as reseau:
-            self.assertIsNone(self._get().data['meteo'])
+            self.assertIsNone(self._get(debut=lundi).data['meteo'])
             for lat, lng, pluie in ((34.03, -5.0, 9.0), (33.57, -7.59, 0.0)):
-                cle = weather.cle_prevision(lat, lng, LUNDI)
+                cle = weather.cle_prevision(lat, lng, lundi)
                 cache.set(cle, {'precipitation_mm': pluie, 'windgusts_kmh': 12.0}, 60)
                 self.addCleanup(cache.delete, cle)
-            meteo = self._get().data['meteo']
+            meteo = self._get(debut=lundi).data['meteo']
         reseau.assert_not_called()
         self.assertEqual(set(meteo), set(CONTRAT['meteo']))
         self.assertEqual((meteo['seuil_pluie_mm'], meteo['seuil_vent_kmh']), (5, 40))
@@ -429,6 +434,37 @@ class ContratLot3PlanningTests(TestCase):
         self.assertEqual(
             (risque['date'], risque['installation_id'], risque['intervention_id'],
              risque['nature'], risque['causes']),
-            (LUNDI.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
+            (lundi.isoformat(), a.pk, iv.pk, 'pose', ['pluie']))
         self.assertEqual(risque['texte'],
                          'Pluie annoncée lundi 21 à Fès : pose à revoir (Riad Fassi).')
+
+    def test_acht1901_meteo_bureau_seulement_et_jamais_sur_un_travail_passe(self):
+        """ACHT1901 (D-CHL5-2, critique S1 et M1) — le rôle Technicien reçoit
+        ``meteo`` ``null`` même avec un risque en cache ; une pose d'un jour
+        passé ou terminée n'est plus « à revoir » pour le bureau."""
+        from decimal import Decimal
+        from django.core.cache import cache
+        from apps.installations import weather
+        from core.dates import aujourd_hui_local
+        auj = aujourd_hui_local()
+        lundi = auj + datetime.timedelta(days=7 - auj.weekday())
+        tech, = self._membres(('Omar', 'Idrissi'))
+        a = self._chantier('Riad Fassi', gps_lat=Decimal('34.033100'),
+                           gps_lng=Decimal('-5.000300'))
+        a.technicien_responsable = tech
+        a.save(update_fields=['technicien_responsable'])
+        iv = self._interv(a, lundi)
+        passe = self._interv(a, auj - datetime.timedelta(days=auj.weekday() + 7))
+        for jour in (lundi, passe.date_prevue):
+            cle = weather.cle_prevision(34.03, -5.0, jour)
+            cache.set(cle, {'precipitation_mm': 9.0, 'windgusts_kmh': 12.0}, 60)
+            self.addCleanup(cache.delete, cle)
+        self.assertEqual(len(self._get(debut=lundi).data['meteo']['risques']), 1)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(tech)}')
+        self.assertIsNone(self._get(api, debut=lundi).data['meteo'])
+        # Semaine passée : prévision en cache, mais plus rien « à revoir ».
+        self.assertEqual(self._get(debut=passe.date_prevue).data['meteo'], None)
+        # Pose terminée : plus de risque.
+        Intervention.objects.filter(pk=iv.pk).update(statut='terminee')
+        self.assertEqual(self._get(debut=lundi).data['meteo']['risques'], [])
