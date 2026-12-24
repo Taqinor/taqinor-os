@@ -101,3 +101,11 @@ class JourDuDevisALEcranTests(SimpleTestCase):
                                return_value=qs):
                 lignes = ss.devis_utilisant_produit(user, 5)
             self.assertEqual(lignes[0]['date'], jour.isoformat())
+
+
+class CommandeAuDomicileTests(SimpleTestCase):
+    def test_depart_du_delai_legal(self):
+        from apps.ventes.models import BonCommande
+        for instant, jour in CAS:
+            bon = BonCommande(signe_au_domicile=True, date_creation=instant)
+            self.assertEqual(bon.date_commande_domicile, jour)
