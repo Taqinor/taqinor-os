@@ -1392,7 +1392,8 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     } finally {
       globalThis.IS_REACT_ACT_ENVIRONMENT = enAct
     }
-    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'))
+    await act(async () => {}) // achève les rendus demandés par le clic : l'état se lit ensuite sans course à l'horloge
+    expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux')
   })
 
   it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
@@ -260,9 +260,10 @@ describe('CYC-VERSIONS — trouver les versions depuis le mode Guidé', () => {
     resultatMock.mockResolvedValue({ data: structuredClone(exempleContrat('calepinage', 'calepinage_resultat')) })
     const [modele] = versionsDuContrat()
     versionsMock.mockResolvedValue({ data: [modele, { ...modele, id: modele.id - 1 }] })
-    rendreResultats()
+    // Les lectures simulées répondent aussitôt : `act` les achève avec leurs rendus, on lit l’état sans course à l’horloge.
+    await act(async () => { rendreResultats() })
 
-    const entree = await screen.findByRole('button', { name: 'Versions de la pose (2)' })
+    const entree = screen.getByRole('button', { name: 'Versions de la pose (2)' })
     fireEvent.click(entree)
     expect(screen.getByTestId('adresse')).toHaveTextContent('onglet=versions')
   })
