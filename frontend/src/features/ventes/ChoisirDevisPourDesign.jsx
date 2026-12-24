@@ -14,7 +14,7 @@
    le shell (LeadWorkspace) possède la décision et la navigation. */
 import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
-import { formatDate, formatNumber } from '../../lib/format'
+import { dateMaroc, formatNumber } from '../../lib/format'
 
 // kWc d'un devis : le serializer expose `etude_params.puissance_kwc` (le même
 // chiffre que le PDF). Jamais recalculé ici — sans valeur, la colonne se tait.
@@ -57,7 +57,7 @@ export default function ChoisirDevisPourDesign({
                   </span>
                 )}
                 {d.date_creation && (
-                  <span className="cdd-date">{` · ${formatDate(d.date_creation)}`}</span>
+                  <span className="cdd-date">{` · ${dateMaroc(d.date_creation)}`}</span>
                 )}
               </Button>
             </li>

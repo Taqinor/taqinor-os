@@ -5,7 +5,7 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Download, FileWarning, MessageCircle, Code2, Check, FileText, ReceiptText, MoreHorizontal, CreditCard, ShieldCheck, Zap, Eye } from 'lucide-react'
 import { Button, Badge, StatusPill, Input, Checkbox, DropdownMenuItem, Popover, PopoverTrigger, PopoverContent } from '../../../ui'
-import { formatMAD, toNumber, normalizePhoneE164 } from '../../../lib/format'
+import { formatMAD, toNumber, normalizePhoneE164, dateMaroc } from '../../../lib/format'
 import DocumentStageTrack from '../../../ui/DocumentStageTrack'
 import MenuActionsLigne from '../../../ui/MenuActionsLigne'
 import { DOC_STATUT_TRACK, factureTrack } from '../../../features/ventes/documentChain'
@@ -213,7 +213,7 @@ export default function FactureRow({ f, ctx }) {
       {/* VX7 — calm color : nom client = donnée primaire (contraste plein +
           poids medium) ; date d'émission = métadonnée secondaire (mutée). */}
       <td data-label="Client"><span className="font-medium text-foreground">{f.client_nom ?? '—'}</span></td>
-      <td data-label="Émission" className="text-muted-foreground">{new Date(f.date_emission).toLocaleDateString('fr-FR')}</td>
+      <td data-label="Émission" className="text-muted-foreground">{dateMaroc(f.date_emission)}</td>
       <td data-label="Échéance">
         {echeanceEditId === f.id ? (
           <span className="flex items-center gap-1">
@@ -235,13 +235,13 @@ export default function FactureRow({ f, ctx }) {
               onClick={() => startEditEcheance(f)}
             >
               {f.date_echeance
-                ? new Date(f.date_echeance).toLocaleDateString('fr-FR')
+                ? dateMaroc(f.date_echeance)
                 : 'Définir une échéance'}
             </button>
           ) : (
             <span>
               {f.date_echeance
-                ? new Date(f.date_echeance).toLocaleDateString('fr-FR')
+                ? dateMaroc(f.date_echeance)
                 : '—'}
             </span>
           )}
@@ -263,7 +263,7 @@ export default function FactureRow({ f, ctx }) {
               <Button key={p.id} size="sm" variant="outline"
                       data-testid="recu-paiement" data-paiement-id={p.id}
                       loading={actions.occupe === `recu:${p.id}`}
-                      aria-label={`Reçu du paiement du ${p.date_paiement ? new Date(p.date_paiement).toLocaleDateString('fr-FR') : ''} — ${formatMAD(p.montant)}`}
+                      aria-label={`Reçu du paiement du ${p.date_paiement ? dateMaroc(p.date_paiement) : ''} — ${formatMAD(p.montant)}`}
                       onClick={() => actions.recu(f, p)}>
                 <FileText /> Reçu
               </Button>

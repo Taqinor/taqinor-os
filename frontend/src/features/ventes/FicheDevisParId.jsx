@@ -6,7 +6,7 @@ import ventesApi from '../../api/ventesApi'
 import { devisInsere, devisPatched } from './store/ventesSlice'
 import { Button, Card, EmptyState, Spinner, StatusPill } from '../../ui'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
-import { formatDate, formatMAD } from '../../lib/format'
+import { dateMaroc, formatMAD } from '../../lib/format'
 import { libelleStatutDevis } from './devisStatuts'
 import EnteteVentes from './EnteteVentes'
 import DevisList from '../../pages/ventes/DevisList'
@@ -104,8 +104,8 @@ function FicheContenu({ d }) {
         className="mb-4"
       >
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-          <span>Créé le {formatDate(d.date_creation)}</span>
-          <span>Valable jusqu’au {d.date_expiration ? formatDate(d.date_expiration) : '—'}</span>
+          <span>Créé le {dateMaroc(d.date_creation)}</span>
+          <span>Valable jusqu’au {d.date_expiration ? dateMaroc(d.date_expiration) : '—'}</span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <Link to="/ventes/devis" className="font-semibold text-primary-text underline">

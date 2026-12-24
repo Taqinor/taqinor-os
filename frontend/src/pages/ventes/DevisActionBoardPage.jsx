@@ -30,7 +30,7 @@ import ventesApi from '../../api/ventesApi'
 import installationsApi from '../../api/installationsApi'
 import { TooltipProvider, Card, Badge, Button } from '../../ui'
 import { EtatActionBoard, EnTeteActionBoard, CartePanier, useTotalBuckets } from '../../ui/module/ActionBoard'
-import { formatMAD, formatDate, formatDateTime } from '../../lib/format'
+import { formatMAD, dateMaroc, dateHeureMaroc } from '../../lib/format'
 // QJR635 — LE constructeur wa.me partagé (normalise « 06… » → 2126…) ;
 // `draft` (QX30) pré-remplit `?text=` quand le backend en fournit un.
 import { waHref } from '../../lib/contactLinks'
@@ -167,7 +167,7 @@ export default function DevisActionBoardPage() {
                   {touche && (
                     <p className="pl-0.5 text-[11px] text-muted-foreground">
                       Prochaine touche CRM : {CANAL_LABELS[touche.canal] ?? touche.canal}{' '}
-                      {touche.due_at ? formatDateTime(touche.due_at) : formatDate(touche.due_date)}
+                      {touche.due_at ? dateHeureMaroc(touche.due_at) : dateMaroc(touche.due_date)}
                     </p>
                   )}
                 </li>

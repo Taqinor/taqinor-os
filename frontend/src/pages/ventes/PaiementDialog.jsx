@@ -19,7 +19,7 @@ import {
   Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   toast,
 } from '../../ui'
-import { formatMAD, formatDateTime } from '../../lib/format'
+import { formatMAD, dateMaroc, dateHeureMaroc } from '../../lib/format'
 // VX155 — jalon « facture payée » : un cran au-dessus du toast succès plat.
 import { toastMilestone } from '../../lib/toast'
 import { MODES_PAIEMENT } from '../../features/ventes/modesPaiement'
@@ -326,7 +326,7 @@ function CorpsPaiementDialog({ facture, relireFacture, onOpenChange, onSaved }) 
               {facture.paiements.map(p => (
                 <li key={p.id} className="flex justify-between gap-3 tabular-nums">
                   <span className="text-muted-foreground">
-                    {p.date_paiement ? new Date(p.date_paiement).toLocaleDateString('fr-FR') : '—'}
+                    {p.date_paiement ? dateMaroc(p.date_paiement) : '—'}
                     {p.mode_display ? ` · ${p.mode_display}` : ''}
                     {p.reference ? ` · ${p.reference}` : ''}
                   </span>
@@ -346,7 +346,7 @@ function CorpsPaiementDialog({ facture, relireFacture, onOpenChange, onSaved }) 
               {factureActivites.map(a => (
                 <li key={a.id} className="flex justify-between gap-3">
                   <span className="text-muted-foreground">
-                    {a.created_at ? formatDateTime(a.created_at) : '—'}
+                    {a.created_at ? dateHeureMaroc(a.created_at) : '—'}
                     {a.user_nom ? ` · ${a.user_nom}` : ''}
                   </span>
                   <span className="text-right">{a.body || a.field_label}</span>

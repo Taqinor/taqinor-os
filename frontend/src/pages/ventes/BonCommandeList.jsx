@@ -29,7 +29,7 @@ import {
   Textarea, Label,
 } from '../../ui'
 import { OngletCompteur, SelectClient } from './ElementsListeVentes'
-import { formatMAD } from '../../lib/format'
+import { formatMAD, dateMaroc } from '../../lib/format'
 import { ouvrirPdfBlob } from '../../utils/pdfBlob'
 // APX15(d) — plus jamais de JSON brut dans un message d'erreur.
 import { frenchError } from '../../lib/frenchError'
@@ -334,7 +334,7 @@ export default function BonCommandeList() {
                   </td>
                   <td>
                     {bc.date_livraison_prevue
-                      ? new Date(bc.date_livraison_prevue).toLocaleDateString('fr-FR')
+                      ? dateMaroc(bc.date_livraison_prevue)
                       : '—'}
                   </td>
                   <td>

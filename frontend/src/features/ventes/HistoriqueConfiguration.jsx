@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { History } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import { Button, Card, CardContent } from '../../ui'
-import { formatDateTime, formatMAD, formatNumber } from '../../lib/format'
+import { dateHeureMaroc, formatMAD, formatNumber } from '../../lib/format'
 
 const LIBELLES = {
   quantite: 'Quantité',
@@ -141,7 +141,7 @@ export default function HistoriqueConfiguration({ devisId, peutRevenir, onReveni
             return (
               <li key={snap.id} className="space-y-1 px-3 py-2" data-testid={`historique-version-${snap.id}`}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{formatDateTime(snap.date)}</span>
+                  <span className="font-medium">{dateHeureMaroc(snap.date)}</span>
                   <span className="text-muted-foreground">{snap.auteur || '—'}</span>
                   <span className="text-muted-foreground">{snap.nb_lignes} ligne(s)</span>
                   {ttc != null && <span>{formatMAD(ttc)} TTC</span>}

@@ -4,6 +4,7 @@
 // depuis le fichier du composant (import circulaire).
 import { DAY_USAGE_DEFAULTS, TVA_STANDARD_DEFAUT } from '../solar.js'
 import { formatNumber } from '../../../lib/format.js'
+import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale.js'
 
 // CJ2b — libellés FR des 3 saisons de l'étude horaire (etude.saisons, clés
 // serveur inchangeables).
@@ -56,8 +57,10 @@ export function dateValiditeParDefaut(base, jours) {
   const n = Number(jours)
   const d = base instanceof Date ? new Date(base.getTime()) : new Date(base ?? NaN)
   if (!Number.isFinite(n) || n <= 0 || Number.isNaN(d.getTime())) return ''
-  d.setDate(d.getDate() + n)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  // LOT69 (D-ACAL-120) — le jour de départ est celui du Maroc, jamais celui du fuseau du poste.
+  const jour = new Date(`${todayLocalIso(d, fuseauMaroc(d))}T00:00:00Z`)
+  jour.setUTCDate(jour.getUTCDate() + n)
+  return `${jour.getUTCFullYear()}-${String(jour.getUTCMonth() + 1).padStart(2, '0')}-${String(jour.getUTCDate()).padStart(2, '0')}`
 }
 
 export const fmtNum = (v) => (v !== null && v !== undefined) ? formatNumber(v) : 'N/A'
