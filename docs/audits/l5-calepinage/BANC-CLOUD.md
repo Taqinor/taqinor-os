@@ -2041,3 +2041,18 @@ Verts : `stage-names` 195/198 (seuils + son auto-test apportés ; pwsh propre au
 - Gros fichiers inchangés (`roof-tool-pro11.ts` 4 409, `layoutEditor.ts` 3 030, `prefill.ts` 2 040, `scene3d.ts` 3 165, `proposition.ts` 5 352). 104 fichiers 3 983/3 983 ; `allerRetourDocument` 58 ; `npm run check` et `build` verts ; gardes verts ; aucun conflit avec 85 ni `cloud-banc85`.
 - Restent, préexistants, non corrigés : « Aimantation » rallumée sans contrôle de collision ; `modulesDuDocument` dessine toujours le grand côté le long de la rangée (**anciens documents portrait rendus en paysage au plan 2D** — à qualifier) ; la visionneuse de repli devine le sens.
 - Non vérifié par la lane : chevauchements du document relu non mesurés géométriquement ; planche serveur non exécutée sur les nouveaux documents ; navigateur.
+
+## `lot69/cloud-restes-90-corrige` @ `a76a5ee587` — plus aucune ligne composée sur une étude périmée (lane du banc ; contre-vérification Opus lancée, ne pas reprendre avant)
+
+**CHIFFRES DE DEVIS (dit par la lane)** : après un aperçu expiré ou en panne, des lignes ne sont plus composées sur l'ancien calcul — sonde du vérificateur, facture passée de 2 000 à 5 000 MAD : avant 4,26 kWc (et 7 panneaux avec batterie), après rien, avec un message.
+
+| Défaut | Origine | État | Où |
+|---|---|---|---|
+| A1 « Recalculer » / « Appliquer cette taille » composent sur l'ancienne étude | apporté par `restes-90` | corrigé (`40509e7bfe`), « Pas à jour » reste affiché | `useConceptionEcran.js:246,273`, `useCompositionEcran.js:183,459` |
+| A2 « Auto-remplir » compose l'ancienne taille après délai, panne réseau, 504, 400 | hérité de 85 | corrigé (`08042b6294`), 4 tests ; taille tapée ou demandée sur la fiche inchangée | `useCompositionEcran.js:200,293` |
+| A3 2ᵉ clic ou « Réessayer » dit « saisissez la facture » alors qu'elle est saisie | hérité | corrigé (`08042b6294`, `a76a5ee587`) | `useApercuEtude.js:30,313` |
+| A4 la taille du lead précédent compose le devis du suivant | hérité | corrigé pour la composition ; **le champ affiche toujours la taille du lead précédent** | — |
+
+- Tests : 148/148 sur 12 fichiers (140 + 8 neufs, rouges avant) ; eslint, 4 gardes verts ; aucun conflit avec `integration-86`.
+- **Non testé, avoué** : « Auto-remplir » pendant le calcul d'une facture RETAPÉE après un délai pourrait encore composer l'ancienne taille. Demandé à la contre-vérification, avec le risque inverse (un vendeur qui ne peut plus rien composer).
+- Incident de la lane : elle a arrêté son propre lancement de tests par nom de commande et non par numéro de processus ; un lancement identique d'un autre agent aurait pu être arrêté. Si un compte d'un autre agent paraît tronqué à cette heure, le rejouer.
