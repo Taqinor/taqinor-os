@@ -37,9 +37,8 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
   // Clés LITTÉRALES : la garde du registre (explications.garde.test.js) les lit.
   const servi = { production: { total } }
   // La puissance INSTALLÉE est celle de la pose (`pose.kwc`, comme partout ailleurs) : `total.kwc` ne compte que les
-  // panneaux raccordés. Le « ? » du registre lit `production.total.kwc` : il reçoit la même valeur que la tuile.
+  // panneaux raccordés. Le « ? » du registre lit `pose.kwc` sur le résultat entier, comme la tuile.
   const kwcPose = resultat?.pose?.kwc
-  const serviPose = { production: { total: { ...total, kwc: kwcPose } } }
   return (
     <div className="flex flex-col gap-3" data-testid="cal236-total">
       <Stat
@@ -50,7 +49,7 @@ export default function ResultatHeros({ total, simule, motif, avertissements, pl
         data-testid="acal443-heros"
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={serviPose} /></>}
+        <Stat label={<>Puissance installée<Pourquoi cle="production.kwc" valeurs={resultat} /></>}
           value={nonCalculee(kwcPose, (x) => `${formatNumber(x, { decimals: 2 })} kWc`)} />
         <Stat label={<>Productible<Pourquoi cle="production.productible" valeurs={servi} /></>}
           value={kwhParKwc(total?.specific_yield_kwh_kwc)} />

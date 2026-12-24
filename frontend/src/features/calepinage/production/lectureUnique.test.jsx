@@ -29,6 +29,7 @@ import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import ResultatHeros from './ResultatHeros'
 import TuilesResultat from './TuilesResultat'
+import { remplirPhrase } from '../commun/useExplications'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
@@ -816,6 +817,13 @@ const avecNonRaccordes = () => {
 }
 
 describe('UN-CHIFFRE-EXPERT — la « Puissance installée » est la puissance posée', () => {
+  it('le registre des « ? » (production.kwc), rempli par le résultat servi entier, dit la puissance posée', async () => {
+    const { default: registre } = await import('../../../../../backend/django_core/apps/calepinage/data/explications.json')
+    const phrase = remplirPhrase(registre.entrees.find((e) => e.cle === 'production.kwc'), avecNonRaccordes())
+    expect(phrase).toContain('puissance installée de 8,64 kWc')
+    expect(phrase).not.toContain('5,76')
+  })
+
   it('pose 8,64 kWc, raccordés 5,76 : la tuile Expert dit 8,64 kWc, jamais 5,76', () => {
     const d = avecNonRaccordes()
     const { container } = render(

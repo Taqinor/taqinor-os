@@ -899,7 +899,7 @@
       "famille": "production",
       "phrase": "La puissance installée de {kwc} kWc est la somme des puissances des panneaux posés sur le plan.",
       "valeurs": {
-        "kwc": "production.total.kwc"
+        "kwc": "pose.kwc"
       },
       "geste": "Pour la changer, ajoutez ou retirez des panneaux sur le plan.",
       "lexique": null,
