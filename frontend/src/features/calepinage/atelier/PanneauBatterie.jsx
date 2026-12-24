@@ -451,7 +451,7 @@ const LIBELLES_INDICATEUR = {
 function valeurIndicateur(indicateur, valeur) {
   if (valeur === null || valeur === undefined) return 'non calculée'
   if (indicateur === 'pointe_apres_kw') return `${formatNumber(valeur, { decimals: 1 })} kW`
-  return formatPercent(valeur * 100, { decimals: 1 })
+  return formatPercent(valeur * 100)
 }
 
 function ListeCandidates({ liste }) {
