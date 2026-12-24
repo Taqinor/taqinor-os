@@ -12,6 +12,9 @@ import re
 from decimal import Decimal
 
 from apps.ventes.utils.references import create_with_reference
+# APOD10 — « qui est Directeur » : UNE règle, celle de `core.passe_outre` ;
+# le nom reste importable d'ici.
+from core.passe_outre import est_directeur
 from core.verrous import sous_verrou
 from .listes_prechargees import relation
 from .jalon_reception import (
@@ -3073,22 +3076,6 @@ def _gates_non_satisfaits(installation, stages, i, j):
 # confirmation, même sur une société ayant pleinement configuré CH2. Le
 # chantier redevenait librement modifiable pendant que facturation, garantie et
 # parc en aval le considéraient toujours clos.
-
-def est_directeur(user):
-    """AUD326 — le compte porte-t-il l'autorité « Directeur » ?
-
-    MÊME règle que `views.stage_config.IsDirecteur` (dupliquée ici pour que la
-    couche service ne dépende pas d'un module de vues) : superuser toujours ;
-    rôle fin → il porte `journal_activite_voir` (le signal réservé Directeur) ;
-    compte hérité sans rôle fin → palier admin legacy (propriétaire)."""
-    if not (user and getattr(user, 'is_authenticated', False)):
-        return False
-    if getattr(user, 'is_superuser', False):
-        return True
-    if getattr(user, 'role_id', None):
-        return 'journal_activite_voir' in (user.role.permissions or [])
-    return bool(getattr(user, 'is_admin_role', False))
-
 
 #: Revue chantier 26/10/2026 (G14) — phrases FIXES des avertissements de
 #: clôture (consultatifs, jamais un blocage : le fondateur ferme parfois un
