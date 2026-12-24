@@ -20,6 +20,7 @@ import re
 from decimal import Decimal
 from unittest import mock
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
@@ -28,6 +29,8 @@ from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import URLResolver, reverse
 from django.utils import timezone
+
+from rest_framework.test import APIClient
 
 from apps.calepinage.models import (
     Calepinage, CalepinageVariante, CalepinageVersion, GabaritDossierReglementaire, ParametresCalepinage, PhotoSite,
@@ -875,6 +878,39 @@ class LecturesEnLectureSeule(BaseValidation):
                 if lances:
                     fautives.setdefault(nom, {})[dossier] = lances
         self.assertEqual(fautives, {})
+
+    def test_aucune_route_get_publique_ne_lance_ni_n_ecrit(self):
+        """La page publique (clé en lecture seule) est un LECTEUR, dossier libre compris : chaque route GET du
+        calepinage de l'API publique, lue de son routeur, ne met aucune tâche en file et n'écrit rien."""
+        from apps.publicapi import public_urls
+
+        simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout=simule.roof_layout, resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}))
+        _cle, brute = django_apps.get_model('publicapi', 'ApiKey').issue(
+            company=self.company, label='balayage', scopes=['read:calepinages'])
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Api-Key {brute}')
+        routes = {
+            motif.name: '/api/public/v1' + reverse(
+                motif.name, urlconf=public_urls.__name__,
+                kwargs={nom: self.calepinage.pk for nom in motif.pattern.regex.groupindex if nom != 'format'})
+            for motif in public_urls.router.urls if motif.name.startswith('public-calepinage')}
+        self.assertIn('public-calepinage-resultat', routes)
+        for nom, chemin in routes.items():
+            with self.subTest(route=nom):
+                cache.clear()
+                avant = self._ligne()
+                with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                        CaptureQueriesContext(connection) as requetes:
+                    reponse = api.get(chemin)
+                self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+                self.assertEqual([a.args[0].name for a in tache.call_args_list], [])
+                # La clé et le compteur d'appels notent leur propre usage : ce n'est pas le dossier.
+                self.assertEqual([r['sql'][:60] for r in requetes.captured_queries
+                                  if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
+                                  and not re.search(r'^\W*(UPDATE|INSERT INTO) "(publicapi_|core_apiusagerecord)', r['sql'])], [])
+                self.assertEqual(self._ligne(), avant)
 
     LECTURES = ('resultat/', 'entree-electrique/', 'pret-a-envoyer/')
 
