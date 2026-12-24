@@ -266,6 +266,9 @@ export function decrireEcartObstacles(avant: WorkshopSnapshot, apres: WorkshopSn
   const nom = (o: Obstacle) => OBSTACLE_TYPES.find((t) => t.id === (o.type ?? 'autre'))?.label.toLowerCase() ?? 'obstacle';
   const m1 = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
   const h = (v?: number) => (typeof v === 'number' && Number.isFinite(v) ? m1(v) : 'non renseignée');
+  // N4 — tout le toit est parti ou revenu (« Effacer » annulé ou rétabli) : c'est LUI le geste, pas ses obstacles.
+  const aToit = (s: WorkshopSnapshot): boolean => !!s.closed || s.areas.some((p) => p.id !== s.activeAreaId && p.vertices.length >= 3);
+  if (aToit(avant) !== aToit(apres)) return aToit(apres) ? 'toit rétabli' : 'toit effacé';
   const [a, b] = [tous(avant), tous(apres)];
   const dits: string[] = [];
   for (const [id, o] of a) {
