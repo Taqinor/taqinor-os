@@ -847,3 +847,176 @@ class RelectureProduitPlanningTests(TestCase):
                 mesures.append((sum(c['nb_cartes'] for c in data['charge']), len(q)))
         self.assertEqual([m[0] for m in mesures], [2, 6])
         self.assertEqual(mesures[0][1], mesures[1][1])
+
+
+class UneSourceMesChantiersTests(TestCase):
+    """« MES chantiers » d'un compte borné : UNE source
+    (``selectors_portee.chantiers_du_compte`` / ``interventions_du_compte``)
+    pour la liste, l'accueil, la fiche, la recherche, le Planning, le Matériel
+    et Ma journée. Cas A : membre de l'équipe de la pose, sans en être le
+    ``technicien``. Cas B : ``technicien`` de la pose, ni responsable ni
+    créateur du chantier."""
+    setUp = PlanningSemaineTests.setUp
+    _chantier = PlanningSemaineTests._chantier
+    _interv = PlanningSemaineTests._interv
+    _get = PlanningSemaineTests._get
+    _technicien = RelectureProduitPlanningTests._technicien
+    _api = RelectureProduitPlanningTests._api
+    _seul = RelectureProduitPlanningTests._seul
+    _cartes = staticmethod(RelectureProduitPlanningTests._cartes)
+    _bom = RelectureProduitPlanningTests._bom
+
+    CHANTIERS = '/api/django/installations/chantiers/'
+    MA_JOURNEE = '/api/django/installations/interventions/ma-tournee/'
+    RECHERCHE = '/api/django/reporting/search/'
+
+    @staticmethod
+    def _demain():
+        from core.dates import aujourd_hui_local
+        return aujourd_hui_local() + datetime.timedelta(days=1)
+
+    def _pose_de_demain(self):
+        """Un chantier du Directeur, vendu, à charger demain."""
+        from apps.stock.models import Produit
+        from apps.ventes.models import Devis, LigneDevis
+        inst = self._chantier('Usine', statut=Installation.Statut.EN_COURS, bom=self._bom(),
+                              date_pose_prevue=self._demain(), created_by=self.user)
+        n = next(_seq)
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-SRC-{n}', client=inst.client,
+            statut=Devis.Statut.ACCEPTE, date_acceptation=self._demain(), taux_tva=20)
+        LigneDevis.objects.create(
+            devis=devis, designation='Centrale', quantite=1, prix_unitaire=7654321,
+            produit=Produit.objects.create(
+                company=self.company, nom='Centrale', sku=f'SRC-{n}', prix_vente=7654321))
+        inst.devis = devis
+        inst.save(update_fields=['devis'])
+        return inst
+
+    def _cas_a(self):
+        membre, inst = self._technicien('Omar', 'Idrissi'), self._pose_de_demain()
+        self.equipe.membres.add(membre)
+        return membre, inst, self._interv(inst, self._demain())
+
+    def _cas_b(self):
+        poseur, inst = self._technicien('Anas', 'Tahiri'), self._pose_de_demain()
+        return poseur, inst, self._seul(inst, self._demain(), poseur)
+
+    def _lire(self, api, url, params=None):
+        r = api.get(url, params or {})
+        self.assertEqual(r.status_code, 200, (url, getattr(r, 'data', None)))
+        # Aucun montant de la vente (HT 7 654 321, TTC 9 185 185,20).
+        corps = ''.join(r.content.decode('utf-8').split())
+        for montant in ('7654321', '9185185'):
+            self.assertNotIn(montant, corps, url)
+        return r.data
+
+    def _chantiers_vus(self, user, inst):
+        """``{écran: ids de chantiers}`` par les routes, fiche mise à part."""
+        api, demain = self._api(user), self._demain()
+        liste = self._lire(api, self.CHANTIERS)
+        accueil = self._lire(api, f'{self.CHANTIERS}aujourdhui/')
+        synthese = self._lire(api, f'{self.CHANTIERS}synthese/')
+        recherche = self._lire(api, self.RECHERCHE, {'q': inst.reference})
+        planning = self._lire(api, URL, {
+            'debut': (demain - datetime.timedelta(days=demain.weekday())).isoformat()})
+        materiel = self._lire(api, f'{self.CHANTIERS}materiel/')
+        journee = self._lire(api, self.MA_JOURNEE, {'date': demain.isoformat()})
+        lignes = liste['results'] if isinstance(liste, dict) else liste
+        return {
+            'liste': [c['id'] for c in lignes],
+            'accueil, compteurs': [p['installation_id'] for p in synthese['positions']],
+            'accueil, 7 jours': [x['installation_id'] for j in accueil['jours']
+                                 for x in j['lignes']],
+            'recherche': [x['id'] for g in recherche['groups'] if g['type'] == 'chantier'
+                          for x in g['results']],
+            'planning': [c['installation_id'] for _nom, c in self._cartes(planning).values()],
+            'materiel': [g['installation_id'] for g in materiel['a_charger']['equipes']],
+            'ma journee': [s['installation'] for s in journee['stops']],
+        }
+
+    def _meme_chantier_partout(self, user, inst):
+        for ecran, ids in self._chantiers_vus(user, inst).items():
+            with self.subTest(ecran=ecran):
+                self.assertEqual(ids, [inst.pk])
+        self.assertEqual(self._lire(self._api(user), f'{self.CHANTIERS}{inst.pk}/')['id'], inst.pk)
+
+    def _ecritures_refusees(self, user, inst):
+        r = self._api(user).patch(
+            f'{self.CHANTIERS}{inst.pk}/', {'notes': 'écrit'}, format='json')
+        self.assertIn(r.status_code, (403, 404))
+        inst.refresh_from_db()
+        self.assertNotEqual(inst.notes, 'écrit')
+
+    def test_cas_a_membre_de_l_equipe_meme_chantier_partout(self):
+        """ROUGE sans la source : le Planning montrait la pose de demain, la
+        fiche répondait 404, la liste, l'accueil et Ma journée étaient vides."""
+        membre, inst, _iv = self._cas_a()
+        self._meme_chantier_partout(membre, inst)
+        self._ecritures_refusees(membre, inst)
+        # La check-list garde la règle C7 : le ``technicien`` désigné seul.
+        r = self._api(membre).post(f'{self.CHANTIERS}{inst.pk}/cocher-checklist/',
+                                   {'cle': 'x', 'fait': True}, format='json')
+        self.assertIn(r.status_code, (403, 404))
+
+    def test_cas_b_technicien_de_la_pose_meme_chantier_partout(self):
+        """ROUGE sans la source : Ma journée et la fiche montraient le
+        chantier, la liste et l'accueil en comptaient 0."""
+        poseur, inst, _iv = self._cas_b()
+        self._meme_chantier_partout(poseur, inst)
+        self._ecritures_refusees(poseur, inst)
+
+    def test_equipe_ponctuelle_meme_chantier_partout(self):
+        """Équipe ponctuelle (``equipe``, sans ``equipe_ref``) : même règle.
+        ROUGE sans la source, comme le cas A."""
+        poseur, inst = self._technicien('Karim', 'Alami'), self._pose_de_demain()
+        self._interv(inst, self._demain(), equipe=False).equipe.add(poseur)
+        self._meme_chantier_partout(poseur, inst)
+
+    def test_technicien_etranger_ne_le_voit_nulle_part(self):
+        """ROUGE si la source s'ouvre au-delà du compte et de son équipe."""
+        _membre, inst, _iv = self._cas_a()
+        etranger = self._technicien('Youssef', 'Fassi')
+        for ecran, ids in self._chantiers_vus(etranger, inst).items():
+            with self.subTest(ecran=ecran):
+                self.assertEqual(ids, [])
+        self.assertEqual(self._api(etranger).get(
+            f'{self.CHANTIERS}{inst.pk}/').status_code, 404)
+
+    def test_intervention_annulee_n_ouvre_rien(self):
+        """Une seule règle : une intervention annulée ne compte nulle part.
+        ROUGE sans la source : la fiche et la recherche la comptaient."""
+        poseur, inst, iv = self._cas_b()
+        Intervention.objects.filter(pk=iv.pk).update(annulee=True)
+        for ecran, ids in self._chantiers_vus(poseur, inst).items():
+            with self.subTest(ecran=ecran):
+                self.assertEqual(ids, [])
+        self.assertEqual(self._api(poseur).get(
+            f'{self.CHANTIERS}{inst.pk}/').status_code, 404)
+
+    def test_ma_journee_reste_celle_de_la_personne(self):
+        """Le Directeur voit tout ailleurs ; sa journée ne devient pas celle
+        de toute la société. ROUGE si Ma journée lit ``interventions_du_compte``."""
+        self._cas_a()
+        data = self.api.get(self.MA_JOURNEE, {'date': self._demain().isoformat()}).data
+        self.assertEqual(data['stops'], [])
+
+    def test_accueil_sans_le_conflit_d_une_autre_equipe(self):
+        """Lire deux chantiers n'ouvre pas les interventions des autres équipes
+        sur ces chantiers : le conflit de l'Équipe Karim n'est pas servi au
+        poseur. ROUGE si l'accueil passe la portée élargie à ``qui_sort``."""
+        poseur, a, _iv = self._cas_b()
+        b = self._chantier('Riad', statut=Installation.Statut.EN_COURS)
+        self._seul(b, self._demain() + datetime.timedelta(days=1), poseur)
+        karim = Equipe.objects.create(company=self.company, nom='Équipe Karim')
+        jour = self._demain() + datetime.timedelta(days=2)
+        for inst in (a, b):
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='controle',
+                date_prevue=jour, equipe_ref=karim)
+        accueil = f'{self.CHANTIERS}aujourdhui/'
+        conflits = {}
+        for nom, api in (('directeur', self.api), ('poseur', self._api(poseur))):
+            conflits[nom] = [x for x in api.get(accueil).data['a_regler']
+                             if x['genre'] == 'conflit']
+        self.assertEqual((len(conflits['directeur']), conflits['poseur']), (1, []))
