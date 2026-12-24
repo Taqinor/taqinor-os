@@ -11,7 +11,7 @@ import {
 import { refusEtape } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
 import { toastWithUndo } from '../../../lib/toast'
-import { getPrefetched } from './leadPrefetch'
+import { getPrefetched, clearPrefetched } from './leadPrefetch'
 import { relireConceptionLead } from './useConceptionLead'
 import fieldLabels from './fieldLabels'
 import { ecrireStockage, retirerStockage } from '../../../lib/stockageBestEffort.js'
@@ -54,6 +54,21 @@ function writeMirror(id, data) {
 }
 function clearMirror(id) {
   retirerStockage('session', MIRROR_PREFIX + id)
+}
+// Après un enregistrement : seules les valeurs ENVOYÉES quittent le miroir, une frappe plus récente y reste.
+function retirerDuMiroir(id, envoye) {
+  const miroir = readMirror(id)
+  if (!miroir) return
+  const reste = Object.entries(miroir.draft).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(envoye[k]))
+  if (reste.length) writeMirror(id, { ...miroir, draft: Object.fromEntries(reste) })
+  else clearMirror(id)
+}
+
+// MAJEUR2 — le suivi des échanges d'UN lead : numéros de la dernière lecture demandée, posée et échouée, nombre
+// d'écritures demandées, nombre encore en attente de réponse, et la fin de la dernière demandée.
+function suiviDe(suivis, id) {
+  if (!suivis.has(id)) suivis.set(id, { lecture: 0, posee: 0, echec: 0, ecritures: 0, enAttente: 0, fin: null })
+  return suivis.get(id)
 }
 
 // LW24 — voisin déjà pré-chargé en idle (cf. leadPrefetch.js) : premier rendu
@@ -128,6 +143,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   // Suivi du lead/mode chargé, pour ne LOAD_LEAD qu'à un vrai changement.
   const loadedRef = useRef(lead && lead.id != null ? lead.id : null)
   const loadedModeRef = useRef(mode)
+  const visiteRef = useRef(0)  // +1 à chaque LOAD_LEAD : quitter A puis y revenir ouvre une NOUVELLE visite
 
   // Filet navigateur (beforeunload) — même contrat que les 7 adoptants VX166.
   useDirtyGuard(isDirty(state))
@@ -138,27 +154,56 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     dispatch({ type: 'SET_FIELD', key, value })
   }, [])
 
-  // MAJEUR2 — aucune relecture périmée n'écrase un état plus récent : toute écriture locale est comptée (départ ET
-  // retour), et une lecture croisée par une écriture est rejouée ; plus ancienne qu'une lecture déjà posée, elle est jetée.
-  const ecrituresRef = useRef(0)
-  const lecturesRef = useRef(0)    // numéro de la dernière relecture partie
-  const poseeRef = useRef(0)       // numéro de la dernière relecture posée
-  const ecrire = useCallback(async (id, corps) => {
-    ecrituresRef.current += 1
-    try { return (await crmApi.updateLead(id, corps)).data } finally { ecrituresRef.current += 1 }
+  // MAJEUR2 — l'ordre des réponses est tenu PAR LEAD. Les écritures d'un lead se suivent (une à la fois) ; une lecture
+  // n'est posée que si aucune écriture de CE lead n'a été demandée entre son départ et son retour. D'où : une réponse
+  // ne vaut que pour son lead, et rien de plus ancien que l'état affiché n'est posé.
+  const suivisRef = useRef(new Map())
+  const ecrire = useCallback((id, corps) => {
+    const suivi = suiviDe(suivisRef.current, id)
+    const precedente = suivi.enAttente ? suivi.fin : null
+    suivi.ecritures += 1
+    suivi.enAttente += 1
+    const envoi = (async () => {
+      try {
+        if (precedente) await precedente
+        return (await crmApi.updateLead(id, corps)).data
+      } finally {
+        suivi.enAttente -= 1
+        clearPrefetched(id)  // LW24 — la copie pré-chargée date d'avant l'écriture
+      }
+    })()
+    suivi.fin = envoi.then(() => {}, () => {})  // la fin seule : l'échec est traité par l'appelant
+    return envoi
   }, [])
+  // Rend la fiche posée, ou `null` quand cette lecture n'a plus d'objet : fiche quittée, ou lecture plus récente qui
+  // prend le relais. Pas de boucle : chaque GET de plus suppose une écriture locale de plus, et seule la dernière
+  // lecture demandée est rejouée. Un échec de la dernière lecture est dit à l'écran (`state.nonRelue`).
   const relire = useCallback(async (id, ...options) => {
-    const numero = ++lecturesRef.current
-    for (let essai = 0; essai < 3; essai += 1) {   // borné : jamais une boucle de GET
-      const avant = ecrituresRef.current
-      const res = (await crmApi.getLead(id, ...options)).data
-      if (numero < poseeRef.current) return null
-      if (avant !== ecrituresRef.current) continue
-      poseeRef.current = numero
+    const suivi = suiviDe(suivisRef.current, id)
+    const numero = ++suivi.lecture
+    for (;;) {
+      while (suivi.enAttente) await suivi.fin
+      if (loadedRef.current !== id) return null
+      const { ecritures } = suivi
+      if (numero !== suivi.lecture) return null  // une lecture plus récente est en route
+      let res
+      try {
+        res = (await crmApi.getLead(id, ...options)).data
+      } catch (err) {
+        if (numero === suivi.lecture && loadedRef.current === id) {
+          suivi.echec = numero
+          dispatch({ type: 'RELECTURE', id, echec: true })
+        }
+        throw err
+      }
+      if (loadedRef.current !== id || numero < suivi.posee) return null
+      if (ecritures !== suivi.ecritures) continue
+      suivi.posee = numero
       dispatch({ type: 'SET_SERVER', res })
+      dispatch({ type: 'RELECTURE', id, echec: suivi.echec > numero })
+      if (res) setOpenedAt(res.id, res.date_modification)
       return res
     }
-    return null
   }, [])
 
   // ── flush : le PATCH partiel (blueprint D2#3) ────────────────────────────
@@ -169,14 +214,19 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const flush = useCallback(async ({ force = false, checkStale = false } = {}) => {
     let st = stateRef.current
     if (st.mode !== 'edit') return true          // création = pas d'autosave
+    const visite = visiteRef.current
+    const memeVisite = () => visiteRef.current === visite
     // Un flush déjà en vol ? On l'ATTEND puis on ré-évalue (critique Fable #4 :
     // « return true » mentait — leaveGuard fermait avec des frappes-en-vol
     // jamais envoyées). Boucle bornée : chaque tour attend un vrai vol.
     for (let i = 0; i < 5 && st.inflight && flightRef.current; i += 1) {
       await flightRef.current.catch(() => {})
+      if (!memeVisite()) break
       st = stateRef.current
     }
     let keys = dirtyKeys(st)
+    // Fiche quittée pendant l'envoi : c'est SON brouillon qui part (jamais celui de la suivante), sans ce qui est déjà parti.
+    if (!memeVisite()) keys = keys.filter((k) => !st.inflight || st.draft[k] !== st.inflight[k])
     if (!keys.length) return true
     // Règle métier (critique Fable #6) : « perdu » sans motif ne part JAMAIS —
     // l'ancien formulaire bloquait la soumission ; en autosauvegarde on retient
@@ -193,7 +243,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       try {
         const latest = (await crmApi.getLead(st.leadId)).data
         const latestAt = latest && latest.date_modification
-        if (latestAt && openedAtRef.current.id === st.leadId
+        if (memeVisite() && latestAt && openedAtRef.current.id === st.leadId
             && openedAtRef.current.at && latestAt !== openedAtRef.current.at) {
           dispatch({
             type: 'SET_STALE',
@@ -204,24 +254,31 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
         }
       } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort : ne jamais bloquer une sauvegarde légitime') }
     }
+    if (checkStale) {
+      if (!memeVisite()) return false            // fiche quittée pendant la vérification : son brouillon est déjà parti
+      st = stateRef.current                      // une frappe pendant la vérification part avec le reste
+    }
     const subset = {}
     for (const k of keys) subset[k] = st.draft[k]
     const signature = signatureCharge(st)   // ALEA18 — charge telle que tentée
-    dispatch({ type: 'FLUSH_START', keys })
+    if (memeVisite()) dispatch({ type: 'FLUSH_START', keys })
     const flight = ecrire(st.leadId, toPayload(subset))
     flightRef.current = flight
     try {
       const res = await flight
-      dispatch({ type: 'FLUSH_SUCCESS', res })
+      // Fiche quittée puis rouverte : la réponse met la fiche à jour, sans valider ce qui a été tapé depuis.
+      dispatch({ type: memeVisite() ? 'FLUSH_SUCCESS' : 'SET_SERVER', res })
       // ALEA18 — un enregistrement réussi EFFACE l'erreur périmée sous les
       // champs qu'il vient d'écrire (jamais celle d'un champ non envoyé).
-      onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
-      refusesRef.current = []
+      if (memeVisite()) {
+        onFieldsSavedRef.current?.([...new Set([...keys, ...refusesRef.current])])
+        refusesRef.current = []
+      }
       // Écho serveur pour NOTRE lead uniquement (une réponse d'un autre lead
       // est jetée par le réducteur, on ne touche alors ni le miroir ni onSaved).
       if (res && res.id === st.leadId) {
         setOpenedAt(st.leadId, res.date_modification)
-        clearMirror(st.leadId)
+        retirerDuMiroir(st.leadId, subset)
         relireConceptionLead(st.leadId)  // R5A-N6 — une fiche enregistrée peut créer/périmer la conception : relue une fois
         // MAJEUR2 — le PATCH n'embarque pas les blocs calculés (gardés à l'écran) : relus sans bloquer ni toaster.
         if (CLES_DETAIL_CALCULEES.some((c) => st.server && c in st.server && !(c in res))) {
@@ -248,9 +305,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
       const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
       const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
+      toast.error(message)
+      if (!memeVisite()) return false            // fiche rouverte depuis : le brouillon restauré garde la saisie
       dispatch({ type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
       if (refuse400) refusesRef.current = keys
-      toast.error(message)
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
       if (refuse400 && err.response.data) {
@@ -365,9 +423,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
   const loadFresh = useCallback(async (id) => {
     if (id == null) return
     try {
-      const res = await relire(id)
-      if (res && res.id === id) setOpenedAt(id, res.date_modification)
-    } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort — le premier rendu (ligne/cache) reste affiché') }
+      await relire(id)
+    } catch { console.warn('useLeadDraft (loadFresh) : fiche non relue — le premier rendu reste affiché, avec un avertissement') }
   }, [relire])
 
   // Recharge la vérité serveur sans toucher au draft (après devis/facture/fusion).
@@ -377,16 +434,16 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     try {
       // ACAL1243 — relecture best-effort (souvent après un envoi RÉUSSI) : un délai
       // dépassé ne doit pas toaster « La connexion a expiré » pour une action qui a abouti.
-      const res = await relire(st.leadId, { suppressErrorToast: true })
-      if (res) setOpenedAt(res.id, res.date_modification)
-      relireConceptionLead(st.leadId)  // R5A-N6 — devis/facture/fusion : la conception rangée a pu changer
-      onSavedRef.current?.()
-    } catch { console.warn('useLeadDraft (setOpenedAt) : best-effort') }
+      await relire(st.leadId, { suppressErrorToast: true })
+    } catch { console.warn('useLeadDraft (refreshServer) : fiche non relue — avertissement affiché sur la fiche') }
+    // Le geste a abouti même si la relecture échoue : la conception et la liste du parent sont relues quand même.
+    relireConceptionLead(st.leadId)  // R5A-N6 — devis/facture/fusion : la conception rangée a pu changer
+    onSavedRef.current?.()
   }, [relire])
 
   // Écriture ponctuelle générique (ex. StageControl/point-write d'un autre lane).
   const patchServer = useCallback((res) => {
-    ecrituresRef.current += 1
+    if (res?.id != null) suiviDe(suivisRef.current, res.id).ecritures += 1
     dispatch({ type: 'SET_SERVER', res })
   }, [])
 
@@ -408,6 +465,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
     if (loadedRef.current === id && loadedModeRef.current === mode) return
     loadedRef.current = id
     loadedModeRef.current = mode
+    visiteRef.current += 1
     const restoredDraft = (mode === 'edit' && id != null) ? readMirror(id) : null
     // LW24 — navigation J/K vers un voisin déjà pré-chargé : premier rendu
     // instantané avec la donnée complète en cache (cf. withPrefetched

@@ -298,6 +298,9 @@ export default function LeadWorkspace({
     refreshHistorique()
     return relu
   }, [draft, refreshHistorique])
+  // MAJEUR2 — en pleine page la fiche reste ouverte après « Signé » : elle se relit (puis `onSaved`) ; en fenêtre
+  // elle est déjà fermée, seule la liste est prévenue.
+  const apresSigne = () => (variant === 'page' ? apresGesteRelance() : onSaved?.())
   // PV22 — « Concevoir la toiture (3D) » : la liste des brouillons à départager
   // (plusieurs candidats) et le message SERVEUR quand le dimensionnement
   // automatique est refusé. `null` = aucun dialogue ouvert.
@@ -862,6 +865,16 @@ export default function LeadWorkspace({
         </div>
       )}
 
+      {/* MAJEUR2 — une fiche qui n'a pas pu être relue ne reste jamais périmée en silence. */}
+      {mode === 'edit' && state.nonRelue && (
+        <div role="alert" className="lw-banner lw-banner--warning">
+          <span>
+            La fiche n’a pas pu être relue : certaines informations peuvent manquer ou ne plus être à jour.
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={() => loadFresh(leadId)}>Réessayer</Button>
+        </div>
+      )}
+
       {mode === 'create' ? (
         <div className="lw-body lw-body--create">
           <SectionsPane
@@ -1071,8 +1084,8 @@ export default function LeadWorkspace({
           lead={state.server}
           onClose={() => setSigneOpen(false)}
           onConfirmed={() => { setSigneOpen(false); if (variant !== 'page') onClose?.() }}
-          onAccepted={() => onSaved?.()}
-          onFailed={(echec) => { onSaved?.(); onSigneRefuse?.(state.server, echec) }}
+          onAccepted={apresSigne}
+          onFailed={(echec) => { apresSigne(); onSigneRefuse?.(state.server, echec) }}
         />
       )}
       {planOpen && (

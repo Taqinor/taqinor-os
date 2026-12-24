@@ -515,6 +515,7 @@ export function initState({
     saveError: null,
     refused: null,           // ALEA18 — signature de la charge refusée en 400 | null
     stale: null,             // { theirs, at } | null (garde VX243c, keyée)
+    nonRelue: false,         // MAJEUR2 — la dernière relecture de la fiche a échoué : l'écran le dit
     restored,                // chip « Brouillon restauré »
     // R5A-N5b — vrai dès le PREMIER geste de l'utilisateur sur cette fiche (saisie, ou « OK » du chip). Un brouillon restauré
     // de la session (sessionStorage) n'est jamais ENVOYÉ tout seul avant : ouvrir une fiche n'écrit rien sans geste.
@@ -643,6 +644,10 @@ export function reducer(state, action) {
       if (res && res.id != null && state.leadId != null && res.id !== state.leadId) return state
       return { ...state, server: fusionnerServeur(state.server, res) }
     }
+
+    // MAJEUR2 — issue d'une relecture, pour CE lead seulement (même garde que SET_SERVER).
+    case 'RELECTURE':
+      return action.id === state.leadId ? { ...state, nonRelue: action.echec } : state
 
     case 'SET_STALE':
       return { ...state, stale: { theirs: action.theirs ?? null, at: action.at ?? null } }
