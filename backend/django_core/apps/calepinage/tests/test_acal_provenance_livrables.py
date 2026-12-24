@@ -36,6 +36,7 @@ from .test_calx317_rapport_ombrage import (
     MATRICE_12X24, PANS_DEUX, FauxCalepinage,
 )
 from .test_calx318_document_asbuilt import ECARTS_3_PANS_1_RELEVE
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 ECHANTILLON = json.loads(
@@ -143,7 +144,7 @@ class ProvenanceLivrablesTest(SimpleTestCase):
                              resultat={'simulation': _entete()})
         document = _construire_document(
             nu, ecarts=ECARTS_3_PANS_1_RELEVE, photos=[], svg_planche='',
-            site=SITE, identite=_identite('Document as-built'),
+            site=SITE, identite=_identite('Plan de recollement (as-built)'),
             styles=STYLES)
         self._verifier(document['provenance'])
         self.assertNotIn(layout_hash[:12], _html_de_document(document))
@@ -156,6 +157,6 @@ class ProvenanceLivrablesTest(SimpleTestCase):
                                  resultat=None)
         vide = _construire_document(
             jamais, ecarts=ECARTS_3_PANS_1_RELEVE, photos=[], svg_planche='',
-            site=SITE, identite=_identite('Document as-built'),
+            site=SITE, identite=_identite('Plan de recollement (as-built)'),
             styles=STYLES)
         self.assertEqual(vide['provenance']['hash_entree'], '')

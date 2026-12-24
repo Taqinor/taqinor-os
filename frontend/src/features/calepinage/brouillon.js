@@ -67,7 +67,9 @@
      mémorise le brouillon (`memoriserReprise`, sessionStorage) puis recharge —
      le boot suivant le consomme (`consommerReprise`) comme document de départ.
    ========================================================================== */
-import { horodatagesSuivis, mettreEnAttente, rangerEnAttente, retirerCopies, suivre } from './brouillonGarde.js'
+import {
+  champRemplace, datesDeLignee, horodatagesSuivis, lireCopies, mettreEnAttente, rangerEnAttente, retirerCopies, suivre, suivreLignees,
+} from './brouillonGarde.js'
 import { EVENEMENTS_DE_GESTE } from '../../ui/suivreGestes.js'
 
 const PREFIXE_CLE = 'calepinage_brouillon'
@@ -138,12 +140,13 @@ export function lireBrouillon(storage, cle) {
 }
 
 /** Écrit `{layout, horodatage}` sous `cle` (R105-5 : plus `etape`, l'étape de l'atelier où il est écrit, quand elle est
-    connue). `false` sur tout échec — jamais une exception. */
-export function ecrireBrouillon(storage, cle, layout, horodatage = new Date().toISOString(), etape = '') {
+    connue ; `remplace` : les dates des états du même travail qu'il remplace, `brouillonGarde.js`). `false` sur tout échec —
+    jamais une exception. */
+export function ecrireBrouillon(storage, cle, layout, horodatage = new Date().toISOString(), etape = '', remplace = []) {
   const s = stockageUtilisable(storage)
   if (!s) return false
   try {
-    s.setItem(cle, JSON.stringify({ layout, horodatage, ...(typeof etape === 'string' && etape ? { etape } : {}) }))
+    s.setItem(cle, JSON.stringify({ layout, horodatage, ...(typeof etape === 'string' && etape ? { etape } : {}), ...champRemplace(remplace) }))
     return true
   } catch {
     return false
@@ -232,6 +235,7 @@ export function creerGestionnaireBrouillon({
   const cle = construireCle({ ...ids, hashBase })
   const intervalleActif = Number.isFinite(intervalleSecondes) && intervalleSecondes > 0
   let idMinuteur = null
+  let arrete = false // lot 69 — l'écran est parti (`arreter`) : voir `solderSiParti`
   // ACAL84 — `null` tant qu'aucune sérialisation n'a été vue : la PREMIÈRE
   // vue AMORCE la référence (la scène telle qu'hydratée), jamais une écriture.
   let dernierHashEcrit = null
@@ -257,7 +261,7 @@ export function creerGestionnaireBrouillon({
     horodatagesConnus.add(horodatage)
     let etape = ''
     try { etape = obtenirEtape() ?? '' } catch { etape = '' }
-    if (!ecrireBrouillon(storage, cle, layout, horodatage, etape)) return false
+    if (!ecrireBrouillon(storage, cle, layout, horodatage, etape, horodatagesSuivis(ids))) return false
     retirerCopies(storage, ids, horodatagesSuivis(ids), { sauf: cle }) // ce travail continue le brouillon repris : il le remplace
     suivre(ids, horodatage, { ecrit: true })
     return true
@@ -351,9 +355,11 @@ export function creerGestionnaireBrouillon({
     cle,
     demarrer() {
       if (idMinuteur != null) return
+      arrete = false
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.addEventListener?.(nom, aLaFermeture)
       for (const nom of EVENEMENTS_DE_GESTE) fenetre?.addEventListener?.(nom, surGestePossible, true)
       const dejaLa = lireBrouillon(storage, cle)
+      suivreLignees(storage, ids) // le travail repris emporte ses états plus anciens
       if (dejaLa) {
         horodatagesConnus.add(dejaLa.horodatage) // R105-2 — vu à l'ouverture (le bandeau l'a proposé)
         mettreEnAttente(ids, { ...dejaLa, base: hashBase }) // sauf si ce travail le continue
@@ -375,9 +381,10 @@ export function creerGestionnaireBrouillon({
     arreter() {
       for (const nom of EVENEMENTS_DE_FERMETURE) fenetre?.removeEventListener?.(nom, aLaFermeture)
       for (const nom of EVENEMENTS_DE_GESTE) fenetre?.removeEventListener?.(nom, surGestePossible, true)
+      arrete = true
       if (idMinuteur != null) {
-        // Même pendant un enregistrement : l'écran part, plus personne n'écrira ensuite. S'il réussit, ce brouillon identique
-        // au document servi sera retiré ; après une clé neuve, la première écriture suivante retire celui-ci (`suivre`).
+        // Même pendant un enregistrement : l'écran part, plus personne n'écrira ensuite. S'il réussit, `solderSiParti` retire ce
+        // brouillon identique ; après une clé neuve, la première écriture suivante retire celui-ci (`suivre`).
         if (gesteVu) ecrireSiChange()
         minuteur.annuler(idMinuteur)
         idMinuteur = null
@@ -385,6 +392,13 @@ export function creerGestionnaireBrouillon({
     },
     notifierGeste,
     enregistrerMaintenant,
+    /* Lot 69 — avant une question de sortie : écrit ce qui a changé et dit si le document à l'écran EST au brouillon. */
+    garder() {
+      ecrireSiChange()
+      const layout = lireLayout()
+      const range = lireBrouillon(storage, cle)
+      return layout != null && range != null && hacher(range.layout) === hacher(layout)
+    },
     /* Lot 69 — consulter un pan (« Voir ») n'est pas une modification : appelée AVANT le geste, rend la suite qui prend
        le document d'APRÈS pour référence — seulement si rien n'attendait d'être écrit. */
     preparerConsultation() {
@@ -396,6 +410,19 @@ export function creerGestionnaireBrouillon({
       }
     },
     effacer: effacerLeNotre,
+    /* Lot 69 — un enregistrement qui aboutit APRÈS le départ de l'écran : ses brouillons de MÊME contenu (et leurs états
+       plus anciens) n'ont plus rien à garder. Jugé sur le seul contenu — l'écran a pu être rouvert depuis, et un
+       contenu différent (geste après le clic, nouveau travail) n'est jamais touché. */
+    solderSiParti(layoutEnregistre) {
+      if (!arrete || layoutEnregistre == null) return
+      const h = hacher(layoutEnregistre)
+      const identique = (b) => b != null && hacher(b.layout) === h
+      const copies = lireCopies(storage, ids)
+      const laMienne = lireBrouillon(storage, cle)
+      // Le serveur ne garde qu'un brouillon : son DELETE (`removeItem`) seulement si rien de plus récent ne diffère.
+      if (identique(laMienne) && !copies.some((b) => b.horodatage > laMienne.horodatage && !identique(b))) effacerBrouillon(storage, cle)
+      retirerCopies(storage, ids, copies.filter(identique).flatMap(datesDeLignee))
+    },
     /* ACAL1248 — après un enregistrement RÉUSSI : le brouillon s'efface ET le document courant devient la
        référence. Sans cela, la minuterie de l'ANCIEN gestionnaire (encore vivante jusqu'au prochain rendu) voit « un
        document changé » depuis son dernier tic, le réécrit et le renvoie au serveur APRÈS le DELETE : un brouillon
@@ -431,21 +458,31 @@ function cleReprise({ calepinageId, utilisateurId }) {
 
 /** ACAL84 — mémorise le document à reprendre au PROCHAIN boot. `false` sur échec. Constat 2 — avec l'empreinte du document
     servi (`base`) et la date du brouillon : une reprise restée en attente se reconnaît quand le document a changé. */
-export function memoriserReprise(storage, { calepinageId, utilisateurId }, layout, { base, horodatage } = {}) {
+export function memoriserReprise(storage, { calepinageId, utilisateurId }, layout, { base, horodatage, remplace } = {}) {
   const s = stockageUtilisable(storage)
   if (!s || layout == null) return false
   try {
-    s.setItem(cleReprise({ calepinageId, utilisateurId }), JSON.stringify({ layout, base, horodatage }))
+    s.setItem(cleReprise({ calepinageId, utilisateurId }), JSON.stringify({ layout, base, horodatage, ...champRemplace(remplace) }))
     return true
   } catch {
     return false
   }
 }
 
+/* Le jeton VIVANT du document ouvert : une section écrite (horizon, terrain, pente…) l'avance alors que la clé du brouillon
+   (`hashBase`) reste celle de l'ouverture quand la scène est modifiée. Une reprise doit porter ce jeton-là : c'est lui que le
+   document servira au rechargement. Un seul atelier est ouvert à la fois. */
+let jeton = { cle: null, vivant: null }
+/** La clé du brouillon vient d'être posée (ouverture, enregistrement) : le jeton repart d'elle. */
+export const poserJeton = (hashBase) => { jeton = { cle: hashBase, vivant: hashBase } }
+/** Une section vient d'être ÉCRITE depuis cet atelier : `empreinte` est celle rendue par le serveur. */
+export const avancerJeton = (empreinte) => { if (empreinte) jeton = { ...jeton, vivant: empreinte } }
+export const jetonVivant = (hashBase) => (jeton.cle === hashBase ? jeton.vivant : hashBase)
+
 /** ACAL84 — lit ET retire la reprise mémorisée : `{layout, base, horodatage}` ou `null`. Constat 2 — `base` : l'empreinte
     du document servi MAINTENANT. Une reprise prise sur un autre document (enregistré depuis) est écartée, sinon elle
-    chargerait l'ancien dessin ; le brouillon lui-même reste rangé, le bandeau le propose. */
-export function consommerReprise(storage, { calepinageId, utilisateurId }, { base } = {}) {
+    chargerait l'ancien dessin ; `siEcartee(reprise)` la remet alors à l'appelant, qui la garde et le dit. */
+export function consommerReprise(storage, { calepinageId, utilisateurId }, { base, siEcartee = null } = {}) {
   const s = stockageUtilisable(storage)
   if (!s) return null
   const cle = cleReprise({ calepinageId, utilisateurId })
@@ -454,7 +491,10 @@ export function consommerReprise(storage, { calepinageId, utilisateurId }, { bas
     s.removeItem(cle)
     if (!brut) return null
     const valeur = JSON.parse(brut)
-    return valeur && typeof valeur === 'object' && valeur.layout != null && valeur.base === base ? valeur : null
+    if (!valeur || typeof valeur !== 'object' || valeur.layout == null) return null
+    if (valeur.base === base) return valeur
+    siEcartee?.(valeur)
+    return null
   } catch {
     return null
   }

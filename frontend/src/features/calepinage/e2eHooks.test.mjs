@@ -619,6 +619,7 @@ export const ALL_HOOKS = [
   'cal-doc-bouton-joindre-ombrage',
   'cal-doc-bouton-joindre-pertes',
   'cal-doc-bouton-kml',
+  'cal-doc-co2-omis',
   'cal-doc-conception',
   'cal-doc-conception-confirmation',
   'cal-doc-conception-remplacement',
@@ -656,6 +657,8 @@ export const ALL_HOOKS = [
   'cal-doc-sorties',
   'cal-doc-sorties-carte',
   'cal-doc-sorties-motif',
+  'cal-doc-groupe',
+  'cal-doc-public',
   // ── equipements/FichesIncompletes.jsx ──
   'cal-fiche-manquant',
   'cal-fiche-requis',
@@ -868,6 +871,7 @@ export const ALL_HOOKS = [
   'cal-brouillon-ignorer',
   'cal-brouillon-perime',
   'cal-brouillon-reprendre',
+  'cal-brouillon-reprise-ecartee',
   'cal-brouillon-resume',
   // ── atelier/BandeauConceptionRapide.jsx (ACAL1007) ──
   'cal-conception-rapide',
@@ -1040,6 +1044,8 @@ export const ALL_HOOKS = [
   'cal-docs-attente-relancer',
   'cal-docs-relancer',
   'cal-docs-vide',
+  'cal-docs-vers-expert', 'cal-docs-lever',
+  'cal-docs-public',
   'cal-docs-info-devis',
   'cal-docs-avis',
   'cal-docs-affecter',

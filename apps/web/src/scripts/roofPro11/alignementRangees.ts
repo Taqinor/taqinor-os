@@ -20,7 +20,7 @@ import {
   type Vec2,
 } from '../../lib/freeLayout';
 import { freeGeomFrom } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
-import { resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
+import { extremityTotalM, formatRetraitM, resolveSetbacks, retraitsSaisis, type PerimeterSetbacks } from '../../lib/roofPro2';
 import { modeExpertActif } from './orientationOmbre';
 import { rangeesDeModules } from './numerotation';
 import { type Ctx } from './context';
@@ -80,6 +80,63 @@ export function peindreMargeAppliquee(doc: Document, margin: 'keep' | 'remove', 
     ? 'Pleine rive : aucun retrait n’est appliqué, les panneaux vont jusqu’au bord. Les retraits ci-dessous s’appliquent avec « Garder la marge » ; en saisir un la choisit.'
     : retraitsSaisis(retraits) ? 'Retrait saisi : la marge est gardée, la pleine rive n’est plus essayée.' : '';
   note.hidden = !note.textContent;
+  const dits = doc.getElementById('rp9-setback-note'); // N1 — « Retraits appliqués » ne se dit jamais en pleine rive
+  if (dits) dits.hidden = retiree && !!dits.textContent?.startsWith('Retraits appliqués');
+}
+
+/** N2 — la phrase « Retraits appliqués… » dit la distance QUE LE PAVAGE applique : au bord, le plus grand du retrait et de
+ *  l'acrotère (grille rentrée de l'un, chaque coin tenu à l'autre), jamais leur somme. */
+export function phraseRetraits(s: PerimeterSetbacks): string {
+  const m = formatRetraitM;
+  const bord = (v: number) => `le plus grand des deux : ${m(Math.max(v, s.parapetM))} m au bord`;
+  const bout = extremityTotalM(s);
+  return (
+    `Retraits appliqués : latéral ${m(s.lateralM)} m (latéral ou acrotère, ${bord(s.lateralM)}) · ` +
+    `extrémité ${m(s.extremityM)} m · acrotère ${m(s.parapetM)} m · joint ${m(s.jointM)} m, extrémité et joint ensemble : ${m(bout)} m ` +
+    `(ou acrotère, ${bord(bout)}).`
+  );
+}
+
+/** N1 — un retrait SAISI (lisible, même égal au défaut) choisit « Garder la marge » ; `true` si la marge change, donc à repaver.
+ *  La valeur seule ne le dit pas : 0,5 retapé vaut le défaut, et la pleine rive revenait toute seule. */
+export function garderMargeSaisie(ctx: Pick<Ctx, 'roofType' | 'sel' | 'pinned' | 'pitchedLocks'>, champ: { value: string }): boolean {
+  const note = document.getElementById('rp9-setback-note');
+  if (note) note.hidden = false;
+  const texte = champ.value.replace(/\s/g, '').replace(',', '.');
+  if (!texte || !Number.isFinite(Number(texte))) return false;
+  champ.value = champ.value.replace('.', ','); // N5 — un point validé se relit à la virgule, la frappe reste la sienne
+  const change = (ctx.roofType === 'pitched' ? ctx.pitchedLocks.margin : ctx.sel.margin) !== 'keep';
+  ctx.pinned.add('margin');
+  ctx.sel = { ...ctx.sel, margin: 'keep' };
+  ctx.pitchedLocks.margin = 'keep';
+  return change;
+}
+
+/** OBS-ACROTERE — un acrotère n'existe que sur un toit plat. En pente, le 3ᵉ retrait RESTE appliqué (tout le pourtour) : il
+ *  est nommé « au pourtour », jamais masqué (un retrait invisible mais appliqué serait pire). */
+export const motsDuToit = (texte: string, toit: 'flat' | 'pitched'): string =>
+  toit === 'pitched'
+    ? texte.replace('rive+acrotère', 'rive+pourtour').replace(/Retrait d’acrotère/g, 'Retrait au pourtour').replace(/acrotère/g, 'pourtour')
+    : texte;
+
+/** Les mots et le relevé d'acrotère selon le type du toit (plat / pente). */
+export function montrerSelonToit(toit: 'flat' | 'pitched'): void {
+  const libelle = document.getElementById('rp9-setback-parapet')?.closest('label')?.firstChild;
+  if (libelle) libelle.textContent = `${motsDuToit('Retrait d’acrotère', toit)} (m) `;
+  const note = document.getElementById('rp9-setback-note');
+  if (note && toit === 'pitched') note.textContent = motsDuToit(note.textContent ?? '', toit);
+  const releve = document.getElementById('rp11-bat-acrotere') as HTMLInputElement | null;
+  const bloc = releve?.closest('label');
+  if (!releve || !bloc) return;
+  bloc.hidden = toit === 'pitched' && !releve.value.trim(); // une valeur relue reste visible, et expliquée
+  let dit = bloc.querySelector<HTMLElement>('.rp11-bat-acrotere-pente');
+  if (!dit && toit === 'pitched' && !bloc.hidden) {
+    dit = document.createElement('span');
+    dit.className = 'rp11-bat-acrotere-pente block text-lune-faint';
+    dit.textContent = 'Un toit en pente n’a pas d’acrotère. Cette valeur vient du dossier, videz-la si elle est fausse.';
+    bloc.appendChild(dit);
+  }
+  if (dit) dit.hidden = toit !== 'pitched';
 }
 
 /** R93 — les contraintes DURES, avec la tolérance « pile sur la rive » (1 mm, `FREE_EDGE_EPS_M`) que le pavage et la pose libre

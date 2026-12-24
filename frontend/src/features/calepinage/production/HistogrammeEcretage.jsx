@@ -7,6 +7,7 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { ChartFrame, ChartTooltip } from '../../../ui/charts'
 import { CHART_GRID_STYLE, CHART_TOKENS, animationDuration } from '../../../ui/charts/chart-theme.js'
 import { useModeExpert } from '../atelier/modeExpert'
+import { ecouterResultat } from '../atelier/simulationFraiche'
 
 /* ACAL737 — L'ÉCRÊTAGE EN CLAIR : énergie par classe de puissance (ACAL736),
    ligne verticale à la borne de l'onduleur, phrase « x % … plafonne à y kW ».
@@ -84,7 +85,11 @@ export function HistogrammeEcretageVue({ etape }) {
 
 export default function HistogrammeEcretage({ calepinageId }) {
   const [expert] = useModeExpert()
-  const [data, setData] = useState(null)
+  const [lu, setData] = useState(null)
+  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, autre écran), sans seconde requête.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(calepinageId, (d) => setPublie({ id: calepinageId, data: d })), [calepinageId])
+  const data = publie?.id === calepinageId ? publie.data : lu
   useEffect(() => {
     if (!calepinageId || !expert) return undefined
     let actif = true

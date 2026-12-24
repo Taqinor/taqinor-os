@@ -15,7 +15,7 @@ import { exempleContrat, fichierContrat, reponseContrat } from '../../../test/fi
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
-    calepinages: { resultat: vi.fn(), simuler: vi.fn(), explications: vi.fn() },
+    calepinages: { resultat: vi.fn(), simuler: vi.fn(), explications: vi.fn(), exportCsv: vi.fn() },
     moteur: { resultat: vi.fn() },
   },
 }))
@@ -25,6 +25,8 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import DiagrammePertes from './DiagrammePertes'
+import PanneauProduction from './PanneauProduction'
+import { HAUTEUR_RESERVEE } from '../atelier/onglets'
 import CartePostesPertes, { DuSoleilAuReseau } from './CartePostesPertes'
 import ResultatIncomplet from './ResultatIncomplet'
 import ResultatAvantSimulation from './ResultatAvantSimulation'
@@ -66,6 +68,7 @@ describe('DiagrammePertes (CAL143)', () => {
     rendre()
     const etat = screen.getByRole('status', { name: 'Chargement…' })
     expect(etat.querySelector('.skeleton-shimmer'), 'la roue seule : aucun squelette').not.toBeNull()
+    expect(etat.style.minHeight, 'la hauteur du contenu est réservée').toBe(HAUTEUR_RESERVEE)
     expect(screen.queryByTestId('cal143-cascade')).toBeNull()
 
     const donnees = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
@@ -73,6 +76,22 @@ describe('DiagrammePertes (CAL143)', () => {
     servir_({ data: donnees })
     await screen.findByTestId('cal143-cascade')
     expect(screen.queryByRole('status', { name: 'Chargement…' })).toBeNull()
+    expect(screen.getByTestId('cal143-panneau').style.minHeight, 'pertes calculées').toBe(HAUTEUR_RESERVEE)
+  })
+
+  it('ACAL437 — pertes non calculées : même hauteur que le squelette, le vide se tient à la place du diagramme', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide') })
+    rendre()
+    const vide = await screen.findByText('Pertes non calculées')
+    const panneau = screen.getByTestId('cal143-panneau')
+    expect(panneau.style.minHeight).toBe(HAUTEUR_RESERVEE)
+    expect(vide.closest('.flex-1')?.parentElement).toBe(panneau)
+  })
+
+  it.each(['exemple', 'exemple_perime', 'exemple_vide'])('ACAL437 — « %s » : Pertes et Production gardent la hauteur réservée par le squelette, rien ne remonte', async (cas) => {
+    servir(cas)
+    render(<MemoryRouter><DiagrammePertes calepinageId={1} /><PanneauProduction calepinageId={1} /></MemoryRouter>)
+    for (const testId of ['cal143-panneau', 'cal236-panneau']) expect((await screen.findByTestId(testId)).style.minHeight, testId).toBe(HAUTEUR_RESERVEE)
   })
 
   it('affiche chaque poste du contrat, avec sa source', async () => {
@@ -826,6 +845,36 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     </MemoryRouter>,
   )
 
+  /* ACAL2144 — sans coefficient sur la fiche, le résultat incomplet NOMME le champ à remplir et « Renseigner » mène à la
+     fiche du panneau au catalogue (là où la valeur se saisit), pas à l'étape Panneaux qui n'a aucun champ de ce nom. */
+  it('ACAL2144 — une ligne de la fiche du panneau nomme le champ et « Renseigner » mène à la fiche au catalogue', () => {
+    const ligne = {
+      ...BORNE.cascade.a_renseigner.lignes[0], nature: 'fiche_panneau', motif: undefined, section: 'fiche_module',
+      cle: 'temp_coeff_pmax_pct_c', cible: { onglet: 'fiches', champ: 'temp_coeff_pmax_pct_c' },
+    }
+    const aRenseigner = { ...BORNE.cascade.a_renseigner, lignes: [ligne] }
+    const monter = (parcours) => render(
+      <MemoryRouter>
+        <ResultatIncomplet calepinageId={1} parcours={parcours}
+          data={{ production: BORNE.production, cascade: { ...BORNE.cascade, a_renseigner: aRenseigner } }} />
+      </MemoryRouter>,
+    )
+    monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
+    expect(screen.getByTestId('acal700-ligne'))
+      .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
+    cleanup()
+    // Le produit servi sur la ligne elle-même passe avant celui du parcours.
+    aRenseigner.lignes = [{ ...ligne, cible: { ...ligne.cible, produit_id: 7 } }]
+    monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7')
+    cleanup()
+    aRenseigner.lignes = [ligne]
+    // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.
+    monter(null)
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock')
+  })
+
   /* L62A-G2-05 — le banc lisait 19 (« C'est un plafond »), 8 (« à renseigner ») et 7 (rapport, « Prêt à envoyer ? »)
      pour UN résultat. Le nombre servi est la longueur de `production.total.socle_manquant` : la phrase, le compteur et
      « et K autres » le disent tous ; une ligne hors socle est listée (on peut la renseigner) mais n'est pas comptée. */
@@ -1182,5 +1231,31 @@ describe('Ce qui manque — une longueur saisie, pas encore comptée', () => {
   it('aucune longueur ni tracé : le tracé des câbles reste à compléter', async () => {
     const { manqueClair } = await import('./nomsPertes')
     expect(manqueClair({ code: 'chutes_tension', message: "aucun cheminement n'est tracé sur ce plan" }).titre).toBe('À compléter : le tracé des câbles')
+  })
+})
+
+// ACAL700 — sans simulation, l'avertissement du calcul et le contrôle électrique disent chacun « aucune norme » avec sa
+// phrase : le serveur en sert DEUX lignes `norme_absente` (il ne fond que les phrases identiques). Un geste : une ligne.
+describe('ResultatAvantSimulation — un même geste ne se liste qu’une fois (ACAL700)', () => {
+  const calcul = 'aucune norme électrique sélectionnée : les calculs qui en dépendent sont OMIS'
+  const controle = 'Aucune norme électrique n’est choisie : les câbles et les protections ne sont pas calculés.'
+
+  it('deux « norme_absente » vers le même champ : UNE ligne, les deux phrases servies restent lisibles', () => {
+    rendreAvant41([
+      ligne41('norme_absente', 'a_regler', calcul, 'reglages', 'norme'),
+      ligne41('norme_absente', 'a_regler', controle, 'reglages', 'norme'),
+    ])
+    const bloc = screen.getByTestId('cal-avant-liste')
+    expect(within(bloc).getAllByTestId('cal-avant-ligne')).toHaveLength(1)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les valeurs' }))
+    expect(within(bloc).getAllByTestId('cal-avant-servi').map((n) => n.textContent)).toEqual([calcul, controle])
+  })
+
+  it('même titre, destinations différentes : les deux gestes restent', () => {
+    rendreAvant41([
+      ligne41('norme_absente', 'a_regler', calcul, 'reglages', 'norme'),
+      ligne41('terre_protections', 'a_regler', 'aucune norme pour la terre', 'decisions-electriques'),
+    ])
+    expect(within(screen.getByTestId('cal-avant-liste')).getAllByTestId('cal-avant-ligne')).toHaveLength(2)
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { cadrerDansZoneLibre, defilerVersLaCarte } from './cadrageZoneLibre'
+import { cadrerDansZoneLibre, defilerVersLaCarte, estPaysageCourt } from './cadrageZoneLibre'
 
 // Les gestes qui CHOISISSENT une vue (segment Plan/3D de la carte, vues de la feuille « Avancé », boussole) : après
 // l'un d'eux, la coque ne repose plus « Plan » d'office pour la séance. Le cadrage reste reposé à chaque étape.
@@ -72,7 +72,8 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       if (imageScene) return
       imageScene = window.requestAnimationFrame(() => { imageScene = 0; poser() })
     }) : null
-    veilleScene?.observe(coque, { attributes: true, attributeFilter: ['data-scene-courte', 'data-pl-libre'], attributeOldValue: false })
+    // M1 — en paysage court un bandeau qui paraît déplace les pièces sans changer d'attribut : sa hauteur publiée (`style`) recadre aussi.
+    veilleScene?.observe(coque, { attributes: true, attributeFilter: ['data-scene-courte', 'data-pl-libre', ...(estPaysageCourt() ? ['style'] : [])] })
     return () => {
       veilleScene?.disconnect()
       window.cancelAnimationFrame(imageScene)

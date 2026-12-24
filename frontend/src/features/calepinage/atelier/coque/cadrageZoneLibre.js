@@ -23,9 +23,12 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   const rail = boite('[data-testid="cal-rail-etapes"]')
   const place = margesDuPlacement(racine, carte)
   if (place) return place
+  const libre = estPaysageCourt() ? margesDuRectangleLibre(racine, carte) : null
+  if (libre) return libre
   const barreOutils = boite('[data-testid="cal-barre-outils-carte"]')
   const marges = {
-    haut: pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top),
+    // ACAL1824 — la bande d'alertes est aussi posée SUR la carte, sous le bandeau du projet (« Cible estimée », 1 180 × 820).
+    haut: Math.max(pixels(boite('[data-testid="cal-barre-projet"]')?.bottom - carte.top), pixels(boite('.cal-coque-alertes')?.bottom - carte.top)),
     gauche: rail && rail.height > rail.width ? pixels(rail.right - carte.left) : 0,
     droite: pixels(carte.right - boite('#rp9-studio-inspecteur:not([data-tiroir="1"])')?.left),
     bas: Math.max(pixels(carte.bottom - barreOutils?.top), hauteurCouverteParTiroir(racine)),
@@ -136,6 +139,49 @@ function piecesSurCarte(racine, carte, marges, pastilleSurBarre = false, barreCo
   }
 }
 
+/* M1 — paysage court (844 × 390) : les pièces sont posées CÔTE À CÔTE (bulle à gauche, pastille à droite, puce du soleil).
+   Les compter chacune sur toute la largeur laissait 64 px de zone et un toit de 46 px. Ici la zone libre est le plus grand
+   rectangle de la carte qu'aucune pièce ne touche (le plus grand petit côté, puis la plus grande surface), rendu en marges.
+   Chaque marge reste sous la borne du moteur (zoneLibre.ts::borneMarge, 60 % de la carte). */
+export const PAYSAGE_COURT = '(orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px)'
+export const estPaysageCourt = () => typeof window !== 'undefined' && window.matchMedia?.(PAYSAGE_COURT)?.matches === true
+const PIECES_AUTOUR = ['[data-testid="cal-barre-projet"]', '.cal-coque-alertes', '[data-testid="cal-rail-etapes"]', '#rp9-studio-inspecteur',
+  '.cal-tiroir-poignee', '[data-testid="cal-barre-outils-carte"]', '.cal-barre-historique', '#rp9-search', '#rp9-etat-vide',
+  '.maplibregl-ctrl-top-right'].join(', ')
+const PART_MAX_MARGE = 0.6
+
+function margesDuRectangleLibre(racine, carte) {
+  const L = carte.width
+  const H = carte.height
+  const prises = []
+  for (const el of racine.querySelectorAll(`${PIECES_AUTOUR}, ${PIECES_SUR_CARTE}, ${BARRE_SUR_CARTE}`)) {
+    const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
+    if (!r || !(r.width > 0 && r.height > 0)) continue
+    const p = { x0: r.left - carte.left - ECART_PIECE_PX, x1: r.right - carte.left + ECART_PIECE_PX, y0: r.top - carte.top - ECART_PIECE_PX, y1: r.bottom - carte.top + ECART_PIECE_PX }
+    if (p.x1 > 0 && p.x0 < L && p.y1 > 0 && p.y0 < H) prises.push(p)
+  }
+  const bords = (min, max, taille) => [...new Set([0, taille, ...prises.flatMap((p) => [p[min], p[max]])].filter((v) => v >= 0 && v <= taille))].sort((a, b) => a - b)
+  const xs = bords('x0', 'x1', L)
+  let mieux = null
+  const garder = (x0, x1, y0, y1) => {
+    if (y0 > H * PART_MAX_MARGE || H - y1 > H * PART_MAX_MARGE) return
+    const cote = Math.min(x1 - x0, y1 - y0)
+    const aire = (x1 - x0) * (y1 - y0)
+    if (cote >= ZONE_LIBRE_MIN_PX && (!mieux || cote > mieux.cote || (cote === mieux.cote && aire > mieux.aire))) mieux = { x0, x1, y0, y1, cote, aire }
+  }
+  for (const x0 of xs.filter((x) => x <= L * PART_MAX_MARGE)) {
+    for (const x1 of xs.filter((x) => x > x0 && L - x <= L * PART_MAX_MARGE)) {
+      let y = 0
+      for (const p of prises.filter((q) => q.x0 < x1 && q.x1 > x0).sort((a, b) => a.y0 - b.y0)) {
+        if (p.y0 > y) garder(x0, x1, y, p.y0)
+        y = Math.max(y, p.y1)
+      }
+      if (y < H) garder(x0, x1, y, H)
+    }
+  }
+  return mieux && { haut: pixels(mieux.y0), bas: pixels(H - mieux.y1), gauche: pixels(mieux.x0), droite: pixels(L - mieux.x1) }
+}
+
 /** Cadre le toit au-dessus des pièces du bas (`basPx`, lu par le moteur) ; les quatre marges partent aussi en
     `margesPx` pour centrer dans la zone libre (demande croisée au moteur de dessin, `cadrageToit.ts`).
     Rejeu 52 (390 × 664, retour de « Montrer au client », « Invalid LngLat object: (NaN, NaN) ») — le moteur re-pose le cadrage
@@ -184,6 +230,7 @@ export const ZONE_TOIT_MIN_PX = Math.ceil(TOIT_MIN_PX / PART_CADRAGE_TELEPHONE)
 export const ECART_PX = 8
 export const HAUTEUR_PUCE_PX = 44
 export const HAUTEUR_STATUT_PX = 44
+export const HAUTEUR_STATUT_DOUBLE_PX = 112 // TEL-ENTETE : statut + avertissement de superposition, empilés
 export const HAUTEUR_STATUT_COMPACTE_PX = 28
 // `consigne` : la consigne du tracé du constructeur (#rp9-etat-vide, « 1 · Localisez le toit… ») — ACAL1824, CI 50498196658 :
 // hors du placement, elle passait sous la barre d'outils.
@@ -264,7 +311,10 @@ function placer(H, pieces, toit, verrousDonnes, replieSoleil = false) {
     d = disposer(H, pieces, etats)
   }
   // Tout replié et la scène déborde encore (boîte de 40 px) : la puce cède en tout dernier, plutôt que de sortir de la scène.
-  if (d.libre.hauteur < 0 && etats.puce === 'posee' && !verrous.has('puce')) {
+  // ACAL2121 — sortir de la scène (ou toucher les pièces du haut), pas seulement ne laisser aucune zone libre (390 × 560 : 63 px).
+  const haut = d.libre.haut - ECART_PX
+  const occupe = haut + (H - d.libre.bas - ECART_PX) + (haut > 0 ? ECART_PX : 0)
+  if (occupe > H && etats.puce === 'posee' && !verrous.has('puce')) {
     etats.puce = 'masquee'
     replis.push('puce:masquee')
     d = disposer(H, pieces, etats)

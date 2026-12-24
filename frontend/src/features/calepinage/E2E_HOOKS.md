@@ -743,6 +743,7 @@ retiré plus un hook ajouté.
 | `cal-doc-bouton-joindre-ombrage` | document bouton joindre ombrage. |
 | `cal-doc-bouton-joindre-pertes` | document bouton joindre pertes. |
 | `cal-doc-bouton-kml` | document bouton export pour Google Earth (ACAL536). |
+| `cal-doc-co2-omis` | panneau Documents : pourquoi la ligne CO₂ n'est pas écrite (motif servi par le serveur). |
 | `cal-doc-conception` | document conception. |
 | `cal-doc-conception-confirmation` | document conception confirmation. |
 | `cal-doc-conception-remplacement` | avis « ce fichier ne décrit aucun toit », rien d'écrit (T4-X5-009). |
@@ -781,6 +782,8 @@ retiré plus un hook ajouté.
 | `cal-doc-sorties` | document section Plans et exports (ACAL228). |
 | `cal-doc-sorties-carte` | document carte de sortie technique (ACAL228). |
 | `cal-doc-sorties-motif` | document motif d'indisponibilité d'une sortie (ACAL228). |
+| `cal-doc-groupe` | documents Expert — groupe d’un public (préfixe, suffixé de la clé servie) (D107-9). |
+| `cal-doc-public` | documents Expert — destinataire d’une pièce (préfixe, suffixé du code) (D107-9). |
 
 ## FichesIncompletes (`equipements/FichesIncompletes.jsx`)
 
@@ -1169,6 +1172,9 @@ retiré plus un hook ajouté.
 | `cal-docs-attente-relancer` | étape Documents : « Relancer » de la carte dont la préparation dure plus d’une minute et demie (« La préparation dure plus longtemps que prévu »). |
 | `cal-docs-relancer` | étape Documents : lien « Relancer dans Résultats » d’une carte dont la simulation est à relancer (suffixe = clé). |
 | `cal-docs-vide` | étape Documents : aucun document servi. |
+| `cal-docs-vers-expert` | étape Documents guidée : lien vers les autres documents, en mode Expert (D107-9). |
+| `cal-docs-lever` | carte de document bloquée : le geste « Régler » du contrôle bloquant. |
+| `cal-docs-public` | étape Documents guidée — destinataire d’une carte (préfixe, suffixé de la clé) (D107-9). |
 | `cal-docs-info-devis` | étape Documents : bandeau d’information sur le devis. |
 | `cal-docs-avis` | étape Documents : l’avis servi sur une carte (suffixe = clé du document). |
 | `cal-docs-affecter` | étape Documents : bouton « Affecter les chaînes » de la carte DXF sans chaîne affectée : ouvre `?onglet=affectation`. |
@@ -1195,6 +1201,7 @@ retiré plus un hook ajouté.
 | `cal-brouillon-detail-toggle` | bandeau de brouillon : « Voir le détail » / « Masquer le détail » (téléphone). |
 | `cal-brouillon-ignorer` | bandeau de brouillon : « Effacer ce brouillon ». |
 | `cal-brouillon-perime` | bandeau de brouillon : la mention « le dossier a été modifié depuis » (brouillon d’avant un enregistrement fait ailleurs, R105-2). |
+| `cal-brouillon-reprise-ecartee` | bandeau de brouillon : la phrase qui dit qu’une reprise a été écartée parce que la conception a été enregistrée entre-temps (le travail reste proposé). |
 | `cal-brouillon-reprendre` | bandeau de brouillon : « Reprendre le brouillon » (ou « Reprendre mon brouillon sur la nouvelle version »). |
 | `cal-brouillon-resume` | bandeau de brouillon : ce qu’il contient (« 14 panneaux posés · étape Panneaux », R105-5). |
 

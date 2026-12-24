@@ -7,19 +7,10 @@ import { readFileSync } from 'node:fs'
 import { dateHeureMaroc } from '../../../lib/format'
 import { join } from 'node:path'
 
-/* ============================================================================
-   CALX320 — le panneau « Documents » BASCULE sur l'inventaire `documents/`
-   (CALX291/321/322), DISTINCT de `sorties/` (CALX19/20-24, retiré de CE
-   panneau — voir l'en-tête de `PanneauDocuments.jsx`).
-   ----------------------------------------------------------------------------
-   PACT10/PACT13 — AUCUNE CHARGE UTILE RETAPÉE ICI : les payloads viennent du
-   document committé `backend/django_core/apps/calepinage/contract_samples/
-   calepinage_documents.json`, le MÊME que le test backend
-   `apps/calepinage/tests/test_calx291_contrat_documents.py` affirme. Un mock
-   écrit à la main serait une DEUXIÈME source de vérité (l'incident
-   « AO — Tableau de bord » du 03/08/2026, exactement ce que ces helpers
-   empêchent).
-   ========================================================================== */
+/* CALX320 — le panneau « Documents » lit l'inventaire `documents/` (CALX291/321/322), distinct de `sorties/` (voir
+   `PanneauDocuments.jsx`). PACT10/PACT13 — aucune charge utile retapée ici : les payloads viennent du document committé
+   `contract_samples/calepinage_documents.json`, le même que `apps/calepinage/tests/test_calx291_contrat_documents.py`
+   affirme (un mock écrit à la main serait une deuxième source de vérité). */
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
@@ -124,6 +115,7 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
   })
 
   it('un document DISPONIBLE : bouton actif, aucun motif ni manque affichés', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce(reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'))
     servirInventaire('exemple') // rapport_etude disponible=true ici
 
     rendre()
@@ -132,6 +124,9 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(bouton).toBeEnabled()
     expect(screen.queryByTestId('cal-doc-motif-rapport_etude')).toBeNull()
     expect(screen.queryByTestId('cal-doc-manque-rapport_etude')).toBeNull()
+    expect(screen.getByTestId('cal-doc-sortie-rapport_etude')).toHaveTextContent('Pour le client') // DOC-PUBLIC
+    await act(async () => {}) // DOC-DEVIS-ENVOYE-2 — le devis LIÉ est déjà dit par la coque : pas de doublon ici
+    expect(screen.queryByText(/DEV-202610-0042/)).toBeNull()
   })
 
   it('sans conception (exemple_vide) : les DIX boutons sont inactifs, motif ET manque lisibles', async () => {
@@ -421,122 +416,6 @@ describe('PanneauDocuments — images jointes (CALX302/CALX320)', () => {
   })
 })
 
-describe('PanneauDocuments — export/import du document de conception (CALX28)', () => {
-  it('les deux boutons sont toujours visibles, HORS de l’inventaire (`disponible` ne les gouverne pas)', async () => {
-    servirInventaire('exemple_vide') // tout le reste est indisponible ici
-
-    rendre(2)
-
-    expect(await screen.findByTestId('cal-doc-bouton-export-layout')).toBeEnabled()
-    expect(screen.getByTestId('cal-doc-bouton-import-layout')).toBeEnabled()
-  })
-
-  it('exporter télécharge le document TEL QUEL en JSON', async () => {
-    servirInventaire('exemple')
-    calepinageApi.calepinages.exporterConception.mockResolvedValue({
-      data: { roof_layout: { version: 2, zones: [] }, layout_hash: 'abc123', schema_version: 2 },
-    })
-    const utilisateur = userEvent.setup()
-
-    rendre(1)
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-export-layout'))
-
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
-    expect(calepinageApi.calepinages.exporterConception).toHaveBeenCalledWith(1)
-    expect(downloadBlob.mock.calls[0][1]).toBe('conception-calepinage-1.json')
-    const contenu = JSON.parse(await downloadBlob.mock.calls[0][0].text())
-    expect(contenu.layout_hash).toBe('abc123')
-  })
-
-  it('importer un document valide confirme l’enregistrement', async () => {
-    servirInventaire('exemple')
-    calepinageApi.calepinages.importerConception.mockResolvedValue({
-      data: { calepinage: 1, layout_hash: 'nouveau-hash', inchange: false },
-    })
-    const utilisateur = userEvent.setup()
-
-    rendre(1)
-    const document = { version: 2, zones: [] }
-    const fichier = new File([JSON.stringify(document)], 'conception.json', { type: 'application/json' })
-    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
-
-    await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-conception-confirmation'))
-        .toHaveTextContent('Conception importée et enregistrée.')
-    })
-    expect(calepinageApi.calepinages.importerConception).toHaveBeenCalledWith(1, document)
-  })
-
-  // ACAL2062 (rejeu 15, défaut 3) — le serveur nomme l'endroit en mots (`io_layout._phrase_erreur_schema`), plus le chemin pointé.
-  it('un document invalide nomme l’endroit du premier défaut en mots, sans chemin pointé, et n’écrase rien', async () => {
-    servirInventaire('exemple')
-    calepinageApi.calepinages.importerConception.mockRejectedValue({
-      response: {
-        status: 400,
-        data: { 'zones.0.vertices': 'Document refusé : toit 1, sommets : trop peu de sommets.' },
-      },
-    })
-    const utilisateur = userEvent.setup()
-
-    rendre(1)
-    const fichier = new File([JSON.stringify({ version: 2, zones: [{}] })], 'conception.json',
-      { type: 'application/json' })
-    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
-
-    await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-conception')).toHaveTextContent('Document refusé : toit 1, sommets')
-    })
-    expect(screen.getByTestId('cal-doc-conception')).not.toHaveTextContent(/zones\.0|\w\.\w|\[|_/)
-    expect(screen.queryByTestId('cal-doc-conception-confirmation')).toBeNull()
-    expect(downloadBlob).not.toHaveBeenCalled()
-  })
-
-  it('T4-X5-009 — un fichier sans toit n’écrase rien et ne remplace qu’après confirmation en mots', async () => {
-    servirInventaire('exemple')
-    const message = 'Ce fichier ne décrit aucun toit (ni contour ni pan) : l’importer effacerait le toit déjà '
-      + 'dessiné. Rien n’a été enregistré.'
-    calepinageApi.calepinages.importerConception
-      .mockRejectedValueOnce({
-        response: { status: 409, data: { roof_layout: message, confirmation_requise: true } },
-      })
-      .mockResolvedValueOnce({ data: { calepinage: 1, layout_hash: 'h2', inchange: false } })
-    const utilisateur = userEvent.setup()
-
-    rendre(1)
-    const document = { version: 2, zones: [] }
-    const fichier = new File([JSON.stringify(document)], 'conception.json', { type: 'application/json' })
-    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
-
-    const avis = await screen.findByTestId('cal-doc-conception-remplacement')
-    expect(avis).toHaveTextContent('Rien n’a été enregistré.')
-    expect(avis).not.toHaveTextContent('confirmation_requise')
-    expect(screen.queryByTestId('cal-doc-conception-confirmation')).toBeNull()
-
-    await utilisateur.click(screen.getByTestId('cal-doc-bouton-remplacer-toit'))
-    await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-conception-confirmation'))
-        .toHaveTextContent('Conception importée et enregistrée.')
-    })
-    expect(calepinageApi.calepinages.importerConception).toHaveBeenLastCalledWith(
-      1, { roof_layout: document, remplacer_toit: true })
-    expect(screen.queryByTestId('cal-doc-conception-remplacement')).toBeNull()
-  })
-
-  it('un JSON illisible est refusé AVANT tout appel serveur, même régime d’erreur', async () => {
-    servirInventaire('exemple')
-    const utilisateur = userEvent.setup()
-
-    rendre(1)
-    const fichier = new File(['{ceci n\'est pas du JSON'], 'conception.json', { type: 'application/json' })
-    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
-
-    await waitFor(() => {
-      expect(screen.getByTestId('cal-doc-conception')).toHaveTextContent('JSON valide')
-    })
-    expect(calepinageApi.calepinages.importerConception).not.toHaveBeenCalled()
-  })
-})
-
 describe('PanneauDocuments — joindre la carte de chaleur (CALX302)', () => {
   const rendreAvecBuilder = (builderApi, calepinageId = 1) => render(
     <MemoryRouter><PanneauDocuments calepinageId={calepinageId} builderApi={builderApi} /></MemoryRouter>,
@@ -654,21 +533,24 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
         documents: [{ ...doc, disponible: true, manque: [], motif_indisponible: null }],
       },
     })
-    calepinageApi.calepinages.declencherDocument.mockResolvedValue({
-      data: {
-        document: 9, nom: 'Dossier de fin de chantier',
-        pieces: [{ code: 'plan_pose', libelle: 'Plan de pose', pages: 2 }],
-        pages_attendues: 2, signalements: ['Recette IEC 62446-1 : à fournir par le chantier.'],
-      },
-    })
+    calepinageApi.calepinages.declencherDocument.mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      .mockRejectedValueOnce({ code: 'ERR_NETWORK' }).mockRejectedValueOnce({ response: { status: 500, data: '<h1>Server Error</h1>' } })
+      .mockResolvedValue({ data: {
+        document: 9, nom: 'Dossier de fin de chantier', pieces: [{ code: 'plan_pose', libelle: 'Plan de pose', pages: 2 }],
+        pages_attendues: 2, signalements: ['Recette IEC 62446-1 : à fournir par le chantier.'] } })
     const utilisateur = userEvent.setup()
-
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-dossier_fin_chantier'))
+    expect(await screen.findByTestId('cal-doc-erreurs')).toHaveTextContent('n’a pas pu être composé à temps')
+    for (const phrase of [/connexion interrompue/i, /le serveur n’a pas pu composer ce document/i]) { // DOC-ECHEC-2 : en clair, avec le geste de reprise
+      await utilisateur.click(screen.getByRole('button', { name: 'Réessayer' }))
+      await waitFor(() => expect(screen.getByTestId('cal-doc-erreurs')).toHaveTextContent(phrase))
+    }
+    await utilisateur.click(screen.getByRole('button', { name: 'Réessayer' }))
 
     expect(await screen.findByTestId('cal-doc-post-signalements'))
       .toHaveTextContent('Recette IEC 62446-1')
-    expect(calepinageApi.calepinages.declencherDocument).toHaveBeenCalledWith(doc.endpoint)
+    expect(calepinageApi.calepinages.declencherDocument).toHaveBeenCalledWith(doc.endpoint, undefined, { timeout: 120000, suppressErrorToast: true })
     expect(calepinageApi.calepinages.telechargerDocument).not.toHaveBeenCalled()
     expect(screen.getByTestId('cal-doc-post-lien-ged')).toHaveAttribute('href', '/ged')
   })
@@ -746,15 +628,15 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
   it('Remettre dit à l’écran la version créée, puis « déjà remise » au second clic', async () => {
     servirInventaire('exemple')
     calepinageApi.calepinages.remettreDocument
-      .mockResolvedValueOnce({ data: { numero: 3, deja_remise: false } })
-      .mockResolvedValueOnce({ data: { numero: 3, deja_remise: true } })
+      .mockResolvedValueOnce({ data: documentContrat(APP, NOM).remise.exemple })
+      .mockResolvedValueOnce({ data: documentContrat(APP, NOM).remise.exemple_deja_remise_200 })
     const utilisateur = userEvent.setup()
 
     rendre()
     const bouton = await screen.findByTestId('cal-doc-remettre-rapport_etude')
     await utilisateur.click(bouton)
     expect(await screen.findByTestId('cal-doc-remise-retour-rapport_etude'))
-      .toHaveTextContent('Document remis : v3 est enregistrée.')
+      .toHaveTextContent('Document remis : v3 est enregistrée. Version du 04/10/2026 09:00.') // DOC-VERSIONS-PLAN
 
     await utilisateur.click(screen.getByTestId('cal-doc-remettre-rapport_etude'))
     await waitFor(() => expect(screen.getByTestId('cal-doc-remise-retour-rapport_etude'))
@@ -827,7 +709,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
-    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes")
+    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé : 0 s") // DOC-ATTENTE
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][2])
       .toEqual({ timeout: 120000, suppressErrorToast: true })
     rejeter({ code: 'ECONNABORTED' })
@@ -856,7 +738,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     vi.useFakeTimers()
     try {
       await act(async () => { fireEvent.click(bouton) })
-      expect(within(carte).getByTestId('acal769-attente')).toHaveTextContent('Préparation en cours')
+      expect(within(carte).getByTestId('acal769-attente')).toHaveTextContent('Préparation en cours. Écoulé') // DOC-ATTENTE-2 : après 202, aucun maximum
       expect(bouton).toBeDisabled()
       expect(downloadBlob).not.toHaveBeenCalled()
       await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
@@ -949,6 +831,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     for (const code of ['planche_pdf', 'plan_pose_pdf', 'note_calcul_pdf', 'dxf', 'tableur_csv', 'pack_technique']) {
       expect(await screen.findByTestId(`cal-doc-bouton-${code}`)).toBeInTheDocument()
     }
+    expect(screen.getByTestId('cal-doc-sorties-carte-plan_pose_pdf')).toHaveTextContent('Pour l’équipe de pose') // DOC-PUBLIC
     // sortie indisponible : motif servi, bouton inactif
     expect(screen.getByTestId('cal-doc-bouton-plan_masse_pdf')).toBeDisabled()
     expect(screen.getByTestId('cal-doc-sorties-motif-plan_masse_pdf'))
@@ -969,6 +852,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     calepinageApi.calepinages.sorties.mockResolvedValue({ ...sorties, data: cle === undefined ? sansCle : { ...sansCle, dxf_porte_les_chaines: cle } })
     rendre()
     const ligne = await screen.findByTestId('cal-doc-sorties-carte-dxf')
+    expect(within(ligne).getByTestId('cal-doc-public-dxf')).toHaveTextContent('Usage interne') // D107-9
     if (phrase) expect(ligne).toHaveTextContent(phrase)
     else expect(ligne.textContent).not.toMatch(/numéroté/)
     const texteAvis = within(ligne).queryByTestId('cal-docs-avis-dxf')
@@ -1080,11 +964,12 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
 
   it('R3-20 : un dépassement de délai sur une sortie dit quoi faire, en français', async () => {
     servirSorties()
-    calepinageApi.calepinages.telechargerSortie.mockRejectedValue(
-      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    calepinageApi.calepinages.telechargerSortie.mockImplementation(() => new Promise((_ok, ko) => setTimeout(() => ko(
+      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })), 300)))
     const utilisateur = userEvent.setup()
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-note_calcul_pdf'))
+    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé :") // DOC-ATTENTE
     const texte = await screen.findByText(/n'a pas fini de préparer ce document en 2 minutes/)
     expect(texte).toBeInTheDocument()
     expect(screen.queryByText(/timeout of/)).toBeNull()
@@ -1168,6 +1053,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(carte.querySelector('svg[aria-hidden="true"]')).toBeTruthy() // la vignette
       expect(within(carte).getByRole('button', { name: /Télécharger/ })).toBeTruthy()
     }
+    expect(within(cartes[0]).getByTestId('cal-docs-public-plan_pose')).toHaveTextContent('Pour l’équipe de pose') // D107-9
     // ACAL1726 — « Aperçu » et « Télécharger » du document choisi vivent dans la colonne d'aperçu, plus sur la carte
     expect(within(cartes[0]).queryByRole('button', { name: 'Aperçu' })).toBeNull()
     const apercu = within(droite).getByTestId('cal-docs-colonne-apercu')
@@ -1294,6 +1180,8 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   })
 
   it('ACAL1726 : chaque carte porte sa pastille « Prêt · PDF » ou « Il manque : … » (le libellé servi)', async () => {
+    const recu = reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'); recu.data.conception.devis_lie = null // non lié
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce(recu)
     servir()
     monter()
     await screen.findByTestId('cal-docs-liste')
@@ -1302,6 +1190,8 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     // `plan_cablage` n'est pas prêt dans l'exemple du contrat : son manque est celui du serveur, mot pour mot
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
+    expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour le distributeur d’électricité') // DOC-PUBLIC
+    expect(await screen.findByText('Le devis DEV-202610-0042 envoyé du lead n’est pas lié à ce calepinage.')).toBeInTheDocument()
   })
 
   it('N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif', async () => {
@@ -1507,7 +1397,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
       await act(async () => { vi.advanceTimersByTime(91000) })
-      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('elle continue, patientez')
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('elle continue, patientez. Écoulé : 1 min 31 s') // DOC-ATTENTE
       expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
       await act(async () => { echoue({ code: 'ECONNABORTED' }) })
       vi.useRealTimers() // `findBy` sonde par minuterie : elle doit redevenir réelle
@@ -1529,7 +1419,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     try {
       await act(async () => { fireEvent.click(icone) })
       expect(downloadBlob).not.toHaveBeenCalled()
-      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent(/Préparation en cours/)
+      expect(screen.getByTestId('cal-docs-attente')).toHaveTextContent('Préparation en cours. Écoulé') // DOC-ATTENTE-2
       expect(screen.queryByTestId('cal-docs-attente-relancer')).toBeNull()
       await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
       expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
@@ -1807,7 +1697,6 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
   })
 })
 
-
 describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma dessiné (ACAL1723)', () => {
   const pret = exempleContrat(APP, 'calepinage_pret_a_envoyer', 'exemple')
   const servirPieceCablagePrete = () => {
@@ -1818,7 +1707,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     cablage.motif_indisponible = ''
     calepinageApi.calepinages.documents.mockResolvedValue(inventaire)
     calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat(APP, 'calepinage_sorties', 'exemple'))
-    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret } })
+    calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue({ data: { ...pret, controles: pret.controles.filter((c) => c.etat !== 'bloquant') } })
   }
   const monter = () => render(
     <MemoryRouter>
@@ -1869,6 +1758,18 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, schema_unifilaire: exportable } })
     monter()
     expect(await screen.findByTestId('cal-docs-pastille-schema')).toHaveTextContent('Prêt · PDF')
+  })
+
+  // D-ACAL-374 — facteur d'émission sans source ou sans date : la carte du rapport dit quel réglage renseigner.
+  it('CO₂ omis : la carte du rapport d’étude dit quel réglage renseigner', async () => {
+    const { motif } = documentContrat(APP, NOM).co2_omis.facteur_incomplet
+    servirPieceCablagePrete()
+    const inventaire = (await calepinageApi.calepinages.documents()).data
+    calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, co2_omis: { motif } } })
+    monter()
+    expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
+    // … et mène au réglage qui lève l’omission.
+    expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2')
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {
@@ -1966,9 +1867,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
   })
 })
 
-/* Reprise de 9609fe480 — `useResource` garde la dernière lecture quand ses paramètres changent : passer du calepinage A
-   (lu) au calepinage B dont la lecture échoue laissait les cartes de A à l'écran (`error && !data` faux, `data` = A). Un
-   autre calepinage est un autre panneau : rien de A ne survit au changement d'identifiant. */
+/* Reprise de 9609fe480 — un autre calepinage est un autre panneau : une lecture de B en échec ne garde rien de A. */
 describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () => {
   it('A lu, puis B dont la lecture échoue : l’erreur de B, aucune carte de A', async () => {
     calepinageApi.calepinages.documents.mockImplementation((id) => (String(id) === '1'
@@ -1982,5 +1881,119 @@ describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () =>
     expect(screen.queryByTestId('cal-doc-panneau')).toBeNull()
     expect(document.querySelectorAll('[data-testid^="cal-doc-sortie-"]')).toHaveLength(0)
     expect(screen.queryByTestId('cal-doc-empreinte')).toBeNull()
+  })
+})
+
+it('D107-9 — le Guidé renvoie vers l’Expert, qui range chaque pièce sous le public servi', async () => {
+  servirInventaire('exemple'); calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat('calepinage', 'calepinage_sorties', 'exemple'))
+  render(<MemoryRouter><PanneauDocuments calepinageId={1} guide /></MemoryRouter>)
+  await userEvent.setup().click(await screen.findByTestId('cal-docs-vers-expert'))
+  const groupe = (cle) => within(screen.getByTestId(`cal-doc-groupe-${cle}`))
+  expect(groupe('client').getByTestId('cal-doc-sortie-rapport_etude').parentElement).toHaveTextContent('Pour le client')
+  expect(groupe('distributeur').getByTestId('cal-doc-sorties-carte-note_calcul_pdf')).toBeInTheDocument()
+  expect(groupe('interne').getByTestId('cal-doc-sorties-carte-dxf')).toBeInTheDocument()
+  localStorage.clear()
+})
+
+describe('PanneauDocuments — export/import du document de conception (CALX28)', () => {
+  it('les deux boutons sont toujours visibles, HORS de l’inventaire (`disponible` ne les gouverne pas)', async () => {
+    servirInventaire('exemple_vide') // tout le reste est indisponible ici
+    rendre(2)
+    expect(await screen.findByTestId('cal-doc-bouton-export-layout')).toBeEnabled()
+    expect(screen.getByTestId('cal-doc-bouton-import-layout')).toBeEnabled()
+  })
+
+  it('exporter télécharge le document TEL QUEL en JSON', async () => {
+    servirInventaire('exemple')
+    calepinageApi.calepinages.exporterConception.mockResolvedValue({
+      data: { roof_layout: { version: 2, zones: [] }, layout_hash: 'abc123', schema_version: 2 },
+    })
+    const utilisateur = userEvent.setup()
+    rendre(1)
+    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-export-layout'))
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
+    expect(calepinageApi.calepinages.exporterConception).toHaveBeenCalledWith(1)
+    expect(downloadBlob.mock.calls[0][1]).toBe('conception-calepinage-1.json')
+    const contenu = JSON.parse(await downloadBlob.mock.calls[0][0].text())
+    expect(contenu.layout_hash).toBe('abc123')
+  })
+
+  it('importer un document valide confirme l’enregistrement', async () => {
+    servirInventaire('exemple')
+    calepinageApi.calepinages.importerConception.mockResolvedValue({
+      data: { calepinage: 1, layout_hash: 'nouveau-hash', inchange: false },
+    })
+    const utilisateur = userEvent.setup()
+    rendre(1)
+    const document = { version: 2, zones: [] }
+    const fichier = new File([JSON.stringify(document)], 'conception.json', { type: 'application/json' })
+    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
+    await waitFor(() => {
+      expect(screen.getByTestId('cal-doc-conception-confirmation'))
+        .toHaveTextContent('Conception importée et enregistrée.')
+    })
+    expect(calepinageApi.calepinages.importerConception).toHaveBeenCalledWith(1, document)
+  })
+
+  // ACAL2062 (rejeu 15, défaut 3) — le serveur nomme l'endroit en mots (`io_layout._phrase_erreur_schema`), plus le chemin pointé.
+  it('un document invalide nomme l’endroit du premier défaut en mots, sans chemin pointé, et n’écrase rien', async () => {
+    servirInventaire('exemple')
+    calepinageApi.calepinages.importerConception.mockRejectedValue({
+      response: {
+        status: 400,
+        data: { 'zones.0.vertices': 'Document refusé : toit 1, sommets : trop peu de sommets.' },
+      },
+    })
+    const utilisateur = userEvent.setup()
+    rendre(1)
+    const fichier = new File([JSON.stringify({ version: 2, zones: [{}] })], 'conception.json',
+      { type: 'application/json' })
+    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
+    await waitFor(() => {
+      expect(screen.getByTestId('cal-doc-conception')).toHaveTextContent('Document refusé : toit 1, sommets')
+    })
+    expect(screen.getByTestId('cal-doc-conception')).not.toHaveTextContent(/zones\.0|\w\.\w|\[|_/)
+    expect(screen.queryByTestId('cal-doc-conception-confirmation')).toBeNull()
+    expect(downloadBlob).not.toHaveBeenCalled()
+  })
+
+  it('T4-X5-009 — un fichier sans toit n’écrase rien et ne remplace qu’après confirmation en mots', async () => {
+    servirInventaire('exemple')
+    const message = 'Ce fichier ne décrit aucun toit (ni contour ni pan) : l’importer effacerait le toit déjà '
+      + 'dessiné. Rien n’a été enregistré.'
+    calepinageApi.calepinages.importerConception
+      .mockRejectedValueOnce({
+        response: { status: 409, data: { roof_layout: message, confirmation_requise: true } },
+      })
+      .mockResolvedValueOnce({ data: { calepinage: 1, layout_hash: 'h2', inchange: false } })
+    const utilisateur = userEvent.setup()
+    rendre(1)
+    const document = { version: 2, zones: [] }
+    const fichier = new File([JSON.stringify(document)], 'conception.json', { type: 'application/json' })
+    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
+    const avis = await screen.findByTestId('cal-doc-conception-remplacement')
+    expect(avis).toHaveTextContent('Rien n’a été enregistré.')
+    expect(avis).not.toHaveTextContent('confirmation_requise')
+    expect(screen.queryByTestId('cal-doc-conception-confirmation')).toBeNull()
+    await utilisateur.click(screen.getByTestId('cal-doc-bouton-remplacer-toit'))
+    await waitFor(() => {
+      expect(screen.getByTestId('cal-doc-conception-confirmation'))
+        .toHaveTextContent('Conception importée et enregistrée.')
+    })
+    expect(calepinageApi.calepinages.importerConception).toHaveBeenLastCalledWith(
+      1, { roof_layout: document, remplacer_toit: true })
+    expect(screen.queryByTestId('cal-doc-conception-remplacement')).toBeNull()
+  })
+
+  it('un JSON illisible est refusé AVANT tout appel serveur, même régime d’erreur', async () => {
+    servirInventaire('exemple')
+    const utilisateur = userEvent.setup()
+    rendre(1)
+    const fichier = new File(['{ceci n\'est pas du JSON'], 'conception.json', { type: 'application/json' })
+    await utilisateur.upload(await screen.findByTestId('cal-doc-fichier-import-layout'), fichier)
+    await waitFor(() => {
+      expect(screen.getByTestId('cal-doc-conception')).toHaveTextContent('JSON valide')
+    })
+    expect(calepinageApi.calepinages.importerConception).not.toHaveBeenCalled()
   })
 })

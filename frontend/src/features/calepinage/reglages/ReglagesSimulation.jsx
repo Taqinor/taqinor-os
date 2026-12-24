@@ -7,6 +7,7 @@ import { useHasPermission } from '../../../hooks/useHasPermission'
 import { Badge, Button, Card, Spinner } from '../../../ui'
 import { useFormSafety } from '../../../ui/useFormSafety'
 import ReglagesSite from './ReglagesSite'
+import ReglagesFacteurCO2 from './ReglagesFacteurCO2' // D-ACAL-374
 import ReglagesGabaritsObstacle from './ReglagesGabaritsObstacle'
 import DemarrageRapide from './DemarrageRapide'
 import { referenceLisible } from './profilDepart'
@@ -758,6 +759,7 @@ export default function ReglagesSimulation() {
       />
 
       <ReglagesSite imagerie={imagerie} />
+      <ReglagesFacteurCO2 />
       <ReglagesGabaritsObstacle zonesTypes={zonesTypes} />
       <ReglagesNorme normeElectrique={normeServie} />
 

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
+import { render, screen, cleanup, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -23,16 +23,31 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
    test). L'API du module est le même proxy permissif que `Rail.test.jsx`.
    ========================================================================== */
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }))
+// `reel` : le balayage du dossier archivé (en bas) passe par le vrai client d'API et tous les droits.
+const mocks = vi.hoisted(() => ({ get: vi.fn(), reel: false }))
+
+vi.mock('../../../hooks/useHasPermission', async (importActual) => {
+  const vrai = await importActual()
+  return {
+    ...vrai,
+    useHasPermission: (...a) => (mocks.reel ? true : vrai.useHasPermission(...a)),
+    useCanListAssignableUsers: (...a) => (mocks.reel ? true : vrai.useCanListAssignableUsers(...a)),
+  }
+})
 
 vi.mock('../../../api/axios', async () => (await import('../../../test/fixtures/proxyPermissif'))
   .moduleApiPermissif({ get: (...a) => mocks.get(...a) }))
 
-vi.mock('../../../api/calepinageApi', async () => (await import('../../../test/fixtures/proxyPermissif')).moduleApiPermissif())
+vi.mock('../../../api/calepinageApi', async (importActual) => {
+  const vrai = (await importActual()).default
+  const permissif = (await import('../../../test/fixtures/proxyPermissif')).moduleApiPermissif().default
+  return { default: new Proxy({}, { get: (_cible, prop) => (mocks.reel ? vrai[prop] : permissif[prop]) }) }
+})
 vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } }))
 
 import Rail from './Rail'
 import { ONGLETS, PARAM_ONGLET, ongletParCle } from './onglets'
+import { documentContrat } from '../../../test/fixtures/contractSamples'
 
 const URL_VUES = '/uxviews/saved-views/'
 
@@ -135,4 +150,94 @@ describe('CALX397 — la mesure d’usage des onglets', () => {
       expect(`calepinage:${entree.cle}`.length, entree.cle).toBeLessThanOrEqual(80)
     }
   })
+})
+
+/* Dossier ARCHIVÉ (`contexte.archive`) : le tiroir « Avancé » ne garde AUCUN bouton d'écriture actif, sur aucun onglet.
+   Le balayage lit le registre des onglets ; seuls les gestes de LECTURE listés ci-dessous restent actifs. */
+
+const lireContrat = (nom, variante = 'exemple') => {
+  try {
+    const contrat = documentContrat('calepinage', nom)
+    return contrat[variante] ?? contrat.exemple ?? {}
+  } catch { return {} }
+}
+const NOMS = {
+  '': 'calepinage_detail', 'design-context': 'calepinage_design_context', layout: 'roof_layout_v2.schema',
+  resultat: 'calepinage_resultat', 'pose-reelle': 'calepinage_asbuilt_ecarts', 'schema-unifilaire': 'calepinage_sld',
+  parcours: 'calepinage_parcours_guide', 'dossiers-reglementaires': 'dossiers_reglementaires',
+  comparer: 'variantes_comparer', 'bom-fixation': 'calepinage_fixation_bom', 'export-projet.json': 'export_projet',
+}
+const lire = (url) => {
+  if (/parametres\/$/.test(url)) return lireContrat('parametres_calepinage')
+  if (/systemes-fixation/.test(url)) return lireContrat('calepinage_systemes_fixation')
+  const chemin = /calepinages\/\d+\/(.*?)\/?$/.exec(url)?.[1]
+  if (chemin === undefined) return {}
+  if (chemin === 'versions') return lireContrat('calepinage_versions_liste', 'exemple_liste')
+  if (/^versions\/\d+\/diff$/.test(chemin)) return lireContrat('calepinage_versions_diff')
+  if (chemin === 'variantes') return lireContrat('calepinage_variantes_liste', 'exemple_liste')
+  return lireContrat(NOMS[chemin] ?? `calepinage_${chemin.replace(/[-/.]/g, '_')}`)
+}
+
+const RAISON = 'Dossier archivé — restaurez-le pour modifier.'
+const CTX = documentContrat('calepinage', 'calepinage_design_context').exemple
+const ARCHIVE = { ...CTX, archive: true, modifiable: false, permissions: { peut_modifier: true, peut_relever: true } }
+
+// LECTURES : expliquer, télécharger, prévisualiser, déplier, naviguer, changer de vue ou de sélection.
+const LECTURES = /^(\?|Pourquoi ce chiffre|Télécharger|Aperçu|Voir|Régler dans|Exporter|Comparer avec|Où va|Réessayer|Irradiation|Couleur de la lumière|Teinter par|Affecter les chaînes$|Comparer des capacités)/
+const LECTURES_REPERES = /^(cal234-module-|acal617-lien)/
+
+// Les sélecteurs de COMPARAISON (quelle variante, quelle version) ne changent que la vue.
+const CHOIX_DE_VUE = /^(Variante de (gauche|droite)|Version|État)/
+
+const boutonsActifs = (racine) => [...racine.querySelectorAll('button, input[type="file"]')]
+  .filter((b) => !b.matches(':disabled') && b.getAttribute('aria-disabled') !== 'true' && b.getAttribute('role') !== 'tab')
+
+const nom = (b) => ((b.textContent || b.getAttribute('aria-label') || '').trim() || b.getAttribute('data-testid') || b.id || b.type)
+
+async function monter(cle, contexte) {
+  render(
+    <MemoryRouter initialEntries={[`/calepinage/7?mode=expert&onglet=${cle}`]}>
+      <Routes>
+        <Route path="/calepinage/:id" element={(
+          <Rail calepinageId={7} contexte={contexte} lectureSeule={contexte.archive === true}
+            expert onBasculerExpert={() => {}} dansCoque />
+        )} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  const panneau = await screen.findByTestId('cal-onglet-panneau')
+  await waitFor(() => {
+    expect(panneau.textContent).not.toMatch(/Chargement/)
+    expect(panneau.querySelector('[aria-label="Chargement…"]')).toBeNull()
+  }, { timeout: 30000 })
+  for (let tour = 0; tour < 5; tour += 1) await act(async () => {})
+  return panneau
+}
+
+describe('Rail — dossier archivé : aucun bouton d’écriture actif dans « Avancé »', () => {
+  beforeEach(() => {
+    mocks.reel = true
+    // Toutes les lectures rendent l'échantillon de contrat du serveur : les écrans affichent leurs gestes.
+    mocks.get.mockImplementation(async (url) => ({ data: lire(String(url)), headers: {} }))
+  })
+  afterEach(() => { mocks.reel = false })
+
+  beforeAll(async () => { await import('./panneauxAtelier'); await import('./panneauxChantier') }, 600000)
+
+  it.each(ONGLETS.map((o) => o.cle))('onglet %s', async (cle) => {
+    const panneau = await monter(cle, ARCHIVE)
+    expect(screen.queryByTestId('cal-onglet-erreur')).toBeNull()
+    expect(screen.getByText(RAISON)).toBeInTheDocument()
+    const ecritures = boutonsActifs(panneau)
+      .filter((b) => !(b.getAttribute('role') === 'combobox' && CHOIX_DE_VUE.test(b.getAttribute('aria-label') ?? '')))
+      .filter((b) => !LECTURES.test(nom(b)) && !LECTURES_REPERES.test(b.getAttribute('data-testid') ?? ''))
+      .map(nom)
+    expect(ecritures).toEqual([])
+  }, 60000)
+
+  it('dossier ouvert non archivé : les mêmes écritures restent actives, sans la raison', async () => {
+    const panneau = await monter('releve', { ...CTX, archive: false })
+    expect(screen.queryByText(RAISON)).toBeNull()
+    await waitFor(() => expect(boutonsActifs(panneau).map(nom)).toContain('+ Ajouter une chaîne'))
+  }, 60000)
 })

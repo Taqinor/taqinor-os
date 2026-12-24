@@ -1,19 +1,22 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { messageRefus } from './commun/refusServeur'
 import { Link, useParams } from 'react-router-dom'
 import { AlertCircle, Check } from 'lucide-react'
 import calepinageApi from '../../api/calepinageApi'
 import { cleDuCorps, oublierCle } from './cleIdempotence'
 import useResource from '../../hooks/useResource'
+import { estDelaiDepasse } from './delaiReseau'
 import useSuiviJob from './production/useSuiviJob'
 import Pourquoi from './commun/Pourquoi'
 import { formatNumber } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
+import { ecouterResultat } from './atelier/resultatPartage'
 import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../../ui'
+import ZoneEcriture from './commun/ZoneEcriture'
 
 /* ============================================================================
    CAL42 — COMPARER LES VARIANTES d'un calepinage (CAL105 fondue ici).
@@ -48,6 +51,11 @@ import {
    (`commun/refusServeur.js` : `{detail}`, `{<champ>: [msg]}` — l'enveloppe
    `error` du handler n'est jamais un champ). */
 const errMsg = messageRefus
+
+/* Un délai dépassé n'est pas un refus : la lecture a pu aboutir côté serveur. */
+const motifComparatif = (e) => (estDelaiDepasse(e)
+  ? 'La réponse n’est pas arrivée à temps : le comparatif des variantes n’est pas chargé.'
+  : errMsg(e, 'Impossible de charger le comparatif des variantes.'))
 
 /* ACAL109 (D-ACAL-2) — ce que « Retenir » veut dire, dit à l'écran. */
 const BANDEAU_RETENIR = 'Retenir rend cette variante conception courante : c’est elle que Générer le devis chiffre.'
@@ -236,32 +244,6 @@ function LegendeAbsences({ lignes }) {
   )
 }
 
-/* R104-10 — le choix d'AVANT, gardé le temps de la session : après « Retenir », `onRecharger` recharge toute la page
-   (`ToitureDesign.jsx::rechargerAtelier`), un état React seul serait perdu au moment même où l'offre doit paraître. */
-const cleRetourVariante = (id) => `taqinor:calepinage:retour-variante:${id}`
-function lireRetour(id) {
-  try { return JSON.parse(window.sessionStorage.getItem(cleRetourVariante(id)) || 'null') } catch { return null }
-}
-function garderRetour(id, retour) {
-  try {
-    window.sessionStorage.setItem(cleRetourVariante(id), JSON.stringify(retour))
-    return true
-  } catch { return false } // stockage refusé : l'offre vit alors dans l'état du composant seulement
-}
-
-/** L'empreinte de la conception courante et la version qui la porte ; `null` = pas lue (jamais un blocage du geste). */
-async function lirePoseCourante(id) {
-  const [layout, versions] = await Promise.all([
-    calepinageApi.calepinages.layout(id).catch(() => null),
-    calepinageApi.calepinages.versions(id).catch(() => null),
-  ])
-  const empreinte = layout?.data?.layout_hash || null
-  const tete = Array.isArray(versions?.data) ? versions.data[0] : null
-  const version = empreinte && tete?.layout_hash === empreinte
-    ? (tete.libelle || `Version ${tete.id}`) : null
-  return { empreinte, version }
-}
-
 const LienVersions = () => (
   <Link to={{ search: `?${PARAM_ONGLET}=versions` }} className="underline">Ouvrir les versions</Link>
 )
@@ -269,43 +251,42 @@ const LienElectrique = () => (
   <Link to={{ search: `?${PARAM_ONGLET}=decisions-electriques` }} className="underline">Ouvrir l’étape Électrique</Link>
 )
 
-/* R104-10 — défaire un « Retenir ». Le chemin EXACT est de retenir de nouveau la variante d'avant : restaurer une version
-   pendant que la nouvelle est retenue écraserait la conception de celle-ci (`services/layout.py`, ACON25). Sans retenue
-   antérieure, aucune action serveur ne « dé-retient » : l'écran dit la marche à suivre. */
-function RetourVariante({ retour, lignes, onRevenir, enCours, refus }) {
+/* R104-10 — défaire un « Retenir ». TOUT est servi par le comparatif, lu des versions : l'offre (`retour_possible`) et le
+   verdict du dernier retour (`dernier_retour`, empreinte du dessin ET de l'entrée électrique). Rien n'est gardé dans le
+   navigateur : `onRecharger` recharge toute la page, et l'offre doit survivre à la fermeture de l'onglet. */
+function RetourVariante({ offre, dernier, lignes, onRevenir, enCours, refus }) {
+  if (!offre && !dernier) return null
   const retenue = lignes.find((l) => l.est_retenue)
-  if (!retour || !retenue || retenue.id !== retour.retenue?.id) return null
-  const versionDite = retour.version ? `la version « ${retour.version} »` : 'la version enregistrée juste avant ce choix'
-  if (retour.fait) {
-    return (
-      <Card className="p-3 text-sm" role="status" data-zone="retour-variante">
-        {retour.exact === true ? `« ${retenue.nom} » est de nouveau retenue, avec exactement la pose d’avant.` : (
-          <>
-            {retour.exact === false
-              ? `« ${retenue.nom} » est de nouveau retenue, mais sa pose n’est pas exactement celle d’avant : pour la retrouver, restaurez ${versionDite}. `
-              : `« ${retenue.nom} » est de nouveau retenue ; la pose d’avant n’a pas pu être comparée. En cas de doute, regardez ${versionDite}. `}
-            <LienVersions />
-          </>
-        )}
-      </Card>
-    )
-  }
-  const precedente = lignes.find((l) => l.id != null && l.id === retour.precedente?.id)
+  const etat = retenue ? `« ${retenue.nom} » est de nouveau retenue` : 'Plus aucune variante n’est retenue'
+  const quittee = lignes.find((l) => l.id != null && l.id === offre?.variante_id)?.nom ?? 'cette variante'
   return (
     <Card className="space-y-2 p-3 text-sm" data-zone="retour-variante">
-      {precedente ? (
+      {dernier ? (
+        <p role="status">
+          {dernier.exacte ? `${etat}, avec exactement la pose d’avant.` : (
+            <>
+              {`${etat}, mais ${retenue ? 'sa pose' : 'la pose'} n’est pas exactement celle d’avant : pour la retrouver, restaurez la version « ${dernier.version.libelle} ». `}
+              <LienVersions />
+            </>
+          )}
+        </p>
+      ) : null}
+      {/* R104-10-a — un geste que le serveur refuserait n'est pas offert : sa raison, telle que servie. */}
+      {offre?.refus ? <p className="text-muted-foreground">{offre.refus}</p> : offre ? (
         <>
-          <p>{`Avant « ${retenue.nom} », la variante retenue était « ${precedente.nom} ». Revenir la retient de nouveau et remet sa pose ; « ${retenue.nom} » reste dans la liste.`}</p>
-          <Button size="sm" variant="outline" disabled={enCours} onClick={() => onRevenir(precedente)}>
+          <p>
+            {offre.precedente
+              ? `Avant « ${quittee} », la variante retenue était « ${offre.precedente.nom} ». Revenir la retient de nouveau et remet sa pose ; « ${quittee} » reste dans la liste.`
+              : `Revenir remet la pose d’avant « ${quittee} » : aucune variante ne sera retenue, et « ${quittee} » reste dans la liste.`}
+          </p>
+          {offre.avertissements.map((phrase) => <p key={phrase} className="text-muted-foreground">{phrase}</p>)}
+          <ZoneEcriture>
+          <Button size="sm" variant="outline" disabled={enCours} onClick={() => onRevenir(offre)}>
             Revenir à la pose précédente
           </Button>
+          </ZoneEcriture>
         </>
-      ) : (
-        <p>
-          {`${retour.precedente ? `La variante retenue avant « ${retenue.nom} » n’existe plus` : `Avant « ${retenue.nom} », aucune variante n’était retenue`}. Pour retrouver la pose d’avant : dupliquez d’abord « ${retenue.nom} » (la restauration remplace la pose de la variante retenue), puis restaurez ${versionDite}. `}
-          <LienVersions />
-        </p>
-      )}
+      ) : null}
       {refus ? (
         <p role="alert" className="text-xs text-destructive">
           {refus.message}{refus.electrique ? <> <LienElectrique /></> : null}
@@ -507,7 +488,7 @@ function Ligne({ libelle, valeur }) {
   )
 }
 
-export default function VariantesCompare({ onRecharger = null } = {}) {
+export default function VariantesCompare({ onRecharger = null, lectureSeule = false } = {}) {
   const { id } = useParams()
   const [erreurAction, setErreurAction] = useState(null)
   const [enCours, setEnCours] = useState(null)
@@ -530,11 +511,23 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     {
       initialData: null,
       select: (res) => res?.data ?? null,
-      errorMessage: (e) => errMsg(e, 'Impossible de charger le comparatif des variantes.'),
+      errorMessage: motifComparatif,
     },
   )
 
   const lignes = useMemo(() => (Array.isArray(data?.lignes) ? data.lignes : []), [data])
+  // N25 — une simulation relancée (« Retenir ») finit pendant qu'on lit le tableau : la lecture publiée de `resultat/` qui
+  // contredit la colonne « Conception courante » fait relire `comparer/`, une fois par publication.
+  const [publie, setPublie] = useState(null)
+  useEffect(() => ecouterResultat(id, (d) => setPublie({ d })), [id])
+  const traite = useRef(null)
+  useEffect(() => {
+    const courante = lignes.find((l) => l.courante)
+    if (!publie?.d || !courante || traite.current === publie) return
+    traite.current = publie
+    const perimee = publie.d.simulation_perimee === true
+    if (perimee !== (courante.simulation_perimee === true) || (!perimee && publie.d.simule === true && !courante.simulee)) refetch()
+  }, [publie, lignes, refetch])
   // ACAL978 — la courante n'est pas une variante : elle ne compte ni pour le
   // libellé du bouton de création ni pour l'état « aucune variante ».
   const nombreVariantes = lignes.filter((l) => !l.courante).length
@@ -548,16 +541,6 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     : lignes.find((l) => l.id === retenueSansSimulationId && l.est_retenue && !l.simulee) ?? null
   const simulationPerimee = lignes.find((l) => l.courante)?.simulation_perimee === true
   const cleRetenir = useRef(null)
-  // R104-10 — `{ precedente, retenue, empreinte, version }`, puis `fait`/`exact` une fois revenu. Le serveur garde le dernier
-  // mot : rien ne s'affiche si la variante qu'il dit retenue n'est pas celle de ce geste.
-  const [retourLocal, setRetourLocal] = useState(null)
-  const retour = useMemo(
-    () => (retourLocal?.calepinage === id ? retourLocal : lireRetour(id)), [retourLocal, id])
-  const noterRetour = (valeur) => {
-    const garde = { ...valeur, calepinage: id }
-    garderRetour(id, garde)
-    setRetourLocal(garde)
-  }
   const [refusRetour, setRefusRetour] = useState(null)
   const cleRevenir = useRef(null)
   const retenir = async (ligne) => {
@@ -566,9 +549,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     setRefusRetour(null)
     setRetenueSansSimulationId(null)
     setEnCours(ligne.id)
-    const avant = lignes.find((l) => l.est_retenue)
     try {
-      const pose = await lirePoseCourante(id) // AVANT le geste : ce à quoi « revenir » sera comparé
       // T4-X9-010 — le refus est dit sous le bouton : le toast global (qui imprimait la clé interne) est coupé.
       // Lot 70 — clé d'idempotence (le serveur la lit : deux « retenir » de la même clé ne basculent qu'une fois) : réponse
       // perdue puis nouvel appui = MÊME clé ; `config` va tel quel à axios, l'en-tête n'a pas besoin d'un autre paramètre.
@@ -577,9 +558,6 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
         headers: { 'Idempotency-Key': cleDuCorps(cleRetenir, { id, variante: ligne.id }) },
       })
       oublierCle(cleRetenir)
-      noterRetour({
-        precedente: avant ? { id: avant.id, nom: avant.nom } : null, retenue: { id: ligne.id }, ...pose,
-      })
       if (!ligne.simulee) setRetenueSansSimulationId(ligne.id)
       // On RECHARGE : c'est le serveur qui dé-retient la précédente.
       await refetch()
@@ -596,31 +574,25 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
     }
   }
 
-  /* R104-10 — le retour : la MÊME bascule serveur que « Retenir », vers la variante d'avant. */
-  const revenir = async (precedente) => {
+  /* R104-10 — le retour : l'action inverse de « Retenir », jouée par le serveur sous le même verrou ; le comparatif relu
+     porte le verdict. */
+  const revenir = async (offre) => {
     setErreurAction(null)
     setRefusRetenir(null)
     setRefusRetour(null)
     setRetenueSansSimulationId(null)
-    setEnCours(precedente.id)
+    setEnCours(offre.variante_id)
     try {
-      await calepinageApi.calepinages.retenirVariante(id, precedente.id, {
+      await calepinageApi.calepinages.nePlusRetenirVariante(id, offre.variante_id, {
         suppressErrorToast: true,
-        headers: { 'Idempotency-Key': cleDuCorps(cleRevenir, { id, variante: precedente.id }) },
+        headers: { 'Idempotency-Key': cleDuCorps(cleRevenir, { id, variante: offre.variante_id, version: offre.version.id }) },
       })
       oublierCle(cleRevenir)
-      const { empreinte } = await lirePoseCourante(id)
-      noterRetour({
-        ...retour,
-        retenue: { id: precedente.id },
-        fait: true,
-        exact: empreinte && retour.empreinte ? empreinte === retour.empreinte : null,
-      })
       await refetch()
       if (typeof onRecharger === 'function') await onRecharger()
     } catch (e) {
       if (e?.response) oublierCle(cleRevenir)
-      const message = texteBloquant(errMsg(e, 'Impossible de revenir à la variante précédente.'))
+      const message = texteBloquant(errMsg(e, 'Impossible de revenir à la pose précédente.'))
       setRefusRetour({ message, electrique: /électrique/i.test(message) })
     } finally {
       setEnCours(null)
@@ -686,18 +658,32 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
   }
 
   if (loading && !data) return <div className="flex justify-center py-10"><Spinner /></div>
-  if (error) return <Card className="p-4 text-sm text-destructive" role="alert">{error}</Card>
+  // Un rafraîchissement en échec ne vide jamais le comparatif déjà lu.
+  const echec = error ? (
+    <Card className="flex flex-wrap items-center gap-3 p-4 text-sm text-destructive" role="alert">
+      <span>{data ? `Le comparatif affiché n’a pas été actualisé. ${error}` : error}</span>
+      <Button size="sm" variant="outline" onClick={refetch}>Réessayer</Button>
+    </Card>
+  ) : null
+  if (echec && !data) return echec
 
   return (
     <div className="space-y-4">
+      {echec}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Comparer les variantes</h1>
-        <Button size="sm" variant="outline" onClick={ouvrirCreation}
-          data-testid="cal-variante-nouvelle">
-          {nombreVariantes
-            ? 'Nouvelle variante depuis la conception courante'
-            : 'Créer une variante depuis la conception courante'}
-        </Button>
+        {/* N26 — atelier en lecture seule (archivé, devis figé, sans droit) : aucune écriture n'est offerte ;
+            la raison est dite une fois, par le bandeau de l'atelier. */}
+        {!lectureSeule && (
+          <ZoneEcriture>
+          <Button size="sm" variant="outline" onClick={ouvrirCreation}
+            data-testid="cal-variante-nouvelle">
+            {nombreVariantes
+              ? 'Nouvelle variante depuis la conception courante'
+              : 'Créer une variante depuis la conception courante'}
+          </Button>
+          </ZoneEcriture>
+        )}
       </div>
 
       {/* ACAL109 (D-ACAL-2) — ce que « Retenir » change, et ce que le devis chiffre. */}
@@ -711,9 +697,17 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
         </Card>
       ) : null}
 
-      <RetourVariante retour={retour} lignes={lignes} onRevenir={revenir} enCours={enCours != null} refus={refusRetour} />
+      <RetourVariante
+        offre={lectureSeule ? null : data?.retour_possible}
+        dernier={data?.dernier_retour}
+        lignes={lignes}
+        onRevenir={revenir}
+        enCours={enCours != null}
+        refus={refusRetour}
+      />
 
       {formulaire ? (
+        <ZoneEcriture>
         <Card className="space-y-2 p-3" data-testid="cal-variante-formulaire">
           <div className="text-sm font-medium">
             {{
@@ -745,6 +739,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
             </Button>
           </div>
         </Card>
+        </ZoneEcriture>
       ) : null}
 
       {erreurAction ? (
@@ -758,8 +753,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
 
       {!nombreVariantes ? (
         <Card className="p-4 text-sm text-muted-foreground" data-testid="cal-variantes-vide">
-          Aucune variante à comparer pour ce calepinage : créez-en une depuis la
-          conception courante.
+          Aucune variante à comparer pour ce calepinage{lectureSeule ? '.' : ' : créez-en une depuis la conception courante.'}
         </Card>
       ) : null}
 
@@ -831,6 +825,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                 </td>
               ) : (
                 <td key={cle(ligne)} className="space-y-1 p-3">
+                  <ZoneEcriture>
                   {ligne.est_retenue ? (
                     <span
                       className="inline-flex items-center gap-1 text-sm text-muted-foreground"
@@ -839,7 +834,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       <Check size={15} aria-hidden="true" />
                       Retenue
                     </span>
-                  ) : (
+                  ) : lectureSeule ? null : (
                     <Button
                       size="sm"
                       variant="outline"
@@ -849,7 +844,7 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       Retenir
                     </Button>
                   )}
-                  {!ligne.est_retenue && !ligne.simulee ? (
+                  {!lectureSeule && !ligne.est_retenue && !ligne.simulee ? (
                     <p className="mt-1 max-w-xs text-xs text-muted-foreground"
                       data-testid={`cal-variante-sans-simulation-${ligne.id}`}>
                       {perimee(ligne) ? AVANT_RETENIR_PERIMEE : AVANT_RETENIR_SANS_SIMULATION}
@@ -864,61 +859,66 @@ export default function VariantesCompare({ onRecharger = null } = {}) {
                       ) : null}
                     </p>
                   ) : null}
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => ouvrirDuplication(ligne.id)}
-                      data-testid={`cal-variante-dupliquer-${ligne.id}`}
-                    >
-                      Dupliquer
-                    </Button>
-                  </div>
-                  <div>
-                    <BoutonSimulerVariante
-                      calepinageId={id}
-                      ligne={ligne}
-                      onTermine={refetch}
-                      onRefus={setErreurAction}
-                    />
-                  </div>
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => ouvrirRenommage(ligne)}
-                      data-testid={`cal-variante-renommer-${ligne.id}`}
-                    >
-                      Renommer
-                    </Button>
-                  </div>
-                  <div>
-                    {suppression === ligne.id ? (
-                      <span className="inline-flex flex-wrap gap-1">
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={enCours != null}
-                          onClick={() => supprimer(ligne)}
-                          data-testid={`cal-variante-supprimer-confirmer-${ligne.id}`}
-                        >
-                          Confirmer la suppression
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setSuppression(null)}>
-                          Annuler
-                        </Button>
-                      </span>
-                    ) : (
+                  {!lectureSeule && (
+                    <>
+                    <div>
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setSuppression(ligne.id)}
-                        data-testid={`cal-variante-supprimer-${ligne.id}`}
+                        onClick={() => ouvrirDuplication(ligne.id)}
+                        data-testid={`cal-variante-dupliquer-${ligne.id}`}
                       >
-                        Supprimer
+                        Dupliquer
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                    <div>
+                      <BoutonSimulerVariante
+                        calepinageId={id}
+                        ligne={ligne}
+                        onTermine={refetch}
+                        onRefus={setErreurAction}
+                      />
+                    </div>
+                    <div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => ouvrirRenommage(ligne)}
+                        data-testid={`cal-variante-renommer-${ligne.id}`}
+                      >
+                        Renommer
+                      </Button>
+                    </div>
+                    <div>
+                      {suppression === ligne.id ? (
+                        <span className="inline-flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={enCours != null}
+                            onClick={() => supprimer(ligne)}
+                            data-testid={`cal-variante-supprimer-confirmer-${ligne.id}`}
+                          >
+                            Confirmer la suppression
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setSuppression(null)}>
+                            Annuler
+                          </Button>
+                        </span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSuppression(ligne.id)}
+                          data-testid={`cal-variante-supprimer-${ligne.id}`}
+                        >
+                          Supprimer
+                        </Button>
+                      )}
+                    </div>
+                    </>
+                  )}
+                  </ZoneEcriture>
                 </td>
               )))}
             </tr>

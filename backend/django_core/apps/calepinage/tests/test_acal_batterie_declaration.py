@@ -40,6 +40,7 @@ from apps.calepinage.services.simulation import (
 )
 from apps.stock.models import FicheTechnique, Produit
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from . import test_calx5_simulation as calx5
 from .acal_livrables_helpers import patch_materiel
 from .test_api_liste import BaseApiCalepinage, url_detail

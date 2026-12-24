@@ -140,8 +140,21 @@ describe('ACAL304 — capture multi-pans', () => {
     // le 4e point (qui croiserait AB et CD) n'est PAS posé : le contour reste à 3 sommets
     expect(dernier().outline).toHaveLength(3);
     expect(dernier().outline).not.toContainEqual([33.5002, -7.6]);
-    expect(document.getElementById('rp9-status')!.textContent).toMatch(/croiser/);
+    expect(document.getElementById('rp9-status')!.textContent).toMatch(/Coin 4 refusé : .*du coin 3 au coin 4 croiserait le côté du coin 1 au coin 2/);
     expect(dernier().layout).toBeNull();
+  });
+
+  it('E110-2 — un U commencé au coin haut gauche : aucun coin légitime n’est refusé', () => {
+    monter();
+    // Parcours du relecteur : (0,0), 4,37 m est, 7,21 m sud, 6 m est (fond de la cour)…
+    const coins: [number, number][] = [
+      [0, 0], [4.37, 0], [4.37, -7.21], [10.37, -7.21], [10.37, 0], [14.74, 0], [14.74, -12], [0, -12],
+    ];
+    for (const [est, nord] of coins) click(-7.6 + est / 92_790, 33.5 + nord / 111_195);
+    expect(dernier().outline).toHaveLength(8);
+    press('rp9-finish');
+    expect(document.getElementById('rp9-status')!.textContent).not.toMatch(/crois/);
+    expect(dernier().pans).toHaveLength(1);
   });
 
   it('« Retirer ce pan » retire le dernier pan', () => {

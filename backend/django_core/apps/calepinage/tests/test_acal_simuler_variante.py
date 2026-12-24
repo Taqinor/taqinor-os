@@ -2,10 +2,13 @@
 
 Ce qui est prouvé ici :
 
-* ``POST simuler/ {variante_id, forcer}`` accuse 202 et transmet la variante
-  au travail de fond ; le service écrit ``variante.resultat`` (simulation +
-  production calculées sur ``variante.roof_layout``) ;
-* ``Calepinage.resultat`` reste INCHANGÉ ;
+* ``POST simuler/ {variante_id, forcer}`` accuse 202 et met en file la tâche
+  DU MOTEUR (ACAL2019, D-ACAL-279), celle de la pose principale ; elle passe
+  par la porte ``pose_pour_moteur.simuler_pose`` et écrit ``variante.resultat``
+  (simulation + production calculées sur ``variante.roof_layout``) ;
+* ``Calepinage.resultat`` reste INCHANGÉ, et ni la relance de la conception, ni
+  le « en cours », ni le dernier échec, ni la reprise PVGIS de la pose
+  principale ne sont touchés ;
 * le comparatif lit modules / kWc de la CONCEPTION d'une variante non
   simulée (``source_mesures: 'conception'``) ;
 * modifier la conception d'une variante remet son résultat à ``None`` ;
@@ -24,9 +27,17 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
+from apps.ventes.domain import regles_calcul as RC
+from core.models import BackgroundJob
+
+from apps.calepinage import tasks
 from apps.calepinage.models import Calepinage, CalepinageVariante
+from apps.calepinage.services import simulation_auto
 from apps.calepinage.services.comparaison import mesures_de_conception
-from apps.calepinage.services.simulation import simuler_calepinage
+from apps.calepinage.services.pose_pour_moteur import simuler_pose
+from apps.calepinage.services.simulation import (
+    SimulationRefusee, simuler_calepinage,
+)
 from apps.calepinage.services.variantes import (
     creer_variante, modifier_variante,
 )
@@ -35,6 +46,9 @@ from .acal_livrables_helpers import patch_materiel
 from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx5_simulation import MATERIEL
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
+
+SERVICE = 'apps.calepinage.services.'
 
 
 class SimulerVarianteTest(BaseApiCalepinage):
@@ -71,6 +85,8 @@ class SimulerVarianteTest(BaseApiCalepinage):
             {'variante_id': self.a.pk, 'forcer': True})
         self.assertEqual(reponse.status_code, 202, reponse.data)
         self.assertEqual(reponse.data['variante_id'], self.a.pk)
+        self.assertIs(soumettre.call_args.args[1],
+                      tasks.relancer_moteur_calepinage)
         self.assertEqual(soumettre.call_args.kwargs['variante_id'], self.a.pk)
 
         self._simuler_service(self.a)
@@ -80,6 +96,104 @@ class SimulerVarianteTest(BaseApiCalepinage):
         self.assertIsNotNone(
             (self.a.resultat['production'].get('total') or {})
             .get('p50_kwh'))
+
+    def _jouer_la_variante(self, **porte):
+        """Le geste de l'écran, puis LA tâche mise en file, jouée."""
+        with patch_materiel(), \
+                mock.patch.object(RC, 'REGLES_COURANTES', 15), \
+                mock.patch.object(tasks.relancer_moteur_calepinage,
+                                  'delay') as en_file, \
+                mock.patch(SERVICE + 'simulation.ClientPvgis',
+                           _ClientParOrientation):
+            reponse = self.api.post(
+                f'{self.base}simuler/',
+                {'variante_id': self.a.pk, 'forcer': True}, format='json')
+            self.assertEqual(reponse.status_code, 202, reponse.data)
+            with mock.patch(SERVICE + 'layout.relancer_le_moteur') as relance, \
+                    mock.patch(SERVICE + 'pose_pour_moteur.simuler_pose',
+                               **(porte or {'wraps': simuler_pose})) as passage, \
+                    mock.patch(SERVICE + 'simulation.simuler_calepinage',
+                               wraps=simuler_calepinage) as calcul:
+                rendu = tasks.relancer_moteur_calepinage(
+                    **en_file.call_args.kwargs)
+        relance.assert_not_called()  # la conception du lead n'est pas refaite
+        if not porte:  # « forcer » arrive jusqu'au calcul
+            self.assertIs(calcul.call_args.kwargs['forcer'], True)
+        self.assertEqual(passage.call_args.kwargs['variante'].pk, self.a.pk)
+        job = BackgroundJob.objects.get(pk=reponse.data['job_id'])
+        return rendu, job
+
+    def test_la_variante_passe_par_le_moteur_sans_toucher_la_pose(self):
+        """ACAL2019 (D-ACAL-279) — un seul moteur : la tâche et la porte de la
+        pose ; la pose principale garde son résultat et son état d'écran."""
+        principal = {'entree_electrique': {'dc_m': 30},
+                     'simulation': {'hash_entree': 'pose-principale'}}
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat=principal)
+        with mock.patch.object(simulation_auto,
+                               'oublier_dernier_echec') as oubli:
+            rendu, job = self._jouer_la_variante()
+        self.assertEqual(rendu['statut'], 'done', rendu)
+        oubli.assert_not_called()  # la cause d'échec de la pose reste dite
+        self.a.refresh_from_db()
+        self.assertIsNotNone(
+            self.a.resultat['production']['total']['p50_kwh'])
+        self.assertEqual(Calepinage.objects.get(
+            pk=self.calepinage.pk).resultat, principal)
+        self.assertEqual(job.statut, BackgroundJob.STATUT_DONE)
+        resume = tasks.resultat_du_job(job)['resultat']
+        self.assertEqual(resume['variante'], self.a.pk)
+        self.assertEqual(resume['hash_entree'],
+                         self.a.resultat['simulation']['hash_entree'])
+        self.assertFalse(resume['deja_calcule'])
+        # Ni « Simulation en cours » ni job suivi sur la pose principale.
+        self.assertIsNone(
+            simulation_auto.simulation_automatique_en_cours(self.calepinage))
+
+    def test_echec_de_variante_ne_marque_pas_la_pose_principale(self):
+        refus = SimulationRefusee('Refus de la variante.', champ='meteo')
+        with mock.patch.object(simulation_auto, 'noter_dernier_echec') as note, \
+                mock.patch.object(simulation_auto,
+                                  'oublier_dernier_echec') as oubli:
+            rendu, job = self._jouer_la_variante(side_effect=refus)
+        self.assertEqual(rendu['statut'], 'failed', rendu)
+        self.assertEqual(job.statut, BackgroundJob.STATUT_FAILED)
+        self.assertEqual(job.message_erreur, 'Refus de la variante.')
+        note.assert_not_called()
+        oubli.assert_not_called()
+
+    def test_les_manques_sont_ceux_de_la_variante(self):
+        """ACAL2019 — une pose principale sans panneau ne bloque pas une
+        variante complète."""
+        self.calepinage.roof_layout = _layout(_zone(1, 0, 180.0))
+        self.calepinage.save(update_fields=['roof_layout'])
+        with patch_materiel():
+            rendu = simuler_pose(self.calepinage, materiel=MATERIEL,
+                                 client=_ClientParOrientation(),
+                                 variante=self.a)
+        self.assertTrue(rendu['complete'], rendu)
+
+    def test_pvgis_muet_sur_une_variante_ne_relance_pas_la_pose(self):
+        """La reprise PVGIS rejoue la POSE : jamais programmée ni effacée pour
+        une variante."""
+        refus = SimulationRefusee('PVGIS muet.', champ='meteo')
+        for issue in ({'side_effect': refus},
+                      {'return_value': {'deja_calcule': True}}):
+            with patch_materiel(), \
+                    mock.patch.object(simulation_auto, 'coupure_pvgis',
+                                      return_value=True), \
+                    mock.patch.object(simulation_auto,
+                                      'programmer_reprise_pvgis') as reprise, \
+                    mock.patch.object(simulation_auto,
+                                      'oublier_reprise_pvgis') as oubli, \
+                    mock.patch(SERVICE + 'simulation.simuler_calepinage',
+                               **issue):
+                try:
+                    simuler_pose(self.calepinage, variante=self.a)
+                except SimulationRefusee:
+                    pass
+            reprise.assert_not_called()
+            oubli.assert_not_called()
 
     def test_get_resultat_variante_sert_sa_simulation(self):
         """Lot 2 critique #17 — ``GET resultat/?variante=`` sert la

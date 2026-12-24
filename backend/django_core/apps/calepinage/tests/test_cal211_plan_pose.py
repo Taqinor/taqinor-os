@@ -39,7 +39,7 @@ from apps.calepinage.services.planche import (
     PlanDePoseRefuse,
     geometrie_de_planche,
     _lignes_de_chaines, _rendre_plan_pose_svg, svg_de_planche,
-    _verifier_absence_d_argent,
+    _verifier_absence_d_argent, rendre_planche_svg,
 )
 
 from .acal_livrables_helpers import (
@@ -48,6 +48,7 @@ from .acal_livrables_helpers import (
 )
 from .test_cal171_planche import LAYOUT
 from .test_cal173_empreinte import MOMENT, FauxCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 RESULTAT = json.loads(
@@ -789,6 +790,20 @@ class DistancesAuxRivesTest(SimpleTestCase):
                                    places=6, msg=cote)
             # Jamais « −0,00 » : une distance nulle est un zéro positif.
             self.assertEqual(math.copysign(1.0, distances[cote]['distance']), 1.0)
+
+    def test_g1_en_pleine_rive_le_reliquat_de_la_trame_est_mesure(self):
+        """G1 — 5 × 6 modules paysage (2,384 × 1,303) collés au nord et à l'ouest d'un pan de 12,003 × 9,018 dont
+        les rives sont droites à 1e-8 m près : le sud garde 0,95 m, il se lit 0,95 (jamais 0,00 par la rive ouest,
+        quasi parallèle à la mesure), y compris quand cette rive est biaisée d'un degré."""
+        centres = [(-4.809640645 + 2.404 * i, 3.857504611 - 1.353 * j) for i in range(5) for j in range(6)]
+        for biais in (0.0, 0.16):
+            pan = dict(pan_de_10_sur_6('landscape'), module_m=(2.384, 1.303), points=[
+                (-6.001640645, 4.509004611), (6.001640617, 4.509004580), (6.001640617, -4.509004596),
+                (-6.001640590 - biais, -4.509004596)])
+            distances, _ = self.mesures(pan, modules_aux_marges(pan, centres))
+            for cote, attendu in (('N', 0.0), ('S', 0.950009), ('E', 0.003281)):
+                self.assertAlmostEqual(distances[cote]['distance'], attendu, places=4, msg=(cote, biais))
+            self.assertAlmostEqual(distances['O']['distance'], 0.0, places=4, msg=biais)
 
     def test_orientation_non_enregistree_aucune_distance_et_motif_nomme(self):
         pan = pan_de_10_sur_6('portrait')
@@ -1633,6 +1648,56 @@ def le_trait_croise_la_boite(a, b, boite, marge):
         if boite[0] - marge < x < boite[2] + marge and boite[1] - marge < y < boite[3] + marge:
             return True
     return False
+
+
+class DegagementDesObstaclesTest(SimpleTestCase):
+    """G2 — le plan de pose dessine en pointillé le dégagement autour de chaque obstacle et dit sa valeur, celle de
+    la règle du calcul (``traduction._degagement``) : la propre de l'obstacle, sinon celle du type."""
+
+    def feuilles(self, **obstacle):
+        from apps.calepinage.services.planche_pan import _svgs_de_pans
+
+        layout = layout_six_modules()
+        layout['zones'][0]['obstacles'] = [dict(LAYOUT['zones'][0]['obstacles'][0], **obstacle)]
+        calepinage = FauxCalepinage(roof_layout=layout)
+        a3 = plan_de_pose_svg(calepinage)
+        (a4,) = _svgs_de_pans(layout, [], calepinage=calepinage)
+        return a3, a4, calepinage
+
+    def largeur(self, svg, classe):
+        (points,) = re.findall(r'<polygon class="%s" points="([^"]+)"' % classe, svg)
+        xs = [float(couple.split(',')[0]) for couple in points.split()]
+        return max(xs) - min(xs)
+
+    def test_g2_le_degagement_est_dessine_en_pointille_et_dit(self):
+        for propre, attendu, valeur in (({}, 0.5, '0,50 m'), ({'degagementM': 0.8}, 0.8, '0,80 m')):
+            a3, a4, calepinage = self.feuilles(**propre)
+            for svg in (a3, a4):
+                self.assertIn('dégagement %s' % valeur, texte_de_svg(svg))
+                self.assertRegex(svg, r'<polygon class="degagement" [^>]*stroke-dasharray=')
+                # l'obstacle mesure 1,2 m d'est en ouest.
+                self.assertAlmostEqual(self.largeur(svg, 'degagement') / self.largeur(svg, 'obstacle'),
+                                       (1.2 + 2 * attendu) / 1.2, places=2)
+        # La planche d'implantation (remise avec le devis) ne change pas.
+        self.assertNotIn('degagement', rendre_planche_svg(calepinage, moment=MOMENT))
+
+
+class FlecheDuNordHorsDesModulesTest(SimpleTestCase):
+    """G3 — quand le champ remplit la feuille, la flèche du nord du plan de pose ne se pose pas sur un module."""
+
+    def test_g3_la_fleche_du_nord_sort_des_modules(self):
+        calepinage = FauxCalepinage(roof_layout=layout_en_grille(36, 6))
+        svg = plan_de_pose_svg(calepinage)
+        (x, y), = [(float(m.group(1)), float(m.group(2))) for m in re.finditer(
+            r'<polygon points="([\d.]+),([\d.]+) [^"]+" fill="#111111" />', svg)]
+        boite = (x - 2.0, y, x + 2.0, y + 17.0)  # la pointe, la hampe et la lettre N
+        modules = re.findall(r'<polygon points="([^"]+)" [^>]*stroke-width="0.15" />', svg)
+        self.assertTrue(modules)
+        for brut in modules:
+            points = [tuple(map(float, c.split(','))) for c in brut.split()]
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            self.assertFalse(boite[0] < max(xs) and min(xs) < boite[2] and boite[1] < max(ys) and min(ys) < boite[3],
+                             (boite, points))
 
 
 class NumerosLisiblesSousLesFlechesTest(SimpleTestCase):

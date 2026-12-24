@@ -32,3 +32,133 @@ corrigé à l'écran, en lisant ce que `GET resultat/` et `GET variantes/compare
 - **R104-11, côté serveur.** La clé n'est servie que pour un devis LIÉ au calepinage et quand la part de la consommation est un nombre (`services/ecart_devis.py`). Un devis à batterie seulement rattaché au lead, ou une simulation sans consommation, ne déclenche rien : l'écran ne peut pas le dire. Non modifié (la clé entre dans le rapport d'étude).
 - **R104-10.** Sans variante retenue avant le choix, aucun bouton : le serveur n'a pas d'action pour « ne plus retenir », l'écran dit la marche à suivre (dupliquer, puis restaurer la version). Le retour exact n'est prouvé que contre un serveur simulé ; l'empreinte comparée couvre le dessin, pas l'entrée électrique. L'offre de retour ne dure que la session de l'onglet.
 - **R104-4 / R104-6.** Le champ à renseigner est nommé par l'écran (le serveur ne sert ni champ ni cible pour une consommation absente) ; un calepinage sans lead n'a pas de lien.
+
+---
+
+# Seconde passe : côté serveur (branche `lot69/cloud6-resultats-serveur`, 23/12/2026)
+
+Branche partie de `origin/lot69/base-73b`, avec `lot69/cloud6-resultats` fusionnée dedans (la base ne portait pas encore la première passe), puis la base à jour (`ffbd2de254`) fusionnée le soir : quatre conflits additifs, les deux côtés gardés.
+
+| Constat | Commits | Ce qui change | Preuve exécutée |
+|---|---|---|---|
+| R104-3 | `ae1a5c7ee4`, `3dba80a557` | Une seule règle de fraîcheur, `services/fraicheur.py`, servie sous `production_nature` par la liste ET par `GET resultat/` (`simulation_a_jour` / `simulation_perimee` ; la liste dit `simulation_non_verifiee`). L'étape lit cette clé. | Vitest rouge 3 puis vert ; `test_calx70_resultat_sert_la_simulation`, `test_api_liste` verts sur Postgres. |
+| R104-11 | `b8c8340d30`, `0b136b7d51` | Clé neuve `batterie_du_devis` {reference, lie, phrase, geste} : dite aussi pour un devis seulement rattaché au lead et sans consommation ; « propose une option avec batterie » quand l'option retenue est « sans ». Posée par la vue seule : le résultat rangé, son empreinte et le rapport d'étude ne changent pas. | `test_acal_ecart_devis` 55 verts (le test de bout en bout livré était faux : son résultat d'essai avait une batterie simulée, corrigé). |
+| R104-4 / R104-6 | `1fbfcb78ef`, `ac73519cd6` | Clé neuve `consommation_a_renseigner` {raison, champ, cible} ; l'écran la lit d'abord et le lien ouvre la fiche du lead SUR le champ (`?champ=facture_hiver`). | Vitest rouge 2 puis vert ; tests Django verts. |
+| R104-10 | `b484ec73da`, `6f64c9d487`, `802b7e5690`, `a7c87e393c`, puis le commit « le comparatif nomme ses deux clés » | `POST variantes/<id>/ne-plus-retenir/` : même verrou et même 409 que « Retenir », dessin ET entrée électrique d'avant remis, historique qui ne fait que s'allonger. `GET comparer/` sert `retour_possible` et `dernier_retour` (empreinte du dessin et de l'entrée électrique) : l'offre survit à l'onglet, `sessionStorage` retiré. | `test_api_variantes` + `test_services_variantes` verts ; route inscrite à la garde du verrou, au registre des contrats, aux clés d'API (153) et au schéma OpenAPI. |
+| R104-9 | (rejeu) | Aucun code neuf. | Rejoué dans Chromium contre une pile locale, voir plus bas. |
+
+## Relecture adverse de R104-10 (un relecteur neuf, lecture seule)
+
+Deux défauts prouvés par exécution, corrigés dans `a7c87e393c` avec leur test rouge d'abord :
+- « Ne plus retenir » effaçait l'étude de pompage (`pompage_saisie`, `pompage_dernier`) enregistrée depuis « Retenir » : elle est maintenant gardée.
+- `dernier_retour` restait servi après qu'une AUTRE variante avait été retenue, et l'écran l'aurait dite « de nouveau retenue » : le verdict s'éteint.
+
+Rien trouvé sur le cloisonnement par société, le verrou, le 409 d'un devis accepté, ni la ligne d'un devis envoyé.
+
+## Rejeu de R104-9 dans un navigateur (ce qui est joué, exactement)
+
+- Code : commit `10e27ae979` (base + première passe), dans une copie de travail à part.
+- Pile : Postgres 16 local, schéma construit depuis les modèles (sans rejouer les migrations), `seed_demo`, `seed_catalogue`, Django `runserver`, frontend `vite build` puis `vite preview` sur une seule origine.
+- Ensoleillement : bouchonné hors du produit (module de réglages local qui remplace l'appel réseau de `pvgis_serie` par les fixtures du dépôt, avec une répartition direct / diffus / réfléchi inventée) : les kWh affichés ne valent rien comme production réelle. Tout autre hôte extérieur refusé et tracé ; le proxy de la machine refuse de toute façon `re.jrc.ec.europa.eu`.
+- Gestes : calepinage créé par l'API locale à 10 panneaux enregistrés, simulé ; à l'écran, mode Guidé, Panneaux > « Personnaliser la disposition » > 14 fois « Ajouter un panneau » (10 → 24), sans enregistrer, puis Résultats.
+- Lu mot pour mot : « Les chiffres de cette étape sont ceux de la pose enregistrée de 10 panneaux ; la pose à l’écran en compte 24, pas encore enregistrés. » et « Enregistrez la pose, puis relancez la simulation pour voir ses résultats. » ; tuile « Production la première année · pose enregistrée » ; `GET resultat/` sert toujours `pose.total_modules = 10`. Contre-épreuve : zone absente avant toute modification et après rechargement.
+- Non joué : mode Expert, téléphone, reprise du brouillon, enregistrement à 24 puis relance, pose déplacée à nombre égal, l'état d'avant le correctif.
+- Vu en passant, non corrigé ici : « 1 objet voisin qui font de l’ombre » (accord) sur la carte « Ombres à compter » ; en-tête coupé à 1 440 px (« enregistré : 10 panneau… ») ; `seed_catalogue --help` plante.
+
+## Contrôles de la seconde passe
+
+- Tests Django sur une vraie base Postgres dont le schéma vient des MODÈLES, pas des 2 454 migrations (leur rejeu aurait pris plus de trois heures sur cette machine ; arrêté à 921). Modules touchés : 401 tests verts après la fusion de la base.
+- Tout `apps.calepinage` (avant la fusion de la base) : 9 455 tests, 78 rouges. Les mêmes modules rejoués sur le code de départ : 77 rouges, les mêmes (dépôts de fichiers, GED, PDF, tri par titre, chiffres d'or d'un calcul : environnement sans stockage ni migrations de données). Le 78e, `test_acal_horizon_document…test_simulation_accepte_le_profil_du_document`, passe rejoué seul sur la tête : dépendance à l'ordre, non élucidée.
+- Vitest : dossier `src/features/calepinage` 127 fichiers, 4 141 tests verts (après fusion) ; tout `frontend` 1 150 fichiers, 14 652 tests verts (avant la fusion de la base et avant les deux derniers commits, qui ne touchent que du Python).
+- eslint propre ; `e2eHooks`, garde VX75 (`format.guard`), clés d'API (golden, lireSource) : 40 tests node verts.
+- `check_frontend_errors`, `check_api_shapes`, `check_services_appeles`, `check_forme_code --base origin/main`, `check_test_placement --base origin/main`, `check_openapi_schema` (instantané réécrit une fois) : OK. `lint-imports` : 22 contrats tenus. flake8 (120) propre sur le Python modifié.
+
+## Restes de la seconde passe
+
+- **Aucune passe sur une base construite par les migrations** ni avec stockage de fichiers : c'est la CI qui le dira.
+- **Appels réseau dans des tests existants** : des tests du calepinage (helper `calepinage_simule_reel`, `test_acal_regle_de_copie`) tentent de joindre PVGIS ; le proxy les a tous refusés (403), aucun n'est parti. À bouchonner dans ces tests.
+- **R104-3** : un ancien P50 rangé sans empreinte donne `simulation_non_verifiee` dans la liste et rien dans `resultat/`. `PanneauBatterie`, `simulationFraiche.js`, `partPubliee.js`, `sources.js`, `DiagrammePertes` lisent encore `simulation_perimee` directement (même verdict aujourd'hui).
+- **R104-11** : la décision vit dans `services/ecart_devis.py` (le geste vient de `batterie_du_devis.py`), pas dans le seul `batterie_du_devis.py`. La vue client lit encore l'ancienne clé.
+- **R104-4** : sans lead, `cible` vaut `null` (aucun champ de l'atelier à viser).
+- **R104-10** (relecture, non corrigé, à trancher) : une simulation faite depuis « Retenir » est remplacée par l'ancienne sans avertissement ; avec une seule version conservée, « Avant de retenir » est purgée et l'offre n'existe jamais ; `retour_possible` reste servi sur un devis accepté alors que le geste répondra 409 ; A, B, jumelle de B, puis B : l'offre annonce A. Rendus PDF et page client d'un devis envoyé non prouvés après un retour ; deux requêtes simultanées non jouées ; bouton non rejoué dans un navigateur.
+
+## Troisième passe (23-24/12) : Documents, cycle de vie, téléphone, relectures adverses
+
+Base `54d65502cb` fusionnée sans conflit (fusion `47edc7bfd3`). Un commit par constat ; test rouge d'abord.
+
+| Constat | État | Commits |
+|---|---|---|
+| Documents : le public de chaque document | fait à l'écran (table `documents/publics.js`, aucune clé servie) ; la table et la liste appartiennent désormais à la lane `lot69/docs-107b`, qui applique la décision du fondateur du 24/12 | `4df79a4d9d`, `2c46741d26` |
+| Documents : deux versions d'un plan de pose indiscernables | partiel : la remise dit la version, la date et l'heure ; la liste des versions d'un plan de pose n'existe pas (le serveur ne sert pas `versions[]` pour cette sortie) | `fd3eb9817f`, `2417ce7222` |
+| Documents : l'attente dite avec sa durée | fait ; après un 202, « Préparation en cours » et le temps écoulé, sans maximum promis | `d519b0cd1d`, `162ce86961` |
+| Documents : échec du dossier de fin de chantier | fait : dit en clair avec « Réessayer » ; l'appel attend réellement deux minutes ; « à temps » seulement sur un vrai dépassement | `ec9db35204`, `4d58f423f3`, `7ea46e7385`, `858d28f77e` |
+| Devis envoyé lié, dit sur Résultats et Documents | déjà dit par la coque sur toutes les étapes (`BandeauDevisLie.jsx`) ; Documents ne dit plus que le devis reçu NON lié | `179c37996d`, `85a7a50640` |
+| Versions d'un dossier introuvables | fait : « Versions de la pose (N) » depuis Résultats en Guidé ; la version restaurée est dite ; l'étape d'origine reste allumée | `fe74df3ff5`, `93b94e4df6` |
+| Téléphone 390 px, Résultats et Documents | fait (CSS seul) : bascule de période, titres, postes, détails coupés, bandeau brouillon 255 → 109 px, sous-titre entier | `3738d76f36`, `f41d0796f8`, `0312699997`, `98da4fc05f`, `d2e24552c9`, `6a7c552f77` |
+| Appels PVGIS dans des tests existants | fait : bouchonnés (92 modules) | `1ae5af9547`, `b3bf0e3c3b` |
+
+Corrections issues des relectures adverses et du rejeu :
+
+- R104-4 : la cible du lien vise le champ nommé (`conso_mensuelle_kwh`), aussi dans « ce qui est supposé » : `2842420e58`, `8612c3ef3f`.
+- R104-3 : en Expert, une simulation à jour ne propose plus de la relancer : `6d49074619`.
+- R104-6 : une seule raison pour la part absente ; périmée ou jamais lancée, l'écran dit cette cause : `513bb32cc9`, `0925c6d13b`.
+- R104-11 : météo partielle, la batterie du devis et la consommation absente restent dites : `4a94943146`.
+- Bascule « Année / Journée type » : le choix en cours se voit (jetons du segment) : `14951f7201`, `6dd4c5a009`.
+- N12 (bloquant du rejeu) : après « Enregistrer » depuis Résultats, l'ancienne production restait sous « Simulation à jour » ; l'étape suit la dernière lecture publiée : `bbffcf09a9`.
+- N4 : « En savoir plus » absent quand rien n'est coupé : `e5087597f8`.
+
+### Rejeu dans un navigateur (commit `8612c3ef3f`, avant N12)
+
+Pile locale : Postgres, schéma depuis les modèles, `seed_demo`, PVGIS bouchonné (chiffres sans valeur réelle), pas de stockage de fichiers, pas de clé de carte. Rapport et captures hors dépôt.
+
+- PASS : consommation absente (raison, champ, lien qui ouvre la fiche sur le champ) ; batterie du devis dite une fois ; versions et restauration ; « ne plus retenir » (offre gardée après rechargement, 12 → 10 → 12 panneaux, même empreinte) ; publics lus sur chaque carte ; attente dite ; échec du dossier de fin de chantier dit avec « Réessayer » ; 390 px sans défilement horizontal.
+- FAIL au moment du rejeu : fraîcheur après enregistrement (N12, corrigé ensuite, **non rejoué dans un navigateur depuis**).
+- NON PROUVÉ : « Remettre » un document jusqu'au bout et un dépôt réussi du dossier de fin de chantier (pas de stockage).
+
+### Suite de la troisième passe (24/12) : constats du rejeu et relecture adverse du serveur
+
+Base `54d65502cb` fusionnée (elle contient `1e42e5cf2f`). Sous-agents selon les règles A à D : lanes sur Sonnet (`MODEL-REASON` pour deux lanes à risque), relecteur adverse sur Opus.
+
+- N12 en Expert : onglet Production, diagramme de pertes et histogramme d'écrêtage suivent la dernière lecture publiée : `d4d3cc7bbc`, `da758ff537`. N12 en Guidé reprouvé dans un navigateur : 16 → 17 panneaux, « Simulation en cours… », puis 19 627 kWh à l'écran pour 19 626,8 servis, sans rechargement.
+- N2 : la confirmation de restauration ne dit plus « la simulation devient périmée » (faux) : `d81e84fdc5`.
+- N7 : « Versions de la pose » garde allumée l'étape d'où l'on vient : `93b94e4df6`.
+- N3 : la phrase de l'onduleur ne dit « du devis » que si un devis du dossier le porte : `76f2ed61a6`, puis `b2130b1ede`.
+- N18 : « Pourquoi ce chiffre ? » ne sert plus le code de règle interne (valeur rangée inchangée) : `6096e9a3e5`.
+- R104-10 : « Revenir » n'est plus offert quand le geste serait refusé (archivé, devis figé, verdict électrique bloquant, feu vert manquant, rôle sans écriture), la raison est servie et dite : `54c925ed58`, `491bd0306a` ; les versions « Avant de… » ne sont jamais purgées : `f05d1c747b`.
+- R104-3 : un ancien calcul rangé sans empreinte est dit « non vérifié : relancez la simulation » par la liste, par `resultat/` et par l'écran : `707552d230`, `dcc9007bf9`.
+- Points à régler de l'étape Documents : « le toit est rempli » remplacé par « taille non vérifiée faute de facture : X kWc posés » (`4b7f1b49d1`) ; ce point a son bouton vers Panneaux (`a9586256b4`) ; l'hypothèse de consommation est lue dans `suppose[]`, comme aux Résultats (`92f17f34e6`, `609d897145`, `27ff79e3f1`).
+
+**Régression trouvée par le relecteur adverse, corrigée avant toute fusion.** `76f2ed61a6` (phrase de l'onduleur) et `8612c3ef3f` (cible du lien) changeaient ce que `resultat_calepinage()` range dans `suppose[]`, que l'empreinte des livrables hache : un document déjà remis devenait « périmé » sans changement de pose (empreinte `2fb03fb7a4eec142` → `70dff9ff8c083b4c`, `remettre-document` créait une v2 aux octets identiques). Corrigé par `b2130b1ede` et `4d69efad37` : le résultat rangé redevient celui de la base, la phrase et la cible justes sont posées par la vue seule. Preuve rejouée par l'orchestratrice avec l'essai du relecteur : empreintes égales avant et après, pour les deux cas. Conséquence assumée : l'export JSON et le rapport, qui lisent le résultat rangé, gardent l'ancienne phrase « du devis ».
+
+**Choix à confirmer par le fondateur** : l'hypothèse de consommation tirée de la facture du lead est dite pour information et ne retire pas « Prêt à envoyer » (aucun changement d'état par rapport à la base, vérifié par le relecteur) ; chaque « Retenir » ou « Revenir » ajoute une version jamais purgée (croissance sans plafond, environ une par geste).
+
+### Second rejeu dans un navigateur (tête `9563119768`) et ses corrections
+
+Même pile locale, avec un worker de simulation lancé pour le rejeu. Les dix points passent : N12 en Guidé (20 781 kWh à l'écran pour 20 781 servis) et en Expert (22 973 pour 22 972,8), restauration d'une version, étape d'origine allumée, phrase de l'onduleur sans devis, aucun code de règle, « Revenir » offert puis refusé avec sa raison sur un calepinage archivé, points à régler des Documents, bascule « Année / Journée type », 390 px sans défilement horizontal. Réserve : le refus de « Revenir » sur un devis ACCEPTÉ n'est pas joué (créer ce devis déclenche courriels et notifications).
+
+Constats neufs corrigés ensuite (non rejoués dans un navigateur) :
+
+- N25 : « Comparer les variantes » relit `comparer/` quand la simulation relancée finit : `75cc61bc78`.
+- N26 : en lecture seule (archivé), aucun geste d'écriture n'est offert sur les variantes : `1770c556da`.
+- N23, N22 en partie : pendant l'enregistrement, « Enregistrez la pose, puis relancez… » ne s'affiche plus à côté de « repartie d'elle-même » ; la coque ne dit plus « Simulation à jour » sur la lecture d'avant : `2929eefc5e`, `127878a28f`.
+- N24 : après une restauration, l'étape d'origine reste allumée : `e7119b5540`.
+- N27 : les deux bulles d'aide suivent les lignes corrigées : `2f33d04461`.
+
+### Contrôles (tête `127878a28f`, rejoués après la fusion de la dernière base : 4 208 tests d'écran du calepinage, 177 gardes node, 587 tests Django, gardes du dépôt, tous verts)
+
+- Vitest `src/features/calepinage` : 127 fichiers, 4 208 tests verts. Une première passe a montré un rouge dans `DiagrammePertes.test.jsx` (« simulation périmée (CALX70), sans poste saisi »), non reproduit seul (3 passes) ni au second passage du dossier : instable sous charge, cause non élucidée. Tout `frontend` : 1 150 fichiers, 14 762 tests verts (lancé sur `27ff79e3f1`, non relancé après les derniers commits d'écran).
+- Node : `e2eHooks`, `themeAtelier`, garde VX75, clés d'API : 164 verts (APX2 : vert sur `491bd0306a`).
+- Django, onze modules touchés : 573 tests verts sur `491bd0306a`, puis 222 sur les modules de la dernière lane (schéma depuis les modèles) ; `lint-imports` : 22 contrats tenus ; flake8 (120) propre sur le Python modifié.
+- `check_api_shapes`, `check_services_appeles`, `check_frontend_errors`, `check_forme_code --base origin/main`, `check_test_placement --base origin/main`, `check_openapi_schema` : OK.
+- Playwright de la CI (pile complète locale, sans Celery) : 9 cas sur 10 verts ; CALX386 rouge à l'identique sur la base (simulation jamais finie sans worker). Aucune spec jouée ne mesure Résultats ou Documents à 390 px.
+
+### Restes de la troisième passe
+
+- **Serveur, non fait ici** : clé `public` servie par `documents/` et `sorties/` ; heure d'enregistrement de la pose par version ; `versions[]` du plan de pose ; le contrat `calepinage_documents.json` liste v1 puis v2 alors que le serveur sert la plus récente d'abord.
+- **Constats du rejeu non corrigés** : « Devis à jour » en vert alors que l'Expert dit calepinage et devis différents sur la batterie (concordance : autre lane) ; septembre vaut 1 037 kWh page 12 et 1 036 page 14 du rapport d'étude (rendu : autre lane) ; « Journée type » déborde de sa carte à 1 440 px ; en-tête et bandeau fixes prennent encore 275 à 295 px sur 844 au téléphone ; le point « facture ou taille » n'a pas de lien direct vers la fiche du lead (la cible servie ne porte pas le lead) ; deux bulles d'aide de `data/explications.json` (`controle.taille_sans_facture`, `controle.hypotheses_conso`) ne suivent pas les lignes corrigées.
+- **Autres écrans qui peuvent garder un chiffre ancien après un enregistrement** (lus dans le code, hors du périmètre Résultats et Documents, non prouvés) : `atelier/PanneauBatterie.jsx:648`, `economie/PanneauEconomie.jsx:349`, `atelier/coque/etapes/EtapeSchema.jsx:167`, `client/vueClient.helpers.js:302` (tuiles montrées au client, cache de 15 s), et côté électrique `EtapeElectrique.jsx:405`, `VerdictElectrique.jsx:222`, `CarteChaineOmbragee.jsx:22`, `plan/AffectationChaines.jsx:303`.
+- **Constats du second rejeu non corrigés** (hors du périmètre Résultats et Documents, ou diagnostic seul) : en Expert à l'étape Panneaux, avec des panneaux non raccordés, « 17 003 kWh/an · simulation » contre 20 781 ailleurs (un retrait compté deux fois, selon le rejeu) ; sur téléphone en Expert, toucher Résultats ou Documents laisse la carte à l'écran, et la hauteur de défilement grandit seule ; l'en-tête revient environ 1,7 s à l'ancien nombre de panneaux après un enregistrement (`sousTitrePose`) ; la bulle du point « facture ou taille » montre le geste servi « Saisir la facture » alors que le bouton dit « Régler dans Panneaux » ; « 367 jour(s) » sur la série horaire de 2020 (à vérifier).
+- **Non rejoué dans un navigateur depuis leur correction** : N25, N26, N23, N24, N27 ; le refus de « Revenir » sur un devis accepté ; « Remettre » un document et un dépôt réussi du dossier de fin de chantier (pas de stockage local). Un fichier vide `/x` créé par erreur à la racine de la machine du rejeu n'a pas pu être supprimé (refus du contrôle automatique).
+- **Baselines d'écran** (`calepinage-mesures-ecran.baseline.json`) dépassées pour ACAL385 et ACAL478, déjà sur la base : à confirmer sur la vraie pile.
+- La lecture de `resultat/` par l'étape Documents peut lever un toast global en Expert (lecture partagée avec la coque, non changée).
+- Un `V1` reçu dont le brouillon `V2` est lié est dit « non lié » sur Documents.

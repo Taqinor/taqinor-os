@@ -387,9 +387,25 @@ describe('étape Panneaux — toit terrasse', () => {
     const { rerender } = render(<MemoryRouter><ToitTerrasse documentOutil={documentDe('flat', PLAT)} /></MemoryRouter>)
     const bloc = screen.getByTestId('cal-panneaux-toit-terrasse')
     expect(bloc.textContent).not.toContain('Espacement')
-    expect(bloc.textContent).not.toContain('Recul')
+    expect(bloc.textContent).not.toContain('Marge')
     rerender(<MemoryRouter><ToitTerrasse documentOutil={documentDe('pitched', { ...PLAT, flush: true })} /></MemoryRouter>)
     expect(screen.queryByTestId('cal-panneaux-toit-terrasse')).toBeNull()
+  })
+
+  it.each([
+    ['flat', PLAT, 'côtés 0,5 m · bouts 0,5 m · acrotère 0,8 m'],
+    ['pitched', { ...PLAT, flush: true }, 'côtés 0,5 m · bouts 0,5 m'],
+  ])('GUIDE-RIVE — toit %s : la marge gardée et la pleine rive sont dites en clair', (roofType, geometry, marges) => {
+    const retirer = publier()
+    const element = () => <MemoryRouter><ToitTerrasse documentOutil={documentDe(roofType, { ...geometry })} /></MemoryRouter>
+    const { rerender, container } = render(element())
+    expect(container.textContent).toContain(`Marge gardée : ${marges}`)
+    if (roofType === 'pitched') expect(container.textContent).not.toContain('acrotère')
+    Object.assign(document.querySelector('.rp9-setbacks').dataset,
+      { margeRetiree: 'oui', reculLateralM: '0', reculExtremiteM: '0', reculAcrotereM: '0' })
+    rerender(element())
+    expect(container.textContent).toContain('Pleine rive : les panneaux vont jusqu’au bord du toit.')
+    retirer()
   })
 })
 
@@ -476,5 +492,50 @@ describe('Y2 (lot 69) — « Créer le toit » avec des champs vides', () => {
     expect(screen.getAllByTestId('cal-toit-erreur-cote').map((n) => n.textContent))
       .toEqual(['Longueur : à remplir, en mètres.', 'Largeur : à remplir, en mètres.'])
     expect(screen.getByText('À corriger dans Dimensions : Longueur et Largeur.')).toBeInTheDocument()
+  })
+})
+
+describe('Étape Toit — E110-1 : « En L » par les cotes, en Guidé', () => {
+  // La rangée du script une fois « En L » choisie : ses deux champs de décroché ne sont plus `hidden` (la feuille de style
+  // cache la rangée entière en Guidé — seul l'écran guidé peut les montrer).
+  const enL = (hote) => {
+    const champs = [['longueur'], ['largeur'], ['aile1', 'Décroché longueur (m)'], ['aile2', 'Décroché largeur (m)']]
+    hote.insertAdjacentHTML('beforeend', `<form id="rp9-toit-cotes">${champs
+      .map(([name, nom]) => `<input name="${name}" value=""${nom ? ` aria-label="${nom}"` : ''}>`).join('')}</form>`)
+  }
+  const monter = async () => {
+    layout.mockResolvedValue({ data: { roof_layout: { zones: [] }, empreinte_document: 'jeton-1' } })
+    rendre({}, enL)
+    await screen.findByLabelText('Décroché longueur')
+  }
+  const saisir = (nom, value) => fireEvent.change(screen.getByLabelText(nom), { target: { value } })
+  const envoyer = () => {
+    const soumis = vi.fn((e) => e.preventDefault())
+    document.getElementById('rp9-toit-cotes').addEventListener('submit', soumis)
+    fireEvent.submit(screen.getByTestId('cal-toit-dimensions'))
+    return soumis
+  }
+
+  it('14 × 12, décroché 6,37 × 5 : les quatre cotes partent dans le formulaire du script', async () => {
+    await monter()
+    saisir('Longueur', '14')
+    saisir('Largeur', '12')
+    saisir('Décroché longueur', '6,37')
+    saisir('Décroché largeur', '5')
+    expect(envoyer()).toHaveBeenCalledTimes(1)
+    const form = document.getElementById('rp9-toit-cotes')
+    expect(['longueur', 'largeur', 'aile1', 'aile2'].map((n) => form.querySelector(`[name=${n}]`).value)).toEqual(['14', '12', '6,37', '5'])
+  })
+
+  it('décroché vide ou plus grand que le toit : rien ne part, le champ fautif le dit', async () => {
+    await monter()
+    saisir('Longueur', '14')
+    saisir('Largeur', '12')
+    saisir('Décroché longueur', '20')
+    expect(envoyer()).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Décroché longueur')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Décroché longueur')).toHaveAccessibleDescription(/plus petit que la longueur du toit/)
+    expect(screen.getByLabelText('Décroché largeur')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Longueur')).not.toHaveAttribute('aria-invalid')
   })
 })

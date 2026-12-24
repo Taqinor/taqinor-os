@@ -1,6 +1,7 @@
-import { useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { ETAPES } from '../parcoursGuide'
 import { decisionGesteTiroir } from './gesteTiroir'
+import { useFicheObstacleEnVue } from './ficheObstacleEnVue' // M3
 
 /* Coque — le panneau d'étape de droite (maquette v2 Main : 384 px, flottant au bureau).
    En-tête : cinq traits de progression (ACAL1803), « Étape N sur 5 » (12 px), titre Archivo 24 px ;
@@ -81,15 +82,47 @@ function useGesteTiroir({ tiroir, deplie, onDeplier }) {
   }
 }
 
+/** TEL-COUCHE L3 — paysage court, le corps fait 200 px : un refus (`<id du champ>-refus`, écrit au `change` par le script)
+    ramène son champ et son motif dans la vue. Écoute native : la fiche est posée là par le constructeur, hors de React. */
+const PAYSAGE_COURT = '(orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px)'
+function useRefusEnVue() {
+  const ref = useRef(null)
+  useEffect(() => {
+    const corps = ref.current
+    const voir = ({ target }) => {
+      if (!window.matchMedia?.(PAYSAGE_COURT).matches) return
+      window.requestAnimationFrame(() => {
+        const refus = target.id && corps.querySelector(`#${target.id}-refus`)
+        if (!refus || refus.hidden || !refus.textContent) return
+        const vue = corps.getBoundingClientRect()
+        const haut = target.getBoundingClientRect().top
+        const bas = refus.getBoundingClientRect().bottom
+        if (haut < vue.top) corps.scrollTop -= vue.top - haut
+        else if (bas > vue.bottom) corps.scrollTop += Math.min(bas - vue.bottom, haut - vue.top)
+      })
+    }
+    corps?.addEventListener('change', voir)
+    return () => corps?.removeEventListener('change', voir)
+  }, [])
+  return ref
+}
+
 export default function PanneauEtape({
   numero = null, total = 5, titre, cache = false, refCorps, refPied, children, pied = null,
   tiroir = false, deplie = false, onDeplier = null, refControle = null, etats = {}, replie = false, onReplier = null,
   aRegler = 0, resume = null,
 }) {
   const geste = useGesteTiroir({ tiroir, deplie, onDeplier })
+  const corps = useRefusEnVue()
+  const ouvrirFiche = useRef(null)
+  useEffect(() => { ouvrirFiche.current = () => (tiroir ? onDeplier?.(true) : onReplier?.(false)) })
+  useFicheObstacleEnVue(corps, ouvrirFiche)
   const idARegler = useId()
   const idResume = useId()
-  const decrit = [resume?.length > 0 && idResume, aRegler > 0 && idARegler].filter(Boolean).join(' ') || undefined
+  // ACAL1807 — ce que la puce de Panneaux signale (elle vit en tête du corps au téléphone) : dit en court sous les valeurs, tiroir réduit.
+  const valeurs = (resume ?? []).filter((v) => !v.avis)
+  const avis = deplie ? [] : (resume ?? []).filter((v) => v.avis)
+  const decrit = [valeurs.length + avis.length > 0 && idResume, aRegler > 0 && idARegler].filter(Boolean).join(' ') || undefined
   return (
     <aside id="rp9-studio-inspecteur" aria-label={titre || 'Étape'} hidden={cache}
       className="cal-panneau-etape" data-testid="cal-panneau-etape"
@@ -110,10 +143,16 @@ export default function PanneauEtape({
           <span aria-hidden="true" />
           {/* ACAL2143 — le compte du rail (total), visible tiroir fermé, dans la poignée : ni boîte flottante ni carte couverte. */}
           {/* ACAL2138 — les trois valeurs de la carte résumé, telles qu'elle les affiche (court : par l'unité) ; nommées au lecteur d'écran. */}
-          {resume?.length > 0 && (
+          {valeurs.length + avis.length > 0 && (
             <span id={idResume} className="cal-tiroir-resume" data-testid="cal-tiroir-resume">
-              <span aria-hidden="true">{resume.map((v) => v.court ?? v.valeur).join(' · ')}</span>
-              <span className="sr-only">{resume.map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
+              {valeurs.length > 0 && <span aria-hidden="true">{valeurs.filter((v) => !v.phrase).map((v) => v.court ?? v.valeur).join(' · ')}</span>}
+              {valeurs.filter((v) => v.phrase).map((v) => <span key={v.libelle} className="cal-tiroir-phrase" aria-hidden="true">{`${v.libelle} ${v.valeur}`}</span>)}
+              {avis.length > 0 && (
+                <span aria-hidden="true" className="cal-tiroir-avis">
+                  {`${avis[0].court}${avis.length > 1 ? ` et ${avis.length - 1} autre${avis.length > 2 ? 's' : ''} avis` : ''} · toucher pour lire`}
+                </span>
+              )}
+              <span className="sr-only">{[...valeurs, ...avis].map((v) => `${v.libelle} : ${v.valeur}`).join(' ; ')}</span>
             </span>
           )}
           {aRegler > 0 && <span id={idARegler} className="cal-tiroir-a-regler">{`${aRegler} à régler`}</span>}
@@ -127,7 +166,7 @@ export default function PanneauEtape({
         </div>
       )}
       {tiroir && <div ref={refControle} className="cal-panneau-etape-controle" />}
-      <div className="cal-panneau-etape-corps">
+      <div ref={corps} className="cal-panneau-etape-corps">
         <div ref={refCorps} className="cal-panneau-etape-emplacement" />
         {children}
       </div>

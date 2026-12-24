@@ -86,7 +86,9 @@ def _hors_ce_que_le_moteur_designera(calepinage, manquants):
 
 def _manquants_du_materiel(contexte, calepinage):
     """Le module ou l'onduleur non désigné : ils font partie de la pose.
-    Un POMPAGE n'a pas d'onduleur (D-ACAL-178) : jamais servi comme manquant."""
+    Un POMPAGE (D-ACAL-178) et un champ 100 % micro-onduleurs (ACAL162) n'ont pas
+    d'onduleur de chaîne : jamais servi comme manquant."""
+    from .micro_onduleurs import est_micro_onduleur
     from .rapport import est_pompage
 
     manquants = []
@@ -94,7 +96,8 @@ def _manquants_du_materiel(contexte, calepinage):
         manquants.append(_ligne_materiel(
             'materiel.module', "Aucun module n'est désigné pour cette pose : "
             'choisissez le panneau posé.'))
-    if not contexte.get('fiche_onduleur') and not est_pompage(calepinage):
+    if (not contexte.get('fiche_onduleur') and not est_pompage(calepinage)
+            and not est_micro_onduleur(contexte.get('fiche_optimiseur'))):
         manquants.append(_ligne_materiel(
             'materiel.onduleur', "Aucun onduleur n'est désigné pour cette "
             'pose : choisissez l\'onduleur.'))
@@ -187,9 +190,11 @@ def _relance_de_la_conso(calepinage, motif):
     """R28-1 — vrai quand la simulation servie est périmée parce que la consommation de la conception
     du lead a changé ET qu'une relance du lead (sa tâche re-simule la pose) est vivante ou vient d'être
     remise en file. Une seule remise en file par motif (les versions y sont nommées) : une
-    re-simulation qui échoue laisse « Calcul à refaire » et le bouton, jamais une boucle."""
+    re-simulation qui échoue laisse « Calcul à refaire » et le bouton, jamais une boucle.
+    ACAL2149 — sous ``lecture_de_liste`` (liste, commande de contrôle) : ni file, ni marqueur."""
     from core import cache as cache_tenant
 
+    from . import devis_retenu
     from .etapes.autoconsommation import MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE
 
     if not motif or not getattr(calepinage, 'lead_id', None) or not motif.startswith(
@@ -203,7 +208,7 @@ def _relance_de_la_conso(calepinage, motif):
         if jeton_de_la_relance_du_moteur(calepinage):
             return True
         cle = 'r28_1_conso_relancee:%s:%s' % (calepinage.pk, hashlib.sha256(motif.encode('utf-8')).hexdigest()[:16])
-        if cache_tenant.get(calepinage.company_id, cle):
+        if devis_retenu._EN_LISTE.get() or cache_tenant.get(calepinage.company_id, cle):
             return False
         cache_tenant.set(calepinage.company_id, cle, True, timeout=DUREE_MARQUEUR_S)
         return remettre_la_relance_en_file(calepinage.company_id, lead_id=calepinage.lead_id) in (
@@ -418,16 +423,22 @@ def par_le_moteur(calepinage):
     return moteur_simule_la_pose()
 
 
-def soumettre_relance_du_moteur(calepinage, *, user, hash_entree, forcer=False):
+def soumettre_relance_du_moteur(calepinage, *, user, hash_entree, forcer=False, variante_id=None):
     """ACAL2019 — le bouton au niveau 15 : UN job du kind ``calepinage`` (même accusé
     202, même suivi ``moteur/resultat/<job_id>/``) dont la tâche relance le moteur unique
     en forçant (``tasks.relancer_moteur_calepinage``). Le marqueur « simulation en cours »
     porte ce job : l'écran dit « Simulation en cours… » par le même chemin. ``forcer`` (P94-02) : la pose est
-    re-simulée même quand la simulation rangée est à jour (elle a omis la batterie du devis)."""
-    from ..tasks import relancer_moteur_calepinage
+    re-simulée même quand la simulation rangée est à jour (elle a omis la batterie du devis).
+    ``variante_id`` (D-ACAL-279) : la variante passe par la MÊME tâche, SANS ce marqueur, qui dit
+    la seule pose principale."""
+    from ..tasks import NATURE_SIMULATION, relancer_moteur_calepinage, soumettre_sur_calepinage
 
-    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree,
-                            **({'forcer': True} if forcer else {}))
+    options = {'forcer': True} if forcer else {}
+    if variante_id:
+        return soumettre_sur_calepinage(
+            relancer_moteur_calepinage, company=calepinage.company, user=user,
+            calepinage_id=calepinage.pk, nature=NATURE_SIMULATION, variante_id=variante_id, **options)
+    return _soumettre_suivi(relancer_moteur_calepinage, calepinage, user, hash_entree, **options)
 
 
 def _soumettre_suivi(tache, calepinage, user, hash_entree, **options):

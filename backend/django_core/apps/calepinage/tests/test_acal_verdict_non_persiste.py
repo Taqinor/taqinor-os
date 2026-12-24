@@ -24,6 +24,7 @@ from apps.calepinage.services.layout import enregistrer_layout
 
 from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 HORS_TOLERANCE = {'longueur': 12, 'origine': 'calcul', 'detail': 'essai',
                   'longueur_dossier': 16, 'ecart': -4,

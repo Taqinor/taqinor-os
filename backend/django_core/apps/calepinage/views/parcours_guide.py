@@ -22,6 +22,7 @@ __all__ = ['parcours']
 
 @extend_schema(responses={200: inline_serializer('CalepinageParcoursGuide', {
     'etapes': serializers.ListField(child=serializers.DictField()),
+    'ombres_a_compter': serializers.BooleanField(),
     'manque': serializers.ListField(child=serializers.DictField()),
 })})
 @action(detail=True, methods=['get'], url_path='parcours',

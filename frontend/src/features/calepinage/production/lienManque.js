@@ -3,12 +3,19 @@ import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { manqueClair } from './nomsPertes'
 
+const CHAMPS_FICHE_LEAD = { facture: 'facture_hiver' }
+
 /* Lien vers le champ exact d'une cible de parcours (ACAL397) : onglet +
    `champ`, ou l'écran des réglages. Partagé par « Ce qui manque encore »
    et l'état « résultat incomplet ». */
 export function lienManque(calepinageId, cible) {
   // Critique O (A3) — la facture du lead se renseigne sur SA fiche (`suppositions.py::cible_fiche_du_lead`).
-  if (cible?.lead) return `/crm/leads/${encodeURIComponent(cible.lead)}`
+  // R104-4 — la fiche s'ouvre SUR le champ servi (`LeadDetailPage` lit `?champ=<champ du lead>`) : « facture » est le
+  // nom que le serveur donne à la facture mensuelle de la fiche (`facture_hiver`), tout autre champ passe tel quel.
+  if (cible?.lead) {
+    const champLead = CHAMPS_FICHE_LEAD[cible.champ] ?? cible.champ
+    return `/crm/leads/${encodeURIComponent(cible.lead)}${champLead ? `?champ=${encodeURIComponent(champLead)}` : ''}`
+  }
   // R44-8 (rejeu 9) — la fiche technique d'un produit sans fiche s'ouvre sur SA fiche du catalogue (`StockList` lit
   // `?produit=`), comme « Pour un résultat complet » des Résultats ; pas sur l'onglet Matériel électrique.
   if (cible?.produit_id != null) return `/stock?produit=${encodeURIComponent(cible.produit_id)}`
@@ -42,6 +49,29 @@ export function destinationManque(calepinageId, m) {
   return etape
     ? { to: lienManque(calepinageId, { onglet: premierOngletEtape(etape) }), state: { etapeChoisie: true } }
     : { to: lienManque(calepinageId, m?.cible), state: undefined }
+}
+
+/* Les codes dont chaque phrase est une valeur distincte : « Pour un résultat complet » les réunit à part (lot 41). */
+const VALEURS_DISTINCTES = new Set(['divers', 'fiche_panneau', 'fiche_onduleur'])
+
+/* ACAL700 — deux lignes au même titre, à la même phrase claire et à la même destination disent UN geste (le serveur ne fond
+   que les phrases servies identiques : « aucune norme » a la sienne par source) : UNE ligne, qui garde chaque phrase.
+   `entrees` = `[{ m, … }]` ; la ligne gardée porte les autres dans `doublons`. Partagé par les deux listes de manques. */
+export function sansDoublon(entrees, destinationDe) {
+  const vues = new Map()
+  return entrees.flatMap((e) => {
+    if (e.membres || VALEURS_DISTINCTES.has(e.m?.code)) return [e]
+    const { titre, ligne } = manqueClair(e.m)
+    const cle = JSON.stringify([titre, ligne, destinationDe(e.m)])
+    const deja = vues.get(cle)
+    if (deja) {
+      deja.doublons.push(e.m)
+      return []
+    }
+    const gardee = { ...e, doublons: [] }
+    vues.set(cle, gardee)
+    return [gardee]
+  })
 }
 
 /** ACAL1940 — la ligne de `parcours.manque` qui dit, par la phrase servie, qu'AUCUN onduleur n'est désigné. */

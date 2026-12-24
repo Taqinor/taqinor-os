@@ -29,6 +29,7 @@ from apps.calepinage.services.empreinte_livrable import empreinte_des_entrees
 from apps.calepinage.services.layout import enregistrer_layout
 from apps.calepinage.services.resultat import modifier_resultat
 from apps.crm.models import Client, Lead
+from apps.parametres.models import CompanyProfile
 from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.stock.models import Produit
@@ -39,6 +40,7 @@ from authentication.models import Company
 from core.models import TenantTheme
 
 from .acal_livrables_helpers import calepinage_simule_reel, patch_materiel
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 
@@ -97,6 +99,19 @@ class EmpreinteLivrableTest(TestCase):
         def poser(resultat):
             resultat[cle] = valeur
         modifier_resultat(self.calepinage, poser)
+
+    def test_un_facteur_co2_saisi_change_l_empreinte(self):
+        """ACAL765 — la ligne CO₂ change le rapport : une version remise sans
+        elle n'est pas resservie ; une valeur sans source ne change rien."""
+        profil = CompanyProfile.get(company=self.societe)
+        profil.save()
+        avant = self._empreinte()
+        profil.facteur_co2_reseau_g_kwh = Decimal('630')
+        profil.save()
+        self.assertEqual(self._empreinte(), avant)
+        profil.facteur_co2_reseau_source = 'Essai'
+        profil.save()
+        self.assertNotEqual(self._empreinte(), avant)
 
     # ── les écrivains d'UNE entrée chacun ───────────────────────────────
     def _conception(self):
@@ -399,7 +414,7 @@ class EmpreinteLivrableTest(TestCase):
             self.assertEqual((marque['logo_html'], marque['logo_garde_html']),
                              ('', ''))
         self.assertEqual(empreinte_livrable._marque(None)['logo_cle'], '')
-        self.assertEqual(empreinte_livrable.VERSION_RENDU, 4)
+        self.assertEqual(empreinte_livrable.VERSION_RENDU, 7)
 
     def test_sensible_a_la_langue_et_aux_sections(self):
         base = self._empreinte('fr', None)

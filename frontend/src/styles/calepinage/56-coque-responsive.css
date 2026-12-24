@@ -220,6 +220,13 @@
 @media (pointer: coarse) {
   .cal-coque .cal-coque-avance a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+/* TEL-44 — au doigt : les liens d'une liste prennent leur ligne de 44 px (la liste s'allonge, rien ne se chevauche) et le « ? »
+   d'un chiffre ne mord plus sur la ligne suivante, qui le recouvrait. */
+@media (pointer: coarse) {
+  .cal-coque li a.underline,
+  .cal-coque a[href='/calepinage/reglages#site'] { display: inline-flex; align-items: center; min-height: 44px; }
+  .cal-coque li button.size-11[aria-label^='Pourquoi'] { margin-block: 0; }
+}
 
 /* ── ACAL1801 — BUREAU (≥ 1 280 px, maquettes v2 Main et Resultats) : LA CARTE EST LE DÉCOR. ────────────────
    Bandeau (16,16 · 56 de haut · rayon 16), rail (76 de large · rayon 20) et panneau d'étape (384 · rayon 20) flottent à
@@ -539,7 +546,7 @@
     white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }
-  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4) { display: none; } /* « De la consommation » : sous le pli, à l'étape Résultats */
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4):not(.cal-pan-puce-garde) { display: none; } /* « De la consommation » : sous le pli, à l'étape Résultats */
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { font-size: 1rem; white-space: nowrap; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-sur-carte-resume-filet { height: 24px; }
@@ -888,7 +895,7 @@
     left: 16px; right: 16px; width: auto; max-width: none; height: auto; justify-content: space-between; white-space: normal;
   }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) > * { flex: 1 1 auto; min-width: 0; }
-  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4) { display: none; }
+  .cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > :nth-child(n + 4):not(.cal-pan-puce-garde) { display: none; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur { padding: 0 10px; min-width: 0; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte :is(.cal-sur-carte-resume, .cal-pan-puce) .cal-indicateur-valeur { white-space: nowrap; }
   .cal-coque[data-expert='0'] .cal-coque-sur-carte:has(.cal-toit-bulle) .cal-sur-carte-resume { display: none; }
@@ -1302,7 +1309,7 @@
    Le bandeau d'alertes replié tient en deux lignes à toutes les étapes (R45-2 ne le faisait qu'à l'Électrique). */
 @media (max-width: 639px) {
   .cal-coque #rp9-studio-scene { --cal-statut-bande: 0px; }
-  .cal-coque #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0'] #rp9-status:not(:empty):not([data-contredit='1'])) {
+  .cal-coque #rp9-studio-scene:has(> .cal-coque-statut[data-masque='0']:not([data-repete='1']) #rp9-status:not(:empty):not([data-contredit='1'])) {
     --cal-statut-bande: 44px;
   }
   .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut {
@@ -1667,6 +1674,47 @@
   .cal-nouveau-actions button[type='submit'], .cal-nouveau-actions [data-testid='cal-nouveau-ouvrir-existant'] { flex: 1 1 auto; }
 }
 
+/* TEL-ENTETE (390 × 844) — bandeau du projet sur deux rangées de 44 px sans marge perdue ; la bande des alertes en
+   petit texte, ENTIÈRE (jamais bornée à deux lignes), son lien reste dans la phrase avec une zone tactile de 44 px.
+   La scène courte (ACAL1807) garde sa ligne unique et « En savoir plus ». */
+@media (max-width: 639px) {
+  .cal-coque .cal-barre-projet { gap: 2px 8px; padding: 2px 8px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes { padding: 2px 12px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only) {
+    display: block; min-height: 0; margin: 0; padding: 6px 0; font-size: 0.75rem; line-height: 16px;
+  }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p:first-child {
+    display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; font-size: 0.75rem; line-height: 16px;
+  }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a { display: inline; min-height: 0; position: relative; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes-contenu > p a::after { content: ''; position: absolute; inset: -28px 0 0; }
+}
+
+/* TEL-ENTETE (suite) — calepinage modifié : « Enregistrer » reste sur la rangée du titre, son état au-dessus en petit ;
+   et l'avertissement de pans superposés prend une bande haute, en colonne, au lieu de deux textes coupés côte à côte. */
+@media (max-width: 639px) {
+  .cal-coque .cal-barre-enregistrement { flex-direction: column; align-items: flex-end; gap: 0; max-width: 11.5rem; }
+  .cal-coque .cal-etat-modifie { margin: 0; font-size: 0.6875rem; line-height: 14px; }
+  .cal-coque .cal-barre-enregistrement .cal-bouton-enregistrer { padding: 0 8px; font-size: 0.75rem; }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut:has(> #rp9-superposition:not([hidden]):not(:empty)) {
+    flex-direction: column; align-items: stretch; justify-content: center;
+  }
+  .cal-coque:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut:has(> #rp9-superposition:not([hidden]):not(:empty)) > p {
+    flex: none; margin: 0; padding: 2px 12px; border: 0; font-size: 0.75rem; line-height: 16px;
+  }
+}
+
+/* TEL-ANNULER — Annuler / Rétablir de l'étape Panneaux sur la carte, au téléphone (debout et couché) seulement. */
+.cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: none; }
+@media (max-width: 639px), (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { display: flex; -webkit-mask-image: none; mask-image: none; }
+}
+/* Couché : la paire et le lecteur du soleil partagent la même bande basse, côte à côte. */
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { left: 16px; right: auto; margin: 0; transform: none; }
+  .cal-coque .cal-coque-sur-carte:has(> .cal-barre-historique) .cal-carte-soleil .cal-pan-lecteur { left: 130px; }
+}
+
 /* Réglages › Systèmes de fixation (retour d'écran à 390 px) — « Composants et règle de quantité » : les champs Rôle, Libellé, Unité,
    Grandeur de base mesuraient 538 px dans un écran de 390 (le fieldset ne cède pas sous sa largeur minimale) : coupés à droite. Sous 640 px
    chaque composant devient une carte empilée : un champ par ligne, pleine largeur, zone tactile de 44 px. Au-dessus de 640 px rien ne change. */
@@ -1795,4 +1843,254 @@
    d'un mot (« Calepina / ge 876 ») ; l'état passe sur deux lignes et rend la place au nom. */
 @media (min-width: 640px) and (max-width: 899px) {
   .cal-coque .cal-barre-projet .cal-etat-modifie { white-space: normal; max-width: 7rem; line-height: 1.2; }
+}
+
+/* TEL-390 — Résultats sur téléphone, « Mois par mois » : le titre était écrasé sur trois lignes et la légende poussait la bascule
+   « Année / Journée type » hors de l'écran (bord droit à 520 px sur 390). Titre sur sa ligne, puis légende et bascule à la
+   ligne ; le repère haut de l'axe (« 1 500 »), rogné par la zone qui défile, retrouve sa place. */
+@media all and (max-width: 639px) {
+  .cal-res-carte-mois .cal-res-entete { flex-wrap: wrap; }
+  .cal-res-carte-mois .cal-res-titre { flex: 1 0 100%; }
+  .cal-res-legende[data-testid='cal-res-mois-choisi'] { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 4px; padding-block: 6px; }
+  .cal-res-defile { padding-top: 10px; }
+}
+
+/* TEL-390 — Résultats sur téléphone, « Du soleil au réseau » : la piste d'un poste touchait le nom du poste SUIVANT, et un poste
+   « non compté » avait sa cause écrasée dans la colonne de 58 px, son « — » seul une ligne plus bas. Nom et pourcentage
+   sur la première ligne, piste ou cause sur toute la largeur en dessous, et un blanc entre deux postes. */
+@media all and (max-width: 639px) {
+  .cal-res-poste { row-gap: 4px; padding-block: 8px; }
+  .cal-res-poste > .cal-res-sourdine { grid-column: 1 / -1; grid-row: 2; }
+  .cal-res-poste > .cal-res-poste-pct { grid-column: 2; grid-row: 1; }
+}
+
+/* TEL-390 — Documents sur téléphone : le détail d'un point à régler était coupé à deux lignes (« annonce 14,40 kWc, la fiche
+   des… ») et un détail trop court pour « Tout voir » n'avait aucun moyen de se lire. La page défile déjà : tout se lit. */
+@media all and (max-width: 639px) {
+  .cdoc-ecran .cdoc-ligne-detail { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+  .cdoc-ecran .cdoc-ligne-plus { display: none; }
+}
+
+/* TEL-390 — le bandeau « Brouillon non enregistré » prenait 255 px sur 844, hors de la zone qui défile, et son bouton se lisait
+   en deux colonnes. Replié au téléphone : le titre sur une ligne, « Reprendre le brouillon du … » d'un trait sur un bouton
+   pleine largeur, puis « Effacer », « Voir le détail » et « En savoir plus » sur la même rangée. Étapes à carte ouverte
+   (`data-pl`) : leur grille (plus haut) reste. */
+@media all and (max-width: 639px) {
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 0 !important; align-items: center;
+    padding: 0 !important; margin: 0; min-height: 0 !important;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0']:has(> .cal-coque-alertes-contenu > .cal-brouillon-bandeau) { padding-block: 2px; }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre {
+    grid-area: 1 / 1 / 2 / -1; display: block !important; max-width: none; margin: 0; font-size: 0.6875rem; line-height: 16px; white-space: normal;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] {
+    grid-area: 4 / 1 / 5 / -1;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { display: contents; }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton {
+    min-height: 44px; margin: 0; font-size: 0.8125rem; line-height: 1.2;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child {
+    grid-area: 2 / 1 / 3 / -1; flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 4px; row-gap: 0; padding: 2px 8px;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child {
+    grid-area: 3 / 1; justify-self: start; padding: 0;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] {
+    grid-area: 3 / 2; justify-self: start; width: auto; margin: 0; font-size: 0.8125rem; white-space: nowrap;
+  }
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0']:has(> .cal-coque-alertes-contenu > .cal-brouillon-bandeau) > .cal-coque-alertes-contenu { flex: 1 1 100%; }
+  /* Détail replié seulement : déplié, « En savoir plus » repasse sous le texte, jamais par-dessus. */
+  .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0']:has([data-testid='cal-brouillon-detail-toggle'][aria-expanded='false']) > .cal-coque-alertes-plus {
+    position: absolute; right: 20px; bottom: 2px; margin: 0;
+  }
+  /* Bandeau déplié (« Réduire ») compris : le libellé du bouton et sa date ne se lisent jamais en deux colonnes. */
+  .cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes .cal-brouillon-bandeau .cal-brouillon-bouton:first-child { flex-wrap: wrap; justify-content: center; column-gap: 4px; row-gap: 0; }
+}
+
+/* TEL-390 — Résultats et Documents au téléphone : « 10 panneaux · 7,10 kWc · … » était coupé à 152 px, à côté de l'état. La ligne
+   reste UNE ligne (Y-5) mais prend toute la largeur sous le nom : le `h1` rend ses deux lignes à la rangée. Autres étapes
+   inchangées (la hauteur de leur carte est comptée), fenêtre courte aussi (ligne masquée). */
+@media all and (max-width: 639px) {
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet { display: contents; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-titre { order: 1; flex: 1 1 0; min-width: 0; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-projet-sous-titre { order: 2; flex: 0 0 100%; min-width: 0; padding-left: 52px; }
+  .cal-coque:not([data-scene-courte='1']):is([data-etape='resultats'], [data-etape='documents']) .cal-barre-projet .cal-barre-espace { display: none; }
+}
+
+/* TEL-390 — « Mois par mois » au téléphone : la zone des douze mois défile et s'ouvrait sur janvier, le mois choisi (juillet) à
+   demi hors champ. Elle s'ouvre sur lui (`scroll-initial-target`, Chromium ; ailleurs le défilement reste comme avant). */
+@media all and (max-width: 639px) {
+  .cal-res-mois-paire[aria-pressed='true'] { scroll-initial-target: nearest; scroll-snap-align: center; }
+}
+
+/* TEL-COUCHE — téléphone couché (844 × 390) : sous le bandeau et les alertes, le corps du panneau tombait à 29 px. Marges et
+   bandeau tassés ; le panneau monte à côté des alertes (qui lui laissent sa colonne) et sa tête tient sur une ligne. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .rp9-host.cal-coque:not([data-presentation='1']) { padding: 8px; gap: 8px; --cal-haut-barre: 68px; --cal-libre-haut: calc(68px + var(--cal-alertes-h, 0px)); }
+  .cal-coque .cal-barre-projet { height: 52px; }
+  .cal-coque .cal-coque-corps { gap: 8px; }
+  .rp9-host.cal-coque:not([data-presentation='1']):not([data-expert='1'][data-etape='resultats']):has(.cal-panneau-etape:not([hidden]):not([data-replie='1'])) .cal-coque-alertes { margin-right: 352px; }
+  .rp9-host.cal-coque:not([data-presentation='1']):not([data-expert='1'][data-etape='resultats']) .cal-panneau-etape:not([data-replie='1']) { margin-top: min(0px, calc(8px - var(--cal-alertes-h, 0px))); }
+  .cal-coque .cal-panneau-etape > .cal-tiroir-poignee[data-bord='gauche'] { top: 112px; }
+  .cal-coque .cal-progression-etapes { display: none; }
+  .cal-coque .cal-panneau-etape-tete { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 10px 16px 6px; }
+  .cal-coque .cal-panneau-etape-titre { margin: 0; font-size: 1.125rem; }
+  .cal-coque .cal-panneau-etape-corps { padding: 0 16px 8px; }
+  .cal-coque .cal-panneau-etape-pied { padding: 8px 16px; }
+}
+
+/* TEL-COUCHE L1 — TOIT-INVISIBLE : couché, les chiffres sur deux rangées, la légende et le lecteur empilés ne laissaient du toit
+   qu'une bande. Chiffres sur une rangée serrée, légende et lecteur au ras du bas (côte à côte panneau replié), et les marges
+   de 8 px reportées sur le panneau replié et le calque des pièces, qui sortaient de l'écran. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque .cal-panneau-etape[data-replie='1']:not([hidden]) { margin: 0 -8px 0 0; }
+  .cal-coque.cal-coque[data-cadre='carte'][data-avance='0']:not([data-presentation='1']) .cal-coque-sur-carte { inset: -8px; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce.cal-pan-puce { top: 8px; left: 8px; min-height: 0; height: auto; max-width: calc(100% - 16px); padding: 4px 2px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce:not(:has(> .cal-pan-puce-phrase, > .cal-pan-puce-ligne)) { flex-wrap: nowrap; }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur.cal-indicateur { flex-direction: row; align-items: center; gap: 6px; padding: 0 8px; }
+  .cal-coque .cal-coque-sur-carte .cal-pan-puce .cal-indicateur-valeur { font-size: 1rem; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-coque-sur-carte .cal-pan-puce.cal-pan-puce { flex-wrap: nowrap; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-coque-sur-carte .cal-pan-puce > .cal-pan-puce-ligne { flex: 1 1 auto; order: 0; }
+  .cal-coque .cal-coque-sur-carte .cal-barre-historique.cal-barre-historique { left: 8px; bottom: 8px; }
+  .cal-coque.cal-coque .cal-carte-soleil .cal-pan-lecteur.cal-pan-lecteur { left: 122px; right: 8px; bottom: 8px; }
+  .cal-coque.cal-coque .cal-carte-soleil .cal-pan-legende.cal-pan-legende { left: 8px; bottom: 72px; width: 220px; min-height: 0; gap: 1px; padding: 2px 10px 4px; }
+  .cal-coque .cal-carte-soleil .cal-pan-legende-titre { min-height: 20px; position: relative; }
+  .cal-coque .cal-carte-soleil .cal-pan-legende-titre::after { content: ''; position: absolute; inset: -12px 0; }
+  .cal-coque.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-carte-soleil .cal-pan-legende.cal-pan-legende { left: 122px; bottom: 8px; }
+  .cal-coque.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-carte-soleil .cal-pan-lecteur.cal-pan-lecteur { left: 350px; }
+  .rp9-host.cal-coque.cal-coque[data-etape='panneaux'][data-expert='0']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut {
+    top: 72px; bottom: auto; right: 108px; left: auto; max-width: min(20rem, calc(100% - 108px));
+  }
+  .rp9-host.cal-coque.cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-panneau-etape[data-replie='1']:not([hidden])) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { top: 48px; }
+}
+
+/* TEL-COUCHE L2 — CARTE-COUVERTE : couché, l'adresse, la consigne, « Soleil », la pastille d'état et les outils, posés à leurs
+   hauteurs de tablette, couvraient la zone où l'on touche les coins du toit. Chacun au ras d'un bord : adresse en tête,
+   outils et pastille en bas, « Soleil » sur une ligne (absent tant qu'il n'y a pas de toit), consigne que le doigt traverse. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .rp9-host.cal-coque.cal-coque[data-avance='0'] .cal-coque-scene #rp9-search { top: 4px; }
+  /* Sans toit, le champ reste à gauche du centre de la carte : au zoom d'ouverture, les coins hauts tombaient dessous. */
+  .rp9-host.cal-coque.cal-coque[data-avance='0'][data-sans-toit='1'] .cal-coque-scene #rp9-search:not(:focus-within) { right: auto; width: 256px; }
+  .rp9-host.cal-coque.cal-coque[data-avance='0'] #rp9-etat-vide { top: calc(var(--cal-libre-haut) + 56px) !important; pointer-events: none; padding: 4px 10px !important; font-size: 0.75rem !important; line-height: 16px !important; }
+  .cal-coque .cal-coque-sur-carte .cal-barre-outils-carte { bottom: 8px; }
+  /* « Terminer le tracé » / « Annuler le dernier point » prennent la rangée des outils, au bord droit (les outils défilent). */
+  .rp9-host.cal-coque.cal-coque .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { left: auto; right: 368px; bottom: 14px; translate: 0 0; flex-direction: column; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .rp9-map-wrap:not([data-plein-ecran='1']) > div:has(> #rp9-finish) { right: 8px; flex-direction: row; }
+  .rp9-host.cal-coque.cal-coque:has(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden])) .cal-coque-sur-carte .cal-barre-outils-carte { left: 8px; margin: 0; transform: none; max-width: calc(100% - 204px); overflow-x: auto; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])):has(#rp9-finish:not(:disabled), #rp9-undo-point:not([hidden])) .cal-coque-sur-carte .cal-barre-outils-carte { max-width: calc(100% - 352px); }
+  .rp9-host.cal-coque .cal-coque-sur-carte .cal-toit-soleil.cal-toit-soleil { left: 8px; right: auto; top: auto; bottom: 72px; min-height: 0; height: auto; padding: 4px 12px; max-width: none; }
+  .rp9-host.cal-coque.cal-coque:has(.cal-panneau-etape[data-replie='1']:not([hidden])) .cal-coque-sur-carte .cal-toit-soleil.cal-toit-soleil { left: auto; right: 8px; top: 12px; bottom: auto; }
+  .cal-coque .cal-toit-soleil svg { display: none; }
+  .cal-coque .cal-toit-soleil-texte { flex-direction: row; align-items: baseline; gap: 6px; }
+  .rp9-host.cal-coque.cal-coque[data-sans-toit='1'] .cal-coque-sur-carte .cal-toit-soleil { display: none; }
+  /* La consigne « Contour tracé » : en petit, et le doigt la traverse jusqu'au toit. */
+  .cal-coque .cal-coque-sur-carte .cal-toit-bulle { max-width: 16rem; padding: 6px 10px; pointer-events: none; }
+  .cal-coque .cal-coque-sur-carte :is(.cal-toit-bulle-titre, .cal-toit-bulle-texte) { margin: 0; font-size: 0.75rem; line-height: 1.35; }
+  /* La pastille d'état ne prend jamais le doigt ; tant qu'il n'y a pas de toit, elle tient sous l'adresse à la place de la consigne. */
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut {
+    top: auto; bottom: 64px; right: 64px; left: auto; max-width: min(16rem, calc(100% - 264px)); pointer-events: none;
+  }
+  /* M5 — BULLE-SUR-ZOOM : panneau replié, la colonne du zoom est au bord droit, la pastille s'arrête avant elle. */
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0']:not([data-sans-toit='1']):has(.cal-panneau-etape[data-replie='1']:not([hidden])):not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { right: 108px; }
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-sans-toit='1']:not([data-presentation='1']) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut {
+    top: 52px; bottom: auto; left: 12px; right: auto; max-width: calc(100% - 80px);
+  }
+  /* Pendant le tracé, la carte « Surface du toit » prend la tête : la pastille passe dessous. */
+  .rp9-host.cal-coque.cal-coque.cal-coque[data-etape='toit'][data-expert='0'][data-sans-toit='1']:not([data-presentation='1']):has(.cal-coque-sur-carte .cal-sur-carte-resume) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { top: 82px; }
+  .rp9-host.cal-coque[data-etape='toit'][data-sans-toit='1']:has(.cal-coque-statut[data-masque='0'] #rp9-status:not(:empty)) #rp9-etat-vide { display: none !important; }
+}
+
+/* TEL-COUCHE L4 — BROUILLON : le bandeau du brouillon faisait 158 px couché. Titre (la date y est), puis les deux boutons de
+   44 px côte à côte ; la phrase de détail reste lue par le lecteur d'écran et s'ouvre par « En savoir plus ». */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px; align-items: center; margin: 0; padding: 4px 0; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; max-width: none; white-space: normal; line-height: 16px; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > p[data-testid='cal-brouillon-detail'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { display: contents; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton { min-height: 44px; padding: 4px 12px; font-size: 0.8125rem; white-space: nowrap; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau .cal-brouillon-bouton-date { display: none; }
+}
+
+/* TEL-COUCHE L4 — debout (360 à 479 px), les deux boutons tiennent côte à côte : l'en-tête montait à 317 px sur 844. */
+@media (min-width: 360px) and (max-width: 479px) {
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; margin-bottom: 4px; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 4 / 1; justify-self: start; min-height: 44px; }
+  /* « En savoir plus » partage la rangée de « Voir le détail » (rien d'autre ne s'affiche sous le bandeau replié). */
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau):not(:has([role='alert'], .cal-alerte-entiere)) > .cal-coque-alertes-plus { position: relative; margin: -48px 0 0 auto; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 2 / 1 / 3 / -1; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton { grid-row: 3; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 1 !important; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 2 !important; }
+}
+
+/* TEL-FACTURE — au téléphone, une raison (« Production non calculée : renseignez la facture ») ou le total du site prend
+   sa propre ligne sous les chiffres, au lieu de les écraser ou de déborder de la poignée. */
+@media (max-width: 1023px) {
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce:has(> .cal-pan-puce-ligne) { flex-wrap: wrap; row-gap: 4px; }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > .cal-pan-puce-ligne { flex: 1 0 100%; order: 1; border-left: 0; }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > .cal-pan-puce-ligne .cal-indicateur-valeur { white-space: normal; overflow-wrap: anywhere; }
+  .rp9-host.cal-coque[data-expert='0'] .cal-coque-sur-carte .cal-pan-puce > p { order: 2; }
+  .cal-coque .cal-tiroir-resume { max-width: 100%; min-width: 0; text-align: center; }
+  .cal-coque .cal-tiroir-phrase { display: block; white-space: normal; }
+  .rp9-host.cal-coque .cal-tiroir-poignee:has(.cal-tiroir-phrase) { height: auto; min-height: 44px; margin-bottom: 0; }
+}
+
+/* ACAL1312 (D-ACAL-359) — déplacé de atelier/coque/tablette.css, en fin de feuille : même ordre de cascade. */
+/* P90-12 — 1024 à 1179 px (volet à côté de la carte) : comme sous 1024 px, le lecteur du soleil prend la largeur de la
+   carte et la légende se pose au-dessus ; à droite de la légende, « Été » passait sous le volet de l'étape.
+   ACAL1835 (5) — dès 1 180 px (Tablette.dc.html) la place est là : légende et lecteur restent côte à côte. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .cal-coque .cal-carte-soleil .cal-pan-legende { bottom: calc(28px + 56px + 12px); }
+  .cal-coque .cal-carte-soleil .cal-pan-lecteur { left: 16px; right: 16px; }
+  .cal-coque .cal-carte-soleil .cal-pan-curseur { flex: 1 1 0; width: auto; min-width: 0; }
+}
+
+/* P101-09 — au doigt, les petites commandes relevées à l'écran font 44 px ; la souris garde le dessin de la maquette. */
+@media (pointer: coarse) {
+  .cal-coque .cel-avances .cel-avances-lien { min-height: 44px; }
+  .cal-coque [data-testid='cal-panneaux-disposition'] > summary { line-height: 44px; }
+  .cal-coque .cal-res-legende:has(> button) { height: auto; }
+  .cal-coque .cal-res-legende > button { min-width: 44px; min-height: 44px; }
+  .cal-coque .cal-brouillon-bouton { min-height: 44px; }
+  /* CHAMPS-36 — « Longueur » / « Largeur » d'un obstacle (36 px) et « Réessayer » de l'erreur de chargement. */
+  .cal-coque :is(#rp9-obs-length, #rp9-obs-width) { min-height: 44px; }
+  .cal-coque [data-testid='cal-erreur-chargement'] button { min-height: 44px; }
+}
+
+/* P101-09 (téléphone) — « Voir la fiche du module » : la zone invisible de 44 px ne valait qu'à partir de 640 px. */
+@media (pointer: coarse) and (max-width: 639px) {
+  .cal-coque .cal-cible-tactile { position: relative; }
+  .cal-coque .cal-cible-tactile::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 100%; min-width: 44px; height: 44px; transform: translate(-50%, -50%);
+  }
+}
+
+/* ACAL1807 (390 × 664) — rien ne couvre la carte : l'avis de Panneaux tient en une seconde ligne de 16 px DANS la poignée de 44 px (le
+   tiroir garde ses 96 px) ; bande repliée, l'alerte « module hors catalogue » tient sur sa rangée de 44 px (197 px avant). Requête écrite « all and … » : même raison que ci-dessus. */
+@media all and (max-width: 639px) {
+  .cal-coque .cal-tiroir-poignee > .cal-tiroir-resume { min-width: 0; text-align: center; }
+  .cal-coque .cal-tiroir-avis { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--cal-or-texte); }
+  .cal-coque .cal-coque-statut[data-repete='1'] { display: none; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > [data-testid='cal-a-regler-module'] { flex-direction: row; align-items: center; gap: 8px; padding: 0; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] [data-testid='cal-a-regler-module'] > p:first-child { flex: 1 1 0; min-width: 0; font-size: 0.75rem; line-height: 16px; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] [data-testid='cal-a-regler-module'] > p:first-child .cal-alerte-courte { display: inline; }
+  .cal-coque .cal-coque-alertes[data-deplie='0'] [data-testid='cal-a-regler-module'] > p + p {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+
+/* M4 — CIBLES-44 (au doigt seulement) : les liens « fiche du lead » et le résumé « simulation en attente » reçoivent le
+   toucher sur 44 px. Dans le bandeau du téléphone, la zone du lien était coupée par la barre du projet : le paragraphe
+   gagne la hauteur qui la porte, et la zone déborde au-dessus et au-dessous de la ligne sans la déplacer. */
+@media (pointer: coarse) {
+  .cal-coque .cal-pan-lien { display: inline-flex; align-items: center; min-height: 44px; }
+  .cal-coque .cal-pan-puce .cal-pan-puce-omise summary { position: relative; }
+  .cal-coque .cal-pan-puce .cal-pan-puce-omise summary::after { content: ''; position: absolute; inset: -26px 0 -2px; }
+}
+@media (pointer: coarse) and (max-width: 639px) {
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p:not(.sr-only):has(> a) { padding-block: 14px; }
+  .cal-coque:not([data-scene-courte='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > p a::after { inset: -14px 0; }
 }

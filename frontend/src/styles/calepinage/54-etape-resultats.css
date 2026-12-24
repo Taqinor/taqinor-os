@@ -93,6 +93,12 @@
 .cal-res-legende strong { font-weight: 600; color: var(--cal-texte-1); }
 .cal-res-legende span { display: inline-flex; align-items: center; gap: 6px; }
 .cal-res-legende b { font-weight: 600; color: var(--cal-texte-1); }
+/* Bascule « Année / Journée type » (maquette v2 Resultats.dc.html) : le choix en cours se voit (fond blanc, encre, gras). */
+.cal-res-legende[role='group'] { gap: 2px; padding: 0 2px; }
+.cal-res-legende[role='group'] > button { height: 26px; padding: 0 12px; border: 0; border-radius: 13px; background: transparent;
+  color: var(--cal-texte-2); font-weight: 500; cursor: pointer; }
+.cal-res-legende[role='group'] > button[aria-pressed='true'] { background: var(--cal-segment-choisi); color: var(--cal-texte-1);
+  font-weight: 600; box-shadow: var(--cal-segment-ombre); }
 .cal-res-legende-point { width: 10px; height: 10px; border-radius: 3px; background: var(--cal-production); }
 .cal-res-legende-point-conso { width: 14px; height: 3px; border-radius: 2px; background: var(--cal-consommation); }
 .cal-res-defile { display: contents; }

@@ -335,7 +335,7 @@
             "coefficient_pression_soulevement",
             "surface_module_m2"
           ],
-          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (soulèvement), surface_module_m2"
+          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (soulèvement), Surface d’un module posé"
         },
         {
           "code": "lest_anti_soulevement",
@@ -359,7 +359,7 @@
             "surface_module_m2",
             "masse_resistante_kg"
           ],
-          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (soulèvement), surface_module_m2, masse_resistante_kg"
+          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (soulèvement), Surface d’un module posé, Masse résistante (module + structure)"
         },
         {
           "code": "effort_horizontal_module",
@@ -380,7 +380,7 @@
             "coefficient_pression_horizontal",
             "surface_module_m2"
           ],
-          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (horizontal), surface_module_m2"
+          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (horizontal), Surface d’un module posé"
         },
         {
           "code": "lest_anti_glissement",
@@ -406,7 +406,7 @@
             "coefficient_frottement",
             "masse_resistante_kg"
           ],
-          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (horizontal), surface_module_m2, Coefficient de frottement, masse_resistante_kg"
+          "mention": "paramètres à saisir : Vitesse de vent de référence, Coefficient de terrain, Coefficient de pression (horizontal), Surface d’un module posé, Coefficient de frottement, Masse résistante (module + structure)"
         },
         {
           "code": "charge_neige_module",
@@ -422,7 +422,7 @@
             "charge_neige_kn_m2",
             "surface_module_m2"
           ],
-          "mention": "paramètres à saisir : Charge de neige, surface_module_m2"
+          "mention": "paramètres à saisir : Charge de neige, Surface d’un module posé"
         }
       ],
       "mention": "Aucun paramètre de lestage n'a été saisi : aucun résultat n'est calculé.",
