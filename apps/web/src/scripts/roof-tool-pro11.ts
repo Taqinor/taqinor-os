@@ -82,7 +82,7 @@ import {
   type PitchedLiveResult,
   type PitchedMarginAxis,
 } from '../lib/estimatorBrainV8';
-import { isSimplePolygon, roofAreaLabel, zoomToFitRing, type LngLat } from '../lib/roof';
+import { isSimplePolygon, roofAreaLabel, zoomToFitRing, type LngLat } from '../lib/roof'; import { refusContour } from './roofPro11/traceValide'; // E110-3
 import { inferZoneFacingAmong } from '../lib/roofAdjacency';
 import { type Obstacle } from '../lib/obstacles';
 import { brancherRepliImagerie, buildSatelliteStyle, imageryAttribution, resolveImageryProvider } from '../lib/roofConfig';
@@ -2463,8 +2463,8 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (closed || vertices.length < 3) return;
     // W76 — refuse de fermer un contour qui se croise (nœud papillon) : l'aire géodésique
     // serait fausse et le calepinage remplirait une forme aberrante. On reste à tracer.
-    if (!isSimplePolygon(vertices)) {
-      setStatus('Votre tracé se croise — corrigez le contour (« Effacer » puis re-tracez) avant de fermer.');
+    const croise = planRejoue ? (isSimplePolygon(vertices) ? null : 'deux côtés se croisent') : refusContour(vertices); // E110-3
+    if (croise) { setStatus(`Votre tracé se croise : ${croise} — corrigez le contour (« Effacer » puis re-tracez) avant de fermer.`);
       return;
     }
     closed = true;
