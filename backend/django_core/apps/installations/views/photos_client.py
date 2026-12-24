@@ -91,6 +91,36 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
         return Response(photos_client.photos_de_l_intervention(intervention, True))
 
 
+class PhotoInterventionView(APIView):
+    """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
+    dans la portée de l'intervention (``interventions_visibles``). Un compte au
+    rôle Technicien ne lit que les photos des interventions dont il est le
+    technicien ou un membre de l'équipe. Hors portée, autre société, pièce
+    d'une autre intervention ou fichier absent : 404."""
+    permission_classes = [LectureDuModule]
+
+    @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
+    def get(self, request, pk, photo_id):
+        from django.http import HttpResponse
+
+        from apps.records.storage import fetch_attachment
+
+        from ..gps_tracking_service import membre_de_l_intervention
+        intervention = PhotosClientInterventionView._intervention(self, request, pk)
+        if (not peut_modifier_la_fiche(request.user)
+                and not membre_de_l_intervention(intervention, request.user)):
+            raise NotFound('Intervention introuvable.')
+        att = (photos_client.photo_de_l_intervention(intervention, photo_id)
+               if 1 <= int(photo_id) <= oa.ID_MAX else None)
+        data = fetch_attachment(att.file_key)[0] if att is not None else None
+        if not data:
+            raise NotFound('Photo introuvable.')
+        reponse = HttpResponse(data, content_type=att.mime or 'application/octet-stream')
+        reponse['Content-Disposition'] = 'inline'
+        reponse['X-Content-Type-Options'] = 'nosniff'
+        return reponse
+
+
 class _ChantierMixin:
     def _chantier(self, request, pk):
         from ..selectors import chantiers_visibles

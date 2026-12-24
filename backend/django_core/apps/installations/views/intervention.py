@@ -930,7 +930,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             return {
                 'id': att.id,
                 'filename': field_services.display_filename(att),
-                'url': f'/api/django/records/attachments/{att.id}/download/',
+                'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
@@ -1033,7 +1033,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         return Response({
             'id': att.id,
             'filename': field_services.display_filename(att),
-            'url': f'/api/django/records/attachments/{att.id}/download/',
+            'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
             'lat': geo['lat'], 'lng': geo['lng'],
             'accuracy_m': geo['accuracy_m'],

@@ -34,6 +34,37 @@ class LienRapportAuBureauMixin:
         super().check_permissions(request)
 
 
+# Rejeu P4 n° 1 (D-CHL5-19 : le technicien coche et relève, il ne modifie,
+# n'annule ni ne valide). Sur une intervention, le rôle Technicien ne change
+# que le statut, et jamais vers « Validée ».
+STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
+MESSAGE_INTERVENTION_AU_BUREAU = (
+    "Seul le bureau modifie, valide, annule ou supprime une intervention. "
+    "Sur le terrain, vous changez son statut jusqu'à « Terminée ».")
+
+
+class InterventionReserveeAuBureauMixin:
+    """Refuse au rôle Technicien (``peut_modifier_la_fiche``, la règle de la
+    fiche du chantier) : annuler, supprimer, et toute modification autre que
+    le seul ``statut`` vers un statut du terrain. Garde posée dans
+    ``check_permissions`` : les permissions déclarées restent lisibles."""
+
+    def _geste_du_bureau(self, request):
+        action = getattr(self, 'action', None)
+        if action in ('annuler', 'destroy'):
+            return True
+        if action not in ('update', 'partial_update'):
+            return False
+        corps = request.data if hasattr(request.data, 'keys') else {}
+        return (set(corps.keys()) != {'statut'}
+                or corps.get('statut') not in STATUTS_DU_TERRAIN)
+
+    def check_permissions(self, request):
+        if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
+            self.permission_denied(request, message=MESSAGE_INTERVENTION_AU_BUREAU)
+        super().check_permissions(request)
+
+
 class JourChantierMixin:
     """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
     valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
@@ -49,7 +80,8 @@ class JourChantierMixin:
         return Response(data)
 
 
-class CouperLienRapportMixin(LienRapportAuBureauMixin, JourChantierMixin):
+class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
+                             JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79
