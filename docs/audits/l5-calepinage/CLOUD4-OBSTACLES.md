@@ -292,6 +292,30 @@ nord), refigée dans chaque commit. Contrôles à la tête `206bddd85b` : outil 
 `npm run check` sans dépassement ; serveur sur la vraie base 296 verts (planche, plan de pose, dégagements,
 traduction), flake8 propre ; `check_forme_code` et `check_test_placement` OK. Rien de ce tour n'est rejoué à l'écran.
 
+Rejeux à l'écran 6 et 7 (Playwright, 1440 × 900, Expert). Le rejeu 6 a montré que le paquet de l'outil servi par
+l'ERP local datait d'avant les correctifs de marges (sur ce paquet : 0,5 → 24 panneaux, « total 1,6 m », « 0.3 ») ; le
+frontend a été rebâti de la tête, et le rejeu 7 a jugé le vrai paquet (`roof-tool-DTDF5Pel.js`, même empreinte que
+`frontend/dist`) — TIENNENT : retrait 0,6 puis 0,5 → « Garder », 15 panneaux (pleine rive 24), jamais les deux phrases
+ensemble, rouvert à l'identique ; retrait décroissant 1,5 → 0 : plat 8 × 6 6-8-10-10-10-10, pente 7,3 × 7 6-8-8-8-8-8 ;
+« 0.3 » → « 0,3 » ; « toit rétabli » / « toit effacé » ; plan de pose en PDF (rejeu 6, serveur à jour) : distances =
+dessin à l'échelle (bande sud 0,43 m en pleine rive ; « Garder » N 0,50, S 0,81, E 2,32, O 0,50), pointillé et
+« dégagement 0,50 m », flèche du nord hors modules ; à ne pas casser : cheminée 24 → 20 et 17,28 → 14,40 kWc partout,
+phrase d'ombre, « sortirait du toit », 0,6 / 0,8 rouvert à l'identique.
+
+Corrigé après le rejeu 6 : `3b35c60fb7` — la phrase des retraits disait « soit 0,5 m en bout » à côté de « 1 m au
+bord » ; le premier chiffre est nommé « extrémité et joint ensemble ». Rouge puis 144 verts ; rejeu 7 : TIENT.
+
+Vus aux rejeux 6 et 7, non corrigés :
+- PDF d'une pose est-ouest, page 1 : « versant Est : 10 panneaux, 7,2 kWc · versant Ouest : » coupé au bord de la
+  feuille, chiffres de l'ouest absents.
+- À la réouverture d'une pose « Garder », « Retraits appliqués » ne revient qu'après une nouvelle saisie.
+- À vérifier (mesuré sur une capture) : pente 7,3 × 7, latéral 0, alignement « Gauche » : panneaux à environ 1,3 m du
+  bord gauche pour 0,5 m annoncé.
+- PDF page 2 : « S », « 0,15 m » et « O » tassés dans le coin ; l'étiquette de la cheminée passe sur le bord d'un module.
+- Brouillon (hors sujet, `lot69/cloud5-brouillon`) : faux « modifié depuis une autre session » revu sur 3 dossiers
+  sur 5, puis une fois au rejeu 7 ; piste non prouvée : quitter la page moins de 20 s après l'enregistrement (le
+  brouillon n'est effacé que 18 à 20 s après).
+
 **À TRANCHER (marges) — l'atelier et le moteur serveur ne posent pas à la même distance quand un retrait latéral ET
 un retrait d'acrotère sont saisis.** L'atelier applique le PLUS GRAND des deux (`apps/web/src/lib/estimatorBrainV2.ts`) ;
 le moteur serveur applique la SOMME (`backend/django_core/core/calepinage/types.py:442` `laterale_totale_m`, lu par
