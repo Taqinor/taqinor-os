@@ -1018,6 +1018,21 @@ class ChainesDuDevisCITest(_FabriquesDevis, TestCase):
             self.assertEqual(document["chaines"],
                              plan["chaines"] if lie is plan else seul["chaines"])
 
+    def test_ond_1_est_le_premier_onduleur_du_devis(self):
+        """« Ond. 1 » suit l'ordre des lignes, jamais l'identifiant du produit au catalogue."""
+        devis, _decoupes = self._devis_ci(240, parc=(100, 150))
+        for premier, second in ((150, 100), (100, 150)):
+            for rang, kw in enumerate((premier, second)):
+                devis.lignes.filter(designation="Onduleur réseau Huawei %dkW Triphasé" % kw).update(
+                    ordre=rang)
+            devis.lignes.exclude(designation__startswith="Onduleur").update(ordre=9)
+            devis = Devis.objects.get(pk=devis.pk)
+            es.build_electrical_design(devis)
+            document = self._document(devis)
+            self.assertEqual([o["puissance_kw"] for o in document["onduleurs"]], [premier, second])
+            entrees = {c["entree"] for c in document["chaines"] if c["onduleur"] == 1}
+            self.assertEqual(max(entrees), {150: 9, 100: 8}[premier])
+
     def test_le_disjoncteur_de_sortie_n_est_pas_un_onduleur(self):
         """« Disjoncteur AC … — sortie Onduleur … » porte le mot, jamais la fiche."""
         devis, _decoupes = self._devis_ci(60)

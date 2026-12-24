@@ -23,7 +23,7 @@ def _est_ci(devis):
 
 def _appareils_vendus(devis, variante):
     """Les onduleurs de l'option, au format des candidats du moteur C&I + ``quantite``
-    (jamais une ligne en option) ; ``[]`` dès qu'une fiche manque : on ne devine pas."""
+    (jamais une ligne en option), dans l'ordre des lignes ; ``[]`` dès qu'une fiche manque : on ne devine pas."""
     from apps.calepinage.services.chaines import specs_onduleur
     from apps.stock.selectors import specs_for_produit
     from apps.ventes import electrical_service as service
@@ -52,7 +52,7 @@ def _appareils_vendus(devis, variante):
             "kw_ac": float(specs["ac_kw"]), "quantite": 0,
             "chaines_max_par_mppt": specs.get("chaines_max_par_mppt")})
         vendu["quantite"] += quantite
-    return [par_produit[cle] for cle in sorted(par_produit)]
+    return list(par_produit.values())
 
 
 def _froid_de_l_etude(devis):
@@ -86,6 +86,9 @@ def imposer_les_chaines(devis, entree, source, variante):
         return entree, source
     froid = _froid_de_l_etude(devis)
     coupes = chaines_des_appareils(entree.nb_modules, entree.module, vendus, froid.valeur_c)
+    # « Ond. 1 » est le premier onduleur du devis ; la découpe, elle, range par article.
+    rang = {vendu["produit"]: i for i, vendu in enumerate(vendus)}
+    coupes = sorted(coupes, key=lambda coupe: rang[coupe[0]["produit"]])
     imposes = tuple(
         OnduleurImpose(onduleur=vendu["spec"], entrees=tuple(
             (e["mppt"], e["nb_chaines"], e["longueur"]) for e in coupe["entrees"]))
