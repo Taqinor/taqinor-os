@@ -11,7 +11,7 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import type { LngLat } from '../../lib/roof';
-import { refusCoin } from './traceValide';
+import { refusCoin, repeteLeDernier } from './traceValide';
 import {
   availableOptionalLayers, FOND_SANS_IMAGERIE_CLAIR, FOND_SANS_IMAGERIE_SOMBRE, getOptionalLayer, imageryDisclosure, optionalLayerSourceSpec, resolveImageryProvider,
 } from '../../lib/roofConfig';
@@ -956,10 +956,10 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       if (finishBtn && !finishBtn.disabled) finishBtn.click();
       return;
     }
-    // CALX89 — le point cliqué passe d'abord par les AIDES AU TRACÉ (magnétisme angulaire).
-    // Puce éteinte (ou Alt maintenue) ⇒ `v` revient tel quel, donc le tracé est identique à
-    // celui d'aujourd'hui, point pour point.
+    // CALX89 — le point cliqué passe d'abord par les AIDES AU TRACÉ (magnétisme angulaire) ;
+    // puce éteinte (ou Alt maintenue) ⇒ `v` revient tel quel, point pour point.
     const p = appliquerAidesTrace(v);
+    if (repeteLeDernier(ctx.vertices, p)) return; // double-clic : jamais deux fois le même coin
     // W76 · E110-2 — refuse un point dont le côté croiserait le tracé (`traceValide.ts`).
     const refus = refusCoin(ctx.vertices, p);
     dernierRefusCoin = refus && (t === CAPTURE_STRINGS_FR ? refus : t.pointWouldCross);
