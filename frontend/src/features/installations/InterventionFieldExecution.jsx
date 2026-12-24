@@ -13,7 +13,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
-  ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone,
+  ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone, ImageOff,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
@@ -29,6 +29,7 @@ import {
   withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError,
 } from './offline/fieldOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
+import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
 import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
 // EZ8 — le badge de synchro est monté LÀ où les photos partent en file.
@@ -49,7 +50,8 @@ import {
 } from '../ged/capture'
 import { garantieLabel, garantieColor } from '../sav/equipement'
 import { TICKET_OPEN_STATUSES, TICKET_STATUS_LABELS } from '../sav/ticketStatuses'
-import { etatJournee, finDeJourneeLe } from './terrain/etatJournee'
+import { brouillonDuMot, etatJournee, finDeJourneeLe } from './terrain/etatJournee'
+import { garderDepuisImage, lireVignette } from './terrain/vignettes'
 import { lireAvecCopie, lirePhotos, lireSecurite } from './terrain/copieTerrain'
 import { arretAvecSaisies, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from './terrain/saisiesEnAttente'
 import { raisonEchec } from './terrain/raisonEchec'
@@ -131,7 +133,11 @@ async function filerPhoto(blob, { intervention, slot, geo }) {
 // Envoi d'UNE photo (PhotosPanel, « Sur le toit » et la photo « chantier
 // nettoyé » de Fin de journée : le même geste).
 // eslint-disable-next-line react-refresh/only-export-components -- geste partagé avec terrain/FinDeJournee (ACHT1517)
-export async function envoyerPhoto(id, file, slot) {
+export function envoyerPhoto(id, file, slot) {
+  // Compté « à envoyer » dès la prise : compression et position comprises.
+  return suivreEnvoi(() => preparerEtEnvoyer(id, file, slot))
+}
+async function preparerEtEnvoyer(id, file, slot) {
   // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
   // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
   // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
@@ -633,6 +639,13 @@ export function PhotosPanel({ intervention, onChanged }) {
     let envoyees = 0
     let filees = 0
     let perdues = 0
+    // Toute la rafale est « à envoyer » dès maintenant, une photo de moins à chaque réponse.
+    const finies = rafale.map(() => {
+      let finir
+      suivreEnvoi(() => new Promise((ok) => { finir = ok }))
+      return finir
+    })
+    let rang = 0
     try {
       // Une seule position pour toute la rafale (même endroit, même moment).
       const geo = await positionPhoto()
@@ -643,10 +656,11 @@ export function PhotosPanel({ intervention, onChanged }) {
           await installationsApi.ajouterPhoto(id, toSend, slot.cle, undefined, geo)
           envoyees += 1
         } catch (err) {
-          if (!isNetworkFailure(err)) { photoUploadError(err); perdues += 1; continue }
-          if (await filerPhoto(toSend, { intervention: id, slot: slot.cle, geo })) filees += 1
+          if (!isNetworkFailure(err)) { photoUploadError(err); perdues += 1 }
+          else if (await filerPhoto(toSend, { intervention: id, slot: slot.cle, geo })) filees += 1
           else perdues += 1
         }
+        finies[rang++]()
       }
       if (envoyees > 0) {
         toast.success(`${envoyees} photo${envoyees > 1 ? 's' : ''} ajoutée${envoyees > 1 ? 's' : ''}.`)
@@ -657,7 +671,7 @@ export function PhotosPanel({ intervention, onChanged }) {
       }
       clearRafale()
       await load(); onChanged?.()
-    } finally { setBusy(false) }
+    } finally { finies.forEach((finir) => finir()); setBusy(false) }
     return { envoyees, filees, perdues }
   }
   // Flux d'upload commun (choix de fichier ET capture caméra en direct).
@@ -872,10 +886,38 @@ function photosHorsCreneau(data) {
 
 // Rejeu P4-1 (défaut 1, côté écran) — une photo enregistrée dont l'image ne se
 // charge pas (404, réseau) se DIT en clair, jamais l'icône d'image cassée.
-export function ImageChantier({ src, alt = '', repli = 'Image non affichée', classeRepli = '', ...reste }) {
+export function ImageChantier({ src, alt = '', repli = 'Image non affichée', classeRepli = '', onLoad, ...reste }) {
   const [echec, setEchec] = useState(null)
-  if (echec === src) return <span className={classeRepli} data-image-illisible>{repli}</span>
-  return <img {...reste} src={src} alt={alt} onError={() => setEchec(src)} />
+  const [vignette, setVignette] = useState(null)
+  // Réseau revenu : l'original est redemandé, sans recharger l'écran.
+  useAuRetourDuReseau(useCallback(() => setEchec(null), []))
+  if (echec !== src) {
+    return <img {...reste} src={src} alt={alt}
+      onLoad={(e) => { garderDepuisImage(src, e.currentTarget); onLoad?.(e) }}
+      onError={() => {
+        setEchec(src)
+        lireVignette(src).then((data) => setVignette({ src, data }))
+      }} />
+  }
+  // La vignette gardée sur le téléphone vaut mieux qu'un texte.
+  if (vignette?.src === src && vignette.data) return <img {...reste} src={vignette.data} alt={alt} />
+  return <span className={classeRepli} data-image-illisible>{repli}</span>
+}
+
+// Nom court d'une tuile de photo : sans « de l'installation » ni ce qui suit « et » ; « (avant) » reste à part, et un
+// nom trop long à côté de lui se réduit à son premier mot (« Tableau (avant) ») plutôt que d'être coupé.
+function nomVisuel(libelle) {
+  const [, tete, suffixe] = /^(.*?)\s*(\([^)]*\))?$/.exec(libelle ?? '')
+  const court = tete.replace(/\s+de l['’]installation/i, '').split(/\s+et\s+/)[0]
+  return [suffixe && court.length > 14 ? court.split(/\s+/)[0] : court, suffixe]
+}
+function NomTuile({ libelle }) {
+  const [base, suffixe] = nomVisuel(libelle)
+  return (
+    <span className="ch-toit__nom" data-suffixe={suffixe ? '' : undefined}>
+      <span>{base}</span>{suffixe && <>{' '}<span>{suffixe}</span></>}
+    </span>
+  )
 }
 
 function PhotoThumb({ photo, onRemove, busy }) {
@@ -999,9 +1041,22 @@ function DetailSurLeToit({ intervention: stop, onChanged, onRetour, ongletInitia
         {onglet === 'conso' && <ConsommationPanel {...p} />}
         {onglet === 'memos' && <MemosPanel {...p} />}
         {onglet === 'reserves' && <ReservesPanel {...p} />}
-        {onglet === 'signature' && <SignatureClientPanel {...p} />}
+        {onglet === 'signature' && <SignatureDuDernierJour {...p} />}
         {onglet === 'outils' && <ToolReturnPanel {...p} />}
       </main>
+    </div>
+  )
+}
+
+// Avant le dernier jour, le cadre de signature ne s'offre pas ; une pose finie tôt le demande.
+function SignatureDuDernierJour(props) {
+  const [quandMeme, setQuandMeme] = useState(false)
+  const { jour_chantier: j, signe_le: signe } = props.intervention
+  if (quandMeme || signe || !(j?.n < j?.total)) return <SignatureClientPanel {...props} />
+  return (
+    <div className="flex flex-col items-start gap-3 py-2">
+      <p>Le client signe le dernier jour.</p>
+      <Button variant="outline" onClick={() => setQuandMeme(true)}>Faire signer aujourd&apos;hui quand même</Button>
     </div>
   )
 }
@@ -1034,8 +1089,6 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // P42-09 — tant que la sécurité n'est pas lue, aucun temps n'est dit « En cours ».
   const [securiteLue, setSecuriteLue] = useState(false)
   const [slots, setSlots] = useState([])
-  // Photos prises sans emplacement : elles comptent dans « N prises » (Ma journée), pas dans les demandées.
-  const [horsListe, setHorsListe] = useState(0)
   const [items, setItems] = useState([])
   // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
   // jamais « 0 / 8 » sans cases ; le reste de l'écran continue.
@@ -1054,7 +1107,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const detail = recherche.get('detail')
   const setDetail = (onglet) => setRecherche({ detail: onglet }, { state: { depuisLeToit: true } })
   const fermerDetail = () => (origine?.depuisLeToit ? naviguer(-1) : setRecherche({}, { replace: true }))
-  const { online, pending, pendingPhotos, failed, flushing, flush, persistentPhotos } = useFieldOutbox()
+  const { online, pending, pendingPhotos, failed, flushing, enCours = 0, flush, persistentPhotos } = useFieldOutbox()
+  // L'emplacement dont la photo part en ce moment : sa tuile se dit « à envoyer ».
+  const [partant, setPartant] = useState(null)
 
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
@@ -1062,7 +1117,6 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     lirePhotos(id)
       .then(({ data }) => {
         setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
-        setHorsListe(photosHorsCreneau(data).flatMap((s) => s.photos ?? []).length)
       })
       .catch(() => undefined),
     stop.installation && Promise.all([
@@ -1095,9 +1149,16 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    const slot = cible.current
     setBusy(true)
-    try { await envoyerPhoto(id, file, cible.current) } catch (err) { photoUploadError(err) }
-    finally { setBusy(false); recharger() }
+    setPartant(slot)
+    try { await envoyerPhoto(id, file, slot) } catch (err) { photoUploadError(err) }
+    finally {
+      setBusy(false)
+      // La tuile garde « à envoyer » jusqu'à la relecture : elle ne redevient pas « à prendre » entre-temps.
+      load().finally(() => setPartant((p) => (p === slot ? null : p)))
+      onChanged?.()
+    }
   }
   // Même op que ChantierChecklist (N91/ACHT71) ; série jamais exigée ici.
   const cocher = async (item) => {
@@ -1118,12 +1179,19 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const consignes = safety?.items ?? []
   const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
   const enLecture = !!arrivee && !securiteLue
-  const suivante = slots.find((s) => !s.photos?.length && !enFile.includes(s.cle))
-  const attente = pending + pendingPhotos
+  const aEnvoyer = slots.filter((s) => enFile.includes(s.cle) || (s.cle === partant && !s.photos?.length))
+    .map((s) => s.cle)
+  const suivante = slots.find((s) => !s.photos?.length && !aEnvoyer.includes(s.cle))
+  const nbAEnvoyer = enFile.length + (aEnvoyer.includes(partant) && !enFile.includes(partant) ? 1 : 0)
+  const attente = pending + pendingPhotos + enCours
+  // « Tout est envoyé » seulement si plus rien n'attend : file, envois, refus, mot pour demain.
+  const reste = attente ? `${attente} à envoyer`
+    : flushing ? 'Envoi en cours'
+      : failed?.length ? `${failed.length} en échec`
+        : brouillonDuMot(id) ? 'Mot à envoyer' : null
   const pd = stop.photos_demandees
   const cl = affiche.checklist
   const se = affiche.series
-  const prises = affiche.bilan_du_jour?.photos
   const valeurs = [
     [arrivee, stop.arrivee_gps_lat != null
       ? 'Position enregistrée une fois, à l\'arrivée' : 'Arrivée déclarée, sans position'],
@@ -1190,8 +1258,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const pose = (
     <>
       <p className="ch-toit__rang" data-compteur="photos"><span>Photos demandées</span>
-        {enFile.length > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{enFile.length} à envoyer</small>}
-        {horsListe > 0 && prises > 0 && <small>{prises} prise{prises > 1 ? 's' : ''}</small>}
+        {nbAEnvoyer > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{nbAEnvoyer} à envoyer</small>}
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
@@ -1201,18 +1268,21 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
             {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
                 blanche dans une pastille verte cerclée, en haut à droite. */}
-            <ImageChantier src={s.photos[0].url} classeRepli="ch-toit__illisible" /><span>{s.libelle}</span>
+            <ImageChantier src={s.photos[0].url} classeRepli="ch-toit__illisible"
+              repli={<><ImageOff aria-hidden="true" /><span className="sr-only">Image non affichée</span></>} />
+            <NomTuile libelle={s.libelle} />
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
         ) : (
           <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy} data-long={estLong(s.libelle) || undefined}
-            data-etat={enFile.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
+            data-etat={aEnvoyer.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
+            aria-label={[s.libelle, aEnvoyer.includes(s.cle) ? 'à envoyer' : s === suivante && 'suivante'].filter(Boolean).join(' ')}
             onClick={() => prendre(s)}>
-            {enFile.includes(s.cle)
+            {aEnvoyer.includes(s.cle)
               ? <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /></i>
               : <Camera aria-hidden="true" />}
-            <span>{s.libelle}</span>
-            {enFile.includes(s.cle) ? <small>à envoyer</small> : s === suivante && <small>suivante</small>}
+            <NomTuile libelle={s.libelle} />
+            {aEnvoyer.includes(s.cle) ? <small>à envoyer</small> : s === suivante && <small>suivante</small>}
           </button>
         )))}
       </div>
@@ -1245,6 +1315,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     </>
   )
 
+  // La photo du bouton doré attend la pose ; une sécurité non lue (réseau) ne la bloque pas.
+  const motifPhoto = journeeFinie || enLecture ? null
+    : !arrivee ? 'Photo possible une fois l’arrivée notée.'
+      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.' : null
+
   if (detail) {
     return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
   }
@@ -1259,13 +1334,13 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 3 (ACHT1407) — maquette : l'état d'envoi tient dans la pastille du
             bandeau. Avec du réseau et des envois en attente, un appui les fait
             partir (le même `flush` que « Synchroniser »). */}
-        {attente > 0 && online ? (
+        {pending + pendingPhotos > 0 && online ? (
           <button type="button" className="ch-toit__envoi" disabled={flushing} onClick={flush}
             aria-label={`${attente} à envoyer. Envoyer maintenant`}>
             <CloudUpload aria-hidden="true" /><span role="status">{`${attente} à envoyer`}</span></button>
         ) : (
-          <span className="ch-toit__envoi" role="status">
-            <CloudUpload aria-hidden="true" />{attente ? `${attente} à envoyer` : 'Tout est envoyé'}</span>)}
+          <span className="ch-toit__envoi" role="status" data-etat={reste ? undefined : 'tout'}>
+            {reste ? <CloudUpload aria-hidden="true" /> : <Check aria-hidden="true" />}{reste ?? 'Tout est envoyé'}</span>)}
       </header>
       <main className="ch-toit__corps">
         {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas
@@ -1310,16 +1385,17 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
             ne part qu'avec le réseau (pas de file, VX105) : hors ligne, le micro
             se ferme et le pied le dit, au lieu de promettre puis de refuser. */}
-        <p><Smartphone aria-hidden="true" />{online
+        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online
           ? 'Tout est gardé sur le téléphone, même sans réseau.'
-          : 'Hors ligne : tout est gardé sur le téléphone. Note vocale au retour du réseau.'}</p>
+          : 'Hors ligne : tout est gardé sur le téléphone.')}</span></p>
         {journeeFinie ? (
           <div><Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__bilan">Voir le bilan du jour</Link></div>
         ) : (<div>
           <button type="button" className="ch-toit__micro" disabled={!online}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
-          <button type="button" className="ch-toit__or" disabled={busy || enLecture} onClick={() => prendre(suivante)}>
+          <button type="button" className="ch-toit__or" disabled={busy || enLecture || !!motifPhoto}
+            aria-describedby={motifPhoto ? 'ch-toit-pied' : undefined} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
         </div>)}
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
