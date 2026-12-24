@@ -39,6 +39,7 @@ from ..permissions import (
 from ..champs_entree import corps_entree_resserre, refuser_caractere_interdit
 from ..serializers import forme_du_contrat, forme_reponse
 from ..services.arbitrage_devis import signaler_ecart_devis
+from ..services.autoconsommation import sans_code_de_regle
 from ..services.ecart_devis import avec_batterie_du_devis
 from ..services.electrique import (
     CLE_PUBLICATION, EntreeInvalide, TemperaturesInvalides, enregistrer_entree,
@@ -159,7 +160,7 @@ class ElectriqueActionsMixin:
                     ranger_jugement(calepinage, servi)
                     servi = avec_consommation_a_renseigner(avec_batterie_du_devis(servi, calepinage), calepinage)
                     return Response(_avec_note_interne(_avec_refus_de_conception(
-                        avec_motifs_lisibles(servi), calepinage), calepinage))
+                        sans_code_de_regle(avec_motifs_lisibles(servi)), calepinage), calepinage))
                 # Lot 2 critique #17 — la simulation servie est celle de LA
                 # variante (ACAL112 l'écrit sur ``variante.resultat``).
                 servi = avec_nature(resultat_calepinage(
@@ -169,7 +170,7 @@ class ElectriqueActionsMixin:
                     avec_batterie_du_devis(servi, calepinage), calepinage))
             servi['variante'] = {'id': variante.pk, 'nom': variante.nom}
             return Response(_avec_note_interne(
-                _avec_refus_de_conception(avec_motifs_lisibles(servi), calepinage), variante))
+                _avec_refus_de_conception(sans_code_de_regle(avec_motifs_lisibles(servi)), calepinage), variante))
         except _REFUS_DE_LECTURE as refus:
             return Response({refus.champ or 'temperatures': str(refus)},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -235,7 +236,7 @@ class ElectriqueActionsMixin:
         refuser_caractere_interdit(corps)  # 409 : inexprimable au schéma
         try:
             enregistrer_entree(calepinage, corps, user=request.user, empreinte=_jeton_if_match(request))
-            return Response(avec_motifs_lisibles(resultat_calepinage(calepinage)))
+            return Response(sans_code_de_regle(avec_motifs_lisibles(resultat_calepinage(calepinage))))
         except DocumentModifie as conflit:
             return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
         except (EntreeInvalide, *_REFUS_DE_LECTURE) as refus:

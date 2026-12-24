@@ -1792,6 +1792,20 @@ class FraicheurListeEtResultatTest(BaseApiCalepinage):
         self._ranger(pk, 'f' * 64, {'p50_kwh': 10106.4})
         self.assertEqual(self._natures(pk), ('simulation_non_verifiee', 'simulation_perimee', 'simulation_perimee'))
 
+    def test_aucun_code_de_regle_n_arrive_a_l_ecran(self):
+        """N18 — la définition rangée cite « (règle COUV-AUTO) » : ``resultat/`` la sert sans ce code, et la
+        valeur rangée reste intacte (empreinte des livrables, rapport)."""
+        from apps.calepinage.services.etapes.autoconsommation import DEFINITION_TAUX
+
+        pk = self._dossier(p50_kwh=10106.4)
+        range_ = Calepinage.objects.get(pk=pk).resultat
+        Calepinage.objects.filter(pk=pk).update(
+            resultat={**range_, 'autoconsommation': {'definition': DEFINITION_TAUX}})
+        servi = self.api.get(f'{URL}{pk}/resultat/').data['autoconsommation']['definition']
+        self.assertNotIn('COUV-AUTO', servi)
+        self.assertIn('énergie autoconsommée ÷ consommation — jamais', servi)
+        self.assertEqual(Calepinage.objects.get(pk=pk).resultat['autoconsommation']['definition'], DEFINITION_TAUX)
+
     def test_jamais_simulee_nulle_des_deux_cotes(self):
         pk = Calepinage.objects.create(company=self.company, client=self.client_a, titre='Nu').pk
         self.assertEqual(self._natures(pk), (None, None, None))
