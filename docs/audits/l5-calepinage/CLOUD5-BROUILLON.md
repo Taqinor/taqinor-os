@@ -105,4 +105,25 @@ question et dernières secondes perdues ; renvoi réseau d'une variante envoyé 
 renvoi réseau périmé ; tous les brouillons périmés retirés d'un coup ; brouillon local qui cache un
 brouillon serveur plus récent. L'état de chacun est tenu ci-dessous.
 
-ETAT_RELECTURE
+| Constat de la relecture | Ce qui change | Commit | Preuve |
+|---|---|---|---|
+| Travail d'un collègue écrasé après une relecture de contexte | Le jeton d'écriture est celui du document à l'écran (ouverture, puis réponse de la dernière écriture de cet écran) ; une relecture n'y touche plus : le refus « modifié ailleurs » tombe. | `f10387b8dd` | test de page rouge puis vert |
+| Brouillon proposé détruit par un enregistrement « inchangé » | « Inchangé » ne touche plus au brouillon proposé. | `57954d456a` | rouge puis vert |
+| Renvoi réseau d'une variante envoyé au calepinage principal | Le renvoi rejoue la même écriture que celle qui a échoué. | `3cc46ac8bc` | rouge puis vert |
+| Renvoi réseau périmé (faux « modifié ailleurs ») | Toute écriture réussie annule le renvoi en attente. | `b58700b427` | rouge puis vert (3 cas) |
+| Retour du navigateur ou lien interne sans question | Une question par sortie ; étapes, lecture seule et sortie après enregistrement restent libres. Le crochet partagé `hooks/useNavigationGuard.js` est modifié (plusieurs gardes montées) : les 10 écrans qui l'utilisent ont leurs tests verts (198). | `ec24367827` | rouge puis vert |
+| Brouillon proposé écrasé par le premier geste, puis effacé avec le travail courant | Un brouillon proposé non choisi est copié à part avant toute écriture ; « Effacer » ne retire que celui dont la date est affichée. | `8b6b9aec55` | rouge puis vert |
+| Reprise mémorisée qui ramène un ancien dessin | La reprise porte le jeton vivant du document ; écartée seulement si un enregistrement a eu lieu depuis, et l'écran le dit, le travail reste proposé. | `5044a2a288`, `e17e60a505` | rouge puis vert |
+| Dernières secondes perdues en quittant | Le départ écrit une dernière fois si un geste a eu lieu. | `2868397fbc` | rouge puis vert |
+| Tous les brouillons périmés retirés d'un coup | Seul celui proposé part. | `0d8b09c35b` | rouge puis vert |
+| Brouillon local qui cache un brouillon serveur plus récent | Les deux sont lus, le plus récent est proposé, l'autre gardé à part. | `9a6e0245a9` | rouge puis vert |
+
+Une contre-relecture de ces corrections a trouvé deux régressions et un défaut aggravé, corrigés aussitôt :
+un état ancien d'un travail repris puis enregistré revenait comme brouillon (`425547d83f`) ; une reprise
+écartée sans message après l'écriture d'une section (`e17e60a505`) ; le brouillon d'un travail enregistré
+restait au serveur si l'on quittait pendant la capture de la vue 3D (`acfe6cef0b`). Les copies mises de côté
+sont plafonnées à trois par calepinage et par compte (`f6fe95d7f3`) ; au-delà la plus ancienne part sans message.
+
+Suite combinée après toutes ces corrections : page, atelier, fournisseurs de session et crochets,
+166 fichiers / 4 671 tests verts ; `brouillon.test.mjs` 72 ; `e2eHooks.test.mjs` 3 ; gardes de forme,
+de placement des tests et d'erreurs d'écran vertes. `ToitureDesign.jsx` : 1 552 lignes.
