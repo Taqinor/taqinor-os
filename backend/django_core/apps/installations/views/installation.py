@@ -506,12 +506,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         PATCH écrits en base — le comportement d'avant, où les gates
         tournaient avant la sauvegarde."""
         from django.db import transaction
-        from core.conflit_etat import ConflitEtat
         from rest_framework.exceptions import PermissionDenied
-        from ..services import (
-            TransitionRefusee, changer_statut_chantier, est_directeur,
-            verifier_reouverture_cloture,
-        )
+        from ..services import est_directeur, verifier_reouverture_cloture
 
         old = Installation.objects.get(pk=serializer.instance.pk)
         # Le statut ne passe PAS par le serializer : il est retiré du payload
@@ -576,20 +572,16 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
             if (raison_reouverture and motif_reouverture
                     and not est_directeur(self.request.user)):
                 raise PermissionDenied(raison_reouverture)
-            try:
-                changer_statut_chantier(
-                    inst, nouveau_statut, self.request.user,
-                    motif_override_acompte=motif_override,
-                    motif_reouverture=motif_reouverture,
-                    motif_derogation_8221=motif_derogation_8221,
-                    # Instantané d'AVANT la sauvegarde des autres champs : le
-                    # diff du chatter doit les voir, et les gates doivent
-                    # s'évaluer sur l'état d'avant (comportement historique).
-                    etat_avant=old)
-            except TransitionRefusee as exc:
-                # CI #997 api-fuzz : refus d'ÉTAT (machine d'états, gates,
-                # verrou) = 409, corps toujours rangé sous `statut`.
-                raise ConflitEtat({'statut': exc.raisons})
+            # ACHT1500 — un pas par le service, ou le saut du Directeur ;
+            # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
+            # `etat_avant` : instantané d'AVANT la sauvegarde des autres
+            # champs (diff du chatter, gates évaluées sur l'état d'avant).
+            from ..regles_etape import changer_ou_sauter
+            changer_ou_sauter(
+                inst, nouveau_statut, self.request, etat_avant=old,
+                motif_override_acompte=motif_override,
+                motif_reouverture=motif_reouverture,
+                motif_derogation_8221=motif_derogation_8221)
 
     @oa.extend_schema(
         request=oa.body('CreerChantierDepuisDevisRequete', devis=oa.idf(True)),

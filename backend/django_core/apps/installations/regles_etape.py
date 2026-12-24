@@ -47,3 +47,101 @@ def avancer_apres_commande(installation, user):
         note=("Chantier passé à « Matériel commandé » (un bon de commande "
               "fournisseur de ce chantier est envoyé)."))
     return raison
+
+
+# ── ACHT1500 (D-CHL5-21) — le Directeur saute des étapes par passe-outre ────
+EFFET_SAUT = (
+    "Le chantier traversera dans l'ordre : {etapes}. Chaque étape produira "
+    "ses effets (dates, jalons, stock sorti à « Installé », parc et garantie "
+    "à « Réceptionné ») et le saut sera inscrit à l'historique du chantier.")
+SAUT_ARRETE = "Saut arrêté à l'étape « {etape} » : {raisons} Rien n'a été modifié."
+
+
+def _libelle(statut):
+    return str(dict(Statut.choices).get(statut, statut))
+
+
+def etapes_du_saut(etat_avant, nouveau_statut):
+    """Les statuts canoniques qu'un saut EN AVANT de plus d'un rang traverse,
+    cible comprise, dans l'ordre de l'entonnoir de la société (le même que
+    ``services.raison_machine_etats``). Liste vide quand il n'y a pas de
+    saut en avant : pas adjacent, recul, chantier annulé, statut inconnu."""
+    from . import services
+    if getattr(etat_avant, 'annule', False):
+        return []
+    depart = Installation.canonical_statut(etat_avant.statut)
+    cible = Installation.canonical_statut(nouveau_statut)
+    ordre = services._ordre_statuts_effectif(etat_avant.company)
+    if depart not in ordre or cible not in ordre:
+        ordre = list(Installation.STATUT_ORDER)
+    if depart not in ordre or cible not in ordre:
+        return []
+    i, j = ordre.index(depart), ordre.index(cible)
+    return ordre[i + 1:j + 1] if j - i > 1 else []
+
+
+def effet_du_saut(etapes):
+    """La conséquence annoncée au Directeur avant son oui."""
+    return EFFET_SAUT.format(etapes=', '.join(_libelle(e) for e in etapes))
+
+
+def _sauter(installation, etapes, nouveau_statut, request, etat_avant, motifs):
+    """Traverse CHAQUE étape par ``services.changer_statut_chantier`` (gardes
+    et effets de chacune, rien de levé en silence), dans une transaction : une
+    étape refusée annule tout le saut. Puis une ligne au journal d'activité et
+    une note à l'historique du chantier."""
+    from django.db import transaction
+
+    from core import passe_outre
+
+    from . import activity, services
+    depart, recu, avant = etat_avant.statut, None, etat_avant
+    with transaction.atomic():
+        for etape in etapes:
+            cible = nouveau_statut if etape == etapes[-1] else etape
+            try:
+                recu = services.changer_statut_chantier(
+                    installation, cible, request.user, etat_avant=avant, **motifs)
+            except services.TransitionRefusee as exc:
+                raise services.TransitionRefusee([SAUT_ARRETE.format(
+                    etape=_libelle(etape), raisons=' ; '.join(exc.raisons))])
+            avant = None  # l'étape suivante relit l'état que celle-ci a écrit
+        trajet = ', '.join(_libelle(e) for e in etapes)
+        geste = (f'Saut du chantier {installation.reference} de '
+                 f'« {_libelle(Installation.canonical_statut(depart))} » à '
+                 f'« {_libelle(etapes[-1])} » (étapes traversées dans '
+                 f"l'ordre : {trajet})")
+        passe_outre.tracer(
+            installation, geste, request=request,
+            changes=[{'field': 'statut', 'old': depart, 'new': nouveau_statut}])
+        activity.log_note(installation, request.user,
+                          f'{passe_outre.PREFIXE_JOURNAL} : {geste}.')
+    return recu
+
+
+def changer_ou_sauter(installation, nouveau_statut, request, *, etat_avant,
+                      **motifs):
+    """Le changement de statut du PATCH : un pas par le service, ou — pour un
+    Directeur qui a confirmé « Passer outre » — un saut en avant étape par
+    étape. Tout refus sort en 409 rangé sous ``statut`` ; seul le refus « un
+    pas à la fois » d'un saut en avant est marqué passable outre (et pour un
+    Directeur seulement : ``passe_outre.marquer``)."""
+    from core import passe_outre
+    from core.conflit_etat import ConflitEtat
+
+    from . import services
+    etapes = etapes_du_saut(etat_avant, nouveau_statut)
+    saute = bool(etapes) and passe_outre.accorde(request)
+    try:
+        if saute:
+            return _sauter(installation, etapes, nouveau_statut, request,
+                           etat_avant, motifs)
+        return services.changer_statut_chantier(
+            installation, nouveau_statut, request.user, etat_avant=etat_avant,
+            **motifs)
+    except services.TransitionRefusee as exc:
+        corps = {'statut': exc.raisons}
+        if etapes and not saute:
+            corps = passe_outre.marquer(corps, request,
+                                        effet=effet_du_saut(etapes))
+        raise ConflitEtat(corps)
