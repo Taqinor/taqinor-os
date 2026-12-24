@@ -192,25 +192,55 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('list', { name: /essais/i })).toBeNull()
   })
 
-  it('documents remis : les pièces du serveur se LISENT (prêt / manquant), aucune case morte', async () => {
-    preparer()
+  it('ACHT1405 écart 6 · remis au client : garanties avec leur durée, carte « Identifiants de l\'application », pack toujours joignable', async () => {
     // Aucun exemple de contrat pour pack-remise : pièces aux libellés de
     // services.assemble_handover_pieces, forme { type, libelle, reference, present, obligatoire, detail }.
+    preparer({ inst: chantier({ garantie_installation_mois: 36 }) })
     installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
       { type: 'as_built', libelle: 'Dossier as-built / schéma unifilaire', reference: null, present: true, obligatoire: true, detail: '' },
+      { type: 'datasheets', libelle: 'Fiches techniques des équipements', reference: null, present: false, obligatoire: false },
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: '2 produit(s) garanti(s) — dates posées à la réception', present: true, obligatoire: true, detail: null },
       { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
     ] } })
-    monter()
+    const { unmount } = monter()
     const carte = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
-    expect(carte.textContent).toMatch(/1 sur 2 prêt\b/)
-    expect(carte.textContent).toMatch(/Dossier as-built \/ schéma unifilairePrêt/)
-    expect(carte.textContent).toMatch(/Manquant · facultatif/)
-    expect(carte.textContent).toMatch(/ne se coche pas ici/)
+    expect(carte.querySelector('.ch-reception__compte').textContent).toBe('2 sur 4')
+    const sansCase = (li) => li.textContent.replace(/^✓/, '')
+    const visibles = [...carte.querySelectorAll(':scope > .ch-reception__pieces > li')].map(sansCase)
+    // Durée de pose SERVIE par le chantier (36 mois) ; panneaux et onduleur : durée non servie.
+    expect(visibles).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de pose3 ans', "Schéma de l'installation"])
+    expect(carte.textContent).not.toMatch(/Manquant|Prêt\b/)
+    // Les cases se LISENT (aucune route ne garde une coche) : pas de case à cocher morte.
     expect(screen.queryByRole('checkbox')).toBeNull()
-    // lot 2 — la case est cochée pour la pièce servie présente, vide sinon (plus de « ! »).
-    const cases = [...carte.querySelectorAll('li')].map((li) => li.querySelector('[aria-hidden="true"]').textContent)
-    expect(cases).toEqual(['✓', ''])
-    expect(screen.getByRole('button', { name: 'Générer le pack de remise' })).toBeEnabled()
+    expect([...carte.querySelectorAll(':scope > .ch-reception__pieces .ch-reception__case')].map((c) => c.textContent)).toEqual(['✓', '✓', '✓', '✓'])
+    // La pièce « monitoring » absente devient la carte de la maquette, sans bouton mort.
+    const identifiants = carte.querySelector('.ch-reception__identifiants')
+    expect(identifiants.textContent).toBe("Identifiants de l'applicationà créer avec le client")
+    expect(screen.queryByRole('button', { name: 'Créer maintenant' })).toBeNull()
+    // Rien n'est retiré : les autres pièces et « Générer le pack de remise » restent joignables.
+    const autres = carte.querySelector('details.ch-reception__autres')
+    expect(autres.querySelector('summary').textContent).toBe('Autres pièces du dossier0 sur 1')
+    expect(autres.textContent).toMatch(/Fiches techniques des équipementsmanque · facultatif/)
+    expect(autres.textContent).toMatch(/ne se coche pas ici/)
+    installationsApi.genererPackRemise.mockResolvedValue({ data: {} })
+    fireEvent.click(screen.getByText('Générer le pack de remise'))
+    await vi.waitFor(() => expect(installationsApi.genererPackRemise).toHaveBeenCalledWith(101))
+    unmount()
+
+    // Sans durée servie : « à renseigner », case vide (jamais un chiffre inventé) ; accès présent : une ligne cochée.
+    preparer()
+    installationsApi.getPackRemise.mockResolvedValue({ data: { complet: false, persiste: true, pieces: [
+      { type: 'garanties', libelle: 'Garanties matériel & production', reference: null, present: false, obligatoire: true, detail: 'Garantie non renseignée : Panneau mono 550W' },
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: 'Compte créé', present: true, obligatoire: false },
+    ] } })
+    monter()
+    const seconde = (await screen.findByRole('heading', { name: "Remis au client aujourd'hui" })).closest('section')
+    const lignes = [...seconde.querySelectorAll('.ch-reception__piece')]
+    expect(lignes.map(sansCase)).toEqual(['Garantie des panneauxà renseigner', "Garantie de l'onduleurà renseigner", 'Garantie de poseà renseigner', "Identifiants de l'applicationCompte créé"])
+    expect(lignes.map((li) => li.dataset.present)).toEqual(['non', 'non', 'non', 'oui'])
+    expect(seconde.querySelector('.ch-reception__detail').textContent).toBe('Garantie non renseignée : Panneau mono 550W')
+    expect(seconde.querySelector('.ch-reception__identifiants')).toBeNull()
+    expect(seconde.querySelector('details')).toBeNull()
   })
 
   it("réserves : celle qu'on ajoute s'affiche (relue du serveur), et « Aucune autre réserve » n'écrit rien", async () => {

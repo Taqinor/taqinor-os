@@ -37,6 +37,55 @@ const Svg = ({ children, taille = 16, trait = 2 }) => (
 )
 const Coche = () => <Svg trait={2.6}><path d="M20 6L9 17l-5-5" /></Svg>
 
+// ACHT1405 écart 6 — durée d'une garantie servie en mois, en mots (« 3 ans », « 18 mois »).
+const A_RENSEIGNER = 'à renseigner'
+const duree = (mois) => {
+  const n = toNumber(mois)
+  if (n === null || n <= 0) return A_RENSEIGNER
+  return n % 12 === 0 ? `${n / 12} an${n > 12 ? 's' : ''}` : `${n} mois`
+}
+/* Les pièces SERVIES du pack rangées comme la maquette. La pièce « garanties »
+   se lit en trois lignes (panneaux, onduleur, pose) hors chantier agricole
+   (pompage : ni panneaux-onduleur au sens du client). Durée des panneaux et de
+   l'onduleur : non servie par le pack → « à renseigner » ; durée de pose : celle
+   du chantier (`garantie_installation_mois`). La pièce « monitoring » devient
+   « Identifiants de l'application ». Le reste va sous « Autres pièces ». */
+function rangerPieces(pieces, inst) {
+  const principales = []
+  const autres = []
+  let identifiants = null
+  let detail = null
+  for (const p of pieces) {
+    if (p.type === 'garanties' && inst.type_installation !== 'agricole') {
+      detail = p.detail || null
+      principales.push(
+        { cle: 'garantie-panneaux', libelle: 'Garantie des panneaux', coche: !!p.present, droite: A_RENSEIGNER },
+        { cle: 'garantie-onduleur', libelle: "Garantie de l'onduleur", coche: !!p.present, droite: A_RENSEIGNER },
+        { cle: 'garantie-pose', libelle: 'Garantie de pose', coche: duree(inst.garantie_installation_mois) !== A_RENSEIGNER, droite: duree(inst.garantie_installation_mois) },
+      )
+    } else if (p.type === 'monitoring') {
+      identifiants = p
+      if (p.present) principales.push({ cle: p.type, libelle: "Identifiants de l'application", coche: true, droite: p.reference || null })
+    } else {
+      const ligne = { cle: p.type, libelle: p.type === 'as_built' ? "Schéma de l'installation" : p.libelle, coche: !!p.present,
+        droite: p.present ? (p.reference || null) : (p.obligatoire ? 'manque' : 'manque · facultatif'), sous: p.present ? null : (p.detail || null) }
+      if (p.type === 'as_built' || p.type === 'garanties') principales.push(ligne)
+      else autres.push(ligne)
+    }
+  }
+  // Ordre de la maquette : les garanties, puis le schéma, puis les identifiants.
+  const rang = (l) => (l.cle.startsWith('garantie') ? 0 : l.cle === 'monitoring' ? 2 : 1)
+  principales.sort((a, b) => rang(a) - rang(b))
+  return { principales, autres, identifiants, detail }
+}
+const lignePiece = (l) => (
+  <li key={l.cle} className="ch-reception__piece" data-present={l.coche ? 'oui' : 'non'}>
+    <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : ''}</span>
+    <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
+    {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
+  </li>
+)
+
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
 // Rejeu 2 N2 — une page sans chantier (absent, hors portée) garde toujours une sortie :
@@ -126,6 +175,7 @@ export default function ReceptionChantier() {
   const bloquanteOuverte = ouvertes.some((r) => r.bloquante)
   const pieces = Array.isArray(pack?.pieces) ? pack.pieces : []
   const remises = pieces.filter((p) => p.present).length
+  const remis = rangerPieces(pieces, inst)
   const acte = dossier?.actes?.find((a) => a.type === 'pv_reception' && !a.ecarte) ?? null
   const action = acte && !annule ? actionPrincipale(acte) : null
   const reste = toNumber(argent?.reste_ttc)
@@ -337,35 +387,46 @@ export default function ReceptionChantier() {
         </section>
       </div>
       <aside className="ch-reception__droite" aria-label="Remise et signature" data-courant={courant === 'documents' || courant === 'signature' ? 'oui' : 'non'}>
-        {/* Une seule carte, comme la maquette : les pièces du pack, puis la signature.
-            Les pièces sont celles du serveur (présentes ou non) : aucune route ne
-            garde une coche « remis », donc la liste se LIT, elle ne se coche pas. */}
+        {/* ACHT1405 écart 6 — « Remis au client aujourd'hui » à la forme de la maquette :
+            les garanties avec leur durée, le schéma, puis la carte « Identifiants de
+            l'application ». Tout vient des pièces SERVIES du pack (présentes ou non) :
+            aucune route ne garde une coche « remis », la case se LIT. Les pièces que
+            la maquette ne montre pas restent sous « Autres pièces du dossier », avec
+            « Générer le pack de remise » (rien n'est retiré). */}
         <section id="reception-documents" className="ch-reception__docs" aria-labelledby="reception-documents-titre" tabIndex={-1}>
           <div className="ch-reception__tete">
             <h2 id="reception-documents-titre" className="ch-reception__titre">Remis au client aujourd'hui</h2>
-            {pieces.length ? <span className="ch-reception__compte">{`${remises} sur ${pieces.length} prêt${remises > 1 ? 's' : ''}`}</span> : null}
+            {pieces.length ? <span className="ch-reception__compte" data-complet={remises === pieces.length ? 'oui' : 'non'}>{`${remises} sur ${pieces.length}`}</span> : null}
           </div>
           {pieces.length ? (
-            <ul className="ch-reception__pieces">
-              {pieces.map((p) => (
-                <li key={p.type} className="ch-reception__piece" data-present={p.present ? 'oui' : 'non'}>
-                  {/* lot 2 — une CASE comme la maquette : cochée si la pièce est servie
-                      présente (`present`), vide sinon ; jamais cochée d'office. */}
-                  <span className="ch-reception__puce ch-reception__case" aria-hidden="true">{p.present ? '✓' : ''}</span>
-                  <span><strong>{p.libelle}</strong>
-                    {(p.present ? p.reference : p.detail) ? <small>{p.present ? p.reference : p.detail}</small> : null}</span>
-                  <span className="ch-reception__mot">{p.present ? 'Prêt' : (p.obligatoire ? 'Manquant' : 'Manquant · facultatif')}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="ch-reception__pieces">{remis.principales.map(lignePiece)}</ul>
+              {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
+            </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
-          <p className="ch-reception__note">{pieces.length
-            ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
-            : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
-          {pack && !pack.persiste && (
-            <button type="button" className="ch-reception__bouton" disabled={occupe}
-              onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
-          )}
+          {remis.autres.length || (pack && !pack.persiste) ? (
+            <details className="ch-reception__autres">
+              <summary>
+                <span>Autres pièces du dossier</span>
+                {remis.autres.length ? <span className="ch-reception__droit">{`${remis.autres.filter((l) => l.coche).length} sur ${remis.autres.length}`}</span> : null}
+              </summary>
+              {remis.autres.length ? <ul className="ch-reception__pieces">{remis.autres.map(lignePiece)}</ul> : null}
+              <p className="ch-reception__note">{pieces.length
+                ? "Cette liste suit les pièces réelles du dossier : elle se met à jour seule et ne se coche pas ici."
+                : "Générez le pack : il rassemble les pièces réelles du dossier."}</p>
+              {pack && !pack.persiste && (
+                <button type="button" className="ch-reception__bouton" disabled={occupe}
+                  onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
+              )}
+            </details>
+          ) : null}
+          {remis.identifiants && !remis.identifiants.present ? (
+            <div className="ch-reception__identifiants">
+              <div><span className="ch-reception__rond" role="img" aria-label="manque" /><strong>Identifiants de l'application</strong></div>
+              {/* « Créer maintenant » (maquette) : omis, aucune route ne crée l'accès depuis cet écran. */}
+              <p>à créer avec le client</p>
+            </div>
+          ) : null}
           {refusDe('pack')}
         </section>
         <hr className="ch-reception__separateur" />
