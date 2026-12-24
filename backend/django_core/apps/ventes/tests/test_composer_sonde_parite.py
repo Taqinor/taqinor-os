@@ -17,6 +17,7 @@ import contextlib
 import datetime
 import json
 import random
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
@@ -270,6 +271,15 @@ class _BasePrixCarte(TestCase):
             phase='monophase', taux_tva=Decimal('20'), ville=ville)), company=self.company)
         return self.relire(devis)
 
+    def poser_tailles(self, devis, eco, maxi):
+        """Le tableau de dimensionnement déjà posé : c'est lui qui fait naître Éco et Max."""
+        Devis.objects.filter(pk=devis.pk).update(etude_params={
+            **(devis.etude_params or {}), 'dimensionnement': {'tableau': [{
+                'panneaux': n, 'kwc': round(n * 0.71, 2), 'composable': True, 'verdicts_bloquants_sans': [],
+                'payback_sans_annees': payback, 'couverture_sans': 0.5}
+                for n, payback in ((eco, 4.0), (maxi, 7.0))]}})
+        return self.relire(devis)
+
     @staticmethod
     def relire(devis):
         return Devis.objects.get(pk=devis.pk)
@@ -389,7 +399,7 @@ class CartesDesDevisEnvoyesTests(_BasePrixCarte):
         cable = Produit.objects.get(company=self.company, nom__startswith='Câble DC')
         devis.lignes.create(produit=cable, designation=cable.nom, quantite=75, taux_tva=20,
                             prix_unitaire=cable.prix_vente, quantite_manuelle=True)
-        return self.regler(devis, 12)
+        return self.regler(self.poser_tailles(devis, 9, 16), 12)
 
     def _instant(self, instant):
         return mock.patch.object(regles_calcul, 'instant_cartes_sur_les_lignes', return_value=instant)
@@ -454,15 +464,16 @@ class CarteEgaleDevisProprieteTests(_BasePrixCarte):
         return self.relire(devis)
 
     def _verifier(self, debut, fin):
-        cartes_lues = 0
+        cartes_lues = Counter()
         for rang in range(debut, fin):
             tirage = random.Random(self.GRAINE + rang)
             nb = tirage.randint(6, 20)
             scenario = ('sans', 'avec', 'les_deux')[rang % 3]
             ville = ('Casablanca', '')[rang // 3 % 2]
             devis = self._retoucher(self.dossier(nb, scenario, ville), tirage)
+            devis = self.poser_tailles(devis, nb - tirage.randint(1, 3), nb + tirage.randint(1, 8))
             bloc = self.bloc(devis)
-            self.assertTrue(bloc['offres'], rang)
+            self.assertEqual([o['cle'] for o in bloc['offres']], ['eco', 'recommande', 'max'], rang)
             reglages = [(o['cle'], o, {'nb_panneaux': (o.get('sans') or o['avec'])['nb_panneaux']})
                         for o in bloc['offres']]
             voulu = {'nb_panneaux': tirage.randint(6, 20)}
@@ -484,8 +495,8 @@ class CarteEgaleDevisProprieteTests(_BasePrixCarte):
                         carte = self.prix_des_cartes(self.relire(copie))[cle]
                     self.appliquer(copie)
                     self.assertEqual(carte, self.totaux(copie))
-                    cartes_lues += len(carte)
-        self.assertGreaterEqual(cartes_lues, 2 * (fin - debut))
+                    cartes_lues[cle] += 1
+        self.assertEqual(cartes_lues, dict.fromkeys(('eco', 'recommande', 'max', 'reglee'), fin - debut))
 
     def _copie(self, devis, lignes):
         """Le même dossier, à neuf : chaque carte s'applique au devis d'origine."""

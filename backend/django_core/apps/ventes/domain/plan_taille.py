@@ -516,6 +516,16 @@ def plan_de_la_carte(contexte, nb_panneaux, config=None):
         return None
 
 
+def compositions_de_la_carte(contexte, nb_panneaux, config, plan, avec_servable):
+    """``(sans, avec)`` : celles du plan, à défaut le kit neuf des cartes déjà reçues."""
+    if plan is not None:
+        return plan.compositions.get('sans'), plan.compositions.get('avec') if avec_servable else None
+    modules, kwh = (config or {}).get('batterie_nb_modules'), contexte.module_batterie_kwh
+    cible = float(modules) * float(kwh) if modules and kwh else None
+    return (contexte.composer(nb_panneaux, avec_batterie=False),
+            contexte.composer(nb_panneaux, avec_batterie=True, cible_kwh=cible) if avec_servable else None)
+
+
 # ── L'écriture du plan ───────────────────────────────────────────────────────
 _CHAMPS_PORTES = ('produit_id', 'designation', 'quantite', 'prix_unitaire', 'taux_tva',
                   'role_devis', 'variante')

@@ -892,18 +892,10 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         (config or {}).get('equipements'),
         company=(contexte.entrees or {}).get('company'))
 
-    cible = None
-    modules_demandes = (config or {}).get('batterie_nb_modules')
-    if modules_demandes and contexte.module_batterie_kwh:
-        cible = float(modules_demandes) * float(contexte.module_batterie_kwh)
-
     # PRIX-CARTE — le système ET le prix de la carte sont ceux que le devis AURA
     # s'il la reçoit : le plan même qu'``appliquer_au_devis`` écrit.
     plan = plan_de_la_carte(contexte, nb_panneaux, config)
-    composer = (contexte.composer if plan is None
-                else lambda nb, avec_batterie, **_: plan.compositions.get('avec' if avec_batterie else 'sans'))
-    lignes_sans = composer(nb_panneaux, avec_batterie=False)
-    lignes_avec = composer(nb_panneaux, avec_batterie=True, cible_kwh=cible) if avec_servable else None
+    lignes_sans, lignes_avec = compositions_de_la_carte(contexte, nb_panneaux, config, plan, avec_servable)
     if lignes_sans is None and lignes_avec is None:
         return {'sans': None, 'avec': None}
 
@@ -2041,5 +2033,5 @@ from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de mod
     _layout_de_la_taille, _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
 )
 from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
-    ecrire_plan, plan_de_la_carte, plan_de_taille,
+    compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
 )
