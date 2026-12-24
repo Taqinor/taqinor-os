@@ -50,6 +50,15 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — Critique adverse (tête af9c55eb59) : réponses point par point
+
+1. **Repli du téléphone du client sur le contact sur site** : déjà corrigé à `ad7d2fa328` (après af9c55eb59) ; DURCI ici : `_telephone_imprime(inst, numero)` n'a plus AUCUN repli, le numéro est toujours donné par l'appelant (rejoué : `None` → `''`). Même repli cherché dans `installations` et `documents` : aucun autre document du client ne lit `contact_site_*` (PV, bon de livraison, page de suivi : zéro lecture ; les autres lecteurs sont des écrans internes).
+2. **`TypeError` du test SAV** : corrigé à `ad7d2fa328` (signature `self, _dl`). Noms revérifiés par `grep` : `AccessToken`, `patch`, `User`, `Ticket`, `TicketActivity`, `Role`, `self.intervention`, `self.user`.
+3. **`PhotosClientTests` l. 1129** : test faux par construction (l'id « 12 » trouvé dans « 2026-12-24 »), corrigé — l'URL exacte est déjà affirmée par l'égalité juste au-dessus ; reste « aucun chemin par identifiant ». Les deux barres `/photo-client//` venaient du TEST (il retirait le jeton du texte avant de chercher), pas du produit.
+4. **Rapport SAV** : **CHOIX** — le « Rapport d'intervention » (remis au client) passe en mode document (`pour_document`, jamais la mention interne) ; la fiche du ticket (interne) garde le mode lecture. Rejoué sans base pour un Technicien : rapport → « Onduleur à refixer. » + ligne du montant remplacée par la mention des actes ; fiche → « [montant réservé au bureau] ». Test adapté (mention interne présente sur la fiche seulement).
+5. **Garde `peut_contacter` sur les émetteurs contractuels** : NON FAIT, voir la section suivante (décision D-ACVI-10 du fondateur).
+
 ## EN TÊTE — CHOIX (redit) : émetteurs contractuels vers un client opposé — RIEN changé, la décision D-ACVI-10 du fondateur l'interdit à une session
 
 - Demande reçue une seconde fois (vérification « une seule source », tête af9c55eb59) : faire lire `peut_contacter` à `rappel_rdv_j1`, à `livraison_client_notify` et au bouton WhatsApp des actes, et à tout émetteur d'`installations` et de `documents` vers le client.
