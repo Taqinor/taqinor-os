@@ -15,6 +15,8 @@ Syntaxe des chemins : ``'a.b.c'`` (clés de dictionnaires), ``'a[].b'``
 from __future__ import annotations
 
 import copy
+import unittest
+from unittest import mock
 
 
 def _retirer(noeud, segments):
@@ -90,3 +92,18 @@ EN_ATTENTE_RESULTAT = {
     **EN_ATTENTE_SIMULATION,
     'pose.pans[].module_id': 'ACAL264',
 }
+
+
+# Sans rapport avec les M0 : ici pour que CALX5 (fichier au mur) l'importe sans ligne de plus.
+def pvgis_injoignable():
+    """Aucun essai n'appelle PVGIS : ``urlopen`` répond « hors réseau », comme un poste sans Internet."""
+    return mock.patch('urllib.request.urlopen', side_effect=OSError('hors réseau : PVGIS bouchonné'))
+
+
+def sans_pvgis():
+    """:func:`pvgis_injoignable` pour tout un module d'essais (importée sous le nom ``setUpModule``).
+
+    Posé par ``__enter__`` et non ``start()`` : un ``mock.patch.stopall`` d'essai ne le retire pas."""
+    bouchon = pvgis_injoignable()
+    bouchon.__enter__()
+    unittest.addModuleCleanup(bouchon.__exit__, None, None, None)

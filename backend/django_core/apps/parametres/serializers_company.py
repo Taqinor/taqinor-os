@@ -12,9 +12,10 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .champs_url import UrlHttp
-from .erreurs_metier import regle_metier
+from .erreurs_metier import refus_metier, regle_metier
 from .models import CompanyProfile
 from .requetes_strictes import TypageStrictReglages
+from .validateurs_co2 import CHAMPS as CHAMPS_CO2, refus_facteur_co2
 import logging
 
 logger = logging.getLogger(__name__)
@@ -697,6 +698,17 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
                         "qu'avec sa validation écrite (assureur ou juriste : "
                         "qui a validé et quand).",
                 })
+        # D-ACAL-374 — facteur CO₂ : validé seulement quand l'écriture le
+        # CHANGE (une valeur ancienne en base ne bloque pas le reste, même
+        # renvoyée telle quelle par un formulaire complet).
+        if any(champ in attrs
+               and attrs[champ] != getattr(inst, champ, None)
+               for champ in CHAMPS_CO2):
+            refus = refus_facteur_co2(*(
+                attrs.get(champ, getattr(inst, champ, None))
+                for champ in CHAMPS_CO2))
+            if refus:
+                raise refus_metier(refus)
         return attrs
 
     def _presign(self, key):

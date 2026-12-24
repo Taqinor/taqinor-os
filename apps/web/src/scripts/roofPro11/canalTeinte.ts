@@ -3,15 +3,30 @@
 // teinte par chaîne (table servie). Tant que la carte d'accès est allumée, elle passe AVANT les chaînes — y compris
 // quand le maillage est reconstruit ; éteinte, les chaînes reviennent (sinon la teinte d'origine).
 // LOT 6 — une cellule peut rendre `null` : la scène y écrit sa teinte d'origine (un module sans mesure n'est pas teinté).
-export type CouleurDe = ((cellIndex: number) => { r: number; g: number; b: number } | null) | null;
+// ACAL1984 — « chaque panneau porte la teinte de son ensoleillement » : la carte d'accès peut aussi dire la couleur d'un
+// pan NON actif (`pan(id)`, indices de la grille de ce pan) ; la scène inscrit chacun de ces pans ici. Les chaînes ne les
+// touchent jamais (seul le pan actif porte leur teinte).
+export type CouleurDe = (((cellIndex: number) => { r: number; g: number; b: number } | null) & { pan?: (panId: string) => CouleurDe }) | null;
+export type TeindrePan = (couleur: CouleurDe) => void;
 
 export function creerCanalTeinte(ecrire: (couleur: CouleurDe) => void) {
   let acces: CouleurDe = null;
+  const autres = new Map<string, TeindrePan>();
   return {
+    /** ACAL1984 — inscrit le maillage d'un pan non actif ; carte allumée, il est teinté tout de suite. */
+    autrePan(panId: string, teindre: TeindrePan): void {
+      autres.set(panId, teindre);
+      if (acces) teindre(acces.pan?.(panId) ?? null);
+    },
+    /** Scène défaite : les maillages inscrits n'existent plus. */
+    oublierAutres(): void {
+      autres.clear();
+    },
     /** Carte d'accès allumée (`fn`) ou éteinte (`null`) ; éteinte, la teinte des chaînes (`chaines()`) revient. */
     acces(fn: CouleurDe, chaines: () => CouleurDe): void {
       acces = fn;
       ecrire(fn ?? chaines());
+      for (const [panId, teindre] of autres) teindre(fn?.pan?.(panId) ?? null);
     },
     /** Teinte par chaîne (ou maillage reconstruit) : la carte d'accès, allumée, passe avant. */
     chaines(fn: CouleurDe): void {

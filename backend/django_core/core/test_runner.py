@@ -1,7 +1,8 @@
 """Runner de tests du PROJET (``settings.TEST_RUNNER``).
 
-Deux rôles : rendre la purge de fin de ``TransactionTestCase`` compatible avec
-les **coquilles de migrations** du MVP solaire (ci-dessous), et rendre un
+Trois rôles : couper toute sortie vers PVGIS (:func:`installer_garde_pvgis`),
+rendre la purge de fin de ``TransactionTestCase`` compatible avec les
+**coquilles de migrations** du MVP solaire (ci-dessous), et rendre un
 sous-test en échec transmissible par un worker ``--parallel``
 (:func:`installer_echec_transmissible`).
 
@@ -49,6 +50,9 @@ ce chemin (l'unique harnais local est le même conteneur Linux).
 from __future__ import annotations
 
 import functools
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from django.test import SimpleTestCase, TransactionTestCase
 from django.test.runner import DiscoverRunner
@@ -61,6 +65,10 @@ from core.test_utils import cascading_flush, wide_fixture_teardown_timeout
 #: tiers qui réutilise la classe).
 _ATTR_POSEE = '_taqinor_flush_cascade'
 _ATTR_TRANSMISSIBLE = '_taqinor_echec_transmissible'
+_ATTR_GARDE_PVGIS = '_taqinor_garde_pvgis'
+
+#: Hôte du service PVGIS (ACAL1606) : aucun test ne l'appelle.
+HOTE_PVGIS = 're.jrc.ec.europa.eu'
 
 
 def installer_flush_cascade():
@@ -103,6 +111,28 @@ def installer_echec_transmissible():
     SimpleTestCase.__getstate__ = __getstate__
 
 
+def installer_garde_pvgis():
+    """ACAL1606 — aucun test ne sort vers PVGIS : ``urllib.request.urlopen`` (la
+    seule porte des clients PVGIS du dépôt) répond à cet hôte comme à un réseau
+    coupé, sans ouvrir de connexion. Les appelants prennent leur repli habituel.
+    Un test qui veut une réponse PVGIS la simule (``mock.patch`` sur ``urlopen``
+    ou sur le transport du client), comme avant. Idempotent, sans effet hors
+    tests et sur toute autre adresse."""
+    origine = urllib.request.urlopen
+    if getattr(origine, _ATTR_GARDE_PVGIS, False):
+        return
+
+    @functools.wraps(origine)
+    def urlopen(url, *args, **kwargs):
+        adresse = str(getattr(url, 'full_url', url))
+        if urllib.parse.urlsplit(adresse).hostname == HOTE_PVGIS:
+            raise urllib.error.URLError('suite de tests : aucune sortie vers PVGIS')
+        return origine(url, *args, **kwargs)
+
+    setattr(urlopen, _ATTR_GARDE_PVGIS, True)
+    urllib.request.urlopen = urlopen
+
+
 #: Modules que freezegun ne doit PAS parcourir : ``freeze_time.start()`` lit
 #: chaque attribut des modules chargés, ce qui déclenche les imports paresseux
 #: de langchain (``langchain_core.runnables.__getattr__``) ; l'import échoue
@@ -124,10 +154,11 @@ def configurer_freezegun():
 
 class TaqinorTestRunner(DiscoverRunner):
     """``DiscoverRunner`` + purge de fixtures compatible coquilles parquées +
-    sous-tests en échec transmissibles entre processus."""
+    sous-tests en échec transmissibles entre processus + aucune sortie PVGIS."""
 
     def setup_test_environment(self, **kwargs):
         installer_flush_cascade()
         installer_echec_transmissible()
         configurer_freezegun()
+        installer_garde_pvgis()
         super().setup_test_environment(**kwargs)

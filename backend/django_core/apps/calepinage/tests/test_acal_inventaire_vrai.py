@@ -21,6 +21,7 @@ from apps.calepinage.services.documents import inventaire_des_documents
 from .acal_livrables_helpers import (
     LAYOUT_SIMULABLE, PivotSansBase, calepinage_simule_reel, patch_materiel,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 
 #: ACAL942 - une simulation DEPOSEE (son empreinte) : sans elle, chaque carte

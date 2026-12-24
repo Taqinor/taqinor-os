@@ -297,6 +297,7 @@
   "calepinages.declencherDocument": [
     {
       "config": {
+        "k": 1,
         "params": 3
       },
       "data": null,
@@ -934,6 +935,16 @@
       "verbe": "get"
     }
   ],
+  "calepinages.nePlusRetenirVariante": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/7/variantes/3/ne-plus-retenir/",
+      "verbe": "post"
+    }
+  ],
   "calepinages.parcours": [
     {
       "config": {
@@ -1431,6 +1442,14 @@
       "verbe": "get"
     }
   ],
+  "parametres.enregistrerFacteurCo2": [
+    {
+      "config": 3,
+      "data": 7,
+      "url": "/calepinage/parametres/facteur-co2/",
+      "verbe": "put"
+    }
+  ],
   "parametres.enregistrerProfilsTypes": [
     {
       "config": null,
@@ -1439,6 +1458,14 @@
       },
       "url": "/calepinage/parametres/profils-types/",
       "verbe": "put"
+    }
+  ],
+  "parametres.facteurCo2": [
+    {
+      "config": null,
+      "data": null,
+      "url": "/calepinage/parametres/facteur-co2/",
+      "verbe": "get"
     }
   ],
   "parametres.get": [

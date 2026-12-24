@@ -36,6 +36,7 @@ from .test_calx317_rapport_ombrage import (
     MATRICE_12X24, PANS_DEUX, FauxCalepinage,
 )
 from .test_calx318_document_asbuilt import ECARTS_3_PANS_1_RELEVE
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 ECHANTILLON = json.loads(

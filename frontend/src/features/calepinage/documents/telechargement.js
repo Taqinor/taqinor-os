@@ -1,4 +1,4 @@
-import { refusServeur } from '../commun/refusServeur'
+import { messageRefus, refusServeur } from '../commun/refusServeur'
 
 /* Le téléchargement d'un document : décodage du refus serveur (corps BLOB compris), délai
    et options partagés par « Documents » et chaque écran qui télécharge un fichier. */
@@ -41,14 +41,16 @@ export const OPTIONS_TELECHARGEMENT = { timeout: DELAI_TELECHARGEMENT_MS, suppre
 
 /* ACAL2174 — une préparation longue (rapport d'étude) répond 202 « en cours » : la même demande est répétée
    jusqu'au fichier (200) ou au refus (rejet axios, seul cas où l'écran offre « Relancer »). Le serveur clôt
-   lui-même en échec une préparation sans issue : aucun plafond ici. */
+   lui-même en échec une préparation sans issue : aucun plafond ici. `enFond` est appelé au premier 202 : dès lors
+   l'écran ne promet plus de durée maximale (DOC-ATTENTE-2, le 202 n'en sert aucune). */
 export const INTERVALLE_ETAT_MS = 3000
 /* Coupures réseau d'affilée tolérées PENDANT l'attente avant de rendre l'erreur. */
 const COUPURES_TOLEREES = 3
 
-export async function attendreLeDocument(demander, { abandon = () => false } = {}) {
+export async function attendreLeDocument(demander, { abandon = () => false, enFond = () => {} } = {}) {
   let reponse = await demander()
   let coupures = 0
+  if (reponse?.status === 202) enFond()
   while (reponse?.status === 202) {
     await new Promise((suite) => { setTimeout(suite, INTERVALLE_ETAT_MS) })
     if (abandon()) return null
@@ -89,4 +91,18 @@ export async function erreurDeTelechargement(erreur, { delai = false } = {}) {
   }
   if (donnees) return detailsErreur(donnees)
   return [{ champ: '', message: 'Le serveur est resté injoignable.' }]
+}
+
+/** DOC-ECHEC-FIN-CHANTIER / DOC-ECHEC-2 — l'échec de la composition du dossier de fin de chantier (POST), dit selon sa
+    cause : « à temps » pour un vrai dépassement du délai seulement, coupure réseau, ou panne du serveur (son motif s'il en
+    sert un). Jamais un numéro d'erreur. Un refus du serveur (400, 403, 409…) reste dit tel qu'il est servi. */
+export async function erreurDeComposition(erreur) {
+  const statut = erreur?.response?.status
+  if (statut && statut < 500) return erreurDeTelechargement(erreur)
+  const peutEtre = ' Le dossier a peut-être quand même été rangé : vérifiez la GED, puis réessayez.'
+  let cause
+  if (erreur?.code === 'ECONNABORTED') cause = 'Le dossier n’a pas pu être composé à temps.'
+  else if (!statut) cause = 'Connexion interrompue avant la réponse du serveur.'
+  else cause = messageRefus(erreur, 'Le serveur n’a pas pu composer ce document.')
+  return [{ champ: '', message: cause + peutEtre }]
 }

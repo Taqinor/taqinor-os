@@ -33,6 +33,7 @@ from apps.calepinage.tests.test_acal_multi_pans import (
     _ClientParOrientation, _materiel,
 )
 from apps.calepinage.tests.test_calx5_simulation import REGLAGES, _Calepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: 12 modules face E puis 8 face W, intercalés comme l'atelier les pose.
 FACES = ['E', 'W'] * 8 + ['E'] * 4

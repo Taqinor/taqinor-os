@@ -24,7 +24,9 @@ import {
   type Obstacle,
 } from '../src/lib/obstacles';
 import type { LngLat } from '../src/lib/roof';
-import { panDuCentre, obstaclesDuPan } from '../src/scripts/roofPro11/obstacleHorsToit'; // D-ACAL-317
+import { degagementObstacle } from '../src/scripts/roofPro11/types';
+import { titreZone } from '../src/scripts/roofPro11/zones'; // ACAL2152
+import { panDuCentre, obstaclesDuPan, panDuClic } from '../src/scripts/roofPro11/obstacleHorsToit'; // D-ACAL-317
 import { DEG2M, DEG2RAD } from '../src/scripts/roofPro11/constants'; // D-ACAL-317
 
 const at = (lng: number, lat: number, lengthM: number, widthM: number): Obstacle => ({
@@ -239,5 +241,37 @@ describe('D-ACAL-317 — le pan d’un obstacle est celui de son centre', () => 
     expect(ctx.obstacles).toEqual([o]); // lecture seule
     const seul = { ...ctx, areas: [{ ...B, obstacles: [] }] };
     expect(obstaclesDuPan(seul)).toBe(seul.obstacles);
+  });
+});
+
+describe('Rejeu 32 — un clic sur un autre pan le choisit', () => {
+  const carre = (x0: number, y0: number): [number, number][] => [[x0, y0], [x0 + 1, y0], [x0 + 1, y0 + 1], [x0, y0 + 1]];
+  const atelier = { activeAreaId: 'z1', closed: true, vertices: carre(0, 0), areas: [{ id: 'z1', vertices: carre(0, 0) }, { id: 'z2', vertices: carre(0, 1) }, { id: 'z3', vertices: carre(2, 0), verrouille: true }] };
+  it('dans l’autre pan : son id ; dans le pan actif, hors de tout pan ou sur un obstacle : rien', () => {
+    expect(panDuClic([0.5, 1.5], atelier, false)).toBe('z2');
+    expect(panDuClic([0.5, 0.5], atelier, false)).toBeNull();
+    expect(panDuClic([5, 5], atelier, false)).toBeNull();
+    expect(panDuClic([0.5, 1.5], atelier, true)).toBeNull(); // le clic choisit l'obstacle, pas le pan
+  });
+  it('un pan verrouillé se choisit aussi (il se regarde ; ses gestes restent refusés)', () => {
+    expect(panDuClic([2.5, 0.5], atelier, false)).toBe('z3');
+  });
+});
+
+describe('ACAL2152 — le titre d’une zone sur la carte n’emploie aucun mot en majuscules', () => {
+  it('repère + nature en minuscules ; sans repère, la nature seule', () => {
+    expect(titreZone({ label: 'Bande technique', nature: 'INTERDITE' })).toBe('Bande technique — interdite');
+    expect(titreZone({ label: 'Local', nature: 'RESERVEE' })).toBe('Local — réservée');
+    expect(titreZone({ nature: 'PREFEREE' })).toBe('préférée');
+  });
+});
+
+describe('OBS-TEXTES — la page d’aperçu ne promet pas un dégagement unique', () => {
+  it('le dégagement dépend du type : la phrase ne donne pas 0,3 m pour tous', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync('src/pages/preview/toiture-3d-pro-11.astro', 'utf8').replace(/\s+/g, ' ');
+    expect(degagementObstacle({ type: 'cheminee' } as never)).toBe(0.5);
+    expect(page).not.toContain('0,3 m est réservé');
+    expect(page).toContain('Un dégagement est réservé autour de chaque obstacle, selon son type.');
   });
 });
