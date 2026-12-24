@@ -252,6 +252,8 @@ Le « Then » de la tâche est tenu : `Response([carte(x) for x in qs])` rend la
 
 Restent hors contrôle, exprès : une liste complétée après coup (`append`) ou dont les éléments reçoivent une clé en boucle, une vue qui rend tantôt une liste, tantôt un objet, et une liste de listes.
 
+Deux lecteurs d’objets JS sont passés dans `scripts/api_shapes_lecture.py`, pour que `check_api_shapes.py` ne grossisse pas.
+
 `docs/api-contracts.md` régénéré : 398 → 410 fonctions sous contrat, les nouvelles marquées `[liste]`, 0 dette, aucune forme mêlée. Entrées : comptes assignables (`crmApi`, `visitesApi`), checklist et documents échus de la GED, correspondances d'import, fournisseurs de supervision, comparaison de fournisseurs, lot à sortir d'abord, rapport de pertes, classement des créatifs, historique des entités et « mes entités ». Trois clés déjà suivies passent d'« inconnu » à « liste ».
 
 Un mock qui déclare un objet là où le serveur rend une liste nue rougit désormais ; l'enveloppe `{results}` reste tolérée.

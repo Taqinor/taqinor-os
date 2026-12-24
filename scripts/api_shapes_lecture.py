@@ -194,3 +194,34 @@ def _nature_json(valeur) -> str:
     if isinstance(valeur, str):
         return TEXTE
     return INCONNU          # `null` : le serveur peut le rendre en toute nature
+
+
+def _object_body(code: str, brace: int):
+    """Texte entre l'accolade ouvrante et sa fermante."""
+    depth = 0
+    for index in range(brace, len(code)):
+        char = code[index]
+        if char in "{[(":
+            depth += 1
+        elif char in "}])":
+            depth -= 1
+            if depth == 0:
+                return code[brace + 1:index]
+    return None
+
+
+def _js_kind(value: str) -> str:
+    if not value:
+        return INCONNU
+    head = value[0]
+    if head == "{":
+        return OBJET
+    if head == "[":
+        return LISTE
+    if head in "'\"`":
+        return TEXTE
+    if head.isdigit() or (head == "-" and value[1:2].isdigit()):
+        return NOMBRE
+    if value.startswith(("true", "false")):
+        return BOOLEEN
+    return INCONNU

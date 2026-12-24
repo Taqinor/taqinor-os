@@ -102,7 +102,7 @@ import check_api_contract as contract
 from api_shapes_lecture import (  # ACHT1993 — lecture AST d'UNE vue
     FormeDeListe, FormeDeVue, element_de_liste, elements_modifies,
     _est_un_refus, _fonction_locale, _local_assignments, _parcours_propre,
-    _nature_json, _sans_response, echantillons_importes,
+    _js_kind, _nature_json, _object_body, _sans_response, echantillons_importes,
     BOOLEEN, INCONNU, LISTE, NOMBRE, OBJET, TEXTE)
 import check_choices_declares as declares
 from check_api_contract import (HOLE, ROOT, FRONT_SRC, RouteTrie, scan_js,
@@ -554,20 +554,6 @@ def test_files():
             yield path
 
 
-def _object_body(code: str, brace: int):
-    """Texte entre l'accolade ouvrante et sa fermante."""
-    depth = 0
-    for index in range(brace, len(code)):
-        char = code[index]
-        if char in "{[(":
-            depth += 1
-        elif char in "}])":
-            depth -= 1
-            if depth == 0:
-                return code[brace + 1:index]
-    return None
-
-
 def js_object_shape(code: str, masked: str, brace: int):
     """{cle: nature} d'un litteral objet JS (niveau 1 uniquement)."""
     body_masked = _object_body(masked, brace)
@@ -593,23 +579,6 @@ def js_object_shape(code: str, masked: str, brace: int):
         value = piece[match.end():].strip()
         shape[name] = _js_kind(value)
     return shape
-
-
-def _js_kind(value: str) -> str:
-    if not value:
-        return INCONNU
-    head = value[0]
-    if head == "{":
-        return OBJET
-    if head == "[":
-        return LISTE
-    if head in "'\"`":
-        return TEXTE
-    if head.isdigit() or (head == "-" and value[1:2].isdigit()):
-        return NOMBRE
-    if value.startswith(("true", "false")):
-        return BOOLEEN
-    return INCONNU
 
 
 _VI_MOCK = re.compile(r"\bvi\s*\.\s*mock\s*\(\s*")
