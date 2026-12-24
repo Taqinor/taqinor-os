@@ -1117,7 +1117,7 @@ function AtelierToiture({
   const rechargerAtelier = async () => {
     // ACAL85 — MÊME mesure que la garde de sortie (référence = scène hydratée
     // ou dernier enregistrement), jamais l'empreinte serveur du brouillon.
-    const modifiee = sceneHydratee && sceneEstModifiee()
+    const modifiee = sceneHydratee && (repriseBrouillon || sceneEstModifiee()) // un brouillon repris est aussi non enregistré
     if (modifiee) {
       const ok = await confirm({
         title: 'Modifications non enregistrées',
