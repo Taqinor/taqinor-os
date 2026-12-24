@@ -312,15 +312,17 @@ function Geste({ c, onFait }) {
 function LigneChantier({ c, onFait }) {
   const sansListe = c.etat === 'sans_nomenclature'
   const pose = livraisonEnTuile(c) && c.date_pose ? `pose ${jour(c.date_pose, { weekday: 'short', day: 'numeric' })}` : null
-  const detail = [c.equipe || 'équipe à choisir', pose, c.note].filter(Boolean).join(' · ')
+  // L'état servi dit déjà « équipe à choisir » ? On ne le répète pas au-dessus.
+  const sansEquipe = /équipe à choisir/i.test(c.ligne_etat ?? '') && !sansListe ? null : 'équipe à choisir'
+  const detail = [c.equipe || sansEquipe, pose, c.note].filter(Boolean).join(' · ')
   return (
     <li className="mat-ligne">
       <Tuile c={c} />
       <div className="mat-ligne__texte">
-        <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link><span title={detail}>{detail}</span></div>
+        <div><Link to={fiche(c.installation_id)}>{c.client}{c.ville ? ` — ${c.ville}` : ''}</Link>{detail && <span title={detail}>{detail}</span>}</div>
         {c.manque?.length > 0 && !sansListe
           ? <p title={`Manque : ${c.manque.map(deLigne).join(', ')}`}><strong className="mat-manque">Manque :</strong> {c.manque.map(deLigne).join(', ')}</p>
-          : <p>{sansListe ? 'Nomenclature vide : à renseigner' : c.ligne_etat}</p>}
+          : <p>{sansListe ? 'Nomenclature vide : à renseigner' : (c.ligne_etat ?? '').replace(/pour (?=Équipe )/, "pour l'")}</p>}
       </div>
       {sansListe ? <div className="mat-jauge mat-jauge--vide">à renseigner</div> : (
         <Jauge fait={c.articles_ok} total={c.articles_total} suffixe="articles" etat={c.etat} libelle={`${c.articles_ok} articles sur ${c.articles_total} prêts`} />
@@ -481,6 +483,7 @@ function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
 const sortie = (e) => [e.type_libelle, Number.isInteger(e.jour_rang) && Number.isInteger(e.jour_total) ? `jour ${e.jour_rang} sur ${e.jour_total}` : null].filter(Boolean).join(', ')
 function SectionCharger({ a_charger, clients }) {
   const [impression, setImpression] = useState(false)
+  const [liste, setListe] = useState(null) // « liste à préparer » ouvre les articles du chantier
   // La feuille existe le temps de l'impression seulement : Ctrl+P sur l'écran reste l'écran.
   const imprimer = () => {
     flushSync(() => setImpression(true))
@@ -495,12 +498,15 @@ function SectionCharger({ a_charger, clients }) {
       <div className="mat-titre"><h2>À charger demain matin</h2><span>{jour(a_charger.jour, { weekday: 'short', day: 'numeric' })}</span></div>
       {equipes.length === 0 ? <p className="mat-vide">Aucune équipe ne sort demain.</p> : equipes.map((e) => (
         <div key={`${e.equipe_id}-${e.installation_id ?? e.chantier}-${e.intervention_id}`} className="mat-equipe"><span className="mat-initiale" aria-hidden="true">{e.initiale || '?'}</span>
-          <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id) ?? e.chantier}</strong>
+          <div><strong title={`${e.equipe || 'équipe à choisir'} — ${e.chantier}`}>{e.equipe || 'équipe à choisir'} — {clients?.get(e.installation_id)?.client ?? e.chantier}</strong>
             {e.lignes?.length > 0
               ? <span>{e.lignes.map((l, i) => <span key={l.designation}>{i > 0 && ' · '}<b>{l.quantite}</b>{unite(l)} {de(l)}{minus(mesure(l).designation)}</span>)}</span>
-              : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
+              : clients && e.installation_id
+                ? <button type="button" className="mat-equipe__a-preparer" onClick={() => setListe({ ...clients.get(e.installation_id), installation_id: e.installation_id, client: clients.get(e.installation_id)?.client ?? e.chantier, equipe: e.equipe })}>{[sortie(e), 'liste à préparer'].filter(Boolean).join(' · ')}</button>
+                : <span className="mat-equipe__a-preparer">{[sortie(e), 'liste à préparer'].filter(Boolean).join(' · ')}</span>}</div></div>
       ))}
       {aImprimer && <button type="button" className="mat-geste mat-geste--large" onClick={imprimer}><Printer size={17} aria-hidden="true" />Imprimer la liste de chargement</button>}
+      {liste && <DialogueChargement c={liste} onFermer={() => setListe(null)} />}
       {impression && <Feuille sousTitre={`À charger pour le ${jour(a_charger.jour, { weekday: 'long', day: 'numeric', month: 'long' })}`}
         blocs={equipes.filter((e) => e.lignes?.length > 0).map((e, i) => ({ cle: i, titre: e.chantier, detail: [e.equipe || 'équipe à choisir', sortie(e)].filter(Boolean).join(' · '), lignes: e.lignes.map((l) => ({ ...l, cle: l.designation })) }))} />}
     </section>
@@ -597,7 +603,7 @@ export default function MaterielChantiers(props) {
             <section className="mat-sept" aria-label="Poses des 7 prochains jours">
               <span>Poses des 7 prochains jours</span>
               {p7.jours > 0 ? (
-                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} où une pose commence : <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
+                <div className="mat-sept__total"><strong>{p7.jours}</strong><span>{p7.jours > 1 ? 'jours' : 'jour'} de pose, <b>{plur(p7.prets, 'prêt', 'prêts')}</b> et <b className="mat-sept__manque">{p7.avec_manque} avec un manque</b></span></div>
               ) : <p className="mat-sept__total">Aucune pose prévue dans les 7 prochains jours.</p>}
               <ul>{p7.par_jour.map((j) => (
                 <li key={j.date} className={`mat-sept__jour mat-sept__jour--${j.etat}`}><strong>{maj(jour(j.date, { weekday: 'short' }))} {jour(j.date, { day: 'numeric' })}</strong><span>{j.etat === 'pret' ? <Check size={12} aria-hidden="true" /> : <b aria-hidden="true">!</b>}{j.etat === 'pret' ? 'prêt' : 'manque'}</span></li>
@@ -637,7 +643,7 @@ export default function MaterielChantiers(props) {
               </section>
               {/* Une ligne (maquette « Équipe Hamza — Usine Atlas Plast ») : le client
                   seul, lu sur le même chantier ; sans correspondance, le texte servi. */}
-              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c.client]))} />
+              <SectionCharger a_charger={d.a_charger} clients={new Map([...d.chantiers, ...d.deja_sur_chantier].filter((c) => c.client).map((c) => [c.installation_id, c]))} />
             </div>
           </div>
         </>)}

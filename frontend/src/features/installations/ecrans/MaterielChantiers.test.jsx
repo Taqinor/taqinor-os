@@ -179,10 +179,10 @@ describe('MaterielChantiers — rejeu 4 F2', () => {
     }))
     expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
     expect(container.textContent).not.toMatch(/jour à renseigner/)
-    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour où une pose commence/)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose, /)
     cleanup()
     const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
-    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours où une pose commence/)
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose, /)
   })
 })
 
@@ -201,7 +201,7 @@ describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
   it('le bandeau compte des JOURS de début de pose et le dit, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 prêts et 2 avec un manque$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours de pose, 3 prêts et 2 avec un manque$/)
     expect(bandeau.textContent).not.toMatch(/complet/)
     expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/prêt$/)
   })
@@ -308,7 +308,7 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jour
   it('phrase courte, accordée : « 1 prêt », jamais « au matériel complet »', async () => {
     const { container } = await rendre(reponse((d) => { d.poses_7_jours.prets = 1 }))
     const phrase = container.querySelector('.mat-sept__total').textContent
-    expect(phrase).toMatch(/: 1 prêt et 2 avec un manque$/)
+    expect(phrase).toMatch(/, 1 prêt et 2 avec un manque$/)
     expect(phrase).not.toMatch(/au matériel|complet/)
   })
 
@@ -576,6 +576,9 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     expect(mocks.noter).not.toHaveBeenCalled()
     const lectures = mocks.get.mock.calls.length
     await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    // Marge haute du titre : le pied marqué est l'enfant direct du dialogue commun.
+    expect((await screen.findByRole('dialog')).querySelector(':scope > .mat-apercu__pied')).toBeTruthy()
+    expect(regle("[role='dialog']:has(> .mat-apercu__pied)")['padding-top']).toMatch(/^max\(20px/)
     await u.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
     expect(ouvre).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
     await vi.waitFor(() => expect(mocks.get.mock.calls.length).toBe(lectures + 1))
@@ -625,6 +628,40 @@ describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
     mocks.intervention.mockRejectedValueOnce({ response: { data: { equipe_ref: ['Équipe inconnue.'] } } })
     await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('La date est enregistrée, mais pas l’équipe : Équipe inconnue.'))
+  })
+
+  it('petits écarts : « équipe à choisir » une seule fois, « pour l’Équipe », articles en graisse 600, or soutenu', async () => {
+    const r = datee()
+    r.data.chantiers.find((c) => c.installation_id === 101).ligne_etat = 'Complet, rangé pour Équipe Hamza'
+    const { container } = await rendre(r)
+    expect(ligneDe(/Villa Idrissi/).textContent.match(/équipe à choisir/g)).toHaveLength(1)
+    expect(within(ligneDe(/Villa Bennani/)).getByText("Complet, rangé pour l'Équipe Hamza")).toBeTruthy()
+    expect(within(ligneDe(/Ferme Aït Lahcen/)).getByText('équipe à choisir')).toBeTruthy()
+    expect(container.querySelector('.mat-sept__total').textContent).toBe('5jours de pose, 3 prêts et 2 avec un manque')
+    expect(regle('.chantiers-v2 .mat-commande li strong')['font-weight']).toBe('600')
+    expect(regle('.chantiers-v2 .mat-jauge__plein--en_route').background).toMatch(/^rgb\(from var\(--ch-or\)/)
+  })
+
+  it('« liste à préparer » ouvre la liste de chargement du chantier ; en lecture réduite, texte seul', async () => {
+    mocks.appro.mockResolvedValue(reponseContrat('installations', 'chantier_approvisionnement'))
+    const sansLignes = (d) => { d.a_charger.equipes[0].lignes = [] }
+    await rendre(reponse(sansLignes))
+    await userEvent.setup().click(screen.getByRole('button', { name: /liste à préparer/ }))
+    expect(await screen.findByRole('dialog', { name: 'Liste de chargement · Usine Atlas Plast' })).toBeTruthy()
+    expect(mocks.appro).toHaveBeenCalledWith(105)
+    cleanup()
+    const reduite = reponse(sansLignes)
+    reduite.data = { date: reduite.data.date, a_charger: reduite.data.a_charger }
+    mocks.get.mockResolvedValue(reduite)
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    await screen.findByText(/liste à préparer/)
+    expect(screen.queryByRole('button', { name: /liste à préparer/ })).toBeNull()
+  })
+
+  it('écran de 1024 px : le nom a sa ligne, jauge et gestes passent dessous', () => {
+    const etroit = '((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px)'
+    expect(regle('.chantiers-v2 .mat-ligne', `mat ${etroit}`)['flex-wrap']).toBe('wrap')
+    expect(regle('.chantiers-v2 .mat-ligne__texte', `mat ${etroit}`)['flex-basis']).toBe('calc(100% - 68px)')
   })
 })
 
