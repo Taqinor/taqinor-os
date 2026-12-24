@@ -1908,3 +1908,50 @@ describe('Lot 67 (point C) — une correspondance à moitié remplie', () => {
     expect(motsEnCapitales(motif)).toEqual([])
   })
 })
+
+describe('D-ACAL-374 — le facteur d’émission du réseau se saisit avec les réglages', () => {
+  const SAISI = exempleContrat('calepinage', 'calepinage_facteur_co2')
+  const VIDE = exempleContrat('calepinage', 'calepinage_facteur_co2', 'exemple_vide')
+  const champ = (cle) => screen.getByTestId(`facteur-co2-champ-${cle}`).querySelector('input')
+  const monterCarte = async (servi) => {
+    mocks.getParametres.mockResolvedValue(reponseContrat('calepinage', 'parametres_calepinage'))
+    mocks.facteurCo2.mockResolvedValue({ data: servi })
+    rendre()
+    await screen.findByTestId('facteur-co2-etat', {}, { timeout: 15000 })
+  }
+  const taper = (cle, valeur) => fireEvent.change(champ(cle), { target: { value: valeur } })
+
+  it('sans saisie : champs vides, l’écran dit quoi renseigner, puis les trois partent ensemble', async () => {
+    await monterCarte(VIDE)
+    for (const cle of ['valeur_kg_kwh', 'date', 'source']) expect(champ(cle).value).toBe('')
+    expect(screen.getByTestId('facteur-co2-etat')).toHaveTextContent('la valeur, sa date et sa source')
+    mocks.enregistrerFacteurCo2.mockResolvedValue({ data: SAISI })
+    taper('valeur_kg_kwh', SAISI.valeur_kg_kwh.replace('.', ','))
+    taper('date', SAISI.date)
+    taper('source', SAISI.source)
+    fireEvent.click(screen.getByTestId('facteur-co2-enregistrer'))
+    await screen.findByTestId('facteur-co2-message')
+    expect(mocks.enregistrerFacteurCo2).toHaveBeenCalledWith(
+      { valeur_kg_kwh: SAISI.valeur_kg_kwh, date: SAISI.date, source: SAISI.source },
+      { suppressErrorToast: true },
+    )
+  })
+
+  it('un refus du serveur se pose sous chaque champ nommé', async () => {
+    await monterCarte(VIDE)
+    mocks.enregistrerFacteurCo2.mockRejectedValue({ response: { data: documentContrat('calepinage', 'calepinage_facteur_co2').exemple_refus } })
+    taper('valeur_kg_kwh', '0,5')
+    fireEvent.click(screen.getByTestId('facteur-co2-enregistrer'))
+    expect(await screen.findByTestId('facteur-co2-erreur-date')).toHaveTextContent('Indiquez la date')
+    expect(screen.getByTestId('facteur-co2-erreur-source')).toHaveTextContent('Indiquez la source')
+    expect(screen.queryByTestId('facteur-co2-erreur-valeur_kg_kwh')).not.toBeInTheDocument()
+  })
+
+  it('sans le droit : la valeur se lit, rien ne s’écrit', async () => {
+    mocks.hasPermission.mockReturnValue(false)
+    await monterCarte(SAISI)
+    expect(champ('source').value).toBe(SAISI.source)
+    expect(champ('source')).toBeDisabled()
+    expect(screen.queryByTestId('facteur-co2-enregistrer')).not.toBeInTheDocument()
+  })
+})
