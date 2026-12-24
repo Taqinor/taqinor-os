@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import ChatterTimeline from '../../../components/ChatterTimeline'
 import { Button, Card, Spinner, Textarea } from '../../../ui'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
+import { messageRefus } from '../commun/refusServeur'
 
 /* ============================================================================
    CALX31 — LE FIL D'ACTIVITÉ DU CALEPINAGE.
@@ -30,6 +32,8 @@ export default function PanneauActivite({ calepinageId: idPropose } = {}) {
 
   const [entrees, setEntrees] = useState(null)
   const [erreur, setErreur] = useState(null)
+  const [erreurNote, setErreurNote] = useState(null)
+  const [essai, setEssai] = useState(0)
   const [note, setNote] = useState('')
   const [envoiEnCours, setEnvoiEnCours] = useState(false)
 
@@ -45,22 +49,24 @@ export default function PanneauActivite({ calepinageId: idPropose } = {}) {
       })
       .catch(() => { if (!annule) setErreur('L’historique n’a pas pu être chargé.') })
     return () => { annule = true }
-  }, [calepinageId])
+  }, [calepinageId, essai])
 
   const ajouterNote = () => {
     const texte = note.trim()
     if (!texte) return
     setEnvoiEnCours(true)
-    setErreur(null)
+    setErreurNote(null)
     Promise.resolve(calepinageApi.calepinages.chatterNoter(calepinageId, texte))
       .then((res) => {
         const cree = res?.data
         if (cree) {
-          setEntrees((liste) => [...(liste ?? []), { ...cree, user_nom: cree.user_username }])
+          // Lot 69 — historique jamais lu : la note seule ne se fait pas passer pour lui.
+          setEntrees((liste) => (liste === null && erreur
+            ? null : [...(liste ?? []), { ...cree, user_nom: cree.user_username }]))
         }
         setNote('')
       })
-      .catch(() => setErreur('La note n’a pas pu être enregistrée.'))
+      .catch((err) => setErreurNote(messageRefus(err, 'La note n’a pas pu être enregistrée.')))
       .finally(() => setEnvoiEnCours(false))
   }
 
@@ -88,19 +94,26 @@ export default function PanneauActivite({ calepinageId: idPropose } = {}) {
         </div>
       </Card>
 
-      {erreur && (
-        <p role="alert" className="mt-3 text-sm text-destructive" data-testid="cal-activite-erreur">
-          {erreur}
+      {erreurNote && (
+        <p role="alert" className="mt-3 text-sm text-destructive" data-testid="cal-activite-erreur-note">
+          {erreurNote}
         </p>
       )}
 
+      {erreur && (
+        <div className="mt-3">
+          <AvisLectureEnEchec message={erreur} perimee={entrees !== null} testId="cal-activite-erreur"
+            onReessayer={() => { setErreur(null); setEssai((n) => n + 1) }} />
+        </div>
+      )}
+
       <div className="mt-4">
-        {entrees === null ? (
+        {entrees === null ? (erreur ? null : (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Spinner />
             Chargement de l’activité…
           </div>
-        ) : (
+        )) : (
           <ChatterTimeline entries={entrees} emptyLabel="Aucune activité pour le moment." />
         )}
       </div>

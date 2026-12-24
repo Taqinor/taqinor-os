@@ -275,3 +275,14 @@ describe('Approbation (ACAL115)', () => {
       .toHaveTextContent('Rien à approuver : dessinez la toiture')
   })
 })
+
+describe('Approbation — lecture en échec (lot 69)', () => {
+  it('propose « Réessayer », qui relit', async () => {
+    servir('exemple_vide')
+    calepinageApi.calepinages.approbation.mockRejectedValueOnce(new Error('réseau'))
+    rendre()
+    await screen.findByTestId('calx349-erreur')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('calx349-panneau')).toBeInTheDocument()
+  })
+})

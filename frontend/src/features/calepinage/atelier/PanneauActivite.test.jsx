@@ -103,3 +103,42 @@ describe('CALX31 — ajouter une note', () => {
     expect(screen.getByTestId('cal-activite-note-ajouter')).toBeDisabled()
   })
 })
+
+describe('PanneauActivite — échecs (lot 69)', () => {
+  const ecrire = () => {
+    fireEvent.change(screen.getByTestId('cal-activite-note-texte'), { target: { value: 'Note démo' } })
+    fireEvent.click(screen.getByTestId('cal-activite-note-ajouter'))
+  }
+
+  it('lecture en échec : pas de chargement sans fin, « Réessayer » relit', async () => {
+    chatterHistorique.mockRejectedValueOnce(new Error('réseau')).mockResolvedValue({ data: [ANCIENNE] })
+    rendre()
+    await screen.findByTestId('cal-activite-erreur')
+    expect(screen.queryByText('Chargement de l’activité…')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(/Calepinage créé/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-activite-erreur')).toBeNull()
+  })
+
+  it('après une lecture en échec, une note ajoutée ne passe pas pour tout l’historique', async () => {
+    chatterHistorique.mockRejectedValue(new Error('réseau'))
+    chatterNoter.mockResolvedValue({ data: { ...ANCIENNE, id: 2, kind: 'note', body: 'Note démo' } })
+    rendre()
+    await screen.findByTestId('cal-activite-erreur')
+    ecrire()
+    await waitFor(() => expect(screen.getByTestId('cal-activite-note-texte').value).toBe(''))
+    expect(screen.getByTestId('cal-activite-erreur')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByText('Aucune activité pour le moment.')).toBeNull()
+  })
+
+  it('un refus d’écriture dit le motif du serveur', async () => {
+    chatterHistorique.mockResolvedValue({ data: [ANCIENNE] })
+    chatterNoter.mockRejectedValue({ response: { data: { body: ['La note est trop longue.'] } } })
+    rendre()
+    await screen.findByText(/Calepinage créé/)
+    ecrire()
+    expect(await screen.findByTestId('cal-activite-erreur-note')).toHaveTextContent('La note est trop longue.')
+    expect(screen.getByText(/Calepinage créé/)).toBeInTheDocument()
+  })
+})

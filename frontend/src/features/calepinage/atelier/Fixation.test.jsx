@@ -383,3 +383,70 @@ describe('Fixation (ACAL2164) — la règle appliquée se lit dans le panneau é
     expect(regle.textContent.length).toBeGreaterThan(0)
   })
 })
+
+describe('Fixation — lectures en échec (lot 69)', () => {
+  const reessayer = () => fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+
+  it('premier chargement en échec : « Réessayer » relit', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    calepinageApi.calepinages.bomFixation.mockRejectedValueOnce(new Error('réseau'))
+    rendre()
+    await screen.findByTestId('calx360-erreur')
+    reessayer()
+    expect(await screen.findByTestId('calx360-panneau')).toBeTruthy()
+  })
+
+  it('relecture après « Appliquer » en échec : le contenu reste, dit « pas à jour »', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    calepinageApi.calepinages.appliquerFixation.mockResolvedValue({ data: {} })
+    rendre()
+    await screen.findByTestId('acal82-champ-systeme')
+    calepinageApi.calepinages.bomFixation.mockRejectedValueOnce(new Error('réseau'))
+    const choix = screen.getByTestId('acal82-champ-systeme')
+    fireEvent.change(choix, { target: { value: choix.options[1].value } })
+    fireEvent.click(screen.getByTestId('calx360-appliquer-systeme'))
+
+    expect(await screen.findByTestId('calx360-erreur')).toHaveTextContent('pas à jour')
+    expect(screen.getByTestId('calx360-tableau')).toBeTruthy()
+    reessayer()
+    await waitFor(() => expect(screen.queryByTestId('calx360-erreur')).toBeNull())
+  })
+
+  it('liste des systèmes en échec : « Réessayer » la relit', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    calepinageApi.systemesFixation.liste.mockRejectedValueOnce(new Error('réseau'))
+    rendre()
+    await screen.findByTestId('acal560-erreur-liste')
+    reessayer()
+    expect(await screen.findByTestId('acal82-champ-systeme')).toBeTruthy()
+  })
+
+  it('inventaire du classeur en échec : ni « non disponible », et « Réessayer » le relit', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    calepinageApi.calepinages.sorties.mockRejectedValueOnce(new Error('réseau'))
+    rendre()
+    await screen.findByTestId('acal82-champ-systeme')
+    await screen.findByTestId('calx360-erreur-inventaire')
+    expect(screen.queryByTestId('calx360-telechargement-indisponible')).toBeNull()
+    reessayer()
+    await waitFor(() => expect(screen.queryByTestId('calx360-erreur-inventaire')).toBeNull())
+  })
+
+  it('un refus sous enveloppe serveur dit le motif, jamais « [object Object] »', async () => {
+    servir('exemple')
+    servirSorties('exemple')
+    calepinageApi.calepinages.appliquerFixation.mockRejectedValue({
+      response: { data: { systeme_id: ['Système inactif.'], error: { code: 'x', message: 'x' } } },
+    })
+    rendre()
+    await screen.findByTestId('acal82-champ-systeme')
+    const choix = screen.getByTestId('acal82-champ-systeme')
+    fireEvent.change(choix, { target: { value: choix.options[1].value } })
+    fireEvent.click(screen.getByTestId('calx360-appliquer-systeme'))
+    expect((await screen.findByTestId('acal82-erreur-application')).textContent).toBe('Système inactif.')
+  })
+})

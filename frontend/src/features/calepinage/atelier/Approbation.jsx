@@ -6,6 +6,7 @@ import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { dateHeureMaroc } from '../../../lib/format'
 import { Button, Card, Spinner } from '../../../ui'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
 const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
@@ -59,7 +60,7 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
   const calepinageId = idPropose ?? idUrl ?? null
   const peutApprouver = useHasPermission('calepinage_approuver')
 
-  const { data, loading, error } = useResource(
+  const { data, loading, error, refetch } = useResource(
     () => calepinageApi.calepinages.approbation(calepinageId),
     calepinageId,
     {
@@ -110,11 +111,7 @@ export default function Approbation({ calepinageId: idPropose = null, lectureSeu
   }
 
   if (loading) return <Spinner />
-  if (error) {
-    return (
-      <p className="text-sm text-destructive" role="alert" data-testid="calx349-erreur">{error}</p>
-    )
-  }
+  if (error) return <AvisLectureEnEchec message={error} onReessayer={refetch} testId="calx349-erreur" />
   const etat = etatDecide ?? data
   if (!etat) return null
 
