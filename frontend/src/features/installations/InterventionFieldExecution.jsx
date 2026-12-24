@@ -26,11 +26,12 @@ import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
-  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox,
+  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox, remettreRefus,
 } from './offline/fieldOutbox'
+import { estConflit } from './offline/outbox'
 import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
-import { toastWithUndo } from '../../lib/toast'
+import { toastErreurNonAffichee, toastWithUndo } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
@@ -512,7 +513,7 @@ export function TrajetPanel({ intervention, onChanged }) {
       if (instant) { await poserAvecAnnuler(FIELD_OPS.DEPART_DEPOT, { intervention: id }, 'Départ du dépôt', instant); return }
       const r = await withOfflineFallback(
         () => installationsApi.departDepot(id),
-        FIELD_OPS.DEPART_DEPOT, { intervention: id })
+        FIELD_OPS.DEPART_DEPOT, { intervention: id }, { refus: { cible: `depart:${id}`, libelle: 'Départ du dépôt' } })
       toast.success(r.queued ? QUEUED_MSG : 'Départ dépôt enregistré.')
       onChanged?.()
     } catch { toast.error('Enregistrement impossible.') } finally { setBusy(false) }
@@ -547,7 +548,7 @@ export function TrajetPanel({ intervention, onChanged }) {
       if (instant) { await poserAvecAnnuler(FIELD_OPS.CHECKIN, { intervention: id, lat, lng }, 'Arrivée sur site', instant); return }
       const r = await withOfflineFallback(
         () => installationsApi.checkin(id, lat, lng),
-        FIELD_OPS.CHECKIN, { intervention: id, lat, lng })
+        FIELD_OPS.CHECKIN, { intervention: id, lat, lng }, { refus: { cible: `arrivee:${id}`, libelle: 'Arrivée sur site' } })
       toast.success(r.queued ? QUEUED_MSG : 'Arrivée sur site enregistrée.')
       onChanged?.()
     } catch { toast.error('Check-in impossible.') } finally { setBusy(false) }
@@ -968,13 +969,15 @@ function photosHorsCreneau(data) {
 
 // Rejeu P4-1 (défaut 1, côté écran) — une photo enregistrée dont l'image ne se
 // charge pas (404, réseau) se DIT en clair, jamais l'icône d'image cassée.
-export function ImageChantier({ src, alt = '', repli = 'Image non affichée', classeRepli = '', onLoad, ...reste }) {
+// `secours` : l'image gardée par l'écran (photo prise à l'instant), montrée pendant le chargement et en cas d'échec.
+export function ImageChantier({ src, alt = '', repli = 'Image non affichée', classeRepli = '', secours, onLoad, ...reste }) {
   const [echec, setEchec] = useState(null)
   const [vignette, setVignette] = useState(null)
   // Réseau revenu : l'original est redemandé, sans recharger l'écran.
   useAuRetourDuReseau(useCallback(() => setEchec(null), []))
   if (echec !== src) {
     return <img {...reste} src={src} alt={alt}
+      style={secours ? { background: `url("${secours}") center / cover` } : undefined}
       onLoad={(e) => { garderDepuisImage(src, e.currentTarget); onLoad?.(e) }}
       onError={() => {
         setEchec(src)
@@ -983,6 +986,7 @@ export function ImageChantier({ src, alt = '', repli = 'Image non affichée', cl
   }
   // La vignette gardée sur le téléphone vaut mieux qu'un texte.
   if (vignette?.src === src && vignette.data) return <img {...reste} src={vignette.data} alt={alt} />
+  if (secours) return <img {...reste} src={secours} alt={alt} onLoad={(e) => garderDepuisImage(src, e.currentTarget)} />
   return <span className={classeRepli} data-image-illisible>{repli}</span>
 }
 
@@ -1002,7 +1006,9 @@ function NomTuile({ libelle }) {
   )
 }
 
-// Tour 5 — l'image d'une photo pas encore envoyée vient du téléphone : `[{ id, source }]` (fichier, ou envoi en file).
+// Tour 5 — l'image d'une photo prise ici vient du téléphone : `[{ id, source }]` (fichier, ou envoi en file). Tour 6 —
+// elle reste valable jusqu'à la fermeture de l'écran : la visionneuse ouverte pendant l'envoi ne se vide pas, et la
+// photo envoyée garde un repli tant que son image servie n'est pas là.
 function useImagesLocales(photos) {
   const [adresses, setAdresses] = useState({})
   const faites = useRef(new Map())
@@ -1011,15 +1017,11 @@ function useImagesLocales(photos) {
     let change = false
     for (const { id, source } of photos) {
       if (m.has(id)) continue
-      const image = source.bytes ? new Blob([source.bytes], { type: source.type }) : source
+      // Les navigateurs récents ont une MÉTHODE `bytes()` sur tout fichier : c'est le type qui dit ce que l'on a.
+      const image = source instanceof Blob ? source : new Blob([source.bytes], { type: source.type })
       // Image illisible : la tuile garde son nom et « à envoyer ».
       try { m.set(id, URL.createObjectURL(image)) } catch { m.set(id, null) }
       change = true
-    }
-    for (const [id, url] of m) {
-      if (photos.some((p) => p.id === id)) continue
-      if (url) URL.revokeObjectURL(url)
-      m.delete(id); change = true
     }
     if (change) setAdresses(Object.fromEntries(m))
   }, [photos])
@@ -1103,7 +1105,7 @@ export function VisionneusePhoto({ photo, onFermer }) {
           <SheetTitle>{photo?.libelle || 'Photo'}</SheetTitle>
           <SheetDescription className="sr-only">Photo du chantier, en grand.</SheetDescription>
         </SheetHeader>
-        {photo && <ImageChantier className="ch-visionneuse__image" src={photo.url} alt={photo.libelle || 'Photo du chantier'}
+        {photo && <ImageChantier className="ch-visionneuse__image" src={photo.url} secours={photo.secours} alt={photo.libelle || 'Photo du chantier'}
           classeRepli="ch-visionneuse__image ch-visionneuse__repli"
           repli="La photo est enregistrée, mais son image ne s’affiche pas. Réessayez plus tard ; si cela dure, prévenez le bureau." />}
         <button type="button" className="ch-visionneuse__fermer" onClick={onFermer}>
@@ -1239,7 +1241,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       if (!copieDu) setPrises((l) => l.filter((p) => gardees.has(p.id) || prep.has(p.id) || p.rang > jusqua))
     })().catch(() => undefined),
     stop.installation && Promise.all([
-      lireAvecCopie('checklist', stop.installation, () => installationsApi.getChecklist(stop.installation)),
+      lireAvecCopie('checklist', stop.installation, () => installationsApi.getChecklist(stop.installation, MUET)),
       lireCoches(stop.installation),
     ])
       .then(([{ data }, coches]) => {
@@ -1269,6 +1271,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         .map((o) => ({ id: o.client_op_id, cle: o.meta.slot, source: o, rang: 0 }))])
   }
   const imagesLocales = useImagesLocales(prises)
+  // L'image de la dernière photo prise ici pour un créneau, y compris une fois envoyée.
+  const [prisesIci, setPrisesIci] = useState({})
+  const secoursDe = (cle) => imagesLocales[prisesIci[cle]] ?? undefined
   // Les comptes affichés comprennent ce qui attend encore sur le téléphone.
   const affiche = arretAvecSaisies(stop, saisies)
 
@@ -1282,6 +1287,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     rang.current += 1
     enPrep.current.add(jeton)
     setPrises((l) => [...l, { id: jeton, cle, source: file, enPrep: true, rang: rang.current }])
+    setPrisesIci((v) => ({ ...v, [cle]: jeton }))
     let gardee = false
     try { gardee = await envoyerPhoto(id, file, cle, { clientOpId: jeton, apresEnvoi: recharger }) }
     catch (err) { photoUploadError(err) }
@@ -1289,19 +1295,24 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     setPrises((l) => (gardee ? l.map((p) => (p.id === jeton ? { ...p, enPrep: false } : p)) : l.filter((p) => p.id !== jeton)))
   }
   // Même op que ChantierChecklist (N91/ACHT71) ; série jamais exigée ici.
+  // Tour 6 — la case ne reste cochée que si le serveur, ou la file, a pris la coche.
+  const [coche, setCoche] = useState(null)
   const cocher = async (item) => {
-    setBusy(true)
+    setBusy(true); setCoche(item.cle)
     try {
       const r = await withOfflineFallback(
         () => installationsApi.cocherChecklist(stop.installation, { cle: item.cle, fait: true }),
         FIELD_OPS.COCHER_CHECKLIST,
-        { chantier: stop.installation, cle: item.cle, fait: true, equipements: [] })
-      if (!r.queued) { recharger(); return }
+        { chantier: stop.installation, cle: item.cle, fait: true, equipements: [] },
+        { refus: { cible: `checklist:${stop.installation}:${item.cle}`, libelle: item.libelle } })
+      if (!r.queued) { onChanged?.(); await load(); return }
       setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
       toast.success(QUEUED_MSG)
-    } catch (err) { toast.error(err?.response?.data?.detail ?? 'Mise à jour impossible.') }
-    finally { setBusy(false) }
+    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') }
+    finally { setBusy(false); setCoche(null) }
   }
+  // Pastille « N en échec » : tout ce qui a été refusé repart, puis l'écran relit ce que le serveur a pris.
+  const reessayer = async () => { await remettreRefus(); await flush(); recharger() }
 
   const arrivee = heureDe(stop.arrivee_site_le)
   const consignes = safety?.items ?? []
@@ -1316,6 +1327,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     : flushing ? 'Envoi en cours'
       : failed?.length ? `${failed.length} en échec`
         : brouillonDuMot(id) ? 'Mot à envoyer' : null
+  const reessayable = online && !attente && !flushing && !!failed?.some((o) => !estConflit(o))
   const pd = stop.photos_demandees
   const cl = affiche.checklist
   const se = affiche.series
@@ -1394,10 +1406,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           // fin-tel B — la photo prise s'ouvre SUR PLACE, en plein écran (jamais un nouvel onglet).
           <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise" data-long={estLong(s.libelle) || undefined}
             aria-label={`Voir la photo ${s.libelle}`}
-            onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle })}>
+            onClick={() => setVue({ url: s.photos[0].url, libelle: s.libelle, secours: secoursDe(s.cle) })}>
             {/* lot 3 (ACHT1407) — maquette : libellé sur un dégradé en bas, coche
                 blanche dans une pastille verte cerclée, en haut à droite. */}
-            <ImageChantier src={s.photos[0].url} classeRepli="ch-toit__illisible"
+            <ImageChantier src={s.photos[0].url} secours={secoursDe(s.cle)} classeRepli="ch-toit__illisible"
               repli={<><ImageOff aria-hidden="true" /><span className="sr-only">Image non affichée</span></>} />
             <NomTuile libelle={s.libelle} />
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
@@ -1435,7 +1447,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></button>)}
       {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
         <label key={it.cle} className="ch-toit__case">
-          <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
+          <Checkbox aria-label={it.libelle} checked={coche === it.cle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
           {it.libelle}
         </label>
       ))}
@@ -1475,6 +1487,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           <button type="button" className="ch-toit__envoi" disabled={flushing} onClick={flush}
             aria-label={`${attente} à envoyer. Envoyer maintenant`}>
             <CloudUpload aria-hidden="true" /><span role="status">{`${attente} à envoyer`}</span></button>
+        ) : reessayable ? (
+          <button type="button" className="ch-toit__envoi" onClick={reessayer} aria-label={`${reste}. Réessayer maintenant`}>
+            <CloudUpload aria-hidden="true" /><span role="status">{reste}</span></button>
         ) : (
           <span className="ch-toit__envoi" role="status" data-etat={reste ? undefined : 'tout'}>
             {reste ? <CloudUpload aria-hidden="true" /> : <Check aria-hidden="true" />}{reste ?? 'Tout est envoyé'}</span>)}
@@ -1483,7 +1498,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* Le bandeau détaillé ne reste que pour ce que la pastille ne sait pas
             dire : un envoi REFUSÉ (détail, rejouer, abandonner) ou des photos en
             attente sur un stockage qui peut les perdre (EZ8). */}
-        {(failed?.length > 0 || (pendingPhotos > 0 && !persistentPhotos)) && <OfflineSyncIndicator />}
+        {(failed?.length > 0 || (pendingPhotos > 0 && !persistentPhotos)) && <OfflineSyncIndicator detailOuvert />}
         {/* fix-tel S2 — barres et compte sur UNE ligne : les 5 étapes tiennent à 844 px. */}
         {enLecture ? (
           <div className="flex flex-col gap-2" aria-busy="true">
