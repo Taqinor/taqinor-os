@@ -201,3 +201,18 @@ Essai du bloc complété, hors du dépôt (nginx local, application construite, 
 ### Suite du pli (tête 16e4d4cd9a) : garde `check_liste_page1` rouge
 FAIT. Née de PC5-04 : l'aperçu ne lisait que la première page des interventions. Il les lit toutes (`utils/fetchAllPages`) ; test : visite la plus proche placée en deuxième page. `pose.prochain_jour` ne suffit pas : cette clé ne porte que les jours de POSE, or 75 et 77 attendent un contrôle. Pour que l'aperçu et la page aient une seule source, il faudrait que le serveur ajoute à `suivi_client` la prochaine visite hors pose. Ce n'était pas la cause de l'oubli sur 75 et 77 : avant cc47773239, l'aperçu ne lisait aucune intervention.
 `ApercuClient.jsx` est bien à ce lot. Cette garde manquait à ma liste de contrôles. Verts : la garde, 1613 tests vitest, `node --test` 4759 sans aucun rouge (le rouge APX2 a disparu avec la fusion).
+
+## Relecture 8 (pile sur af9c55eb59, verdict PROCHE) — suites du 24/12
+`verdicts-8/PageClient.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` : traité d'après le message de l'orchestrateur. Pile réelle non rejouée ici.
+
+| Point | Sort |
+|---|---|
+| PC8-01, vérification de l'écran | UN DÉFAUT TROUVÉ ET CORRIGÉ, b82b92a5ff. L'écran ne calcule aucune date, mais il écrivait `pose.date_debut` sur l'étape « Pose » même quand le serveur la laissait sans date. Or sans début réel, `date_debut` n'est que la date prévue : la page aurait dit « Pose · 19 déc. ». Désormais : étape servie sans date = aucune date, sauf si la pose est servie commencée, ou si une étape d'avant est datée après ce jour (le serveur tait alors la date pour l'ordre). Test rouge avant |
+| PC8-01, clé qui manque | Dans ce dernier cas, dès l'étape « Mise en service », l'écran ne peut pas distinguer un `date_debut` réel d'un prévu (`commencee` y est toujours faux). À servir : `suivi_client.pose.debut_reel` (date ou `null`), dans `suivi_client.suivi_client()` où la valeur `reel` existe déjà |
+| PC5-05 | PAS FAIT, exige `index.html` ou `nginx.conf` : le titre « ERP » et le blanc viennent du HTML servi avant tout JavaScript, donc avant ma route. Une fois la page démarrée, titre neutre et « Chargement… » sont là. Entre les deux, le temps de charger le morceau de page, le repli est le squelette de l'ERP, dans `frontend/src/router/index.jsx` (lignes 526 et 528), hors de mon brief aussi. Bloc `nginx.conf` prêt et essayé (« Titre du HTML brut ») ; il dit « Votre installation solaire » |
+| PC3-04 | PAS FAIT, SERVEUR : `societe` n'est toujours pas servie par `GET public/installations/intervention-rapport/<jeton>/`. À ajouter à `payload` dans `InterventionRapportPublicView.get` et à `_RapportInterventionPublic` : `societe` = `suivi_client._societe(interv.company)`. L'écran a déjà le même en-tête et le même pied que la page de suivi (2bf78cb4e1, avec test) |
+| PC4-05, PC4-08 | non touchés (attendent Reda) |
+| Garde `check_liste_page1` | fermée par 65aeda7865, rejouée verte après la fusion |
+
+### Preuve
+`node --test` : 4759 verts, 0 rouge ; spec des tailles 21 verts ; eslint, cinq gardes et PACT159 verts. Vitest (`features/installations`, `pages/installations`, `styles`) : 1657 verts, **1 ROUGE hors de ce lot** : `ecrans/MaterielChantiers.test.jsx:954` (« T7-2 : dossier réseau… », `toMatch` reçoit un objet au lieu d'une phrase). Fichier de la session « Matériel », identique sur `origin/dev-l5-chantiers-lot3` ; dernier changement c3167b752d. Non corrigé ici.
