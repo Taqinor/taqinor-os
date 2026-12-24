@@ -393,3 +393,45 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
       .toBeInTheDocument()
   })
 })
+
+describe('ChantierGateTimeline — demandeRecette', () => {
+  const rendre = (demandeRecette) => <ChantierGateTimeline installationId={1} demandeRecette={demandeRecette} />
+
+  it('0 : rien ; 1 : ouverte ; fermée puis 2 : rouverte', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(rendre(0))
+    await screen.findByRole('button', { name: /Ouvrir la fiche de recette/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    rerender(rendre(1))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Fiche de recette (IEC 62446-1)')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    rerender(rendre(2))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('remontée avec un compteur déjà traité (retour sur l’onglet) : ne se rouvre pas', async () => {
+    render(rendre(1))
+    await screen.findByRole('button', { name: /Ouvrir la fiche de recette/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('demandée pendant la lecture de la recette : ouverte après, sur la fiche lue', async () => {
+    let servir
+    api.getRecette.mockReturnValue(new Promise((resolve) => { servir = resolve }))
+    const { rerender } = render(rendre(0))
+    rerender(rendre(1))
+    await screen.findByTestId('ch6-recette')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    servir({ data: FICHE_CONFORME })
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('recette verrouillée pour ce compte : jamais ouverte', async () => {
+    api.getRecette.mockResolvedValue({ data: { ...FICHE_CONFORME, verrouillee: true } })
+    render(rendre(1))
+    expect(await screen.findByText('Recette verrouillée (PV signé)')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
