@@ -123,6 +123,16 @@ function refusDuGeste(erreur, geste) {
 
 const LIBELLE_GESTE = { archiver: 'Archiver', restaurer: 'Restaurer' }
 
+/* Après un délai dépassé, « archivé » se relit sur `design-context/` › `raison_lecture_seule` (la phrase du serveur
+   commence par « Calepinage archivé ») ; une réponse sans cette clé ne prouve rien. */
+const relireArchive = (id) => async () => calepinageApi.calepinages.designContext(id)
+const ditArchive = (attendu) => (lu) => typeof lu.raison_lecture_seule === 'string'
+  && lu.raison_lecture_seule.startsWith('Calepinage archivé') === attendu
+
+/** Une copie restée sans réponse ne se relit pas et ne se renvoie pas : rien ne dit sûrement si elle existe. */
+const COPIE_INCERTAINE = 'Le serveur n’a pas répondu : la copie a peut-être été créée. Vérifiez la liste des calepinages '
+  + 'avant de recommencer.'
+
 /* ============================================================================
    CALX33 — RENOMMER UN CALEPINAGE APRÈS SA CRÉATION.
    ----------------------------------------------------------------------------
@@ -321,11 +331,14 @@ export default function FicheCalepinage({ detail, onRelire }) {
     setEnCours(true)
     setRefus(null)
     try {
-      await calepinageApi.calepinages.archiver(detail.id)
+      await ecrireOuRetrouver(
+        async () => calepinageApi.calepinages.archiver(detail.id),
+        relireArchive(detail.id), ditArchive(true))
       setConfirmation(false)
       setArchive(true)
     } catch (erreur) {
-      setRefus(refusDuGeste(erreur, 'archiver'))
+      setRefus(estDelaiDepasse(erreur) ? { geste: 'archiver', message: MESSAGE_ENREGISTREMENT_EXPIRE }
+        : refusDuGeste(erreur, 'archiver'))
     } finally {
       setEnCours(false)
     }
@@ -335,10 +348,13 @@ export default function FicheCalepinage({ detail, onRelire }) {
     setEnCours(true)
     setRefus(null)
     try {
-      await calepinageApi.calepinages.restaurerCorbeille(detail.id)
+      await ecrireOuRetrouver(
+        async () => calepinageApi.calepinages.restaurerCorbeille(detail.id),
+        relireArchive(detail.id), ditArchive(false))
       setArchive(false)
     } catch (erreur) {
-      setRefus(refusDuGeste(erreur, 'restaurer'))
+      setRefus(estDelaiDepasse(erreur) ? { geste: 'restaurer', message: MESSAGE_ENREGISTREMENT_EXPIRE }
+        : refusDuGeste(erreur, 'restaurer'))
     } finally {
       setEnCours(false)
     }
@@ -384,10 +400,16 @@ export default function FicheCalepinage({ detail, onRelire }) {
       ? calepinageApi.calepinages.demarquerModele
       : calepinageApi.calepinages.marquerModele
     try {
-      await porte(detail.id)
+      await ecrireOuRetrouver(
+        async () => porte(detail.id),
+        async () => calepinageApi.calepinages.modeles(),
+        (lu) => {
+          const liste = Array.isArray(lu) ? lu : lu.results
+          return Array.isArray(liste) && liste.some((ligne) => ligne?.id === detail.id) === !estModele
+        })
       setEstModele(!estModele)
     } catch (erreur) {
-      setRefusModele(refusChamp(erreur, 'modele'))
+      setRefusModele(estDelaiDepasse(erreur) ? MESSAGE_ENREGISTREMENT_EXPIRE : refusChamp(erreur, 'modele'))
     } finally {
       setEnCours(false)
     }
@@ -416,7 +438,9 @@ export default function FicheCalepinage({ detail, onRelire }) {
       // « Le bouton ouvre la copie » : l'atelier du NOUVEAU calepinage.
       if (copie) naviguer(`/calepinage/${copie}`)
     } catch (erreur) {
-      if (erreur?.response?.status === 409 || erreur?.response?.data?.lead) {
+      if (!erreur?.response) {
+        setRefusCopie(COPIE_INCERTAINE)
+      } else if (erreur.response.status === 409 || erreur.response.data?.lead) {
         setRefusCibleCopie(refusChamp(erreur, 'lead'))
       } else {
         setRefusCopie(refusChamp(erreur, 'calepinage'))
