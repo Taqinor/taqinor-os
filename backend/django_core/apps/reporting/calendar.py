@@ -221,10 +221,10 @@ def calendar_events(request):
 
     from apps.installations.models import Installation, Intervention
     # ACHT136 — même portée que les listes (D-ACHT-VER4-1).
-    from apps.installations.selectors import scoper_chantiers, scoper_interventions
+    from apps.installations.selectors_portee import chantiers_du_compte, interventions_de_terrain
 
     # ── Poses prévues + mises en service (chantiers) ──────────────────────
-    inst_qs = scoper_chantiers(Installation.objects.filter(**co), request.user).select_related(
+    inst_qs = chantiers_du_compte(Installation.objects.filter(**co), request.user).select_related(
         'technicien_responsable', 'client')
     if want('pose'):
         qs = inst_qs
@@ -260,7 +260,7 @@ def calendar_events(request):
 
     # ── Interventions terrain ─────────────────────────────────────────────
     if want('intervention'):
-        qs = (scoper_interventions(Intervention.objects.filter(**co), request.user)
+        qs = (interventions_de_terrain(Intervention.objects.filter(**co), request.user)
               .select_related('technicien')
               .filter(date_prevue__gte=start, date_prevue__lte=end))
         if assignee_id:

@@ -215,9 +215,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             default=2, output_field=IntegerField()))
         # Portée de visibilité (Feature F) — interventions du technicien / de
         # son équipe. 'all' → inchangé.
-        # ACHT27 — même sélecteur que la synchro terrain (`field_sync`).
-        from ..selectors import scoper_interventions
-        qs = scoper_interventions(qs, self.request.user)
+        # ACHT27 — lectures et gestes de terrain : la portée de la synchro (`field_sync`).
+        from ..selectors_portee import interventions_de_l_action
+        qs = interventions_de_l_action(qs, self.request, self.action)
         params = self.request.query_params
         installation = params.get('installation')
         ticket = params.get('ticket')
