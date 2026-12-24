@@ -1806,3 +1806,21 @@ describe('P100-02 — « Retirer la sélection » met à jour les comptes affich
     expect(Number(lu('free'))).toBe(libres + 1);
   });
 });
+
+describe('E110-12 — « + » en pose libre : le refus dit sa cause', () => {
+  const refus = (demiCote: number, panels: FreePanel[], obstacle = false): string => {
+    document.body.innerHTML = '';
+    const { ctx } = buildFreeEditor(demiCote, panels);
+    if (obstacle) ctx.obstacles.push({ id: 'o1', centerLng: -7.6, centerLat: 33.5, lengthM: 20, widthM: 20, type: 'autre' } as never);
+    document.getElementById('rp9-layout-plus')!.click();
+    expect(ctx.freeState?.panels).toHaveLength(panels.length);
+    return document.getElementById('rp9-layout-note')!.textContent ?? '';
+  };
+
+  it('contour trop petit, marges, obstacle, toit plein : quatre causes distinctes', () => {
+    expect(refus(0.4, [])).toContain('ne tient pas dans le contour');
+    expect(refus(1.2, [])).toContain('retrait de rive');
+    expect(refus(4, [], true)).toContain('obstacles');
+    expect(refus(1.05, [{ cx: 0, cy: 0.5 }, { cx: 0, cy: -0.5 }])).toContain('aucun endroit libre');
+  });
+});

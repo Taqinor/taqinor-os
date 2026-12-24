@@ -1366,6 +1366,14 @@ describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne
     expect(zones()).toBe(neuf);
   }, 120000);
 
+  it('E110-12 — « + » repose un panneau dans la place que « − » vient de libérer', async () => {
+    await atelierLibre();
+    const neuf = txt('rp9-layout-count');
+    clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-plus');
+    expect(txt('rp9-layout-note')).toContain('Panneau ajouté');
+    expect(txt('rp9-layout-count')).toBe(neuf);
+  }, 120000);
+
   it('« Annuler » juste après « Effacer » rend toujours le toit ET sa pose libre', async () => {
     const api = await atelierLibre();
     const neuf = txt('rp9-layout-count');

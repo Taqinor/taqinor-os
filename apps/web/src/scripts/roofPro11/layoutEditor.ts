@@ -70,7 +70,6 @@ import {
   addFreePanel,
   removeFreePanel, retirerPanneauxPoses,
   checkPanelAt,
-  findFreeSpot,
   copyFreeState,
   rotateFreePanels,
   snapCandidateForPanel,
@@ -97,10 +96,11 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
+const DISPOSITION_PAS_PRETE = 'La disposition n’est pas prête. Fermez puis rouvrez « Modifier la disposition ».';
 import { motifPanExistant, direEcartALaPose, posesSurCible, phrasePoseLibreTenue, tenirPoseLibre } from './panExistant'; import { lePlusErp, suiteAuDevis, wattDuPanActif } from './affichageErp'; // ACAL510, ACAL1900, ACAL1951, T4-X8-012
 import { EVT_POSE_RELUE } from './alignementRangees'; import { avecAutresPans, direPartage, direPoseAuPlusPres, interdirePartieCommune, rapporterAuPavage } from './poseCommune'; // ACAL1521, P102-01
 import { buildFallbackLayoutDom } from './layoutEditorFallbackDom'; // PV29
@@ -785,12 +785,12 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   }
 
   /** POSE un panneau au point ENU visé (clic après « Ajouter »). */
-  function freeAddAt(cx: number, cy: number): boolean {
+  function freeAddAt(cx: number, cy: number, arrondir = quantizeFree): boolean {
     const st = freeState();
     const g = freeGeom();
     if (!st || !g) return false;
     recordFreeHistory();
-    const res = addFreePanel(st, g, quantizeFree(cx), quantizeFree(cy), margins());
+    const res = addFreePanel(st, g, arrondir(cx), arrondir(cy), margins());
     showMeasure(res.check);
     if (!res.ok) {
       dropFreeHistory();
@@ -1862,25 +1862,20 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
 
   // + / − : ajoute/retire un panneau (touch + mouvement réduit, sans glissé fin).
   layoutPlusEl?.addEventListener('click', () => {
-    if (!ctx.layoutMode || !ctx.layoutState) return;
+    if (!ctx.layoutMode) return;
     // PV30 — en libre, « + » pose un panneau au PREMIER endroit qui satisfait réellement
     // toutes les contraintes (jamais une position devinée) ; s'il n'y en a aucun aux marges
     // courantes, on le dit et on rappelle que les marges sont réglables.
     if (freeActive()) {
       const st = ctx.freeState!;
       const g = freeGeom();
-      const spot = g ? findFreeSpot(st, g, margins()) : null;
-      if (!spot) {
-        if (layoutNoteEl) {
-          layoutNoteEl.textContent =
-            'Aucune place pour un panneau de plus avec ces marges. Réduisez le retrait de rive ou l’écart entre panneaux, ou posez-le à la main avec « Ajouter un panneau ».';
-        }
-        renderLayoutPanel();
-        return;
-      }
-      freeAddAt(spot.cx, spot.cy);
+      const spot = g ? chercherPlaceLibre(st, g, margins()) : null;
+      if (spot && !('cause' in spot)) { freeAddAt(spot.cx, spot.cy, Number); return; } // E110-12 — déjà arrondie si possible
+      if (layoutNoteEl) layoutNoteEl.textContent = spot?.cause ?? DISPOSITION_PAS_PRETE;
+      renderLayoutPanel();
       return;
     }
+    if (!ctx.layoutState) { if (layoutNoteEl) layoutNoteEl.textContent = DISPOSITION_PAS_PRETE; return; }
     recordHistory(); // PV26
     const r = addFirstEmpty(ctx.layoutState, layoutCap());
     if (r.ok) {
