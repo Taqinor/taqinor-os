@@ -26,7 +26,8 @@ from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import (
-    ECART_CADRE_MM, _boite_du_texte, _poses_de_lettre_dans_la_marge, ecarter_du_cadre, reporter_hors_du_cadre,
+    ECART_CADRE_MM, _boite_du_texte, _decalages_hors_du_cadre, _poses_de_lettre_dans_la_marge, ecarter_du_cadre,
+    reporter_hors_du_cadre,
 )
 from .planche_mentions import (
     NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
@@ -648,8 +649,9 @@ def _relier_le_rappel(groupe):
 
 def _valeur_dans_la_marge(reporte, groupe, cote, textes, segments, polygones):
     """ACAL2162 — la valeur que ``reporter_hors_du_cadre`` a retirée de ``groupe`` (elle recoupait le cadre) se pose
-    dans la marge de la feuille, du côté de sa cote d'abord, reliée à elle par un trait de rappel. Aucune pose libre :
-    ``reporte`` est rendu tel quel."""
+    dans la marge de la feuille, du côté de sa cote d'abord, reliée à elle par un trait de rappel. Ces marges pleines,
+    elle prend la place libre la plus proche ailleurs sur la feuille (``_pose_libre_sur_la_feuille``) : une cote ne
+    sort jamais sans sa valeur."""
     valeur = re.search(r'<text ([^>]*)>([^<]* m)</text>', groupe)
     ligne = re.search(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"', reporte)
     if valeur is None or ligne is None or valeur.group(2) in reporte:
@@ -659,23 +661,67 @@ def _valeur_dans_la_marge(reporte, groupe, cote, textes, segments, polygones):
     x1, y1, x2, y2 = (float(v) for v in ligne.groups())
     ancre = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
     deja = list(textes) + _boites_des_textes(reporte)
+    trouvee = None
     for cote_essaye in [cote] + [c for c in 'NSEO' if c != cote]:
         for pose in _poses_de_lettre_dans_la_marge(boite, cote_essaye, CADRE_DESSIN_MM, ECART_CADRE_MM):
-            bout = (min(max(ancre[0], pose[0]), pose[2]), min(max(ancre[1], pose[1]), pose[3]))
+            bout = _bout_du_rappel(ancre, pose)
             if not (1.0 <= pose[0] and pose[2] <= COLONNE_X_MM - 1.0 and 0.0 <= pose[1] and pose[3] <= FORMAT_A4_MM[1]
                     and _libre(pose, deja, segments, polygones)):
                 continue
             if any(_segment_dans_la_boite(ancre, bout, b) for b in deja):
                 continue
-            x, y = pose[0] + float(attrs['x']) - boite[0], pose[1] + float(attrs['y']) - boite[1]
-            corps = re.sub(r'\bx="[^"]*"', 'x="%s"' % _n(x), valeur.group(1), 1)
-            corps = re.sub(r'\by="[^"]*"', 'y="%s"' % _n(y), corps, 1)
-            corps = re.sub(r'rotate\(-90 [^)]*\)', 'rotate(-90 %s %s)' % (_n(x), _n(y)), corps)
-            rappel = '' if 'data-rappel="1"' in reporte else (
-                '<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s" />'
-                % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE)))
-            return reporte.replace('</g>', '%s<text %s>%s</text></g>' % (rappel, corps, valeur.group(2)))
-    return reporte
+            trouvee = pose
+            break
+        if trouvee:
+            break
+    if trouvee is None:
+        trouvee = _pose_libre_sur_la_feuille(boite, ancre, deja, segments, polygones)
+    if trouvee is None:
+        return reporte
+    bout = _bout_du_rappel(ancre, trouvee)
+    x, y = trouvee[0] + float(attrs['x']) - boite[0], trouvee[1] + float(attrs['y']) - boite[1]
+    corps = re.sub(r'\bx="[^"]*"', 'x="%s"' % _n(x), valeur.group(1), 1)
+    corps = re.sub(r'\by="[^"]*"', 'y="%s"' % _n(y), corps, 1)
+    corps = re.sub(r'rotate\(-90 [^)]*\)', 'rotate(-90 %s %s)' % (_n(x), _n(y)), corps)
+    rappel = '' if 'data-rappel="1"' in reporte else (
+        '<line x1="%s" y1="%s" x2="%s" y2="%s"%s stroke="%s" stroke-width="%s" />'
+        % (_n(ancre[0]), _n(ancre[1]), _n(bout[0]), _n(bout[1]), _MARQUE_RAPPEL, NOIR, _n(TRAIT_COTE)))
+    return reporte.replace('</g>', '%s<text %s>%s</text></g>' % (rappel, corps, valeur.group(2)))
+
+
+def _bout_du_rappel(ancre, boite):
+    """Le point de ``boite`` le plus proche de ``ancre`` : là où finit le trait de rappel."""
+    return (min(max(ancre[0], boite[0]), boite[2]), min(max(ancre[1], boite[1]), boite[3]))
+
+
+_PAS_FEUILLE_MM = 2.0
+
+
+def _pose_libre_sur_la_feuille(boite, ancre, textes, segments, polygones):
+    """ACAL2162 — dernière recherche : la place libre de la taille de ``boite``, partout entre le titre et le pied,
+    hors de la légende et à l'écart des traits du cadre. Celle dont le rappel croise le moins de textes, puis de
+    modules, puis la plus proche d'``ancre`` ; ``None`` si la feuille n'en a aucune."""
+    largeur, hauteur = boite[2] - boite[0], boite[3] - boite[1]
+    colonnes = int((COLONNE_X_MM - 2.0 - largeur) // _PAS_FEUILLE_MM)
+    rangees = int((_BAS_LIBRE_MM - _HAUT_LIBRE_MM - hauteur) // _PAS_FEUILLE_MM)
+    poses = [(x, y, x + largeur, y + hauteur)
+             for x in (1.0 + _PAS_FEUILLE_MM * i for i in range(colonnes + 1))
+             for y in (_HAUT_LIBRE_MM + _PAS_FEUILLE_MM * j for j in range(rangees + 1))]
+    poses.sort(key=lambda p: math.dist(ancre, _bout_du_rappel(ancre, p)))
+    meilleure = None
+    for pose in poses:
+        if _decalages_hors_du_cadre(pose, CADRE_DESSIN_MM, ECART_CADRE_MM) \
+                or not _libre(pose, textes, segments, polygones):
+            continue
+        bout = _bout_du_rappel(ancre, pose)
+        note = (sum(1 for b in textes if _segment_dans_la_boite(ancre, bout, b)),
+                sum(1 for p in polygones
+                    if any(_segments_se_croisent(ancre, bout, p[i], p[(i + 1) % len(p)]) for i in range(len(p)))))
+        if meilleure is None or note < meilleure[0]:
+            meilleure = (note, pose)
+        if note == (0, 0):
+            break
+    return meilleure and meilleure[1]
 
 
 def _valeur_courte_dans_le_contour(trace, cote, a, b, demi):
