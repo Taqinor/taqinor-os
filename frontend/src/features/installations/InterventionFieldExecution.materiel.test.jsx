@@ -58,7 +58,7 @@ const api = vi.hoisted(() => ({
   supprimerPhoto: vi.fn(),
   getSafety: vi.fn(),
   getChecklist: vi.fn(),
-  cocherChecklist: vi.fn(),
+  cocherChecklistMuet: vi.fn(),
   getSerials: vi.fn(() => Promise.resolve({ data: [] })),
   getSerialsAttendus: vi.fn(() => Promise.resolve({ data: [] })),
   getMemos: vi.fn(() => Promise.resolve({ data: [] })),
@@ -409,14 +409,14 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
   })
 
   it('verdict tour 1 — une étape cochée par erreur se décoche dans la liste entière, ouverte ici', async () => {
-    api.cocherChecklist.mockResolvedValue({ data: { items: [], completion: 0 } })
+    api.cocherChecklistMuet.mockResolvedValue({ data: { items: [], completion: 0 } })
     render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Check-list : 11 sur 11. Voir tout, cocher ou décocher' }))
     const volet = await screen.findByRole('dialog', { name: 'Check-list' })
     const faite = await within(volet).findByRole('checkbox', { name: 'Rails posés' })
     expect(faite).toBeChecked()
     await userEvent.click(faite)
-    expect(api.cocherChecklist).toHaveBeenCalledWith(12, { cle: 'a', fait: false })
+    expect(api.cocherChecklistMuet).toHaveBeenCalledWith(12, { cle: 'a', fait: false })
   })
 
   it('verdict tour 1 — le Retour du téléphone depuis le détail ramène à « Sur le toit », pas à Ma journée', async () => {

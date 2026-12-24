@@ -195,3 +195,37 @@ Aucun test Django lancé ici (ni Docker ni base) : ceux qui suivent sont écrits
 - Masque du ticket SAV : la liste et la fiche SAV elles-mêmes ne masquent pas les montants (retiré par `7b63ed519b`). Le Technicien lit donc encore le montant sur SON ticket ouvert dans le SAV, plus dans la recherche.
 - Un profil sans le droit des montants peut encore trouver SON ticket en tapant le chiffre exact ; le chiffre ne lui est pas montré.
 - `docs/openapi-schema.yml` à régénérer : `tickets_sav` s'ajoute au détail du chantier.
+
+## Tour 8 (24/12/2026)
+
+**Aucun test Django lancé ici** (Django absent) : les tests ci-dessous sont écrits, « non lancés ». La CI ou la pile doit les confirmer.
+
+| Point | État | Commit |
+|---|---|---|
+| (1) P47-03 recherche globale | DÉJÀ FAIT au tour 7 | `7f4fe1fb96` |
+| (2) P47-05 refus SAV servi en liste vide | DÉJÀ FAIT au serveur au tour 7 ; l'écran doit lire `tickets_sav.motif` | `76d84171d2` |
+| (3) « Planifié » écrit deux fois | CORRIGÉ à la source, non lancé | `8cbee6f1ff` |
+| (4) T7-4 et (a) dossier réseau | CORRIGÉ, non lancé | `4984836129` |
+| (5) T7-5 matériel sans liste | CORRIGÉ, non lancé | `c4dd3823b9` |
+| (b) période de pose | CORRIGÉ AU SERVEUR, non lancé | `dc9499a968` |
+| (6) ACHT1520 | clause fermée d'après le texte de la tâche, non lancé | `7bab3f70ee` |
+
+**(3)** Les deux émetteurs étaient dans `services.changer_statut_chantier` : `log_changes` (le changement), puis `log_passage_a_planifie` (une note). Le second complète maintenant la ligne du premier. Le journal, `historique/` et le fil en servent une. Les anciens couples de lignes restent fondus au fil ; `historique/` les montre encore pour ces chantiers.
+
+**(4) et (a)** `non_concerne` est aussi la valeur de départ : la donnée ne distinguait pas une réponse d'un vide. Un PATCH qui ENVOIE `dossier_statut` ou `regime_8221` à `non_concerne` retient la réponse (`custom_data`, clé interne non écrivable, sans migration) ; une autre valeur la retire. `carte_chantier.verdict_du_dossier` dit alors « Non concerné », acquis ; sinon « à renseigner ». Fiche, carte, Matériel, Planning, synthèse et pièce de la Réception lisent ce verdict ; docstring corrigée. Conséquence : tous les chantiers existants restés à « non concerné » passent à « à renseigner » jusqu'à ce que quelqu'un réponde, même si la valeur avait été choisie exprès. Les verrous d'étape ne changent pas. Une création de chantier par POST ne vaut pas réponse.
+
+**(5)** Sans article compté : `ok` faux, « Liste du matériel », « à renseigner » ; « Aucun matériel à livrer » coché si toute la liste est au catalogue (prestations). Ce manque avertit et baisse `nombre_ok`, sans rendre `pret_a_poser.ok` faux : la règle « Nomenclature vide ne bloque pas » est gardée. Aujourd'hui dit « Liste du matériel à renseigner, acompte reçu, … ».
+
+**(b)** `periode_pose.periode_de_pose` : pose finie = premier et dernier jour réellement faits. Nouvelle clé `periode` (« pose du 10 au 12 déc. », `null` avant la fin) dans `equipe_pose` et dans `suivi_client.pose`. Même source pour l'en-tête, la frise (mention « jusqu'au 12 déc. »), la carte, la Réception, l'aperçu et la page publique. Sans aucun fait enregistré, un chantier installé garde sa date prévue. Non touché : le Gantt (dates prévues) et les actes, qui impriment encore la dernière date prévue pour un chantier installé (`date_de_pose_pour_acte`).
+
+**(6)** Le texte du contre-jugement G n'est dans aucune branche lue (seuls les jugements A à E y sont, et B dit ACHT1520 TENUE). La clause fermée est donc déduite du texte de la tâche : l'étape passée « Pose planifiée » ne donnait aucune nouvelle. Elle donne « Votre pose est planifiée. », au jour noté au journal, si une date de pose existe. Le cas entier de la tâche (garantie, deux étapes, photo relue, puis rien) a son test par la page publique. À confronter au texte de G.
+
+### À faire par l'écran
+- `FicheChantier.jsx` (en-tête) : écrire `equipe_pose.periode` quand elle est remplie ; sinon il dira « pose le 10 ».
+- `SuiviClient.jsx` / `ApercuClient.jsx` : même lecture de `pose.periode`.
+- `PretAPoser.jsx::aTrancher` : à retirer. Il remet « à renseigner » un « Non concerné » que le serveur dit acquis, dès que `regime_suggere` diffère.
+- `InstallationDetail.jsx` (vers 1537) : offrir « Non concerné » comme choix explicite, distinct de « À renseigner ». Sans lui, on ne peut répondre qu'après être passé par une autre valeur.
+- `chantier_pret_a_poser.json`, `exemple_vide` : garde l'ancienne ligne « Matériel complet » sans valeur, car `PretAPoser.test.jsx` compte dessus ; à changer avec ce test.
+
+### Contrôles
+flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes`, `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_stages`, `check_tests_source_regex`, `check_forme_code` (bases `main` et lot 3) OK. `docs/openapi-schema.yml` à régénérer par l'orchestrateur.

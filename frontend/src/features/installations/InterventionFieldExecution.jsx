@@ -31,7 +31,7 @@ import {
 import { estConflit } from './offline/outbox'
 import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
-import { toastErreurNonAffichee, toastWithUndo } from '../../lib/toast'
+import { errorMessageFrom, toastError, toastWithUndo } from '../../lib/toast'
 import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
@@ -1299,16 +1299,17 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [coche, setCoche] = useState(null)
   const cocher = async (item) => {
     setBusy(true); setCoche(item.cle)
+    const cible = `checklist:${stop.installation}:${item.cle}`
     try {
       const r = await withOfflineFallback(
-        () => installationsApi.cocherChecklist(stop.installation, { cle: item.cle, fait: true }),
+        () => installationsApi.cocherChecklistMuet(stop.installation, { cle: item.cle, fait: true }),
         FIELD_OPS.COCHER_CHECKLIST,
         { chantier: stop.installation, cle: item.cle, fait: true, equipements: [] },
-        { refus: { cible: `checklist:${stop.installation}:${item.cle}`, libelle: item.libelle } })
+        { refus: { cible, libelle: item.libelle } })
       if (!r.queued) { onChanged?.(); await load(); return }
       setItems((p) => p.map((it) => (it.cle === item.cle ? { ...it, fait: true } : it)))
       toast.success(QUEUED_MSG)
-    } catch (err) { toastErreurNonAffichee(err, 'Mise à jour impossible.') }
+    } catch (err) { if (err?.response?.status !== 401) toastError(errorMessageFrom(err, 'Mise à jour impossible.'), { id: cible }) }
     finally { setBusy(false); setCoche(null) }
   }
   // Pastille « N en échec » : tout ce qui a été refusé repart, puis l'écran relit ce que le serveur a pris.
@@ -1328,7 +1329,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
       : failed?.length ? `${failed.length} en échec`
         : brouillonDuMot(id) ? 'Mot à envoyer' : null
   const reessayable = online && !attente && !flushing && !!failed?.some((o) => !estConflit(o))
-  const pd = stop.photos_demandees
+  // Tour 8 — une photo prise compte tout de suite (« à envoyer » le dit à côté).
+  const pdServi = stop.photos_demandees
+  // `max` : le compte servi et les tuiles sont relus par deux appels, l'un peut précéder l'autre.
+  const pd = pdServi && { ...pdServi, faits: Math.max(pdServi.faits,
+    Math.min(pdServi.total, slots.filter((s) => s.photos?.length || priseDe(s.cle)).length)) }
   const cl = affiche.checklist
   const se = affiche.series
   const valeurs = [

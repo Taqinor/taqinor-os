@@ -387,3 +387,12 @@ quel laisserait un écart avec le Planning. À décider en connaissance de cause
    Pour le Technicien, le chantier doit aussi être dans sa portée (C7-1).
 
 Hauteurs à 1440 px : 144 à 183 px. Capture : `lot3/preuves/chantiers-verdict7/`.
+
+### « Prêts à poser » : un seul nombre avec l'accueil
+
+Un chantier complet sans date compte « prêt à poser ». La pastille ET le filtre lisent les deux listes servies par
+`chantiers/synthese/` (`prets_a_poser` et `prets_a_dater`, chaque chantier une fois), comme l'accueil : 2 chantiers complets sans date
+donnent 2 des deux côtés (test vu rouge avant). Règle dans `features/installations/pretsAPoser.js` ; `AujourdhuiChantiers.jsx::pretsAPoser`
+garde encore sa copie, même calcul, et peut l'importer (session de l'accueil).
+Reste au serveur : `synthese_chantiers.py::synthese` sert toujours `filtres.prets_a_poser` sans les chantiers à dater ; l'écran ne lit plus ce
+nombre quand la liste est servie.

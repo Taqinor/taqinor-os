@@ -914,13 +914,15 @@ class CompteUniqueMaterielTests(TestCase):
         ROUGE sans la correction : ``geste`` valait ``None``, la ligne disait
         l'attente du dossier et la clé ``avertissement`` n'existait pas."""
         depose = self._complet_acompte_recu(
-            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION,
+            'CH-DOS-D', regime_8221=Installation.Regime8221.DECLARATION_BT,
             dossier_statut=Installation.DossierStatut.DEPOSE)
         libre = self._complet_acompte_recu(
             'CH-DOS-N', regime_8221=Installation.Regime8221.NON_CONCERNE,
-            dossier_statut=Installation.DossierStatut.NON_CONCERNE)
+            dossier_statut=Installation.DossierStatut.NON_CONCERNE,
+            custom_data={'dossier_non_concerne': True})
+        vide = self._complet_acompte_recu('CH-DOS-V')  # T7-4 : personne n'a répondu
         lignes = {c['installation_id']: c for c in self._get()['chantiers']}
-        for inst in (depose, libre):
+        for inst in (depose, libre, vide):
             ligne = lignes[inst.pk]
             self.assertEqual(
                 (ligne['etat'], ligne['ligne_etat'], ligne['geste']),
@@ -929,6 +931,8 @@ class CompteUniqueMaterielTests(TestCase):
         self.assertEqual(lignes[depose.pk]['avertissement'],
                          'Loi 82-21 : Dossier requis non approuvé (Déposé).')
         self.assertIsNone(lignes[libre.pk]['avertissement'])
+        self.assertEqual(lignes[vide.pk]['avertissement'],
+                         'Dossier réseau (loi 82-21) à renseigner')
 
     def test_n14_designations_cle_de_recherche(self):
         """ROUGE sans la correction : pas de clé ``designations`` ; chercher

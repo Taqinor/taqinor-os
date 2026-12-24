@@ -513,9 +513,13 @@ class SyntheseChantiersTests(TestCase):
             return (pret['nombre_ok'], pret['total'],
                     fiche['prochaine_action']['cle'],
                     [c['installation_id'] for c in pour['prets_a_poser']['chantiers']])
-        self.assertEqual(lire(), (4, 5, 'confirmer_pose', []))
+        self.assertEqual(lire(), (3, 5, 'confirmer_pose', []))  # sans liste de matériel
         enregistrer_reponse(inst, date, canal=ReponseDatePose.Canal.TELEPHONE, par=self.user)
-        self.assertEqual(lire(), (5, 5, 'poser', [inst.pk]))
+        self.assertEqual(lire(), (4, 5, 'poser', [inst.pk]))
+        # T7-5 — jamais « Matériel complet » sans liste de matériel.
+        self.assertEqual(
+            self._get('aujourdhui')['synthese']['prets_a_poser']['chantiers'][0]['resume'],
+            'Liste du matériel à renseigner, acompte reçu, date et équipe fixées')
 
     def test_pose_du_jour_sans_equipe_en_tete_d_a_regler(self):
         """« Villa Idrissi », pose aujourd'hui sans équipe, n'était dite nulle

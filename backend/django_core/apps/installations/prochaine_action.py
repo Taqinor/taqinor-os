@@ -95,6 +95,30 @@ def _point_du_client(confirmation):
     return ('confirmation_client', recue, 'Le client a confirmé', valeur)
 
 
+#: T7-5 — aucune liste de matériel : ni coche ni « complet ».
+LISTE_A_RENSEIGNER = 'à renseigner'
+
+
+def liste_a_renseigner(cle, valeur):
+    """Le point « Liste du matériel · à renseigner » : décoché, il AVERTIT sans
+    empêcher « prêt » (critique C1 : « Nomenclature vide » ne bloque pas)."""
+    return cle == 'materiel' and valeur == LISTE_A_RENSEIGNER
+
+
+def _point_du_materiel(installation, resume, etat):
+    """MAT-1 — « complet » = ni manque ni article encore en route (la même
+    règle que l'écran Matériel : ``carte_chantier.comptes_materiel``). T7-5 —
+    aucun article compté : « Aucun matériel à livrer » si toute la liste est au
+    catalogue (prestations), sinon la liste est à renseigner."""
+    if resume and resume['lignes_total']:
+        return ('materiel', etat not in ('a_commander', 'en_route'), 'Matériel complet',
+                f"{resume['lignes_ok']} / {resume['lignes_total']}")
+    bom = installation.bom or []
+    if bom and all(isinstance(li, dict) and li.get('produit_id') for li in bom):
+        return ('materiel', True, 'Aucun matériel à livrer', None)
+    return ('materiel', False, 'Liste du matériel', LISTE_A_RENSEIGNER)
+
+
 def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
     équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
@@ -104,17 +128,13 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
     points = [
         ('acompte', acompte, 'Acompte reçu',
          montant_acompte if acompte and montants else None),
-        # MAT-1 — « complet » = ni manque ni article encore en route (la même
-        # règle que l'écran Matériel : ``carte_chantier.comptes_materiel``).
-        ('materiel', faits['etat_materiel'] not in ('a_commander', 'en_route'), 'Matériel complet',
-         f"{resume['lignes_ok']} / {resume['lignes_total']}"
-         if resume and resume['lignes_total'] else None),
+        _point_du_materiel(installation, resume, faits['etat_materiel']),
         ('dossier_82_21', faits['dossier_ok'], 'Dossier réseau (loi 82-21)',
          faits['dossier_detail']),
         ('date_equipe', date is not None and equipe is not None, 'Date et équipe',
          f"{_jour(date)} · {equipe or EQUIPE_A_CHOISIR}" if date else None),
     ]
-    ok = all(p[1] for p in points if p[0] != 'dossier_82_21')
+    ok = all(p[1] for p in points if p[0] != 'dossier_82_21' and not liste_a_renseigner(p[0], p[3]))
     dossier = avertissement_dossier(faits)
     du_client = _point_du_client(faits.get('confirmation')) if fiche else None
     points += [du_client] if du_client else []
