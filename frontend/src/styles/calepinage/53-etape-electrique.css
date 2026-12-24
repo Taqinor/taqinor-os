@@ -170,6 +170,7 @@
 .cel-pret .cdoc-aide > span { width: 32px; height: 32px; border-radius: 16px; }
 .cel-pret-regler {
   flex: none;
+  min-width: 72px;
   min-height: 44px;
   padding: 0 14px;
   border: 0;
@@ -190,6 +191,8 @@
 .cel-pret-autres {
   align-self: flex-start;
   min-height: 44px;
+  /* ACAL1830 — la cible de 44 px mord sur les espaces voisins : la carte ne s'allonge pas d'autant. */
+  margin: -8px 0 -10px;
   padding: 0 4px;
   border: 0;
   background: none;
