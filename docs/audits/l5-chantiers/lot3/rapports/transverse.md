@@ -182,3 +182,25 @@ Technicien responsable = Responsable ; Commercial responsable = Commercial.
 **P42-07, corrigé.** Sur `/calendrier`, le Technicien ne peut plus glisser pose, mise en service ni intervention (les trois types du refus serveur) ; il garde le glisser de ses activités.
 
 **Vérifications.** Après fusion de l'intégration (`5f8ff3793f`) : vitest entier 15 439 tests verts (1 162 fichiers), tests node 4 757 verts, eslint propre sur les dossiers touchés, `vite build` réussi ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1`, `check_forme_code` verts. `check_test_placement` ROUGE sur des fichiers de test neufs d'autres lots (aucun de celui-ci). Seconde fusion (`a24471b91b`) : périmètre du module, routeur, coque, dialogue et calendrier rejoués, 2 103 tests vitest et 4 757 tests node verts, `vite build` réussi. **Rouge à la fusion, hors de ce lot :** `check_api_shapes`, `pages/interventions/FinDeJourneePage.tour3.test.jsx:26` (réponse de `getMaTournee` écrite à la main au lieu de `reponseContrat('installations', 'ma_tournee_journee')`), à la lane l5ch3-journee. Rien n'a été joué dans un navigateur : à rejouer sur la pile de revue.
+
+## Tour 4 (relecteurs sur `5f8ff3793f`) — 24/12/2026
+
+**Déjà corrigé, absent de la pile relue.** Le commit `99e7e9a1c4` (poussé jusqu'à `78c9edfa0d`, replié dans l'intégration par `2b58a8b9dd`) porte les quatre points : Commercial sur Matériel, page `/chantiers` avec rail et en-tête, Admin Ventes sur Aujourd'hui / Planning / Matériel, champ « Motif » de « Passer outre ». La pile du tour 4 est antérieure à ce pli : M1, AU4-1, C4-2, C4-3, contre-vérifications 4c, 6a et 6c sont à rejouer sur une pile à `2b58a8b9dd` ou après.
+
+**Table profil × page obtenue** (le vrai routeur, la vraie garde et la vraie page montés dans un test ; permissions du registre ; serveur muet) :
+
+| Page | Lecture du serveur | Commercial | Admin Ventes |
+|---|---|---|---|
+| `/chantiers/aujourdhui` | `chantiers/aujourdhui/` | refusée (serveur : 403) | ouverte |
+| `/chantiers` | `chantiers/` | ouverte | ouverte |
+| `/planification` | `chantiers/planning-semaine/` | refusée (serveur : 403) | ouverte |
+| `/chantiers/materiel` | `chantiers/materiel/` | ouverte | ouverte |
+| `/parc` | `chantiers/?parc=1` | ouverte | ouverte |
+
+Chaque page ouverte montre l'en-tête du module à son titre et le rail, qui offre exactement les pages ouvertes au profil ; une page refusée mène à `/403`, qui porte « Retour à l'accueil ». Test : `frontend/src/router/index.test.jsx`, un essai par couple (10). Contre-épreuve : règle des rôles retirée et rail masqué au Commercial, les huit essais des pages ouvertes échouent ; remis, tout est vert.
+
+**« Passer outre ».** Le saut confirmé part avec la marque ET `motif_passe_outre`, sans 409 muet : essai du vrai client et du vrai dialogue dans `ConfirmProvider.alternative.test.jsx`. Le recul de plusieurs étapes demande le motif par la même clé, donc par le même chemin.
+
+**Vu, non corrigé (hors de la demande).** C4-5, PLA4-F2, PLA4-F3 : titre collé en haut du dialogue « Passer outre » et texte long qui se répète (phrases servies par le serveur).
+
+**Vérifications.** Vitest entier 15 507 verts (1 168 fichiers) et 4 757 tests node verts après fusion de `ae2cef46ef` ; `check_stages`, `check_ownership`, `check_api_shapes`, `check_liste_page1` verts ; `check_test_placement` rouge sur 24 fichiers neufs, tous d'autres lots. L'intégration ayant avancé, seconde fusion avant la poussée : module, routeur, dialogue et calendrier rejoués. Pas de navigateur : à revoir sur la pile.
