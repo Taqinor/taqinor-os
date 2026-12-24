@@ -39,6 +39,26 @@ def date_de_pose_relue(contenu, lecture, langue):
         bloc['suite'] = _livraison_defaut(lecture, langue)['suite']
 
 
+#: Le constat « j'ai reçu les notices » se reconnaît à ce mot (fr, ar).
+_NOTICES = ('notices', 'دلائل الاستعمال')
+
+
+def faits_de_reception(contenu):
+    """RC6-1 — le PV de réception n'affirme QUE ce qui est daté ou coché :
+    ``options.mise_en_service_datee`` (la date de mise en service du PV est
+    portée → « l'installation fonctionne ») et ``options.notices_remises``
+    (la case « j'ai reçu les notices » est cochée → « notices remises ce
+    jour »). Sans la donnée, la phrase n'est pas imprimée."""
+    if contenu.get('type') != T.RECEPTION:
+        return
+    contenu['options']['mise_en_service_datee'] = bool(
+        (contenu.get('reception') or {}).get('date_mise_en_service'))
+    contenu['options']['notices_remises'] = any(
+        isinstance(k, dict) and k.get('cochee')
+        and any(mot in str(k.get('texte') or '') for mot in _NOTICES)
+        for k in contenu.get('constats') or [])
+
+
 def lignes_ecrites(lignes, du_chantier):
     """Les lignes ÉCRITES À LA MAIN d'une liste de réserves : la liste moins,
     pour CHAQUE réserve ouverte du chantier, AU PLUS UNE ligne strictement

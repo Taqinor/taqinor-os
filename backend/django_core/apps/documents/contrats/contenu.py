@@ -1420,6 +1420,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
                            acte.surcharges_ar or {})
     F.reserves_du_chantier(contenu, lecture)
     F.date_de_pose_relue(contenu, lecture, langue)
+    F.faits_de_reception(contenu)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).
