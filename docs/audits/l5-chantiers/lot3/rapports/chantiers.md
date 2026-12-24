@@ -12,7 +12,7 @@ Branche `lane/l5ch3-chantiers`. Rien vu dans un navigateur : le verdict FIDÈLE 
 | Écart 3, « kWc » | espace insécable et `nowrap` | ee71a6beab |
 | Écart 5, sous-titres | « Sur le toit cette semaine » ; Planifié, Installé, Réceptionné ont un repli, le montant servi garde la priorité | 8d12eeb3c3 |
 | ACHT1500, saut du Directeur | la requête part pour un saut en avant, l'intercepteur et le dialogue communs font le reste ; recul de plus d'un pas et autres profils : refus en clair, sans requête. Relu contre le contrat 70c9b0ed00 | bc7fc5b401, 846aa9f3d6 |
-| ACHT1904 | « Client sans nouvelle depuis N jours », N servi ; s'ajoute à la phrase utile de la carte, se tait devant un « à régler » | 756da42c2d, 11b1c9d148, b91de31c58 |
+| ACHT1904 | « Client sans nouvelle depuis N jours », N servi ; s'ajoute à la phrase utile de la carte, sous un « à régler » aussi depuis le jugement à l’aveugle (section en fin de rapport) | 756da42c2d, 11b1c9d148, b91de31c58 |
 | Forme, retouches | espacements, polices et icônes de la maquette ; pastille conservée entre les vues ; badge « Nouveau » en Liste | d4c8f3aa5b, 7c9012f9cf, 0bd1a4b9d2, 000f396ee9 |
 | Écarts 4 et 7 (Ctrl K, badge du rail) | pas à ce lot : `transverse` (ACHT1525) | — |
 | Écart 6, « Nouveau chantier » | gardé (D-CHL5-12) | — |
@@ -236,3 +236,26 @@ rien rejoué sur la pile réelle.
 - **Cause, lot serveur** : dans la LISTE, `peut_modifier` (`serializers.py::get_peut_modifier`, `permissions.py::peut_modifier_la_fiche`)
   n'est faux que pour le Technicien, alors que le détail applique toute la règle du PATCH. Le Planning lit la même clé
   (`peut_modifier_la_fiche`) : à vérifier par son lot.
+
+## Jugement à l'aveugle : ACHT1904, « et sur sa carte »
+
+Constat exact : la carte taisait le client sans nouvelle dès qu'elle était « à régler », et un test figeait cette omission.
+
+- **Corrigé** : la carte et la ligne de la Liste lisent `sans_nouvelle_jours`, servi par chantier, à la place de la liste de la synthèse.
+  Sous un « à régler », la carte ajoute « Sans nouvelle, 8 jours » (phrase entière au survol) ; la Liste écrit la phrase entière.
+  Le seuil reste au serveur : clé nulle, rien d'affiché.
+- **Test vx192 réécrit** : deux lignes quand la clé est servie, la ligne « à régler » seule sinon ; plus `exemple_manque` du contrat.
+- **« Fini quand » relu mot à mot** : « chantier actif sans nouvelle depuis sept jours révolus » : `jours_sans_nouvelle`, seuil 7, ni annulé
+  ni clôturé (lu dans le code, tests Python non lancés ici) ; « signalé sur Aujourd'hui » : test existant de l'écran, vert ;
+  « et sur sa carte » : cette correction. La « preuve en direct » de la tâche (geste « Donner des nouvelles ») n'a pas été rejouée
+  sur la pile réelle ; je n'ai pas coché la tâche.
+
+Hauteurs mesurées (Chromium, réponses simulées, cartes de 177 px de large à 1440 comme la maquette) :
+
+| Carte « à régler » | Maquette | Sans la ligne | Avec la ligne |
+|---|---|---|---|
+| Omar Tazi, phrase de 2 lignes | absent | 144 | 165 |
+| Riad Fassi, phrase de 3 lignes | 162 (phrase de 2 lignes) | 179 | 200 |
+
+La ligne coûte 21 px à 1440 ; à 1280 elle passe sur deux lignes et coûte 38 px. Les cartes sans ce fait ne changent pas.
+Captures : `lot3/preuves/chantiers-acht1904/`.
