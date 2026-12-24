@@ -891,3 +891,21 @@ Partie de `integration-80b` `c57e71df7d`. Aucun comportement vu par un utilisate
 Sur la tête : vitest 37 fichiers 2 081/2 081 ; `npm run lint` rc 0 ; `node --test` 4 749, 0 échec ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0. Non vérifié : e2e, build frontend.
 
 **Recette à jour pour `integration-80b`** : `lot69/cloud-banc80` (points 1 à 3) + `lot69/cloud-toits-110-corrige` (points 4 à 6, tracé du site public). **Ne pas reprendre `8e362c4825` avant le verdict du vérificateur.**
+
+## `integration-80b` (`c57e71df7d`) + `lot69/cloud-toits-110-corrige` (`86c094f7c6`), arbre FUSIONNÉ — **la fusion répare le tracé sans rouge neuf** (vérificateur Opus)
+
+Fusion locale, jamais poussée. Aucun conflit (8 fichiers, +296 −24). Les fichiers du tracé sortent IDENTIQUES à ceux de `cloud-banc79`, déjà contre-vérifiée.
+
+| Sonde | Arbre fusionné | `integration-80b` seule |
+|---|---|---|
+| Tracé croisé non fermé, zooms 10/18/19/21 | 3 coins, 50 m² | 4 coins, 10 m² (faux) |
+| Double-clic sur le 4ᵉ coin : fermés à 4 coins et bonne aire | **30/30** | **3/30** |
+| [A,B,B] et 3 coins alignés | rien transmis, 0 pan | pan de 0 m² fermé et transmis |
+
+**Rectification d'un chiffre du banc** : le « 24/30 » donné plus haut pour 80b compte les contours seulement FERMÉS ; 21 d'entre eux ont 5 coins (aire de 105,76 à 109,49 m² au lieu de 108) et 6 ne se ferment pas. À 4 coins et bonne aire, 80b seule fait 3/30.
+
+- **Suite `apps/web` entière sur l'arbre fusionné** : 366 fichiers, 11 737 tests, 11 719 verts, 18 échecs dans 2 fichiers, **0 apporté** — `seo-pages.test.ts` (17) et `seo-dist.test.ts` (1) échouent parce que la suite a été lancée avant `npm run build` ; identiques sur 80b seule ; après un build normal ces deux fichiers passent 147/147 sur les deux arbres.
+- `npm run check` rc 0 ; `npm run build` rc 0 ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0. `stage-names` 195 OK, 3 échecs, tous hérités de 80b (garde des écrivains du layout + son test, corrigés par `lot69/cloud-banc80` ; pwsh du banc).
+- **L'atelier interne change aussi, voulu** : il partage `mapDraw.ts::addVertex` — un coin répété à moins de 1 cm n'y est plus posé, et Entrée deux fois annonce « Coin 4 placé » (`d569269f63`). `roof-tool-pro11.ts` lui-même ne change que par la constante `DOUBLE_TAP_PX` importée.
+- Optionnel : trois coins alignés puis « Terminer » affichent « Votre tracé se croise » (inexact : aire nulle) ; rien de faux n'est transmis.
+- Non vérifié : vrai navigateur et tactile sur cet arbre (carte factice) ; réception côté serveur ; suite entière sur 80b seule.
