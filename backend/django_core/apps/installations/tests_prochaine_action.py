@@ -324,7 +324,7 @@ class ProchaineActionTests(TestCase):
         for row in rows:
             self.assertNotIn('pret_a_poser', row)
             self.assertNotIn('prochaine_action', row)
-            for cle in COMPLEMENTS:
+            for cle in (*COMPLEMENTS, 'etat_fiche'):
                 self.assertNotIn(cle, row)
 
     def test_autre_societe_404(self):
@@ -355,7 +355,25 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         carte = next(x for x in rows if x['id'] == inst.pk)['etat_carte']
         r = api.get(f'{BASE}{inst.pk}/')
         self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['etat_fiche'], carte)   # S1 : un seul état, partout
         return carte, r.data['prochaine_action']
+
+    def test_etat_servi_par_la_fiche_est_celui_de_la_carte(self):
+        """Omar Tazi : rouge sur la carte, « À l'heure » sur la fiche, qui ne
+        recevait que ``retard``. Échoue sans la clé ``etat_fiche``."""
+        bientot = timezone.localdate() + datetime.timedelta(days=5)
+        passee = timezone.localdate() - datetime.timedelta(days=2)
+        for date, en_retard, debut in ((bientot, False, 'Pose prévue le '),
+                                       (passee, True, 'En retard de ')):
+            inst = self._avant_pose(False, date_pose_prevue=date)
+            with self.subTest(debut):
+                self._carte_et_fiche(inst)   # carte == fiche
+                data = self.api.get(f'{BASE}{inst.pk}/').data
+                self.assertEqual(data['retard']['en_retard'], en_retard)
+                self.assertEqual(data['etat_fiche']['niveau'], 'a_regler')
+                self.assertTrue(data['etat_fiche']['libelle'].startswith(debut), data['etat_fiche'])
+        annule = self._avant_pose(True, annule=True)
+        self.assertIsNone(self.api.get(f'{BASE}{annule.pk}/').data['etat_fiche'])
 
     def _avant_pose(self, acompte, **champs):
         inst, devis, client = _chantier(self.company, self.user)
@@ -756,7 +774,7 @@ class ComplementsDetailTests(TestCase):
         for exemple in ('exemple', 'exemple_technicien_sans_ventes', 'exemple_vide'):
             attendu = contrat[exemple]
             self.assertLessEqual(set(attendu), set(data), exemple)
-            for cle in ('entete', 'client_site', 'retard'):
+            for cle in ('entete', 'client_site', 'retard', 'etat_fiche'):
                 self.assertEqual(set(data[cle]), set(attendu[cle]), (exemple, cle))
             for etape, modele in zip(data['frise'], attendu['frise']):
                 self.assertEqual(set(etape), set(modele))
