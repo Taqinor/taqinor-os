@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BuilderStatut } from '../BuilderPose'
 import './tablette.css'
+import './telephone.css'
 import {
   ECART_PX, HAUTEUR_STATUT_DOUBLE_PX, HAUTEUR_STATUT_PX, PIECES_BAS, PIECES_HAUT, hauteurSceneUtile, hauteurSuffisante, placementPile, placementTelephone, sceneEstCourte,
 } from './cadrageZoneLibre'
@@ -312,6 +313,36 @@ function useMotifARegler(ref) {
   return motif
 }
 
+/* Un pan déjà posé n'est jamais reposé à l'ouverture : quand son panneau n'est pas celui du dossier (ou que le dossier n'en
+   déclare aucun), le script (zones.ts) l'écrit dans `#rp9-pan-module-ecart` ; la bande le dit à toutes les étapes, avec le
+   geste — le sien, cliqué pour lui. */
+function LigneEcartModule({ bande }) {
+  const [lu, setLu] = useState('')
+  useEffect(() => {
+    const racine = bande.current?.closest?.('.cal-coque') ?? document
+    const lire = () => {
+      const noeud = racine.querySelector('#rp9-pan-module-ecart')
+      const texte = noeud && !noeud.hidden ? (noeud.querySelector('#rp9-pan-module-ecart-texte')?.textContent ?? '').trim() : ''
+      setLu(texte ? `${noeud.dataset.reposable === '1' ? '1' : '0'}${texte}` : '')
+    }
+    lire()
+    if (typeof MutationObserver === 'undefined') return undefined
+    const obs = new MutationObserver(lire)
+    obs.observe(racine, { subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: ['hidden', 'data-reposable'] })
+    return () => obs.disconnect()
+  }, [bande])
+  if (!lu) return null
+  const reposer = () => bande.current?.closest?.('.cal-coque')?.querySelector?.('#rp9-pan-module-reposer')?.click()
+  return (
+    <div className="cal-alerte-entiere" data-testid="cal-ecart-module" data-ton="info" role="alert">
+      <p><strong>Panneau du dossier</strong></p>
+      <p>{lu.slice(1)}</p>
+      {lu[0] === '1' && <div><button type="button" onClick={reposer}>Reposer avec le panneau du dossier</button></div>}
+    </div>
+  )
+}
+
 /* ACAL1980 (rejeu R5b) — un module retiré du catalogue est toujours « À régler » (le pan ne peut pas être calculé), que la
    lecture « Prêt à envoyer ? » le liste déjà ou pas : le ton « info » le rendait muet. La ligne porte `role="alert"` : la
    bande repliée ne garde visible que la première ligne et les `role=alert` (50-coque-atelier.css), sinon elle était
@@ -356,6 +387,7 @@ export function BandeauAlertes({ children, cache = false }) {
         {motifARegler && (
           <LigneModule motif={motifARegler} bande={bande} />
         )}
+        <LigneEcartModule bande={bande} />
       </div>
       {(aDeplier || deplie) && (
         <button type="button" className="cal-coque-alertes-plus" aria-expanded={deplie}
