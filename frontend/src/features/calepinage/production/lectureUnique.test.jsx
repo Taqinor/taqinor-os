@@ -33,7 +33,7 @@ import { remplirPhrase } from '../commun/useExplications'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
-import { chiffrageAvecSimulation, declarerSource, kwcFrais, p50Frais, publierResultat } from '../atelier/simulationFraiche'
+import { chiffrageAvecSimulation, declarerSource, kwcFrais, p50Frais, publierPoseModifiee, publierResultat } from '../atelier/simulationFraiche'
 import EtapePanneaux from '../atelier/coque/etapes/EtapePanneaux'
 import ResumeAtelier from '../atelier/ResumeAtelier'
 import { sousTitrePose } from '../atelier/coque/projet'
@@ -1130,7 +1130,6 @@ describe('UN-CHIFFRE-RESULTATS — les blocs de l’Expert disent « pose enregi
 
   it('tuiles, sur la durée, graphique, tableaux, postes, diagramme de pertes', async () => {
     localStorage.setItem('calepinage.mode_expert.anonyme', '1')
-    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
     oublierLecturesServies()
     const servi = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
     Object.assign(servi, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' })
