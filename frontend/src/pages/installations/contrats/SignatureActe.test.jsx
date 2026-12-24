@@ -7,6 +7,7 @@ import { render, screen, cleanup, waitFor, fireEvent, act } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
+import { toast } from '../../../ui'
 
 const { documentsApiMock, apiMock, telechargement } = vi.hoisted(() => ({
   documentsApiMock: { acte: vi.fn(), signerActe: vi.fn(), marquerActeSigne: vi.fn() },
@@ -158,6 +159,54 @@ describe('Signature d’un acte', () => {
     unmount()
     render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={vi.fn()} />)
     expect(await screen.findByText(/ne se rouvre plus,\s+sauf par le Directeur/)).toBeInTheDocument()
+  })
+
+  // ACTR71 — signer, marquer signé : ce que le geste a raté reste affiché, sans toast de succès.
+  describe('avertissements du geste de signature', () => {
+    const RATE = 'Le PDF n’a pas pu être rangé dans les documents du chantier : l’acte reste signé.'
+    const signe = (rates) => ({
+      data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), avertissements_geste: rates },
+    })
+    let succes
+    let avertir
+    beforeEach(() => {
+      succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+      avertir = vi.spyOn(toast, 'warning').mockImplementation(() => {})
+    })
+    afterEach(() => { succes.mockRestore(); avertir.mockRestore() })
+
+    it('sur place : le raté du geste remplace « Signature enregistrée »', async () => {
+      documentsApiMock.signerActe.mockResolvedValue(signe([RATE]))
+      const onSigned = vi.fn()
+      const user = userEvent.setup()
+      render(<SignatureActeDialog open acte={ACTE} onOpenChange={vi.fn()} onSigned={onSigned} />)
+      await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+      await user.click(screen.getByRole('button', { name: 'Simuler un tracé' }))
+      await user.click(screen.getByRole('button', { name: /Enregistrer la signature/ }))
+      await waitFor(() => expect(onSigned).toHaveBeenCalled())
+      expect(avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+      expect(succes).not.toHaveBeenCalled()
+    })
+
+    it('sur papier : raté ⇒ avertissement durable ; rien de raté ⇒ « Acte marqué signé sur papier. »', async () => {
+      documentsApiMock.marquerActeSigne.mockResolvedValueOnce(signe([RATE])).mockResolvedValueOnce(signe([]))
+      const user = userEvent.setup()
+      for (const attendu of ['avertissement', 'succes']) {
+        const onDone = vi.fn()
+        const { unmount } = render(<SignaturePapierDialog open acte={ACTE} onOpenChange={vi.fn()} onDone={onDone} />)
+        await waitFor(() => expect(screen.getByLabelText('Nom du signataire')).toHaveValue('M. Youssef EL EXEMPLE'))
+        await user.click(screen.getByRole('button', { name: 'Marquer signé' }))
+        await waitFor(() => expect(onDone).toHaveBeenCalled())
+        if (attendu === 'avertissement') {
+          expect(avertir).toHaveBeenCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+          expect(succes).not.toHaveBeenCalled()
+        } else {
+          expect(succes).toHaveBeenCalledWith('Acte marqué signé sur papier.', undefined)
+          expect(avertir).toHaveBeenCalledTimes(1)
+        }
+        unmount()
+      }
+    })
   })
 
   // ACTR45 — la date de « Signé sur papier » vit entre l'émission et aujourd'hui.

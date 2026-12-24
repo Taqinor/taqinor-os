@@ -1,6 +1,7 @@
 // Outils purs de l'onglet « Contrats » : affichage seulement. Aucun montant
 // n'est calculé ici — le serveur sert des chaînes décimales (« 98500.00 »),
 // on les met en forme pour la lecture, sans jamais les convertir en nombre.
+import { toast } from '../../../ui'
 
 /** « 98500.00 » → « 98 500,00 DH » (chaîne en entrée, chaîne en sortie). */
 export function formaterDh(montant) {
@@ -109,6 +110,21 @@ export async function detailErreur(err) {
     if (Array.isArray(premier) && premier.length) return String(premier[0])
   }
   return 'Action impossible pour le moment. Réessayez.'
+}
+
+/** Annonce la fin d'un geste sur un acte (émettre, régénérer, rouvrir, signer,
+ *  marquer signé, enregistrer) — SEULE à choisir entre succès et avertissement.
+ *  Ce que le geste a raté (`avertissements_geste` de la réponse : un PDF non
+ *  rangé…) s'affiche phrase par phrase et RESTE jusqu'à sa fermeture, sans
+ *  toast de succès. Jamais `avertissements` : c'est le résumé permanent de
+ *  l'acte, déjà affiché sur sa carte. */
+export function annoncerGeste(data, succes, options) {
+  const rates = Array.isArray(data?.avertissements_geste) ? data.avertissements_geste : []
+  if (rates.length === 0) {
+    if (succes) toast.success(succes, options)
+    return
+  }
+  rates.forEach((phrase) => toast.warning(phrase, { ...options, duration: Infinity }))
 }
 
 /** Le nom proposé pour signer un acte : pour une société, la personne qui

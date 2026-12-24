@@ -4,7 +4,7 @@
 // états, avertissements, gestes permis, montants (chaînes décimales). L'écran
 // ne recalcule rien et ne montre qu'en mots l'état de chaque acte.
 import { useEffect, useState } from 'react'
-import { Button, Spinner, toast } from '../../../ui'
+import { Button, Spinner } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import { useEstDirecteur } from '../../../hooks/useHasPermission'
 import { downloadBlob } from '../../../utils/downloadBlob'
@@ -15,7 +15,7 @@ import Confirmation from './Confirmation'
 import SignatureActeDialog from './SignatureActeDialog'
 import SignaturePapierDialog from './SignaturePapierDialog'
 import {
-  actionPrincipale, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
+  actionPrincipale, annoncerGeste, codeErreur, detailErreur, formaterDh, grouperParRang, idTitreActe,
 } from './outils'
 
 // Ce que le lien WhatsApp permet au client, dit AVANT d'ouvrir WhatsApp. ACTR46 :
@@ -138,8 +138,8 @@ function OngletContrats({
     setOccupe(acte.id)
     effacerErreur(acte.id)
     try {
-      await appel()
-      if (succes) toast.success(succes)
+      const res = await appel()
+      annoncerGeste(res?.data, succes)
       recharger()
       rechargerApercu?.()
       return true

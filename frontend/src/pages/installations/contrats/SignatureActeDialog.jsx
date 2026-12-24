@@ -6,14 +6,14 @@ import { useState } from 'react'
 import { PenLine } from 'lucide-react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-  Button, Input, Label, toast,
+  Button, Input, Label,
 } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import SignaturePad from '../../../features/installations/SignaturePad'
 import useActeContenu from './useActeContenu'
 import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
-import { signataireParDefaut } from './outils'
+import { annoncerGeste, signataireParDefaut } from './outils'
 
 export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned }) {
   const { acte: detail } = useActeContenu(acte?.id, open)
@@ -27,13 +27,13 @@ export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned
   const lieu = lieuSaisi ?? detail?.contenu?.lieu ?? ''
 
   const enregistrer = async () => {
-    const ok = await soumettre(() => documentsApi.signerActe(acte.id, {
+    const data = await soumettre(() => documentsApi.signerActe(acte.id, {
       signature_client: signature,
       signataire_nom: nom.trim(),
       lieu: lieu.trim(),
     }))
-    if (ok) {
-      toast.success('Signature enregistrée : l’acte est signé.')
+    if (data) {
+      annoncerGeste(data, 'Signature enregistrée : l’acte est signé.')
       onSigned?.()
     }
   }

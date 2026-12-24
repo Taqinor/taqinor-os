@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { toast } from '../../../ui'
 
 const { documentsApiMock } = vi.hoisted(() => ({
   documentsApiMock: {
@@ -392,6 +393,62 @@ describe('Onglet Contrats', () => {
     expect(await screen.findByText('Mme Client DU CHANTIER HUIT')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  // ACTR71 — ce qu'un geste a raté s'affiche et RESTE ; le résumé permanent ne passe pas pour un raté.
+  describe('avertissements d’un geste', () => {
+    const RATE = 'Le PDF n’a pas pu être rangé dans les documents du chantier : l’acte reste émis.'
+    const detailActe = (surcharges) => ({
+      data: { ...structuredClone(exempleContrat('documents', 'acte_contractuel')), ...surcharges },
+    })
+    let succes
+    let avertir
+    beforeEach(() => {
+      succes = vi.spyOn(toast, 'success').mockImplementation(() => {})
+      avertir = vi.spyOn(toast, 'warning').mockImplementation(() => {})
+    })
+    afterEach(() => { succes.mockRestore(); avertir.mockRestore() })
+
+    const emettre = async (user) => {
+      monter()
+      await screen.findByText('Réception des travaux')
+      await user.click(within(carte('Réception des travaux')).getByRole('button', { name: 'Émettre' }))
+      await user.click(await screen.findByRole('button', { name: 'Émettre l’acte' }))
+      await waitFor(() => expect(documentsApiMock.dossierContrats).toHaveBeenCalledTimes(2))
+    }
+
+    it('émettre : un avertissement du geste reste affiché, sans toast de succès', async () => {
+      expect(detailActe().data.avertissements_geste).toEqual([])
+      documentsApiMock.emettreActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE, 'Seconde phrase.'] }))
+      await emettre(userEvent.setup())
+      expect(avertir).toHaveBeenCalledTimes(2)
+      expect(avertir).toHaveBeenNthCalledWith(1, RATE, expect.objectContaining({ duration: Infinity }))
+      expect(avertir).toHaveBeenNthCalledWith(2, 'Seconde phrase.', expect.objectContaining({ duration: Infinity }))
+      expect(succes).not.toHaveBeenCalled()
+    })
+
+    it('émettre : sans raté du geste, le toast de succès — même si le résumé porte des avertissements', async () => {
+      documentsApiMock.emettreActe.mockResolvedValue(detailActe({
+        avertissements: ['La traduction arabe ne suit pas vos changements.'], avertissements_geste: [],
+      }))
+      await emettre(userEvent.setup())
+      expect(succes).toHaveBeenCalledWith('Acte émis.', undefined)
+      expect(avertir).not.toHaveBeenCalled()
+    })
+
+    it('rouvrir et régénérer (Directeur, acte signé) : le raté du geste remplace le succès', async () => {
+      documentsApiMock.rouvrirActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE] }))
+      documentsApiMock.regenererActe.mockResolvedValue(detailActe({ avertissements_geste: [RATE] }))
+      const user = userEvent.setup()
+      monter({}, DIRECTEUR)
+      await screen.findByText("Contrat d'installation")
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Rouvrir' }))
+      await waitFor(() => expect(avertir).toHaveBeenCalledTimes(1))
+      await user.click(within(carte("Contrat d'installation")).getByRole('button', { name: 'Régénérer' }))
+      await waitFor(() => expect(avertir).toHaveBeenCalledTimes(2))
+      expect(avertir).toHaveBeenLastCalledWith(RATE, expect.objectContaining({ duration: Infinity }))
+      expect(succes).not.toHaveBeenCalled()
+    })
   })
 
   it('F11 — la confirmation d’émission montre les avertissements de l’acte', async () => {
