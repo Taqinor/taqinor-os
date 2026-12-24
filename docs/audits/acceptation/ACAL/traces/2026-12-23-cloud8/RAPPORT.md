@@ -77,3 +77,35 @@ autre onduleur ; le produit appelle `power.larc.nasa.gov` (refusé par le résea
   `_oracles.js` sur un test rouge (vu sur ACAL2166). Les specs lèvent maintenant ; le harnais lui-même n'est pas modifié.
 - Écart de méthode : une tentative d'appel réel à PVGIS a eu lieu pendant la mise au point du bouchon ; le réseau de
   la session l'a refusée (403), rien n'est parti.
+
+## Lot 74 (fusionné dans `main` a7553a71e) — parcours prioritaires, spec `acal16.spec.js`, rejeu sur a7553a71e
+Les étapes portent les numéros de constat du lot (R105-7, P102-01, R104-9, P102-12) : elles ne sont dans aucun `couvre:` ;
+leurs résultats sont dans `etapes-a7553a71e.json` et `sorties-a7553a71e/acal16.txt`.
+| Parcours | Verdict | Étapes |
+|---|---|---|
+| 1. Saisies électriques dans deux onglets (R105-7) | PROUVÉ | MEME-CHAMP (409, « modifiés ailleurs », Recharger / Garder ma saisie), CHAMPS-DIFFERENTS vertes |
+| 2. « Quel matériel garder ? » par article (ACAL2178) | DÉFAUT | le choix et l'écriture sont justes dans les deux sens ; l'écran ment ensuite (deux étapes rouges) |
+| 3. Pans superposés (P102-01) | DÉFAUT | dits à l'écran (SUPERPOSES, COTE-A-COTE vertes) ; non bloquants (deux étapes rouges) ; CORRIGE verte chez la lane, rouge au rejeu (« l'aire dite suit le tracé ») : à rejouer |
+| 4. Résultats avec une pose non enregistrée (R104-9) | PROUVÉ + défaut voisin | bandeau aux deux nombres vert ; APRES-ENREGISTREMENT rouge |
+| 5. Devis signé qui garde l'ancien dessin (P102-12) | PROUVÉ | SIGNE-RESEAU, SIGNE-HYBRIDE vertes (JSON public et SVG ; page client et annexe PDF non jouées) |
+
+Défauts du lot 74 :
+11. **P102-01 — le serveur ne bloque pas.** Un devis sort (201) sur des pans superposés, sans mention ni dérogation ; un compte non approbateur est bloqué à l'écran mais un POST direct sur `generer-devis/` rend 201. `apps/calepinage/services/devis.py` ne lit pas `controle_pans_superposes` (`services/pret_a_envoyer.py:1271`) ; côté écran `BoutonDevis.jsx` (`bloqueAvant = !peutDeroger && …`).
+12. **R104-9 — Résultats après enregistrement : chiffre de l'ancienne pose.** L'étape restée ouverte montre 15 069 kWh (13 panneaux) sous « 11 panneaux · Simulation à jour » alors que le serveur sert 12 751 ; part après un aller-retour par Panneaux. Lu : `EtapeResultats.jsx`, `useResource(…, id)` ne relit pas après un enregistrement.
+13. **ACAL2178 — « Resynchroniser » sans issue.** Après une mise à jour réussie, le devis reste « à rejouer » ; le bouton répond « Rien n'a été réécrit : le devis porte déjà cette conception » et l'alerte demeure. `apps/ventes/domain/concordance_calepinage.py` (`ecart_d_economie`), `apps/ventes/selectors_conception.py:288`, `BlocCalepinageDevis.jsx`.
+14. **ACAL2178 — question déjà réglée encore posée.** « Quel matériel garder ? » reste affichée après la mise à jour alors que le serveur compte 0 écart ; part après « J'ai lu » ou un rechargement. `features/calepinage/commun/EcartsDevis.jsx`.
+15. Mineurs : refus du module désigné imputé à l'onduleur avec une fausse raison (`apps/ventes/conception/moteur.py:305`) ; bulle rouge `#rp9-superposition` qui déborde ; sous charge, confirmations refusées en 409 `calepinage_occupe` après 31 à 38 s.
+
+## Base du lot 75 (`origin/lot69/base-73b` 9c4be71757) — spec `acal18.spec.js` et rejeu de 2161, 2162, 2172
+Enregistrement : `../../2026-12-24-9c4be7175.md`. Sorties : `sorties-9c4be7175/`.
+| Tâche | Verdict | Étapes | Remarque |
+|---|---|---|---|
+| ACAL2161 | PROUVÉE | L73.2161 | rejouée sur cette base |
+| ACAL2172 | PROUVÉE | L73.2172-BUREAU, -TEL | rejouée sur cette base |
+| ACAL2162 | À TRANCHER | L73.2162 (verte) | même réserve de lecture que plus haut |
+| ACAL2170 | PROUVÉE à l'écran | P75.resultats-mois | 12 mois, hauteurs mesurées à 1440 × 900 ; le test nommé par la tâche (« Lot 69 (a) ») reste en `test.fixme` dans `calepinage-mesures-hauteurs.spec.js` |
+| ACAL2173 | PROUVÉE | P75.liste-BUREAU, -TEL, ancienne-simulation | 50 lignes en 3,1 à 3,3 s, aucune mise en file, ancien dossier jugé périmé à l'ouverture |
+| ACAL1298 | DÉFAUT | P75.panneaux-bureau | « En stock » absent de la carte fermée du panneau (`EtapePanneaux.jsx::moduleAffiche`) |
+| ACAL1312 | DÉFAUT | P75.panneaux-tablette | règles `@media` de la coque dans plusieurs feuilles (`coque/tablette.css`, `styles/roofbuilder.css:663`), constat par lecture |
+| ACAL1835 | DÉFAUT | P75.panneaux-tablette | 29 contrôles visibles pour 22 au plus ; légende et lecteur du soleil empilés au lieu de côte à côte |
+| ACAL2088 | DÉFAUT + clauses non prouvées | P75.rejeu-cadrage rouge ; retraits, report, soleil, toit-sombre vertes | « Créer le toit » 12,4 × 8,6 en Expert : toit à 29 % de la largeur (attendu 40 %) ; 1408 et 1515 partiels ; couleurs de la page publique non jouables (apps/web non servi) |

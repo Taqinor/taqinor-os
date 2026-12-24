@@ -1357,5 +1357,304 @@
    "10": "NA"
   },
   "notes": ""
+ },
+ {
+  "id": "L74.R105-7-MEME-CHAMP",
+  "taches": [
+   "R105-7"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.R105-7-MEME-CHAMP.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
+ },
+ {
+  "id": "L74.R105-7-CHAMPS-DIFFERENTS",
+  "taches": [
+   "R105-7"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.R105-7-CHAMPS-DIFFERENTS.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
+ },
+ {
+  "id": "L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE",
+  "taches": [
+   "ACAL2178"
+  ],
+  "verdict": "FAIL",
+  "base_verdict": null,
+  "corps": "FAIL",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": "erreur : le devis dit « à jour » après la mise à jour"
+ },
+ {
+  "id": "L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS",
+  "taches": [
+   "ACAL2178"
+  ],
+  "verdict": "FAIL",
+  "base_verdict": null,
+  "corps": "FAIL",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": "erreur : la question disparaît une fois le devis mis à jour"
+ },
+ {
+  "id": "L74.P102-01-SUPERPOSES",
+  "taches": [
+   "P102-01"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-01-SUPERPOSES.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
+ },
+ {
+  "id": "L74.P102-01-DEVIS-APPROBATEUR",
+  "taches": [
+   "P102-01"
+  ],
+  "verdict": "FAIL",
+  "base_verdict": null,
+  "corps": "FAIL",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-01-DEVIS-APPROBATEUR.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": "erreur : point « bloque le devis » : aucun devis sans que la superposition soit opposée"
+ },
+ {
+  "id": "L74.P102-01-DEVIS-NON-APPROBATEUR",
+  "taches": [
+   "P102-01"
+  ],
+  "verdict": "FAIL",
+  "base_verdict": null,
+  "corps": "FAIL",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-01-DEVIS-NON-APPROBATEUR.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": "erreur : le serveur refuse lui aussi"
+ },
+ {
+  "id": "L74.P102-01-CORRIGE",
+  "taches": [
+   "P102-01"
+  ],
+  "verdict": "FAIL",
+  "base_verdict": null,
+  "corps": "FAIL",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-01-CORRIGE.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": "erreur : l’aire dite suit le tracé"
+ },
+ {
+  "id": "L74.P102-01-COTE-A-COTE",
+  "taches": [
+   "P102-01"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-01-COTE-A-COTE.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
+ },
+ {
+  "id": "L74.R104-9-POSE-NON-ENREGISTREE",
+  "taches": [
+   "R104-9"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.R104-9-POSE-NON-ENREGISTREE.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
+ },
+ {
+  "id": "L74.R104-9-APRES-ENREGISTREMENT",
+  "taches": [
+   "R104-9"
+  ],
+  "verdict": "FAIL",
+  "base_verdict": null,
+  "corps": "FAIL",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.R104-9-APRES-ENREGISTREMENT.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": "erreur : l’étape Résultats montre le chiffre servi pour la pose enregistrée"
+ },
+ {
+  "id": "L74.P102-12-SIGNE-RESEAU",
+  "taches": [
+   "P102-12"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-12-SIGNE-RESEAU.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
+ },
+ {
+  "id": "L74.P102-12-SIGNE-HYBRIDE",
+  "taches": [
+   "P102-12"
+  ],
+  "verdict": "PASS",
+  "base_verdict": null,
+  "corps": "PASS",
+  "trace": "docs/qa-explorer/captures/2026-12-24/ACCEPTATION-ACAL-L74.P102-12-SIGNE-HYBRIDE.jpg",
+  "oracles": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "NA",
+   "6": "NA",
+   "7": "NA",
+   "8": "PASS",
+   "9": "NA",
+   "10": "NA"
+  },
+  "notes": ""
  }
 ]
