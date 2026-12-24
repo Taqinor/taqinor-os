@@ -194,6 +194,16 @@
 .chantiers-v2 .ch-journee__petit { display: block; font-size: 13px; color: var(--ch-texte-2); }
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit { font-size: 14px; font-weight: 400; }
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__petit strong { font-weight: 600; color: var(--ch-texte-1); }
+.chantiers-v2 .ch-journee__hors-charge { display: block; padding: 1px 0 4px; font-size: 13px; line-height: 17px; font-weight: 400; color: var(--ch-texte-1); }
+/* Un seul chantier : toute la largeur sous la ligne, aligné sur le texte (tuile 40 + 12). */
+.chantiers-v2 .ch-journee__ligne--charge:has(> .ch-journee__hors-charge) { flex-wrap: wrap; row-gap: 0; }
+.chantiers-v2 .ch-journee__ligne--charge > .ch-journee__hors-charge { flex: 0 0 100%; padding-left: 52px; padding-right: 10px; }
+.chantiers-v2 .ch-journee__hors-charge strong { font-weight: 600; color: var(--ch-refus); }
+.chantiers-v2 .ch-journee__h2-rang .ch-journee__voir { margin: -12px 0; }
+/* `:not` : plus précis que les 48 px de la forme serrée, plus bas dans la feuille. */
+.chantiers-v2.ch-journee .ch-journee__ligne.ch-journee__ligne--depart:not(.ch-journee__ligne--demain) {
+  flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 28px; padding: 4px 14px 4px 64px;
+}
 .chantiers-v2 .ch-journee__a-charger { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .chantiers-v2 .ch-journee__a-charger .ch-journee__petit { flex: none; }
 .chantiers-v2 .ch-journee__a-charger .ch-journee__charge { min-width: 0; font-size: 14px; line-height: 20px; }
@@ -201,9 +211,10 @@
   flex: none; min-height: 44px; display: flex; align-items: center; padding: 0 10px; border-radius: 10px;
   font-size: 14px; font-weight: 600; color: var(--ch-lien); text-decoration: none;
 }
-/* fid-tel-2 — le résumé tient sur UNE ligne (maquette « 60 panneaux, 4 rails »). */
+/* fid-tel-2 — le résumé tient sur UNE ligne (maquette « 60 panneaux, 4 rails ») ; plus long, il
+   passe à la ligne : jamais coupé par « … » (tour 7, T7-J1). */
 .chantiers-v2 .ch-journee__charge {
-  display: block; overflow: hidden; font-size: 15px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis;
+  display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere;
 }
 
 /* « Il me manque du matériel » — bouton secondaire, jamais or. */
@@ -448,6 +459,8 @@ body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(sa
 }
 /* Tour 6 (T6-J5) — « Appeler le client » sur une ligne dès 320 px : la place va au texte le plus long. */
 @media (max-width: 379px) {
+  /* Tour 7 (T7-J3) — « Demain · Usine Atlas Plast, jour 3 » : la date cède la place au nom entier. */
+  .chantiers-v2 .ch-journee__demain-date { display: none; }
   .chantiers-v2 .ch-journee__liens a { flex: 1 1 auto; gap: 6px; padding: 0 8px; font-size: 14px; white-space: nowrap; }
 }
 /* Tour 6 (T6-J2) — forme resserrée : deux arrêts, deux chantiers demain. La forme à un arrêt garde

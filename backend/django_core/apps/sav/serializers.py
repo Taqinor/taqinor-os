@@ -15,7 +15,6 @@ from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import TypageStrictMixin
 from core.serializers import CompanyScopedRelationsMixin
 
-from core.texte_libre import SansMontantMixin  # LA règle partagée, jamais recopiée
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .models import (
@@ -205,7 +204,7 @@ class EquipementSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         return 'sous_garantie'
 
 
-class TicketActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
+class TicketActivitySerializer(serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
     # NTSRV5 — libellé FR de l'issue d'appel ('' pour toute autre entrée).
     outcome_label = serializers.SerializerMethodField()
@@ -492,7 +491,7 @@ class DescriptionTicket(ChaineStricte):
         return '' if valeur is None else valeur
 
 
-class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin, IdInconnu404Mixin,
+class TicketSerializer(MasqueMontantsAchatMixin, IdInconnu404Mixin,
                        SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     champs_montants_achat = ('cout',)  # ALEC17 — coût interne : ``prix_achat_voir``
     description = DescriptionTicket()

@@ -290,3 +290,40 @@ Commits : 8410847bed et 480b4a3ead (« Ensuite », « À charger » : à prendre
 **Non vérifié** : pile réelle, vrai téléphone, e2e.
 
 **`verdicts-6/TelJournee.md` relu après coup** : aucun point de plus pour cet écran. Un détail reste : le résumé « À charger » tient sur une ligne et peut se couper après le premier article (« 12 panneaux mono 550W, 1 on… »), comme la maquette le veut sur une ligne ; la liste entière est derrière « Voir la liste ». T6-J6 est au cadre commun.
+
+## Tour 7
+
+**Articles sans stock — corrigé (T7-J1, constaté aussi au tour 7 de Matériel).** Aucune route ni clé ne manquait :
+`GET /installations/chantiers/materiel/` sert déjà `a_charger.equipes[].lignes[].etat` (`a_charger` ou `manquant`),
+la clé que lit l'écran Matériel. Mon écran l'ignorait. Maintenant :
+- « À charger » ne compte que les lignes `a_charger` ; les autres sont dites dessous : « Manquant : … — prévenez le bureau » ;
+- une ligne sans `etat` se lit « … : disponibilité à renseigner », jamais « à charger » ;
+- tout manque : « Rien en stock » ; deux équipes sur le même chantier : la nomenclature n'est comptée qu'une fois ;
+- le texte passe à la ligne au lieu d'être coupé par « … ».
+
+**T4-FIN-2 — corrigé.** Ce n'est aucune requête de la page (tournée, matériel, accord et suivi GPS sont tous muets).
+C'est le CADRE de l'application : « Fin de journée » est un écran plein, donc le retour sur `/ma-journee` remonte le cadre,
+qui relit d'un coup ses compteurs. Rejeu au navigateur, réseau coupé, le message suit le premier échec non muet :
+**`GET /notifications/attention-summary/`** (`hooks/useApprobationsCount.js`), suivi de `core/jobs-status`,
+`notifications/unread-count`, `entites/mes-entites`, `adminops/impersonation/session-active`,
+`core/maintenance-windows/actives` et `core/theme/courant`. Les rendre muets un par un aurait laissé passer le suivant.
+La règle AVIS342 veut un seul message par coupure : la page, qui affiche déjà « Hors ligne · données de HH:MM » dans la
+ligne de la date, note la coupure comme dite. Avant : message affiché au retour. Après : 6 rejeux sur 6 sans message,
+« Journée terminée · Retour au dépôt à HH:MM » visible, encore 19 s plus tard. Le libellé « données de HH:MM » est gardé :
+« dernière mise à jour à HH:MM » ne tient pas à côté de « 1 à envoyer ».
+Limite : si le téléphone se croit en ligne et que la panne n'a encore touché aucune lecture de l'écran, un appel du cadre
+peut encore échouer le premier.
+
+**« Tournée indisponible » avec du réseau — corrigé.** Le code ne relisait jamais seul. Il relit toutes les 10 s tant que
+la lecture échoue sans réponse ou en 5xx, et aussitôt au retour du réseau. Un refus 4xx ne se relit pas.
+
+**T7-J2 — corrigé.** Le code d'Interventions est chargé d'avance avec celui de Chantiers et de Matériel : hors ligne, jamais
+ouvert, l'écran a sa barre du bas et dit « Hors ligne : cette liste se charge avec le réseau ». L'en-tête de l'ERP et le
+bandeau orange y restent : c'est l'écran Interventions lui-même, pas le mien.
+
+**T7-J3 — corrigé.** Sous 380 px, la date cède la place au nom : « Demain · Usine Atlas Plast, jour 3 » en entier à 360 px.
+
+**« Voir la liste » avec deux chantiers — corrigé.** Le lien est dans l'en-tête d'« Ensuite », visible sans défiler.
+En contrepartie, les lignes entières et « Manquant » allongent la carte : son bas demande encore de défiler dans ce cas.
+
+Fichier hors de mon brief : `router/prefetchMap.js` (une ligne, `/interventions`), déjà ouvert au T4-J1.

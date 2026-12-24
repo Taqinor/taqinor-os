@@ -264,7 +264,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     const identifiants = carte.querySelector('.ch-reception__identifiants')
     // Tour 3 (Y5) — la carte des identifiants est hors de la zone qui défile : toujours visible.
     expect(identifiants.closest('.ch-reception__defile')).toBeNull()
-    expect(identifiants.textContent).toBe("Identifiants de l'applicationpas encore créés. La création ne se fait pas depuis cet écran : demandez-la au bureau.")
+    expect(identifiants.textContent).toBe("Identifiants de l'applicationpas encore créés. La création ne se fait pas depuis cet écran.")
     expect(screen.queryByRole('button', { name: 'Créer maintenant' })).toBeNull()
     // Rien n'est retiré : les autres pièces et « Générer le pack de remise » restent joignables.
     // Rejeu G1 — plus de tiroir qui pousse le bouton doré hors de la fenêtre.
@@ -479,8 +479,12 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(page).toMatch(/position: fixed; inset: 0/)
     expect(page).toMatch(/align-self: stretch/)
     // Tour 2 (E11, G6) — la section ne défile plus : seule la zone des lignes défile, le bouton du pack reste dessous.
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 0 auto; min-height: 300px; overflow: hidden/)
-    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 0;/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs')).toMatch(/flex: 1 1 auto; min-height: auto; overflow: visible/)
+    // RC7-2 — la liste garde trois lignes au moins (elle était tombée à 0 px sous un bandeau).
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/min-height: 144px/)
+    // RC7-7 — lignes de 48 px exactement : la vue tombe entre deux lignes.
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__pieces li')).toMatch(/height: 48px; min-height: 48px/)
+    expect(regle(tablette, '.chantiers-v2 .ch-reception__docs > .ch-reception__defile')).toMatch(/flex: 1 1 auto; min-height: 144px;/)
     // RC5-4 — la vue qui défile s'arrête sur une ligne entière (multiple de 48 px).
     expect(regle(tablette, '.chantiers-v2 .ch-reception__vue')).toMatch(/overflow-y: auto/)
     expect(tablette).toMatch(/\.ch-reception__vue \{ max-height: round\(down, 100cqh, 48px\); \}/)
@@ -615,6 +619,44 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(regle(feuille, '.chantiers-v2 .ch-reception__ajout .ch-reception__precisions input')).toMatch(/border: 1px solid var\(--ch-filet-fort\)/)
     // Le temps 3 garde le libellé de la maquette (« N sur M · … »), jamais « En cours · … » qui le coupait à 1180.
     expect(document.querySelector('[data-etape="documents"] small').textContent).not.toMatch(/^En cours/)
+  })
+
+  // Tour 7, RC7-5 — au téléphone la page remontait en haut : la position est rendue, l'annonce amenée à la vue.
+  it('tour 7 RC7-5 · « Lever » (même annulé) rend la position de la page et amène « Réserve levée. » à la vue', async () => {
+    preparer()
+    const [existante] = reponseContrat('installations', 'recette_ci').data.reserves
+    installationsApi.getReservesChantier.mockResolvedValue({ data: [{ ...existante, statut: 'ouverte' }] })
+    installationsApi.leverReserveChantier.mockReturnValue(new Promise(() => {}))
+    const defiler = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const versVue = vi.fn()
+    Element.prototype.scrollIntoView = versVue
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(defiler).toHaveBeenCalledWith(0, 640))
+    defiler.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Lever' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Lever la réserve' }))
+    expect(await screen.findByText('Réserve levée.')).toHaveClass('ch-reception__annonce')
+    await waitFor(() => expect(defiler).toHaveBeenCalledWith(0, 640))
+    await waitFor(() => expect(versVue).toHaveBeenCalled())
+    expect(regle(feuille, '.chantiers-v2 .ch-reception__annonce')).toMatch(/position: sticky/)
+    defiler.mockRestore()
+    delete Element.prototype.scrollIntoView
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
+  // Tour 7, RC7-6 — seul le profil terrain (acte servi sans montant) est invité à demander au bureau.
+  it('tour 7 RC7-6 · identifiants manquants : « demandez-la au bureau » seulement pour le profil terrain', async () => {
+    preparer({ dos: reponseContrat('documents', 'dossier_contractuel', 'exemple_technicien') })
+    installationsApi.getPackRemise.mockResolvedValue({ data: { reference: null, complet: false, persiste: false, pieces: [
+      { type: 'monitoring', libelle: 'Accès monitoring / application', reference: null, present: false, obligatoire: false, detail: '' },
+    ] } })
+    monter()
+    await screen.findByText(/Version sans montant/)
+    const carte = document.querySelector('.ch-reception__identifiants')
+    expect(carte.textContent).toMatch(/demandez-la au bureau/)
   })
 
   // Tour 2, G3 — chantier déjà « Réceptionné » sans procès-verbal signé : dit en clair, avec ce que fera le bouton.

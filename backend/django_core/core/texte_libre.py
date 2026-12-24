@@ -12,15 +12,6 @@ AUCUN chemin — sérialiseur masqué, vue, synchro hors ligne.
 La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique)."""
 MENTION = '[montant réservé au bureau]'
 
-#: Les clés de texte LIBRE masquées dans une réponse sérialisée (réserve,
-#: trace, chantier, intervention, note dictée, consommation, photo, retour
-#: d'outil, re-vérification, ticket SAV né d'une réserve).
-CLES = ('description', 'resolution', 'body', 'old_value', 'new_value',
-        'notes', 'mes_pv_notes', 'acces_instructions', 'motif_annulation',
-        'compte_rendu', 'transcript', 'transcription', 'justification',
-        'caption', 'note', 'observations', 'commentaire', 'commentaire_ecart',
-        'resume_resolution', 'instructions')
-
 REFUS_REECRITURE = ("Ce texte contient un montant réservé au bureau : "
                     "demandez au bureau de le modifier.")
 
@@ -81,9 +72,46 @@ def pour_document(texte, user=None, langue='fr'):
     return M.sans_montant(texte, M.MENTION_ACTE.get(langue) or M.MENTION_ACTE['fr'])
 
 
+#: Liste blanche EXPLICITE — les clés qui ne sont jamais du texte libre (une
+#: adresse web, un identifiant technique) : jamais relues par la règle. Tout
+#: le reste de la réponse l'est.
+PAS_DU_TEXTE_LIBRE = ('url', 'reference', 'numero', 'email', 'telephone', 'code',
+                      'token', 'jeton', 'lien', 'slug', 'uuid', 'client_op_id')
+
+
+def _lecture(valeur, user, profondeur=0):
+    """``valeur`` (réponse sérialisée) telle que ``user`` la lit : TOUTE chaîne,
+    à toute profondeur (listes et objets imbriqués), passe par
+    ``sans_montant``. Pas de liste de champs à tenir : un texte libre ajouté
+    demain, ou servi sous un autre nom, est couvert d'office. Une chaîne sans
+    montant écrit (référence, date, libellé, adresse) ressort identique."""
+    if isinstance(valeur, str):
+        return sans_montant(valeur, user)
+    if profondeur > 8:
+        return valeur
+    if isinstance(valeur, dict):
+        for cle in valeur:
+            if not (isinstance(cle, str) and (cle in PAS_DU_TEXTE_LIBRE or cle.endswith('_url'))):
+                valeur[cle] = _lecture(valeur[cle], user, profondeur + 1)
+    elif isinstance(valeur, list):
+        valeur[:] = [_lecture(v, user, profondeur + 1) for v in valeur]
+    return valeur
+
+
+def lecture(donnees, user=None):
+    """PUBLIC — une réponse (objet, liste, imbriqués) telle que ``user``
+    (défaut : le lecteur de la requête en cours) la lit : toute chaîne passe
+    par ``sans_montant``. Pour une réponse bâtie hors d'une vue qui porte
+    ``LectureSansMontantMixin`` (résultats de recherche, charge d'un PDF
+    interne). Modifie et rend ``donnees``."""
+    return _lecture(donnees, lecteur(user)) if masque(user) else donnees
+
+
 class SansMontantMixin:
-    """Sérialiseur DRF — masque ``CLES`` (et le motif du ``retrait``) pour le
-    lecteur de la requête (celle du contexte, à défaut la requête en cours)."""
+    """Sérialiseur DRF — LE point de passage : en lecture, toute chaîne de la
+    réponse (imbriquée comprise) est servie sans montant écrit au lecteur de
+    la requête (celle du contexte, à défaut la requête en cours) ; en
+    écriture, un corps qui porte la mention est refusé."""
 
     def to_internal_value(self, data):
         # Propriété du point de passage : qui masque en lecture refuse en
@@ -95,16 +123,7 @@ class SansMontantMixin:
     def to_representation(self, instance):
         donnees = super().to_representation(instance)
         user = getattr(self.context.get('request'), 'user', None)
-        if not masque(user):
-            return donnees
-        for cle in CLES:
-            if donnees.get(cle):
-                donnees[cle] = sans_montant(donnees[cle], user)
-        retrait = donnees.get('retrait')
-        if isinstance(retrait, dict) and retrait.get('motif'):
-            donnees['retrait'] = dict(
-                retrait, motif=sans_montant(retrait['motif'], user))
-        return donnees
+        return _lecture(donnees, user) if masque(user) else donnees
 
 
 def _porte_la_mention(valeur, profondeur=0):
@@ -136,9 +155,22 @@ def sans_reecriture(corps, user=None):
     return {c: v for c, v in corps.items() if c not in ignores}, ignores
 
 
-class EcritureSansMentionMixin:
-    """Vue DRF — toute écriture passe par ``refuser_reecriture`` (un seul
-    point de passage, après les permissions de la vue)."""
+class LectureSansMontantMixin:
+    """Vue DRF — LE point de passage des réponses : pour un profil interne
+    sans le droit des montants, TOUTE chaîne de la réponse JSON (sérialiseur
+    ou objet bâti à la main : en-tête, tournée, fiche d'arrivée, refus) est
+    servie sans montant écrit. Un fichier (PDF, photo) n'est pas touché."""
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        donnees = getattr(response, 'data', None)
+        if isinstance(donnees, (dict, list)) and masque(getattr(request, 'user', None)):
+            _lecture(donnees, request.user)
+        return super().finalize_response(request, response, *args, **kwargs)
+
+
+class EcritureSansMentionMixin(LectureSansMontantMixin):
+    """Vue DRF — lecture ci-dessus, et toute écriture passe par
+    ``refuser_reecriture`` (un seul point de passage, après les permissions)."""
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)

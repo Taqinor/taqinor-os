@@ -24,6 +24,7 @@ import {
 import PlanPoseTerrain from '../../features/installations/PlanPoseTerrain'
 import { safeGet, safeRemove, safeSet } from '../../lib/safeStorage'
 import installationsApi from '../../api/installationsApi'
+import { premiereErreurDeLaCoupure } from '../../lib/apiError'
 import {
   Skeleton, Spinner, EmptyState, Badge, StatusPill, StatusAccentCard, Button,
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -489,7 +490,8 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
   const dit = heure && `${quand} · ${nom}, jour ${j?.n}`.length > 40 ? court : quand
   return (
     <span className="ch-journee__demain" title={entier} data-deux-lignes={!heure || undefined}>
-      <span className="ch-journee__demain-fixe">{dit}{nom || rang ? ' ·\u00a0' : ''}</span>
+      <span className="ch-journee__demain-fixe">{dit === quand ? dit
+        : <>{dit.split(' ')[0]}<span className="ch-journee__demain-date">{dit.slice(dit.indexOf(' '))}</span></>}{nom || rang ? ' ·\u00a0' : ''}</span>
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
       {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}{`jour\u00a0${j.n}`}</span>}
     </span>
@@ -532,13 +534,25 @@ function LigneSuivante({ arret, onToit }) {
    `demain.installations` = les chantiers où ce technicien va demain. La préparation du premier
    (`demain.a_charger`), quand elle existe, garde la main pour lui : elle seule sait ce qui est déjà
    coché « chargé ». Rend `{ chantiers, reste }` ; `reste` = chantiers servis sans nom ni liste. */
+/* Tour 7 — un article sans stock n'est pas « à charger », il est MANQUANT : l'état de chaque ligne est
+   SERVI (`lignes[].etat`, la source de l'écran Matériel et de son imprimé), jamais recalculé ici. La
+   préparation ne le porte pas : elle le prend dans la liste du même chantier. Sans état lu, la
+   disponibilité est dite inconnue. Une ligne que cette liste écarte (prestation) ne se charge pas. */
 function chargeDe(sorties, prep) {
+  // Deux équipes sur un chantier sans préparation reçoivent la même nomenclature : comptée une fois.
+  const nomenclature = sorties.find((e) => e.source === 'nomenclature')
+  const servies = sorties.filter((e) => e.source !== 'nomenclature' || e === nomenclature).flatMap((e) => e.lignes ?? [])
+  const etats = new Map()
+  for (const l of servies) if (etats.get(l.designation) !== 'manquant') etats.set(l.designation, l.etat)
+  const ecartees = sorties.some((e) => e.source === 'preparation')
   const parArticle = new Map()
-  for (const l of prep ?? sorties.flatMap((e) => e.lignes ?? [])) {
+  for (const l of prep ?? servies) {
+    if (prep && ecartees && !etats.has(l.designation)) continue
     const deja = parArticle.get(l.designation)
     parArticle.set(l.designation, { designation: l.designation, quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
   }
-  if (parArticle.size) return { lignes: [...parArticle.values()] }
+  const de = (...voulus) => [...parArticle.values()].filter((l) => voulus.includes(etats.get(l.designation)))
+  if (parArticle.size) return { lignes: de('a_charger'), manquants: de('manquant'), inconnus: de(undefined) }
   if (prep != null) return { texte: 'Tout est chargé' }
   if (sorties.some((e) => e.source !== 'deja_sorti')) return { texte: 'Aucun article listé' }
   return sorties.length ? { texte: 'Rien, tout est déjà sorti' } : { texte: A_RENSEIGNER, vide: true }
@@ -555,7 +569,8 @@ function chantiersDeDemain(data, demain, sansListe = NON_LUE) {
   return {
     chantiers: [
       { id: premier, arret: demain,
-        charge: data || demain.a_charger != null ? chargeDe(de(premier), demain.a_charger) : sansListe },
+        charge: data || (demain.a_charger != null && sansListe !== EN_LECTURE)
+          ? chargeDe(de(premier), demain.a_charger) : sansListe },
       ...autres.map((id) => {
         const [e] = de(id)
         return { id, charge: chargeDe(de(id)), arret: { date: demain.date, client_nom: e.chantier,
@@ -566,11 +581,24 @@ function chantiersDeDemain(data, demain, sansListe = NON_LUE) {
   }
 }
 
+const enEntier = (lignes) => lignes.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')
 const Charge = ({ charge }) => (
-  <span className="ch-journee__charge" data-vide={charge.vide || undefined} aria-busy={charge.lit || undefined}
-    title={charge.lignes?.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')}>
-    {charge.lignes ? resumeCharge(charge.lignes) : charge.texte}
+  <span className="ch-journee__charge" data-vide={charge.vide || (charge.lignes && !charge.lignes.length) || undefined}
+    aria-busy={charge.lit || undefined} title={charge.lignes?.length ? enEntier(charge.lignes) : undefined}>
+    {charge.lignes?.length ? resumeCharge(charge.lignes)
+      : charge.texte ?? (charge.inconnus.length ? 'Disponibilité à renseigner' : 'Rien en stock')}
   </span>)
+// Ce qui n'est pas « à charger » est dit à part, en entier sur l'écran (jamais coupé par « … »).
+const HorsCharge = ({ charge }) => (<>
+  {charge.manquants?.length > 0 && (
+    <span className="ch-journee__hors-charge" title={enEntier(charge.manquants)}>
+      <strong>Manquant :</strong> {resumeCharge(charge.manquants)} — prévenez le bureau
+    </span>)}
+  {charge.inconnus?.length > 0 && (
+    <span className="ch-journee__hors-charge" title={enEntier(charge.inconnus)}>
+      {resumeCharge(charge.inconnus)} : disponibilité à renseigner
+    </span>)}
+</>)
 const VoirLaListe = () => <Link to="/chantiers/materiel" className="ch-journee__voir">Voir la liste</Link>
 
 // `materiel` : undefined = en cours de lecture ; null = lecture impossible. `plusieurs` : deux
@@ -587,7 +615,10 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
       : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
-      <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+      <div className="ch-journee__h2-rang">
+        <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+        {plusieurs && <VoirLaListe />}
+      </div>
       <div className="ch-journee__liste">
         {suivants.map((r) => <LigneSuivante key={r.id} arret={r} onToit={onToit} />)}
         {plusieurs && chantiers.map((c) => (
@@ -596,16 +627,13 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
             <span className="ch-journee__libelle">
               <LigneDemain demain={c.arret} />
               <span className="ch-journee__a-charger"><span className="ch-journee__petit">À charger :</span><Charge charge={c.charge} /></span>
+              <HorsCharge charge={c.charge} />
             </span>
           </div>))}
         {plusieurs && (
-          <div className="ch-journee__ligne ch-journee__ligne--charge">
-            <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1">
-              {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
-              {depart}
-            </span>
-            <VoirLaListe />
+          <div className="ch-journee__ligne ch-journee__ligne--depart">
+            {reste > 0 && <span className="ch-journee__petit">{`Demain aussi : ${pluriel(reste, 'autre')} ${reste > 1 ? 'chantiers' : 'chantier'}`}</span>}
+            {depart}
           </div>)}
         {!plusieurs && (
           <div className="ch-journee__ligne ch-journee__ligne--demain">
@@ -628,6 +656,7 @@ function Ensuite({ demain, materiel, suivants, onToit }) {
                 dans la maquette, même sans préparation : c'est l'écran Matériel
                 qui dit ce qu'il y a à charger (ou qu'il n'y a rien encore). */}
             <VoirLaListe />
+            <HorsCharge charge={chantiers[0].charge} />
           </div>)}
       </div>
     </section>
@@ -727,18 +756,27 @@ export default function MaJourneePage() {
   const [cachedAt, setCachedAt] = useState(null)
   // AERR36 — tournée illisible SANS cache : le dire, jamais une journée vide.
   const [erreur, setErreur] = useState(false)
+  // Tour 7 — lecture à refaire seule : pas de réponse, ou panne du serveur (jamais un refus 4xx).
+  const [aRelire, setARelire] = useState(false)
   const [demain, setDemain] = useState(undefined)
   // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`undefined` : pas
   // encore lu, jamais « à renseigner » ; `null` : lecture impossible).
   const [materielDemain, setMaterielDemain] = useState(undefined)
   const prenom = usePrenom()
   const horsLigne = !useOnlineStatus()
+  // Tour 7 (T4-FIN-2) — au retour de « Fin de journée », le cadre de l'ERP se remonte et relit ses
+  // cloches, l'entité, la maintenance, le thème : hors ligne, la première qui échouait levait
+  // « Connexion perdue » sur la journée terminée. Cet écran dit la coupure lui-même (« Hors ligne ·
+  // données de … ») : il la note dite, et la règle « une fois par coupure » fait le reste.
+  // Le téléphone se dit sans réseau avant que la sonde ne l'ait vérifié : c'est ce délai qui laissait passer le message.
+  useEffect(() => { if (horsLigne || navigator.onLine === false) premiereErreurDeLaCoupure() }, [horsLigne])
   // T4-J1 — « Mes chantiers » et « Voir la liste » : le code de ces deux écrans est chargé
   // tant qu'il y a du réseau ; hors ligne, ils s'ouvrent et disent eux-mêmes « Hors ligne ».
   useEffect(() => {
     if (loading || horsLigne) return
     prefetchRoute('/chantiers')
     prefetchRoute('/chantiers/materiel')
+    prefetchRoute('/interventions') // T7-J2
   }, [loading, horsLigne])
   // Verdict P4 n°1 (G2) — la check-list de chaque chantier du jour est gardée sur le
   // téléphone tant qu'il y a du réseau : elle s'ouvre ensuite sans réseau, même
@@ -798,6 +836,7 @@ export default function MaJourneePage() {
       // (jamais l'inverse : rien de ce cache ne repart vers le serveur).
       setCachedAt(null)
       setErreur(false)
+      setARelire(false)
       readCache.put('tournee', today, stops)
       // Tour 2 (G5) — « Demain » a sa copie, à part : la tournée gardée reste une liste.
       if (r.data && 'demain' in r.data) {
@@ -824,8 +863,10 @@ export default function MaJourneePage() {
     // NTMOB27 — réseau indisponible : on sert la dernière tournée mise en
     // cache (LECTURE SEULE) avec son bandeau d'ancienneté, au lieu d'un écran
     // vide « aucune intervention » qui ferait croire à une journée libre.
-    .catch(() => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
+    .catch((e) => Promise.all([readCache.get('tournee', today), readCache.get('demain', today)])
       .then(([entree, garde]) => {
+        setARelire(!(e?.response?.status < 500))
+        if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran
         setDemain(garde?.data.demain) // dernière valeur connue ; sans copie : inconnu
         setMaterielDemain(garde?.data.materiel ?? null)
         if (!entree) { setRows([]); setErreur(true); return [] }
@@ -837,6 +878,17 @@ export default function MaJourneePage() {
       .catch(() => { setRows([]); setErreur(true); return [] }))
     .finally(() => setLoading(false))), [today, peutLire, garderFeuilles])
   useEffect(() => { load() }, [load])
+  // Tour 7 — « Tournée indisponible » avec du réseau restait affichée : l'écran relit seul toutes les
+  // 10 s tant que la lecture échoue, et dès le retour du réseau. Plus rien une fois lue.
+  const coupeRef = useRef(false)
+  useEffect(() => {
+    if (horsLigne) { coupeRef.current = true; return undefined }
+    if (!aRelire) return undefined
+    if (coupeRef.current) load()
+    coupeRef.current = false
+    const id = setInterval(load, 10_000)
+    return () => clearInterval(id)
+  }, [aRelire, horsLigne, load])
   // Verdict P4 n°1 (G3) — les comptes affichés comprennent ce qui attend sur le
   // téléphone ; une fois envoyé, la tournée est relue.
   const saisies = useSaisiesEnAttente(load)
@@ -1014,6 +1066,7 @@ export default function MaJourneePage() {
   }
 
   const suivants = arretsSuivants(rows, courant)
+  const horsCharge = !!materielDemain?.chantiers?.some(({ charge: c }) => c.manquants?.length || c.inconnus?.length)
   const demainPlusieurs = (materielDemain?.chantiers?.length ?? demain?.installations?.length ?? 0) > 1
   // Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE du bouton, à la même
   // hauteur : l'écran tient toujours en 844 px.
@@ -1031,7 +1084,7 @@ export default function MaJourneePage() {
 
   return (
     <div
-      data-serre={suivants.length > 0 || demainPlusieurs || undefined}
+      data-serre={suivants.length > 0 || demainPlusieurs || horsCharge || undefined}
       className="chantiers-v2 ch-journee mx-auto flex max-w-2xl flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       {...containerProps}
     >
@@ -1579,8 +1632,9 @@ export function FinDeJourneePage() {
         setNonLue(false); setRows(stops); return stops
       })
       // Une panne ne retire jamais ce qui est affiché.
-      .catch(() => readCache.get('tournee', today).catch(() => null)
+      .catch((e) => readCache.get('tournee', today).catch(() => null)
         .then((entree) => {
+          if (!e?.response) premiereErreurDeLaCoupure() // dite par l'écran : pas de second message au retour
           setNonLue(!entree)
           setRows((avant) => (avant?.length ? avant : entree?.data ?? []))
           return entree?.data ?? []

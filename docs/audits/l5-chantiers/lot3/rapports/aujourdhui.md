@@ -249,3 +249,28 @@ Pile relue : 3d3e6c5a89. `verdicts-6/Aujourdhui.md` pas encore poussé : travail
 **Coût de AU6-3** : une lecture de plus par bouton WhatsApp affiché. Un motif servi sur la ligne d'`a_regler` l'éviterait.
 
 **À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.
+
+## Verdict 7 du relecteur neuf (24/12, PROCHE, aucun majeur)
+
+Pile relue : ff56ad77f1. `verdicts-7/Aujourdhui.md` pas encore poussé : travail fait sur le résumé de l'orchestrateur. Un commit par point.
+
+| Écart | Cause | Écran |
+|---|---|---|
+| AU6-1 | **serveur** | La liste n'est pas coupée à l'écran : les deux lignes ne sont pas servies. En attendant, « + 2 autres chantiers à régler » et « Voir les chantiers », depuis `synthese.nb_a_regler`. Disparaît dès que les lignes sont servies. |
+| AU6-2 | **serveur** | Rien à faire ici : les lignes manquent dans `jours` et `sur_le_terrain`. |
+| AU5-1 | écran, fermé | Le Planning lisait `interventions/?installation=` pour proposer un remède aux conflits, geste réservé à qui planifie. Sans ce droit, il ne lit plus. Le 403 du serveur est normal, aucun octroi à ajouter. |
+| AU7-1 | écran, fermé | « Karim : rentrée ». Noms sans « Équipe » : deux lignes. |
+| AU6-3, AU7-2 | écran, fermé | « Vérification… », bouton inactif, tant que le contact et la facturation ne sont pas connus ; puis le bon libellé d'emblée. |
+| AU7-3 | écran, fermé | « En route · attendue depuis 09:00 », ou « Prévue à 09:00, pas encore partie ». |
+| AU4-10 | écran, fermé sur l'accueil | Réunion des deux listes servies `prets_a_poser` et `prets_a_dater` (même verdict que « Prête » au Planning), chaque chantier une fois. |
+| Pieds de tuile | écran, fermé | Deux lignes (page statique). |
+
+**À router au serveur**, route `GET /api/django/installations/chantiers/aujourdhui/`, `synthese_chantiers.py` :
+1. AU6-1 : clé `a_regler[]`, fonction `_a_regler`. Tout chantier compté dans `synthese.nb_a_regler` doit y avoir une ligne (genre `dossier` pour Bennani et Idrissi).
+2. AU6-2 : clés `sur_le_terrain[]` et `jours[].lignes[]`. Partir de `planifiees` (`qui_sort` avec `_miennes`), pas de `scoper_interventions` seul.
+3. AU4-10, filtre de l'écran Chantiers : `synthese.prets_a_poser` et `synthese.filtres.prets_a_poser` ne comptent pas les complets sans date. L'accueil les compte déjà ; le filtre dira un nombre plus bas tant que le serveur ne les réunit pas.
+4. AU6-3 : le motif du contact servi sur la ligne (`a_regler[]`) supprimerait la lecture par bouton, donc l'attente « Vérification… ».
+
+**Fichiers d'une autre lane touchés** (AU5-1) : `PlanificationPage.jsx` et `installationsApi.js`.
+
+**À juger à l'écran** : mesures sur page STATIQUE (1440 × 900). Rien n'a été rejoué sur la pile réelle.

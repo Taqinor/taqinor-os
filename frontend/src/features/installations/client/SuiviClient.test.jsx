@@ -303,12 +303,15 @@ describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
     // Kasbah : pose du 19 au 28, personne aujourd'hui, retour le 27
     const kasbah = { date_debut: '2026-12-19', date_fin: '2026-12-28', duree_jours: 10, prochain_jour: '2026-12-27' }
     const cartes = ['2026-12-20', '2026-12-27', '2026-12-28', null].map((d) => rendu(kasbah, d && { date_prevue: d }))
-    expect(cartes[0]).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\./)
+    expect(cartes[0]).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\.Fin de la pose prévue lundi 28 décembre\./) // PC7-02
     expect(cartes[0]).toMatch(/Trois personnes\.$/) // jamais « pendant dix jours » : l'interruption n'est pas du travail
     expect(new Set(cartes).size).toBe(1)
     // Atlas : sur place aujourd'hui, suite demain
     const atlas = { date_debut: '2026-12-23', date_fin: '2026-12-26', jour: { n: 2, total: 4 }, prochain_jour: '2026-12-25' }
     expect(rendu(atlas, { date_prevue: '2026-12-24' })).toMatch(/jour 2 sur 4\..*Votre équipe revient vendredi 25 décembre\./)
+    // retour le jour même de la fin : une seule phrase, pas deux fois la même date
+    expect(rendu({ ...kasbah, prochain_jour: '2026-12-28' }, null)).toMatch(/revient lundi 28 décembre, dernier jour prévu de la pose\./)
+    expect(rendu({ ...kasbah, prochain_jour: '2026-12-28' }, null)).not.toMatch(/Fin de la pose/)
     // rien de planifié après aujourd'hui : la fin prévue ; après la fin de pose, le passage du lien est autre chose
     expect(rendu({ ...kasbah, prochain_jour: null }, null)).toMatch(/Fin de la pose prévue lundi 28 décembre\./)
     expect(rendu({ ...kasbah, prochain_jour: null }, { date_prevue: '2026-12-27' })).not.toMatch(/revient|Passage/)

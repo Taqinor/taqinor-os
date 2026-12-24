@@ -155,24 +155,30 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
 const lienVersQuelquun = (data) => /wa\.me\/\d/.test(data?.wa_url ?? '')
 const motifDuRefus = (err) => frenchError(err, 'Ce client ne peut pas être contacté.')
-function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
+// AU7-2 — pas de libellé provisoire : ce qui n'est pas encore su se dit, bouton inactif.
+const EnVerification = ({ className }) => <button type="button" className={`${className} ch-auj__bouton--attente`} disabled aria-busy="true">Vérification…</button>
+
+function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null, attente = false }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [motif, setMotif] = useState(null)
+  const [garde, setGarde] = useState(false)
   const idMotif = useId()
   const permis = responsable && gerer
   // AU6-3 — le refus se sait AVANT l'appui : la même lecture, gardée par le serveur, à l'affichage.
-  // En échec elle ne dit rien : l'appui la refait, et dit alors son erreur.
+  // Tant qu'elle n'a pas répondu, « Vérification… » : jamais actif par défaut. En échec elle ne dit
+  // rien : l'appui la refait, et dit alors son erreur.
   useEffect(() => {
     if (!permis) return undefined
     let vivant = true
-    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, message))
+    Promise.resolve().then(() => installationsApi.getLienWhatsappChantier(id, ''))
       .then((r) => { if (vivant && r?.data && !lienVersQuelquun(r.data)) setMotif(r.data.motif || SANS_CONTACT) })
       .catch((err) => { if (vivant && err?.response?.status === 409) setMotif(motifDuRefus(err)) })
+      .finally(() => { if (vivant) setGarde(true) })
     return () => { vivant = false }
-  }, [permis, id, message])
+  }, [permis, id])
   if (!permis) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
@@ -197,6 +203,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
+  if (attente || !garde) return <EnVerification className={className} />
   if (motif) return (
     <div className="ch-auj__refus">
       <button type="button" className={className.replace(' ch-auj__bouton--or', '')} disabled aria-describedby={`${idMotif}-motif`}>{libelle}</button>
@@ -267,7 +274,8 @@ function argentDu(donnees) {
 /* Verdict 3 (4) — le mot de la fiche : « Demander l'acompte » tant qu'il n'est pas facturé,
    « Relancer l'acompte » une fois facturé. La synthèse ne sert pas cet état : il est lu dans le
    bloc argent du chantier, dont la prochaine échéance est la première PAS ENCORE facturée.
-   `undefined` = pas lue ou illisible : « Demander », le mot du serveur. */
+   `undefined` = pas encore lue ; `ILLISIBLE` : « Demander », le mot du serveur. */
+const ILLISIBLE = {}
 const estAcompte = (t) => String(t.cle).split('#')[0] === 'acompte'
 // Montant non servi à ce lecteur : le libellé seul décide.
 const aFacturer = (e, t) => e?.a_facturer === true && e.libelle === t.libelle
@@ -278,8 +286,8 @@ function useProchaineEcheance(id) {
   useEffect(() => {
     let vivant = true
     Promise.resolve().then(() => installationsApi.getChantierArgent(id))
-      .then((r) => { if (vivant && r?.data) setEcheance(r.data.prochaine_echeance ?? null) })
-      .catch(() => {})
+      .then((r) => (r?.data ? r.data.prochaine_echeance ?? null : ILLISIBLE)).catch(() => ILLISIBLE)
+      .then((e) => { if (vivant) setEcheance(e) })
     return () => { vivant = false }
   }, [id])
   return echeance
@@ -287,12 +295,12 @@ function useProchaineEcheance(id) {
 
 function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
   const echeance = useProchaineEcheance(t.installation_id)
-  const facture = echeance !== undefined && !aFacturer(echeance, t)
+  const facture = echeance !== undefined && echeance !== ILLISIBLE && !aFacturer(echeance, t)
   const du = montant(t.montant_ttc)
   const verbe = facture ? 'Relancer' : 'Demander'
   const somme = du === null ? '' : ` (${du} DH TTC)`
   return (
-    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
+    <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className={className} attente={echeance === undefined} libelle={`${verbe} l’acompte`} repli="Ouvrir la fiche"
       titre={`${verbe} l’acompte : ${clientDe(t)}`} conseil="Relisez le message, puis envoyez-le dans WhatsApp."
       message={facture
         ? `Bonjour, l’acompte de votre installation solaire${somme} reste à régler. N’hésitez pas à nous répondre ici pour toute question.`
@@ -304,6 +312,7 @@ function GesteAcompte({ t, vers, className = 'ch-auj__bouton' }) {
 // cette tranche qui reste à facturer ; déjà facturée, ou état illisible, il ouvre la fiche.
 function LienTranche({ t, vers }) {
   const echeance = useProchaineEcheance(t.installation_id)
+  if (echeance === undefined) return <EnVerification className="ch-auj__bouton" />
   return <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">{aFacturer(echeance, t) ? 'Facturer sur la fiche' : 'Ouvrir la fiche'}</Link>
 }
 
@@ -456,17 +465,24 @@ function regrouper(lignes) {
 /* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et chaque point
    connu a sa ligne ici : pose « à déplacer » (conflit, équipe absente, retard), pose qui attend la
    réponse du client, chantier que sa carte montre « à régler » (`nb_a_regler`, un compte servi). */
+const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
+// AU6-1 — chantiers comptés « à régler » par le serveur (hors retards) dont il n'a servi aucune ligne.
+function autresARegler(donnees, lignes) {
+  const enRetard = new Set((donnees.synthese?.retards ?? []).map((r) => r.installation_id))
+  const dits = new Set(lignes.filter((l) => aRegler(l) && !enRetard.has(l.installation_id)).map((l) => l.installation_id))
+  return Math.max(0, (donnees.synthese?.nb_a_regler ?? 0) - dits.size)
+}
+
 function toutEstDit(donnees, planning, argent, lignes) {
   if (!planning) return false
   if (!argent && (donnees.a_regler ?? []).some((l) => l.genre === 'a_encaisser')) return false
-  const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
-  const de = (genres, garde = (l) => !genres || genres.includes(l.genre)) => new Set(lignes.filter(garde)
+  const de = (genres) => new Set(lignes.filter((l) => !genres || genres.includes(l.genre))
     .flatMap((l) => [l.installation_id, ...(l.installation_ids ?? l.installations ?? [])]).filter(Boolean))
   const dits = de(null)
   const deplaces = de(['conflit', 'pose_a_deplacer', 'retard'])
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
-    && de(null, aRegler).size >= (donnees.synthese?.nb_a_regler ?? 0)
+    && autresARegler(donnees, lignes) === 0
 }
 
 function Gestes({ l, vers, cible, ...reste }) {
@@ -485,6 +501,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
+  const autres = autresARegler(donnees, lignes)
   const rienDAutre = toutEstDit(donnees, planning, argent, lignes)
   return (
     <section className="ch-auj__panneau ch-auj__regler" aria-label="À régler maintenant">
@@ -492,7 +509,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
         <h2 className="ch-auj__titre">À régler maintenant</h2>
         {n > 1 ? <span className="ch-auj__sous">{n}, du plus urgent au moins urgent</span> : null}
       </div>
-      {n === 0 ? <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p> : (
+      {n === 0 ? (autres > 0 ? null : <p className="ch-auj__rien">Rien à régler pour l&apos;instant.</p>) : (
         <ul className="ch-auj__liste">
           {lignes.map((l, i) => (l.argent ? <LigneArgent key="argent" argent={l.argent} cible={cible} /> : (
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
@@ -506,24 +523,30 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
           )))}
         </ul>
       )}
+      {autres > 0 ? (
+        <p className="ch-auj__autres">
+          <span>+ {autres} {pluriel(autres, 'autre')} {pluriel(autres, 'chantier')} à régler</span>
+          <Link to="/chantiers" state={DEPUIS_ICI} className="ch-auj__lien-action">Voir les chantiers</Link>
+        </p>
+      ) : null}
       <p className="ch-auj__note">Une ligne disparaît dès qu&apos;elle est réglée.{rienDAutre ? ' Rien d\'autre ne demande votre attention.' : ''}</p>
     </section>
   )
 }
 
 // L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
-// lecture, elle se dit « prévue à », jamais « arrivée vers ».
-function arrivee(t, lueA) {
-  if (!t.arrivee_prevue) return ''
-  const passee = lueA && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
-  return passee ? ` · arrivée prévue à ${t.arrivee_prevue}` : ` · arrivée vers ${t.arrivee_prevue}`
+// lecture, elle ne s'annonce plus : pas encore partie, ou en route et attendue depuis cette heure.
+function heurePassee(t, lueA) {
+  return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
 }
 
 function etatEquipe(t, lueA) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
-  if (t.statut === 'pas_parti') return 'Pas encore parti'
-  if (t.statut === 'rentre') return 'Rentré au dépôt'
-  return `En route${arrivee(t, lueA)}`
+  const passee = heurePassee(t, lueA)
+  if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
+  if (t.statut === 'rentre') return 'Rentrée au dépôt'
+  if (!t.arrivee_prevue) return 'En route'
+  return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }
 
 function Equipe({ t, lueA }) {
@@ -847,21 +870,32 @@ function phraseEquipes(eq, terrain) {
   if (eq.total === 0) return 'Aucune équipe active'
   const libres = detail.filter((e) => e.equipe_id && e.statut === 'dispo')
   if (!libres.length) return eq.total > 0 && eq.sorties >= eq.total ? 'Toutes les équipes sont sorties' : null
-  const attendues = new Set(terrain.map((t) => t.equipe))
-  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom))} : ${suite}` : null)
-  return [dire(libres.filter((e) => !attendues.has(e.nom)), 'pas de chantier aujourd\'hui'),
-    dire(libres.filter((e) => attendues.has(e.nom)), 'pas encore en route')].filter(Boolean).join(' · ')
+  const de = (garde) => new Set(terrain.filter(garde).map((t) => t.equipe))
+  // La tuile s'appelle « Équipes sorties » : les noms seuls, pour tenir en deux lignes.
+  const [attendues, rentrees] = [de(() => true), de((t) => t.statut === 'rentre')]
+  const dire = (es, suite) => (es.length ? `${enMots(es.map((e) => e.nom.replace(/^Équipe /, '')))} : ${suite(es.length > 1 ? 's' : '')}` : null)
+  return [dire(libres.filter((e) => !attendues.has(e.nom)), () => 'sans chantier'),
+    dire(libres.filter((e) => rentrees.has(e.nom)), (s) => `rentrée${s}`),
+    dire(libres.filter((e) => attendues.has(e.nom) && !rentrees.has(e.nom)), (s) => `pas encore partie${s}`)].filter(Boolean).join(' · ')
 }
 
-function phrasePrets(s) {
-  const premier = s.prets_a_poser?.chantiers?.[0]
+/* AU4-10 — prêt à poser = rien ne manque, daté ou non : les deux listes servies par le même verdict
+   que « Prête » au Planning (`prets_a_poser`, `prets_a_dater`), chaque chantier compté une fois, que
+   le serveur les serve à part ou déjà réunies. `null` : compte non servi. */
+function pretsAPoser(s) {
+  if (!entier(s.prets_a_poser?.nombre)) return null
+  return [...new Map([...(s.prets_a_poser.chantiers ?? []), ...(s.prets_a_dater?.chantiers ?? [])].map((c) => [c.installation_id, c])).values()]
+}
+
+function phrasePrets(s, prets) {
+  const premier = prets?.[0]
   if (premier) return `${premier.client || premier.reference} : ${premier.resume ? minuscule(premier.resume) : A_RENSEIGNER}`
-  if (s.prets_a_poser?.nombre !== 0) return null
+  if (!prets) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
   if (!avantPose) return 'Aucun chantier à poser'
   // AU6-4 — combien de points manquent à chacun n'est pas servi : la phrase ne compte pas, et nomme
-  // tous les points de « Prêt à poser ? » sur la fiche.
-  return `${avantPose} à poser, aucun n’a tout : acompte, matériel, dossier réseau, date et équipe, accord du client`
+  // les points de « Prêt à poser ? », en deux lignes.
+  return `${avantPose} à compléter : acompte, matériel, dossier réseau ou accord du client`
 }
 
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
@@ -884,7 +918,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   }
   const s = donnees.synthese || {}
   const eq = donnees.equipes_sorties || {}
-  const prets = s.prets_a_poser
+  const prets = pretsAPoser(s)
   const encaisser = Object.prototype.hasOwnProperty.call(s, 'a_encaisser') ? s.a_encaisser : undefined
   const voirPlanning = permis(PLANNING)
   const plein = useCadrePlein()
@@ -904,9 +938,9 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         <EnCours s={s} />
         <Chiffre titre="Équipes sorties" valeur={entier(eq.sorties) ? eq.sorties : null}
           unite={entier(eq.total) ? `${pluriel(eq.sorties, 'équipe')} sur ${eq.total}` : ''} pied={phraseEquipes(eq, donnees.sur_le_terrain ?? [])} />
-        <Chiffre titre="Prêts à poser" valeur={entier(prets?.nombre) ? prets.nombre : null}
-          unite={pluriel(prets?.nombre, 'chantier')}
-          pied={phrasePrets(s)} />
+        <Chiffre titre="Prêts à poser" valeur={prets ? prets.length : null}
+          unite={pluriel(prets?.length, 'chantier')}
+          pied={phrasePrets(s, prets)} />
         {/* AU4-3 — le serveur compte les étapes dues et non PAYÉES, facturées ou non : le mot est « payées ». */}
         {encaisser !== undefined ? (
           <Chiffre titre="À encaisser" valeur={montant(encaisser?.montant_ttc)} unite="DH"
