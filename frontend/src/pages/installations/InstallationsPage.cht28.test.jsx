@@ -678,6 +678,23 @@ describe('InstallationsPage (CHT28)', () => {
     expect(container.querySelector('.cte-squelette')).toBeNull()
   })
 
+  it.each([
+    ['kasbah marrakech', ['Hôtel Al Kasbah']], ['  MARRAKECH   hotel ', ['Hôtel Al Kasbah']], ['kasbah fes', []], ['al', ['Hôtel Al Kasbah', 'Al Manar']],
+  ])('recherche « %s » : chaque mot compte, dans n’importe quel champ (tour 7)', async (q, noms) => {
+    mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
+      { id: 92, reference: 'CH-92', client_nom: 'Hôtel Al Kasbah', site_ville: 'Marrakech', statut: 'signe' },
+      { id: 93, reference: 'CH-93', client_nom: 'Al Manar', site_ville: 'Fès', statut: 'signe' },
+    ] } })
+    const entete = document.createElement('div')
+    document.body.append(entete)
+    try {
+      renderPage('/chantiers', undefined, { plein: true, emplacementRecherche: entete })
+      await screen.findByText('Hôtel Al Kasbah')
+      fireEvent.change(within(entete).getByRole('searchbox'), { target: { value: q } })
+      await waitFor(() => expect(['Hôtel Al Kasbah', 'Al Manar'].filter((n) => screen.queryByText(n))).toEqual(noms))
+    } finally { entete.remove() }
+  })
+
   it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
     const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })

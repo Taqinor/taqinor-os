@@ -6,10 +6,7 @@ généré et streamé à la demande.
 CÔTÉ CLIENT : aucun prix d'achat, aucune marge — jamais. Les pièces (si le
 modèle en porte un jour) n'affichent que désignation/marque/quantité.
 """
-import copy
 import re
-
-from core.texte_libre import pour_document
 
 from apps.parametres.selectors import nom_intervenant
 
@@ -24,12 +21,12 @@ logger = logging.getLogger(__name__)
 _EMAIL_RE = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 
 
-def _copie_imprimable(objet, champ):
-    """Copie en mémoire (jamais enregistrée) dont le texte libre ``champ`` est
-    imprimable pour le demandeur : les gabarits le lisent sur l'objet."""
-    double = copy.copy(objet)
-    setattr(double, champ, pour_document(getattr(objet, champ)))
-    return double
+def _lu(texte):
+    """P47-01 — texte libre tel que le lecteur de la requête le lit : pour un
+    profil interne sans le droit des montants, l'expression du montant est
+    remplacée (LE point de masque de l'écran, ``core.texte_libre``)."""
+    from core.texte_libre import sans_montant
+    return sans_montant(texte or '')
 
 
 def _interventions_payload(ticket):
@@ -42,7 +39,7 @@ def _interventions_payload(ticket):
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'technicien': nom_intervenant(
                 itv.technicien, ticket.company) or None,
-            'compte_rendu': pour_document(itv.compte_rendu or ''),
+            'compte_rendu': _lu(itv.compte_rendu),
         })
     return rows
 
@@ -88,12 +85,13 @@ def _worksheet_payload(ticket):
     for champ in (worksheet.modele.champs or []):
         cle = champ.get('cle')
         rows.append({
-            'libelle': pour_document(champ.get('libelle', cle)),
+            'libelle': champ.get('libelle', cle),
             'type': champ.get('type', 'texte'),
-            'valeur': pour_document(valeurs.get(cle)),
+            'valeur': (_lu(valeurs.get(cle)) if isinstance(valeurs.get(cle), str)
+                       else valeurs.get(cle)),
         })
     return {
-        'modele_nom': pour_document(worksheet.modele.nom),
+        'modele_nom': worksheet.modele.nom,
         'complete': worksheet.complete,
         'champs': rows,
     }
@@ -109,13 +107,14 @@ def rapport_intervention_pdf(ticket):
     garantie_legale_seule = bool(
         equipement and equipement.sous_garantie_legale_seule)
     context.update({
-        'ticket': _copie_imprimable(ticket, 'description'),
+        'ticket': ticket,
         'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
                        if client else ''),
         'client': client,
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
+        'description': _lu(ticket.description),
         'garantie_legale_seule': garantie_legale_seule,
         'interventions': _interventions_payload(ticket),
         'pieces': _pieces_payload(ticket),
@@ -164,7 +163,7 @@ def _chatter_payload(ticket):
             'genre': kinds.get(entree.kind, entree.kind),
             # ASAV34 — nom d'intervenant, jamais l'identifiant de connexion.
             'auteur': auteur,
-            'texte': pour_document(texte),
+            'texte': _lu(texte),
             'issue': outcomes.get(entree.outcome, '') if entree.outcome else '',
             'duree_minutes': entree.duree_minutes,
         })
@@ -188,8 +187,7 @@ def _signature_payload(ticket):
                 quand and not meilleure['signe_le']):
             meilleure = {
                 'image': itv.signature_client,
-                'nom': pour_document(
-                    getattr(itv, 'signataire_nom', '') or ''),
+                'nom': getattr(itv, 'signataire_nom', '') or '',
                 'signe_le': quand,
             }
     return meilleure
@@ -214,17 +212,17 @@ def fiche_synthese_ticket_pdf(ticket):
     client = ticket.client
     equipement = ticket.equipement
     context.update({
-        'ticket': _copie_imprimable(ticket, 'description'),
+        'ticket': ticket,
         'client': client,
         'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
                        if client else ''),
         'installation_reference': (ticket.installation.reference
                                    if ticket.installation else ''),
         'equipement': equipement,
-        'cause_nom': pour_document(getattr(ticket.cause, 'nom', '') or ''),
-        'remede_nom': pour_document(getattr(ticket.remede, 'nom', '') or ''),
-        'categorie_nom': pour_document(
-            getattr(ticket.categorie, 'libelle', '') or ''),
+        'description': _lu(ticket.description),
+        'cause_nom': getattr(ticket.cause, 'nom', '') or '',
+        'remede_nom': getattr(ticket.remede, 'nom', '') or '',
+        'categorie_nom': getattr(ticket.categorie, 'libelle', '') or '',
         'statut_label': ticket.get_statut_display(),
         'priorite_label': ticket.get_priorite_display(),
         # ASAV34 — « Technicien » : nom d'intervenant, jamais le username.
@@ -251,7 +249,7 @@ def rapport_maintenance_pdf(contrat, visite_date=None):
         contrat.Periodicite.choices).get(contrat.periodicite,
                                          contrat.periodicite)
     context.update({
-        'contrat': _copie_imprimable(contrat, 'notes'),
+        'contrat': contrat,
         'client': client,
         'client_nom': (f"{client.nom} {client.prenom or ''}".strip()
                        if client else ''),

@@ -181,6 +181,32 @@ class AutresLecteursTests(_Socle, TestCase):
             notes=TEXTE, acces_instructions=TEXTE)
         self._un_lecteur(f'{BASE}/chantiers/{self.inst.id}/')
 
+    def test_p47_01_compte_rendu_pdf_de_l_intervention_lu_par_le_technicien(self):
+        """P47-01 — le PDF « Compte-rendu » téléchargé par le technicien : la
+        section « Accès au site » passe par le même point de masque que l'écran
+        (l'expression part, la phrase reste) ; le Directeur lit tout."""
+        from unittest import mock
+
+        from apps.installations import intervention_pdf
+        Installation.objects.filter(pk=self.inst.pk).update(
+            acces_instructions='Gardien 900 DH, reste 4 500 à encaisser au portail vert.')
+        rendus = []
+
+        def capter(html):
+            rendus.append(html)
+            return b'%PDF-test'
+        url = f'{BASE}/interventions/{self.iv.id}/compte-rendu/'
+        with mock.patch.object(intervention_pdf, '_html_to_pdf', side_effect=capter):
+            self.assertEqual(_api(self.tech).get(url).status_code, 200)
+            self.assertEqual(_api(self.directeur).get(url).status_code, 200)
+        technicien, directeur = rendus
+        self.assertNotIn('900 DH', technicien)
+        self.assertNotIn('4 500', technicien)
+        self.assertNotIn(CHIFFRE, technicien)
+        self.assertIn('portail vert', technicien)
+        self.assertIn('900 DH', directeur)
+        self.assertIn('4 500', directeur)
+
     def test_champs_libres_de_l_intervention(self):
         Intervention.objects.filter(pk=self.iv.pk).update(compte_rendu=TEXTE)
         self._un_lecteur(f'{BASE}/interventions/{self.iv.id}/')

@@ -25,7 +25,9 @@ test('zéro écriture serveur nouvelle : le seul PATCH est updateIntervention', 
     // `planifierPose`, route serveur `planifier-pose` qui existait déjà.
     // 2026-12-24 — ACHT1900 (décision de Reda du 23/12) : saisie et retrait d'une
     // indisponibilité d'équipe, routes du contrat `saisie_indisponibilite`.
-    ['creerInterventionsStandard', 'planifierPose', 'retirerIndisponibilitesEquipe', 'saisirIndisponibiliteEquipe', 'updateIntervention'],
+    // 2026-12-24 — PLA7-F1 (tour 7) : « Retirer du planning » vide la date de pose du chantier, par le
+    // PATCH du chantier qui existait déjà (`retirerDatePose`) ; aucune suppression.
+    ['creerInterventionsStandard', 'planifierPose', 'retirerDatePose', 'retirerIndisponibilitesEquipe', 'saisirIndisponibiliteEquipe', 'updateIntervention'],
     'un appel d\'écriture inattendu est apparu dans la page')
   // …et cet endpoint existe déjà côté client (aucune route inventée).
   assert.match(API, /updateIntervention: \(id, data(?:, config)?\) => api\.patch\(/)

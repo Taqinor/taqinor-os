@@ -360,3 +360,30 @@ La portée du Planning est `planning_semaine.py::_miennes` : interventions affec
 `selectors.py::scoper_chantiers_du_technicien` existe déjà mais ne lit que `Intervention.technicien`, pas les équipes : le reprendre tel
 quel laisserait un écart avec le Planning. À décider en connaissance de cause : le commentaire de `get_queryset` borne exprès les listes
 (ACHT50, ACHT79) ; ces chantiers de plus deviennent visibles au technicien, l'écriture doit rester bornée.
+
+## Réponse au tour 7
+
+`verdicts-7/` n'était pas dans l'intégration à mon fetch. Mesures Chromium, **réponses serveur simulées**. Chaque correction a un test vu rouge avant.
+
+| Point | État | SHA | Test / raison |
+|---|---|---|---|
+| C5-1 numéro de série | **NON FAIT, serveur** (déjà dit aux tours 5 et 6) | — | terme suivi jusqu'à la requête, ci-dessous |
+| C6-2 manques cachés | **moitié faite** | `adb31b98b0` | « Date de pose à fixer » (Idrissi) en seconde ligne, lue dans `date_pose` servi nul. « Client à confirmer » (Bennani) : la liste ne le sert pas, **serveur** ; « + N autres », sur sa ligne, s'affiche dès que `etat_carte.autres` est servi |
+| C7-1 un chantier au lieu de trois | **serveur** | — | aucun filtre « responsable » à l'écran : « Tous » n'envoie ni `mine` ni technicien, « Mes chantiers » envoie `?mine=only`, que le serveur traduit par `technicien_responsable=lui` |
+| C7-2 type sur deux lignes | fait | `d6be5cfac0` | une ligne ; le mot trop long se coupe (« Industriel / Com… · 16 kWc »), entier au survol et au lecteur d'écran, la puissance jamais. Les mots entiers ne tiennent pas dans 153 px |
+| Recherche « kasbah marrakech » | fait | `a6d497e5b6` | chaque mot est cherché dans tous les champs |
+| Kasbah « reprise » | **NON FAIT, serveur** | — | aucune date de reprise n'est servie (`carte_chantier.py::etat_et_action`) |
+| `#fff` en dur | poussé | `6039c228ef` | `node --test` vert |
+
+**C5-1, le terme suivi de bout en bout.**
+1. À l'écran, taper `SN-ATLAS-0001` envoie, relevé au navigateur : `GET /api/django/sav/equipements/?search=SN-ATLAS-0001&page=1&page_size=200`
+   et `GET /api/django/installations/chantiers/?search=SN-ATLAS-0001&page=1&page_size=200`. Le terme part donc au serveur.
+2. La vraie requête SQL de la seconde route, construite avec le code du dépôt sans base, ne lit que : référence, nom et prénom du client,
+   ville, référence du devis, nom de l'installateur. **Aucun numéro de série.** La première ne lit que le parc posé.
+3. Les numéros relevés pendant une intervention sont dans `installations_componentserial` (`slot_cle` = l'emplacement).
+4. Correction : ajouter `interventions__serials__numero_serie` et `equipements__numero_serie` à `InstallationViewSet.search_fields`
+   (`views/installation.py`). Vérifié de la même façon : les deux chemins existent, la requête lit alors
+   `installations_componentserial.numero_serie` et `sav_equipement.numero_serie` dans un `EXISTS`, donc sans doublon. L'écran n'a rien à changer.
+   Pour le Technicien, le chantier doit aussi être dans sa portée (C7-1).
+
+Hauteurs à 1440 px : 144 à 183 px. Capture : `lot3/preuves/chantiers-verdict7/`.

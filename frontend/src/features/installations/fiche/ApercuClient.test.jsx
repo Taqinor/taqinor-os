@@ -64,12 +64,15 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     const page = (...results) => () => Promise.resolve({ data: { results } })
     const dit = await lire(page(visite({ date_prevue: '2026-12-30' }), visite({ date_prevue: '2026-12-26' }),
       visite({ date_prevue: '2026-12-25', statut: 'terminee' }), visite({ date_prevue: '2026-12-25', annulee: true })))
-    expect(api.getInterventions).toHaveBeenCalledWith({ installation: 75, date_from: '2026-12-24' })
+    expect(api.getInterventions).toHaveBeenCalledWith(expect.objectContaining({ installation: 75, date_from: '2026-12-24', page: 1 }))
     expect(nbsp(dit)).toContain('Passage prévu samedi 26 décembre.')
     const { container } = render(<SuiviClient suivi={installe} intervention={visite({ date_prevue: '2026-12-26' })} />)
     expect(dit).toBe(container.querySelector('.ch-suivi').textContent)
     cleanup()
     expect(nbsp(await lire(page(visite({ date_prevue: '2026-12-24' }))))).toContain("Passage prévu aujourd'hui.")
+    // la visite la plus proche est sur la deuxième page de la liste : toutes les pages sont lues
+    const pages = { 1: { count: 2, next: 'x', results: [visite({ date_prevue: '2026-12-30' })] }, 2: { count: 2, next: null, results: [visite({ date_prevue: '2026-12-26' })] } }
+    expect(nbsp(await lire(({ page: n }) => Promise.resolve({ data: pages[n ?? 1] })))).toContain('Passage prévu samedi 26 décembre.')
     expect(await lire(page())).not.toContain('Passage')
     expect(await lire(() => Promise.reject(new Error('403')))).not.toContain('Passage')
   })

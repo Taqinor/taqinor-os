@@ -432,4 +432,3 @@ class PassageSansAuthentifierTests(SimpleTestCase):
                             and isinstance(noeud.value, ast.Name) and noeud.value.id == 'request'):
                         fautifs.append(f'{classe.name}.{methode.name}')
         self.assertEqual(fautifs, [])
-

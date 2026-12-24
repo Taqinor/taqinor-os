@@ -921,6 +921,9 @@ const installationsApi = {
   ajouterPhotoMuet: (id, file, slot, phase, geo) =>
     api.post(`/installations/interventions/${id}/ajouter-photo/`, formulairePhoto(file, slot, phase, geo),
       { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true }),
+  // PLA7-F1 — « Retirer du planning » : le chantier perd sa date de pose (tracé au fil), il revient dans « À placer ».
+  retirerDatePose: (id) =>
+    api.patch(`/installations/chantiers/${id}/`, { date_pose_prevue: null, date_pose_fin_prevue: null }, { suppressErrorToast: true }),
 }
 
 export default installationsApi

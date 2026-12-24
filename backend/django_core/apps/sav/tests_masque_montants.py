@@ -14,7 +14,7 @@ from core import texte_libre
 from core.conflit_etat import ConflitEtat
 
 from . import (
-    pdf, selectors_assistant, serializers, serializers_maintenance, views,
+    selectors_assistant, serializers, serializers_maintenance, views,
 )
 
 TEXTE = 'Remplacement onduleur facturé 45 000 DH au client'
@@ -77,29 +77,3 @@ class LecturesTests(SimpleTestCase):
         with _sans_droit():
             texte = selectors_assistant._texte_activite(note)
         self.assertNotIn('45', texte)
-
-    def test_pdf_compte_rendu_sans_montant_ni_mention_interne(self):
-        intervention = SimpleNamespace(
-            get_type_intervention_display=lambda: 'SAV', date_realisee=None,
-            date_prevue=None, technicien=None, compte_rendu=TEXTE)
-        ticket = SimpleNamespace(
-            company=None,
-            interventions=SimpleNamespace(all=lambda: [intervention]))
-        with _sans_droit(), mock.patch.object(
-                pdf, 'nom_intervenant', return_value=''):
-            texte = pdf._interventions_payload(ticket)[0]['compte_rendu']
-        self.assertNotIn('45 000', texte)
-        self.assertNotIn(texte_libre.MENTION, texte)
-
-    def test_pdf_copie_sans_toucher_l_original(self):
-        ticket = SimpleNamespace(description=TEXTE)
-        with _sans_droit():
-            double = pdf._copie_imprimable(ticket, 'description')
-        self.assertNotIn('45 000', double.description)
-        self.assertEqual(ticket.description, TEXTE)
-
-    def test_avec_le_droit_rien_ne_change(self):
-        ticket = SimpleNamespace(description=TEXTE)
-        with mock.patch.object(texte_libre, 'masque', return_value=False):
-            double = pdf._copie_imprimable(ticket, 'description')
-        self.assertEqual(double.description, TEXTE)

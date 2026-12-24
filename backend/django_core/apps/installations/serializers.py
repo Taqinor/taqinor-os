@@ -23,6 +23,7 @@ from core.unicite import UniciteEn409Mixin
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
+from .champs_detail import ComplementDetail
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
 from core.texte_libre import SansMontantMixin
@@ -565,7 +566,7 @@ class InterventionActivitySerializer(SansMontantMixin, serializers.ModelSerializ
 
 #: Clés du DÉTAIL servies par ``entete_chantier.complements_detail``.
 _CLES_COMPLEMENTS_DETAIL = ('entete', 'frise', 'etape_rang', 'etape_total',
-                            'equipe_pose', 'client_site')
+                            'equipe_pose', 'client_site', 'tickets_sav')
 #: Clés de la LISTE seulement (carte ACHT1300) — ``get_fields`` les retire de
 #: toute autre réponse que ``list``.
 _CLES_LISTE_SEULEMENT = ('equipe_nom', 'equipe_initiale', 'materiel_resume',
@@ -678,7 +679,8 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     etape_rang = serializers.SerializerMethodField()
     etape_total = serializers.SerializerMethodField()
     equipe_pose = serializers.SerializerMethodField()
-    client_site = serializers.SerializerMethodField()
+    client_site = ComplementDetail()  # {nom, suivi_par, adresse, acces, telephone, ...}
+    tickets_sav = ComplementDetail()  # P47-05 {nombre, visibles, code, motif}
 
     class Meta:
         model = Installation
@@ -845,10 +847,6 @@ class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu
     @extend_schema_field(serializers.DictField(allow_null=True))  # {equipe_nom, date_debut, date_fin}
     def get_equipe_pose(self, obj):
         return self._complements(obj)['equipe_pose']
-
-    @extend_schema_field(serializers.DictField())  # {nom, suivi_par, adresse, acces, telephone, ...}
-    def get_client_site(self, obj):
-        return self._complements(obj)['client_site']
 
     @extend_schema_field(serializers.DictField())  # {ok, nombre_ok, total, points}
     def get_pret_a_poser(self, obj):
