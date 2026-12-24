@@ -651,10 +651,13 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       // `ValidationError({'statut': exc.raisons})`) : mêmes raisons FR que
       // celles listées par le stepper CH6, rendues dans le MÊME format
       // (ch6-blocked-reasons) plutôt qu'un message brut sérialisé.
+      // APOD12 — un 409 marqué `passe_outre` n'arrive ici qu'après « Annuler » du dialogue
+      // commun : aucun refus à l'écran, même quand il porte la clé `statut`.
       const raisons = Array.isArray(err?.statut) ? err.statut : null
+      if (err?.passe_outre === 'directeur') return
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
-      } else if (err?.passe_outre !== 'directeur') {
+      } else {
         // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
         // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
         // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
@@ -1139,6 +1142,12 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       </Button>}
     </FormActions>
   )
+  const champMotifReouverture = (
+    <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
+      Motif de réouverture (Directeur)
+      <Input id="ch-motif-reouverture" value={motifReouverture} onChange={(e) => setMotifReouverture(e.target.value)} />
+    </label>
+  )
   const bannieres = (garde) => (
     <ChantierAlerts alerts={alerts.filter(garde)} onClearError={() => setActionError(null)} />
   )
@@ -1372,6 +1381,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {/* CHT22 — même format que le stepper CH6 (ChantierGateTimeline)
                   quand la transition de statut est bloquée par un gate : une
                   liste à puces des raisons, jamais un message brut. */}
+              {/* « Annuler » du passe-outre : le motif saisi reste en vue, sans refus. */}
+              {!statutBlockedReasons && !!motifReouverture && champMotifReouverture}
               {statutBlockedReasons ? (
                 <RaisonsBlocageGate raisons={statutBlockedReasons}>
                   {/* CIQ621/CIQ630 — un Directeur peut passer outre avec un
@@ -1389,13 +1400,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                     </label>
                   )}
                   {(canonicalStatus(current.statut) === 'cloture'
-                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && (
-                    <label className="mt-1 flex flex-col gap-1 text-foreground" htmlFor="ch-motif-reouverture">
-                      Motif de réouverture (Directeur)
-                      <Input id="ch-motif-reouverture" value={motifReouverture}
-                             onChange={(e) => setMotifReouverture(e.target.value)} />
-                    </label>
-                  )}
+                    || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
               ) : saveError && (
                 <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
