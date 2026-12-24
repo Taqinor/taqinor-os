@@ -285,12 +285,10 @@
 .chantiers-v2 .mat-equipe > div { flex: 1; min-width: 0; }
 .chantiers-v2 .mat-equipe strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chantiers-v2 .mat-equipe > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ch-texte-2); }
-/* ACHT1403 écart 2 (lot 3) : une sortie sans liste préparée se lit comme un reste à faire. */
-.chantiers-v2 .mat-equipe > div > .mat-equipe__a-preparer { color: var(--ch-or-texte); font-weight: 600; }
 /* Cliquable : toute la carte de l'équipe est la cible (44 px et plus). */
 .chantiers-v2 .mat-equipe { position: relative; }
-.chantiers-v2 .mat-equipe button.mat-equipe__a-preparer { margin: 2px 0 0; padding: 0; min-height: 0; border: 0; background: none; font-family: inherit; font-size: 13px; line-height: inherit; text-align: left; color: var(--ch-or-texte); font-weight: 600; cursor: pointer; }
-.chantiers-v2 .mat-equipe button.mat-equipe__a-preparer::after { content: ''; position: absolute; inset: 0; border-radius: var(--ch-rayon-tuile); }
+.chantiers-v2 .mat-equipe button.mat-equipe__ouvrir { display: block; margin: 2px 0 0; padding: 0; min-height: 0; border: 0; background: none; font-family: inherit; font-size: 13px; line-height: inherit; text-align: left; color: var(--ch-or-texte); font-weight: 600; cursor: pointer; }
+.chantiers-v2 .mat-equipe button.mat-equipe__ouvrir::after { content: ''; position: absolute; inset: 0; border-radius: var(--ch-rayon-tuile); }
 .chantiers-v2 .mat-equipe b { color: var(--ch-texte-1); font-family: var(--ch-police-titre); }
 .chantiers-v2 .mat-initiale { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--ch-navy); color: var(--ch-or); display: flex; align-items: center; justify-content: center; font: 700 13px var(--ch-police-titre); }
 /* Champ de recherche du module à la hauteur de la maquette (40 px, bureau). */
@@ -355,7 +353,7 @@
 @media (hover: hover) {
   .chantiers-v2 .mat-geste:not(.mat-geste--vide):hover { background: var(--ch-surface-2); }
   .chantiers-v2 .mat-ligne__texte a:hover { text-decoration: underline; }
-  .chantiers-v2 .mat-equipe button.mat-equipe__a-preparer:hover { text-decoration: underline; }
+  .chantiers-v2 .mat-equipe button.mat-equipe__ouvrir:hover { text-decoration: underline; }
   .chantiers-v2 .mat-bouton-or:hover { filter: brightness(1.04); }
 }
 
