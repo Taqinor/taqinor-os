@@ -5,7 +5,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AvisConflit, AvisRelecture } from './AvisSaisies'
+import { lectureRelancable } from './ecritureElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
@@ -35,13 +36,14 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
   const id = calepinageId ?? idRoute
 
   const [bloc, setBloc] = useState(null)
-  const [erreurLecture, setErreurLecture] = useState(null)
+  const [erreurLecture, setErreurLecture] = useState(null) // { relancable } : la dernière lecture a échoué
+  const [idLu, setIdLu] = useState(null) // le calepinage du contenu affiché : jamais gardé pour un autre
   const [choix, setChoix] = useState(null)
   const [erreurs, setErreurs] = useState({})
 
   const lire = useCallback(() => calepinageApi.calepinages.entreeElectrique(id)
-    .then((res) => { setBloc(res?.data ?? null); setChoix(null); setErreurLecture(null) })
-    .catch(() => setErreurLecture('Matériel électrique indisponible.')), [id])
+    .then((res) => { setBloc(res?.data ?? null); setIdLu(id); setChoix(null); setErreurLecture(null) })
+    .catch((err) => setErreurLecture({ relancable: lectureRelancable(err) })), [id])
 
   useEffect(() => { lire() }, [lire])
   const { ecrire, enCours: enregistrement, conflits, garder, recharger } = useEcritureElectrique(id, { relire: lire })
@@ -79,11 +81,16 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
     return lire().then(() => surEnregistre?.())
   }
 
-  if (erreurLecture) {
+  // Une relecture en échec garde le contenu lu (marqué « pas à jour ») ; sans rien à garder, l'échec se dit seul.
+  const garde = erreurLecture?.relancable && bloc && idLu === id
+  if (erreurLecture && !garde) {
+    const texte = 'Matériel électrique indisponible.'
     return (
       <>
         <RetourAtelier calepinageId={id} cle="materiel-electrique" />
-        <p className="text-sm text-destructive" data-testid="acal149-erreur">{erreurLecture}</p>
+        {erreurLecture.relancable
+          ? <AvisRelecture texte={texte} testid="acal149-erreur" onReessayer={lire} />
+          : <p className="text-sm text-destructive" data-testid="acal149-erreur">{texte}</p>}
       </>
     )
   }
@@ -110,6 +117,8 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
             </p>
           </div>
         </header>
+
+        {garde ? <AvisRelecture testid="acal149-pas-a-jour" onReessayer={lire} /> : null}
 
         {erreurs.materiel
           ? <p role="alert" className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</p>

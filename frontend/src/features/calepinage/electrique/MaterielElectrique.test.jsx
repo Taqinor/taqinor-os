@@ -273,6 +273,46 @@ describe('MaterielElectrique (ACAL149)', () => {
   })
 })
 
+describe('MaterielElectrique — relecture en échec (ELEC-GARDE)', () => {
+  const lecture = () => calepinageApi.calepinages.entreeElectrique
+  const panne = (status) => Object.assign(new Error('panne'), status ? { response: { status, data: {} } } : {})
+  const relireEnEchec = async (erreur) => {
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockResolvedValue({ data: {} })
+    lecture().mockResolvedValueOnce({ data: EXEMPLE }).mockRejectedValueOnce(erreur).mockResolvedValue({ data: EXEMPLE })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '4112')
+    await waitFor(() => expect(lecture()).toHaveBeenCalledTimes(2))
+  }
+
+  it.each([['réseau', undefined], ['502', 502]])('%s : le contenu reste, « pas à jour » une fois, « Réessayer » relit', async (_, status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal149-pas-a-jour')).toHaveTextContent('Pas à jour')
+    expect(screen.getAllByText(/Pas à jour/)).toHaveLength(1)
+    expect(screen.getByTestId('acal149-panneau')).toBeInTheDocument()
+    expect(document.getElementById('acal149-champ-onduleur_produit')).toHaveValue('901')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull())
+    expect(lecture()).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([403, 404])('%s : pas « pas à jour », l’échec seul comme avant', async (status) => {
+    await relireEnEchec(panne(status))
+    expect(await screen.findByTestId('acal149-erreur')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal149-panneau')).toBeNull()
+    expect(screen.queryByTestId('acal149-pas-a-jour')).toBeNull()
+  })
+
+  it('première lecture en échec : dite en clair avec « Réessayer », qui relit', async () => {
+    lecture().mockRejectedValueOnce(panne()).mockResolvedValue({ data: EXEMPLE })
+    rendre()
+    expect(await screen.findByTestId('acal149-erreur')).toHaveTextContent('Matériel électrique indisponible.')
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('acal149-panneau')).toBeInTheDocument()
+    expect(screen.queryByTestId('acal149-erreur')).toBeNull()
+  })
+})
+
 describe('MaterielElectrique — deux onglets (lot 69)', () => {
   it('le même matériel changé ailleurs n’est pas remplacé en silence', async () => {
     const sansModule = { ...EXEMPLE, materiel: { ...EXEMPLE.materiel, module: null } }
