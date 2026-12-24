@@ -5,7 +5,8 @@ from .views.commissioning import PhotoReserveView, RecettePompageViewSet, Retire
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.gps_tracking import InterventionPresenceView
 from .views.photos_client import (  # ACHT1903
-    PhotosClientChantierView, PhotosClientInterventionView, RelirePhotoClientView,
+    PhotoInterventionView, PhotosClientChantierView, PhotosClientInterventionView,
+    RelirePhotoClientView,
 )
 from .views.recurrence_intervention import RecurrenceInterventionViewSet  # ACEL46
 
@@ -191,6 +192,8 @@ urlpatterns = [
     # bureau relit (contrat contract_samples/intervention_photos_client.json).
     path('interventions/<int:pk>/photos-client/', PhotosClientInterventionView.as_view(),
          name='installations-intervention-photos-client'),
+    path('interventions/<int:pk>/photos/<int:photo_id>/fichier/',
+         PhotoInterventionView.as_view(), name='installations-intervention-photo-fichier'),
     path('chantiers/<int:pk>/photos-client/', PhotosClientChantierView.as_view(),
          name='installations-chantier-photos-client'),
     path('chantiers/<int:pk>/photos-client/<int:photo_id>/relire/',

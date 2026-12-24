@@ -889,7 +889,14 @@ const installationsApi = {
   getPhotosClientChantier: (id) =>
     api.get(`/installations/chantiers/${id}/photos-client/`, { suppressErrorToast: true }),
   relirePhotoClient: (id, photoId, decision) =>
-    api.post(`/installations/chantiers/${id}/photos-client/${photoId}/relire/`, { decision }, { suppressErrorToast: true }),
+    api.post(`/installations/chantiers/${id}/photos-client/${photoId}/relire/`, { decision }, { suppressErrorToast: true }),  // ACHT1528 — retirer une réserve saisie par erreur (contrat chantier_reserve_retirer.json) ; le refus
+  // est dit par l'écran, le passe-outre du Directeur reste celui de l'intercepteur commun.
+  retirerReserveChantier: (id, reserveId, motif) =>
+    api.post(`/installations/chantiers/${id}/reserves/${reserveId}/retirer/`, { motif }, { suppressErrorToast: true }),
+  // ACHT1509 — rattacher une photo déjà envoyée (pièce jointe du chantier) à une réserve
+  // (contrat chantier_reserve_photo.json).
+  joindrePhotoReserveChantier: (id, reserveId, photo) =>
+    api.post(`/installations/chantiers/${id}/reserves/${reserveId}/photo/`, { photo }, { suppressErrorToast: true }),
 }
 
 export default installationsApi
