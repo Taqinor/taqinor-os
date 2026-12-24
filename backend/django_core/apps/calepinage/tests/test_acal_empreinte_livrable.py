@@ -414,7 +414,7 @@ class EmpreinteLivrableTest(TestCase):
             self.assertEqual((marque['logo_html'], marque['logo_garde_html']),
                              ('', ''))
         self.assertEqual(empreinte_livrable._marque(None)['logo_cle'], '')
-        self.assertEqual(empreinte_livrable.VERSION_RENDU, 8)
+        self.assertEqual(empreinte_livrable.VERSION_RENDU, 10)
 
     def test_sensible_a_la_langue_et_aux_sections(self):
         base = self._empreinte('fr', None)

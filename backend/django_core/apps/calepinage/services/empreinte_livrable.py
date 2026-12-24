@@ -90,11 +90,12 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: le « Document as-built » s'appelle « Plan de recollement (as-built) ».
 #: 7 (24/12/2026) : le plan de pose dessine les obstacles à leur taille et à
 #: leur place (lot 69, obstacles).
-#: 8 (24/12/2026) : un écart devis de 0,0 % ne s'imprime plus au rapport
+#: 10 (24/12/2026 ; 8 et 9 sont prises par d'autres branches du lot) :
+#: un écart devis de 0,0 % ne s'imprime plus au rapport
 #: (ACAL2150) ; le plan de pose sort en marge la valeur d'une cote sans place
 #: (ACAL2162) ; les taux de la conception servis à l'écran de l'atelier ne
 #: s'impriment pas au rapport (ACAL2024, garde de ``taux_du_rapport``).
-VERSION_RENDU = 8
+VERSION_RENDU = 10
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -102,8 +103,8 @@ VERSION_RENDU = 8
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
-    8: '65d974018d1f7616fc0b44cbe82d0e9b62ca1aa31ed7ba99565cd320cb7347a3',
-    8: '65d974018d1f7616fc0b44cbe82d0e9b62ca1aa31ed7ba99565cd320cb7347a3',
+    10: '65d974018d1f7616fc0b44cbe82d0e9b62ca1aa31ed7ba99565cd320cb7347a3',
+    10: '65d974018d1f7616fc0b44cbe82d0e9b62ca1aa31ed7ba99565cd320cb7347a3',
     7: 'e85d3dffffd41ea5de9a70f42dbbb7b2f14d4392463207ad11ff1301c6bfaa04',
     6: '9a67901a48ef58ac68b288fc37206df71adcbfa72cf6a5834196e116afdf5ad7',
     5: 'f0271ed683853628ee679dc7cf169137ae8ca15e30538069128e8350e40ccb40',
