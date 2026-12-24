@@ -102,7 +102,7 @@ import {
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
 import { useGardeSortie, phraseDeSortie, reviserDepuisAtelier } from '../../features/calepinage/atelier/gardeSortie'
-import { ecrireSansPerdreLaReponse, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
+import { ecrireSansPerdreLaReponse, messageResyncSansCode, resynchroniserOuRetrouver, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
 import OutilPosePompage from '../../features/calepinage/commun/OutilPosePompage.jsx'
@@ -730,7 +730,7 @@ function AtelierToiture({
     if (!devisSynchronise || !calepinageId) return true
     try {
       const charge = varianteId ? { ...corps, devis: Number(devisSynchronise) } : corps
-      const res = await calepinageApi.calepinages.syncDevis(calepinageId, charge)
+      const res = await resynchroniserOuRetrouver(calepinageId, charge)
       const donnees = res?.data ?? {}
       setAvertissementsSync(Array.isArray(donnees.avertissements) ? donnees.avertissements : [])
       setBloquageSync(null)
@@ -756,7 +756,7 @@ function AtelierToiture({
       // resynchro du devis qui est refusée : le motif du SERVEUR, décodé par
       // le décodeur partagé (`refusDevis.js`), jamais « données invalides ».
       if (!code) {
-        setGenError(MESSAGE_RESYNC_RESEAU)
+        setGenError(messageResyncSansCode(err, MESSAGE_RESYNC_RESEAU))
         return refus('resynchronisation impossible (réseau)')
       }
       // Lot 2 critique #29 — refus ÉLECTRIQUE (422) : la liste des bloquants
@@ -871,7 +871,7 @@ function AtelierToiture({
           return false
         }
       }
-      const ecriture = { calepinageId, varianteId, layout, empreinte: empreinteDocument }
+      const ecriture = { calepinageId, varianteId, paramsContexte, layout, empreinte: empreinteDocument }
       let resultat
       let heureReponse = null
       let passeOutre = false // vague 2 — l'écriture a été rejouée après « Passer outre »
@@ -1062,7 +1062,7 @@ function AtelierToiture({
       setGenStatus(null)
       if (estPanneReseau(err)) attendreLeReseau(ecriture) // lot 69 — encore coupé : il attend le prochain retour
       else if (err?.response?.status === 409 && data?.code === 'document_modifie') setDocumentModifie({ detail: data.detail || MESSAGE_DOCUMENT_MODIFIE })
-      else setGenError(httpMessage(err?.response?.status ?? 0, data))
+      else setGenError(estDelaiDepasse(err) ? MESSAGE_ENREGISTREMENT_EXPIRE : httpMessage(err?.response?.status ?? 0, data))
       return false
     }
   }

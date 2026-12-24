@@ -25,7 +25,8 @@ import ventesApi from '../../api/ventesApi'
 import { toastInfo } from '../../lib/toast'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import ToitureDesign from './ToitureDesign'
-import BoutonDevis from '../../features/calepinage/BoutonDevis'
+import BoutonDevis, { MESSAGE_SYNC_NON_CONFIRMEE } from '../../features/calepinage/BoutonDevis'
+import { MESSAGE_ENREGISTREMENT_EXPIRE } from '../../features/calepinage/delaiReseau'
 import { ProductionDuDevis } from '../../features/calepinage/atelier/coque/etapes/EtapeResultats'
 import { ECRANS_ETAPE, ETAPES } from '../../features/calepinage/atelier/parcoursGuide'
 
@@ -957,4 +958,92 @@ describe('Lot 69 — quitter l’atelier avec un travail non enregistré', () =>
       expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
     }, 40_000)
   })
+})
+
+/* Une réponse qui dépasse le délai n'est pas un échec prouvé : le serveur est RELU avant de parler. */
+describe('Lot 69 — délai dépassé : variante, renvoi au retour du réseau, mise à jour du devis lié', () => {
+  const EXPIRE = { code: 'ECONNABORTED', message: 'timeout exceeded' }
+  const CTX = exempleContrat('calepinage', 'calepinage_design_context', 'exemple_variante')
+  const api = () => calepinageApi.calepinages
+
+  /* Le devis porté par une variante : son contexte (`?devis=`) sert le document de la variante, `LAYOUT` une fois écrit. */
+  const ouvrirVariante = async () => {
+    const serveur = { ecrit: false }
+    const { ecrire } = serveurDuDocument()
+    api().depuisModele.mockResolvedValue({ data: { id: CTX.calepinage.id, devis: { id: CTX.variante.devis + 1, reference: 'DEV-A' } } })
+    api().designContext.mockImplementation(async () => ({
+      data: serveur.ecrit ? { ...CTX, geometrie: { ...CTX.geometrie, roof_layout: LAYOUT } } : CTX }))
+    api().modifierVariante.mockReset()
+    api().modifierVariante.mockResolvedValue({ data: { id: CTX.variante.id } })
+    api().syncDevis.mockReset()
+    api().syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    serializeLayout.mockReturnValue(LAYOUT)
+    rendreDevis(CTX.variante.devis)
+    const enregistrer = async () => userEvent.click(await screen.findByRole('button', { name: /Enregistrer la conception/ }, { timeout: 8000 }))
+    return { serveur, ecrire, enregistrer }
+  }
+
+  it('variante : écriture sans réponse mais faite (le contexte relu la porte) : enregistrée, puis le devis suit', async () => {
+    const { serveur, ecrire, enregistrer } = await ouvrirVariante()
+    api().modifierVariante.mockImplementation(async () => { serveur.ecrit = true; throw EXPIRE })
+    await enregistrer()
+    await waitFor(() => expect(api().syncDevis).toHaveBeenCalled(), { timeout: 8000 })
+    expect(api().modifierVariante).toHaveBeenCalledTimes(1)
+    expect(ecrire).not.toHaveBeenCalled()
+    expect(screen.queryByText(MESSAGE_ENREGISTREMENT_EXPIRE)).toBeNull()
+  }, 30_000)
+
+  it('variante : le contexte relu porte l’ancien document : échec dit en clair, le devis n’est pas touché', async () => {
+    const { enregistrer } = await ouvrirVariante()
+    api().modifierVariante.mockRejectedValue(EXPIRE)
+    await enregistrer()
+    expect(await screen.findByText(MESSAGE_ENREGISTREMENT_EXPIRE, {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(api().syncDevis).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('variante : le renvoi au retour du réseau, resté sans réponse mais fait, est relu : « enregistrée »', async () => {
+    const { serveur, ecrire, enregistrer } = await ouvrirVariante()
+    api().modifierVariante.mockRejectedValueOnce(PANNE_RESEAU).mockImplementation(async () => { serveur.ecrit = true; throw EXPIRE })
+    await enregistrer()
+    expect(await screen.findByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    await revenirEnLigne()
+    expect((await screen.findAllByText(/enregistrée au retour du réseau/, {}, { timeout: 8000 })).length).toBeGreaterThan(0)
+    expect(api().modifierVariante).toHaveBeenCalledTimes(2)
+    expect(ecrire).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('renvoi sans réponse, document du serveur inchangé : la phrase du délai, la connexion n’est pas accusée', async () => {
+    const { ecrire } = serveurDuDocument()
+    ecrire.mockRejectedValueOnce(PANNE_RESEAU).mockRejectedValue(EXPIRE)
+    rendreCalepinage(CTX_CAL.calepinage.id)
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    expect(await screen.findByText(/envoi automatique au retour du réseau/)).toBeInTheDocument()
+    await revenirEnLigne()
+    expect(await screen.findByText(MESSAGE_ENREGISTREMENT_EXPIRE, {}, { timeout: 8000 })).toBeInTheDocument()
+    expect(ecrire).toHaveBeenCalledTimes(2)
+  }, 30_000)
+
+  it('mise à jour du devis sans réponse mais faite (l’aperçu relu dit « inchangé ») : aucun échec, un seul envoi', async () => {
+    const { enregistrer } = await ouvrirVariante()
+    api().syncDevis.mockRejectedValue(EXPIRE)
+    api().apercuResync.mockReset()
+    api().apercuResync.mockResolvedValue({ data: { inchange: true } })
+    await enregistrer()
+    await waitFor(() => expect(api().apercuResync).toHaveBeenCalledWith(String(CTX.calepinage.id),
+      { params: { devis: CTX.variante.devis }, suppressErrorToast: true }), { timeout: 8000 })
+    await act(async () => {})
+    expect(screen.queryByText(/resynchronisation du devis impossible|n’apparaît/)).toBeNull()
+    expect(api().syncDevis).toHaveBeenCalledTimes(1)
+  }, 30_000)
+
+  it('mise à jour du devis sans réponse, l’aperçu relu montre encore des changements : non confirmée, dit en clair', async () => {
+    const { enregistrer } = await ouvrirVariante()
+    api().syncDevis.mockRejectedValue(EXPIRE)
+    api().apercuResync.mockReset()
+    api().apercuResync.mockResolvedValue({ data: { inchange: false } })
+    await enregistrer()
+    expect(await screen.findByText(MESSAGE_SYNC_NON_CONFIRMEE, {}, { timeout: 8000 })).toBeInTheDocument()
+  }, 30_000)
 })
