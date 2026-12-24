@@ -70,3 +70,11 @@ Parti de `git merge --no-ff origin/dev-l5-chantiers-lot3`. Aucun test en base la
 - **ACHT1529** : la phrase du refus n'a plus qu'un nom (`droits_intervention.MESSAGE_RESERVE_AU_BUREAU`), la garde de forme refusait l'alias.
 
 Contrôles sur l'ensemble : `flake8`, `check_openapi_shapes`, `lint-imports` (22 tenus), `check_platform`, `check_except_larges`, `check_ownership` → OK. `check_forme_code` → ÉCHEC sur un fichier que ce lot n'a jamais modifié : `selectors.py` (+3 lignes logiques nettes, venues de la réunion des lots).
+
+## Conflit avec l'intégration résolu (suite)
+
+`git merge --no-ff origin/dev-l5-chantiers-lot3` (intégration `3d90cf6e44`), fusion `944b7f6b`. Conflit dans `prochaine_action.py` : la version de l'intégration est gardée entière (étape et phrase par `carte_chantier.etape_utile`, ACHT1512) ; quand l'étape est « poser », la fiche sert « confirmer la pose » tant que le client n'a pas confirmé (ACHT1902). Le test carte / fiche de l'intégration confirme la date de son cas « prêt à poser » et gagne un cas « client pas encore confirmé ». Aucun test en base lancé.
+
+- **Écart restant, dit** : la CARTE d'un chantier prêt mais non confirmé dit toujours « Pose prévue le … » (`carte_chantier.etape_utile`, lot srv-syntheses, non touché) ; seule la FICHE dit « confirmer la pose ». Même étape, deux formulations : à décider si la carte doit le dire aussi.
+- **Alias** : `MESSAGE_INTERVENTION_AU_BUREAU` n'existe plus (retiré au commit d'avant). `python scripts/check_forme_code.py --base origin/main` → « OK — forme du code conforme (C20) » (le constat sur `selectors.py` a disparu avec cette intégration).
+- Contrôles sur l'ensemble après la fusion : `flake8`, `check_openapi_shapes`, `check_api_shapes` (395 routes), `lint-imports` (22 tenus), `makemigrations --check`, `check_platform`, `check_except_larges`, `check_ownership`, `check_action_permission_override` → OK. `check_test_placement` → ÉCHEC sur deux fichiers de test d'écran d'autres lots (`PhotosDuClient.test.jsx`, `etatJournee.test.js`).
