@@ -1,6 +1,6 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -11,6 +11,19 @@ import RailChantiers from './RailChantiers'
 import CoqueChantiers from './CoqueChantiers'
 import { DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
+import installationsApi from '../../../api/installationsApi'
+import { oublierBadgeMateriel } from './contexteCoque'
+
+// ACHT1525 — la coque lit elle-même la clé du badge « Matériel » (une seule source).
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersMateriel: vi.fn() } }))
+const servirMateriel = (variante) => installationsApi.getChantiersMateriel
+  .mockResolvedValue({ data: exempleContrat('installations', 'chantiers_materiel', variante) })
+
+beforeEach(() => {
+  oublierBadgeMateriel()
+  installationsApi.getChantiersMateriel.mockReset()
+  installationsApi.getChantiersMateriel.mockResolvedValue({ data: {} })
+})
 
 /* ACHT1101 — le rail garde cinq vues et « Plus » garde TOUTES les autres
    entrées du menu du module, droits respectés. Les attentes sont recalculées
@@ -150,14 +163,19 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     expect(vuesPleines.sort()).toEqual(['/chantiers', '/chantiers/aujourdhui', '/chantiers/materiel', '/parc', '/planification'])
   })
 
-  it('vue du rail sur bureau : en-tête du module, date en toutes lettres, lien vers les applications', () => {
+  it('vue du rail sur bureau : en-tête du module, date en toutes lettres ; la sortie vers les applications est dans « Plus »', () => {
     mockMatchMedia(false)
     const { container } = rendreCoque('/planification')
     expect(container.querySelector('.ch-coque')).toHaveAttribute('data-cadre', 'plein')
     const entete = container.querySelector('.ch-entete')
     expect(entete).toHaveTextContent('Planning')
     expect(entete.querySelector('.ch-entete__date').textContent).toMatch(/^[A-Z][a-z]+ (1er|\d{1,2}) [a-zéû]+$/)
-    expect(within(entete).getByRole('link', { name: 'Toutes les applications' })).toHaveAttribute('href', '/apps')
+    // ACHT1525 — la maquette n'a aucune icône de grille dans l'en-tête ; la sortie reste dite en toutes lettres.
+    expect(within(entete).queryAllByRole('link')).toHaveLength(0)
+    expect(entete.querySelector('.ch-entete__reserve')).not.toBeNull()
+    ouvrirPlus()
+    expect(screen.getAllByRole('link', { name: 'Toutes les applications' })).toHaveLength(1)
+    expect(liensPlus()[0]).toBe('/apps')
   })
 
   it('plein cadre : l’écran porte le repère main (sans <main> de l’ERP) ; ailleurs aucun main en plus', () => {
@@ -212,4 +230,103 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     rendreCoque('/chantiers/approvisionnement', ecran)
     expect(screen.queryByRole('searchbox', { name: 'Rechercher un chantier' })).toBeNull()
   })
+
+  it('ACHT1525 · pastille « Ctrl K » : le raccourci pose le curseur dans la recherche, puis laisse passer la recherche de l’ERP', () => {
+    mockMatchMedia(false)
+    const { container } = rendreCoque('/chantiers', (
+      <DansEnteteModule>
+        <ChampRechercheModule libelle="Rechercher un chantier" valeur="" onChange={() => {}} />
+      </DansEnteteModule>
+    ))
+    const etiquette = container.querySelector('.ch-entete .ch-entete__champ')
+    expect(etiquette.querySelector('kbd.ch-entete__touche')).toHaveTextContent(/^Ctrl K$/)
+    const champ = within(etiquette).getByRole('searchbox', { name: 'Rechercher un chantier' })
+    expect(champ).toHaveAttribute('aria-keyshortcuts', 'Control+K')
+    expect(champ).not.toHaveFocus()
+    // Première frappe : le champ prend le curseur, la recherche de l'ERP ne reçoit rien.
+    const recuParLErp = vi.fn()
+    window.addEventListener('keydown', recuParLErp)
+    expect(fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })).toBe(false)
+    expect(champ).toHaveFocus()
+    expect(recuParLErp).not.toHaveBeenCalled()
+    // Seconde frappe, curseur déjà dans le champ : laissée à la recherche de tout l'ERP.
+    expect(fireEvent.keyDown(champ, { key: 'k', ctrlKey: true })).toBe(true)
+    expect(recuParLErp).toHaveBeenCalledTimes(1)
+    // Une autre touche n'est jamais retenue.
+    champ.blur()
+    expect(fireEvent.keyDown(document.body, { key: 'k' })).toBe(true)
+    expect(champ).not.toHaveFocus()
+    window.removeEventListener('keydown', recuParLErp)
+  })
+
+  describe('ACHT1525 · badge « Matériel » : une seule source sur tous les écrans', () => {
+    const badgeDe = (container) => container.querySelector('.ch-rail__badge')
+    const manques = exempleContrat('installations', 'chantiers_materiel').manques_a_commander.chantiers
+
+    it('« Tous les chantiers » (qui ne passait aucun chiffre) affiche le badge lu dans chantiers/materiel/', async () => {
+      mockMatchMedia(false)
+      expect(manques).toBeGreaterThan(0)
+      servirMateriel()
+      const { container } = rendreCoque('/chantiers')
+      await waitFor(() => expect(badgeDe(container)).not.toBeNull())
+      expect(badgeDe(container)).toHaveTextContent(new RegExp(`^${manques} chantiers? avec un manque$`))
+      expect(installationsApi.getChantiersMateriel).toHaveBeenCalledTimes(1)
+    })
+
+    it('Aujourd’hui : le chiffre de sa synthèse ne remplace plus la source commune ; deux écrans, une lecture', async () => {
+      mockMatchMedia(false)
+      servirMateriel()
+      const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+      const { container, unmount } = render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
+            <CoqueChantiers config={config} badgeMateriel={manques + 7}><p>écran</p></CoqueChantiers>
+          </MemoryRouter>
+        </Provider>,
+      )
+      await waitFor(() => expect(badgeDe(container)).not.toBeNull())
+      expect(badgeDe(container).firstChild.textContent).toBe(String(manques))
+      unmount()
+      // Écran suivant dans la minute : même chiffre tout de suite, aucune nouvelle lecture.
+      const suivant = rendreCoque('/planification')
+      expect(badgeDe(suivant.container).firstChild.textContent).toBe(String(manques))
+      expect(installationsApi.getChantiersMateriel).toHaveBeenCalledTimes(1)
+    })
+
+    it('Matériel : l’écran vient de lire la même clé, la coque ne la relit pas', () => {
+      mockMatchMedia(false)
+      const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
+      const { container } = render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={['/chantiers/materiel']}>
+            <CoqueChantiers config={config} badgeMateriel={3}><p>écran</p></CoqueChantiers>
+          </MemoryRouter>
+        </Provider>,
+      )
+      expect(badgeDe(container).firstChild.textContent).toBe('3')
+      expect(installationsApi.getChantiersMateriel).not.toHaveBeenCalled()
+    })
+
+    it('clé non servie (réponse réduite) ou lecture refusée : aucun badge, jamais un chiffre inventé', async () => {
+      mockMatchMedia(false)
+      installationsApi.getChantiersMateriel.mockResolvedValue({ data: { date: '2026-12-24', a_charger: [] } })
+      const un = rendreCoque('/chantiers')
+      await waitFor(() => expect(installationsApi.getChantiersMateriel).toHaveBeenCalledTimes(1))
+      expect(badgeDe(un.container)).toBeNull()
+      un.unmount()
+      oublierBadgeMateriel()
+      installationsApi.getChantiersMateriel.mockRejectedValue({ response: { status: 403 } })
+      const deux = rendreCoque('/chantiers')
+      await waitFor(() => expect(installationsApi.getChantiersMateriel).toHaveBeenCalledTimes(2))
+      expect(badgeDe(deux.container)).toBeNull()
+    })
+
+    it('téléphone (rail masqué) : la clé n’est pas lue', () => {
+      mockMatchMedia(true)
+      rendreCoque('/chantiers')
+      expect(installationsApi.getChantiersMateriel).not.toHaveBeenCalled()
+      mockMatchMedia(false)
+    })
+  })
 })
+
