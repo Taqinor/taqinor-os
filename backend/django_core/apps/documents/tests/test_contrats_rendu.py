@@ -395,6 +395,58 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         self.assertIn('Étiquette manquante (signalée le 24/12/2026)', html)
         self.assertEqual((sans, avec), (False, True))
 
+    def test_delai_de_levee_imprime_ou_a_convenir_jamais_vide(self):
+        """Contre-vérification du tour 3 (4) — des réserves sont portées : le
+        délai connu est imprimé, sinon « un délai à convenir »."""
+        contenu = exemple('pv_reception')
+        contenu['reserves'] = ['Goulotte à refixer (signalée le 23/12/2026)']
+        contenu['reception']['delai_levee_reserves'] = ''
+        self.assertIn('à lever sous un délai à convenir', html_de(contenu))
+        contenu['reception']['delai_levee_reserves'] = '15 jours'
+        html = html_de(contenu)
+        self.assertIn('à lever sous 15 jours', html)
+        self.assertNotIn('à convenir', html)
+        contenu['reserves'] = []
+        contenu['reception']['delai_levee_reserves'] = ''
+        self.assertNotIn('à convenir', html_de(contenu))
+
+    def test_frise_et_encadre_lisent_le_meme_du(self):
+        """Contre-vérification du tour 3 (1), chantier 75 — une part du prix
+        soldée SANS paiement (avoir, retenue) : la frise laissait 48 600 +
+        8 100 à payer à côté d'un solde de 24 300. La somme des restes des
+        tranches = le reste à régler, pour la réception ET la livraison."""
+        from decimal import Decimal as D
+
+        from apps.documents.contrats import types as T
+        from apps.documents.contrats.contenu import situation
+        from apps.documents.contrats.rendu import composants as c
+        tranches = [
+            {'cle': 'a', 'key': 'acompte', 'libelle': 'Acompte', 'montant': D('24300'),
+             'cible': D('24300'), 'pourcentage': D('30')},
+            {'cle': 'b', 'key': 'materiel', 'libelle': 'Matériel', 'montant': D('48600'),
+             'cible': D('72900'), 'pourcentage': D('60')},
+            {'cle': 'c', 'key': 'solde', 'libelle': 'Solde', 'montant': D('8100'),
+             'cible': D('81000'), 'pourcentage': D('10')}]
+        vente = {'prix_ttc': D('81000'), 'paye': D('24300'), 'reste': D('24300'),
+                 'tranches': tranches, 'paiements': []}
+        for type_acte, variante in ((T.RECEPTION, ''), (T.LIVRAISON, T.RESTE_A_REGLER)):
+            etats, paiement = situation(type_acte, variante, vente)
+            self.assertEqual([e['statut'] for e in etats], ['regle', 'exigible', 'a_venir'])
+            self.assertEqual([e['reste'] for e in etats], [D('0'), D('16200'), D('8100')])
+            self.assertEqual(sum(e['reste'] for e in etats), D(paiement['reste_a_regler']))
+        self.assertEqual(situation(T.RECEPTION, '', vente)[1]['exigible_maintenant'], '24300.00')
+        # Sans part soldée hors paiement : rien ne change (tranche entière due).
+        vente['reste'] = D('56700')
+        self.assertEqual([e['reste'] for e in situation(T.RECEPTION, '', vente)[0]],
+                         [D('0'), D('48600'), D('8100')])
+        frise = c.frise([{'libelle': 'Matériel', 'montant_ttc': '48600.00', 'reste_ttc': '16200.00',
+                          'statut': 'exigible', 'pourcentage': '60.0', 'exigibilite': 'x'},
+                         {'libelle': 'Solde', 'montant_ttc': '8100.00', 'reste_ttc': '8100.00',
+                          'statut': 'a_venir', 'pourcentage': '10.0', 'exigibilite': 'y'}],
+                        avec_etats=True)
+        self.assertEqual(frise.count('· reste'), 1)
+        self.assertIn('16', frise.split('· reste')[1][:12])
+
     def test_sans_reserve_encadre_vide_et_case_sans_reserve(self):
         contenu = exemple('pv_reception')
         contenu['reserves'] = []
