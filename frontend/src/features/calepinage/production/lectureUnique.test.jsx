@@ -66,6 +66,38 @@ describe('Lecture unique de resultat/ à l’entrée en Expert (ACAL2075)', () =
   })
 })
 
+/* UN-CHIFFRE-PROD (rejeu 4, N4) — entre l’enregistrement et la relecture de `resultat/`, la réponse tenue est celle de la
+   pose d’AVANT : ses chiffres ne sont plus dits, ni pendant la relecture ni après son échec. */
+describe('UN-CHIFFRE-PROD — après l’enregistrement, le résultat d’avant n’est plus lu', () => {
+  const ECRANS = [
+    ['bandeau de provenance', (n) => <BandeauProvenanceProduction calepinageId={n} />],
+  ]
+  let id = 900
+  it.each(ECRANS.flatMap(([nom, ecran]) => [[nom, 'vol', ecran], [nom, 'échec', ecran]]))('%s, relecture en %s', async (_nom, mode, ecran) => {
+    id += 1
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    const servi = (p50) => {
+      const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+      return { ...d, production: { ...d.production, total: { ...d.production.total, p50_kwh: p50 } } }
+    }
+    const dit = (p50) => new RegExp(formatNumber(p50, { decimals: 0 }).replace(/\s/g, '\\s'))
+    declarerSource(id, `${id}|t1`)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(23895) })
+    render(<MemoryRouter>{ecran(id)}</MemoryRouter>)
+    await waitFor(() => expect(document.body.textContent).toMatch(dit(23895)))
+    act(() => publierPoseModifiee(id, true))
+    let finir
+    calepinageApi.calepinages.resultat.mockImplementation(() => (mode === 'échec'
+      ? Promise.reject(Object.assign(new Error('500'), { response: { status: 500 } })) : new Promise((r) => { finir = r })))
+    // L’enregistrement, comme la page le fait : la nouvelle version de la pose, puis « plus de modification ».
+    await act(async () => { declarerSource(id, `${id}|t2`); publierPoseModifiee(id, false) })
+    expect(document.body.textContent).not.toMatch(dit(23895))
+    if (mode === 'échec') return
+    await act(async () => { finir({ data: servi(20781) }) })
+    await waitFor(() => expect(document.body.textContent).toMatch(dit(20781)))
+  })
+})
+
 /* ACAL1651 — l'enregistrement ne lance plus de calcul : il LIT l'état servi. Un refus de cette lecture (409 servi, réseau
    coupé) est rangé, jamais levé : aucune erreur n'atteint l'appelant (la page d'enregistrement), rien n'est retenu. */
 describe('Lecture de l’état servi après un enregistrement — un refus est rangé, pas levé (ACAL1651)', () => {
