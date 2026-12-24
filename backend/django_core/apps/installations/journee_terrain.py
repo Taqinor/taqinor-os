@@ -13,7 +13,9 @@ durée sur site vient des heures d'arrivée / retour DÉCLARÉES.
 from collections import defaultdict
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.db.models import Count, Q
+from django.utils import timezone
 
 from .nom_client import nom_affiche_client
 from .field_services import CRENEAU_CHANTIER_NETTOYE
@@ -101,11 +103,23 @@ def _attendus(company, interventions):
     return nb_series_attendues_chantiers(company, list(chantiers.values()))
 
 
-def _duree_sur_site(iv):
-    """Minutes arrivée -> retour déclarés (check-in, retour dépôt) ; ``None``
-    sans les deux heures. Jamais déduite d'une position GPS."""
-    from .field_capture import crew_time
-    return crew_time(iv)['duree_sur_site_min']
+#: Fuseau de la société (nom IANA) : l'écran affiche les heures servies (des
+#: instants avec leur décalage) à l'heure de la société, pas du téléphone.
+FUSEAU = settings.TIME_ZONE
+
+
+def _duree_sur_site(iv, maintenant=None):
+    """Minutes arrivée -> retour déclarés (check-in, retour dépôt). Arrivée
+    faite AUJOURD'HUI sans retour encore déclaré : minutes écoulées depuis
+    l'arrivée (calculable dès l'arrivée). ``None`` sans heure d'arrivée.
+    Jamais déduite d'une position GPS."""
+    from .field_capture import _minutes_between, crew_time
+    duree = crew_time(iv)['duree_sur_site_min']
+    if duree is None and iv.arrivee_site_le is not None and iv.retour_depot_le is None:
+        maintenant = maintenant or timezone.now()
+        if timezone.localtime(iv.arrivee_site_le).date() == timezone.localtime(maintenant).date():
+            return _minutes_between(iv.arrivee_site_le, maintenant)
+    return duree
 
 
 def contact_site(installation, user):

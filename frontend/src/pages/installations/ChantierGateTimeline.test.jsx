@@ -114,7 +114,7 @@ describe('ChantierGateTimeline (CH6)', () => {
     })
     render(<ChantierGateTimeline installationId={1} />)
     await waitFor(() => expect(api.getEtapesChantier).toHaveBeenCalled())
-    expect(screen.getByText(/Aucune étape de cycle de vie configurée/)).toBeInTheDocument()
+    expect(screen.getByText(/Aucune étape à valider n’est configurée/)).toBeInTheDocument()
     expect(screen.queryByTestId('ch6-gate-timeline')).toBeNull()
   })
 

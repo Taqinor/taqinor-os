@@ -227,6 +227,7 @@
   text-decoration: none; cursor: pointer;
 }
 .chantiers-v2 .ch-reception__signature { display: flex; flex-direction: column; gap: 12px; }
+.chantiers-v2 .ch-reception__avertis { margin: 0; padding-left: 18px; }
 .chantiers-v2 .ch-reception__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); }
 .chantiers-v2 .ch-reception__zone {
   min-height: 96px; padding: 10px 14px 14px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; align-items: start; gap: 8px;
@@ -264,7 +265,9 @@
   color: var(--ch-texte-1); font-weight: 600; font-size: 13px; text-decoration: underline;
 }
 /* écart 2 — sous le bouton doré : un paragraphe, puis les liens du procès-verbal sur UNE ligne. */
-.chantiers-v2 .ch-reception__signature .ch-reception__apres { margin-top: -2px; }
+.chantiers-v2 .ch-reception__signature .ch-reception__apres { margin-top: -2px; font-size: 14px; }
+.chantiers-v2 .ch-reception__defile:focus-visible { outline: 2px solid var(--ch-navy); outline-offset: 2px; }
+.chantiers-v2 .ch-reception__piece[data-present='sans'] .ch-reception__case { border-style: dashed; }
 .chantiers-v2 .ch-reception__liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin-top: -8px; }
 .chantiers-v2 .ch-reception__liens .ch-reception__lien {
   display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit;
@@ -314,10 +317,19 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
      doré, paragraphe) garde toujours sa place en bas, jamais coupée ; seule la
      liste des pièces remises défile si elle déborde. */
   .chantiers-v2 .ch-reception__droite { min-height: 0; overflow: hidden; }
-  .chantiers-v2 .ch-reception__docs { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .chantiers-v2 .ch-reception__docs { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .chantiers-v2 .ch-reception__docs > * { flex: none; }
+  /* Tour 2 (E11, G6) — seule la liste défile ; une ombre en bas dit qu'il reste des lignes
+     (elle disparaît en fin de liste) ; le bouton du pack reste sous la zone, jamais coupé. */
+  .chantiers-v2 .ch-reception__docs > .ch-reception__defile {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 8px;
+    background:
+      linear-gradient(var(--ch-surface), var(--ch-surface)) bottom / 100% 28px no-repeat local,
+      linear-gradient(transparent, color-mix(in srgb, var(--ch-texte-1) 16%, transparent)) bottom / 100% 14px no-repeat scroll;
+  }
   .chantiers-v2 .ch-reception__separateur,
   .chantiers-v2 .ch-reception__signature { flex: none; }
-  .chantiers-v2 .ch-reception__pieces li { min-height: 44px; padding: 4px 0; }
+  .chantiers-v2 .ch-reception__pieces li { min-height: 48px; padding: 4px 0; }
   .chantiers-v2 .ch-reception__droite { gap: 0; }
 }
 @media (max-width: 960px) {

@@ -43,7 +43,7 @@ const installationsApi = {
   // ACSV4 — annule UNE intervention (motif obligatoire).
   annulerIntervention: (id, motif) => api.post(`/installations/interventions/${id}/annuler/`, { motif }),
   // N4/N9 — checklist d'exécution + saisie de n° de série.
-  getChecklist: (id) => api.get(`/installations/chantiers/${id}/checklist/`),
+  getChecklist: (id, config) => api.get(`/installations/chantiers/${id}/checklist/`, config),
   cocherChecklist: (id, payload) =>
     api.post(`/installations/chantiers/${id}/cocher-checklist/`, payload),
   // NTMOB11 — métadonnées (étape + géoloc/horodatage) d'une photo de
@@ -238,7 +238,7 @@ const installationsApi = {
   retourDepot: (id) => api.post(`/installations/interventions/${id}/retour/`, {}),
 
   // F7/F8 — Photos guidées par shot list (stockage objet générique).
-  getPhotos: (id) => api.get(`/installations/interventions/${id}/photos/`),
+  getPhotos: (id, config) => api.get(`/installations/interventions/${id}/photos/`, config),
   // Revue chantier 26/10/2026 — geo optionnel : lat, lng, accuracy_m,
   // client_ts (best-effort, jamais requis).
   ajouterPhoto: (id, file, slot, phase, geo) => {
@@ -264,7 +264,7 @@ const installationsApi = {
   deleteTypeIntervention: (id) => api.delete(`/installations/types-intervention/${id}/`),
 
   // ── F9 — N° de série par composant (+ OCR swappable no-op) ──
-  getSerials: (id) => api.get(`/installations/interventions/${id}/serials/`),
+  getSerials: (id, config) => api.get(`/installations/interventions/${id}/serials/`, config),
   ajouterSerial: (id, {
     produit, designation, slot, numero_serie, file, client_op_id,
     caracteristiques, capture_source,
@@ -342,7 +342,7 @@ const installationsApi = {
     api.post(`/installations/interventions/${id}/confirmer-tool-return/`, {}),
 
   // ── F18 — Consignes de sécurité (sign-off) ──
-  getSafety: (id) => api.get(`/installations/interventions/${id}/safety/`),
+  getSafety: (id, config) => api.get(`/installations/interventions/${id}/safety/`, config),
   cocherSafety: (id, cle, coche) =>
     api.post(`/installations/interventions/${id}/cocher-safety/`, { cle, coche }),
   signerSafety: (id) =>
@@ -809,8 +809,8 @@ const installationsApi = {
 
   // Revue chantier 26/10/2026 — séries attendues vs relevées d'une
   // intervention (contrat intervention_serials_attendus.json).
-  getSerialsAttendus: (id) =>
-    api.get(`/installations/interventions/${id}/serials-attendus/`),
+  getSerialsAttendus: (id, config) =>
+    api.get(`/installations/interventions/${id}/serials-attendus/`, config),
 
   // ── Revue chantier 26/10/2026 — suivi GPS automatique (loi 09-08 / CNDP
   // 17-2014). Le technicien lit la notice et en accuse réception UNE fois ;
@@ -819,8 +819,8 @@ const installationsApi = {
   // lot ; il consulte ses propres positions (droit d'accès). Contrats :
   // apps/installations/contract_samples/gps_mon_consentement.json et
   // intervention_presence.json. ──
-  getMonConsentementGps: () =>
-    api.get('/installations/gps-consentements/mon-consentement/'),
+  getMonConsentementGps: (config) =>
+    api.get('/installations/gps-consentements/mon-consentement/', config),
   accepterConsentementGps: () =>
     api.post('/installations/gps-consentements/mon-consentement/accepter/', {}),
   // `positions` : [{ lat, lng, accuracy_m, captured_at }] (≤ 20) ; les

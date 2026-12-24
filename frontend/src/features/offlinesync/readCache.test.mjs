@@ -47,3 +47,16 @@ test('NTMOB27: un store indisponible ne fait jamais échouer l\'app', async () =
   // Les appelants entourent TOUJOURS le cache d'un `.catch` (cf. MaJourneePage) :
   // ce test documente que le module ne prétend pas avaler les erreurs du store.
 })
+
+test('deux écritures simultanées gardent les deux fiches', async () => {
+  // Magasin lent, comme IndexedDB : chaque lecture rend un instantané.
+  let base = {}
+  const pause = () => new Promise((ok) => { setImmediate(ok) })
+  const cache = createReadCache({ store: {
+    async load() { const vu = { ...base }; await pause(); return vu },
+    async save(e) { await pause(); base = { ...e } },
+  } })
+  await Promise.all([cache.put('tournee', 'j', [1]), cache.put('checklist', 12, { items: [] })])
+  assert.ok(await cache.get('tournee', 'j'))
+  assert.ok(await cache.get('checklist', 12))
+})

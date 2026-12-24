@@ -26,3 +26,63 @@ Gardes relancées sur l'ensemble, vertes : flake8 backend, `lint-imports` (22 ke
 - **ACHT1532** (fait par un sous-agent, diff relu) : `signer-client` appelle `documents.builders.figer_bon_livraison_signe` : bon de livraison SEUL figé et partagé, à toute étape. Les PV déjà figés restent en GED, restent servis et partagés : rien n'est supprimé ni retiré, on n'en crée plus par ce chemin. Attentes alignées (bon de livraison seul) dans `test_adoc_signature_fige_documents.py`, `tests_revue_chantier_reception.py`, `test_adoc_signature_client_validee.py`, `documents/tests/test_adoc_documents_signes_figes.py` ; test ajouté `test_signature_a_l_etape_signe_bl_seul_et_pv_deja_fige_garde`. Restes signalés, hors périmètre : l'e-mail de réception (`services.py`) annonce encore « PV et BL dès leur signature » ; à partir de « Installé », l'ancien `GET documents/chantiers/<pk>/pv-reception/` imprime encore sur le PV la signature donnée pour le bon de livraison (à trancher par Reda) ; textes de `views/commissioning.py` qui parlent de « PV signé ».
 - **ACHT1533** : clé d'échéance retenue = `mise_en_service` (puis `pose`, `installation`). **Champ demandé au lot `srv-terrain` : `JalonProjet.cle_echeance`** (texte court, vide autorisé, `max_length` ≥ 40 pour les clés suffixées `#n`). Mon code est écrit contre ce nom et ne lit ni n'écrit rien tant que le champ n'existe pas (comportement d'hier). Dès qu'il existe : le jalon reçoit la clé de son échéance dans la même écriture, et `ventes.selectors.tranche_facturee(devis, type, cle_echeance)` + `chantiers_a_facturer` jugent par clé (nouveau sélecteur `ventes.selectors.echeances_a_venir`). Test « matériel facturé, puis Installé → rappel mise en service » écrit dans `tests_adoc172_jalons_statut.py`, SAUTÉ tant que le champ manque ; la règle est prouvée sans base par `JalonsNonFacturesTests` (lancé, vert).
 - Vu en passant, pas de mon lot : avant la dernière fusion, `check_api_shapes.py` signalait `docs/api-contracts.md` en retard (routes « photos client » d'un autre lot) ; vert après fusion.
+
+## CI de la PR (tête 40f0268c45) — deux rouges corrigés
+
+Branche fusionnée avec `origin/dev-l5-chantiers-lot3` (sans rebase). Gardes relancées, vertes : flake8 backend, `check_tests_sautes_environnement.py` (135 sauts, tous signés), `check_forme_code.py`, `check_ownership.py`. Tests à base toujours « non lancés » ici : c'est la CI qui les jugera.
+
+- **Shard 7, `chantiers/materiel/` 200 au lieu de 403** : la décision COUVRE le cas, donc c'est le TEST qui est recalé, `permissions.py` n'est pas touché. D-CHL5-10 (`DECISIONS-2312.md`, « Technicien et commercial sans droit d'achat : "à charger" seulement », confirmé) ; `docs/claude-memory/chantiers-decisions-l5.md` ne la cite que par renvoi (« D-CHL5-6 à 14 »). Limite de lecture : la décision dit « commercial », j'y range les deux rôles Commercial et Commercial responsable. `tests_asec11_revue_chantier_depuis_devis.py` : `materiel/` sort de la liste des 403 ; nouveau test `test_le_commercial_lit_materiel_a_charger_seulement` (200, seules les clés `date` et `a_charger`, aucun mot prix / montant / coût / achat / marge / total dans la réponse).
+- **stage-names, ENF23** : les trois `skipUnless` d'attente de migration sont retirés (`tests_adoc172_jalons_statut.py::test_acht1533_…`, deux tests de `tests_fg302_indispo.py`), avec les constantes devenues mortes. Le test ACHT1533 tourne donc pour la PREMIÈRE fois en CI : il n'a jamais été lancé ici.
+
+## Tour 2 du Planning (pile réelle) — deux points de règle
+
+Branche à jour de `origin/dev-l5-chantiers-lot3` (fusion : rien à fusionner). Gardes vertes : flake8 backend, `lint-imports` (22 kept), `check_forme_code.py` (OK C20), `check_ownership.py`, `check_api_shapes.py`. 3 tests sans base lancés, verts ; **les 7 tests à base de `tests_garde_absence.py` ne sont pas lancés ici** (la CI les jugera).
+
+### (1) G1 — pose acceptée sur une équipe absente : corrigé
+
+Cause : aucun chemin d'écriture ne lisait les indisponibilités ; seule la suggestion de créneau les évitait. UNE garde, `apps/installations/garde_absence.py`, même lecture que le Planning (`planning_semaine.lire_indisponibilites` : jour où TOUTE l'équipe est absente, celui que l'écran hachure). Refus 409 sous `date_prevue`, par exemple : « Pose refusée le 29/12/2026 : Équipe Youssef indisponible : véhicule au garage (jusqu'au 31/12/2026 inclus). Choisissez une autre date ou une autre équipe. » Directeur : 409 marqué passable outre, puis rejeu avec l'en-tête commun, ligne au journal et à l'historique de l'intervention APRÈS l'écriture.
+
+Chemins couverts, un test chacun :
+- création d'une intervention (`POST interventions/`) : `test_creation_d_une_pose_refusee` ;
+- PATCH d'une intervention, date ou équipe (c'est ce qu'appellent le déplacement du Planning et le créneau proposé accepté : `updateIntervention`) : `test_patch_de_la_date_refuse_puis_directeur_passe_outre`, `test_patch_de_l_equipe_refuse` ;
+- `POST interventions/<pk>/confirmer-rdv/` : `test_confirmer_rdv_refuse_puis_directeur` ;
+- replanification en masse : `test_replanification_en_masse_refusee` (une pose refusée fait refuser TOUT le lot, rien n'est écrit) ;
+- « planifie la pose » de l'assistant (`POST chantiers/<pk>/planifier-pose/`, pose ouverte déplacée) : `test_planifier_pose_refuse_sans_rien_ecrire`.
+Branchement : un mixin sur `InterventionSerializer` (création + PATCH) et deux lignes dans le service unique `services.replanifier` (les trois autres chemins).
+
+Limites, dites :
+- Le PATCH du CHANTIER (`date_pose_prevue`) n'est PAS gardé : un chantier ne porte pas d'équipe ; dès qu'une intervention de pose existe, c'est SA date qui fait foi (`date_de_pose.py:66`), et elle est gardée.
+- La garde porte sur l'ÉQUIPE de l'intervention (`equipe_ref`). Une pose sans équipe nommée, affectée à un seul technicien lui-même absent, n'est pas refusée (non demandé).
+- Seules les POSES sont gardées (pas un contrôle ni une mise en service).
+- La pose CRÉÉE par l'assistant n'a pas d'équipe : rien à garder à cet instant.
+- Les écritures directes en base (synchro terrain, commandes de gestion) ne passent pas par ces chemins.
+
+### (2) « Acompte exigé » et déplacement d'une pose déjà planifiée : rien changé
+
+La garde d'acompte ne vaut que pour deux moments, jamais pour un déplacement :
+- le passage du chantier à « Planifié » : `apps/installations/services.py:6027-6032` (c'est ce que fige `GardeAcompteTests`, non touché) ;
+- une pose DATÉE POUR LA PREMIÈRE FOIS : `views/intervention.py:515` (`old.date_prevue is None and date_new`, ou changement de type) et `planification_pose.py:109` (retour immédiat si la pose a déjà une date).
+Déplacer une pose déjà datée ne la rejoue donc pas, par construction (ACSV12), et je n'ai rien modifié. De plus la garde ne bloque que si le réglage société « acompte avant planification » est allumé (`services.py:5629`, éteint par défaut) : si l'écran affiche « acompte exigé » alors que ce réglage est éteint, l'écran et la garde ne lisent pas la même chose. Je n'ai pas pu le vérifier ici (pas de pile) : à regarder côté écran. Si Reda veut qu'un déplacement soit refusé tant que l'acompte n'est pas encaissé, c'est une décision nouvelle.
+
+## Critique adverse du serveur, tour 2 (tête 66e0717f77)
+
+**Le fichier de la critique (`critique/serveur-regles-tour2.md`) n'était pas encore sur `origin/dev-l5-chantiers-lot3` à deux lectures** : j'ai travaillé depuis le message de l'orchestrateur, sans le tableau complet des chemins. À recroiser quand il arrive.
+
+Gardes vertes sur l'ensemble : flake8 backend, `lint-imports` (22 kept), `check_api_shapes.py`, `check_forme_code.py` (OK C20), `check_ownership.py`, carte de l'assistant. 17 tests sans base lancés, verts. **Tous les tests à base (nouveaux et recalés) ne sont pas lancés ici.** Aucune attente du gel K10 ne change : il ne passe ni par `avancer-etape`, ni par l'agenda, ni par une création d'intervention du Technicien.
+
+SÉRIEUX
+1. **`avancer-etape` contournait ACHT1531 — corrigé.** La vue appelle `regles_etape.avancer_par_etape` : même garde, même 409 sous `statut`, marqué passable outre pour le Directeur, passe-outre inscrit après le passage. Tests : `tests_acht_machine_etats::test_avancer_etape_exige_le_meme_bon_envoye`, `test_avancer_etape_passe_avec_un_bon_envoye`.
+2. **Le Technicien redatait par l'agenda — fermé.** `POST reporting/calendar/reschedule/` : 403 en clair pour le rôle Technicien sur `pose`, `mise_en_service` et `intervention` ; il garde la lecture. Règle lue chez `installations` (`droits_intervention.peut_redater_par_l_agenda`, `TYPES_AGENDA_DU_BUREAU`), pas recopiée. Choix de l'orchestrateur du 24/12 : ACHT1529 (« planifier est un geste du bureau ») est plus récente qu'ASEC11 et l'emporte. **Écart avec la consigne, voulu et à trancher** : la consigne dit « ne redate RIEN » ; je n'ai PAS fermé le type `activite` (la tâche personnelle du technicien, pas la planification d'un chantier : `tests_calendar::test_reschedule_activite_hors_vue_404` le laisse déplacer SA tâche). Une ligne à ajouter à `TYPES_AGENDA_DU_BUREAU` si « rien » inclut ses tâches. Test recalé : `reporting/tests_calendar.py::test_reschedule_hors_portee_404` (le Technicien : 403 sur sa propre intervention, sur celle d'un autre, sur une pose et une mise en service ; l'admin déplace toujours).
+3. **Le Technicien créait une pose datée et levait l'acompte — fermé.** `create` ajouté aux gestes du bureau (`views/intervention_liens.py`) : 403 pour le rôle Technicien sur toute création d'intervention. Le motif `motif_override_acompte` d'une intervention n'est plus lu que d'un compte du bureau (`gere_les_interventions`) ; d'un autre il est ignoré, donc la garde refuse. Le Responsable garde la levée par motif : c'est ce que fige `GardeAcompteTests` sur le chantier, je ne l'ai pas restreinte au seul Directeur. Tests : `tests_garde_absence::CreationInterventionTests` (3) ; recalé : `tests_acht55_gardes_inline.py` (le Technicien : 201 → 403 à la création). Le message 403 réutilisé dit « valider, annuler, supprimer ou changer la date » sans le mot « créer » : texte à compléter par le lot qui le possède.
+
+Autres chemins regardés, non modifiés, avec la raison :
+- `apps/sav/views.py` (`planifier`, `replanifier`, `planifier_intervention`) : gardés par `sav_gerer`, que le rôle Technicien PORTE (décision antérieure NTSRV40). Ils datent une tournée de ticket et créent un DÉPANNAGE, jamais une pose : la garde d'absence (poses) ne s'y applique pas. Les fermer au Technicien change les droits du SAV, autre unité : décision à prendre, pas faite.
+- Interventions récurrentes (`services.py`, génération planifiée) : aucun utilisateur, donc aucune question de rôle ; type et technicien de la récurrence, pas d'équipe : rien à garder.
+- « Champs ouverts aux automatisations » : je n'ai trouvé aucune écriture de `date_prevue` / `date_pose_prevue` hors `installations` et `reporting/calendar.py` (recherche par nom de champ). Sans le tableau de la critique, je ne peux pas affirmer que la liste est complète.
+- Agenda, `pose` / `mise_en_service` par un compte du bureau : écrit toujours la date du chantier sans garde d'absence (un chantier ne porte pas d'équipe) ; inchangé.
+
+MINEURS
+4. **Masse** : une pose dont l'équipe est absente va dans `non_resolues`, le reste du lot est déplacé (`tests_garde_absence::test_replanification_en_masse_laisse_la_pose_non_resolue`).
+5. **Saut du Directeur sans bon** : l'effet annoncé ajoute « Aucun bon de commande fournisseur de ce chantier n'est envoyé : ce sera inscrit aussi. » et la ligne du journal finit par « ; aucun bon de commande fournisseur envoyé » (tests sans base lancés + `test_saut_du_directeur_sans_bon_annonce_et_inscrit`).
+- `planifier-pose` crée une pose sans équipe : pas de garde possible à cet instant, l'équipe se choisit ensuite par le PATCH, qui est gardé. Inchangé.
+- `POST interventions/` avec un statut refusé laissait la ligne : la création tient maintenant dans une transaction (`CreationAtomiqueMixin`, test `test_statut_refuse_ne_laisse_aucune_ligne`).

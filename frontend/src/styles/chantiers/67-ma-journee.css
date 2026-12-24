@@ -19,15 +19,21 @@
   font-family: var(--ch-police-titre); font-size: 22px; font-weight: 600;
   line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.chantiers-v2 .ch-journee__date { font-size: 14px; color: var(--ch-texte-2); }
+.chantiers-v2 .ch-journee__bonjour[data-long] { font-size: 18px; line-height: 25px; }
+.chantiers-v2 .ch-journee__date {
+  font-size: 14px; color: var(--ch-texte-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 .chantiers-v2 .ch-journee__envoi {
   display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-  min-height: 48px; padding: 0 14px 0 12px; border-radius: 24px;
+  position: relative; min-height: 44px; padding: 0 14px 0 12px; border-radius: 22px;
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
   border: 1px solid color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface));
   color: color-mix(in srgb, var(--ch-or-texte) 60%, var(--ch-texte-1)); font-size: 14px; font-weight: 700;
 }
 .chantiers-v2 .ch-journee__envoi svg { color: var(--ch-or-texte); }
+/* 44 px à l'œil (maquette), 48 px au doigt. */
+.chantiers-v2 .ch-journee__envoi::after { content: ""; position: absolute; inset: -3px 0; }
+.chantiers-v2 .ch-journee__envoi-detail { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; font-size: 15px; }
 .chantiers-v2 .ch-journee__envoi[data-echec] {
   border-color: var(--ch-refus); border-width: 2px;
 }
@@ -52,7 +58,8 @@
   display: flex; flex-direction: column; gap: 0;
   padding: 18px 18px 16px; border-radius: 24px;
   background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ch-or) 22%, transparent), transparent 60%),
+    radial-gradient(80% 80% at 92% 0%, color-mix(in srgb, var(--ch-or) 40%, transparent),
+      color-mix(in srgb, var(--ch-or) 6%, transparent) 55%, transparent),
     var(--ch-navy);
   color: var(--ch-navy-texte);
   box-shadow: 0 18px 40px color-mix(in srgb, var(--ch-navy) 28%, transparent);
@@ -69,6 +76,8 @@
   display: inline-flex; align-items: center; gap: 4px; margin-left: auto;
   font-size: 13px; font-weight: 600; line-height: 18px;
   color: color-mix(in srgb, var(--ch-ok) 45%, var(--ch-navy-texte));
+  /* Le vert vif de la maquette : la teinte de --ch-ok, éclaircie pour le navy. */
+  color: oklch(from var(--ch-ok) 0.856 0.095 h);
 }
 .chantiers-v2 .ch-journee__nom {
   margin-top: 10px; letter-spacing: -0.02em;
@@ -126,6 +135,9 @@
 }
 .chantiers-v2 .ch-journee__h2-rang .ch-journee__h2 { flex: none; }
 .chantiers-v2 .ch-journee__h2-rang .ch-journee__gps { min-width: 0; margin-left: auto; padding-right: 4px; }
+/* Tour 2 (forme) — 11 et 12 px au-dessus des titres, comme la maquette. */
+.chantiers-v2 .ch-journee__hero + .ch-journee__bloc { margin-top: 1px; }
+.chantiers-v2 .ch-journee__bloc + .ch-journee__bloc { margin-top: 2px; }
 .chantiers-v2 .ch-journee__liste {
   display: flex; flex-direction: column; border-radius: 18px;
   background: var(--ch-surface); box-shadow: var(--ch-ombre-posee);
@@ -139,6 +151,10 @@
 .chantiers-v2 .ch-journee__ligne--demain .ch-journee__libelle { font-size: 15px; }
 /* Lot 3 (écart 4) — la ligne « Demain … » tient sur une ligne : seul le nom se coupe. */
 .chantiers-v2 .ch-journee__demain { display: flex; min-width: 0; line-height: 20px; white-space: pre; }
+.chantiers-v2 .ch-journee__demain[data-deux-lignes] {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal;
+  letter-spacing: -0.01em;
+}
 .chantiers-v2 .ch-journee__demain-fixe { flex: none; }
 .chantiers-v2 .ch-journee__demain-nom {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
@@ -252,6 +268,15 @@
 .chantiers-v2 .ch-journee__jour-contenu :is(button, a):not(.ch-journee__carte *) { min-height: 48px; }
 .chantiers-v2 .ch-journee__jour-contenu summary { display: flex; align-items: center; min-height: 48px; font-size: 15px; }
 .chantiers-v2 .ch-journee__cible { min-height: 48px; }
+/* Tour 2 (G6) — « Appeler », « Itinéraire » et les rangs en or sur blanc (1,8) : bleu des liens. */
+.chantiers-v2 .ch-journee__jour-contenu .text-primary { color: var(--ch-lien); }
+.chantiers-v2 .ch-journee__jour-contenu .text-warning { color: var(--ch-or-texte); }
+/* Tour 2 (G9) — feuille GPS : croix de 48 px au doigt. */
+.ch-notice-gps > button[aria-label='Fermer'] {
+  display: inline-flex; align-items: center; justify-content: center; top: 4px; right: 4px; width: 48px; height: 48px;
+}
+/* Tour 2 (G10) — l'heure d'une photo se lit en entier, sur deux lignes. */
+.chantiers-v2 .ch-journee__series .max-w-20.truncate { font-size: 13px; line-height: 16px; white-space: normal; }
 /* La carte (Leaflet) garde ses calques dans son propre empilement : la zone or
    collante reste au-dessus sans z-index. */
 .chantiers-v2 .ch-journee__carte { position: relative; isolation: isolate; }
@@ -294,16 +319,29 @@
    basse de la coquille n'a plus lieu d'être, la liste s'arrête au-dessus. */
 @media (max-width: 767px) {
   .layout:has(.ch-journee) .header,
-  .layout:has(.ch-journee) .bottom-tabbar { display: none; }
+  .layout:has(.ch-journee) .bottom-tabbar,
+  /* Verdict P4 n°1 (1) — hors ligne, UN signal : la ligne « Hors ligne · … » de l'en-tête
+     de l'écran. Le bandeau général (OfflineBanner) poussait tout de 52 px. */
+  .layout:has(.ch-journee) > .layout-main > [role="status"].bg-warning { display: none; }
   .layout-content:has(.ch-journee) {
     padding: env(safe-area-inset-top) 0 0;
   }
   .layout:has(.ch-journee) main:focus { outline: none; }
+  /* Tour 2 (forme) — l'ombre du menu fermé, rangé hors de l'écran, grisait 15 px à gauche. */
+  .layout:has(.ch-journee):not(.drawer-open) .sidebar { box-shadow: none; }
+  /* Tour 2 — un message passager se pose sous l'en-tête (réseau, date, envoi), jamais dessus. */
+  body:has(.ch-journee) [data-sonner-toaster][data-y-position='top'] { top: 68px; }
+  /* Verdict P4 n°1 — le pied reste collé en bas même quand la page est plus courte
+     que l'écran (il flottait 4 à 18 px trop haut). */
+  .layout-content:has(.ch-journee),
+  .layout-content :is(.route-fade, .ch-coque, .ch-coque__ecran):has(.ch-journee) { display: flex; flex-direction: column; }
+  .layout-content :is(.route-fade, .ch-coque, .ch-coque__ecran):has(.ch-journee),
+  .layout-content .ch-journee { flex: 1 0 auto; width: 100%; }
   /* ACHT1342 — marges et rythme de la maquette : 16 px de côté, 14 px en haut,
      10 px entre les blocs ; le pied (or + onglets) bord à bord. */
   .chantiers-v2.ch-journee { padding: 14px 16px 0; gap: 10px; }
   .chantiers-v2 .ch-journee__zone-or {
-    margin: 0 -16px; padding: 4px 16px 0;
+    margin: auto -16px 0; padding: 4px 16px 0;
     display: flex; flex-direction: column; gap: 8px;
     background: var(--ch-fond);
   }
@@ -351,8 +389,11 @@
 }
 /* ACHT1342 — puce de suivi GPS (figé 14 : visible) à 13 px, « Pourquoi ? »
    cible de 48 px sans épaissir la ligne. */
-.chantiers-v2 .ch-journee__gps [data-testid='gps-tracking-toggle'] button { min-height: 48px; margin: -14px 0; }
-.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] { line-height: 20px; }
+.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] { position: relative; line-height: 20px; color: var(--ch-texte-2); }
+/* Verdict P4 n°1 (2) — « Pourquoi ? » jaune sur crème (1,71) : couleur des liens de
+   l'écran ; toute la puce est la cible (48 px), sans épaissir la ligne. */
+.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] button { min-height: 48px; margin: -14px 0; color: var(--ch-lien); }
+.chantiers-v2 .ch-journee__gps [data-testid='gps-suivi-puce'] button::after { content: ""; position: absolute; inset: -14px 0; }
 /* ACHT1342 (écart B) — saisie des séries dans la feuille : champs de 48 px,
    texte ≥ 13 px, bouton de fichier à la taille d'une cible. */
 .chantiers-v2 .ch-journee__series :is(input:not([type='file']), select) { min-height: 48px; font-size: 16px; }
