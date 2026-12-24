@@ -49,7 +49,8 @@ class InterventionReserveeAuBureauMixin:
 
     def _geste_du_bureau(self, request):
         action = getattr(self, 'action', None)
-        if action in ('annuler', 'destroy', 'replanifier_en_masse'):
+        # Critique du serveur (tour 2) : créer une intervention, c'est planifier.
+        if action in ('annuler', 'destroy', 'replanifier_en_masse', 'create'):
             return True
         if action == 'confirmer_rdv':  # ACHT1529 — une date dans le corps = redater
             corps = request.data if hasattr(request.data, 'get') else {}
@@ -64,6 +65,27 @@ class InterventionReserveeAuBureauMixin:
         if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
             self.permission_denied(request, message=MESSAGE_RESERVE_AU_BUREAU)
         super().check_permissions(request)
+
+
+class CreationAtomiqueMixin:
+    """Critique du serveur (tour 2) — ``POST interventions/`` dans UNE
+    transaction : un statut refusé après l'enregistrement (409) ne laisse plus
+    la ligne créée."""
+
+    def create(self, request, *args, **kwargs):
+        from django.db import transaction
+        with transaction.atomic():
+            return super().create(request, *args, **kwargs)
+
+
+def motif_override_acompte(request):
+    """Le motif qui lève la garde d'acompte d'une pose n'est lu que d'un
+    compte qui fait les gestes du bureau sur une intervention
+    (``gere_les_interventions``) ; de tout autre, il est ignoré."""
+    from ..droits_intervention import gere_les_interventions
+    if not gere_les_interventions(request.user):
+        return ''
+    return (request.data.get('motif_override_acompte') or '').strip()
 
 
 MESSAGE_NOTE_HORS_EQUIPE = (
@@ -115,7 +137,7 @@ class JourChantierMixin:
 
 
 class CouperLienRapportMixin(LienRapportAuBureauMixin, InterventionReserveeAuBureauMixin,
-                             NoteDeSonInterventionMixin, JourChantierMixin):
+                             CreationAtomiqueMixin, NoteDeSonInterventionMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79
