@@ -30,9 +30,12 @@ dépôt). Le PDF client reste l'affaire exclusive de ``/proposal`` (règle #4).
 """
 import contextlib
 import contextvars
+import dataclasses
 import hashlib
 import json
 import logging
+
+from apps.ventes.domain import chaines_schema_ci
 
 logger = logging.getLogger(__name__)
 
@@ -799,8 +802,6 @@ def construire_entree_et_source(devis, overrides=None, *,
     désormais la même option que l'onduleur et que la batterie. Il retombait
     auparavant sur la vue SANS par le défaut de ``cible_depuis_lignes``.
     """
-    import dataclasses
-
     from core.electrique.types import (
         EntreeElectrique, REGIME_TT, REGIMES_CONNUS,
         TEMP_CHAUD_DEFAUT_C, TEMP_FROID_DEFAUT_C)
@@ -900,7 +901,9 @@ def construire_entree_et_source(devis, overrides=None, *,
               "longueurs": source_longueurs, "regime": source_regime}
     if sur_surfaces:  # ACAL2159 — la marque rangée avec l'étude (absente : empreintes d'avant inchangées)
         source["groupes"] = GROUPES_SURFACES
-    return dataclasses.replace(entree, dc_m=dc_m), source, bool(site)
+    # Devis C&I : les chaînes VENDUES (nombre, longueur, onduleur), jamais une seconde découpe.
+    return (*chaines_schema_ci.imposer_les_chaines(
+        devis, dataclasses.replace(entree, dc_m=dc_m), source, variante), bool(site))
 
 
 # ── Empreinte des ENTRÉES (idempotence QJ17) ─────────────────────────────────
@@ -914,8 +917,6 @@ def empreinte_entree(devis, entree, source=None):
     PAS : rien de monétaire, rien d'horodaté — deux calculs identiques à des
     dates différentes doivent donner la MÊME empreinte.
     """
-    import dataclasses
-
     from core.electrique.types import spec_onduleur_pour_empreinte
 
     charge = {
@@ -940,6 +941,7 @@ def empreinte_entree(devis, entree, source=None):
         "longueur_chaine_forcee": entree.longueur_chaine_forcee,
         "zone_keraunique": entree.zone_keraunique,
         "inclure_prise_terre": entree.inclure_prise_terre,
+        **chaines_schema_ci.empreinte_des_chaines(entree),  # vide hors C&I : empreinte d'avant
     }
     if source is not None:
         # ACAL165 — devis LIÉ à un calepinage : la provenance entre dans
@@ -1072,6 +1074,9 @@ def projeter_contrat(entree, resultat, source_entree=None):
                 "designation": entree.onduleur.designation or "",
                 "ac_kw": _arrondi(entree.onduleur.ac_kw, 2),
                 "n_mppt": int(entree.onduleur.n_mppt or 0),
+                # Plusieurs onduleurs vendus : les entrées d'UN appareil (« Ond. 2 · MPPT 1 »).
+                **({"mppt_par_onduleur": entree.onduleur.mppt_par_onduleur}
+                   if entree.onduleur.mppt_par_onduleur else {}),
                 # Reste ``None`` tant qu'aucune fiche ne le donne : le schéma ne
                 # publie un rendement que lorsqu'il en connaît un (cf. PVFCH).
                 "rendement_euro_pct": _arrondi(
@@ -1191,6 +1196,7 @@ def objets_moteur_depuis_contrat(design):
             rendement_euro_pct=(
                 _flottant(onduleur_src.get("rendement_euro_pct"), 0.0) or None),
             designation=str(onduleur_src.get("designation") or ""),
+            mppt_par_onduleur=_entier(onduleur_src.get("mppt_par_onduleur"), 0) or None,
         ),
         groupes=(GroupePan(label="Toiture", nb_modules=nb_modules,
                            azimut_deg=0.0, inclinaison_deg=0.0),),
@@ -1810,7 +1816,8 @@ def _chaines_du_calepinage(devis, documents):
 
     calepinage = calepinage_du_devis(getattr(devis, "pk", None),
                                      getattr(devis, "company", None))
-    if calepinage is None or _conception_a_jour(devis, calepinage) is not True:
+    if (calepinage is None or _conception_a_jour(devis, calepinage) is not True
+            or chaines_schema_ci.chaines_du_devis_font_foi(devis)):
         return
     plan = schema_electrique_du_calepinage(calepinage)
     if not plan or not plan.get("chaines"):

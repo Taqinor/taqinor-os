@@ -35,7 +35,7 @@ from core.electrique.schema import (
     _STYLES_DE_CHAINE, MENTION_A_CONFIRMER, MENTION_DECOUPLAGE, PALETTE_CHAINES,
     blocs_du_schema,
 )
-from core.electrique.types import fr
+from core.electrique.types import fr, onduleur_et_entree
 
 __all__ = [
     "VERSION_DOCUMENT", "SOURCE_CALEPINAGE", "SOURCE_CONCEPTION_DEVIS",
@@ -164,23 +164,28 @@ def chaines_colorees(chaines):
     return [par_numero[numero] for numero in sorted(par_numero)]
 
 
-def chaines_du_resultat(resultat):
+def chaines_du_resultat(resultat, par_onduleur=None):
     """Les chaînes du MOTEUR (``ResultatElectrique.chaines``), dans son ordre.
 
     Le numéro est celui du repère (« CH7 » → 7) quand il en porte un, sinon le
     rang ; l'entrée est l'entrée MPPT ; ``onduleur`` reste ``None`` : la
-    conception d'un devis ne rattache aucune chaîne à un exemplaire.
+    conception d'un devis ne rattache aucune chaîne à un exemplaire. Sauf
+    ``par_onduleur`` (plusieurs onduleurs, entrées numérotées à la suite) :
+    l'exemplaire et SON entrée sont alors nommés.
     """
     sortie = []
     for rang, chaine in enumerate(getattr(resultat, "chaines", ()) or (),
                                   start=1):
         chiffres = "".join(c for c in str(getattr(chaine, "repere", "") or "")
                            if c.isdigit())
+        exemplaire, entree = None, getattr(chaine, "mppt", None)
+        if par_onduleur and entree:
+            exemplaire, entree = onduleur_et_entree(entree, par_onduleur)
         sortie.append({
             "numero": int(chiffres) if chiffres else rang,
             "nb_panneaux": getattr(chaine, "nb_modules", None),
-            "onduleur": None,
-            "entree": getattr(chaine, "mppt", None),
+            "onduleur": exemplaire,
+            "entree": entree,
         })
     return tuple(sortie)
 
@@ -395,7 +400,8 @@ def document_schema_electrique(entree, resultat, *, chaines=None,
     masque = bool(standard)
     blocs = blocs_du_schema(entree, resultat, standard=masque)
     protections = _protections(resultat)
-    servies = chaines_colorees(chaines_du_resultat(resultat)
+    par_onduleur = getattr(getattr(entree, "onduleur", None), "mppt_par_onduleur", None)
+    servies = chaines_colorees(chaines_du_resultat(resultat, par_onduleur)
                                if chaines is None else chaines)
     if troncons is None:
         troncons = troncons_du_resultat(resultat)

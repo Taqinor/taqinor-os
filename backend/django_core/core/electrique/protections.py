@@ -331,6 +331,10 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
         1 if nb_chaines else 0)
     puissance_ac_kw = (evaluation.puissance_ac_kw if evaluation is not None
                        else float(entree.onduleur.ac_kw or 0.0))
+    # Onduleurs imposés : chacun a SON départ AC (disjoncteur, différentiel, câble), au plus puissant.
+    departs = len(entree.onduleurs_imposes) or 1
+    if departs > 1:
+        puissance_ac_kw = max(float(i.onduleur.ac_kw or 0.0) for i in entree.onduleurs_imposes)
 
     # ── 1. Fusibles de chaîne — seulement à partir de 3 chaînes en parallèle ──
     calibre_fusible = None
@@ -429,14 +433,19 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
                         % ("tétrapolaire" if triphase else "bipolaire"),
             calibre="%s A / %s V" % (fr(calibre_ac, 0),
                                      fr(entree.tension_reseau_v, 0)),
-            quantite=1,
+            quantite=departs,
             regle_source=("NF C 15-100 §433.1 — Ib ≤ In : Ib = %s pour %s kW "
                           "en %s, calibre normalisé immédiatement supérieur"
                           % (fr_a(ib_ac), fr(puissance_ac_kw, 1),
                              "triphasé 400 V" if triphase
                              else "monophasé 230 V")),
         ))
-        if nb_onduleurs > 1:
+        if departs > 1:
+            alertes.append(
+                "%d onduleurs : le disjoncteur et le câble AC sont ceux du départ de chaque "
+                "onduleur ; la protection de tête et la liaison commune vers le tableau général "
+                "restent à dimensionner" % departs)
+        elif nb_onduleurs > 1:
             alertes.append(
                 "%d onduleurs : le calibre ci-dessus est celui de la protection "
                 "de tête ; chaque onduleur garde en outre son propre organe de "
@@ -473,7 +482,7 @@ def concevoir_protections(entree, resultat_chaines=None, evaluation=None):
                 calibre="%d mA, %s A"
                         % (SENSIBILITE_DDR_MA,
                            fr(calibre_ac or 0.0, 0)),
-                quantite=1,
+                quantite=departs,
                 regle_source=("NF C 15-100 §411.5 / §531.2 — en régime TT la "
                               "protection contre les contacts indirects repose "
                               "sur un différentiel ; type A car un onduleur PV "

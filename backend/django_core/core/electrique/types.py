@@ -439,6 +439,15 @@ class EtageMt:
 
 
 @dataclass(frozen=True)
+class OnduleurImpose:
+    """UN appareil et ses chaînes imposées : ``entrees`` = ``((mppt, nombre de
+    chaînes, modules par chaîne), …)``, ``mppt`` compté sur CET appareil."""
+
+    onduleur: SpecOnduleur
+    entrees: Tuple[Tuple[int, int, int], ...] = ()
+
+
+@dataclass(frozen=True)
 class EntreeElectrique:
     """ENTRÉE COMPLÈTE du moteur — tout ce dont le calcul a besoin, rien de plus.
 
@@ -525,6 +534,11 @@ class EntreeElectrique:
     #: ``chaines_inegales_entre_entrees`` (déclencheur plus large, écrêtage
     #: compris). Hors de toute empreinte d'entrée, comme le précédent.
     chaines_inegales_sur_bloquant_seul: bool = False
+    #: Les chaînes que l'appelant VEND déjà (devis commercial ou industriel) :
+    #: un :class:`OnduleurImpose` par appareil. Vide (défaut) = le moteur
+    #: conçoit ses chaînes, octet pour octet comme avant ; sinon il pose
+    #: celles-ci (``core.electrique.chaines_imposees``) et les contrôle.
+    onduleurs_imposes: Tuple[OnduleurImpose, ...] = ()
 
     @property
     def nb_modules(self):
