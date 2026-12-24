@@ -2056,3 +2056,28 @@ Verts : `stage-names` 195/198 (seuils + son auto-test apportés ; pwsh propre au
 - Tests : 148/148 sur 12 fichiers (140 + 8 neufs, rouges avant) ; eslint, 4 gardes verts ; aucun conflit avec `integration-86`.
 - **Non testé, avoué** : « Auto-remplir » pendant le calcul d'une facture RETAPÉE après un délai pourrait encore composer l'ancienne taille. Demandé à la contre-vérification, avec le risque inverse (un vendeur qui ne peut plus rien composer).
 - Incident de la lane : elle a arrêté son propre lancement de tests par nom de commande et non par numéro de processus ; un lancement identique d'un autre agent aurait pu être arrêté. Si un compte d'un autre agent paraît tronqué à cette heure, le rejouer.
+
+## CONTRE-VÉRIFIÉE (Opus) : `lot69/cloud-onduleurs-annexe-2` @ `43faf16a38` — **PEUT ÊTRE REPRISE, avec deux réserves** ; les 3 motifs du refus de la première version ont disparu
+
+Méthode : devis fabriqués par le code de `main`, relus par `main` puis par la branche, comparés champ par champ. 661 tests, 0 échec ; gardes verts ; `electrical_service.py` 1 999 lignes.
+
+**CHIFFRES VUS PAR UN CLIENT QUI CHANGENT**
+1. **Devis C&I déjà écrits, BROUILLON et ENVOYÉ : seul le nombre d'onduleurs change** (page, schéma, annexes) — 60 kWc 4 → 2 ; 100 : 4 → 2 ; 200 : 8 → 4 ; 500 : 18 → 9 ; deux options 2 → 1 et 6 → 3. HT, TTC, étude identiques. PDF réels de devis déjà écrits : 24/24 HTML identiques.
+2. **Devis RÉSIDENTIELS, 8 sur 48 (brouillon / envoyé) : le nombre d'onduleurs affiché passe de 2 à 1** (juste : 1 vendu), quand le produit coffret / disjoncteur déclare un `role_ci` de protection et que sa désignation dit « onduleur ». **Aucun montant : TTC et lignes de chaque option identiques sur 48/48.** C'est une correction d'affichage, mais elle touche le résidentiel : à savoir avant de reprendre.
+3. **Devis C&I NEUFS** : TTC identique. La provision de remplacement ne compte plus le disjoncteur — 112 160 → 110 000 (60 et 100 kWc), 224 320 → 220 000 (200), 504 720 → 495 000 (500) ; gain net 100 kWc 3 237 266 → 3 239 426. Retour en années inchangé. Au PDF seule l'image de la courbe cumulée change.
+
+| Devis C&I déjà écrits (18) | Résultat |
+|---|---|
+| Accepté / signé avant la mise en service | 8/8 identiques (gardent le faux « 4 × 50 ») |
+| Brouillon / envoyé | 10/10 changent, sur le seul compte |
+| V2 d'un signé | V1 garde 4, V2 affiche 2, TTC identiques |
+
+**Constats**
+1. CORRECTION (partielle) : `classe_ligne.py::role_au_compte` ne lit que le `role_ci` déclaré, pas celui déduit de la fiche (`stock/selectors.py::role_ci_pour`) — un ancien devis envoyé au disjoncteur sans `role_ci` reste à 4 × 50. **Lane relancée.**
+2. CORRECTION (cas étroit) : un vrai onduleur dont la fiche déclare par erreur `coffret_ac` / `protection_ac` disparaît du compte (schéma C&I absent ; option « avec » résidentielle sans onduleur). Garde : `ac_kw` > 0. **Même lane.**
+3. À LA FUSION : conflit avec `schema-ci-chaines` (`electrical_service.py`, CODEMAP). Sa fonction `onduleurs_du_schema.py::est_onduleur` corrige le même défaut SANS le gel : la prendre telle quelle ferait passer les devis signés de 4 à 2 — y porter le gel. Aucun conflit avec `integration-86`.
+4. **À TRANCHER PAR LE FONDATEUR** : D-ACAL-194 ne protège que les devis signés ÉLECTRONIQUEMENT ; la branche gèle aussi les acceptés à la main (précédent ACAL1220).
+5. **À TRANCHER** : la baisse de la provision suit la règle « prix facturé de l'onduleur » (fondateur, 20/08/2026) écrite dans le code (`lignes_classement._cout_onduleur`) mais absente de `decisions.yml`.
+6. Optionnel : bloc « avec » fantôme des C&I neufs à une option (`total_avec` 341 200 → 343 400, non affiché a priori) ; la V2 d'un ancien devis garde l'ancienne provision.
+
+Goldens : seul `role_devis` des disjoncteurs change. « tableau » est un rôle déjà valide. Dossier 82-21 non touché. Non vérifié : tests pdf / slow, bon de commande, facture, stock, écrêtage d'un C&I neuf avec calepinage.
