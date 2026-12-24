@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Download, Upload } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { formatDate, formatNumber } from '../../../lib/format'
+import { dateMaroc, formatNumber } from '../../../lib/format'
 import { Button, Card, Input, Label } from '../../../ui'
 import { downloadBlob, filenameFromResponse } from '../../../utils/downloadBlob'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
@@ -292,7 +292,7 @@ function SourceMeteo({ retenu, calepinageId, onRetire }) {
     const details = [
       retenu.fournisseur ? `fournisseur ${retenu.fournisseur}` : null,
       retenu.depose_le
-        ? `déposé le ${formatDate(retenu.depose_le)}${retenu.depose_par ? ` par ${retenu.depose_par}` : ''}`
+        ? `déposé le ${dateMaroc(retenu.depose_le)}${retenu.depose_par ? ` par ${retenu.depose_par}` : ''}`
         : null,
     ].filter(Boolean).join(', ')
     contenu = `Source météo : fichier ${retenu.nom || 'sans nom'}${details ? ` (${details})` : ''} — remplace PVGIS`
@@ -496,7 +496,7 @@ function DepotMeteo({ calepinageId, onDepose }) {
         >
           Remplace {depose.remplace.nom || 'le fichier précédent'}
           {depose.remplace.depose_le
-            ? ` déposé le ${formatDate(depose.remplace.depose_le)}`
+            ? ` déposé le ${dateMaroc(depose.remplace.depose_le)}`
             : ''}
           {' '}— l’ancien fichier est à la corbeille.
         </p>

@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
-import { dateHeureMaroc, formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { dateHeureMaroc, dateMaroc, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
 import ListeManques from './ListeManques'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -421,7 +421,7 @@ export function BoutonCalculer({
         <p className={variante === 'carte' ? 'rounded-md bg-card p-3 text-sm text-card-foreground' : 'text-sm text-muted-foreground'}
           role="status" data-testid="r27-deja-a-jour">
           {`Simulation déjà à jour, rien n’a changé depuis ${dejaAJour.calcule_le
-            ? `le ${formatDate(dejaAJour.calcule_le)}` : 'le dernier calcul'}.`}
+            ? `le ${dateMaroc(dejaAJour.calcule_le)}` : 'le dernier calcul'}.`}
         </p>
       )}
 

@@ -3,7 +3,7 @@ import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
 import calepinageApi from '../../../../../api/calepinageApi'
-import { ecartEstNul, formatDate, formatEcartPct, formatNumber } from '../../../../../lib/format'
+import { dateMaroc, ecartEstNul, formatEcartPct, formatNumber } from '../../../../../lib/format'
 import { reviserDepuisAtelier } from '../../gardeSortie'
 import { AnnonceDuDevis, Suppose } from '../../../production/BandeauProvenanceProduction'
 import { periodeMeteo } from '../../../production/BandeauProvenanceProduction.helpers'
@@ -286,7 +286,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
       {different && (
         <>
           <p>
-            {'Devis '}{lien}{`${envoye.statut === 'accepte' ? ' accepté,' : ''} envoyé${envoye.envoye_le ? ` le ${formatDate(envoye.envoye_le)}` : ''}${option} : ${dit(duDevis)}`}
+            {'Devis '}{lien}{`${envoye.statut === 'accepte' ? ' accepté,' : ''} envoyé${envoye.envoye_le ? ` le ${dateMaroc(envoye.envoye_le)}` : ''}${option} : ${dit(duDevis)}`}
           </p>
           {/* R28-3 (ACAL1956) — POURQUOI la pose en donne une autre : la phrase SERVIE (`devis_envoye.raison_ecart`), telle quelle. */}
           {envoye.raison_ecart?.phrase && <p className="cal-res-sourdine" data-zone="raison-ecart">{envoye.raison_ecart.phrase}</p>}
