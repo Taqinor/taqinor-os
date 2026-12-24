@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useState } from 'react'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { documentContrat, exempleContrat } from '../../test/fixtures/contractSamples'
 
 // CALX26 — les deux portes réelles (`views/archivage.py`) sont mockées : ce
@@ -969,5 +969,23 @@ describe('FicheCalepinage — champs personnalisés (ACAL294)', () => {
 
     const erreur = await screen.findByTestId('cal-fiche-custom_data-erreur')
     expect(erreur.textContent).toBe('Ce champ n’existe pas.')
+  })
+})
+
+describe('FicheCalepinage — C108-4 « Versions N » ouvre l’historique', () => {
+  const Adresse = () => <p data-testid="adresse">{useLocation().search}</p>
+
+  it.each([
+    ['en guidé', '', '?onglet=versions'],
+    ['en Expert', '?mode=expert&onglet=pente', '?mode=expert&onglet=versions'],
+  ])('%s, le clic sur le compte ouvre l’onglet des versions', async (_nom, depart, attendu) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${DETAIL.id}${depart}`]}>
+        <FicheCalepinage detail={DETAIL} />
+        <Adresse />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('link', { name: `Versions ${DETAIL.versions.total} : voir l'historique` }))
+    expect(screen.getByTestId('adresse').textContent).toBe(attendu)
   })
 })

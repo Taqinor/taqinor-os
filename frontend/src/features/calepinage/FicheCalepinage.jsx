@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { messageRefus, refusServeur } from './commun/refusServeur'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
 import { urlFichierCalepinage } from '../../lib/calage/fichierCalepinage'
 import { useIsAdmin } from '../../hooks/useHasPermission'
@@ -203,6 +203,10 @@ export default function FicheCalepinage({ detail, onRelire }) {
   const identifiant = detail?.id ?? null
   const peutModifier = detail?.permissions?.peut_modifier === true
   const naviguer = useNavigate()
+  // C108-4 — « Versions N » ouvre l'historique, guidé comme Expert ; les autres paramètres (`?mode=`) restent.
+  const [parametres] = useSearchParams()
+  const versVersions = new URLSearchParams(parametres)
+  versVersions.set('onglet', 'versions')
 
   useEffect(() => {
     if (!identifiant) return undefined
@@ -808,7 +812,10 @@ export default function FicheCalepinage({ detail, onRelire }) {
         <Champ cle="versions" label="Versions">
           {versions.total == null ? '—' : (
             <>
-              <span className="fig">{versions.total}</span>
+              <Link to={{ search: `?${versVersions}` }} className="font-semibold text-primary-text underline"
+                aria-label={`Versions ${versions.total} : voir l'historique`}>
+                <span className="fig">{versions.total}</span>
+              </Link>
               {versions.courante_id != null && ` · courante #${versions.courante_id}`}
               {versions.derniere_le && ` · pose enregistrée le ${moment(versions.derniere_le)}`}
             </>
