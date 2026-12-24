@@ -404,3 +404,32 @@ Sur la tête du banc : `check_frontend_query_params`, `check_api_shapes`, `check
 **Non vérifié** : aucune garde rejouée sur `integration-76` @ `83b9e1d4f6` (qui a fusionné la base depuis) ; `tsc` d'`apps/web` signale des erreurs de types jsdom dans `zones.test.ts` et `jeuReglages.test.ts` (l. 965, 1000, 2162-2179), hors des lignes touchées — à établir si elles existent sur l'assemblage.
 
 **Restent à l'orchestrateur** : `documents/publics.js` contre D-ACAL-372 ; le pavage ≈ 3,2 fois plus lent entré dans l'assemblage ; la limite de « Remplir » 500 / 2 000.
+
+## `restes-108`, `taches-76`, `cloud2-plan-grand`, `cloud2-batterie-par-role` (juge Opus, base `fe2e579907`, conflits revus sur `67984c23ff`)
+
+### `lot69/restes-108` @ `8d7dab2133` — **PEUT ENTRER, mais plus rien à fusionner**
+
+- Ses six commits de contenu sont déjà dans la base `67984c23ff` (via `cycle-108`, `c0b21bd065`) : conflit résolu (`BandeauxCoque.test.jsx`, garder la version de la base), l'arbre fusionné est identique à celui de la base. La branche peut être close.
+- Django 18 modules → 396 tests ; vitest 1 003 + 74 ; `node --test` 0 échec ; tous les gardes verts.
+
+### `lot69/taches-76` @ `ea59edad16` — **NE PEUT PAS ENTRER** (deux corrections courtes)
+
+- **Rouges apportés** : (1) `e2eHooks.test.mjs:1149` — hook `cal-doc-co2-omis` hors contrat (commit `ea59edad16`) ; (2) `check_duplicats_litteraux` — `roofPro11/jeuReglages.test.ts:250-257` copié dans `zones.test.ts:1497-1503` / `1520-1527` (commit `ac04e3af57`). Ce sont les rouges 3 et 5 vus sur l'assemblage ; le n° 3 est corrigé par le banc dans `0a1e3e8c7e` (`lot69/cloud-banc76`), le n° 5 par l'assemblage (`46f4de0861`).
+- **Conflit sur `67984c23ff`** : `EtapePanneaux.jsx`, 2 blocs — (1) `KWC_CHIFFRE` de la branche + signature de la base avec `raisonLecture` ; (2) le `<span cal-pan-option-tete…>` de la branche avec `title={raisonLecture ?? undefined}` ; ne pas garder `RAISON_LECTURE_SEULE` (import disparu).
+- Django 22 modules → 788 tests, 0 rouge ; vitest 1 774 + 512 ; à entrées égales, les documents rendus (rapport fr/en/ar, recette, présentation, pertes) sont identiques à la base.
+- Optionnel : un CO₂ sourcé mais non daté entre dans l'empreinte sans être imprimé (rapport dit périmé à tort, lu).
+
+### `lot69/cloud2-plan-grand` @ `b3904ffe79` — **NE PEUT PAS ENTRER**
+
+- **Défaut bloquant, exécuté** : le plan de pose imprimé change mais `VERSION_RENDU` reste à 4 (règle de `services/empreinte_livrable.py:86-90`). Sonde à 400 modules : ancien rendu = 1 feuille, 18 lignes de texte hors page (y = 375,6 mm pour 297) ; nouveau = 3 feuilles, rien hors page. Scénario : l'ancien plan est déjà remis ; une nouvelle remise répond 200 `deja_remise: True`, même numéro, même pièce, `perimee` False — le client garde le plan tronqué, affiché « à jour ». Remède : passer à 5 et refiger. Par lecture : même effet pour le plan de câblage et les feuilles A4 par pan.
+- **Rouge apporté** : flake8 F811, `calepinage/tests/test_elec_ratio_dc_ac.py:445` — `ChampBienAuDelaDeLOnduleurTest` défini deux fois (268 et 445), doublon né de sa fusion de la base ; retirer une copie.
+- Django 16 modules → 499 tests, 0 rouge ; aucun conflit, aucune migration.
+
+### `lot69/cloud2-batterie-par-role` @ `f13519854d` — **NE PEUT PAS ENTRER**
+
+- **Défaut bloquant, exécuté (document client)** : un brouillon interne change le rapport d'étude d'un devis `envoye` ou `accepte`. Devis avec la pompe calculée 18/8 (5,5 kW), puis brouillon interne avec une 30/8 (7,5 kW) : le rapport imprime « Le devis vend la pompe « …30/8 — 7.5 kW… » », ce qui est faux, et l'empreinte change. Chemin : `services/rapport/pompage.py::_bloc_pompe_du_devis` ← `services/ecart_devis.py::autre_pompe_au_devis` ← `ventes/selectors_calepinage.py:507::cible_du_devis_agricole_du_lead` (devis le plus récent, brouillons compris). Remède : comparer au devis envoyé ou accepté ; D-ACAL-322 demande de montrer l'alerte dans l'atelier, pas de l'imprimer.
+- **Rouge apporté** : `check_openapi_schema.py` — `PompeGardeeEnum` absent (remède `--write`). Le rapport imprimé change et `VERSION_RENDU` reste à 4.
+- Django 22 modules → 551 tests, 0 rouge ; vitest 194 ; aucun conflit, aucune migration.
+- Non vérifié : « ajouter une batterie ne retire jamais de panneaux » et capacité nominale, non sondées.
+
+**Commun** : `taches-76`, `cloud2-plan-grand` et `cloud2-batterie-par-role` refigent chacune la même ligne `EMPREINTE_DU_RENDU` — conflit entre elles, refiger après chaque entrée.
