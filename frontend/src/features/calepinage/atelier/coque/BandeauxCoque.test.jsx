@@ -1668,6 +1668,20 @@ describe('TEL-COUCHE L1 — « Les panneaux » : le toit garde sa hauteur et rie
   })
 })
 
+describe('TEL-COUCHE L2 — « Le toit » : la carte reste touchable sous les surcouches', () => {
+  it('adresse et outils au ras des bords, soleil compact (absent sans toit), consigne traversable sous l’adresse', () => {
+    const bloc = BLOC_COUCHE('L2 — CARTE-COUVERTE')
+    expect(bloc).toContain('#rp9-search { top: 4px; }')
+    expect(bloc).toContain('.cal-barre-outils-carte { bottom: 8px; }')
+    expect(bloc).toContain('.cal-toit-soleil svg { display: none; }')
+    expect(bloc).toContain("[data-sans-toit='1'] .cal-coque-sur-carte .cal-toit-soleil { display: none; }")
+    expect(bloc).toContain('.cal-coque-sur-carte .cal-toit-bulle { max-width: 16rem; padding: 6px 10px; pointer-events: none; }')
+    // La pastille ne couvre pas « Surface du toit » : elle passe sous la carte de chiffres.
+    expect(bloc).toContain('.cal-sur-carte-resume) #rp9-studio-scene > .cal-coque-statut.cal-coque-statut { top: 82px; }')
+    expect(bloc).toContain('#rp9-etat-vide { top: calc(var(--cal-libre-haut) + 56px) !important; pointer-events: none;')
+  })
+})
+
 describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
   it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
     const { default: PanneauEtape } = await import('./PanneauEtape')
