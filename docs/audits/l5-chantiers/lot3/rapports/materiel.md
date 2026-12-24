@@ -31,3 +31,30 @@ Incident de session : les commits 6e6a7e25 et 20223c06 ont été poussés avec l
 
 `dev-l5-chantiers-lot3` fusionnée dans la branche (sans conflit). Constat fermé : pour une pose datée sans équipe (`equipe` et `initiale` nuls servis), la ligne de « À charger demain matin » dit « équipe à choisir · Villa X — Rabat » au lieu de « · Villa X — Rabat », et la pastille « ? » au lieu d'un rond vide. Même geste : la clé React de la ligne porte le chantier ET l'intervention (deux sorties sans équipe pouvaient porter la même clé si un numéro d'intervention égalait un numéro de chantier).
 Preuve : un test neuf, rouge sur l'ancien composant (1 échec sur 36), vert après ; `npx vitest run src/features/installations/ecrans` → 2 fichiers, 64 tests passés ; eslint code 0. Lecteurs de `equipe` dans cet écran : liste (l. 105), « Déjà sur le chantier » (l. 138), chargement : les trois ont maintenant le même repli. À juger à l'écran : la pastille « ? ».
+
+## Verdict 1 (tête eea8a886a9) : PROCHE — reprise du 24/12/2026
+
+`dev-l5-chantiers-lot3` fusionnée (sans conflit). `verdicts-1/` et `preuve-1/` n'étaient pas encore poussés : travaillé d'après les constats du message. Tout tient dans les deux mêmes fichiers (`MaterielChantiers.jsx`, `65-materiel.css`) : un seul commit, aucun sous-agent.
+
+| Constat | Sort |
+|---|---|
+| forme 1 « Ctrl K », 40 px, 14 px | fermé : le champ du module (`ChampRechercheModule`, qui porte la pastille ET le raccourci) remplace le mien en plein cadre ; 40 px posés pour Matériel seulement, les autres écrans gardent 44 px |
+| forme 2 « ! manque » gris, signe collé | fermé : la règle grise l'emportait sur l'or (même poids, écrite après) ; signe sur 12 px |
+| forme 3 « Déjà sur le chantier » sous le pli | fermé : fondu et bouton « Déjà sur le chantier : N ↓ » posés sur la liste, qui y mènent (« Voir la suite » pour le reste) ; disparaissent au bout. Interligne ramené à celui de la maquette : lignes de ~78 px au lieu de 88 |
+| forme 4 libellés | fermé : « Liste de chargement » ouvre la vraie liste du chantier (nomenclature servie par `chantiers/<id>/approvisionnement/`, `lignes[].requis`, imprimable, sans prix) ; « × 1 » ; « prêt » ; chargement de demain sur une ligne (client sans la ville, « liste à préparer ») ; tuile « liv. » dorée même si la pose est datée (la date passe dans le détail, « pose ven. 25 ») ; fond beige jusqu'aux bords au téléphone |
+| MAT-2 | fermé : « Choisir l'équipe » quand la date est là, dialogue ouvert sur cette date |
+| MAT-3 | fermé : sans accent ni casse dans les deux sens ; un article ou un fournisseur trouvé amène ses chantiers |
+| MAT-4 | fermé : quantité, client et fournisseur par article ; marge haute ; bouton principal or, « Annuler » effacé |
+| MAT-5 | fermé : même geste et mêmes droits que « Aujourd'hui » (message WhatsApp relu, lien bâti par le serveur, refus dit tel quel) ; sans le droit, « Ouvrir la fiche » |
+
+Non corrigé, c'est au serveur :
+- `demande` et `note` : toujours nulles (`materiel_chantiers.py`, `_en_pose` et `_evaluer`) ; l'écran les affiche dès qu'elles sont servies.
+- MAT-1 (Ferme Aït Lahcen) : je lis `chantiers[].articles_ok`, `articles_total` et `etat` de `GET chantiers/materiel/`. `articles_ok` ne compte que ce qui est DISPONIBLE ou déjà sorti ; un article couvert par un bon envoyé mais pas reçu est « en route ». La fiche coche « Matériel complet » sur `nb_manques == 0` (`prochaine_action.py::_assembler`), où un article commandé n'est plus un manque. Deux définitions de « complet » : à trancher et à unifier au serveur. Le « 0/2 » de la pastille n'a pas été recherché.
+- MAT-6 (Commercial, 403) : la route est gardée par `LectureDuModule`. Le contrat de cette route promet pourtant `{date, a_charger}` au commercial (D-CHL5-10), et l'écran sait rendre cette réponse réduite ; D-CHL5-20 le limite à la lecture de l'état. Les deux textes se contredisent : décision à prendre, l'écran dit pour l'instant le refus du serveur.
+
+Contradiction signalée : le mot « prêt » du bandeau avait été RETIRÉ au lot 1 (NEUF-4, il se confondait avec « prêt à poser ») ; il est remis à la demande du verdict, le test est mis à jour. « jours où une pose commence » est gardé (la maquette dit « jours de pose ») car c'est ce que le serveur compte.
+Doublon signalé : `GesteNouvelles` existe aussi dans `AujourdhuiChantiers.jsx` (autre lot, non exporté) ; à mettre en commun.
+Rouge hors de mon lot, déjà dans la branche d'intégration : `node --test jetons-v2.test.mjs` → 4 passés, 1 échec, `--ch-reception-part` utilisé par `71-reception.css` sans être un jeton de `60-jetons-v2.css`.
+
+Preuves : `npx vitest run src/features/installations/ecrans src/features/installations/coque ChantierApprovisionnement.test.jsx` → 7 fichiers, 141 tests passés ; eslint code 0. 16 tests neufs : 15 rouges sur l'ancienne version, verts sur la nouvelle (le 16e vérifie qu'une liste courte n'annonce rien). Mesure indicative (rendu statique avec la vraie feuille compilée, Chromium local, pas la pile) : 1440×900, page 900 px, champ 380×40, liste 504 px visibles sur 740, bouton or y=638–690, chargement de demain y=752–884 ; 390×844, aucun débordement en largeur.
+À juger à l'écran : le bouton posé sur la liste, l'impression de la liste d'un chantier, le fond au téléphone, les dialogues.

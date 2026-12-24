@@ -39,7 +39,6 @@ class LienRapportAuBureauMixin:
 # n'annule ni ne valide). Sur une intervention, le rôle Technicien ne change
 # que le statut, et jamais vers « Validée ».
 STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
-MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU
 
 
 class InterventionReserveeAuBureauMixin:
@@ -63,7 +62,7 @@ class InterventionReserveeAuBureauMixin:
 
     def check_permissions(self, request):
         if not peut_modifier_la_fiche(request.user) and self._geste_du_bureau(request):
-            self.permission_denied(request, message=MESSAGE_INTERVENTION_AU_BUREAU)
+            self.permission_denied(request, message=MESSAGE_RESERVE_AU_BUREAU)
         super().check_permissions(request)
 
 

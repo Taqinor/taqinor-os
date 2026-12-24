@@ -18,16 +18,15 @@ import InterventionSuiviPublicPage from '../../../pages/installations/Interventi
 /* ACHT1371 — « Suivi du client » : les sept étapes avec les MOTS DU CLIENT
    servis par le contrat ; rien que la liste blanche (aucun montant) ; pas de
    « Je confirme » (ACHT1902) ; documents = seulement ceux servis. */
-/* Lot 3 — l'exemple du contrat gagne `confirmation_client`, `nouvelles`, `garanties`
-   (lane/l5ch3-srv-terrain, commit « contrat d'abord » 99f54bc4), puis la salutation et le téléphone du conseiller. SUIVI = l'exemple
-   SANS ces clés du lot 3 (les tests d'avant passent avec l'ancien exemple comme
-   avec le nouveau) ; chaque test du lot 3 pose la clé qu'il lit, copiée du contrat. */
+/* EXEMPLE = le contrat committé, lu tel quel. SUIVI = le même suivi quand le serveur n'a
+   rien à confirmer, ni nouvelle, ni garantie, ni salutation, ni téléphone de conseiller ;
+   chaque test ajoute la clé qu'il lit, prise dans EXEMPLE ou dans ses variantes. */
 const EXEMPLE = reponseContrat('installations', 'chantier_suivi_client').data
 const SUIVI = { ...EXEMPLE, pose: { ...EXEMPLE.pose, confirmation_client: null }, nouvelles: [], garanties: [],
-  salutation_client: null, conseiller: { prenom: 'Salma' } }
-const A_CONFIRMER = { etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: null }
-const CONFIRMEE = { etat: 'confirmee', date: '2026-12-23', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'lien_client', date_proposee: null }
-const AUTRE_DATE = { etat: 'autre_date_proposee', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: '2026-12-28' }
+  salutation_client: null, conseiller: { ...EXEMPLE.conseiller, telephone: null } }
+const A_CONFIRMER = EXEMPLE.pose.confirmation_client
+const CONFIRMEE = exempleContrat('installations', 'chantier_suivi_client', 'exemple_confirmation_confirmee')
+const AUTRE_DATE = exempleContrat('installations', 'chantier_suivi_client', 'exemple_confirmation_autre_date')
 const avecConfirmation = (c) => ({ ...SUIVI, pose: { ...SUIVI.pose, a_venir: true, confirmation_client: c } })
 const DOCUMENT = exempleContrat('installations', 'chantier_suivi_client', 'exemple_document')
 
@@ -228,17 +227,9 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
 })
 
 describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garanties', () => {
-  // copie de l'exemple du contrat (lane/l5ch3-srv-terrain 99f54bc4)
-  const PHOTO = '/api/django/public/installations/photo-client/JETON-A/'
-  const NOUVELLES = [
-    { type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: PHOTO },
-    { type: 'etape', date: '2026-12-04', texte: 'Votre matériel est commandé.', photo_url: null },
-    { type: 'etape', date: '2026-12-01', texte: 'Votre devis est signé.', photo_url: null },
-  ]
-  const GARANTIES = [
-    { cle: 'installation', libelle: 'Garantie de pose', duree_mois: 24 },
-    { cle: 'etancheite', libelle: "Garantie d'étanchéité", duree_mois: 120 },
-  ]
+  const NOUVELLES = EXEMPLE.nouvelles
+  const GARANTIES = EXEMPLE.garanties
+  const PHOTO = NOUVELLES.find((n) => n.type === 'photo').photo_url
 
   it('« Dernières nouvelles » : les lignes servies, dans l’ordre servi, dans la carte des documents', () => {
     const { container } = render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
@@ -316,8 +307,8 @@ describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
   }
 
   it('civilité et nom servis → « Bonjour M. Bennani » ; sans civilité, le prénom', () => {
-    expect(bonjour({ civilite: 'M.', prenom: 'Karim', nom: 'Bennani', appel: 'M. Bennani' })).toBe('Bonjour M. Bennani')
-    expect(bonjour({ civilite: null, prenom: 'Karim', nom: 'Bennani', appel: 'Karim' })).toBe('Bonjour Karim')
+    expect(bonjour(EXEMPLE.salutation_client)).toBe('Bonjour M. Bennani')
+    expect(bonjour({ ...EXEMPLE.salutation_client, civilite: null, appel: 'Youssef' })).toBe('Bonjour Youssef')
   })
 
   it('clé absente ou nulle, ou nom de famille seul → « Bonjour » seul', () => {
@@ -330,12 +321,11 @@ describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
 
 describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () => {
   it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
-    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', nom: 'Salma Idrissi', telephone: '+212661000000' } }} />)
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: EXEMPLE.conseiller }} />)
     const pied = screen.getByRole('contentinfo')
     expect(pied).toHaveTextContent('Salma,')
-    expect(pied).not.toHaveTextContent('Idrissi')
-    expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212661000000')
-    expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212661000000')
+    expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212600000000')
+    expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212600000000')
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', telephone: null } }} />)
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')

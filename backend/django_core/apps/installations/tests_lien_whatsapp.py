@@ -200,10 +200,9 @@ class LienWhatsappTests(TestCase):
     # ── Rejeu P4 n° 1 / D-CHL5-19 — le technicien coche et relève, il ne
     #    modifie, ne valide, n'annule ni ne supprime une intervention ──────
     def _refus_bureau(self, reponse):
-        from apps.installations.views.intervention_liens import (
-            MESSAGE_INTERVENTION_AU_BUREAU)
+        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
         self.assertEqual(reponse.status_code, 403, reponse.content)
-        self.assertEqual(reponse.json()['detail'], MESSAGE_INTERVENTION_AU_BUREAU)
+        self.assertEqual(reponse.json()['detail'], MESSAGE_RESERVE_AU_BUREAU)
 
     def test_technicien_ne_valide_pas_une_intervention_403(self):
         iv = self._intervention()
@@ -271,8 +270,7 @@ class LienWhatsappTests(TestCase):
     def test_le_bureau_n_est_pas_refuse_sur_ces_gestes(self):
         """Profil bureau (Directeur) : aucun de ces chemins ne rend le refus
         réservé au Technicien (la machine à états peut répondre autre chose)."""
-        from apps.installations.views.intervention_liens import (
-            MESSAGE_INTERVENTION_AU_BUREAU)
+        from apps.installations.droits_intervention import MESSAGE_RESERVE_AU_BUREAU
         iv = self._intervention()
         api = _auth(self.directeur)
         reponses = [
@@ -282,7 +280,7 @@ class LienWhatsappTests(TestCase):
             api.post(f'{INTERVENTIONS}{iv.pk}/annuler/', {'motif': 'Client absent'}, format='json'),
         ]
         for r in reponses:
-            self.assertNotIn(MESSAGE_INTERVENTION_AU_BUREAU, r.content.decode())
+            self.assertNotIn(MESSAGE_RESERVE_AU_BUREAU, r.content.decode())
         self.assertEqual(reponses[1].status_code, 200, reponses[1].content)
         self.assertEqual(reponses[2].status_code, 200, reponses[2].content)
 

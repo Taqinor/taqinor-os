@@ -494,7 +494,7 @@ describe('ACHT1380 — Réception avec le client', () => {
     ])
     // Aucun état ne dépasse la longueur de la maquette (« À faire avec le client », 22 signes).
     for (const [, etat] of temps) expect(etat.length).toBeLessThanOrEqual(22)
-    expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--ch-reception-part')).toBe('33%')
+    expect(document.querySelector('[data-etape="documents"] .ch-reception__barre').style.getPropertyValue('--reception-part')).toBe('33%')
     const une = feuille.slice(feuille.indexOf('.chantiers-v2 .ch-reception__etapes strong,'))
     expect(une.slice(0, une.indexOf('}'))).toMatch(/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/)
   })
