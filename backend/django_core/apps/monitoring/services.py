@@ -937,6 +937,32 @@ def resilier_abonnement_monitoring(abonnement, *, motif, user=None):
     return abonnement
 
 
+def abonnements_actifs_installation(company, installation_id):
+    """APOD15 — abonnements de supervision ACTIFS d'une installation (lue par
+    son identifiant entier), dans la seule société ``company``. Queryset vide
+    sans société ou sans identifiant."""
+    from .models import AbonnementMonitoring
+
+    if company is None or not installation_id:
+        return AbonnementMonitoring.objects.none()
+    return AbonnementMonitoring.objects.filter(
+        company=company, installation_id=installation_id,
+        statut=AbonnementMonitoring.Statut.ACTIF).order_by('id')
+
+
+def resilier_abonnements_installation(company, installation_id, *, motif,
+                                      user=None):
+    """APOD15 — résilie chaque abonnement ACTIF d'une installation qui
+    disparaît (chantier supprimé) : sans cela il resterait actif, orphelin.
+    Chacun passe par ``resilier_abonnement_monitoring`` (motif, auteur, un
+    événement par abonnement). Rend le nombre d'abonnements résiliés."""
+    nombre = 0
+    for abonnement in abonnements_actifs_installation(company, installation_id):
+        resilier_abonnement_monitoring(abonnement, motif=motif, user=user)
+        nombre += 1
+    return nombre
+
+
 def repointer_client_monitoring(company, *, ancien_client_id,
                                 nouveau_client_id):
     """AMON12 — repointe les ``client_id`` entiers du monitoring (abonnements,

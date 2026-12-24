@@ -221,6 +221,75 @@ class SuppressionChantierPasseOutreTests(TestCase):
         self.assertEqual(ligne.user, self.directeur)
         self.assertEqual(ligne.company, self.company)
 
+    def _abonnement(self, inst, **champs):
+        from apps.monitoring.models import AbonnementMonitoring
+        return AbonnementMonitoring.objects.create(
+            company=self.company, client_id=1, installation_id=inst.pk,
+            montant=150, **champs)
+
+    def test_abonnement_actif_resilie_et_annonce(self):
+        """APOD15 — l'abonnement de supervision ACTIF d'un chantier supprimé
+        est annoncé dans l'effet relu avant le oui, puis résilié avec le
+        chantier (motif qui le nomme, auteur, un seul événement)."""
+        from core.events import abonnement_monitoring_resilie
+        inst = self._chantier(Installation.Statut.EN_COURS)
+        abonnement = self._abonnement(inst)
+        autre = self._abonnement(self._chantier(Installation.Statut.EN_COURS))
+        emis = []
+
+        def _compter(sender, **kwargs):
+            emis.append(kwargs['abonnement'].pk)
+        abonnement_monitoring_resilie.connect(_compter)
+        self.addCleanup(abonnement_monitoring_resilie.disconnect, _compter)
+
+        api = auth(self.directeur)
+        r = api.delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn("l'abonnement de supervision actif sera résilié",
+                      r.data['passe_outre_effet'])
+        abonnement.refresh_from_db()
+        self.assertEqual(abonnement.statut, 'actif')  # rien écrit au refus
+        self.assertEqual(emis, [])
+
+        r = api.delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertFalse(Installation.objects.filter(pk=inst.pk).exists())
+        abonnement.refresh_from_db()
+        self.assertEqual(abonnement.statut, 'resilie')
+        self.assertEqual(abonnement.motif_resiliation,
+                         f'Chantier {inst.reference} supprimé')
+        self.assertEqual(abonnement.resilie_par, self.directeur)
+        self.assertEqual(emis, [abonnement.pk])
+        autre.refresh_from_db()  # l'abonnement d'un autre chantier ne bouge pas
+        self.assertEqual(autre.statut, 'actif')
+
+    def test_sans_abonnement_actif_effet_et_geste_inchanges(self):
+        """APOD15 — aucun abonnement actif (aucun, ou déjà résilié) : l'effet
+        n'en parle pas et la suppression passe comme avant."""
+        inst = self._chantier(Installation.Statut.EN_COURS)
+        resilie = self._abonnement(inst, statut='resilie')
+        api = auth(self.directeur)
+        r = api.delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('supervision actif', r.data['passe_outre_effet'])
+        r = api.delete(f'{BASE}/{inst.id}/', **ENTETE)
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        resilie.refresh_from_db()
+        self.assertEqual(resilie.motif_resiliation or '', '')
+
+    def test_abonnement_actif_resilie_aussi_en_deca_de_planifie(self):
+        """APOD15 (jumeau) — la suppression permise sans passe-outre résilie
+        de même l'abonnement actif."""
+        inst = self._chantier(Installation.Statut.PLANIFIE)
+        abonnement = self._abonnement(inst)
+        r = auth(self.directeur).delete(f'{BASE}/{inst.id}/')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        abonnement.refresh_from_db()
+        self.assertEqual(abonnement.statut, 'resilie')
+        self.assertEqual(abonnement.motif_resiliation,
+                         f'Chantier {inst.reference} supprimé')
+
     def test_entete_et_administrateur_toujours_refuse(self):
         inst = self._chantier()
         r = auth(self.administrateur).delete(f'{BASE}/{inst.id}/', **ENTETE)
