@@ -12,7 +12,7 @@ Branche `lane/l5ch3-chantiers`. Rien vu dans un navigateur : le verdict FIDÈLE 
 | Écart 3, « kWc » | espace insécable et `nowrap` | ee71a6beab |
 | Écart 5, sous-titres | « Sur le toit cette semaine » ; Planifié, Installé, Réceptionné ont un repli, le montant servi garde la priorité | 8d12eeb3c3 |
 | ACHT1500, saut du Directeur | la requête part pour un saut en avant, l'intercepteur et le dialogue communs font le reste ; recul de plus d'un pas et autres profils : refus en clair, sans requête. Relu contre le contrat 70c9b0ed00 | bc7fc5b401, 846aa9f3d6 |
-| ACHT1904 | « Client sans nouvelle depuis N jours », N servi ; remplace un « tout va bien », se tait devant un « à régler » | 756da42c2d, 11b1c9d148 |
+| ACHT1904 | « Client sans nouvelle depuis N jours », N servi ; s'ajoute à la phrase utile de la carte, se tait devant un « à régler » | 756da42c2d, 11b1c9d148, b91de31c58 |
 | Forme, retouches | espacements, polices et icônes de la maquette ; pastille conservée entre les vues ; badge « Nouveau » en Liste | d4c8f3aa5b, 7c9012f9cf, 0bd1a4b9d2, 000f396ee9 |
 | Écarts 4 et 7 (Ctrl K, badge du rail) | pas à ce lot : `transverse` (ACHT1525) | — |
 | Écart 6, « Nouveau chantier » | gardé (D-CHL5-12) | — |
@@ -29,9 +29,23 @@ superficiel : garde inopérante ») ; mes fichiers font moins de 800 lignes.
 `adrg.spec.js:644`, `adrg14.spec.js:170` posent `taqinor.chantiers.view = 'liste'` pour l'ancien écran : mettre `'tableau'`.
 
 **À savoir** : les clés serveur (`positions`, `clients_sans_nouvelle`, saut du Directeur) vivent sur d'autres branches ; les
-tests d'écran utilisent des données écrites d'après les contrats, jamais le vrai serveur. À 7436fa180e, puis 7b16e6618a,
-`clients_sans_nouvelle` était au contrat mais je n'ai pas vu son calcul serveur : sans la clé, rien ne s'affiche.
+tests d'écran utilisent des données écrites d'après les contrats, jamais le vrai serveur (voir « Après le pli »).
 « 7,5 CV » (pompage) : aucune puissance en CV servie, la carte dit ce qui est servi. Aucun fichier partagé touché.
 
 **À juger à l'écran** : la Liste (largeurs, téléphone), la Carte (hauteur, thème sombre), la coupure « kWc », les deux
 lignes d'état quand deux faits sont « à surveiller », le pied avec le lien « Tableau complet », le dialogue du Directeur.
+
+## Après le pli (intégration d865e110ac, fusionnée sans rebase)
+
+- **Test en échec, corrigé (b91de31c58)** : le contrat plié sert une position, donc « Carte » s'affiche, comme la maquette
+  (Par étape / Liste / Carte). L'écran était juste, le test périmé : il vérifie maintenant les deux cas, avec et sans position.
+- **`clients_sans_nouvelle`** : calcul serveur lu (`synthese_chantiers.py`, seuil 7 jours) ; mêmes clés que l'écran. Un test
+  lit l'exemple du contrat plié.
+- **`etape_utile` / `phrase_reception` (ACHT1512)** : servies dans `etat_carte`, affichées mot pour mot. Leurs phrases « tout
+  va bien » disent maintenant un fait (« Pose prévue le 23 déc. », « Pose jour 2 sur 4 ») : la ligne « sans nouvelle » les
+  effaçait depuis 11b1c9d148, elle s'y ajoute désormais (rouge puis vert).
+- **`chantier_changer_statut` plié** : mêmes règles, rien à changer à l'écran.
+- **Contrôles** : les trois modules de test du lot sont verts, eslint 0 erreur. Le dossier entier n'est PAS vert, hors de mes
+  fichiers : `PlanificationPage.test.jsx` (8), `AujourdhuiChantiers.test.jsx` (2, ACHT1901 et ACHT1904),
+  `FinDeJournee.test.jsx` (1, ACHT1408 écart 5). Le lot `planning` a poussé 4ad28898e0, « tests du Planning alignés sur le
+  contrat plié », pas encore plié (non essayé ici).
