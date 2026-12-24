@@ -396,7 +396,10 @@
   position: fixed; inset: auto 0 0; z-index: var(--z-sticky, 1100); min-height: 0; background: var(--ch-surface);
 }
 .chantiers-v2.ch-barre-ecran .ch-barre { margin: 0; }
+.chantiers-v2 .ch-barre--attente { min-height: calc(64px + env(safe-area-inset-bottom)); }
 body:has(> .ch-barre-ecran) .bottom-tabbar { display: none; }
+/* Tour 4 (J6) — la place du code de langue (le globe reste) rend le titre entier : « Chantiers », « Matériel ». */
+body:has(> .ch-barre-ecran) .header-lang-code { display: none; }
 body:has(> .ch-barre-ecran) .layout-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 @media print { .ch-barre-ecran { display: none; } }
 /* Tour 3 (J5) — conditions GPS, à l'habillage de « Ma journée ». */

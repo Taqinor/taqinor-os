@@ -40,6 +40,8 @@ export const PREFETCH_MAP = {
   '/ventes/factures': () => import('../pages/ventes/FactureList'),
   '/stock': () => import('../pages/stock/StockList'),
   '/chantiers': () => import('../pages/installations/InstallationsPage'),
+  // Tour 4 (T4-J1) — chargés depuis « Ma journée » tant qu'il y a du réseau.
+  '/chantiers/materiel': () => import('../features/installations/ecrans/MaterielChantiers'),
   // ODY12 — cockpits d'app supplémentaires (copies des module.config).
   '/sav': () => import('../pages/sav/TicketsPage'),
   '/reporting': () => import('../pages/Reporting'),
@@ -64,7 +66,8 @@ export function prefetchRoute(to, { connection } = {}) {
   prefetched.add(to)
   // Erreur réseau/chunk absent : ignorée, le clic réel refera la tentative
   // normale via React Router (comportement inchangé en cas d'échec ici).
-  loader().catch(() => {})
+  // Un échec s'oublie : le retour du réseau pourra recommencer.
+  loader().catch(() => { prefetched.delete(to) })
 }
 
 // Exposé pour les tests (réinitialise l'état "déjà préchargé").

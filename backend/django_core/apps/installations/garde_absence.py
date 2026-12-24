@@ -133,7 +133,10 @@ def equipe_du_technicien(company, technicien):
 
 def garder_report(intervention, jour, request=None):
     """La garde pour une intervention existante déplacée ou réaffectée : son
-    état d'ARRIVÉE (équipe et personnes telles qu'elles vont être écrites)."""
+    état d'ARRIVÉE (équipe et personnes telles qu'elles vont être écrites).
+    Une pose qui reçoit là sa PREMIÈRE date passe aussi la garde d'acompte."""
+    from . import garde_acompte
+    garde_acompte.garder_premiere_date(intervention, jour, request)
     return garder_pose(
         getattr(intervention, 'company', None), intervention.type_intervention,
         getattr(intervention, 'equipe_ref', None), jour, request,
@@ -193,22 +196,19 @@ def affecter_installateur(intervention, installateur, request=None):
 def creer_depuis_ticket(user, **champs):
     """Critique tour 3 — l'intervention née d'un ticket SAV passe les gardes
     de la création à l'écran : une POSE n'est pas créée par le rôle Technicien
-    (403), ni sur une personne absente (409, passable outre par le Directeur),
-    ni datée avant l'acompte quand la société l'exige (409)."""
-    from core.conflit_etat import ConflitEtat
-
+    (403), ni sur une personne absente, ni datée avant l'acompte quand la
+    société l'exige (409 l'un et l'autre, passables outre par le Directeur)."""
+    from . import garde_acompte
     from .droits_intervention import refuser_pose_au_technicien
     from .models import Intervention
-    from .services import verifier_gate_acompte_planification
     genre, jour = champs.get('type_intervention'), champs.get('date_prevue')
     refuser_pose_au_technicien(user, genre)
     franchi = garder_pose(champs.get('company'), genre, None, jour,
                           personnes=[champs.get('technicien')])
     if genre == Intervention.Type.POSE and jour:
-        chantier = Intervention(installation_id=champs['installation_id']).installation
-        raison = verifier_gate_acompte_planification(chantier)
-        if raison:
-            raise ConflitEtat({'date_prevue': [raison]})
+        garde_acompte.garder(
+            Intervention(installation_id=champs['installation_id']).installation,
+            genre, jour, user=user)
     intervention = Intervention.objects.create(created_by=user, **champs)
     tracer(intervention, franchi)
     return intervention
@@ -219,8 +219,16 @@ def creer_depuis_recurrence(**champs):
     planifiée (personne à qui refuser) : quand le technicien par défaut est
     absent ce jour-là, la pose est créée SANS lui et le dit dans son
     historique, pour que le bureau la réaffecte. Rend l'intervention."""
-    from . import intervention_activity
+    from . import garde_acompte, intervention_activity
     from .models import Intervention
+    if garde_acompte.raison(champs.get('installation'), champs.get(
+            'type_intervention'), champs.get('date_prevue')):
+        # Acompte non encaissé : la pose naît SANS date (rien n'est perdu).
+        intervention = Intervention.objects.create(**dict(champs, date_prevue=None))
+        intervention_activity.log_note(
+            intervention, None, "Créée par la récurrence sans date : l'acompte "
+            "de ce chantier n'est pas encaissé. À dater par le bureau.")
+        return intervention
     raison = raison_pose_equipe_absente(
         champs.get('company'), champs.get('type_intervention'), None,
         champs.get('date_prevue'), [champs.get('technicien')])

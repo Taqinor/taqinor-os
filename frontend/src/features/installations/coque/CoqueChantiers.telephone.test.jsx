@@ -29,6 +29,11 @@ describe('CoqueChantiers — barre du bas au téléphone', () => {
   beforeEach(() => useEstTelephone.mockReturnValue(true))
   afterEach(cleanup)
 
+  it('T4-J8 — la place de la barre est tenue dès le premier rendu', () => {
+    monter('/chantiers')
+    expect(document.querySelector('body > .ch-barre-ecran .ch-barre')).not.toBeNull()
+  })
+
   it('« Mes chantiers » : la barre, onglet allumé', async () => {
     monter('/chantiers')
     await waitFor(() => expect(barre()).toBeInTheDocument(), { timeout: 20000 })
