@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 /* APX28 — le « Calendrier techniciens » devient une VRAIE grille horaire
@@ -143,6 +143,17 @@ describe('APX28 · la grille du jour', () => {
     await waitFor(() => expect(screen.getByTestId('grille-semaine')).toBeInTheDocument())
     // Aucune méthode d'écriture n'a été appelée par un simple changement de vue.
     expect(api.updateIntervention).not.toHaveBeenCalled()
+  })
+
+  it('la vue Semaine montre TOUTE la plage demandée (du 24 au 31), et dit sa limite au-delà', async () => {
+    await ouvrirCalendrier()
+    await userEvent.click(screen.getByRole('button', { name: 'Semaine' }))
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-24' } })
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-12-31' } })
+    expect(await screen.findByTestId('day-1-2026-12-31')).toBeInTheDocument()
+    expect(screen.queryByText(/jours affichés au plus/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2027-01-31' } })
+    expect(await screen.findByText(/^14 jours affichés au plus, jusqu’au 06\/01\/2027/)).toBeInTheDocument()
   })
 
   it('les cartes restent saisissables (poignée accessible) dans la grille', async () => {
