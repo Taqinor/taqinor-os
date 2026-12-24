@@ -727,7 +727,8 @@ class SensDeNumerotationTest(unittest.TestCase):
                           if e.tag.endswith('polyline')]
                 pointe = [e for e in fleche.iter()
                           if e.tag.endswith('polygon')][0]
-                self.assertEqual(traits, ['#ffffff', '#111111'])
+                # un tronçon (liseré + encre) par rangée traversée.
+                self.assertEqual(traits, ['#ffffff', '#111111'] * (len(traits) // 2))
                 self.assertEqual(pointe.get('fill'), '#111111')
                 self.assertNotIn(couleur, ET.tostring(fleche, 'unicode'))
                 self.assertEqual([e.text for e in fleche.iter()
@@ -803,35 +804,39 @@ class SensDeNumerotationTest(unittest.TestCase):
                 for i, j in cases]
 
     def _pas_de_la_chaine(self, panneaux, table, chaine):
-        """Les distances (m) entre modules successifs de la flèche ``chaine``, lues sur le plan."""
+        """Les longueurs (m) des segments TIRÉS de la flèche ``chaine``, lues sur le plan."""
         import math
+
+        from apps.calepinage.services.documents.plan_cablage import troncons
 
         geometrie = dict(LAYOUT['zones'][0]['geometry'], panels=panneaux, count=len(panneaux))
         plan = _plan_de_cablage(layout(geometry=geometrie), table)
         lot = sorted((m for m in plan['modules'] if m['chaine'] == chaine), key=lambda m: m['rang'])
         self.assertEqual([m['rang'] for m in lot], list(range(1, len(lot) + 1)))
-        return [math.dist(a['centre'], b['centre']) for a, b in zip(lot, lot[1:])]
+        centres = [m['centre'] for m in lot]
+        return [math.dist(centres[i], centres[j])
+                for c in troncons(lot, centres) for i, j in zip(c, c[1:])]
 
     def test_p100_11_la_fleche_va_de_voisin_en_voisin_sans_traverser_le_champ(self):
-        """P100-11 — 60 modules en 5 rangées de 12, chaînes de 18 (une rangée et demie) : le tracé
-        ne revient plus en début de rangée (13 m de diagonale) mais tourne au bout ; vrai aussi
-        quand le document numérote par COLONNE, et sur un pan tourné."""
+        """P100-11 — 60 modules en 5 rangées de 12, chaînes de 18 (une rangée et demie) : le retour
+        en début de rangée (13 m de diagonale) n'est pas tiré ; vrai aussi quand le document
+        numérote par COLONNE, et sur un pan tourné."""
         table = [ligne(r, (r - 1) // 18 + 1) for r in range(1, 55)] + [ligne(r, None) for r in range(55, 61)]
         for options in ({}, {'par_colonne': True}, {'azimut': 33.0}, {'par_colonne': True, 'azimut': 33.0}):
             for chaine in (1, 2, 3):
                 with self.subTest(chaine=chaine, **options):
                     pas = self._pas_de_la_chaine(self._grille(5, 12, **options), table, chaine)
-                    self.assertEqual(len(pas), 17)
-                    self.assertLess(max(pas), 2.6)  # au plus le voisin en diagonale : √(1,15² + 2,30²) = 2,57 m
+                    self.assertGreaterEqual(len(pas), 12)  # 17 pas, moins les retours
+                    self.assertLess(max(pas), 2.6)  # aucun segment tiré au-delà du voisin
 
     def test_p100_11_le_dxf_porte_le_meme_ordre_que_la_fleche(self):
-        """Chaîne 1 = z1#1 à z1#6, rangées de 4 : 6-5-1-2-3-4, un pas de module à chaque fois
-        (avant : 7,06 m de la fin d'une rangée au début de la suivante). Le « N » du DXF relu suit."""
+        """Chaîne 1 = z1#1 à z1#6, rangées de 4 : l'ordre des numéros, sans tirer le retour de
+        rangée (7,06 m). Le « N » du DXF relu suit."""
         pas = self._pas_de_la_chaine(_panneaux(12), AFFECTATION, 1)
         self.assertLess(max(pas), 2.6)
         plan = _plan_de_cablage(LAYOUT, AFFECTATION)
         ordre = sorted((m for m in plan['modules'] if m['chaine'] == 1), key=lambda m: m['rang'])
-        self.assertEqual([m['module'] for m in ordre], ['z1#%d' % r for r in (6, 5, 1, 2, 3, 4)])
+        self.assertEqual([m['module'] for m in ordre], ['z1#%d' % r for r in range(1, 7)])
         document = DxfChainesTest.relire(octets_dxf(plan['geometrie'], chaines=plan['modules']))
         lus = {}
         for insert in document.modelspace().query('INSERT'):
@@ -842,6 +847,46 @@ class SensDeNumerotationTest(unittest.TestCase):
         for module in ordre:
             for lu, attendu in zip(lus[module['rang']], module['centre']):
                 self.assertAlmostEqual(lu, attendu, places=3)
+
+    def _traces_et_centres(self, panneaux, table):
+        """Les tracés (encre) de la flèche de la chaîne 1 et le centre dessiné de chaque numéro."""
+        geometrie = dict(LAYOUT['zones'][0]['geometry'], panels=panneaux, count=len(panneaux))
+        svg = svg_de(_plan_de_cablage(layout(geometry=geometrie), table))
+        centres = {}
+        for forme in formes(svg, 'module-chaine'):
+            coins = [tuple(float(c) for c in p.split(',')) for p in forme.get('points').split()]
+            centres[int(forme.get('data-module').rpartition('#')[2])] = (
+                sum(c[0] for c in coins) / len(coins), sum(c[1] for c in coins) / len(coins))
+        (fleche,) = formes(svg, 'fleche-chaine')
+        traces = [[tuple(float(c) for c in p.split(',')) for p in e.get('points').split()]
+                  for e in fleche if e.tag.endswith('polyline') and e.get('stroke') != '#ffffff']
+        pointes = [e for e in fleche if e.tag.endswith('polygon')]
+        return traces, pointes, centres
+
+    def _suit_les_numeros(self, traces, centres, numeros_par_trace):
+        self.assertEqual(len(traces), len(numeros_par_trace))
+        for trace, numeros in zip(traces, numeros_par_trace):
+            self.assertEqual(len(trace), len(numeros))
+            for lu, numero in zip(trace, numeros):
+                self.assertAlmostEqual(lu[0], centres[numero][0], delta=0.05)
+                self.assertAlmostEqual(lu[1], centres[numero][1], delta=0.05)
+
+    def test_trois_rangees_la_fleche_suit_les_numeros_sans_retour_dessine(self):
+        """3 rangées de 5 numérotées rangée par rangée : la flèche part du n°1 vers le n°2, chaque
+        rangée va dans le sens de ses numéros (une pointe chacune), le retour n'est pas tiré."""
+        table = [ligne(r, 1) for r in range(1, 16)]
+        traces, pointes, centres = self._traces_et_centres(self._grille(3, 5), table)
+        self._suit_les_numeros(traces, centres, [range(1, 6), range(6, 11), range(11, 16)])
+        self.assertEqual(len(pointes), 3)
+
+    def test_trois_rangees_numerotees_en_serpentin_font_un_seul_trace(self):
+        panneaux = self._grille(3, 5)
+        for numero, panneau in zip((1, 2, 3, 4, 5, 10, 9, 8, 7, 6, 11, 12, 13, 14, 15), panneaux):
+            panneau['n'] = numero
+        table = [ligne(r, 1) for r in (1, 2, 3, 4, 5, 10, 9, 8, 7, 6, 11, 12, 13, 14, 15)]
+        traces, pointes, centres = self._traces_et_centres(panneaux, table)
+        self._suit_les_numeros(traces, centres, [range(1, 16)])
+        self.assertEqual(len(pointes), 1)
 
     def test_une_chaine_d_un_seul_module_n_a_pas_de_fleche(self):
         table = AFFECTATION[:11] + [ligne(12, 3, mppt=2)]
