@@ -717,10 +717,13 @@ describe('UN-CHIFFRE-CONSTRUCTEUR — composition réelle : le comparatif porte 
 
   it('« Couvre le besoin » : une carte d’un autre nombre n’est pas la pose posée', () => {
     const { ctx, opt } = composer();
-    ctx.neededPanels = 30; // la configuration de la carte « Couvre le besoin » (34 panneaux), posée à 30
-    opt.liveResolveFlat();
-    for (const b of Array.from(document.querySelectorAll<HTMLElement>('[data-variant][aria-pressed="true"]'))) {
-      expect(texte(b.querySelector('.rp9-variant-figures'))).toContain(`${carte()} panneaux`);
+    for (const besoin of [17, 22, 30]) { // à 30, la carte « Couvre le besoin » en propose 34
+      ctx.neededPanels = besoin;
+      opt.liveResolveFlat();
+      for (const bouton of Array.from(document.querySelectorAll<HTMLElement>('[data-variant][aria-pressed="true"]'))) {
+        // figures ET phrase : « 30 panneaux … » suivi de « 34 panneaux suffisent » est le défaut
+        expect(new Set(Array.from(texte(bouton).matchAll(/(\d+) panneaux/g), (x) => x[1]))).toEqual(new Set([carte()]));
+      }
     }
     expect(document.querySelector('[data-variant]')).not.toBeNull();
   });
