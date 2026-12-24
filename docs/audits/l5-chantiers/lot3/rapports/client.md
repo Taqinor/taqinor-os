@@ -216,3 +216,4 @@ FAIT. Née de PC5-04 : l'aperçu ne lisait que la première page des interventio
 
 ### Preuve
 `node --test` : 4759 verts, 0 rouge ; spec des tailles 21 verts ; eslint, cinq gardes et PACT159 verts. Vitest (`features/installations`, `pages/installations`, `styles`) : 1657 verts, **1 ROUGE hors de ce lot** : `ecrans/MaterielChantiers.test.jsx:954` (« T7-2 : dossier réseau… », `toMatch` reçoit un objet au lieu d'une phrase). Fichier de la session « Matériel », identique sur `origin/dev-l5-chantiers-lot3` ; dernier changement c3167b752d. Non corrigé ici.
+Après une seconde fusion du lot (35 commits) : la règle corrigée reste juste, le contrat dit toujours « sans lui : `date_debut` reste la date PRÉVUE, l'étape n'a pas de date ». Vitest 1662 verts et le même rouge « Matériel » ; `node --test` 4759 verts ; cinq gardes et PACT159 verts.
