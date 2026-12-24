@@ -254,13 +254,19 @@ class MaterielChantiersTests(TestCase):
     def test_n2c_tout_deja_sorti_une_seule_phrase(self):
         """N2c — « Complet, rangé pour Équipe A » quand tout est déjà sorti du
         stock. ROUGE sans la correction : ``ligne_etat`` contredisait la liste à
-        charger (``source`` = ``deja_sorti``)."""
+        charger (``source`` = ``deja_sorti``). L'acompte attendu passe
+        d'abord : ROUGE sans la correction, « déjà sorti » le masquait."""""
         from apps.installations.models import (
             Equipe, InstallationActivity, Intervention,
         )
         from apps.installations.services import _MARQUEUR_SOLDE_VENTE
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier,
+        )
         demain = date.today() + timedelta(days=1)
-        inst = self._chantier('CH-N2C', self._bom(), pose=demain)
+        inst, devis, client = _chantier(self.company, self.admin)
+        inst.bom, inst.date_pose_prevue = self._bom(), demain
+        inst.save(update_fields=['bom', 'date_pose_prevue'])
         for produit, quantite in ((self.coffret, 1), (self.cable, 10)):
             InstallationActivity.objects.create(
                 company=self.company, installation=inst,
@@ -270,6 +276,10 @@ class MaterielChantiersTests(TestCase):
         Intervention.objects.create(
             company=self.company, installation=inst, type_intervention='pose',
             date_prevue=demain, equipe_ref=equipe)
+        data = self._get()
+        self.assertEqual(data['a_charger']['equipes'][0]['source'], 'deja_sorti')
+        self.assertEqual(data['chantiers'][0]['ligne_etat'], "Complet, attend l'acompte")
+        _acompte_paye(self.company, devis, client)
         data = self._get()
         self.assertEqual(data['a_charger']['equipes'][0]['source'], 'deja_sorti')
         self.assertEqual(data['chantiers'][0]['ligne_etat'], 'Complet, déjà sorti du stock')

@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn() }))
+const api = vi.hoisted(() => ({ choisirPhotosClient: vi.fn(), ajouterPhoto: vi.fn(), noterMuet: vi.fn(), getHistoriqueMuet: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: api }))
 
-import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, oublierChoixPhotos, withOfflineFallback } from './fieldOutbox'
+import { binaryOutbox, choixPhotosEnFile, FIELD_OPS, fieldOutbox, filerChoixPhotos, filerMot, oublierChoixPhotos, withOfflineFallback } from './fieldOutbox'
 import { useFieldOutbox } from './useFieldOutbox'
 import { garderVignette, lireVignette, VIGNETTES_MAX } from '../terrain/vignettes'
 import { readCache } from '../../offlinesync/readCache'
@@ -45,6 +45,34 @@ describe('socle du tour 3', () => {
     await filerChoixPhotos(4, [1])
     await oublierChoixPhotos(4)
     expect(await binaryOutbox.count()).toBe(0)
+  })
+
+  describe('le mot pour demain (tour 4)', () => {
+    const mot = { intervention: 4, chantier: 12, corps: 'Un mot pour demain : Rangée nord', saisi_le: '2026-12-24T17:00:00Z' }
+    it('compté comme une saisie, il part seul au rejeu', async () => {
+      render(<Temoin />)
+      await act(() => filerMot(mot))
+      expect(await screen.findByText('0 en cours, 1 saisies, 0 photos')).toBeTruthy()
+      api.getHistoriqueMuet.mockResolvedValue({ data: [{ body: mot.corps, created_at: '2026-12-23T17:00:00Z' }] })
+      api.noterMuet.mockResolvedValue({ data: {} })
+      await act(() => binaryOutbox.flush())
+      expect(api.noterMuet.mock.calls).toEqual([[12, mot.corps]])
+      expect(await binaryOutbox.count()).toBe(0)
+    })
+    it('réponse perdue mais mot déjà au journal : pas de doublon', async () => {
+      await filerMot(mot)
+      api.getHistoriqueMuet.mockResolvedValue({ data: [{ body: mot.corps, created_at: '2026-12-24T17:00:02Z' }] })
+      await binaryOutbox.flush()
+      expect(api.noterMuet).not.toHaveBeenCalled()
+      expect(await binaryOutbox.count()).toBe(0)
+    })
+    it('toujours sans réseau : il attend encore', async () => {
+      await filerMot(mot)
+      api.getHistoriqueMuet.mockRejectedValue(new Error('Network Error'))
+      api.noterMuet.mockRejectedValue(new Error('Network Error'))
+      await binaryOutbox.flush()
+      expect(await binaryOutbox.count()).toBe(1)
+    })
   })
 
   it('les vignettes : relues sans la requête, bornées, la plus ancienne sort', async () => {

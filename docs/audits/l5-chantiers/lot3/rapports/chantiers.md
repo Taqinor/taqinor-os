@@ -259,3 +259,31 @@ Hauteurs mesurées (Chromium, réponses simulées, cartes de 177 px de large à 
 
 La ligne coûte 21 px à 1440 ; à 1280 elle passe sur deux lignes et coûte 38 px. Les cartes sans ce fait ne changent pas.
 Captures : `lot3/preuves/chantiers-acht1904/`.
+
+## Critique du tour 5, et points du tour 4 rejoués
+
+**Filtre « Matériel manquant » (S5) : corrigé.** Il lit `materiel_manquant`, la règle de la pastille, au lieu de
+`materiel_resume.manques`. Aucun test ne tenait ce filtre ; le nouveau (deux clés opposées, Par étape et Liste) échoue sans la correction.
+Reste voulu par le serveur : une carte « En cours » peut dire « Manque 2 » hors du filtre, qui ne compte que les chantiers à venir.
+
+**« Pose prévue le 21 déc. » pour une date passée : à corriger au serveur, encore ouvert.** L'écran ne compose pas cette phrase : il
+affiche `etat_carte.libelle` (sur la carte, « Pose prévue le » y est seulement raccourci en « Pose le »). Elle vient de
+`carte_chantier.py::_etape_avant_pose` (`pose = f'Pose prévue le …'`) et de `phrase_du_fait('acompte')`, qui ne regardent pas si la date
+est passée ; la fin de pose étant future, le retard ne prend pas le relais. Un test tient que l'écran rend les mots servis sans y ajouter
+« prévue ».
+
+**Points du tour 4**, intégration a082bca984 fusionnée, Chromium à 1440 × 900, **réponses serveur simulées** ; pas rejoué sur la pile réelle.
+
+| Point | Relevé | Où |
+|---|---|---|
+| C4-1 côté écran | retard servi : phrase rouge dite une fois, filtre « En retard » = Hôtel Al Kasbah seul. Le calcul du retard est au serveur, non vérifié ici ; la reprise (« reprise dim. 27 ») n'est pas dans la phrase servie | rien à changer |
+| C4-2 | saut Signé vers En cours : champ de motif, bouton inactif sans motif, puis la carte arrive dans sa colonne. Second refus : bandeau encore là après 5 s | transverse, fusionné |
+| P43-01 | recul de deux étapes : même dialogue, motif envoyé, carte déplacée. Responsable : un bandeau, 0 requête | 3545aadb1d |
+| P43-03 | Admin Ventes : aucune carte déplaçable, 0 requête | 4dcb32dacd |
+| C4-3 | Commercial : en-tête et rail (Chantiers, Matériel, Parc posé, Plus) | transverse, fusionné |
+| C4-4 | fiche ralentie de 2,5 s : « Chargement… » neutre, puis l'état servi ; jamais « À l'heure » | fiche, fusionné |
+| C4-5 | **partiel** : le titre reste collé en haut du dialogue, et le texte finit encore par la règle de l'équipe et la trace au journal | dialogue commun, lot transverse |
+| C4-10 | carte jamais sans état dans les relevés suivant le geste ; attente « Mise à jour… » tenue par un test | 3545aadb1d |
+
+Vu en passant, lot transverse : pour le Commercial, la page montre une pastille « 0 » seule, sans titre à côté.
+Captures : `lot3/preuves/chantiers-tour5/`.

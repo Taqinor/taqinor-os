@@ -178,8 +178,8 @@
 /* Le rang Check-list ouvre la liste entière : 18 px à l'œil, 44 px sous le pouce. */
 .chantiers-v2 .ch-toit__rang-lien { position: relative; width: 100%; padding: 0; border: 0; background: transparent; text-align: start; }
 .chantiers-v2 .ch-toit__rang-lien::before { content: ''; position: absolute; inset: -14px 0 -12px; }
-/* Le chevron se loge dans la marge de la carte : le compteur reste aligné sur les autres. */
-.chantiers-v2 .ch-toit__rang-lien > svg { position: absolute; top: 1px; right: -12px; width: 12px; height: 16px; }
+/* Le chevron suit le mot « Check-list » : rien ne sort de la colonne, le compteur reste aligné sur les autres. */
+.chantiers-v2 .ch-toit__rang-lien svg { display: inline-block; width: 14px; height: 14px; margin-inline-start: 2px; vertical-align: -2px; }
 .chantiers-v2 .ch-toit__grille { margin-top: -2px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 62px; gap: 6px; }
 /* lot 3 (ACHT1407) — tuiles de 62 px, rayon 12 : à prendre = appareil photo au
    trait doré et libellé ; « suivante » = tirets pleins de 2 px ; prise = la

@@ -261,12 +261,14 @@ def _sweep_sav_breaching(company):
 # ── CHANTIER_DUE sweep ───────────────────────────────────────────────────────
 
 def _sweep_chantier_due(company):
-    """Chantiers dont date_pose_prevue arrive dans CHANTIER_DUE_DAYS jours
+    """Chantiers dont la date de pose (règle commune) arrive dans
+    CHANTIER_DUE_DAYS jours
     et dont le statut est encore en préparation (signé / matériel / à planifier).
 
     Notifie les managers (l'Installation n'a pas d'owner FK dédié)."""
     try:
         from apps.installations.models import Installation
+        from apps.installations.selectors_lot import chantiers_poses_entre
         today = date.today()
         horizon = today + timedelta(days=CHANTIER_DUE_DAYS)
         statuts_planif = [
@@ -277,23 +279,21 @@ def _sweep_chantier_due(company):
         qs = Installation.objects.filter(
             company=company,
             statut__in=statuts_planif,
-            date_pose_prevue__isnull=False,
-            date_pose_prevue__gte=today,
-            date_pose_prevue__lte=horizon,
         ).select_related('client')
         count = 0
-        for chantier in _une_par_une(qs):
+        for chantier, pose_le in _une_par_une(
+                chantiers_poses_entre(qs, today, horizon, today)):
             try:
                 client_nom = (
                     getattr(chantier.client, 'nom', '')
                     or str(chantier.client_id)
                 )
-                delta = (chantier.date_pose_prevue - today).days
+                delta = (pose_le - today).days
                 title = 'Chantier à installer bientôt'
                 body = (
                     f"Le chantier « {chantier.reference} » "
                     f"(client : {client_nom}) est prévu dans {delta} jours "
-                    f"({chantier.date_pose_prevue}). "
+                    f"({pose_le}). "
                     f"Statut : {chantier.get_statut_display()}."
                 )
                 # WIR176 — `/installations/<pk>` n'existe pas côté front ;
@@ -301,7 +301,7 @@ def _sweep_chantier_due(company):
                 link = f'/chantiers?id={chantier.pk}'
                 if not _reserver_emission(  # ASOC23 — une fois par date de pose
                         company, EventType.CHANTIER_DUE, f'installation:{chantier.pk}',
-                        chantier.date_pose_prevue.isoformat()):
+                        pose_le.isoformat()):
                     continue
                 for mgr in _managers(company, EventType.CHANTIER_DUE):
                     notify(mgr, EventType.CHANTIER_DUE, title,
