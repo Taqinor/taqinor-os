@@ -65,6 +65,8 @@ Suite de la contre-vérification adverse — commit `7e6a456e27` (`core/montants
 - Je n'avais pas les 36 phrases du vérificateur sous les yeux : les entrées ci-dessus sont celles que j'ai reconstituées d'après ses restes cités (« à déduire », « desserrés, retenus », « et de retenue sur le coffret », « On car le coffret est bruyant ») — à rejouer sur ses phrases exactes.
 - Exécuté : 66 tests sans base verts, flake8 propre, `lint-imports` 22 tenus.
 
+Garde ATST53 (`check_tests_source_regex.py`) — commit `d82c0d246e` : `test_tout_serialiseur_a_textes_passe_par_le_mixin` ne lit plus aucun source ; il importe les sérialiseurs réels, et pour chaque redéfinition de `to_representation` / `to_internal_value` il l'EXÉCUTE et exige qu'elle atteigne le mixin. Aucune entrée ajoutée à l'allowlist. Garde relancée : verte ; `core.tests.test_texte_libre` vert sans base.
+
 CHOIX : le motif du Directeur qui déplace une pose sur l'agenda est tracé au journal quand il est écrit, mais il n'est pas exigé — déplacer une pose n'est pas un saut d'étape (`6c27619ba8`, laissé tel quel).
 
 ### (3) Détecteur — commits `8c24b85164` puis `eaa1a0a84e`

@@ -9,7 +9,9 @@ Run :
 import datetime
 import itertools
 import json
+import uuid
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -1020,3 +1022,166 @@ class UneSourceMesChantiersTests(TestCase):
             conflits[nom] = [x for x in api.get(accueil).data['a_regler']
                              if x['genre'] == 'conflit']
         self.assertEqual((len(conflits['directeur']), conflits['poseur']), (1, []))
+
+    INTERVENTIONS = '/api/django/installations/interventions/'
+    SYNCHRO = '/api/django/installations/sync/'
+    CALENDRIER = '/api/django/reporting/calendar/'
+
+    def _synchro(self, user, op_type, **payload):
+        r = self._api(user).post(self.SYNCHRO, {'ops': [{
+            'client_op_id': str(uuid.uuid4()), 'op_type': op_type, 'payload': payload}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['results'][0]
+
+    def _gestes(self, user, iv):
+        """``{geste: code HTTP}`` : ouvrir, retour au dépôt, consigne de
+        sécurité, photo, statut."""
+        from .tests_field_capture import png_file
+        api, url = self._api(user), f'{self.INTERVENTIONS}{iv.pk}/'
+        Intervention.objects.filter(pk=iv.pk).update(statut=Intervention.Statut.PRETE)
+        with mock.patch('apps.records.storage.get_minio_client'):
+            photo = api.post(f'{url}ajouter-photo/', {'file': png_file()}, format='multipart')
+        return {
+            'fiche': api.get(url).status_code,
+            'retour': api.post(f'{url}retour/', {}, format='json').status_code,
+            'securite': api.post(f'{url}cocher-safety/', {'cle': 'epi_portes', 'coche': True},
+                                 format='json').status_code,
+            'photo': photo.status_code,
+            'statut': api.patch(url, {'statut': Intervention.Statut.EN_ROUTE},
+                                format='json').status_code,
+        }
+
+    FAITS = {'fiche': 200, 'retour': 200, 'securite': 200, 'photo': 201, 'statut': 200}
+
+    def test_membre_de_l_equipe_fait_les_gestes_de_terrain_en_ligne(self):
+        """ROUGE sans ``interventions_de_terrain`` : « Ma journée » montrait
+        l'arrêt au membre de l'équipe, chaque geste répondait 404."""
+        membre, _inst, iv = self._cas_a()
+        self.assertEqual(self._gestes(membre, iv), self.FAITS)
+        iv.refresh_from_db()
+        self.assertEqual(iv.statut, Intervention.Statut.EN_ROUTE)
+        self.assertIsNotNone(iv.retour_depot_le)
+
+    def test_equipe_ponctuelle_fait_les_gestes_de_terrain(self):
+        """Équipe ponctuelle : même règle. ROUGE sans la portée de terrain."""
+        poseur, inst = self._technicien('Karim', 'Alami'), self._pose_de_demain()
+        iv = self._interv(inst, self._demain(), equipe=False)
+        iv.equipe.add(poseur)
+        self.assertEqual(self._gestes(poseur, iv), self.FAITS)
+
+    def test_membre_de_l_equipe_synchronise_hors_ligne(self):
+        """ROUGE sans la portée de terrain : « Intervention inconnue. ». La
+        consommation et la réserve restent, comme en ligne, au technicien
+        désigné ; la check-list du chantier garde la règle C7."""
+        membre, inst, iv = self._cas_a()
+        for op_type, corps in (('intervention.retour', {}),
+                               ('intervention.cocher_safety', {'cle': 'epi_portes'}),
+                               ('intervention.serial', {'numero_serie': 'SN-EQUIPE-1'})):
+            with self.subTest(op_type=op_type):
+                res = self._synchro(membre, op_type, intervention=iv.pk, **corps)
+                self.assertEqual(res['status'], 'applied', res)
+        self.assertEqual(iv.serials.get().numero_serie, 'SN-EQUIPE-1')
+        for op_type in ('intervention.consommation_ligne', 'intervention.reserve'):
+            with self.subTest(op_type=op_type):
+                res = self._synchro(membre, op_type, intervention=iv.pk, description='x')
+                self.assertEqual((res['status'], res['error']), ('error', 'Intervention inconnue.'))
+        res = self._synchro(membre, 'chantier.cocher_checklist', chantier=inst.pk, cle='x', fait=True)
+        self.assertEqual((res['status'], res['error']), ('error', 'Chantier inconnu.'))
+
+    def test_membre_de_l_equipe_les_ecritures_du_bureau_restent_refusees(self):
+        """ROUGE si la portée de terrain couvre une action du bureau : redater,
+        changer l'équipe, valider, annuler, supprimer → 403 au Technicien ;
+        consommation → 404, l'arrêt d'un autre pour cette écriture."""
+        membre, _inst, iv = self._cas_a()
+        api, url = self._api(membre), f'{self.INTERVENTIONS}{iv.pk}/'
+        plus_tard = (self._demain() + datetime.timedelta(days=3)).isoformat()
+        for corps in ({'date_prevue': plus_tard}, {'technicien': membre.pk}, {'equipe_ref': None},
+                      {'statut': Intervention.Statut.PRETE, 'date_prevue': plus_tard},
+                      {'statut': Intervention.Statut.VALIDEE}):
+            with self.subTest(corps=corps):
+                self.assertEqual(api.patch(url, corps, format='json').status_code, 403)
+        self.assertEqual(api.post(f'{url}annuler/', {'motif': 'x'}, format='json').status_code, 403)
+        self.assertEqual(api.delete(url).status_code, 403)
+        self.assertEqual(
+            api.post(f'{url}valider-consommation/', {}, format='json').status_code, 404)
+        iv.refresh_from_db()
+        self.assertEqual((iv.date_prevue, iv.technicien_id, iv.equipe_ref_id, iv.annulee),
+                         (self._demain(), None, self.equipe.pk, False))
+
+    def test_role_du_bureau_borne_a_son_equipe_ne_redate_pas_par_l_equipe(self):
+        """Un rôle qui n'est pas « Technicien » passe la garde du bureau : seule
+        la PORTÉE le retient. ROUGE si ``partial_update`` s'élargit au-delà du
+        seul ``statut`` de terrain, ou si la synchro lui laisse valider."""
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        membre, _inst, iv = self._cas_a()
+        membre.role = Role.objects.create(company=self.company, nom='Chef de travaux',
+                                          permissions=list(TECHNICIEN_PERMISSIONS))
+        membre.save(update_fields=['role'])
+        api, url = self._api(membre), f'{self.INTERVENTIONS}{iv.pk}/'
+        for corps in ({'date_prevue': self._demain().isoformat()},
+                      {'statut': Intervention.Statut.VALIDEE}):
+            with self.subTest(corps=corps):
+                self.assertEqual(api.patch(url, corps, format='json').status_code, 404)
+        self.assertEqual(api.delete(url).status_code, 404)
+        res = self._synchro(membre, 'intervention.terminer', intervention=iv.pk,
+                            statut=Intervention.Statut.VALIDEE)
+        self.assertEqual((res['status'], res['error']), ('error', 'Intervention inconnue.'))
+
+    def test_etranger_et_intervention_annulee_aucun_geste(self):
+        """ROUGE si la portée de terrain s'ouvre au-delà de l'équipe, ou à une
+        intervention annulée."""
+        membre, _inst, iv = self._cas_a()
+        etranger = self._technicien('Youssef', 'Fassi')
+        self.assertEqual(self._gestes(etranger, iv), dict.fromkeys(self.FAITS, 404))
+        res = self._synchro(etranger, 'intervention.retour', intervention=iv.pk)
+        self.assertEqual((res['status'], res['error']), ('error', 'Intervention inconnue.'))
+        Intervention.objects.filter(pk=iv.pk).update(annulee=True)
+        self.assertEqual(self._gestes(membre, iv), dict.fromkeys(self.FAITS, 404))
+        res = self._synchro(membre, 'intervention.retour', intervention=iv.pk)
+        self.assertEqual((res['status'], res['error']), ('error', 'Intervention inconnue.'))
+        iv.refresh_from_db()
+        self.assertIsNone(iv.retour_depot_le)
+
+    def test_lecteur_de_l_etat_membre_d_une_equipe_non_elargi(self):
+        """Le Commercial (« état seulement »), même membre de l'équipe, n'ouvre
+        aucun arrêt. ROUGE si ``interventions_de_terrain`` oublie
+        ``_portee_inchangee``."""
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+
+        from .permissions import lit_seulement_l_etat
+        from .selectors_portee import interventions_de_terrain
+        membre, _inst, iv = self._cas_a()
+        membre.role = Role.objects.create(company=self.company, nom='Commercial (état)',
+                                          permissions=list(COMMERCIAL_PERMISSIONS))
+        membre.save(update_fields=['role'])
+        membre = User.objects.get(pk=membre.pk)
+        self.assertTrue(lit_seulement_l_etat(membre))
+        self.assertFalse(interventions_de_terrain(
+            Intervention.objects.filter(company=self.company), membre).exists())
+        self.assertIn(self._api(membre).post(
+            f'{self.INTERVENTIONS}{iv.pk}/retour/', {}, format='json').status_code, (403, 404))
+
+    def test_actions_de_portee_existent_sur_la_vue(self):
+        """Une action renommée quitterait la liste sans bruit. ROUGE si un nom
+        de ``selectors_portee`` ne désigne plus une action de la vue."""
+        from .selectors_portee import GESTES_DE_TERRAIN, LECTURES_D_INTERVENTION
+        from .views.intervention import InterventionViewSet
+        actions = {a.__name__ for a in InterventionViewSet.get_extra_actions()}
+        self.assertEqual((GESTES_DE_TERRAIN | LECTURES_D_INTERVENTION)
+                         - actions - {'list', 'retrieve'}, set())
+        self.assertFalse(GESTES_DE_TERRAIN & LECTURES_D_INTERVENTION)
+
+    def test_calendrier_montre_la_pose_a_l_equipe_et_au_technicien(self):
+        """ROUGE sans la source : l'agenda gardait l'ancien calcul — rien pour
+        le membre de l'équipe (cas A), l'intervention sans la pose pour le
+        ``technicien`` (cas B)."""
+        etranger = self._technicien('Youssef', 'Fassi')
+        for nom, cas in (('A', self._cas_a), ('B', self._cas_b)):
+            compte, inst, iv = cas()
+            attendus = {f'pose-{inst.pk}', f'intervention-{iv.pk}'}
+            with self.subTest(cas=nom):
+                vus = {e['id'] for e in self._lire(self._api(compte), self.CALENDRIER)['events']}
+                self.assertEqual(vus & attendus, attendus)
+                vus = {e['id'] for e in self._lire(self._api(etranger), self.CALENDRIER)['events']}
+                self.assertEqual(vus & attendus, set())

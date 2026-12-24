@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { AlertTriangle, Check, ChevronRight, Download, RotateCcw, X } from 'lucide-react'
 import importApi from '../../api/importApi'
+import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../lib/champsIgnores'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import BarcodeScanner from '../../features/pwa/BarcodeScanner'
 import {
@@ -27,6 +28,12 @@ export function CollapsibleSection({ icon: Icon, title, children }) {
       <div className="flex flex-col gap-3 pt-2">{children}</div>
     </details>
   )
+}
+
+/** Sous un champ que l'enregistrement a laissé intact (`champs_ignores` de la réponse). */
+export function AvisMontantReserve({ reponse, champ }) {
+  if (!champsMontantReserve(reponse).includes(champ)) return null
+  return <p className="form-error" role="status">{TEXTE_MONTANT_RESERVE}</p>
 }
 
 /** Squelette de liste pendant le chargement. */

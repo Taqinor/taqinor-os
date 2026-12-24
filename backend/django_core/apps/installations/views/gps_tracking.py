@@ -533,7 +533,7 @@ class InterventionPresenceView(oa.JsonOnlyMixin, APIView):
 
     Même permission que le détail de l'intervention : ``ScopedPermission``
     (authentifié interne) + l'intervention doit être dans la portée de
-    visibilité de l'appelant (``selectors.interventions_visibles``) et de sa
+    visibilité de l'appelant (``selectors_portee.interventions_de_terrain``) et de sa
     société — sinon 404, jamais une fuite d'existence.
 
     Revue 26/10/2026 (F1, loi 09-08) : la portée de visibilité vaut « toute
@@ -546,10 +546,12 @@ class InterventionPresenceView(oa.JsonOnlyMixin, APIView):
 
     @oa.extend_schema(responses={200: oa.OBJ, 403: oa.OBJ, 404: oa.OBJ})
     def get(self, request, pk):
-        from ..selectors import interventions_visibles
+        from ..models import Intervention
+        from ..selectors_portee import interventions_de_terrain
         if not 1 <= int(pk) <= oa.ID_MAX:  # id hors bigint : 404, jamais un 500 ORM
             raise NotFound('Intervention introuvable.')
-        intervention = interventions_visibles(request.user).filter(pk=pk).first()
+        intervention = interventions_de_terrain(Intervention.objects.filter(
+            company=request.user.company), request.user).filter(pk=pk).first()
         if intervention is None:
             raise NotFound('Intervention introuvable.')
         superviseur = IsResponsableOrAdmin().has_permission(request, self)

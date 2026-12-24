@@ -175,6 +175,32 @@ describe('AERR110 — CalendarPage : glisser demande une confirmation nommée', 
   })
 })
 
+describe('CalendarPage : glisser refusé par le serveur', () => {
+  const caseDu = (container, jour) => [...container.querySelectorAll('.cal-cell')].find((c) =>
+    c.querySelector('.cal-day-number')?.textContent === jour && !c.className.includes('cal-cell-out'))
+
+  it.each([
+    ['chantier clôturé', { response: { status: 409, data: {
+      detail: 'Ce chantier est clôturé : sa pose ne se planifie plus.', field: 'chantier', code: 'chantier_cloture' } } },
+    'Ce chantier est clôturé : sa pose ne se planifie plus.'],
+    ['refus sans raison servie', { response: { status: 409, data: {} } }, 'Replanification impossible.'],
+  ])('%s : la phrase est affichée, la carte reste à sa date', async (_cas, refus, phrase) => {
+    const date = `${new Date().toISOString().slice(0, 8)}12`
+    reportingApi.getCalendar.mockResolvedValue({ data: { events: [
+      { id: 'pose-1', type: 'pose', type_label: 'Pose', title: 'Pose — CH-1', date, editable: true, obj_id: 1 },
+    ] } })
+    reportingApi.rescheduleCalendar.mockRejectedValue(refus)
+    const user = userEvent.setup()
+    const { container } = rendre()
+    fireEvent.dragStart(await screen.findByText('Pose — CH-1'))
+    fireEvent.drop(caseDu(container, '14'))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Déplacer' }))
+    await waitFor(() => expect(screen.getByText(phrase)).toHaveAttribute('role', 'alert'))
+    expect(within(caseDu(container, '12')).getByText('Pose — CH-1')).toBeInTheDocument()
+    expect(within(caseDu(container, '14')).queryByText('Pose — CH-1')).toBeNull()
+  })
+})
+
 describe('AVIS18 — CalendarPage : visites terrain', () => {
   it('une visite s’affiche avec le libellé texte « Visite » et un filtre de type', async () => {
     const d = new Date()

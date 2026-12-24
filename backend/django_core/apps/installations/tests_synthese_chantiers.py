@@ -1816,6 +1816,24 @@ class ContratLot3SyntheseTests(TestCase):
         from apps.crm.models import Lead
         return Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
 
+    def test_client_oppose_le_fait_reste_dit_sans_geste_de_contact(self):
+        """Client opposé au contact : « À régler » dit toujours le retard et
+        l'absence de nouvelle, sans offrir de lui écrire ; témoin inchangé."""
+        oppose, temoin = self._lead(), self._lead()
+        type(oppose).objects.filter(pk=oppose.pk).update(ne_plus_contacter=True)
+        passee = self.jour - timedelta(days=4)
+        attendus = {
+            self._vieux_chantier(30, lead=oppose, date_pose_prevue=passee).pk: [
+                ('retard', 'Replanifier', 'replanifier_prevenir'),
+                ('client_sans_nouvelle', None, None)],
+            self._vieux_chantier(30, lead=temoin, date_pose_prevue=passee).pk: [
+                ('retard', 'Replanifier et prévenir', 'replanifier_prevenir'),
+                ('client_sans_nouvelle', 'Donner des nouvelles', 'donner_nouvelles')]}
+        lignes = self._get('aujourdhui')['a_regler']
+        for pk, attendu in attendus.items():
+            self.assertEqual([(x['genre'], x['bouton'], x['geste']) for x in lignes
+                              if x['installation_id'] == pk], attendu)
+
     def _appel_note(self, lead, jours):
         from django.utils import timezone
         from apps.crm.models import LeadActivity

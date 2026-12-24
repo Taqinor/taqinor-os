@@ -332,14 +332,15 @@ class TestCalendar(TestCase):
 
     def test_technicien_borne_a_sa_portee(self):
         """ACHT136 (C-ACHT-VER4-031) — l'agenda d'un Technicien a la portée de
-        ses listes : i1 seule, aucune pose de C2 ; l'admin voit tout."""
+        ses listes : i1, et la pose de C2 dont il est le technicien, jamais i2 ;
+        l'admin voit tout."""
         p = self._portee()
 
         def vus(user):
             r = self._api_de(user).get('/api/django/reporting/calendar/')
             self.assertEqual(r.status_code, 200, r.data)
             return {e['id'] for e in r.data['events'] if e['type'] in ('pose', 'intervention')}
-        self.assertEqual(vus(p['t1']), {f"intervention-{p['i1'].pk}"})
+        self.assertEqual(vus(p['t1']), {f"intervention-{p['i1'].pk}", f"pose-{p['c2'].pk}"})
         self.assertEqual(vus(p['admin']), {
             f"intervention-{p['i1'].pk}", f"intervention-{p['i2'].pk}", f"pose-{p['c2'].pk}"})
         autre = User.objects.create_user(

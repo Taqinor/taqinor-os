@@ -32,7 +32,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.crm.models import Client
+from apps.crm.models import Client, Lead
 from apps.installations.models import (
     CommissioningRecord, Installation, InstallationActivity, JalonProjet,
 )
@@ -344,6 +344,37 @@ class PortailDocumentsRemiseTests(TestCase):
     def test_email_d_un_autre_jalon_ne_parle_pas_des_documents(self):
         corps = self._avis_portail(self._jalon(JalonProjet.Phase.POSE, 'Pose'))
         self.assertNotIn('Mes documents', corps)
+
+    def test_client_oppose_aucun_avis_de_jalon(self):
+        """Client opposé au contact : le jalon atteint ne le prévient pas, le
+        fil du chantier le dit ; opposition levée : l'avis part."""
+        from apps.notifications.models import Notification
+        lead = Lead.objects.create(
+            company=self.company, nom='Alaoui', ne_plus_contacter=True)
+        Installation.objects.filter(pk=self.inst.pk).update(lead=lead)
+        compte = get_user_model().objects.create_user(
+            username=f'g5-portail-{next(_seq)}', password='x',
+            company=self.company, email='g5-oppose@example.invalid',
+            portee='portail_client', portail_client_id=self.client_obj.id)
+
+        def avis_apres(phase, libelle):
+            jalon = self._jalon(phase, libelle)
+            with patch('apps.portail.selectors.compte_portail_client_actif',
+                       return_value=True), \
+                    self.captureOnCommitCallbacks(execute=True):
+                _notifier_client_jalon_atteint(
+                    Installation.objects.get(pk=self.inst.pk), jalon, self.user)
+            return Notification.objects.filter(
+                recipient=compte, event_type='portail_jalon_chantier_atteint').count()
+        self.assertEqual(avis_apres(JalonProjet.Phase.POSE, 'Pose'), 0)
+        self.assertEqual(len(mail.outbox), 0)
+        traces = InstallationActivity.objects.filter(
+            installation=self.inst, user=self.user,
+            body__contains='non envoyé : client opposé au contact')
+        self.assertEqual(traces.count(), 1)
+        Lead.objects.filter(pk=lead.pk).update(ne_plus_contacter=False)
+        self.assertEqual(avis_apres(JalonProjet.Phase.RECEPTION, 'Réception'), 1)
+        self.assertEqual(traces.count(), 1)
 
     def test_email_jalon_aucun_envoi_si_rollback(self):
         """ACSV98 (C-ACSV-046) — l'e-mail « jalon atteint » part au commit :

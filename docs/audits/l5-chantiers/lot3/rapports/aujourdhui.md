@@ -1,3 +1,6 @@
+> **À envoyer à la session « écran Planning » (tour 9, point 6, NON FERMÉ ici)** : dans `PlanificationPage.jsx`, `DialoguePlanifier` s'affiche avant ses lectures (interventions, comptes, équipes, semaines), donc son contenu change sous les yeux (vu sur Hôtel Al Kasbah, « Replanifier »).
+> À y changer : ne montrer la fenêtre qu'une fois ces quatre lectures finies, échec compris (bouton « Préparation… » dans `GestePlanifier` en attendant), ou un état de chargement de même taille. Essai retiré, à reprendre : commit 02ea45cd5e.
+
 # Lot 3 — rapport du lot `aujourdhui` (écran « Aujourd'hui », 1440×900)
 
 Branche `lane/l5ch3-aujourdhui`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb). Fichiers touchés : `AujourdhuiChantiers.jsx`, son test `AujourdhuiChantiers.test.jsx`, `64-aujourdhui.css`. `MeteoTerrainCard.jsx` : lu, non modifié (c'est la météo du technicien sur « Ma journée », sans rapport avec la météo à risque du bureau). Aucun fichier partagé touché. Aucun fichier Python.
@@ -298,14 +301,12 @@ Pile relue : a564847dcd. `verdicts-9/Aujourdhui.md` n'est pas encore poussé : t
 | 3. Une personne seule | `nb_poseurs` nul : « Pas encore en route », « De retour au dépôt ». Une équipe garde « Pas encore partie ». |
 | 4. « jour 1 sur 1 » | Insécable. |
 | 5. État d'« Équipe Youssef » | Une ligne, sous le chantier, dès que le texte dépasse 30 caractères. |
-| 6. Dialogue de Kasbah | Le bouton dit « Préparation… », puis la fenêtre s'ouvre une fois, ses lectures finies (échec compris). |
+| 6. Dialogue de Kasbah | **NON FERMÉ** : le code est dans `PlanificationPage.jsx`, fichier de la session Planning. Mon changement est retiré, voir en tête de ce rapport. |
 
 CHOIX (1) : aucun écran n'offre ce geste à l'Admin Ventes, le serveur le lui refuse aussi. La ligne garde donc un accès, sous un nom vrai.
 CHOIX (3) : le genre d'une personne n'est pas servi, d'où des mots neutres plutôt que « parti ». Les mots `etat_libelle` du serveur (« attendu », « rentré ») restent tels quels.
-CHOIX (6) : l'attente n'est posée que depuis Aujourd'hui (`attendre`) ; Planning, Matériel et la fiche ouvrent comme avant.
 
 **« Commander les manques », 20,5 s puis 2,4 s** : pas de cascade au clic, UN seul appel, `GET installations/chantiers/materiel/`, qui calcule le matériel de TOUS les chantiers pour n'en garder qu'un. Mais Aujourd'hui lance déjà ses lectures par bouton (`argent` et `lien-whatsapp`), une par étape une fois « Voir le détail » ouvert : le clic peut attendre derrière elles. La part de chaque cause n'est PAS mesurée ici (pas de pile). Remèdes possibles, au serveur : un filtre par chantier sur cette route ; servir le motif du contact et l'état de facturation avec la liste.
 
-**Fichier d'une autre lane touché** (point 6) : `PlanificationPage.jsx`, commit isolé.
 
 **À juger à l'écran** : mesures sur page STATIQUE (1440 × 900), rien rejoué sur la pile réelle.

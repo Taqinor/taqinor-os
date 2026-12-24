@@ -11,7 +11,7 @@
 // Ne touche PAS à InstallationDetail.jsx / InstallationsPage.jsx (Group CH
 // possède la refonte du statut/stepper) : ce module est une surface neuve,
 // autonome, réutilisant le kit ui/ existant (Card, Tabs, DataTable, Select…).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors,
@@ -51,6 +51,7 @@ import {
 } from './PlanningSemaine.helpers'
 import { Alerte, BandeEquipe, BandeMeteo, Coche, PlanningCarte, PlanningMois } from './PlanningSemaine.vues'
 import RechercheAilleurs from './PlanningRecherche'
+import DialoguePosition from './PlanningPosition'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { TableauLignes } from '../../ui/TableauDefilant'
 // Après la planification : le message au client, prêt, jamais envoyé seul.
@@ -1075,9 +1076,7 @@ function DialogueRetirer({ cible, onFerme, onFait }) {
   )
 }
 
-// `onPret` (tour 9) : rien ne s'affiche tant que les premières lectures n'ont pas répondu, en échec
-// compris ; la fenêtre s'ouvre alors une fois, avec tout son contenu.
-function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret = null }) {
+function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer }) {
   const [saisie, setDate] = useState(null)
   const [choisi, setTech] = useState('')
   const [comptes, setComptes] = useState(null)
@@ -1085,8 +1084,6 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
   const [envoi, setEnvoi] = useState(false)
   const [apercu, setApercu] = useState(null)
   const [equipes, setEquipes] = useState([])
-  const [equipesLues, setEquipesLues] = useState(false)
-  const [montre, setMontre] = useState(!onPret)
   const [tous, setTous] = useState(false)
   // La date est écrite mais l'équipe a été refusée : fermer doit relire la grille.
   const [aMoitie, setAMoitie] = useState(null)
@@ -1140,26 +1137,24 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
   const date = saisie ?? (ouvertes.length > 0 && poses.length > 1 && cible.date === cible.ancienne_date ? ouvertes[0].date_prevue : cible.date || '')
   const jours = !date ? [] : !plusieurs ? [date] : !origine && !datees.length ? joursSuivis(ouvertes.length, date) : joursDeplaces(ouvertes.map((x) => (origine ? avantDe.get(x.id) : x.date_prevue)), date)
   const [semaines, setSemaines] = useState([])
-  const [lundisLus, setLundisLus] = useState(null)
   const lundis = [...new Set(jours.map(lundiDe))].join(',')
   useEffect(() => {
     let vivant = true
     const lire = async () => Promise.all(lundis.split(',').filter(Boolean).map(async (l) => (await installationsApi.getPlanningSemaine(l)).data ?? {}))
-    lire().catch(() => []).then((l) => { if (vivant) { setSemaines(l); setLundisLus(lundis) } })
+    lire().catch(() => []).then((l) => { if (vivant) setSemaines(l) })
     return () => { vivant = false }
   }, [lundis])
   const absences = semaines.flatMap((s) => s.indisponibilites ?? [])
   useEffect(() => {
     let vivant = true
-    lireEquipes().then((l) => { if (vivant) { setEquipes(l); setEquipesLues(true) } })
+    lireEquipes().then((l) => { if (vivant) setEquipes(l) })
     return () => { vivant = false }
   }, [])
-  const pret = suite !== null && equipesLues && lundisLus === lundis && (!peutLister || comptes !== null)
-  useEffect(() => { if (pret && !montre) { setMontre(true); onPret?.() } }, [pret, montre, onPret])
   const compte = compteDuPropose(cible.technicien_id, [nomPropose, nomCourt], comptes ?? [])
   // L'écran a promis quelqu'un que la liste ne permet pas de désigner : le choix est
   // DEMANDÉ, jamais « garder le technicien actuel » en silence.
-  const aChoisir = Boolean(propose) && (comptes ?? []).length > 0 && !compte
+  const enLecture = Boolean(propose) && peutLister && comptes === null
+  const aChoisir = Boolean(propose) && peutLister && comptes !== null && !compte
   const titre = cible.replanifier ? 'Replanifier la pose' : 'Planifier la pose'
   // Le serveur rend tous ceux qui ont le droit de poser, bureau compris. On propose le terrain
   // (poste, ou membre d'une équipe) ; les comptes du bureau restent à un geste, jamais retirés.
@@ -1276,7 +1271,7 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
         onOuvrir={() => { window.open(apercu.wa_url, '_blank', 'noopener'); rendre(apercu.fait, Boolean(onEcrit)) }} />
     )
   }
-  if (!montre) return null
+  const retirable = onRetirer && suite && cible.ancienne_date && !cible.conflit && !envoi && !aMoitie && !ecrit
   // Pendant l'écriture la fenêtre reste : fermée, elle laissait une grille d'avant (PLA6-F1).
   const fermer = () => { if (ecrit) rendre(ecrit, Boolean(onEcrit)); else if (envoi) return; else if (aMoitie) rendre(aMoitie); else onFerme() }
   return (
@@ -1292,9 +1287,10 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
               aria-invalid={refus?.champ === 'Date de pose' || undefined} />
           </label>
           <label className="pl-dialogue__champ">Technicien
-            <select value={tech} onChange={(e) => setTech(e.target.value)}>
+            <select value={enLecture ? '' : tech} disabled={enLecture} onChange={(e) => setTech(e.target.value)}>
+              {enLecture && <option value="">{`${propose}, la liste se charge…`}</option>}
               {aChoisir && <option value="">Choisir le technicien</option>}
-              <option value={aChoisir || parDefaut ? 'garder' : ''}>Garder le technicien actuel</option>
+              <option value={enLecture || aChoisir || parDefaut ? 'garder' : ''}>Garder le technicien actuel</option>
               {terrain.length > 0 && bureau.length > 0 && tous
                 ? <><optgroup label="Terrain">{terrain.map(option)}</optgroup><optgroup label="Comptes du bureau">{bureau.map(option)}</optgroup></>
                 : (terrain.length > 0 ? terrain : bureau).map(option)}
@@ -1316,10 +1312,12 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
             <p className="pl-dialogue__note">
               {compte && String(compte.id) === tech
                 ? `Technicien proposé : ${propose}, présélectionné — technicien à confirmer.`
+                : enLecture ? `Technicien proposé : ${propose}.`
                 : `Technicien proposé : ${propose} — technicien à confirmer : choisissez-le dans la liste.`}
             </p>
           )}
           <p className="pl-dialogue__note">Le client n’est pas prévenu automatiquement : après l’enregistrement, un message WhatsApp prêt vous est proposé.</p>
+          {retirable && commences.length > 0 && <p className="pl-dialogue__note">Cette pose a déjà commencé : elle ne se retire plus du planning.</p>}
           {refus && (
             <p role="alert" className="pl-refus">
               {refus.champ ? `${refus.champ} : ${refus.texte}` : majuscule(refus.texte)}{' '}
@@ -1328,9 +1326,10 @@ function DialoguePlanifier({ cible, onFerme, onFait, onEcrit, onRetirer, onPret 
           )}
           <div className="pl-dialogue__pied">
             {envoi && <span role="status" className="pl-dialogue__encours">{ecrit ? 'Pose enregistrée. Le message au client se prépare…' : 'Enregistrement en cours…'}</span>}
-            {onRetirer && cible.ancienne_date && !cible.conflit && !envoi && !aMoitie && !ecrit && <button type="button" className="pl-lien pl-dialogue__retirer" onClick={() => onRetirer(cible)}>Retirer du planning</button>}
+            {/* PLA8-F2 — offert une fois les jours lus : une pose commencée ne se retire plus, elle le dit. */}
+            {retirable && commences.length === 0 && <button type="button" className="pl-lien pl-dialogue__retirer" onClick={() => onRetirer(cible)}>Retirer du planning</button>}
             <button type="button" className="pl-bouton pl-bouton--doux" disabled={envoi && !ecrit} onClick={fermer}>{ecrit || aMoitie ? 'Fermer' : 'Annuler'}</button>
-            <button type="submit" className="pl-bouton" aria-busy={envoi || undefined} disabled={envoi || toutCommence || (cible.jour_total > 1 && !suite)}>{titre}</button>
+            <button type="submit" className="pl-bouton" aria-busy={envoi || undefined} disabled={envoi || enLecture || toutCommence || (cible.jour_total > 1 && !suite)}>{titre}</button>
           </div>
         </form>
       </DialogContent>
@@ -1434,16 +1433,14 @@ function DialogueIndisponibilite({ equipes, depart, onFerme, onFait }) {
 // Le geste « planifier ce chantier » pour les autres vues (Aujourd'hui, Matériel) :
 // le bouton ouvre CE dialogue ; sans les droits (ou au téléphone), il devient le
 // lien « Ouvrir le planning », qui dit ce qu'il fait — ou rien (`sansRepli`).
-export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false, attendre = false }) {
+export function GestePlanifier({ cible, libelle, className, onFait, sansRepli = false }) {
   const peut = usePeutPlanifier()
   const [ouvert, setOuvert] = useState(false)
-  const [prepare, setPrepare] = useState(false)
-  const pret = useCallback(() => setPrepare(false), [])
   if (!peut) return sansRepli ? null : <Link to="/planification" className={className}>Ouvrir le planning</Link>
   return (
     <>
-      <button type="button" className={className} aria-busy={prepare || undefined} onClick={() => { if (attendre && !ouvert) setPrepare(true); setOuvert(true) }}>{prepare ? 'Préparation…' : libelle}</button>
-      {ouvert && <DialoguePlanifier onPret={attendre ? pret : null} cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
+      <button type="button" className={className} onClick={() => setOuvert(true)}>{libelle}</button>
+      {ouvert && <DialoguePlanifier cible={cible} onFerme={() => setOuvert(false)} onFait={() => { setOuvert(false); onFait?.() }} />}
     </>
   )
 }
@@ -1490,6 +1487,7 @@ export function PlanningSemaine() {
   const [enMaj, setEnMaj] = useState(false)
   // PLA7-F1 — la pose à retirer du planning, à confirmer.
   const [aRetirer, setARetirer] = useState(null)
+  const [sansPosition, setSansPosition] = useState(null)
   const [avis, setAvis] = useState(null)
   // Semaines quittées : leurs propositions tombent souvent la semaine SUIVANTE, que le serveur
   // sert sans elles. Gardées, et relues après chaque écriture, elles y ont leur case pointillée (E5).
@@ -1601,7 +1599,7 @@ export function PlanningSemaine() {
   const sansEquipe = equipes.length > 0 && equipes.every((e) => e.lecture_partielle && !(e.jours ?? []).some((j) => j.cartes?.length > 0))
   const chargeDe = (eq) => (data.charge ?? []).find((ch) => ch.equipe_id === eq.equipe_id && (ch.technicien_id ?? null) === (eq.technicien_id ?? null))
   const absencesDe = (eq) => absencesDeLaLigne(indispos, eq)
-  const trouve = equipes.some((eq) => correspond(q, eq.nom)) || cartesServies.some((c) => correspond(q, c.client, c.ville, c.reference))
+  const trouve = equipes.some((eq) => correspond(q, eq.nom) || (eq.jours ?? []).some((j) => (j.cartes ?? []).some((c) => correspond(q, c.client, c.ville, c.reference, eq.nom))))
     || (data.a_placer ?? []).some((p) => correspond(q, p.client, p.ville, p.reference))
   // G8 — la ligne d'une personne dont l'équipe pose ce jour-là n'est pas « Libre ».
   const equipeAuTravail = (eq, date) => (eq.technicien_id == null ? null : equipes.find((e) => e.equipe_id != null
@@ -1720,7 +1718,7 @@ export function PlanningSemaine() {
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
           ))}
-          {meteo && <BandeMeteo bande={meteo} jours={jours} />}
+          {meteo && <BandeMeteo bande={meteo} jours={jours} onPosition={peutPlanifier ? setSansPosition : null} />}
           {sansEquipe ? <p className="pl-grille__note">{SANS_EQUIPE}</p> : [...equipes, ...ajoutees].map((eq) => (
             <BandeEquipe key={`e${eq.equipe_id}t${eq.technicien_id ?? ''}`} eq={eq} jours={jours} absences={absencesDe(eq)}
               conflits={conflits} proposes={remedes.filter((x) => vise(x, eq))} raisons={raisonsDe(eq)} cartesServies={cartesServies} risques={risques} q={q}
@@ -1771,12 +1769,12 @@ export function PlanningSemaine() {
           </section>
         )}
         <section className="pl-placer" aria-label="À placer" data-survol={survol === 'a_placer' ? 'oui' : undefined} {...retour}>
-          <h2 className="pl-cote__titre">À placer <span>prêts à poser, sans date</span></h2>
+          <h2 className="pl-cote__titre">À placer <span>{(data.a_placer ?? []).length > 0 && <strong>{`${data.a_placer.length} ${pluriel(data.a_placer.length, 'chantier')}`}</strong>}<span>prêts à poser, sans date</span></span></h2>
           {(data.a_placer ?? []).length === 0 && <p className="pl-placer__detail">{equipes.some((e) => e.lecture_partielle) ? 'Aucun chantier sans date parmi ceux que vous suivez.' : 'Aucun chantier sans date.'}</p>}
           {(data.a_placer ?? []).length > 0 && !peutPlanifier && !isMobile && <p className="pl-placer__detail pl-placer__lecture">Lecture seule avec votre compte : un responsable des chantiers fixe les dates.</p>}
           {[...(data.a_placer ?? [])].sort((a, b) => Boolean(b.prete) - Boolean(a.prete)).map((p) => {
             const prete = Boolean(p.prete)
-            // Le dossier réseau avertit sans bloquer : dit tel que servi (`null` = en règle, clé absente = inconnu).
+            // Le dossier réseau avertit sans bloquer : dit tel que servi, et jamais « en règle » : `null` veut aussi dire « non concerné ».
             const dossier = p.avertissement_dossier
             const manques = (p.manques ?? []).map((m) => MANQUES[m]).filter(Boolean)
             const placable = placables.includes(p)
@@ -1788,7 +1786,6 @@ export function PlanningSemaine() {
                 {placable && (
                   <button type="button" className="pl-placer__poignee" aria-label={`Planifier ${p.client}`} title="Glisser sur un jour de la grille, ou toucher pour choisir la date" onClick={() => viser(p)}>{points}</button>
                 )}
-                {!placable && prete && <span className="pl-placer__poignee" aria-hidden="true">{points}</span>}
                 {!prete && (
                   <span className="pl-placer__cadenas" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
@@ -1798,7 +1795,7 @@ export function PlanningSemaine() {
                   <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__titre">{p.ville ? `${p.client} — ${p.ville}` : p.client}</Link>
                   <span className="pl-placer__detail">{[nbPanneaux > 0 && `${nbPanneaux} ${nbPanneaux > 1 ? 'panneaux' : 'panneau'}`, kwc(p.puissance_kwc) ?? 'Puissance à renseigner'].filter(Boolean).join(' · ')}</span>
                   {prete
-                    ? <span className="pl-placer__ok"><Coche taille={12} />{dossier === null ? 'Prête : matériel, acompte et dossier 82-21 en règle' : 'Prête : matériel et acompte en règle'}</span>
+                    ? <span className="pl-placer__ok"><Coche taille={12} />Prête : matériel et acompte en règle</span>
                     : <span className="pl-placer__manque">{`Attend ${manques.join(' et ') || 'sa préparation'}`}</span>}
                   {dossier && <Link to={`/chantiers?id=${p.installation_id}`} className="pl-placer__dossier" title="N’empêche pas de fixer la date. Le champ est sur la fiche, dans « Tout le détail », Dossier réglementaire." aria-label={`${dossier} : ouvrir la fiche de ${p.client}`}>{dossier}</Link>}
                   {!prete && manques.length > 0 && (
@@ -1874,6 +1871,7 @@ export function PlanningSemaine() {
         </section>
       </div>
       {cible && <DialoguePlanifier cible={cible} onFerme={() => setCible(null)} onFait={fini} onEcrit={poser} onRetirer={(c) => { setCible(null); setARetirer(c) }} />}
+      {sansPosition && <DialoguePosition chantiers={sansPosition} onFerme={() => setSansPosition(null)} onFait={(faits) => { setSansPosition(null); setAvis(`Position enregistrée : ${faits.map((c) => c.client).join(', ')}.`); relire() }} />}
       {aRetirer && <DialogueRetirer cible={aRetirer} onFerme={() => setARetirer(null)} onFait={(fait, places) => { setARetirer(null); setPlacee(fait); poser({ installation_id: aRetirer.installation_id, places }) }} />}
       {indispo && <DialogueIndisponibilite equipes={equipesNommees} depart={typeof indispo === 'string' ? indispo : ''} onFerme={() => setIndispo(null)} onFait={(texte) => { setIndispo(null); setAvis(texte || null); relire() }} />}
       <AlertDialog open={!!retrait} onOpenChange={(o) => { if (!o) setRetrait(null) }}>
