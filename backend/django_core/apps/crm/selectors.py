@@ -271,6 +271,27 @@ def renvois_de_visite_par_lead(company, lead_ids):
     return par_lead
 
 
+def ligne_assignable(user):
+    """ACHT1504 — une ligne de ``GET crm/assignable-users/`` (contrat
+    ``contract_samples/assignable_users.json``). ``nom`` = la personne telle
+    qu'un écran l'affiche (D-CHL5-25) : prénom et nom, à défaut l'adresse
+    courriel, à défaut un libellé neutre — jamais l'identifiant de connexion.
+    Les clés historiques (``username``, ``first_name``, ``poste``,
+    ``avatar_url``) restent servies telles quelles pour leurs lecteurs."""
+    from authentication.avatars import presign_avatar
+    nom = ((user.get_full_name() or '').strip() or (user.email or '').strip()
+           or "un membre de l'équipe")
+    return {
+        'id': user.id,
+        'username': user.username,
+        'first_name': user.first_name or '',
+        'last_name': user.last_name or '',
+        'nom': nom,
+        'poste': user.poste or None,
+        'avatar_url': presign_avatar(user.avatar_key),
+    }
+
+
 def suivi_du_lead(company, lead_id):
     """ACHT1501 / ACHT1502 — ce que le chantier lit du lead ``lead_id`` de
     ``company`` en UNE requête : ``{'civilite', 'commercial'}``. ``civilite``
