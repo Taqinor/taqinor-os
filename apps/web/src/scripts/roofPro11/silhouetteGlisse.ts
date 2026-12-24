@@ -3,7 +3,7 @@
 // La cause reste écrite en toutes lettres dans la note (jamais la couleur seule). Aperçu de geste :
 // rien n'est enregistré, rien ne bouge ; la silhouette disparaît au relâchement.
 import {
-  panelCornersUV, toENU, toUV,
+  geomDe, panelCornersUV, toENU, toUV,
   type FreeCheck, type FreeGeom, type FreePanel, type FreeViolation,
 } from '../../lib/freeLayout';
 import { enuToLngLat } from './viewerOnly';
@@ -194,7 +194,7 @@ export function silhouetteDuLot(
   if (!nature || !origine) return null;
   const coins = membres.map((m) => {
     const [cu, cv] = toUV(g, m.cx + dx, m.cy + dy);
-    return panelCornersUV(g, cu, cv, panels[m.index]?.angleDeg ?? 0).map(([u, v]) => toENU(g, u, v));
+    return panelCornersUV(geomDe(g, panels[m.index] ?? {}), cu, cv, panels[m.index]?.angleDeg ?? 0).map(([u, v]) => toENU(g, u, v));
   });
   return silhouetteGeoJSON(coins, origine, nature);
 }

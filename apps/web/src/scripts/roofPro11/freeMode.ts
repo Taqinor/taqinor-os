@@ -150,7 +150,10 @@ export function freeGeomFrom(plan: LayoutPlan | null, obstacles: readonly Obstac
     ring: anneauObstacle(o as ObstacleEtendu).map(([lng, lat]) => toEnu(lng, lat, origin)),
     clearanceM: degagementObstacle(o as ObstacleEtendu),
   }));
-  return { u, s, widthM, depthM, ringENU, obstacles: obs };
+  // Lot 69 — le module tourné d'un quart : largeur et longueur échangées, même cos β.
+  const long = grid.slopeLenM;
+  const autrePose = long > 0 ? { orient: long >= widthM ? ('landscape' as const) : ('portrait' as const), widthM: long, depthM: widthM * (depthM / long) } : undefined;
+  return { u, s, widthM, depthM, ringENU, obstacles: obs, ...(autrePose ? { autrePose } : {}) };
 }
 
 /**
@@ -245,3 +248,24 @@ export function verrousPoseLibre(ctx: {
 export function freeStateFromCenters(centers: readonly FreePanel[]): FreeLayoutState {
   return freeStateFrom(centers);
 }
+
+/** Lot 69 — les cellules occupées devenues panneaux libres : centre, face et, sur un pan à pose MIXTE, la pose de CHACUNE
+ *  (la lattice ne la porte pas : elle se relit du plan, au même rang). */
+export function panneauxDesCellules(plan: LayoutPlan, cellules: readonly { index: number; cx: number; cy: number; face?: 'E' | 'W' }[]) {
+  const mixte = plan.grid.panelOrientation === 'mixed';
+  return cellules.map((c) => {
+    const orient = mixte ? plan.grid.panels[c.index]?.orient : undefined;
+    return { cx: c.cx, cy: c.cy, ...(c.face ? { face: c.face } : {}), ...(orient ? { orient } : {}) };
+  });
+}
+
+/** Lot 69 — relecture d'un document : la pose propre d'un panneau, si elle est lisible. */
+export function orientLu(c: { orient?: unknown }): { orient?: 'portrait' | 'landscape' } {
+  return c.orient === 'portrait' || c.orient === 'landscape' ? { orient: c.orient } : {};
+}
+
+/** Lot 69 — un sens choisi EXPLICITEMENT au sélecteur l'emporte sur les poses par panneau : elles sont retirées. */
+export function auSensChoisi(etat: FreeLayoutState, sens: string | undefined): FreeLayoutState {
+  return sens === 'portrait' || sens === 'landscape' ? { panels: etat.panels.map(({ orient: _orient, ...p }) => p) } : etat;
+}
+

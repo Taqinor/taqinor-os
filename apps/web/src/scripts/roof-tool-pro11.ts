@@ -3440,7 +3440,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     const dy = res.panels[0].cy - poses[0].cy;
     ctx.pushWorkshopHistory?.(); // CAL100 — le geste devient annulable
     if (layoutEditor.isFreeMode()) {
-      layoutEditor.hydrateLayout(res.panels.map((p) => ({ cx: p.cx, cy: p.cy })), undefined, 'free');
+      layoutEditor.hydrateLayout(res.panels, undefined, 'free');
       direPriorite(
         `Priorité « ${libellePriorite(priorite)} » appliquée — ${fmt(res.count)} modules, `
           + 'compte inchangé. Ctrl+Z revient au placement précédent.',
@@ -4201,7 +4201,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
       if (poses.length) {
         const aimantes = poses.map((p, i) => {
           const cible = layoutEditor.freeSnapCandidate(i, p.cx, p.cy);
-          return { cx: cible.cx, cy: cible.cy };
+          return { ...p, cx: cible.cx, cy: cible.cy };
         });
         ctx.pushWorkshopHistory?.();
         layoutEditor.hydrateLayout(aimantes, undefined, 'free');

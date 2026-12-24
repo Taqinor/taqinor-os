@@ -86,7 +86,7 @@ import {
   panelCornersUV,
   placerCopiesToutOuRien, // ACAL553
   panelCornersFor,
-  hardViolationsFor,
+  hardViolationsFor, geomDe,
   type CopiePanneau,
   type FreeGeom,
   type FreeCheck,
@@ -97,7 +97,7 @@ import {
   type RectUV,
   type Vec2,
 } from '../../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
+import { DEFAULT_FREE_MARGINS, FREE_STEP_M, chercherPlaceLibre, freeGeomFrom, freeStateFromCenters, poseLibreDuPlan, quantizeFree, panneauxDesCellules, orientLu, auSensChoisi } from './freeMode'; import { obstaclesDuPan } from './obstacleHorsToit'; import { sensEpingle } from './orientationDocument'; // D-ACAL-317
 import { afficherCauseGlisse, cm, peindreSilhouette, silhouetteDuLot, texteDeMesure, violationLabel } from './silhouetteGlisse'; import { direPoseIndisponible } from './structurePose'; // ACAL551, ACAL1530
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // ACAL510 — sorti de ce fichier, ré-exporté ci-dessous
 export { resnapEnMasse, resnapNaif, type CentreASnapper } from './layoutResnap';
@@ -922,7 +922,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!src.length || !Number.isFinite(decalageM) || decalageM === 0) return false;
     const copies = src.map((i) => {
       const [u, v] = toUV(g, st.panels[i].cx, st.panels[i].cy);
-      return { u: u + decalageM, v, angleDeg: st.panels[i].angleDeg, face: st.panels[i].face };
+      return { u: u + decalageM, v, angleDeg: st.panels[i].angleDeg, face: st.panels[i].face, orient: st.panels[i].orient };
     });
     const nom = `Dupliqué — ${fmt(src.length)} panneaux copiés à ${fmt1(Math.abs(decalageM))} m`;
     return poserCopies(copies, src, 'Duplication refusée', 'copié', nom);
@@ -1032,7 +1032,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
       const [nu, nv] = reflectUV(pu, pv);
       const oldAngle = p.angleDeg ?? 0;
       const newAngle = ((2 * axisAngleDeg - oldAngle) % 360 + 360) % 360;
-      const corners = panelCornersUV(g, nu, nv, newAngle);
+      const corners = panelCornersUV(geomDe(g, p), nu, nv, newAngle);
       const violations = hardViolationsFor(g, ringUV, corners, othersCorners, placed);
       if (violations.length) {
         dropFreeHistory();
@@ -1467,7 +1467,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     if (!ctx.freeState) {
       const st = ctx.layoutState;
       const centers = st ? [...st.occupied].sort((a, b) => a - b).map((i) => ({ ...st.cells[i] })) : [];
-      ctx.freeState = freeStateFromCenters(centers.map((c) => ({ cx: c.cx, cy: c.cy, ...(c.face ? { face: c.face } : {}) })));
+      ctx.freeState = freeStateFromCenters(panneauxDesCellules(ctx.layoutPlan, centers));
     }
     ctx.freeMode = true;
     panPoseLibre = ctx.activeAreaId ?? null; // lot 22 — ce placement libre est celui du pan actif
@@ -1627,7 +1627,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
     // PV30 + ACAL2032 — en placement LIBRE, chaque panneau qui tient encore (contour, obstacles, module) garde sa place
     // au même endroit du toit ; les autres sont remis sur le plan ou retirés — et la note le DIT (`tenirPoseLibre`).
     if (freeActive()) {
-      const g = freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx)), r = g ? tenirPoseLibre(ctx.freeState!, g, ctx.layoutPlan, origineAvant) : null;
+      const g = freeGeomFrom(ctx.layoutPlan, obstaclesDuPan(ctx)), r = g ? tenirPoseLibre(auSensChoisi(ctx.freeState!, sensEpingle(ctx)), g, ctx.layoutPlan, origineAvant) : null;
       if (r) ctx.freeState = r.etat;
       // ACAL1528 — la géométrie figée suit le plan re-pavé : il a tenu le sens figé, sauf choix EXPLICITE de l'utilisateur.
       ctx.poseLibreFigee = poseLibreDuPlan(ctx.layoutPlan, ctx.activeAreaId ?? null);
@@ -1673,7 +1673,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
   function hydrateLayout(
     // CALX113 câblage — `angleDeg` OPTIONNEL : l'orientation propre d'un panneau libre
     // (rotation, symétrie) vient du document et doit être REPOSÉE avec son centre.
-    centers: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W' }[],
+    centers: readonly { cx: number; cy: number; angleDeg?: number; face?: 'E' | 'W'; orient?: string }[],
     origin?: readonly [number, number],
     mode?: 'lattice' | 'free',
     // ACAL554 / ACAL1527 — vrai au chargement d'un AUTRE document seulement : activer un pan du même document
@@ -1702,7 +1702,7 @@ export function createLayoutEditor(ctx: Ctx, deps: LayoutEditorDeps): LayoutEdit
           cy: c.cy + dy,
           // ACAL28 — la `face` E/O revient elle aussi (comme à l'entrée en mode libre) :
           // des chevrons dos à dos restent dos à dos après réouverture.
-          ...(c.face === 'E' || c.face === 'W' ? { face: c.face } : {}),
+          ...(c.face === 'E' || c.face === 'W' ? { face: c.face } : {}), ...orientLu(c),
           // CALX113 câblage — l'orientation enregistrée revient telle quelle : sans elle,
           // une symétrie appliquée était perdue au rechargement.
           ...(typeof c.angleDeg === 'number' && Number.isFinite(c.angleDeg)

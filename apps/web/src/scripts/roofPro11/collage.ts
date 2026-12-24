@@ -8,12 +8,13 @@
 import { toUV, type CopiePanneau, type FreeGeom, type FreeLayoutState, type FreePanel } from '../../lib/freeLayout';
 import { quantizeFree } from './freeMode';
 
-/** Un membre du lot : écart (u, v) au centre du lot, angle propre et face gardés. */
+/** Un membre du lot : écart (u, v) au centre du lot, angle propre, face et pose gardés. */
 interface MembreLot {
   du: number;
   dv: number;
   angleDeg?: number;
   face?: FreePanel['face'];
+  orient?: FreePanel['orient'];
 }
 
 let lot: MembreLot[] = [];
@@ -25,7 +26,7 @@ export function copierSelection(st: FreeLayoutState, g: FreeGeom, members: reado
   const uv = src.map((i) => toUV(g, st.panels[i].cx, st.panels[i].cy));
   const cu = uv.reduce((a, [u]) => a + u, 0) / uv.length;
   const cv = uv.reduce((a, [, v]) => a + v, 0) / uv.length;
-  lot = src.map((i, k) => ({ du: uv[k][0] - cu, dv: uv[k][1] - cv, angleDeg: st.panels[i].angleDeg, face: st.panels[i].face }));
+  lot = src.map((i, k) => ({ du: uv[k][0] - cu, dv: uv[k][1] - cv, angleDeg: st.panels[i].angleDeg, face: st.panels[i].face, orient: st.panels[i].orient }));
   return lot.length;
 }
 
@@ -47,7 +48,7 @@ export function collerAuPoint(g: FreeGeom, point: { x: number; y: number } | nul
   }
   cu = quantizeFree(cu);
   cv = quantizeFree(cv);
-  return lot.map((m) => ({ u: cu + m.du, v: cv + m.dv, angleDeg: m.angleDeg, face: m.face }));
+  return lot.map((m) => ({ u: cu + m.du, v: cv + m.dv, angleDeg: m.angleDeg, face: m.face, orient: m.orient }));
 }
 
 /** Vide la mémoire (tests). */
