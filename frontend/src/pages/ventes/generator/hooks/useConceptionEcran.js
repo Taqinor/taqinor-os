@@ -30,6 +30,7 @@ const tape = (v) => (v === null || v === undefined ? '' : String(v).trim())
  *  imposée au moteur (`imposes.consommation`) ; `null` ⇒ celle du lead. */
 export function corpsApercuConception({
   leadId, modeInstallation, fHiver, fEte, nbPanneaux = 0, consommation = null, investissement = null, calepinage = null,
+  clientId = null, ville = '',
 }) {
   if (!modeInstallation || modeInstallation === 'agricole') return null
   const entrees = {}
@@ -50,8 +51,11 @@ export function corpsApercuConception({
   if (lead && !Object.keys(entrees).length && !Object.keys(imposes).length && !Object.keys(prix).length) return null
   // Sans lead, le marché du devis est une valeur tapée de l'écran.
   if (!lead) entrees.type_installation = modeInstallation
+  // R11-20 — sans lead, le lieu : la ville saisie ici, sinon celle du client choisi (lue par le serveur).
+  if (!lead && tape(ville)) entrees.ville = tape(ville)
+  const client = !lead && Number(clientId) ? { client: Number(clientId) } : {}
   // Rejeu 25 — `calepinage` : celui du devis quand ses lignes sont celles de la pose (le moteur lit la pose simulée).
-  return { lead, calepinage: lead && calepinage ? Number(calepinage) : null, entrees, imposes,
+  return { lead, calepinage: lead && calepinage ? Number(calepinage) : null, entrees, imposes, ...client,
     ...(Object.keys(prix).length ? { investissement: prix } : {}) }
 }
 
