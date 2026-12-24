@@ -479,10 +479,9 @@ function resumeCharge(charge) {
 // est libre, un nom long y passe au lieu d'être coupé ; avec une heure, la date et
 // le rang restent entiers et le nom finit par « … ». Le texte entier (avec
 // « sur M ») reste dans l'info-bulle.
-function LigneDemain({ demain }) {
-  const quand = `Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`
-  const nom = demain.client_nom || demain.installation_reference || ''
-  const j = demain.jour_chantier
+function LigneArret({ arret, quand, court = quand, heure = false }) {
+  const nom = arret.client_nom || arret.installation_reference || ''
+  const j = arret.jour_chantier
   const rang = libelleJour(j)
   const entier = `${quand} · ${[nom, rang].filter(Boolean).join(', ')}`
   // Une seule ligne libre (l'heure prend la seconde) et texte trop long pour
@@ -526,22 +525,34 @@ function LigneSuivante({ arret }) {
 
 // `demain` : undefined = inconnu (cache, clé non servie), null = rien demain ;
 // `a_charger` null = aucune préparation (jamais lu comme « rien à charger »).
-/* Tour 4 (T4-J2) — sans préparation, « À charger » dit ce que dit l'écran Matériel pour la
-   même pose (`a_charger`, même jour, même chantier) : ses lignes, ou la raison servie. */
+/* Tours 4 et 5 (T4-J2, T5-J1) — « À charger demain matin » dit ce que dit l'écran Matériel :
+   TOUTES les sorties de demain servies par `a_charger.equipes`, pas seulement celle du premier
+   chantier. La préparation de ce premier chantier (`demain.a_charger`), quand elle existe, garde
+   la main pour lui : elle seule sait ce qui est déjà coché « chargé ». `data` null = pas lu. */
 function chargeDuMateriel(data, demain) {
-  if (data?.a_charger?.jour !== demain.date) return null
-  const sorties = (data.a_charger.equipes ?? []).filter((e) => e.installation_id === demain.installation)
-  if (!sorties.length) return null
-  const lignes = sorties.flatMap((e) => e.lignes ?? [])
-  if (lignes.length) return { lignes }
-  return { texte: sorties.some((e) => e.source === 'deja_sorti') ? 'Rien, tout est déjà sorti' : 'Aucun article listé' }
+  const prep = demain.a_charger
+  if (!data && prep == null) return null
+  const sorties = (data?.a_charger?.jour === demain.date ? data.a_charger.equipes ?? [] : [])
+    .filter((e) => prep == null || e.installation_id !== demain.installation)
+  const parArticle = new Map()
+  for (const l of [...(prep ?? []), ...sorties.flatMap((e) => e.lignes ?? [])]) {
+    const deja = parArticle.get(l.designation)
+    parArticle.set(l.designation, { designation: l.designation, quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
+  }
+  if (parArticle.size) return { lignes: [...parArticle.values()] }
+  if (sorties.some((e) => e.source !== 'deja_sorti')) return { texte: 'Aucun article listé' }
+  if (prep != null) return { texte: 'Tout est chargé' }
+  return sorties.length ? { texte: 'Rien, tout est déjà sorti' } : { texte: A_RENSEIGNER, vide: true }
 }
 
-function Ensuite({ demain, materiel }) {
-  const charge = demain?.a_charger ?? materiel?.lignes
+// `materiel` : undefined = en cours de lecture ; null = lecture impossible.
+function Ensuite({ demain, materiel, suivants }) {
+  const charge = materiel === undefined ? { texte: 'Chargement…', vide: true }
+    : materiel ?? { texte: 'Liste non chargée', vide: true }
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
+        {suivants.map((r) => <LigneSuivante key={r.id} arret={r} />)}
       <div className="ch-journee__liste">
         <div className="ch-journee__ligne ch-journee__ligne--demain">
           <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
@@ -557,9 +568,9 @@ function Ensuite({ demain, materiel }) {
             <span className="ch-journee__tuile"><Package className="size-5.5" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
               <span className="ch-journee__petit">À charger demain matin</span>
-              <span className="ch-journee__charge" data-vide={(charge == null && !materiel) || undefined}>
-                {charge == null ? (materiel?.texte ?? A_RENSEIGNER) : charge.length === 0 ? 'Tout est chargé'
-                  : resumeCharge(charge)}
+              <span className="ch-journee__charge" data-vide={charge.vide || undefined}
+                aria-busy={materiel === undefined || undefined}>
+                {charge.lignes ? resumeCharge(charge.lignes) : charge.texte}
               </span>
             </span>
             {/* ACHT1342 — « Voir la liste » : l'écran Matériel (liste à charger), route
@@ -669,8 +680,9 @@ export default function MaJourneePage() {
   // AERR36 — tournée illisible SANS cache : le dire, jamais une journée vide.
   const [erreur, setErreur] = useState(false)
   const [demain, setDemain] = useState(undefined)
-  // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`null` : rien lu).
-  const [materielDemain, setMaterielDemain] = useState(null)
+  // T4-J2 — ce que l'écran Matériel dit de la pose de demain (`undefined` : pas
+  // encore lu, jamais « à renseigner » ; `null` : lecture impossible).
+  const [materielDemain, setMaterielDemain] = useState(undefined)
   const prenom = usePrenom()
   const horsLigne = !useOnlineStatus()
   // T4-J1 — « Mes chantiers » et « Voir la liste » : le code de ces deux écrans est chargé
@@ -742,15 +754,18 @@ export default function MaJourneePage() {
       // Tour 2 (G5) — « Demain » a sa copie, à part : la tournée gardée reste une liste.
       if (r.data && 'demain' in r.data) {
         const d = r.data.demain
-        const garder = (materiel) => {
-          setMaterielDemain(materiel)
-          readCache.put('demain', today, { demain: d, materiel })
-        }
-        if (!d || d.a_charger != null) garder(null)
+        if (!d) readCache.put('demain', today, { demain: d })
         else {
-          readCache.put('demain', today, { demain: d })
-          installationsApi.getChantiersMateriel?.({ suppressErrorToast: true })
-            ?.then((m) => garder(chargeDuMateriel(m?.data, d))).catch(() => {})
+          Promise.resolve(installationsApi.getChantiersMateriel?.({ suppressErrorToast: true }))
+            .then((m) => m?.data ?? null, () => null)
+            .then((m) => {
+              const materiel = chargeDuMateriel(m, d)
+              // Une relecture ratée n'efface pas la liste déjà lue pour ce jour.
+              setMaterielDemain((avant) => (m ? materiel : avant ?? materiel))
+              if (m) return readCache.put('demain', today, { demain: d, materiel })
+              return readCache.get('demain', today).then((g) => readCache.put('demain', today,
+                { demain: d, materiel: g?.data.demain?.date === d.date ? g.data.materiel ?? materiel : materiel }))
+            }).catch(() => {})
         }
       }
       garderFeuilles(stops)
@@ -1006,7 +1021,7 @@ export default function MaJourneePage() {
           (figé 14 : aucun suivi caché), à 13 px ; verdict P4 n°1 (2) — dans le
           rang « À faire sur ce chantier » (le suivi est celui du chantier, pas de
           demain), sans prendre de hauteur. */}
-      {!loading && <Ensuite demain={demain} materiel={materielDemain} />}
+      {!loading && <Ensuite demain={demain} materiel={materielDemain} suivants={arretsSuivants(rows, courant)} />}
       {/* Rejeu P4 n°1 (6) — la réponse (envoyée, ou refus en clair) prend la PLACE
           du bouton, à la même hauteur : l'écran tient toujours en 844 px. */}
       {courant && (manqueInfo ? (
