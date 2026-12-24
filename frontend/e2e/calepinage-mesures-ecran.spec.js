@@ -1388,9 +1388,9 @@ async function simulationParRoute(context, etat) {
       await route.fulfill({ status: 404, contentType: 'application/json', body: '{"detail":"Aucun résultat."}' })
       return
     }
-    const reelle = await route.fetch()
-    let corps = {}
-    try { corps = await reelle.json() } catch { corps = {} }
+    const reelle = await route.fetch().catch(() => null) // nul : le cas s’est fini avec la requête en vol
+    if (!reelle) return route.abort().catch(() => {})
+    const corps = await reelle.json().catch(() => ({}))
     const auto = corps?.simulation_automatique || {}
     if (etat.simulation === 'perimee') Object.assign(corps, { simulation_perimee: true, simulation_automatique: { ...auto, en_cours: false } })
     if (etat.simulation === 'fraiche') Object.assign(corps, { simulation_perimee: false, simulation_automatique: { ...auto, en_cours: false } })
