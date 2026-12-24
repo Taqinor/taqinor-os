@@ -454,9 +454,10 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             montant_tva=ttc - ht, montant_ttc=ttc)
 
     def test_livraison_due_carte_et_fiche_nomment_la_livraison_pas_le_solde(self):
-        """École Al Manar — acompte payé, jalon d'approvisionnement atteint :
-        l'échéance due est la livraison du matériel. Échoue sans la
-        correction : la carte disait « Solde à encaisser » quoi qu'il soit dû.
+        """École Al Manar — acompte payé, matériel commandé : l'échéance due
+        est la livraison du matériel. Échoue sans la correction : sans jalon
+        d'approvisionnement (chantier d'avant ces jalons), la carte disait
+        « Solde à encaisser ». Le jalon posé ensuite ne change rien.
         Facturée mais impayée : même phrase des deux côtés. Sans
         ``ventes_voir`` : le mot général, aucune tranche nommée."""
         from apps.installations.models import JalonProjet
@@ -464,18 +465,19 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         inst, devis, client = _receptionne_vendu(self.company, self.user)
         Type, Statut = Facture.TypeFacture, Facture.Statut
         self._facture_tranche(devis, client, 'acompte', Type.ACOMPTE, Statut.PAYEE)
-        # Rien d'exigible encore : aucune tranche n'est inventée.
-        carte, _fiche = self._etat_et_action(inst, self.user)
-        self.assertEqual(carte['libelle'], 'Solde à encaisser')
-        JalonProjet.objects.create(
-            company=self.company, installation=inst, phase='appro', libelle='Appro',
-            tranche_echeancier='intermediaire', atteint=True)
+        JalonProjet.objects.filter(installation=inst).delete()
         phrase = 'Livraison du matériel à encaisser'
-        carte, fiche = self._etat_et_action(inst, self.user)
-        self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
-        self.assertEqual(fiche, {
-            'cle': 'facturer_etape', 'libelle': 'Facturer : Livraison du matériel',
-            'detail': f'{phrase}.', 'geste': 'facturer_etape'})
+        for avec_jalon in (False, True):
+            with self.subTest(avec_jalon=avec_jalon):
+                if avec_jalon:
+                    JalonProjet.objects.create(
+                        company=self.company, installation=inst, phase='appro', libelle='Appro',
+                        tranche_echeancier='intermediaire', atteint=True)
+                carte, fiche = self._etat_et_action(inst, self.user)
+                self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
+                self.assertEqual(fiche, {
+                    'cle': 'facturer_etape', 'libelle': 'Facturer : Livraison du matériel',
+                    'detail': f'{phrase}.', 'geste': 'facturer_etape'})
         self._facture_tranche(devis, client, 'materiel', Type.INTERMEDIAIRE, Statut.EMISE)
         carte, fiche = self._etat_et_action(inst, self.user)
         self.assertEqual(carte, {'niveau': 'a_surveiller', 'libelle': phrase})
@@ -486,6 +488,19 @@ class CarteEtFicheMemeEtapeTests(TestCase):
                                      permissions=['installation_voir']))
         carte, _fiche = self._etat_et_action(inst, sans_ventes)
         self.assertEqual(carte['libelle'], 'Solde à encaisser')
+
+    def test_a_facturer_et_a_encaisser_se_comparent_par_la_cle(self):
+        """Deux livraisons du même libellé : la première est facturée et
+        impayée, la seconde reste à facturer. La fiche dit d'encaisser, pas de
+        facturer. Échoue sans la correction : la comparaison par libellé
+        confondait les deux tranches."""
+        from apps.installations.prochaine_action import _prochaine
+        inst = Installation(statut=Installation.Statut.RECEPTIONNE)
+        faits = {'reste_a_payer': True, 'tranche_due': 'Livraison', 'tranche_due_cle': 'materiel',
+                 'echeances': [{'cle': 'materiel#2', 'libelle': 'Livraison'}]}
+        self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Livraison à encaisser')
+        faits['tranche_due_cle'] = 'materiel#2'
+        self.assertEqual(_prochaine(inst, faits, True)['libelle'], 'Facturer : Livraison')
 
     def test_mise_en_service_datee_dite_par_la_carte_et_la_fiche(self):
         """Agdal — chantier installé, mise en service prévue aujourd'hui.
