@@ -64,7 +64,7 @@ function pastille(controle) {
 function Ligne({ controle, onRegler, informatif = false }) {
   const marque = informatif ? null : pastille(controle)
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = !informatif && Boolean(TON[controle.etat]) && Boolean(cible?.onglet)
+  const aRegler = !informatif && Boolean(TON[controle.etat]) && Boolean(cible?.onglet || cible?.lead)
   const pastilleAffichee = Boolean(marque) && controle.etat !== 'ok'
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`}
@@ -191,7 +191,8 @@ export default function PretAEnvoyer({
     if (surRegler?.(cible) === true) return
     // ACAL1703 — `reglages` n'est pas un onglet de l'atelier : c'est la route nommée des réglages
     // (même lien que « Ce qui manque encore », `lienManque`), jamais `?onglet=reglages`.
-    if (cible.onglet === 'reglages') {
+    // Une cible qui porte un lead se règle sur SA fiche (`lienManque`).
+    if (cible.onglet === 'reglages' || cible.lead) {
       naviguer(lienManque(calepinageId, cible))
       return
     }

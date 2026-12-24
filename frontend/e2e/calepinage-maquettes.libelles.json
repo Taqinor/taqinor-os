@@ -531,14 +531,18 @@
       "Pertes dans les câbles côté panneaux",
       "Réflexion du sol",
       "Lumière renvoyée par le sol vers les panneaux",
-      "Marge de l’onduleur",
       "Poussière sur les panneaux",
       "Saleté accumulée entre deux nettoyages",
       "Saisir",
       "Tout saisir à la main",
       "Tout reste modifiable dans Réglages › Calepinage"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Marge de l’onduleur",
+        "raison": "Accepté (D-ACAL-79) : le réglage se lit « Taille minimale des panneaux face à l’onduleur », l’un des onze mots validés tels qu’écrits par le fondateur."
+      }
+    ]
   },
   "Presentation": {
     "attendus": [

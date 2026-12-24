@@ -67,7 +67,9 @@ from .models import Equipe, Installation, Intervention, JalonProjet
 from .nom_client import nom_personne
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
-from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier, statuts_avant_pose
+from .selectors_lot import (
+    jour_sur_total, jours_de_pose_par_chantier, statuts_avant_pose, verdict_de_pose,
+)
 from .weather import nature_exposee
 
 #: ACHT1904 (D-CHL5-5) — un client est « sans nouvelle » après N jours.
@@ -435,7 +437,8 @@ def synthese(queryset, user, company, aujourd_hui=None):
     # Lot 2, cohérence 2 : « prêt à poser » = pas encore commencé (Usine et
     # Al Kasbah, déjà en cours, n'y entrent plus), comme « À placer ».
     pas_commences = set(statuts_avant_pose())
-    prets, a_confirmer = _prets_a_poser([c for c in avant if c.statut in pas_commences], user)
+    prets, a_confirmer, a_dater = _prets_a_poser(
+        [c for c in avant if c.statut in pas_commences], user)
 
     droit_ventes = a_le_droit(user, 'ventes_voir')
     voit_montants = voit_montants_vente(user)
@@ -454,12 +457,17 @@ def synthese(queryset, user, company, aujourd_hui=None):
           'derniere_nouvelle': (jour - timedelta(days=n)).isoformat()}
          for pk, n in jours_sans_nouvelle(company, actifs, jour).items()),
         key=lambda x: (-x['jours'], x['installation_id']))
+    a_l_heure = en_cours - len(retards) - nb_a_regler
     out = {
         'date': jour.isoformat(),
         'en_cours': en_cours,
-        'a_l_heure': en_cours - len(retards) - nb_a_regler,
+        'a_l_heure': a_l_heure,
         'en_retard': len(retards),
         'nb_a_regler': nb_a_regler,
+        # Toutes les parts de ``en_cours``, dans l'ordre où l'écran les dit.
+        'parts': [{'cle': 'a_l_heure', 'libelle': "à l'heure", 'nombre': a_l_heure},
+                  {'cle': 'a_regler', 'libelle': 'à régler', 'nombre': nb_a_regler},
+                  {'cle': 'en_retard', 'libelle': 'en retard', 'nombre': len(retards)}],
         'par_etape': [{
             'cle': s.value, 'libelle': str(libelles[s.value]), 'nombre': compte[s.value],
             'a_encaisser_ttc': (_montant(par_etape_montant[s.value])
@@ -470,6 +478,7 @@ def synthese(queryset, user, company, aujourd_hui=None):
         'badge_materiel': len(en_manque),
         'retards': retards,
         'prets_a_poser': {'nombre': len(prets), 'chantiers': prets},
+        'prets_a_dater': {'nombre': len(a_dater), 'chantiers': a_dater},
         'positions': [_position(c) for c in actifs],
         'clients_sans_nouvelle': {'seuil_jours': SEUIL_SANS_NOUVELLE_JOURS,
                                   'chantiers': sans_nouvelle},
@@ -626,23 +635,25 @@ def _prets_a_poser(avant, user):
     ``confirmer_pose`` en prochaine action (``carte_chantier.cle_de_pose``) ;
     rien à confirmer (date passée, pose commencée) ne bloque pas.
 
-    Rend ``(prêts, à confirmer)`` : les seconds sont les ``(chantier, prochaine
-    action)`` à ``confirmer_pose``, de la même lecture (Aujourd'hui les dit)."""
+    Rend ``(prêts, à confirmer, à dater)`` : les seconds sont les ``(chantier,
+    prochaine action)`` à ``confirmer_pose``, de la même lecture (Aujourd'hui
+    les dit) ; les derniers n'attendent qu'une date de pose, ce sont les
+    « prête » de « À placer » du Planning (``selectors_lot.verdict_de_pose``)."""
     from .prochaine_action import preparations_chantiers
     preparations = preparations_chantiers(avant, user)
-    out, a_confirmer = [], []
+    listes = {'pret': ([], 'Matériel complet, acompte reçu, date et équipe fixées'),
+              'a_dater': ([], 'Matériel complet, acompte reçu, date de pose à fixer')}
+    a_confirmer = []
     for c in avant:
-        preparation = preparations[c.pk]
-        action = preparation.get('prochaine_action') or {}
-        if action.get('cle') == 'confirmer_pose':
-            a_confirmer.append((c, action))
-            continue
-        if not preparation['pret_a_poser']['ok']:
-            continue
-        out.append({'installation_id': c.pk, 'reference': c.reference,
-                    'client': _client(c), 'ville': c.site_ville or None,
-                    'resume': 'Matériel complet, acompte reçu, date et équipe fixées'})
-    return out, a_confirmer
+        verdict = verdict_de_pose(preparations[c.pk])
+        if verdict == 'a_confirmer':
+            a_confirmer.append((c, preparations[c.pk]['prochaine_action']))
+        elif verdict in listes:
+            liste, resume = listes[verdict]
+            liste.append({'installation_id': c.pk, 'reference': c.reference,
+                          'client': _client(c), 'ville': c.site_ville or None,
+                          'resume': resume})
+    return listes['pret'][0], a_confirmer, listes['a_dater'][0]
 
 
 def _public(donnees):

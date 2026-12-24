@@ -104,7 +104,19 @@ def _motif_hors_registre(champ):
     return MOTIF_HORS_REGISTRE.format(champ=champ)
 
 
-def construire(cascade, non_renseignees):
+def _produit_du_champ(contexte, cle):
+    """ACAL2144 — le panneau dont la fiche n'a pas ``cle`` (le module posé d'abord), pour que « Renseigner »
+    ouvre SA fiche au catalogue. Des produits déjà résolus, bornés société (``resoudre_materiel``) ; aucun
+    identifiant connu : ``None``."""
+    materiel = contexte.get('materiel') or {}
+    candidats = [((materiel.get('produits') or {}).get('module'), contexte.get('fiche_module') or {})]
+    candidats += [(produit, fiche.get('specs') or {})
+                  for produit, fiche in (materiel.get('fiches_modules') or {}).items()]
+    candidats.sort(key=lambda c: c[1] != contexte.get('fiche_module_pose'))
+    return next((produit for produit, specs in candidats if produit and specs.get(cle) in (None, '')), None)
+
+
+def construire(cascade, non_renseignees, contexte=None):
     """``{etapes_comptees, etapes_a_compter, lignes[], non_localisables[]}``."""
     etapes = (cascade or {}).get('etapes') or []
     noms = set(non_renseignees or ())
@@ -123,6 +135,10 @@ def construire(cascade, non_renseignees):
                 and ligne['nature'] == 'reglage_societe'):
             ligne['motif'] = table.group('phrase').strip()
         if ligne is not None:
+            if ligne['nature'] == 'fiche_panneau':
+                produit = _produit_du_champ(contexte or {}, ligne['cle'])
+                if produit:
+                    ligne['cible']['produit_id'] = produit
             lignes.append(ligne)
             continue
         ailleurs.append({'etape': etape.get('etape'),

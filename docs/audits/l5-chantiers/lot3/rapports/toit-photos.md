@@ -216,3 +216,47 @@ Aucun de ces fichiers n'est encore cité dans `PLAN_AUDIT_CHANTIERS.md`, que cet
 **Touché hors de mes fichiers** : `offline/fieldOutbox.js`, `offline/useFieldOutbox.js`, `installationsApi.js` (ajouts en fin de fichier).
 
 **Vérification** : tests de rendu et de file, rendu local 390 × 844 (844 px, « Sur le toit » et « Fin de journée » inchangés hors chevron). La feuille « Arrivée », la confirmation de suppression et le pied hors ligne sont testés mais **pas vus à l'écran**. Rien rejoué sur la pile réelle.
+
+## Suite : verdict du tour 5 (`verdicts-5/TelToit.md`, `TelFin.md`)
+
+| Point | Sort | Ce qui change |
+|---|---|---|
+| T5-TOIT-1 | corrigé | Une photo est d'abord gardée dans la file, puis part en fond : plus aucun bouton de l'étape ne s'éteint. Une photo prise pendant l'envoi d'une autre part à la suite. Téléphone plein : envoi direct, comme avant |
+| T5-TOIT-2 | corrigé | Changer une heure notée, ou noter le retour au dépôt, demande confirmation puis laisse « Annuler » 6 s. Le geste attend dans la file avec l'heure de l'appui. Déjà parti, « Annuler » le dit. Premier départ et première arrivée : un seul toucher, comme avant. Le bouton dit ce qu'il fait (« Changer l'heure d'arrivée »), plus « déjà noté » |
+| T5-TOIT-3 | corrigé | Vignette locale tout de suite, comptée (« 4 sur 6 », « 1 à envoyer »), et la toucher l'ouvre en grand, sans réseau aussi |
+| T5-TOIT-4 | corrigé | Pied hors ligne : « Tout est gardé. La dictée demande le réseau. » Pas de mémo vocal hors ligne : attend Reda |
+| T5-TOIT-5 | corrigé | La pastille et la tuile lisent le même état : « Tout est envoyé » seulement une fois la tuile relue |
+| T5-TOIT-6 | corrigé | La note vient sous les cases et le bouton de signature |
+| T4-FIN-2 | corrigé | Au tour 4 ce rapport le disait corrigé, à tort : la relecture de la journée et celle du journal criaient encore. Un test avec le vrai client HTTP le garde ; sans le correctif, il échoue |
+| T4-FIN-3, T5-FIN-1 | corrigés | Refus, bandeau et pied forment un seul bloc au bas de l'écran ; un seul point en fin de phrase |
+| T4-FIN-4 | corrigé | Fenêtre : 20 px au-dessus du titre, boutons de 48 px (« Sur le toit » aussi) |
+| T4-FIN-5 | corrigé | La place de « Pour le client » (238 px) est tenue pendant la lecture |
+| T4-FIN-6 | corrigé | « Votre choix de 2 photos partira dès qu'il y a du réseau. » |
+| T4-FIN-7 | corrigé | Le mot est relu au retour du réseau |
+
+Aussi : la photo « Chantier nettoyé » refusée par le serveur ne coche plus la ligne.
+
+**Tests changés de sens** : la tuile en attente est maintenant une photo prise (`data-attente`), plus une tuile « en-file » ; « déjà noté » devient « Changer l'heure… » ; le texte du pied hors ligne ; « 2 photos partiront » devient « Votre choix de 2 photos partira ».
+
+**Touché hors de mes fichiers** : `MaJourneePage.jsx` (une lecture rendue muette), `offline/fieldOutbox.js`, `offline/OfflineSyncIndicator.jsx` (nom lisible d'un envoi refusé), `installationsApi.js` (ajout en fin), `e2e/acceptation/chantiers.spec.js` (« Retour dépôt » se confirme ; non rejoué).
+
+**À faire au pli** : `docs/api-contracts.md` est à régénérer (`python scripts/check_api_shapes.py --write`, deux lignes pour `ajouterPhotoMuet`) ; `check_api_shapes.py` est rouge jusque-là. `check_garde_contact.py` est rouge sur `whatsapp_client.py`, fichier que cette lane ne touche pas.
+- **ACHT1408** — Nouveau fichier car : `frontend/src/pages/interventions/FinDeJourneePage.tour5.test.jsx` (vrai client HTTP, les autres tests de la page doublent l'API)
+
+**Reste** : l'envoi d'une « Rafale » (détail, Photos) bloque encore son panneau ; « Connexion perdue » peut encore sortir sur « Sur le toit » pour une coche, une consigne ou un numéro ; quantité de consommation pré-remplie au prévu (serveur) ; un mot envoyé un autre jour porte la date de l'envoi.
+
+**Vérification** : 1 774 tests verts (`features/installations`, `pages/interventions`, `pages/installations`, `styles`, `api`), 41 tests de file, eslint propre. Rendu local 390 × 844 regardé : les deux écrans tiennent en 844 px avant la fin de journée. Rien rejoué sur la pile réelle ni sur un téléphone.
+
+## Suite : mot pour demain écrit deux fois quand le serveur masque un montant
+
+`offline/fieldOutbox.js` est dans ce lot. La comparaison du mot relu au mot saisi est supprimée, et la relecture du journal avant renvoi avec elle. Le téléphone génère une clé au premier essai ; la file, « Envoyer le mot » et l'écran rouvert renvoient la même clé pour le même texte.
+
+**Il manque le côté serveur, à livrer AVANT la fusion vers `main`.** Aujourd'hui `NoterRequete` ne lit que `body` : la clé est envoyée mais ignorée. Tant que c'est le cas, une réponse perdue peut écrire **n'importe quel** mot deux fois, pas seulement ceux qui portent un montant. À demander à la session du serveur :
+
+1. `POST /installations/chantiers/<id>/noter/` et `POST /installations/interventions/<id>/noter/` lisent `client_op_id` (texte facultatif, 64 caractères au plus, le même nom que pour les réserves et les numéros de série).
+2. Une clé déjà appliquée rend la note existante (200) sans en écrire une seconde. `field_sync.rejeu_op_en_ligne` et `memoriser_op_en_ligne` font déjà ce travail pour `ajouter_serial` ; `memoriser_op_en_ligne` écrit `target_type='intervention'` en dur, à adapter pour le chantier.
+3. Aucun champ à ajouter à l'historique : le téléphone ne relit plus rien pour décider.
+
+**Autre effet du masquage, vu dans le code, non corrigé ici** : la ligne masquée perd aussi son début « Un mot pour demain : ». Relu par un technicien sur un autre téléphone, un mot qui porte un montant n'est donc plus reconnu, et l'écran dit « Aucun mot laissé pour demain. », ce qui est faux. Il faut que le serveur garde ce début de ligne et ne masque que la suite.
+
+Test : un mot portant « 900 DH », première réponse perdue, est renvoyé avec la même clé et n'existe qu'une fois au journal (serveur simulé). Le test « déjà au journal » par comparaison de textes est retiré. 1 790 tests verts, 41 tests de file, eslint propre ; pas rejoué sur la pile réelle.

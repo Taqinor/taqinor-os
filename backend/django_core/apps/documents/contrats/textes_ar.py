@@ -370,7 +370,9 @@ def _pv_livraison(ctx, options, variante):
             "المستحقة في تاريخ هذا المحضر {exigible_maintenant}. ويقرّ "
             "الزبون بأنه توصّل بالمعدات المبيَّنة أعلاه وبأن هذا المبلغ دين "
             "عليه لفائدة {societe}.",
-            "يُبرمَج التركيب فور تحصيل هذا المبلغ.",
+            # P45-04 — pose commencée ou faite : rien à « programmer ».
+            *([] if options.get('pose_lancee') else
+              ["يُبرمَج التركيب فور تحصيل هذا المبلغ."]),
         ]))
     return [_article(cle, titre, par, ctx) for cle, titre, par in arts]
 

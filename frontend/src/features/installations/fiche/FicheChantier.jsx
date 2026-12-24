@@ -20,6 +20,7 @@ import useRappelPose from './useRappelPose'
 import { journeeAFaire } from './journeeAFaire'
 import ReplanifierTelephone from './ReplanifierTelephone'
 import { useHasPermission } from '../../../hooks/useHasPermission'
+import usePeutOuvrirPlanning from './usePeutOuvrirPlanning'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { todayLocalIso } from '../../../lib/dateLocale'
 import { MessageCircle } from 'lucide-react'
@@ -37,12 +38,12 @@ import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
 // Codes servis branchés sur une commande EXISTANTE de la fiche ; un code non
 // branché n'affiche aucun bouton (ProchaineAction).
-function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler }) {
+function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler }) {
   // C2 — acompte / étape à facturer : la vente du devis lié (même lien que
   // « Voir le devis » du détail), pour qui lit les ventes seulement.
   const vente = peutLireVentes && installation.devis
     && { libelle: 'Ouvrir la vente', onClick: () => navigate(`/ventes/devis?devis=${installation.devis}`) }
-  const planning = { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
+  const planning = peutPlanning && { libelle: 'Ouvrir le planning', onClick: () => navigate('/planification') }
   const materiel = { libelle: 'Ouvrir le matériel', onClick: () => ouvrirOnglet?.('materiel') }
   const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
@@ -74,6 +75,7 @@ const ONGLET_DE_LA_PASTILLE = {
 export default function FicheChantier({ installation, alertes = null, fermer, retourVers, ouvrirOnglet, rafraichir, gestesRares = [], chargement = false, onSaisie }) {
   const navigate = useNavigate()
   const peutLireVentes = usePeutLireVentes()
+  const peutPlanning = usePeutOuvrirPlanning(installation)
   const coque = useCoqueChantiers()
   const id = installation.id
   const [argent, setArgent] = useState({ etat: 'chargement', data: null })
@@ -211,7 +213,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={installation.prochaine_action ?? null}
-              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler: rappel.rappeler })}
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peutPlanning, rappeler: rappel.rappeler })}
               occupe={rappel.occupe} refus={rappel.refus} />
             {rappel.dialogue}
           </div>
@@ -221,7 +223,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
               enTete={<PhotosDuClient id={id} actif={bureau} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
             <div className="ch-fiche__colonne">
-              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} confirmation={confirmationPose.confirmation}
+              <PretAPoser pretAPoser={installation.pret_a_poser ?? null} regimeSuggere={installation.regime_suggere ?? null} confirmation={confirmationPose.confirmation}
                 onConfirmer={confirmationPose.confirmer} occupe={confirmationPose.occupe} refus={confirmationPose.refus} />
               {peutLireVentes && argent.etat === 'pret' && <ArgentChantier argent={argent.data} facturer={facturer} />}
               <ClientChantier installation={installation} />

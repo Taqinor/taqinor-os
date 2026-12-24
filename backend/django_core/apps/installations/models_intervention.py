@@ -294,17 +294,15 @@ class Intervention(VerrouOptimisteMixin, models.Model):
 
     @property
     def lien_client_expire(self):
-        """XFSM7 — le lien expire le lendemain de la date prévue (une visite
-        d'un jour passé n'a plus de sens à suivre « en route »). APUB35 —
-        sans date prévue, le lien expire à la clôture (TERMINEE/VALIDEE)."""
+        """PC5-01 — le lien de suivi reste servi tant que le chantier n'est
+        pas réceptionné, puis un jour après le DERNIER jour utile (date de
+        l'intervention, dernier jour de pose, réception) :
+        ``lien_suivi.lien_de_suivi_expire``. APUB35 — sans date prévue, le
+        lien expire à la clôture (TERMINEE/VALIDEE)."""
         if not self.date_prevue:
             return self.statut in (self.Statut.TERMINEE, self.Statut.VALIDEE)
-        from datetime import timedelta
-
-        from django.utils import timezone
-        # Comparaison sur la DATE seule (évite tout souci de fuseau horaire) :
-        # expiré si aujourd'hui > date_prevue + 1 jour.
-        return timezone.localdate() > (self.date_prevue + timedelta(days=1))
+        from .lien_suivi import lien_de_suivi_expire
+        return lien_de_suivi_expire(self)
 
     @property
     def gps_tracking_required(self):

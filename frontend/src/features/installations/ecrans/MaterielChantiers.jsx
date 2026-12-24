@@ -500,13 +500,19 @@ function parChantier(articles, seul) {
 export function GesteCommander({ installationId, client, libelle = 'Commander les manques', className, onFait }) {
   const peut = usePermissionAchats('achats_commander')
   const [commande, setCommande] = useState(null)
+  const [occupe, setOccupe] = useState(false)
   if (!peut) return <Link to="/chantiers/materiel" className={className}>Voir les manques</Link>
   const seul = [{ installation_id: installationId, client, lignes: [] }]
-  const ouvrir = () => installationsApi.getChantiersMateriel()
-    .then((r) => { const c = parChantier(r.data?.a_commander ?? [], installationId); setCommande(c.length ? c : seul) })
-    .catch(() => setCommande(seul))
+  // AU4-16 — la lecture prend plusieurs secondes : le bouton le dit dès l'appui.
+  const ouvrir = () => {
+    setOccupe(true)
+    return installationsApi.getChantiersMateriel()
+      .then((r) => { const c = parChantier(r.data?.a_commander ?? [], installationId); setCommande(c.length ? c : seul) })
+      .catch(() => setCommande(seul))
+      .finally(() => setOccupe(false))
+  }
   return (<>
-    <button type="button" className={className} onClick={ouvrir}>{libelle}</button>
+    <button type="button" className={className} disabled={occupe} aria-busy={occupe || undefined} onClick={ouvrir}>{occupe ? 'Préparation…' : libelle}</button>
     {commande && <DialogueCommande commande={commande} onFermer={() => setCommande(null)} onFait={() => onFait?.()} />}
   </>)
 }

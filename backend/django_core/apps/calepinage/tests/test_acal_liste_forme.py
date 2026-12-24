@@ -31,6 +31,7 @@ from apps.ventes.models import Devis, LigneDevis
 from core.test_utils import AssertQueryBudgetMixin
 
 from . import test_calx390_budgets_requetes as calx390
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import URL, BaseApiCalepinage, url_detail
 from .test_calx390_budgets_requetes import budget_du_manifeste, semer_file_simulee
 

@@ -110,3 +110,47 @@ Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 br
 - Contrat `chantier_pret_a_poser.json` : `date_pose` ajoutée aux cinq exemples. `check_api_shapes.py --write` lancé : **`docs/api-contracts.md` ne change pas**, il ne décrit pas la forme de cette route. `docs/openapi-schema.yml` non régénéré.
 - Tests ajoutés : même valeur en liste et au détail, pose à venir (`tests_date_de_pose.py`) et pose commencée (`tests_prochaine_action.py`).
 - **La fiche ne lit PAS encore cette clé** (fichiers de la lane écran `fiche`, non touchés). Elle recompose la date par `equipe_pose.date_debut || date_pose_prevue` : `FicheChantier.jsx` l. 145, 154, 185, 196 ; `ChantierTimeline.jsx` l. 50 ; `PosePrevueField.jsx` l. 7-8. À remplacer par `installation.date_pose` ; le test `FicheChantier.test.jsx` l. 161 (« fiche minimale… date_pose_prevue ») fige l'ancien repli et devra suivre. Le champ de SAISIE garde `date_pose_prevue`. En attendant l'affichage est juste : le serveur sert déjà `date_pose_prevue` à `null` pour l'estampille.
+
+### Verdict du tour 5 sur la Fiche (24/12/2026)
+
+**Aucun test Django lancé** (Django absent) : les tests ajoutés sont écrits, pas exécutés ; la CI doit confirmer.
+
+1. **F-2, « Acompte reçu » : fait.** Deux valeurs distinctes, lues dans le plan de facturation que lit `solde_devis` :
+   - `pret_a_poser`, point `acompte` : `valeur` = la première tranche de l'échéancier une fois reçue (24 300 et non 56 700) ; `null` tant qu'elle n'est pas reçue. La fiche actuelle devient juste sans changement d'écran.
+   - `GET …/argent/` : nouvelles clés `acompte_ttc` (reçu ou non) et `acompte_recu`, à côté de `encaisse_ttc` (le total). `null` sans devis.
+   - Le Technicien lit que l'acompte est reçu, sans montant ; `argent/` lui reste fermé (403).
+   - Tests sur les chantiers 75 (24 300 puis 56 700) et 76 (21 000 puis 49 000). Fonction ajoutée côté ventes : `acomptes_des_ventes`.
+2. **F-9, réception émise trop tôt : fait.** Le serveur refusait déjà l'émission avant « Installé », avec sa phrase ; c'est `peut_emettre` qui ne suivait pas. Il est maintenant faux avant « Installé » pour tous, sauf le Directeur, qui garde le bouton pour passer outre. Son passe-outre demande désormais un motif (409 `motif_requis: "motif_passe_outre"`, le mécanisme du saut d'étapes), inscrit au journal. Modifier ou régénérer un PV déjà émis : inchangé. Les PDF ne sont pas touchés.
+3. **N-1, dossier réseau : fait.** Une seule règle, `carte_chantier.verdict_du_dossier`, pour la fiche, la carte et la vérification avant pose : le dossier réglementaire, à défaut le statut saisi ; sans l'un ni l'autre, « à renseigner », jamais un vert. « Non concerné » était la valeur par défaut du champ, et la loi 82-21 demande aussi une déclaration hors réseau.
+   **Effets à connaître** :
+   - tout chantier sans donnée perd son point vert et n'est plus « prêt à poser » (compteurs et « À placer » compris) ; après l'acompte et le matériel, sa prochaine action devient « Renseigner le dossier réseau » ;
+   - on en sort en renseignant le statut du dossier : choisir « Non concerné » ne donne plus jamais un vert ;
+   - aucun passage d'étape n'est bloqué en plus (`_gate_check_dossier` inchangé) ;
+   - la vérification avant pose passe en avertissement sans donnée, mais en blocage si le régime est « Non concerné » et le statut « À déposer » ou « Déposé » (elle disait « ok »).
+4. **N-2, compteur « Photos » : fait.** Il compte les photos jointes au chantier plus celles de la galerie (`photos-client/`). **À l'écran** : l'onglet ouvert par ce compteur (`ChantierPhotos`) ne liste que les photos jointes au chantier ; il peut donc en montrer moins que le compteur.
+
+Contrats mis à jour : `chantier_argent.json` (dont `exemple_deux_paiements`), `chantier_pret_a_poser.json`, `chantier_fil.json`, `chantier_changer_statut.json`. `docs/openapi-schema.yml` non régénéré. Fabriques de test changées : `tests_prochaine_action._chantier` et `tests_fg77_readiness.make_chantier` portent un dossier approuvé.
+
+Fichiers d'autres lots touchés : `ventes/vente_facturation.py`, `ventes/selectors.py`, `documents/contrats/selectors.py`, `documents/views_contrats.py`, `documents/tests/test_acht1428_pv_par_route.py`, `regles_etape.py`, `carte_chantier.py`, `prochaine_action.py`, `services.py`, `photos_client.py` et leurs tests.
+
+Contrôles sur l'arbre final : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 395 endpoint(s) » (`docs/api-contracts.md` régénéré par `--write`) ; `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_forme_code --base origin/main`, `check_tests_source_regex`, `check_stages` OK.
+
+### ACHT1520 : la création du chantier ne date plus « Signé » (24/12/2026)
+
+**Aucun test Django lancé** (Django absent) : la CI doit confirmer.
+
+`entete_chantier._date_atteinte` : date de signature, à défaut l'acceptation du devis, à défaut le passage au journal, sinon `None`. Le repli sur la création est supprimé.
+
+Lecteurs vérifiés dans le code :
+- `entete_chantier.frise` : fiche, et vue « état » des chantiers (`serializers_etat.py`) ; `None` y était déjà possible pour les autres étapes. L'écran (`FriseEtapes.jsx`) écrit alors « date non notée », et l'onglet Jalons « — » : ni l'un ni l'autre « à renseigner ». Écran non touché.
+- `suivi_client._etapes` : page du client et son aperçu. Sans date, l'étape reste « fait », sans jour, et ne donne aucune nouvelle ; le bloc disparaît quand il n'y a rien d'autre.
+- La carte (`carte_chantier.py`) et les actes (`apps/documents`) ne lisent pas cette fonction.
+- « Sans nouvelle » (`synthese_chantiers.dernieres_nouvelles`) lit la création elle-même : inchangé.
+
+Tests changés : `tests_suivi_client.py` (attente inversée, fichier du lot « serveur terrain et client », sur demande de l'orchestrateur) et deux tests de `tests_prochaine_action.py`, dont celui d'ACHT1510 qui figeait la création. Contrats `chantier_pret_a_poser.json` et `chantier_suivi_client.json` corrigés.
+
+**Reste possible, non changé** : un chantier ramené en arrière à « Signé » note ce retour au journal. Sans date de signature ni d'acceptation, ce jour-là sert encore de date « Signé ».
+
+**ACHT1908, `statut_raison`** : clé racine de la réponse 201 de `POST /api/django/installations/chantiers/{id}/commander-besoin/`, à côté de `statut_chantier` ; texte, ou `null`. Elle n'est servie qu'à ce moment, sur aucune lecture : l'écran doit l'afficher au retour du geste (`ChantierApprovisionnement.jsx`, `MaterielChantiers.jsx`).
+
+Contrôles : flake8 et compilation sans erreur ; `lint-imports` « 22 kept, 0 broken » ; `check_api_shapes` « OK : 398 endpoint(s) » ; `check_api_contract`, `check_ownership`, `check_tenant_isolation`, `check_forme_code`, `check_tests_source_regex` OK.

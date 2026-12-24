@@ -89,11 +89,26 @@ def nom_public(user):
     interdits = {(getattr(user, 'username', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
-    identifiant = (getattr(user, 'username', '') or '').strip().lower()
-    if not est_un_prenom(nom) or nom.lower() in interdits - {''} or (
-            nom.islower() and identifiant.startswith(nom)):
+    if not est_un_prenom(nom) or nom.islower() or nom.lower() in interdits - {''} \
+            or tire_de_l_identifiant(nom, user):
         return None
     return nom
+
+
+def tire_de_l_identifiant(prenom, compte):
+    """PC5-03 — LA règle de toutes les sorties vers le client (page, compte
+    rendu, équipe, conseiller) : le « prénom » d'un compte SANS nom de famille
+    qui n'est que le début de son identifiant ou de son courriel (« Rev » de
+    ``rev.chef``, « Hkarim » de ``hkarim``) est une saisie machinale, pas un
+    prénom renseigné — aucun nom n'est alors servi (« votre équipe », « votre
+    conseiller »). Avec un nom de famille, « Karim » de ``karim.benali`` est
+    bien un prénom."""
+    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
+        return False
+    debut = (prenom or '').strip().lower()
+    return bool(debut) and any(
+        (identifiant or '').strip().lower().startswith(debut)
+        for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')))
 
 
 def arrivee_a_venir(intervention, jour=None):
@@ -123,8 +138,8 @@ def _equipe_sur_place(installation):
 
 def _etapes(installation, debut_reel=None):
     # Rejeu C1 — même date d'étape que la frise de la fiche (jalon saisi,
-    # sinon passage noté au journal, sinon création pour « signé ») : la
-    # fiche ne dit plus « Signé 24 déc. » quand la page du client ne dit rien.
+    # sinon acceptation du devis pour « signé », sinon passage noté au
+    # journal) ; sans source, aucune date et aucune nouvelle (ACHT1520).
     from .entete_chantier import _date_atteinte, _passages_au_journal
     journal = _passages_au_journal(installation)
     canon = Installation.canonical_statut(installation.statut)
@@ -242,23 +257,11 @@ def _conseiller(installation):
 
 
 def _tire_de_l_identifiant(prenom, installation):
-    """Le « prénom » du compte du conseiller n'est que son identifiant (ou le
-    début de son identifiant ou de son courriel, avant « . », « _ », « - »,
-    « @ ») ET le compte ne porte aucun nom de famille : une saisie machinale,
-    pas un prénom renseigné. Avec un nom de famille, « Karim » de
-    « karim.benali » est bien un prénom."""
-    import re
-
+    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
+    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
     from apps.crm.selectors import suivi_du_lead
-    compte = suivi_du_lead(getattr(installation, 'company', None),
-                           getattr(installation, 'lead_id', None))['commercial']
-    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
-        return False
-    debuts = set()
-    for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')):
-        identifiant = (identifiant or '').strip().lower()
-        debuts |= {identifiant, re.split(r'[._@-]', identifiant)[0]}
-    return prenom.lower() in debuts - {''}
+    return tire_de_l_identifiant(prenom, suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
 
 
 def _chemin_compte_rendu(jeton):
@@ -354,6 +357,9 @@ def suivi_client(installation, request=None):
             'a_venir': a_venir,
             'commencee': bool(en_cours.get('debut_pose')),
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
+            # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
+            # prochain jour de pose planifié), le même quel que soit le lien.
+            'prochain_jour': _iso(en_cours.get('prochaine_pose')),
             # ACHT1902 — source unique ``confirmation_pose`` (forme réduite).
             'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),
