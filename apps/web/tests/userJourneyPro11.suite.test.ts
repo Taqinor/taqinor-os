@@ -1374,14 +1374,37 @@ describe('suite pro-11 — E110-11 : un toit effacé ne rend jamais son ancienne
     expect(txt('rp9-layout-count')).toBe(neuf);
   }, 120000);
 
-  it('« Annuler » juste après « Effacer » rend toujours le toit ET sa pose libre', async () => {
+  const zone0 = (api: () => Api) => (api().serializeLayout() as unknown as { zones: Array<Record<string, unknown> & { geometry?: { panels: unknown[]; mode?: string } }> }).zones[0];
+  const etat = (api: () => Api) => ({ libre: libre(), compte: txt('rp9-layout-count'), zones: (api().serializeLayout() as { zones: unknown[] }).zones });
+
+  it('« Annuler » juste après « Effacer » rend EXACTEMENT l’instant d’avant (toit fermé, pose libre), « Rétablir » ré-efface', async () => {
     const api = await atelierLibre();
     const neuf = txt('rp9-layout-count');
     clic('rp9-layout-mode-free'); clic('rp9-layout-minus'); clic('rp9-layout-minus');
+    const avant = etat(api);
+    effacer(); await flush();
+    const efface = zone0(api).vertices;
+    geste('annuler'); await flush();
+    expect((document.getElementById('rp9-finish') as HTMLButtonElement).disabled, 'le contour est fermé').toBe(true);
+    expect(zone0(api).geometry?.mode).toBe('free');
+    expect(zone0(api).geometry?.panels.length).toBe(Number(neuf) - 2);
+    geste('retablir'); await flush();
+    expect(zone0(api).vertices).toEqual(efface);
+    expect((document.getElementById('rp9-finish') as HTMLButtonElement).disabled).toBe(true);
+    geste('annuler'); await flush();
+    clic('rp9-layout-toggle');
+    expect(etat(api)).toEqual(avant);
+  }, 120000);
+  it('en disposition calculée, avec un obstacle et deux panneaux retirés : « Annuler » après « Effacer » rend le même toit', async () => {
+    const api = await atelierLibre();
+    clic('rp9-obstacle');
+    const ici = { lngLat: { lng: -7.62, lat: 33.59 }, point: { x: 180, y: 180 } };
+    fakeMaps[0].fire('mousedown', ici); fakeMaps[0].fire('mouseup', ici); await flush();
+    clic('rp9-layout-minus'); clic('rp9-layout-minus'); await flush();
+    const avant = etat(api);
+    expect((zone0(api).obstacles as unknown[]).length).toBe(1);
     effacer(); geste('annuler'); await flush();
-    clic('rp9-finish'); await flush();
-    const z = (api().serializeLayout() as { zones: { geometry?: { panels: unknown[]; mode?: string } }[] }).zones[0];
-    expect(z.geometry?.mode).toBe('free');
-    expect(z.geometry?.panels.length).toBe(Number(neuf) - 1); // la photo d'avant le dernier geste, comme avant
+    clic('rp9-layout-toggle');
+    expect(etat(api)).toEqual(avant);
   }, 120000);
 });

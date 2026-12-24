@@ -1748,6 +1748,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     affiner: () => void (roofType === 'pitched' ? optimizer.refinePitchedPvgis() : computeMatrixPvgis()), apresResultats: () => { if (roofType === 'flat') { paintComparison(); renderMatrixOptimumCard(); optimizer.renderVariantCards(); } },
     panneaux: () => syncProductionWindow(), totaux: () => renderAreasPanel(), redessiner: () => { redrawTrace(); redrawObstacles(); },
     champs: () => { refleterTypeDeToitPlatOuPente(); syncChips(); syncFacingSlider(); syncFacingNote(); optimizer.syncEwUi(); syncPrioriteRemplissage(); },
+    refermer: () => { closed = true; masquerMarqueur(clientPinMarker); if (finishBtn) finishBtn.disabled = true; if (undoPointBtn) undoPointBtn.hidden = true; if (configPanel) configPanel.hidden = false; }, vider: () => { clearEditorState(); renderAreasPanel(); }, // Z1
   });
 
   // — Carte / tracé —
@@ -2608,8 +2609,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
     if (aReposer) planterClientPinMarker(aReposer);
     shadingUi.reset(); // WJ19/ACAL357 — les ombres et la matrice appartiennent au SITE : « Effacer » seul les vide
     oublierEpingleDeplacee(ctx); // ACAL193 — un site vierge n'a plus d'épingle déplacée
-    // ACAL26 — « Effacer » repart d'un site vierge : la consommation du site (courbe,
-    // appareils, provenance relue) part avec lui (`clearEditorState` ne la touche plus).
+    // ACAL26 — « Effacer » repart d'un site vierge : courbe, appareils et provenance relue partent aussi (`clearEditorState` ne les touche plus).
     consCurve = emptyCurve();
     consHandEdited = false;
     consAppliances = []; ctx.consCharges = []; // ACAL780
@@ -3101,7 +3101,7 @@ export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
   clearBtn?.addEventListener('click', () => {
     const pans = areas.filter((a) => (a.id === activeAreaId ? closed : a.vertices.length >= 3)).length;
     const obstacles = areas.reduce((n, a) => n + (a.id === activeAreaId ? ctx.obstacles.length : a.obstacles.length), 0);
-    demanderEffacer(clearBtn, { pans, obstacles, consommation: consHandEdited || consAppliances.length > 0 || ctx.consSource != null, ombres: ctx.shadeObstructions.length > 0 }, () => { reset(); etatVide.maj(0, false); }); // ACAL420 — site vierge : la carte d'aide revient
+    demanderEffacer(clearBtn, { pans, obstacles, consommation: consHandEdited || consAppliances.length > 0 || ctx.consSource != null, ombres: ctx.shadeObstructions.length > 0 }, () => { if (pans) ctx.pushWorkshopHistory?.(); reset(); etatVide.maj(0, false); }); // Z1 — « Annuler » rend ce toit ; ACAL420 — site vierge : la carte d'aide revient
   });
 
   // — « Plusieurs zones » : ajouter une zone + sélection/suppression dans la liste —

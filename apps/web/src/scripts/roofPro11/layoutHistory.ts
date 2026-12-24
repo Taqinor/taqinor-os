@@ -132,6 +132,9 @@ function snapshotOf(occupied: ReadonlySet<number>): LayoutSnapshot {
  *  connaît QUE la mécanique d'historique, jamais la sémantique métier de chaque champ. */
 export interface WorkshopSnapshot {
   vertices: LngLat[];
+  /** Z1 — le contour était-il fermé, et quelle géométrie la pose libre figeait : « Annuler » après « Effacer » les rend. */
+  closed?: boolean;
+  poseLibreFigee?: Ctx['poseLibreFigee'];
   obstacles: Obstacle[];
   areas: AreaRecord[];
   roofType: RoofType;
@@ -182,6 +185,8 @@ export function copieAires(areas: readonly AreaRecord[]): AreaRecord[] {
 export function photoAtelierDepuisCtx(ctx: Ctx): WorkshopSnapshot {
   return {
     vertices: Array.isArray(ctx.vertices) ? ctx.vertices.map((v) => [v[0], v[1]]) : [],
+    closed: !!ctx.closed,
+    poseLibreFigee: ctx.poseLibreFigee, // gardée par référence (jamais modifiée en place)
     obstacles: Array.isArray(ctx.obstacles) ? ctx.obstacles.map((o) => ({ ...o })) : [],
     areas: Array.isArray(ctx.areas) ? copieAires(ctx.areas) : [],
     roofType: ctx.roofType,
@@ -225,6 +230,8 @@ export function restaurerPanEtSurfaces(ctx: Ctx, s: WorkshopSnapshot): void {
 export function copyWorkshopSnapshot(s: WorkshopSnapshot): WorkshopSnapshot {
   return {
     vertices: s.vertices.map((v) => [v[0], v[1]] as LngLat),
+    closed: s.closed,
+    poseLibreFigee: s.poseLibreFigee,
     obstacles: s.obstacles.map((o) => ({ ...o })),
     areas: copieAires(s.areas),
     roofType: s.roofType,

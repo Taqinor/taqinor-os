@@ -103,6 +103,10 @@ export interface RendrePoseDeps {
   champs: () => void;
   /** Tracé et obstacles sur la carte. */
   redessiner: () => void;
+  /** Z1 — la photo rend un toit fermé que l'écran n'a plus (« Effacer ») : il se referme, sans recadrer. */
+  refermer: () => void;
+  /** Z1 — la photo est celle d'un toit effacé (« Rétablir ») : l'éditeur se vide de nouveau. */
+  vider: () => void;
 }
 
 /** Écrit un champ seulement s'il dit AUTRE CHOSE que l'état : « 0,60 » tapé reste « 0,60 ». */
@@ -155,6 +159,9 @@ export function creerRendrePose(ctx: Ctx, d: RendrePoseDeps): RendrePose {
   };
   const pan = () => ctx.areas.find((a) => a.id === ctx.activeAreaId);
   return (avant, s, dessiner) => {
+    if (avant.closed && s.closed === false && !s.vertices.length) { d.vider(); return; }
+    const efface = !!s.closed && !avant.closed;
+    if (efface) d.refermer();
     const resultat = pan()?.result ?? null; // celui de la photo, que les re-rendus ci-dessous remplacent
     if (!s.reglages) { d.recalculer(true); d.redessiner(); dessiner(); return; }
     const pose = ctx.closed && ctx.vertices.length >= 3 ? s.pavage : undefined;
@@ -172,6 +179,7 @@ export function creerRendrePose(ctx: Ctx, d: RendrePoseDeps): RendrePose {
     if (actif) { actif.result = resultat; d.totaux(); }
     if (!s.layoutOccupied) ctx.layoutState = null; // la photo n'avait pas d'occupation propre : la pose est celle du plan
     champs();
+    if (efface) { ctx.poseLibreFigee = s.poseLibreFigee ?? null; d.totaux(); }
     d.redessiner();
     rendrePuces(s.reglages);
   };
