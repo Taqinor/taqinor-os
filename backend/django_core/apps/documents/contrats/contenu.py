@@ -182,6 +182,23 @@ class Lecture:
                 if acte.emis_le else None)
         return self._une_fois('date_contrat', lire)
 
+    def date_de_pose(self):
+        """``(date, commencee)`` — la date de pose de la fiche et de la page
+        du client (début réel d'une pose commencée), ``(None, False)`` sans
+        pose fixée."""
+        def lire():
+            from apps.installations.selectors_recette import date_de_pose_pour_acte
+            return date_de_pose_pour_acte(self.chantier)
+        return self._une_fois('date_de_pose', lire)
+
+    def reserves_ouvertes(self):
+        """``(lignes, datees)`` — les réserves OUVERTES du chantier telles
+        qu'un procès-verbal de réception les imprime."""
+        def lire():
+            from apps.installations.selectors_recette import reserves_pour_acte
+            return reserves_pour_acte(self.chantier)
+        return self._une_fois('reserves_ouvertes', lire)
+
     def _acte(self, type_acte):
         """L'acte ``type_acte`` (non annulé) du chantier, ou None."""
         def lire():
@@ -440,27 +457,29 @@ def situation(type_acte, variante, vente):
     for p in sorted(vente['paiements'], key=lambda x: x['date'] or ''):
         cumul += _d(p['montant']) or ZERO
         datés.append((cumul, p['date']))
-    # Contre-vérification du tour 3 (chantier 75) — la frise et l'encadré
-    # lisent le MÊME dû : ce qui est ``couvert`` (payé, ou soldé sans paiement
-    # : avoir, retenue, abandon) règle les tranches dans l'ordre, et chaque
-    # tranche porte ce qu'il en ``reste`` ; la somme des restes = le reste.
+    # La frise et l'encadré lisent le MÊME dû. Le payé règle les tranches
+    # dans l'ordre (une tranche payée en partie porte ce qu'il en reste :
+    # chantier 75) ; ce qui est soldé SANS paiement (avoir, retenue, abandon)
+    # se retire des DERNIÈRES tranches — la règle déjà en place de l'encadré
+    # (``AvoirsPursTests`` : le dû d'une étape = cible − payé, borné au
+    # reste). Somme des restes = reste ; somme des « à régler » = exigible.
     reste = max(ZERO, prix - effectif - deduit)
-    couvert = prix - reste
+    restes = [max(ZERO, min(t['montant'], t['cible'] - effectif)) for t in tranches]
+    en_trop = sum(restes, ZERO) - reste
+    for i in reversed(range(len(restes))):
+        retire = min(restes[i], max(ZERO, en_trop))
+        restes[i] -= retire
+        en_trop -= retire
     etats = []
     for i, t in enumerate(tranches):
-        du = max(ZERO, min(t['montant'], t['cible'] - couvert))
-        if couvert >= t['cible']:
+        if not restes[i]:
             regle_le = next((d for c, d in datés if c >= t['cible']), None)
             etats.append({'statut': 'regle', 'regle_le': regle_le, 'reste': ZERO})
-        elif horizon is not None and i <= horizon:
-            etats.append({'statut': 'exigible', 'regle_le': None, 'reste': du})
         else:
-            etats.append({'statut': 'a_venir', 'regle_le': None, 'reste': du})
+            etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
+                          'regle_le': None, 'reste': restes[i]})
     cible = tranches[horizon]['cible'] if tranches else prix
-    # Critique tour 4 — l'encadré = la somme des tranches « à régler » de la
-    # frise : le dû de l'étape se lit sur le COUVERT (un avoir compte), et
-    # toute tranche non couverte jusqu'à l'étape est « à régler ».
-    exigible = du_a_l_etape(vente, cible, reste)
+    exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -1207,7 +1226,7 @@ def _contenu_vivant(acte, langue, lecture, vente, refs):
         'reference': refs[acte.type],
     }
     if acte.type == T.LIVRAISON:
-        contenu['livraison'] = _livraison_defaut(chantier, langue)
+        contenu['livraison'] = _livraison_defaut(lecture, langue)
     if acte.type == T.RECEPTION:
         contenu['reception'] = {
             'date_mise_en_service': _iso(chantier.date_mise_en_service),
@@ -1395,8 +1414,8 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
     if langue == 'ar' and avec_acte_textes:
         _faits_du_francais(contenu, acte.surcharges or {},
                            acte.surcharges_ar or {})
-    F.reserves_du_chantier(contenu, chantier)
-    F.date_de_pose_relue(contenu, chantier, langue)
+    F.reserves_du_chantier(contenu, lecture)
+    F.date_de_pose_relue(contenu, lecture, langue)
     # Le contexte APRÈS les personnalisations de l'acte : {modalites_paiement}
     # et {garantie_installation} disent ce que disent l'encadré et le
     # tableau du même document (M4).
@@ -1424,15 +1443,14 @@ def _completer_cles_garanties(garanties):
             prises.add(g['cle'])
 
 
-def _livraison_defaut(chantier, langue):
+def _livraison_defaut(lecture, langue):
     # La date de pose de la fiche et de la page du client (intervention de
     # pose datée, date fixée par quelqu'un) : jamais l'estampille du clic
     # « Planifié ». Sans pose fixée : « Date de pose à convenir ».
-    from apps.installations.selectors_recette import date_de_pose_pour_acte
     # Pose de plusieurs jours déjà commencée : son DÉBUT RÉEL (rejeu des
-    # droits, P43-04), jamais le jour suivant.
-    pose, commencee = date_de_pose_pour_acte(chantier)
-    jours = chantier.duree_pose_jours
+    # droits, P43-04), jamais le jour suivant. Lue par ``Lecture``.
+    pose, commencee = lecture.date_de_pose()
+    jours = lecture.chantier.duree_pose_jours
     if langue == 'ar':
         suite = (f'{"بدأ التركيب يوم" if commencee else "التركيب يوم"} '
                  f'{C.date_longue(pose, langue="ar")}'
@@ -1599,9 +1617,8 @@ def personnaliser(acte, propre, langue='fr', lecture=None):
     if acte.type == T.RECEPTION and isinstance(cible.get('reserves'), list):
         # Seul l'ÉCRIT est gardé : les lignes des réserves ouvertes du
         # chantier, servies à l'écran, sont relues à chaque construction.
-        from apps.installations.selectors_recette import reserves_pour_acte
         cible['reserves'] = F.lignes_ecrites(
-            cible['reserves'], reserves_pour_acte(acte.chantier)[0])
+            cible['reserves'], lecture.reserves_ouvertes()[0])
     if not textes:
         return cible
     avant = _construire(acte, langue, lecture, interne=True)[2]
@@ -1814,7 +1831,7 @@ def _avertissements_arabe(acte, lecture):
             continue
         if s in _IMPRIMES_EN_FRANCAIS:
             if _texte_libre_francais(acte, s, fr.get(s)) or (
-                    s == 'reserves' and _reserves_du_chantier_a_imprimer(acte)):
+                    s == 'reserves' and _reserves_du_chantier_a_imprimer(acte, lecture)):
                 en_francais.append(_IMPRIMES_EN_FRANCAIS[s])
         elif _texte_a_traduire(acte, s, lecture):
             par_defaut.append(T.LIBELLES_SECTIONS[s])
@@ -1829,13 +1846,12 @@ def _avertissements_arabe(acte, lecture):
     return sortie
 
 
-def _reserves_du_chantier_a_imprimer(acte):
+def _reserves_du_chantier_a_imprimer(acte, lecture):
     """Les réserves ouvertes du chantier s'impriment telles que saisies (en
     français) dans le PV de réception arabe : l'avertissement le dit."""
     if acte.type != T.RECEPTION:
         return False
-    from apps.installations.selectors_recette import reserves_pour_acte
-    return bool(reserves_pour_acte(acte.chantier)[0])
+    return bool((lecture or Lecture(acte.chantier)).reserves_ouvertes()[0])
 
 
 def _texte_libre_francais(acte, section, valeur):
@@ -1889,12 +1905,12 @@ def paiement_suppose(acte, vente):
 
 def du_a_l_etape(vente, cible, reste=None):
     """Ce qui est dû à une étape dont la cible cumulée est ``cible`` : la
-    cible moins ce qui est COUVERT (prix − reste de ``solde_devis`` : payé,
-    avoir de réduction, retenue, abandon), borné au reste. UNE formule pour
-    l'encadré de l'acte et pour l'avertissement de l'éditeur."""
+    cible moins le PAYÉ, borné au reste de la vente (``solde_devis`` : un
+    avoir de réduction baisse le reste, donc les dernières tranches). UNE
+    formule pour l'encadré de l'acte, sa frise et l'avertissement."""
     if reste is None:
         reste = reste_du(vente)
-    return min(max(ZERO, cible - (vente['prix_ttc'] - reste)), reste)
+    return min(max(ZERO, cible - vente['paye']), reste)
 
 
 def reste_du(vente):
