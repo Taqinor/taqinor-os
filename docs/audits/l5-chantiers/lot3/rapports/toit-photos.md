@@ -357,3 +357,34 @@ La pile jugée (`6fbe5d202a`) ne contenait pas `723e357eb9`, le correctif du tou
 **Rouge venu de la branche commune, non touché** : `PlanificationPage.droits.test.jsx` (P45-02), rouge aussi sans mes changements.
 
 **Vérification**, après fusion de `dev-l5-chantiers-lot3` : vitest entier, 16 041 verts et 3 rouges, tous sur des fichiers d'autres lanes ; après une seconde fusion de la branche commune, périmètre chantiers, `src/api` et `src/lib` : 2 143 verts, 1 rouge (ci-dessus) ; `node --test`, 4 759 verts, 0 rouge ; eslint propre sur les chantiers, les interventions et `src/api` ; gardes vertes : paramètres de requête, contrat d'API, erreurs, propriété, étapes, plateforme, forme du code, doublons. `docs/api-contracts.md` régénéré (une entrée). Vu à 390 × 844 dans l'application bâtie, serveur simulé : photo prise, coche hors ligne, coche refusée puis renvoyée, renvoi seul après 15 s, fin de journée hors ligne puis « Ma journée ». Pile réelle et téléphone non rejoués.
+
+## Suite : verdict du tour 9
+
+**À décider par l'orchestrateur, dans `MaJourneePage.jsx`, non touché comme demandé** : la page « Fin de journée » (`FinDeJourneePage`) vit dans ce fichier.
+- Ligne 1672, `Chargement…` : cet écran d'attente n'a pas de bouton retour. Il dure désormais 1 s au plus quand une copie existe ; sans aucune copie (première ouverture, réseau muet), il dure encore jusqu'à 20 s. Remède : y ajouter le bouton « Retour à Ma journée » (`onClick={() => navigate('/ma-journee')}`).
+- Lignes 818 et 1637, les deux lectures de la tournée : elles ne montrent la copie qu'après un échec. La couche partagée leur rend maintenant la main en 1 s ; un affichage immédiat, à 0 s, demande de lire la copie avant l'appel dans ces deux fonctions.
+
+**Touché hors de mes fichiers** : `api/installationsApi.js` (`getMaTournee`, modifiée et non ajoutée), `api/axios.js` (une ligne : note qu'une saisie de chantier vient d'être acceptée), `features/offlinesync/PrechargementTournee.jsx` et `mobile/AFaireAujourdhui.jsx` (`sansRepli` : ces lectures de fond n'ont pas de copie à montrer et attendent la réponse), `components/layout/Layout.test.jsx` (l'option `sansRepli` ajoutée à l'appel attendu), `terrain/saisiesEnAttente.js`.
+
+**Nouveau fichier de code** : `frontend/src/features/offlinesync/lectureRapide.js`, la même attente courte pour « Ma journée », « Fin de journée » et « Sur le toit ».
+
+| Point | État | Constat (application bâtie, serveur simulé qui ne répond jamais) |
+|---|---|---|
+| T9-FIN-1 | corrigé, sauf la ligne 1672 ci-dessus | « Fin de journée » : journée gardée, « données de 16:44 » et bouton retour après 1,0 s (20 s avant), carte des photos à 1,3 s. « Ma journée » ensuite : « Données gardées de 16:44 » à 0,4 s. « Sur le toit » : 0,6 s. La requête continue derrière ; sa réponse remplace la copie sur « Fin de journée » et « Sur le toit ». « Ma journée », non touchée, la reprend à sa relecture toutes les 10 s |
+| T9-FIN-2 | corrigé | Sur « Fin de journée », le bandeau se pose sous l'en-tête (y 74, l'en-tête finit à y 66). Il recouvre le haut de la carte « Aujourd'hui » le temps du message |
+| T8-TOIT-1, carte | corrigé | Si le renvoi était accepté avant la sortie du message, plus rien ne le retirait. Le message ne sort plus dans ce cas, et tout message de refus se retire dès que la saisie quitte la file. Je n'ai pas reproduit les 4,5 s sur l'application bâtie : le message y partait déjà en 0,3 s |
+
+**Garde-fou** : dans les 3 s qui suivent une saisie de chantier acceptée, la relecture attend la vraie réponse, comme avant. Sans cela, une relecture lente rendait la vieille copie et le statut « Terminée » ne suivait plus.
+
+**Conséquence à connaître** : sur un réseau lent mais vivant (réponse en plus de 1 s), « Ma journée » montre d'abord « Données gardées de HH:MM ».
+
+**Changé depuis le tour 8 sur les points non joués** :
+- T4-FIN-1 (mot sans réseau) : comportement inchangé. Un mot refusé par une panne du serveur (5xx) repart maintenant seul, à 15 s puis de plus en plus espacé.
+- T4-FIN-3 et T5-FIN-1 (refus lisible, rien ne couvre la carte du mot) : code du refus et du défilement inchangé. Seul le bandeau commun est descendu sous l'en-tête.
+- T6-FIN-1 (montant masqué dans le mot) : rien changé ; le besoin côté serveur reste ouvert.
+
+**Tests ajoutés** : réseau muet (copie, réponse tardive, sans copie, après une saisie) dans `gardeSurLeTelephone.test.jsx` ; page réelle en réseau muet dans `FinDeJourneePage.test.jsx` ; message de refus dans `InterventionFieldExecution.horsLigne.test.jsx` ; place du bandeau dans `FinDeJournee.test.jsx`. Aucun fichier de test neuf de plus.
+
+**Gardes rouges venues de la branche commune, non touchées** : `check_frontend_query_params.py` (`InstallationsPage.jsx:95` envoie `?serie=`, non déclaré par la vue) ; `check_forme_code.py` (`apps/documents/tests/test_contrats_api.py`, 2 001 lignes).
+
+**Contrôles du tour 9**, après fusion de `origin/dev-l5-chantiers-lot3` : vitest entier 16 100 verts, 1 rouge (`Layout.test.jsx`, dû à l'option `sansRepli` : attente adaptée). Après ces dernières retouches, seul un périmètre a été rejoué, pas la suite entière. `node --test` : 4 759 verts, 0 rouge.

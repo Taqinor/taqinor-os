@@ -389,10 +389,10 @@ const installationsApi = {
     }),
   // Tour 9 — réseau muet : un écran qui dit lui-même ses pannes (`suppressErrorToast`) reçoit vite la main pour montrer
   // sa copie. `sansRepli` : une lecture de fond, sans copie à montrer, attend la réponse.
-  getMaTournee: (date, { sansRepli = false, ...config } = {}) => {
+  getMaTournee: (date, config) => {
     const lire = () => api.get('/installations/interventions/ma-tournee/',
       { params: date ? { date } : undefined, ...config })
-    return date && config.suppressErrorToast && !sansRepli ? tourneeRapide(date, lire) : lire()
+    return date && config?.suppressErrorToast && !config.sansRepli ? tourneeRapide(date, lire) : lire()
   },
 
   // ── FG299 — Plan de charge des équipes (capacité vs affecté) ──
