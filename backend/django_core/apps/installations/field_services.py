@@ -480,6 +480,14 @@ def url_photo(intervention_id, attachment_id):
             f'/photos/{attachment_id}/fichier/')
 
 
+def url_son_memo(memo):
+    """P49-01 — adresse du SON d'un mémo (``None`` : aucun son), servie par
+    ``views.photos_client.SonMemoInterventionView`` à qui lit les mémos de
+    l'intervention ; même raison que ``url_photo``."""
+    return (f'/api/django/installations/interventions/{memo.intervention_id}'
+            f'/memos/{memo.pk}/fichier/') if memo.audio_id else None
+
+
 def intervention_photos(intervention):
     """F7 — pièces jointes (records.Attachment) de l'intervention, réutilisant
     le stockage objet générique. Renvoie le queryset trié (récentes d'abord)."""

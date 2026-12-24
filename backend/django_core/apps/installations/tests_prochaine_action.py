@@ -206,6 +206,26 @@ class ProchaineActionTests(TestCase):
         self.assertEqual(par_id[a_placer_non.pk]['manques'], ['acompte'])
         self.assertTrue(par_id[a_placer_pret.pk]['prete'])
 
+        # P49-05 — le Technicien, simple MEMBRE de l'équipe de la pose (ni
+        # responsable, ni technicien désigné) : le même nombre, non nul.
+        from apps.installations.models import Equipe
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import TECHNICIEN_PERMISSIONS
+        role = Role.objects.create(
+            company=self.company, nom='Technicien', permissions=list(TECHNICIEN_PERMISSIONS))
+        membre = User.objects.create_user(
+            username=f'acht1001-membre-{next(_seq)}', password='x',
+            company=self.company, role=role)
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe P49')
+        equipe.membres.add(membre)
+        pret.interventions.update(equipe_ref=equipe)
+        api = _auth(membre)
+        for source in (api.get(f'{BASE}synthese/').data,
+                       api.get(f'{BASE}aujourdhui/').data['synthese']):
+            self.assertEqual({c['installation_id'] for cle in ('prets_a_poser', 'prets_a_dater')
+                              for c in source[cle]['chantiers']}, {pret.pk})
+        self.assertEqual(api.get(f'{BASE}planning-semaine/').data['nb_prets_a_poser'], 1)
+
     def test_onglet_materiel_et_fiche_meme_verdict(self):
         """ACHT1425 — l'onglet Matériel (``approvisionnement_chantier``) rend
         le verdict de la fiche : sans acompte, pas prêt des deux côtés (même

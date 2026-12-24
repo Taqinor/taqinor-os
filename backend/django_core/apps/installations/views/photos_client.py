@@ -94,6 +94,14 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
         return Response(photos_client.photos_de_l_intervention(intervention, True))
 
 
+def _fichier(data, mime):
+    from django.http import HttpResponse
+    reponse = HttpResponse(data, content_type=mime or 'application/octet-stream')
+    reponse['Content-Disposition'] = 'inline'
+    reponse['X-Content-Type-Options'] = 'nosniff'
+    return reponse
+
+
 class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
     """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
     dans la portée de l'intervention (``interventions_de_terrain``). Un compte au
@@ -104,8 +112,6 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
     def get(self, request, pk, photo_id):
-        from django.http import HttpResponse
-
         from apps.records.storage import fetch_attachment
 
         from ..gps_tracking_service import membre_de_l_intervention
@@ -118,10 +124,26 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
         data = fetch_attachment(att.file_key)[0] if att is not None else None
         if not data:
             raise NotFound('Photo introuvable.')
-        reponse = HttpResponse(data, content_type=att.mime or 'application/octet-stream')
-        reponse['Content-Disposition'] = 'inline'
-        reponse['X-Content-Type-Options'] = 'nosniff'
-        return reponse
+        return _fichier(data, att.mime)
+
+
+class SonMemoInterventionView(oa.JsonOnlyMixin, APIView):
+    """P49-01 — le SON d'un mémo vocal : qui lit les mémos de l'intervention
+    (``memos/`` : ``interventions_de_terrain``) les entend. Hors portée, mémo
+    d'une autre intervention, sans son ou fichier absent : 404."""
+    permission_classes = [LectureDeLEtatSeulement, LectureDuModule]  # refus d'état codé d'abord
+
+    @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
+    def get(self, request, pk, memo_id):
+        from apps.records.storage import fetch_attachment
+        intervention = PhotosClientInterventionView._intervention(self, request, pk)
+        memo = (intervention.voice_memos.select_related('audio').filter(pk=memo_id).first()
+                if 1 <= int(memo_id) <= oa.ID_MAX else None)
+        son = memo.audio if memo is not None else None
+        data = fetch_attachment(son.file_key)[0] if son is not None else None
+        if not data:
+            raise NotFound('Mémo introuvable.')
+        return _fichier(data, son.mime)
 
 
 class _ChantierMixin:

@@ -251,6 +251,71 @@ class AutresLecteursTests(_Socle, TestCase):
         self.assertIs(self._peut_supprimer(self.tech, memo), True)
         self.assertEqual(self._supprimer_memo(self.tech, memo).status_code, 204)
 
+    def test_p49_01_qui_lit_le_memo_l_entend(self):
+        from unittest import mock
+
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        memo = self._memo('Goulotte à refixer.', self.resp)
+        memo.audio = Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Intervention),
+            object_id=self.iv.id, file_key='test/son.webm', filename='son.webm',
+            size=3, mime='audio/webm')
+        memo.save(update_fields=['audio'])
+        etranger = User.objects.create_user(
+            username='tech2-p49', password='x', company=self.company, role=self.tech.role)
+        autre = Intervention.objects.create(
+            company=self.company, installation=self.inst, technicien=self.tech,
+            type_intervention='controle', created_by=self.resp)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'son', None)):
+            for user in (self.tech, self.resp, self.directeur):
+                lu = _api(user).get(f'{BASE}/interventions/{self.iv.id}/memos/')
+                url = {m['id']: m['audio_url'] for m in lu.data}[memo.id]
+                r = _api(user).get(url)
+                self.assertEqual((r.status_code, r.content), (200, b'son'), user.username)
+                self.assertEqual(r['Content-Type'], 'audio/webm')
+            self.assertEqual(_api(etranger).get(url).status_code, 404)
+            self.assertEqual(_api(self.tech).get(
+                f'{BASE}/interventions/{autre.id}/memos/{memo.id}/fichier/').status_code, 404)
+
+    def _ligne(self, **champs):
+        from apps.installations import field_capture
+        from apps.installations.models import ConsommationLigne
+        return ConsommationLigne.objects.create(**{
+            'company': self.company, 'consommation': field_capture.ensure_consommation(self.iv),
+            'designation': 'Câble 6 mm²', 'quantite_prevue': 0, 'quantite_utilisee': 10,
+            'hors_nomenclature': True, **champs})
+
+    def _supprimer_ligne(self, user, ligne_id):
+        return _api(user).post(f'{BASE}/interventions/{self.iv.id}/supprimer-ligne-consommation/',
+                               {'ligne': ligne_id}, format='json')
+
+    def test_p49_02_ligne_du_bureau_avec_montant_non_supprimee_par_le_technicien(self):
+        from apps.installations.models import ConsommationLigne
+        for champ in ('justification', 'designation'):
+            ligne = self._ligne(**{champ: TEXTE})
+            r = self._supprimer_ligne(self.tech, ligne.id)
+            self.assertEqual(r.status_code, 403, getattr(r, 'data', r))
+            self.assertEqual(r.data['code'], 'droit_manquant')
+            self.assertIn('réservé au bureau', r.data['detail'])
+            ligne.refresh_from_db()   # intacte
+            self.assertEqual(getattr(ligne, champ), TEXTE)
+            bureau = self.resp if champ == 'justification' else self.directeur
+            self.assertEqual(self._supprimer_ligne(bureau, ligne.id).status_code, 204)
+            self.assertFalse(ConsommationLigne.objects.filter(pk=ligne.pk).exists())
+
+    def test_p49_02_auteur_ou_ligne_sans_montant_se_supprime(self):
+        r = _api(self.tech).post(
+            f'{BASE}/interventions/{self.iv.id}/ajouter-ligne-consommation/',
+            {'designation': 'Câble 6 mm²', 'quantite_utilisee': 2, 'justification': TEXTE},
+            format='json')
+        self.assertEqual(r.status_code, 201, getattr(r, 'data', r))
+        self.assertIn(CHIFFRE, r.data['justification'])   # il relit son texte
+        self.assertEqual(self._supprimer_ligne(self.tech, r.data['id']).status_code, 204)
+        sans_montant = self._ligne(justification='Rail coupé au bon repère.')
+        self.assertEqual(self._supprimer_ligne(self.tech, sans_montant.id).status_code, 204)
+
     def test_champs_libres_du_chantier(self):
         Installation.objects.filter(pk=self.inst.pk).update(
             notes=TEXTE, acces_instructions=TEXTE)

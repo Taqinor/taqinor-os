@@ -5,7 +5,9 @@ de même nom de ``entete_chantier.complements_detail``, calculée une fois par
 fiche (``InstallationSerializer._complements``). Une méthode par clé n'est plus
 nécessaire.
 
-``PeutSupprimerTexteLu`` : le droit d'effacer la ligne qui porte un texte libre."""
+``PeutSupprimerTexteLu`` : le droit d'effacer la ligne qui porte un texte libre.
+
+``SonDuMemo`` : l'adresse du son d'un mémo vocal."""
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -29,3 +31,15 @@ class PeutSupprimerTexteLu(serializers.ReadOnlyField):
     def to_representation(self, objet):
         from core import texte_libre
         return not texte_libre.reserve(objet, self.champ, self.parent._lecteur())
+
+
+@extend_schema_field(serializers.CharField(allow_null=True))
+class SonDuMemo(serializers.ReadOnlyField):
+    """P49-01 — l'adresse du son, servie à qui lit le mémo (``url_son_memo``)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(source='*', **kwargs)
+
+    def to_representation(self, memo):
+        from .field_services import url_son_memo
+        return url_son_memo(memo)

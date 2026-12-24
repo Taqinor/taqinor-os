@@ -253,6 +253,38 @@ def memo_a_supprimer(interv, request):
     return memo
 
 
+MESSAGE_LIGNE_RESERVEE = (
+    "Cette ligne contient un montant réservé au bureau : vous ne pouvez pas la "
+    "supprimer. Demandez au bureau de la supprimer.")
+
+
+def _champs_reserves(ligne, user):
+    from core import texte_libre
+    return [champ for champ in ('designation', 'justification')
+            if texte_libre.reserve(ligne, champ, user)]
+
+
+def ligne_ajoutee(ligne, user):
+    """P49-02 — la ligne n'a pas de créateur en base : qui vient d'y écrire un
+    montant qu'il n'a pas le droit de lire en est noté l'auteur (sinon il ne
+    pourrait ni relire ni supprimer sa propre ligne). Renvoie la ligne."""
+    from ..auteurs_textes import noter_retouche
+    for champ in _champs_reserves(ligne, user):
+        noter_retouche(ligne, champ, user)
+    return ligne
+
+
+def ligne_a_supprimer(cons, request):
+    """P49-02 — la ligne de consommation désignée par le corps (``None`` :
+    inconnue). Même règle que ``memo_a_supprimer`` : un texte réservé pour ce
+    compte → 403 en clair, rien n'est touché. Une ligne de la nomenclature
+    n'est supprimable par personne : son refus d'état (409) reste le sien."""
+    ligne = cons.lignes.filter(id=oa.id_ou_none(request.data.get('ligne'))).first()
+    if ligne is not None and ligne.hors_nomenclature and _champs_reserves(ligne, request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_LIGNE_RESERVEE))
+    return ligne
+
+
 def reserve_en_vigueur(interv, pk, geste):
     """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
     409 en clair (ACHT1528)."""
