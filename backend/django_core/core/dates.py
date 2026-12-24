@@ -70,3 +70,49 @@ def aujourd_hui_local(maintenant: _dt.datetime | None = None) -> _dt.date:
     d'une cadence). Un horodatage technique (journal, audit) garde ``now()``.
     """
     return maintenant_local(maintenant).date()
+
+
+# --- LOT69 — LE formateur serveur des dates et heures IMPRIMÉES ou AFFICHÉES --------------
+#
+# Règle (D-ACAL-120) : une heure montrée à quelqu'un est l'heure du Maroc, lue dans le fuseau
+# NOMMÉ ``Africa/Casablanca`` — jamais l'UTC brut de la base, jamais le fuseau du processus
+# (``TZ`` du conteneur), jamais un décalage codé. Tout PDF, rapport ou libellé de
+# ``apps/calepinage`` et ``apps/ventes`` qui écrit une date-heure passe par ``formater_local``
+# (ou l'un de ses trois raccourcis) : le même instant donne alors le même texte partout.
+
+FORMAT_DATE = '%d/%m/%Y'
+FORMAT_HEURE = '%H:%M'
+FORMAT_DATE_HEURE = '%d/%m/%Y %H:%M'
+
+
+def formater_local(instant, fmt: str = FORMAT_DATE_HEURE, vide: str = '') -> str:
+    """``instant`` écrit à l'heure du Maroc selon ``fmt`` (``strftime``).
+
+    * datetime AWARE  → converti dans ``TZ_METIER`` puis formaté ;
+    * datetime NAÏF   → interprété dans le fuseau actif de Django (jamais laissé naïf) ;
+    * ``date`` pure   → formatée telle quelle (un jour n'a pas de fuseau) ;
+    * ``None`` / ''   → ``vide``.
+    """
+    if instant is None or instant == '':
+        return vide
+    if isinstance(instant, _dt.datetime):
+        return maintenant_local(instant).strftime(fmt)
+    if isinstance(instant, _dt.date):
+        return instant.strftime(fmt)
+    raise TypeError(
+        f'formater_local attend une date ou un datetime, reçu {type(instant).__name__}')
+
+
+def date_locale(instant, vide: str = '') -> str:
+    """« 24/12/2026 » — le JOUR marocain de ``instant``."""
+    return formater_local(instant, FORMAT_DATE, vide)
+
+
+def heure_locale(instant, vide: str = '') -> str:
+    """« 17:51 » — l'heure marocaine de ``instant``."""
+    return formater_local(instant, FORMAT_HEURE, vide)
+
+
+def date_heure_locale(instant, vide: str = '') -> str:
+    """« 24/12/2026 17:51 » — date et heure marocaines de ``instant``."""
+    return formater_local(instant, FORMAT_DATE_HEURE, vide)
