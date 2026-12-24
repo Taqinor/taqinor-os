@@ -1,0 +1,86 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal17.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17 --grep "C7.2164-LISTE"
+début 2026-12-24T09:41:55Z
+
+Running 2 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.1s)
+[2164-LISTE bureau light] {"vu":{"classe":"","attribut":"light","fond":"rgb(246, 248, 252)"},"n":13,"ex":[{"texte":"Modifié aujourd'hui à 09:42","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 09:26","coupe":0,"dansCarte":true,"recouvre":false}]}
+[2164-LISTE bureau dark] {"vu":{"classe":"dark","attribut":"dark","fond":"oklch(0.157 0.028 270)"},"n":13,"ex":[{"texte":"Modifié aujourd'hui à 09:42","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 09:26","coupe":0,"dansCarte":true,"recouvre":false}]}
+[2164-LISTE telephone light] {"vu":{"classe":"","attribut":"light","fond":"rgb(246, 248, 252)"},"n":13,"ex":[{"texte":"Modifié aujourd'hui à 09:42","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 09:26","coupe":0,"dansCarte":true,"recouvre":false}]}
+[2164-LISTE telephone dark] {"vu":{"classe":"dark","attribut":"dark","fond":"oklch(0.157 0.028 270)"},"n":13,"ex":[{"texte":"Modifié aujourd'hui à 09:42","coupe":0,"dansCarte":true,"recouvre":false},{"texte":"Modifié aujourd'hui à 09:26","coupe":0,"dansCarte":true,"recouvre":false}]}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-LISTE — ACAL2164 (8.1s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-LISTE — ACAL2164 ──────────────────
+
+    Error: oracles durs 1-4 et 8
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 34
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    +   Object {
+    +     "oracle": "2",
+    +     "texte": "GET http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/ → 404",
+    +   },
+    +   Object {
+    +     "oracle": "3",
+    +     "texte": "console.error : Failed to load resource: the server responded with a status of 404 (Not Found) (http://localhost:4173/api/django/calepinage/calepinages/775/roof-image/fichier/)",
+    +   },
+    + ]
+
+      142 |         return
+      143 |       }
+    > 144 |       expect(suivi.incidents, 'oracles durs 1-4 et 8').toEqual([])
+          |                                                        ^
+      145 |     })
+      146 |   }
+      147 | }
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:144:56
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal17/acceptation-acal17-C7-2164-LISTE-—-ACAL2164-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2164-LISTE — ACAL2164 ───────────────────
+  1 passed (12.7s)
+exit 1

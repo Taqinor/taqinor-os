@@ -968,8 +968,9 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, 
     # « inconnu »/absent ⇒ ``None`` ⇒ aucun filtre, composition inchangée.
     from apps.ventes.compatibilites import normaliser_phase
     from apps.crm.selectors import lead_du_devis  # QJR585 — résolveur unique
-    phase = normaliser_phase(
-        getattr(lead_du_devis(devis), 'raccordement', None))
+    from apps.ventes.domain.transport import ville_du_lead
+    lead = lead_du_devis(devis)
+    phase = normaliser_phase(getattr(lead, 'raccordement', None))
 
     catalogue = catalogue_de_la_societe(devis.company)
     taux_tva = (devis.taux_tva if devis.taux_tva is not None
@@ -1036,6 +1037,9 @@ def _completer_kit_residentiel(devis, *, kwc, watt, nb_panneaux, avec_batterie, 
             scenario=vue['scenario'],
             taux_tva=taux_tva,
             phase=phase,
+            # Prix de la carte = prix du devis : le transport complété suit la ville du
+            # lead (barème), comme la création et les cartes de taille.
+            ville=ville_du_lead(lead),
             # QJR221 — la GAMME du devis (PVMRQ) : sans elle, la carte des
             # marques était celle par défaut de la société.
             gamme_nom_devis=gamme_devis,

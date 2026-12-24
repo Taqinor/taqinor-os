@@ -24,6 +24,7 @@ import EquipementsElectriques from './EquipementsElectriques'
 import { TYPES_EQUIPEMENT, libelleType, libelleProduit } from './EquipementsElectriques.helpers'
 import { documentContrat, exempleContrat } from '../../../test/fixtures/contractSamples'
 import { avecJeton, serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
+import { motifFermeture } from '../conflitEcriture'
 
 const servirLayout = (electrical) => {
   calepinageApi.calepinages.layout.mockResolvedValue({
@@ -151,10 +152,11 @@ describe('EquipementsElectriques (ACAL634) — « n onduleurs sont nécessaires 
 
   it('lecture seule (lot 69) : le nombre proposé se lit, rien ne se prend ni ne s’arme', async () => {
     servir(EVAL)
-    rendre({ lectureSeule: true })
+    rendre({ lectureSeule: true, fermeture: { etat: 'revisable', raison: 'Devis accepté.' } })
     expect(await screen.findByTestId('acal634-prendre')).toBeDisabled()
     expect(screen.getByTestId('calx222-type')).toBeDisabled()
     expect(screen.getByTestId('calx222-armer')).toBeDisabled()
+    for (const id of ['acal634-prendre', 'calx222-armer']) expect(screen.getByTestId(id)).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
   })
 
   it('suggestion de 2 : la carte dit le motif servi ; le clic enregistre le nombre puis relit', async () => {

@@ -91,6 +91,22 @@ export async function relireApresEcriture(lire, estFaite, { essais = ESSAIS_RELE
 }
 
 /**
+ * Lance `ecrire()` ; si sa réponse n'arrive pas dans le délai, relit par `lire()` (réponse HTTP). Quand `estFaite(data)`
+ * reconnaît ce qui a été envoyé, rend la réponse de la lecture ; sinon (ou relecture en échec) relance l'erreur d'origine.
+ */
+export async function ecrireOuRetrouver(ecrire, lire, estFaite, attendre) {
+  try {
+    return await ecrire()
+  } catch (err) {
+    if (!estDelaiDepasse(err)) throw err
+    const relue = await relireApresEcriture(() => lire().catch(() => null), (r) => r != null && estFaite(r.data ?? {}),
+      { attendre })
+    if (relue) return relue
+    throw err
+  }
+}
+
+/**
  * Lance `ecrire()` ; si sa réponse n'arrive pas dans le délai, relit l'état du serveur. Une empreinte changée = l'écriture a
  * abouti : on rend une réponse `{data: {empreinte_document}}` comme celle que l'écriture aurait rendue. Sinon l'erreur
  * d'origine est relancée (rien n'a été écrit : l'écran peut dire « réessayez »).

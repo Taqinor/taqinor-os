@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { motifFermeture } from '../conflitEcriture'
+import { formatPercent } from '../../../lib/format'
+import { ecouterResultat, relireResultatPartage } from './resultatPartage'
+import { ecrireOuRetrouver, estDelaiDepasse, MESSAGE_ENREGISTREMENT_EXPIRE } from '../delaiReseau'
+import { memeReglage } from '../electrique/ecritureElectrique'
 
-/* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /* ============================================================================
    CALX18 / ACAL136 — L'ÉDITEUR DES POSTES DE PERTES, AVEC LE STATUT DE CHAQUE
@@ -34,8 +37,10 @@ const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle ver
    enregistré » générique) ; le refus 400 du serveur (qui NOMME son champ)
    atterrit au même endroit.
 
-   LE TOTAL AFFICHÉ est la somme des SEULS postes saisis — jamais complétée
-   d'une valeur de référence — et porte la mention exacte exigée : ces postes
+   LE TOTAL AFFICHÉ est celui de la chaîne, SERVI par `GET resultat/`, sous le
+   même libellé que Résultats. La somme des SEULS postes saisis — jamais
+   complétée d'une valeur de référence — est nommée pour ce qu'elle est (la
+   chaîne n'additionne pas les postes), et porte la mention exacte exigée : ces postes
    ne sont plus transmis à PVGIS un par un, ils entrent dans la chaîne de pertes
    séquentielle qui les applique un à un.
    ========================================================================== */
@@ -198,6 +203,22 @@ function construireEnvoi(lignes, saisie, initial) {
   return { erreurs, aEnvoyer }
 }
 
+/* Écriture restée sans réponse : la relecture porte-t-elle les postes envoyés (et plus ceux qui ont été vidés) ? */
+const texteDe = (valeur) => String(valeur ?? '').trim()
+const valeurDe = (poste, cle) => (cle === 'pct' ? poste[cle] : poste[cle] || null)
+function postesEcrits(data, envoyes, lignes) {
+  const servis = new Map((data.postes ?? data.pertes ?? []).map((p) => [p.poste, p]))
+  const vides = lignes.filter((l) => l.origine && !envoyes.some((p) => p.poste === l.poste))
+  return vides.every((l) => !servis.has(l.poste)) && envoyes.every((p) => {
+    const servi = servis.get(p.poste)
+    // Référence vide envoyée : le serveur range celle du catalogue (`services/pertes.py::valider_postes`).
+    const admises = texteDe(p.reference) ? [texteDe(p.reference)]
+      : ['', texteDe(lignes.find((l) => l.poste === p.poste)?.reference)]
+    return Boolean(servi) && admises.includes(texteDe(servi.reference)) && [...(p.mensuel ? [] : ['pct']), 'mensuel', 'source', 'force', 'motif_force'] // mensuel : `pct` est la moyenne du serveur
+      .every((cle) => memeReglage(valeurDe(servi, cle), valeurDe(p, cle)))
+  })
+}
+
 const MESSAGE_REFUS = 'Enregistrement refusé par le serveur.'
 
 /** Lot 62 (point 2) — le refus du serveur, rangé pour la page : la phrase d'un poste affiché sous CE poste
@@ -235,6 +256,13 @@ function totalSaisi(lignes, saisie) {
     }
   }
   return compte > 0 ? total : null
+}
+
+/** Le total des pertes SERVI (`production.total`), ou `null` : simulation périmée ou jamais calculée. */
+function pertesServies(resultat) {
+  const total = resultat?.production?.total
+  if (resultat?.simulation_perimee || !Number.isFinite(total?.total_loss_pct)) return null
+  return total
 }
 
 /** « thermique » → « Thermique », « ohmique_dc » → « Ohmique dc ». */
@@ -432,7 +460,9 @@ function LignePoste({
   )
 }
 
-export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = false, onEnregistre = null }) {
+export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = false, fermeture = null, raisonDite = false, onEnregistre = null }) {
+  // ACAL44 / FERMETURE — le motif d'un bouton fermé : les mots de l'atelier.
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined
   /* Montable en panneau de l'atelier (le rail passe `calepinageId`) ou en
      écran à part entière — même repli que les autres panneaux du module. */
   const { id: idUrl } = useParams()
@@ -450,6 +480,16 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
   const [refus, setRefus] = useState([]) // Lot 62 (point 2) — les phrases du refus qui ne nomment aucun poste
   const [enCours, setEnCours] = useState(false)
   const [motifNonSimulable, setMotifNonSimulable] = useState('')
+  const [servi, setServi] = useState(null) // { id, total } : la dernière lecture de `resultat/`
+
+  useEffect(() => {
+    if (!calepinageId) return undefined
+    let annule = false
+    const retenir = (d) => { if (!annule) setServi({ id: calepinageId, total: pertesServies(d) }) }
+    const arreter = ecouterResultat(calepinageId, retenir)
+    relireResultatPartage(calepinageId).then((r) => retenir(r?.data)).catch(() => {}) // lecture partagée
+    return () => { annule = true; arreter() }
+  }, [calepinageId])
 
   const charger = (data) => {
     const construites = construireLignes(data)
@@ -486,6 +526,8 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
   })
 
   const total = totalSaisi(lignes, saisie)
+  const somme = total === null ? '—' : formatPercent(total, { decimals: 1 })
+  const chaine = servi?.id === calepinageId ? servi.total : null
 
   const enregistrer = () => {
     const { erreurs: erreursSaisie, aEnvoyer } = construireEnvoi(lignes, saisie, initial)
@@ -495,9 +537,14 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
     if (Object.keys(erreursSaisie).length > 0) return
     if (!calepinageId) return
     setEnCours(true)
-    Promise.resolve(calepinageApi.calepinages.enregistrerPertes(calepinageId, { postes: aEnvoyer }))
+    ecrireOuRetrouver(
+      async () => calepinageApi.calepinages.enregistrerPertes(calepinageId, { postes: aEnvoyer }),
+      async () => calepinageApi.calepinages.pertes(calepinageId),
+      (data) => postesEcrits(data, aEnvoyer, lignes),
+    )
       .then((res) => {
         setMessage('Postes de pertes enregistrés.')
+        setServi(null) // le total lu avant l'écriture ne vaut plus ; la relecture le republie
         onEnregistre?.() // ACAL396 : le diagramme voisin se relit
         const data = res?.data ?? {}
         // Relecture des statuts servis après l'écriture.
@@ -511,7 +558,9 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
       })
       .catch((err) => {
         // Lot 62 (point 2) — le refus reste DANS la page (la notification passe) : sous son poste, sinon sous le bouton.
-        const { parPoste, phrases } = refusDuServeur(err?.response?.data, lignes)
+        const { parPoste, phrases } = estDelaiDepasse(err)
+          ? { parPoste: {}, phrases: [MESSAGE_ENREGISTREMENT_EXPIRE] }
+          : refusDuServeur(err?.response?.data, lignes)
         setErreurs(parPoste)
         setRefus(phrases)
       })
@@ -565,10 +614,18 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
       ))}
 
       <div className="mt-6 border-t border-border pt-4" data-testid="cal-pertes-total">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total des postes saisis</p>
-        <p className="fig text-lg text-foreground">
-          {total === null ? '—' : `${total.toFixed(2)} %`}
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {chaine ? 'Pertes au total' : 'Somme simple des postes saisis, avant calcul'}
         </p>
+        <p className="fig text-lg text-foreground">
+          {chaine ? formatPercent(chaine.total_loss_pct, { decimals: 1 }) : somme}
+        </p>
+        {chaine?.complete === false && chaine.mention_pertes && (
+          <p className="text-xs text-muted-foreground">{chaine.mention_pertes}</p>
+        )}
+        {chaine && total !== null && (
+          <p className="text-xs text-muted-foreground">Somme simple des postes saisis, avant calcul : {somme}</p>
+        )}
         <p className="mt-1 text-xs text-muted-foreground" data-testid="cal-pertes-mention">
           {MENTION_TOTAL}
         </p>
@@ -584,16 +641,16 @@ export default function PanneauPertes({ calepinageId: idPropose, lectureSeule = 
         type="button"
         onClick={enregistrer}
         disabled={enCours || lectureSeule}
-        title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+        title={motif}
         data-testid="cal-pertes-enregistrer"
         className="mt-4 rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text"
       >
         {enCours ? 'Enregistrement…' : 'Enregistrer les postes de pertes'}
       </button>
       {/* ACAL44 — lecture seule (devis lié figé) : le motif est DIT. */}
-      {lectureSeule && (
+      {lectureSeule && !raisonDite && (
         <p className="mt-2 text-xs text-primary-text" data-testid="cal-pertes-lecture-seule">
-          Conception figée : révisez le devis (nouvelle version) pour la modifier.
+          {motif}
         </p>
       )}
       {refus.length > 0 && (

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../api/calepinageApi'
-import useDocumentCalepinage from './useDocumentCalepinage'
+import useDocumentCalepinage, { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from './useDocumentCalepinage'
 import RetourAtelier from './atelier/RetourAtelier'
-import { RAISON_LECTURE_SEULE, lireConflit } from './conflitEcriture'
+import { lireConflit, motifFermeture } from './conflitEcriture'
 import { messageRefus } from './commun/refusServeur'
 import { demarrerCapteurs, lireInclinaison, lireVisee, arreter as arreterCapteurs } from './capteursTelephone'
+import { estDelaiDepasse } from './delaiReseau'
+import { SANS_REPONSE } from './electrique/ecritureElectrique'
 import { enregistrerPentePan } from './atelier/coque/etapes/EtapeToit.helpers'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 22,5 » lu 225).
 import ChampDecimal from '../../pages/ventes/generator/ChampDecimal'
@@ -72,6 +74,8 @@ const MODES = [
 export default function SaisiePente({
   calepinageId: idPropose, onChange = null, persister = true, documentVivant = null,
   lectureSeule = false,
+  fermeture = null, // FERMETURE — la raison de l'atelier (`fermetureAtelier`)
+  raisonDite = false, // un bandeau la dit déjà
   zoneInitiale = '', // maquette Main — le pan ACTIF de l'atelier quand l'étape Toit ouvre ce formulaire (« Modifier »)
   onEnregistre = null, // appelé après une pente enregistrée (la carte de l'étape Toit relit son document)
 }) {
@@ -346,9 +350,9 @@ export default function SaisiePente({
       champs.facingAzimuthPrecisionDeg = precision
     }
     try {
-      const res = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+      const res = await enregistrerSectionOuRelire(calepinageId, {
         cle: 'zones', zone_id: zone.id, champs, base_empreinte: documentVivant?.empreinte || doc.empreinte,
-      })
+      }, doc)
       const mises = res?.data?.roof_layout?.zones
         ?? zones.map((z) => (String(z.id) === String(zone.id) ? { ...z, ...champs } : z))
       doc.appliquerSection('zones', mises, res?.data?.empreinte_document ?? null)
@@ -358,9 +362,10 @@ export default function SaisiePente({
       setMesureTel(null)
       arreterCapteurs()
       setCapteurOuvert(false)
-      setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».`)
+      setMessage(`Pente mesurée au téléphone enregistrée sur le pan « ${zone.label || zone.id} ».${
+        res?.aRecharger ? ` ${MESSAGE_RECHARGER}` : ''}`)
     } catch (e) {
-      setRefusTel({ champ: 'capteur', motif: messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
+      setRefusTel({ champ: 'capteur', motif: estDelaiDepasse(e) ? SANS_REPONSE : messageRefus(e, 'La mesure n’a pas pu être enregistrée.') })
     }
   }
 
@@ -475,9 +480,9 @@ export default function SaisiePente({
       </dl>
       )}
 
-      {persister && lectureSeule && (
+      {persister && lectureSeule && !raisonDite && (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="cal-pente-lecture-seule">
-          {RAISON_LECTURE_SEULE}
+          {motifFermeture(fermeture)}
         </p>
       )}
       {plat && (

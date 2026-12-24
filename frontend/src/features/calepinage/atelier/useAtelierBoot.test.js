@@ -14,7 +14,7 @@ import {
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
 import ventesApi from '../../../api/ventesApi'
-import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
+import { useResolutionDevis } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { useReprisesBrouillon } from './useAtelierAnnexes'
 import { appliquerSectionEcrite } from '../useDocumentCalepinage'
@@ -707,7 +707,7 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
   it('ACAL853 — tailles égales et simulation complète : le P50 « simulation », sans écart ni économie de la conception ; sinon « estimation »', async () => {
     const { chiffrageAvecSimulation, p50Frais, kwcFrais } = await import('./simulationFraiche')
     const { etatSimulation } = await import('../production/chiffresServis')
-    const { texteTotalProduction, texteEconomie, raisonSansValeur, productionServie, ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS } = await import('@roofpro/affichageErp')
+    const { texteTotalProduction, texteEconomie, raisonSansValeur, productionServie, p50ADate, ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS } = await import('@roofpro/affichageErp')
     const frais = exempleContrat('calepinage', 'calepinage_resultat')
     const p50 = p50Frais(frais), kwc = kwcFrais(frais), fr = (n) => n.toLocaleString('fr-FR')
     expect(etatSimulation(frais).complet).toBe(true)
@@ -716,7 +716,8 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     const bloc = (c, complet = true) => chiffrageAvecSimulation(c, p50, null, kwc, null, { productionDuRapport: complet })
     // Tailles égales, simulation complète : le P50 partout, dit « simulation » ; ni « écart + 0 % », ni l'économie de l'autre production.
     const egal = bloc(conception(kwc))
-    expect(productionServie(egal, kwc)).toBe(p50)
+    expect(productionServie(egal, kwc)).toBeNull() // UN-CHIFFRE-PROD : le P50 se lit tel quel (`p50ADate`), jamais par la conception
+    expect(p50ADate(egal, kwc)).toBe(p50)
     expect(texteTotalProduction(1, kwc, true, egal)).toBe(`${fr(p50)} kWh/an · simulation`)
     expect(texteEconomie(egal, kwc, '1 MAD/an')).toBe(ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS)
     expect(raisonSansValeur(egal, kwc, 'économie')).toBe('économie : à la mise à jour du devis')
@@ -1046,7 +1047,6 @@ describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL
     const lire = vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { calepinage: { id: 44 } } })
     const { result } = monter()
     await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
-    expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
     lire.mockRestore()
   })
 })
@@ -1194,5 +1194,19 @@ describe('Reprise après une écriture de section', () => {
     })
     try { expect((await ouvrir(E3, doc('collegue'))).propose.layout).toEqual(doc('en-cours')) } finally { refus.mockRestore() }
     expect(JSON.parse(window.sessionStorage.getItem('calepinage_reprise:2046:7')).layout).toEqual(doc('en-cours'))
+  })
+})
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — le constructeur apprend qu’une pose n’est pas enregistrée', () => {
+  it('le signal de l’en-tête (publierPoseModifiee) est transmis au constructeur, dans les deux sens', async () => {
+    const { publierPoseModifiee } = await import('./simulationFraiche')
+    const setPoseNonEnregistree = vi.fn()
+    const builderApi = { current: { setPoseNonEnregistree } }
+    const { unmount } = renderHook(() => useAtelierBoot({ calepinageId: 9310, estCalepinage: true, builderApi }))
+    act(() => publierPoseModifiee(9310, true))
+    expect(setPoseNonEnregistree).toHaveBeenLastCalledWith(true)
+    act(() => publierPoseModifiee(9310, false))
+    expect(setPoseNonEnregistree).toHaveBeenLastCalledWith(false)
+    unmount()
   })
 })

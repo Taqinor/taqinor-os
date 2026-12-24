@@ -302,6 +302,8 @@ class MemoireDeLInventaireTest(SimpleTestCase):
         from apps.calepinage.services import electrique
 
         calepinage = FauxCalepinage()
+        self._inventaire_espionne(calepinage)  # la liste elle-même ne laisse rien derrière elle
+        self.assertIsNone(electrique._PUBLICATION_PAR_LECTURE.get())
         with mock.patch.object(electrique, '_resultat_calepinage_calcule',
                                return_value={}) as calcul:
             electrique.resultat_calepinage(calepinage)

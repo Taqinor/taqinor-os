@@ -14,7 +14,7 @@ vi.mock('../../../api/calepinageApi', () => {
   const lecture = vi.fn()
   const ecriture = vi.fn()
   const evaluation = vi.fn()
-  return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation } } }
+  return { default: { calepinages: { entreeElectrique: lecture, enregistrerEntreeElectrique: ecriture, evaluerElectrique: evaluation, resultat: vi.fn() } } }
 })
 
 vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toastSuccess: vi.fn() }))
@@ -22,8 +22,12 @@ vi.mock('../../../lib/toast', async (original) => ({ ...(await original()), toas
 import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import DecisionsElectriques from './DecisionsElectriques'
+import VerdictElectrique from './VerdictElectrique'
 import { refusParChamp } from './entreeElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
+import { motifFermeture } from '../conflitEcriture'
+
+vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 const EXEMPLE = exempleContrat('calepinage', 'calepinage_entree_electrique')
 const VIDE = exempleContrat('calepinage', 'calepinage_entree_electrique', 'exemple_vide')
@@ -401,11 +405,24 @@ describe('DecisionsElectriques — deux onglets (lot 69)', () => {
 
 it('lecture seule (lot 69) : ni champ, ni ajout, ni retrait ; les décisions restent lisibles', async () => {
   servir({ ...VIDE.entree, protections: { ecartes: [{ repere: 'DDR1', motif: 'Déjà posé' }], ajouts: [] } })
-  render(<MemoryRouter><DecisionsElectriques calepinageId={5} lectureSeule /></MemoryRouter>)
+  render(<MemoryRouter><DecisionsElectriques calepinageId={5} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
   const formulaire = await screen.findByTestId('acal154-formulaire')
   await waitFor(() => expect(champ('ecarte-0-repere')).toHaveValue('DDR1'))
   expect(champsOuverts(formulaire)).toEqual([])
+  expect(screen.getByTestId('acal154-enregistrer')).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
   for (const bouton of ['acal154-ajouter-ecarte', 'acal154-ajouter-ajout', 'acal154-ajouter-groupe']) {
     expect(screen.getByTestId(bouton)).toBeDisabled()
   }
+})
+
+it('FERMETURE — Verdict électrique, atelier fermé : « Passer outre » est fermé et dit pourquoi', async () => {
+  const resultat = exempleContrat('calepinage', 'calepinage_resultat')
+  resultat.electrique = { ...resultat.electrique, verdicts: [{ code: 'ratio_dc_ac', libelle: 'Ratio DC/AC', conforme: false, bloquant: false }] }
+  resultat.derogations = []
+  calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+  calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+  render(<MemoryRouter><VerdictElectrique calepinageId={5} lectureSeule fermeture={{ etat: 'revisable', raison: 'Devis accepté.' }} /></MemoryRouter>)
+  const geste = await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')
+  expect(geste).toBeDisabled()
+  expect(geste).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
 })

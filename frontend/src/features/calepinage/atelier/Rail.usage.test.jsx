@@ -47,7 +47,7 @@ vi.mock('../../../api/ventesApi', () => ({ default: { reviserDevis: vi.fn() } })
 
 import Rail from './Rail'
 import { Suspense } from 'react'
-import { raisonLectureSeule } from '../conflitEcriture'
+import { fermetureAtelier, raisonLectureSeule } from '../conflitEcriture'
 import { ONGLETS, PARAM_ONGLET, ongletParCle } from './onglets'
 import { ECRANS_ETAPE } from './parcoursGuide'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
@@ -318,7 +318,8 @@ describe('Écrans guidés en lecture seule : aucun geste d’écriture actif, et
       expect(champs.filter((c) => !ferme(c) && !c.closest('[data-testid="acal628-panneau"]') && !(c.hasAttribute('aria-expanded') && c.getAttribute('role') !== 'combobox')).map(nom)
         .filter((n) => !LECTURES.test(n) && !LECTURES_GUIDE.test(n))).toEqual([])
       const raison = raisonLectureSeule(contexte)
-      if (!racine.textContent.includes(raison)) {
+      // FERMETURE — l'avis dit la raison, puis le geste sur sa propre ligne : la raison seule se cherche à l'écran.
+      if (!racine.textContent.includes(fermetureAtelier(contexte).raison)) {
         expect(champs.filter((c) => ferme(c) && !deja.has(nom(c)) && !c.closest(`[title="${raison}"]`)).map(nom))
           .toEqual([])
       }

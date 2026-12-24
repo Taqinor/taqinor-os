@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { ecrireOuRetrouver, estDelaiDepasse, MESSAGE_ENREGISTREMENT_EXPIRE } from '../delaiReseau'
 import { useConfirmDialog } from '../../../ui/confirm'
 // Lot 22 (reprise 74ec38028) — un `type="number"` laissait un Chrome en anglais avaler la virgule (« 1,5 » lu 15).
 import ChampDecimal from '../../../pages/ventes/generator/ChampDecimal'
@@ -53,12 +54,28 @@ function saisieDe(ligne) {
 
 const VIDE = { modules: '', position: '', date: '', dateModifiee: false, brouillon: false }
 
+const MESSAGE_RETRAIT_EXPIRE = 'Le serveur n’a pas répondu à temps : le retrait n’est pas confirmé. '
+  + 'Cliquez de nouveau sur « Retirer » pour réessayer.'
+const MESSAGE_VERSION_EXPIREE = 'Le serveur n’a pas répondu à temps : la version n’est pas confirmée. '
+  + 'Cliquez de nouveau sur « Créer une version depuis les écarts » : des écarts inchangés ne créent pas de doublon.'
+
 /* ACAL268 — une ligne est indexée par l'identifiant STABLE de son pan
    (`zone_id`, contrat `calepinage_asbuilt_ecarts.json`) : deux pans de même
    libellé sont deux lignes indépendantes, et un pan renommé garde sa saisie.
    Le libellé n'est qu'un affichage. */
 const cleDe = (ligne) => String(ligne?.zone_id ?? ligne?.pan ?? '')
 const libelleDe = (ligne) => ligne?.libelle || ligne?.pan || cleDe(ligne)
+
+/* Écriture restée sans réponse : la ligne relue du pan porte-t-elle la saisie envoyée ? */
+function saisieEcrite(data, corps) {
+  const ligne = (data.lignes || []).find((l) => cleDe(l) === corps.pan)
+  if (!ligne) return false
+  const lue = saisieDe(ligne)
+  const [envoye, ecrit] = [String(corps.modules_poses ?? '').trim(), lue.modules.trim()]
+  return (envoye === '' ? ecrit === '' : ecrit !== '' && Number(ecrit) === Number(envoye))
+    && lue.position.trim() === String(corps.ecarts_position ?? '').trim()
+    && (corps.releve_le === undefined || lue.date === corps.releve_le)
+}
 
 function saisiesDe(lignes) {
   const saisies = {}
@@ -150,12 +167,21 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
     // La date n'est envoyee que si modifiee : une correction du texte conserve
     // la date et l'auteur du releve (ACAL245).
     if (saisie.dateModifiee) corps.releve_le = saisie.date
-    Promise.resolve(calepinageApi.calepinages.enregistrerPoseReelle(calepinageId, corps))
+    ecrireOuRetrouver(
+      async () => calepinageApi.calepinages.enregistrerPoseReelle(calepinageId, corps),
+      async () => calepinageApi.calepinages.poseReelle(calepinageId),
+      (data) => saisieEcrite(data, corps),
+    )
       .then((res) => {
         appliquer(res, pan)
         setMessage(`Pose du pan ${libelle} enregistrée.`)
       })
-      .catch((err) => setRefus({ pan, libelle, champs: corpsRefus(err, 'La saisie a été refusée par le serveur.') }))
+      .catch((err) => setRefus({
+        pan, libelle,
+        expire: estDelaiDepasse(err),
+        champs: estDelaiDepasse(err) ? { detail: MESSAGE_ENREGISTREMENT_EXPIRE }
+          : corpsRefus(err, 'La saisie a été refusée par le serveur.'),
+      }))
       .finally(() => setEnCours(null))
   }
 
@@ -173,12 +199,19 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
     setEnCours(pan)
     setRefus(null)
     setMessage(null)
-    Promise.resolve(calepinageApi.calepinages.supprimerPoseReelle(calepinageId, pan))
+    // Délai dépassé : la grille est relue ; la ligne absente, le retrait est fait.
+    ecrireOuRetrouver(
+      async () => calepinageApi.calepinages.supprimerPoseReelle(calepinageId, pan),
+      async () => calepinageApi.calepinages.poseReelle(calepinageId),
+      (data) => Array.isArray(data.lignes) && !data.lignes.some((l) => cleDe(l) === pan),
+    )
       .then(() => {
         setMessage(`Relevé du pan ${libelleDe(ligne)} retiré.`)
         return charger()
       })
-      .catch((err) => setRefus({ pan, libelle: libelleDe(ligne), champs: corpsRefus(err, 'Le retrait a été refusé par le serveur.') }))
+      .catch((err) => setRefus(estDelaiDepasse(err)
+        ? { pan, libelle: libelleDe(ligne), titre: `Retrait non confirmé — pan ${libelleDe(ligne)}`, champs: { detail: MESSAGE_RETRAIT_EXPIRE } }
+        : { pan, libelle: libelleDe(ligne), champs: corpsRefus(err, 'Le retrait a été refusé par le serveur.') }))
       .finally(() => setEnCours(null))
   }
 
@@ -186,19 +219,28 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
     setEnCours('version')
     setRefus(null)
     setMessage(null)
-    Promise.resolve(calepinageApi.calepinages.creerVersionPoseReelle(calepinageId))
+    // Délai dépassé : seule une version PLUS RÉCENTE que celle affichée avant le clic prouve que le gel est fait.
+    const versionAvant = etat?.version_creee ?? null
+    let relue = false
+    ecrireOuRetrouver(
+      async () => calepinageApi.calepinages.creerVersionPoseReelle(calepinageId),
+      async () => { relue = true; return calepinageApi.calepinages.poseReelle(calepinageId) },
+      (data) => data.version_creee != null && data.version_creee !== versionAvant,
+    )
       .then((res) => {
         // Les brouillons sont conservés : la version ne rehydrate aucune ligne.
         const donnees = appliquer(res, null)
         let texte = 'Aucune version n’a été gelée.'
         if (donnees.version_creee) {
-          texte = res?.status === 200
+          texte = !relue && res?.status === 200
             ? `Version n° ${donnees.version_creee} déjà gelée (écarts inchangés).`
             : `Version n° ${donnees.version_creee} gelée depuis les écarts.`
         }
         setMessage(texte)
       })
-      .catch((err) => setRefus({ pan: null, champs: corpsRefus(err, 'La version a été refusée par le serveur.') }))
+      .catch((err) => setRefus(estDelaiDepasse(err)
+        ? { pan: null, titre: 'Version non confirmée', champs: { detail: MESSAGE_VERSION_EXPIREE } }
+        : { pan: null, champs: corpsRefus(err, 'La version a été refusée par le serveur.') }))
       .finally(() => setEnCours(null))
   }
 
@@ -219,9 +261,9 @@ export default function PoseReelle({ calepinageId: idPropose } = {}) {
           data-testid="cal-pose-bandeau"
           className="mt-3 rounded border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
         >
-          {refus.pan
-            ? `Saisie refusée — pan ${refus.libelle || refus.pan}${nomsRefus.length ? ` : ${nomsRefus.join(', ')}` : ''}`
-            : 'Version refusée'}
+          {refus.titre ?? (refus.pan
+            ? `${refus.expire ? 'Enregistrement non confirmé' : 'Saisie refusée'} — pan ${refus.libelle || refus.pan}${nomsRefus.length ? ` : ${nomsRefus.join(', ')}` : ''}`
+            : 'Version refusée')}
         </p>
       )}
       {autresRefus.map((motif) => (

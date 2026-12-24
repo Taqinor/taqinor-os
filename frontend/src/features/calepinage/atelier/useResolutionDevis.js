@@ -28,7 +28,6 @@ const noticeDevisRevise = (reference) => (
 
 /** Lot 2 critique #27 (ACAL37) — un utilisateur qui n'a que le droit de VOIR
  *  ouvre la conception du devis en LECTURE SEULE, par une porte de lecture. */
-export const RAISON_LECTURE_SEULE_DROIT = 'Lecture seule : vous pouvez consulter cette conception, pas la modifier.'
 const AUCUNE_CONCEPTION_LECTURE = 'Aucune conception pour ce devis — un utilisateur habilité doit la créer.'
 
 /* Lot 70 — clé d'idempotence de la résolution « depuis-modele » d'un devis : au niveau du MODULE (et non du composant) pour survivre

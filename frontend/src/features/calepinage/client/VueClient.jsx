@@ -38,7 +38,9 @@ function VueClient2D({ id, donnees: d, etat, onReessayer = null }) {
         {/* ACAL1837 — l'attente de la 3D : un ciel et une silhouette, jamais le plan technique brut. */}
         {etat === 'attente' ? <AttenteScene /> : d.plan ? <PlanDessus plan={d.plan} /> : (
           <p className="cal-client-vide" data-testid="client-sans-toit">
-            {d.doc.etat === 'chargement' ? 'Lecture du toit enregistré…' : 'Aucun toit enregistré pour ce calepinage.'}
+            {/* UN-CHIFFRE-CLIENT — « Aucun toit » seulement quand le serveur a répondu ; « Réessayer » est sur la carte. */}
+            {d.doc.etat === 'chargement' ? 'Lecture du toit enregistré…'
+              : d.doc.etat === 'erreur' ? 'Le toit enregistré n’a pas pu être lu.' : 'Aucun toit enregistré pour ce calepinage.'}
           </p>
         )}
         <PuceProjet titre={d.titre} sousTitre={d.sousTitre} />
@@ -50,7 +52,7 @@ function VueClient2D({ id, donnees: d, etat, onReessayer = null }) {
         {d.moteurEchec && <AvisMoteurEchec />}
       </div>
       <div className="cal-client-corps">
-        <TuilesClient tuiles={d.tuiles} ville={d.ville} bureau={bureau} />
+        <TuilesClient tuiles={d.tuiles} ville={d.ville} bureau={bureau} lecture={d.lecture} onReessayer={d.reessayer} />
       </div>
       <PiedClient id={id} contexte={d.contexte} />
     </div>

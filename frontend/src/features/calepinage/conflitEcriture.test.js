@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MOTIF_VERROU_PAR_DEFAUT, RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER, lireConflit, raisonLectureSeule } from './conflitEcriture'
+import { MOTIF_VERROU_PAR_DEFAUT, RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER, RAISON_VARIANTE, SORTIES_FERMETURE, lireConflit, motifFermeture, raisonLectureSeule } from './conflitEcriture'
 import { messageRefus, refusServeur } from './commun/refusServeur'
 
 /* Lot 2 critique #32 — le jeton périmé (`document_modifie`, 428) n'est JAMAIS
@@ -67,7 +67,24 @@ describe('raisonLectureSeule', () => {
   it('le motif du serveur (il dit quoi faire) ; sans droit d’enregistrer, qui peut le faire ; sinon la phrase par défaut', () => {
     const servi = 'Devis « Accepté » : utilisez « Réviser ».'
     expect(raisonLectureSeule({ raison_lecture_seule: servi, permissions: { peut_modifier: true } })).toBe(servi)
-    expect(raisonLectureSeule({ raison_lecture_seule: servi, permissions: { peut_modifier: false } })).toBe(RAISON_SANS_DROIT_MODIFIER)
+    // FERMETURE — sans droit avec un motif servi : le motif, puis qui peut modifier (`motifFermeture`).
+    expect(raisonLectureSeule({ raison_lecture_seule: servi, permissions: { peut_modifier: false } }))
+      .toBe(`${servi} ${SORTIES_FERMETURE.sans_droit}`)
+    expect(raisonLectureSeule({ permissions: { peut_modifier: false } })).toContain(RAISON_SANS_DROIT_MODIFIER)
     expect(raisonLectureSeule(null)).toBe(RAISON_LECTURE_SEULE)
+  })
+
+  it('FERMETURE — les mots de l’atelier : la variante, même sous un gel que le Directeur franchit', () => {
+    const phrase = `${RAISON_VARIANTE} Ouvrez le calepinage principal pour modifier.`
+    expect(raisonLectureSeule({ variante: { devis: 1 } })).toBe(phrase)
+    expect(raisonLectureSeule({ variante: { devis: 1 }, raison_lecture_seule: 'Devis accepté.',
+      calepinage: { devis_lie: { conception_franchissable: true } } })).toBe(phrase)
+  })
+})
+
+describe('FERMETURE — motif et geste', () => {
+  it('une raison servie sans point final en reçoit un avant le geste', () => {
+    expect(motifFermeture({ etat: 'revisable', raison: 'Remplacé par DEV-B' }))
+      .toBe('Remplacé par DEV-B. « Réviser (nouvelle version) » rouvre l’écriture.')
   })
 })

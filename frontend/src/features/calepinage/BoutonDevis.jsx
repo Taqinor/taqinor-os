@@ -353,17 +353,18 @@ function lignesApercu(apercu) {
 /* P98-04 — l'étude rangée du devis, avant → après, telle que SERVIE : `null` se dit, jamais 0. Une option que le devis
    ne propose pas est omise ; sans droit de lire les devis (`totaux` null), l'argent est retiré : lignes omises. */
 export const MESSAGE_ETUDE_A_CONFIRMER = 'à confirmer par la simulation'
-const MESURES_ETUDE = [['production_kwh', 'Production', 'kWh/an'], ['economies_annuelles', 'Économies', 'MAD/an'],
-  ['payback_annees', 'Retour sur investissement', 'ans']]
+// kWh et MAD en entiers (comme dans l'atelier) ; seul le retour sur investissement garde une décimale.
+const MESURES_ETUDE = [['production_kwh', 'Production', 'kWh/an', 0], ['economies_annuelles', 'Économies', 'MAD/an', 0],
+  ['payback_annees', 'Retour sur investissement', 'ans', 1]]
 const OPTIONS_ETUDE = [['sans', 'Sans batterie'], ['avec', 'Avec batterie']]
 function lignesEtude(apercu) {
   const etude = apercu?.etude
   const options = OPTIONS_ETUDE.filter(([cle]) => etude?.avant?.[cle] || etude?.apres?.[cle])
   const mesures = apercu?.totaux == null ? MESURES_ETUDE.slice(0, 1) : MESURES_ETUDE
-  return options.flatMap(([cle, option]) => mesures.map(([champ, libelle, unite]) => {
+  return options.flatMap(([cle, option]) => mesures.map(([champ, libelle, unite, decimales]) => {
     const lire = (moment) => {
       const v = etude?.[moment]?.[cle]?.[champ]
-      return v == null ? MESSAGE_ETUDE_A_CONFIRMER : `${formatNumber(v, { maxDecimals: 1 })} ${unite}`
+      return v == null ? MESSAGE_ETUDE_A_CONFIRMER : `${formatNumber(v, { maxDecimals: decimales })} ${unite}`
     }
     return `${options.length > 1 ? `${option} — ` : ''}${libelle} : ${lire('avant')} → ${lire('apres')}`
   }))

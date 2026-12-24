@@ -13,16 +13,25 @@ Run :
     python manage.py test apps.ventes.tests.test_composer_sonde_parite -v 2
 """
 import ast
+import contextlib
+import datetime
+import json
+import random
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, tag
+from django.utils import timezone
 
 from apps.crm.models import Client, Lead
 from apps.stock.models import Produit
 from apps.ventes import offres_tailles as ot
-from apps.ventes.domain import etape_composer
+from apps.ventes.domain import etape_composer, pipeline, regles_calcul
+from apps.ventes.domain.lignes import supprimer_ligne
 from apps.ventes.models import Devis, ParametresGammes
+from apps.ventes.quote_engine.builder import build_quote_data
 
 CATALOGUE = (
     ('Panneau Canadien Solar 710W', '1450'),
@@ -201,3 +210,306 @@ class AucunAppelDirect(TestCase):
             self.assertIn('composer_sonde',
                           (racine / relatif).read_text(encoding='utf-8'),
                           relatif)
+
+
+# ── PRIX-CARTE (24/12/2026) — la carte d'offre EST le devis qu'elle promet ───
+CATALOGUE_PRIX = (
+    ('Panneau Canadien Solar 710W', '1166.67'),
+    ('Onduleur réseau Huawei 5kW Monophasé', '9000'),
+    ('Onduleur réseau Huawei 8kW Monophasé', '12500'),
+    ('Onduleur réseau Huawei 10kW Monophasé', '15000'),
+    ('Onduleur réseau Huawei 12kW Monophasé', '17000'),
+    ('Onduleur hybride Deye 5kW Monophasé', '14000'),
+    ('Onduleur hybride Deye 8kW Monophasé', '19000'),
+    ('Onduleur hybride Deye 10kW Monophasé', '23333.33'),
+    ('Onduleur hybride Deye 12kW Monophasé', '26000'),
+    ('Batterie Dyness 5 kWh', '12500'),
+    ('Batterie Dyness 10 kWh', '23000'),
+    ('Structures acier', '375'),
+    ('Socles', '66.67'),
+    ('Smart Meter Huawei', '1500'),
+    ('Clé Wifi Huawei', '500'),
+    ('Câble DC 6 mm² (mètre)', '12.50'),
+    ('Câble de terre (mètre)', '10'),
+    ('Tableau de protection AC/DC', '2000'),
+    ('Accessoires', '1500'),
+    ('Transport', '833.33'),
+    ('Installation', '4000'),
+)
+SCENARIOS = {'sans': 'Sans batterie', 'avec': 'Avec batterie', 'les_deux': 'Les deux (Sans + Avec)'}
+
+
+@contextlib.contextmanager
+def _sans_etude_horaire():
+    """Les prix seuls : l'étude horaire (lente, sans effet sur un prix) est bouchonnée."""
+    with mock.patch('apps.ventes.etude_horaire.calculer_etude_horaire', return_value={'annuel': {}}), \
+            mock.patch('apps.ventes.etude_horaire.balayer_stockage_horaire', return_value={}), \
+            mock.patch('apps.ventes.services.rafraichir_etudes_du_devis'):
+        yield
+
+
+class _BasePrixCarte(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from authentication.models import Company
+        cls.company = Company.objects.create(slug='prix-carte', nom='prix-carte')
+        for nom, prix in CATALOGUE_PRIX:
+            Produit.objects.create(company=cls.company, nom=nom, prix_vente=Decimal(prix),
+                                   prix_achat=Decimal('1'), quantite_stock=100)
+        cls.client_ = Client.objects.create(company=cls.company, nom='Dossier fictif')
+
+    def dossier(self, nb, scenario='sans', ville='Casablanca', **champs):
+        lead = Lead.objects.create(
+            company=self.company, nom='Dossier fictif', ville=ville, facture_hiver=1800,
+            ete_differente=False, raccordement='monophase')
+        devis = Devis.objects.create(
+            company=self.company, reference='PRIX-%s' % lead.pk, client=self.client_, lead=lead,
+            taux_tva=Decimal('20'), mode_installation='residentiel',
+            etude_params={'scenario': SCENARIOS[scenario]}, **{'statut': 'brouillon', **champs})
+        pipeline.ecrire_lignes(devis, etape_composer.composer(etape_composer.IntentionComposition(
+            company=self.company, kwc=nb * 0.71, nb_panneaux=nb, panel_watt=710, scenario=scenario,
+            phase='monophase', taux_tva=Decimal('20'), ville=ville)), company=self.company)
+        return self.relire(devis)
+
+    def poser_tailles(self, devis, eco, maxi):
+        """Le tableau de dimensionnement déjà posé : c'est lui qui fait naître Éco et Max."""
+        Devis.objects.filter(pk=devis.pk).update(etude_params={
+            **(devis.etude_params or {}), 'dimensionnement': {'tableau': [{
+                'panneaux': n, 'kwc': round(n * 0.71, 2), 'composable': True, 'verdicts_bloquants_sans': [],
+                'payback_sans_annees': payback, 'couverture_sans': 0.5}
+                for n, payback in ((eco, 4.0), (maxi, 7.0))]}})
+        return self.relire(devis)
+
+    @staticmethod
+    def relire(devis):
+        return Devis.objects.get(pk=devis.pk)
+
+    def bloc(self, devis):
+        with _sans_etude_horaire():
+            return ot.deriver(devis, build_quote_data(devis)) or {'offres': []}
+
+    def prix_des_cartes(self, devis):
+        return {offre['cle']: {v: offre[v]['prix_ttc'] for v in ('sans', 'avec') if v in offre}
+                for offre in self.bloc(devis)['offres']}
+
+    def totaux(self, devis):
+        data = build_quote_data(self.relire(devis))
+        return {v: data['totaux_%s' % v]['ttc'] for v in data['variantes_servables']}
+
+    def regler(self, devis, nb, **config):
+        ot.enregistrer_config(devis, 'recommande', {'nb_panneaux': nb, **config})
+        return self.relire(devis)
+
+    def appliquer(self, devis):
+        with _sans_etude_horaire():
+            return ot.appliquer_au_devis(self.relire(devis), 'recommande')
+
+    def carte_puis_devis(self, devis, nb, **config):
+        """``(prix de la carte réglée, total du devis après application)``."""
+        devis = self.regler(devis, nb, **config)
+        carte = self.prix_des_cartes(devis)['recommande']
+        self.appliquer(devis)
+        return carte, self.totaux(devis)
+
+    def ligne(self, devis, debut):
+        return devis.lignes.filter(designation__startswith=debut).first()
+
+
+class CarteEgaleDevisTests(_BasePrixCarte):
+    """Chaque écart mesuré : le prix montré au client est celui du devis."""
+
+    def test_deux_options_l_onduleur_et_la_batterie_suivent_la_carte(self):
+        """(b) — la carte recomposait l'onduleur et la banque, le devis gardait les anciens."""
+        for avant, apres, onduleurs in ((12, 20, {'réseau': '12kW', 'hybride': '12kW'}),
+                                        (20, 9, {'réseau': '8kW', 'hybride': '8kW'})):
+            with self.subTest(avant=avant, apres=apres):
+                devis = self.dossier(avant, 'les_deux')
+                carte, total = self.carte_puis_devis(devis, apres)
+                self.assertEqual(set(carte), {'sans', 'avec'})
+                self.assertEqual(carte, total)
+                for famille, kw in onduleurs.items():
+                    self.assertIn(kw, self.ligne(devis, 'Onduleur %s' % famille).designation)
+
+    def test_une_option(self):
+        for scenario in ('sans', 'avec'):
+            for avant, apres in ((12, 20), (20, 9)):
+                with self.subTest(scenario=scenario, avant=avant):
+                    carte, total = self.carte_puis_devis(self.dossier(avant, scenario), apres)
+                    self.assertEqual(carte, total)
+                    self.assertEqual(set(carte), {scenario})
+
+    def test_cable_saisi_a_la_main(self):
+        """(c) — la carte ignorait la ligne du vendeur (75 m saisis)."""
+        for nb in (12, 16):
+            with self.subTest(nb=nb):
+                devis = self.dossier(12)
+                nu = self.totaux(devis)['sans']
+                cable = Produit.objects.get(company=self.company, nom__startswith='Câble DC')
+                devis.lignes.create(produit=cable, designation=cable.nom, quantite=75, taux_tva=20,
+                                    prix_unitaire=cable.prix_vente, quantite_manuelle=True)
+                carte, total = self.carte_puis_devis(devis, nb)
+                self.assertEqual(carte, total)
+                self.assertEqual(self.ligne(devis, 'Câble DC').quantite, 75)
+                if nb == 12:
+                    self.assertGreater(carte['sans'], nu)
+
+    def test_transport_du_devis_et_non_celui_de_la_ville(self):
+        """(a) — la ligne Transport du devis reste, la carte la lit."""
+        devis = self.dossier(12)
+        devis.lignes.filter(designation='Transport').update(prix_unitaire=Decimal('833.33'))
+        carte, total = self.carte_puis_devis(devis, 14)
+        self.assertEqual(carte, total)
+
+    def test_onduleur_negocie_garde_et_dit(self):
+        devis = self.dossier(12)
+        devis.lignes.filter(designation__startswith='Onduleur').update(
+            prix_unitaire=Decimal('11000'), prix_manuel=True)
+        nom = self.ligne(devis, 'Onduleur').designation
+        devis = self.regler(devis, 20)
+        carte = self.prix_des_cartes(devis)['recommande']
+        rendu = self.appliquer(devis)
+        self.assertEqual(carte, self.totaux(devis))
+        self.assertEqual(self.ligne(devis, 'Onduleur').designation, nom)
+        self.assertTrue([a for a in rendu['avertissements'] if nom in a and '20 panneaux' in a])
+
+    def test_panneaux_verrouilles_refus_sans_rien_ecrire(self):
+        devis = self.dossier(12)
+        devis.lignes.filter(designation__startswith='Panneau').update(quantite_manuelle=True)
+        avant = list(devis.lignes.values_list('designation', 'quantite', 'prix_unitaire'))
+        devis = self.regler(devis, 20)
+        with self.assertRaisesMessage(ot.ApplicationImpossible, 'a été saisie à la main'):
+            self.appliquer(devis)
+        self.assertEqual(
+            avant, list(devis.lignes.values_list('designation', 'quantite', 'prix_unitaire')))
+
+    def test_appliquer_deux_fois_ne_bouge_plus_rien(self):
+        devis = self.dossier(12, 'les_deux')
+        self.carte_puis_devis(devis, 16)
+        lignes = list(devis.lignes.values_list('pk', 'designation', 'quantite', 'prix_unitaire'))
+        self.carte_puis_devis(self.relire(devis), 16)
+        self.assertEqual(
+            lignes, list(devis.lignes.values_list('pk', 'designation', 'quantite', 'prix_unitaire')))
+
+
+class CartesDesDevisEnvoyesTests(_BasePrixCarte):
+    """Un devis envoyé, accepté ou signé avant la mise en service garde ses cartes."""
+
+    def _envoye(self, statut):
+        devis = self.dossier(12, statut=statut, date_envoi=timezone.now() - datetime.timedelta(days=30))
+        cable = Produit.objects.get(company=self.company, nom__startswith='Câble DC')
+        devis.lignes.create(produit=cable, designation=cable.nom, quantite=75, taux_tva=20,
+                            prix_unitaire=cable.prix_vente, quantite_manuelle=True)
+        return self.regler(self.poser_tailles(devis, 9, 16), 12)
+
+    def _instant(self, instant):
+        return mock.patch.object(regles_calcul, 'instant_cartes_sur_les_lignes', return_value=instant)
+
+    def test_cartes_et_totaux_inchanges(self):
+        apres = timezone.now() + datetime.timedelta(hours=1)
+        for statut in ('envoye', 'accepte'):
+            with self.subTest(statut=statut):
+                devis = self._envoye(statut)
+                with mock.patch.object(ot, 'plan_de_la_carte', return_value=None):
+                    recu = json.dumps(self.bloc(devis), sort_keys=True, default=str)
+                totaux = self.totaux(devis)
+                for instant in (None, apres):
+                    with self._instant(instant):
+                        self.assertEqual(
+                            json.dumps(self.bloc(devis), sort_keys=True, default=str), recu)
+                        # Le chiffre d'hier, en dur : la carte du kit neuf, 75 m ignorés.
+                        self.assertEqual(self.prix_des_cartes(devis)['recommande'], {'sans': 51600.0})
+                        self.assertEqual(self.totaux(devis), totaux)
+
+    def test_taille_reglee_depuis_la_mise_en_service(self):
+        """Le vendeur règle une taille APRÈS : c'est une nouvelle carte, elle dit le devis."""
+        devis = self._envoye('envoye')
+        with self._instant(timezone.now() - datetime.timedelta(hours=1)):
+            carte = self.prix_des_cartes(devis)['recommande']
+            self.appliquer(devis)
+            self.assertEqual(carte, self.totaux(devis))
+
+
+class CarteEgaleDevisProprieteTests(_BasePrixCarte):
+    """PROPRIÉTÉ — 100 dossiers tirés à graine fixe : pour chaque carte d'offre, le prix de la
+    carte est le total TTC du devis qui la reçoit, au centime."""
+
+    GRAINE = 20261224
+
+    def _retoucher(self, devis, tirage):
+        """Ce qu'un vendeur change : prix, remises, métré, ligne retirée ou ajoutée."""
+        gestes = tirage.sample(('remise', 'prix', 'metre', 'retrait', 'ajout', 'globale', 'bridage'),
+                               tirage.randint(0, 3))
+        lignes = list(devis.lignes.all())
+        if 'remise' in gestes:
+            devis.lignes.filter(pk=tirage.choice(lignes).pk).update(remise=Decimal(tirage.randint(1, 20)))
+        if 'prix' in gestes:
+            ligne = tirage.choice(lignes)
+            devis.lignes.filter(pk=ligne.pk).update(
+                prix_manuel=True, prix_unitaire=ligne.prix_unitaire * Decimal('0.93'))
+        if 'metre' in gestes:
+            devis.lignes.filter(designation__startswith='Câble DC').update(
+                quantite=tirage.randint(20, 600), quantite_manuelle=True)
+        if 'retrait' in gestes:
+            retiree = devis.lignes.filter(
+                designation=tirage.choice(('Transport', 'Accessoires', 'Socles'))).first()
+            # Le geste réel (retrait mémorisé) ou un vieux devis (retrait sans marqueur).
+            supprimer_ligne(retiree) if tirage.random() < 0.5 else retiree.delete()
+        if 'ajout' in gestes:
+            devis.lignes.create(designation='Nettoyage du chantier', quantite=1, taux_tva=20,
+                                prix_unitaire=Decimal(tirage.randint(200, 3000)), ordre=90)
+        if 'globale' in gestes:
+            type(devis).objects.filter(pk=devis.pk).update(remise_globale=Decimal(tirage.randint(1, 12)))
+        if 'bridage' in gestes:
+            devis.lignes.filter(designation__startswith='Onduleur hybride').update(quantite=2)
+        return self.relire(devis)
+
+    def _verifier(self, debut, fin):
+        cartes_lues = Counter()
+        for rang in range(debut, fin):
+            tirage = random.Random(self.GRAINE + rang)
+            nb = tirage.randint(6, 20)
+            scenario = ('sans', 'avec', 'les_deux')[rang % 3]
+            ville = ('Casablanca', '')[rang // 3 % 2]
+            devis = self._retoucher(self.dossier(nb, scenario, ville), tirage)
+            devis = self.poser_tailles(devis, nb - tirage.randint(1, 3), nb + tirage.randint(1, 8))
+            bloc = self.bloc(devis)
+            self.assertEqual([o['cle'] for o in bloc['offres']], ['eco', 'recommande', 'max'], rang)
+            reglages = [(o['cle'], o, {'nb_panneaux': (o.get('sans') or o['avec'])['nb_panneaux']})
+                        for o in bloc['offres']]
+            voulu = {'nb_panneaux': tirage.randint(6, 20)}
+            if scenario != 'sans' and tirage.random() < 0.5:
+                voulu['batterie_nb_modules'] = tirage.randint(1, 4)
+            regle = next(o for o in self.bloc(self.regler(devis, **{'nb': voulu['nb_panneaux'], **{
+                k: v for k, v in voulu.items() if k != 'nb_panneaux'}}))['offres'] if o['cle'] == 'recommande')
+            ot.regenerer_taille(devis, 'recommande')
+            depart = list(devis.lignes.values())
+            for cle, offre, config in (*reglages, ('reglee', regle, voulu)):
+                with self.subTest(rang=rang, nb=nb, scenario=scenario, ville=ville, carte=cle, config=config):
+                    carte = {v: offre[v]['prix_ttc'] for v in ('sans', 'avec') if v in offre}
+                    copie = self._copie(devis, depart)
+                    if cle == 'recommande':
+                        # Non réglée, elle EST le devis tel quel : rien à appliquer.
+                        self.assertEqual(carte, self.totaux(copie))
+                    ot.enregistrer_config(copie, 'recommande', config)
+                    if cle == 'recommande':
+                        carte = self.prix_des_cartes(self.relire(copie))[cle]
+                    self.appliquer(copie)
+                    self.assertEqual(carte, self.totaux(copie))
+                    cartes_lues[cle] += 1
+        self.assertEqual(cartes_lues, dict.fromkeys(('eco', 'recommande', 'max', 'reglee'), fin - debut))
+
+    def _copie(self, devis, lignes):
+        """Le même dossier, à neuf : chaque carte s'applique au devis d'origine."""
+        copie = self.relire(devis)
+        copie.pk, copie.reference = None, 'COPIE-%s' % Devis.objects.count()
+        copie.save()
+        copie.lignes.model.objects.bulk_create([
+            copie.lignes.model(**{**champs, 'id': None, 'devis_id': copie.pk}) for champs in lignes])
+        return self.relire(copie)
+
+    def test_propriete_36_dossiers(self):
+        self._verifier(0, 36)
+
+    @tag('slow')
+    def test_propriete_64_dossiers_de_plus(self):
+        self._verifier(36, 100)

@@ -91,6 +91,15 @@ describe('CALX36 — la version courante', () => {
   })
 })
 
+describe('FERMETURE — restaurer fermé', () => {
+  it('sur un dossier archivé, le motif est celui de l’atelier avec le geste, pas « Réviser »', async () => {
+    versionsMock.mockResolvedValue({ data: [V_COURANTE, V_ANCIENNE] })
+    rendre({ lectureSeule: true, fermeture: { etat: 'archive', raison: 'Dossier archivé.' } })
+    expect(await screen.findByTestId('cal-versions-restaurer-2'))
+      .toHaveAttribute('title', 'Dossier archivé. « Restaurer le dossier », en haut de l’atelier, le rend de nouveau modifiable.')
+  })
+})
+
 describe('CALX36 — restaurer une version', () => {
   it('exige une confirmation en DEUX temps avant l’appel réseau', async () => {
     versionsMock.mockResolvedValue({ data: [V_COURANTE, V_ANCIENNE] })

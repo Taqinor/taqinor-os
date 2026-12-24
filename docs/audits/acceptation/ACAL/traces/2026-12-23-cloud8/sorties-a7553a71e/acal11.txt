@@ -1,0 +1,11 @@
+
+Running 2 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (4.4s)
+[2162] téléchargé : download (44238 octets)
+[2162] page 2 (297.00000007777777 mm) : [{"t":"PAN-SUD — plan de pose","x":10,"y":14,"tourne":false},{"t":"2,03 m","x":67.5,"y":51.5,"tourne":true},{"t":"N","x":70.7,"y":21,"tourne":false},{"t":"0,04 m","x":67.7,"y":175.1,"tourne":true},{"t":"S","x":68.7,"y":175.5,"tourne":false},{"t":"0,43 m","x":142.7,"y":176.3,"tourne":false},{"t":"E","x":154.8,"y":178.1,"tourne":false},{"t":"0,00 m","x":62.6,"y":125.9,"tourne":false},{"t":"O","x":59.3,"y":127.7,"tourne":false},{"t":"1","x":88.4,"y":149.1,"tourne":false},{"t":"2","x":88.1,"y":96.9,"tourne":false},{"t":"3","x":116.6,"y":149.1,"tourne":false},{"t":"4","x":116.5,"y":96.9,"tourne":false},{"t":"LÉGENDE","x":214,"y":28,"tourne":false},{"t":"Électrique non chaîné — chaînes non calculées.","x":214,"y":34,"tourne":false},{"t":"Distances mesurées en plan, projection","x":214,"y":39,"tourne":false},{"t":"horizontale du pan","x":214,"y":43.4,"tourne":false},{"t":"Nord : 2,03 m","x":214,"y":48.4,"tourne":false},{"t":"Sud : 0,04 m","x":214,"y":53.4,"tourne":false},{"t":"Est : 0,43 m","x":214,"y":58.4,"tourne":false},{"t":"Ouest : 0,00 m","x":214,"y":63.4,"tourne":false},{"t":"N","x":279.5,"y":167,"tourne":false},{"t":"0","x":214,"y":187,"tourne":false},{"t":"2,00 m","x":247.8,"y":187,"tourne":false},{"t":"Émis le 24/12/2026","x":10,"y":206,"tourne":false},{"t":"2 / 2","x":278.6,"y":206.5,"tourne":false}] pointillés=[[0.8,0.8]]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md
+  ✓  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2162 — ACAL2162 (12.9s)
+
+  2 passed (20.2s)
+exit 0

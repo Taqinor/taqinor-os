@@ -1,10 +1,16 @@
 // Extrait de `pages/ventes/ToitureDesign.jsx` — la note « calepinage automatique » et
-// sa règle d'affichage. Aucun état, aucun hook.
+// sa règle d'affichage. Aucun état ; seul `useId` (lien bouton / raison).
+import { useId } from 'react'
 import { documentPorteUnePose } from '@roofpro/documentPose' // Lot 66 — même règle que l’outil
 import { contourExploitable } from '../../crm/workspace/traceToit'
+import { fermetureAtelier, raisonLectureSeule } from '../conflitEcriture'
 import { contourUtilisableDuLead } from './contexteAtelier.js'
 
-export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass }) {
+export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, lead, toitClientPresent, builderApi, chipClass, lectureSeule = false }) {
+  // Lecture seule : « Recommencer » ÉCRIT le dessin (l'outil le refuse, `roofPro11/lectureSeule.ts`). Atelier fermé : il
+  // disparaît (FERMETURE, plus bas) ; fermé sans motif servi : désactivé, avec la raison générique.
+  const idRaison = useId()
+  const raison = lectureSeule ? raisonLectureSeule(contexte) : undefined
   // AP-F2 (fondateur 26/08/2026) — note « calepinage automatique » : visible quand
   // les panneaux à l'écran viennent d'un SEMIS AUTOMATIQUE depuis le tracé client
   // (roofPro11 applyHydration / applyDevisHydration, repli lead-like), jamais d'un
@@ -43,8 +49,9 @@ export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, l
   // CLIENT et lui seul : il n'est proposé que si ce contour-là existe encore. Sans ce
   // garde-fou la branche `layoutPoseAutomatiquement` pourrait afficher un bouton
   // inerte (layout estampillé, mais tracé du lead effacé depuis).
+  // FERMETURE — atelier fermé (la variante, elle, dessine encore) : la note informe, le geste d'écriture disparaît.
   const recommencerDisponible = estCalepinage
-    ? contourExploitable(contexte?.geometrie?.contour_client)
+    ? !['sans_droit', 'archive', 'revisable', 'fige'].includes(fermetureAtelier(contexte).etat) && contourExploitable(contexte?.geometrie?.contour_client)
     : (estLead && toitClientPresent && contourUtilisableDuLead(lead))
 
   return (
@@ -67,11 +74,17 @@ export default function NoteCalepinageAuto({ estCalepinage, estLead, contexte, l
           <button
             type="button"
             className={chipClass}
+            disabled={lectureSeule}
+            title={raison}
+            aria-describedby={lectureSeule ? idRaison : undefined}
             onClick={() => builderApi.current?.recommencerDepuisTraceClient?.()}
             data-testid="rp9-recommencer-trace-client"
           >
             Recommencer depuis le tracé client
           </button>
+        )}
+        {recommencerDisponible && lectureSeule && (
+          <p id={idRaison} className="w-full text-xs text-muted-foreground">{raison}</p>
         )}
       </div>
     )}

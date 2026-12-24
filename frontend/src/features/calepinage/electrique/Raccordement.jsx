@@ -8,6 +8,7 @@ import { Badge, Button, Card, Input, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
 import { messageLectureSimulation } from '../delaiReseau'
 import { AlerteEcriture, AvisConflit } from './AvisSaisies'
+import { motifFermeture } from '../conflitEcriture'
 import { PORTE_RACCORDEMENT } from './ecritureElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import RegimeEtInjection from './RegimeEtInjection'
@@ -18,7 +19,6 @@ import {
 import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /** L'identifiant DOM d'un champ — le bandeau s'en sert pour y renvoyer. */
 function idChamp(cle) {
@@ -35,7 +35,7 @@ function valeurAffichee(saisie, cle) {
  * visible. Le bouton REMPLIT le formulaire sans rien enregistrer ; absent dès qu'une saisie
  * existe (la proposition reste alors lisible, jamais appliquée).
  */
-function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule = false }) {
+function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule = false, motif }) {
   if (!proposition) return null
   return (
     <div
@@ -63,7 +63,7 @@ function PropositionLead({ proposition, peutReprendre, onReprendre, lectureSeule
               type="button"
               onClick={onReprendre}
               disabled={lectureSeule}
-              title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+              title={lectureSeule ? motif : undefined}
               data-testid="acal158-reprendre"
             >
               Reprendre les valeurs du lead
@@ -268,7 +268,8 @@ function Verdict({ verdict }) {
 
 const VOCABULAIRE = { libelles: Object.fromEntries(CHAMPS.map((c) => [c.cle, c.libelle])) }
 
-export default function Raccordement({ calepinageId, lectureSeule = false } = {}) {
+export default function Raccordement({ calepinageId, lectureSeule = false, fermeture = null } = {}) {
+  const motif = motifFermeture(fermeture) // FERMETURE — les mots de l'atelier, pas « conception figée » hors devis figé
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -394,6 +395,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
           peutReprendre={saisieVide(bloc?.saisie)}
           onReprendre={reprendreLead}
           lectureSeule={lectureSeule}
+          motif={motif}
         />
 
         <p className="text-xs text-muted-foreground" data-testid="acal156-note-simulation">
@@ -427,7 +429,7 @@ export default function Raccordement({ calepinageId, lectureSeule = false } = {}
             <Button
               type="submit"
               disabled={enregistrement || lectureSeule}
-              title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+              title={lectureSeule ? motif : undefined}
               data-testid="calx244-enregistrer"
             >
               {enregistrement ? 'Enregistrement…' : 'Enregistrer le raccordement'}

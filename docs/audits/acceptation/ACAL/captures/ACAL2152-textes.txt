@@ -1,0 +1,324 @@
+===== resultats
+Calepinages
+cloud8-E 2152 MY1DU1J5671 — Casablanca
+16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
+Montrer au client
+
+Modifications non enregistrées
+
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Resynchroniser le devis
+
+Calepinage cloud8-E 2152 MY1DU1J5671 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+
+À régler
+
+Zone 1 : le module de ce pan ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.
+
+Choisir un module
+Toit
+en cours
+1 à régler
+Panneaux
+en cours
+1 à régler
+Électrique
+en cours
+4 à régler
+Résultats
+en cours
+1 à régler
+Documents
+fait
+Avancé
+
+Étape 4 sur 5
+
+Les résultats
+
+Les chiffres de cette étape sont ceux de la pose enregistrée de 8 panneaux ; la pose à l’écran en compte 16, pas encore enregistrés.
+
+Enregistrez la pose, puis relancez la simulation pour voir ses résultats.
+
+Production la première année · pose enregistrée
+9 169
+kWh
+1 614 kWh par kWc · année moyenne (P50)
+De la consommation
+46
+%
+Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0004, d'après « fiche du lead : facture d'hiver et facture d'été ». La part de la consommation couverte n'est pas calculée sur la même base.
+Pourquoi ce chiffre ?
+Pertes au total
+26,5
+%
+Écart avec PVGIS
+− 16,4
+%
+Même site, mêmes panneaux, sans la perte par faible éclairement, que PVGIS compte
+
+Le devis lié DEV-202612-0004 : L'économie annuelle n'est pas la même : 15 121 MAD par an au devis, 14 197 pour la conception du calepinage. « Resynchroniser le devis » (étape Documents) montre ce qui changerait.
+
+4 points électriques restent à régler : le résultat peut changer. Aller à l’étape Électrique
+
+Mois par mois
+Juillet
+971 kWh
+produits
+372 kWh
+consommés
+Année
+Journée type
+0
+500
+1 000
+1 500
+J
+F
+M
+A
+M
+J
+J
+A
+S
+O
+N
+D
+Valeurs mensuelles
+Mois	Production	Consommation
+Jan	623 kWh	372 kWh
+Fév	676 kWh	348 kWh
+Mar	746 kWh	372 kWh
+Avr	797 kWh	360 kWh
+Mai	942 kWh	372 kWh
+Juin	891 kWh	360 kWh
+Juil	971 kWh	372 kWh
+Août	908 kWh	372 kWh
+Sep	823 kWh	360 kWh
+Oct	711 kWh	372 kWh
+Nov	570 kWh	360 kWh
+Déc	511 kWh	372 kWh
+Du soleil au réseau
+Masquer les étapes
+
+Effet sur la production : part du soleil reçu au départ. Un réglage de perte s’applique à l’énergie restante à son étape, il pèse donc un peu moins ici.
+
+Soleil reçu par les panneaux
+100 %
+Ombres proches
+non compté
+déjà compté : dans la météo ; non calculé : aucun obstacle saisi ; non calculé : ombre par panneau ; non calculé : vue du ciel ; non calculé : géométrie des rangées
+—
+Poussière
++ 1 étape non comptée
+− 2,9 %
+Chaleur
+− 11,6 %
+Câbles et onduleur
++ 1 étape non comptée
+− 4,3 %
+Autres pertes
++ 6 étapes non comptées
+− 7,8 %
+Électricité produite
+73,5 %
+Irradiance incidente
+Relief et horizon au loin
+omise — L'horizon vient du modèle de terrain de PVGIS, qui l'a déjà retranché de l'irradiance rendue : le retrancher ici le compterait deux fois.
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Ombres proches
+omise — La matrice d'ombrage (12 mois × 24 heures) manque dans le document : l'ombrage proche n'est pas calculé. Champ manquant : « matrice d'ombrage 12 mois × 24 heures ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Soleil reçu par chaque panneau
+omise — L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune ombre n'est supposée d'ici là. Champ manquant : « accès solaire de chaque module (ombrage) ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Ombre sur la lumière du ciel
+omise — Le document de toiture ne porte aucun facteur de vue du ciel : l'ombrage de la lumière diffuse n'est pas calculé, et rien n'est supposé. Champ manquant : « facteur de vue du ciel ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Ombre entre les rangées
+omise — La géométrie des rangées posées (pas, inclinaison, côté de table) est incomplète : l'auto-ombrage entre rangées n'est pas calculé. Champ manquant : « côté de table dans la pente ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Gain de la face arrière
+omise — La fiche du module ne déclare aucune bifacialité : il est monofacial, l'étape est sans objet et rien ne manque.
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Reflet sur la vitre des panneaux
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+4,5 %
+Couleur de la lumière
+omise — Effet spectral non modélisé : aucun modèle spectral n'est disponible, et aucun forfait n'est appliqué à sa place.
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Poussière sur les panneaux
+Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne que des plafonds isolés (moins de 1 %, moins de 2 %), calculés sur l'ensoleillement et non sur l'énergie reçue par l'étape et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+3,0 %
+Neige sur les panneaux
+omise — Les pertes mensuelles dues à la neige ne sont pas saisies : renseignez les douze mois, avec leur source. Champ manquant : « Perte de neige, mois par mois (12 valeurs, ou une seule pour les douze) ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Lumière faible
+omise — La fiche de Panneau Canadian Solar 710W ne donne pas le rendement du module sous faible éclairement : complétez la fiche du module. Champ manquant : « rendement du module sous faible éclairement ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Chaleur des panneaux
+Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne qu'un taux par degré (environ −0,2 à −0,4 % par °C), pas une part de l'énergie reçue par l'étape et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+12,5 %
+Qualité des panneaux
+Aucune fourchette habituelle n'est affichée : la page publiée relue donne une règle de calcul (un quart de l'écart entre deux valeurs) mais aucune fourchette et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+-0,8 %
+Vieillissement de la première année
+1,0 %
+Écarts entre panneaux
+Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne qu'un plafond par défaut de 2 % pour des chaînes classiques et un tableau selon le nombre de modules, mais aucune fourchette et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+2,0 %
+Écarts entre panneaux dus à l’ombre
+omise — L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune ombre n'est supposée d'ici là. Champ manquant : « accès solaire de chaque module (ombrage) ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Diodes de chaîne
+omise — Il manque le nombre de sous-chaînes de la fiche du module ou l'accès solaire par bande : les diodes ne sont pas calculées, sans forfait.
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Optimiseurs de puissance
+omise — Aucun optimiseur n'est déclaré (ni produit pour le document, ni module marqué) : aucune perte de conversion à compter.
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte ; elle se calcule d'après la fiche de l'optimiseur. Aucune valeur n'est recopiée de mémoire.
+Câbles en courant continu
+Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne qu'une valeur par défaut de 1,5 % (conditions standard d'essai), pas une fourchette et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+1,5 %
+Plage de tension de l’onduleur
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+0,0 %
+Rendement de l’onduleur
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+3,0 %
+Plafond de l’onduleur
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+0,0 %
+Câbles en courant alternatif
+Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne aucun pourcentage et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+1,0 %
+Transformateur
+omise — transformateur non déclaré : déclarez-le ou répondez ‘pas de transformateur’
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Équipements de l’installation
+omise — Aucune consommation d'auxiliaires n'est saisie : renseignez le terme constant, le terme proportionnel ou la consommation de nuit. Champ manquant : « Auxiliaires — terme constant en marche / Auxiliaires — terme proportionnel à la production / Auxiliaires — consommation de nuit ».
+Aucune fourchette habituelle n'est affichée : aucune des pages publiées relues n'en donne pour cette perte, et l'une d'elles n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+Pannes et arrêts
+Aucune fourchette habituelle n'est affichée : la page publiée relue ne donne aucun pourcentage et une autre page n'a pas pu être lue (accès refusé par le site). Aucune valeur n'est recopiée de mémoire.
+2,0 %
+Énergie livrée
+9 169 kWh · 73,5 %
+13 réglages utilisent des valeurs publiées, non mesurées sur ce chantier (reflets du verre, façon de calculer les reflets, réflexion du sol, vieillissement de la première année, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, pertes dans les câbles côté panneaux, arrêts de l’installation, panneaux double face : écart de la face arrière). Voir les sources
+Ce que ce résultat suppose
+Poussière et salissure : 3,0 %
+Vieillissement initial : 1,0 %
+Écarts entre panneaux : 2,0 %
+
+Réglages : chaque perte s’applique à l’énergie qui reste à ce stade. Son poids sur la production, mesuré sur le soleil reçu au départ, est donné dans « Du soleil au réseau ».
+
+Allée technique
+allée technique de 0,60 m (valeur du moteur : rien n'est réglé)
+À vérifier : panneau Allées de l'atelier (largeur de l'allée technique)
+Détail des pertes et réglages
+Versions de la pose
+Pertes supposées
+3 pertes appliquées au calcul
+Poussière
+Vieillissement initial
+Écarts entre panneaux
+Voir les sources
+Production sur la durée : la fiche du module ne porte pas sa dégradation. Non renseigné(s) : « dégradation annuelle du module (%/an) », « dégradation du module la première année (%) ». Voir la fiche du module
+Préparer les documents
+===== electrique
+Calepinages
+cloud8-E 2152 MY1DU1J5671 — Casablanca
+16 panneaux · 11,52 kWc · 1 onduleur 10 kW — enregistré : 8 panneaux · 5,68 kWc
+Montrer au client
+
+Modifications non enregistrées
+
+Enregistrer le calepinage
+Mode expert
+Guidé
+Expert
+Resynchroniser le devis
+
+Calepinage cloud8-E 2152 MY1DU1J5671 chargé. Ajustez la conception, puis « Enregistrer le calepinage ».
+
+À régler
+
+Zone 1 : le module de ce pan ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.
+
+Choisir un module
+Toit
+en cours
+à relire
+à relire
+Panneaux
+en cours
+à relire
+à relire
+Électrique
+en cours
+à relire
+à relire
+Résultats
+en cours
+à relire
+à relire
+Documents
+fait
+Avancé
+Plein écran
+Raccorder automatiquement
+Modifier une chaîne
+Placer l’onduleur
+Annuler
+
+Zone 1 : le module de ce pan ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.
+
+Étape 3 sur 5
+
+Le raccordement
+La pose a changé (16 panneaux) : le câblage ci-dessous date d’avant
+Enregistrer la pose et recalculer
+Onduleur
+Onduleur hybride Deye 10kW Triphasé
+Onduleur hybride Deye 10kW Monophasé (Deye) · En stock
+Onduleur hybride Deye 10kW Triphasé (Deye) · En stock
+Onduleur hybride Deye 15kW Triphasé (Deye) · En stock
+Onduleur hybride Deye 20kW Triphasé (Deye) · En stock
+Onduleur hybride Deye 5kW Monophasé (Deye) · En stock
+Onduleur hybride Deye 80kW Triphasé (Deye) · En stock
+Onduleur réseau Huawei 100kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 10kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 150kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 15kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 20kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 25kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 50kW Triphasé (Huawei) · En stock
+Onduleur réseau Huawei 5kW Monophasé (Huawei) · En stock
+Nombre d’onduleurs de ce modèle
+Enregistrer
+
+Repris du devis DEV-202612-0004 (option avec batterie) : Onduleur hybride Deye 10kW Triphasé · 1 onduleur · chaînes de 8 modules.
+
+Schéma électrique
+Dessiné tout seul à partir du raccordement
+Voir
+Batterie
+Aucune
+Aucune
+Batterie Deye BOS-B Pro haute tension — 16 kWh (Deye) · En stock
+Batterie Dyness 10 kWh (Dyness) · En stock
+Batterie Dyness 5 kWh (Dyness) · En stock
+Batterie Dyness PowerBrick SC 16 kWh (Dyness) · En stock
+cloud8-E Batterie A MY1DU2JH993 · En stock
+cloud8-E Batterie B MY1DU2JH993 · En stock
+
+Aucune batterie désignée ici : le schéma montre la batterie du devis (« 1 × cloud8-E Batterie A MY1DU2JH993 + 1 × cloud8-E Batterie B MY1DU2JH993 », 2 unités).
+
+Réglages avancés
+Voir les résultats
+===== batterie
+Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche).
+Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche).
+Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme une seule banque (c’est le même point de livraison). L’énergie restituée et le nombre de cycles ne sont donc pas publiés groupe par groupe — les répartir au prorata serait un chiffre inventé.

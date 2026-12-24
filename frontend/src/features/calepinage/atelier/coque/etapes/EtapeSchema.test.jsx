@@ -771,6 +771,14 @@ describe('Étape Résultats guidée — « Le devis annonce » dès qu’un devi
     expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(étude technique : \+3,2 %\)$/)
   })
 
+  it('ACAL2150 — écart servi à 0,0 % ⇒ « identique à l’étude technique », aucun écart chiffré', async () => {
+    const d = contrat('calepinage_resultat', 'exemple')
+    d.ecart_devis = ecart()
+    d.ecart_devis.ecart_pct = 0
+    const ligne = await ouvrir(d, 2150)
+    expect(ligne).toHaveTextContent(/^Le devis annonce : 12\s600 kWh\/an \(identique à l’étude technique\)$/)
+  })
+
   it('résultat incomplet ⇒ la ligne reste, avec le chiffre du devis et sans écart', async () => {
     const borne = contrat('calepinage_simulation', 'exemple_borne_haute')
     const d = contrat('calepinage_resultat', 'exemple')
@@ -933,7 +941,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
       { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } })
     calepinageApi.calepinages.couverture.mockImplementation((_id, kwc) => Promise.resolve({
       data: { ...couvertureServie('exemple_couverture', kwc), couverture_pct: { valeur: kwc === 7.1 ? 57 : 68, unite: '%', etat: 'servi' } } }))
-    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W · 7,1 kWc'))
+    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W · 7,10 kWc'))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 57 % de la consommation'))
     expect(facture).not.toHaveTextContent('62 %')
     expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 7.1)
@@ -988,7 +996,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
     const resultat = contrat('calepinage_resultat', 'exemple')
     const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
-    await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,52 kWc`))
+    await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,64 kWc`)) // la pose enregistrée : son kWc servi, pas celui du document
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
@@ -1117,7 +1125,8 @@ describe('Étape Résultats — points électriques à régler (ACAL2171)', () =
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('3 points électriques restent à régler : le résultat peut changer')
     expect(screen.getAllByText(/kWh/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('cal-res-points-electriques-aller'))
-    expect(screen.getByTestId('lieu').textContent).toMatch(/onglet=/)
+    // Le bouton ouvre bien l'étape Électrique : son premier onglet, pas n'importe lequel.
+    expect(screen.getByTestId('lieu').textContent).toBe(`?onglet=${premierOngletEtape('electrique')}`)
     cleanup(); rendrePoints(manque(1))
     expect(await screen.findByTestId('cal-res-points-electriques')).toHaveTextContent('1 point électrique reste à régler : le résultat peut changer')
     cleanup(); rendrePoints(manque(0)); await screen.findAllByText(/kWh/)

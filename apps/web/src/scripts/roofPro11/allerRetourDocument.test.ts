@@ -434,6 +434,14 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     expect(parts().filter((c) => !/^\d+ %$/.test(c ?? ''))).toEqual([]);
   });
 
+  it('ACAL2164 — toit en pente : les kWc du comparatif se lisent comme dans l’ERP (deux décimales au plus)', async () => {
+    await ouvrir(documentDe([pan('z1', 'pitched', rectangle(10, 8))]), '2500');
+    const lignes = [...document.querySelectorAll('#rp9-compare tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent));
+    const attendu = lignes.map((c) => ((Number(c[1]) * 720) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
+    expect(lignes.map((c) => c[2])).toEqual(attendu);
+    expect(attendu.some((t) => /,\d\d$/.test(t)), 'au moins une ligne à deux décimales : un arrondi à une décimale se verrait').toBe(true);
+  });
+
   it('R1 — deux pans rouverts : cotes, comptes, cause du pan vide et panneaux dessinés tiennent', async () => {
     let dessinees = 0;
     vi.doMock('./poseMasquee', async (orig) => {

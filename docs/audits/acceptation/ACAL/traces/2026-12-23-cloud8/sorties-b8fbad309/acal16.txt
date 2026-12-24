@@ -1,0 +1,240 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal16.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16 
+début 2026-12-24T09:18:51Z
+
+Running 14 tests using 1 worker
+
+  ✓   1 [setup] › e2e/auth.setup.js:9:1 › authenticate (4.1s)
+[R105-7] écritures du second onglet : [409]
+[R105-7] Ces réglages ont été modifiés ailleurs (autre onglet ou autre personne). Votre saisie n’est pas enregistrée. Longueur de liaison DC (m) : 35,5 enregistré, 42 saisi ici « Garder ma saisie » remplace la valeur enregistrée. « Recharger » affiche les valeurs enregistrées et abandonne ce que vous avez saisi ici sans l’enregistrer. Recharger Garder ma saisie
+  ✓   2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R105-7-MEME-CHAMP — R105-7 (26.1s)
+[R105-7] champs différents, écritures du second onglet : [409,200]
+  ✓   3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R105-7-CHAMPS-DIFFERENTS — R105-7 (22.9s)
+[reseau] 25.2 s (09:20:15) → POST generer-devis
+[reseau] 48.6 s (09:20:38) ← 201 generer-devis
+[2178] devis né : {"id":100,"reference":"DEV-202612-0003","statut":"brouillon","total":"97600.00","materiel":["batterie A (avec) x1","onduleur A (avec) x1"],"toutes":[["Onduleur réseau Huawei 10kW Triphasé","1.00","sans"],["Smart Meter","1.00","sans"],["Wifi Dongle","1.00","sans"],["Onduleur hybride Deye 10kW Triphasé","1.00","avec"],["Panneau Canadian Solar 710W","14.00",""],["Batterie Dyness 10 kWh","1.00","avec"],["Structures acier","14.00",""],["Socles","28.00",""],["Câble solaire Nexans 6 mm² (au mètre)","60.00",""],["Câble de terre Nexans 6 mm² (au mètre)","55.00",""],["Accessoires","1.00",""],["Tableau De Protection AC/DC","1.00",""],["Installation","1.00",""],["Transport","1.00",""]]}
+[reseau] 61.5 s (09:20:51) ← 200 ecarts-devis : aucun ; 
+[reseau] 65.0 s (09:20:54) ← 200 ecarts-devis : onduleur ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du
+[reseau] 69.6 s (09:20:59) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘   4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE — ACAL2178 (1.2m)
+[reseau] 22.1 s (09:21:30) → POST generer-devis
+[reseau] 46.3 s (09:21:54) ← 201 generer-devis
+[2178] devis né : {"id":101,"reference":"DEV-202612-0003","statut":"brouillon","total":"97600.00","materiel":["batterie A (avec) x1","onduleur A (avec) x1"],"toutes":[["Onduleur réseau Huawei 10kW Triphasé","1.00","sans"],["Smart Meter","1.00","sans"],["Wifi Dongle","1.00","sans"],["Onduleur hybride Deye 10kW Triphasé","1.00","avec"],["Panneau Canadian Solar 710W","14.00",""],["Batterie Dyness 10 kWh","1.00","avec"],["Structures acier","14.00",""],["Socles","28.00",""],["Câble solaire Nexans 6 mm² (au mètre)","60.00",""],["Câble de terre Nexans 6 mm² (au mètre)","55.00",""],["Accessoires","1.00",""],["Tableau De Protection AC/DC","1.00",""],["Installation","1.00",""],["Transport","1.00",""]]}
+[reseau] 59.8 s (09:22:07) ← 200 ecarts-devis : aucun ; 
+[reseau] 64.0 s (09:22:11) ← 200 ecarts-devis : onduleur ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur. Le contrôle électrique juge ceux du
+[reseau] 66.1 s (09:22:13) ← 200 ecarts-devis : onduleur+batterie ; Le calepinage et le devis en brouillon ne portent pas les mêmes éléments : onduleur, batterie. Le contrôle électrique ju
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘   5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS — ACAL2178 (1.2m)
+[P102-01] écran : Ce pan recouvre le pan « Zone 1 » sur 206,5 m² : un même endroit du toit ne peut porter qu’un pan. Corrigez le contour de l’un des deux. (aire attendue 206.5 m²)
+[P102-01] contrôle : {"code":"pans_superposes","libelle":"Pans sans superposition","etat":"bloquant","valeur_texte":"Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m²","cause":"Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m² : un même endroit ne peut porter des panneaux qu’une fois","geste":"Corrigez le contour du pan Zone 2 ou du pan Zone 1","cible":{"etape":"toit","onglet":"pente","champ":""},"seuil_source":null,"points":[]}
+  ✓   6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-SUPERPOSES — P102-01 (7.3s)
+[P102-01] approbateur → 201 {"devis":102,"reference":"DEV-202612-0003","statut":"brouillon","layout_hash":"66f60d0d71ae6a350e42ac19fcf45e2df09ce077646d130a71c2beb16d0ae115","deduplique":false,"avertissements":["Couple Panneau Canadian Solar 710W / Onduleur réseau Huawei 10kW Triphasé à vérifier : pose relue (28 panneaux en 2 chaînes de 14 panneaux) — le courant de fonctionnement des panneaux (17,6 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A).","Pan « Zone 1 » : la pente (15°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis.","Pan « Zone 2 » : la pente (15°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis."],"marques_manquantes":[],"electrique":{"verdict":"alerte","manquantes":[],"etat":"a_completer","points":5,"derogation":null}}
+[P102-01] devis du lead : ["DEV-202612-0003"]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘   7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-APPROBATEUR — P102-01 (41.0s)
+[P102-01] non-approbateur : Devis bloqué : Pans sans superposition, Puissance des panneaux face à l’onduleur. Le pan Zone 2 recouvre le pan Zone 1 sur 206,5 m² : un même endroit ne peut porter des panneaux qu’une fois Régler dans Toit Un approbateur peut déroger.
+[P102-01] API directe, non-approbateur → 201 {"devis":103,"reference":"DEV-202612-0003","statut":"brouillon","layout_hash":"66f60d0d71ae6a350e42ac19fcf45e2df09ce077646d130a71c2beb16d0ae115","deduplique":false,"avertissements":["Couple Panneau Canadian Solar 710W / Onduleur réseau Huawei 10kW Triphasé à vérifier : pose relue (28 panneaux en 2 chaînes de 14 panneaux) — le courant de fonctionnement des panneaux (17,6 A) dépasse ce qu’une entrée de cet onduleur accepte (13,5 A).","Pan « Zone 1 » : la pente (15°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis.","Pan « Zone 2 » : la pente (15°) n'a jamais été confirmée — confirmez-la avant d'envoyer le devis."],"marques_manquantes":[],"electrique":{"verdict":"alerte","manqu ; devis du lead : ["DEV-202612-0003"]
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘   8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-NON-APPROBATEUR — P102-01 (46.6s)
+[P102-01] après un sommet : Ce pan recouvre le pan « Zone 1 » sur 86,4 m² : un même endroit du toit ne peut porter qu’un pan. Corrigez le contour de l’un des deux. (avant 206.5 m²)
+[P102-01] contrôle après correction : {"code":"pans_superposes","libelle":"Pans sans superposition","etat":"ok","valeur_texte":"Aucune superposition","cause":"","geste":"","cible":{"etape":"toit","onglet":"pente","champ":""},"seuil_source":null,"points":[]}
+  ✓   9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-CORRIGE — P102-01 (24.1s)
+  ✓  10 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-COTE-A-COTE — P102-01 (3.4s)
+[R104-9] enregistrés 13 ; bandeau : Les chiffres de cette étape sont ceux de la pose enregistrée de 13 panneaux ; la pose à l’écran en compte 11, pas encore enregistrés. Enregistrez la pose, puis relancez la simulation pour voir ses résultats. ; heros avant « Production la première année 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) », après « Production la première année · pose enregistrée 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) »
+  ✓  11 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R104-9-POSE-NON-ENREGISTREE — R104-9 (49.3s)
+[R104-9] enregistrés 13 ; bandeau : Les chiffres de cette étape sont ceux de la pose enregistrée de 13 panneaux ; la pose à l’écran en compte 11, pas encore enregistrés. Enregistrez la pose, puis relancez la simulation pour voir ses résultats. ; heros avant « Production la première année 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) », après « Production la première année · pose enregistrée 15 069 kWh 1 633 kWh par kWc · année moyenne (P50) »
+[R104-9] étape restée ouverte : écran « Production la première année 12 751 kWh 1 633 kWh par kWc · année moyenne (P50) » ; serveur 12751 kWh pour 11 panneaux ; barre « Calepinages cloud8-F POSE MY1CVS5A38 — Casablanca 11 panneaux · 7,81 kWc · onduleur en recalcul Montrer au client Simulation à jour · 09:26 Mode expert Guidé Expert Générer le devis »
+[R104-9] après un aller-retour par Panneaux : écran « Production la première année 12 751 kWh 1 633 kWh par kWc · année moyenne (P50) » ; serveur 12751 kWh pour 11 panneaux ; barre « Calepinages cloud8-F POSE MY1CVS5A38 — Casablanca 11 panneaux · 7,81 kWc · onduleur en recalcul Montrer au client Simulation à jour · 09:26 Mode expert Guidé Expert Générer le devis »
+  ✓  12 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.R104-9-APRES-ENREGISTREMENT — R104-9 (55.2s)
+[P102-12] RESEAU : 9 textes coupés avant ; signé le 2026-12-24T00:58:36.784710+00:00 : 12341 octets, identique au dessin d’avant : true ; schema_electrique servi : true
+[P102-12] RESEAU : signé le 2026-12-24T02:03:36.784710+00:00 : identique au dessin du jour : true
+  ✓  13 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-12-SIGNE-RESEAU — P102-12 (2.4s)
+[P102-12] HYBRIDE : 9 textes coupés avant ; signé le 2026-12-24T00:58:36.784710+00:00 : 13321 octets, identique au dessin d’avant : true ; schema_electrique servi : true
+[P102-12] HYBRIDE : signé le 2026-12-24T02:03:36.784710+00:00 : identique au dessin du jour : true
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  14 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-12-SIGNE-HYBRIDE — P102-12 (1.5s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE — ACAL2178 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 300
+    Received:   409
+
+       at acceptation/acal16.spec.js:342
+
+      340 |     const poste = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/calepinages/${c.id}/entree-electrique/`), T)
+      341 |     await page.locator(select).selectOption(String(produit.id))
+    > 342 |     expect((await poste).status()).toBeLessThan(300)
+          |                                    ^
+      343 |     await expect(page.getByTestId(carte).locator('.cel-choix-nom').first()).toHaveText(produit.nom, T)
+      344 |   }
+      345 |   expect((await lignesDuDevis(c))[0].materiel, 'aucun article ne gagne en silence').toEqual(ne.materiel)
+        at deuxEcarts (/home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:342:36)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:399:16
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-e2c9a-TERIE-CALEPINAGE-—-ACAL2178-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS — ACAL2178 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 300
+    Received:   409
+
+       at acceptation/acal16.spec.js:342
+
+      340 |     const poste = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/calepinages/${c.id}/entree-electrique/`), T)
+      341 |     await page.locator(select).selectOption(String(produit.id))
+    > 342 |     expect((await poste).status()).toBeLessThan(300)
+          |                                    ^
+      343 |     await expect(page.getByTestId(carte).locator('.cel-choix-nom').first()).toHaveText(produit.nom, T)
+      344 |   }
+      345 |   expect((await lignesDuDevis(c))[0].materiel, 'aucun article ne gagne en silence').toEqual(ne.materiel)
+        at deuxEcarts (/home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:342:36)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:466:16
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-217-27a99-E-BATTERIE-DEVIS-—-ACAL2178-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-APPROBATEUR — P102-01 ───
+
+    Error: point « bloque le devis » : aucun devis sans que la superposition soit opposée
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 3
+
+      Object {
+    -   "devisNes": 0,
+    -   "ditLaSuperposition": true,
+    -   "refuse": true,
+    +   "devisNes": 1,
+    +   "ditLaSuperposition": false,
+    +   "refuse": false,
+      }
+
+       at acceptation/acal16.spec.js:621
+
+      619 |     console.log(`[P102-01] devis du lead : ${J(nes)}`)
+      620 |     expect({ refuse: g.statut >= 400, ditLaSuperposition: /recouvre|superpos/.test(J(g.corps)), devisNes: nes.length }, 'point « bloque le devis » : aucun devis sans que la superposition soit opposée')
+    > 621 |       .toEqual({ refuse: true, ditLaSuperposition: true, devisNes: 0 })
+          |        ^
+      622 |   } finally { await quitter(page); await nettoyer(c) }
+      623 | })
+      624 |
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:621:8
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P102-01-DEVIS-APPROBATEUR-—-P102-01-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P102-01-DEVIS-APPROBATEUR-—-P102-01-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P102-01-DEVIS-APPROBATEUR-—-P102-01-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P102-01-DEVIS-APPROBATEUR-—-P102-01-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P102-01-DEVIS-APPROBATEUR-—-P102-01-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P102-01-DEVIS-APPROBATEUR-—-P102-01-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-NON-APPROBATEUR — P102-01 
+
+    Error: le serveur refuse lui aussi
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 3
+    + Received  + 3
+
+      Object {
+    -   "devisNes": 0,
+    -   "ditLaSuperposition": true,
+    -   "refuse": true,
+    +   "devisNes": 1,
+    +   "ditLaSuperposition": false,
+    +   "refuse": false,
+      }
+
+       at acceptation/acal16.spec.js:656
+
+      654 |     console.log(`[P102-01] API directe, non-approbateur → ${r.status()} ${corps.slice(0, 700)} ; devis du lead : ${J(nes)}`)
+      655 |     expect({ refuse: r.status() >= 400, ditLaSuperposition: /recouvre|superpos/.test(corps), devisNes: nes.length }, 'le serveur refuse lui aussi')
+    > 656 |       .toEqual({ refuse: true, ditLaSuperposition: true, devisNes: 0 })
+          |        ^
+      657 |     await quitter(resp)
+      658 |   } finally { await contexte.close(); await nettoyer(c) }
+      659 | })
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal16.spec.js:656:8
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal16/acceptation-acal16-L74-P10-4c9ca-S-NON-APPROBATEUR-—-P102-01-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-DEVIS-BATTERIE-CALEPINAGE — ACAL2178 
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.2178-ONDULEUR-CALEPINAGE-BATTERIE-DEVIS — ACAL2178 
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-APPROBATEUR — P102-01 ────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L74.P102-01-DEVIS-NON-APPROBATEUR — P102-01 
+  10 passed (7.4m)
+exit 1

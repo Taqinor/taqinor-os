@@ -892,15 +892,10 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         (config or {}).get('equipements'),
         company=(contexte.entrees or {}).get('company'))
 
-    cible = None
-    modules_demandes = (config or {}).get('batterie_nb_modules')
-    if modules_demandes and contexte.module_batterie_kwh:
-        cible = float(modules_demandes) * float(contexte.module_batterie_kwh)
-
-    lignes_sans = contexte.composer(nb_panneaux, avec_batterie=False)
-    lignes_avec = (contexte.composer(nb_panneaux, avec_batterie=True,
-                                     cible_kwh=cible)
-                   if avec_servable else None)
+    # PRIX-CARTE — le système ET le prix de la carte sont ceux que le devis AURA
+    # s'il la reçoit : le plan même qu'``appliquer_au_devis`` écrit.
+    plan = plan_de_la_carte(contexte, nb_panneaux, config)
+    lignes_sans, lignes_avec = compositions_de_la_carte(contexte, nb_panneaux, config, plan, avec_servable)
     if lignes_sans is None and lignes_avec is None:
         return {'sans': None, 'avec': None}
 
@@ -970,7 +965,9 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
         # AMOT59 — LE prix de vente partagé avec l'échelle et le curseur.
         from apps.ventes.domain.dimensionnement_devis import (
             prix_client_composition)
-        if getattr(contexte, 'corrige', True):
+        if plan is not None:
+            prix = _positif(plan.prix[variante])
+        elif getattr(contexte, 'corrige', True):
             prix = _positif(prix_client_composition(
                 vue.get('cout_ttc'), getattr(contexte, 'devis', None),
                 facteur=contexte.facteur_remise))
@@ -1765,17 +1762,15 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
     et ne modifiait qu'une vignette — « les modifications ne changent rien au
     devis », mot pour mot.
 
-    UNE SEULE MACHINERIE DE RECOMPOSITION, JAMAIS UNE SECONDE.
-    Le MODE « réconcilier » du pipeline (QJR97 — étape
-    :func:`~apps.ventes.domain.resynchronisation.reconcilier`, PV18) est LE
-    chemin qui porte un devis vivant à un nouveau compte de panneaux : il
-    protège les prix négociés (il ne touche QUE des quantités), suit la
-    ferrure, les câbles,
-    l'onduleur et la batterie, complète le kit manquant, et — surtout — porte
-    DÉJÀ la garde de statut. On lui passe le calepinage DU DEVIS avec le seul
-    champ ``result`` réécrit : la géométrie réelle du toit est conservée, seule
-    la cible change. Écrire ici une seconde composition aurait recréé
-    exactement la divergence que ce module entier existe pour empêcher.
+    LE DEVIS REÇOIT LA CARTE, AU CENTIME (PRIX-CARTE, 24/12/2026). Les lignes
+    écrites sont celles du PLAN qui a chiffré la carte
+    (:func:`~apps.ventes.domain.plan_taille.plan_de_taille`) : onduleur et
+    batterie adaptés au nouveau compte, prix et quantités saisis à la main
+    gardés. Le MODE « réconcilier » du pipeline (QJR97) porte ensuite la
+    cible au calepinage (géométrie du toit conservée, seul ``result``
+    réécrit), les clés d'étude et la garde de statut ; ses quantités ne
+    s'écartent jamais du plan, réécrit derrière lui. Sans plan (devis hors
+    résidentiel composé), il reste seul à écrire, comme avant.
 
     LES GARDES, ET AUCUNE N'EST FRANCHIE PAR DÉFAUT :
 
@@ -1886,6 +1881,10 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
             '« Concevoir la toiture (3D) », ou visez au plus %s panneaux.'
             % (int(contenance), nb_panneaux, int(contenance)))
 
+    plan = plan_de_taille(contexte, nb_panneaux, config)
+    if plan is not None and plan.blocage:
+        raise ApplicationImpossible(plan.blocage)
+    pks_avant = {ligne.pk for ligne in devis.lignes.all()} if plan else set()
     panneaux_avant = _compter_panneaux_du_devis(devis)
     modules = int(_num(config.get('batterie_nb_modules'), 0))
     equipements = config.get('equipements') or {}
@@ -1896,6 +1895,7 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
         # première écriture du geste entier (resynchro + modules + matériel) ;
         # no-op (None) sur un brouillon.
         avant_geste = debut_de_geste_devis(devis, utilisateur)
+        ecrites = ecrire_plan(devis, plan, pks_avant) if plan else (0, 0)
         try:
             # ── QJR97 (M5, bascule 5/5a) — LE MODE « RÉCONCILIER » ───────────
             # Ce chemin appelait ``sync_devis_from_layout``, l'autre porte du
@@ -1926,9 +1926,14 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
                 revision_possible=erreur.revision_possible) from erreur
 
         devis.refresh_from_db()
-        modules_poses = _porter_modules_batterie(devis, modules)
-        substitutions = _substituer_sur_le_devis(devis, equipements,
-                                                 contexte)
+        if plan is not None:
+            ecrire_plan(devis, plan, pks_avant)
+            resultat = {**resultat, 'panneaux': plan.nb_panneaux, 'lignes_modifiees': ecrites[0],
+                        'lignes_ajoutees': ecrites[1], 'avertissements': [
+                            *plan.avertissements, *(resultat.get('avertissements') or [])]}
+        modules_poses = plan.batterie_modules if plan else _porter_modules_batterie(devis, modules)
+        substitutions = plan.substitutions if plan else _substituer_sur_le_devis(
+            devis, equipements, contexte)
 
         # Les quatre études suivent les lignes — sans quoi le devis porterait
         # une composition neuve et un bloc horaire décrivant l'ancienne.
@@ -1976,58 +1981,6 @@ def appliquer_au_devis(devis, cle, *, utilisateur=None, total_confirme=None,
     }
 
 
-def _layout_de_la_taille(devis, contexte, nb_panneaux, modules,
-                         extract_roof_config):
-    """LE CALEPINAGE DU DEVIS, avec la seule CIBLE réécrite.
-
-    La géométrie (zones, pans, tracé du client) est conservée telle quelle :
-    on ne redessine pas un toit, on change ce qu'on y pose. Seul ``result``
-    est réécrit — le compte visé et son kWc, calculés au wattage RÉEL du
-    catalogue (:attr:`_Contexte.panel_watt`), c'est-à-dire celui-là même dont
-    les trois cartes tirent leurs chiffres.
-
-    ``annualKwh``/``savings`` sont RETIRÉS plutôt que recopiés : ce sont les
-    projections de l'ANCIENNE taille, et ``sync_devis_from_layout`` les
-    recopierait telles quelles dans ``etude_params``. Les vraies études sont
-    recalculées juste après par ``rafraichir_etudes_du_devis``.
-
-    ``battery`` suit la demande, mais ne RETIRE jamais une batterie que le
-    devis vend déjà : une configuration de taille ne porte que des modules
-    strictement positifs (le sérialiseur refuse le zéro), elle n'exprime donc
-    jamais « enlevez la batterie ».
-    """
-    layout = dict(getattr(devis, 'roof_layout', None) or {})
-    toiture = extract_roof_config(layout)
-    watt = _num(getattr(contexte, 'panel_watt', 0)) or _num(
-        (toiture or {}).get('panel_watt'), 0)
-
-    result = dict(layout.get('result') or {})
-    result.pop('annualKwh', None)
-    result.pop('savings', None)
-    result['panels'] = int(nb_panneaux)
-    result['count'] = int(nb_panneaux)
-    if watt > 0:
-        result['kwc'] = round(nb_panneaux * watt / 1000.0, 3)
-        layout['panelWatt'] = int(round(watt))
-    layout['result'] = result
-
-    # ACAL86 (C-ACAL-100) — ``battery`` au format du CONTRAT roof_layout_v2 :
-    # objet non vide ou ``None``, jamais un booléen. La capacité est celle
-    # des modules de la taille (ou, à défaut, de ceux que le devis vend déjà)
-    # quand le module est connu ; sinon une batterie DÉCLARÉE, sans kWh
-    # inventé.
-    from apps.ventes.domain.dimensionnement_devis import _compter_modules_du_devis
-    nb_modules = int(modules or 0) or int(_compter_modules_du_devis(devis) or 0)
-    if nb_modules > 0:
-        module_kwh = _num(getattr(contexte, 'module_batterie_kwh', None), 0.0)
-        layout['battery'] = ({'kwh': round(nb_modules * module_kwh, 2)}
-                             if module_kwh > 0 else {'declaree': True})
-    else:
-        layout['battery'] = None
-    layout.update(scenario='avec_batterie' if layout['battery'] else 'reseau', scenarioSource='choix')  # lot 73, D1
-    return layout
-
-
 def _compter_panneaux_du_devis(devis):
     """Le nombre de panneaux RÉELLEMENT posés (option « sans » d'abord).
 
@@ -2049,127 +2002,6 @@ def _compter_panneaux_du_devis(devis):
             continue
         total += int(_num(getattr(ligne, 'quantite', 0)))
     return total
-
-
-def _porter_modules_batterie(devis, modules):
-    """Porte la banque du devis à ``modules`` modules. ``None`` = rien touché.
-
-    Une QUANTITÉ, et rien d'autre : ni prix, ni produit, ni TVA. C'est la même
-    politique que ``sync_devis_from_layout`` applique déjà aux panneaux, aux
-    câbles et à la ferrure — et la raison pour laquelle elle n'a pas besoin de
-    la garde de prix négocié : un prix unitaire négocié reste intact.
-
-    Plusieurs lignes batterie (rare) : seule la PLUS GROSSE bouge, même règle
-    que la ligne dominante des panneaux.
-
-    Lecteurs en aval — une ligne BATTERIE : son rôle RANGÉ d'abord
-    (``domain.classe_ligne.est``), sinon les mots-clés d'hier.
-    """
-    from decimal import Decimal as _Decimal
-
-    from apps.ventes.domain.classe_ligne import est
-    from apps.ventes.domain.dimensionnement_devis import lignes_vendues
-    from apps.ventes.domain.lignes import porter_quantite
-    from apps.ventes.services import _is_battery
-
-    if not modules:
-        return None
-    # AMOT31 — « Appliquer » ne modifie QUE des lignes vendues : une ligne
-    # optionnelle (add-on hors total) n'est jamais réécrite.
-    candidats = [ligne for ligne in lignes_vendues(devis, 'avec')
-                 if getattr(ligne, 'produit', None) is not None
-                 and est(ligne, _is_battery, lambda li=ligne: _is_battery(
-                     getattr(li, 'designation', '') or ''), devis=devis)]
-    if not candidats:
-        return None
-    dominante = max(candidats, key=lambda li: _num(getattr(li, 'quantite', 0)))
-    if int(_num(getattr(dominante, 'quantite', 0))) == int(modules):
-        return int(modules)
-    porter_quantite(dominante, _Decimal(str(int(modules))))
-    return int(modules)
-
-
-def _substituer_sur_le_devis(devis, equipements, contexte):
-    """Remplace le PRODUIT des lignes substituées. ``{role: nom}`` appliqué.
-
-    LA GARDE DE LIGNE NÉGOCIÉE EST ICI, ET NULLE PART AILLEURS DANS CE CHEMIN.
-    Une substitution re-tarife la ligne : y passer par-dessus un prix ou une
-    remise que le commercial a négociés détruirait une décision commerciale
-    que personne n'a demandé de revoir. Le geste est donc REFUSÉ EN NOMMANT LA
-    LIGNE — l'utilisateur choisit alors de remettre la ligne au catalogue, ou
-    de faire la substitution à la main sur l'écran de devis.
-
-    Un rôle qu'aucune ligne du devis ne porte est IGNORÉ (rien à remplacer) —
-    ajouter une ligne ici serait une composition, et ce chemin n'en fait pas.
-
-    TOUTES LES LIGNES DU RÔLE, PAS LA PREMIÈRE (F1, revue Fable, 29/08/2026).
-    Sur un devis « Les deux (Sans + Avec) », un même rôle porte DEUX lignes —
-    une par option. N'en substituer qu'une (``cibles[0]``) faisait vendre au
-    même client deux options équipées de PANNEAUX DIFFÉRENTS, sans que rien ne
-    le dise. Et le contrôle des lignes négociées passe AVANT la première
-    écriture : tout ou rien, jamais une option substituée et l'autre refusée.
-    """
-    from decimal import Decimal as _Decimal
-
-    from apps.ventes.domain.dimensionnement_devis import lignes_vendues
-    from apps.ventes.domain.lignes import poser_prix_unitaire
-    from apps.ventes.services import _est_au_prix_catalogue
-
-    if not equipements:
-        return {}
-    produits = _resoudre_substitutions(
-        equipements, company=(contexte.entrees or {}).get('company'))
-    if not produits:
-        return {}
-
-    lignes = list(lignes_vendues(devis))
-    a_ecrire = []
-    for role, produit in produits.items():
-        cibles = [ligne for ligne in lignes
-                  if _role_de_la_ligne(
-                      getattr(ligne, 'designation', '') or '', ligne, devis) == role]
-        if not cibles:
-            continue
-        # TOUT LE CONTRÔLE D'ABORD — une seule ligne négociée refuse le geste
-        # ENTIER, avant qu'aucune n'ait bougé (la transaction englobante le
-        # garantirait aussi, mais un refus qui n'a rien commencé se relit).
-        for ligne in cibles:
-            if not _est_au_prix_catalogue(ligne):
-                raise ApplicationImpossible(
-                    'La ligne « %s » porte un prix ou une remise négociés : '
-                    'la remplacer par « %s » les effacerait. Remettez la ligne '
-                    'au prix catalogue, ou faites la substitution à la main '
-                    'sur le devis.'
-                    % (getattr(ligne, 'designation', '') or 'sans nom',
-                       getattr(produit, 'nom', '') or 'ce produit'))
-        a_ecrire.append((role, produit, cibles))
-
-    appliquees = {}
-    for role, produit, cibles in a_ecrire:
-        for ligne in cibles:
-            ligne.produit = produit
-            ligne.designation = (getattr(produit, 'nom', '')
-                                 or ligne.designation)
-            prix = getattr(produit, 'prix_vente', None)
-            poser_prix_unitaire(
-                ligne, None if prix is None else _Decimal(str(prix)))
-            tva = getattr(produit, 'tva', None)
-            if tva is not None:
-                ligne.taux_tva = _Decimal(str(tva))
-            ligne.save(update_fields=['produit', 'designation',
-                                      'prix_unitaire', 'taux_tva'])
-            appliquees[role] = ligne.designation
-    return appliquees
-
-
-def _resume_applique(panneaux, modules, substitutions):
-    """La ligne de chatter — ce qui a RÉELLEMENT changé, rien de plus."""
-    morceaux = ['%s panneaux' % (panneaux if panneaux is not None else '?')]
-    if modules:
-        morceaux.append('%s module(s) de batterie' % modules)
-    for role, nom in sorted((substitutions or {}).items()):
-        morceaux.append('%s → %s' % (role, nom))
-    return ', '.join(morceaux)
 
 
 def _ecrire_colonne(devis, valeur):
@@ -2201,4 +2033,10 @@ def _ecrire_colonne(devis, valeur):
 # explicites (« appliquer » / « régénérer ») dans ``views/devis_etudes.py``.
 from apps.ventes.domain.composition_imposee import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
     cles_tailles_servies,
+)
+from apps.ventes.domain.application_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    _layout_de_la_taille, _porter_modules_batterie, _resume_applique, _substituer_sur_le_devis,
+)
+from apps.ventes.domain.plan_taille import (  # noqa: E402 — fin de module (anti-cycle) (D-ENF22)
+    compositions_de_la_carte, ecrire_plan, plan_de_la_carte, plan_de_taille,
 )

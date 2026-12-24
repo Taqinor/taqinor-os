@@ -1,0 +1,16 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal15.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15 --grep "C7.2152"
+début 2026-12-24T09:51:47Z
+
+Running 2 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.1s)
+[2152] lignes du devis : ["Onduleur hybride Deye 10kW Triphasé","cloud8-E Batterie A MY1DU2JH993","cloud8-E Batterie B MY1DU2JH993","Panneau Canadian Solar 710W","Câble solaire Nexans 6 mm² (au mètre)","Câble de terre Nexans 6 mm² (au mètre)","Accessoires","Tableau De Protection AC/DC","Installation","Transport"] ; fiche modèle Batterie Deye BOS-B Pro haute tension — 16 kWh
+[2152] dossier batterie : {"rows":[[3,true,"complet","avec",1105],[2,false,"complet","avec",1105],[1,false,"complet","avec",1105]],"scenario":null,"source":null,"devis":"DEV-202612-0004","devis_id":108,"option":"avec","elements":[["onduleur","","Onduleur hybride Deye 10kW Triphasé"],["batterie","","cloud8-E Batterie A MY1DU2JH993"],["batterie","","cloud8-E Batterie B MY1DU2JH993"],["panneau","","Panneau Canadian Solar 710W"]]}
+[2152] batterie servie : {"total":{"energie":{"export_kwh":4615.796,"production_kwh":9169.165,"autoconsomme_kwh":4389.23,"consommation_kwh":4392,"charge_reseau_kwh":0,"import_reseau_kwh":2.77,"pertes_batterie_kwh":137.721,"variation_stock_kwh":26.417,"ecretage_recupere_kwh":0},"secours":{"coupures":null,"appareils":null,"motif_coupures":"Aucune coupure déclarée : saisissez les coupures de la batterie (nombre par an, durée, heure de début).","motif_appareils":"Aucun appareil secouru déclaré (stratégie « Secours (backup) » avec la liste des appareils secourus de la batterie) : aucune durée tenue.","energie_disponible_kwh":null,"heures_tenues_ensemble":null},"verdict":null,"strategie":"autoconso","definition":"Taux d'autonomie = 1 − énergie importée du réseau ÷ consommation. Heures sans import = les pas où le réseau n’a rien fourni. Les deux se comptent après le dispatch de la batterie.","faits_serie":{"jours_total
+[2152] avertissement : « Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche). Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche). Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme une seule banque (c’est le même point de livraison). L’énergie restituée et le nombre de cycles ne sont donc pas publiés groupe par groupe — les répartir au prorata serait un chiffre inventé. »
+[2152] insistances : {"resultats":[],"electrique":[],"batterie":[]}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2152 — ACAL2152 (1.0m)
+
+  2 passed (1.1m)
+exit 0

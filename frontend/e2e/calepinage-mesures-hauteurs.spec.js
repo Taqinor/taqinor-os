@@ -1,7 +1,7 @@
 // Lot 69 — mesures de hauteur de l'atelier Calepinage (suite de calepinage-mesures-ecran.spec.js, qui dépasse 2 000 lignes :
 // ces cas vivent ici). Mesure DOM (boîtes), fond de repli de carte (pas de clé MapTiler sur le runner), calepinages créés par
 // l'API. Écrit pour la CI (pas de pile locale : non lancé sur le poste de rédaction).
-//   (a) Résultats Guidé 1440 × 900 : le graphique « Mois par mois » a une hauteur, et ses noms de mois sont au-dessus du pied.
+//   (a) Résultats Guidé 1440 × 900 : le tracé du graphique « Mois par mois » garde au moins 150 px, et ses noms de mois sont au-dessus du pied.
 //   (b) Tracé Expert 1440 × 900 : la carte ne bouge pas quand la rangée des cotes cède la place à la saisie du coin.
 //   (c) Téléphone 390 × 664, étape Toit : la scène (la carte) mesure au moins 299 px (SCENE_COURTE_PX).
 import { readFileSync } from 'node:fs'
@@ -68,6 +68,10 @@ async function resultatSimule(context) {
   })
 }
 
+// ACAL2170 — plancher du TRACÉ en Guidé large : le `min-height: 150px` de `.cal-res-graphe` (`54-etape-resultats.css`, budget
+// ACAL2077 « titre 38, graphe 150, noms des mois 20, marges 52 »). La carte entière garde sa hauteur même graphique écrasé.
+const TRACE_PLANCHER_PX = 150
+
 test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa hauteur et ses noms de mois restent au-dessus du pied', async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
@@ -82,16 +86,18 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
   await apresMiseEnPage(page)
   const lu = await page.evaluate(() => {
     const boite = (el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, h: r.height } }
+    const trace = document.querySelector('[data-testid="cal-resultats-mois"] .cal-res-graphe .cal-res-mois')
     const noms = document.querySelector('[data-testid="cal-resultats-mois"] .cal-res-mois-noms')
     const pied = document.querySelector('[data-testid="cal-resultats-pied"]')
     return {
-      mois: boite(document.querySelector('[data-testid="cal-resultats-mois"]')),
+      trace: trace ? boite(trace) : null,
       noms: noms ? boite(noms) : null,
       pied: pied ? boite(pied) : null,
       fenetre: window.innerHeight,
     }
   })
-  expect(lu.mois.h, 'le conteneur « Mois par mois » ne s’effondre pas').toBeGreaterThan(0)
+  expect(lu.trace, 'le tracé du graphique (.cal-res-graphe .cal-res-mois) est servi').not.toBeNull()
+  expect(lu.trace.h, `hauteur du tracé : ${Math.round(lu.trace.h)} px`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
   expect(lu.noms, 'les noms de mois (.cal-res-mois-noms) sont dans le graphique').not.toBeNull()
   expect(lu.noms.bas, `bas des noms de mois (${Math.round(lu.noms.bas)}) sous la fenêtre (${lu.fenetre})`).toBeLessThanOrEqual(lu.fenetre)
   if (lu.pied) expect(lu.noms.bas, `bas des noms de mois (${Math.round(lu.noms.bas)}) sous le haut du pied (${Math.round(lu.pied.haut)})`).toBeLessThanOrEqual(lu.pied.haut + 1)

@@ -1,0 +1,229 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal15.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15 
+début 2026-12-24T08:35:46Z
+
+Running 8 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.3s)
+[2150] devis 89 ; servi à l'identique : {"devis":89,"reference":"DEV-202612-0003","production_devis_kwh":9273.1,"p50_calepinage_kwh":9273.1,"ecart_pct":0,"recu":false,"mention":""} motif=«  »
+[2150] devis lié après génération : {"devis":89,"reference":"DEV-202612-0003","statut":"brouillon","a_jour":true} ; pose {"total_modules":8,"kwc":5.68,"puissance_module_wc":710,"pans":[{"pan":"PAN-SUD","modules":8,"kwc":5.68,"azimut_deg":180,"inclinaison_deg":15,"cle":"z1","module_id":"m1"}],"zones":{"aire_retiree_m2":0 ; désignations ["Onduleur désigné à la main « Onduleur réseau Huawei 10kW Triphasé » : il sert l'option sans batterie ; l'option avec batterie garde l'onduleur choisi par le moteur."]
+[2150] clés posées ["etude_horaire"] ; servi : {"devis":89,"reference":"DEV-202612-0003","production_devis_kwh":9275,"p50_calepinage_kwh":9273.1,"ecart_pct":0,"recu":true,"mention":""}
+[2150 ACAL2150-ecran-zero] ["ction la première année · pose enregistrée 9 273 kWh 1 633 kWh par kWc · année moyenne (P50) De la consommation 64 % Le devis DEV-202612-0003 comporte une batterie : ces résultats sont calculés sans batterie"," Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0003, d'après « fiche du lead : facture d'hiver et facture d'été »"," Devis DEV-202612-0003 envoyé le 24/12/2026 (option avec batterie) : 9 275 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conceptio"," Réviser le devis Le devis annonce : 9 275 kWh/an (identique à l’étude technique) 4 points électriques restent à régler : le résultat peut changer","ent de la première année, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, pertes dans les câbles côté panneaux",", arrêts de l’installation, panneaux double face : écart de la face arrière)","n calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau Huawei 10kW Triphasé ») ; l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride Deye 10kW Triphasé ») À vérifier : étape Électrique de l'atelier (onduleur)","s panneaux Aucune fourchette habituelle n'est affichée : la page publiée relue donne une règle de calcul (un quart de l'écart entre deux valeurs) mais aucune fourchette et une autre page n'a pas pu être lue (accès refusé par le site)","sont plus transmis à PVGIS : la chaîne de pertes les applique un à un ; un poste devenu calculable par la chaîne y sera écarté et le dira Enregistrer les postes de pertes Versions de la pose"]
+[2150 ACAL2150-economie-zero] null
+[2150] contre-cas servi : {"devis":89,"reference":"DEV-202612-0003","production_devis_kwh":10015,"p50_calepinage_kwh":9273.1,"ecart_pct":-7.4,"recu":true,"mention":"Deux chiffres : celui du devis déjà remis au client et celui de la simulation de la pose, le plus réaliste. Le devis envoyé n'est pas modifié : une révision est proposée."}
+[2150 ACAL2150-ecran-contre-cas] ["ction la première année · pose enregistrée 9 273 kWh 1 633 kWh par kWc · année moyenne (P50) De la consommation 64 % Le devis DEV-202612-0003 comporte une batterie : ces résultats sont calculés sans batterie"," Consommation comptée par an : 4 392 kWh au calepinage, d'après « saisie du calepinage » ; 18 930 kWh au devis DEV-202612-0003, d'après « fiche du lead : facture d'hiver et facture d'été »"," Devis DEV-202612-0003 envoyé le 24/12/2026 (option avec batterie) : 10 015 kWh par an Le devis envoyé n’est pas modifié : « Réviser le devis » en crée une nouvelle version, copie de ce devis remise sur la conceptio"," Réviser le devis Le devis annonce : 10 015 kWh/an (étude technique : −7,4 %) 4 points électriques restent à régler : le résultat peut changer","ent de la première année, pas de temps du calcul, échauffement selon la pose, qualité des panneaux à la sortie d’usine, écarts entre panneaux, poussière sur les panneaux, câble entre l’onduleur et le tableau, pertes dans les câbles côté panneaux",", arrêts de l’installation, panneaux double face : écart de la face arrière)","n calculée avec l'onduleur choisi dans l'atelier (« Onduleur réseau Huawei 10kW Triphasé ») ; l'option avec batterie du devis porte un autre onduleur (« Onduleur hybride Deye 10kW Triphasé ») À vérifier : étape Électrique de l'atelier (onduleur)","s panneaux Aucune fourchette habituelle n'est affichée : la page publiée relue donne une règle de calcul (un quart de l'écart entre deux valeurs) mais aucune fourchette et une autre page n'a pas pu être lue (accès refusé par le site)","sont plus transmis à PVGIS : la chaîne de pertes les applique un à un ; un poste devenu calculable par la chaîne y sera écarté et le dira Enregistrer les postes de pertes Versions de la pose"]
+[2150 ACAL2150-economie-contre-cas] ["e pertes du 24/12/2026 — voir la Production Devis : 10 015 kWh/an (production imprimée au client) — écart −7,4 % CALQUES Tracé client Obstacles Zones (interdites / réservées / préférées) Mesures Vue 3D Vue"," du document) — onduleur : remplacer en année 12 issue du devis Production année 1 : 10 015 kWh/an (méthode du devis)"," La simulation de l'atelier (P50) estime 9 273 kWh/an (écart −7,4 %, méthode du devis)"]
+[2150 rapport] ["ues non conformes Courant par entrée MPPT sous le courant admissible Ratio DC/AC face à la borne du devis ou de la société Écart avec PVGIS -16,4 % Couverture des besoins 64,3 % Simulation faite sans la batterie du devis DEV-","568 2 à vérifier Courant par entrée MPPT sous le courant admissible, Ratio DC/AC face à la borne du devis ou de la société Simulation faite sans la batterie du devis DEV-202612-0003 : la couverture et l'autoconsommation ne la","e d'exploitation, pas une garantie sur la durée de vie de l'installation. Production retenue par le devis DEV-202612-0003, déjà remise au client (kWh/an) 9 275 Production la première année (kWh/an) 9 273 Écart simulation / de","heure par heure de cette pose : sans batterie, ce calcul fait foi aussi pour la fiche du lead et le devis (quand il ne tient pas sur leurs factures, ils le disent et gardent douze journées moyennes). Taux d'autoconsommation ="," 491 Novembre 360 576 198 162 378 Décembre 372 517 198 174 319 Simulation faite sans la batterie du devis DEV-202612-0003 : la couverture et l'autoconsommation ne la comptent pas. TAQINOR Démo Rapport d'étude DEV-202612-0003 ","0,568 à vérifier Courant par entrée MPPT sous le courant admissible, Ratio DC/AC face à la borne du devis ou de la société Verdicts Contrôle Verdict Bloquant Source Détail Voc à froid sous la tension maximale admissible de l'","dule ne donne pas son NOCT ; le froid vient du fichier météo du site Ratio DC/AC face à la borne du devis ou de la société non conforme non fiche Rapport de puissance (kWc des panneaux ÷ kW de l’onduleur) : 0,57, sous le seui","l bas de 1,00 réglé par la société (la règle du devis n'a pas de borne basse, 1,35 au plus) — températures habituelles supposées pour le chaud seulement : la fiche du module","ocains et comparée aux réponses PVGIS enregistrées (PVcalc) et à pvlib ; mesure du 2026-11-20. Site Écart annuel contre PVcalc (%) Écart annuel contre pvlib (%) Total de notre calcul (kWh) Casablanca 8,19 -0,01 59,3 Marrakech"," 10,63 0,01 59,2 Oujda 9,49 -0,07 61,8 Agadir 8,34 -0,06 66,6 Écart mensuel contre PVcalc (%) Mois janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc. Casablanca 9,54 8,16 11,5","19 10,0 10,51 8,11 7,9 7,62 Agadir 8,74 10,78 7,23 8,29 6,12 7,59 9,64 8,69 9,34 7,22 8,86 9,35 Ces écarts sont informatifs : ils mesurent la distance entre notre chaîne de calcul et un outil de référence sur des sites types,","oduction d'une installation donnée. Aucune validation indépendante n'est revendiquée. Cette étude : écart de -16,4 % contre PVcalc, tolérance non saisie. TAQINOR Démo Rapport d'étude DEV-202612-0003 · 24/12/2026 page 19 / 23 "]
+  ✓  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2150 — ACAL2150 (1.7m)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 (4.5m)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 (4.6m)
+[2146] aperçu : « Devis DEV-202612-0003 — Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis envoyé ne change pas. Panneau Canadian Solar 710W : quantité 13 → 11 · 16 545,49 MAD → 14 000,03 MAD HT Câble solaire Nexans 6 mm² (au mètre) : quantité 60 → 120 · 720,00 MAD → 1 440,00 MAD HT Total TTC : 85 700,00 MAD → 83 800,00 MAD Sans batterie — Production : 15 069 kWh/an → 12 751 kWh/an Sans batterie — Économies : 14 642 MAD/an → 14 206 MAD/an Sans batterie — Retour sur investissement : 3,6 ans → 3,6 ans Avec batterie — Production : 15 069 kWh/an → 12 751 kWh/an Avec batterie — Économies : 20 233 MAD/an → à confirmer par la simulation Avec batterie — Retour sur investissement : 4,3 ans → à confirmer par la simulation La conception 3D porte le devis de 13 à 11 panneaux. Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. La vérification électrique se fait à la confirmation : si elle bloque, rien n’est écrit et l’écran dit pourquoi. Créer la version 2 Annuler »
+[2146] Ouvrir la version 2 (DEV-202612-0004) ; v1 ["DEV-202612-0003","envoye","85700.00"] ; v2 ["DEV-202612-0004","brouillon",2,"82900.00"]
+[2146 lignes] total annoncé 83 800,00 ; v2 82900.00 ; lignes v1 [["Onduleur réseau Huawei 10kW Triphasé","1.00","16666.67"],["Smart Meter","1.00","1500.00"],["Wifi Dongle","1.00","1000.00"],["Onduleur hybride Deye 10kW Triphasé","1.00","23333.33"],["Panneau Canadian Solar 710W","13.00","1272.73"],["Batterie Dyness 5 kWh","2.00","11666.67"],["Câble solaire Nexans 6 mm² (au mètre)","60.00","12.00"],["Câble de terre Nexans 6 mm² (au mètre)","55.00","12.00"],["Accessoires","1.00","1667.00"],["Tableau De Protection AC/DC","1.00","1667.00"],["Installation","1.00","4000.00"],["Transport","1.00","900.00"]] ; lignes v2 [["Onduleur réseau Huawei 10kW Triphasé","1.00","16666.67"],["Smart Meter","1.00","1500.00"],["Wifi Dongle","1.00","1000.00"],["Onduleur hybride Deye 10kW Triphasé","1.00","23333.33"],["Panneau Canadian Solar 710W","11.00","1272.73"],["Batterie Dyness 5 kWh","2.00","11666.67"],["Câble solaire Nexans 6 mm² (au mètre)","60.00","12.00"],["Câble de terre Nexans 6 mm² (au mètre)","55.00","12.00"],["Accessoires","1.00","1667.00"],["Tableau De Protection AC/DC","1.00","1667.00"],["Installation","1.00","4000.00"],["Transport","1.00","900.00"]]
+[2146 signé] « Devis accepté : lecture seule Devis lié : DEV-202612-0004 » ; resync offert : 0
+[2146 signé] publier-devis → 400 {"detail":"Recopiez nouveau_total_ttc et ancien_total_ttc (absent ou null sans devis lié) de l'aperçu confirmé.","field":"nouveau_total_ttc","code":"totaux_manquants"}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146 — ACAL2146 (2.9m)
+[2146 assistant] aperçu : {"calepinage":992,"reference":"CAL-2612-0992","geste":"resynchroniser","devis":{"id":92,"reference":"DEV-202612-0003","statut":"envoye"},"version_creee":{"version":2,"remplace":{"id":92,"reference":"DEV-202612-0003"},"message":"Ce devis a déjà été envoyé : la publication créera la version 2, le devis envoyé DEV-202612-0003 ne change pas."},"kwc_avant":9.23,"kwc_apres":7.81,"ancien_total_ttc":"85700.00","nouveau_total_ttc":"82900.00","a_faire":"publier","confirmation_taille":null,"devis_existant":null,"lien":"/ventes/devis?devis=92"}
+[2146 assistant] publication 200 : {"geste":"resynchronise","devis":94,"reference":"DEV-202612-0004","statut":"brouillon","version_creee":{"id":94,"reference":"DEV-202612-0004","version":2,"remplace":{"id":92,"reference":"DEV-202612-0003"},"message":"Ce devis avait déjà été envoyé : la version 2 (DEV-202612-0004) a été créée et porte la mise à jour ; le devis envoyé DEV-202612-0003 ne change pas."},"deduplique":false,"inchange":false,"ancien_total_ttc":"85700.00","nouveau_total_ttc":"82900.00","avertissements":["La conception 3D porte le devis de 13 à 11 panneaux.","Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée."],"marques_manquantes":[],"electrique":{"verdict":"alerte","manquantes":[]},"lie
+[2146 assistant] résumé de confirmation : « Mettre le devis à jour depuis la conception de ce calepinage, aux totaux affichés (un devis envoyé est corrigé en place). Aucun PDF, aucun envoi au client. »
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146-assistant — ACAL2146 (1.9m)
+[2146 V3] aperçu : « Devis DEV-202612-0003 — Ce devis a déjà été envoyé : la mise à jour crée une version 3, le devis envoyé ne change pas. Panneau Canadian Solar 710W : quantité 13 → 11 · 16 545,49 MAD → 14 000,03 MAD HT Câble solaire Nexans 6 mm² (au mètre) : quantité 60 → 120 · 720,00 MAD → 1 440,00 MAD HT Total TTC : 85 700,00 MAD → 83 800,00 MAD Sans batterie — Production : 15 069 kWh/an → 12 751 kWh/an Sans batterie — Économies : 14 642 MAD/an → 14 206 MAD/an Sans batterie — Retour sur investissement : 3,6 ans → 3,6 ans Avec batterie — Production : 15 069 kWh/an → 12 751 kWh/an Avec batterie — Économies : 20 233 MAD/an → à confirmer par la simulation Avec batterie — Retour sur investissement : 4,3 ans → à confirmer par la simulation La conception 3D porte le devis de 13 à 11 panneaux. Pose affleurante : aucun kit de fixation tarifé au catalogue — ligne non ajoutée. La vérification électrique se fait à la confirmation : si elle bloque, rien n’est écrit et l’écran dit pourquoi. Créer la version 3 Annuler »
+  ✓  7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146-V3 — ACAL2146 (1.6m)
+[2152] lignes du devis : ["Onduleur hybride Deye 10kW Triphasé","cloud8-E Batterie A MY1BQLP7312","cloud8-E Batterie B MY1BQLP7312","Panneau Canadian Solar 710W","Câble solaire Nexans 6 mm² (au mètre)","Câble de terre Nexans 6 mm² (au mètre)","Accessoires","Tableau De Protection AC/DC","Installation","Transport"] ; fiche modèle Batterie Deye BOS-B Pro haute tension — 16 kWh
+[2152] dossier batterie : {"rows":[[3,true,"complet","avec",994],[2,false,"complet","avec",994],[1,false,"complet","avec",994]],"scenario":null,"source":null,"devis":"DEV-202612-0003","devis_id":96,"option":"avec","elements":[["onduleur","","Onduleur hybride Deye 10kW Triphasé"],["batterie","","cloud8-E Batterie A MY1BQLP7312"],["batterie","","cloud8-E Batterie B MY1BQLP7312"],["panneau","","Panneau Canadian Solar 710W"]]}
+[2152] batterie servie : {"total":{"energie":{"export_kwh":4615.796,"production_kwh":9169.165,"autoconsomme_kwh":4389.23,"consommation_kwh":4392,"charge_reseau_kwh":0,"import_reseau_kwh":2.77,"pertes_batterie_kwh":137.721,"variation_stock_kwh":26.417,"ecretage_recupere_kwh":0},"secours":{"coupures":null,"appareils":null,"motif_coupures":"Aucune coupure déclarée : saisissez les coupures de la batterie (nombre par an, durée, heure de début).","motif_appareils":"Aucun appareil secouru déclaré (stratégie « Secours (backup) » avec la liste des appareils secourus de la batterie) : aucune durée tenue.","energie_disponible_kwh":null,"heures_tenues_ensemble":null},"verdict":null,"strategie":"autoconso","definition":"Taux d'autonomie = 1 − énergie importée du réseau ÷ consommation. Heures sans import = les pas où le réseau n’a rien fourni. Les deux se comptent après le dispatch de la batterie.","faits_serie":{"jours_total
+[2152] avertissement : « Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche). Capacité utile déduite de la capacité nominale et de la profondeur de décharge (fiche). Plusieurs groupes de batteries sont déclarés : ils sont dispatchés comme une seule banque (c’est le même point de livraison). L’énergie restituée et le nombre de cycles ne sont donc pas publiés groupe par groupe — les répartir au prorata serait un chiffre inventé. »
+[2152] insistances : {"resultats":[],"electrique":[],"batterie":[]}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2152 — ACAL2152 (59.6s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 ────────────────────────
+
+    Error: ouverture : carte max, panneaux, kWc et % de la consommation
+
+    expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('cal-panneaux-option-max')
+    Expected pattern: /panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/
+    Received string:  "Le plus de panneaux≈ 50 % de la consommation27 panneaux · 19,17 kWc"
+    Timeout: 240000ms
+
+    Call log:
+      - ouverture : carte max, panneaux, kWc et % de la consommation getByTestId('cal-panneaux-option-max') with timeout 240000ms
+      - waiting for getByTestId('cal-panneaux-option-max')
+        477 × locator resolved to <button type="button" aria-pressed="false" class="cal-pan-option-pose" data-testid="cal-panneaux-option-max">…</button>
+            - unexpected value "Le plus de panneaux≈ 50 % de la consommation27 panneaux · 19,17 kWc"
+
+
+       at acceptation/acal15.spec.js:343
+
+      341 |     try {
+      342 |       await expect(c, `${moment} : carte ${nom}, panneaux, kWc et % de la consommation`)
+    > 343 |         .toContainText(/panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/, { timeout: 240_000 })
+          |          ^
+      344 |     } catch (e) {
+      345 |       if (!ecarts) throw e
+      346 |       const bandeau = aplat(await page.locator('body').innerText()).match(/calcul en cours|aucune simulation à jour|non calculée[^.]*/i)?.[0] ?? null
+        at deuxCartes (/home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:343:10)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:406:23
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 ────────────────────────
+
+    Error: 2163 ouverture (pose d’une autre taille) : carte max, panneaux, kWc et % de la consommation
+
+    expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('cal-panneaux-option-max')
+    Expected pattern: /panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/
+    Received string:  "Le plus de panneaux≈ 55 % de la consommation126 panneaux · 89,46 kWc"
+    Timeout: 240000ms
+
+    Call log:
+      - 2163 ouverture (pose d’une autre taille) : carte max, panneaux, kWc et % de la consommation getByTestId('cal-panneaux-option-max') with timeout 240000ms
+      - waiting for getByTestId('cal-panneaux-option-max')
+        477 × locator resolved to <button type="button" aria-pressed="false" class="cal-pan-option-pose" data-testid="cal-panneaux-option-max">…</button>
+            - unexpected value "Le plus de panneaux≈ 55 % de la consommation126 panneaux · 89,46 kWc"
+
+
+       at acceptation/acal15.spec.js:343
+
+      341 |     try {
+      342 |       await expect(c, `${moment} : carte ${nom}, panneaux, kWc et % de la consommation`)
+    > 343 |         .toContainText(/panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/, { timeout: 240_000 })
+          |          ^
+      344 |     } catch (e) {
+      345 |       if (!ecarts) throw e
+      346 |       const bandeau = aplat(await page.locator('body').innerText()).match(/calcul en cours|aucune simulation à jour|non calculée[^.]*/i)?.[0] ?? null
+        at deuxCartes (/home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:343:10)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:462:23
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146 — ACAL2146 ────────────────────────
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "total TTC annoncé 83 800,00 ≠ total de la version 2 créée 82900.00",
+    + ]
+
+       at acceptation/acal15.spec.js:587
+
+      585 |     expect(r.status()).toBeGreaterThanOrEqual(400)
+      586 |     expect(await devisEnBase(v2), 'le devis signé ne bouge pas').toEqual(signe)
+    > 587 |     expect(ecarts).toEqual([])
+          |                    ^
+      588 |   } finally {
+      589 |     await nettoyer(page, cal)
+      590 |   }
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:587:20
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-—-ACAL2146-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-—-ACAL2146-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-—-ACAL2146-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-—-ACAL2146-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-—-ACAL2146-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-—-ACAL2146-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146-assistant — ACAL2146 ──────────────
+
+    Error: le résumé de confirmation ne dit pas le contraire du geste
+
+    expect(received).not.toContain(expected) // indexOf
+
+    Expected substring: not "corrigé en place"
+    Received string:        "Mettre le devis à jour depuis la conception de ce calepinage, aux totaux affichés (un devis envoyé est corrigé en place). Aucun PDF, aucun envoi au client."
+
+       at acceptation/acal15.spec.js:627
+
+      625 | sortie({'t': PUBLIER_DEVIS.confirm_summary})`)).t
+      626 |     console.log(`[2146 assistant] résumé de confirmation : « ${resume} »`)
+    > 627 |     expect(resume, 'le résumé de confirmation ne dit pas le contraire du geste').not.toContain('corrigé en place')
+          |                                                                                      ^
+      628 |   } finally {
+      629 |     await nettoyer(page, cal)
+      630 |   }
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:627:86
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-assistant-—-ACAL2146-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-assistant-—-ACAL2146-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-assistant-—-ACAL2146-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-assistant-—-ACAL2146-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-assistant-—-ACAL2146-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2146-assistant-—-ACAL2146-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 ─────────────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 ─────────────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146 — ACAL2146 ─────────────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2146-assistant — ACAL2146 ───────────────
+  4 passed (18.4m)
+exit 1

@@ -129,6 +129,19 @@ export function productionPubliee(resultat) {
 }
 
 /**
+ * UN-CHIFFRE-PANNEAUX — `resultat.pose` est-elle une AUTRE pose que celle à l'écran (`{panneaux, watt, kwc}`) ? Compte,
+ * puis puissance : le watt du module, à défaut (modules mêlés) le kWc ; à 0,5 % près (717 ou 720 Wc : le même module).
+ * Rien d'enregistré (`total_modules` 0) ou un écran illisible : non.
+ */
+export function autrePose(pose, ecran) {
+  if (!(pose?.total_modules > 0) || !ecran) return false
+  if (ecran.panneaux > 0 && ecran.panneaux !== pose.total_modules) return true
+  const watt = pose.puissance_module_wc
+  if (ecran.watt > 0 && watt > 0) return Math.abs(ecran.watt - watt) > watt * 0.005
+  return ecran.kwc > 0 && pose.kwc > 0 && Math.abs(ecran.kwc - pose.kwc) > Math.max(0.011, pose.kwc * 0.005)
+}
+
+/**
  * Rejeu L11 C10 — la production publiée ne vaut que pour SA pose : la scène porte un autre nombre de panneaux (pose agrandie
  * ou réduite, pas encore enregistrée) ⇒ `null`, la bande suit la pose vivante (`site`, lue sur le document du constructeur)
  * et dit ce que dit sa carte (non raccordés compris). Sans lecture du document : la publication, comme avant.

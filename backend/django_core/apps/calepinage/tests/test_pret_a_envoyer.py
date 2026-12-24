@@ -241,17 +241,16 @@ class ControlesElectriquesTest(SimpleTestCase):
         self.assertEqual(len(controles), 9)  # R5C-N3 : + courant_entree
 
     def test_materiel_designe_dit_la_conception_en_recalcul(self):
-        """Lot 69 — « Matériel électrique désigné » lit la même source que le
-        badge « en recalcul » (``equipements.conception_en_recalcul``) : une
-        information, jamais un point à régler ; sinon « Désigné »."""
+        """Lot 69, ACAL2155 — même source que le badge « en recalcul » : une information « provisoire »,
+        que l'onduleur soit désigné ou proposé par le calcul ; sinon « Désigné »."""
         self.assertEqual(
             self._controles(materiel={'absents': ()})['materiel_designe']['etat'], 'ok')
-        with mock.patch('apps.calepinage.services.equipements.conception_en_recalcul',
-                        return_value=True):
-            controles = self._controles(materiel={'absents': ()})
-        materiel = controles['materiel_designe']
-        self.assertEqual(materiel['etat'], 'info')
-        self.assertEqual(materiel['valeur_texte'], 'Désigné, conception en recalcul')
+        with mock.patch('apps.calepinage.services.equipements.conception_en_recalcul', return_value=True):
+            designe = self._controles(materiel={'absents': ()})['materiel_designe']
+            propose = self._controles(materiel={'absents': (), 'provenances': {'onduleur': 'moteur'}})
+        self.assertEqual((designe['etat'], designe['valeur_texte']),
+                         ('info', 'Désigné, conception en recalcul (provisoire)'))
+        self.assertEqual(propose['materiel_designe']['valeur_texte'], 'Proposé par le calcul (provisoire)')
 
     def test_acal858_onduleur_du_calcul_est_propose_pas_designe(self):
         """ACAL858 — même parole que l'étape Électrique (« Onduleur à désigner ») : un onduleur qui ne vient pas d'un

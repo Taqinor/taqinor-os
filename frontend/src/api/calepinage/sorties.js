@@ -64,7 +64,7 @@ export const sorties = {
     // CALX18 — les postes de pertes (catalogue CAL139, `views/simulation.py`) :
     // lecture pure du catalogue + des postes persistés, et leur enregistrement.
     pertes: (id) => api.get(`${pivot(id)}pertes/`),
-    enregistrerPertes: (id, corps) => api.post(`${pivot(id)}enregistrer-pertes/`, corps),
+    enregistrerPertes: (id, corps) => api.post(`${pivot(id)}enregistrer-pertes/`, corps, { silencieuxExpiration: true }),
 
     // CALX25 — le relevé terrain (chaînes de cotes, CAL64, `views/releve.py`).
     // GET rend l'historique (`releves`) ; POST enregistre une chaîne ET rend

@@ -389,11 +389,12 @@ def _bloc_ecart_devis(ecart, total, langue='fr'):
                              langue) % reference,
                      energie_kwh_fr(devis_kwh, langue)),
         _ligne('prod_simulee', simulation, langue),
-        _ligne('prod_ecart_devis', escape(texte_pct), langue),
     ]
-    return ('<table class="production-ecart-devis generique">%s</table>'
-            '<p class="note">%s</p>'
-            % (''.join(lignes), escape(ecart.get('mention') or '')))
+    if pct != 0:  # ACAL2150 — un écart arrondi à 0,0 % ne s'imprime pas
+        lignes.append(_ligne('prod_ecart_devis', escape(texte_pct), langue))
+    mention = ecart.get('mention') or ''
+    return ('<table class="production-ecart-devis generique">%s</table>%s'
+            % (''.join(lignes), '<p class="note">%s</p>' % escape(mention) if mention else ''))
 
 
 def _note_sans_ecart_devis(resultat, langue='fr', envoye_nomme=False):
