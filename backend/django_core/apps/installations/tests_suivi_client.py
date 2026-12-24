@@ -228,6 +228,9 @@ class SuiviClientTests(TestCase):
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
         Installation.objects.filter(pk=self.inst.pk).update(annule=False)
         Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
+        self.assertEqual(self._public().status_code, 200)  # PC5-01 : chantier non réceptionné
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
         r = self._public()
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
@@ -998,8 +1001,12 @@ class PhotosClientTests(TestCase):
             self.assertEqual((r.status_code, r.json()), (404, neutre))
             Intervention.objects.filter(pk=self.interv.pk).update(
                 lien_client_token=jeton, date_prevue=date.today() - timedelta(days=3))
+            statut_avant = Installation.objects.get(pk=self.inst.pk).statut
+            Installation.objects.filter(pk=self.inst.pk).update(  # PC5-01 : réceptionné + grâce écoulée
+                statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=3))
             r = APIClient().get(url)  # lien expiré
             self.assertEqual((r.status_code, r.json()), (404, neutre))
+            Installation.objects.filter(pk=self.inst.pk).update(statut=statut_avant, date_reception=None)
             Intervention.objects.filter(pk=self.interv.pk).update(
                 date_prevue=self.jour_pose, annulee=True)
             r = APIClient().get(url)  # intervention annulée
@@ -1101,6 +1108,41 @@ class ContratLot3FormeTests(SimpleTestCase):
     CLES_CONFIRMATION_CLIENT = {'etat', 'date', 'confirmee_le', 'canal', 'date_proposee'}
     CLES_BUREAU = CLES_CONFIRMATION_CLIENT | {
         'installation', 'par', 'proposee_le', 'tache', 'peut_confirmer'}
+
+    def test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_reception(self):
+        """PC5-01 — pose de 4 jours, lien du jour 1 lu le jour 3 : valide ;
+        chantier réceptionné : un jour de grâce depuis le DERNIER jour utile,
+        puis éteint. La durée de la grâce ne change pas."""
+        from datetime import date, timedelta
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from . import date_de_pose
+        from .models import Installation, Intervention
+        j1 = date(2026, 12, 20)
+        poses = [SimpleNamespace(date_prevue=j1 + timedelta(days=n)) for n in range(4)]
+        chantier = SimpleNamespace(statut=Installation.Statut.EN_COURS, date_reception=None)
+        lien = SimpleNamespace(date_prevue=j1, installation=chantier,
+                               statut='planifiee', Statut=Intervention.Statut)
+        expire = Intervention.lien_client_expire.fget
+        with mock.patch.object(date_de_pose, '_poses_du_chantier', return_value=poses), \
+                mock.patch.object(date_de_pose, 'aujourd_hui_local') as aujourd_hui:
+            aujourd_hui.return_value = j1 + timedelta(days=2)       # jour 3 de la pose
+            self.assertIs(expire(lien), False)
+            aujourd_hui.return_value = j1 + timedelta(days=40)      # jamais réceptionné
+            self.assertIs(expire(lien), False)
+            chantier.statut = Installation.Statut.RECEPTIONNE
+            chantier.date_reception = j1 + timedelta(days=5)
+            aujourd_hui.return_value = chantier.date_reception + timedelta(days=1)
+            self.assertIs(expire(lien), False)                      # dans la grâce
+            aujourd_hui.return_value = chantier.date_reception + timedelta(days=2)
+            self.assertIs(expire(lien), True)                       # grâce écoulée : page neutre
+            chantier.date_reception = None                          # réception non datée
+            aujourd_hui.return_value = j1 + timedelta(days=4)       # dernier jour de pose + 1
+            self.assertIs(expire(lien), False)
+            aujourd_hui.return_value = j1 + timedelta(days=5)
+            self.assertIs(expire(lien), True)
+        self.assertEqual(date_de_pose.GRACE_LIEN_CLIENT, timedelta(days=1))
 
     def test_jetons_des_liens_publics_masques_dans_les_journaux(self):
         """Critique tour 5 (S1) — page du client, compte rendu, photo, acte à
