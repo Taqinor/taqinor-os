@@ -28,7 +28,7 @@ from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
 # ``gabarits`` : services, sélecteurs et tests les importent de là.
 from .gabarits import (
-    A_PRECISER, FORME_ARTICLE, ZERO, _SEPARATEURS, _d, _date, _en_base,
+    A_PRECISER, FORME_ARTICLE, ZERO, _d, _date, _en_base,
     _forme_stockee, _rendre_article, articles_en_jetons, compacter_articles,
     compacter_quitus, message_masques, noms_reperes, quitus_en_jetons,
     rendre_jetons, resoudre_articles, resoudre_paragraphes, texte_litteral,
@@ -190,6 +190,13 @@ class Lecture:
             from apps.installations.selectors_recette import date_de_pose_pour_acte
             return date_de_pose_pour_acte(self.chantier)
         return self._une_fois('date_de_pose', lire)
+
+    def pose_lancee(self):
+        """Vrai si la pose est commencée ou faite (état réel du chantier)."""
+        def lire():
+            from apps.installations.selectors_recette import pose_lancee_pour_acte
+            return pose_lancee_pour_acte(self.chantier)
+        return self._une_fois('pose_lancee', lire)
 
     def reserves_ouvertes(self):
         """``(lignes, datees)`` — les réserves OUVERTES du chantier telles
@@ -868,18 +875,11 @@ def _dater_garanties(garanties, depart):
 
 # ── Montants figés (refus ``montant_fige`` à l'émission) ────────────────────
 
-_MONTANT_DH = re.compile(
-    rf'(?<![\w,.])(\d{{1,3}}(?:[{_SEPARATEURS}]\d{{3}})+|\d+)(?:[,.](\d{{1,2}}))?'
-    rf'[{_SEPARATEURS}]*(?:DH|MAD|dirhams?|درهم)(?![A-Za-z])', re.IGNORECASE)
-
-
 def montants_du_texte(texte):
-    """Les montants en dirhams écrits dans un texte (Decimal au centime)."""
-    sortie = []
-    for m in _MONTANT_DH.finditer(str(texte or '')):
-        entier = re.sub(f'[{_SEPARATEURS}]', '', m.group(1))
-        sortie.append(_q(Decimal(f'{entier}.{m.group(2) or "0"}')))
-    return sortie
+    """Les montants en dirhams écrits dans un texte (Decimal au centime) —
+    par LA détection des montants écrits (``montants_ecrits``)."""
+    from .montants_ecrits import montants_en_dirhams
+    return [_q(m) for m in montants_en_dirhams(texte)]
 
 
 def montants_figes(acte, lecture=None):
@@ -1393,6 +1393,10 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
         # ici en lecture ; l'acte ne la règle plus — recette finale, S2).
         contenu['options']['reserve_propriete'] = (
             lecture.reserve_du_contrat() is not False)
+    if acte.type == T.LIVRAISON:
+        # P45-04 — pose commencée ou faite : l'article « Paiement » ne dit
+        # plus « La pose est programmée dès l'encaissement ».
+        contenu['options']['pose_lancee'] = lecture.pose_lancee()
     _sections_derivees(contenu, acte, lecture, vente, langue, date_fixee)
     textes = _textes(langue)
     _textes_par_defaut(contenu, textes, vente, langue)
@@ -1454,14 +1458,14 @@ def _livraison_defaut(lecture, langue):
     if langue == 'ar':
         suite = (f'{"بدأ التركيب يوم" if commencee else "التركيب يوم"} '
                  f'{C.date_longue(pose, langue="ar")}'
-                 if pose else 'تاريخ التركيب يُحدَّد باتفاق لاحق')
+                 if pose else F.POSE_SANS_DATE['ar'][lecture.pose_lancee()])
         # Accord du nom compté (1, 2, 3 à 10, 11 et plus).
         detail = ('المدة المتوقعة: ' + C._compte_ar(
             int(jours), 'يوم عمل واحد', 'يوما عمل', 'أيام عمل', 'يوم عمل')
             + '.') if jours else ''
     else:
         suite = (f'{"Pose commencée le" if commencee else "Pose le"} {C.date_longue(pose)}'
-                 if pose else 'Date de pose à convenir')
+                 if pose else F.POSE_SANS_DATE['fr'][lecture.pose_lancee()])
         detail = (f'Durée prévue : {jours} jour{"s" if jours > 1 else ""} '
                   f'ouvré{"s" if jours > 1 else ""}.' if jours else '')
     return {'date': None, 'suite': suite, 'suite_detail': detail,
@@ -1555,7 +1559,7 @@ def contenu_de(acte, langue='fr', lecture=None):
 
 def _sans_paragraphe_chiffre(paragraphes):
     return [p for p in paragraphes or []
-            if not (isinstance(p, str) and F.MONTANT_ECRIT.search(p))]
+            if not F.porte_un_montant(p)]
 
 
 def sans_montant(contenu):

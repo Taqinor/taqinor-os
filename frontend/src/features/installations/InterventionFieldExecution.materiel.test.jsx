@@ -31,6 +31,7 @@ const outbox = vi.hoisted(() => ({
   },
 }))
 
+const file = vi.hoisted(() => ({ etat: null, flush: null, photos: null }))
 vi.mock('./offline/fieldOutbox', () => ({
   withOfflineFallback: outbox.withOfflineFallback,
   FIELD_OPS: outbox.FIELD_OPS,
@@ -39,10 +40,9 @@ vi.mock('./offline/fieldOutbox', () => ({
   queuePhoto: vi.fn(),
   OutboxQuotaError: class OutboxQuotaError extends Error {},
   // ACHT1350 — état d'envoi PAR photo : la file binaire existante.
-  binaryOutbox: { pending: () => Promise.resolve([
-    { op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
+  binaryOutbox: { pending: () => Promise.resolve(file.photos ?? [
+    { client_op_id: 'p1', op_type: 'intervention.photo', meta: { intervention: 31, slot: 'etiquettes' } }]) },
 }))
-const file = vi.hoisted(() => ({ etat: null, flush: null }))
 vi.mock('./offline/useFieldOutbox', () => ({
   useFieldOutbox: () => ({ pending: 2, pendingPhotos: 1, failed: [], online: true, flushing: false,
     persistentPhotos: true, flush: file.flush, ...file.etat }),
@@ -113,7 +113,7 @@ function prepPayload(materielCharge) {
 }
 
 beforeEach(() => {
-  file.etat = null
+  file.etat = null; file.photos = null
   file.flush = vi.fn()
   api.getPreparation.mockResolvedValue({ data: prepPayload([]) })
 })
@@ -455,8 +455,8 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(await screen.findByRole('button', { name: /Tableau électrique \(avant\)/ })).toHaveAttribute('data-long')
     expect(screen.getByRole('button', { name: /^Rails/ })).not.toHaveAttribute('data-long')
     await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
-    const depart = await screen.findByRole('button', { name: /Départ dépôt/ })
-    expect(screen.getByRole('button', { name: /Check-in/ }).className).toBe(depart.className)
+    const depart = await screen.findByRole('button', { name: /départ dépôt/i })
+    expect(screen.getByRole('button', { name: /Check-in|heure d’arrivée/ }).className).toBe(depart.className)
   })
 
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
@@ -476,7 +476,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(prise.querySelector(':scope > svg')).toBeNull()
     // En file : pastille « à envoyer » ; à prendre : un appareil photo au-dessus du libellé.
     const tuiles = [...container.querySelectorAll('.ch-toit__tuile')]
-    const enFile = tuiles.find((t) => t.dataset.etat === 'en-file')
+    const enFile = tuiles.find((t) => 'attente' in t.dataset)
     expect(enFile.querySelector('.ch-toit__pastille[data-role="a-envoyer"]')).toBeInTheDocument()
     const suivante = tuiles.find((t) => t.dataset.etat === 'suivante')
     expect(suivante.firstElementChild.tagName.toLowerCase()).toBe('svg')
@@ -525,6 +525,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     fragile.unmount()
     // Hors ligne ou rien en attente : un constat, pas un bouton.
     file.etat = { pending: 0, pendingPhotos: 0 }
+    file.photos = []
     render(<MemoryRouter><SurLeToit intervention={STOP} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(screen.getByRole('status')).toHaveTextContent('Tout est envoyé')

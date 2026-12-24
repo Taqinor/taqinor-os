@@ -25,6 +25,7 @@ from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import champ_de_carte
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve
+from .texte_libre import SansMontantMixin
 from .serializers_blocs import (
     MasqueBudgetProjet, MasqueCoutPrevu, MasqueCoutTransport, MasqueLandedCost, MasqueMontant, MasqueMontantApprouve,
     MasquePrixConvenu, MasquePrixNegocie, SansJetonsPublicsMixin, bloc_avertissements_cloture, bloc_calepinage,
@@ -283,7 +284,7 @@ class TypeInterventionSerializer(ChampsStrictsSansDecimalMixin, serializers.Mode
         return value
 
 
-class InstallationActivitySerializer(serializers.ModelSerializer):
+class InstallationActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
 
     class Meta:
@@ -298,7 +299,7 @@ class InstallationActivitySerializer(serializers.ModelSerializer):
         return nom_personne(obj.user)  # ACHT1430
 
 
-class InterventionSerializer(PoseEquipePresenteMixin,  # Planning tour 2 (G1) : équipe absente
+class InterventionSerializer(SansMontantMixin, PoseEquipePresenteMixin,  # Planning tour 2 (G1) : équipe absente
                              ClientNomInterventionMixin, SansJetonsPublicsMixin,  # ALEC37
                              InterventionGpsChampsMixin, IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                              ChampsTexteStrictsMixin,  # api-fuzz-full 26/10 : NUL
@@ -547,7 +548,7 @@ class InterventionPreparationSerializer(SameCompanyFKSerializerMixin,
         return sum(1 for li in obj.materiel.all() if li.manquant)
 
 
-class InterventionActivitySerializer(serializers.ModelSerializer):
+class InterventionActivitySerializer(SansMontantMixin, serializers.ModelSerializer):
     user_nom = serializers.SerializerMethodField()
 
     class Meta:
@@ -578,7 +579,7 @@ _CLES_DETAIL_SEULEMENT = ('divergence_devis', 'pret_a_poser', 'prochaine_action'
                           'peut_remplir', 'etat_fiche', *_CLES_COMPLEMENTS_DETAIL)
 
 
-class InstallationSerializer(ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
+class InstallationSerializer(SansMontantMixin, ClientNomChantierMixin, IdInconnu404Mixin,  # id inconnu → 404 (ENF11)
                              ChampsStrictsEntiersMixin, SameCompanyFKSerializerMixin, CustomDataObjetMixin,  # ACSV113
                              serializers.ModelSerializer):
     # ASEC32 — technicien responsable d'une autre société = id absent (400).
@@ -1036,7 +1037,7 @@ class ComponentSerialSerializer(SameCompanyFKSerializerMixin,
 
 
 # ── F10 — annotation de photo ────────────────────────────────────────────────
-class PhotoAnnotationSerializer(serializers.ModelSerializer):
+class PhotoAnnotationSerializer(SansMontantMixin, serializers.ModelSerializer):
     class Meta:
         model = PhotoAnnotation
         fields = ['id', 'attachment', 'drawing', 'caption', 'probleme',
@@ -1045,7 +1046,7 @@ class PhotoAnnotationSerializer(serializers.ModelSerializer):
 
 
 # ── F11/F12 — réconciliation matériel consommé ───────────────────────────────
-class ConsommationLigneSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerializer):
+class ConsommationLigneSerializer(SansMontantMixin, SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     # ACHT53/ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('justification_memo', 'produit')
     produit_nom = TexteLie(
@@ -1074,7 +1075,7 @@ class ConsommationLigneSerializer(SameCompanyFKSerializerMixin, serializers.Mode
         return ligne_needs_justification(obj)
 
 
-class MaterielConsommationSerializer(serializers.ModelSerializer):
+class MaterielConsommationSerializer(SansMontantMixin, serializers.ModelSerializer):
     lignes = ConsommationLigneSerializer(many=True, read_only=True)
     valide_par_nom = NomPersonneLu(source='valide_par')  # ACHT1503
     nb_variances = serializers.SerializerMethodField()
@@ -1097,7 +1098,7 @@ class MaterielConsommationSerializer(serializers.ModelSerializer):
 
 
 # ── F13/F14 — mémo vocal ──────────────────────────────────────────────────────
-class VoiceMemoSerializer(serializers.ModelSerializer):
+class VoiceMemoSerializer(SansMontantMixin, serializers.ModelSerializer):
     audio_url = serializers.SerializerMethodField()
     created_by_nom = NomPersonneLu(source='created_by')  # ACHT1503
 
@@ -1116,7 +1117,7 @@ class VoiceMemoSerializer(serializers.ModelSerializer):
 
 
 # ── F16 — réserve (punch-list) ────────────────────────────────────────────────
-class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerializer):
+class ReserveSerializer(SansMontantMixin, SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     # ACHT53/ENF17 — FK inscriptibles bornées à la société.
     same_company_fields = ('assignee', 'memo', 'photo')
     assignee_nom = NomPersonneLu(source='assignee')  # ACHT1503
@@ -1151,7 +1152,7 @@ class ReserveSerializer(SameCompanyFKSerializerMixin, serializers.ModelSerialize
 
 
 # ── XFSM13 — re-vérification IEC 62446-2 vs baseline ────────────────────────
-class ReverificationMesureSerializer(serializers.ModelSerializer):
+class ReverificationMesureSerializer(SansMontantMixin, serializers.ModelSerializer):
     class Meta:
         model = ReverificationMesure
         fields = [
@@ -1168,7 +1169,7 @@ class ReverificationMesureSerializer(serializers.ModelSerializer):
 
 
 # ── F17 — retour d'outil ─────────────────────────────────────────────────────
-class ToolReturnSerializer(SameCompanyFKSerializerMixin,
+class ToolReturnSerializer(SansMontantMixin, SameCompanyFKSerializerMixin,
                            serializers.ModelSerializer):
     # ENF17 — FK cross-app inscriptibles bornées à la société (id
     # d'une autre société = id absent, 400).

@@ -44,6 +44,7 @@ from apps.calepinage.services.export_projet import (
 
 from .test_acal_sld_conception_reelle import BaseConceptionReelle, url_schema
 from .test_api_liste import url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECHANTILLONS = pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
 EXPORT = json.loads((ECHANTILLONS / 'export_projet.json')

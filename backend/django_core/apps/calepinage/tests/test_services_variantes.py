@@ -11,7 +11,8 @@ Ce qui est prouvé ici :
   lead/client (sans quoi elle violerait la contrainte « lead ou client ») et
   recopie les variantes, y compris LAQUELLE est retenue ;
 * les refus nomment le champ fautif, en français ;
-* le titre de la copie est DÉRIVÉ de l'original — aucun nom figé.
+* le titre de la copie est DÉRIVÉ de l'original — aucun nom figé ;
+* R104-10 — « ne plus retenir » rend la conception d'avant, dessin ET entrée électrique.
 
 Run :
     python manage.py test apps.calepinage.tests.test_services_variantes -v2
@@ -23,6 +24,7 @@ from apps.calepinage.services.variantes import (
     VarianteRefusee,
     creer_variante,
     dupliquer,
+    ne_plus_retenir,
     retenir_variante,
 )
 from apps.crm.models import Client, Lead
@@ -191,6 +193,241 @@ class RetenirTest(BaseVariantes):
         self.assertEqual(empreinte_document(self.pivot.roof_layout),
                          empreinte_document(_doc_numerote([1, 2, 3])))
         self.assertEqual(self.pivot.layout_hash, layout_hash(_doc_numerote([1, 2, 3])))
+
+
+def _dessin(n):
+    return {'zones': [{'id': 'z1', 'panels': n}], 'result': {'kwc': n * 0.575}}
+
+
+class NePlusRetenirTest(BaseVariantes):
+    """R104-10 — défaire « Retenir » : l'état d'avant revient en entier, l'historique ne perd rien."""
+
+    ELEC = {'entree_electrique': {'chaines': {'longueur': 9}}, 'saisie_electrique_le': '2026-09-01T10:00:00+00:00'}
+
+    def setUp(self):
+        super().setUp()
+        self.a = creer_variante(self.pivot, nom='Option A', roof_layout=_dessin(12))
+        self.b = creer_variante(self.pivot, nom='Option B', roof_layout=_dessin(14))
+        Calepinage.objects.filter(pk=self.pivot.pk).update(resultat=self.ELEC)
+
+    def _etat(self):
+        """Tout ce que « revenir » doit rendre : dessin, empreinte, ``resultat`` entier, variante retenue."""
+        self.pivot.refresh_from_db()
+        return (self.pivot.roof_layout, self.pivot.layout_hash, self.pivot.resultat,
+                list(self.pivot.variantes.filter(retenue=True).values_list('pk', flat=True)))
+
+    def _versions(self):
+        return {v.pk: (v.libelle, v.roof_layout, v.resultat) for v in self.pivot.versions.all()}
+
+    def _retenir(self, variante):
+        variante.refresh_from_db()
+        variante.calepinage.refresh_from_db()
+        retenir_variante(variante)
+
+    def _revenir(self, variante):
+        return ne_plus_retenir(CalepinageVariante.objects.get(pk=variante.pk))
+
+    def _changer_l_electrique(self, longueur):
+        self.pivot.refresh_from_db()
+        Calepinage.objects.filter(pk=self.pivot.pk).update(resultat={
+            **self.pivot.resultat, 'entree_electrique': {'chaines': {'longueur': longueur}},
+            'saisie_electrique_le': f'2026-09-02T10:00:{longueur:02d}+00:00'})
+
+    def _possible(self):
+        from apps.calepinage.services.variantes import retour_possible
+
+        pivot = Calepinage.objects.get(pk=self.pivot.pk)
+        return retour_possible(pivot, pivot.variantes.filter(retenue=True).first())
+
+    def test_l_offre_dit_pourquoi_le_geste_serait_refuse(self):
+        """R104-10-a — devis accepté ou dossier archivé : le geste répondrait 409, l'offre porte la raison."""
+        self._retenir(self.a)
+        self.assertIsNone(self._possible()['refus'])
+        devis = Devis.objects.create(company=self.company, client=self.client_a, reference='DEV-R104-10',
+                                     statut=Devis.Statut.ACCEPTE)
+        Calepinage.objects.filter(pk=self.pivot.pk).update(devis=devis)
+        self.assertIn('Devis accepté', self._possible()['refus'])
+        from django.utils import timezone
+
+        Calepinage.objects.filter(pk=self.pivot.pk).update(devis=None, archive_le=timezone.now())
+        self.assertIn('archivé', self._possible()['refus'])
+
+    def test_une_seule_version_conservee_ne_purge_pas_l_offre(self):
+        """R104-10-d — borne 1 : « Avant de retenir » survit à la purge du même geste."""
+        from apps.calepinage.services.parametres import enregistrer_parametres
+        from apps.calepinage.services.variantes import dernier_retour
+
+        enregistrer_parametres(self.company, {'presets': {'versions_conservees': 1}})
+        self._retenir(self.a)
+        self._retenir(self.b)
+        self.assertIsNotNone(self._possible())
+        self._revenir(self.b)
+        self.assertIsNotNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
+
+    def test_a_puis_b_puis_revenir_rend_l_etat_d_avant_b(self):
+        self._retenir(self.a)
+        avant, versions = self._etat(), self._versions()
+        self._retenir(self.b)
+        self._changer_l_electrique(11)
+        self.assertNotEqual(self._etat(), avant)
+        offre = self._possible()
+        self.assertEqual(offre['precedente'], {'id': self.a.pk, 'nom': 'Option A'})
+        self.assertNotEqual(offre['empreinte_avant'], offre['empreinte_courante'])
+        self.assertIn('Électrique', ' '.join(offre['avertissements']))
+        rendu = self._revenir(self.b)
+        self.assertTrue(rendu['exacte'], rendu)
+        self.assertEqual(rendu['retenue'], {'id': self.a.pk, 'nom': 'Option A'})
+        self.assertEqual(self._etat(), avant)
+        # Rien d'effacé ni de réécrit ; la variante quittée garde son dessin.
+        apres = self._versions()
+        self.assertEqual({pk: apres.get(pk) for pk in versions}, versions)
+        self.b.refresh_from_db()
+        self.assertEqual(self.b.roof_layout['zones'], _dessin(14)['zones'])
+
+    def test_l_empreinte_couvre_l_entree_electrique(self):
+        """Même dessin, autre entrée électrique : ce n'est PAS la pose d'avant."""
+        from apps.calepinage.services.variantes import _empreinte_complete
+
+        self.assertNotEqual(
+            _empreinte_complete(LAYOUT, self.ELEC),
+            _empreinte_complete(LAYOUT, {'entree_electrique': {'chaines': {'longueur': 10}}}))
+
+    def test_depuis_aucune_retenue(self):
+        avant = self._etat()
+        self.assertEqual(avant[3], [])
+        self.assertIsNone(self._possible())
+        self._retenir(self.a)
+        self.assertIsNone(self._possible()['precedente'])
+        rendu = self._revenir(self.a)
+        self.assertIsNone(rendu['retenue'])
+        self.assertTrue(rendu['exacte'], rendu)
+        dessin, _, resultat, retenues = self._etat()
+        self.assertEqual((dessin, resultat, retenues), (avant[0], avant[2], []))
+        self.assertIsNone(self._possible())
+
+    def test_retenir_la_pose_deja_courante_ne_gele_rien_et_n_offre_rien(self):
+        self._retenir(self.a)
+        jumelle = creer_variante(self.pivot, nom='Jumelle', roof_layout=_dessin(12))
+        versions, avant = self._versions(), self._etat()
+        self._retenir(jumelle)
+        self.assertEqual(self._versions(), versions)
+        self.assertEqual(self._etat()[:3], avant[:3])
+        self.assertIsNone(self._possible())
+
+    def test_deux_retours_de_suite(self):
+        depart = self._etat()
+        self._retenir(self.a)
+        apres_a = self._etat()
+        self._retenir(self.b)
+        self._revenir(self.b)
+        self.assertEqual(self._etat(), apres_a)
+        self.assertEqual(self._possible()['variante_id'], self.a.pk)
+        self._revenir(self.a)
+        self.assertEqual(self._etat()[0], depart[0])
+        self.assertEqual(self._etat()[3], [])
+
+    def test_le_verdict_du_retour_s_eteint_quand_la_conception_bouge(self):
+        from apps.calepinage.services.layout import enregistrer_layout
+        from apps.calepinage.services.variantes import dernier_retour
+
+        self._retenir(self.a)
+        self.assertIsNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
+        self._revenir(self.a)
+        pivot = Calepinage.objects.get(pk=self.pivot.pk)
+        self.assertEqual(dernier_retour(pivot)['variante_quittee'], {'id': self.a.pk, 'nom': 'Option A'})
+        self.assertTrue(dernier_retour(pivot)['exacte'])
+        enregistrer_layout(pivot, _dessin(20))
+        self.assertIsNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
+
+    def test_le_retour_garde_l_etude_de_pompage_saisie_depuis(self):
+        """Relecture R104-10 — revenir n'efface pas un pompage enregistré après « Retenir »."""
+        from apps.calepinage.services.resultat import modifier_resultat
+
+        self._retenir(self.a)
+        pivot = Calepinage.objects.get(pk=self.pivot.pk)
+        modifier_resultat(pivot, lambda r: r.update(pompage_saisie={'hmt': 40}, pompage_dernier={'debit': 5}))
+        self._revenir(self.a)
+        resultat = Calepinage.objects.get(pk=self.pivot.pk).resultat
+        self.assertEqual((resultat.get('pompage_saisie'), resultat.get('pompage_dernier')),
+                         ({'hmt': 40}, {'debit': 5}))
+
+    def test_le_verdict_du_retour_s_eteint_quand_une_autre_variante_est_retenue(self):
+        """Relecture R104-10 — une variante retenue APRÈS le retour n'est jamais dite « de nouveau retenue »."""
+        from apps.calepinage.services.variantes import creer_variante, dernier_retour
+
+        self._retenir(self.a)
+        self._revenir(self.a)
+        pivot = Calepinage.objects.get(pk=self.pivot.pk)
+        self.assertIsNotNone(dernier_retour(pivot))
+        nouvelle = creer_variante(pivot, nom='Nouvelle', roof_layout=pivot.roof_layout)
+        self._retenir(nouvelle)
+        self.assertIsNone(dernier_retour(Calepinage.objects.get(pk=self.pivot.pk)))
+
+    def test_precedente_modifiee_ou_supprimee_n_est_ni_ecrasee_ni_retenue(self):
+        self._retenir(self.a)
+        self._retenir(self.b)
+        CalepinageVariante.objects.filter(pk=self.a.pk).update(roof_layout=_dessin(3))
+        self.assertIn('a été modifiée depuis', ' '.join(self._possible()['avertissements']))
+        self.assertIsNone(self._revenir(self.b)['retenue'])
+        self.assertEqual(self._etat()[0]['zones'], _dessin(12)['zones'])
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.roof_layout, _dessin(3))
+        self._retenir(self.b)
+        self._retenir(self.a)
+        CalepinageVariante.objects.filter(pk=self.b.pk).delete()
+        self.assertIn('a été supprimée depuis', ' '.join(self._possible()['avertissements']))
+
+    def test_refus_nommes_sans_rien_ecrire(self):
+        self._retenir(self.a)
+        avant, versions = self._etat(), self._versions()
+        with self.assertRaises(VarianteRefusee) as capture:
+            self._revenir(self.b)
+        self.assertEqual((capture.exception.champ, capture.exception.etat), ('retenue', True))
+        self.pivot.versions.filter(resultat__has_key='avant_retenue').delete()
+        restantes = self._versions()
+        self.assertLess(len(restantes), len(versions))
+        with self.assertRaises(VarianteRefusee) as capture:
+            self._revenir(self.a)
+        self.assertEqual((capture.exception.champ, capture.exception.etat), ('version', True))
+        self.assertEqual((self._etat(), self._versions()), (avant, restantes))
+
+
+class RetourFraicheurTest(TestCase):
+    """R104-10 — une simulation à jour avant « Retenir » l'est de nouveau après le retour."""
+
+    def test_la_simulation_redevient_a_jour(self):
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services.comparaison import simulation_perimee_du_calepinage
+
+        from .acal_livrables_helpers import calepinage_simule_reel, modifier_la_conception, patch_materiel
+
+        # Aucun appel réseau : le service météo ne répond rien ici.
+        meteo = mock.patch('apps.calepinage.services.temperatures_tmy._temperatures_du_client', return_value=None)
+        meteo.start()
+        self.addCleanup(meteo.stop)
+        societe = Company.objects.create(nom='Retour frais', slug='retour-frais-r104')
+        modele = calepinage_simule_reel()
+        pivot = Calepinage.objects.create(
+            company=societe, lead_id=Lead.objects.create(company=societe, nom='Toiture frais').pk, titre='Frais',
+            roof_layout=copy.deepcopy(modele.roof_layout), resultat=copy.deepcopy(modele.resultat),
+            layout_hash=modele.layout_hash or '', version_moteur=modele.version_moteur or '')
+        autre = Calepinage(roof_layout=copy.deepcopy(modele.roof_layout))
+        modifier_la_conception(autre)
+
+        def perimee():
+            return simulation_perimee_du_calepinage(Calepinage.objects.get(pk=pivot.pk))
+
+        with patch_materiel():
+            depart = Calepinage.objects.get(pk=pivot.pk).resultat
+            self.assertFalse(perimee())
+            variante = creer_variante(pivot, nom='Autre pose', roof_layout=autre.roof_layout)
+            retenir_variante(variante)
+            self.assertTrue(perimee())
+            self.assertTrue(ne_plus_retenir(CalepinageVariante.objects.get(pk=variante.pk))['exacte'])
+            self.assertFalse(perimee())
+        self.assertEqual(Calepinage.objects.get(pk=pivot.pk).resultat, depart)
 
 
 class DupliquerTest(BaseVariantes):

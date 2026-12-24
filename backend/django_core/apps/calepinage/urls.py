@@ -27,6 +27,7 @@ from .views.parametres import (
     ParametresCalepinageView,
     SuggestionPenteIGNView,
 )
+from .views.facteur_co2 import FacteurCo2View  # D-ACAL-374
 from .views.parametres import RecalculerSimulationsView  # ACAL134
 # CALX2 — LE point de rattachement des ``@action`` du ``CalepinageViewSet``.
 # Un SEUL import ici, et il doit s'exécuter AVANT ``router.register`` (DRF
@@ -72,6 +73,8 @@ urlpatterns = [
     # n'y a jamais deux jeux de réglages pour une même société).
     path('parametres/', ParametresCalepinageView.as_view(),
          name='calepinage-parametres'),
+    path('parametres/facteur-co2/', FacteurCo2View.as_view(),
+         name='calepinage-parametres-facteur-co2'),
     # CAL237 — la suggestion de pente/azimut IGN (France seule). Elle vit sous
     # le préfixe ``parametres`` parce que c'est un RÉGLAGE société qui la
     # commande (``imagerie.pays == 'fr'``, CAL47) : elle ne sert aucun objet

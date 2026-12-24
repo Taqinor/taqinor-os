@@ -518,6 +518,11 @@ class PvReceptionAvantInstalleTests(SimpleTestCase):
         self.assertIsNone(regles_etape.refus_emission_pv_reception(
             self._chantier(self.S.INSTALLE), self._requete(False, False)))
 
+    def test_f9_le_409_qui_demande_le_motif_est_celui_du_contrat(self):
+        attendu = _contrat()['pv_reception_avant_installe']['exemple_409_sans_motif']
+        self.assertEqual(regles_etape.corps_motif_pv_reception(
+            self._requete(True, True), 'etat_invalide'), attendu)
+
     def test_directeur_passe_outre_et_le_journal_le_dit(self):
         chantier = self._chantier(self.S.PLANIFIE)
         with mock.patch('core.passe_outre.tracer') as trace:

@@ -49,6 +49,7 @@ from .acal_livrables_helpers import LAYOUT_SIMULABLE, patch_materiel
 from .test_cal171_planche import LAYOUT
 from apps.calepinage.models import Calepinage
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 CONTRAT = json.loads(
@@ -468,6 +469,23 @@ class EndpointDocumentsEnBaseTest(BaseApiCalepinage):
             self.assertFalse(document['disponible'], document['code'])
             self.assertEqual(document['motif_indisponible'],
                              MOTIF_SANS_SIMULATION_DOCUMENT, document['code'])
+
+    def test_co2_omis_nomme_le_reglage_tant_que_le_facteur_est_nu(self):
+        """D-ACAL-374 — l'écran dit quel réglage renseigner quand le
+        rapport d'étude n'imprime pas le CO₂ évité."""
+        self.calepinage.resultat = {'simulation': {'hash_entree': 'h'}}
+        self.calepinage.save(update_fields=['resultat'])
+        url = f'{url_detail(self.calepinage.pk)}documents/'
+        complet = {'g_kwh': 630, 'kg_kwh': 0.63, 'source': 'Essai',
+                   'date': '2026-01-15'}
+        cible = 'apps.parametres.selectors.facteur_co2_reseau'
+        for facteur in (None, dict(complet, date=None)):
+            with mock.patch(cible, return_value=facteur):
+                motif = self.api.get(url).data['co2_omis']['motif']
+            for reglage in ('Facteur d’émission du réseau', 'source', 'date'):
+                self.assertIn(reglage, motif)
+        with mock.patch(cible, return_value=complet):
+            self.assertIsNone(self.api.get(url).data['co2_omis'])
 
     def test_une_autre_societe_est_introuvable(self):
         reponse = self.api.get(f'{url_detail(self.etranger.pk)}documents/')

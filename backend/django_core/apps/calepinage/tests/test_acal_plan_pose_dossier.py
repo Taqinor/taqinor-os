@@ -25,6 +25,7 @@ from apps.calepinage.services.pack_technique import (
 from .acal_livrables_helpers import exiger_bibliotheques_pdf, patch_materiel
 from .test_cal173_empreinte import FauxCalepinage
 from .test_cal211_plan_pose import calepinage_de_pose
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 
 def _texte(octets):

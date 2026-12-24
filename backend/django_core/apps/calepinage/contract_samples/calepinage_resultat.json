@@ -27,6 +27,7 @@
       }
     }
   },
+  "r104_3_note": "R104-3 (23/12/2026) — `production_nature` : la fraîcheur de la simulation servie, dite par LA MÊME fonction que la liste (`services/fraicheur.py::nature_de_la_simulation`, `calepinage_liste.json`). `simulation_a_jour` : l'empreinte entière vient d'être comparée et rien n'a changé ; `simulation_perimee` : elle ne décrit plus le dossier (vaut aussi quand seule la batterie du devis a changé : `simule` reste alors `true` et les chiffres restent servis) ; `null` : aucune simulation. `simulation_non_verifiee` n'est servie que par la liste. La valeur servie est celle que la liste répète ensuite. `simule`, `simulation_perimee` et `motif` restent servis tels quels ; l'écran lit `production_nature` et ne retombe sur eux que devant un serveur d'avant. Clé de la réponse `GET resultat/` (variante comprise), jamais du résultat que les documents impriment. R104-3-P50 : un P50 rangé SANS `hash_entree` (ancien format) n'a pas d'empreinte à juger — `resultat/` sert alors la nature de la liste (`simulation_non_verifiee`, ou `simulation_perimee`), blocs `null`, `simule: false`, et le premier avertissement dit « Simulation non vérifiée : relancez la simulation. » à la place de « pas encore calculée ».",
   "exemple": {
     "calepinage": 1,
     "variante": 11,
@@ -914,7 +915,7 @@
       },
       "soutirage": null,
       "motif_absence": "",
-      "definition": "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au point de livraison. Couverture = énergie autoconsommée ÷ consommation (règle COUV-AUTO) — jamais production ÷ consommation. Autonomie = 1 − énergie importée ÷ consommation.",
+      "definition": "Taux d'autoconsommation = énergie autoconsommée ÷ production vue au point de livraison. Couverture = énergie autoconsommée ÷ consommation — jamais production ÷ consommation. Autonomie = 1 − énergie importée ÷ consommation.",
       "taux_source": "pose"
     },
     "batterie": {
@@ -1035,6 +1036,7 @@
       "poste_principal": null
     },
     "simulation_perimee": false,
+    "production_nature": "simulation_a_jour",
     "motif": "",
     "avertissements": [],
     "nomenclature": [
@@ -1457,6 +1459,7 @@
     "ombrage": null,
     "validation": null,
     "simulation_perimee": true,
+    "production_nature": "simulation_perimee",
     "motif": "simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026",
     "avertissements": [
       "simulation périmée : le document ou un réglage de la société a changé depuis le calcul du 19/09/2026"
@@ -1653,6 +1656,7 @@
     "ombrage": null,
     "validation": null,
     "simulation_perimee": false,
+    "production_nature": null,
     "motif": "",
     "avertissements": [
       "Calepinage non simulé : la pose est connue, la production ne l'est pas."
@@ -2683,6 +2687,7 @@
       "poste_principal": null
     },
     "simulation_perimee": false,
+    "production_nature": "simulation_a_jour",
     "motif": "",
     "avertissements": [],
     "nomenclature": [
@@ -2937,6 +2942,14 @@
   "acal1915_motifs": {"simulation": "Écart au devis non calculé : la pose n'a pas de simulation à jour. Lancez la simulation.", "devis_introuvable": "Écart au devis non calculé : le devis lié est introuvable dans votre société.", "a_resynchroniser": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.", "production_recalculee_au_rendu": "Écart au devis non calculé : ce devis imprime une production recalculée à son rendu (règles corrigées, ou chiffrage C&I ou agricole) ; l'atelier ne la lit pas sans rendre le devis.", "sans_production": "Écart au devis non calculé : le devis ne porte aucune production annuelle.", "simulation_incomplete": "Écart au devis non calculé : la simulation de la pose est incomplète (pertes de la société non renseignées), sa production n'est qu'une borne haute. La production du devis est retenue."},
   "batterie_du_devis_note": "P94-02 (D-ACAL-311) — `batterie_du_devis_non_simulee`, clé racine ABSENTE quand il n'y a rien à dire (réponse inchangée), servie quand trois faits sont réunis : un devis lié actif de la même société porte une ligne batterie, `autoconsommation.taux_couverture` est un nombre, et le bloc `batterie` n'a aucun `groupes` (la simulation n'a compté aucune batterie). `phrase` accompagne la couverture partout où elle se lit (étape Résultats, vue client, rapport d'étude) ; `geste` ne se lit qu'à l'atelier : relancer la simulation (elle prend la batterie du devis quand l'étape Électrique n'en désigne pas d'autre), désigner la batterie à l'étape Électrique quand le devis en porte plusieurs, la vend dans la seule option « avec » ou que l'installation est choisie sans batterie, ou le motif du bloc `batterie` quand il l'a omise pour une cause nommée (fiche sans rendement). Une simulation qui compte la batterie du devis range `simulation.batterie_du_devis` = `{produit, packs}` et la clé tombe. Source : `services/ecart_devis.py::batterie_du_devis_non_simulee`. Lecture pure : ni le devis ni la simulation ne sont modifiés.",
   "batterie_du_devis_non_simulee": {"reference": "DEV-202611-0071", "phrase": "Simulation faite sans la batterie du devis DEV-202611-0071 : la couverture et l'autoconsommation ne la comptent pas.", "geste": "Pour la compter, relancez la simulation."},
+  "r104_11_note": "R104-11 (23/12/2026) — `batterie_du_devis` {reference, lie, phrase, geste}, clé racine ABSENTE quand il n'y a rien à dire, posée par la vue `GET resultat/` SEULE (jamais dans `resultat_calepinage` : documents remis, rapport d'étude et leur empreinte inchangés). Servie quand une simulation est servie (`simule`) SANS batterie (`batterie.groupes` absent ou vide) et que le devis du dossier en vend une : le devis lié (`lie` vrai), sinon, sans devis lié, le dernier devis reçu du lead (`lie` faux). Aucune condition sur `autoconsommation.taux_couverture` : elle est dite aussi sans consommation connue. `phrase` : « comporte une batterie » quand l'option retenue du devis (ou sa seule option) la porte, « propose une option avec batterie » quand un devis à deux options retient l'option sans batterie (`batterie_du_devis_option`). `geste` : ce que l'atelier fait pour la compter. `batterie_du_devis_non_simulee` reste servie dans les mêmes cas qu'avant (rapport d'étude, vue client) ; un écran d'atelier qui reçoit les deux ne dit que `batterie_du_devis`.",
+  "batterie_du_devis": {"reference": "DEV-202611-0071", "lie": true, "phrase": "Le devis DEV-202611-0071 comporte une batterie : ces résultats sont calculés sans batterie.", "geste": "Pour la compter, relancez la simulation."},
+  "batterie_du_devis_option": {"reference": "DEV-202611-0071", "lie": false, "phrase": "Le devis DEV-202611-0071 propose une option avec batterie : ces résultats sont calculés sans batterie.", "geste": "Pour la compter, désignez-la à l'étape Électrique, puis relancez la simulation."},
+  "r104_4_note": "R104-4 / R104-6 (23/12/2026) — `consommation_a_renseigner` {raison, champ, cible}, clé racine ABSENTE quand la part de la consommation est servie ou qu'aucune simulation ne l'est ; calculée à la LECTURE par la vue `GET resultat/` seule (rien de rangé, empreintes de la simulation et des documents inchangées). `raison` : pourquoi la part manque, en clair. `champ` : le champ qui la débloque, avec le vocabulaire de `suppose[]` (fiche du lead ; sans lead, l'endroit de l'atelier), null quand rien n'est à renseigner (hors réseau, série non horaire…). `cible` : {lead, champ}, la forme de `suppose[].cible`, null sans lead : aucune cible servie n'ouvre « Affiner ma consommation ». `autoconsommation.motif_absence` reste servi tel quel. La cible vise le champ NOMMÉ : quand la fiche porte déjà une facture dont la simulation n'a tiré aucun kWh (`consommation_a_renseigner_fiche_non_lue`), `cible.champ` vaut `conso_mensuelle_kwh`, pas `facture`.",
+  "consommation_a_renseigner": {"raison": "La fiche du lead ne donne ni facture ni consommation : la part couverte, l'autoconsommation et le surplus ne sont pas calculés.", "champ": "fiche du lead : facture d'hiver", "cible": {"lead": 1742, "champ": "facture"}},
+  "consommation_a_renseigner_sans_lead": {"raison": "Aucune consommation n'est connue pour ce calepinage : la part couverte, l'autoconsommation et le surplus ne sont pas calculés.", "champ": "« Affiner ma consommation » à l'étape Panneaux", "cible": null},
+  "consommation_a_renseigner_hors_reseau": {"raison": "Installation hors réseau : rien n'est échangé avec le réseau, il n'y a donc ni autoconsommation ni surplus à calculer.", "champ": null, "cible": null},
+  "consommation_a_renseigner_fiche_non_lue": {"raison": "La simulation n'a tiré aucune consommation en kWh de la fiche du lead : la part couverte, l'autoconsommation et le surplus ne sont pas calculés.", "champ": "fiche du lead : consommation mensuelle déclarée (kWh)", "cible": {"lead": 1742, "champ": "conso_mensuelle_kwh"}},
   "consommation_du_devis_note": "R104-12 — `consommation_autre_que_le_devis`, clé racine ABSENTE quand il n'y a rien à dire (réponse inchangée), servie quand la consommation annuelle de la simulation (`consommation.total_kwh`) n'est pas celle que l'étude RANGÉE du devis lié a lue (écart de plus de 1 %, et d'au moins 12 kWh : en dessous, bruit d'arrondi ou d'année bissextile). `phrase` donne les deux valeurs et, pour chacune, la saisie ou le champ de la fiche du lead d'où elle vient ; `calepinage_kwh` / `devis_kwh` sont les deux lectures, jamais recalculées. Absente aussi sans devis lié actif de la même société, sans étude rangée au devis, sans consommation simulée, ou sur un fichier météo de moins de douze mois. Pour l'équipe seulement : ni la vue client ni un document ne la lisent. Source : `services/ecart_devis.py::_consommation_autre_que_le_devis`. Lecture pure : la consommation du devis n'est pas modifiée.",
   "consommation_autre_que_le_devis": {"reference": "DEV-202611-0071", "calepinage_kwh": 5856.0, "devis_kwh": 6120.0, "phrase": "Consommation comptée par an : 5\u202f856 kWh au calepinage, d'après « profil mensuel saisi » ; 6\u202f120 kWh au devis DEV-202611-0071, d'après « fiche du lead : facture d'hiver ». La part de la consommation couverte n'est pas calculée sur la même base."},
   "acal1915_ecart_devis_motif": {"ecart_devis": null, "ecart_devis_motif": "Écart au devis non calculé : devis à resynchroniser, il décrit une autre conception que cette pose.", "devis_lie_reference": "DEV-202611-0071"},

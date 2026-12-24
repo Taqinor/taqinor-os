@@ -301,7 +301,9 @@ def _pv_livraison(ctx, options, variante):
             "{exigible_maintenant} ({exigible_lettres}). Le Client reconnaît "
             "avoir reçu le matériel listé ci-dessus et devoir cette somme à "
             "{societe}.",
-            "La pose est programmée dès l'encaissement de cette somme.",
+            # P45-04 — pose commencée ou faite : rien à « programmer ».
+            *([] if options.get('pose_lancee') else
+              ["La pose est programmée dès l'encaissement de cette somme."]),
         ]))
     return [_article(cle, titre, par, ctx) for cle, titre, par in arts]
 

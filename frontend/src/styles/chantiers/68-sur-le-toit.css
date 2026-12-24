@@ -223,7 +223,6 @@
 .chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > span { order: 1; flex: 0 0 100%; max-width: 100%; line-height: 14px; }
 .chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > svg { width: 15px; height: 15px; }
 .chantiers-v2 .ch-toit__tuile[data-long]:not([data-etat='prise'], [data-etat='suivante']) > small { line-height: 15px; }
-.chantiers-v2 .ch-toit__tuile[data-long] > .ch-toit__pastille[data-role='a-envoyer'] { position: static; width: 15px; height: 15px; min-width: 0; padding: 0; border: 0; background: transparent; }
 .chantiers-v2 .ch-toit__tuile[data-long][data-etat='prise'] > span:not(.ch-toit__illisible) { height: auto; padding-top: 10px; line-height: 14px; }
 /* Image non chargée, sans vignette : une icône dans le coin, jamais sur le nom. */
 .chantiers-v2 .ch-toit__tuile[data-etat='prise'] > .ch-toit__illisible {
@@ -244,7 +243,8 @@
 }
 .chantiers-v2 .ch-toit__pastille[data-role='prise'] svg { width: 13px; height: 13px; stroke-width: 3.4; }
 .chantiers-v2 .ch-toit__pastille[data-role='a-envoyer'] {
-  left: 5px; width: 24px; border-radius: 8px; color: var(--ch-or-texte);
+  left: 4px; gap: 3px; padding: 0 5px; border-radius: 8px; font-size: 13px; font-weight: 700;
+  color: color-mix(in srgb, var(--ch-or-texte) 62%, var(--ch-texte-1));
   background: color-mix(in srgb, var(--ch-or) 14%, var(--ch-surface));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ch-or) 45%, var(--ch-surface)), 0 2px 6px color-mix(in srgb, var(--ch-navy) 18%, transparent);
 }
@@ -261,8 +261,8 @@
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'][data-long] { flex-flow: row wrap; align-content: center; gap: 0 4px; padding: 0 2px; }
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'][data-long] > span { order: -1; flex: 0 0 100%; line-height: 14px; }
 .chantiers-v2 .ch-toit__tuile[data-etat='suivante'][data-long] > svg { width: 14px; height: 14px; }
-/* En file : la pastille en haut à gauche, le libellé et « à envoyer » dessous (jamais sous la pastille). */
-.chantiers-v2 .ch-toit__tuile[data-etat='en-file'] { justify-content: flex-end; gap: 0; padding-bottom: 3px; border-style: solid; border-color: var(--ch-or); }
+/* À envoyer : la photo du téléphone, cernée d'or, « à envoyer » en haut à gauche. */
+.chantiers-v2 .ch-toit__tuile[data-attente] { box-shadow: 0 0 0 2px var(--ch-or); }
 .chantiers-v2 .ch-toit__tuile small { font-size: 13px; font-weight: 700; line-height: 14px; color: color-mix(in srgb, var(--ch-or-texte) 62%, var(--ch-texte-1)); }
 .chantiers-v2 .ch-toit__case {
   display: flex;

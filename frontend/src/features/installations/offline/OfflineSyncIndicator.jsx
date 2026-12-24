@@ -12,9 +12,14 @@ import { useState } from 'react'
 import { CloudOff, RefreshCw, AlertTriangle } from 'lucide-react'
 import { Button, Badge } from '../../../ui'
 import { useFieldOutbox } from './useFieldOutbox'
-import { fieldOutbox } from './fieldOutbox'
+import { BINARY_OPS, fieldOutbox } from './fieldOutbox'
 import { estConflit } from './outbox'
 
+// Ce qu'un technicien lit d'un envoi refusé, plutôt que son code.
+const NOMS = {
+  [BINARY_OPS.PHOTO_INTERVENTION]: 'Photo', [BINARY_OPS.CHOIX_PHOTOS_CLIENT]: 'Photos pour le client',
+  [BINARY_OPS.MOT_POUR_DEMAIN]: 'Mot pour demain',
+}
 const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 export default function OfflineSyncIndicator() {
@@ -85,7 +90,7 @@ export default function OfflineSyncIndicator() {
           {failed.map((op) => (
             <li key={op.client_op_id} className="flex items-center justify-between gap-2">
               <span className="flex-1 text-destructive">
-                {op.op_type} — {op.serverError}
+                {NOMS[op.op_type] ?? op.op_type} — {op.serverError}
                 {op.attempts > 1 ? ` (${op.attempts} tentatives)` : ''}
               </span>
               {/* ACHT33 — une op en conflit se REJOUE (le terminal écrase la

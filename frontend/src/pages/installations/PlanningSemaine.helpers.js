@@ -76,7 +76,7 @@ export function remedesDe(semaines) {
       const pris = vus.has(cle)
       vus.add(cle)
       const carte = cartes.find((c) => c.installation_id === x.installation_id && (k.cartes ?? []).includes(c.intervention_id))
-      return { ...x, conflit: k, pris, replanifier: true, ancienne_date: k.date, intervention_id: carte?.intervention_id, jour_total: carte?.jour_total,
+      return { ...x, conflit: k, pris, materiel_manques: carte?.materiel_manques, replanifier: true, ancienne_date: k.date, intervention_id: carte?.intervention_id, jour_total: carte?.jour_total,
         ligne: { equipe_id: k.equipe_id }, jalon: jalonsAvant(jalons.filter((j) => j.installation_id === x.installation_id), x.date)[0],
         client: carte?.client ?? cartes.find((c) => c.installation_id === x.installation_id)?.client ?? x.reference,
         modifiable: (k.cartes ?? []).every((id) => cartes.find((c) => c.intervention_id === id)?.peut_modifier !== false) }
@@ -214,6 +214,9 @@ export function compteDuPropose(id, noms, comptes) {
 
 // Phrases d'un conflit, et causes d'un risque météo.
 export const enPersonnes = (noms) => ((noms ?? []).length ? noms.join(' et ') : 'La personne')
+// E15 — pourquoi CE créneau : la règle du serveur (`propositions_chantier`), dite en clair. Ni la
+// charge ni la distance ne sont servies : aucun chiffre n'est écrit.
+export const raisonRemede = (x) => `Pourquoi : ${x.nom_personne?.trim() || x.technicien_nom || 'cette personne'} n’a ni chantier ni absence ce jour-là, et figure parmi les moins chargés.${x.materiel_manques === 0 ? ' Le matériel est complet.' : x.materiel_manques > 0 ? ` Attention : ${x.materiel_manques} ${pluriel(x.materiel_manques, 'article')} à commander avant.` : ''}`
 export const enLettres = (n) => EN_LETTRES[n] ?? n
 // Qui est en double : une équipe, ou une ou plusieurs PERSONNES (`genre: personne`), dont les
 // cartes peuvent être sur deux lignes. Le conflit se lit donc par ses cartes, pas par l'équipe.
@@ -228,3 +231,27 @@ export const alerteConflit = (k, cartes, ligne) => (k.genre === 'absence' ? (k.p
 // sert `meteo` nul sans prévision ; ni ciel ni température ne sont servis, donc pas écrits.
 export const CAUSES_METEO = { pluie: 'Pluie', vent: 'Vent fort' }
 export const causesDe = (risques) => [...new Set(risques.flatMap((r) => r.causes ?? []))].map((k) => CAUSES_METEO[k]).filter(Boolean)
+
+// Décision du 24/12 — la bande météo ne disparaît jamais sans le dire, jour par jour : risque
+// annoncé, position à renseigner (jamais la météo d'une autre ville), prévision pas encore lue
+// (le serveur en lit huit jours, aujourd'hui compris), ou aucun risque annoncé. Les jours voisins
+// de même état se rejoignent. Ni ciel ni température : le serveur ne les sert pas.
+export const JOURS_DE_PREVISION = 7
+const EXPOSES = ['pose', 'raccordement', 'mise_en_service', 'reverification_62446']
+export function bandeMeteo(data, aujourdhui) {
+  const horizon = decaler(aujourdhui, JOURS_DE_PREVISION)
+  const cartes = (data.equipes ?? []).flatMap((eq) => (eq.jours ?? []).flatMap((j) => (j.cartes ?? []).filter((c) => c.type == null || EXPOSES.includes(c.type)).map((c) => ({ ...c, date: j.date }))))
+  return (data.jours ?? []).reduce((l, { date }, i) => {
+    const risques = (data.meteo?.risques ?? []).filter((r) => r.date === date)
+    const chantiers = [...new Map(cartes.filter((c) => c.date === date).map((c) => [c.installation_id, c])).values()]
+    const sans = chantiers.filter((c) => c.latitude === null || c.longitude === null)
+    const etat = risques.length ? 'risque' : !chantiers.length || date < aujourdhui ? 'vide' : date > horizon ? 'attente'
+      : sans.length === chantiers.length ? 'sans' : data.meteo ? 'calme' : 'attente'
+    const avant = l[l.length - 1]
+    if (avant?.etat === etat && etat !== 'risque') {
+      avant.fin = i
+      avant.sans.push(...sans.filter((c) => !avant.sans.some((x) => x.installation_id === c.installation_id)))
+    } else l.push({ etat, debut: i, fin: i, risques, sans: [...sans] })
+    return l
+  }, [])
+}

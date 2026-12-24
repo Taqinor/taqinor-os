@@ -232,3 +232,31 @@ Le vérificateur avait raison : mon commit 1d69085088 gardait l'accord sous une 
 **Reste possible** : si le téléphone se dit connecté alors que rien ne répond, et avant que le bandeau « Hors ligne » l'ait vu, la recharge peut encore partir.
 
 **Non vérifié** : pile réelle, vrai téléphone, service worker de production, e2e, tests serveur.
+
+## Verdict du tour 5 — réponses
+`verdicts-5/TelJournee.md` n'était pas dans la tête d'intégration : corrigé d'après le message seul.
+Commits : 8410847bed et 480b4a3ead (« Ensuite », « À charger » : à prendre ensemble, le premier ne tient pas seul), 9c90b9c7f7 (ouverture), 39905555a9 (titres), 1c5c762d94 (accord), 753438ea08 (essais).
+
+| Point | Sort |
+|---|---|
+| T3-J1, deuxième arrêt | fermé : « Aujourd'hui · Omar Tazi » avant « Demain … », même ligne que la maquette, une par arrêt ; ordre de l'heure promise (`fenetre_debut`), puis les arrêts sans heure dans l'ordre de la tournée. Ni annulé ni fini. **À savoir** : chaque arrêt ajoute 53 px. Un arrêt : 844 px, inchangé. Deux arrêts : 896 px, l'écran défile et « Il me manque du matériel » passe en partie sous le bouton or. |
+| T5-J1, attente | fermé : « Chargement… » pendant la lecture ; lecture impossible : « Liste non chargée » ; « à renseigner » seulement si l'écran Matériel, lu, n'a rien pour demain. |
+| T5-J1, « tout est déjà sorti » | fermé, **la faute était à l'écran** : voir ci-dessous. |
+| T4-J4, seconde notice | essai ajouté : accord donné, tournée relue encore « a_accepter », écran rouvert : ni notice, ni bouton, un seul accord envoyé. Pas rejoué sur la pile. |
+| T5-J2, page vide | fermé. Cause : l'attente ne s'affichait qu'entre 300 et 500 ms, puis plus rien. La silhouette de l'écran est là dès la première image. **Même défaut, pas corrigé** : `InterventionsPage.jsx`, `MesActivitesPage.jsx`, `WarrantiesPage.jsx` (`showSpinner` lu sans `showSkeleton`). |
+| T5-J3, titres coupés hors ligne | fermé : l'état d'envoi s'ajoutait à la barre du haut et ne laissait que 17 à 34 px au titre. Hors ligne, au téléphone, l'emblème, « FR » et le Copilote (muet sans réseau) s'effacent : 114 px. Vaut pour tous les écrans de l'ERP au téléphone. |
+| T5-J4, autre barre du bas | **pas corrigé, la coque n'est pas à moi : à router à la transverse.** La liste des écrans est à deux endroits, à changer ensemble : `coque/CoqueChantiers.jsx` (`AVEC_BARRE`) et `layout/BottomTabBar.jsx` (`porteSaBarre`). Aujourd'hui : `/chantiers` et `/chantiers/materiel`. Vérifier que chaque écran ajouté passe bien par `CoqueChantiers`, sinon il n'aurait plus aucune barre. |
+| T5-J5, accord | fermé : « 1 photo requise », « 6 photos requises ». |
+
+### « À charger demain matin » : la clé lue
+- Je lisais `demain.a_charger` (`ma-tournee`), et sans préparation `a_charger.equipes` (`chantiers/materiel/`), **filtré sur le seul chantier `demain.installation`**.
+- Or `demain` ne porte que la PREMIÈRE intervention du lendemain (`journee_terrain.demain`, `.first()`). Son chantier est `deja_sorti` ; la seconde pose, avec ses panneaux et son onduleur, est un autre élément de `equipes`, que je jetais.
+- La liste de Matériel est donc bien servie. L'écran additionne maintenant toutes les sorties de demain ; la préparation du premier chantier garde la main pour lui, car elle sait ce qui est coché « chargé ».
+- Établi en lisant le code et rejoué avec une réponse simulée de cette forme ; les données de la pile ne me sont pas accessibles.
+- **Reste au serveur** : `demain` ne sert qu'une intervention. La ligne « Demain … » nomme donc un seul chantier quand il y en a deux.
+
+**Preuve** : 9 essais échouent sur l'ancien code et passent sur le nouveau. Chromium 390×844, API simulée, un arrêt : carte 72-285, « Ensuite » 516-643, « Il me manque » 653-701, or 716-772, barre 780-844, comme avant.
+
+**Suite entière, trois passages** : en cours au moment de ce commit, résultats au commit suivant.
+
+**Non vérifié** : pile réelle, vrai téléphone, e2e, tests serveur.

@@ -39,10 +39,19 @@ test('Matériel — en plein cadre au bureau, chaque liste défile dans sa carte
   plein('.mat-defile', { 'min-height': '0' })
   plein('.mat-defile > ul', { 'min-height': '0', 'overflow-y': 'auto' })
   plein('.mat-bouton-or', { 'margin-top': 'auto' })
-  // Les équipes défilent, jamais le bouton d'impression.
-  plein('.mat-commande', { 'min-height': '260px' })
+  // Les articles et les équipes défilent, jamais les boutons.
+  plein('.mat-commande', { 'min-height': '296px' })
+  plein('.mat-commande__liste', { 'min-height': '0', 'overflow-y': 'auto' })
+  plein('.mat-commande > :not(.mat-commande__liste)', { flex: 'none' })
   plein('.mat-charger__equipes', { 'min-height': '0', 'overflow-y': 'auto' })
   plein('.mat-charger > .mat-geste', { flex: 'none' })
+})
+
+test('Matériel — ce qui dépasse à droite se voit : bord fondu, et une fenêtre basse se resserre', () => {
+  verifier('.chantiers-v2 [data-dessous]', { 'mask-image': 'linear-gradient(to top, transparent, var(--ch-texte-1) 28px)' })
+  const basse = '(min-width: 1366px) and (min-height: 760px) and (max-height: 859px)'
+  verifier(".ch-coque[data-cadre='plein'] .mat-commande", { 'min-height': '268px' }, basse)
+  verifier(".ch-coque[data-cadre='plein'] .mat-commande .mat-sous", { display: 'none' }, basse)
 })
 
 test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque » en or, signe sur 12 px', () => {
@@ -51,6 +60,11 @@ test('Matériel — bandeau des 7 jours : pastille d\'un cinquième, « ! manque
   // Sélecteur doublé : à poids égal, la règle grise écrite plus bas l'emportait.
   verifier('.chantiers-v2 .mat-sept__jour.mat-sept__jour--manque span', { color: 'color-mix(in srgb, var(--ch-or) 62%, var(--ch-navy-texte))' })
   verifier('.chantiers-v2 .mat-sept__jour span > b', { width: '12px' })
+})
+
+test('Matériel — six ou sept jours : une ligne par texte, le signe s\'efface quand la place manque', () => {
+  verifier('.chantiers-v2 .mat-sept__serre .mat-sept__jour', { flex: '1 1 0', padding: '0 4px', 'white-space': 'nowrap' })
+  verifier('.chantiers-v2 .mat-sept__serre .mat-sept__jour span > :is(b, svg)', { display: 'none' }, 'mat (max-width: 1239px)')
 })
 
 test('Matériel — textes, tuiles et jauge de la maquette', () => {

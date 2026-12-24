@@ -52,6 +52,7 @@ from apps.calepinage.services.validation import ecart_vs_pvcalc
 from apps.calepinage.tests.test_calx5_simulation import (
     MATERIEL, REGLAGES, _Calepinage, _reponse_meteo,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 GOLDEN = (pathlib.Path(__file__).resolve().parent / 'golden_simulation'
           / 'multi_pans_est_ouest_un_onduleur.json')

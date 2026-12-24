@@ -209,15 +209,16 @@ def _consommation_payload(intervention):
 
 
 def _reserves_payload(intervention, prenoms=False):
+    from .texte_libre import sans_montant  # P45-01 : selon qui demande le PDF
     return [
         {
-            'description': r.description,
+            'description': sans_montant(r.description),
             'statut': r.get_statut_display(),
             # APDF41 — jamais l'identifiant de connexion sur un document
             # client (nom complet, sinon raison sociale).
             'assignee': (_nom_servi(r.assignee, intervention.company, prenoms)
                          or None) if r.assignee_id else None,
-            'resolution': r.resolution,
+            'resolution': sans_montant(r.resolution),
         }
         for r in intervention.reserves.all() if r.retiree_le is None  # ACHT1528
     ]

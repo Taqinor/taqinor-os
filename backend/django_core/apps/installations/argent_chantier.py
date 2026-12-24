@@ -104,16 +104,30 @@ def _depense(installation, materiel):
     return valeur, ('materiel_sorti' if valeur is not None else None)
 
 
+def _acompte(installation):
+    """``(montant de l'acompte, reçu ?)`` ; ``(None, None)`` sans devis."""
+    from apps.ventes.selectors import acompte_paye_pour_devis, acomptes_des_ventes
+    if not installation.devis_id:
+        return None, None
+    return (acomptes_des_ventes([installation.devis])[installation.devis_id],
+            acompte_paye_pour_devis(installation.devis_id, installation.company))
+
+
 def argent_du_chantier(installation, user):
     """Le bloc argent ; l'appelant a déjà vérifié les droits de vente."""
     from apps.ventes.selectors import etat_vente
 
     etat = etat_vente(installation.devis, user) if installation.devis_id else None
+    acompte_ttc, acompte_recu = _acompte(installation)
     echeances = (etat or {}).get('prochaines_echeances') or []
     data = {
         'installation': installation.id,
         'reference': installation.reference,
         'vendu_ttc': etat['prix_convenu_ttc'] if etat else None,
+        # Tour 5, F-2 — deux valeurs distinctes : l'acompte (première tranche
+        # de l'échéancier, reçue ou non) et le total encaissé à ce jour.
+        'acompte_ttc': acompte_ttc,
+        'acompte_recu': acompte_recu,
         'encaisse_ttc': etat['paye_ttc'] if etat else None,
         'reste_ttc': etat['reste_a_payer_ttc'] if etat else None,
         # Les échéances servies par la vente sont des tranches « à faire ».
