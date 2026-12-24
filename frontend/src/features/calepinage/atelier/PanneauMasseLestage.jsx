@@ -3,6 +3,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { formatNumber } from '../../../lib/format'
 import { Card, Spinner } from '../../../ui'
+import StateBlock from '../../../components/StateBlock'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 import { chargeParPointDeFixation, enClair, libelleDe, provenanceEntree } from './PanneauMasseLestage.helpers'
 
 /* ============================================================================
@@ -287,7 +289,7 @@ export default function PanneauMasseLestage({ calepinageId: idPropose = null }) 
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl ?? null
 
-  const { data, loading, error } = useResource(
+  const { data, loading, error, refetch } = useResource(
     () => calepinageApi.calepinages.masseLestage(calepinageId),
     calepinageId,
     {
@@ -302,19 +304,22 @@ export default function PanneauMasseLestage({ calepinageId: idPropose = null }) 
   // équivalence D12) : aucun second appel bloquant, le bloc « Choix de la
   // zone » s'affiche déjà sans lui et l'enrichit dès qu'il arrive.
   const zoneRetenue = data?.lestage?.zone ?? null
-  const { data: reglagesLestage } = useResource(
+  const {
+    data: reglagesLestage, error: erreurCatalogue, refetch: relireCatalogue,
+  } = useResource(
     () => calepinageApi.calepinages.zonesLestage(),
     zoneRetenue ? `${calepinageId}-zone-${zoneRetenue.code || 'aucune'}` : null,
     {
       select: (reponse) => reponse?.data?.lestage ?? null,
       enabled: Boolean(zoneRetenue),
+      errorMessage: 'La liste des zones de la société n’a pas pu être lue.',
     },
   )
 
   if (loading) return <Spinner />
   if (error) {
     return (
-      <p className="text-sm text-destructive" role="alert" data-testid="calx17-erreur">{error}</p>
+      <div data-testid="calx17-erreur"><StateBlock error={error} onRetry={refetch} /></div>
     )
   }
   if (!data) return null
@@ -331,6 +336,10 @@ export default function PanneauMasseLestage({ calepinageId: idPropose = null }) 
         zonesCatalogue={reglagesLestage?.zones}
         chemin={cheminReglagesLestage(lestage)}
       />
+      {erreurCatalogue && (
+        <AvisLectureEnEchec testId="calx362-catalogue-erreur" message={erreurCatalogue}
+          onReessayer={relireCatalogue} />
+      )}
       <BlocFixation charge={chargeParPointDeFixation(data)} />
       <Card className="p-4" data-testid="calx17-feuille">
         <h3 className="text-sm font-semibold">Feuille de lestage</h3>
