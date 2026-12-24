@@ -1002,3 +1002,25 @@ Têtes jugées ci-dessous ; `cloud6b-suite` et `cloud7b-suite` ont avancé depui
 - **2 gardes rouges apportés** : `check_calepinage_ecrivains_layout` (`ecrituresAtelier.js:19`) ; `check_frontend_query_params` (`api/calepinageApi.js:66`, remède : le commentaire `// parametres-requete: …`).
 - Le défaut le plus grave que 5b corrige (renvoi d'une VARIANTE écrit sur le calepinage principal) est déjà corrigé dans 80b.
 - À reprendre un par un sur 80b (s'appliquent seuls, tests non joués) : `e1f06cf664`, `ca3ac1f72c`, `131f485980`, `d321bc2639`, `7c425efc6f`, `8dc725a98f`, `2db3ede299`, `c5186c823a`, `b430c58da1` ; les autres sont à réécrire sur les fonctions de 80b.
+
+## `cloud8-preuves` (tête neuve), `lecture-seule-guide`, `telephone-109` (juge Opus ; fusions jugées sur 80b `c57e71df7d`)
+
+### `lot69/telephone-109` @ `b8ad47758d` — **PEUT ENTRER** (déjà dans `integration-81`)
+
+- Un conflit sur 80b, test seulement : `atelier/coque/BarreProjet.test.jsx` → garder les deux blocs, retirer le second `import { readFileSync }`, refermer le `describe` de 80b. C'est la résolution d'`integration-81`.
+- vitest 6 fichiers → 551 tests, 0 échec ; ACAL1312 vert (`themeAtelier.test.mjs:1043` ; version « à l'identique dans la 56 » essayée : 10/10). Aucun rouge apporté.
+- Optionnel, à trancher : `56-coque-responsive.css` passe de 2 096 à 2 169 lignes (2 065 sur `main`) — la règle « ≥ 2 000 lignes ne grossit pas » n'est pas lue par `check_forme_code` pour le CSS, et ACAL1312 impose d'y mettre ces `@media`.
+
+### `lot69/lecture-seule-guide` @ `3dd681ee7f` — **NE PEUT PAS ENTRER en l'état** (une ligne de test)
+
+- Verte seule (68/68) ; fusionnée sur 80b, 6 rouges dans `Rail.usage.test.jsx` (« Écrans guidés en lecture seule », étapes `resultats` et `documents`) : 80b a ajouté entre-temps les boutons « Versions de la pose (1) » et « Régler : … », absents de la liste blanche. Correction essayée : `Rail.usage.test.jsx:258`, ajouter `Versions de la pose|Régler : ` à `LECTURES_GUIDE` → 68/68. (Même cause que le refus d'`electrique-lecture`.)
+- Le changement produit est bon : sonde sur 6 étapes × 3 causes, chaque commande active actionnée — en Guidé, aucune écriture atteignable.
+- Optionnel (hérité, mode Expert) : `commun/ZoneEcriture.jsx` ne ferme que le dossier ARCHIVÉ ; « Remettre » et « Simuler » restent actifs sur un devis accepté ; le serveur refuse `simuler` (409) mais, à la lecture, `remettre-document` n'appelle pas ce verrou.
+
+### `lot69/cloud8-preuves` @ `2c50edeac3` — **NE PEUT PAS ENTRER** (2 motifs sur 3 tiennent, + des fichiers temporaires)
+
+- Motif 1 NON LEVÉ : `check_test_placement` rc 1 — 10 fichiers mal placés, `frontend/e2e/acceptation/acal11.spec.js` à `acal20.spec.js` (son `RAPPORT.md` l'admet).
+- Motif 2 NON LEVÉ : 53 images uniformes sur 101 dans `docs/qa-explorer/captures/2026-12-23` et `2026-12-24` ; le relevé `2026-12-24-b8fbad309.results.json` (27 étapes PASS) cite 14 captures blanches et 1 absente. Cause lue : `nettoyer()` (`acal11.spec.js`) va sur `about:blank` AVANT la capture de `_oracles.js`.
+- Motif 3 LEVÉ : ACAL2162, ancien relevé retiré, la spec vérifie la cote et son trait de rappel (9 passés).
+- **Neuf** : 4 fichiers `.pdf.tmp` commités (`docs/audits/acceptation/ACAL/captures/ACAL2035-rapport-{apres-revision,deux,relu,un-seul}.pdf.tmp`, ≈ 951 Ko chacun) — à retirer. Optionnel : des cookies JWT de la pile locale dans les zips Playwright (dépôt public).
+- Aucun code produit ; aucun secret ni nom de client réel trouvé par sondage.
