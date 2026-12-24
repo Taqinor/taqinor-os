@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), peutAcheter: true, peutEcrire: true }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), noter: vi.fn(), equipes: vi.fn(), planifier: vi.fn(), intervention: vi.fn(), mobile: false, peutAcheter: true, peutEcrire: true }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
 vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
+vi.mock('../../../ui/ResponsiveDialog', async (importer) => ({ ...(await importer()), useIsMobile: () => mocks.mobile }))
 vi.mock('../../sav/useDroitMetier', () => ({ default: () => mocks.peutEcrire }))
 vi.mock('../../../ui', async (importer) => {
   const ui = await importer()
@@ -24,6 +25,10 @@ vi.mock('../../../api/installationsApi', () => ({
     commanderBesoin: (...a) => mocks.commanderBesoin(...a),
     getApprovisionnement: (...a) => mocks.appro(...a),
     getLienWhatsappChantier: (...a) => mocks.lien(...a),
+    noterNouvelleDonnee: (...a) => mocks.noter(...a),
+    getEquipesTerrain: (...a) => mocks.equipes(...a),
+    planifierPose: (...a) => mocks.planifier(...a),
+    updateIntervention: (...a) => mocks.intervention(...a),
   },
 }))
 
@@ -48,7 +53,7 @@ const rendre = async (r = reponse()) => {
   return vue
 }
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true; mocks.peutEcrire = true })
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true; mocks.peutEcrire = true; mocks.mobile = false })
 
 describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
   it('aucun prix rendu, même si la réponse en portait un', async () => {
@@ -174,10 +179,10 @@ describe('MaterielChantiers — rejeu 4 F2', () => {
     }))
     expect(container.querySelector('.mat-tuile--pose b').textContent).toBe('à dater')
     expect(container.textContent).not.toMatch(/jour à renseigner/)
-    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour où une pose commence/)
+    expect(container.querySelector('.mat-sept__total').textContent).toMatch(/^1\s*jour de pose, /)
     cleanup()
     const deux = await rendre(reponse((d) => { d.poses_7_jours.jours = 2 }))
-    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours où une pose commence/)
+    expect(deux.container.querySelector('.mat-sept__total').textContent).toMatch(/^2\s*jours de pose, /)
   })
 })
 
@@ -196,7 +201,7 @@ describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
   it('le bandeau compte des JOURS de début de pose et le dit, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 prêts et 2 avec un manque$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours de pose, 3 prêts et 2 avec un manque$/)
     expect(bandeau.textContent).not.toMatch(/complet/)
     expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/prêt$/)
   })
@@ -303,7 +308,7 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jour
   it('phrase courte, accordée : « 1 prêt », jamais « au matériel complet »', async () => {
     const { container } = await rendre(reponse((d) => { d.poses_7_jours.prets = 1 }))
     const phrase = container.querySelector('.mat-sept__total').textContent
-    expect(phrase).toMatch(/: 1 prêt et 2 avec un manque$/)
+    expect(phrase).toMatch(/, 1 prêt et 2 avec un manque$/)
     expect(phrase).not.toMatch(/au matériel|complet/)
   })
 
@@ -474,7 +479,8 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull()
   })
 
-  it('MAT-2 : datée sans équipe → « Choisir l’équipe », dialogue ouvert sur la date servie', async () => {
+  it('MAT-2 : datée sans équipe → « Choisir l’équipe » ; au téléphone, le geste du planning sur la date servie', async () => {
+    mocks.mobile = true
     await rendre(reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { date_pose: '2026-12-21', equipe: null, geste: 'fixer_date_pose' }) }))
     const bouton = within(ligneDe(/Villa Idrissi/)).getByRole('button', { name: 'Choisir l’équipe' })
     expect(bouton.dataset.date).toBe('2026-12-21')
@@ -519,6 +525,143 @@ describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
     mocks.peutEcrire = false
     await rendre()
     expect(within(ligneDe(/Ferme Aït Lahcen/)).getByRole('link', { name: 'Ouvrir la fiche' }).getAttribute('href')).toBe('/chantiers?id=107')
+  })
+})
+
+describe('MaterielChantiers — ACHT1403, verdict 2 du lot 3', () => {
+  const ligneDe = (nom) => screen.getByRole('link', { name: nom }).closest('li')
+
+  it('G1 : « Imprimer » la liste d’un chantier sort une feuille propre, posée sur la page et seule imprimée', async () => {
+    const imprime = vi.spyOn(window, 'print').mockImplementation(() => {})
+    mocks.appro.mockResolvedValue(reponseContrat('installations', 'chantier_approvisionnement'))
+    await rendre()
+    const u = userEvent.setup()
+    await u.click(within(ligneDe(/Villa Bennani/)).getByRole('button', { name: 'Liste de chargement' }))
+    await u.click(await screen.findByRole('button', { name: 'Imprimer' }))
+    expect(imprime).toHaveBeenCalledTimes(1)
+    const feuille = document.querySelector('body > .mat-feuille')
+    expect(feuille.textContent).toMatch(/^Liste de chargementVilla Bennani/)
+    expect(feuille.textContent).toMatch(/pose mercredi 23 décembre · Équipe Hamza/)
+    const lignes = [...feuille.querySelectorAll('tbody tr')].map((l) => l.textContent)
+    expect(lignes.some((l) => /^Panneau Canadian Solar 710W.*10$/.test(l))).toBe(true)
+    expect(lignes.some((l) => /^Câble solaire 6 mm².*60 m$/.test(l))).toBe(true)
+    expect(feuille.textContent).not.toMatch(/DH|MAD|prix/i)
+    expect(regle('body:has(> .mat-feuille) > :not(.mat-feuille)', 'print').display).toMatch(/^none/)
+    expect(regle('.mat-feuille').display).toBe('none')
+    await u.click(screen.getAllByRole('button', { name: 'Fermer' })[0])
+    expect(document.querySelector('.mat-feuille')).toBeNull()
+    imprime.mockRestore()
+  })
+
+  it('G1 : « Imprimer la liste de chargement » du lendemain : même feuille, retirée après l’impression', async () => {
+    let feuille
+    const imprime = vi.spyOn(window, 'print').mockImplementation(() => { feuille = document.querySelector('body > .mat-feuille')?.textContent })
+    await rendre()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Imprimer la liste de chargement' }))
+    expect(feuille).toMatch(/À charger pour le samedi 19 décembre/)
+    expect(feuille).toMatch(/Usine Atlas Plast — Mohammedia/)
+    window.dispatchEvent(new Event('afterprint'))
+    await vi.waitFor(() => expect(document.querySelector('.mat-feuille')).toBeNull())
+    imprime.mockRestore()
+  })
+
+  it('G2 : « Ouvrir WhatsApp » note la nouvelle au journal puis relit l’écran ; « Annuler » ne note rien', async () => {
+    const ouvre = vi.spyOn(window, 'open').mockImplementation(() => null)
+    mocks.lien.mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+    mocks.noter.mockResolvedValue({ data: {} })
+    await rendre()
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await u.click(await screen.findByRole('button', { name: 'Annuler' }))
+    expect(mocks.noter).not.toHaveBeenCalled()
+    const lectures = mocks.get.mock.calls.length
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    // Marge haute du titre : le pied marqué est l'enfant direct du dialogue commun.
+    expect((await screen.findByRole('dialog')).querySelector(':scope > .mat-apercu__pied')).toBeTruthy()
+    expect(regle("[role='dialog']:has(> .mat-apercu__pied)")['padding-top']).toMatch(/^max\(20px/)
+    await u.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
+    expect(ouvre).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
+    await vi.waitFor(() => expect(mocks.get.mock.calls.length).toBe(lectures + 1))
+    expect(mocks.noter).toHaveBeenCalledExactlyOnceWith(107)
+    mocks.noter.mockRejectedValueOnce({ response: { data: { detail: 'Chantier clôturé.' } } })
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await u.click(await screen.findByRole('button', { name: /Ouvrir WhatsApp/ }))
+    await vi.waitFor(() => expect(mocks.erreur).toHaveBeenCalledWith(expect.stringMatching(/pas été noté au journal\. Chantier clôturé\./)))
+    ouvre.mockRestore()
+  })
+
+  const datee = () => reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { date_pose: '2026-12-21', equipe: null, geste: 'fixer_date_pose', ligne_etat: 'Complet, équipe à choisir' }) })
+
+  it('G3 : « Choisir l’équipe » propose les équipes actives et enregistre celle choisie sur la pose', async () => {
+    mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: ['Hamza', 'Karim'] }, { id: 5, nom: 'Équipe Youssef', membres_noms: [] }] })
+    mocks.planifier.mockResolvedValue(reponseContrat('installations', 'chantier_planifier_pose'))
+    mocks.intervention.mockResolvedValue({ data: {} })
+    await rendre(datee())
+    const lectures = mocks.get.mock.calls.length
+    const u = userEvent.setup()
+    await u.click(within(ligneDe(/Villa Idrissi/)).getByRole('button', { name: 'Choisir l’équipe' }))
+    const dialogue = await screen.findByRole('dialog', { name: /Choisir l’équipe · Villa Idrissi/ })
+    expect(await within(dialogue).findAllByRole('radio')).toHaveLength(2)
+    expect(mocks.equipes).toHaveBeenCalledWith(expect.objectContaining({ actif: true }))
+    expect(within(dialogue).getByLabelText('Date de pose').value).toBe('2026-12-21')
+    await u.click(within(dialogue).getByRole('button', { name: 'Enregistrer l’équipe' }))
+    expect(within(dialogue).getByRole('alert').textContent).toMatch(/choisissez l’équipe/)
+    expect(mocks.planifier).not.toHaveBeenCalled()
+    await u.click(within(dialogue).getByRole('radio', { name: /Équipe Youssef/ }))
+    await u.click(within(dialogue).getByRole('button', { name: 'Enregistrer l’équipe' }))
+    await vi.waitFor(() => expect(mocks.get.mock.calls.length).toBe(lectures + 1))
+    expect(mocks.planifier).toHaveBeenCalledWith(102, { date_pose_prevue: '2026-12-21' })
+    expect(mocks.intervention).toHaveBeenCalledWith(57, { equipe_ref: 5 }, { suppressErrorToast: true })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('G3 : refus du serveur dit tel quel ; date passée mais équipe refusée : les deux sont dits', async () => {
+    mocks.equipes.mockResolvedValue({ data: [{ id: 4, nom: 'Équipe Hamza', membres_noms: [] }] })
+    mocks.planifier.mockRejectedValueOnce({ response: { data: { detail: 'Acompte non encaissé.' } } })
+    await rendre(datee())
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Choisir l’équipe' }))
+    await u.click(await screen.findByRole('radio', { name: /Équipe Hamza/ }))
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('L’équipe n’a pas été enregistrée : Acompte non encaissé.')
+    mocks.planifier.mockResolvedValueOnce(reponseContrat('installations', 'chantier_planifier_pose'))
+    mocks.intervention.mockRejectedValueOnce({ response: { data: { equipe_ref: ['Équipe inconnue.'] } } })
+    await u.click(screen.getByRole('button', { name: 'Enregistrer l’équipe' }))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('La date est enregistrée, mais pas l’équipe : Équipe inconnue.'))
+  })
+
+  it('petits écarts : « équipe à choisir » une seule fois, « pour l’Équipe », articles en graisse 600, or soutenu', async () => {
+    const r = datee()
+    r.data.chantiers.find((c) => c.installation_id === 101).ligne_etat = 'Complet, rangé pour Équipe Hamza'
+    const { container } = await rendre(r)
+    expect(ligneDe(/Villa Idrissi/).textContent.match(/équipe à choisir/g)).toHaveLength(1)
+    expect(within(ligneDe(/Villa Bennani/)).getByText("Complet, rangé pour l'Équipe Hamza")).toBeTruthy()
+    expect(within(ligneDe(/Ferme Aït Lahcen/)).getByText('équipe à choisir')).toBeTruthy()
+    expect(container.querySelector('.mat-sept__total').textContent).toBe('5jours de pose, 3 prêts et 2 avec un manque')
+    expect(regle('.chantiers-v2 .mat-commande li strong')['font-weight']).toBe('600')
+    expect(regle('.chantiers-v2 .mat-jauge__plein--en_route').background).toMatch(/^rgb\(from var\(--ch-or\)/)
+  })
+
+  it('« liste à préparer » ouvre la liste de chargement du chantier ; en lecture réduite, texte seul', async () => {
+    mocks.appro.mockResolvedValue(reponseContrat('installations', 'chantier_approvisionnement'))
+    const sansLignes = (d) => { d.a_charger.equipes[0].lignes = [] }
+    await rendre(reponse(sansLignes))
+    await userEvent.setup().click(screen.getByRole('button', { name: /liste à préparer/ }))
+    expect(await screen.findByRole('dialog', { name: 'Liste de chargement · Usine Atlas Plast' })).toBeTruthy()
+    expect(mocks.appro).toHaveBeenCalledWith(105)
+    cleanup()
+    const reduite = reponse(sansLignes)
+    reduite.data = { date: reduite.data.date, a_charger: reduite.data.a_charger }
+    mocks.get.mockResolvedValue(reduite)
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    await screen.findByText(/liste à préparer/)
+    expect(screen.queryByRole('button', { name: /liste à préparer/ })).toBeNull()
+  })
+
+  it('écran de 1024 px : le nom a sa ligne, jauge et gestes passent dessous', () => {
+    const etroit = '((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px)'
+    expect(regle('.chantiers-v2 .mat-ligne', `mat ${etroit}`)['flex-wrap']).toBe('wrap')
+    expect(regle('.chantiers-v2 .mat-ligne__texte', `mat ${etroit}`)['flex-basis']).toBe('calc(100% - 68px)')
   })
 })
 
