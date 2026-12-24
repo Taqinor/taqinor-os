@@ -385,6 +385,6 @@ La pile jugée (`6fbe5d202a`) ne contenait pas `723e357eb9`, le correctif du tou
 
 **Tests ajoutés** : réseau muet (copie, réponse tardive, sans copie, après une saisie) dans `gardeSurLeTelephone.test.jsx` ; page réelle en réseau muet dans `FinDeJourneePage.test.jsx` ; message de refus dans `InterventionFieldExecution.horsLigne.test.jsx` ; place du bandeau dans `FinDeJournee.test.jsx`. Aucun fichier de test neuf de plus.
 
-**Gardes rouges venues de la branche commune, non touchées** : `check_frontend_query_params.py` (`InstallationsPage.jsx:95` envoie `?serie=`, non déclaré par la vue) ; `check_forme_code.py` (`apps/documents/tests/test_contrats_api.py`, 2 001 lignes).
+**Garde rouge venue de la branche commune, non touchée** : `check_forme_code.py` (`apps/documents/tests/test_contrats_api.py`, 2 001 lignes). `check_test_placement.py` cite toujours mes trois fichiers de test neufs du tour 8 (lignes à écrire au plan, en tête de ce rapport) et des fichiers d'autres lanes.
 
-**Contrôles du tour 9**, après fusion de `origin/dev-l5-chantiers-lot3` : vitest entier 16 100 verts, 1 rouge (`Layout.test.jsx`, dû à l'option `sansRepli` : attente adaptée). Après ces dernières retouches, seul un périmètre a été rejoué, pas la suite entière. `node --test` : 4 759 verts, 0 rouge.
+**Contrôles du tour 9**, après fusion de `origin/dev-l5-chantiers-lot3` : vitest entier 16 100 verts, 1 rouge (`Layout.test.jsx`, dû à l'option `sansRepli` : attente adaptée). Après ces dernières retouches et une seconde fusion de la branche commune, le périmètre seul a été rejoué (chantiers, interventions, hors ligne, `api`, `lib`, `layout`, styles) : 2 410 verts, 0 rouge ; pas la suite entière. `node --test` : 4 759 verts, 0 rouge.
