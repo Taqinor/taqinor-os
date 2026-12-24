@@ -55,7 +55,10 @@ export default function CoqueChantiers({ config, badgeMateriel: badgeEcran = nul
         <RailChantiers config={config} badgeMateriel={badgeMateriel} />
         <Ecran className="ch-coque__ecran">{children}</Ecran>
         {barreTelephone && createPortal(
-          <Suspense fallback={null}><div className="chantiers-v2 ch-barre-ecran"><BarreJournee /></div></Suspense>,
+          /* T4-J8 — le cadre est là dès le premier rendu : la place de la barre ne reste jamais à l'ancienne. */
+          <div className="chantiers-v2 ch-barre-ecran">
+            <Suspense fallback={<div className="ch-barre ch-barre--attente" />}><BarreJournee /></Suspense>
+          </div>,
           document.body)}
       </div>
     </ContexteCoque.Provider>

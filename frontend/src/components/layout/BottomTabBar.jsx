@@ -22,7 +22,7 @@
 // ODY33 — le chemin LEGACY (pile globale de 4 onglets + grille de toutes les
 // catégories) et son kill-switch ODY30 sont retirés : un seul rendu reste.
 import { useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { Menu, X, LayoutGrid } from 'lucide-react'
 // ODY4/ODY6 — l'app active (dérivée de la ROUTE, jamais d'un état mémorisé) et
 // la sortie canonique vers le Menu d'accueil.
@@ -30,7 +30,15 @@ import { useActiveApp, HOME_MENU_PATH } from '../../lib/apps/ActiveAppContext'
 // TCH124 — pastille de l'onglet « À trier » de l'app Tâches (masquée à 0).
 import { useBadgeTaches } from '../../features/taches/useBadgeTaches'
 
+import useEstTelephone from '../../hooks/useEstTelephone'
+
 const ROUTE_A_TRIER = '/taches/a-trier'
+
+// T4-J8 — au téléphone, ces écrans portent la barre de « Ma journée » (`BarreJournee`) pour qui
+// a cet écran : cette barre-ci ne se montre pas, même pendant leur chargement.
+const JOURNEE = '/ma-journee'
+const porteSaBarre = (chemin) => ['/chantiers', '/chantiers/materiel'].includes(chemin)
+  || chemin === JOURNEE || chemin.startsWith(`${JOURNEE}/`)
 
 // M156 — Plafond DUR de 5 onglets atteignables au pouce : au-delà, le 5e
 // raccourci serait hors zone de pouce confortable.
@@ -56,12 +64,15 @@ export function splitAppTabs(items) {
 // La barre EST celle de l'app active.
 export default function BottomTabBar() {
   const activeApp = useActiveApp()
+  const { pathname } = useLocation()
+  const telephone = useEstTelephone()
   const [drawerOpen, setDrawerOpen] = useState(false)
   // TCH124 — seul l'app Tâches interroge le serveur ; ailleurs, aucune requête.
   const { aTrier } = useBadgeTaches({ actif: activeApp?.key === 'taches' })
 
   // Hors de toute app : aucune barre (le Menu d'accueil est l'accueil mobile).
   if (!activeApp) return null
+  if (telephone && porteSaBarre(pathname) && activeApp.items?.some((i) => i.to === JOURNEE)) return null
 
   const { directs, more } = splitAppTabs(activeApp.items)
 
