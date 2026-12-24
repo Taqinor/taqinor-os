@@ -40,6 +40,22 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+## EN TÊTE — PRIORITÉ « aucun montant visible sans le droit » : la détection refaite, deux modes, signature finale
+
+Verdict PARTIEL du vérificateur adverse traité sur LA RÈGLE DE DÉTECTION seule. Aucun sérialiseur ni lecteur touché.
+
+- **SOURCE UNIQUE** : `apps/documents/contrats/montants_ecrits.py` (NEUF, module pur) — `portees(texte)` rend les portées de chaque montant écrit. Tout le reste la lit : `faits_chantier.porte_un_montant`, `faits_chantier.texte_sans_montant`, et le refus d'émission `contenu.montants_du_texte` (l'expression à part `_MONTANT_DH` est SUPPRIMÉE ; `montants_ecrits.montants_en_dirhams`, « 5 KDH » = 5 000).
+- **SIGNATURE FINALE du service public** (inchangée par défaut) : `apps.documents.contrats.services.texte_sans_montant(texte, langue='fr', mention=None, expression=False)`.
+  - `expression=False` (défaut) = mode ACTE : la LIGNE entière qui porte un montant est remplacée par la mention. Inchangé.
+  - `expression=True` = mode LECTURE : seule l'EXPRESSION du montant est remplacée par `mention` ; le reste de la phrase reste.
+  - **À FAIRE PAR « serveur règles » (un mot, dans son fichier `installations/texte_libre.py:45`)** : appeler `texte_sans_montant(texte, mention=MENTION, expression=True)`. Tant que ce n'est pas fait, le lecteur interne reste en mode ligne entière (aucune fuite, mais la réserve d'une ligne disparaît encore en entier). Je n'ai pas touché ce fichier.
+- **Reconnu maintenant** : devise avant ou après le nombre, collée, avec tiret, points, saut de ligne, préfixe K, suffixe HT/TTC — « DH 900 », « MAD 900 », « 5 KDH », « 5kdh », « 900 D.H. », « 900-DH », « 900DHTTC », « 900 » puis « DH » à la ligne ; dh, dhs, d.h., mad, dirham(s), kdh, €, euro(s), eur, درهم ; somme en lettres (« cinq mille dirhams »).
+- **Nombre nu** : jamais masqué (« 96 panneaux », « 3 jours », « 10 mm² », date, téléphone, « 15 % du solde ») SAUF après un mot d'argent dans la même proposition (retenue, facture, prix, montant, acompte, solde de, avoir, remise, coût, payer/payé, tranche, devis de) : « retenue de 900 » et « facture F-2026-0042 de 4 500 » masqués, le numéro de facture reste.
+- **Plus masqués à tort** : « norme européenne », « Eurotherm », « Eurocable 6 mm² », « 5 centimetres » (limites de mot sur toutes les devises).
+- Tests sans base (`VersionSansMontantRenduTests`) : `test_une_seule_regle_de_detection_d_un_montant_ecrit` (24 fuites et 16 textes lisibles, chacun joué par les deux modes) et `test_mode_lecture_garde_la_phrase_mode_acte_retire_la_ligne`. Avant le correctif (ancien motif exécuté sur ces cas, cette session) : « DH 900 », « MAD 900 », « 5 KDH », « 5kdh », « 900 D.H. », « 900-DH », « 900DHTTC », « retenue de 900 », « facture F-2026-0042 de 4 500 » n'étaient pas reconnus ; « norme européenne », « Eurotherm », « Eurocable 6 mm² », « 5 centimetres » étaient masqués à tort.
+- LIMITES CONNUES : après un mot d'argent, un nombre nu suivi d'un mot hors de ma liste d'unités est masqué (« payer 2 acomptes » → le 2) : sur-masquage, jamais une fuite ; un montant en lettres SANS mot de devise (« retenue de neuf cents ») n'est pas reconnu ; les chiffres arabes orientaux (٩٠٠) non plus.
+
 ## EN TÊTE — Conflit de fusion résolu (`faits_chantier.py`) : la source unique de la détection des montants
 
 Fusion de `origin/dev-l5-chantiers-lot3` (tête cfa850ec65), sans rebase ni force. Les deux intentions sont gardées.
