@@ -641,3 +641,16 @@ Base `0867dc1ea4` et `main` `cf030ad5a9` sont ancêtres. Entrées : `docs-107b`,
 **Non vérifié** : vrai navigateur ; double-clic avec le magnétisme angulaire actif ; suite `apps/web` complète. **Hors périmètre, non touché** : le plafond `None` côté serveur pour une aire nulle ; les contours réhydratés depuis un lead (`seedPans`, `seedFromLead`) ne sont pas revalidés.
 
 **Recette à jour pour `integration-79`** : `lot69/ci-78` + `3873f53cb8` (points 3 à 7) + les quatre commits de `lot69/cloud-banc79` (`e79213664f`, `cc3b16a59c`, `e015741bbf`, `b66e3ce1a8`) ; reste l'empreinte CODEMAP, en dernier.
+
+## `lot69/cloud-banc79` @ `b66e3ce1a8` — contre-vérifiée (Opus, navigateur réel) : **PAS ENCORE À REPRENDRE EN ENTIER**
+
+- `e79213664f` (contour croisé), `cc3b16a59c` (test calx297) : bons (verdict plus haut).
+- `b66e3ce1a8` (`contourFermable`) : **BON** — aucun toit réel refusé (22 formes × 2 rotations, « Terminer » et double-clic : carré, L, U, T, 2 × 2 m, 0,3 × 12 m, coins colinéaires, triangle : identiques à `main` ; décrochement de 5 cm : 6 coins / 95,70 m² justes, là où `main` rendait 5 coins / 71,85 m²) ; 3 alignés, ABB, AAA, ABA refusés (voulu). Fuzz de 60 000 contours : 311 refusés en plus, des pointes repliées ou pincées à moins de 1 cm.
+- `e015741bbf` (`repeteLeDernier`) : **À REPRENDRE — correction insuffisante.** Le seuil est de 1 cm au sol alors que 1 px vaut ~12 cm au zoom 19 : un vrai double-clic dont les deux clics tombent à 1-4 px d'écart pose encore un 5ᵉ coin, et la fermeture croise. Sonde (rectangle 12 × 9 m, zooms 18 à 22, écarts de 1 à 4 px, 48 cas) : tête 36/48 fermés, `main` 48/48 ; à 0 px : tête 48/48, avant ce commit 24/48. **Chromium réel**, écarts (+1,+1) et (+2,+1) px : refusé sur la tête, fermé sur `main`. Le défaut vient de `toits-110` (`e004360281`, dans `integration-79`) ; le commit du banc ne l'aggrave pas, il ne le ferme qu'à moitié. Mineur : au clavier, Entrée sur le dernier coin annonce « Ce point croiserait votre tracé » (`mapDraw.ts:1519-1521`).
+- Navigateur réel joué (build + preview, carte factice) : 4 clics + double-clic au même pixel, 3 clics + double-clic, 3 clics + « Terminer » → « Contour tracé » et « Ajouter un pan » à chaque fois ; 3 alignés refusés.
+- Tests : 40 fichiers, 1 655 tests, 0 échec ; `npm run check` rc 0.
+- Atelier ERP : même `addVertex`, mais il filtre déjà le double-clic en pixels avant l'appel (`pointsProches`, `DOUBLE_TAP_PX` = 24) — non touché en pratique. Magnétisme « Angles droits » : micro-côté encore posé, mais inatteignable par le public (puces masquées, `mon-toit-page.css:145`).
+
+**Suite** : lane du banc relancée (Opus, la première était sur Sonnet) pour juger le coin répété en pixels, avec des tests à 1-4 px d'écart et un essai Chromium. **D'ici là : `integration-79` ne doit pas partir en ligne — le double-clic du site public ne ferme pas un toit dans un quart des cas.**
+
+**Non vérifié** : tactile, vraies tuiles, pages EN/AR.
