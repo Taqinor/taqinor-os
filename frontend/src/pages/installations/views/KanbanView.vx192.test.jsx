@@ -406,10 +406,10 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
       expect(apres.querySelector('.cte-etat')).toHaveClass('cte-etat--a_regler')
     })
 
-    it('contrat plié : `exemple_manque` (2 articles manquent, 8 jours) dit les deux faits', () => {
+    it('contrat plié : `exemple_manque` (2 articles manquent, réserves, 8 jours) dit chaque fait servi', () => {
       const { container } = render(rendu({ ...chantier, ...reponseContrat('installations', 'chantiers_liste_carte', 'exemple_manque').data }))
       const textes = [...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' '))
-      expect(textes).toEqual([expect.stringMatching(/2 articles manquent/), expect.stringMatching(/sans nouvelle.* 8 jours$/i)])
+      expect(textes).toEqual([expect.stringMatching(/2 articles manquent/), expect.stringMatching(/^à surveiller : \d+ réserves? ouvertes?$/), expect.stringMatching(/sans nouvelle.* 8 jours$/i)])
     })
 
     it('la phrase utile « tout va bien » (ACHT1512) n’est pas effacée par la ligne sans nouvelle', () => {
@@ -472,6 +472,17 @@ describe.each([['Par étape', VueParEtape], ['Liste', ListeChantiers]])('Filtres
     const etats = [...container.querySelectorAll('.cte-etat')]
     expect(etats.map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual([`à régler : ${libelle}`])
     expect(etats[0]).toHaveClass('cte-etat--a_regler')
+  })
+
+  it.each([
+    [1, 'Solde à encaisser', ['à surveiller : Solde à encaisser', 'à surveiller : 1 réserve ouverte']],
+    [2, 'Réception à faire', ['à surveiller : Réception à faire', 'à surveiller : 2 réserves ouvertes']],
+    [2, '2 réserves ouvertes', ['à surveiller : 2 réserves ouvertes']],
+    [0, 'Solde à encaisser', ['à surveiller : Solde à encaisser']], [null, 'Solde à encaisser', ['à surveiller : Solde à encaisser']],
+  ])('%s réserve(s) ouverte(s), « %s » : seconde ligne, l’argent reste en tête (tour 6, C5-3)', (reserves_ouvertes, libelle, attendu) => {
+    const { container } = render(<Vue items={[{ ...items[2], retard: null, sans_nouvelle_jours: null, reserves_ouvertes, etat_carte: { niveau: 'a_surveiller', libelle } }]}
+      synthese={null} onOpen={vi.fn()} onChangeStatus={vi.fn()} />)
+    expect([...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' '))).toEqual(attendu)
   })
 
   it('une pose commencée se dit avec les mots du serveur, jamais « prévue » ajouté ici', () => {

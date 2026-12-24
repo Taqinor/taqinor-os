@@ -462,9 +462,13 @@ export function EtatCarte({ inst, sansDate, carte = false }) {
   const jours = Number.isInteger(muet) && !/sans nouvelle/i.test(etat?.libelle ?? '') ? `${muet}\u00a0jour${muet > 1 ? 's' : ''}` : null
   const relance = jours && `Client sans nouvelle depuis ${jours}`
   const courte = carte && niveau === 'a_regler'
+  // Tour 6 (C5-3) — réserves ouvertes servies : seconde ligne, l'argent garde la première.
+  const n = inst.reserves_ouvertes
+  const reserves = n > 0 && !/réserves? ouverte/i.test(etat?.libelle ?? '') && `${n}\u00a0réserve${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
   return (<>
     {phrase && <LigneEtat niveau={niveau} entiere={carte ? phrase : undefined}
       phrase={datesEntieres(carte ? phraseDeCarte(phrase, inst) : phrase, inst)} />}
+    {reserves && <LigneEtat niveau="a_surveiller" phrase={reserves} />}
     {relance && <LigneEtat niveau="a_surveiller" phrase={courte ? `Sans nouvelle, ${jours}` : relance} entiere={courte ? relance : undefined} />}
   </>)
 }
