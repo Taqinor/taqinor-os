@@ -334,10 +334,13 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
 
     from django.core.exceptions import ValidationError
 
+    from apps.ventes.conception import pose_de_l_apercu as P
     from apps.ventes.conception.champs import CHAMPS_ENTREES
     from apps.ventes.conception.entrees import marche_du_lead
     from apps.ventes.conception.livrabilite import livrabilite
-    from apps.ventes.conception.moteur import calculer_conception, reglages_lus_sans_creer, sans_cles_interdites
+    from apps.ventes.conception.moteur import (
+        calculer_conception, consommation_imposee, reglages_lus_sans_creer, sans_cles_interdites)
+    from apps.ventes.conception.porte_calepinage import SimulationEnCours
     from apps.ventes.domain.composition_imposee import imposition_du_corps
 
     if lead is None and calepinage is None and calepinage_id is None:
@@ -364,17 +367,27 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
             raise SaisieRefusee('Valeur illisible pour « %s ».' % champ, champ)
     copie = _avec_la_consommation_de_l_apercu(copie, company, imposes)
     prix = _investissement_valide(investissement)
+    # MAJEUR1 — un devis neuf ne nomme aucun calepinage : la pose du lead, celle que lit sa fiche ; un autre
+    # matériel tapé : le calcul suit la saisie, sans la pose. Rejeu 25 — nommé : la même règle.
+    lu, nomme = P.calepinage_lu(lead, company, calepinage), calepinage is not None
+    copie = consommation_imposee(copie, company, lu.pk if lu is not None else None, lu=lu)[0]
     with reglages_lus_sans_creer(company):
-        # Rejeu 25 — le calepinage nommé : la pose simulée (comme la version rangée), jamais l'aperçu sans elle.
-        resultat = calculer_conception(copie, company, imposes=imposition_du_corps(imposes or {}) or None,
-                                       investissement=prix,
-                                       calepinage_id=calepinage.pk if calepinage is not None else calepinage_id)
+        pk, composition, souple = P.pose_a_lire(lead, company, lu, marche_du_lead(copie),
+                                                imposition_du_corps(imposes or {}) or None)
+        try:
+            resultat = calculer_conception(copie, company, imposes=composition, investissement=prix,
+                                           calepinage_id=pk, souple=souple)
+        except SimulationEnCours:
+            if nomme:
+                raise
+            resultat = calculer_conception(copie, company, imposes=composition, investissement=prix, souple=souple)
+            resultat.suppositions = [*resultat.suppositions, P.pose_non_simulee()]
         _tailles_des_options(resultat)
     for champ in saisies:
         resultat.entrees_utilisees[champ] = {'valeur': _en_json(getattr(copie, champ)), 'source': 'saisie'}
     sortie = sans_cles_interdites(_en_json(resultat.sortie()))
     # MAJEUR1 — le même verdict que la fiche du lead (``selectors_conception._forme``), de la même fonction.
-    return dict(sortie, livrabilite=livrabilite(*(
+    return dict(sortie, sur_la_pose=P.sur_la_pose(resultat), livrabilite=livrabilite(*(
         sortie[cle] for cle in ('etat', 'marche', 'option_retenue', 'valeurs', 'blocs')))), None
 
 

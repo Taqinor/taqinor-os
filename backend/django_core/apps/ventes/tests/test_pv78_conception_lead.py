@@ -1185,7 +1185,8 @@ class PoseAuSolDonneLeCompteTests(*_fabriques_de_la_pose(), TestCase):
 
 def _fabriques_de_la_livrabilite():
     from apps.ventes.tests import test_conception_lead as c
-    return (*_fabriques_de_la_pose(), c._emprunt(c.ServirConceptionTests, '_api'))
+    return (*_fabriques_de_la_pose(), c._emprunt(c.ServirConceptionTests, '_api'),
+            c._emprunt(PoseAuSolDonneLeCompteTests, '_panneau'))
 
 
 class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
@@ -1233,9 +1234,15 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
             self._relancer(lead, company, c._declencheur('pose_enregistree' if calepinage else 'remplissage'),
                            **({'calepinage_id': calepinage.pk} if calepinage else {}))
             fiche = api.get(c.URL_CONCEPTION % lead.pk).json()
-            devis = api.post(c.URL_APERCU, {'lead': lead.pk, 'calepinage': calepinage.pk if calepinage else None,
-                                            'entrees': {'facture_hiver': str(facture)}}, format='json').json()
+            corps = {'lead': lead.pk, 'calepinage': None, 'entrees': {'facture_hiver': str(facture)}}
+            # Le devis NEUF ouvert depuis le lead : l'écran ne nomme aucun calepinage, le serveur lit celui du lead.
+            devis = api.post(c.URL_APERCU, corps, format='json').json()
+            rouvert = (api.post(c.URL_APERCU, dict(corps, calepinage=calepinage.pk), format='json').json()
+                       if calepinage else devis)
             with self.subTest(rang=rang, facture=facture, pose=panneaux if calepinage else None):
+                # le brouillon rouvert nomme le sien : la même réponse, au chiffre près
+                self.assertEqual(rouvert['valeurs'], devis['valeurs'])
+                self.assertEqual(rouvert['livrabilite'], devis['livrabilite'])
                 self.assertEqual((fiche['etat'], devis['etat']), ('complet', 'complet'), fiche['refus'])
                 livrable = self._ligne_du_devis(devis)['batterie_disponible']
                 verdicts.append(livrable)
@@ -1261,3 +1268,72 @@ class FicheEtDevisMemeVerdictTests(*_fabriques_de_la_livrabilite(), TestCase):
         self.assertGreater(verdicts.count(False), 5)  # le tirage couvre les deux verdicts
         self.assertGreater(verdicts.count(True), 5)
         self.assertGreater(meme_batterie, 5)
+
+    def _neuf(self, posees):
+        """Un lead et son calepinage au niveau 15 ; ``posees`` : la pose servie par numéro de calepinage."""
+        from apps.calepinage.models import Calepinage
+        from apps.ventes.conception import porte_calepinage as P
+        from apps.ventes.domain import regles_calcul as RC
+        from apps.ventes.tests import test_conception_lead as c
+
+        company, lead = self._cas('res_facture_dirhams')
+        c._reglages_de_la_societe(company)
+        calepinage = Calepinage.objects.create(company=company, lead_id=lead.pk, titre='Toit')
+        for patch in (mock.patch.object(RC, 'REGLES_COURANTES', RC.REGLES_POSE_REELLE_2111),
+                      mock.patch.object(P, 'pose_du_calepinage', side_effect=lambda _c, pk, *a, **k: posees.get(pk)),
+                      mock.patch.object(P, 'productible_de_la_pose', return_value=self._servi())):
+            patch.start()
+            self.addCleanup(patch.stop)
+        api = self._api(self._utilisateur(company))
+
+        def demander(**corps):
+            reponse = api.post(c.URL_APERCU, {'lead': lead.pk, 'calepinage': None, **corps}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+            return reponse.json()
+        return company, lead, calepinage, demander
+
+    def test_devis_neuf_le_materiel_du_vendeur_l_emporte_sur_la_pose(self):
+        """MAJEUR1 — le devis neuf lit la pose du lead tant que le vendeur garde son compte et son module ; un autre
+        compte ou un autre module : le calcul suit SA saisie et ne se dit plus « sur la pose »."""
+        posees = {}
+        company, _lead, calepinage, demander = self._neuf(posees)
+        module, autre = self._panneau(company), self._panneau(company, 710)
+        posees[calepinage.pk] = dict(self._pose(6), module_produit=module.pk)
+        nombre = lambda corps: next(iter(corps['valeurs'].values()))['nb_panneaux']['valeur']  # noqa: E731
+        produit = lambda corps: next(iter(corps['valeurs'].values()))['module_produit']['valeur']  # noqa: E731
+        libre = demander()
+        self.assertEqual((nombre(libre), produit(libre), libre['sur_la_pose']), (6, module.pk, True))
+        meme = demander(imposes={'nb_panneaux': 6, 'panneau_produit_id': module.pk})
+        self.assertEqual((nombre(meme), meme['sur_la_pose']), (6, True))
+        self.assertEqual(meme['valeurs'], libre['valeurs'])
+        for nomme in (None, calepinage.pk):  # le brouillon rouvert suit la même règle
+            compte = demander(calepinage=nomme, imposes={'nb_panneaux': 9})
+            self.assertEqual((nombre(compte), compte['sur_la_pose']), (9, False))
+            tapee = demander(calepinage=nomme, imposes={'nb_panneaux': 6, 'panneau_produit_id': autre.pk})
+            self.assertEqual((nombre(tapee), produit(tapee), tapee['sur_la_pose']), (6, autre.pk, False))
+
+    def test_devis_neuf_jamais_la_pose_d_un_autre_lead_ni_une_impasse(self):
+        """Le calepinage d'un autre lead, archivé, ou d'une autre société n'entre jamais ; une pose pas encore
+        simulée : le devis neuf se calcule sans elle et le dit, l'écran n'est pas bloqué."""
+        from apps.calepinage.models import Calepinage
+        from apps.crm.models import Lead
+        from apps.ventes.conception import porte_calepinage as P
+
+        posees = {}
+        company, lead, calepinage, demander = self._neuf(posees)
+        voisin = Lead.objects.create(company=company, nom='Voisin', ville=lead.ville, facture_hiver=1500)
+        Calepinage.objects.filter(pk=calepinage.pk).update(lead_id=voisin.pk)
+        posees[calepinage.pk] = self._pose(6)
+        self.assertFalse(demander()['sur_la_pose'])
+        self.assertTrue(demander(lead=voisin.pk)['sur_la_pose'])
+        from authentication.models import Company
+        ailleurs = Company.objects.create(nom='Autre société', slug='autre-societe-m1')
+        Calepinage.objects.filter(pk=calepinage.pk).update(company=ailleurs, lead_id=lead.pk)
+        self.assertFalse(demander()['sur_la_pose'])
+        Calepinage.objects.filter(pk=calepinage.pk).update(company=company)
+        self.assertTrue(demander()['sur_la_pose'])
+        with mock.patch.object(P, 'productible_de_la_pose', side_effect=P.SimulationEnCours(
+                P.MESSAGE_SIMULATION_EN_COURS, field='calepinage')):
+            attente = demander()
+        self.assertEqual((attente['etat'], attente['sur_la_pose']), ('complet', False))
+        self.assertIn('pose_pas_encore_simulee', [s['code'] for s in attente['suppositions']])

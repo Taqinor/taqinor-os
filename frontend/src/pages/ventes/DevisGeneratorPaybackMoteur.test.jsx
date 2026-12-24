@@ -19,7 +19,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
 
 vi.mock('../../api/crmApi', async () => (await import('../../test/mocksApiDevis.js')).crmApiMock({
-    getLead: vi.fn(() => Promise.reject(new Error('sans lead'))),
+    getLead: vi.fn(() => Promise.reject(new Error('sans lead'))), getClients: vi.fn(), getLeads: vi.fn(),
 }))
 vi.mock('../../api/stockApi', async () => (await import('../../test/mocksApiDevis.js')).stockApiMock())
 vi.mock('../../api/parametresApi', async () => (await import('../../test/mocksApiDevis.js')).parametresApiMock())
@@ -33,11 +33,12 @@ vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDev
 // AGEN13 — le calcul local (`calc/roi.js`) n'existe plus : sa disparition est
 // épinglée par `features/ventes/solar.test.mjs` (cas AGEN13).
 
+import crmApi from '../../api/crmApi'
 import ventesApi from '../../api/ventesApi'
 import stockApi from '../../api/stockApi'
 import DevisGenerator from './DevisGenerator'
 import {
-  ONDULEUR, PANNEAU, declarerBeforeEachDevis, ligneProduit, lignesResidentielles, makeDevisStore,
+  ONDULEUR, PANNEAU, declarerBeforeEachDevis, ligneProduit, lignesResidentielles, makeDevisStore, renderGeneratorPage,
 } from './devisGenerator.testHelpers.jsx'
 import { reunirOptions } from './generator/hooks/useConceptionEcran'
 import { FENETRE_REFERENCE_MS } from '../../features/ventes/quote/ecranDefauts.js'
@@ -353,6 +354,53 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     await waitFor(() => expect(ventesApi.apercuConception.mock.calls.at(-1)?.[0]?.calepinage ?? null).toBeNull(), { timeout: 5000 })
     await waitFor(() => expect(bandeau()).toContain('Estimation'), { timeout: 5000 })
     expect(bandeau()).not.toContain('chiffres de la pose simulée du calepinage')
+  }, 20000)
+
+  // MAJEUR1 — le verdict SERVI par le moteur est AFFICHÉ par l'écran de devis (la phrase de la fiche du lead) : devis
+  // neuf ouvert depuis un lead, sans calepinage nommé par l'écran ; le bandeau dit la pose tant que le serveur la lit.
+  const REFUS_BATTERIE = { option: 'sans', avec: { livrable: false, stockage_refuse: null, verdicts_bloquants_avec: [
+    { regle: 'stockage_non_rempli', detail: 'batterie chargée qu’à 28,6 % un jour moyen', conforme: false }] } }
+  const PHRASE_NON_LIVRABLE = 'Option batterie non livrable pour cette taille : '
+  const verdictAffiche = (container) => container
+    .querySelector('[data-testid="etude-horaire-batterie-invendable"]')?.textContent ?? ''
+  const uneOption = (opt, extra) => ({ ...APERCU, option_retenue: opt, valeurs: { [opt]: APERCU.valeurs.sans }, ...extra })
+
+  it('MAJEUR1 — devis neuf depuis un lead : le verdict servi est affiché, le bandeau suit la pose lue', async () => {
+    const lead = { id: RANGEE.lead, nom: 'Test', type_installation: 'residentiel', facture_hiver: '1500',
+      ete_differente: false, ville: 'Casablanca', raccordement: 'monophase', batterie_souhaitee: 'oui' }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    let surPose = true
+    ventesApi.apercuConception.mockImplementation(() => Promise.resolve({ data: { ...APERCU, option_retenue: 'avec',
+      valeurs: { sans: APERCU.valeurs.sans, avec: APERCU.valeurs.sans }, livrabilite: REFUS_BATTERIE, sur_la_pose: surPose } }))
+    const { container } = renderGeneratorPage(DevisGenerator, { crmApi, stockApi, leads: [lead],
+      produits: [PANNEAU, ONDULEUR, HYBRIDE, BATTERIE], route: `/ventes/devis/nouveau?lead=${RANGEE.lead}` })
+    const bandeau = () => container.querySelector('[data-testid="bandeau-modele-conception"]')?.textContent ?? ''
+    await waitFor(() => expect(bandeau()).toContain('pose simulée du calepinage de ce lead'), { timeout: 8000 })
+    expect(ventesApi.apercuConception.mock.calls.every(([c]) => c.lead === RANGEE.lead && c.calepinage === null)).toBe(true)
+    await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 5000 })
+    surPose = false  // le vendeur change son matériel : le serveur ne lit plus la pose
+    const lignePanneau = [...container.querySelectorAll('tr')].find((tr) => tr.querySelector('td[data-label="Qté"] input')
+      && [...tr.querySelectorAll('input')].some((i) => /panneau/i.test(i.value)))
+    await act(async () => { fireEvent.change(lignePanneau.querySelector('td[data-label="Qté"] input'), { target: { value: '7' } }) })
+    await waitFor(() => expect(bandeau()).toContain('chiffres calculés sur les valeurs de l’écran'), { timeout: 5000 })
+    expect(bandeau()).not.toContain('pose simulée')
+  }, 20000)
+
+  it('MAJEUR1 — « Les deux » : l’écran affiche le verdict de l’aperçu « avec », jamais celui de l’aperçu « sans »', async () => {
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.etude_params = { scenario: 'Les deux' }
+    const [panneau, onduleur] = devis.data.lignes
+    devis.data.lignes = [{ ...panneau, quantite: '4', variante: 'sans' }, { ...panneau, id: 3, quantite: '8', variante: 'avec', ordre: 1 },
+      { ...onduleur, variante: 'sans' },
+      { ...ligneProduit({ id: 4, produit: HYBRIDE, quantite: '1', prix_unitaire: '14000.00', taux_tva: '20.00', ordre: 3 }), variante: 'avec' },
+      { ...ligneProduit({ id: 5, produit: BATTERIE, quantite: '1', prix_unitaire: '16000.00', taux_tva: '20.00', ordre: 4 }), variante: 'avec' }]
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({ data: corps?.imposes?.batterie_produit_id
+      ? uneOption('avec', { livrabilite: REFUS_BATTERIE })
+      : uneOption('sans', { livrabilite: { option: 'avec', avec: { livrable: true, verdicts_bloquants_avec: [], stockage_refuse: null } } }) }))
+    const { container } = renderEdition()
+    await waitFor(() => expect(verdictAffiche(container)).toContain(PHRASE_NON_LIVRABLE), { timeout: 10000 })
   }, 20000)
 
   // E7d (revue lot 4, M2) — un aperçu en ÉCHEC après une saisie est DIT : la phrase du

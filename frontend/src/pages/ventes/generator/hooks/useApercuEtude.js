@@ -172,6 +172,8 @@ export function useApercuEtude(ctx) {
   // La conception affichée est-elle l'APERÇU de cet écran (payback sur ses lignes) ?
   // La version rangée porte le payback d'un devis de RÉFÉRENCE : jamais affiché ici.
   const surApercu = conceptionEcran.apercuServi
+  // MAJEUR1 — le serveur dit si l'aperçu lit la pose du calepinage du lead (devis neuf : l'écran n'en nomme aucun).
+  const surPoseDuLead = surApercu && conceptionEcran.conception?.sur_la_pose === true
 
   // E7d (revue lot 4, M3) — UNE SOURCE PAR BLOC. Le graphe mensuel, la falaise,
   // le verdict batterie, le tableau de dimensionnement ET la recommandation de
@@ -303,8 +305,8 @@ export function useApercuEtude(ctx) {
   const roi = (modeleServi || conceptionEcran.chargement)
     ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
         champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: conceptionEcran.reessayer,
-        surApercu, surPose: surApercu && calepinagePose != null,
-        estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null }
+        surApercu, surPose: surApercu && calepinagePose != null, surPoseDuLead,
+        estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null && !surPoseDuLead }
     : null
 
   // QJR35 — sans facture réelle ni chiffre servi, un chiffre affiché est étiqueté « exemple ».

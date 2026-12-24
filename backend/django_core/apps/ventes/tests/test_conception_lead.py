@@ -35,6 +35,8 @@ CLES_RESULTAT = {
     'suppositions', 'entrees_utilisees', 'empreinte', 'niveau_regles',
     'version_moteur', 'livrabilite',
 }
+#: MAJEUR1 — l'aperçu dit en plus si ses chiffres sont ceux de la pose du calepinage.
+CLES_APERCU = CLES_RESULTAT | {'sur_la_pose'}
 #: Ce que la version RANGÉE ajoute (§4, §5) ; ``lead`` / ``calepinage`` /
 #: ``empreinte_pose`` : le porteur et la pose utilisée (ADEV131).
 CLES_RANGEES = {
@@ -167,7 +169,7 @@ class ContratConceptionLeadTests(SimpleTestCase):
         self.assertEqual(set(apercu['corps']['imposes']), CLES_IMPOSES)
         from apps.ventes.domain.composition_imposee import CHAMPS_IMPOSES
         self.assertEqual(CLES_IMPOSES, set(CHAMPS_IMPOSES))  # une seule forme : celle du moteur
-        self.assertEqual(set(apercu['reponse']), CLES_RESULTAT)
+        self.assertEqual(set(apercu['reponse']), CLES_APERCU)
         # Une valeur tapée et non enregistrée n'est jamais dite « du lead ».
         for champ, entree in apercu['reponse']['entrees_utilisees'].items():
             self.assertIn(entree['source'], SOURCES_ENTREE | {'saisie'}, champ)
@@ -2384,7 +2386,7 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         reponse = api.post(URL_APERCU, {'lead': lead.pk, 'entrees': {'facture_hiver': 3600}}, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content[:300])
         tapee = reponse.json()
-        self.assertEqual(set(tapee), CLES_RESULTAT)
+        self.assertEqual(set(tapee), CLES_APERCU)
         self.assertEqual(tapee['entrees_utilisees']['facture_hiver'], {'valeur': 3600.0, 'source': 'saisie'})
         with CaptureQueriesContext(connection) as requetes:
             fiche, _refus = apercu_conception(lead, company)
@@ -2427,7 +2429,7 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         reponse = api.post(URL_APERCU, corps, format='json')
         self.assertEqual(reponse.status_code, 200, reponse.content[:300])  # avant : 400 « Porteur requis »
         sans_lead = reponse.json()
-        self.assertEqual(set(sans_lead), CLES_RESULTAT)
+        self.assertEqual(set(sans_lead), CLES_APERCU)
         self.assertEqual(sans_lead['entrees_utilisees']['facture_hiver'], {'valeur': 1800.0, 'source': 'saisie'})
         par_lead, _refus = apercu_conception(lead, company)
         self.assertEqual(sans_lead['valeurs'], par_lead['valeurs'])  # un seul moteur, un seul chiffre

@@ -426,6 +426,8 @@ export default function ApercuSimulation({
               Conception du moteur unique{roi.chargement ? ' — calcul en cours…' : ''} :{' '}
               {roi.surPose
                 ? 'chiffres de la pose simulée du calepinage, ceux du devis enregistré.'
+                : roi.surPoseDuLead
+                  ? 'chiffres de la pose simulée du calepinage de ce lead (aperçu, rien n’est enregistré).'
                 : roi.estimation
                   ? 'Estimation sur les lignes de l’écran, qui ne sont plus celles de la pose simulée du calepinage '
                     + '(le devis enregistré garde ses chiffres).'
