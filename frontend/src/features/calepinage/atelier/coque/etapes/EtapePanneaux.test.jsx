@@ -2277,7 +2277,7 @@ describe('étape Panneaux — « Retirer un panneau » (T4-X7-012)', () => {
 
   it('grisé avec sa raison : lecture seule, aucun panneau, un seul panneau, aucune taille choisie', () => {
     const cas = [
-      [{}, { lectureSeule: true }, 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'],
+      [{}, { lectureSeule: true }, 'Lecture seule : la conception ne peut pas être modifiée.'],
       [{ panneaux: '—', kwc: '—' }, {}, 'Aucun panneau posé à retirer.'],
       [{ besoin: '1', panneaux: '1 × 580 W', kwc: '0,58 kWc' }, {}, 'Il reste un seul panneau sur ce pan : il ne se retire pas ici.'],
       [{ besoin: '—', besoinDesactive: true }, {}, 'Choisissez d’abord une taille ci-dessus.'],

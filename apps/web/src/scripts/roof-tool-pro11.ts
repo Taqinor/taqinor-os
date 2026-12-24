@@ -252,11 +252,12 @@ import { poserRetraitsSurPansDecoupes } from './roofPro11/retraitsSociete'; // A
 import { ensureMixedOrientChip } from './roofPro11/puceMixte'; // PV62
 import { marquerSensDePose } from './roofPro11/orientationOmbre'; // lot 20 — « Au mieux » reste le choix enfoncé
 import { changerSensSiPermis, repartirSansSensChoisi, reposerSensDuPan } from './roofPro11/orientationDocument'; // lot 21
-import { atelierEnLectureSeule, gardeRaccourcis } from './roofPro11/lectureSeule';
+import { atelierEnLectureSeule, avecApiGardee, gardeRaccourcis } from './roofPro11/lectureSeule';
 
 let booted = false;
 
-export function initRoofToolPro8(opts: InitOptions | CaptureOptions): void {
+export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
+  const opts = avecApiGardee(optsHote);
   if (booted) return;
   booted = true;
   // ACAL68 — le singleton du fond demandé repart à zéro à chaque nouveau document : un

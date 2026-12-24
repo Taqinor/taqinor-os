@@ -33,7 +33,7 @@ import { PARAM_ONGLET } from '../../onglets'
 import PrixARenseigner from '../../../commun/PrixARenseigner'
 import CorrectionFiche from '../../../commun/CorrectionFiche'
 import { phrasePrixARenseigner, postesDuMotif } from '../../../commun/prixARenseigner.helpers'
-import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
+import { raisonLectureSeule } from '../../../conflitEcriture'
 
 /* Lot 69 (parcours-suite) — le code servi par `cible-factures/` quand un prix de prestation manque
    (`apps/ventes/domain/etude_ci.py::CODE_PRIX_A_RENSEIGNER`) et la ligne courte que la carte dit à sa place. */
@@ -212,7 +212,7 @@ function moduleAffiche(module, fiches, servis, pan = null) {
   }
 }
 
-function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication = null }) {
+function ChoixModule({ etat, entrees, servis, lectureSeule, raisonLecture = null, g, departExplication = null }) {
   const [ouvert, setOuvert] = useState(false)
   const { module } = etat
   const fiches = new Map(entrees.map((e) => [e.module.id, e]))
@@ -236,7 +236,7 @@ function ChoixModule({ etat, entrees, servis, lectureSeule, g, departExplication
       <span id="cal-pan-module-etiquette" className="cal-pan-titre">Panneau</span>
       <div className="cal-pan-liste-hote">
         <button id="cal-pan-module" type="button" className="cal-pan-module" aria-haspopup="listbox" aria-labelledby="cal-pan-module-etiquette cal-pan-module"
-          aria-expanded={ouvert} disabled={lectureSeule || !module.present || sansPan} title={affiche.nom}
+          aria-expanded={ouvert} disabled={lectureSeule || !module.present || sansPan} title={raisonLecture ?? affiche.nom}
           onClick={() => setOuvert((o) => !o)}
           onKeyDown={(e) => { if (e.key === 'Escape') setOuvert(false) }}>
           <Vignette />
@@ -344,7 +344,7 @@ function ChampAuSolPose({ panneaux }) {
   )
 }
 
-function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builderApi = null, poseModifiee = false, chiffrage = null, solPose = null, pompage = false }) {
+function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLecture = null, g, builderApi = null, poseModifiee = false, chiffrage = null, solPose = null, pompage = false }) {
   const solSeul = solPose != null
   const sansFacture = solSeul || pompage // P99-05 — un pompage n'a pas de facture d'électricité
   const { besoin, figures, memoire } = etat
@@ -521,7 +521,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         <p className="cal-pan-note" data-zone="taille-pompage">Pompage : le champ se dimensionne sur la puissance de la pompe.</p>
       )}
       {!sansFacture && <button type="button" className="cal-pan-option-pose" aria-pressed={factureChoisie}
-        disabled={lectureSeule || !cible?.panneaux || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
+        disabled={lectureSeule || !cible?.panneaux || !besoin} title={raisonLecture ?? undefined} onClick={() => { if (!factureChoisie) g.besoin(cible.panneaux) }}
         data-testid="cal-panneaux-option-facture">
         <span className="cal-pan-option-tete">
           <span className="cal-pan-option-nom">Couvrir la facture</span>
@@ -595,7 +595,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, g, builder
         </p>
       )}
       <button type="button" className="cal-pan-option-pose" aria-pressed={max}
-        disabled={lectureSeule || !besoin} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
+        disabled={lectureSeule || !besoin} title={raisonLecture ?? undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-nom">Le plus de panneaux</span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
@@ -622,8 +622,8 @@ const CONFIRMATION_REMPLIR_LE_TOIT = {
 /** T4-X7-012 (décision du 25/11 : « Add a button ») — retirer un panneau en Guidé, sans passer en Expert : le geste du
     script (`gestes.retirerUnPanneau`), qui choisit le panneau ; les chiffres suivent la lecture du constructeur. Grisé
     avec sa raison quand rien ne peut partir. */
-function raisonSansRetrait(etat, lectureSeule) {
-  if (lectureSeule) return 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'
+function raisonSansRetrait(etat, raisonLecture) {
+  if (raisonLecture) return raisonLecture
   const pose = etat.figures.panneaux
   if (!(pose > 0)) return etat.pan ? avecAilleurs(`Aucun panneau posé à retirer sur ${etat.pan.designation}.`, etat.pan) : 'Aucun panneau posé à retirer.'
   if (pose < 2) return 'Il reste un seul panneau sur ce pan : il ne se retire pas ici.'
@@ -632,16 +632,16 @@ function raisonSansRetrait(etat, lectureSeule) {
 }
 
 /** P98-07 — ajouter un panneau en Guidé, le jumeau de « Retirer un panneau » : grisé avec sa raison. */
-function raisonSansAjout(etat, lectureSeule) {
-  if (lectureSeule) return 'Ce calepinage est en lecture seule : la pose ne se modifie pas ici.'
+function raisonSansAjout(etat, raisonLecture) {
+  if (raisonLecture) return raisonLecture
   if (!etat.besoin?.editable) return 'Choisissez d’abord une taille ci-dessus.'
   const tiennent = etat.besoin.tiennent
   if (tiennent != null && etat.figures.panneaux >= tiennent) return 'Aucun panneau de plus ne tient sur ce pan.'
   return null
 }
 
-function AjouterUnPanneau({ etat, lectureSeule, g }) {
-  const raison = raisonSansAjout(etat, lectureSeule)
+function AjouterUnPanneau({ etat, raisonLecture, g }) {
+  const raison = raisonSansAjout(etat, raisonLecture)
   return (
     <div>
       <BoutonMarine disabled={!!raison} title={raison ?? undefined} data-testid="cal-panneaux-ajouter-un"
@@ -653,8 +653,8 @@ function AjouterUnPanneau({ etat, lectureSeule, g }) {
   )
 }
 
-function RetirerUnPanneau({ etat, lectureSeule, g }) {
-  const raison = raisonSansRetrait(etat, lectureSeule)
+function RetirerUnPanneau({ etat, raisonLecture, g }) {
+  const raison = raisonSansRetrait(etat, raisonLecture)
   return (
     <div>
       <BoutonMarine disabled={!!raison} title={raison ?? undefined} data-testid="cal-panneaux-retirer-un"
@@ -671,7 +671,7 @@ function RetirerUnPanneau({ etat, lectureSeule, g }) {
     gestes de la barre de carte, `EtapeToit.helpers.js::GESTES`) ; leur état est LU sur ces contrôles, jamais supposé.
     Lot 42 (maquette v2 : ni ces six contrôles ni « Retirer un panneau ») — UN seul contrôle, le titre repliable : le
     contenu, « Retirer un panneau » compris (T4-X7-012), n'est monté qu'ouvert (deux gestes, clavier compris). */
-function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = null }) {
+function PersonnaliserDisposition({ lectureSeule, raisonLecture = null, rafraichir, etat, g, sens = null }) {
   const [, relire] = useState(0)
   const [ouvert, setOuvert] = useState(false)
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
@@ -699,15 +699,15 @@ function PersonnaliserDisposition({ lectureSeule, rafraichir, etat, g, sens = nu
       <summary className="cal-pan-titre" onClick={basculer}>{titre}</summary>
       {sens}
       {modes.length > 0 && (
-        <Segmente libelle="Alignement des rangées" options={modes} valeur={liste.value}
+        <Segmente libelle="Alignement des rangées" options={modes} valeur={liste.value} raison={raisonLecture}
           onChange={(v) => { if (!lectureSeule) geste(() => aligner(v))() }} />
       )}
       <div className="cal-pan-alerte-actions">
-        <BoutonMarine disabled={lectureSeule || !outils.annuler} onClick={geste(() => GESTES.annuler(document))}>Annuler</BoutonMarine>
-        <BoutonMarine disabled={lectureSeule || !outils.retablir} onClick={geste(() => GESTES.retablir(document))}>Rétablir</BoutonMarine>
+        <BoutonMarine disabled={lectureSeule || !outils.annuler} title={raisonLecture ?? undefined} onClick={geste(() => GESTES.annuler(document))}>Annuler</BoutonMarine>
+        <BoutonMarine disabled={lectureSeule || !outils.retablir} title={raisonLecture ?? undefined} onClick={geste(() => GESTES.retablir(document))}>Rétablir</BoutonMarine>
       </div>
-      <AjouterUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
-      <RetirerUnPanneau etat={etat} lectureSeule={lectureSeule} g={g} />
+      <AjouterUnPanneau etat={etat} raisonLecture={raisonLecture} g={g} />
+      <RetirerUnPanneau etat={etat} raisonLecture={raisonLecture} g={g} />
     </details>
   )
 }
@@ -768,7 +768,7 @@ function PartNonLue({ part, cote }) {
   )
 }
 
-function AlerteOmbre({ ombre, g, calepinageId = null, lectureSeule = false }) {
+function AlerteOmbre({ ombre, g, calepinageId = null, lectureSeule = false, raisonLecture = null }) {
   const [, relire] = useState(0)
   if (!ombre || ombreGardee(calepinageId, ombre)) return null
   const garder = () => { garderOmbre(calepinageId, ombre); relire((v) => v + 1) }
@@ -821,7 +821,7 @@ function AlerteOmbre({ ombre, g, calepinageId = null, lectureSeule = false }) {
           saison && heure != null ? `, surtout en ${saison} vers ${heure} h` : ''}.` : ''}
       </p>
       <div className="cal-pan-alerte-actions">
-        <BoutonMarine onClick={g.retirerOmbre} disabled={lectureSeule} title={lectureSeule ? RAISON_LECTURE_SEULE : undefined}>
+        <BoutonMarine onClick={g.retirerOmbre} disabled={lectureSeule} title={raisonLecture ?? undefined}>
           {n === 1 ? 'Retirer ce panneau' : `Retirer ces ${n} panneaux`}
         </BoutonMarine>
         <button type="button" className="cal-pan-garder" onClick={garder}>Garder</button>
@@ -1089,6 +1089,7 @@ export default function EtapePanneaux({
   calepinageId, lectureSeule = false, enregistreLe = null, contexte = null, contexteEnCours = false, parcours = null,
   builderApi = null,
 }) {
+  const raisonLecture = lectureSeule ? raisonLectureSeule(contexte) : null
   const [lu, rafraichir] = useConstructeur()
   const site = usePoseVivante(true, builderApi)
   // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
@@ -1122,14 +1123,14 @@ export default function EtapePanneaux({
   const choixSens = (
     <div data-testid="cal-panneaux-sens-pose">
       <Segmente libelle="Sens de pose" grand className="cal-segmente-pose" options={SENS_AVEC_PICTO}
-        valeur={etat.orientation} raison={lectureSeule ? RAISON_LECTURE_SEULE : null} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
+        valeur={etat.orientation} raison={raisonLecture} onChange={(v) => { if (v !== etat.orientation) gestesEcran.orientation(v) }} />
     </div>
   )
   return (
     <div className="cal-pan">
-      <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} g={g}
+      <ChoixModule etat={etat} entrees={servi.entrees} servis={servi.servis} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={g}
         departExplication={servi.departExplication} />
-      <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} g={gestesEcran} builderApi={builderApi}
+      <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={gestesEcran} builderApi={builderApi}
         poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} pompage={estAtelierPompage(contexte)} />
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
@@ -1152,10 +1153,10 @@ export default function EtapePanneaux({
         )}
       </section>
       {/* Lot 64 (ACAL1296 / ACAL1829) — maquette v2 : l'alerte suit « Sens de pose » ; plus bas, elle tombait sous le pli à 1440 × 900. */}
-      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} lectureSeule={lectureSeule} />
+      <AlerteOmbre key={`${etat.ombre?.n ?? 0}-${etat.ombre?.perte ?? 0}`} ombre={etat.ombre} g={g} calepinageId={calepinageId} lectureSeule={lectureSeule} raisonLecture={raisonLecture} />
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
       <ToitTerrasse documentOutil={documentOutil} />
-      <PersonnaliserDisposition lectureSeule={lectureSeule} rafraichir={rafraichir} etat={etat} g={g}
+      <PersonnaliserDisposition lectureSeule={lectureSeule} raisonLecture={raisonLecture} rafraichir={rafraichir} etat={etat} g={g}
         sens={tablette ? choixSens : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>

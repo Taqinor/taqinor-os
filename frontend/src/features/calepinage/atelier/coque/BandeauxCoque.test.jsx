@@ -9,7 +9,7 @@ import { SCENE_COURTE_PX, SCENE_COURTE_RETOUR_PX, hauteurSceneUtile, margesCouve
   PART_CADRAGE_TELEPHONE, ZONE_TOIT_MIN_PX, HAUTEUR_PUCE_PX, hauteurSuffisante, placementPile, PILE_ZOOM_PX, PILE_PLEIN_ECRAN_PX,
   PILE_BOUSSOLE_PX, PILE_BOUSSOLE_DECALAGE_PX, cadrerDansZoneLibre } from './cadrageZoneLibre'
 import { PART_VOLUME_ATELIER, apiCamera } from '@roofpro/cadrageToit'
-import { CarteSoleil } from './etapes/EtapePanneaux'
+import EtapePanneaux, { CarteSoleil } from './etapes/EtapePanneaux'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -1557,6 +1557,25 @@ describe('Lecture seule — l’inspecteur du constructeur est inerte comme les 
 
   it('compte qui passe outre (l’écran n’est pas en lecture seule) : l’inspecteur reste actif', () => {
     expect(inertes(false)).toEqual(BLOCS.map(() => false))
+  })
+})
+
+describe('Lecture seule — la commande de pose fermée dit pourquoi et quoi faire', () => {
+  const ACCEPTE = { modifiable: false, permissions: { peut_modifier: true },
+    raison_lecture_seule: 'Devis « Accepté » : utilisez « Réviser » pour en créer une nouvelle version.' }
+
+  it('« Paysage », l’alignement, Annuler et les cartes de taille portent le motif du serveur, et ne font rien', async () => {
+    vi.spyOn(calepinageApi.calepinages, 'designContext').mockResolvedValue({ data: ACCEPTE })
+    render(<MemoryRouter><EtapePanneaux calepinageId={null} lectureSeule contexte={ACCEPTE} /></MemoryRouter>)
+    const paysage = screen.getByRole('button', { name: 'Paysage' })
+    expect(paysage).toBeDisabled()
+    expect(paysage.closest('[title]')).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    expect(screen.getByTestId('cal-panneaux-option-max')).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    fireEvent.click(screen.getByText(/Personnaliser la disposition|Plus : sens de pose/))
+    for (const nom of ['Annuler', 'Rétablir', 'Retirer un panneau', 'Ajouter un panneau']) {
+      expect(screen.getByRole('button', { name: nom })).toBeDisabled()
+      expect(screen.getByRole('button', { name: nom })).toHaveAttribute('title', ACCEPTE.raison_lecture_seule)
+    }
   })
 })
 

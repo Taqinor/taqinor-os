@@ -34,7 +34,7 @@ import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
-import { RAISON_LECTURE_SEULE } from '../../conflitEcriture'
+import { raisonLectureSeule } from '../../conflitEcriture'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -308,16 +308,16 @@ function VersionCreee({ creee }) {
 const OUTILS_DESSIN = ['#rp9-clear', '#rp9-add-area', '#rp9-parcelle', '#rp9-parcelle-clear', '#rp9-formes-toit', '#rp9-toit-cotes',
   '#rp9-config > *'].join(', ')
 const OUTILS_LECTURE = '[data-mesure-kind], #rp9-mesure-list, #rp9-mesure-note, #rp9-sun-controls'
-function useOutilsDessinInertes(ferme) {
+function useOutilsDessinInertes(ferme, raison) {
   const groupe = useRef(null)
   useEffect(() => {
     if (!ferme) return undefined
     const outils = [...(groupe.current?.querySelectorAll(OUTILS_DESSIN) ?? [])]
       .filter((el) => !el.matches(OUTILS_LECTURE) && !el.querySelector(OUTILS_LECTURE))
     // Un élément `inert` ne reçoit plus le survol : la raison se pose sur son parent.
-    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', RAISON_LECTURE_SEULE) })
+    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', raison) })
     return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
-  }, [ferme])
+  }, [ferme, raison])
   return groupe
 }
 
@@ -328,7 +328,7 @@ export default function CoqueAtelier({
   ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
-  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true)
+  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true, raisonLectureSeule(ecranProps.contexte))
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
