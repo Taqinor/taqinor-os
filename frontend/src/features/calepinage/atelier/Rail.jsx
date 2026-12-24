@@ -1,4 +1,5 @@
 import { estAtelierPompage } from './contexteAtelier'
+import { fermetureAtelier } from '../conflitEcriture'
 import { Suspense, useCallback, useEffect, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
@@ -322,6 +323,7 @@ function RailCorps({
                 builderApi={builderApi}
                 onRecharger={onRecharger}
                 lectureSeule={lectureSeule}
+                fermeture={lectureSeule ? fermetureAtelier(contexte) : null}
                 documentVivant={documentVivant}
                 saisieReleveOuverte={contexte?.modifiable === true && !contexte?.variante
                   && contexte?.permissions?.peut_modifier === false && contexte?.permissions?.peut_relever === true}

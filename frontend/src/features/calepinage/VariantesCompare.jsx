@@ -11,6 +11,7 @@ import { formatNumber } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
 import { ecouterResultat } from './atelier/resultatPartage'
+import { fermetureAtelier } from './conflitEcriture'
 import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -479,7 +480,29 @@ function Ligne({ libelle, valeur }) {
   )
 }
 
-export default function VariantesCompare({ onRecharger = null, lectureSeule = false } = {}) {
+/* VAR-OUTILS-FERMES — à la place des gestes : la raison (les mots de l'atelier) et, s'il existe, le geste pour en sortir. */
+const SORTIES = {
+  sans_droit: 'Demandez la modification à un compte commercial ou direction.',
+  archive: '« Restaurer le dossier », en haut de l’atelier, le rend de nouveau modifiable.',
+  revisable: '« Réviser (nouvelle version) » rouvre l’écriture.',
+}
+
+function GestesFermes({ fermeture, calepinageId }) {
+  return (
+    <Card className="space-y-1 p-3 text-sm" role="status" data-zone="variantes-fermees">
+      <p>{fermeture.raison}</p>
+      {SORTIES[fermeture.etat] ? <p className="text-muted-foreground">{SORTIES[fermeture.etat]}</p> : null}
+      {fermeture.etat === 'variante' ? (
+        <Link to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=variantes`}
+          className="inline-flex min-h-[44px] items-center underline">
+          Ouvrir le calepinage principal
+        </Link>
+      ) : null}
+    </Card>
+  )
+}
+
+export default function VariantesCompare({ onRecharger = null, lectureSeule = false, fermeture = null } = {}) {
   const { id } = useParams()
   const [erreurAction, setErreurAction] = useState(null)
   const [enCours, setEnCours] = useState(null)
@@ -655,8 +678,7 @@ export default function VariantesCompare({ onRecharger = null, lectureSeule = fa
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Comparer les variantes</h1>
-        {/* N26 — atelier en lecture seule (archivé, devis figé, sans droit) : aucune écriture n'est offerte ;
-            la raison est dite une fois, par le bandeau de l'atelier. */}
+        {/* N26 — atelier en lecture seule (archivé, devis figé, sans droit, variante) : aucune écriture n'est offerte. */}
         {!lectureSeule && (
           <Button size="sm" variant="outline" onClick={ouvrirCreation}
             data-testid="cal-variante-nouvelle">
@@ -666,6 +688,8 @@ export default function VariantesCompare({ onRecharger = null, lectureSeule = fa
           </Button>
         )}
       </div>
+
+      {lectureSeule ? <GestesFermes fermeture={fermeture ?? fermetureAtelier(null)} calepinageId={id} /> : null}
 
       {/* ACAL109 (D-ACAL-2) — ce que « Retenir » change, et ce que le devis chiffre. */}
       <p className="text-sm text-muted-foreground" data-testid="cal-variantes-bandeau">

@@ -1,5 +1,5 @@
 import { Button } from '../../../ui'
-import { RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
+import { fermetureAtelier } from '../conflitEcriture'
 
 /* R105-7 — ce que l'écran des saisies électriques dit d'une écriture : faite, sans objet, ou en attente d'un choix parce
    que les mêmes réglages ont changé ailleurs. */
@@ -9,11 +9,11 @@ const lisible = (valeur) => (String(valeur ?? '').trim() === '' ? 'vide' : Strin
 /* Pourquoi les réglages ne se modifient pas, et le geste qui rouvre l'écriture. La raison est celle du serveur ; un compte
    sans droit n'a pas « Réviser », il ne lui est donc pas proposé. */
 function raisonEtGeste(contexte) {
-  const servie = (contexte?.raison_lecture_seule ?? '').trim()
-  if (contexte?.permissions?.peut_modifier === false) return [servie || RAISON_SANS_DROIT_MODIFIER, 'Demandez la modification à un compte commercial ou direction.']
-  if (servie) return [servie, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
-  if (contexte?.variante) return ['Vous êtes sur une variante du calepinage.', 'Ses réglages électriques se modifient depuis le calepinage principal.']
-  return [RAISON_LECTURE_SEULE, '']
+  const { etat, raison } = fermetureAtelier(contexte)
+  if (etat === 'sans_droit') return [raison, 'Demandez la modification à un compte commercial ou direction.']
+  if (etat === 'variante') return [raison, 'Ses réglages électriques se modifient depuis le calepinage principal.']
+  if (etat) return [raison, 'Pour changer ces réglages, utilisez « Réviser (nouvelle version) » : une nouvelle version du devis rouvre l’écriture.']
+  return [raison, '']
 }
 
 /** Lot 69 — l'étape Électrique en lecture seule : dit une fois, en haut, pourquoi ses champs sont fermés et quoi faire. */

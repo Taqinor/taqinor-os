@@ -24,6 +24,24 @@ export function raisonLectureSeule(contexte) {
   return (contexte?.raison_lecture_seule ?? '').trim() || RAISON_LECTURE_SEULE
 }
 
+/** Les mots de l'atelier ouvert sur la variante d'un devis (`contexte.variante`, `?devis=`). */
+export const RAISON_VARIANTE = 'Vous êtes sur une variante du calepinage.'
+
+/** VAR-OUTILS-FERMES — pourquoi l'écriture est fermée : `{etat, raison}`. La raison est dite pareil partout ; chaque
+    écran écrit SON geste de sortie d'après `etat` : `sans_droit`, `archive`, `revisable`, `fige`, `variante`, `''`.
+    Un gel que le serveur laisse franchir (Directeur) n'est pas ce qui ferme l'atelier : sa raison est alors écartée. */
+export function fermetureAtelier(contexte) {
+  const franchi = contexte?.calepinage?.devis_lie?.conception_franchissable === true
+  const servie = franchi ? '' : (contexte?.raison_lecture_seule ?? '').trim()
+  if (contexte?.permissions?.peut_modifier === false) return { etat: 'sans_droit', raison: servie || RAISON_SANS_DROIT_MODIFIER }
+  if (servie) {
+    const revisable = contexte.revision_possible === true ? 'revisable' : 'fige'
+    return { etat: contexte.archive === true ? 'archive' : revisable, raison: servie }
+  }
+  if (contexte?.variante) return { etat: 'variante', raison: RAISON_VARIANTE }
+  return { etat: '', raison: RAISON_LECTURE_SEULE }
+}
+
 /**
  * `null` quand l'erreur n'est pas un conflit d'écriture ; sinon
  * `{documentModifie: true}` ou `{documentModifie: false, motif}`.

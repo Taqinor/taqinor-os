@@ -908,5 +908,8 @@ describe('VariantesCompare — N25, N26 (rejeu navigateur)', () => {
       expect(screen.queryByRole('button', { name: nom })).not.toBeInTheDocument()
     }
     expect(screen.getByTestId('acal978-ouvrir-atelier')).toBeInTheDocument()
+    // VAR-OUTILS-FERMES — jamais un écran sans geste et sans explication, même sans motif transmis.
+    expect(document.querySelector('[data-zone="variantes-fermees"]'))
+      .toHaveTextContent('Lecture seule : la conception ne peut pas être modifiée.')
   })
 })

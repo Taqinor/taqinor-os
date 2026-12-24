@@ -56,6 +56,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({
 import AtelierPanneaux from '../AtelierPanneaux'
 import config from '../module.config.jsx'
 import Rail from './Rail'
+import { RAISON_LECTURE_SEULE, RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
 import CoqueAtelier from './coque/CoqueAtelier'
 import RailGuide from '../commun/RailGuide'
 import { mockMatchMedia } from '../../../test/matchMedia'
@@ -882,6 +883,60 @@ describe('ACAL44 — lecture seule relayée', () => {
     const bouton = await screen.findByTestId('cal-pertes-enregistrer', {},
       { timeout: DELAI_PANNEAU })
     expect(bouton).toBeDisabled()
+  }, DELAI_PANNEAU + 5_000)
+})
+
+/* VAR-OUTILS-FERMES — chaque état de lecture seule de la source de l'atelier, rendu PAR LE RAIL : « Comparer les
+   variantes » n'offre aucun geste d'écriture, dit la raison une fois, et le geste pour en sortir quand il existe. */
+describe('VAR-OUTILS-FERMES — « Comparer les variantes » dit pourquoi ses gestes sont fermés', () => {
+  const servi = (exemple) => exempleContrat('calepinage', 'calepinage_design_context', exemple)
+  const ACCEPTE = servi('exemple_accepte')
+  const REMPLACE = servi('exemple_remplace')
+  const VARIANTE = servi('exemple_variante')
+  // La phrase de `services/archivage.py::MESSAGE_ARCHIVE`, servie comme raison (aucun exemple « archivé » au contrat).
+  const ARCHIVE = 'Calepinage archivé : restaurez-le avant toute modification.'
+  const SANS_DROIT = { ...servi('exemple'), permissions: { ...servi('exemple').permissions, peut_modifier: false } }
+
+  it.each([
+    ['archivé', { ...ACCEPTE, archive: true, raison_lecture_seule: ARCHIVE, revision_possible: false },
+      ARCHIVE, /« Restaurer le dossier », en haut de l’atelier/],
+    ['devis accepté, révisable', ACCEPTE, ACCEPTE.raison_lecture_seule, /« Réviser \(nouvelle version\) » rouvre l’écriture/],
+    ['devis remplacé, sans révision', REMPLACE, REMPLACE.raison_lecture_seule, null],
+    ['variante d’un devis', VARIANTE, 'Vous êtes sur une variante du calepinage.', /Ouvrir le calepinage principal/],
+    ['variante d’un devis figé franchissable (Directeur)', {
+      ...VARIANTE, modifiable: false, raison_lecture_seule: ACCEPTE.raison_lecture_seule,
+      calepinage: { ...VARIANTE.calepinage, devis_lie: { id: 2, statut: 'accepte', conception_franchissable: true } },
+    }, 'Vous êtes sur une variante du calepinage.', /Ouvrir le calepinage principal/],
+    ['compte sans droit', SANS_DROIT, RAISON_SANS_DROIT_MODIFIER, /compte commercial ou direction/],
+    ['lecture seule sans motif connu', null, RAISON_LECTURE_SEULE, null],
+  ])('%s', async (_nom, contexte, raison, geste) => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=variantes&mode=expert`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<Rail lectureSeule contexte={contexte} />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const titre = await screen.findByRole('heading', { name: 'Comparer les variantes' }, { timeout: DELAI_PANNEAU })
+    const panneau = titre.closest('[data-testid="cal-onglet-panneau"]')
+    const zone = panneau.querySelector('[data-zone="variantes-fermees"]')
+    expect(zone).not.toBeNull()
+    expect(within(panneau).getAllByText(raison, { exact: false })).toHaveLength(1)
+    if (geste) expect(zone).toHaveTextContent(geste)
+    else expect(zone.textContent).toBe(raison)
+    expect(within(panneau).queryByRole('button', { name: /variante depuis/ })).not.toBeInTheDocument()
+  }, DELAI_PANNEAU + 5_000)
+
+  it('atelier ouvert aux écritures : aucune phrase de fermeture', async () => {
+    render(
+      <MemoryRouter initialEntries={[`/calepinage/${ID}?${PARAM_ONGLET}=variantes&mode=expert`]}>
+        <Routes>
+          <Route path="/calepinage/:id" element={<Rail contexte={servi('exemple')} />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: /variante depuis/ }, { timeout: DELAI_PANNEAU })
+    expect(document.querySelector('[data-zone="variantes-fermees"]')).toBeNull()
   }, DELAI_PANNEAU + 5_000)
 })
 
