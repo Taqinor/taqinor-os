@@ -1130,8 +1130,8 @@ test('ACAL1641: au vrai survol en « Déplacer les panneaux », la bulle dit « 
   const aEnregistrer = await enregistrer.isVisible()
   if (!aEnregistrer) {
     await outilDeplacer()
-    // Un seul geste : le panneau rajouté reprendrait sa place, la pose serait celle déjà enregistrée et le bouton s'effacerait.
     await page.getByRole('button', { name: 'Retirer un panneau' }).click()
+    await page.getByRole('button', { name: 'Ajouter un panneau' }).click()
   }
   await expect(enregistrer).toBeVisible({ timeout: 60_000 })
   await enregistrer.click()
@@ -1306,11 +1306,12 @@ test('ACAL2038: un second « Enregistrer » pendant l’enregistrement en vol es
   }
   const retirer = () => page.getByRole('button', { name: 'Retirer un panneau' }).click()
 
-  // 1) Une pose est enregistrée une première fois (elle sert de référence N). Un seul geste, un panneau de moins : la
-  //    pose enregistrée se rouvre telle quelle, donc retirer PUIS rajouter rend la pose enregistrée, et le bouton s'efface.
+  // 1) La pose rendue par l'atelier est enregistrée une première fois (elle sert de référence N).
   await ouvrirAtelier()
   await outilDeplacer()
-  if (!(await enregistrer.isVisible())) await retirer()
+  // Un VRAI changement : la pose rouverte est tenue telle quelle (O106-6), retirer puis ajouter rend le même document
+  // (ACAL85 : rien à enregistrer, pas de bouton). Un retrait seul.
+  await retirer()
   await enregistrer.click()
   await expect(enregistre).toBeVisible({ timeout: 120_000 })
   const n = await posesServies()
