@@ -496,8 +496,10 @@ function GestesFermes({ fermeture, calepinageId }) {
   )
 }
 
-export default function VariantesCompare({ onRecharger = null, lectureSeule = false, fermeture = null, raisonDite = false } = {}) {
-  const { id } = useParams()
+export default function VariantesCompare({ calepinageId = null, onRecharger = null, lectureSeule = false, fermeture = null, raisonDite = false } = {}) {
+  // VAR-BON-DOSSIER — ouvert depuis un devis, `:id` de la route est le numéro du DEVIS : le dossier est celui que le rail passe.
+  const { id: idRoute } = useParams()
+  const id = calepinageId ?? idRoute
   const [erreurAction, setErreurAction] = useState(null)
   const [enCours, setEnCours] = useState(null)
 
