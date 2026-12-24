@@ -446,10 +446,12 @@ function Gestes({ l, vers, cible, ...reste }) {
   return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>
 }
 
-function ARegler({ donnees, cible, voirPlanning, onFait }) {
+// AU6-2 — le technicien ne redate rien : ni ligne « à déplacer », ni « (à déplacer) » dans sa semaine.
+// L'absence de son équipe et ses conflits, des faits, restent dits.
+function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
   const planning = usePlanning(donnees, voirPlanning)
   const argent = useMemo(() => argentDu(donnees), [donnees])
-  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent)
+  const lignes = lignesARegler(donnees, planning?.conflits ?? [], argent).filter((l) => !(technicien && l.genre === 'pose_a_deplacer'))
   const avecBouton = lignes.map((l) => (l.genre === 'conflit' && !l.geste ? PLANNING : l.bouton ? cible(l.geste, l.installation_id) : null))
   const premier = avecBouton.findIndex(Boolean)
   const n = lignes.length
@@ -614,7 +616,7 @@ const commence = (l) => entier(l.jour_rang) && l.jour_rang > 1
 const aDeplacer = (l, lignes) => l.a_deplacer
   && !(commence(l) && lignes.some((o) => o.a_deplacer && o.equipe === l.equipe && !commence(o)))
 
-function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
+function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning, technicien }) {
   const jours = semaineDe(servis, aujourdhui, equipes)
   return (
     <section className="ch-auj__panneau ch-auj__semaine" aria-label="Les 7 prochains jours">
@@ -628,7 +630,7 @@ function Semaine({ jours: servis, aujourdhui, equipes, voirPlanning }) {
                 {j.lignes.map((l, i) => (
                   <span key={`${l.libelle}-${l.equipe}-${i}`} data-chantier={l.installation_id ? 'oui' : undefined}>
                     {i > 0 ? ' · ' : ''}{l.texte}
-                    {aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
+                    {!technicien && aDeplacer(l, j.lignes) ? <> <strong className="ch-auj__deplacer">(à déplacer)</strong></> : null}
                   </span>
                 ))}
               </span>
@@ -826,6 +828,7 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
   const roleNom = useSelector((st) => st.auth?.role_nom)
+  const technicien = roleNom === 'Technicien'
   const permis = (chemin) => {
     const nu = chemin.split('?')[0]
     const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))
@@ -873,10 +876,10 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
         ) : null}
       </div>
       <div className="ch-auj__rangee ch-auj__rangee--bas">
-        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} />
+        <ARegler donnees={donnees} cible={cible} voirPlanning={voirPlanning} onFait={onRecharger} technicien={technicien} />
         <Terrain terrain={donnees.sur_le_terrain || []} equipes={eq.detail || []} meteo={donnees.meteo_a_risque || []}
           voirPlanning={voirPlanning} />
-        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} />
+        <Semaine jours={donnees.jours || []} aujourdhui={donnees.date} equipes={eq.detail || []} voirPlanning={voirPlanning} technicien={technicien} />
       </div>
     </div>
   )

@@ -29,8 +29,8 @@ const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...RO
 
 function Ou() { const l = useLocation(); return <output data-testid="ou" data-retour={l.state?.retour}>{l.pathname}{l.search}</output> }
 
-function rendre(donnees, { role = 'admin', permissions = [], chargeA = null } = {}) {
-  const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
+function rendre(donnees, { role = 'admin', roleNom = undefined, permissions = [], chargeA = null } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, role_nom: roleNom, permissions }) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={['/chantiers/aujourdhui']}>
@@ -811,6 +811,19 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(ligne.querySelector('.ch-auj__point').dataset.niveau).toBe('a_regler')
     expect(within(ligne).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/chantiers?id=101')
     expect(genres().indexOf('dossier')).toBeLessThan(genres().indexOf('reception'))
+  })
+
+  it('AU6-2 — le technicien ne lit aucune consigne de re-datation ; le bureau, si', () => {
+    const d = exemple()
+    d.a_regler = [{ ...LIGNE('pose_a_deplacer'), bouton: null, geste: null }, LIGNE('conflit')]
+    d.jours = [{ date: '2026-12-21', lignes: [{ libelle: 'Usine Atlas Plast, Pose', installation_id: 105, equipe: 'Équipe Hamza', a_deplacer: true, jour_rang: null, jour_total: null }] }]
+    const bureau = rendre(d, { roleNom: 'Directeur' })
+    expect(bureau.container.textContent).toMatch(/à déplacer/)
+    bureau.unmount()
+    const { container } = rendre(d, { role: 'normal', roleNom: 'Technicien' })
+    expect(container.textContent).not.toMatch(/à déplacer/)
+    expect(container.querySelector('.ch-auj__semaine').textContent).toContain('Usine Atlas Plast, pose')
+    expect(genres()).toContain('conflit')
   })
 
   it('AU5-2 — lignes servies sans bouton : le planning ou la fiche, jamais une impasse', () => {
