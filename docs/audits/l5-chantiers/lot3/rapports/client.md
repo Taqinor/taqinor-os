@@ -77,3 +77,59 @@ Preuve : 5 tests de rendu neufs, dont 3 rouges avant (les 2 autres gardent un co
 | PC3-08 | non touché, choix de l'orchestrateur |
 
 Preuve : tests de rendu pour chaque point ; spec des tailles 21 verts sur l'application construite (18 du suivi, 3 du compte rendu à 320, 390 et 1280 px) ; quatre états regardés à 390 × 844. Pile réelle : non rejouée ici.
+
+## Relecture 4 (tête ae2cef46ef, verdict PROCHE) — suites du 24/12
+`verdicts-4/PageClient.md` lu (arrivé en fin de travail avec la dernière fusion de la branche du lot) et confronté point par point à ce qui suit.
+
+### Clés que la route publique NE SERT PAS (`GET public/installations/intervention/<jeton>/`)
+| Besoin | Clé manquante | Ce que l'écran fait en attendant |
+|---|---|---|
+| PC4-03, date de retour d'une pose interrompue | dans `suivi_client.pose`, la prochaine journée de pose (`prochaine_pose`). Elle est DÉJÀ calculée par `carte_chantier.pose_commencee`, `suivi_client()` ne la recopie pas | « Votre équipe revient dimanche 27 décembre. » si l'intervention DU LIEN tombe ce jour-là (au plus tard à `pose.date_fin`) ; sinon « Fin de la pose prévue … » |
+| PC4-04, nommer le contrôle | à la racine, le type de l'intervention du lien (`type_intervention_display`) | « Passage prévu samedi 26 décembre. », sans dire « contrôle » |
+| PC4-04, contrôle porté par une AUTRE intervention que celle du lien, et aperçu de la fiche | dans `suivi_client`, le prochain passage prévu (`{date, fenetre_debut, fenetre_fin, type}`) | rien n'est dit |
+| PC3-04, marque et contact du compte rendu | sur `GET public/installations/intervention-rapport/<jeton>/`, `societe` `{nom, telephone}` | page sans marque ni contact |
+
+`pose.jour` (PC4-02) et la date de pose (PC4-01) SONT servies.
+
+### Sort des points
+| Point | Sort |
+|---|---|
+| PC4-01 date de la pose | corrigé. Dès l'étape « Pose », l'étape et « La pose a commencé. » lisent `pose.date_debut`, jamais la date de l'étape. Cause au serveur : `pose_commencee` ne rend rien une fois le chantier sorti de « En cours », `etapes[].date` retombe alors sur l'horodatage du statut. Une étape antérieure datée APRÈS la pose (« Matériel commandé · 24 déc. » pour une pose du 16) a le même défaut : sa date est tue et sa nouvelle n'est plus montrée |
+| PC4-02 jour en cours | corrigé : « Aujourd'hui, jour 2 sur 4. », « Pose commencée … », « Fin de la pose prévue … » |
+| PC4-03 retour de l'équipe | PARTIEL, voir la clé manquante. « Pendant dix jours » (interruption comptée) n'est plus dit : pose commencée, seule la durée de `pose.jour.total` est lue |
+| PC4-04 passage sans heure | corrigé pour l'intervention du lien : le jour seul ; rien si elle est passée, déjà commencée ou finie, ou si c'est le jour de la pose déjà dit. PARTIEL pour le mot « contrôle » |
+| PC4-06 hors ligne | corrigé sur le suivi, le compte rendu et la réponse à la date : sans aucune réponse, « Vérifiez votre connexion internet, puis réessayez. » ; une vraie panne du serveur garde « Un souci de notre côté » |
+| PC4-07 deux fonds à 1440 | corrigé, un seul fond, sans défilement horizontal ; l'aperçu de la fiche n'est pas touché |
+| PC4-05, PC4-08 | non touchés (décision) |
+| PC3-02 dates contradictoires | corrigé pour le début de pose ; le retour dépend de la clé ci-dessus |
+| PC3-04 compte rendu | mise en forme faite ; marque et contact NON FAITS (clé manquante) |
+| PC3-06 75, 76, 77 | étape suivante dite ; la visite du 26/12 l'est si le lien est le sien ; 76 n'a aucun lien |
+| PC3-08 | non touché (décision) |
+| PC3-09 photo datée du futur | corrigé au serveur (« jamais datée dans le futur ») et tue à l'écran |
+| PC3-12 | « Matériel reçu le 15 déc. » dès que le serveur sert la réception. « Pose planifiée » sans date : non servie |
+| PC3-13 | le point médian passe à la ligne avec sa date ; « compte rendu » écrit pareil partout. « Ouvrir » GARDÉ : le lien ouvre une page, il ne télécharge pas |
+| PC3-14 | corrigé : carte confirmée 217 px (244 avant), lien de 48 px |
+
+### Titre du HTML brut : NON APPLIQUÉ, correctif essayé, à poser par le propriétaire
+`frontend/nginx.conf` et `frontend/index.html` appartiennent au lot deploy, hors de mon brief : non modifiés. Bloc à insérer dans `frontend/nginx.conf`, avant « Cache long sur les assets » :
+```nginx
+    # Liens envoyes au client (suivi, compte rendu) : l'apercu WhatsApp lit le HTML
+    # brut. Meme index.html, titre et description du client, sans marque (D-CHL5-16).
+    # `rewrite ... break` garde la requete ICI (try_files la rendrait a /index.html).
+    # Un add_header dans ce bloc annule ceux du bloc server : ils sont repetes.
+    location ~ ^/intervention(-rapport)?/ {
+        rewrite ^ /index.html break;
+        sub_filter_once on;
+        sub_filter '<title>TAQINOR — ERP Agentique</title>' '<title>Votre installation solaire</title><meta property="og:title" content="Votre installation solaire" /><meta property="og:description" content="Les étapes, les dates et les documents de votre installation." />';
+        sub_filter 'content="L’ERP solaire de Taqinor : devis, CRM, stock et facturation."' 'content="Les étapes, les dates et les documents de votre installation."';
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "noindex, nofollow";
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+```
+Essayé hors du dépôt, avec un nginx local et l'application construite, au `curl` : `/intervention/…` et `/intervention-rapport/…` rendent « Votre installation solaire » et la description du client ; `/login` et `/interventions` gardent le titre de l'ERP ; en-têtes de cache et de sécurité présents. NON essayé : l'image `nginx:1.27-alpine` de production et l'aperçu réel dans WhatsApp. Si le titre de `index.html` change un jour, le remplacement ne mord plus : une garde est à ajouter avec le bloc. Une pile qui sert l'écran sans ce nginx (`vite`) garde l'ancien titre.
+
+### Preuve
+`src/features/installations`, `src/pages/installations`, `src/styles` : 85 fichiers, 1382 tests verts après la dernière fusion ; les 7 tests neufs du composant et le test de panne modifié rougissent sur l'ancien `SuiviClient.jsx` (8 rouges, 52 verts) ; spec des tailles 21 verts sur l'application construite ; six états mesurés à 390, 360 et 1440 (bas atteint à 360 × 640, aucun débordement horizontal), captures regardées ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_api_shapes` code 0. Deux tests existants disaient « notre côté » sans réponse du serveur : changés avec PC4-06.
+Pile réelle : non rejouée ici. Rouges trouvés sur la branche du lot, hors de mes fichiers, NON corrigés : `check_frontend_errors` (`ecrans/AujourdhuiChantiers.jsx`, `lienVersLeClient`, erreur avalée) et PACT159 (`router/moduleGating.js` ligne 96, `InterventionFieldExecution.tour3.test.jsx` ligne 182, `terrain/FinDeJournee.test.jsx` ligne 76).
