@@ -19,7 +19,7 @@ vi.mock('../../hooks/useHasPermission', () => ({ useHasPermission: () => false, 
 
 import '../../test/toitureDesignHarnessCalepinage'
 import { navigateMock, confirmMock } from '../../test/toitureDesignHarnessNavigation'
-import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, brancherBoot, serializeLayout, LAYOUT } from '../../test/toitureDesignHarness'
+import { installerHooksCalepinage, initRoofToolPro8, rendreCalepinage, rendreDevis, reinitialiserBoot, brancherBoot, serializeLayout, snapshot, LAYOUT } from '../../test/toitureDesignHarness'
 import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -492,6 +492,33 @@ describe('Lot 69 — un enregistrement « inchangé » ne touche pas au brouillo
       expect(screen.getByTestId('cal-brouillon-bandeau')).toBeTruthy()
     } finally {
       window.localStorage.removeItem(cle)
+    }
+  }, 30_000)
+})
+
+describe('Lot 69 — quitter pendant la capture de la vue 3D', () => {
+  it('écriture réussie, capture encore en attente : le brouillon est déjà effacé, et quitter n’en laisse aucun', async () => {
+    const cles = () => Object.keys(window.localStorage).filter((k) => k.startsWith('calepinage_brouillon:'))
+    cles().forEach((k) => window.localStorage.removeItem(k)) // restes des cas précédents
+    try {
+      const { serveur } = serveurDuDocument()
+      snapshot.mockReturnValue(new Promise(() => {}))
+      const { unmount } = rendreCalepinage(CTX_CAL.calepinage.id)
+      await boutonEnregistrer()
+      modifierLaPose(9)
+      act(() => { window.dispatchEvent(new Event('pagehide')) }) // le brouillon du travail en cours est écrit
+      expect(cles()).not.toEqual([])
+      await userEvent.click(await boutonEnregistrer())
+      await screen.findByText('Capture de la vue 3D…')
+      expect(serveur.ecritures).toBe(1)
+      expect(cles()).toEqual([])
+      await waitFor(() => expect(calepinageApi.calepinages.effacerBrouillon).toHaveBeenCalled())
+      calepinageApi.calepinages.envoyerBrouillon.mockClear()
+      unmount()
+      expect(cles()).toEqual([])
+      expect(calepinageApi.calepinages.envoyerBrouillon).not.toHaveBeenCalled()
+    } finally {
+      cles().forEach((k) => window.localStorage.removeItem(k))
     }
   }, 30_000)
 })

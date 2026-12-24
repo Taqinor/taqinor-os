@@ -957,12 +957,6 @@ function AtelierToiture({
         return resynchroniserDevisLie({}) // ACAL37
       }
 
-      // L'aperçu de toiture, même patron que les autres modes (best-effort,
-      // MÊME service de stockage MinIO — jamais un second magasin).
-      setGenStatus('Capture de la vue 3D…')
-      // ACON80 — l'aperçu d'une VARIANTE n'écrase jamais celui du calepinage.
-      setApercuMessage(varianteId ? null : await capturerEtEnvoyerApercu(apiTool, `calepinage-${calepinageId}.png`,
-        (form) => calepinageApi.calepinages.envoyerImage(calepinageId, form, passeOutre ? avecPasseOutre() : undefined))) // P95-08 : un seul dialogue
       // CALX68 — enregistrement réussi : le brouillon local ne porte plus
       // rien de plus récent que le serveur, il s'efface. Le layout SERVEUR
       // vient de changer (nouvelle version) : son empreinte change avec lui,
@@ -972,6 +966,13 @@ function AtelierToiture({
       setBrouillonPropose(null) // P87-3
       // ACAL84 — la clé suivante est l'empreinte SERVEUR rendue par l'écriture.
       setHashBaseBrouillon(resultat?.empreinte_document || hashBaseBrouillon)
+      marquerSceneEnregistree(layout) // ACAL85 — avant la capture : quitter pendant elle ne laisse aucun brouillon
+      // L'aperçu de toiture, même patron que les autres modes (best-effort,
+      // MÊME service de stockage MinIO — jamais un second magasin).
+      setGenStatus('Capture de la vue 3D…')
+      // ACON80 — l'aperçu d'une VARIANTE n'écrase jamais celui du calepinage.
+      setApercuMessage(varianteId ? null : await capturerEtEnvoyerApercu(apiTool, `calepinage-${calepinageId}.png`,
+        (form) => calepinageApi.calepinages.envoyerImage(calepinageId, form, passeOutre ? avecPasseOutre() : undefined))) // P95-08 : un seul dialogue
       setGenStatus(null)
       setSending(false)
       // R2-04 — `resultat.version` est l'identifiant GLOBAL de la version, pas son rang : jamais affiché.
@@ -980,7 +981,6 @@ function AtelierToiture({
       // plus `simuler/` ; il lit l'état servi et retient le job pour l'onglet Production.
       if (!varianteId) suivreSimulationDuServeur(calepinageId)
 
-      marquerSceneEnregistree(layout) // ACAL85
       setEnregistreLe(heureDistincte(heureReponse)) // ACAL399 ; lot 56
       await rafraichirContexte() // ACAL83
       if (sansDevis || passeOutre) return finSansDevis(passeOutre, options) // ACAL1320 ; vague 2
