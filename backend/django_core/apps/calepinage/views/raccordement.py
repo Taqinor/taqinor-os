@@ -61,7 +61,9 @@ from ..services.raccordement import (  # ACAL155 : clé + lecture uniques
     bloc_raccordement,
     proposition_du_lead, puissances_du_site, saisie_du_calepinage,
 )
-from .calepinages import CalepinageViewSet
+from ..services.layout import DocumentModifie
+from ..services.resultat import empreinte_entree, exiger_empreinte, modifier_resultat
+from .calepinages import CalepinageViewSet, _jeton_if_match
 
 __all__ = ['raccordement', 'CLE_SAISIE', 'champ_du_refus']
 
@@ -82,19 +84,24 @@ def champ_du_refus(champ):
     return nom or 'raccordement'
 
 
-def _persister(calepinage, saisie):
+def _persister(calepinage, saisie, empreinte=None):
     """Écrit la saisie NORMALISÉE, sans toucher au reste de ``resultat``.
 
     ACAL57 — par l'écrivain unique : relecture sous verrou au moment
-    d'écrire, jamais l'instantané lu au début de la requête.
+    d'écrire, jamais l'instantané lu au début de la requête. Le jeton
+    ``empreinte`` est comparé à la saisie relue sous ce verrou (R105-7).
     """
-    from ..services.resultat import modifier_resultat
-
     def _poser(resultat):
+        exiger_empreinte(resultat.get(CLE_SAISIE), empreinte)
         resultat[CLE_SAISIE] = saisie
 
     modifier_resultat(calepinage, _poser)
     return saisie
+
+
+def _avec_empreinte(calepinage, bloc):
+    """Le bloc et son jeton : l'empreinte de la saisie STOCKÉE, à renvoyer dans ``If-Match``."""
+    return dict(bloc, empreinte=empreinte_entree((calepinage.resultat or {}).get(CLE_SAISIE)))
 
 
 def _bloc_du_calepinage(calepinage, saisie):
@@ -226,6 +233,7 @@ def raccordement(self, request, pk=None):
     ``GET`` republie la saisie enregistrée ; ``POST`` valide, enregistre et
     rend le MÊME document recalculé. Un refus est 400 et NOMME son champ ;
     une valeur sans sa source (règle liant deux champs) est un 409 (ENF11).
+    Un ``If-Match`` périmé est le 409 ``document_modifie`` des saisies électriques.
     """
     from ..services.electrique import TemperaturesInvalides
 
@@ -250,8 +258,11 @@ def raccordement(self, request, pk=None):
             {getattr(refus, 'champ', '') or 'temperatures': str(refus)},
             status=status.HTTP_400_BAD_REQUEST)
     if ecriture:
-        _persister(calepinage, bloc['saisie'])
-    return Response(bloc)
+        try:
+            _persister(calepinage, bloc['saisie'], _jeton_if_match(request))
+        except DocumentModifie as conflit:
+            return Response(conflit.corps(), status=status.HTTP_409_CONFLICT)
+    return Response(_avec_empreinte(calepinage, bloc))
 
 
 # Le nom d'attribut est EXACTEMENT celui de la fonction : DRF mappe par
