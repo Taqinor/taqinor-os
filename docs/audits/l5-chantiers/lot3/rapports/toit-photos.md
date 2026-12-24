@@ -162,7 +162,12 @@ Dix-sept commits, un par défaut ; les tests sont tous dans le dernier, donc les
 | Fin G2, G3, G5 à G7 | faits au tour 2, non rejugés dans le fichier reçu |
 | Fin G8, message général de coupure | hors de mes fichiers (`api/axios.js`) |
 
-`TelFin.md` tel que reçu contient M1, M2 et cinq moyens. M3, M4, les deux autres moyens et son « sort du tour 2 » n'y sont pas : traités d'après le message, et d'après le fichier du tour 2.
+**Ajouts de la version complète de `TelFin.md`, reçue après la correction**
+- **M3, heure** : geste à 05:34:12, heure retenue 05:34:31, arrivée semée à 08:12. C'est bien le cas où `_instant_saisie` prend l'heure de synchro (heure du geste antérieure au plancher). L'historique le confirmerait ; avec une arrivée passée, l'heure du geste doit rester.
+- **Moyen 6**, page vide ouverte par son adresse : corrigé. **Moyen 7**, autre téléphone : corrigé par la même règle que M4, avec la même réserve ; le mot envoyé est alors relu.
+- **G8**, « Connexion perdue » à côté de « Rien n'est perdu » : **non fait**. Le message vient d'`api/axios.js`. `retourDepot` et `noter` d'`installationsApi.js` ne demandent pas son silence, et ce fichier m'est ouvert en ajout seul. Correctif : passer `{ suppressErrorToast: true }` à ces deux appels ; l'écran dit déjà lui-même la panne.
+- **Boutons de la fenêtre de confirmation à 40 px** : composant commun, non touché.
+- **À trancher** : « Terminer la journée » est offert sur un chantier où l'arrivée n'est pas notée. Laissé tel quel.
 
 **Touché hors de mes fichiers** : `MaJourneePage.jsx` (`FinDeJourneePage` seulement), `offline/fieldOutbox.js`, `offline/useFieldOutbox.js`. Pour la lane Ma journée : `useFieldOutbox` rend maintenant `enCours` ; la puce « Tout est envoyé » de Ma journée ne le lit pas encore et garde donc le défaut M1.
 
