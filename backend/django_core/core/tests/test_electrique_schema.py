@@ -14,6 +14,7 @@ Aucune base de données : ``unittest`` pur.
 """
 
 import dataclasses
+import hashlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -767,25 +768,86 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
         self.assertFalse([t for t in textes if t.startswith("Onduleur hybride")
                           and t.endswith("…")])
 
-    def test_l62a_g2_02_trop_long_coupe_a_un_mot_entier_mesure(self):
-        """L62A-G2-02 — un texte qui ne tient VRAIMENT pas est coupé à la fin
-        d'un mot, suivi de « … », et la coupe tient dans la largeur mesurée."""
-        from core.electrique.schema import _ajuster, _largeur_titre
-        texte = "Liaison équipotentielle des masses (structure, cadres modules)"
-        coupe = _ajuster(texte, 120.0, 8.0)
-        self.assertTrue(coupe.endswith("…"), coupe)
-        self.assertTrue(texte.startswith(coupe[:-1].rstrip()))
-        self.assertIn(texte[len(coupe[:-1].rstrip())], " ,")
-        self.assertLessEqual(_largeur_titre(coupe, 8.0), 120.0)
-        self.assertEqual(_ajuster("Onduleur", 120.0, 8.0), "Onduleur")
+    def test_p102_12_trop_long_se_replie_a_un_mot_entier_mesure(self):
+        """P102-12 — un texte plus large que sa colonne passe à la ligne, à la
+        fin d'un mot, chaque ligne tenant dans la largeur mesurée ; rien n'est
+        perdu et une valeur garde son unité sur sa ligne."""
+        from core.electrique.schema import _largeur_titre, _replier
+        for texte, largeur in (
+                ("Liaison équipotentielle des masses (structure, cadres modules)", 120.0),
+                ("1000 V DC, In 20 kA, Up ≤ 4 kV", 78.0)):
+            lignes = _replier(texte, largeur, 8.0)
+            self.assertGreater(len(lignes), 1)
+            self.assertEqual(" ".join(lignes), texte)
+            for ligne in lignes:
+                self.assertLessEqual(_largeur_titre(ligne, 8.0), largeur, ligne)
+        self.assertEqual(lignes, ("1000 V DC, In 20 kA,", "Up ≤ 4 kV"))
+        self.assertEqual(_replier("Onduleur", 120.0, 8.0), ("Onduleur",))
+        self.assertEqual("".join(_replier("A" * 60, 78.0, 8.0)), "A" * 60)
+
+    def test_p102_12_la_planche_ne_porte_aucune_ellipse(self):
+        """P102-12 — « Parafoudre DC Type 2 (coffret de… » ne nomme plus
+        l'organe, « Up ≤ 4… » n'a plus d'unité : blocs, nomenclature et
+        cartouche portent leurs textes ENTIERS, et le tableau agrandi s'arrête
+        avant le cartouche."""
+        long = "Onduleur hybride triphasé de référence très longue 10 kW Monophasé, version export"
+        entrees = [_mono_reseau(), _triphase_deux_pans(), _hybride_batterie()]
+        entrees.append(dataclasses.replace(entrees[2], batterie_designation=long, onduleur=dataclasses.replace(
+            entrees[2].onduleur, designation=long)))
+        for entree in entrees:
+            resultat = concevoir(entree)
+            for standard in (False, True):
+                svg = rendre_schema(entree, resultat, standard=standard, cartouche={"client": long})
+                self.assertEqual([t for t in _textes(svg) if "…" in t], [])
+                racine = ET.fromstring(svg)
+                groupes = [" ".join(noeud.itertext()) for noeud in racine
+                           if noeud.get("data-repere") is not None or noeud.get("data-cable") is not None]
+                for ligne in lignes_tableau(resultat, standard=standard):
+                    entier = " ".join(cellule for cellule in ligne if cellule)
+                    self.assertIn(entier, groupes)
+                blocs = {noeud.get("data-bloc"): " ".join(noeud.itertext()) for noeud in racine
+                         if noeud.get("data-bloc")}
+                for bloc in blocs_du_schema(entree, resultat, standard=standard):
+                    for mot in bloc.sous_titre.split():
+                        self.assertIn(mot, blocs[bloc.clef].split() + ["·"])
+                cadres = [noeud for noeud in racine if noeud.get("fill") == "#ffffff" and noeud.get("stroke-width")]
+                (haut, h), (cartouche, _) = [(float(c.get("y")), float(c.get("height"))) for c in cadres]
+                self.assertLessEqual(haut + h, cartouche)
+
+    def test_textes_entiers_faux_rend_l_ancien_dessin_a_l_octet(self):
+        """Un document déjà signé garde le dessin d'avant P102-12 : sha256 du
+        SVG rendu par ``fad68a2562~1``, une archive qui ne se refige pas. Le
+        défaut reste la mise en page aux textes entiers."""
+        long = "Onduleur hybride triphasé de référence très longue 10 kW Monophasé, version export"
+        entree = _hybride_batterie()
+        entree = dataclasses.replace(entree, batterie_designation=long, onduleur=dataclasses.replace(
+            entree.onduleur, designation=long))
+        resultat = concevoir(entree)
+        for standard, reference in (
+                (False, "b874185a0ed8bdd2173b45e0d3af6fb43564b68a8c7e2e7b7f83ba003f4ac242"),
+                (True, "127639f4f47651b43d7fcc250bf81b16a1ae2138fa563be63d2bc714e34cfab2")):
+            rendu = {"standard": standard, "cartouche": {"client": long}}
+            ancien = rendre_schema(entree, resultat, textes_entiers=False, **rendu)
+            self.assertEqual(hashlib.sha256(ancien.encode()).hexdigest(), reference)
+            self.assertEqual(rendre_schema(entree, resultat, **rendu),
+                             rendre_schema(entree, resultat, textes_entiers=True, **rendu))
+
+    def test_p102_12_un_tableau_charge_se_resserre_avant_le_cartouche(self):
+        """Des dizaines de lignes repliées resserrent l'interligne, elles ne
+        passent pas sur le cartouche."""
+        entree = _mono_reseau()
+        resultat = concevoir(entree)
+        resultat = dataclasses.replace(resultat, protections=resultat.protections + resultat.protections[:6] * 2)
+        racine = ET.fromstring(rendre_schema(entree, resultat))
+        cadres = [noeud for noeud in racine if noeud.get("fill") == "#ffffff" and noeud.get("stroke-width")]
+        (haut, h), (cartouche, _) = [(float(c.get("y")), float(c.get("height"))) for c in cadres]
+        self.assertLessEqual(haut + h, cartouche)
 
     def test_le_detail_se_repartit_sur_deux_lignes_au_plus(self):
         from core.electrique.schema import (_CARACTERES_SOUS_TITRE,
-                                            _LIGNES_SOUS_TITRE,
                                             _lignes_sous_titre)
         lignes = _lignes_sous_titre("8,0 kW · monophasé · 2 entrée(s) MPPT")
         self.assertEqual(lignes, ("8,0 kW · monophasé", "2 entrée(s) MPPT"))
-        self.assertLessEqual(len(lignes), _LIGNES_SOUS_TITRE)
         for ligne in lignes:
             self.assertLessEqual(len(ligne), _CARACTERES_SOUS_TITRE)
 
@@ -794,12 +856,28 @@ class LesTextesTiennentDansLeursBoites(unittest.TestCase):
         self.assertEqual(_lignes_sous_titre("40 A / 230 V"), ("40 A / 230 V",))
         self.assertEqual(_lignes_sous_titre(""), ())
 
-    def test_un_detail_sans_separateur_est_tronque_pas_deborde(self):
-        from core.electrique.schema import (_CARACTERES_SOUS_TITRE,
-                                            _lignes_sous_titre)
-        lignes = _lignes_sous_titre("x" * 80)
-        self.assertEqual(len(lignes), 1)
-        self.assertLessEqual(len(lignes[0]), _CARACTERES_SOUS_TITRE)
+    def test_p102_12_un_detail_trop_long_reste_entier_dans_la_boite(self):
+        """P102-12 — le détail se replie sur « · », puis les virgules, puis
+        les espaces ; s'il ne tient toujours pas, le corps baisse comme celui
+        du titre. Jamais une ellipse, jamais un segment perdu, et la dernière
+        ligne reste dans la boîte même sous un titre de deux lignes."""
+        from core.electrique.schema import (GEOMETRIE, _lignes_sous_titre,
+                                            bloc_svg)
+        self.assertEqual(_lignes_sous_titre("1000 V DC, In 20 kA, Up ≤ 4 kV"),
+                         ("1000 V DC, In 20 kA,", "Up ≤ 4 kV"))
+        details = ("1000 V DC, In 20 kA, Up ≤ 4 kV", "x" * 80,
+                   "10,0 kW · triphasé · η 97,0 % · 2 entrée(s) MPPT · sortie secourue 10,0 kW",
+                   "À confirmer\nréglages fixés par l'étude du distributeur\ntroisième segment")
+        for titre in ("Onduleur", "Trina Vertex N TSM-NEG21C.20 700W"):
+            for detail in details:
+                noeuds = list(ET.fromstring(bloc_svg(0, 0, Bloc("onduleur", titre, detail))).iter("text"))
+                lignes = [n for n in noeuds if n.get("font-weight") is None]
+                ecrit = " ".join(n.text for n in lignes)
+                self.assertEqual(ecrit.replace(" · ", " ").split(), detail.replace(" · ", " ").split())
+                for noeud in lignes:
+                    taille = float(noeud.get("font-size"))
+                    self.assertLessEqual(len(noeud.text) * taille, 28 * 9.0 + 1e-6, noeud.text)
+                    self.assertLess(float(noeud.get("y")) + 0.25 * taille, GEOMETRIE.bloc_h, noeud.text)
 
     def test_aucun_libelle_de_bloc_ne_deborde_a_l_ecran(self):
         from core.electrique.schema import (_CARACTERES_SOUS_TITRE,

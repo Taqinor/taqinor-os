@@ -18,12 +18,15 @@ import pathlib
 import re
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase
 
 from apps.calepinage.models import Calepinage, ParametresCalepinage
+from apps.calepinage.permissions import CAL_VOIR
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
+from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
 
 from .test_api_liste import BaseApiCalepinage, url_detail
@@ -222,6 +225,71 @@ class Ecriture(BaseValidation):
                 reponse = self.api.post(url_entree(self.calepinage.pk),
                                         contrat[cle], format='json')
                 self.assertEqual(reponse.status_code, 200, reponse.data)
+
+
+class EcritureSurEtatPerime(BaseValidation):
+    """R105-7 — deux onglets sur « Saisies électriques » : le second ne remplace plus la valeur du premier
+    sans le dire. Le jeton (``empreinte``) est lu avec les saisies et renvoyé dans ``If-Match``."""
+
+    def _lire(self):
+        reponse = self.api.get(url_entree(self.calepinage.pk))
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return reponse.data
+
+    def _ecrire(self, corps, **entetes):
+        return self.api.post(url_entree(self.calepinage.pk), corps, format='json', **entetes)
+
+    def _stockee(self):
+        self.calepinage.refresh_from_db()
+        return self.calepinage.resultat[CLE_ENTREE]
+
+    def test_un_jeton_perime_repond_409_en_clair_et_n_ecrit_rien(self):
+        onglet_1, onglet_2 = self._lire()['empreinte'], self._lire()['empreinte']
+        self.assertTrue(onglet_1)
+        self.assertEqual(onglet_1, onglet_2)
+        premier = self._ecrire({'dc_m': 40.0}, HTTP_IF_MATCH=f'"{onglet_1}"')
+        self.assertEqual(premier.status_code, 200, premier.data)
+        date = self.calepinage.__class__.objects.get(pk=self.calepinage.pk).resultat['saisie_electrique_le']
+
+        second = self._ecrire({'dc_m': None}, HTTP_IF_MATCH=f'"{onglet_2}"')
+
+        self.assertEqual(second.status_code, 409, second.data)
+        self.assertEqual(second.data['code'], 'document_modifie')
+        self.assertIn('modifiés ailleurs', second.data['detail'])
+        self.assertEqual(second.data['empreinte_courante'], self._lire()['empreinte'])
+        self.assertEqual(self._stockee()['dc_m'], 40.0)
+        self.assertEqual(self.calepinage.resultat['saisie_electrique_le'], date)
+        contrat = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'
+                              / 'calepinage_entree_electrique.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(contrat['exemple_refus_409']), set(second.data) - {'error'})
+        self.assertEqual(contrat['exemple_refus_409']['detail'], second.data['detail'])
+
+    def test_le_jeton_courant_ecrit_et_change_avec_la_saisie(self):
+        avant = self._lire()['empreinte']
+        self.assertEqual(self._ecrire({'dc_m': 40.0}, HTTP_IF_MATCH=f'"{avant}"').status_code, 200)
+        apres = self._lire()['empreinte']
+        self.assertNotEqual(apres, avant)
+        self.assertEqual(self._ecrire({'ac_m': 12.0}, HTTP_IF_MATCH=f'"{apres}"').status_code, 200)
+        self.assertEqual((self._stockee()['dc_m'], self._stockee()['ac_m']), (40.0, 12.0))
+
+    def test_un_client_ancien_sans_jeton_reste_accepte(self):
+        """Le temps du déploiement (et pour les autres cartes de l'étape) : pas d'en-tête, pas de comparaison."""
+        self._lire()
+        self.assertEqual(self._ecrire({'dc_m': 40.0}).status_code, 200)
+        self.assertEqual(self._ecrire({'dc_m': 25.0}).status_code, 200)
+        self.assertEqual(self._ecrire({'dc_m': 26.0}, HTTP_IF_MATCH='').status_code, 200)
+        self.assertEqual(self._stockee()['dc_m'], 26.0)
+
+    def test_le_jeton_est_compare_a_l_entree_relue_sous_verrou(self):
+        """L'instance de la requête est PÉRIMÉE (lue avant l'écriture de l'autre onglet) : c'est la base qui décide."""
+        from apps.calepinage.services.layout import SaisiesModifiees
+
+        jeton = self._lire()['empreinte']
+        requete_2 = Calepinage.objects.get(pk=self.calepinage.pk)
+        enregistrer_entree(Calepinage.objects.get(pk=self.calepinage.pk), {'dc_m': 40.0})
+        with self.assertRaises(SaisiesModifiees):
+            enregistrer_entree(requete_2, {'dc_m': 25.0}, empreinte=jeton)
+        self.assertEqual(self._stockee()['dc_m'], 40.0)
 
 
 class AffectationManuelleEcrite(BaseValidation):
@@ -517,3 +585,17 @@ class Lecture(BaseValidation):
         textes = ' '.join(reponse.data['avertissements'])
         self.assertIn('décision illisible', textes)
         self.assertIn('terre', textes)
+
+
+class EcritureSansDroit(BaseValidation):
+    """Lot 69 — l'écran ferme ses champs en lecture seule ; le serveur refuse de toute façon."""
+
+    def test_un_lecteur_lit_l_entree_mais_ne_l_ecrit_pas(self):
+        role = Role.objects.create(company=self.company, nom='Lecteur lot 69', permissions=[CAL_VOIR])
+        api = self._client(get_user_model().objects.create_user(
+            username='lot69_lecteur', password='x', company=self.company, role=role))
+        self.assertEqual(api.get(url_entree(self.calepinage.pk)).status_code, 200)
+        reponse = api.post(url_entree(self.calepinage.pk), {'dc_m': 33}, format='json')
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual(self.calepinage.resultat[CLE_ENTREE], self.entree_initiale)

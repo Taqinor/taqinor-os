@@ -350,6 +350,23 @@ def _section_pertes(note):
             for perte in pertes)))
 
 
+def _section_cables(note):
+    """P102-03 — « Câbles et chutes de tension » : la longueur UTILISÉE, la section et la chute de chaque câble du
+    résultat. Aucun câble à longueur connue : aucun bloc (jamais « 0,00 % »)."""
+    cables = note['electrique']['cables']
+    if not cables:
+        return ''
+    return (
+        '<h2>Câbles et chutes de tension</h2><table><tr><th>Câble</th><th>Longueur utilisée</th><th>Section</th>'
+        '<th>Chute de tension</th><th>Cible</th><th>Maximum</th></tr>%s</table>' % ''.join(
+            '<tr><td>%s — %s</td>%s</tr>' % (
+                escape(str(cable.get('repere') or '')), escape(str(cable.get('designation') or '')),
+                ''.join('<td>%s</td>' % _nombre_fr(cable.get(cle), decimales, unite) for cle, decimales, unite in (
+                    ('longueur_m', 1, 'm'), ('section_mm2', 1, 'mm²'), ('chute_tension_pct', 2, '%'),
+                    ('chute_cible_pct', 1, '%'), ('chute_max_pct', 1, '%'))))
+            for cable in cables))
+
+
 def _resultat_servi_et_stocke(calepinage):
     """``(servi, stocke)`` — LE lecteur strict, refus converti en ``NoteRefusee``.
 
@@ -493,6 +510,8 @@ def _construire_note_calcul(resultat, *, site=None, identite=None, styles=None,
             'chainage': _chainage_lu(electrique),
             'onduleurs': list(electrique.get('onduleurs') or []),
             'verdicts': list(electrique.get('verdicts') or []),
+            # P102-03 — les câbles du résultat : la chute avec la longueur qui l'a donnée.
+            'cables': [c for c in resultat.get('cables') or [] if (c.get('longueur_m') or 0) > 0],
         },
         'pertes': [
             {
@@ -771,6 +790,7 @@ def _html_de_note_calcul(note, *, garde=True):
         '<h2>Chaînes et onduleurs</h2><table>%(chainage)s</table>'
         '<table><tr><th>Onduleur</th><th>Calibre</th><th>Nombre</th>'
         '<th>Ratio DC/AC</th></tr>%(onduleurs)s</table>'
+        '%(cables)s'
         '%(pertes)s'
         '<h2>Production attendue</h2><table>%(production)s</table>'
         '%(verdict)s'
@@ -802,6 +822,7 @@ def _html_de_note_calcul(note, *, garde=True):
             _ligne('Modules hors chaîne', _nombre_fr(chainage.get('reste'), 0)),
         ]),
         'onduleurs': lignes_onduleurs,
+        'cables': _section_cables(note),
         'pertes': _section_pertes(note),
         'production': ''.join([
             _ligne('Production annuelle P50',

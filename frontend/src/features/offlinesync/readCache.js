@@ -85,20 +85,28 @@ export function idbStore() {
  *  • au-delà de `cap` entrées, la plus ANCIENNEMENT consultée est évincée.
  */
 export function createReadCache({ store = memoryStore(), cap = CAP_DEFAUT } = {}) {
+  // Deux `put` simultanés (tournée et check-list) relisaient la même base : le second
+  // effaçait la fiche du premier. Chaque écriture attend la précédente.
+  let derniere = Promise.resolve()
+  const ecrire = async (type, id, data, now) => {
+    const entries = await store.load()
+    entries[cleFiche(type, id)] = { data, cachedAt: now }
+    const cles = Object.keys(entries)
+    if (cles.length > cap) {
+      // Éviction LRU : on garde les `cap` entrées les plus récentes.
+      cles
+        .sort((a, b) => (entries[b].cachedAt || 0) - (entries[a].cachedAt || 0))
+        .slice(cap)
+        .forEach((k) => { delete entries[k] })
+    }
+    await store.save(entries)
+  }
   return {
-    async put(type, id, data, now = Date.now()) {
-      if (id == null || data == null) return
-      const entries = await store.load()
-      entries[cleFiche(type, id)] = { data, cachedAt: now }
-      const cles = Object.keys(entries)
-      if (cles.length > cap) {
-        // Éviction LRU : on garde les `cap` entrées les plus récentes.
-        cles
-          .sort((a, b) => (entries[b].cachedAt || 0) - (entries[a].cachedAt || 0))
-          .slice(cap)
-          .forEach((k) => { delete entries[k] })
-      }
-      await store.save(entries)
+    put(type, id, data, now = Date.now()) {
+      if (id == null || data == null) return Promise.resolve()
+      const ecriture = derniere.then(() => ecrire(type, id, data, now))
+      derniere = ecriture.catch(() => undefined)
+      return ecriture
     },
 
     async get(type, id) {

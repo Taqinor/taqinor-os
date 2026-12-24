@@ -450,6 +450,15 @@
       "ecrans": []
     },
     {
+      "cle": "controle.pans_superposes",
+      "famille": "controle",
+      "phrase": "Vérifie que deux pans, ou un pan et un champ au sol, ne sont pas dessinés au même endroit : leurs panneaux seraient comptés deux fois.",
+      "valeurs": {},
+      "geste": "Si ce n'est pas bon : corrigez le contour de l'un des deux, ou supprimez celui qui est en trop.",
+      "lexique": null,
+      "ecrans": []
+    },
+    {
       "cle": "controle.pans_vides",
       "famille": "controle",
       "phrase": "Vérifie que chaque pan dessiné porte au moins un panneau, et dit pourquoi un pan est resté vide.",

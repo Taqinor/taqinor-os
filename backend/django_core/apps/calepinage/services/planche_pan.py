@@ -26,7 +26,9 @@ from core.calepinage.geometrie import point_dans_polygone
 
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
-from .planche_mentions import _coins_d_obstacle, _nom_d_obstacle
+from .planche_mentions import (
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _nom_d_obstacle,
+)
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
     TRAIT_COTE, TRAIT_MODULE, TRAIT_PAN, PlancheRefusee, _barre_echelle_svg, _cote_horizontale,
@@ -755,7 +757,6 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
                                                    autres)
         else:
             trace, lx, ly = _cote_verticale_hors_des_numeros(trace, lx, ly, obstacles, fixes + autres, modules, autres)
-        posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
         traits[cote] = _traits_de_cote(trace)  # Lot 69 — y compris le trait de rappel d'une valeur sortie du cadre
         groupe = ecarter_du_cadre(
             '<g data-cote="%s">%s<text x="%s" y="%s" font-size="3.2" font-weight="bold" fill="%s">%s'
@@ -764,10 +765,16 @@ def _cotes_sur_la_feuille(distances, zones, vers_feuille, numeros, fixes, module
             and boite[3] <= FORMAT_A4_MM[1] and _libre(boite, obstacles, fixes + autres, modules))
         # Lot 69 (D6) — sans place libre à la taille normale : la lettre passe dans la marge de la feuille, la valeur
         # est lue dans la légende des mesures.
-        morceaux.append(_relier_le_rappel(reporter_hors_du_cadre(
+        posees += [b for b in _boites_des_textes(trace)] + [_boite_de_texte(lx, ly, 3.2, 1)]
+        morceau = _relier_le_rappel(reporter_hors_du_cadre(
             groupe, CADRE_DESSIN_MM, cote,
             lambda boite: 1.0 <= boite[0] and boite[2] <= COLONNE_X_MM - 1.0 and 0.0 <= boite[1]
-            and boite[3] <= FORMAT_A4_MM[1])))
+            and boite[3] <= FORMAT_A4_MM[1]))
+        # P102-22 — ET là où ils FINISSENT (après l'écartement du cadre) : la cote suivante s'écrivait sur la valeur
+        # que le cadre avait fait descendre.
+        posees += [_boite_du_texte(dict(re.findall(r'([\w-]+)="([^"]*)"', m.group(1))), m.group(2))
+                   for m in re.finditer(r'<text ([^>]*)>([^<]*)</text>', morceau)]
+        morceaux.append(morceau)
     return morceaux + des_zones
 
 
@@ -792,6 +799,34 @@ def _lignes_de_mesures(distances, motif, zones):
             texte += ' — à %s du module le plus proche' % texte_de_longueur(
                 zone['distance_m'])
         lignes.append((None, texte))
+    return lignes
+
+
+#: P102-20 — au-delà, la colonne A4 déborderait : le reste est compté, pas tu.
+_OBSTACLES_COTES_MAXI = 5
+
+
+def _cotes_des_obstacles(pan, obstacles):
+    """P102-20 — chaque obstacle du pan : son emprise et ses distances aux
+    bords, mesurées comme celles des modules (``_distances_aux_rives``)."""
+    lignes = []
+    for obstacle in obstacles[:_OBSTACLES_COTES_MAXI]:
+        distances, _motif = _distances_aux_rives(
+            pan, [{'coins': _coins_d_obstacle(obstacle)}])
+        texte = '%s %s × %s' % (
+            NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
+            texte_de_longueur(obstacle['largeur']),
+            texte_de_longueur(obstacle['hauteur']))
+        if obstacle.get('provenance') not in ('RELEVE', 'MESURE', ''):
+            texte += ', à confirmer'
+        if distances:
+            texte += ' ; aux bords : ' + ', '.join(
+                '%s %s' % (cote, texte_de_longueur(m['distance']))
+                for cote, m in distances.items())
+        lignes.append((None, texte))
+    reste = len(obstacles) - _OBSTACLES_COTES_MAXI
+    if reste > 0:
+        lignes.append((None, 'Autres obstacles non cotés ici : %d' % reste))
     return lignes
 
 
@@ -1003,6 +1038,7 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
            for chaine in chaines):
         lignes.append((None, LEGENDE_SENS))
     lignes += _lignes_de_mesures(distances, motif, cotes_de_zones)
+    lignes += _cotes_des_obstacles(pan, obstacles_du_pan)
     # P96-17/25 — les repères sont stables (panneau n°N) : une suite à trous,
     # ou répétée d'un pan à l'autre, est annoncée.
     numeros = sorted(_numero(m) for m in modules_du_pan)

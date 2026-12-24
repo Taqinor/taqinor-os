@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import KanbanView, { StatusMover, VueParEtape, refusDuDepot } from './KanbanView'
 import { ListeChantiers } from './ListView'
 import { refusDuGlisser } from '../../../features/installations/statuses'
@@ -18,11 +18,13 @@ import {
 // Rejeu 3 F — jsdom ne mesure rien : dnd-kit n'y résout jamais de colonne
 // survolée. `glisse` force, pour un seul test, la carte saisie et la colonne
 // survolée ; sinon `useDroppable` est le vrai, inchangé.
-const glisse = vi.hoisted(() => ({ inst: null, sur: null }))
+const glisse = vi.hoisted(() => ({ inst: null, sur: null, dnd: null }))
 vi.mock('@dnd-kit/core', async (importOriginal) => {
   const vrai = await importOriginal()
+  const { createElement } = await import('react')
   return {
     ...vrai,
+    DndContext: (props) => { glisse.dnd = props; return createElement(vrai.DndContext, props) },
     useDroppable: (args) => {
       const r = vrai.useDroppable(args)
       if (!glisse.inst) return r
@@ -135,7 +137,7 @@ describe('Vue par étape (ACHT1301)', () => {
   })
 
   // ACHT1400 (N1) — filtre actif : titre et colonnes comptent les cartes affichées,
-  // le montant servi « à encaisser » (tous chantiers) n'est plus montré.
+  // le montant servi (tous chantiers) dit alors qu'il porte sur l'étape (verdict 2, D4).
   it('les compteurs suivent le filtre En retard', () => {
     const items = [carte(1, 'planifie', 'exemple', 'Villa Bennani'),
       carte(4, 'en_cours', 'exemple_en_retard', 'Hôtel Al Kasbah')]
@@ -145,6 +147,7 @@ describe('Vue par étape (ACHT1301)', () => {
     expect(screen.getByRole('region', { name: /^En cours, 1 chantier$/ })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: /^Planifié, 0 chantier$/ })).toBeInTheDocument()
     expect(screen.queryByText(/DH à encaisser/)).toBeNull()
+    expect(screen.getAllByText(/DH dus sur l’étape/).length).toBe(synthese.par_etape.filter((l) => l.a_encaisser_ttc != null).length)
   })
 
   it('recherche ou « Mes chantiers » (restreint) : mêmes comptes affichés', () => {
@@ -378,7 +381,7 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
   describe.each(rendus)('%s', (_, rendu) => {
     it.each([[9, 'Client sans nouvelle depuis 9 jours'], [1, 'Client sans nouvelle depuis 1 jour']])('%i : la phrase, au niveau « à surveiller »', (jours, texte) => {
       render(rendu(chantier, liste(jours)))
-      const etat = screen.getByText(texte, { exact: false, selector: '.cte-etat' })
+      const etat = screen.getByText(texte).closest('.cte-etat')
       expect(etat).toHaveClass('cte-etat--a_surveiller')
       expect(etat.textContent).toBe(`à surveiller : ${texte}`)
     })
@@ -394,13 +397,14 @@ describe('Carte et ligne · ACHT1904 : client sans nouvelle', () => {
 
     it('contrat plié : le chantier listé par `clients_sans_nouvelle` porte la phrase', () => {
       render(rendu(chantier, reponseContrat('installations', 'chantiers_synthese').data))
-      expect(screen.getByText('Client sans nouvelle depuis 9 jours', { exact: false, selector: '.cte-etat' })).toBeInTheDocument()
+      expect(screen.getByText('Client sans nouvelle depuis 9 jours')).toBeInTheDocument()
     })
 
     it('la phrase utile « tout va bien » (ACHT1512) n’est pas effacée par la ligne sans nouvelle', () => {
       const { container } = render(rendu({ ...chantier, etat_carte: { niveau: 'tout_va_bien', libelle: 'Pose prévue le 23 déc.' } }, liste(9)))
-      expect([...container.querySelectorAll('.cte-etat')].map((e) => e.textContent)).toEqual(
-        ['tout va bien : Pose prévue le 23 déc.', 'à surveiller : Client sans nouvelle depuis 9 jours'])
+      // la carte dit « Pose le », la ligne la phrase servie (verdict 2)
+      expect([...container.querySelectorAll('.cte-etat')].map((e) => e.textContent.replaceAll('\u00a0', ' ').replace('Pose prévue', 'Pose'))).toEqual(
+        ['tout va bien : Pose le 23 déc.', 'à surveiller : Client sans nouvelle depuis 9 jours'])
     })
 
     it('autre fait « à surveiller » servi : les deux lignes restent', () => {
@@ -465,13 +469,14 @@ describe('Tous les chantiers · verdict 1', () => {
 
   it('E4 — « Industriel / Commercial » abrégé sur la carte, entier au survol', () => {
     const { container } = etape([c(1, 'signe', { type_libelle: 'Industriel / Commercial', puissance_kwc: 16 })])
-    expect(container.querySelector('.cte-type')).toHaveTextContent('Ind. / Commerce · 16 kWc')
+    expect(container.querySelector('.cte-type')).toHaveTextContent('Professionnel · 16 kWc')
     expect(container.querySelector('.cte-type')).toHaveAttribute('title', 'Industriel / Commercial')
   })
 
   it('E11 — « Équipe à choisir » avant la pose, « Équipe non renseignée » après', () => {
     etape([c(1, 'planifie'), c(2, 'receptionne')])
-    expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir', 'Équipe non renseignée'])
+    expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual(['Équipe à choisir'])
+    expect(screen.getByText('Équipe non renseignée')).toHaveClass('sr-only')
   })
 
   it('E12 — la Liste a ses en-têtes et ne dit la date de pose qu’une fois', () => {
@@ -487,6 +492,88 @@ describe('Tous les chantiers · verdict 1', () => {
     expect(lignes[0].match(/12 mars/g)).toHaveLength(1)
     expect(lignes[1]).toContain('2 articles manquent pour la pose')
     expect(lignes[1].match(/13 mars/g)).toHaveLength(1)
-    expect(lignes[2]).toContain('prochaine journée le 15 mars')
+    expect(lignes[2]).toContain('prochaine journée le 15\u00a0mars')
+  })
+})
+
+describe('Tous les chantiers · verdict 2', () => {
+  const c = (id, statut, extra) => ({ id, reference: `CH-${id}`, statut, client_nom: `Client ${id}`, ...extra })
+  const etat = (libelle, niveau = 'a_surveiller') => ({ etat_carte: { niveau, libelle } })
+  const etape = (items, props) => render(<VueParEtape items={items} onOpen={vi.fn()} onChangeStatus={vi.fn()} {...props} />)
+  const phrases = (container) => [...container.querySelectorAll('.cte-etat-texte')].map((e) => e.textContent.replaceAll('\u00a0', ' '))
+
+  it.each([
+    ['Pose prévue le 24 déc., acompte non reçu', { date_pose: '2026-12-24' }, 'Pose jeu. 24 déc., acompte non reçu'],
+    ['Pose prévue le 24 déc., à confirmer avec le client', { date_pose: '2026-12-24' }, 'Pose jeu. 24 déc., client à confirmer'],
+    ['2 articles manquent pour la pose du 26 déc.', { date_pose: '2026-12-26' }, '2 articles manquent pour sam. 26 déc.'],
+    ['Matériel en route, livraison 27 déc.', { livraison_prevue: '2026-12-27' }, 'Matériel en route, livraison dim. 27 déc.'],
+    ['Pose en cours, prochaine journée le 27 déc.', { date_pose: '2026-12-24' }, 'Pose en cours, suite le 27 déc.'],
+    ['Installé depuis 8 jours, réception pas encore faite', {}, 'Réception à faire, posé il y a 8 jours'],
+    ['Une phrase que l’écran ne connaît pas', {}, 'Une phrase que l’écran ne connaît pas'],
+  ])('carte : « %s » tient en deux lignes, entière au survol', (servie, dates, montree) => {
+    const { container } = etape([c(1, 'planifie', { ...etat(servie), ...dates })])
+    expect(phrases(container)).toEqual([montree])
+    expect(container.querySelector('.cte-etat')).toHaveAttribute('title', servie)
+    // une date ne se coupe pas : aucun espace sécable autour de son nombre
+    expect(container.querySelector('.cte-etat-texte').textContent).not.toMatch(/\d (?:déc\.|mars)|\. \d/)
+  })
+
+  it('« Pose jour 2 sur 4 » nomme l’équipe servie, sans doubler le mot « Équipe »', () => {
+    const pose = etat('Pose jour 2 sur 4', 'tout_va_bien')
+    const { container } = etape([c(1, 'en_cours', { ...pose, equipe_nom: 'Équipe Hamza', equipe_initiale: 'H' }),
+      c(2, 'en_cours', { ...pose, equipe_nom: 'Karim', equipe_initiale: 'K' }), c(3, 'en_cours', pose)])
+    expect(phrases(container)).toEqual(['Pose jour 2 sur 4 · Équipe Hamza', 'Pose jour 2 sur 4 · Équipe Karim', 'Pose jour 2 sur 4'])
+  })
+
+  it('montant de colonne : milliers séparés par un espace visible ; gardé sous une recherche, avec sa portée', () => {
+    const synthese = { en_cours: 1, par_etape: [{ cle: 'receptionne', nombre: 2, a_encaisser_ttc: '82320.00' }] }
+    const sous = (container) => container.querySelector('#cte-col-receptionne .cte-col-sous')
+    const plein = etape([], { synthese })
+    expect(sous(plein.container).textContent).toBe('82\u00a0320 DH à encaisser')
+    cleanup()
+    const cherche = etape([], { synthese, restreint: true })
+    expect(sous(cherche.container).textContent).toBe('82\u00a0320 DH dus sur l’étape')
+    expect(sous(cherche.container)).toHaveAttribute('title', expect.stringContaining('toute l’étape'))
+  })
+
+  it('D3 — carte non modifiable : un bouton simple, jamais dit désactivé, qui ouvre la fiche', () => {
+    const onOpen = vi.fn()
+    const { container } = etape([c(1, 'signe', { peut_modifier: false })], { onOpen })
+    const carte = container.querySelector('.cte-ouvrir')
+    expect(carte).not.toHaveAttribute('aria-disabled')
+    expect(carte).not.toHaveAttribute('aria-roledescription')
+    fireEvent.click(carte)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  // Un dépôt joué par les fonctions que l'écran confie à dnd-kit : ce que le lecteur d'écran entend.
+  const deposer = (inst, vers) => {
+    const e = { active: { id: inst.id, data: { current: { inst } } }, over: { id: vers } }
+    const { onDragOver, onDragEnd } = glisse.dnd.accessibility.announcements
+    const dit = [onDragOver(e), onDragEnd(e)]
+    act(() => glisse.dnd.onDragEnd(e))
+    return dit
+  }
+  it.each([
+    ['refusé par le serveur', 'Client 1 reste à l’étape « Signé » : acompte non reçu', /reste à l’étape « Signé »/],
+    ['annulé à la confirmation', undefined, /^CH-1 reste à « Signé »\.$/],
+    ['enregistré', null, /^CH-1 est passé à « Matériel commandé »\.$/],
+  ])('D2 — dépôt %s : aucun déplacement annoncé avant la réponse', async (_, reponse, issue) => {
+    const chantier = c(1, 'signe')
+    etape([chantier], { onChangeStatus: vi.fn(() => Promise.resolve(reponse)) })
+    const dit = deposer(chantier, 'materiel_commande')
+    expect(dit).toEqual(['Carte CH-1 au-dessus de la colonne Matériel commandé.',
+      'Carte CH-1 : passage à « Matériel commandé » en cours d\'enregistrement.'])
+    await vi.waitFor(() => expect(screen.getAllByRole('status').some((s) => issue.test(s.textContent))).toBe(true))
+  })
+
+  it('D2 — dépôt refusé d’avance : le survol le dit, le dépôt donne la raison, rien n’est envoyé', () => {
+    const chantier = c(1, 'signe')
+    const onChangeStatus = vi.fn()
+    etape([chantier], { onChangeStatus })
+    const dit = deposer(chantier, 'installe')
+    expect(dit[0]).toBe('Carte CH-1 au-dessus de la colonne Installé, dépôt impossible.')
+    expect(dit[1]).toBe(refusDuGlisser(chantier, 'installe'))
+    expect(onChangeStatus).not.toHaveBeenCalled()
   })
 })

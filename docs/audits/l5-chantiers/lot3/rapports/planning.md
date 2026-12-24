@@ -101,3 +101,34 @@ Deux corrections sont faites dans `66-planning.css`, pour cet écran seulement, 
 ### À juger à l'écran
 
 Les six équipes dans 900 px de haut, la carte étirée à côté d'une carte empilée, le glisser-déposer réel au-dessus d'une carte, le fond et le rail en bas de page, la vue Carte, le sélecteur à 390 px, une semaine à sept colonnes.
+
+## Tour 2 : réponse au second verdict PROCHE (24/12/2026)
+
+Commit d'écran : 8d3eee89, sur l'intégration 40f0268c. `verdicts-2/Planning.md` n'était pas encore poussé : j'ai travaillé sur le résumé reçu en message, sans les captures.
+
+Contrôles sur 8d3eee89 : `npx vitest run src/pages/installations` : 40 fichiers, 529 tests passés ; `src/features/installations` : 33 fichiers, 525 passés ; eslint : code 0 ; les six gardes `check_tests_source_regex`, `check_api_contract`, `check_api_shapes`, `check_ownership`, `check_stages`, `check_routes_appelees` : code 0. `node --test` (jetons-v2, structure, PlanificationGrilleContrat) : 15 passés, **1 échec qui n'est pas de ce lot** : `jetons-v2.test.mjs` refuse `--ch-fond` déclaré sous `body:has(.chantiers-v2.ch-coque)` dans `60-jetons-v2.css` (caca9d10, lot transverse). À régler côté transverse avant la CI.
+
+Les tests du tour 2 ont été lancés contre l'ancien écran : 15 rouges sur 70, dont tous les tests nommés « tour 2 ». Trois vérifications ajoutées après (date sous le nom au calendrier, phrase de l'acompte dans les deux cas) n'ont pas été lancées contre l'ancien écran. Rien n'a été vu dans un navigateur : les pixels sont à mesurer sur la pile.
+
+| n° | Ce qui change |
+|---|---|
+| 1 | Seules les équipes sont comptées ; une personne seule et « Sans équipe » ne le sont plus |
+| 2 | Pastille de 34 px au-dessus du nom de 14 px, quel que soit le nombre de lignes. Annule la forme 1 du tour 1 |
+| 3 | Le panneau fait la fenêtre ; la grille défile dedans, têtes de jour collées, légende toujours en vue. Remplace « rien ne défile à l'intérieur » (écart 3) |
+| 4 | Les cartes d'un jour s'empilent dans leur jour : la hauteur d'un autre jour ne les pousse plus. Le cadre serre ces cartes et l'alerte ; sur une carte étirée, il passe devant elle |
+| 5 | Titre météo sur une ligne ; carte étirée « Client — Ville » ; absence d'une personne hachurée comme celle d'une équipe |
+| 6 | « Proposé ici » : causes trouvées à la LECTURE du code, pas sur la pile. Une personne proposée sans équipe ni carte de la semaine n'a pas de ligne servie : l'écran lui en ajoute une. Un créneau proposé hors de la semaine affichée n'a pas de colonne : il s'écrit sous le nom de la ligne. La colonne de droite descend jusqu'au bas du panneau. Panneaux dans « À placer » : lus dès que le serveur les sert, il ne les sert pas |
+| 7 | La ligne d'une personne reprend les absences servies qui la nomment : case, raison sous le nom, charge |
+| 8 | Calendrier techniciens : la date passe sous le nom, qui tient sur deux lignes. Techniciens : le terrain d'abord, « Autres comptes autorisés » ensuite (tri sur le poste, personne n'est retiré). Après une pose replanifiée par « Régler le conflit », une ligne propose « Remettre au lun. 21 », jour et technicien d'avant présélectionnés, rien d'écrit avant la confirmation |
+| 9 | « Prévision possible pour 1 chantier sur N (les autres n'ont pas de position) : aucun risque annoncé là où elle est connue » |
+
+Trouvé en plus : le dialogue disait « l'acompte encaissé est exigé » aussi pour replanifier. C'est faux : `_garde_acompte` ne refuse que la PREMIÈRE date d'une pose. La phrase ne reste que pour une première planification.
+
+### Côté serveur, non corrigé ici
+
+- **G1, majeur** : `planification_pose.planifier_pose` ne lit aucune indisponibilité. Une pose est donc acceptée sur une équipe absente, sans refus ni avertissement.
+- **Acompte** : déplacer une pose déjà datée avec 0 DH encaissé est voulu par le code (« datée POUR LA PREMIÈRE FOIS »). À confirmer comme règle de métier.
+- `indisponibilites[].personnes` ne sert que des noms : deux homonymes seraient absents ensemble. Il faudrait les identifiants. Une personne sans équipe et absente n'est servie nulle part.
+- `meteo` ne sert pas le nombre de prévisions connues (`connues` est calculé puis jeté) : l'écran compte les positions, qui en sont le maximum.
+- `a_placer[].nb_panneaux` manque.
+- Retirer une pose tout juste placée, donc la rendre à « À placer », n'a pas de route : `planifier-pose` exige une date. L'écran propose « Changer la date ». Un jour déjà passé ne peut pas être remis non plus : le serveur le refuse, l'écran le dit.

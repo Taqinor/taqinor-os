@@ -363,7 +363,7 @@ export default function InstallationsPage() {
   // ACHT1427 — attendre la vue servie : la vue « etat » n'affecte personne.
   const vueComplete = vueLue && !vueEtat
   useEffect(() => {
-    if (peutListerUsers && vueComplete) crmApi.getAssignableUsers().then(r => setUsers(r.data?.results ?? r.data ?? [])).catch(() => {})
+    if (peutListerUsers && vueComplete) crmApi.getAssignableUsers().then(r => setUsers(r.data ?? [])).catch(() => {})
   }, [peutListerUsers, vueComplete])
   const setView = (v) => {
     setVueChoisie(v)

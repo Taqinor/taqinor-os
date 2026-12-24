@@ -1,5 +1,6 @@
 import { type Ctx } from './context';
 import { type SerializedZone } from './prefill';
+import { sansInterdire } from './recouvrementPans';
 import { documentVierge } from './tailleAuto';
 import { type PanAuChoix } from './zones';
 
@@ -20,8 +21,9 @@ export function modeDuBesoinApresChargement(etaitAuto: boolean, estAutoApres: bo
  * depuis dicterait un autre nombre, donc une autre grille où la pose rejouée ne tiendrait plus : des panneaux enregistrés
  * seraient perdus rien qu'en regardant le pan. (Pose retouchée à la main, ou saisie ordinaire sans dossier : inchangé.)
  */
-export function chargerSansRetailler(ctx: Pick<Ctx, 'documentRelu'>, a: Pick<PanAuChoix, 'neededAuto' | 'neededPanels' | 'geometrieEnregistree'>, charger: () => void): void {
+export function chargerSansRetailler(ctx: Pick<Ctx, 'documentRelu'>, a: Pick<PanAuChoix, 'neededAuto' | 'neededPanels' | 'geometrieEnregistree'>, chargerLePan: () => void): void {
   const pose = a.geometrieEnregistree;
+  const charger = () => sansInterdire(ctx, !!pose?.panels?.length, chargerLePan); // P102-01 — pose enregistrée : rejouée telle quelle
   if (!ctx.documentRelu || !a.neededAuto || !pose?.panels?.length || pose.poseManuelle) { charger(); return; }
   a.neededPanels = pose.panels.length;
   a.neededAuto = false;
