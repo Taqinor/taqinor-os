@@ -225,8 +225,7 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
     const partielle = part != null && part < 1; // lot 11 — des panneaux posés ne sont raccordés à aucune chaîne
     const servie = partielle ? null : serviNb(chiffrage?.economie_annee1_mad);
     // ACAL1612 — l'ERP n'invente aucun taux : la durée est celle que la simulation a servie, sinon il dit pourquoi il se tait.
-    // Lot 69 (ACAL853) — production du rapport (P50) : « (simulation) », jamais l'économie d'une autre production à côté.
-    const suite = productionDeLaSimulation(chiffrage) ? ' (simulation)' : factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`;
+    const suite = factureInconnue || servie == null ? '' : ` (${fmtMad(servie)}/an)`;
     return `Année 1 ~${fmt(Math.round(servieProd * (part ?? 1)))} kWh/an${suite}. ${phraseDansLaDuree(chiffrage)}`;
   }
   const prod = d.annualKwh;
@@ -238,10 +237,11 @@ function texteBandeCarte(d: CardData, cible: number, erp: boolean, chiffrage: Ch
   });
 }
 
-/** R2-17 — la production SERVIE (celle du PDF), seulement à kWc égal : sinon `null` (l'estimation du navigateur reste). */
+/** R2-17 — la production de la CONCEPTION servie (calculée au kWc de tous les posés), seulement à kWc égal : sinon `null`.
+ *  Jamais le P50 du rapport : le serveur l'a déjà calculé sur les seuls raccordés, il se lit tel quel (`p50ADate`, sans part). */
 export function productionServie(chiffrage: ChiffrageAtelier | null | undefined, kwc: number | null): number | null {
   const prod = serviNb(chiffrage?.production_annuelle_kwh);
-  return prod != null && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
+  return prod != null && !productionDeLaSimulation(chiffrage) && memeTaille(serviNb(chiffrage?.kwc), kwc) ? prod : null;
 }
 
 /** Lot 64 (ACAL547) — la pose d'un gagnant vivant : famille, inclinaison, axe d'azimut (le nombre est déjà dans le kWc). */
@@ -267,8 +267,7 @@ export function texteTotalProduction(annualKwh: number, kwc: number | null, erp:
   if (estPompage(chiffrage)) return '—'; // ACAL1268
   const brute = productionServie(chiffrage, kwc); // lot 11 — servie au kWc de TOUS les posés : ramenée à la part raccordée
   const servie = brute == null ? null : brute * (part ?? 1);
-  // Lot 69 (ACAL853) — le mot de la source ; le P50 servi n'est jamais comparé à lui-même (« écart + 0 % »).
-  if (servie != null) return `${texteProductionServie(servie, chiffrage)}${productionDeLaSimulation(chiffrage) ? '' : texteSimulation(servie, chiffrage, kwc)}`;
+  if (servie != null) return `${texteProductionServie(servie, chiffrage)}${texteSimulation(servie, chiffrage, kwc)}`;
   return annualKwh > 0 ? productionSansServie(chiffrage, kwc) : '—';
 }
 

@@ -13,6 +13,7 @@ vi.mock('../../../api/calepinageApi', () => ({
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
       entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(), pertes: vi.fn(),
+      modulesDisponibles: vi.fn(), couverture: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -29,7 +30,12 @@ import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
-import { declarerSource, publierResultat } from '../atelier/simulationFraiche'
+import { chiffrageAvecSimulation, declarerSource, kwcFrais, p50Frais, publierResultat } from '../atelier/simulationFraiche'
+import EtapePanneaux from '../atelier/coque/etapes/EtapePanneaux'
+import ResumeAtelier from '../atelier/ResumeAtelier'
+import { ContexteCoque } from '../atelier/coque/contexteCoque'
+import { peindreBande, peindreTotalProduction, productionSansServie, productionServie, texteProductionServie, texteTotalProduction } from '@roofpro/affichageErp'
+import { chiffresDeLaPose, texteChiffresVariante } from '@roofpro/chiffresVariante'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -707,5 +713,92 @@ describe('Expert — Production et diagramme de pertes suivent la lecture publi�
     await screen.findByTestId('r27-deja-a-jour')
     act(() => publierResultat(1, perime()))
     expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
+  })
+})
+
+/* UN-CHIFFRE-PROD (rejeu N21) — 22 panneaux posés, 18 raccordés : le P50 servi compte DÉJÀ les seuls raccordés. Chaque écran
+   dit ce P50 tel quel, jamais un second prorata 18/22 (17 003 à côté de 20 781). Le script du toit ne tourne pas sous
+   vitest : les textes `rp9-*` de l'Expert sont écrits ici par SES fonctions, appelées comme `optimizer.ts` les appelle. */
+describe('Un seul chiffre de production avec des panneaux non raccordés (N21)', () => {
+  const N = 20781
+  const PART = 18 / 22
+  const KWC = 15.62
+  const CARTE = { count: 22, kwc: KWC, annualKwh: 25000, savingsLow: 1, savingsHigh: 2 }
+  const CHIFFRAGE = { kwc: { valeur: KWC, etat: 'servi' }, production_annuelle_kwh: { valeur: 25400, etat: 'servi' } }
+  const servi = () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' })
+    d.pose = { ...d.pose, total_modules: 22, kwc: KWC }
+    d.production.total = { ...d.production.total, kwc: 12.78, p50_kwh: N, complete: true }
+    d.production.hors_chaine = { modules: 4, p50_kwh: null }
+    Object.assign(d.cascade.etapes[0], { kwh_avant: N, kwh_apres: N })
+    return d
+  }
+  const nombres = (texte) => [...texte.matchAll(/(\d[\d\s]*?)\s*kWh\s*\/\s*an/g)].map((m) => Number(m[1].replace(/\s/g, '')))
+  // Les textes du constructeur : la carte « Production », la bande « Année 1 », le Total, la carte de la variante posée.
+  const textesExpert = (chiffrage) => {
+    const prodServie = (kwc) => productionServie(chiffrage, kwc)
+    const posee = chiffresDeLaPose(CARTE, null, prodServie, PART)
+    const pServie = prodServie(posee.kwc) != null ? posee.annualKwh : null
+    const carte = document.createElement('p')
+    peindreTotalProduction(carte, pServie != null ? texteProductionServie(pServie, chiffrage) : productionSansServie(chiffrage, posee.kwc))
+    const bande = document.createElement('p')
+    peindreBande(bande, CARTE, 0, true, chiffrage, false, posee.kwc, PART)
+    return { carte: carte.textContent, bande: bande.textContent,
+      total: texteTotalProduction(CARTE.annualKwh, KWC, true, chiffrage, PART),
+      variante: texteChiffresVariante(CARTE, posee, null, String, String, true) }
+  }
+  const aJour = () => chiffrageAvecSimulation(CHIFFRAGE, p50Frais(servi()), null, kwcFrais(servi()), null,
+    { repondu: true, productionDuRapport: true })
+
+  beforeEach(() => {
+    oublierLecturesServies()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi() })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: {} })
+  })
+
+  it('Panneaux en Expert (carte, bande, Total) : le P50 servi, jamais ramené une seconde fois aux raccordés', () => {
+    const t = textesExpert(aJour())
+    expect(nombres(t.carte)).toEqual([N])
+    expect(t.carte).toMatch(/simulation/)
+    expect(nombres(t.bande)[0]).toBe(N)
+    expect(nombres(t.total)).toEqual([N])
+    for (const texte of Object.values(t)) expect(nombres(texte).filter((n) => n !== N)).toEqual([])
+  })
+
+  it('sans simulation à jour : « estimation », jamais « simulation »', () => {
+    const t = textesExpert(chiffrageAvecSimulation(CHIFFRAGE, null, null, null, null, { repondu: true }))
+    expect(t.carte).toMatch(/estimation/)
+    expect(t.total).toMatch(/estimation/)
+    for (const texte of Object.values(t)) expect(texte).not.toMatch(/simulation\s*(:|\)|$)/)
+  })
+
+  it('Panneaux en Guidé, résumé « Avancé », Résultats et onglet Production : le même nombre', async () => {
+    const carte = document.createElement('div')
+    document.body.appendChild(carte)
+    const t = textesExpert(aJour())
+    const outil = document.createElement('div')
+    outil.innerHTML = `<p id="rp9-reco-panels">22 × 710 W</p><p id="rp9-reco-kwc">15,62 kWc</p><p id="rp9-reco-prod">${t.carte}</p>`
+    document.body.appendChild(outil)
+    const ecrans = [
+      ['Panneaux', <ContexteCoque.Provider key="p" value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} /></ContexteCoque.Provider>, () => carte],
+      ['Résumé', <ResumeAtelier key="r" calepinageId={7} lireLayout={() => null} />, (c) => c],
+      ['Résultats', <EtapeResultats key="e" calepinageId={7} />, (c) => c],
+      ['Production', <PanneauProduction key="o" calepinageId={7} />, (c) => c],
+    ]
+    for (const [nom, ecran, ou] of ecrans) {
+      const { container } = render(<MemoryRouter>{ecran}</MemoryRouter>)
+      await waitFor(() => expect(ou(container).textContent, nom).toMatch(/20\s781/), { timeout: 8000 })
+      expect(ou(container).textContent, nom).not.toMatch(/17\s003/)
+      cleanup()
+    }
+    outil.remove()
+    carte.remove()
   })
 })
