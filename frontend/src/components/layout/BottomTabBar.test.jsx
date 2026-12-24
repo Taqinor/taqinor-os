@@ -248,14 +248,15 @@ describe('écrans qui portent la barre de « Ma journée »', () => {
   const droits = { role: 'normal', permissions: ['installation_voir'] }
   afterEach(() => { useEstTelephone.mockReturnValue(false) })
 
-  it.each(['/ma-journee', '/ma-journee/sur-le-toit/3', '/chantiers', '/chantiers/materiel'])('téléphone, %s : jamais cette barre', (chemin) => {
+  it.each(['/ma-journee', '/ma-journee/sur-le-toit/3', '/chantiers', '/chantiers/materiel',
+    '/interventions', '/planification', '/parc', '/production/parc'])('téléphone, %s : jamais cette barre', (chemin) => {
     useEstTelephone.mockReturnValue(true)
     renderBar(chemin, droits)
     expect(barre()).not.toBeInTheDocument()
   })
-  it('un autre écran, ou un profil sans « Ma journée » : la barre reste', () => {
+  it('une autre app, ou un profil sans « Ma journée » : la barre reste', () => {
     useEstTelephone.mockReturnValue(true)
-    const { unmount } = renderBar('/interventions', droits)
+    const { unmount } = renderBar('/crm/leads', { role: 'normal', permissions: ['installation_voir', 'crm_voir'] })
     expect(barre()).toBeInTheDocument()
     unmount()
     renderBar('/chantiers', { role: 'normal', permissions: [] })

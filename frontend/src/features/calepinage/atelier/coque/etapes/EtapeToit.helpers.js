@@ -104,7 +104,10 @@ export function lireCotes(racine) {
   const form = parId(racine, 'rp9-toit-cotes')
   if (visible(form)) {
     const champ = (nom) => form.querySelector(`input[name="${nom}"]`)?.value ?? ''
-    return { mode: 'creer', longueur: champ('longueur'), largeur: champ('largeur'), desactive: false }
+    // E110-1 — « En L » / « En T » : le script montre et nomme ses deux cotes d'aile ; la feuille cache sa rangée en Guidé.
+    const ailes = [...form.querySelectorAll('input[name^="aile"]')].filter((i) => !i.hidden)
+      .map((i) => ({ cle: i.name, libelle: (i.getAttribute('aria-label') ?? '').replace(' (m)', ''), valeur: i.value }))
+    return { mode: 'creer', longueur: champ('longueur'), largeur: champ('largeur'), desactive: false, ...(ailes.length && { ailes }) }
   }
   const panneau = parId(racine, 'rp9-pan-geometry')
   const L = parId(racine, 'rp9-pan-longueur')
@@ -299,12 +302,13 @@ export function refusCote(cle, texteSaisi, requis = false) {
 
 /** Pose longueur × largeur dans le vrai contrôle : « Créer le toit » (soumet `#rp9-toit-cotes`) ou les cotes du
     pan actif (« Appliquer les cotes », `#rp9-pan-coter`). Le script valide et dit son refus dans `#rp9-status`. */
-export function appliquerCotes(racine, longueur, largeur) {
+export function appliquerCotes(racine, longueur, largeur, ailes = {}) {
   const { mode } = lireCotes(racine)
   if (mode === 'creer') {
     const form = parId(racine, 'rp9-toit-cotes')
     form.querySelector('input[name="longueur"]').value = longueur
     form.querySelector('input[name="largeur"]').value = largeur
+    for (const [nom, valeur] of Object.entries(ailes)) form.querySelector(`input[name="${nom}"]`).value = valeur
     if (typeof form.requestSubmit === 'function') form.requestSubmit()
     else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     return true
@@ -315,6 +319,17 @@ export function appliquerCotes(racine, longueur, largeur) {
     return cliquerControle(racine, 'rp9-pan-coter')
   }
   return false
+}
+
+/** E110-1 — la phrase sous une cote d'aile (la même que le refus du script) : elle entame la cote `nom` du toit, saisie
+    `cote`, et reste strictement plus petite. */
+export function refusAile(libelle, texteSaisi, nom, cote, requis = false) {
+  const saisi = String(texteSaisi ?? '').trim()
+  if (!saisi && !requis) return ''
+  const lire = (t) => Number(String(t ?? '').trim().replace(',', '.'))
+  const n = lire(saisi)
+  if (n > 0 && !(n >= lire(cote) && lire(cote) > 0)) return ''
+  return `${libelle} : saisissez un nombre de mètres supérieur à 0 et plus petit que la ${nom} du toit.`
 }
 
 /** Sélectionne un obstacle comme le fait le tableau « Objets du site » (clic sur sa ligne). */

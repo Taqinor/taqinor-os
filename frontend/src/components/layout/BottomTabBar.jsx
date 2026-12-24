@@ -31,13 +31,14 @@ import { useActiveApp, HOME_MENU_PATH } from '../../lib/apps/ActiveAppContext'
 import { useBadgeTaches } from '../../features/taches/useBadgeTaches'
 
 import useEstTelephone from '../../hooks/useEstTelephone'
+import { moduleConfigs } from '../../router/moduleRoutes'
+import { JOURNEE, coquePorteLaBarre } from '../../features/installations/coque/barreTelephone'
 
 const ROUTE_A_TRIER = '/taches/a-trier'
 
 // T4-J8 — au téléphone, ces écrans portent la barre de « Ma journée » (`BarreJournee`) pour qui
 // a cet écran : cette barre-ci ne se montre pas, même pendant leur chargement.
-const JOURNEE = '/ma-journee'
-const porteSaBarre = (chemin) => ['/chantiers', '/chantiers/materiel'].includes(chemin)
+const porteSaBarre = (chemin) => moduleConfigs.some((c) => coquePorteLaBarre(c, chemin))
   || chemin === JOURNEE || chemin.startsWith(`${JOURNEE}/`)
 
 // M156 — Plafond DUR de 5 onglets atteignables au pouce : au-delà, le 5e

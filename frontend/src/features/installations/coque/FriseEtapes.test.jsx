@@ -73,4 +73,11 @@ describe('ACHT1103 — FriseEtapes', () => {
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
   })
+
+  it.each([[null, 'date à fixer'], ['2026-12-28', 'à venir']])('F-12 — « Planifié » à venir n’est jamais nu (pose le %s : « %s »)', (date, attendu) => {
+    const frise = contrat.frise.map((e) => (e.cle === 'planifie' ? { ...e, etat: 'a_venir', date: null, mention: null }
+      : e.cle === 'en_cours' ? { ...e, date } : e))
+    render(<FriseEtapes statut="materiel_commande" frise={frise} />)
+    expect(etapes()[2].querySelector('.ch-frise__date').textContent).toBe(attendu)
+  })
 })

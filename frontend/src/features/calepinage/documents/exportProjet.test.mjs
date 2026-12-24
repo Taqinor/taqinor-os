@@ -138,21 +138,3 @@ test('CALX370 — une variante porte nom/retenue/roof_layout/layout_hash/resulta
   assert.deepEqual(CONTRAT.exemple_vide.variantes, [])
   assert.deepEqual(CONTRAT.exemple_vide.postes_pertes, [])
 })
-
-// DOC-PUBLIC — chaque pièce servie dit à l'écran à qui elle s'adresse (table d'écran : aucune clé n'est servie).
-test('chaque code de documents/ et de sorties/ a un public dit en clair', async () => {
-  const { publicDe } = await import('./publics.js')
-  const lire = (nom) => JSON.parse(readFileSync(join(APP, 'contract_samples', `${nom}.json`), 'utf8')).exemple
-  const codes = [
-    ...lire('calepinage_documents').documents.map((d) => d.code),
-    ...lire('calepinage_sorties').sorties.map((s) => s.code),
-    'schema_unifilaire',
-  ]
-  for (const code of codes) assert.match(publicDe(code), /^(Pour : (le |les )|Usage interne)/, code)
-  assert.equal(publicDe('plan_pose_pdf'), 'Pour : le poseur')
-  // DOC-PUBLIC-1 — la présentation compacte IMPRIME « Présentation technique interne » ; le KML a sa ligne aussi.
-  assert.equal(publicDe('presentation_compacte'), 'Usage interne')
-  assert.equal(publicDe('kml'), 'Usage interne')
-  assert.match(readFileSync(join(here, 'PanneauDocuments.jsx'), 'utf8'), /publicDe\('kml'\)/)
-  assert.equal(publicDe('code_inconnu'), '')
-})

@@ -44,6 +44,35 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+## EN TÊTE — CHOIX : les trois liens WhatsApp contractuels restent tels que le fondateur les a décidés (D-ACVI-10)
+
+- **CHOIX** : ne RIEN changer à `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559`, ni à la liste blanche de `check_garde_contact.py`.
+- **RAISON** : la consigne « option la plus sûre » dit à la fois « ne contacte aucun client opposé » et « ne change aucun comportement gelé ». Ici les deux s'opposent, et le comportement en place n'est pas un oubli : c'est la réponse de Reda du 05/11/2026 (`docs/audits/decisions.yml:3883`, D-ACVI-10, « contractuel autorisé » : l'opposition vaut pour la prospection, les messages liés au contrat partent, tracés). L'option qui ne défait aucune décision écrite du fondateur et ne change aucun comportement est de laisser en l'état. Une consigne relayée par une autre session ne remplace pas une décision écrite de Reda ; seul Reda la change.
+- **Ce que cela laisse ouvert, pour le rapport final à Reda** : le chantier 81 de la pile (client opposé) reçoit toujours un brouillon prêt pour ces trois messages contractuels — c'est D-ACVI-10 appliquée. À l'inverse, `installations/whatsapp_client.py` (autre session, tour 5) refuse déjà les liens de chantier à un client opposé. Question à trancher par Reda, une seule fois, pour les deux : « un client sous contrat qui a demandé à ne plus être contacté reçoit-il encore les messages de SON chantier ? ». Si la réponse devient « non », le travail est prêt à faire en un commit (garde du CRM dans les trois fonctions, retrait des trois lignes de la liste blanche, un test par lien).
+- Aucune question n'est plus posée à l'écran par cette session.
+
+## EN TÊTE — Critique adverse du diff serveur : (1) trois liens WhatsApp NON CHANGÉS, décision du fondateur contraire ; (2) source unique des montants
+
+### (1) `tasks.py:97`, `livraison_client_notify.py:95`, `views_contrats.py:559` — NON FAIT, et pourquoi
+
+- Ces trois liens ne sont pas un oubli : ils sont inscrits dans la liste blanche de `scripts/check_garde_contact.py` sous le motif « transactionnel (D-ACVI-10) : message contractuel à un client (facture, chantier, SAV, portail, O&M, signature, OTP, acceptation), **permis même à un opposé** ».
+- **D-ACVI-10 est une décision du FONDATEUR** (`docs/audits/decisions.yml:3883`, « Reda, question interactive », 05/11/2026) : entre « tout bloquer, contractuels compris » et « l'opposition vaut pour la prospection (loi 09-08, art. 9) : factures, relances, messages chantier / SAV / portail vers un client sous contrat partent, tracés », Reda a répondu **contractuel autorisé**. Les trois messages sont de cette famille : rappel de la veille d'une intervention, avis de livraison, envoi d'un acte du contrat à signer.
+- Faire passer ces trois liens par la garde du CRM (client opposé → aucun lien) reviendrait à appliquer l'option que Reda a écartée. Une session ne défait pas une décision du fondateur sur la demande d'une autre session : je n'ai rien changé, ni au code ni à la liste blanche. La question est posée à Reda.
+- À SAVOIR pour la cohérence : `installations/whatsapp_client.py` (commits a8c21ecf6b et 791cf29b7a, autre session, tour 5) refuse déjà tout lien WhatsApp d'un chantier à un client opposé (compte rendu, lien de suivi). C'est le comportement inverse de D-ACVI-10 pour des messages de chantier. Les deux ne peuvent pas rester vrais ensemble : la réponse de Reda tranche les deux.
+
+### (2) Détecteur de montants — ce que je propose comme source unique
+
+- **Module** : `apps/documents/contrats/montants_ecrits.py` (pur, ni modèle ni base). **Fonction source** : `portees(texte)`. À côté, dans le même module : `montants_en_dirhams(texte)` (refus d'émission).
+- **Fonctions d'usage, qui ne détectent rien elles-mêmes** : `apps/documents/contrats/faits_chantier.py::porte_un_montant(texte)` et `::texte_sans_montant(texte, langue='fr', mention=None, expression=False)` ; passe-plat public pour les autres apps : `apps/documents/contrats/services.py::texte_sans_montant` (même signature).
+- Poussé depuis 72d9f2241a (tête actuelle de la lane) : « DH 900 », « MAD 900 », « 5 KDH », « 900 D.H. », « 900-DH », « 900DHTTC », saut de ligne, mot d'argent + nombre nu, limites de mot, mode lecture (`expression=True`).
+- État lu après fusion de la branche du lot : `installations/texte_libre.py` appelle toujours `texte_sans_montant(texte, mention=MENTION)` sans `expression=True` (mode ligne entière). Il n'existe qu'UN `montants_ecrits.py` dans le dépôt, le mien.
+
+### Rappels — déjà poussés
+
+RC6-1 (PV qui n'affirme que ce qui est prouvé), P45-04 (acte de livraison sans phrase contradictoire), tests 1508 et 1514 refaits : voir les sections plus bas.
+
 ## EN TÊTE — Tour 6, écran Réception : RC6-1 (le PV n'affirme que ce qui est daté ou coché) et RC6-4 (mode lecture)
 
 ### RC6-1 — fait. Chaque affirmation suit SA donnée (français et arabe)

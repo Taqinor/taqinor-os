@@ -86,6 +86,9 @@ test('Matériel — le titre des dialogues ne colle pas au bord', () => {
 test('Matériel — à l\'impression, la feuille de chargement est seule ; à l\'écran, elle est invisible', () => {
   verifier('.mat-feuille', { display: 'none' })
   verifier('.chantiers-v2.mat-feuille', { display: 'block', 'color-scheme': 'light', color: 'CanvasText' }, 'print')
+  // Le titre « Manquant, pas en stock » (cellule unique, `colspan`) reste à gauche comme les articles.
+  verifier('.chantiers-v2.mat-feuille :is(th, td)', { 'text-align': 'left' }, 'print')
+  verifier('.chantiers-v2.mat-feuille :is(th, td):last-child:not([colspan])', { 'text-align': 'right' }, 'print')
   verifier('body:has(> .mat-feuille) > :not(.mat-feuille)', { display: 'none !important' }, 'print')
 })
 
@@ -93,6 +96,8 @@ test('Matériel — places réduites : nom sur sa ligne, impression pleine large
   const etroit = 'mat ((min-width: 900px) and (max-width: 1099px)) or (max-width: 719px)'
   verifier('.chantiers-v2 .mat-ligne', { 'flex-wrap': 'wrap' }, etroit)
   verifier('.chantiers-v2 .mat-ligne__texte', { 'flex-basis': 'calc(100% - 68px)' }, etroit)
+  verifier('.chantiers-v2 .mat-ligne > .mat-jauge', { flex: '1 1 136px', 'max-width': '150px' }, etroit)
+  verifier('.chantiers-v2 .mat-geste--vide', { display: 'none' }, etroit)
   verifier('.chantiers-v2 .mat-geste--large', { width: '100%' }, 'mat (max-width: 1239px)')
   verifier('.chantiers-v2.ch-coque:has(.mat)', { 'box-shadow': '0 0 0 100vmax var(--ch-fond)' }, '(max-width: 767px)')
 })
