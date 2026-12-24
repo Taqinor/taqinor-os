@@ -25,6 +25,7 @@ import html
 import json
 import math
 import pathlib
+import random
 import re
 import textwrap
 from unittest import mock
@@ -908,6 +909,9 @@ class FeuilleCoteeTest(SimpleTestCase):
                 r'<g data-cote="(\w)">.*?<text x="([-\d.]+)" y="([-\d.]+)" '
                 r'font-size="3.2" font-weight="bold"', svg))
         self.assertEqual(sorted(lettres), ['E', 'N', 'O', 'S'])
+        self.assertEqual(sorted(re.findall(
+            r'<g data-cote="(\w)">.*?font-size="3.2" font-weight="bold" fill="[^"]*">([^<]*)</text>', svg)),
+            [('E', 'E'), ('N', 'N'), ('O', 'O'), ('S', 'S')])
         self.assertEqual(len(set(lettres.values())), 4, lettres)
         for cote, (x, y) in lettres.items():
             self.assertGreaterEqual(x, 0.0, cote)
@@ -1271,8 +1275,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         quand aucune place libre n'existe dans le dessin, la valeur sort du cadre avec un trait de rappel ; ni
         une valeur ni une lettre ne recoupe un module, un trait ou un autre texte, ni n'entre dans la colonne de
         la légende. Les calepinages 73, 84, 201 et 210 ne sont pas reconstruits ici (données absentes du dépôt)."""
-        import random
-
         rng = random.Random(7)
         restes, avec_rappel = [], 0
         for k in range(40):
@@ -1287,8 +1289,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot69_d6_pan_plein_aucune_lettre_ni_cote_sur_le_trait_du_cadre_quatre_orientations(self):
         """Lot 69 D6 — géométrie pure sur pan réel : pour quatre orientations de pan, aucune boîte de lettre (N, E, S,
         O) ni de valeur de cote ne recoupe un trait du cadre du dessin (les modules : voir le test des pans pleins)."""
-        import random
-
         from apps.calepinage.services.planche_pan import CADRE_DESSIN_MM
 
         x0, y0, x1, y1 = CADRE_DESSIN_MM
@@ -1296,7 +1296,7 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         fautes = []
         for azimut in (0.0, 90.0, 180.0, 270.0):
             rng = random.Random(7)
-            for k in range(40):
+            for k in range(50):  # ACAL2162 : le pan 45 (azimut 0) écrivait « 0,00 m » sur le trait gauche
                 svg, _nombre = self.pan_plein(rng, azimut)
                 for groupe in re.findall(r'<g data-cote="\w">.*?</g>', svg):
                     for boite in boites_de_textes(groupe):
@@ -1307,8 +1307,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot69_la_valeur_sortie_du_cadre_garde_son_trait_de_rappel_et_sa_cote(self):
         """Lot 69 — la valeur posée hors du dessin reste dans le groupe de SA cote et le trait de rappel part du
         trait de cette cote."""
-        import random
-
         rng = random.Random(7)
         for _ in range(40):
             svg, _nombre = self.pan_plein(rng)
@@ -1325,8 +1323,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         titre de la page ni la rose des vents ; le trait de rappel va, sans coupure, du trait de la cote au bord de
         la boîte de sa valeur (écart de 0,6 mm au plus). Le rappel se trouve par sa marque ``data-rappel`` : pointillé
         (4 mm et plus) ou plein (plus court), les deux formes sont couvertes."""
-        import random
-
         titre = next(b for b in boites_de_textes(self.pan_plein(random.Random(7))[0]) if b[4].endswith('plan de pose'))
         rose = (270.0, 148.0, 290.0, 168.0)  # la flèche (x = 281, y = 150 à 162) et sa lettre N
         fautes, rappels, formes = [], 0, set()
@@ -1376,11 +1372,178 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         self.assertTrue(valeur[0] - 0.01 <= a['x2'] <= valeur[2] + 0.01
                         and valeur[1] - 0.01 <= a['y2'] <= valeur[3] + 0.01, (a, valeur))
 
+    def pan_oriente(self, pose, azimut, colonnes, rangees, marges):
+        """ACAL2162 — un pan réaliste : le pan et sa grille de modules tournés ENSEMBLE (aucun module hors du pan),
+        ``marges`` = retraits (u début, u fin, v début, v fin) en mètres."""
+        from apps.calepinage.services.planche_pan import _feuille_de_pan
+
+        du, dv = (0.55, 0.85) if pose == 'portrait' else (0.85, 0.55)
+        largeur, hauteur = colonnes * 2 * du + marges[0] + marges[1], rangees * 2 * dv + marges[2] + marges[3]
+        angle = math.radians(azimut - 180.0)
+
+        def tourne(u, v):
+            return (u * math.cos(angle) + v * math.sin(angle), -u * math.sin(angle) + v * math.cos(angle))
+
+        pan = dict(pan_de_10_sur_6(pose), azimut_deg=azimut,
+                   points=[tourne(*p) for p in ((0, 0), (largeur, 0), (largeur, hauteur), (0, hauteur))])
+        centres = [tourne(marges[0] + du * (2 * i + 1), marges[2] + dv * (2 * j + 1))
+                   for i in range(colonnes) for j in range(rangees)]
+        modules = [dict(m, pan='z1', chaine=None, couleur=None, rang=None, module='z1#%d' % (i + 1))
+                   for i, m in enumerate(modules_aux_marges(pan, centres))]
+        return _feuille_de_pan(pan, modules, [], [pan], '', [])
+
+    def cotes_sans_valeur_vraie(self, svg):
+        """ACAL2162 — les cotes du dessin sans valeur, ou dont la valeur n'est pas celle de la légende."""
+        from apps.calepinage.services.planche_pan import SENS_EN_TOUTES_LETTRES
+
+        legende, fautes = texte_de_svg(svg), []
+        groupes = re.findall(r'<g data-cote="(\w)">(.*?)</g>', svg)
+        # Autant de cotes dessinées que de distances écrites à la légende : aucune cote n'est retirée.
+        ecrites = [s for s in SENS_EN_TOUTES_LETTRES.values() if '%s : ' % s in legende]
+        self.assertEqual(sorted(SENS_EN_TOUTES_LETTRES[c] for c, _g in groupes), sorted(ecrites))
+        for cote, groupe in groupes:
+            valeurs = [b[4] for b in boites_de_textes(groupe) if b[4].endswith(' m')]
+            if len(valeurs) != 1 or '%s : %s' % (SENS_EN_TOUTES_LETTRES[cote], valeurs[0]) not in legende:
+                fautes.append((cote, valeurs, groupe))
+        return fautes
+
+    def test_acal2162_aucune_valeur_de_cote_n_est_retiree_du_dessin(self):
+        """ACAL2162 — marge pleine ou non, chaque cote garde sa valeur (la vraie) sur le dessin. Pans pleins tirés,
+        six graines, quatre orientations ; puis le pan réaliste dont la cote est (0,50 m) n'avait aucune place."""
+        perdues = []
+        for graine in (1, 2, 3, 4, 5, 7):
+            for azimut in (0.0, 90.0, 180.0, 270.0):
+                rng = random.Random(graine)
+                for k in range(160):
+                    svg, _nombre = self.pan_plein(rng, azimut)
+                    perdues += [(graine, azimut, k) + f for f in self.cotes_sans_valeur_vraie(svg)]
+        svg = self.pan_oriente('portrait', 0.0, 6, 3, (0.5, 1.0, 0.5, 0.5))
+        perdues += [('réaliste',) + f for f in self.cotes_sans_valeur_vraie(svg)]
+        self.assertEqual(len(perdues), 0, perdues[:2])
+
+    def test_acal2162_toute_valeur_posee_en_marge_a_son_trait_de_rappel(self):
+        """ACAL2162 — chaque fois que la valeur d'une cote est posée en marge (l'une ou l'autre des deux poses), le
+        trait de rappel est là (il finit sur la boîte de cette valeur : voir ``lecture_des_cotes``)."""
+        from apps.calepinage.services import planche_pan
+
+        posees = []
+
+        def espion(nom):
+            vraie = getattr(planche_pan, nom)
+
+            def joue(*args):
+                sortie = vraie(*args)
+                trace = sortie if isinstance(sortie, str) else sortie[0]
+                if trace != args[0]:
+                    posees.append((nom, trace))
+                return sortie
+
+            return mock.patch.object(planche_pan, nom, joue)
+
+        with espion('_valeur_dans_la_marge'), espion('_valeur_hors_du_cadre'):
+            for graine in (3, 7):
+                rng = random.Random(graine)
+                for _ in range(100):
+                    self.pan_plein(rng, 90.0)
+            svg = self.pan_oriente('portrait', 0.0, 6, 3, (0.5, 1.0, 0.5, 0.5))
+        self.assertEqual({nom for nom, _trace in posees}, {'_valeur_dans_la_marge', '_valeur_hors_du_cadre'})
+        self.assertEqual([p for p in posees if p[1].count('data-rappel="1"') != 1], [])
+        # Le pan réaliste : « 0,50 m » (est) fuyait en marge devant un trait de cadre inexistant (x = 196). Le cadre lu
+        # d'une seule façon, elle est revenue à sa place normale, contre sa cote : plus rien à relier.
+        _cote, valeur, ecart, _voisin, rappel = next(c for c in self.lecture_des_cotes(svg) if c[0] == 'E')
+        self.assertEqual((valeur, round(ecart, 1), rappel), ('0,50 m', 0.8, None))
+
+    def pans_realistes(self, graines, nombre, azimuts=(0.0, 90.0, 180.0, 270.0)):
+        """ACAL2162 — ``(repère, svg)`` : ``nombre`` pans réalistes par graine (1 à 10 colonnes, 1 à 5 rangées, retraits
+        de 0 à 3 m, pan et modules tournés ensemble)."""
+        for graine in graines:
+            rng = random.Random(graine)
+            for k in range(nombre):
+                marges = [rng.choice([0, 0.2, 0.3, 0.5, 1.0, round(rng.uniform(0, 3), 2)]) for _ in range(4)]
+                yield (graine, k), self.pan_oriente(rng.choice(['portrait', 'landscape']), rng.choice(azimuts),
+                                                    rng.randint(1, 10), rng.randint(1, 5), marges)
+
+    def lecture_des_cotes(self, svg):
+        """ACAL2162 — par cote : ``(cote, valeur, ecart, voisin, rappel)`` en mm de feuille. ``ecart`` : de la boîte de
+        la valeur au trait de SA cote ; ``voisin`` : au trait le plus proche d'une AUTRE cote qui porte une autre
+        valeur ; ``rappel`` : ``(longueur, trou au départ, trou à l'arrivée)`` ou ``None``."""
+        def ecart(boite, trait):
+            (ax, ay), (bx, by) = trait  # trait horizontal ou vertical : deux rectangles
+            return math.hypot(max(boite[0] - max(ax, bx), min(ax, bx) - boite[2], 0.0),
+                              max(boite[1] - max(ay, by), min(ay, by) - boite[3], 0.0))
+
+        lues = {}
+        for cote, groupe in re.findall(r'<g data-cote="(\w)">(.*?)</g>', svg):
+            traits = [((float(a), float(b)), (float(c), float(d)), 'data-rappel' in reste) for a, b, c, d, reste in
+                      re.findall(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"([^>]*)>', groupe)]
+            lues[cote] = (next(b for b in boites_de_textes(groupe) if b[4].endswith(' m')),
+                          next(t[:2] for t in traits if not t[2]), next((t[:2] for t in traits if t[2]), None))
+        sortie = []
+        for cote, (valeur, trait, rappel) in lues.items():
+            voisins = [ecart(valeur, t) for c, (v, t, _r) in lues.items() if c != cote and v[4] != valeur[4]]
+            relie = rappel and (math.dist(*rappel), ecart(rappel[0] + rappel[0], trait),
+                                ecart(valeur, (rappel[1], rappel[1])))
+            sortie.append((cote, valeur[4], ecart(valeur, trait), min(voisins, default=math.inf), relie))
+        return sortie
+
+    def test_acal2162_une_valeur_loin_de_sa_cote_a_toujours_son_trait_de_rappel(self):
+        """ACAL2162 (3e passe) — une valeur à plus de 4 mm du trait de sa cote (0,8 à 1,2 mm à sa place normale ; à
+        4 mm, une autre valeur de 3,2 mm de haut tiendrait entre les deux) lui est reliée, de la cote à la valeur, quel
+        que soit le chemin qui l'a déplacée. Quatre graines, huit azimuts. Avant : 1 686 cotes sur 6 000 sans lien."""
+        fautes, deplacees = [], 0
+        for repere, svg in self.pans_realistes((1, 2, 3, 7), 60, (0., 90., 180., 270., 135., 225., 160., 200.)):
+            for cote, valeur, ecart, _voisin, rappel in self.lecture_des_cotes(svg):
+                deplacees += ecart > 4.0
+                if (ecart > 4.0 and rappel is None) or (rappel and max(rappel[1:]) > 0.05):
+                    fautes.append((repere, cote, valeur, round(ecart, 1), rappel))
+        self.assertGreater(deplacees, 50)
+        self.assertEqual(len(fautes), 0, fautes[:3])
+
+    def test_acal2162_aucune_valeur_ne_se_lit_sur_la_cote_voisine(self):
+        """ACAL2162 (3e passe) — sans trait de rappel, une valeur n'est jamais plus près du trait d'une AUTRE cote (qui
+        porte une autre valeur) que du sien : le client lisait une fausse distance. Cas mesuré (graine 1, pan 93) : le
+        « 0,50 m » du Sud écrit contre la rive ouest, à côté de la cote Ouest « 0,00 m » ; puis quatre graines."""
+        mesure = self.pan_oriente('landscape', 180.0, 9, 4, (0, 0.5, 0.5, 1.84))
+        fautes = []
+        for repere, svg in [('pan 93', mesure)] + list(self.pans_realistes(
+                (1, 2, 3, 7), 60, (0., 90., 180., 270., 135., 225., 160., 200.))):
+            fautes += [(repere, cote, valeur, round(ecart, 1), round(voisin, 1))
+                       for cote, valeur, ecart, voisin, rappel in self.lecture_des_cotes(svg)
+                       if rappel is None and voisin < ecart]
+        self.assertEqual(len(fautes), 0, fautes[:3])
+
+    def test_acal2162_la_place_choisie_est_libre_et_la_plus_proche(self):
+        """ACAL2162 (3e passe) — sur des pans réalistes, ni valeur ni lettre sur un module, un trait, un autre texte ou
+        la légende ; aucun rappel ne traverse un texte ; et la place choisie est une place PROCHE : la moitié des
+        rappels font moins de 15 mm, et moins d'un sur cent dépasse 100 mm."""
+        fautes, longueurs = [], []
+        for repere, svg in self.pans_realistes((1, 2, 3, 7), 60):
+            fautes += [(repere, p) for p in self.problemes_de_cotes(svg)]
+            textes = boites_de_textes(svg)
+            for a, b, c, d in re.findall(r'<line x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)" data-rappel', svg):
+                fautes += [(repere, 'rappel sur', t[4]) for t in textes
+                           if le_trait_croise_la_boite((float(a), float(b)), (float(c), float(d)), t[:4], -0.01)]
+            longueurs += [r[4][0] for r in self.lecture_des_cotes(svg) if r[4]]
+        self.assertEqual(len(fautes), 0, fautes[:3])
+        longueurs.sort()
+        self.assertLess(longueurs[len(longueurs) // 2], 15.0)
+        self.assertLess(sum(1 for v in longueurs if v > 100.0) * 100, len(longueurs))
+
+    def test_acal2162_le_cadre_du_dessin_est_celui_que_le_dessin_occupe(self):
+        """ACAL2162 (3e passe) — ``CADRE_DESSIN_MM`` se lit d'une seule façon, ``(x0, y0, x1, y1)`` : un pan large
+        touche ses bords gauche et droit, un pan haut ses bords haut et bas. Lu aussi comme (x, y, largeur, hauteur), il
+        faisait fuir les cotes devant deux traits inexistants (x = 196 et y = 148)."""
+        from apps.calepinage.services.planche_pan import CADRE_DESSIN_MM
+
+        for axe, colonnes, rangees in ((0, 10, 1), (1, 1, 5)):
+            svg = self.pan_oriente('portrait', 180.0, colonnes, rangees, (0.5, 0.5, 0.5, 0.5))
+            contour = [float(p.split(',')[axe]) for p in re.search(r'<polygon points="([^"]*)"', svg).group(1).split()]
+            self.assertAlmostEqual(min(contour), CADRE_DESSIN_MM[axe], places=2)
+            self.assertAlmostEqual(max(contour), CADRE_DESSIN_MM[axe + 2], places=2)
+
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
         l'est) ne passe jamais dans la colonne de la légende (x ≥ 214 mm), même sortie du cadre."""
-        import random
-
         rng = random.Random(11)
         for _ in range(25):
             svg, _nombre = self.pan_plein(rng)
@@ -1430,8 +1593,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def test_balayage_de_300_toits_sans_cote_sur_un_numero(self):
         """Lot 11 — balayage déterministe (graine 2026) : grands pans, modules près des rives."""
-        import random
-
         rng = random.Random(2026)
         restes = []
         for k in range(300):

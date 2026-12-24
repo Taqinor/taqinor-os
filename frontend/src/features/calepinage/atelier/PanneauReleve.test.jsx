@@ -396,6 +396,12 @@ describe('ACAL207 — appliquer une cote du relevé à un côté du pan', () => 
       { data: { roof_layout: { zones: [PAN] }, version: 6, empreinte_document: 'e1' } })
   })
 
+  it('FERMETURE — la cote : la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    render(<MemoryRouter><PanneauReleve calepinageId={1} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    await screen.findByTestId('cal-releve-appliquer-cote')
+    for (const id of ['cal-releve-cote-lecture-seule']) expect(screen.getByTestId(id)).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+
   it('choisir le côté puis appliquer la cote envoie zone_id, cote_index et la mesure', async () => {
     const courant = reponseContrat('calepinage', 'calepinage_releve').data.releves[0]
     rendre()
@@ -481,6 +487,12 @@ describe('ACAL206 — appliquer l’azimut du relevé à un pan', () => {
       roof_layout: { zones: [PAN_A, PAN_B] }, empreinte_document: 'jeton-2' } })
   })
 
+  it('FERMETURE — saisie et azimut : la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    render(<MemoryRouter><PanneauReleve calepinageId={1} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    await screen.findByTestId('cal-releve-appliquer-azimut')
+    for (const id of ['cal-releve-lecture-seule', 'cal-releve-azimut-lecture-seule']) expect(screen.getByTestId(id)).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+
   it('applique l’azimut au pan choisi et seulement à lui', async () => {
     const courant = reponseContrat('calepinage', 'calepinage_releve').data.releves[0]
     expect(courant.azimut.precision_deg).not.toBeNull()
@@ -558,6 +570,18 @@ describe('ACAL206 — appliquer l’azimut du relevé à un pan', () => {
     await waitFor(() => expect(layout).toHaveBeenCalled())
     expect(screen.queryByTestId('cal-releve-appliquer-azimut')).toBeNull()
     expect(screen.queryByTestId('cal-releve-azimut-appliquer')).toBeNull()
+  })
+
+  it('réponse perdue et rien de confirmé à la relecture : l’azimut est dit non confirmé, jamais un échec affirmé', async () => {
+    enregistrerSectionLayout.mockRejectedValue({ code: 'ECONNABORTED' })
+    rendre()
+    await screen.findByTestId('cal-releve-appliquer-azimut')
+    layout.mockRejectedValue({ response: { status: 503 } })
+    fireEvent.change(screen.getByTestId('cal-releve-azimut-pan'), { target: { value: 'zA' } })
+    fireEvent.click(screen.getByTestId('cal-releve-azimut-appliquer'))
+    const retour = await screen.findByTestId('cal-releve-azimut-retour')
+    expect(retour).toHaveTextContent('l’enregistrement n’est pas confirmé')
+    expect(retour).not.toHaveTextContent('n’a pas pu')
   })
 
   it('un jeton périmé (409) est dit, sans rien écrire de plus', async () => {

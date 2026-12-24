@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { cadrerDansZoneLibre, defilerVersLaCarte, estPaysageCourt } from './cadrageZoneLibre'
+import { documentADeQuoiPoser, lireOutils } from './etapes/EtapeToit.helpers'
 
 // Les gestes qui CHOISISSENT une vue (segment Plan/3D de la carte, vues de la feuille « Avancé », boussole) : après
 // l'un d'eux, la coque ne repose plus « Plan » d'office pour la séance. Le cadrage reste reposé à chaque étape.
 const CHOIX_VUE = '.cal-barre-outils-carte [role="group"] button, [data-testid^="cal-vue-"], '
   + '[data-testid="cal-onglet-3d"], [data-testid="cal-onglet-2d"], .maplibregl-ctrl-compass'
+// Lot 69 (saut) — un défilement arrivé tard, APRÈS un geste, se lisait « la page défile seule » : tout geste sur la page
+// l'annule. Seul le choix d'une AUTRE étape (rail, bouton du pied) est une nouvelle entrée, qui peut défiler de nouveau.
+const GESTES_PAGE = ['pointerdown', 'touchstart', 'wheel', 'keydown']
+const CHOIX_ETAPE = 'button[data-testid^="cal-etape-"]:not([aria-current]), [data-testid="cal-action-etape-suivante"]'
 // La carte et le constructeur se posent tard sur un poste chargé : la vue est reposée à ces instants après l'entrée.
 const ESSAIS_PLAN_MS = [0, 1500, 4000, 8000]
 // Les conteneurs des pièces posées sur la carte, que le cadrage retranche de la zone libre (`cadrageZoneLibre.js`).
@@ -25,18 +30,38 @@ function usePortrait() {
   return portrait
 }
 
-/** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est sérialisé, aucun brouillon). */
-export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque }) {
+/* Lot 69 (saut) — ne défiler vers la carte que s'il y a à y voir : un contour fermé ou une surface de pose. Sans toit,
+   l'étape Toit comprise, on commence par l'adresse, au-dessus de la carte. Lecture impossible : on laisse défiler.
+   Lu SEULEMENT quand le défilement allait partir, et jamais avant l'hydratation (ACAL311, ACAL1347). */
+function aUnToitAVoir(builder, hydratee) {
+  if (lireOutils(document).ferme || typeof builder.serializeLayout !== 'function') return true
+  if (!hydratee) return false
+  try { return documentADeQuoiPoser(builder.serializeLayout()) } catch { return true }
+}
+
+/** Plan + cadrage à l'entrée d'une étape à carte (caméra seule : rien n'est écrit, aucun brouillon). */
+export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, deplie = false, replie = false, builderApiCoque, hydratee = true }) {
   // La zone libre dépend de l'étape, du mode tiroir et — en tiroir — de son état déplié / replié (ACAL1422).
   // ACAL2093 — à la tablette, le panneau flottant replié par sa poignée rend sa largeur à la carte : même rejeu.
   // P101-04 — une rotation rejoue le cadrage (caméra seule : rien du tracé n'est touché).
   const portrait = usePortrait()
   const cle = `${portrait}:${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}:${!tiroir && replie ? 'panneau-replie' : 'panneau'}`
+  const hydrateeRef = useRef(hydratee) // lue au moment de l'essai : l'hydratation ne rejoue pas l'entrée d'étape
+  useEffect(() => { hydrateeRef.current = hydratee })
   const vueChoisie = useRef(false)
+  const agi = useRef(false) // un geste depuis le chargement (ou depuis le choix de l'étape) : plus de défilement
   useEffect(() => {
-    const noter = (e) => { if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true }
+    const noter = (e) => {
+      if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true
+      if (e.target?.closest?.(CHOIX_ETAPE)) agi.current = false
+    }
+    const agir = () => { agi.current = true }
     document.addEventListener('click', noter, true)
-    return () => document.removeEventListener('click', noter, true)
+    GESTES_PAGE.forEach((g) => window.addEventListener(g, agir, { capture: true, passive: true }))
+    return () => {
+      document.removeEventListener('click', noter, true)
+      GESTES_PAGE.forEach((g) => window.removeEventListener(g, agir, { capture: true }))
+    }
   }, [])
   useEffect(() => {
     if (!actif || !builderApiCoque) return undefined
@@ -50,7 +75,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       const b = builderRef.current
       if (!b || touchee) return
       if (!vueChoisie.current) b.appliquerVue?.('dessus')
-      if (!defile) defile = defilerVersLaCarte(document)
+      if (!defile && !agi.current) defile = defilerVersLaCarte(document, () => aUnToitAVoir(b, hydrateeRef.current))
       cadrerDansZoneLibre(b)
     }
     const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))

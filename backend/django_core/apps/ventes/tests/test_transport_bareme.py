@@ -184,6 +184,20 @@ class BaremeDansLePipelineTests(TestCase):
         self.assertEqual(Decimal(transport[0]['prix_unitaire_ht']),
                          Decimal('2000.00'))
 
+    def test_transport_recree_par_la_resynchro_suit_la_ville(self):
+        """PRIX-CARTE (a) — la ligne Transport COMPLÉTÉE par la resynchro (donc à
+        l'application d'une taille) vaut le barème du lead, celui de la carte."""
+        from apps.ventes.domain.composition import _completer_kit_residentiel
+        auto = self.api.post(AUTO_URL, {'lead': self.lead.id}, format='json')
+        self.assertEqual(auto.status_code, 201, auto.data)
+        devis = Devis.objects.get(pk=auto.data['id'])
+        devis.lignes.filter(designation__icontains='transport').delete()
+        devis = Devis.objects.get(pk=devis.pk)
+        _completer_kit_residentiel(devis, kwc=5.68, watt=710, nb_panneaux=8,
+                                   avec_batterie=False, avertissements=[])
+        self.assertEqual(self._prix_transport_devis(Devis.objects.get(pk=devis.pk)),
+                         {Decimal('2000.00')})
+
     def test_marge_snapshot_calculee_apres_le_bareme(self):
         from apps.ventes.domain.etudes import compute_marge_snapshot
         auto = self.api.post(AUTO_URL, {'lead': self.lead.id}, format='json')

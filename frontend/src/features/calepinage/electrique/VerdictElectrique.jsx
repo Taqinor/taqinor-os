@@ -15,6 +15,7 @@ import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
 import { estIndeterminee, phraseChaine, volts } from './tensionsChaines'
 import { libelleEtat } from './etatVerdict'
+import { motifFermeture } from '../conflitEcriture'
 import {
   grouperMotifs, libelleCode, libelleStatut, motifsRefusants, statutAbstention, statutRefuse, tonStatut,
 } from './VerdictElectrique.helpers'
@@ -160,7 +161,7 @@ function dateLisible(iso) {
 const phraseDerogation = (d) => `Passée outre par ${d.auteur || '—'} le ${dateLisible(d.horodatage)}`
   + `${d.motif ? ` — ${d.motif}` : ''}`
 
-function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasserOutre }) {
+function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, fermeture, onPasserOutre }) {
   const [ouvert, setOuvert] = useState(false)
   const [motif, setMotif] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -204,7 +205,7 @@ function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasse
           )}
         </div>
       ) : (
-        <Button type="button" size="sm" variant="outline" disabled={lectureSeule} data-testid={`acal284-passer-outre-${alerte.code}`}
+        <Button type="button" size="sm" variant="outline" disabled={lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid={`acal284-passer-outre-${alerte.code}`}
           onClick={() => setOuvert(true)}>
           Passer outre
         </Button>
@@ -213,7 +214,7 @@ function AlertePassable({ alerte, derogation, peutDeroger, lectureSeule, onPasse
   )
 }
 
-function BlocDerogations({ calepinageId, lectureSeule }) {
+function BlocDerogations({ calepinageId, lectureSeule, fermeture }) {
   const peutDeroger = useHasPermission('calepinage_approuver')
   const [resultat, setResultat] = useState(null)
   const relire = useCallback(() => {
@@ -250,7 +251,7 @@ function BlocDerogations({ calepinageId, lectureSeule }) {
           <h3 className="text-sm font-semibold">Alertes non bloquantes</h3>
           <ul className="flex flex-col gap-2">
             {alertes.map((a) => (
-              <AlertePassable key={a.code} alerte={a} peutDeroger={peutDeroger} lectureSeule={lectureSeule}
+              <AlertePassable key={a.code} alerte={a} peutDeroger={peutDeroger} lectureSeule={lectureSeule} fermeture={fermeture}
                 derogation={derogations.find((d) => d.code === a.code)} onPasserOutre={passerOutre} />
             ))}
           </ul>
@@ -318,7 +319,7 @@ function TableauTensions({ chaines }) {
   )
 }
 
-export default function VerdictElectrique({ calepinageId, lectureSeule = false } = {}) {
+export default function VerdictElectrique({ calepinageId, lectureSeule = false, fermeture = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -471,7 +472,7 @@ export default function VerdictElectrique({ calepinageId, lectureSeule = false }
           )}
         <TableauTensions chaines={data?.chaines} />
         <BouclesDeChaines boucles={data?.boucles_dc} />
-        <BlocDerogations calepinageId={id} lectureSeule={lectureSeule} />
+        <BlocDerogations calepinageId={id} lectureSeule={lectureSeule} fermeture={fermeture} />
         <CarteChaineOmbragee calepinageId={id} />
         <HistogrammeEcretage calepinageId={id} />
       </Card>

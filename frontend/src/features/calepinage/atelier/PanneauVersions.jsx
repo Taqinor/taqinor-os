@@ -2,12 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { messageRefus } from '../commun/refusServeur'
 import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
+import { motifFermeture } from '../conflitEcriture'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../../ui'
 import { History } from 'lucide-react'
 import { dateHeureMaroc } from '../../../lib/format'
 
-/* ACAL44 — le motif d'un bouton d'écriture en lecture seule (devis lié figé). */
-const MOTIF_LECTURE_SEULE = 'Conception figée : révisez le devis (nouvelle version) pour la modifier.'
 
 /* ACAL106 — la confirmation dit ce que la restauration remplace et ce qu'elle
    conserve, mot pour mot la règle serveur (`services/versions.py::
@@ -70,7 +69,8 @@ function LigneVersionRestauree({ versions }) {
    `onRecharger`, « Enregistrer le calepinage » republiait la copie d'avant et
    annulait la restauration en silence (porte CYC-05). `onRecharger` est
    relayé par le Rail depuis l'écran de conception (l'unique rechargement). */
-export default function PanneauVersions({ calepinageId: idPropose, onRecharger = null, lectureSeule = false } = {}) {
+export default function PanneauVersions({ calepinageId: idPropose, onRecharger = null, lectureSeule = false, fermeture = null } = {}) {
+  const motif = lectureSeule ? motifFermeture(fermeture) : undefined // ACAL44 / FERMETURE — les mots de l'atelier
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl
 
@@ -194,7 +194,7 @@ export default function PanneauVersions({ calepinageId: idPropose, onRecharger =
                           variant="outline"
                           onClick={() => demanderRestauration(version.id)}
                           disabled={lectureSeule}
-                          title={lectureSeule ? MOTIF_LECTURE_SEULE : undefined}
+                          title={motif}
                           data-testid={`cal-versions-restaurer-${version.id}`}
                         >
                           Restaurer

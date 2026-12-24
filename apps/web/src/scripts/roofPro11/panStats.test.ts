@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom'; // ACAL1420
 import { createZones } from './zones'; // ACAL1420
 import { type Ctx } from './context'; // ACAL1420
 import { modeDuBesoinApresChargement } from './besoinDuPanVu'; // lot 69 — « Voir » un pan
-import { avecPartiesCommunes, partieCommune, phraseSuperposition, sansInterdire, signalerSuperpositions, superpositions } from './recouvrementPans'; // P102-01
+import { avecPartiesCommunes, partieCommune, phraseSuperposition, sansInterdire, signalerSuperpositions, superpositions, zonesCommunes } from './recouvrementPans'; // P102-01
 import { montagePlat } from './montageOptimiseur.testutil'; // P102-01
 import { createOptimizer } from './optimizer'; // P102-01
 import { texteSurDevis } from './affichageErp'; // P102-07
@@ -461,6 +461,46 @@ describe('P102-01 — pans superposés', () => {
       expect(poses['rp9-superposition'].features).toHaveLength(0);
     } finally { g.document = avant; }
   });
+  // Jumeaux serveur : `test_six_geometries_…`, `test_un_trait_epais_…` et `test_un_etage_…` (mêmes contours, mêmes réponses).
+  const deuxPans = (a: LngLat[], b: LngLat[], batiments?: unknown, [batA, batB]: (string | undefined)[] = [], actif = 'b') => ({
+    ...ctxDeBase([panDeTest('a', { vertices: a, buildingId: batA }), panDeTest('b', { vertices: b, buildingId: batB })], actif), batiments, surfacesPose: [],
+  }) as unknown as Ctx;
+  it.each<[string, number[], number]>([
+    ['moitié du pan', [5, 0, 10, 4], 1],
+    ['petit pan posé dedans', [2, 1, 1, 1], 1],
+    ['arête commune à 5 cm près', [0, 3.95, 10, 4], 0],
+    ['arête commune à 9 cm près', [0, 3.91, 10, 4], 0],
+    ['au-delà de la tolérance', [0, 3.8, 10, 4], 1],
+    ['pans disjoints', [0, 9, 10, 4], 0],
+  ])('six géométries, seules les vraies superpositions sont dites : %s', (_nom, [x, y, l, h], n) => {
+    expect(superpositions(deuxPans(rect(0, 0, 10, 4), rect(x, y, l, h)))).toHaveLength(n);
+  });
+  it('vingt mètres d’arête commune à 5 cm près ne cachent pas un décroché de 1 m² qui mord vraiment', () => {
+    const bas = rect(0, 0, 20, 4);
+    expect(superpositions(deuxPans(bas, rect(0, 3.95, 20, 4.05)))).toHaveLength(0);
+    expect(superpositions(deuxPans(bas, contour([0, 3.95], [9, 3.95], [9, 3], [10, 3], [10, 3.95], [20, 3.95], [20, 8], [0, 8])))).toHaveLength(1);
+  });
+  it('un étage au-dessus d’un toit bas n’est pas une superposition ; le toit bas reste vide sous lui, l’étage se pave', () => {
+    const [toit, etage] = [rect(0, 0, 10, 10), rect(3, 3, 4, 4)];
+    const [bas, haut] = [{ id: 'bas', hauteurM: 3.1, source: 'plan' }, { id: 'haut', hauteurM: 6.2, source: 'mesurée' }];
+    const cas = (batiments: unknown, actif = 'b') => deuxPans(toit, etage, batiments, ['bas', 'haut'], actif);
+    expect(superpositions(cas([bas, haut]))).toHaveLength(0);
+    expect(superpositions(cas([bas, { ...haut, hauteurM: 3.1 }]))).toHaveLength(1);
+    expect(superpositions(cas([bas, { ...haut, hauteurM: 3.6 }]))).toHaveLength(1);
+    expect(superpositions(cas([bas, { ...haut, source: '' }]))).toHaveLength(1);
+    expect(superpositions(cas([bas, { id: 'haut' }]))).toHaveLength(1);
+    expect(superpositions(cas(undefined))).toHaveLength(1);
+    expect(superpositions(deuxPans(toit, etage, [{ ...bas, id: 'bat-sans-id' }, haut], [undefined, 'haut']))).toHaveLength(0);
+    expect(avecPartiesCommunes(cas([bas, haut], 'a'), []).length).toBeGreaterThan(0);
+    expect(avecPartiesCommunes(cas([bas, haut], 'b'), [])).toHaveLength(0);
+    // le moteur de calcul ne connaît pas les niveaux : il ne pose rien là où l'étage couvre le toit bas
+    expect(zonesCommunes(cas([bas, haut], 'a')).length).toBeGreaterThan(0);
+    // la hauteur saisie après coup fait taire l'avis : la recherche est refaite
+    const ctx = cas([bas]) as unknown as { batiments: unknown };
+    expect(superpositions(ctx as never)).toHaveLength(1);
+    ctx.batiments = [bas, haut];
+    expect(superpositions(ctx as never)).toHaveLength(0);
+  });
   it('même règle pour un champ au sol sur un pan et pour deux champs ; une ombrière n’est pas comparée', () => {
     const sol = (id: string, vertices: LngLat[], kind = 'sol') => ({ kind, id, label: id, vertices });
     expect(superpositions(atelier([], false, [sol('Nord', rect(5, 0, 10, 10))])).map(phraseSuperposition)[0]).toMatch(/^Le pan « Zone 1 » recouvre le champ au sol « Nord » sur 50 m²/);
@@ -493,6 +533,32 @@ describe('P102-01 — pans superposés', () => {
       expect(dansLeCommun()).toBe(0);
     } finally { g.document = avant; }
   });
+  // Lot 69 — dossier rouvert (pose rejouée, partie commune gardée) : la carte « Le plus de panneaux » annonçait 54 et son clic en
+  // posait 42, le clic laissant la partie commune vide. `data-tiennent` = ce que le clic posera.
+  for (const pente of [false, true]) {
+    it(`« Le plus de panneaux » sur un pan ${pente ? 'en pente' : 'plat'} rejoué annonce ce que son clic posera hors de la partie commune`, () => {
+      const g = globalThis as unknown as { document?: Document };
+      const avant = g.document;
+      g.document = new JSDOM('<!doctype html><body><input id="rp9-need-input"><p id="rp9-need-note"></p></body>').window.document;
+      try {
+        const { ctx, deps } = montagePlat(rect(4, 0, 16, 10), {}, 10);
+        ctx.areas = [{ ...ctx.areas[0], id: 'a', vertices: rect(0, 0, 10, 10) }, ...ctx.areas];
+        deps.obstructionRings = () => avecPartiesCommunes(ctx, []);
+        deps.obstructionClearances = () => avecPartiesCommunes(ctx, []).map(() => 0);
+        if (pente) Object.assign(ctx, { roofType: 'pitched', pitchDeg: 20, facingAzimuthDeg: 180, pitchedLocks: {}, pitchedYieldCache: new Map() });
+        const opt = createOptimizer(ctx, deps);
+        const resoudre = () => (pente ? opt.liveResolvePitched() : opt.liveResolveFlat());
+        const annonce = () => Number(document.getElementById('rp9-need-note')!.dataset.tiennent);
+        sansInterdire(ctx, true, resoudre);
+        const alOuverture = annonce();
+        expect(alOuverture).toBeGreaterThan(0);
+        ctx.neededPanels = 400;
+        resoudre();
+        expect(ctx.layoutOptimalCount).toBe(alOuverture);
+        expect(annonce()).toBe(alOuverture);
+      } finally { g.document = avant; }
+    });
+  }
 });
 
 // P102-07 — trois pans : le total du dossier fait face à la cible, le nombre du pan ouvert est dit à côté.
@@ -515,5 +581,52 @@ describe('P102-07 — la cible du dossier se compare au total des pans', () => {
       expect(document.getElementById('rp9-need-note')!.textContent)
         .toBe('56 posés en tout (29 sur ce pan) / 21 cible (Factures du lead) — pose tenue telle quelle (35 de plus que la cible, rien n’est retiré ni ajouté).');
     } finally { g.document = avant; }
+  });
+});
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — le kWc du tableau Site à deux décimales, comme la carte', () => {
+  it('« 14,20 kWc » sur la ligne, le total du bâtiment et le total du site, jamais « 14,2 »', () => {
+    const stats = computeSiteStats(computePanStats([zone('a')], () => ({ panels: 20, kwc: 14.2 })), []);
+    const html = htmlTableSite(stats);
+    expect(html.match(/14,20 kWc/g)).toHaveLength(3);
+    expect(html).not.toMatch(/14,2 kWc/);
+  });
+});
+
+describe('UN-CHIFFRE-CONSTRUCTEUR — une pose non enregistrée se dit sous Puissance, Total, Total du site et le bâtiment', () => {
+  const peindre = (opts: object) => {
+    const pans = [zone('a', { vertices: rectRing(9, 7), roofType: 'flat', buildingId: 'BAT-1' }), zone('b', { vertices: rectRing(9, 7), roofType: 'flat', buildingId: 'BAT-2' })];
+    const ctx = { ...ctxDeBase(pans), vertices: pans[0].vertices, closed: true, activeArea: () => pans[0], opts,
+      liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 },
+      shadeAnnualFactor: 1, horizonAnnualFactor: 1,
+      dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list'), areasTotalKwcEl: document.getElementById('rp9-areas-total-kwc') } } as unknown as Ctx;
+    createZones(ctx, { setStatus: () => undefined }).renderAreasPanel();
+  };
+  const dit = (sel: string) => (document.querySelector(sel)?.textContent ?? '').includes('non enregistré');
+  const lieux = ['[data-site-resume]', '[data-site-total="BAT-1"]', '[data-building-header="BAT-1"]'];
+  const monter = () => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><div id="rp9-areas"><div><dd id="rp9-areas-total-kwc"></dd></div><ul id="rp9-areas-list"></ul></div><div id="carte"><dd id="rp9-reco-kwc">7,2 kWc</dd></div></body>').window.document;
+    return () => { g.document = avant; };
+  };
+
+  it('ERP non enregistré : la mention partout ; enregistré : retirée', () => {
+    const rendre = monter();
+    try {
+      peindre({ chiffrage: {}, poseNonEnregistree: true });
+      for (const sel of [...lieux, '#carte', 'div:has(> #rp9-areas-total-kwc)', '[data-area-row="a"]']) expect(dit(sel), sel).toBe(true);
+      expect(document.getElementById('rp9-reco-kwc')?.textContent).toBe('7,2 kWc'); // lu tel quel par le mode Guidé
+      peindre({ chiffrage: {}, poseNonEnregistree: false });
+      expect(document.body.textContent).not.toContain('non enregistré');
+    } finally { rendre(); }
+  });
+
+  it('page publique : jamais de mention', () => {
+    const rendre = monter();
+    try {
+      peindre({ poseNonEnregistree: true });
+      expect(document.body.textContent).not.toContain('non enregistré');
+    } finally { rendre(); }
   });
 });

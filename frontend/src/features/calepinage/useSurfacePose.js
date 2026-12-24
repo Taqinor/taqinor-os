@@ -160,11 +160,11 @@ export default function useSurfacePose({
 
   const ecrire = async (valeur, succes, relance, echec) => {
     const res = await ecrireSection({
-      calepinageId, cle: 'poseSurfaces', valeur, empreinte: doc.empreinte, documentVivant,
+      calepinageId, cle: 'poseSurfaces', valeur, empreinte: doc.empreinte, documentVivant, documentLu: doc,
     })
     if (res.ok) {
       doc.appliquerSection('poseSurfaces', valeur, res.empreinte)
-      setMessage(succes)
+      setMessage(res.avis ? `${succes} ${res.avis}` : succes)
     } else if (res.conflit) {
       setMessage(`La conception a changé ailleurs : elle est relue, ${relance}.`)
       doc.recharger()

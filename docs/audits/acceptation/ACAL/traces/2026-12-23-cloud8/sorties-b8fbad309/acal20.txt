@@ -1,0 +1,52 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal20.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal20 
+début 2026-12-24T09:45:10Z
+
+Running 6 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.0s)
+[1253] original 1088 · conception {"produits":{"module":31,"onduleur":28},"noms":{"module":"Panneau Canadian Solar 710W","onduleur":"Onduleur hybride Deye 10kW Triphasé"},"prevus":16,"ecart":null,"non_propose":null,"avert":[]}
+[1253] original entrée {"module_produit":31} · repris null · p50 18338.3
+[1253] copie 1100 entrée {"module_produit":31,"nombre_onduleurs":1,"onduleur_produit":28,"longueur_chaine_forcee":8} · repris {"calepinage":1088,"onduleur_produit":28}
+[1253] P50 original 18338.3 · P50 copie 18338.3
+[1253] liste « Onduleur » de la copie relue : Onduleur hybride Deye 10kW Triphasé (Deye) · En stock
+  ✓  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.copie-onduleur — ACAL1253 (35.5s)
+[1713] norme société : {}
+[1713] vignette {"boite":[256,181],"svg":[256,181],"defile":[256,181,256,181]}
+[1713] viewBox [1122,794] · textes hors feuille []
+[1713] bandeau (3 lignes) : ["Calibres et sections non calculés : aucune norme électrique n'est choisie — choisissez-la dans « Norme électrique » des","réglages. Cette planche ne montre que les appareils, leur nombre et leurs repères. Côté alternatif non dessiné","(disjoncteur AC, compteur de production, TGBT, compteur du réseau) : il dépend de la norme."]
+[1713] rapport-etude.pdf 200
+[1713] bouton PDF : bandeau false · nomenclature false · client true
+  ✓  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.schema-sans-norme — ACAL1713 (38.5s)
+[1314] tuiles [["client-tuile-kwh","18 338 Simulation à jour kWh la première année"],["client-tuile-panneaux","16 panneaux"],["client-tuile-couverture","61 % de votre consommation"]] · posés 16 · p50 18338.3 · texte « 21 juin · 12 h Hiver Été 18 338 Simulation à jour kWh la première année 16 panneaux 61 % de votre consommation Production la première année, simulée sur votre toit pour une année moyenne à Casablanca. Les montants figurent dans le devis. »
+[1314] 3D prête après 142 ms de plus
+[1314] image changée après glissement : true
+[1314] soleil : ouverture « 21 juin · 12 h » · Hiver « 21 décembre · 12 h » · après curseur « 21 décembre · 13 h »
+[1314] lien 1 https://wa.me/212604387507?text=Bonjour cloud8-J original my1cxcxe1, voici votre devis TAQINOR Démo (DEV-202612-0003) : https://taqinor.ma/proposition/XkXXjMogGqWfSfa858y1Sk34ko8plzxzpnjjqjGz3oE
+[1314] liens en base {"devis":107,"n":1} puis {"devis":107,"n":1} · chemins https://taqinor.ma/proposition/XkXXjMogGqWfSfa858y1Sk34ko8plzxzpnjjqjGz3oE / https://taqinor.ma/proposition/XkXXjMogGqWfSfa858y1Sk34ko8plzxzpnjjqjGz3oE
+  ✓  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.montrer-client — ACAL1314 (1.3m)
+[1311] colonnes ["Remplir","Réglage","Valeur proposée","Source","État"]
+[1311] bouton « Remplir les 6 réglages vides »
+[1311] clés brutes / JSON : null
+[1311] cases [{"nom":"Déjà en place, non remplacé : Reflets du verre","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Façon de calculer les reflets","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Qualité des panneaux à la sortie d’usine","cochee":false,"grisee":true},{"nom":"Remplir : Écarts entre panneaux","cochee":true,"grisee":false},{"nom":"Déjà en place, non remplacé : Échauffement selon la pose","cochee":false,"grisee":true},{"nom":"Remplir : Poussière sur les panneaux","cochee":true,"grisee":false},{"nom":"Remplir : Vieillissement de la première année","cochee":true,"grisee":false},{"nom":"Remplir : Arrêts de l’installation","cochee":true,"grisee":false},{"nom":"Remplir : Pertes dans les câbles côté panneaux","cochee":true,"grisee":false},{"nom":"Remplir : Câble entre l’onduleur et le tableau","cochee":true,"grisee":false},{"nom":"Déjà en place, non remplacé : Réflexion du sol","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Panneaux double face : écart de la face arrière","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Pas de temps du calcul","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Écart acceptable entre chaînes","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Écart bloquant entre chaînes","cochee":false,"grisee":true},{"nom":"Déjà en place, non remplacé : Taille minimale des panneaux face à l’onduleur","cochee":false,"grisee":true},{"nom":"Aucune valeur publiée : à saisir par vous","cochee":false,"grisee":true}]
+[1311] première source « Reflets du verre Le soleil rasant rebondit sur la vitre du panneau 0,05 PVsyst ouvrir Citation complète : Profil de départ — PVsyst, Array incidence loss (IAM) : des mesures sur des modules cristallins réels indiquent un coefficient bo de 0,05 — https://www.pvsyst.com/help/project-design/array-and-system-losses/array-incidence-loss-iam.html — lu le 20/11/2026 Déjà renseigné par vous (0,05) — conservé »
+[1311] réglages remis à l'identique : true
+  ✓  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.demarrage-rapide — ACAL1311 (2.0s)
+[1280] étapes ["toit","panneaux","electrique","resultats","documents"]
+[1280] toit : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-segmente","Plan",57,38,[57,44],[13]],["cal-segmente","3D",48,38,[50,44],[13]],["cal-bouton-marine","Confirmer",166,44,[166,44],[14]],["cal-bouton-or","Poser les panneaux",340,52,[340,52],[15]]]
+[1280] toit : 5/6 pièces changent de fond ou d'encre en sombre
+[1280] panneaux : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-segmente","Hiver",63,38,[63,44],[13]],["cal-segmente","Été",51,38,[52,44],[13]],["cal-segmente","Portrait",111,44,[111,50],[13]],["cal-segmente","Paysage",111,44,[111,50],[13]],["cal-segmente","Au mieux",111,44,[112,50],[13]],["cal-bouton-or","Raccorder les panneaux",340,52,[340,52],[15]]]
+[1280] panneaux : 7/8 pièces changent de fond ou d'encre en sombre
+[1280] electrique : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]],["cal-bouton-or","Voir les résultats",340,52,[340,52],[15]]]
+[1280] electrique : 2/3 pièces changent de fond ou d'encre en sombre
+[1280] resultats : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]]]
+[1280] resultats : 2/2 pièces changent de fond ou d'encre en sombre
+[1280] documents : [["cal-segmente","Guidé",62,32,[63,44],[13]],["cal-segmente","Expert",67,32,[68,44],[13]]]
+[1280] documents : 2/2 pièces changent de fond ou d'encre en sombre
+[1280] pièces vues : ["cal-segmente","cal-bouton-marine","cal-bouton-or"]
+[1280] activation clavier : 3D par Entrée, Plan par Espace
+[1280] atteintes au clavier : {"segmente":{"sorte":"segmente","texte":"Plan","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(12, 19, 53, 0.16) 0px 1px 3px 0px"},"cal-bouton-marine":{"sorte":"cal-bouton-marine","texte":"Confirmer","contour":"solid 2px rgb(35, 66, 181)","ombre":"none"},"cal-bouton-or":{"sorte":"cal-bouton-or","texte":"Poser les panneaux","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset"}}
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✓  6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › P76.pieces-coque — ACAL1280 (1.5m)
+
+  6 passed (4.1m)
+exit 0

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import calepinageApi from '../../../api/calepinageApi'
-import useResource from '../../../hooks/useResource'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { dateHeureMaroc, formatDate, formatNumber, formatPercent } from '../../../lib/format'
 import { Button, Card } from '../../../ui'
@@ -26,7 +25,7 @@ import LigneValeursPubliees from './LigneValeursPubliees'
 import ResultatIncomplet from './ResultatIncomplet'
 import { raisonPartAbsente } from './chiffresServis'
 import {
-  kwh, kwhParKwc, nonPublie, pourcentagePerf,
+  kwh, nonPublie, pourcentagePerf,
 } from './ResultatHeros.helpers'
 import useSuiviJob from './useSuiviJob'
 import {
@@ -34,10 +33,12 @@ import {
   useConceptionRefusee,
 } from './refusPublie'
 import { reprendreSimulationAuto } from './simulationAuto'
-import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, ecouterResultat, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, p50Frais, relireResultatPartage, useRelectureTantQueSimulation } from '../atelier/simulationFraiche'
+import useResultatDeLaPose from './resultatDeLaPose'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
-import { messageLectureSimulation } from '../delaiReseau'
+import { ecrireOuRetrouver, estDelaiDepasse, messageLectureSimulation } from '../delaiReseau'
+import { memeReglage, phraseSansReponse } from '../electrique/ecritureElectrique'
 import { useModeExpert } from '../atelier/modeExpert'
 import useExpertParUrl from './useExpertParUrl'
 import CarteFluxEnergie from './CarteFluxEnergie'
@@ -213,6 +214,18 @@ export const MOTIF_POSE_NON_ENREGISTREE = (
 /* Lot 66 / relance (calepinage 2366) — le refus du matériel divergent (`tasks.py::CHAMP_POSE_NON_SIMULEE`) : le moteur
    simule avec un autre matériel que celui que lit le calepinage, relancer tel quel referait la même simulation périmée. */
 export const CHAMP_MATERIEL_DIVERGENT = 'simulation.materiel'
+export const MOTIF_SIMULATION_NON_CONFIRMEE = ('Le serveur n’a pas répondu à temps : le lancement de la simulation '
+  + 'n’est pas confirmé. Rechargez la page pour voir où elle en est avant de relancer.')
+
+/** Écriture restée sans réponse : sa phrase ; réponse du serveur : son refus nommé. */
+const refusDeLEcriture = (e, sansDelai = phraseSansReponse(e)) => (
+  sansDelai ? { champ: '', motif: sansDelai } : refusDepuisErreur(e))
+
+/* Simulation « retrouvée » : le serveur la dit en file, ou faite (à jour ; relance forcée : calcul d'une AUTRE date). */
+const simulationRetrouvee = (lu, forcee, calculeAvant) => lu?.simulation_automatique?.en_cours === true
+  || (lu?.simule === true && lu?.simulation_perimee !== true
+    && (!forcee || (!!lu?.calcule_le && lu.calcule_le !== calculeAvant)))
+
 export const MOTIF_MATERIEL_ILLISIBLE = (
   'Le module et l’onduleur du devis n’ont pas pu être lus. Désignez-les à l’étape Électrique, puis relancez la simulation.')
 
@@ -322,11 +335,15 @@ export function BoutonCalculer({
       const moduleId = entree?.materiel?.module?.produit_id
       const onduleurId = entree?.materiel?.onduleur?.produit_id
       if (!moduleId || !onduleurId) { setRefus({ champ: '', motif: MOTIF_MATERIEL_ILLISIBLE }); return }
-      await calepinageApi.calepinages.enregistrerEntreeElectrique(
-        calepinageId, { module_produit: moduleId, onduleur_produit: onduleurId }, { suppressErrorToast: true })
+      // Sans réponse dans le délai, l'entrée est relue : les deux désignations présentes = l'écriture a abouti.
+      await ecrireOuRetrouver(
+        () => calepinageApi.calepinages.enregistrerEntreeElectrique(
+          calepinageId, { module_produit: moduleId, onduleur_produit: onduleurId }, { suppressErrorToast: true }),
+        async () => calepinageApi.calepinages.entreeElectrique(calepinageId, { suppressErrorToast: true }),
+        (d) => memeReglage(d.entree?.module_produit, moduleId) && memeReglage(d.entree?.onduleur_produit, onduleurId))
       lancer(true)
     } catch (e) {
-      setRefus(refusDepuisErreur(e))
+      setRefus(refusDeLEcriture(e))
     } finally {
       setReprise(false)
     }
@@ -335,14 +352,20 @@ export function BoutonCalculer({
   const simuler = (forcerDemande) => {
     // R27-4 — « Recalculer » (frais) ne force plus : forcé, le moteur passait 12 à 16 s en file pour conclure « déjà
     // calculé » en silence ; sans `forcer`, la vue rend ce 200 avant toute file. Seules les relances explicites forcent.
-    const appel = forcerDemande
-      ? calepinageApi.calepinages.simuler(calepinageId, { forcer: true })
-      : calepinageApi.calepinages.simuler(calepinageId)
+    // Sans réponse dans le délai, le résultat est relu : un job servi se suit, sinon l'écran se rafraîchit.
+    const appel = ecrireOuRetrouver(
+      () => (forcerDemande
+        ? calepinageApi.calepinages.simuler(calepinageId, { forcer: true })
+        : calepinageApi.calepinages.simuler(calepinageId)),
+      async () => calepinageApi.calepinages.resultat(calepinageId),
+      (lu) => simulationRetrouvee(lu, forcerDemande, data?.calcule_le))
+      .then((rep) => (rep?.data?.simulation_automatique?.job_id
+        ? { data: { job_id: rep.data.simulation_automatique.job_id } } : rep))
     suiviJob.lancer(appel, {
       // 200 « déjà calculé » (contrat `exemple_deja_calcule`) : rien n'a bougé, il est DIT, sans relecture (elle
       // démonterait le bouton et sa phrase) ; un autre 200 : l'écran se rafraîchit.
       surSynchrone: (donnees) => (donnees?.deja_calcule === true ? setDejaAJour(donnees) : onTermine?.()),
-      surErreur: (e) => setRefus(refusDepuisErreur(e)),
+      surErreur: (e) => setRefus(refusDeLEcriture(e, estDelaiDepasse(e) ? MOTIF_SIMULATION_NON_CONFIRMEE : phraseSansReponse(e))),
     })
   }
 
@@ -663,7 +686,10 @@ function TableauParPan({ parPan, total = null }) {
               <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
                 {incomplet ? nonPublie(total?.performance_ratio_motif) : tiret(pan.performance_ratio, pourcentagePerf)}
               </td>
-              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">{tiret(pan.specific_yield_kwh_kwc, kwhParKwc)}</td>
+              <td className="whitespace-nowrap px-3 py-1 text-right tabular-nums">
+                {/* UN-CHIFFRE-EXPERT — sans décimale, comme Résultats et la tuile « Productible ». */}
+                {tiret(pan.specific_yield_kwh_kwc, (x) => `${formatNumber(x, { decimals: 0 })} kWh/kWc`)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -677,29 +703,25 @@ export default function PanneauProduction({ calepinageId, intervalleMs = 2000, p
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data: donneesEcran, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // ACAL2075 — la lecture partagée : une requête pour tout l'Expert
+  // ACAL2075 — la lecture partagée ; UN-CHIFFRE-PROD — jamais la réponse d'avant l'enregistrement (`depasse`).
+  const { data: lu, loading, error, refetch, depasse } = useResultatDeLaPose(
     // ACAL1905 — un délai dépassé se dit « Calcul en cours… » (avec « Réessayer ») ; ACAL2075 — sinon la phrase partagée
     // qui nomme la simulation et le geste (`messageLectureSimulation`).
-    { select: (r) => r.data, errorMessage: messageLectureSimulation },
+    id, { errorMessage: messageLectureSimulation },
   )
   // ACAL698 — « Voir les sources » ouvre le <details> « Réglages utilisés ».
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   // Lot 24 / O-7 — le serveur dit la simulation partie seule en file ou en cours (sans `job_id` sur le chemin du moteur) :
   // l'onglet le dit, ne propose aucun relancement et relit `resultat/` JUSQU'À LA FIN, en silence (jamais l'état de
   // chargement de l'écran, qui le démonterait), par le même mécanisme que l'étape Panneaux (`useRelectureTantQueSimulation`).
-  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, relecture silencieuse ou autre écran) :
-  // l'onglet ne garde jamais l'ancien chiffre jusqu'au remontage.
-  const [publie, setPublie] = useState(null)
-  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
-  const lu = publie?.id === id ? publie.data : donneesEcran
+  // N12 — la dernière lecture PUBLIÉE prime (`useResultatDeLaPose`) : l'onglet ne garde jamais l'ancien chiffre.
   const serveurEnCours = lu?.simulation_automatique?.en_cours === true && !(lu?.simule === true && lu?.simulation_perimee !== true)
   // La relecture partagée PUBLIE ce qu'elle lit (jamais une réponse d'une pose dépassée) ; un échec : le tour suivant réessaie.
   const relireEnSilence = useCallback(() => relireResultatPartage(id), [id])
   const relectureArretee = useRelectureTantQueSimulation(serveurEnCours, relireEnSilence, String(id ?? ''))
 
-  if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
+  if (loading || error || depasse) {
+    return <EtatEcranAtelier id={id} loading={loading || !error} error={error} testIdErreur="cal236-erreur" onRetry={refetch} hauteurMin={HAUTEUR_RESERVEE} />
   }
 
   // Les valeurs lues : celles de la dernière lecture publiée (`lu`), sinon celles de l'écran.

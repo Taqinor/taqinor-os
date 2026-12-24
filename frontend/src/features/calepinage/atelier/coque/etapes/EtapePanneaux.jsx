@@ -5,7 +5,7 @@ import { MODULE_PAR_DEFAUT_ATELIER } from '@roofpro/moduleSelect'
 import { phraseTaillesDuChiffrage } from '@roofpro/affichageErp' // R26-5 — LE prédicat des deux tailles
 import calepinageApi from '../../../../../api/calepinageApi'
 import useResource from '../../../../../hooks/useResource'
-import { formatKwc, formatNumber, formatPercent } from '../../../../../lib/format'
+import { formatNumber, formatPercent } from '../../../../../lib/format'
 import { cibleAuModule } from '../../cibleAuModule'
 import { estAtelierPompage, libelleApresSourceCible, libelleSourceCible } from '../../contexteAtelier' // T4-X8-012 (une cible) — UNE table de mots pour la source de la cible
 import { kwh } from '../../../production/ResultatHeros.helpers'
@@ -13,14 +13,14 @@ import { DansPanneau, SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import useTablette from '../useTablette'
-import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
+import { BESOIN_MAX, kwcDuTexte, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
 import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
-import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
+import { fmtKwc, autrePose, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle' // Lot 59 (rejeu 25)
@@ -113,7 +113,7 @@ const sansParenthese = (t) => (t ?? '').replace(/\s*\([^)]*\)\s*$/, '')
 
 /** Les lectures servies de l'écran, par l'outil commun `useResource` (une lecture chacune ; résultat relu à
     chaque enregistrement). */
-function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
+function useServi(calepinageId, enregistreLe, servi = null, attendre = false, ecran = null) {
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Toit (trois états ; le design-context de l'atelier,
   // `ecranProps.contexte`, prime — relu ici seulement sans lui, REP-995).
   const facture = useCibleFactures(calepinageId, servi, { attendre })
@@ -124,12 +124,18 @@ function useServi(calepinageId, enregistreLe, servi = null, attendre = false) {
   const catalogue = lu?.data
   const tableEnRelecture = facture.conceptionLue != null && lu?.conception !== facture.conceptionLue
   const entree = useResource((id) => calepinageApi.calepinages.entreeElectrique(id), calepinageId, selectData).data
-  const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id), { id: calepinageId, enregistreLe },
-    selectData)
+  // La réponse porte l'enregistrement pour lequel elle a été demandée : `useResource` garde l'ancienne pendant la relecture.
+  const lectureResultat = useResource((p) => calepinageApi.calepinages.resultat(p.id)
+    .then((r) => ({ data: r?.data ?? null, pour: p.enregistreLe })), { id: calepinageId, enregistreLe })
   const sourceResultat = `${calepinageId ?? ''}|${enregistreLe ?? ''}`
   // Lot 24 / O-7 — la relecture commune (publiée aux autres écrans) remplace la lecture du chargement dès qu'elle a servi.
   const [relu, setRelu] = useState(null)
-  const resultat = relu?.source === sourceResultat ? relu.data : lectureResultat.data
+  const relue = relu?.source === sourceResultat
+  const lue = relue ? relu.data : lectureResultat.data?.data ?? null
+  // UN-CHIFFRE-PANNEAUX — relecture pas revenue (ou en échec) après l'enregistrement : la réponse tenue, si elle est celle
+  // d'une AUTRE pose que l'écran (`ecran`, absent scène modifiée), n'est pas lue — aucun de ses chiffres à côté.
+  const avantEnregistrement = !relue && lectureResultat.data != null && lectureResultat.data.pour !== enregistreLe
+  const resultat = avantEnregistrement && autrePose(lue?.pose, ecran) ? null : lue
   // Lot 23 / O-7 — la simulation partie seule à l'enregistrement est DITE en file par le serveur : la bande le dit (jamais
   // « à refaire ») et relit `resultat/` d'elle-même, tant que le serveur la dit en cours.
   const simulationEnCours = resultat?.simulation_automatique?.en_cours === true
@@ -328,7 +334,7 @@ function cibleDuModule(cible, module, entrees, servi, wattPose) {
   // enregistrée, la conception relancée compte la pose (16) et la cible reste les factures (8). La phrase dit donc ce que
   // ce nombre EST, avec le mot de la table des sources (« d’après les factures du lead »), jamais « la conception compte ».
   return { ...cible, panneaux: auModule.panneaux, watt: auModule.watt, kwc: auModule.kwcModule,
-    conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${formatKwc(cible.kwc)}` : ''}.` }
+    conception: `${ecart} D’après ${libelleApresSourceCible('factures')} : ${auModule.conception}${cible.kwc != null ? `, ${fmtKwc(cible.kwc)}` : ''}.` }
 }
 
 /** Lot 22 reprise (critique de 21c61e569) — la cause d'un toit où rien ne tient, telle que l'outil de pose l'a MESURÉE
@@ -389,11 +395,20 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // rive, obstacles, seuil solaire, module trop grand, pan au nord : `causeDuToitVide`) ; sinon elle ne l'invente pas —
   // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
   const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
+  // UN-CHIFFRE-PANNEAUX — ce qui tient : le kWc de la pose enregistrée à ce compte et ce module, sinon il se dit.
+  const r = servi.resultat
+  const kwcTient = () => {
+    if (cible.kwc == null) return null
+    const memeModule = !(Math.abs(r?.pose?.puissance_module_wc - (cible.watt ?? cible.moduleWc)) >= 0.5)
+    if (!poseModifiee && r?.pose?.total_modules === tient && r.pose.kwc > 0 && memeModule) return fmtKwc(r.pose.kwc)
+    const mention = poseModifiee && figures.panneaux === tient ? 'non enregistré' : 'estimation'
+    return `${fmtKwc((cible.kwc * tient) / cible.panneaux)} (${mention})`
+  }
   const ligneTaille = tient == null ? null : tient === 0 ? [
     cause ? `${rienNeTient(etat.pan)} : ${cause}` : `${rienNeTient(etat.pan)} avec les réglages actuels (retraits, obstacles, taille du module)`,
     `${cible.panneaux} cible (${sourceCible})`, etat.pan?.ailleurs || null,
   ].filter(Boolean).join(' · ') : [
-    compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null,
+    compte(tient), kwcTient(),
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
   // ACAL1917 / ACAL1514 — LA part de la consommation de chaque carte, SERVIE à SA taille par une seule fonction serveur (part
@@ -462,7 +477,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // T4-X8-011 — un module d'une autre puissance : la ligne dit LE compte servi pour ce module et SON kWc servi (« 6 panneaux
   // de 710 W · 4,26 kWc »), la conception sa propre phrase complète, sous la ligne ; sans compte servi : la phrase seule.
   const ligneConversion = cible?.conception && cible.panneaux
-    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? formatKwc(cible.kwc) : null, partFacture?.texte, mentionDevis]
+    ? [`${compte(cible.panneaux)} de ${formatNumber(cible.watt)} W`, cible.kwc != null ? fmtKwc(cible.kwc) : null, partFacture?.texte, mentionDevis]
       .filter(Boolean).join(' · ')
     : null
   // ACAL1749 — jamais « 0 panneaux · 0,00 kWc » : une cible sans panneau (pose au sol / sous ombrière, le pan n'en porte aucun)
@@ -482,21 +497,27 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   } : null
   // Lot 59 — la carte EST la pose et sa simulation est à jour : ses chiffres et sa part sont ceux de la pose SIMULÉE (la taille de
   // Résultats, `resultat.pose`) ; le DOM compte le pan actif au watt du document, le serveur tous les pans à la fiche du stock.
-  const r = servi.resultat
   const poseServie = max && !poseModifiee && r?.simule === true && r.simulation_perimee === false
     && r.pose?.total_modules > 0 && r.pose.kwc > 0 ? r.pose : null
   const figuresMax = poseServie ? { panneaux: poseServie.total_modules, kwc: fmtKwc(poseServie.kwc) }
     : max ? figures : (memoire.max ?? parTenue)
-  // ACAL1917 — sa part : `couverture/?kwc=` à SON kWc, posée ou non.
+  // UN-CHIFFRE-PANNEAUX — à la taille de la pose ENREGISTRÉE (scène inchangée), son kWc servi ; sinon le chiffre n'est connu
+  // que de l'écran : il se dit, avec les mots de l'en-tête.
+  const kwcPose = !poseModifiee && figuresMax?.panneaux > 0 && r?.pose?.total_modules === figuresMax.panneaux && r.pose.kwc > 0
+    ? fmtKwc(r.pose.kwc) : null
+  const kwcMaxDit = poseServie ? figuresMax.kwc : kwcPose ?? figuresMax?.kwc
+  const mentionMax = poseServie || kwcPose || !KWC_CHIFFRE.test(kwcMaxDit ?? '') ? ''
+    : max && poseModifiee ? ' (non enregistré)' : ' (estimation)'
+  // ACAL1917 — sa part : `couverture/?kwc=` à SON kWc AFFICHÉ, posée ou non.
   // En attendant `resultat/`, la carte posée ne demande rien (jamais une part du DOM dite puis remplacée).
   const kwcMax = poseServie ? poseServie.kwc : max && !poseModifiee && servi.resultatEnAttente ? null
-    : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
+    : figuresMax?.panneaux ? kwcDuTexte(kwcMaxDit) : null
   const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
   const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
   // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
-  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), figuresMax.kwc].filter(Boolean).join(' · ') : ''
+  const ligneMax = figuresMax?.panneaux ? [compte(figuresMax.panneaux), kwcMaxDit && kwcMaxDit + mentionMax].filter(Boolean).join(' · ') : ''
   // R82 O7 — jamais une carte vide : sans chiffre connu, elle dit POURQUOI (le chiffre n'est pas inventé).
   // Tant qu'une source peut encore répondre (`resultat/`, ou le calcul de l'outil de pose), la carte dit « calcul en cours » :
   // la phrase de repli ne s'affiche que lorsque toutes ont répondu sans chiffre.
@@ -922,10 +943,18 @@ function SourcesDesChiffres({ lus }) {
   )
 }
 
+/** UN-CHIFFRE-PANNEAUX — la poignée tient les valeurs sur UNE ligne : quand la production s'y dit déjà « estimation »,
+    le kWc ne le redit pas (une estimation se dit une fois) ; sans production estimée, il le garde. */
+function uneSeuleEstimation(resume) {
+  if (!resume.some(({ libelle }) => libelle === 'Production · estimation')) return resume
+  const sans = (texte) => texte.replace(/ \(estimation\)$/, '')
+  return resume.map((v) => (v.libelle.startsWith('Puissance') ? { ...v, valeur: sans(v.valeur), court: sans(v.court) } : v))
+}
+
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, dansTiroir = false }) {
+function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, nonEnregistre = false, kwcServi = false, dansTiroir = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
@@ -933,6 +962,13 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const pan = autrePan && figures.panneaux > 0 ? ' · ce pan' : ''
   // X1 (cloud4) — « au prochain enregistrement » ne tient pas quand la simulation tourne ou attend une donnée.
   const prodEtat = publiee || enAttente || figures.productionKwh != null ? null : productionSelonLaSimulation(figures.production, resultat)
+  // UN-CHIFFRE-PANNEAUX — « Total du site » : le kWc SERVI à scène enregistrée et au même compte, sinon le calcul de l'écran, DIT.
+  const servie = autrePan && !nonEnregistre && resultat?.pose?.total_modules === site.panneaux && resultat.pose.kwc > 0 ? fmtKwc(resultat.pose.kwc) : null
+  const kwcSite = !site?.kwc || PUISSANCE_NULLE.test(site.kwc.trim()) ? null
+    : servie ?? `${site.kwc} (${nonEnregistre ? 'non enregistré' : 'estimation'})`
+  // UN-CHIFFRE-PANNEAUX — le kWc que seul l'écran connaît se DIT, avec les mots de la carte et de l'en-tête.
+  const mention = nonEnregistre ? 'non enregistré' : kwcServi ? null : 'estimation'
+  const puissance = mention && KWC_CHIFFRE.test(figures.kwc ?? '') && kwcDuTexte(figures.kwc) > 0 ? `${figures.kwc} (${mention})` : figures.kwc
   // ACAL1728 (reprise d'ACAL876) — chaque chiffre porte son « ? » (phrase du REGISTRE servi, `commun/Pourquoi.jsx`) : la
   // production publiée, celles de l'étape Résultats ; la pose du constructeur, celles de sa carte « Recommandation ».
   const indicateurs = publiee
@@ -945,8 +981,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     ]
     : [
       [`Panneaux${pan}`, figures.panneaux ? String(figures.panneaux) : null, <Pourquoi key="?" cle="toit.reco_panneaux" />],
-      [`Puissance${pan}`, figures.kwc, <Pourquoi key="?" cle="toit.reco_puissance" />],
-      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, PUISSANCE_NULLE.test((site.kwc ?? '').trim()) ? null : site.kwc].filter(Boolean).join(' · ')]] : []),
+      [`Puissance${pan}`, puissance, <Pourquoi key="?" cle="toit.reco_puissance" />],
+      ...(autrePan ? [['Total du site', [`${site.panneaux} panneaux`, kwcSite].filter(Boolean).join(' · ')]] : []),
       // ACAL2022 — la production est celle de la conception SERVIE ; pendant le dessin, « au prochain enregistrement ».
       // ACAL1501 — la production servie avant simulation est celle de la conception, SANS les ombres proches dessinées (cheminée,
       // arbre) : nommée « estimation » (maquette v2) et dite « hors ombres proches » ; « simulation » seulement quand le
@@ -1012,7 +1048,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     ]
     for (const [valeur, court] of avis) if (valeur) resumeTiroir.push({ libelle: 'Avis', valeur, court, avis: true })
   }
-  usePublierResume(resumeTiroir)
+  usePublierResume(uneSeuleEstimation(resumeTiroir))
   if (lus.length === 0 && !phrase && !echecLecture && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
     <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
@@ -1152,18 +1188,29 @@ export default function EtapePanneaux({
   // Lot 73 (sol-guide-2) — calepinage AU SOL (champ posé, aucun toit) : même lecture du document que `usePoseVivante`.
   let documentOutil = null
   try { documentOutil = builderApi?.serializeLayout?.() ?? null } catch { documentOutil = null }
-  const etat = { ...lu, figures: sansPuissanceNulle(lu.figures, site), pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
+  // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
+  // UN-CHIFFRE-PANNEAUX — SEUL ce signal dit « non enregistré » (celui de l'en-tête) : un résultat servi d'une autre pose
+  // (relecture pas revenue après l'enregistrement) ne le dit jamais.
+  const poseModifiee = usePoseModifiee(calepinageId)
+  // UN-CHIFFRE-PANNEAUX — scène enregistrée, même compte : la puissance est LA servie (`resultat.pose`, celle de l'en-tête),
+  // jamais le produit panneaux × watt du document.
+  const figuresLues = sansPuissanceNulle(lu.figures, site)
+  const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours, poseModifiee ? null : {
+    panneaux: site?.panneaux ?? figuresLues.panneaux, watt: figuresLues.watt, kwc: kwcDuTexte(site?.kwc ?? figuresLues.kwc),
+  })
+  const enr = servi.resultat?.pose
+  const estLEnregistree = !poseModifiee && enr?.total_modules > 0 && enr.kwc > 0 && figuresLues.panneaux === enr.total_modules
+    && (site?.panneaux ?? enr.total_modules) === enr.total_modules
+  const figures = estLEnregistree ? { ...figuresLues, kwc: fmtKwc(enr.kwc) } : figuresLues
+  const etat = { ...lu, figures, pan: contextePan(documentOutil) } // ACAL1749 ; M1 — le pan ouvert
   const solPose = estCalepinageAuSol(documentOutil) ? { panneaux: site?.panneaux ?? null } : null
   // Chaque geste part au vrai contrôle, puis la lecture est refaite tout de suite (sinon elle suit 0,4 s plus tard).
   const g = Object.fromEntries(Object.entries(gestes).map(([nom, geste]) => [
     nom, (...args) => { geste(...args); rafraichir() },
   ]))
-  const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
   // Rejeu 24 (ACAL2028) — la part de la pose posée sans valeur : son motif servi par `couverture/?kwc=` (même lecture que les cartes).
-  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
+  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux ? kwcDuTexte(etat.figures.kwc) : null
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
-  // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
-  const poseModifiee = usePoseModifiee(calepinageId)
   const tablette = useTablette()
   const dansTiroir = Boolean(useContext(ContexteCoque)?.tiroir)
   useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
@@ -1185,7 +1232,7 @@ export default function EtapePanneaux({
     </div>
   )
   const puce = (
-    <PuceResume dansTiroir={dansTiroir} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+    <PuceResume dansTiroir={dansTiroir} nonEnregistre={poseModifiee} kwcServi={estLEnregistree} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
       aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
       partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
       echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}

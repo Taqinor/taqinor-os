@@ -6,7 +6,8 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { ecartEstNul, formatDate, formatEcartPct, formatNumber, formatPercent } from '../../../lib/format'
 import { PARAM_ONGLET } from '../atelier/onglets'
-import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
+import { usePoseModifiee } from '../atelier/simulationFraiche'
+import useResultatDeLaPose from './resultatDeLaPose'
 import { estProfilDepart, MENTION_PUBLIEE, referenceLisible } from '../reglages/profilDepart'
 import {
   abonnerPeremptionDatee, devisRecuServi, estIncomplet, ligneDuRegistre, nomDeComposante, nomDuReglage, periodeMeteo, peremptionDateeMontee,
@@ -87,18 +88,11 @@ function useSourceCarte() {
     « à jour » : la ligne dit « Le devis annonce » sans nommer de devis, comme avant. */
 export default function BandeauProvenanceProduction({ calepinageId, chiffrage = null, devisLie = false, variante = false }) {
   const source = useSourceCarte()
-  const { data: lu, loading: enLecture } = useResource(
-    () => relireResultatPartage(calepinageId), calepinageId, // ACAL2075 — lecture partagée
-    {
-      select: (r) => r.data,
-      errorMessage: 'Provenance de la production indisponible.',
-      enabled: Boolean(calepinageId),
-    },
-  )
-  // T4-X8-013 — le résultat que l'étape Résultats relit prime sur cette lecture (faite parfois avant la simulation).
-  const [publie, setPublie] = useState({ id: null, data: null })
-  useEffect(() => ecouterResultat(calepinageId, (d) => setPublie({ id: calepinageId, data: d })), [calepinageId])
-  const data = publie.id === calepinageId && publie.data ? publie.data : lu
+  // UN-CHIFFRE-CONSTRUCTEUR — pose à l'écran non enregistrée (le signal de l'en-tête) : le P50 est celui de l'enregistrée.
+  const nonEnregistree = usePoseModifiee(calepinageId)
+  // T4-X8-013 — la dernière lecture publiée prime ; UN-CHIFFRE-PROD — jamais celle d'avant l'enregistrement.
+  const { data, loading: enLecture } = useResultatDeLaPose(calepinageId,
+    { errorMessage: 'Provenance de la production indisponible.' })
   // ACAL995 — la ligne « devis annonce » est UNE seule à l'écran : quand l'étape Résultats la porte (essentiel), ce bandeau la tait.
   const annonceDansEtape = useSyncExternalStore(abonnerAnnonce, () => annonceMontee(calepinageId))
   // Lot 52 (point 6) — la phrase DATÉE de l'onglet Production est à l'écran : la ligne non datée ne la redit pas.
@@ -132,7 +126,7 @@ export default function BandeauProvenanceProduction({ calepinageId, chiffrage = 
           {productionNulleAvecPanneaux(data) && ` — Simulation : ${MOTIF_PRODUCTION_NULLE}`}
           {!productionNulleAvecPanneaux(data) && (sansProduction
             ? ' — Simulation : production non calculée'
-            : <>{' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
+            : <>{nonEnregistree ? ' — Pose non enregistrée ; simulation de la pose enregistrée : P50 ' : ' — Simulation : P50 '}{formatNumber(p50, { decimals: 0 })}{' kWh/an'}</>)}
           {borneHaute && <span data-testid="calx65-borne-haute">{` (${borneHaute})`}</span>}
           {', chaîne de pertes du '}
           {data?.calcule_le ? formatDate(data.calcule_le) : 'date non publiée'}

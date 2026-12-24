@@ -86,7 +86,9 @@ beforeEach(() => {
   oublierIssuesDevis() // ACAL1946 — l'issue retenue d'un test ne déborde pas sur le suivant
   calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: APERCU_RESYNC })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() }) // ACAL1972 — les minuteries factices rendues ici
+// ACAL1972 — les minuteries factices rendues ici ; l'atelier du test se ferme comme le vrai (`useAtelierBoot`) : une relecture
+// encore en cours s'arrête au lieu d'appeler le serveur factice du test suivant.
+afterEach(() => { cleanup(); oublierIssuesDevis(DETAIL.id); vi.clearAllMocks(); vi.useRealTimers() })
 
 /* ACAL2002 — un seul bouton doré : « Générer le devis » n'est le bouton d'étape v2 que là où il EST l'action de l'étape
    (Documents en Guidé) ; ailleurs il reste à filet (ACAL1802 : l'or sur la seule action suivante). Les jetons du bouton
@@ -1886,12 +1888,14 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
   it('devis envoyé : la version 2 est dite, les lignes et totaux servis ; sync-devis seulement après « Créer la version 2 »', async () => {
     const onRecharger = vi.fn()
     calepinageApi.calepinages.syncDevis.mockResolvedValue({ data: { inchange: false, avertissements: [] } })
+    // UN-CHIFFRE-FORMAT — kWh et MAD de l'étude dits en entiers (valeurs à décimale servies ici).
+    calepinageApi.calepinages.apercuResync.mockResolvedValueOnce({ data: { ...APERCU_RESYNC, etude: { ...APERCU_RESYNC.etude, avant: { sans: { production_kwh: 12600.4, economies_annuelles: 7420.5 } } } } })
     rendre({ onRecharger })
     await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
 
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
-    expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent(
-      `Devis ${APERCU_RESYNC.reference} — ${MESSAGE_ENVOYE_VERSION_2}`)
+    expect(carte.textContent.replace(/\s/g, ' ')).toMatch(/12 600 kWh\/an → .*7 421 MAD\/an → /)
+    expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent(`Devis ${APERCU_RESYNC.reference} — ${MESSAGE_ENVOYE_VERSION_2}`)
     const onduleur = APERCU_RESYNC.changements[1]
     expect(carte).toHaveTextContent(`${onduleur.designation_avant} → ${onduleur.designation_apres}`)
     expect(carte).toHaveTextContent('Total TTC :')
@@ -1903,8 +1907,7 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
     await waitFor(() => expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1))
     // Revue du 26/11 — SEULE la carte confirmée envoie `apercu_confirme` (contrat `corps_confirmation`).
     expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledWith(DETAIL.id,
-      { surfaces_chiffrees: [DETAIL.surfaces_chiffrables.find((s) => s.chiffree).cle],
-        ...exempleContrat('calepinage', 'calepinage_apercu_resync', 'corps_confirmation') }, SANS_TOAST)
+      { surfaces_chiffrees: [DETAIL.surfaces_chiffrables.find((s) => s.chiffree).cle], ...exempleContrat('calepinage', 'calepinage_apercu_resync', 'corps_confirmation') }, SANS_TOAST)
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
   })
 

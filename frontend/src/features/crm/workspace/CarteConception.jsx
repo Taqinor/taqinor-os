@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../../../ui'
 import useConceptionLead, { relireConceptionLead } from './useConceptionLead'
-import { formatKwc, formatMAD, formatNumber } from '../../../lib/format'
+import { formatMAD, formatNumber } from '../../../lib/format'
 import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle } from '../../calepinage/production/productionNulle'
 
@@ -64,7 +64,7 @@ function Colonne({ option, titre, table, payback, retenue = false }) {
       <dl className="m-0 flex flex-col gap-1">
         {panneaux != null && (
           <Ligne libelle="Taille">
-            {panneaux} panneaux{kwc != null ? ` · ${formatKwc(kwc)}` : ''}
+            {panneaux} panneaux{kwc != null ? ` · ${formatNumber(kwc, { decimals: 2 })} kWc` : ''}
           </Ligne>
         )}
         {production != null && (

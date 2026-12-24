@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
 import { dateHeureMaroc } from '../../../lib/format'
 import RetourAtelier from './RetourAtelier'
-import { RAISON_LECTURE_SEULE } from '../conflitEcriture'
+import { motifFermeture } from '../conflitEcriture'
 import { LIBELLE_SOURCE } from '../SaisiePente.helpers'
 import { refusServeur } from '../commun/refusServeur'
 
@@ -181,7 +181,7 @@ function BandeauReprise({ releve }) {
   )
 }
 
-export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = false } = {}) {
+export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = false, fermeture = null, raisonDite = false } = {}) {
   const { id: idUrl } = useParams()
   const calepinageId = idPropose ?? idUrl
 
@@ -310,7 +310,7 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
               <button
                 type="button"
                 onClick={() => reprendre(true)}
-                disabled={enCours || lectureSeule}
+                disabled={enCours || lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined}
                 data-testid="cal-reprise-maj"
                 className="mt-5 block rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text disabled:opacity-50"
               >
@@ -327,16 +327,16 @@ export default function RepriseVisite({ calepinageId: idPropose, lectureSeule = 
             <button
               type="button"
               onClick={() => reprendre(false)}
-              disabled={Boolean(raison) || enCours || lectureSeule}
+              disabled={Boolean(raison) || enCours || lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined}
               data-testid="cal-reprise-bouton"
               className="mt-5 block rounded bg-brass-500/20 px-4 py-2 text-sm font-semibold text-primary-text disabled:opacity-50"
             >
               {enCours ? 'Reprise en cours…' : 'Reprendre dans ce calepinage'}
             </button>
           )}
-          {lectureSeule && (
+          {lectureSeule && !raisonDite && (
             <p className="mt-2 text-xs text-muted-foreground" data-testid="cal-reprise-lecture-seule">
-              {RAISON_LECTURE_SEULE}
+              {motifFermeture(fermeture)}
             </p>
           )}
           {raison && !aEcart(etat) && (

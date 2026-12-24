@@ -41,7 +41,8 @@ export function remplirPhrase(entree, source) {
     const chemin = entree.valeurs?.[nom]
     const v = chemin ? lireChemin(source, chemin) : undefined
     if (v === null || v === undefined || v === '') return NON_PUBLIEE
-    return (typeof v === 'number' ? formatNumber(v) : String(v)) + unite
+    // UN-CHIFFRE-FORMAT — `decimales` de l'entrée : le même nombre de décimales que la tuile qui dit la même valeur.
+    return (typeof v === 'number' ? formatNumber(v, { decimals: entree.decimales?.[nom] }) : String(v)) + unite
   })
 }
 

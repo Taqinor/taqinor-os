@@ -29,7 +29,14 @@ def _tensions_unitaires(conception):
     return unitaires
 
 
-def _ligne(numero, modules, unitaires, onduleur, temperatures):
+def _limite_a_froid(onduleur, fenetre):
+    """La plus basse tension que la chaîne ne doit pas dépasser : celle de l'onduleur
+    ou celle du matériel DC posé avant lui ; ``None`` si aucune n'est connue."""
+    bornes = [float(b) for b in (onduleur.v_max_abs, getattr(fenetre, 'limite_organes_v', None)) if b]
+    return min(bornes) if onduleur.v_max_abs and bornes else None
+
+
+def _ligne(numero, modules, unitaires, onduleur, temperatures, fenetre=None):
     from .chaines import SOURCE_MANUELLE
 
     pans = list(OrderedDict.fromkeys(m['pan'] for m in modules))
@@ -37,7 +44,7 @@ def _ligne(numero, modules, unitaires, onduleur, temperatures):
     indetermine = [
         "pan « %s » : aucune chaîne conçue, tension d'un module inconnue"
         % pan for pan in sans_chaine]
-    limite = float(onduleur.v_max_abs or 0) or None
+    limite = _limite_a_froid(onduleur, fenetre)
     demarrage_source = ('fiche' if onduleur.v_demarrage_v is not None
                         else 'bas_de_plage_mppt')
     ligne = {
@@ -90,7 +97,7 @@ def tensions_par_chaine(conception, imposee=()):
         if ligne['chaine'] is not None:
             par_chaine.setdefault(ligne['chaine'], []).append(ligne)
     return [_ligne(numero, modules, unitaires, onduleur,
-                   conception.temperatures)
+                   conception.temperatures, getattr(conception.resultat, 'fenetre', None))
             for numero, modules in sorted(par_chaine.items())]
 
 
@@ -98,7 +105,7 @@ def tensions_par_chaine(conception, imposee=()):
 #: des chaînes posées) : ceux de ``core.electrique.chaines._verdicts_tension``
 #: et ``_verdicts_courant`` — la garde de test relit leur source.
 CODES_DU_CABLAGE = (
-    'CH_VOC_FROID_AU_DESSUS_V_MAX', 'CH_VMP_FROID_AU_DESSUS_MPPT',
+    'CH_VOC_FROID_AU_DESSUS_V_MAX', 'CH_VOC_FROID_AU_DESSUS_ORGANES_DC', 'CH_VMP_FROID_AU_DESSUS_MPPT',
     'CH_VMP_CHAUD_SOUS_MPPT', 'CH_VMP_CHAUD_SOUS_DEMARRAGE',
     'CH_ISC_CUMULE_HORS_SPECIFICATION', 'CH_IMP_CUMULE_ECRETAGE',
     'CH_ISC_CUMULE_SUR_BORNE_DE_REPLI',

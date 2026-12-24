@@ -1,6 +1,7 @@
 import { estAtelierPompage } from './contexteAtelier'
+import { fermetureAtelier } from '../conflitEcriture'
 import { Fragment, Suspense, useCallback, useEffect, useRef } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import api from '../../../api/axios'
 import {
   ErrorBoundary, SkeletonCard, SkeletonText, Tabs, TabsContent, TabsList, TabsTrigger,
@@ -16,9 +17,9 @@ import ZoneEcriture from '../commun/ZoneEcriture'
 import { DossierArchiveContext, RAISON_DOSSIER_ARCHIVE } from '../commun/dossierArchive'
 import { useModeExpertParAdresse } from './modeExpert'
 import { PARAM_CHAMP, amenerDansLaVue, useOuvrirChamp } from './ouvrirChamp'
-import { ReserveOngletContext, styleReserve } from './reserveOnglet'
+import { ReserveOngletContext } from './reserveOnglet'
 import {
-  ECRANS_ETAPE, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
+  ECRANS_ETAPE, etapeDeOnglet, ongletsVisibles, premierOngletEtape, useParcours, vueParcours,
 } from './parcoursGuide'
 
 /* ============================================================================
@@ -100,10 +101,11 @@ import {
    ========================================================================== */
 
 /* Dossier archivé : ces onglets ne font que saisir — le panneau entier est désactivé. Les autres mêlent lecture et
-   écriture et posent leur `ZoneEcriture` autour des seules écritures. */
+   écriture et posent leur `ZoneEcriture` autour des seules écritures. « Contrôle rapide d’une chaîne » n’y est pas :
+   il calcule sans rien enregistrer, il reste utilisable (comme en guidé). */
 const ONGLETS_DE_SAISIE = new Set([
   'releve', 'pompage', 'pose-reelle', 'consommation-mesuree', 'equipements-electriques', 'reprise-visite',
-  'controle-chaine', 'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
+  'postes-pertes', 'photos', 'decisions-electriques', 'saisies-electriques', 'plan', 'pente',
   'terrain', 'ombriere',
 ])
 
@@ -178,7 +180,7 @@ function RailAutonome(props) {
 
 function RailCorps({
   calepinageId: idPropose = null, builderApi = null,
-  onRecharger = null, lectureSeule = false, documentVivant = null,
+  onRecharger = null, lectureSeule = false, raisonDite = false, documentVivant = null,
   expert, onBasculerExpert: basculerExpert,
   onEtape = null, // ACAL868 — publie {etape, expert, allerA} à l'écran (barre fixe) ; jamais un second état d'expert
   actionDevis = null, // ACAL867 — « Générer le devis » de l'atelier, relayé tel quel à l'écran de l'étape Documents
@@ -212,10 +214,18 @@ function RailCorps({
   const panneauRef = useRef(null)
   const focusApresOuverture = useRef(false)
 
+  /* Au CHARGEMENT à l'adresse d'une étape (`?onglet=<son premier onglet>`, écrite par le clic sur l'étape puis relue —
+     même règle que la coque, ACAL1958), aucun onglet n'est demandé : amener le panneau faisait défiler l'écran tout seul,
+     jusqu'à la carte sortie de la vue (tablette). `ongletDemande` (lien `/calepinage/<id>/<clé>`) reste une demande. */
+  const demande = useLocation().state?.ongletDemande === true
+  const adresseDArrivee = useRef(!demande && cleActive && cleActive === premierOngletEtape(etapeDeOnglet(cleActive), expert)
+    ? cleActive : null)
+
   useEffect(() => {
+    if (cleActive !== adresseDArrivee.current) adresseDArrivee.current = null // parti d'elle : y revenir est un geste
     // ACAL1714 — l'onglet ouvert (par le rail OU par `?onglet=`) amène SON panneau dans la vue : en Expert il vit tout en
     // bas d'un panneau très haut, et le focus seul ne le montre pas.
-    if (cleActive) amenerDansLaVue(panneauRef.current, 'start')
+    if (cleActive && !adresseDArrivee.current) amenerDansLaVue(panneauRef.current, 'start')
     if (!focusApresOuverture.current) return
     focusApresOuverture.current = false
     panneauRef.current?.focus({ preventScroll: true })
@@ -258,6 +268,7 @@ function RailCorps({
   // ACAL1268 (D-ACAL-66) — pompage : les onglets de résultats et d'électrique du réseau ne s'ouvrent pas (carte de renvoi).
   const pompageSansReseau = estAtelierPompage(contexte)
     && (actif?.groupe === 'Résultats' || ECRANS_ETAPE.electrique.onglets.includes(cleActive))
+  const reserve = !ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : null
   const libelleActif = ecran ? ecran.libelle : actif?.libelle
   const archive = contexte?.archive === true
   const Zone = ONGLETS_DE_SAISIE.has(cleActive) ? ZoneEcriture : Fragment
@@ -314,7 +325,7 @@ function RailCorps({
             <p role="status" className="mt-3 text-sm text-muted-foreground">{RAISON_DOSSIER_ARCHIVE}</p>
           )}
           <DossierArchiveContext.Provider value={archive}>
-          <ReserveOngletContext.Provider value={ecran ? null : styleReserve(cleActive) ?? null}>
+          <ReserveOngletContext.Provider value={reserve}>
           <ErrorBoundary
             key={cleVue}
             fallback={<EchecOnglet libelle={libelleActif} />}
@@ -322,7 +333,7 @@ function RailCorps({
             <Suspense
               fallback={(
                 <div role="status" aria-label="Chargement…" className="mt-3 space-y-3"
-                  style={ecran ? undefined : styleReserve(cleActive) ?? (actif?.hauteurMin ? { minHeight: actif.hauteurMin } : undefined)}>
+                  style={reserve ?? undefined}>
                   <SkeletonCard />
                   <SkeletonText lines={2} />
                 </div>
@@ -341,6 +352,8 @@ function RailCorps({
                 builderApi={builderApi}
                 onRecharger={onRecharger}
                 lectureSeule={lectureSeule}
+                fermeture={lectureSeule ? fermetureAtelier(contexte) : null}
+                raisonDite={raisonDite}
                 documentVivant={documentVivant}
                 saisieReleveOuverte={contexte?.modifiable === true && !contexte?.variante
                   && contexte?.permissions?.peut_modifier === false && contexte?.permissions?.peut_relever === true}

@@ -5,10 +5,11 @@ import calepinageApi from '../../../api/calepinageApi'
 import useResource from '../../../hooks/useResource'
 import { Button, Card, EmptyState, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { TYPES_EQUIPEMENT, libelleProduit, libelleType } from './EquipementsElectriques.helpers'
+import { motifFermeture } from '../conflitEcriture'
 
 /* ============================================================================
    CALX222 — L'ONGLET « ÉQUIPEMENTS ÉLECTRIQUES » DE L'ATELIER.
@@ -57,7 +58,7 @@ import { TYPES_EQUIPEMENT, libelleProduit, libelleType } from './EquipementsElec
 
 const LIBELLES_SOURCE = { saisie: 'saisie', import: 'import' }
 
-export default function EquipementsElectriques({ calepinageId, builderApi, documentVivant = null, lectureSeule = false } = {}) {
+export default function EquipementsElectriques({ calepinageId, builderApi, documentVivant = null, lectureSeule = false, fermeture = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -150,12 +151,12 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
           <div role="status" className="flex flex-col gap-2 rounded border border-warning/50 bg-warning/10 p-3" data-testid="acal634-carte">
             <p className="text-sm text-foreground" data-testid="acal634-motif">{suggestion.motif}</p>
             <div>
-              <Button type="button" onClick={prendreOnduleurs} disabled={lectureSeule || enCours} className="min-h-11" data-testid="acal634-prendre">
+              <Button type="button" onClick={prendreOnduleurs} disabled={lectureSeule || enCours} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'min-h-11 disabled:pointer-events-auto' : 'min-h-11'} data-testid="acal634-prendre">
                 Prendre {suggestion.nombre} onduleurs
               </Button>
             </div>
             <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enCours} />
-            {refusOnduleurs && <p role="alert" className="text-sm text-destructive" data-testid="acal634-refus">{refusOnduleurs}</p>}
+            {refusOnduleurs && <AlerteEcriture className="text-sm text-destructive" data-testid="acal634-refus">{refusOnduleurs}</AlerteEcriture>}
           </div>
         )}
 
@@ -177,7 +178,7 @@ export default function EquipementsElectriques({ calepinageId, builderApi, docum
               ))}
             </select>
           </div>
-          <Button type="button" onClick={armerLaPose} disabled={lectureSeule} data-testid="calx222-armer">
+          <Button type="button" onClick={armerLaPose} disabled={lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid="calx222-armer">
             Armer la pose
           </Button>
         </div>

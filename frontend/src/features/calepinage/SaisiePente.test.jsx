@@ -162,6 +162,11 @@ describe('Lot 2 critique #32 — lecture seule et verrou', () => {
     expect(enregistrerSectionLayout).not.toHaveBeenCalled()
   })
 
+  it('FERMETURE — la raison est celle de l’atelier (variante), pas la phrase générique', async () => {
+    render(<MemoryRouter><SaisiePente calepinageId={7} lectureSeule fermeture={{ etat: 'variante', raison: 'Vous êtes sur une variante du calepinage.' }} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-pente-lecture-seule')).toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+
   it('verrou 409 : le motif serveur, jamais « a changé ailleurs »', async () => {
     enregistrerSectionLayout.mockRejectedValue({ response: { status: 409, data: {
       roof_layout: ['Devis accepté : révisez-le'] } } })
@@ -323,5 +328,33 @@ describe('R26-9 — le pan NOMMÉ par un refus de simulation : où se règle son
     expect(destinationDuPanNomme(doc, 'z2', 'orientation')).toEqual({ pan: 'z2' })
     expect(destinationDuPanNomme(doc, 'Inconnu', 'orientation')).toBeNull()
     expect(destinationDuPanNomme(null, 'Champ au sol 1', 'orientation')).toBeNull()
+  })
+})
+
+describe('Pente d’un pan — réponse perdue (délai dépassé)', () => {
+  const PAN = PAN_A
+  it('réponse perdue et conception changée ailleurs : la pente est dite enregistrée, l’ancien jeton gardé, aucun autre pan écrit', async () => {
+    const { enregistrerPentePan } = await import('./atelier/coque/etapes/EtapeToit.helpers')
+    const A = { ...PAN, vertices: [[0, 0], [1, 0], [1, 1]] }
+    const B = { ...PAN, id: 'zB', label: 'Pan 2', vertices: [[1, 0], [1, 1], [2, 0]] }
+    const champs = { pitchDeg: 22, pitchSource: { mode: 'degres', degres: 22 } }
+    enregistrerSectionLayout.mockRejectedValue({ code: 'ECONNABORTED' })
+    layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [{ ...A, ...champs }, { ...B, pitchDeg: 35 }] }, empreinte_document: 'jeton-collegue' } })
+    const doc = { empreinte: 'jeton-1', document: { zones: [A, B] }, appliquerSection: vi.fn(), recharger: vi.fn() }
+    const rendu = await enregistrerPentePan({ calepinageId: 7, doc, zone: A, zones: [A, B], champs })
+    expect(rendu.ok).toBe(true)
+    expect(rendu.message).toMatch(/Pente enregistrée sur le pan « Pan A »\..*rechargez la page/i)
+    expect(enregistrerSectionLayout).toHaveBeenCalledTimes(1)
+    expect(doc.appliquerSection).toHaveBeenCalledWith('zones', [{ ...A, ...champs }, B], null)
+  })
+
+  it('réponse perdue et relecture qui ne confirme pas : la pente est dite non confirmée, jamais un échec affirmé', async () => {
+    const { enregistrerPentePan } = await import('./atelier/coque/etapes/EtapeToit.helpers')
+    enregistrerSectionLayout.mockRejectedValue({ code: 'ECONNABORTED' })
+    layout.mockRejectedValue({ response: { status: 503 } })
+    const doc = { empreinte: 'jeton-1', document: { zones: [PAN] }, appliquerSection: vi.fn(), recharger: vi.fn() }
+    const rendu = await enregistrerPentePan({ calepinageId: 7, doc, zone: PAN, zones: [PAN], champs: { pitchDeg: 22 } })
+    expect(rendu).toEqual({ ok: false, message: expect.stringMatching(/l’enregistrement n’est pas confirmé/) })
   })
 })

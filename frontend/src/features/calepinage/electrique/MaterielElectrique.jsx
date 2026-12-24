@@ -5,12 +5,13 @@ import calepinageApi from '../../../api/calepinageApi'
 import { toastSuccess } from '../../../lib/toast'
 import { Badge, Button, Card, Label, Spinner } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
-import { AvisConflit } from './AvisSaisies'
+import { AlerteEcriture, AvisConflit } from './AvisSaisies'
 import { refusParChamp } from './entreeElectrique'
 import { useEcritureElectrique } from './useEcritureElectrique'
 import { ROLES, libelleProvenance, libelleChampManquant } from './MaterielElectrique.helpers'
 import ConfigurationsOnduleur from './ConfigurationsOnduleur'
 import DevisRetenu from './DevisRetenu'
+import { motifFermeture } from '../conflitEcriture'
 
 /* ============================================================================
    ACAL149 — L'ONGLET « MATÉRIEL ÉLECTRIQUE » DE L'ATELIER.
@@ -29,7 +30,7 @@ import DevisRetenu from './DevisRetenu'
 
 const idChamp = (champ) => `acal149-champ-${champ}`
 
-export default function MaterielElectrique({ calepinageId, lectureSeule = false, surEnregistre = null } = {}) {
+export default function MaterielElectrique({ calepinageId, lectureSeule = false, fermeture = null, surEnregistre = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -111,7 +112,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
         </header>
 
         {erreurs.materiel
-          ? <p role="alert" className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</p>
+          ? <AlerteEcriture signal={erreurs} className="text-sm text-destructive" data-testid="acal149-bandeau">{erreurs.materiel}</AlerteEcriture>
           : null}
 
         <form className="flex flex-col gap-3" onSubmit={enregistrer} data-testid="acal149-formulaire">
@@ -193,7 +194,7 @@ export default function MaterielElectrique({ calepinageId, lectureSeule = false,
           })}
           <AvisConflit conflits={conflits} onGarder={garder} onRecharger={recharger} lectureSeule={lectureSeule || enregistrement} />
           <div>
-            <Button type="submit" disabled={enregistrement || lectureSeule} data-testid="acal149-enregistrer">
+            <Button type="submit" disabled={enregistrement || lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid="acal149-enregistrer">
               {enregistrement ? 'Enregistrement…' : 'Enregistrer le matériel'}
             </Button>
           </div>

@@ -211,3 +211,78 @@ describe('Horizon lointain — degrés en français et message amené à la vue'
     }
   })
 })
+
+/* Délai dépassé : la section a pu être écrite — l'écran RELIT le document avant d'annoncer un échec. */
+describe('HorizonPanel — écriture restée sans réponse', () => {
+  const delai = Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })
+  const points = [0, 45, 90, 135, 180, 225, 270, 315].map((azimuthDeg) => ({ azimuthDeg, heightDeg: 5 }))
+  const ancien = { source: 'saisie', points: points.slice(0, 1) }
+  const enregistrer = async () => {
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Enregistrer le profil' })
+    await vi.waitFor(() => expect(bouton).toBeEnabled())
+    fireEvent.click(bouton)
+  }
+
+  it('la relecture porte le profil envoyé : « enregistré », aucun échec', async () => {
+    let document = { horizonProfile: { source: 'saisie', points } }
+    let empreinte = 'E0'
+    espions.layout.mockImplementation(async () => ({ data: { roof_layout: document, empreinte_document: empreinte } }))
+    espions.enregistrerSectionLayout.mockImplementation((id, corps) => {
+      document = { horizonProfile: corps.valeur }
+      empreinte = 'E1'
+      return Promise.reject(delai)
+    })
+    await enregistrer()
+    expect(await screen.findByText(/Profil d’horizon enregistré/)).toBeInTheDocument()
+  })
+
+  it('un collègue a écrit ailleurs entre-temps : profil dit enregistré, et l’écran propose de recharger', async () => {
+    espions.layout.mockResolvedValue({ data: { roof_layout: { horizonProfile: { source: 'saisie', points } }, empreinte_document: 'E0' } })
+    espions.enregistrerSectionLayout.mockImplementation((id, corps) => {
+      espions.layout.mockResolvedValue({ data: {
+        roof_layout: { horizonProfile: corps.valeur, poseSurfaces: [{ id: 'collegue' }] }, empreinte_document: 'E2' } })
+      return Promise.reject(delai)
+    })
+    await enregistrer()
+    expect(await screen.findByText(/Profil d’horizon enregistré.*rechargez la page/i)).toBeInTheDocument()
+    // Le geste suivant repart de l'ancien jeton : le serveur le refusera au lieu d'effacer l'autre travail.
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    await vi.waitFor(() => expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(2))
+    expect(espions.enregistrerSectionLayout.mock.calls[1][1].base_empreinte).toBe('E0')
+  })
+
+  it('pendant la vérification le bouton le dit et ne réécrit pas', async () => {
+    const lu = { data: { roof_layout: { horizonProfile: { source: 'saisie', points } }, empreinte_document: 'E0' } }
+    let finir = null
+    espions.layout.mockResolvedValue(lu)
+    espions.enregistrerSectionLayout.mockImplementation((id, corps) => {
+      espions.layout.mockImplementation(() => new Promise((resolve) => {
+        finir = () => resolve({ data: { roof_layout: { horizonProfile: corps.valeur }, empreinte_document: 'E1' } })
+      }))
+      return Promise.reject(delai)
+    })
+    await enregistrer()
+    const bouton = await screen.findByRole('button', { name: 'Vérification…' })
+    expect(bouton).toBeDisabled()
+    fireEvent.click(bouton)
+    finir()
+    expect(await screen.findByText(/Profil d’horizon enregistré/)).toBeInTheDocument()
+    expect(espions.enregistrerSectionLayout).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Enregistrer le profil' })).toBeEnabled()
+  })
+
+  it('la relecture porte l’ancien état : l’échec est dit', async () => {
+    let lectures = 0
+    espions.layout.mockImplementation(async () => {
+      lectures += 1
+      return { data: { roof_layout: { horizonProfile: lectures === 1 ? { source: 'saisie', points } : ancien }, empreinte_document: 'E0' } }
+    })
+    espions.enregistrerSectionLayout.mockRejectedValue(delai)
+    await enregistrer()
+    await vi.waitFor(() => expect(lectures).toBeGreaterThan(1), { timeout: 4000 })
+    await vi.waitFor(() => expect(document.body.textContent).toMatch(/l’enregistrement n’est pas confirmé/), { timeout: 8000 })
+    expect(document.body.textContent).not.toMatch(/n’a pas pu être enregistré/)
+    expect(screen.queryByText(/Profil d’horizon enregistré/)).toBeNull()
+  }, 15000)
+})

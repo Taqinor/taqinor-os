@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import calepinageApi from '../../../../../api/calepinageApi'
 import { messageRefus } from '../../../commun/refusServeur'
 import { lireConflit } from '../../../conflitEcriture'
+import { enregistrerSectionOuRelire, MESSAGE_RECHARGER } from '../../../useDocumentCalepinage'
+import { estDelaiDepasse } from '../../../delaiReseau'
+import { SANS_REPONSE } from '../../../electrique/ecritureElectrique'
 import { useGardeReleve } from '../../../gardeReleve'
 import { fmtKwc } from './panneaux/sources'
 import { formatNumber } from '../../../../../lib/format'
@@ -487,9 +489,9 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
   // document changé ailleurs répond 409 plutôt que d'être écrasé.
   const base = documentVivant?.empreinte || doc.empreinte
   try {
-    const res = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+    const res = await enregistrerSectionOuRelire(calepinageId, {
       cle: 'zones', zone_id: zone.id, champs, base_empreinte: base,
-    })
+    }, doc)
     const apres = res?.data?.empreinte_document ?? null
     const rendues = res?.data?.roof_layout?.zones
     const mises = Array.isArray(rendues) ? rendues : zones.map((z) => (
@@ -507,11 +509,17 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
     // ACAL1735 — la confirmation vaut pour CHAQUE pan de la même découpe : écrite sur chacun, en suivant le jeton rendu.
     let jeton = apres
     let finales = mises
+    // Réponse perdue et conception changée ailleurs : l'ancien jeton est gardé, aucun autre pan n'est écrit avec.
+    let aRecharger = res?.aRecharger === true
+    let ecrits = 0
     const freres = !plat && champs.pitchSource ? freresDeDecoupe(zones, zone) : []
     for (const frere of freres) {
-      const r = await calepinageApi.calepinages.enregistrerSectionLayout(calepinageId, {
+      if (aRecharger) break
+      const r = await enregistrerSectionOuRelire(calepinageId, {
         cle: 'zones', zone_id: frere.id, champs, base_empreinte: jeton,
-      })
+      }, { document: { ...doc.document, zones: finales }, empreinte: base === doc.empreinte ? jeton : null })
+      aRecharger = r?.aRecharger === true
+      ecrits += 1
       jeton = r?.data?.empreinte_document ?? jeton
       const rendus = r?.data?.roof_layout?.zones
       finales = Array.isArray(rendus) ? rendus : finales.map((z) => (String(z.id) === String(frere.id) ? { ...z, ...champs } : z))
@@ -519,8 +527,9 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
     doc.appliquerSection('zones', finales, jeton)
     documentVivant?.appliquerSection?.('zones', finales, jeton)
     const nom = zone.label || zone.id
-    const aussi = freres.length ? ` et sur ${freres.length} pan${freres.length > 1 ? 's' : ''} de la même découpe` : ''
-    return { ok: true, message: plat ? `Toit plat confirmé sur le pan « ${nom} ».` : `Pente enregistrée sur le pan « ${nom} »${aussi}.` }
+    const aussi = ecrits ? ` et sur ${ecrits} pan${ecrits > 1 ? 's' : ''} de la même découpe` : ''
+    const dit = plat ? `Toit plat confirmé sur le pan « ${nom} ».` : `Pente enregistrée sur le pan « ${nom} »${aussi}.`
+    return { ok: true, message: aRecharger ? `${dit} ${MESSAGE_RECHARGER}` : dit }
   } catch (e) {
     // Lot 2 critique #32 — jeton périmé (relu) ≠ verrou (motif serveur).
     const conflit = lireConflit(e)
@@ -529,7 +538,8 @@ export async function enregistrerPentePan({ calepinageId, doc, documentVivant = 
       return { ok: false, message: 'La conception a changé ailleurs : elle est relue, recommencez.' }
     }
     // ACAL280 — le motif serveur (400 : son champ) avant tout repli.
-    return { ok: false, message: conflit ? conflit.motif : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
+    return { ok: false, message: conflit ? conflit.motif
+      : estDelaiDepasse(e) ? SANS_REPONSE : messageRefus(e, 'La pente n’a pas pu être enregistrée.') }
   }
 }
 

@@ -162,3 +162,73 @@ Constats neufs corrigés ensuite (non rejoués dans un navigateur) :
 - **Baselines d'écran** (`calepinage-mesures-ecran.baseline.json`) dépassées pour ACAL385 et ACAL478, déjà sur la base : à confirmer sur la vraie pile.
 - La lecture de `resultat/` par l'étape Documents peut lever un toast global en Expert (lecture partagée avec la coque, non changée).
 - Un `V1` reçu dont le brouillon `V2` est lié est dit « non lié » sur Documents.
+
+## Quatrième passe (24/12) : un seul chiffre par valeur — branche `lot69/cloud6b-suite`
+
+Branche ouverte depuis `origin/lot69/base-73b`, avec la branche précédente (`bc4e6b18e4`) reprise dedans (fusion `dc2e16669a`) parce que deux des quatre demandes s'appuient sur elle. Un commit par fait, test rouge d'abord. Aucune PR, aucune fusion vers `main`, aucun déploiement, aucun accès à la production, rien de coché.
+
+**Écart de procédure.** À la seconde refusion de la base, la référence lue venait d'être remplacée par une synchronisation de `main` : le commit `b4824e5fdf` fusionne la tête de `main` (`c18d34dc4a`) au lieu de la base. Vérifié après coup : `main` contient la base et leurs arbres sont identiques ; aucun fichier de plus n'est entré. Autre écart : mon correctif de test `b7ca5f9e5c` avait converti les fins de ligne de `useAtelierBoot.test.js` ; rétabli octet pour octet par `c9650df63d` (l'historique garde deux commits intermédiaires bruyants).
+
+### 1. Production à l'étape Panneaux en Expert : 17 003 contre 20 781 kWh
+
+- **Cause** (`apps/web/src/scripts/roofPro11/affichageErp.ts`) : `production.total.p50_kwh` est déjà calculé par le serveur sur les seuls panneaux raccordés ; le constructeur le multipliait une seconde fois par raccordés ÷ posés (18 ÷ 22). Source gardée : celle du serveur, lue telle quelle (`p50ADate`).
+- **Commits** : `ed7f4df3ff` (correction), `def13d02e9` (Total « — » quand le calcul d'écran vaut 0), `9ddfca939c` puis `348aa6a9da` (carte de la variante posée ; lecteur passé en paramètre, sans état de module), `641f392617` (test de composition 18 sur 22), `e34d9100de`, `38fba0a879`, `d96c425c80` (« Comparer les poses » : la pose installée dit le chiffre de la carte, les autres « estimation » ; ligne « Pose actuelle » si elle n'est pas candidate), `98dfeb3ff4`, `1caa17442c`, `d1f03d642e` (mentions « non enregistré » du constructeur), `b3f83b8371`, `b7450b4299`, `189252e63a` (une réponse d'avant l'enregistrement n'est plus lue par le bandeau de provenance, l'onglet Production, le diagramme de pertes).
+- **Vu dans un navigateur** (rejeux 3 et 4) : 20 781 sur la carte, « Année 1 », le Total, Résultats et la réponse du serveur ; carte de la variante posée égale au Total sur un dossier partiellement raccordé (22 186 partout).
+- **Exécuté par test seulement** : « Comparer les poses » après sa seconde correction (le premier correctif passait ses tests et échouait à l'écran : 7 633 « estimation » contre 8 677 « simulation ») ; l'ancienne production écartée après un enregistrement.
+
+### 2. `VariantesCompare` et les raisons de fermeture
+
+- Source unique `fermetureAtelier(contexte)` / `motifFermeture(fermeture)` (`conflitEcriture.js`). `outilsFermes` ne convenait pas : il vaut faux sur une variante et n'arrive pas au rail.
+- **Commits** : `190870017f` (variantes), puis série `FERMETURE` : `ef714e3988`, `952117f405`, `bca4de4cbe`, `2b54346b7c`, `59bea9cb68`, `16685cb8b7`, `fdb44c8f19`, `0516ff8465`, `9777e2806d`, `b3d991ef99`, `55c072c4fe`, `034a662c32`, `f75ba6cee2`, `875135e8e0`, `29221503a1`, `82748448b3`, `768ace36a5`, `06b0693e1d`, `4ccbd1b0db`, `cd57a62dfd`, `e3d9a5582c`, `976a30dff8`, `949be641f1`, `c5dd770c66`, `1220e45afa`, `532dc3f0df`.
+- **Relecture adverse** (157 écrans montés avant et après) : aucun bouton fermé ne s'est ouvert, aucun geste n'a disparu ; elle a trouvé la raison perdue en Guidé et la raison dite deux ou trois fois en Expert, corrigées ensuite.
+- **Vu dans un navigateur** : sur une variante, la raison une seule fois avec « Ouvrir le calepinage principal » ; dossier archivé, un seul bandeau et « Restaurer le dossier » fonctionne ; devis accepté sans pose (comptes Responsable et Directeur, 1440 px Guidé et Expert, 390 px Guidé) : motif et « Réviser » visibles sans défiler, l'invitation « Placez le repère » ne s'affiche plus.
+- **Non vu** : onglet « Comparer les variantes » rempli ; rôle Commercial ; devis accepté avec une vraie pose ; remplacé, archivé et variante après le dernier tour ; Expert au téléphone.
+
+### 3. Chasse aux valeurs recalculées
+
+Inventaire en lecture seule des sept valeurs sur Guidé, Expert, Résultats, Documents, fiche et « Montrer au client ». **Taux d'autoconsommation, taux de couverture, économies an 1 : tout est lu, aucun recalcul trouvé.** Corrigé :
+
+| Valeur | Endroit | Avant | Commit |
+|---|---|---|---|
+| Nombre de panneaux | « Montrer au client » | recompte du document (8 pour une pose de 12) | `fa4461e966`, `82426fa70b`, `0fb36c35b7`, `9ccc04552e` |
+| kWc | Expert, « Puissance installée » | puissance des seuls raccordés (5,76 pour 8,64) | `30da27d10e`, `56127eed8f` |
+| kWc | étape Panneaux, cartes et bande | panneaux × watt, non dit | `932145fafa`, `b654854adb`, `56690d83b5`, `731a64a32e`, `349c1f4cc4`, `11ec09915e`, `684ad07431` |
+| kWc et production | étape Panneaux après enregistrement | chiffres de l'ancienne pose | `57b83cc668`, `b7a269fc22`, `1d7c46c8c7`, `ef414cad9e` |
+| Pertes totales | diagramme et onglet Pertes | 100 − somme des postes (78,1 % livrés contre 79,9 %) | `09c007e41b`, `ee04939360`, `d258acc483` |
+| Production | bulle « ? » | « Votre installation de 5,76 kWc » à côté de 8,64 | `5d5fa38096`, `a620c43dd4` |
+| Productible | Expert | 1 504,6 contre 1 505 | `9459c886d0`, `f3dcf47e09` |
+| Formats | carte du lead, encart du chantier, batterie, comparaison de projets, étude du devis, résumé, constructeur | « 7,1 », « 7.1 », taux à une décimale | `6b1804ca5f`, `6a51633055`, `c9ab11ac20`, `bc9d6d647b`, `5af9be7ee8`, `4738925c07`, `a39000cb98`, `84c4cdccc6`, `857273dad0`, `c26f98f4b7`, `4ec78a5ad8`, `d240727197` |
+
+Tests de parité par valeur : `production/lectureUnique.test.jsx` (`3a1091a6a7`, `427ed43ab2`), `client/VueClient.test.jsx`, `EtapePanneaux.test.jsx`. Une relecture adverse a remis l'ancien code dans une copie : ils redeviennent rouges. Elle a aussi prouvé sept défauts, dont trois régressions de nos corrections, toutes reprises ci-dessus.
+
+**Vu dans un navigateur** : en-tête, Panneaux, Résultats, « Montrer au client » et fiche concordent sur un dossier (22 panneaux, 15,62 kWc, 20 781 kWh, 54 %, 26,0 %) ; bulle « 12,78 kWc sur 15,62 kWc posés » ; panne de la vue client lisible et « Réessayer » relit ; poignée dans l'écran à 390 et 360 px.
+
+### 4. Toit plat : production « — »
+
+- **Côté serveur, non reproduit** : la production est servie pour un toit plat orienté sud, à plat et en est-ouest (`7bcb32a5bd`, trois tests) ; « — » seulement sans simulation.
+- **Côté écran, un « — » fautif trouvé et corrigé** (`583f12a172` le prouve, `def13d02e9` le corrige) : le Total du constructeur disait « — » quand son calcul d'écran valait 0 alors qu'une production à jour était servie. Qu'un toit plat mène à ce 0 est raisonné, pas rejoué.
+- **Vu dans un navigateur** : toit plat enregistré et simulé, 34 109 kWh affichés.
+- À arbitrer, non corrigé : un pan plat sans inclinaison au document est calculé à 22° par le serveur (`core/calepinage/pans_poses.orientation_du_pan`) ; le corriger changerait des chiffres déjà servis.
+
+### Contrôles (tête `9ccc04552e`, avant les deux derniers tours)
+
+- Suite complète du frontend sur `5e76ff2ac8` : 1 150 fichiers, 14 932 tests verts.
+- Sur `9ccc04552e` : calepinage, ventes, CRM, installations 398 fichiers et 7 356 tests verts ; 149 tests de garde ; Django `test_explications` et `test_acal_est_ouest_deux_jambes` 25 verts ; `check_forme_code`, `check_test_placement`, `check_frontend_errors`, `check_api_shapes`, `check_services_appeles`, `check_openapi_schema` OK ; flake8 et eslint propres sur les fichiers modifiés.
+- Moteur `apps/web` : sans `node_modules` ici, lancé sur une copie avec des échecs d'environnement identiques avant et après ; ni contrôle de types ni eslint. À faire passer par la CI.
+
+### Restes
+
+- Page publique du site : le tableau par pan et le tableau Site écrivent le kWc à deux décimales, les lignes de zone et le Total publics encore à une.
+- Tri de « Comparer les poses » : il suit toujours l'estimation d'écran.
+- `HistogrammeEcretage.jsx` garde sa propre lecture et n'écarte pas une réponse d'une autre pose.
+- Le serveur ne sert pas de puissance pour un compte de panneaux quelconque : les cartes « Le plus de panneaux » et « Couvrir la facture » disent « estimation » hors de la pose enregistrée.
+- « N panneaux sur M sont raccordés » reste une soustraction à l'écran (`client/`, `production/chiffresServis.js`) : aucune clé servie.
+- Sans simulation, à 18 raccordés sur 22, la carte du constructeur montre l'économie entière à côté d'une production réduite aux raccordés : à trancher.
+- Sur un devis figé, deux textes du constructeur invitent encore à écrire (`apps/web/src/lib/roofConfig.ts:239`, `roofPro11/etatVide.ts:12-15`) et les outils « Créer le toit » / « Poser les panneaux » paraissent actifs (non cliqués).
+- Directeur sur devis accepté : la barre et un bandeau disent « lecture seule » alors que son atelier est ouvert (comportement voulu par un test existant, non changé).
+- `frontend/src/pages/ventes/ToitureDesign.jsx` (autre session) garde un repli de phrase et ne transmet pas la raison d'un refus d'accès au panneau des variantes.
+- « ≈ 56 % de la consommation » inchangé de 42,60 à 30,00 kWc : contesté, saturation sans batterie d'après un calcul local qui n'est pas l'état exact du rejeu.
+- Lenteurs mesurées une fois dans un navigateur sans carte graphique (50 s de Résultats Expert à Panneaux Guidé ; 33 s après « Ouvrir le calepinage principal ») : à remesurer sur un vrai poste.
+- Libellés différents pour la même valeur, non changés : « Production annuelle (P50) » (`production/ResultatHeros.jsx:43`) contre « Production la première année » (maquette v2) ; « Pertes au total » / « Pertes totales » ; « modules » / « panneaux ».
+- Choix à confirmer : « Montrer au client » n'affiche aucun nombre tant que le résultat du serveur n'est pas lu.
+- Base locale d'essai : pistes 18 à 20 et calepinages 15 à 17 créés par les rejeux, laissés en place.

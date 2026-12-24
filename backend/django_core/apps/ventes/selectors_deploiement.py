@@ -79,12 +79,16 @@ CLE_ETUDE_SANS_SAISIE = 'en-service:ventes.etude_sans_saisie'
 #: imprimée est celle des champs chiffrés de la fiche » : un devis accepté ou signé
 #: avant cet instant garde le texte qu'il a signé.
 CLE_GARANTIE_IMPRIMEE = 'en-service:ventes.garantie_imprimee'
+#: PRIX-CARTE du 24/12/2026 — même mécanisme, clé PROPRE à la règle « le prix d'une
+#: carte d'offre est celui du devis qui la recevrait » : un devis envoyé, accepté ou
+#: signé avant cet instant garde les prix de cartes que le client a reçus.
+CLE_CARTES_SUR_LES_LIGNES = 'en-service:ventes.cartes_sur_les_lignes'
 #: Les clés posées à la mise en service (chacune une fois, la plus ancienne gagne).
 CLES_MISE_EN_SERVICE = (CLE_RETRAIT_COUPURES, CLE_UNE_PAGE_SANS_ECONOMIE, CLE_INCLINAISON_20, CLE_PDF_LOT10,
                         CLE_NOTE_RATIO_CHAMP, CLE_SANS_PRIX_DU_DEVIS, CLE_VILLE_ANCREE,
                         CLE_MISE_EN_AVANT_TTC, CLE_OPTION_NON_ACTIVEE,
                         CLE_SCHEMA_TEXTES_ENTIERS, CLE_ETUDE_SANS_SAISIE,
-                        CLE_GARANTIE_IMPRIMEE)
+                        CLE_GARANTIE_IMPRIMEE, CLE_CARTES_SUR_LES_LIGNES)
 
 #: ``dispatch_uid`` du récepteur : un seul branchement par processus.
 UID_MISE_EN_SERVICE = 'ventes_lot22_mise_en_service_retrait_coupures'
@@ -188,6 +192,12 @@ def instant_garantie_imprimee():
     """D-ACAL-356 — l'instant où la garantie imprimée depuis les champs chiffrés
     a commencé à servir, ou ``None`` si elle ne sert pas encore."""
     return _instant_en_service(CLE_GARANTIE_IMPRIMEE)
+
+
+def instant_cartes_sur_les_lignes():
+    """PRIX-CARTE — l'instant où les cartes d'offre ont commencé à se chiffrer sur les
+    lignes du devis, ou ``None`` si la règle ne sert pas encore."""
+    return _instant_en_service(CLE_CARTES_SUR_LES_LIGNES)
 
 
 def marquer_mise_en_service(sender=None, connection=None, **kwargs):

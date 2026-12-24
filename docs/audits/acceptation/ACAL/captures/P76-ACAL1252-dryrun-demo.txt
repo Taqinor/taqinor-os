@@ -1,0 +1,23 @@
+$ python manage.py acal_dryrun_annee_moyenne --dry-run   (base erp_dby, societe de demonstration)
+System check identified some issues:
+
+WARNINGS:
+?: (crm.W010) META_LEAD_ADS_APP_SECRET n'est pas configuré : le webhook Meta Lead Ads est FAIL-CLOSED (DR3) et refuse tout POST (403). La synchronisation entrante des leads Meta reste EN PAUSE.
+	HINT: Poser META_LEAD_ADS_APP_SECRET dans le .env du serveur au prochain deploy (voir .env.example).
+?: (notifications.W010) WHATSAPP_BSP_APP_SECRET n'est pas configuré : le webhook BSP WhatsApp est FAIL-CLOSED (DR3) et refuse tout POST (403). La réception des statuts de livraison reste EN PAUSE.
+	HINT: Poser WHATSAPP_BSP_APP_SECRET dans le .env du serveur au prochain deploy (voir .env.example).
+DRY-RUN R3-01 (lecture seule) — aucune écriture
+
+CONCERNÉS — énergies rangées sur la fenêtre entière (× N)
+société | calepinage | objet | document remis | date | mode météo | années de la fenêtre | énergie rangée kWh | énergie ÷ N kWh | P50 rangé kWh | motif
+
+INDÉTERMINÉS — la trace ne permet pas de le dire
+société | calepinage | objet | document remis | date | mode météo | années de la fenêtre | énergie rangée kWh | énergie ÷ N kWh | P50 rangé kWh | motif
+
+4 résultat(s) rangé(s) lu(s) ; 0 concerné(s) ; 0 indéterminé(s) ; 0 ligne(s) concernée(s) dont 0 document(s) remis ; 0 ligne(s) indéterminée(s).
+exit 0
+
+$ python manage.py acal_dryrun_annee_moyenne   (sans --dry-run)
+?: (notifications.W010) WHATSAPP_BSP_APP_SECRET n'est pas configuré : le webhook BSP WhatsApp est FAIL-CLOSED (DR3) et refuse tout POST (403). La réception des statuts de livraison reste EN PAUSE.
+	HINT: Poser WHATSAPP_BSP_APP_SECRET dans le .env du serveur au prochain deploy (voir .env.example).
+CommandError: ajoutez --dry-run : cette commande n'écrit jamais

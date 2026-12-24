@@ -28,6 +28,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+from core.electrique.tensions_dc import texte_cable
 from core.electrique.types import Cable, fr, fr_a
 
 __all__ = [
@@ -534,8 +535,9 @@ def dimensionner_cables(entree, resultat_chaines=None,
                    fr(proposee.section_mm2, 1), fr(CHUTE_MAX_DC_PCT, 1)))
         cables.append(Cable(
             repere="W1",
-            designation="Câble solaire Nexans H1Z2Z2-K 1000 V DC (2 "
-                        "conducteurs par paire descendante MPPT, + et −)",
+            designation="Câble solaire Nexans H1Z2Z2-K %s (2 "
+                        "conducteurs par paire descendante MPPT, + et −)"
+                        % texte_cable(chaines),
             section_mm2=proposee.section_mm2,
             longueur_m=float(entree.dc_m or 0.0),
             nb_conducteurs=2 * nb_mppt_utilises,

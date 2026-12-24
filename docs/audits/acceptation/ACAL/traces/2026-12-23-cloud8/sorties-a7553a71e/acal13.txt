@@ -1,0 +1,146 @@
+
+Running 9 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (4.1s)
+[ACAL2153] 158 textes lus (60 sans valeur, 16 citations complètes, 82 sur l'écran des réglages) ; 0 avec de l'anglais
+[ACAL2153] titres de pages anglais rencontrés : ["Array and system losses","Array incidence loss (IAM)","Module quality losses","Array mismatch losses","Array thermal losses","U-value (thermal losses)","LID loss","Albedo usual coefficients","Bifacial systems","Polystring connection","Configuration check","Hourly radiation","P50/P90 evaluations","TMY Weather File Primer","Module performance degradation","Ageing","Auxiliaries consumption","System Losses","Soiling loss","Unavailability loss","Ohmic losses","Inverter sizing and stringing recommendations"]
+  ✓  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2153 — ACAL2153 (4.3s)
+[cloud8-C] calepinage 780 simulé avec les réglages en place
+[ACAL2171 BUREAU] points électriques servis = 3 ; lignes électriques : [{"code":"norme_absente","message":"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.","etape":"electrique","cible":{"onglet":"reglages","champ":"norme"},"gravite":"a_regler","nombre":2},{"code":"chutes_tension","message":"aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.","etape":"electrique","cible":{"onglet":"saisies-electriques","champ":"acal153-champ-dc_m"},"gravite":"a_regler","nombre":1}] ; résultat : ["calepinage","variante","simule","calcule_le","schema_version","hash_entree","version_moteur","pose","electrique","ratio_dc_ac","regle_chaine","norme","cables","longueurs","nomenclature","troncons","protections","justifications","terre","longueur_chaine","suppose","temperatures","production","pertes","cascade","meteo","incertitude","performance","autoconsommation","batterie","hors_reseau","consommation","ombrage","validation","simulation_perimee","motif","ecart_devis","ecart_devis_motif","devis_lie_reference","production_devis","conception","simulation","simulation_automatique","panneaux_non_raccordes","avertissements","derogations","ecarts_longueur","conception_refusee"]
+  ✓  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2171-BUREAU — ACAL2171 (22.5s)
+[cloud8-C] calepinage 781 simulé avec les réglages en place
+[ACAL2171 TEL] points électriques servis = 3 ; lignes électriques : [{"code":"norme_absente","message":"Aucune norme électrique n'est choisie : les câbles et les protections ne sont pas calculés. Choisissez une norme dans les réglages du calepinage de votre société pour les calculer.","etape":"electrique","cible":{"onglet":"reglages","champ":"norme"},"gravite":"a_regler","nombre":2},{"code":"chutes_tension","message":"aucun cheminement n'est tracé sur ce plan : il n'y a pas de tronçon à mesurer. Tracez les liaisons dans l'atelier, ou saisissez leurs longueurs — un calepinage sans tracé n'a pas 0 % de chute, il n'a pas de chute calculable.","etape":"electrique","cible":{"onglet":"saisies-electriques","champ":"acal153-champ-dc_m"},"gravite":"a_regler","nombre":1}] ; résultat : ["calepinage","variante","simule","calcule_le","schema_version","hash_entree","version_moteur","pose","electrique","ratio_dc_ac","regle_chaine","norme","cables","longueurs","nomenclature","troncons","protections","justifications","terre","longueur_chaine","suppose","temperatures","production","pertes","cascade","meteo","incertitude","performance","autoconsommation","batterie","hors_reseau","consommation","ombrage","validation","simulation_perimee","motif","ecart_devis","ecart_devis_motif","devis_lie_reference","production_devis","conception","simulation","simulation_automatique","panneaux_non_raccordes","avertissements","derogations","ecarts_longueur","conception_refusee"]
+  ✓  4 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2171-TEL — ACAL2171 (19.4s)
+[cloud8-C] calepinage 782 simulé avec les réglages en place
+[ACAL2171 ZERO] la pile sert 3 point(s) ; l'écran reçoit le parcours réel privé de ses lignes électriques
+  ✓  5 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2171-ZERO — ACAL2171 (13.7s)
+[cloud8-C] calepinage 783 simulé avec les réglages en place
+[ACAL2170] série mensuelle servie : 12 mois
+[ACAL2170] mesure {"mois":{"haut":444,"bas":704,"hauteur":260},"noms":{"haut":670,"bas":688,"hauteur":18},"pied":{"haut":698.5,"bas":866,"hauteur":167.5},"ecran":900}
+  ✓  6 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2170 — ACAL2170 (13.7s)
+[cloud8-C] calepinage 784 simulé avec les réglages en place
+[ACAL2158] lignes de l'écran avec un point décimal : ["POMPE RETENUE · 1.1 KW"]
+[ACAL2158] pompe retenue : cloud8-C pompe immergée c8c my0wz3ji5
+POMPE RETENUE · 1.1 KW
+[ACAL2158] alerte forage : Le forage ne donne pas assez d'eau pour ce besoin. Le forage ne donne que 12,5 m³/h : le débit de la pompe est plafonné à cette valeur, le volume pompé est réduit d’autant.
+[ACAL2158] « point au-dessus » présent à l'écran : false
+[ACAL2158] extrait du rapport : 4 317 Aucune batterie n'est déclarée sur ce calepinage : la batterie n'est pas calculée. TAQINOR Démo Rapport d'étude cloud8-C 2158 c8c my0wz3k16 · 24/12/2026 page 14 / 24 Pompage HMT saisie (m) 45,5 Débit souhaité (m³/h) 10,5 Heures de pompage par jour 7,0 Réservoir (m³) 80,0 Besoin (m³/jour) 60,0 HMT retenue (m) 45,5 Source de la HMT saisie Pompe cloud8-C pompe immergée c8c my0wz3ji5 Puissance de la pompe (kW) 1,1 Point de fonctionnement : débit (m³/h) 16,8 Point de fonctionnement : HMT (m) 45,5 Variateur cloud8-C variateur c8c my0wz3ji5 La pompe retenue est la plus petite pompe compatible dont la courbe atteint au moins le débit souhaité à cette HMT : à cette hauteur, elle débite davantage, c’est son point de fonctionnement. Mois Volume (m³) Couverture du besoin (%) janv. 3 282,9 176,5 févr. 3 138,8 186,8 mars 3 974,2 213,7 avr. 3 933,0 218,5 mai 4 082,7 219,5 juin 4 263,0 236,8 juil. 4 442,3 238,8 août 4 402,0 236,7 sept. 3 900,0 216,7 oct. 3 906,0 210,0 nov. 3 750,0 208,3 déc. 3 208,5 172,5 Source d'irradiation : PVGIS, table de la ville du site. Une couverture au-dessus de 100 % veut dire que le volume calculé du mois dépasse le besoin déclaré. Autonomie (jours) 1,3 Rendement du variateur non publié : production donnée en borne haute (aucune perte du variateur comptée). Volumes estimés : la puissance absorbée par la pompe est supposée proportionnelle au cube de sa vitesse (lois de similitude), faute de courbe de puissance publiée. Dimensionnement du 24/12/2026 02:00. • • TAQINOR Démo Rapport d'étude cloud8-C 2158 c8c my0wz3k16 · 24/12/2026 page 15 / 24 Ombrage Pan Accès solaire moyen (%) TOF TSRF PAN-SUD — 0,4582 — Ombrage électrique des chaînes non calculé : L'accès solaire de chaque panneau n'est pas calculé : lancez le calcul des ombres du toit, aucune ombre n'est supposée d'ici là. Champ manquant : « accès solaire de chaque module (ombrage) ». Matrice d’ombrage horaire (12 × 24) non disponible : aucune ombre n’a été tracée sur ce toit, ou la matrice enregi (début section 444)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md
+  ✘  7 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2158 — ACAL2158 (31.6s)
+[cloud8-C] calepinage 785 simulé avec les réglages en place
+[ACAL2173] 49 calepinages simulés en 75 s
+[ACAL2173] 50 simulés, 50 portent l'onduleur retenu
+[ACAL2173] liste (Django, dans le processus) : {"statut":200,"durees":[2.304,2.252],"lignes":50,"files":[],"apercus":0}
+[ACAL2173] ancienne simulation sans la clé : {"retirees":1,"apercus_par_lecture":[0,0,0],"statuts":[200,200,200]}
+[ACAL2173] HTTP 2.87 s pour 50 lignes
+[ACAL2173 BUREAU] écran : compteur « 50 projets » en 3.146 s ; signaux visibles : []
+[ACAL2173 BUREAU] journal celery : 1982865 -> 1984175 octets ; lignes neuves « received » ou calepinage : ["[2026-12-24 02:02:15,887: INFO/MainProcess] Task ventes.calculer_ecretage_onduleur[07d91210-5c70-4dd0-8fb5-8b340ab816eb] received","[2026-12-24 02:02:21,185: INFO/MainProcess] Task ventes.suivre_la_conception[3f8c482d-685a-48a1-b4b8-95459448bfce] received"]
+  ✓  8 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2173-BUREAU — ACAL2173 (1.9m)
+[ACAL2173] 50 simulés, 49 portent l'onduleur retenu
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-a7553a71e.md
+  ✘  9 [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2173-TEL — ACAL2173 (6.4s)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2158 — ACAL2158 ───────────────────────
+
+    Error: virgule française à l’écran
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "POMPE RETENUE · 1.1 KW",
+    + ]
+
+       at acceptation/acal13.spec.js:475
+
+      473 |     await capture(page, 'ACAL2158-ecran-table')
+      474 |     await expect(page.getByTestId('cal-pompage-alerte-plafond_forage')).toContainText('12,5 m³/h')
+    > 475 |     expect.soft(phrasesAPoint, 'virgule française à l’écran').toEqual([])
+          |                                                               ^
+      476 |
+      477 |     // Le rapport d'étude, téléchargé par l'écran des documents.
+      478 |     await page.goto(`/calepinage/${cal.id}?onglet=documents`)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal13.spec.js:475:63
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    Error: virgule française à l’écran
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "Error: virgule française à l’écran",
+    + ]
+
+       at acceptation/acal13.spec.js:500
+
+      498 |     await capture(page, 'ACAL2158-documents')
+      499 |     // L'assertion « soft » de l'écran ne lève pas : sans cette ligne, l'enregistrement écrirait PASS sur un test rouge.
+    > 500 |     expect(test.info().errors.map((e) => String(e.message).split('\n')[0]), 'virgule française à l’écran').toEqual([])
+          |                                                                                                            ^
+      501 |   } finally {
+      502 |     await nettoyer(cal)
+      503 |     await retirerProduits([materiel.pompe, materiel.variateur])
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal13.spec.js:500:108
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2158-—-ACAL2158-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2158-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2158-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2158-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2158-—-ACAL2158-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2158-—-ACAL2158-acceptation/error-context.md
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2173-TEL — ACAL2173 ───────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 50
+    Received: 49
+
+       at acceptation/acal13.spec.js:575
+
+      573 | sortie({'total': cs.count(), 'avec_cle': sum(1 for c in cs if CLE_ONDULEUR_RETENU in json.dumps(c.resultat or {}, default=str))})`)
+      574 |   console.log(`[ACAL2173] ${ranges.total} simulés, ${ranges.avec_cle} portent l'onduleur retenu`)
+    > 575 |   expect(ranges.avec_cle).toBe(50)
+          |                           ^
+      576 |
+      577 |   // Lecture de la liste, page de 50 lignes : durée, appels de mise en file et aperçus de devis comptés.
+      578 |   const mesure = await py(`import time
+        at jouer2173 (/home/user/taqinor-os/frontend/e2e/acceptation/acal13.spec.js:575:27)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal13.spec.js:680:3
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2173-TEL-—-ACAL2173-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2173-TEL-—-ACAL2173-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2173-TEL-—-ACAL2173-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2173-TEL-—-ACAL2173-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2173-TEL-—-ACAL2173-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/verif/res-acal13/acceptation-acal13-L73-2173-TEL-—-ACAL2173-acceptation/error-context.md
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2158 — ACAL2158 ────────────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › L73.2173-TEL — ACAL2173 ────────────────────
+  7 passed (4.0m)
+exit 1

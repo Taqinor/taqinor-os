@@ -1,0 +1,119 @@
+$ ACCEPTATION_SHA=b8fbad3093e84ff8825dc86565a249564b4fa493 E2E_BASE_URL=http://localhost:4173 npx playwright test --project=acceptation e2e/acceptation/acal15.spec.js --trace on --reporter=list --output=/tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15 --grep "C7.2163|C7.1917"
+début 2026-12-24T09:32:56Z
+
+Running 3 tests using 1 worker
+
+  ✓  1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.2s)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  2 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 (4.4m)
+[acceptation] FAIL — /home/user/taqinor-os/docs/audits/acceptation/ACAL/2026-12-24-b8fbad309.md
+  ✘  3 [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 (4.4m)
+
+
+  1) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 ────────────────────────
+
+    Error: ouverture : carte max, panneaux, kWc et % de la consommation
+
+    expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('cal-panneaux-option-max')
+    Expected pattern: /panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/
+    Received string:  "Le plus de panneaux≈ 50 % de la consommation27 panneaux · 19,17 kWc"
+    Timeout: 240000ms
+
+    Call log:
+      - ouverture : carte max, panneaux, kWc et % de la consommation getByTestId('cal-panneaux-option-max') with timeout 240000ms
+      - waiting for getByTestId('cal-panneaux-option-max')
+        3 × locator resolved to <button type="button" aria-pressed="false" class="cal-pan-option-pose" data-testid="cal-panneaux-option-max">…</button>
+          - unexpected value "Le plus de panneauxcalcul en cours"
+        2 × locator resolved to <button type="button" aria-pressed="false" class="cal-pan-option-pose" data-testid="cal-panneaux-option-max">…</button>
+          - unexpected value "Le plus de panneaux27 panneaux · 19,17 kWc"
+        473 × locator resolved to <button type="button" aria-pressed="false" class="cal-pan-option-pose" data-testid="cal-panneaux-option-max">…</button>
+            - unexpected value "Le plus de panneaux≈ 50 % de la consommation27 panneaux · 19,17 kWc"
+
+
+       at acceptation/acal15.spec.js:343
+
+      341 |     try {
+      342 |       await expect(c, `${moment} : carte ${nom}, panneaux, kWc et % de la consommation`)
+    > 343 |         .toContainText(/panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/, { timeout: 240_000 })
+          |          ^
+      344 |     } catch (e) {
+      345 |       if (!ecarts) throw e
+      346 |       const bandeau = aplat(await page.locator('body').innerText()).match(/calcul en cours|aucune simulation à jour|non calculée[^.]*/i)?.[0] ?? null
+        at deuxCartes (/home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:343:10)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:406:23
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-1917-—-ACAL1917-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 ────────────────────────
+
+    Error: 2163 ouverture (pose d’une autre taille) : carte max, panneaux, kWc et % de la consommation
+
+    expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('cal-panneaux-option-max')
+    Expected pattern: /panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/
+    Received string:  "Le plus de panneaux≈ 55 % de la consommation126 panneaux · 89,46 kWc"
+    Timeout: 240000ms
+
+    Call log:
+      - 2163 ouverture (pose d’une autre taille) : carte max, panneaux, kWc et % de la consommation getByTestId('cal-panneaux-option-max') with timeout 240000ms
+      - waiting for getByTestId('cal-panneaux-option-max')
+        479 × locator resolved to <button type="button" aria-pressed="false" class="cal-pan-option-pose" data-testid="cal-panneaux-option-max">…</button>
+            - unexpected value "Le plus de panneaux≈ 55 % de la consommation126 panneaux · 89,46 kWc"
+
+
+       at acceptation/acal15.spec.js:343
+
+      341 |     try {
+      342 |       await expect(c, `${moment} : carte ${nom}, panneaux, kWc et % de la consommation`)
+    > 343 |         .toContainText(/panneaux[\s\S]*kWc[\s\S]*≈\s*\d+\s*%\s*de la consommation/, { timeout: 240_000 })
+          |          ^
+      344 |     } catch (e) {
+      345 |       if (!ecarts) throw e
+      346 |       const bandeau = aplat(await page.locator('body').innerText()).match(/calcul en cours|aucune simulation à jour|non calculée[^.]*/i)?.[0] ?? null
+        at deuxCartes (/home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:343:10)
+        at /home/user/taqinor-os/frontend/e2e/acceptation/acal15.spec.js:462:23
+        at /home/user/taqinor-os/frontend/e2e/acceptation/_oracles.js:121:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/error-context.md
+
+    Error Context: ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/claude-0/s/596478613946/scratchpad/fusion/res-acal15/acceptation-acal15-C7-2163-—-ACAL2163-acceptation/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.1917 — ACAL1917 ─────────────────────────
+    [acceptation] › e2e/acceptation/_oracles.js:116:5 › C7.2163 — ACAL2163 ─────────────────────────
+  1 passed (9.0m)
+exit 1

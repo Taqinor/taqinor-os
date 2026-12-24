@@ -8,10 +8,11 @@ import useResource from '../../hooks/useResource'
 import { estDelaiDepasse } from './delaiReseau'
 import useSuiviJob from './production/useSuiviJob'
 import Pourquoi from './commun/Pourquoi'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, formatPercent } from '../../lib/format'
 import { texteBloquant } from './refusDevis' // T4-X9-010 — LE nettoyage de T4-X5-007 (aucune clé interne à l'écran)
 import { PARAM_ONGLET } from './atelier/onglets'
 import { ecouterResultat } from './atelier/resultatPartage'
+import { SORTIES_FERMETURE, fermetureAtelier } from './conflitEcriture'
 import {
   Badge, Button, Card, Input, Spinner,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -120,7 +121,7 @@ const ecart = (v, decimales = 0) => ou(v, (x) => {
   return `${n > 0 ? '+' : '−'}${texte}`
 })
 
-const pourcentage = (v) => ou(v, (x) => `${(Number(x) * 100).toFixed(1).replace('.', ',')} %`)
+const pourcentage = (v) => ou(v, (x) => formatPercent(Number(x) * 100, { decimals: 1 })) // le PR, comme au héros de Résultats
 
 function orientationTexte(o) {
   if (!o) return null
@@ -488,7 +489,23 @@ function Ligne({ libelle, valeur }) {
   )
 }
 
-export default function VariantesCompare({ onRecharger = null, lectureSeule = false } = {}) {
+/* VAR-OUTILS-FERMES — à la place des gestes : la raison (les mots de l'atelier) et, s'il existe, le geste pour en sortir. */
+function GestesFermes({ fermeture, calepinageId }) {
+  return (
+    <Card className="space-y-1 p-3 text-sm" role="status" data-zone="variantes-fermees">
+      <p>{fermeture.raison}</p>
+      {SORTIES_FERMETURE[fermeture.etat] ? <p className="text-muted-foreground">{SORTIES_FERMETURE[fermeture.etat]}</p> : null}
+      {fermeture.etat === 'variante' ? (
+        <Link to={`/calepinage/${calepinageId}?${PARAM_ONGLET}=variantes`}
+          className="inline-flex min-h-[44px] items-center underline">
+          Ouvrir le calepinage principal
+        </Link>
+      ) : null}
+    </Card>
+  )
+}
+
+export default function VariantesCompare({ onRecharger = null, lectureSeule = false, fermeture = null, raisonDite = false } = {}) {
   const { id } = useParams()
   const [erreurAction, setErreurAction] = useState(null)
   const [enCours, setEnCours] = useState(null)
@@ -672,8 +689,7 @@ export default function VariantesCompare({ onRecharger = null, lectureSeule = fa
       {echec}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Comparer les variantes</h1>
-        {/* N26 — atelier en lecture seule (archivé, devis figé, sans droit) : aucune écriture n'est offerte ;
-            la raison est dite une fois, par le bandeau de l'atelier. */}
+        {/* N26 — atelier en lecture seule (archivé, devis figé, sans droit, variante) : aucune écriture n'est offerte. */}
         {!lectureSeule && (
           <ZoneEcriture>
           <Button size="sm" variant="outline" onClick={ouvrirCreation}
@@ -685,6 +701,9 @@ export default function VariantesCompare({ onRecharger = null, lectureSeule = fa
           </ZoneEcriture>
         )}
       </div>
+
+      {/* `raisonDite` : le bandeau de l'atelier, juste au-dessus, la dit déjà avec le geste pour en sortir. */}
+      {lectureSeule && !raisonDite ? <GestesFermes fermeture={fermeture ?? fermetureAtelier(null)} calepinageId={id} /> : null}
 
       {/* ACAL109 (D-ACAL-2) — ce que « Retenir » change, et ce que le devis chiffre. */}
       <p className="text-sm text-muted-foreground" data-testid="cal-variantes-bandeau">

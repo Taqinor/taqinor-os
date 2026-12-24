@@ -6,7 +6,7 @@
 import { kwcDuPan, MODULE_PAR_DEFAUT_ATELIER, type ModuleDocument } from './moduleSelect';
 
 /** Ce que la carte de la pose affiche : nombre posé, kWc du module posé, watt, production (`null` = rien à dire). */
-export interface ChiffresPose { count: number; kwc: number | null; watt: number | null; annualKwh: number | null; estimee?: boolean }
+export interface ChiffresPose { count: number; kwc: number | null; watt: number | null; annualKwh: number | null; estimee?: boolean; simulee?: boolean }
 
 /**
  * ACAL1914 — la part des modules d'un pan que les chaînes RACCORDENT, lue sur la table d'affectation SERVIE (la même que la teinte
@@ -76,7 +76,8 @@ export function peindreNonRaccordes(apres: Element | null | undefined, texte: st
 }
 
 /** Les chiffres de la pose : kWc au module CHOISI du pan (le défaut sans choix), production SERVIE quand elle l'est
- *  (`prodServie`), sinon l'estimation du navigateur. Une seule définition, lue par la carte et par la variante posée. */
+ *  (`prodServie`), sinon le P50 de la simulation à jour (ERP, tel quel), sinon l'estimation du navigateur. Une seule définition,
+ *  lue par la carte et par la variante posée. */
 export function chiffresDeLaPose(
   d: { count: number; kwc: number; annualKwh: number },
   choisi: ModuleDocument | null,
@@ -84,16 +85,21 @@ export function chiffresDeLaPose(
   // ACAL1914 — la production ne compte que la part RACCORDÉE du pan (`partRaccordeeDuPan`) ; lot 11 : la servie aussi
   // (elle est calculée au kWc de TOUS les posés : un panneau non raccordé ne produit rien).
   partRaccordee: number | null = null,
+  // Le P50 à jour pour le kWc de la pose (`p50ADate`), lu quand la conception n'est pas servie ; le site public n'en a pas.
+  p50Lu: (kwc: number | null) => number | null = () => null,
 ): ChiffresPose {
   const kwc = choisi ? kwcDuPan(d.count, choisi) : d.kwc;
   const servie = prodServie(kwc);
+  const p50 = servie == null ? p50Lu(kwc) : null; // UN-CHIFFRE-CONSTRUCTEUR — le nombre de la carte et du Total
   const base = servie != null ? servie : d.annualKwh > 0 ? d.annualKwh : null;
   return {
     count: d.count,
     kwc,
     watt: (choisi ?? MODULE_PAR_DEFAUT_ATELIER).pmaxWc,
-    annualKwh: base == null ? null : base * (partRaccordee ?? 1),
-    estimee: servie == null && d.annualKwh > 0, // T4-X2-006 — la production est l'estimation du navigateur
+    // Le P50 compte déjà les seuls raccordés : jamais la part une seconde fois.
+    annualKwh: p50 ?? (base == null ? null : base * (partRaccordee ?? 1)),
+    estimee: servie == null && p50 == null && d.annualKwh > 0, // T4-X2-006 — la production est l'estimation du navigateur
+    simulee: p50 != null,
   };
 }
 
@@ -133,7 +139,8 @@ export function texteChiffresVariante(
     const kwc = posee.kwc == null ? '—' : `${fmtKwc(posee.kwc)} kWc`;
     if (pompage) return `${fmt(posee.count)} panneaux · ${kwc}`;
     if (erp && posee.estimee) return `${fmt(posee.count)} panneaux · ${kwc} · production : voir le Total`;
-    return `${fmt(posee.count)} panneaux · ${kwc} · ${posee.annualKwh == null ? '—' : `${fmt(Math.round(posee.annualKwh))} kWh/an`}`;
+    const source = posee.simulee ? ' · simulation' : '';
+    return `${fmt(posee.count)} panneaux · ${kwc} · ${posee.annualKwh == null ? '—' : `${fmt(Math.round(posee.annualKwh))} kWh/an${source}`}`;
   }
   const chiffres = `${fmt(c.count)} panneaux · ${fmtKwc(c.kwc)} kWc${pompage ? '' : ` · ${fmt(Math.round(c.annualKwh))} kWh/an`}`;
   const module = moduleDeLEstimation(choisi, fmt); // R74-O4

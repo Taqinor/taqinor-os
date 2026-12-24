@@ -309,8 +309,66 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     await waitFor(() => expect(calepinageApi.calepinages.parcours).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.getByTestId('cal-etape-panneaux')).not.toHaveTextContent('à régler'))
     expect(screen.getByTestId('cal-etape-panneaux').dataset.etat).toBe('fait')
-    // Aucune requête multipliée : toujours UNE relecture complète.
-    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
+    // Aucune requête multipliée : une relecture complète à l'ouverture, une après l'enregistrement (lot 69).
+    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(2)
+  })
+
+  /* Lot 69 — étape Toit (aucune carte « Prêt à envoyer ? » montée) : après un enregistrement, les points bloquants
+     disparaissaient (lecture périmée par le parcours, jamais relue) et « Générer le devis » redevenait cliquable. */
+  it('lot 69 — après un enregistrement, les points bloquants restent dits puis sont ceux que le serveur renvoie', async () => {
+    const { useParcours } = await import('../atelier/parcoursGuide')
+    const { default: RailEtapes } = await import('../atelier/coque/RailEtapes')
+    const { usePointsBloquants } = await import('./lecturePretAEnvoyer')
+    let superposes = true
+    let retenue = null
+    const liste = () => servi([
+      superposes ? ligne({ ...modeleARegler, etat: 'bloquant' }, 'obstacle_hors_pan') : ligne(modeleOk, 'obstacle_hors_pan'),
+      ligne(modeleOk, 'pans_vides'),
+    ])
+    calepinageApi.calepinages.pretAEnvoyer.mockImplementation(() => (retenue
+      ? new Promise((r) => { retenue.servir = () => r(liste()) }) : Promise.resolve(liste())))
+    calepinageApi.calepinages.parcours.mockResolvedValue({ data: {
+      etapes: [{ cle: 'toit', etat: 'fait' }, { cle: 'panneaux', etat: 'fait' }], manque: [] } })
+    const vus = []
+    function Atelier({ enregistreLe }) {
+      const parcours = useParcours(114, enregistreLe)
+      const bloquants = usePointsBloquants(114)
+      vus.push(bloquants === null ? null : bloquants.length)
+      return (
+        <MemoryRouter>
+          <output data-testid="bloquants">{bloquants === null ? 'inconnu' : bloquants.length}</output>
+          <RailEtapes calepinageId={114} etapeActive="toit" parcours={parcours} onChoisir={() => {}}
+            avance={false} onAvance={() => {}} />
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Atelier enregistreLe={null} />)
+    await waitFor(() => expect(screen.getByTestId('bloquants')).toHaveTextContent('1'))
+    const lues = () => calepinageApi.calepinages.pretAEnvoyer.mock.calls.length
+    expect(lues()).toBe(1)
+
+    // 1. Enregistré, toujours superposé : l'ancien état est tenu pendant toute la relecture, le Toit jamais « fait ».
+    vus.length = 0
+    retenue = {}
+    rerender(<Atelier enregistreLe="2026-12-24T10:00:00Z" />)
+    await waitFor(() => expect(lues()).toBe(2))
+    expect(screen.getByTestId('cal-etape-toit').dataset.etat).not.toBe('fait')
+    await act(async () => { retenue.servir() })
+    await waitFor(() => expect(screen.getByTestId('cal-etape-toit')).toHaveTextContent('1 à régler'))
+    expect(new Set(vus)).toEqual(new Set([1]))
+
+    // 2. Le contour est corrigé puis enregistré : le serveur ne sert plus de point bloquant, une seule lecture de plus.
+    retenue = null
+    superposes = false
+    rerender(<Atelier enregistreLe="2026-12-24T10:05:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('bloquants')).toHaveTextContent('0'))
+    expect(lues()).toBe(3)
+
+    // 3. Un enregistrement qui CRÉE la superposition est dit bloquant sans changer d'étape.
+    superposes = true
+    rerender(<Atelier enregistreLe="2026-12-24T10:10:00Z" />)
+    await waitFor(() => expect(screen.getByTestId('bloquants')).toHaveTextContent('1'))
+    expect(lues()).toBe(4)
   })
 
   /* Lot 22 (compte-pose-vivante) — après un changement de pose, le rail et la carte gardaient le compte de l'ANCIENNE pose.
@@ -378,9 +436,9 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     await waitFor(() => expect(screen.getByTestId('compte')).toHaveTextContent('Prêt à envoyer'))
     expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('à régler')
     expect(screen.getByTestId('cal-etape-electrique')).not.toHaveTextContent('lecture en cours')
-    // Pas de boucle : une relecture de la carte par enregistrement, une seule relecture complète en tout.
+    // Pas de boucle : une relecture de la carte et une relecture complète par enregistrement (lot 69).
     expect(lecturesCarte()).toBe(2)
-    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(1)
+    expect(calepinageApi.calepinages.pretAEnvoyer.mock.calls.filter(([, p]) => !p)).toHaveLength(2)
   })
 
   /* ACAL2097 — pendant la relecture, CHAQUE tuile du rail qui portait un compte (Toit, Panneaux, Électrique, Résultats)
@@ -694,7 +752,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
   })
 
   it('Lot 69 — « Désigné, conception en recalcul » : ligne `info` visible, ni verte ni à régler, hors du compte des points', async () => {
-    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul' }
+    const recalcul = { ...ligne(modeleInfo, 'materiel_designe'), valeur_texte: 'Désigné, conception en recalcul (provisoire)' }
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi([
       ...quinze().filter((c) => c.code !== 'materiel_designe'), recalcul]))
     monter({ calepinageId: 311, groupes: true })
@@ -704,7 +762,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     const li = groupe.querySelector('[data-testid="cal-pret-ligne-materiel_designe"]')
     expect(li).not.toBeNull()
     expect(li).toHaveAttribute('data-etat', 'info')
-    expect(li.textContent).toContain('Désigné, conception en recalcul')
+    expect(li.textContent).toContain('Désigné, conception en recalcul (provisoire)')
     expect(groupe.querySelector('[data-testid="cal-pret-regler-materiel_designe"]')).toBeNull()
   })
 

@@ -11,6 +11,7 @@ import ParcoursDuPan from './ParcoursDuPan'
 import Pourquoi from '../commun/Pourquoi'
 import { lienManque } from '../production/lienManque'
 import ZoneEcriture from '../commun/ZoneEcriture'
+import { motifFermeture } from '../conflitEcriture'
 
 /* ============================================================================
    CALX229 — L'ONGLET « CHEMINEMENT & CÂBLES » DE L'ATELIER.
@@ -46,7 +47,7 @@ const CODE_INTROUVABLE = 'CALX229_INTROUVABLE'
 /** ACAL472 — « Proposer le tracé » : le plus court chemin le long des rangées et de la
     rive est calculé par la scène 3D (`builderApi.electrique.proposerCheminement`) ; ce
     panneau ne calcule rien. Un refus est affiché tel que la scène le nomme. */
-function ProposerTrace({ builderApi, lectureSeule }) {
+function ProposerTrace({ builderApi, lectureSeule, fermeture }) {
   const [cote, setCote] = useState('dc')
   const [de, setDe] = useState('')
   const [vers, setVers] = useState('')
@@ -88,14 +89,14 @@ function ProposerTrace({ builderApi, lectureSeule }) {
       )))}
       {champ('de', de, setDe, 'De', organes)}
       {champ('vers', vers, setVers, 'Vers', organes)}
-      <Button type="button" onClick={proposer} disabled={lectureSeule} data-testid="acal472-proposer">Proposer le tracé</Button>
+      <Button type="button" onClick={proposer} disabled={lectureSeule} title={lectureSeule ? motifFermeture(fermeture) : undefined} className={lectureSeule ? 'disabled:pointer-events-auto' : undefined} data-testid="acal472-proposer">Proposer le tracé</Button>
       {resultat && <p className="w-full text-sm" data-testid="acal472-resultat">{resultat}</p>}
     </section>
     </ZoneEcriture>
   )
 }
 
-export default function CheminementCables({ calepinageId, builderApi, lectureSeule = false } = {}) {
+export default function CheminementCables({ calepinageId, builderApi, lectureSeule = false, fermeture = null } = {}) {
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
 
@@ -181,7 +182,7 @@ export default function CheminementCables({ calepinageId, builderApi, lectureSeu
           </span>
         </div>
 
-        <ProposerTrace builderApi={builderApi} lectureSeule={lectureSeule} />
+        <ProposerTrace builderApi={builderApi} lectureSeule={lectureSeule} fermeture={fermeture} />
 
         {/* ACAL641 — motif de parcours et point de collecte, par pan (niveau expert). */}
         <ParcoursDuPan calepinageId={id} troncons={troncons} lectureSeule={lectureSeule} onEnregistre={refetch} />

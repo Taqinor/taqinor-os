@@ -1,0 +1,2 @@
+pièces vues : cal-segmente, cal-bouton-marine, cal-bouton-or
+clavier : {"segmente":{"sorte":"segmente","texte":"Plan","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(12, 19, 53, 0.16) 0px 1px 3px 0px"},"cal-bouton-marine":{"sorte":"cal-bouton-marine","texte":"Confirmer","contour":"solid 2px rgb(35, 66, 181)","ombre":"none"},"cal-bouton-or":{"sorte":"cal-bouton-or","texte":"Poser les panneaux","contour":"solid 2px rgb(35, 66, 181)","ombre":"rgba(201, 154, 43, 0.38) 0px 8px 20px 0px, rgba(255, 255, 255, 0.45) 0px 1px 0px 0px inset"}}

@@ -6,13 +6,14 @@ import { MemoryRouter } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useModeExpert } from '../atelier/modeExpert'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
-import { formatDate, dateHeureMaroc } from '../../../lib/format'
+import { formatDate, formatNumber, dateHeureMaroc } from '../../../lib/format'
 
 vi.mock('../../../api/calepinageApi', () => ({
   default: {
     calepinages: {
       resultat: vi.fn(), exportCsv: vi.fn(), simuler: vi.fn(), diagrammeEnergie: vi.fn(), explications: vi.fn(),
       entreeElectrique: vi.fn(), enregistrerEntreeElectrique: vi.fn(), designContext: vi.fn(), cibleFactures: vi.fn(), pertes: vi.fn(),
+      modulesDisponibles: vi.fn(), couverture: vi.fn(),
     },
     moteur: { resultat: vi.fn() },
     parametres: { get: vi.fn(), update: vi.fn(), profilDepart: vi.fn() },
@@ -22,14 +23,23 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import ListeManques from './ListeManques'
-import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
+import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer, CHAMP_MATERIEL_DIVERGENT } from './PanneauProduction'
 import { publierConceptionRefusee } from './refusPublie'
 import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
+import ResultatHeros from './ResultatHeros'
+import TuilesResultat from './TuilesResultat'
+import { remplirPhrase } from '../commun/useExplications'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
-import { declarerSource, publierResultat } from '../atelier/simulationFraiche'
+import { chiffrageAvecSimulation, declarerSource, kwcFrais, p50Frais, publierResultat } from '../atelier/simulationFraiche'
+import EtapePanneaux from '../atelier/coque/etapes/EtapePanneaux'
+import ResumeAtelier from '../atelier/ResumeAtelier'
+import { sousTitrePose } from '../atelier/coque/projet'
+import { ContexteCoque } from '../atelier/coque/contexteCoque'
+import { peindreBande, peindreTotalProduction, productionSansServie, productionServie, texteProductionServie, texteTotalProduction } from '@roofpro/affichageErp'
+import { chiffresDeLaPose, texteChiffresVariante } from '@roofpro/chiffresVariante'
 import { suivreSimulationDuServeur, reprendreSimulationAuto, viderSimulationsAuto } from './simulationAuto'
 
 beforeEach(() => {
@@ -53,6 +63,41 @@ describe('Lecture unique de resultat/ à l’entrée en Expert (ACAL2075)', () =
     await screen.findByTestId('calx65-bandeau')
     await waitFor(() => expect(screen.getByTestId('cal143-panneau')).toBeInTheDocument())
     expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
+  })
+})
+
+/* UN-CHIFFRE-PROD (rejeu 4, N4) — entre l’enregistrement et la relecture de `resultat/`, la réponse tenue est celle de la
+   pose d’AVANT : ses chiffres ne sont plus dits, ni pendant la relecture ni après son échec. */
+describe('UN-CHIFFRE-PROD — après l’enregistrement, le résultat d’avant n’est plus lu', () => {
+  const ECRANS = [
+    ['bandeau de provenance', (n) => <BandeauProvenanceProduction calepinageId={n} />],
+    ['onglet Production', (n) => <PanneauProduction calepinageId={n} />],
+    ['diagramme de pertes', (n) => <DiagrammePertes calepinageId={n} />],
+  ]
+  let id = 900
+  it.each(ECRANS.flatMap(([nom, ecran]) => [[nom, 'vol', ecran], [nom, 'échec', ecran]]))('%s, relecture en %s', async (_nom, mode, ecran) => {
+    id += 1
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    const servi = (p50) => {
+      const d = exempleContrat('calepinage', 'calepinage_resultat', 'exemple')
+      const vu = JSON.parse(JSON.stringify(d).replaceAll('16800', String(p50))) // l’énergie que le diagramme dit
+      return { ...vu, production: { ...vu.production, total: { ...vu.production.total, p50_kwh: p50 } } }
+    }
+    const dit = (p50) => new RegExp(formatNumber(p50, { decimals: 0 }).replace(/\s/g, '\\s'))
+    declarerSource(id, `${id}|t1`)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi(23895) })
+    render(<MemoryRouter>{ecran(id)}</MemoryRouter>)
+    await waitFor(() => expect(document.body.textContent).toMatch(dit(23895)))
+    act(() => publierPoseModifiee(id, true))
+    let finir
+    calepinageApi.calepinages.resultat.mockImplementation(() => (mode === 'échec'
+      ? Promise.reject(Object.assign(new Error('500'), { response: { status: 500 } })) : new Promise((r) => { finir = r })))
+    // L’enregistrement, comme la page le fait : la nouvelle version de la pose, puis « plus de modification ».
+    await act(async () => { declarerSource(id, `${id}|t2`); publierPoseModifiee(id, false) })
+    expect(document.body.textContent).not.toMatch(dit(23895))
+    if (mode === 'échec') return
+    await act(async () => { finir({ data: servi(20781) }) })
+    await waitFor(() => expect(document.body.textContent).toMatch(dit(20781)))
   })
 })
 
@@ -708,4 +753,447 @@ describe('Expert — Production et diagramme de pertes suivent la lecture publi�
     act(() => publierResultat(1, perime()))
     expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
   })
+})
+
+/* UN-CHIFFRE-PROD (rejeu N21) — 22 panneaux posés, 18 raccordés : le P50 servi compte DÉJÀ les seuls raccordés. Chaque écran
+   dit ce P50 tel quel, jamais un second prorata 18/22 (17 003 à côté de 20 781). Le script du toit ne tourne pas sous
+   vitest : les textes `rp9-*` de l'Expert sont écrits ici par SES fonctions, appelées comme `optimizer.ts` les appelle. */
+describe('Un seul chiffre de production avec des panneaux non raccordés (N21)', () => {
+  const N = 20781
+  const PART = 18 / 22
+  const KWC = 15.62
+  const CARTE = { count: 22, kwc: KWC, annualKwh: 25000, savingsLow: 1, savingsHigh: 2 }
+  const CHIFFRAGE = { kwc: { valeur: KWC, etat: 'servi' }, production_annuelle_kwh: { valeur: 25400, etat: 'servi' } }
+  const servi = () => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+    Object.assign(d, { simule: true, simulation_perimee: false, production_nature: 'simulation_a_jour' })
+    d.pose = { ...d.pose, total_modules: 22, kwc: KWC }
+    d.production.total = { ...d.production.total, kwc: 12.78, p50_kwh: N, complete: true }
+    d.production.hors_chaine = { modules: 4, p50_kwh: null }
+    Object.assign(d.cascade.etapes[0], { kwh_avant: N, kwh_apres: N })
+    return d
+  }
+  const nombres = (texte) => [...texte.matchAll(/(\d[\d\s]*?)\s*kWh\s*\/\s*an/g)].map((m) => Number(m[1].replace(/\s/g, '')))
+  // Les textes du constructeur : la carte « Production », la bande « Année 1 », le Total, la carte de la variante posée.
+  const textesExpert = (chiffrage) => {
+    const prodServie = (kwc) => productionServie(chiffrage, kwc)
+    const posee = chiffresDeLaPose(CARTE, null, prodServie, PART)
+    const pServie = prodServie(posee.kwc) != null ? posee.annualKwh : null
+    const carte = document.createElement('p')
+    peindreTotalProduction(carte, pServie != null ? texteProductionServie(pServie, chiffrage) : productionSansServie(chiffrage, posee.kwc))
+    const bande = document.createElement('p')
+    peindreBande(bande, CARTE, 0, true, chiffrage, false, posee.kwc, PART)
+    return { carte: carte.textContent, bande: bande.textContent,
+      total: texteTotalProduction(CARTE.annualKwh, KWC, true, chiffrage, PART),
+      variante: texteChiffresVariante(CARTE, posee, null, String, String, true) }
+  }
+  const aJour = () => chiffrageAvecSimulation(CHIFFRAGE, p50Frais(servi()), null, kwcFrais(servi()), null,
+    { repondu: true, productionDuRapport: true })
+
+  beforeEach(() => {
+    oublierLecturesServies()
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: servi() })
+    calepinageApi.calepinages.pertes.mockResolvedValue({ data: { postes: [], catalogue: [] } })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: {} })
+  })
+
+  it('Panneaux en Expert (carte, bande, Total) : le P50 servi, jamais ramené une seconde fois aux raccordés', () => {
+    const t = textesExpert(aJour())
+    expect(nombres(t.carte)).toEqual([N])
+    expect(t.carte).toMatch(/simulation/)
+    expect(nombres(t.bande)[0]).toBe(N)
+    expect(nombres(t.total)).toEqual([N])
+    for (const texte of Object.values(t)) expect(nombres(texte).filter((n) => n !== N)).toEqual([])
+  })
+
+  it('sans simulation à jour : « estimation », jamais « simulation »', () => {
+    const t = textesExpert(chiffrageAvecSimulation(CHIFFRAGE, null, null, null, null, { repondu: true }))
+    expect(t.carte).toMatch(/estimation/)
+    expect(t.total).toMatch(/estimation/)
+    for (const texte of Object.values(t)) expect(texte).not.toMatch(/simulation\s*(:|\)|$)/)
+  })
+
+  it('Panneaux en Guidé, résumé « Avancé », Résultats et onglet Production : le même nombre', async () => {
+    const carte = document.createElement('div')
+    document.body.appendChild(carte)
+    const t = textesExpert(aJour())
+    const outil = document.createElement('div')
+    outil.innerHTML = `<p id="rp9-reco-panels">22 × 710 W</p><p id="rp9-reco-kwc">15,62 kWc</p><p id="rp9-reco-prod">${t.carte}</p>`
+    document.body.appendChild(outil)
+    const ecrans = [
+      ['Panneaux', <ContexteCoque.Provider key="p" value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} /></ContexteCoque.Provider>, () => carte],
+      ['Résumé', <ResumeAtelier key="r" calepinageId={7} lireLayout={() => null} />, (c) => c],
+      ['Résultats', <EtapeResultats key="e" calepinageId={7} />, (c) => c],
+      ['Production', <PanneauProduction key="o" calepinageId={7} />, (c) => c],
+    ]
+    for (const [nom, ecran, ou] of ecrans) {
+      const { container } = render(<MemoryRouter>{ecran}</MemoryRouter>)
+      await waitFor(() => expect(ou(container).textContent, nom).toMatch(/20\s781/), { timeout: 8000 })
+      expect(ou(container).textContent, nom).not.toMatch(/17\s003/)
+      cleanup()
+    }
+    outil.remove()
+    carte.remove()
+  })
+})
+
+/* UN-CHIFFRE-EXPERT — des panneaux non raccordés : la puissance POSÉE (`pose.kwc`) est celle de tous les écrans ;
+   `production.total.kwc` ne compte que les raccordés et ne se dit pas « Puissance installée ». */
+const avecNonRaccordes = () => {
+  const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
+  d.production.total.kwc = 5.76
+  d.production.hors_chaine = { modules: 4, p50_kwh: null }
+  return d
+}
+
+describe('UN-CHIFFRE-EXPERT — la « Puissance installée » est la puissance posée', () => {
+  it('le registre des « ? » (production.kwc), rempli par le résultat servi entier, dit la puissance posée', async () => {
+    const { default: registre } = await import('../../../../../backend/django_core/apps/calepinage/data/explications.json')
+    const phrase = remplirPhrase(registre.entrees.find((e) => e.cle === 'production.kwc'), avecNonRaccordes())
+    expect(phrase).toContain('puissance installée de 8,64 kWc')
+    expect(phrase).not.toContain('5,76')
+  })
+
+  it('pose 8,64 kWc, raccordés 5,76 : la tuile Expert dit 8,64 kWc, jamais 5,76', () => {
+    const d = avecNonRaccordes()
+    const { container } = render(
+      <MemoryRouter><ResultatHeros total={d.production.total} simule resultat={d} /></MemoryRouter>)
+    expect(container).toHaveTextContent('8,64 kWc')
+    expect(container).not.toHaveTextContent('5,76')
+  })
+})
+
+describe('UN-CHIFFRE-EXPERT — parité : en-tête, Résultats et Expert, mêmes chaînes', () => {
+  it('panneaux non raccordés : même kWc (en-tête et Expert), mêmes pertes totales (Résultats et Expert)', () => {
+    const d = avecNonRaccordes()
+    const texte = (element) => {
+      const { container } = render(<MemoryRouter>{element}</MemoryRouter>)
+      const lu = container.textContent.replace(/\s+/g, ' ')
+      cleanup()
+      return lu
+    }
+    const enTete = sousTitrePose(d).replace(/\s+/g, ' ')
+    const tuiles = texte(<TuilesResultat data={d} />)
+    const expert = texte(<ResultatHeros total={d.production.total} simule resultat={d} />)
+    const kwc = /(\d[\d ]*,\d+) kWc/
+    const pertes = (bloc, libelle) => bloc.match(new RegExp(`${libelle}\\s*(\\d+,\\d+) ?%`))?.[1]
+
+    expect(enTete.match(kwc)?.[1]).toBe('8,64')
+    expect(expert.match(new RegExp(`Puissance installée${kwc.source}`))?.[1]).toBe(enTete.match(kwc)[1])
+    expect(pertes(tuiles, 'Pertes au total')).toBe('20,1')
+    expect(pertes(expert, 'Pertes totales')).toBe(pertes(tuiles, 'Pertes au total'))
+    // Le productible : mêmes décimales (aucune, comme Résultats et la maquette v2).
+    expect(expert.match(/([\d\s]+(?:,\d+)?) kWh\/kWc/)?.[1].trim()).toBe(tuiles.match(/([\d\s]+(?:,\d+)?) kWh par kWc/)?.[1].trim())
+  })
+})
+
+describe('UN-CHIFFRE-EXPERT — le tableau par pan : productible sans décimale', () => {
+  it('chaque pan dit son productible comme Résultats et l’Expert, sans décimale', async () => {
+    const reponse = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    calepinageApi.calepinages.resultat.mockResolvedValue(reponse)
+    render(<MemoryRouter><PanneauProduction calepinageId={7} /></MemoryRouter>)
+    const tableau = await screen.findByTestId('cal236-par-pan')
+    const pans = reponse.data.production.par_pan
+    expect(pans.some((p) => !Number.isInteger(p.specific_yield_kwh_kwc))).toBe(true)
+    const dits = within(tableau).getAllByRole('row').slice(1).map((r) => r.lastElementChild.textContent.replace(/\s/g, ' '))
+    expect(dits).toEqual(pans.map((p) => `${formatNumber(p.specific_yield_kwh_kwc, { decimals: 0 })} kWh/kWc`.replace(/\s/g, ' ')))
+  })
+})
+
+/* UN-CHIFFRE-PANNEAUX — l'étape Panneaux lit la puissance SERVIE ; un chiffre que seul l'écran connaît se dit. Le script du
+   toit ne tourne pas sous vitest : ses contrôles `rp9-*` sont écrits ici. */
+describe('UN-CHIFFRE-PANNEAUX — l’étape Panneaux dit un seul kWc', () => {
+  const noeuds = []
+  const noeud = (html = '') => {
+    const n = document.body.appendChild(document.createElement('div'))
+    n.innerHTML = html
+    noeuds.push(n)
+    return n
+  }
+  afterEach(async () => {
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    publierPoseModifiee(7, false)
+    cleanup()
+    noeuds.splice(0).forEach((n) => n.remove())
+  })
+  const sansPose = () => enregistre({ total_modules: 0, kwc: null, pans: [] }, 'exemple_vide') // rien d’enregistré
+  const enregistre = (plus = {}, exemple = 'exemple') => {
+    const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', exemple))
+    d.pose = { ...d.pose, ...plus }
+    return d
+  }
+  const monter = ({ resultat = sansPose(), cible = {}, catalogue = { modules: [] }, panneaux = '12 × 717 W', kwc = '8,61 kWc', tiennent = 14, lePlus = false, besoin = '12', builderApi = null, enregistreLe = null } = {}) => {
+    oublierLecturesServies()
+    const c = structuredClone(exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple'))
+    Object.assign(c.cible_factures, cible)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: { lead: 42 } } })
+    calepinageApi.calepinages.cibleFactures.mockResolvedValue({ data: c })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: catalogue })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: {} })
+    calepinageApi.calepinages.couverture.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_cible_factures', 'exemple_couverture') })
+    noeud(`<input id="rp9-need-input" value="${besoin}" ${lePlus ? 'data-le-plus="1"' : ''}>
+      <p id="rp9-need-note" data-tiennent="${tiennent}"></p><p id="rp9-reco-panels">${panneaux}</p><p id="rp9-reco-kwc">${kwc}</p>
+      <select id="rp9-pan-module-select"><option value="">—</option>${catalogue.modules.map((e) => `<option value="${e.module.id}" selected>${e.module.libelle}</option>`).join('')}</select>`)
+    const carte = noeud()
+    const arbre = (props) => (
+      <MemoryRouter><ContexteCoque.Provider value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}>
+        <EtapePanneaux calepinageId={7} builderApi={builderApi} enregistreLe={enregistreLe} {...props} /></ContexteCoque.Provider></MemoryRouter>)
+    const vue = render(arbre({}))
+    relancer = (props) => vue.rerender(arbre(props))
+    return carte
+  }
+  let relancer = null
+  /** Le geste d'atelier puis son enregistrement : l'écran porte la nouvelle pose, `resultat/` est relu (vol ou échec). */
+  const enregistrerEnAtelier = async (mode, { panneaux, kwc }) => {
+    await bouger(true)
+    document.getElementById('rp9-reco-panels').textContent = panneaux
+    document.getElementById('rp9-reco-kwc').textContent = kwc
+    calepinageApi.calepinages.resultat.mockImplementation(mode === 'échec'
+      ? () => Promise.reject(Object.assign(new Error('500'), { response: { status: 500 } })) : () => new Promise(() => {}))
+    await bouger(false)
+    relancer({ enregistreLe: 't2' })
+  }
+  const bande = () => screen.getByTestId('cal-sur-carte-resume').textContent.replace(/\s+/g, ' ')
+  const max = () => screen.getByTestId('cal-panneaux-option-max')
+  const facture = () => screen.getByTestId('cal-panneaux-option-facture')
+
+  it('« Couvrir la facture » : deux décimales, comme partout (module converti et conception du lead)', async () => {
+    const module = { id: 'produit-1', libelle: 'Panneau 710 Wc', pmaxWc: 710, longueurMm: 2384, largeurMm: 1303 }
+    monter({ cible: { kwc: 6.9, panneaux: 12, module_wc: 580 },
+      catalogue: { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } } })
+    await waitFor(() => expect(facture()).toHaveTextContent('10 panneaux de 710 W · 7,10 kWc'))
+    expect(facture()).toHaveTextContent('12 panneaux de 580 W, 6,90 kWc.')
+  })
+
+  const demandee = (kwc) => expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, kwc)
+
+  it('« Le plus de panneaux » sans valeur servie : le kWc est dit « estimation »', async () => {
+    monter({ panneaux: '12 × 615 W' })
+    await waitFor(() => expect(max()).toHaveTextContent('14 panneaux · 8,61 kWc (estimation)'))
+    await waitFor(() => demandee(8.61))
+  })
+
+  it('« Le plus de panneaux » posé : la part est demandée au kWc affiché, et le chiffre se dit', async () => {
+    monter({ kwc: '8,58 kWc', lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,58 kWc (estimation)'))
+    await waitFor(() => demandee(8.58))
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    act(() => publierPoseModifiee(7, true))
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,58 kWc (non enregistré)'))
+  })
+
+  it('« Le plus de panneaux » à la taille de la pose enregistrée : le kWc servi, sans mention', async () => {
+    monter({ resultat: enregistre({ total_modules: 12, kwc: 8.58 }, 'exemple_perime'), lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,58 kWc'))
+    expect(max().textContent).not.toMatch(/8,61|estimation|non enregistré/)
+    await waitFor(() => demandee(8.58))
+  })
+
+  it('« Couvrir la facture », moins de panneaux tiennent : le kWc est dit « estimation », puis « non enregistré »', async () => {
+    monter({ panneaux: '8 × 580 W', kwc: '4,64 kWc', tiennent: 8 })
+    await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,64 kWc (estimation) · 12 cible'))
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    act(() => publierPoseModifiee(7, true))
+    await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,64 kWc (non enregistré)'))
+  })
+
+  it('« Couvrir la facture », la pose enregistrée compte ce qui tient : son kWc servi', async () => {
+    monter({ resultat: enregistre({ total_modules: 8, kwc: 4.58, puissance_module_wc: 580 }, 'exemple_perime'), panneaux: '8 × 580 W', kwc: '4,64 kWc', tiennent: 8 })
+    await waitFor(() => expect(facture()).toHaveTextContent('8 panneaux · 4,58 kWc · 12 cible'))
+  })
+
+  const bouger = async (oui) => {
+    const { publierPoseModifiee } = await import('../atelier/simulationFraiche')
+    act(() => publierPoseModifiee(7, oui))
+  }
+
+  it('bande « Puissance » : scène modifiée, le kWc du document se dit « non enregistré »', async () => {
+    const carte = monter({ resultat: enregistre({ total_modules: 12, kwc: 8.58 }, 'exemple_perime') })
+    await waitFor(() => expect(carte.textContent).toContain('8,58 kWc'))
+    expect(carte.textContent).not.toMatch(/non enregistré/)
+    await bouger(true)
+    await waitFor(() => expect(carte.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc (non enregistré)'))
+    await bouger(false)
+    cleanup()
+    noeuds.splice(0).forEach((n) => n.remove())
+    const autre = monter({ resultat: enregistre({ total_modules: 8, kwc: 5.72 }, 'exemple_perime') }) // 12 à l’écran, 8 servis
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalled())
+    await waitFor(() => expect(autre.textContent.replace(/\s+/g, ' ')).toContain('8,61 kWc'))
+    expect(autre.textContent).not.toMatch(/non enregistré|5,72/) // le résultat servi d’une autre pose ne fait pas un brouillon
+  })
+
+  it.each(['vol', 'échec'])('pose 12 → 15 ENREGISTRÉE, relecture en %s : la bande ne dit pas « non enregistré »', async (mode) => {
+    monter({ resultat: enregistre(), enregistreLe: 't1', panneaux: '12 × 720 W', kwc: '8,64 kWc' })
+    await waitFor(() => expect(bande()).toContain('13 000 kWh'))
+    await enregistrerEnAtelier(mode, { panneaux: '15 × 720 W', kwc: '10,80 kWc' })
+    await waitFor(() => expect(bande()).toContain('Panneaux15Puissance10,80 kWc'))
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2))
+    expect(bande()).not.toMatch(/non enregistré|8,64|13 000/)
+  })
+
+  it.each(['vol', 'échec'])('module 720 → 580 W ENREGISTRÉ, relecture en %s : aucun chiffre de l’ancienne pose', async (mode) => {
+    monter({ resultat: enregistre(), enregistreLe: 't1', panneaux: '12 × 720 W', kwc: '8,64 kWc', lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(bande()).toContain('13 000 kWh'))
+    await enregistrerEnAtelier(mode, { panneaux: '12 × 580 W', kwc: '6,96 kWc' })
+    await waitFor(() => expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(bande()).toContain('6,96 kWc'))
+    await waitFor(() => expect(bande()).toContain(mode === 'échec' ? 'n’a pas pu être lue' : 'Calcul en cours'))
+    expect(bande() + max().textContent).not.toMatch(/8,64|13 000|71|non enregistré/)
+  })
+
+  it.each(['chargement', 'échec'])('resultat/ en %s : la bande dit « estimation », comme la carte', async (mode) => {
+    const carte = monter({ lePlus: true, tiennent: 12, resultat: null })
+    calepinageApi.calepinages.resultat.mockImplementation(mode === 'échec'
+      ? () => Promise.reject(Object.assign(new Error('500'), { response: { status: 500 } })) : () => new Promise(() => {}))
+    relancer({ enregistreLe: 't2' })
+    await waitFor(() => expect(max()).toHaveTextContent('12 panneaux · 8,61 kWc (estimation)'))
+    await waitFor(() => expect(carte.textContent.replace(/\s+/g, ' ')).toContain('Puissance8,61 kWc (estimation)'))
+  })
+
+  it('« Total du site » : le kWc servi quand la scène est enregistrée, sinon le chiffre de l’écran est dit', async () => {
+    // toit 12 × (8,61 kWc) + champ au sol de 18 modules : 30 panneaux, 21,39 kWc calculés à l’écran ; servi : 21,30 kWc
+    const builderApi = { serializeLayout: () => ({ zones: [{ geometry: { count: 12, kwc: 8.61 } }],
+      poseSurfaces: [{ kind: 'sol', id: 'sol-1', engine: { modules: 18 }, moduleWc: 710 }] }) }
+    const lu = (carte) => carte.textContent.replace(/\s+/g, ' ')
+    const carte = monter({ resultat: enregistre({ total_modules: 30, kwc: 21.3 }, 'exemple_perime'), builderApi })
+    await waitFor(() => expect(lu(carte)).toContain('30 panneaux · 21,30 kWc'))
+    expect(lu(carte)).not.toMatch(/21,39|non enregistré/) // « ce pan » (8,61, écran seul) reste dit « estimation »
+    await bouger(true)
+    await waitFor(() => expect(lu(carte)).toContain('30 panneaux · 21,39 kWc (non enregistré)'))
+    await bouger(false)
+    cleanup()
+    noeuds.splice(0).forEach((n) => n.remove())
+    const sans = monter({ builderApi }) // aucune pose servie : le total de l’écran est une estimation
+    await waitFor(() => expect(lu(sans)).toContain('30 panneaux · 21,39 kWc (estimation)'))
+  })
+
+  it.each(['exemple', 'exemple_perime'])('parité (%s) : l’en-tête et l’étape Panneaux disent le même kWc et le même compte', async (exemple) => {
+    const resultat = enregistre({}, exemple)
+    const entete = sousTitrePose(resultat, null)
+    const [kwc] = entete.match(/\d+,\d{2}\s*kWc/)
+    const carte = monter({ resultat, lePlus: true, tiennent: 12 })
+    await waitFor(() => expect(max()).toHaveTextContent(`12 panneaux · ${kwc}`))
+    expect(entete).toContain('12 panneaux')
+    expect(carte.textContent).toContain(kwc) // la bande : « Puissance »
+    expect(document.body.textContent).not.toMatch(/estimation|non enregistré/)
+    expect(carte.textContent + screen.getByTestId('cal-panneaux-option-max').textContent).not.toContain('8,61')
+  })
+
+  it('bande publiée : le « ? » de la puissance dit le kWc posé, jamais celui des seuls panneaux raccordés', async () => {
+    const { default: registre } = await import('../../../../../backend/django_core/apps/calepinage/data/explications.json')
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    vi.resetModules() // le registre est lu une fois par page : page neuve
+    const Etape = (await import('../atelier/coque/etapes/EtapePanneaux')).default
+    const Coque = (await import('../atelier/coque/contexteCoque')).ContexteCoque
+    const resultat = enregistre()
+    resultat.production.total.kwc = 5.76
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: resultat })
+    calepinageApi.calepinages.designContext.mockResolvedValue({ data: { calepinage: {} } })
+    calepinageApi.calepinages.modulesDisponibles.mockResolvedValue({ data: { modules: [] } })
+    calepinageApi.calepinages.entreeElectrique.mockResolvedValue({ data: {} })
+    const carte = noeud()
+    render(<MemoryRouter><Coque.Provider value={{ noeuds: { surCarte: carte }, prendrePied: () => () => {} }}><Etape calepinageId={7} /></Coque.Provider></MemoryRouter>)
+    const aide = () => carte.querySelector('[data-grandeur="production.kwc"]')
+    await waitFor(() => expect(aide()).not.toBeNull())
+    fireEvent.click(aide())
+    expect(await screen.findByText(/puissance installée de 8,64 kWc/)).toBeInTheDocument()
+  })
+})
+
+describe('UN-CHIFFRE-PANNEAUX — le « ? » du P50 dit les raccordés SUR les posés', () => {
+  it('pose 8,64 kWc, raccordés 5,76 : les deux puissances, nommées (Expert et résultat servi entier)', async () => {
+    const { default: registre } = await import('../../../../../backend/django_core/apps/calepinage/data/explications.json')
+    const attendu = /panneaux raccordés \(5,76 kWc sur 8,64 kWc posés\)/
+    expect(remplirPhrase(registre.entrees.find((e) => e.cle === 'production.p50_kwh'), avecNonRaccordes())).toMatch(attendu)
+    calepinageApi.calepinages.explications.mockResolvedValue({ data: registre })
+    vi.resetModules() // le registre est lu une fois par page : page neuve
+    const Heros = (await import('./ResultatHeros')).default
+    const d = avecNonRaccordes()
+    const { container } = render(<MemoryRouter><Heros total={d.production.total} simule resultat={d} /></MemoryRouter>)
+    await waitFor(() => expect(container.querySelector('[data-grandeur="production.p50_kwh"]')).not.toBeNull())
+    fireEvent.click(container.querySelector('[data-grandeur="production.p50_kwh"]'))
+    expect(await screen.findByText(attendu)).toBeInTheDocument()
+  })
+})
+
+/* Une écriture restée sans réponse (20 s) a pu aboutir : l'écran RELIT le serveur. Pour une simulation, « retrouvée » =
+   le serveur la dit en file ou faite ; pour la reprise du matériel, l'entrée électrique porte les deux désignations. */
+describe('BoutonCalculer — écriture restée sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const contrat = (variante) => exempleContrat('calepinage', 'calepinage_resultat', variante)
+  const perime = contrat('exemple_perime')
+  const rendreBouton = (props) => render(
+    <MemoryRouter><BoutonCalculer calepinageId={1} data={perime} intervalleMs={5} {...props} /></MemoryRouter>,
+  )
+  const enFile = contrat('exemple_perime') // le contrat servi, avec le seul drapeau « en file » levé
+  enFile.simulation_automatique.en_cours = true
+
+  it('simulation : le serveur la dit en file ⇒ l’écran se rafraîchit, aucun refus', async () => {
+    calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: enFile })
+    const onTermine = vi.fn()
+    rendreBouton({ onTermine })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(1)
+  })
+
+  it('simulation : le serveur la dit faite (nouveau calcul) ⇒ réussi', async () => {
+    calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('exemple') })
+    const onTermine = vi.fn()
+    rendreBouton({ onTermine })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+  })
+
+  it('simulation : le serveur porte encore l’ancien état ⇒ non confirmée, dit en clair', async () => {
+    calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: perime })
+    const onTermine = vi.fn()
+    rendreBouton({ onTermine })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    const refus = await screen.findByTestId('calx48-refus', {}, { timeout: 4500 })
+    expect(refus).toHaveTextContent('le lancement de la simulation n’est pas confirmé')
+    expect(refus).not.toHaveTextContent('refusée')
+    expect(onTermine).not.toHaveBeenCalled()
+  }, 15000)
+
+  const divergent = { response: { status: 409, data: { [CHAMP_MATERIEL_DIVERGENT]: ['Le matériel diffère du devis.'] } } }
+  const materiel = { module: { produit_id: 11 }, onduleur: { produit_id: 22 } }
+  const reprendre = async (entreeRelue) => {
+    calepinageApi.calepinages.simuler.mockRejectedValueOnce(divergent)
+      .mockResolvedValue({ data: { deja_calcule: true } })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: { materiel, entree: {} } })
+      .mockResolvedValue({ data: { materiel, entree: entreeRelue } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(EXPIRE)
+    rendreBouton({})
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    fireEvent.click(await screen.findByTestId('cal-reprendre-materiel'))
+  }
+
+  it('reprise du matériel : l’entrée relue porte les désignations ⇒ la simulation est relancée', async () => {
+    await reprendre({ module_produit: 11, onduleur_produit: 22 })
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(1, { forcer: true }), { timeout: 4500 })
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+  }, 15000)
+
+  it('reprise du matériel : l’entrée relue porte l’ancien état ⇒ non confirmé, aucune relance', async () => {
+    await reprendre({})
+    await waitFor(() => expect(screen.getByTestId('calx48-refus'))
+      .toHaveTextContent('l’enregistrement n’est pas confirmé'), { timeout: 4500 })
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(1)
+  }, 15000)
 })

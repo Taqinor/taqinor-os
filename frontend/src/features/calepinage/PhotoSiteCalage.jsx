@@ -378,12 +378,12 @@ export default function PhotoSiteCalage({ calepinageId: idPropose, documentVivan
     setEnregistrement(true)
     setMessage(null)
     const res = await ecrireSection({
-      calepinageId, cle: 'underlay', valeur, empreinte: doc.empreinte, documentVivant,
+      calepinageId, cle: 'underlay', valeur, empreinte: doc.empreinte, documentVivant, documentLu: doc,
     })
     setEnregistrement(false)
     if (res.ok) {
       doc.appliquerSection('underlay', valeur, res.empreinte)
-      setMessage(succes)
+      setMessage(res.avis ? `${succes} ${res.avis}` : succes)
     } else if (res.conflit) {
       setMessage('La conception a changé ailleurs : elle est relue, recommencez.')
       doc.recharger()

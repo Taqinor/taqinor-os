@@ -2,9 +2,7 @@ import { useParams } from 'react-router-dom'
 import {
   Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis, Tooltip,
 } from 'recharts'
-import { useEffect, useState } from 'react'
-import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
-import useResource from '../../../hooks/useResource'
+import useResultatDeLaPose from './resultatDeLaPose'
 import { formatNumber, formatPercent } from '../../../lib/format'
 import { Card } from '../../../ui'
 import RetourAtelier from '../atelier/RetourAtelier'
@@ -14,7 +12,7 @@ import { ChartFrame, ChartTooltip, ChartEmpty } from '../../../ui/charts'
 import {
   CHART_TOKENS, CHART_GRID_STYLE, BAR_RADIUS, animationDuration, CHART_ANIM_EASING,
 } from '../../../ui/charts/chart-theme.js'
-import { CASCADE_ARRIVEE, CASCADE_DEPART, construireCascadeDetaillee, libelleSource, texteEnergieLivree } from './DiagrammePertes.helpers'
+import { construireCascadeDetaillee, libelleSource, texteEnergieLivree } from './DiagrammePertes.helpers'
 import CascadePertesLignes from './CascadePertesLignes'
 import EtatEcranAtelier from '../atelier/EtatEcranAtelier'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
@@ -32,19 +30,16 @@ import Pourquoi from '../commun/Pourquoi'
 
    ZÉRO CALCUL DE PERTE CÔTÉ ÉCRAN. Les postes viennent tels quels de
    `production.pertes` (contrat partagé `calepinage_resultat.json`, CAL139/
-   CAL244) : `poste`, `libelle`, `pct`, `source`. La SEULE chose calculée ici
-   est la position CUMULÉE des barres en cascade (`haut`/`bas` d'un même
-   poste) — un pur positionnement visuel, jamais une perte recalculée : la
-   somme des `pct` affichés reste EXACTEMENT celle des postes servis.
+   CAL244) : `poste`, `libelle`, `pct`, `source`. Sans chaîne servie, rien n'en
+   est déduit : ni cumul, ni énergie restante, ni énergie livrée.
 
    UN POSTE NON SOURCÉ (`source: null`) est rendu HACHURÉ et NOMMÉ, jamais
    dissimulé : le remplissage bascule sur le motif `url(#cal143-hachure)`
    plutôt que sur un ton plein, et la table équivalente (`ChartFrame`) écrit
    « — » à la colonne Source plutôt que d'inventer une provenance.
 
-   La cascade est un BarChart empilé recharts (déjà présent au dépôt,
-   `frontend/package.json`) : une série `base` invisible (offset) + une série
-   `perte` visible, tokens de couleur du kit graphique — donc lisible en clair
+   Les postes saisis sont un BarChart recharts (déjà présent au dépôt,
+   `frontend/package.json`) : une barre par poste, tokens de couleur du kit graphique — donc lisible en clair
    ET en sombre sans une seule couleur en dur.
 
    CALX48 — LA CASCADE SÉQUENTIELLE (`resultat['cascade']`, CALX141) PRIME SUR
@@ -58,26 +53,15 @@ import Pourquoi from '../commun/Pourquoi'
    deux est affichée — jamais un panneau muet sur sa propre provenance.
    ========================================================================== */
 
-/** Construit la cascade : chaque poste consomme le `pct` servi, en cumul, sans
-    recalculer aucune perte — juste la position visuelle des barres. */
-function construireCascade(pertes) {
-  let courant = 100
-  const etapes = [{ nom: CASCADE_DEPART, base: 0, valeur: 100, total: true }]
-  for (const poste of pertes) {
-    const pct = Number(poste.pct) || 0
-    const bas = courant - pct
-    etapes.push({
-      nom: poste.libelle || poste.poste,
-      base: Math.max(bas, 0),
-      valeur: pct,
-      total: false,
-      source: poste.source ?? null,
-      poste: poste.poste,
-    })
-    courant = bas
-  }
-  etapes.push({ nom: CASCADE_ARRIVEE, base: 0, valeur: Math.max(courant, 0), total: true })
-  return etapes
+/** Sans étapes servies : les postes saisis TELS QUELS, une barre chacun. Aucun cumul ni « énergie livrée » : la chaîne
+    les applique l'un après l'autre, leur somme à l'écran serait un second chiffre, faux, à côté du total servi. */
+function lignesDesPostes(pertes) {
+  return pertes.map((poste) => ({
+    nom: poste.libelle || poste.poste,
+    valeur: Number(poste.pct) || 0,
+    source: poste.source ?? null,
+    poste: poste.poste,
+  }))
 }
 
 
@@ -109,17 +93,11 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
   const id = calepinageId ?? idRoute
   const expert = useExpertParUrl()
 
-  const { data: lu, loading, error, refetch } = useResource(
-    () => relireResultatPartage(id), id, // ACAL2075 — lecture partagée
-    { select: (r) => r.data, errorMessage: 'Diagramme de pertes indisponible.' },
-  )
-  // N12 — la dernière lecture PUBLIÉE prime (enregistrement, fin de simulation, autre écran), sans seconde requête.
-  const [publie, setPublie] = useState(null)
-  useEffect(() => ecouterResultat(id, (d) => setPublie({ id, data: d })), [id])
-  const data = publie?.id === id ? publie.data : lu
+  // ACAL2075 — lecture partagée ; N12 — la dernière publiée prime ; UN-CHIFFRE-PROD — jamais celle d'avant l'enregistrement.
+  const { data, loading, error, refetch, depasse } = useResultatDeLaPose(id, { errorMessage: 'Diagramme de pertes indisponible.' })
 
-  if (loading || error) {
-    return <EtatEcranAtelier id={id} loading={loading} error={error} testIdErreur="cal143-erreur" hauteurMin={HAUTEUR_RESERVEE} />
+  if (loading || error || depasse) {
+    return <EtatEcranAtelier id={id} loading={loading || !error} error={error} testIdErreur="cal143-erreur" hauteurMin={HAUTEUR_RESERVEE} />
   }
 
   const pertes = data?.pertes ?? []
@@ -171,7 +149,7 @@ export default function DiagrammePertes({ calepinageId, sourcesOuvertes, onSourc
 }
 
 function DiagrammePertesCascade({ pertes }) {
-  const etapes = construireCascade(pertes)
+  const etapes = lignesDesPostes(pertes)
   const dur = animationDuration()
 
   const colonnes = [
@@ -180,9 +158,9 @@ function DiagrammePertesCascade({ pertes }) {
       key: 'valeur',
       header: 'Perte',
       align: 'right',
-      format: (v, row) => (row.total ? `${formatPercent(v, { decimals: 1 })} (cumulé)` : formatPercent(v, { decimals: 1 })),
+      format: (v) => formatPercent(v, { decimals: 1 }),
     },
-    { key: 'source', header: 'Source', format: (v, row) => (row.total ? '—' : libelleSource(v)) },
+    { key: 'source', header: 'Source', format: (v) => libelleSource(v) },
   ]
 
   return (
@@ -201,7 +179,7 @@ function DiagrammePertesCascade({ pertes }) {
       </svg>
 
       <ChartFrame
-        label="Diagramme de pertes en cascade, de l'irradiance incidente à l'énergie livrée"
+        label="Postes de pertes saisis, poste par poste"
         columns={colonnes}
         rows={etapes}
         getRowKey={(row) => row.nom}
@@ -223,7 +201,6 @@ function DiagrammePertesCascade({ pertes }) {
             height={50}
           />
           <YAxis
-            domain={[0, 100]}
             tick={{ fontSize: 11, fill: CHART_TOKENS.axis }}
             tickLine={false}
             axisLine={false}
@@ -232,17 +209,13 @@ function DiagrammePertesCascade({ pertes }) {
           <Tooltip
             content={(
               <ChartTooltip
-                format={(v, name, entry) => (entry?.payload?.total
-                  ? formatPercent(v, { decimals: 1 })
-                  : `${formatPercent(v, { decimals: 1 })} · ${libelleSource(entry?.payload?.source)}`)}
+                format={(v, name, entry) => `${formatPercent(v, { decimals: 1 })} · ${libelleSource(entry?.payload?.source)}`}
               />
             )}
           />
-          <Bar dataKey="base" stackId="cascade" fill="transparent" isAnimationActive={false} />
           <Bar
             dataKey="valeur"
             name="Poste"
-            stackId="cascade"
             radius={BAR_RADIUS}
             isAnimationActive={dur > 0}
             animationDuration={dur}
@@ -251,9 +224,7 @@ function DiagrammePertesCascade({ pertes }) {
             {etapes.map((etape) => (
               <Cell
                 key={etape.nom}
-                fill={etape.total
-                  ? CHART_TOKENS.primary
-                  : (etape.source ? CHART_TOKENS.warning : 'url(#cal143-hachure)')}
+                fill={etape.source ? CHART_TOKENS.warning : 'url(#cal143-hachure)'}
               />
             ))}
           </Bar>

@@ -1,6 +1,6 @@
 import { Badge } from '../../../../ui'
 import {
-  formatDate, formatDateTime, formatNumber, formatPercent,
+  ecartEstNul, formatDate, formatDateTime, formatNumber, formatPercent,
 } from '../../../../lib/format'
 import {
   AFaire, BoutonEcran, Ligne, Rangee, SuiteListe, Titre, Vide,
@@ -126,7 +126,7 @@ function Etats({ d }) {
         <Ligne etiquette="Devis lié">
           {devis.reference} · {devis.statut}
           {devis.a_jour === false ? ' · pas à jour avec le calepinage' : ''}
-          {devis.ecart_pct != null ? ` · écart ${formatPercent(devis.ecart_pct, { decimals: 1 })}` : ''}
+          {devis.ecart_pct != null && !ecartEstNul(devis.ecart_pct) ? ` · écart ${formatPercent(devis.ecart_pct, { decimals: 1 })}` : ''}
         </Ligne>
       ) : <Ligne etiquette="Devis lié">aucun</Ligne>}
       {d.approbation?.exigee && (

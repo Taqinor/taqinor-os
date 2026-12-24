@@ -564,7 +564,8 @@ describe('J1 — tuiles tenues hors de l’atelier, orientation certaine', () =>
     api.resultat.mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
     api.resultat.mockResolvedValue({ data: { ...RESULTAT, production: { total: { p50_kwh: 1, complete: false } } } })
     rendre()
-    await waitFor(() => expect(chiffres()).toHaveLength(1))
+    await screen.findByTestId('client-plan')
+    expect(chiffres()).toHaveLength(0) // résultat non lu : aucun nombre de panneaux recompté sur le document
     await waitFor(() => expect(chiffres()).toHaveLength(2), { timeout: 9000 })
     expect(api.resultat).toHaveBeenCalledTimes(2)
     expect(api.layout).toHaveBeenCalledTimes(1) // la lecture réussie n'est pas refaite
@@ -1002,6 +1003,123 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
   })
 })
 
+describe('UN-CHIFFRE-CLIENT — le nombre de panneaux montré est la pose SERVIE', () => {
+  const SIMULE = exempleContrat('calepinage', 'calepinage_resultat')
+  const CONCEPTION = { ...CHIFFRAGE, kwc: { ...CHIFFRAGE.kwc, valeur: SIMULE.pose.kwc } }
+  // Le dossier 8 + 4 du contrat : un pan en `panels` (ou en `count`), l'autre en `count` seul (le serveur le compte).
+  const enCount = (id, n) => ({ ...ZONE, id, geometry: { ...ZONE.geometry, panels: undefined, count: n } })
+  const enPanels = (id, n) => ({ ...ZONE, id, geometry: { ...ZONE.geometry, panels: Array.from({ length: n }, (_, i) => ({ cx: i, cy: 0 })) } })
+  const [A, B] = SIMULE.pose.pans.map((p) => p.modules)
+
+  it.each([
+    ['8 en panels + 4 en count', () => [enPanels('z1', A), enCount('z2', B)]],
+    ['tout en count', () => [enCount('z1', A), enCount('z2', B)]],
+  ])('%s : 12 panneaux, les kWc et la production servis, formatés comme l’en-tête de l’atelier', async (_nom, zones) => {
+    const { sousTitrePose } = await import('../atelier/coque/projet')
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: zones() }, empreinte_document: 'e' } })
+    api.designContext.mockResolvedValue(contexteAvec(CONCEPTION))
+    api.resultat.mockResolvedValue({ data: SIMULE })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument())
+    const enTete = sousTitrePose(SIMULE).split(' · ')
+    const panneaux = screen.getByTestId('client-tuile-panneaux').querySelector('.cal-client-marine-valeur').textContent
+    expect(`${panneaux} panneaux`).toBe(enTete[0])
+    expect(panneaux).toBe('12')
+    expect(Number(screen.getByTestId('client-tuile-kwh').querySelector('.cal-client-marine-gros').textContent.replace(/\D/g, '')))
+      .toBe(Math.round(SIMULE.production.total.p50_kwh))
+    // Sans production, la tuile de puissance prend la place de la part : le même kWc que l'en-tête.
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const kwc = tuilesClient({ zones: zones() }, { ...SIMULE, simulation_perimee: true }, null).find((t) => t.cle === 'kwc')
+    expect(`${kwc.valeur} kWc`).toBe(enTete[1])
+  })
+
+  it('le document dessiné ne compte pas comme la pose servie : le nombre SERVI reste, puissance et production se taisent', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const tuiles = tuilesClient({ zones: [enPanels('z1', A)] }, SIMULE, null)
+    expect(tuiles.map((t) => [t.cle, t.valeur])).toEqual([['panneaux', '12']])
+  })
+
+  it('pose non servie (résultat absent) : aucun nombre de panneaux recompté sur le document', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    expect(tuilesClient({ zones: [enPanels('z1', A)] }, null, null)).toEqual([])
+  })
+})
+
+describe('UN-CHIFFRE-CLIENT — `resultat/` sans réponse : l’écran client le dit, sans chiffre recompté', () => {
+  const ILLISIBLE = 'Les chiffres de cette installation n’ont pas pu être lus.'
+  const ATTENTE = 'Lecture des chiffres de votre installation…'
+  const ecran = () => screen.getByTestId('cal-vue-client').textContent
+  it('la panne de lecture se dit dans une notice lisible, à la place de la carte des chiffres', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = ['49-jetons-v2.css', '58-telephone.css', '56-coque-responsive.css']
+      .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')).join('\n')
+    document.head.appendChild(style)
+    try {
+      api.designContext.mockResolvedValue(contexteAvec(CHIFFRAGE))
+      api.resultat.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }))
+      rendre()
+      await waitFor(() => expect(ecran()).toContain(ILLISIBLE))
+      const notice = screen.getByTestId('cal-vue-client').querySelector('[data-zone="client-lecture"]')
+      expect(notice.className).toContain('cal-client-repli-retard')
+      expect(notice.parentElement.className).toBe('cal-client-marine-bloc')
+      expect(getComputedStyle(notice).position).toBe('static')
+    } finally {
+      style.remove()
+    }
+  })
+  for (const [cas, chiffrage] of [['conception servie', CHIFFRAGE], ['sans conception', null]]) {
+    it(`lecture en échec, ${cas} : la phrase et « Réessayer », qui relit ; jamais « à la mise à jour de la conception »`, async () => {
+      api.designContext.mockResolvedValue(contexteAvec(chiffrage))
+      api.resultat.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }))
+      rendre()
+      await screen.findByTestId('client-plan')
+      await waitFor(() => expect(ecran()).toContain(ILLISIBLE))
+      expect(chiffres()).toHaveLength(0)
+      expect(ecran()).not.toMatch(/mise à jour de la conception|500|panneaux|kWc|kWh/)
+      api.resultat.mockResolvedValue({ data: RESULTAT })
+      fireEvent.click(within(screen.getByTestId('cal-vue-client')).getByRole('button', { name: 'Réessayer' }))
+      await waitFor(() => expect(chiffres()).toHaveLength(3))
+      expect(ecran()).not.toContain(ILLISIBLE)
+    })
+    it(`lecture en cours, ${cas} : l’attente est dite, aucune phrase de mise à jour`, async () => {
+      api.designContext.mockResolvedValue(contexteAvec(chiffrage))
+      api.resultat.mockImplementation(() => new Promise(() => {}))
+      rendre()
+      await screen.findByTestId('client-plan')
+      expect(ecran()).toContain(ATTENTE)
+      expect(chiffres()).toHaveLength(0)
+      expect(ecran()).not.toMatch(/mise à jour de la conception|pas pu être lus/)
+    })
+  }
+})
+
+describe('UN-CHIFFRE-CLIENT — le toit enregistré illisible n’est pas « aucun toit »', () => {
+  const ecran = () => screen.getByTestId('cal-vue-client').textContent
+  it('lecture du document en échec : l’écran le dit, « Réessayer » relit ; jamais « Aucun toit » ni numéro', async () => {
+    api.layout.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }))
+    rendre()
+    await waitFor(() => expect(ecran()).toContain('Le toit enregistré n’a pas pu être lu.'))
+    expect(ecran()).toContain('Les chiffres de cette installation n’ont pas pu être lus.')
+    expect(ecran()).not.toMatch(/Aucun toit|500|panneaux|kWc|kWh/)
+    expect(chiffres()).toHaveLength(0)
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE], activeAreaId: 'z1' }, empreinte_document: 'e' } })
+    fireEvent.click(within(screen.getByTestId('cal-vue-client')).getByRole('button', { name: 'Réessayer' }))
+    await screen.findByTestId('client-plan')
+    await waitFor(() => expect(chiffres()).toHaveLength(3))
+    expect(ecran()).not.toMatch(/pas pu être/)
+  })
+  it('lecture du document en cours : l’attente est dite, ni échec ni « Aucun toit »', async () => {
+    api.layout.mockImplementation(() => new Promise(() => {}))
+    rendre()
+    await waitFor(() => expect(api.resultat).toHaveBeenCalled())
+    await waitFor(() => expect(ecran()).toContain('Lecture des chiffres de votre installation…'))
+    expect(ecran()).toContain('Lecture du toit enregistré…')
+    expect(ecran()).not.toMatch(/Aucun toit|pas pu être/)
+    expect(chiffres()).toHaveLength(0)
+  })
+})
+
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,
    le pied (chevron, partage). Aucun chiffre ni prix de plus : seules les données servies. */
 describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
@@ -1396,7 +1514,7 @@ describe('R5D-N1 — vue client en paysage court', () => {
       + '<footer class="cal-tel-pied"></footer></div>'
     document.body.appendChild(hote)
     try {
-      const valeur = (sel, nom) => regles.filter((r) => r.selectorText && hote.querySelector(sel)?.matches(r.selectorText))
+      const valeur = (sel, nom) => regles.filter((r) => r.selectorText && !r.selectorText.includes('::') && hote.querySelector(sel)?.matches(r.selectorText))
         .map((r) => r.style.getPropertyValue(nom)).filter(Boolean).pop()
       expect(valeur('.cal-tel', 'display')).toBe('grid')
       expect(valeur('.cal-client-scene', 'grid-row')).toBe('1 / span 2')
@@ -1426,5 +1544,46 @@ describe('lot 69 : la grande valeur de la vue client garde son séparateur de mi
     expect(nombreGrand(950)).toBe('950')
     expect(nombreGrand(1234567)).toBe('1\u00a0234\u00a0567')
     expect(nombreGrand(11531)).not.toBe('11531')
+  })
+})
+
+/* ACAL1837 / ACAL1838 (preuves 76) — cotes des maquettes TelephoneClient et Presentation. jsdom ne calcule aucune mise en page :
+   les RÈGLES qui portent les cotes sont lues dans la feuille (la dernière qui s'applique l'emporte). */
+describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes des maquettes', () => {
+  const monter = async () => {
+    const { readFileSync } = await import('node:fs')
+    const source = document.createElement('style')
+    source.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/58-telephone.css`, 'utf8')
+    document.head.appendChild(source)
+    const hote = document.createElement('div')
+    hote.innerHTML = '<div class="cal-coque" data-presentation="1"><div class="cal-client-soleil">'
+      + '<span class="cal-client-soleil-quand"></span><div class="cal-client-soleil-piste"><input class="cal-pan-heure"></div></div>'
+      + '<div class="cal-client-nuit"><hr class="cal-client-marine-filet"><div class="cal-client-marine-grille"></div>'
+      + '<div class="cal-client-marine-mentions"></div></div></div>'
+    document.body.appendChild(hote)
+    const bureau = [...source.sheet.cssRules].filter((r) => r.media && /min-width:\s*1024px/.test(r.media.mediaText))
+      .flatMap((r) => [...r.cssRules])
+    const lire = (regles) => (sel, nom) => [...regles].filter((r) => r.selectorText && !r.selectorText.includes('::') && hote.querySelector(sel)?.matches(r.selectorText))
+      .map((r) => r.style.getPropertyValue(nom)).filter(Boolean).pop()
+    return { base: lire(source.sheet.cssRules), bureau: lire(bureau), sortir: () => { source.remove(); hote.remove() } }
+  }
+
+  it('téléphone : la piste n’ajoute aucune ligne sous le curseur (barre de 66 px), la part a la place de son libellé', async () => {
+    const { base, sortir } = await monter()
+    try {
+      expect(base('.cal-client-soleil-piste > input', 'display')).toBe('block')
+      expect(base('.cal-client-marine-grille', 'grid-template-columns')).toBe('minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content)')
+      expect(base('.cal-client-marine-filet', 'margin')).toBe('10px 0px')
+    } finally { sortir() }
+  })
+
+  it('ordinateur : la date du soleil tient sur une ligne et la carte héros perd ses espaces en trop (382 px)', async () => {
+    const { base, bureau, sortir } = await monter()
+    try {
+      expect(bureau('.cal-client-soleil', 'grid-template-columns')).toBe('50px 158px minmax(0, 1fr) auto')
+      expect(base('.cal-client-soleil-quand', 'white-space')).toBe('nowrap')
+      expect(bureau('.cal-client-marine-filet', 'margin')).toBe('16px 0px')
+      expect(bureau('.cal-client-marine-mentions', 'margin-top')).toBe('12px')
+    } finally { sortir() }
   })
 })

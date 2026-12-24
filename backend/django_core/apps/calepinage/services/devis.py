@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 
 from .devis_apercu import sans_onduleur_du_devis
+from .porte_pans_superposes import refuser_pans_superposes
 
 logger = logging.getLogger(__name__)
 
@@ -569,6 +570,7 @@ def generer_devis(calepinage, *, user=None, taux_tva=None,
 
     verifier_avant_publication(calepinage, geste=GESTE_DEVIS)
     layout = _layout_des_surfaces(_exiger_layout(calepinage), surfaces_chiffrees)
+    refuser_pans_superposes(calepinage)
     company = calepinage.company
     lead, client = _lead_et_client(calepinage)
     _refuser_lead_agricole(lead)
@@ -1657,6 +1659,7 @@ def _avant_resynchro(calepinage, devis_id):
     variante = variante_portant_le_devis(calepinage, devis_id)
     if variante is not None:
         layout = _exiger_layout(variante)
+    refuser_pans_superposes(variante or calepinage)
     # ACAL373 — agricole / multi-villa : la raison de l'écran, 409, rien n'est
     # écrit (le refus de STATUT reste celui de ventes, revision_possible compris).
     from apps.ventes.selectors_calepinage import raison_lecture_seule_conception

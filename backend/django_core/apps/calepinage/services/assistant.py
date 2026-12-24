@@ -124,7 +124,8 @@ def _bloc_devis(calepinage, ecart):
     a_jour = None if perime is None else not perime
     return ({'id': devis.pk, 'reference': devis.reference,
              'statut': devis.statut, 'a_jour': a_jour,
-             'ecart_pct': (ecart or {}).get('ecart_pct')},
+             # ACAL2150 — déjà arrondi au dixième (``ecart_devis``) : à 0,0 % aucune mention, comme le rapport.
+             'ecart_pct': (ecart or {}).get('ecart_pct') or None},
             ['devis_desynchronise'] if perime else [])
 
 
