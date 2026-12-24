@@ -295,6 +295,43 @@ describe('Taille ou étude périmée : rien n’est composé', () => {
     expect(compose.mock.calls[0][0].kwc).toBe(7.1)
   }, 90000)
 
+  it('A2 — « Réessayer » de la carte puis « Auto-remplir » : le clic attend la nouvelle étude', async () => {
+    const { clic, solder, retaper, compose } = await ouvrir()
+    await solder(rend(6, 7))
+    await retaper('5000')
+    await solder(echoue(DELAI))
+    await clic(carte())
+    await clic(auto())
+    expect(compose).not.toHaveBeenCalled()
+    await solder(rend(10, 12))
+    expect(compose).toHaveBeenCalledTimes(1)
+    expect(compose.mock.calls[0][0].kwc).toBe(7.1)
+    expect(compose.mock.calls[0][0].dimensionnement_avec.nb_panneaux).toBe(12)
+  }, 90000)
+
+  it('A3 — lead sans taille : 2e clic après délai, puis « Réessayer » de la carte', async () => {
+    const appels = []
+    const vue = await monter(`/ventes/devis/nouveau?lead=${LEAD_E.id}`, { leads: [LEAD_E], avant: ({ ventesApi }) => {
+      ventesApi.getConceptionLead.mockResolvedValue({ data: { ...exempleContrat('ventes', 'conception_lead'), lead: LEAD_E.id } })
+      ventesApi.apercuConception.mockImplementation(() => new Promise((resolve, reject) => { appels.push({ resolve, reject }) }))
+      ventesApi.composerDevis.mockResolvedValue({ data: exempleContrat('ventes', 'devis_composition', 'exemple') })
+    } })
+    const stable = () => attendreStable(vue.container, act)
+    await stable()
+    const clic = async (el) => { expect(el).toBeTruthy(); await act(async () => { fireEvent.click(el) }); await stable() }
+    const solder = async (geste) => { await act(async () => { geste(appels.at(-1)) }); await stable() }
+    await clic(auto())
+    await solder(echoue(DELAI))
+    await clic(auto())
+    expect(texte()).not.toContain('Aucune taille')
+    expect(texte()).toContain('rien n’a été rempli')
+    await clic(carte())
+    await solder(rend(10, 12))
+    expect(panneaux()).toBe('10')
+    await clic(auto())
+    expect(vue.ventesApi.composerDevis).toHaveBeenCalledTimes(1)
+  }, 90000)
+
   it('A4 — changement de lead puis délai : la taille du lead précédent ne compose pas', async () => {
     const { clic, solder, compose } = await ouvrir()
     await solder(rend(6, 7))

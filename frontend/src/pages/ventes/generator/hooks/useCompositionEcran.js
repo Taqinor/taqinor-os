@@ -201,6 +201,21 @@ export function useCompositionEcran(ctx) {
   // Rejeu 20 — UN clic suffit : le clic arrivé pendant le calcul est retenu ici ; quand l'attente cesse, le même geste
   // s'applique tout seul (jamais « réessayez » : rien n'a échoué). Le moteur resté sans taille efface seulement « en cours ».
   const autoFillEnAttente = useRef(false)
+  // Rejeu 23 — l'attente close SANS taille parce que le moteur n'a pas répondu (délai, 5xx, réseau) : le clic retenu
+  // finit par une phrase claire et « Réessayer », qui relance l'aperçu, rouvre l'attente et garde le clic retenu.
+  const echecMoteur = useRef(null)
+  useEffect(() => { echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null })
+  const phraseEchec = ({ message, reessayer }) => {
+    const rejouer = () => {
+      autoFillEnAttente.current = true
+      dispatchSizing({ type: 'MOTEUR_RELANCE' })
+      setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
+      reessayer()
+    }
+    const motif = message && message !== APERCU_INDISPONIBLE ? `${message.replace(/[\s.]+$/, '')} : ` : MESSAGE_MOTEUR_MUET
+    return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
+      createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer'))
+  }
   const relanceAutoFill = useRef(null)
 
   // ACAL1212 (revue 4) — la recherche du lead terminée, « en cours de chargement » ne reste jamais affiché :
@@ -428,21 +443,6 @@ export function useCompositionEcran(ctx) {
   // changement de dépendance → drapeau laissé armé pour la frappe suivante) ;
   // un compteur, lui, avance toujours.
   useEffect(() => { relanceAutoFill.current = handleAutoFill })
-  // Rejeu 23 — l'attente close SANS taille parce que le moteur n'a pas répondu (délai, 5xx, réseau) : le clic retenu
-  // finit par une phrase claire et « Réessayer », qui relance l'aperçu, rouvre l'attente et garde le clic retenu.
-  const echecMoteur = useRef(null)
-  useEffect(() => { echecMoteur.current = roi?.reessayer ? { message: roi.message, reessayer: roi.reessayer } : null })
-  const phraseEchec = ({ message, reessayer }) => {
-    const rejouer = () => {
-      autoFillEnAttente.current = true
-      dispatchSizing({ type: 'MOTEUR_RELANCE' })
-      setErrors(e => ({ ...e, autofill: MESSAGE_ETUDE_EN_COURS }))
-      reessayer()
-    }
-    const motif = message && message !== APERCU_INDISPONIBLE ? `${message.replace(/[\s.]+$/, '')} : ` : MESSAGE_MOTEUR_MUET
-    return createElement(Fragment, null, `${motif}rien n’a été rempli. `,
-      createElement('button', { type: 'button', className: 'underline', onClick: rejouer }, 'Réessayer'))
-  }
   useEffect(() => {
     if (attendEtudeAvec || attendTailleMoteur || !autoFillEnAttente.current) return
     autoFillEnAttente.current = false

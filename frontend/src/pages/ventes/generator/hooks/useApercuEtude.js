@@ -26,6 +26,11 @@ import {
   chiffresConception, compositionDesLignes, corpsApercuConception, useConceptionEcran,
 } from './useConceptionEcran'
 
+// « Réessayer » (carte ou phrase d'échec) rouvre aussi l'attente de la taille : la réponse la remplit.
+function reessayerEtRouvrir({ reessayer }, dispatchSizing) {
+  return reessayer ? () => { dispatchSizing({ type: 'MOTEUR_RELANCE' }); reessayer() } : null
+}
+
 export function useApercuEtude(ctx) {
   const {
     lines, realBillMode, realBillKwh,
@@ -305,7 +310,7 @@ export function useApercuEtude(ctx) {
   const modeleServi = refusDesigne ? 'refus' : chiffres ? 'conception' : refusConception ? 'refus' : null
   const roi = (modeleServi || conceptionEcran.chargement)
     ? { modele: modeleServi, chargement: conceptionEcran.chargement, message: refusConception || null,
-        champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: conceptionEcran.reessayer,
+        champ: refusDesigne?.champ || conceptionEcran.champErreur || null, reessayer: reessayerEtRouvrir(conceptionEcran, dispatchSizing),
         perimee: conceptionEcran.perimee, delai: conceptionEcran.delai, gardee: conceptionEcran.gardee,
         surApercu, surPose: surApercu && calepinagePose != null,
         estimation: surApercu && calepinageDuDevis?.id != null && calepinagePose == null }
