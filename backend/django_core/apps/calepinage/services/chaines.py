@@ -52,6 +52,7 @@ from core.electrique.types import (
 from .bornes_affectation import controle_numeros, refus_numeros  # Lot 50 — l'UNIQUE borne des numéros
 from .libelle_materiel import libelle_marque_nom
 from .numeros_chaines import numeros_affichage, numeroter
+from .numeros_panneaux import depart_du_pan, numeroter_modules
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
 from .valeurs import nombre as _nombre
 
@@ -134,10 +135,8 @@ class PanPose:
     #: (``geometry.azimuthDeg`` / ``tiltDeg``) : celle de la face E.
     azimut_tables_deg: Optional[float] = None
     inclinaison_tables_deg: Optional[float] = None
-    #: ACAL265 — la clé STABLE du pan (``production.cle_de_pan`` : ``zone.id``,
-    #: ``PAN-<rang>`` sans id) et les numéros STABLES de ses modules
-    #: (``panels[].n``, vide pour un document jamais numéroté). Le libellé
-    #: (``label``) n'est plus qu'un affichage. Ajoutés EN FIN.
+    #: ACAL265 — la clé STABLE du pan (``production.cle_de_pan``) et les numéros
+    #: STABLES de ses modules (``panels[].n``, vide si jamais numéroté).
     cle: Optional[str] = None
     numeros: Tuple[int, ...] = ()
     #: ACAL642 — les centres ``(cx, cy)`` des modules (mètres, repère du pan),
@@ -145,6 +144,7 @@ class PanPose:
     #: et le motif d'affectation SAISI pour ce pan (``None`` = ``rangee``).
     centres: Tuple[Tuple[float, float], ...] = ()
     motif_affectation: Optional[str] = None
+    depart: int = 1  # D-ACAL-315 — premier numéro affiché
 
     @property
     def cle_stable(self):
@@ -307,7 +307,7 @@ def _pans_poses(layout):
             source_orientation=_source_orientation(pan, zones_par_cle),
             module=_module_du_pan(pan), est_ouest=est_ouest, faces=faces,
             azimut_tables_deg=tables[0], inclinaison_tables_deg=tables[1],
-            cle=cle,
+            cle=cle, depart=depart_du_pan(zones_par_cle.get(pan.get('cle'))),
             numeros=numeros if len(numeros) == modules else (),
             centres=_centres_du_pan(zones_par_cle.get(pan.get('cle')),
                                     modules)))
@@ -1226,7 +1226,7 @@ def affectation(conception, *, imposee=None):
                 'source': SOURCE_AUTO,
             })
     imposee, _reancrees = _reancrer_par_position(conception, imposee)
-    return tuple(numeroter(_colorer(_appliquer_imposee(lignes, imposee))))
+    return tuple(numeroter_modules(numeroter(_colorer(_appliquer_imposee(lignes, imposee))), conception.pans))
 
 
 #: ACAL642 — les deux motifs d'affectation d'un pan : ``rangee`` (l'ordre du

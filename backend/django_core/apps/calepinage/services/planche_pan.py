@@ -69,7 +69,8 @@ def _plan_des_chaines(roof_layout, affectation):
 
 
 def _numero(module):
-    return str(module['module']).rpartition('#')[2]
+    """D-ACAL-315 — le numéro AFFICHÉ (``numeros_panneaux``), jamais celui de la clé."""
+    return '' if module.get('numero') is None else str(module['numero'])
 
 
 def _ordre_dans_la_chaine(module, rang_de_pan=0):
@@ -1051,8 +1052,8 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
         lignes.append((None, LEGENDE_SENS))
     lignes += _lignes_de_mesures(distances, motif, cotes_de_zones)
     lignes += _cotes_des_obstacles(pan, obstacles_du_pan)
-    # P96-17/25 — les repères sont stables (panneau n°N) : une suite à trous,
-    # ou répétée d'un pan à l'autre, est annoncée.
+    # P96-17/25 — les repères repartent à chaque pan : une suite répétée d'un
+    # pan à l'autre (ou qui ne part pas de 1) est annoncée.
     numeros = sorted(_numero(m) for m in modules_du_pan)
     if numeros and (numeros != sorted(str(i + 1) for i in range(len(numeros)))
                     or sum(1 for p in pans if p['modules']) > 1):

@@ -146,16 +146,21 @@ def _modules_du_plan(roof_layout, geometrie):
         brutes if isinstance(brutes, (list, tuple)) else [], start=1)
         if isinstance(zone, dict)]
     from ..planche import coins_du_module
+    from ..numeros_panneaux import numeros_affiches
     from ..production import cle_de_module, cle_de_pan, numeros_des_modules
 
     modules = []
+    affiches = numeros_affiches(roof_layout)
     for (rang_zone, zone), pan in zip(zones, geometrie.get('pans') or ()):
         # ACAL265 — LA clé de ``chaines.affectation`` : ``zone.id`` et le
         # numéro STABLE du panneau (``panels[].n``), jamais le libellé.
         cle = cle_de_pan(zone, rang_zone)
         numeros = numeros_des_modules(zone.get('geometry'))
         for rang, centre in zip(_rangs_dessines(zone), pan['modules']):
-            modules.append({'module': cle_de_module(cle, rang, numeros),
+            repere = cle_de_module(cle, rang, numeros)
+            modules.append({'module': repere,
+                            # D-ACAL-315 — le numéro IMPRIMÉ (sans trou).
+                            'numero': affiches.get(repere),
                             'pan': cle,
                             'centre': centre,
                             # ACAL263 — les cotes du module de CE pan.

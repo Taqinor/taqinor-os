@@ -537,7 +537,7 @@ def octets_dxf(geometrie, *, chaines=None, provenance=None, modules=None,
 
 
 def _modules_numerotes(roof_layout, geometrie, affectation=None):
-    """ACAL1721 — les modules dessinés avec leur ``numero``, leur ``pan`` et
+    """ACAL1721 — les modules dessinés avec leur ``numero`` (affiché), leur ``pan`` et
     leur ``chaine``, depuis la MÊME source que l'écran et le schéma : la clé
     ``<pan>#<n>`` de ``plan_cablage._modules_du_plan`` (``panels[].n``) et la
     table d'affectation PUBLIÉE. Sans affectation (ou module non affecté) :
@@ -555,11 +555,7 @@ def _modules_numerotes(roof_layout, geometrie, affectation=None):
     modules = []
     affiches = numeros_affichage([{'chaine': chaine} for chaine in table.values()])
     for module in _modules_du_plan(roof_layout, geometrie):
-        try:
-            numero = int(module['module'].rsplit('#', 1)[1])
-        except (IndexError, ValueError):
-            numero = None
-        modules.append(dict(module, numero=numero,
+        modules.append(dict(module,
                             pan=noms.get(module['pan']) or module['pan'],
                             chaine=table.get(module['module']),
                             chaine_affichee=affiches.get(table.get(module['module']))))

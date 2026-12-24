@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-"""ACAL269 — le classeur, le plan de pose et le plan de câblage impriment les
-numéros STABLES des modules (``panels[].n``) et les étiquettes de rangée.
+"""ACAL269 / D-ACAL-315 — ce que le classeur, le plan de pose et le plan de
+câblage impriment d'un module, et son identifiant STABLE (``panels[].n``).
 
-LE CONSTAT (C-ACAL-051) : un module retiré (trou en 3) renumérotait 1, 2, 3
-dans les livrables alors que l'atelier, le rapport d'ombrage et l'affectation
-le nomment 4 : l'équipe de pose et le bureau d'études ne parlaient plus du
-même panneau. Sans ``n`` (document ancien), l'index reste le repli.
+Le numéro IMPRIMÉ se resserre après un retrait (n = 1, 2, 4 s'imprime 1, 2, 3,
+comme dans l'atelier) ; la clé « <pan>#<n> », elle, ne change pas et reste la
+jointure avec l'affectation. Sans ``n`` (document ancien), l'index est le repli.
 """
 from __future__ import annotations
 
@@ -36,6 +35,7 @@ def _layout(numerotes=True):
 class NumerosStablesTest(SimpleTestCase):
 
     def test_module_1_2_4(self):
+        # Clés stables 1, 2, 4 ; numéros imprimés 1, 2, 3.
         layout = _layout()
         geometrie = geometrie_de_planche(layout)
         resultat = {'electrique': {'affectation': [
@@ -45,13 +45,13 @@ class NumerosStablesTest(SimpleTestCase):
         entetes, lignes = _table_modules(geometrie, resultat)
 
         module = entetes.index('Module')
-        self.assertEqual([ligne[module] for ligne in lignes], [1, 2, 4])
+        self.assertEqual([ligne[module] for ligne in lignes], [1, 2, 3])
         self.assertEqual([ligne[entetes.index('Rangée')] for ligne in lignes],
                          ['R1', 'R1', 'R1'])
         # L'affectation se joint par la clé du module, pas par la position.
         chaine = entetes.index('Chaîne')
         self.assertEqual([ligne[chaine] for ligne in lignes], [None, None, 2])
-        # Le plan de câblage nomme les mêmes modules.
+        # Le plan de câblage garde les mêmes clés stables.
         self.assertEqual([m['module'] for m in
                           _modules_du_plan(layout, geometrie)],
                          ['z1#1', 'z1#2', 'z1#4'])

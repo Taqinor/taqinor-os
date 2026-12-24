@@ -101,11 +101,16 @@ def pan_en_clair(module, pans):
 
 def panneau_en_clair(module, pans):
     """Lot 50 (D-ACAL-228) — ``le panneau n°3 du pan « Sud »`` au lieu du
-    repère ``'<clé>#<n>'``, dans un message servi à l'écran."""
-    numero = str(module).rpartition('#')[2]
+    repère ``'<clé>#<n>'``, dans un message servi à l'écran. Le numéro est
+    celui AFFICHÉ (D-ACAL-315) ; un panneau retiré n'en a plus."""
+    from .numeros_panneaux import numeros_des_pans
+
+    numero = numeros_des_pans(pans).get(str(module))
     pan = pan_en_clair(module, pans)
-    return 'le panneau%s %s%s' % (' n°' + numero if numero.isdigit() else '',
-                                  'du ' if pan.startswith('pan ') else "d'", pan)
+    sujet = 'un panneau retiré' if numero is None else 'le panneau n°%d' % numero
+    if not pan.startswith('pan '):
+        return "%s d'%s" % ('un panneau' if numero is None else sujet, pan)
+    return '%s du %s' % (sujet, pan)
 
 
 def _zones(layout):

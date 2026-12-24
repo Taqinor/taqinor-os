@@ -54,6 +54,7 @@ from .feuille_surface_terrain import (
     centres_des_tables, reglages_de_terrain, titre_de_surface,
 )
 from .libelle_materiel import libelle_onduleur_imprime
+from .numeros_panneaux import depart_du_pan
 from .planche_chaines import affectation_servie, entrees_de_legende, teinte_du_module, teinter_geometrie
 from .planche_mentions import (
     _contour_d_obstacle, _date_du_pied, _dessin_d_obstacle, _modules_sur_la_feuille, _noms_des_obstacles,
@@ -413,6 +414,7 @@ def geometrie_de_planche(roof_layout, *, toit_plat_corrige=True):
                 else _nombre(zone.get('pitchDeg'))),
             'modules': modules,
             'reperes_modules': reperes,
+            'depart_numeros': depart_du_pan(zone),  # D-ACAL-315
             # ACAL601 — la pose DÉCLARÉE (``None`` si absente ou inconnue :
             # le module reste alors figuré par son centre).
             'orientation_modules': _POSE_DECLAREE.get(lu['pose']) if lu else (

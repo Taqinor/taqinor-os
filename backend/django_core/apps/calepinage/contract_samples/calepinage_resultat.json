@@ -109,6 +109,7 @@
       "affectation": [
         {
           "module": "z1#1",
+          "numero_affiche": 1,
           "pan": "PAN-A",
           "chaine": 1,
           "chaine_affichee": 1,
@@ -120,6 +121,7 @@
         },
         {
           "module": "z1#2",
+          "numero_affiche": 2,
           "pan": "PAN-A",
           "chaine": 1,
           "chaine_affichee": 1,
@@ -131,6 +133,7 @@
         },
         {
           "module": "z2#1",
+          "numero_affiche": 1,
           "pan": "PAN-B",
           "chaine": 2,
           "chaine_affichee": 2,
@@ -142,6 +145,7 @@
         },
         {
           "module": "z2#2",
+          "numero_affiche": 2,
           "pan": "PAN-B",
           "chaine": 2,
           "chaine_affichee": 2,
@@ -153,6 +157,7 @@
         },
         {
           "module": "z2#3",
+          "numero_affiche": 3,
           "pan": "PAN-B",
           "chaine": null,
           "chaine_affichee": null,
@@ -1321,6 +1326,7 @@
       "affectation": [
         {
           "module": "z1#1",
+          "numero_affiche": 1,
           "pan": "PAN-A",
           "chaine": 1,
           "chaine_affichee": 1,
@@ -1332,6 +1338,7 @@
         },
         {
           "module": "z1#2",
+          "numero_affiche": 2,
           "pan": "PAN-A",
           "chaine": 1,
           "chaine_affichee": 1,
@@ -1343,6 +1350,7 @@
         },
         {
           "module": "z2#1",
+          "numero_affiche": 1,
           "pan": "PAN-B",
           "chaine": 2,
           "chaine_affichee": 2,
@@ -1354,6 +1362,7 @@
         },
         {
           "module": "z2#2",
+          "numero_affiche": 2,
           "pan": "PAN-B",
           "chaine": 2,
           "chaine_affichee": 2,
@@ -1365,6 +1374,7 @@
         },
         {
           "module": "z2#3",
+          "numero_affiche": 3,
           "pan": "PAN-B",
           "chaine": null,
           "chaine_affichee": null,
@@ -1778,6 +1788,7 @@
       "affectation": [
         {
           "module": "z1#1",
+          "numero_affiche": 1,
           "pan": "PAN-A",
           "chaine": 1,
           "chaine_affichee": 1,
@@ -1789,6 +1800,7 @@
         },
         {
           "module": "z1#2",
+          "numero_affiche": 2,
           "pan": "PAN-A",
           "chaine": 1,
           "chaine_affichee": 1,
@@ -1800,6 +1812,7 @@
         },
         {
           "module": "z2#1",
+          "numero_affiche": 1,
           "pan": "PAN-B",
           "chaine": 2,
           "chaine_affichee": 2,
@@ -1811,6 +1824,7 @@
         },
         {
           "module": "z2#2",
+          "numero_affiche": 2,
           "pan": "PAN-B",
           "chaine": 2,
           "chaine_affichee": 2,
@@ -1822,6 +1836,7 @@
         },
         {
           "module": "z2#3",
+          "numero_affiche": 3,
           "pan": "PAN-B",
           "chaine": null,
           "chaine_affichee": null,

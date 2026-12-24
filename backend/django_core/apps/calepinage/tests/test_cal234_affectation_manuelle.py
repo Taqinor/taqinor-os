@@ -225,7 +225,7 @@ class VerdictTest(unittest.TestCase):
         refus = self._verdict([{'module': 'PAN-Z#9', 'chaine': 1}])
         self.assertEqual(len(refus), 1)
         # Lot 50 (D-ACAL-228) — nommé en clair, jamais par le repère PAN-Z#9.
-        self.assertIn("le panneau n°9 d'un pan qui n'existe plus", refus[0])
+        self.assertIn("un panneau d'un pan qui n'existe plus", refus[0])
         self.assertNotIn('#9', refus[0])
         self.assertIn('inconnu', refus[0])
 

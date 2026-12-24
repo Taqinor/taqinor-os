@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import copy
 import importlib
+import json
+import os
+import re
 
 from django.apps import apps as registre
 from django.contrib.contenttypes.models import ContentType
@@ -30,9 +33,12 @@ from apps.calepinage.services.chaines import (
 )
 from apps.calepinage.services.documents.plan_cablage import _modules_du_plan
 from apps.calepinage.services.electrique import temperatures_site
+from apps.calepinage.services.export_dxf import _modules_numerotes
+from apps.calepinage.services.export_tableur import _table_modules
 from apps.calepinage.services.ombrage_chaines import ombrage_des_chaines
 from apps.calepinage.services.planche import geometrie_de_planche
-from apps.calepinage.services.production import cle_de_pan
+from apps.calepinage.services.planche_pan import _svgs_de_pans
+from apps.calepinage.services.production import cle_de_pan, panneau_en_clair
 from apps.records.models import Activity
 
 from .test_api_liste import BaseApiCalepinage
@@ -97,20 +103,20 @@ class CleDePanStableTest(SimpleTestCase):
 
         self.assertEqual(bloc['affectation_obsolete'],
                          [{'module': 'zA#10', 'motif': 'module introuvable',  # Lot 50 : libellé en clair
-                           'libelle': 'le panneau n°10 du pan « Pan 1 »'}])
+                           'libelle': 'un panneau retiré du pan « Pan 1 »'}])  # D-ACAL-315
         self.assertNotIn('zA#10', [ligne['module'] for ligne in bloc['affectation']])
         # Lot 50 (D-ACAL-228) — nommée EN CLAIR, jamais par son repère zA#10.
-        self.assertTrue(any('le panneau n°10 du pan « Pan 1 »' in texte for texte in avertissements))
+        self.assertTrue(any('un panneau retiré du pan « Pan 1 »' in texte for texte in avertissements))
         # Le verdict (et donc verdict_publiable) la refuse en la nommant.
         refus = verdict_affectation(conception, IMPOSEE)
-        self.assertTrue(any('le panneau n°10 du pan « Pan 1 »' in texte for texte in refus))
+        self.assertTrue(any('un panneau retiré du pan « Pan 1 »' in texte for texte in refus))
         self.assertNotRegex(' '.join(list(avertissements) + list(refus)), r'\bz\w*#\d+\b')
         # Un pan SUPPRIMÉ : « pan inconnu ».
         bloc, _a = bloc_electrique(conception, imposee=(
             {'module': 'zZ#1', 'chaine': 1, 'mppt': 1, 'onduleur': 1},))
         self.assertEqual(bloc['affectation_obsolete'],
                          [{'module': 'zZ#1', 'motif': 'pan inconnu',
-                           'libelle': "le panneau n°1 d'un pan qui n'existe plus"}])
+                           'libelle': "un panneau d'un pan qui n'existe plus"}])
 
     def test_meme_cle_sur_les_lecteurs(self):
         # Panneaux NUMÉROTÉS avec un trou (n = 1, 2, 4) : la clé suit n.
@@ -388,3 +394,37 @@ class MigrationClesDePanTest(BaseApiCalepinage):
         MIGRATION.restaurer_cles_de_pan(registre, None)
         calepinage.refresh_from_db()
         self.assertEqual(calepinage.resultat['entree_electrique'], entree)
+
+
+class NumerosDePanneauSansTrouTest(SimpleTestCase):
+    """D-ACAL-315 « sans trou » — N panneaux posés = numéros 1 à N à l'affichage et à l'impression ;
+    la clé ``<pan>#<n>`` (l'identifiant) ne change pas. Même document que le test de l'atelier."""
+
+    def setUp(self):
+        with open(os.path.join(os.path.dirname(__file__), 'fixtures', 'numeros_affiches.json'),
+                  encoding='utf-8') as fichier:
+            fixture = json.load(fichier)
+        self.document, self.affiches = fixture['document'], fixture['affiches']
+        self.geometrie = geometrie_de_planche(self.document)
+
+    def test_le_plan_et_le_dxf_resserrent_les_numeros_sans_toucher_les_cles(self):
+        for modules in (_modules_du_plan(self.document, self.geometrie),
+                        _modules_numerotes(self.document, self.geometrie)):
+            self.assertEqual({m['module']: m['numero'] for m in modules}, self.affiches)
+        svgs = ''.join(_svgs_de_pans(self.document, []))
+        textes = re.findall(r'font-weight="bold" text-anchor="middle" fill="[^"]*">(\d+)</text>', svgs)
+        self.assertEqual(sorted(textes, key=int), [str(n) for n in range(1, 8)])
+
+    def test_le_tableur_ecrit_le_numero_affiche_et_joint_par_la_cle(self):
+        _entetes, lignes = _table_modules(self.geometrie, {'electrique': {'affectation': [
+            {'module': 'zA#24', 'chaine': 1, 'mppt': 1, 'onduleur': 1}]}})
+        self.assertEqual(sorted(ligne[3] for ligne in lignes), list(range(1, 8)))
+        self.assertEqual([ligne[3] for ligne in lignes if ligne[8] == 1], [4])
+
+    def test_la_table_servie_et_les_messages_disent_le_numero_affiche(self):
+        conception = _conception(self.document)
+        table = affectation(conception)
+        self.assertEqual({ligne['module']: ligne['numero_affiche'] for ligne in table}, self.affiches)
+        self.assertEqual(panneau_en_clair('zA#24', conception.pans), 'le panneau n°4 du pan « Sud »')
+        # Un panneau RETIRÉ n'a plus de numéro : son ancien désignerait un autre module.
+        self.assertEqual(panneau_en_clair('zA#4', conception.pans), 'un panneau retiré du pan « Sud »')
