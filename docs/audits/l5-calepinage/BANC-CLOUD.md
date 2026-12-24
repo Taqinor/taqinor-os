@@ -1967,3 +1967,20 @@ Contre `88b977a75d` (auteur) : lu, non exécuté — pas de gel, un devis signé
 
 - Fusion sans conflit (les 3 commits de plus de `restes-90` ne touchent pas les hooks corrigés : « Générer le devis » inactif avec sa raison quand aucun panneau n'est posé, tests rangés). 14/14 sur les tests de la correction ; 10 fichiers 855/855 ; eslint 0 ; gardes verts dont `check_tests_source_regex`.
 - **Reste A1** (recalcul composé sur une étude périmée, sans message — apporté par `restes-90`) : lane du banc lancée sur cette même branche.
+
+## CONTRE-VÉRIFIÉE (Opus, Chromium) : `lot69/cloud-restes-87-corrige` @ `6e5842657c` — **NE PEUT PAS être reprise en l'état : le lien du bandeau de variante sort de l'écran** (défaut apporté par la correction du banc ; lane relancée)
+
+- **Bloquant** : `56-coque-responsive.css:1484` (scène courte, alerte sans `<button>` → en ligne) s'applique à `BandeauVerrou` (qui porte un `<a>`), et les classes ajoutées (`BandeauVerrou.jsx:27`) activent les règles FERMETURE (`56:2146-2163`) qui empêchent la ligne de rétrécir : la bande déborde de 65 px (390) ou 95 px (360) ; **« Ouvrir le calepinage principal » est hors écran (0 point visible sur 27 ; 27/27 sur 85)**, et « +1 alerte » recouvre le texte. Les tests jsdom ne le voient pas.
+
+| Vraie coque | 390 × 844 | 360 × 740 | 390 × 664 et 360 × 640 |
+|---|---|---|---|
+| Variante seule | bon (lien 366 × 44) | **lien hors écran** | **hors écran** |
+| + 1 ou 3 avertissements | bon | **hors écran + recouvrement** | **idem** |
+| + `role=alert` ou conflit 409 | **hors écran** | **hors écran** | **hors écran** |
+
+  Piste mesurée : `flex-direction: column; align-items: stretch` pour `.cal-bandeau-fermeture` en scène courte → lien 27/27, 44 px, plus de débordement.
+- Cosmétique, apporté : au-dessus de 600 px le bandeau de variante passe de 44 à 56 px de haut (scène −12 px) à 1 280 et 820.
+- **Vrai, et bon** : sur 85, après « Version 2 créée… », le bandeau de variante est MASQUÉ à 1 280 et 820 px (`50-coque-atelier.css:473`) ; il est visible ici — défaut hérité corrigé au passage.
+- Hérité de 85 : « Lecture seule » sans droit déborde déjà en scène courte à 360 × 740 (même règle `:1484`).
+- Les 4 autres bandeaux : inchangés. Les trois bandeaux repliables à bouton sont **OPTIONNELS** : `pv21-reviser` et `cal-sync-bloquants` sont déjà masqués sur 85 derrière « En savoir plus » dès qu'un avertissement les précède, et un toucher sur « 2 alertes » rend le bouton ; « Devis envoyé » n'a pas de bouton.
+- Tests : `BandeauxCoque` 105/105 ; mutations tuées (2, 1, 2 rouges) ; 11 fichiers 638 verts, 6 rouges (les 6 `Rail.usage` de 85) ; gardes verts ; aucun conflit avec 85.
