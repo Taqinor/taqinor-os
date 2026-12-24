@@ -260,3 +260,8 @@ Aussi : la photo « Chantier nettoyé » refusée par le serveur ne coche plus l
 **Autre effet du masquage, vu dans le code, non corrigé ici** : la ligne masquée perd aussi son début « Un mot pour demain : ». Relu par un technicien sur un autre téléphone, un mot qui porte un montant n'est donc plus reconnu, et l'écran dit « Aucun mot laissé pour demain. », ce qui est faux. Il faut que le serveur garde ce début de ligne et ne masque que la suite.
 
 Test : un mot portant « 900 DH », première réponse perdue, est renvoyé avec la même clé et n'existe qu'une fois au journal (serveur simulé). Le test « déjà au journal » par comparaison de textes est retiré. 1 790 tests verts, 41 tests de file, eslint propre ; pas rejoué sur la pile réelle.
+
+## Suite : deux rouges après le pli (tête `3d3e6c5a89`)
+
+- **« Hors ligne : un seul état »** (`InterventionFieldExecution.tour2.test.jsx`) : attente du test inchangée, code corrigé. Dans `useFieldOutbox.js`, deux lectures de la file pouvaient se croiser, et la plus ancienne remettait le compte à zéro alors qu'une photo attendait. Un test neuf le rejoue à coup sûr (rouge avant, vert après). L'échec du pli n'a pas pu être reproduit (26 passages verts, seul et sous charge) : ce croisement en est la cause très probable, pas prouvée.
+- **`TourneeStopsDedup.test.mjs`** : rougi par la lecture muette de la journée ajoutée au tour 5. Même adresse appelée ; l'attente accepte l'option.
