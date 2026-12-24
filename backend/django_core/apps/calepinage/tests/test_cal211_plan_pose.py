@@ -25,6 +25,7 @@ import html
 import json
 import math
 import pathlib
+import random
 import re
 import textwrap
 from unittest import mock
@@ -1274,8 +1275,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         quand aucune place libre n'existe dans le dessin, la valeur sort du cadre avec un trait de rappel ; ni
         une valeur ni une lettre ne recoupe un module, un trait ou un autre texte, ni n'entre dans la colonne de
         la légende. Les calepinages 73, 84, 201 et 210 ne sont pas reconstruits ici (données absentes du dépôt)."""
-        import random
-
         rng = random.Random(7)
         restes, avec_rappel = [], 0
         for k in range(40):
@@ -1290,8 +1289,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot69_d6_pan_plein_aucune_lettre_ni_cote_sur_le_trait_du_cadre_quatre_orientations(self):
         """Lot 69 D6 — géométrie pure sur pan réel : pour quatre orientations de pan, aucune boîte de lettre (N, E, S,
         O) ni de valeur de cote ne recoupe un trait du cadre du dessin (les modules : voir le test des pans pleins)."""
-        import random
-
         from apps.calepinage.services.planche_pan import CADRE_DESSIN_MM
 
         x0, y0, x1, y1 = CADRE_DESSIN_MM
@@ -1310,8 +1307,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot69_la_valeur_sortie_du_cadre_garde_son_trait_de_rappel_et_sa_cote(self):
         """Lot 69 — la valeur posée hors du dessin reste dans le groupe de SA cote et le trait de rappel part du
         trait de cette cote."""
-        import random
-
         rng = random.Random(7)
         for _ in range(40):
             svg, _nombre = self.pan_plein(rng)
@@ -1328,8 +1323,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
         titre de la page ni la rose des vents ; le trait de rappel va, sans coupure, du trait de la cote au bord de
         la boîte de sa valeur (écart de 0,6 mm au plus). Le rappel se trouve par sa marque ``data-rappel`` : pointillé
         (4 mm et plus) ou plein (plus court), les deux formes sont couvertes."""
-        import random
-
         titre = next(b for b in boites_de_textes(self.pan_plein(random.Random(7))[0]) if b[4].endswith('plan de pose'))
         rose = (270.0, 148.0, 290.0, 168.0)  # la flèche (x = 281, y = 150 à 162) et sa lettre N
         fautes, rappels, formes = [], 0, set()
@@ -1417,8 +1410,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_acal2162_aucune_valeur_de_cote_n_est_retiree_du_dessin(self):
         """ACAL2162 — marge pleine ou non, chaque cote garde sa valeur (la vraie) sur le dessin. Pans pleins tirés,
         six graines, quatre orientations ; puis le pan réaliste dont la cote est (0,50 m) n'avait aucune place."""
-        import random
-
         perdues = []
         for graine in (1, 2, 3, 4, 5, 7):
             for azimut in (0.0, 90.0, 180.0, 270.0):
@@ -1433,8 +1424,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_acal2162_toute_valeur_posee_en_marge_a_son_trait_de_rappel(self):
         """ACAL2162 — chaque fois que la valeur d'une cote est posée en marge (l'une ou l'autre des deux poses), le
         trait de rappel est là (il finit sur la boîte de cette valeur : voir ``lecture_des_cotes``)."""
-        import random
-
         from apps.calepinage.services import planche_pan
 
         posees = []
@@ -1467,8 +1456,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def pans_realistes(self, graines, nombre, azimuts=(0.0, 90.0, 180.0, 270.0)):
         """ACAL2162 — ``(repère, svg)`` : ``nombre`` pans réalistes par graine (1 à 10 colonnes, 1 à 5 rangées, retraits
         de 0 à 3 m, pan et modules tournés ensemble)."""
-        import random
-
         for graine in graines:
             rng = random.Random(graine)
             for k in range(nombre):
@@ -1557,8 +1544,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
     def test_lot69_aucune_cote_ni_lettre_dans_la_colonne_de_la_legende(self):
         """Lot 69 — ACAL1935 : une cote sur un pan qui remplit la largeur du dessin (valeur et lettre poussées vers
         l'est) ne passe jamais dans la colonne de la légende (x ≥ 214 mm), même sortie du cadre."""
-        import random
-
         rng = random.Random(11)
         for _ in range(25):
             svg, _nombre = self.pan_plein(rng)
@@ -1608,8 +1593,6 @@ class CotesDeRiveSansChevauchementTest(SimpleTestCase):
 
     def test_balayage_de_300_toits_sans_cote_sur_un_numero(self):
         """Lot 11 — balayage déterministe (graine 2026) : grands pans, modules près des rives."""
-        import random
-
         rng = random.Random(2026)
         restes = []
         for k in range(300):
