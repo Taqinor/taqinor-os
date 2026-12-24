@@ -14,7 +14,7 @@ import useReservesOuvertes, { questionReception } from '../../features/installat
 import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../features/installations/fiche/sortieFiche'
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import GestesIntervention from '../../features/installations/fiche/GestesIntervention'
-import { etatIntervention, pourAnnulation } from '../../features/installations/fiche/interventions'
+import { etatIntervention, nomDuCollegue, pourAnnulation } from '../../features/installations/fiche/interventions'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
@@ -1859,7 +1859,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                                 <SelectItem value={ALL_NONE}>—</SelectItem>
                                 {users.map((u) => (
                                   <SelectItem key={u.id} value={String(u.id)}>
-                                    {u.username ?? u.nom ?? `#${u.id}`}
+                                    {nomDuCollegue(u)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -1917,7 +1917,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                       <SelectItem value={ALL_NONE}>—</SelectItem>
                       {users.map((u) => (
                         <SelectItem key={u.id} value={String(u.id)}>
-                          {u.username ?? u.nom ?? `#${u.id}`}
+                          {nomDuCollegue(u)}
                         </SelectItem>
                       ))}
                     </SelectContent>
