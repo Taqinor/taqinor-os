@@ -222,6 +222,8 @@ describe('QS2 — création produit inline dans le BCF', () => {
     renderDetail({ bcf: newBcf, produits: [] }, { role_nom: 'Directeur', permissions: ['stock_creer', 'prix_achat_voir'] })
     fireEvent.click(screen.getByLabelText('Nouveau produit'))
     fireEvent.change(screen.getByLabelText(/Nom du produit/), { target: { value: 'Module test' } })
+    // L'envoi attend la liste des catégories.
+    await waitFor(() => expect(screen.getByRole('button', { name: /Créer et sélectionner/ })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: /Créer et sélectionner/ }))
     await waitFor(() => expect(stockApi.createProduit).toHaveBeenCalled())
     // La ligne pointe désormais sur le nouveau produit (nom affiché dans le picker).

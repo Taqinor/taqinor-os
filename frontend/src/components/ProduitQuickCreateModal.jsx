@@ -20,14 +20,16 @@ const CATEGORIE_AUCUNE = '__aucune'
    STKCAT13 — Catégorie TOUJOURS visible, JAMAIS requise (fiche minimale
    toujours créable sans catégorie ; « ranger plus tard » reste un choix
    honnête). `categories` (optionnel) permet à l'appelant (ProduitPicker, qui
-   les a déjà chargées pour calculer `defaultCategorieId`) d'éviter un second
-   appel réseau ; sans cette prop la modale charge la liste elle-même à
-   l'ouverture (silencieux si l'appel échoue — liste vide, jamais un blocage
-   de la création). `defaultCategorieId` pré-sélectionne la catégorie SEULEMENT
+   les charge pour calculer `defaultCategorieId`) d'éviter un second appel
+   réseau : `null` = son chargement est en cours, `categoriesEnEchec` = il a
+   échoué. Sans cette prop la modale charge la liste elle-même à l'ouverture.
+   L'envoi attend que la liste ait répondu ou échoué (sinon le produit partait
+   sans la catégorie pré-sélectionnée) ; un échec est dit à l'écran et ne
+   bloque jamais la création. `defaultCategorieId` pré-sélectionne la catégorie SEULEMENT
    quand l'appelant l'a résolue sans ambiguïté (ex. ProduitPicker : la famille
    de la ligne désigne EXACTEMENT une catégorie typée de la société). */
 export default function ProduitQuickCreateModal({
-  open, onClose, onCreated, categories, defaultCategorieId,
+  open, onClose, onCreated, categories, categoriesEnEchec, defaultCategorieId,
 }) {
   const [nom, setNom] = useState('')
   const [prixVente, setPrixVente] = useState('')
@@ -39,31 +41,37 @@ export default function ProduitQuickCreateModal({
   // choix explicite (même « Aucune », override = '') prime toujours dessus.
   const [categorieOverride, setCategorieOverride] = useState(null)
   const categorieId = categorieOverride ?? (defaultCategorieId ? String(defaultCategorieId) : '')
-  const [categoriesFetched, setCategoriesFetched] = useState([])
+  const [categoriesFetched, setCategoriesFetched] = useState(null)
+  const [echecChargement, setEchecChargement] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
-  // Chargement paresseux, UNIQUEMENT si l'appelant n'a pas déjà la liste —
-  // échec silencieux, qui n'efface jamais une liste déjà obtenue.
+  // Chargement paresseux, UNIQUEMENT si l'appelant ne fournit pas la liste.
+  // Un échec n'efface jamais une liste obtenue à une ouverture précédente.
+  const listeFournie = categories !== undefined
   useEffect(() => {
-    if (!open || categories) return
+    if (!open || listeFournie) return
     let cancelled = false
     stockApi.getCategories({ page_size: 200 })
       .then((r) => { if (!cancelled) setCategoriesFetched(r.data?.results ?? r.data ?? []) })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setEchecChargement(true) })
     return () => { cancelled = true }
-  }, [open, categories])
+  }, [open, listeFournie])
 
-  const categoriesOptions = categories ?? categoriesFetched
+  const liste = listeFournie ? categories : categoriesFetched
+  const enEchec = liste === null && (listeFournie ? !!categoriesEnEchec : echecChargement)
+  const enChargement = liste === null && !enEchec
 
   const reset = () => {
     setNom(''); setPrixVente(''); setPrixAchat(''); setCategorieOverride(null); setError(null)
+    setEchecChargement(false)
   }
 
   const handleClose = () => { reset(); onClose?.() }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (enChargement) return
     setError(null)
     if (!nom.trim()) { setError('Le nom du produit est requis.'); return }
     setBusy(true)
@@ -119,11 +127,15 @@ export default function ProduitQuickCreateModal({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={CATEGORIE_AUCUNE}>Aucune (à ranger plus tard)</SelectItem>
-                {categoriesOptions.map((c) => (
+                {(liste ?? []).map((c) => (
                   <SelectItem key={c.id} value={String(c.id)}>{c.nom}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            <p role="status" className="text-xs text-muted-foreground empty:-mt-1.5">
+              {enChargement && 'Chargement des catégories…'}
+              {enEchec && 'Les catégories n’ont pas pu être chargées. Vous pouvez créer le produit sans catégorie et le ranger plus tard.'}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
@@ -144,7 +156,7 @@ export default function ProduitQuickCreateModal({
             <Button type="button" variant="ghost" onClick={handleClose} disabled={busy}>
               Annuler
             </Button>
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={busy} disabled={enChargement}>
               {busy ? 'Création…' : 'Créer et sélectionner'}
             </Button>
           </DialogFooter>

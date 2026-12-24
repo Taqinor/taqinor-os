@@ -13,6 +13,7 @@ import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import authReducer from '../features/auth/store/authSlice'
 import ProduitPicker from './ProduitPicker'
+import ProduitQuickCreateModal from './ProduitQuickCreateModal'
 import stockApi from '../api/stockApi'
 
 // jsdom n'implémente pas scrollIntoView (utilisé par le picker pour garder le
@@ -142,6 +143,7 @@ describe('ProduitPicker — QG6 quick-create (rôle-gated)', () => {
     openPicker()
     fireEvent.click(screen.getByTitle('Nouveau produit'))
     fireEvent.change(screen.getByLabelText(/Nom du produit/), { target: { value: 'Onduleur Test' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: /Créer et sélectionner/ })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: /Créer et sélectionner/ }))
     await waitFor(() => expect(stockApi.createProduit).toHaveBeenCalled())
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('99'))
@@ -243,6 +245,8 @@ async function ouvrirNouveau(authState) {
   // catégories : un test qui en choisit une (ou juge la pré-sélection) doit
   // attendre ses options.
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Catégorie' })).toBeInTheDocument())
+  // L'envoi attend la liste des catégories.
+  await waitFor(() => expect(screen.getByRole('button', { name: /Créer et sélectionner/ })).toBeEnabled())
 }
 
 describe('ProduitPicker — STKCAT13 création rapide : catégorie optionnelle', () => {
@@ -344,6 +348,7 @@ describe('ProduitPicker — STKCAT13 création rapide : catégorie optionnelle',
 // D1/D2 — la liste des catégories arrive APRÈS l'ouverture de la modale : ni
 // création silencieusement non rangée, ni liste obtenue puis perdue.
 const STRUCTURE = { data: { results: [{ id: 7, nom: 'Structures & fixation', type_equipement: 'structure' }] } }
+const boutonCreer = () => screen.getByRole('button', { name: /Créer et sélectionner/ })
 
 function differee() {
   let resolve
@@ -367,6 +372,47 @@ describe('ProduitPicker — création rapide et chargement des catégories', () 
   beforeEach(() => { listeVide(); stockApi.createProduit.mockReset() })
   afterEach(listeVide)
 
+  it('liste pas encore arrivée : envoi impossible et annoncé ; arrivée : la pré-sélection part avec le produit', async () => {
+    const liste = differee()
+    stockApi.getCategories.mockReturnValue(liste.promise)
+    stockApi.createProduit.mockResolvedValue({ data: { id: 105, nom: 'Rail' } })
+    ouvrirNouveauSurStructure()
+    expect(boutonCreer()).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement des catégories…')
+    // Entrée dans un champ (soumission du formulaire) ne passe pas non plus.
+    fireEvent.submit(boutonCreer().closest('form'))
+    expect(stockApi.createProduit).not.toHaveBeenCalled()
+
+    liste.resolve(STRUCTURE)
+    await waitFor(() => expect(boutonCreer()).toBeEnabled())
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    fireEvent.click(boutonCreer())
+    await waitFor(() => expect(stockApi.createProduit).toHaveBeenCalled())
+    expect(stockApi.createProduit.mock.calls[0][0].categorie_id).toBe(7)
+  })
+
+  it('chargement en échec : l\'écran le dit et la création sans catégorie reste possible', async () => {
+    stockApi.getCategories.mockRejectedValue(new Error('panne'))
+    stockApi.createProduit.mockResolvedValue({ data: { id: 106, nom: 'Rail' } })
+    ouvrirNouveauSurStructure()
+    await waitFor(() => expect(screen.getByRole('status'))
+      .toHaveTextContent('Les catégories n’ont pas pu être chargées'))
+    expect(boutonCreer()).toBeEnabled()
+    fireEvent.click(boutonCreer())
+    await waitFor(() => expect(stockApi.createProduit).toHaveBeenCalled())
+    expect(stockApi.createProduit.mock.calls[0][0]).not.toHaveProperty('categorie_id')
+  })
+
+  it('modale sans prop `categories` (BCF, création globale) : même attente', async () => {
+    const liste = differee()
+    stockApi.getCategories.mockReturnValue(liste.promise)
+    render(<ProduitQuickCreateModal open onClose={() => {}} />)
+    expect(boutonCreer()).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement des catégories…')
+    liste.resolve(STRUCTURE)
+    await waitFor(() => expect(boutonCreer()).toBeEnabled())
+  })
+
   it('un échec tardif n\'efface jamais une liste déjà obtenue', async () => {
     stockApi.getCategories
       .mockResolvedValueOnce(STRUCTURE)
@@ -388,6 +434,8 @@ describe('ProduitPicker — création rapide et chargement des catégories', () 
     stockApi.getCategories.mockReturnValue(liste.promise)
     openPicker()
     fireEvent.click(screen.getByTitle('Nouveau produit'))
+    // Le nouvel essai est en cours : l'échec précédent ne laisse pas envoyer.
+    expect(boutonCreer()).toBeDisabled()
     liste.resolve(STRUCTURE)
     await screen.findByRole('option', { name: 'Structures & fixation' })
     expect(screen.getByRole('combobox', { name: 'Catégorie' })).toHaveValue('7')

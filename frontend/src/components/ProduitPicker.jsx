@@ -73,6 +73,7 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
   // est cliqué ; sert à la fois à calculer `defaultCategorieId` ci-dessous et
   // à éviter à la modale de recharger la même liste (prop `categories`).
   const [categoriesForCreate, setCategoriesForCreate] = useState(null)
+  const [categoriesEnEchec, setCategoriesEnEchec] = useState(false)
   const inputRef = useRef(null)
   const listRef = useRef(null)
   const canCreateProduit = useCanCreateProduit()
@@ -95,13 +96,13 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
   const famille = typeFilter ? familleAttendue(typeFilter) : null
   // STKCAT13 — chargement paresseux des catégories, uniquement à l'ouverture
   // de la création rapide (jamais côté rendu normal du picker). Un échec ne
-  // pose aucune liste : rien d'obtenu n'est effacé, la réouverture retente.
+  // pose aucune liste (la réouverture retente) : la modale le dit à l'écran.
   useEffect(() => {
     if (!quickCreateOpen || categoriesForCreate !== null) return
     let cancelled = false
     stockApi.getCategories({ page_size: 200 })
       .then((r) => { if (!cancelled) setCategoriesForCreate(r.data?.results ?? r.data ?? []) })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setCategoriesEnEchec(true) })
     return () => { cancelled = true }
   }, [quickCreateOpen, categoriesForCreate])
 
@@ -281,7 +282,7 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
               <button
                 type="button"
                 title="Nouveau produit"
-                onClick={() => { setOpen(false); setQuickCreateOpen(true) }}
+                onClick={() => { setOpen(false); setCategoriesEnEchec(false); setQuickCreateOpen(true) }}
                 className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-primary outline-none hover:bg-accent"
               >
                 <Plus className="size-3.5" /> Nouveau
@@ -394,7 +395,8 @@ export default function ProduitPicker({ produits, value, onChange, invalid, type
         <ProduitQuickCreateModal
           open={quickCreateOpen}
           onClose={() => setQuickCreateOpen(false)}
-          categories={categoriesForCreate ?? undefined}
+          categories={categoriesForCreate}
+          categoriesEnEchec={categoriesEnEchec}
           defaultCategorieId={defaultCategorieId}
           onCreated={(p) => {
             setQuickCreateOpen(false)
