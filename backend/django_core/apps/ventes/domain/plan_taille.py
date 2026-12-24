@@ -105,6 +105,11 @@ def _signature(lignes):
     return Counter((_pid(ligne), _qte(ligne).normalize()) for ligne in lignes)
 
 
+def _villa(ligne):
+    """Le numéro de villa de la ligne ; 0 pour une ligne commune."""
+    return getattr(ligne, 'groupe_index', None) or 0
+
+
 def _noms(lignes):
     return ' + '.join(dict.fromkeys(ligne.designation or '' for ligne in lignes))
 
@@ -547,11 +552,22 @@ class _AtelierVillas(_Atelier):
     """Un devis à lignes groupées : les règles de ``resynchronisation.reconcilier``, en mémoire.
 
     Ni onduleur ni batterie recomposés, ni kit complété (chaque villa a le sien) : seules les
-    quantités qui suivent les panneaux bougent, sur la plus grosse ligne libre de leur famille.
+    quantités qui suivent les panneaux bougent. L'écart de panneaux va à la plus grosse ligne
+    libre ; structures et socles suivent les panneaux de LEUR villa.
     """
 
     def composer(self):
+        self.panneaux_avant = self._par_villa()
         return True
+
+    def _par_villa(self):
+        """``{option: Counter({villa: panneaux})}`` ; villa 0 : les lignes communes."""
+        rendu = {}
+        for option in self.options:
+            rendu[option] = Counter()
+            for ligne in self.famille('panneau', option):
+                rendu[option][_villa(ligne)] += _qte(ligne)
+        return rendu
 
     def panneaux(self):
         verrou = None
@@ -590,20 +606,39 @@ class _AtelierVillas(_Atelier):
 
     def quantites_au_compte(self):
         from apps.ventes.domain.cable_dc import metres_dc_du_devis
-        from apps.ventes.domain.catalogue import (
-            SOCLES_PAR_PANNEAU, STRUCTURES_PAR_PANNEAU, metre_cable_terre)
+        from apps.ventes.domain.catalogue import metre_cable_terre
         if not self.compte_change:
             return
         kwc, paliers = self.kwc_et_paliers()
-        variantes = ('sans', 'avec') if self._varies() else (None,)
         self._porter_la_plus_grosse('cable_terre', metre_cable_terre(paliers), None)
-        for variante in variantes:
-            self._porter_la_plus_grosse('structure', self.nb * STRUCTURES_PAR_PANNEAU, variante)
-            self._porter_la_plus_grosse('socle', self.nb * SOCLES_PAR_PANNEAU, variante)
+        self._fixations_par_villa()
         for variante, metres in metres_dc_du_devis(
                 self.devis, kwc=kwc, paliers=paliers, nb=self.nb,
                 nb_avec=self.nb if self._varies() else None):
             self._porter_la_plus_grosse('cable_dc', metres, variante)
+
+    def _fixations_par_villa(self):
+        """La règle d'une villa seule (:meth:`porter`), villa par villa : seule celle dont le compte
+        de panneaux a changé bouge. Une villa sans ligne à elle compte sur les lignes communes,
+        sinon sur la plus grosse ligne : la somme reste celle des panneaux du devis."""
+        from apps.ventes.domain.composition import quantites_derivees_du_compte
+        apres = self._par_villa()
+        for famille, ratio in quantites_derivees_du_compte(1).items():
+            avant_v, apres_v = {}, {}
+            for option in self.options:
+                lignes = [li for li in self.famille(famille, option) if li.produit is not None]
+                if not lignes:
+                    continue
+                portees = {_villa(li) for li in lignes}
+                defaut = 0 if 0 in portees else _villa(max(lignes, key=_qte))
+                for comptes, rendu in ((self.panneaux_avant, avant_v), (apres, apres_v)):
+                    rendu[option] = Counter()
+                    for villa, nb in comptes[option].items():
+                        rendu[option][villa if villa in portees else defaut] += nb * ratio
+            for villa in sorted({v for comptes in apres_v.values() for v in comptes}):
+                if any(avant_v[o][villa] != apres_v[o][villa] for o in apres_v):
+                    self.porter(famille, {o: apres_v.get(o, {}).get(villa, 0) for o in self.options},
+                                parmi=lambda li, villa=villa: li.produit is not None and _villa(li) == villa)
 
     def _porter_la_plus_grosse(self, famille, cible, variante):
         from apps.ventes.domain.catalogue import _est_au_metre

@@ -316,15 +316,16 @@ class _BasePrixCarte(TestCase):
     def ligne(self, devis, debut):
         return devis.lignes.filter(designation__startswith=debut).first()
 
-    def villas(self, devis, communes=None):
-        """Deux villas identiques, ou une villa et des lignes communes (``communes``)."""
+    def villas(self, devis, communes=None, voisine=None):
+        """Deux villas identiques, une villa et des lignes communes (``communes``), ou une villa et
+        celle de ``voisine``, un devis d'une autre taille."""
         if communes:
             devis.lignes.exclude(designation__in=communes).update(groupe_index=1, groupe_label='Villa A')
             return self.relire(devis)
         devis.lignes.update(groupe_index=1, groupe_label='Villa A')
-        copies = list(devis.lignes.all())
+        copies = list((voisine or devis).lignes.all())
         for ligne in copies:
-            ligne.pk, ligne.groupe_index, ligne.groupe_label = None, 2, 'Villa B'
+            ligne.pk, ligne.devis, ligne.groupe_index, ligne.groupe_label = None, devis, 2, 'Villa B'
         devis.lignes.model.objects.bulk_create(copies)
         return self.relire(devis)
 
@@ -517,8 +518,8 @@ class CarteDesVillasTests(_BasePrixCarte):
     """Plusieurs villas : la carte chiffre ce que l'application ÉCRIT, groupe par groupe."""
 
     #: Compte réglé → totaux du devis de deux villas à 12 panneaux, mesurés sur l'application.
-    ATTENDUS = {'sans': {24: (103200,), 32: (126600,), 18: (98400,)},
-                'les_deux': {24: (103200, 169200), 32: (126600, 192600), 18: (98400, 164400)}}
+    ATTENDUS = {'sans': {24: (103200,), 32: (119200,), 18: (91100,)},
+                'les_deux': {24: (103200, 169200), 32: (119200, 185200), 18: (91100, 157100)}}
 
     def test_deux_villas(self):
         for scenario, attendus in self.ATTENDUS.items():
@@ -530,6 +531,60 @@ class CarteDesVillasTests(_BasePrixCarte):
                     self.assertEqual(tuple(carte.values()), prix)
                     self.assertEqual({li.groupe_index for li in devis.lignes.all()}, {1, 2})
 
+    def _par_villa(self, devis, debut):
+        """``{villa: quantité}`` des lignes dont la désignation commence par ``debut``."""
+        rendu = {}
+        for ligne in devis.lignes.filter(designation__startswith=debut):
+            rendu[ligne.groupe_index] = rendu.get(ligne.groupe_index, 0) + int(ligne.quantite)
+        return rendu
+
+    def test_chaque_villa_a_ses_structures_et_ses_socles(self):
+        """Une structure et deux socles par panneau de CHAQUE villa : l'écart va à la plus grande,
+        l'autre ne bouge pas, et moins de panneaux ne coûte jamais plus cher."""
+        for scenario in SCENARIOS:
+            for villas, tailles in (((12, 12), {22: (10, 12), 28: (16, 12)}),
+                                    ((16, 8), {22: (14, 8), 28: (20, 8)}),
+                                    ((8, 16), {22: (8, 14), 28: (8, 20)})):
+                for nb, comptes in tailles.items():
+                    with self.subTest(scenario=scenario, villas=villas, nb=nb):
+                        devis = self.villas(self.dossier(villas[0], scenario),
+                                            voisine=self.dossier(villas[1], scenario))
+                        avant = self.totaux(devis)
+                        carte, total = self.carte_puis_devis(devis, nb)
+                        self.assertEqual(carte, total)
+                        for option, prix in total.items():
+                            self.assertEqual(prix < avant[option], nb < 24)
+                        for debut, par_panneau in (('Panneau', 1), ('Structures', 1), ('Socles', 2)):
+                            self.assertEqual(self._par_villa(devis, debut), {
+                                villa: n * par_panneau for villa, n in enumerate(comptes, 1)}, debut)
+
+    def test_ligne_d_une_seule_villa_ou_commune(self):
+        """Une villa sans ligne de structures à elle : ses panneaux comptent sur la ligne commune,
+        sinon sur la seule qui existe. La somme reste d'une structure par panneau."""
+        for groupe, attendu in ((None, {None: 22}), (1, {1: 22})):
+            with self.subTest(groupe=groupe):
+                devis = self.villas(self.dossier(12))
+                devis.lignes.filter(designation__startswith='Structures', groupe_index=2).delete()
+                devis.lignes.filter(designation__startswith='Structures').update(
+                    groupe_index=groupe, quantite=24)
+                carte, total = self.carte_puis_devis(devis, 22)
+                self.assertEqual(carte, total)
+                self.assertEqual(self._par_villa(devis, 'Structures'), attendu)
+
+    def test_un_devis_parti_ne_bouge_pas_sans_geste(self):
+        """Lire ou régénérer les cartes d'un devis envoyé, accepté ou signé n'écrit aucune ligne."""
+        for champs in ({'statut': 'envoye'}, {'statut': 'accepte'},
+                       {'statut': 'accepte', 'date_acceptation': timezone.localdate()}):
+            with self.subTest(**champs):
+                devis = self.villas(self.dossier(16, date_envoi=timezone.now(), **champs),
+                                    voisine=self.dossier(8))
+                lignes = list(devis.lignes.order_by('pk').values())
+                avant = self.totaux(devis)
+                self.poser_tailles(devis, 22, 28)
+                self.prix_des_cartes(self.relire(devis))
+                self.assertEqual(list(devis.lignes.order_by('pk').values()), lignes)
+                self.assertEqual(self.totaux(devis), avant)
+
     def test_une_villa_et_des_lignes_communes(self):
         for scenario, prix in (('sans', (61600,)), ('les_deux', (61600, 94600))):
             with self.subTest(scenario=scenario):
@@ -539,7 +594,8 @@ class CarteDesVillasTests(_BasePrixCarte):
                 self.assertEqual(tuple(carte.values()), prix)
 
     def test_le_plan_ecrit_ce_que_la_resynchronisation_ecrivait(self):
-        """La règle d'un devis à villas n'a pas bougé : même devis avec ou sans plan."""
+        """La règle d'un devis à villas n'a pas bougé, structures et socles mis à part (la
+        resynchronisation porte ceux de tout le devis sur une seule villa)."""
         for scenario in SCENARIOS:
             for nb in (18, 24, 32):
                 with self.subTest(scenario=scenario, nb=nb):
@@ -549,7 +605,8 @@ class CarteDesVillasTests(_BasePrixCarte):
                         devis = self.regler(self.villas(self.dossier(12, scenario)), nb)
                         with plan:
                             self.appliquer(devis)
-                        lignes.append(list(devis.lignes.order_by('pk').values_list(
+                        lignes.append(list(devis.lignes.exclude(
+                            designation__in=('Structures acier', 'Socles')).order_by('pk').values_list(
                             'designation', 'quantite', 'prix_unitaire', 'groupe_index', 'variante')))
                     self.assertEqual(*lignes)
 
