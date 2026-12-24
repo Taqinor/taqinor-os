@@ -90,14 +90,15 @@ export function jalonDeplace(date, ancienneFin, fin) {
 const DOSSIER = 'dossier_82_21'
 export const attendAvantDate = (p) => (p.manques ?? []).filter((m) => m !== DOSSIER)
 export const posable = (p) => Boolean(p.prete) || ((p.manques ?? []).includes(DOSSIER) && attendAvantDate(p).length === 0)
-// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle ou « Non concerné »
-// (jamais un manque), sinon son état. `null` = lecture en échec, à vérifier.
+// Ce que la carte dit du dossier, lu sur le chantier : rien s'il est en règle, sinon la phrase de sa
+// fiche (`prochaine_action.py`). PLA7-F2 — « Non concerné » sans état n'est pas une réponse : la fiche
+// réclame le dossier, la carte aussi. `null` = lecture en échec, à vérifier.
 export function direDossier(chantier) {
   if (!chantier) return 'Dossier réseau à vérifier'
   const point = (chantier.pret_a_poser?.points ?? []).find((x) => x.cle === DOSSIER)
   const etat = /\(([^)]+)\)/.exec(point?.valeur ?? '')?.[1]
-  if (point?.ok || (!etat && chantier.regime_8221 === 'non_concerne')) return null
-  return etat ? `Dossier réseau : ${minuscule(etat)}` : 'Dossier réseau à renseigner'
+  if (point?.ok) return null
+  return etat ? `Faire avancer le dossier réseau : ${minuscule(etat)}` : 'Renseigner le dossier réseau'
 }
 
 // « Proposé ici » : les remèdes servis, dans l'ordre des dates de leurs conflits. Un créneau (qui,

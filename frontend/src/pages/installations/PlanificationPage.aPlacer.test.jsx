@@ -91,9 +91,9 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
   const point = (valeur) => ({ pret_a_poser: { points: [{ cle: 'dossier_82_21', ok: false, valeur }] } })
 
   it.each([
-    ['« Non concerné » n’est jamais un manque', { regime_8221: 'non_concerne', ...point('à renseigner') }, null],
-    ['à renseigner', { regime_8221: 'declaration', ...point('à renseigner') }, 'Dossier réseau à renseigner'],
-    ['à déposer', { regime_8221: 'non_concerne', ...point('Dossier requis non approuvé (À déposer).') }, 'Dossier réseau : à déposer'],
+    ['« Non concerné » : la fiche le réclame, la carte aussi (PLA7-F2)', { regime_8221: 'non_concerne', ...point('à renseigner') }, 'Renseigner le dossier réseau'],
+    ['à renseigner', { regime_8221: 'declaration', ...point('à renseigner') }, 'Renseigner le dossier réseau'],
+    ['à déposer', { regime_8221: 'non_concerne', ...point('Dossier requis non approuvé (À déposer).') }, 'Faire avancer le dossier réseau : à déposer'],
   ])('tour 6 (M2) · dossier réseau %s : la carte « À placer » reste glissable', async (_nom, chantier, dit) => {
     const p = sansDossier(Promise.resolve({ data: chantier }))
     renderPage('responsable', droits)
@@ -104,8 +104,7 @@ describe('PlanificationPage — Planning de la semaine : à placer', () => {
     expect(document.querySelector('.pl-placer__item')).toBe(carte)
     expect(document.querySelectorAll('.pl-placer__item')[1]).toHaveTextContent("Attend l'acompte")
     await waitFor(() => expect(api.getInstallation).toHaveBeenCalledTimes(2))
-    if (dit) expect(await within(carte).findByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
-    else expect(carte).not.toHaveTextContent('Dossier réseau')
+    expect(await within(carte).findByRole('link', { name: `${dit} : ouvrir la fiche de ${p.client}` })).toHaveAttribute('href', `/chantiers?id=${p.installation_id}`)
     fireEvent.drop(document.querySelector('.pl-case[data-jour="2026-12-26"]'), { dataTransfer: { getData: () => String(p.installation_id) } })
     expect(await screen.findByText(`Planifier la pose · ${p.client}`)).toBeInTheDocument()
     expect(screen.getByLabelText('Date de pose')).toHaveValue('2026-12-26')
