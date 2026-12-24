@@ -39,6 +39,7 @@ from apps.calepinage.services.rapport.production import html_de_section
 
 from .test_acal_completude_simulation import SOCLE_SAISI, _simuler
 from .test_cal171_planche import LAYOUT
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_APP = pathlib.Path(__file__).resolve().parents[1]
 ECHANTILLON = json.loads(

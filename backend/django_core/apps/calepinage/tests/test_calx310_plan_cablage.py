@@ -54,6 +54,7 @@ from apps.calepinage.services.planche import (
 from apps.calepinage.services.rapport import RapportRefuse
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 RACINE_DEPOT = pathlib.Path(__file__).resolve().parents[5]
 JSX = (RACINE_DEPOT / 'frontend' / 'src' / 'features' / 'calepinage' / 'plan'

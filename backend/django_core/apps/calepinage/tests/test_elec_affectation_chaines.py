@@ -30,6 +30,7 @@ from apps.calepinage.services.electrique import (
     resultat_calepinage, temperatures_site, _verdicts_electriques,
 )
 from apps.calepinage.tests._m0_en_attente import EN_ATTENTE_RESULTAT, sans
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 CONTRAT = json.loads(
     (pathlib.Path(__file__).resolve().parents[1] / 'contract_samples'

@@ -50,6 +50,7 @@ from apps.stock.models import Produit
 from apps.ventes.models import Devis, LigneDevis
 from core.test_utils import AssertQueryBudgetMixin
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_api_liste import BaseApiCalepinage
 
 #: Les trois chemins, ÉCRITS tels que le manifeste les déclare (la garde

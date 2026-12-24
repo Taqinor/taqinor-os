@@ -41,6 +41,7 @@ from .test_acal_layout_section import HORIZON
 from .test_acal_verrou_couverture import MOTIF, PNG, _poste
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_releve_terrain import CHAINE_FRDISI, HIER
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 ECRITURES = ('post', 'put', 'patch', 'delete')
 VARIANTE = r'variantes/(?P<variante_id>[^/.]+)'

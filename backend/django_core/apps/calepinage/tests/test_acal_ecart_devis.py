@@ -52,6 +52,7 @@ from .test_api_liste import BaseApiCalepinage
 from .test_calx70_resultat_sert_la_simulation import (
     LAYOUT, LAYOUT_MODIFIE, MATERIEL, SIMULATION,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: ACAL2017 — la pose du cas 1742 rejoué : 24 panneaux de 710 Wc (17,04 kWc) sur un pan sud.
 LAYOUT_1742 = {**LAYOUT_PAN, 'zones': [dict(LAYOUT_PAN['zones'][0], neededPanels=24, result={'count': 24})]}
