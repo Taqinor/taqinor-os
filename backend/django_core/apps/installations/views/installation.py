@@ -1417,20 +1417,20 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
     @action(pagination_class=None, detail=False, methods=['get'], url_path='gantt',
             permission_classes=[IsAnyRole])
     def gantt(self, request):
-        """FG74 — vue Gantt multi-chantier : une ligne par chantier avec les barres
-        issues des jalons (date_signature → date_cloture). Lecture seule. Renvoie
-        chantiers actifs (non clôturés, non annulés) avec leurs jalons datés pour
-        un rendu recharts/Gantt côté frontend."""
-        # ACHT50 — part du queryset du viewset (société + portée de
-        # visibilité Feature F) ; les préchargements de la liste sont inutiles
-        # ici (lecture de colonnes à plat).
+        """FG74 — Gantt multi-chantier (lecture seule) : les jalons datés
+        (signature → clôture) des chantiers actifs (ni clôturés, ni annulés)."""
+        from ..date_de_pose import date_de_pose, fin_de_pose, poses_par_chantier
+        # ACHT50 — queryset du viewset (société + portée Feature F) ; les
+        # préchargements de la liste sont inutiles ici.
         qs = (self.get_queryset().prefetch_related(None)
               .filter(annule=False)
               .exclude(statut=Installation.Statut.CLOTURE)
               .select_related('client', 'technicien_responsable')
               .order_by('date_pose_prevue', 'date_creation'))
-        rows = []
+        rows, poses = [], poses_par_chantier(qs)  # une requête pour la liste
         for inst in qs:
+            debut = date_de_pose(inst, poses=poses[inst.pk])
+            fin = inst.date_pose_fin_prevue and fin_de_pose(inst, debut, poses[inst.pk])
             rows.append({
                 'id': inst.id,
                 'reference': inst.reference,
@@ -1441,8 +1441,8 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 'jalons': {
                     'signature': str(inst.date_signature) if inst.date_signature else None,
                     'materiel_commande': str(inst.date_materiel_commande) if inst.date_materiel_commande else None,
-                    'pose_prevue': str(inst.date_pose_prevue) if inst.date_pose_prevue else None,
-                    'pose_fin_prevue': str(inst.date_pose_fin_prevue) if inst.date_pose_fin_prevue else None,
+                    'pose_prevue': str(debut) if debut else None,
+                    'pose_fin_prevue': str(fin) if fin else None,
                     'pose_reelle': str(inst.date_pose_reelle) if inst.date_pose_reelle else None,
                     'mise_en_service': str(inst.date_mise_en_service) if inst.date_mise_en_service else None,
                     'reception': str(inst.date_reception) if inst.date_reception else None,

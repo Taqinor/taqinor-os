@@ -301,22 +301,22 @@ def qui_sort(company, installations, debut, fin, miennes=()):
     return interventions, _dates_sans_intervention(installations, debut, fin)
 
 
-def equipes_heritees(company, interventions, datees):
+def equipes_heritees(company, interventions, datees, jour=None):
     """S4 — ``{installation_id: (equipe | None, technicien | None)}`` pour les
     chantiers qui ont, dans la fenêtre, une pose sans équipe ni technicien :
     qui la fait selon LA lecture de la carte et de la fiche
     (``entete_chantier.equipes_des_chantiers``), jamais une seconde règle. Le
     nom rendu est ramené à sa ligne : le technicien de la pose retenue quand
     c'est lui qu'il nomme, sinon l'équipe de ce nom (unique par société). Rien
-    pour un chantier que la fiche dit sans équipe. Nombre de requêtes
-    constant."""
+    pour un chantier que la fiche dit sans équipe. ``jour`` : celui que lit
+    l'appelant, à défaut celui du serveur. Nombre de requêtes constant."""
     chantiers = {iv.installation_id: iv.installation for iv in interventions
                  if iv.type_intervention == Intervention.Type.POSE and _cle_ligne(iv) is None}
     for liste in datees.values():
         chantiers.update({i.pk: i for i in liste})
     if not chantiers:
         return {}
-    poses = poses_retenues(chantiers.values())
+    poses = poses_retenues(chantiers.values(), jour)
     noms = equipes_des_chantiers(list(chantiers.values()), poses)
     equipes = {}
     if any(noms.values()):
