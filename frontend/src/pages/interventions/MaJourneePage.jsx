@@ -251,11 +251,24 @@ const NOMS_MATERIEL = new Set(['panneau', 'module', 'rail', 'onduleur', 'micro-o
   'câble', 'cable', 'connecteur', 'coffret', 'crochet', 'pince', 'structure', 'profilé', 'boîtier',
   'disjoncteur', 'parafoudre', 'compteur', 'gaine', 'tube', 'support', 'fixation', 'attache',
   'rallonge', 'sectionneur', 'fusible', 'kit', 'cornière', 'lest', 'écrou', 'boulon', 'vis'])
-function quantiteMateriel(quantite, designation) {
-  const [mot, ...reste] = String(designation ?? '').split(' ')
+// Tour 8 (T8-3) — ce qui se mesure ne se compte pas : « 20 m de câble solaire 6 mm² », jamais
+// « 20 câbles ». L'unité est SERVIE (`lignes[].unite`) ; « (au mètre) » dans la désignation vaut
+// « m », et cette mention disparaît alors. À la pièce (« u ») : pas d'unité. Mêmes règles que Matériel.
+const AU_METRE = /\s*\((?:au|le|par) m[eè]tre\)\s*$/i
+const A_LA_PIECE = /^(?:u|unit[eé]s?|pi[eè]ces?)?$/i // `unite_stock` est un texte libre
+function quantiteMateriel({ quantite: q, designation: brute, unite }) {
+  const quantite = String(q).replace('.', ',')
+  const designation = String(brute ?? '').replace(AU_METRE, '')
+  const code = String(unite ?? '').trim()
+  const mesure = !A_LA_PIECE.test(code) ? code.replace(/^m[eè]tres?$/i, 'm') : AU_METRE.test(brute ?? '') ? 'm' : null
+  const [mot, ...reste] = designation.split(' ')
   const nom = mot.toLowerCase()
+  if (mesure) {
+    const dit = NOMS_MATERIEL.has(nom) ? [nom, ...reste].join(' ') : designation
+    return `${quantite} ${mesure} ${/^[aeiouyéèêh]/i.test(dit) ? 'd’' : 'de '}${dit}`
+  }
   if (!NOMS_MATERIEL.has(nom)) return `${quantite} ${designation}`
-  const accorde = Number(quantite) > 1 && !/[sxz]$/.test(nom) ? `${nom}${/(eau|au|eu)$/.test(nom) ? 'x' : 's'}` : nom
+  const accorde = Number(q) > 1 && !/[sxz]$/.test(nom) ? `${nom}${/(eau|au|eu)$/.test(nom) ? 'x' : 's'}` : nom
   return [quantite, accorde, ...reste].join(' ')
 }
 
@@ -470,7 +483,7 @@ function ChantierEnCours({ stop, onToit, onLigne, gps = null }) {
 // deux premières lignes servies, puis « et N autres ») ; la liste entière est
 // derrière « Voir la liste ».
 function resumeCharge(charge) {
-  const tete = charge.slice(0, 2).map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')
+  const tete = charge.slice(0, 2).map(quantiteMateriel).join(', ')
   const reste = charge.length - 2
   return reste > 0 ? `${tete} et ${pluriel(reste, 'autre')}` : tete
 }
@@ -543,13 +556,14 @@ function chargeDe(sorties, prep) {
   const nomenclature = sorties.find((e) => e.source === 'nomenclature')
   const servies = sorties.filter((e) => e.source !== 'nomenclature' || e === nomenclature).flatMap((e) => e.lignes ?? [])
   const etats = new Map()
+  const unites = new Map(servies.map((l) => [l.designation, l.unite])) // la préparation ne la porte pas
   for (const l of servies) if (etats.get(l.designation) !== 'manquant') etats.set(l.designation, l.etat)
   const ecartees = sorties.some((e) => e.source === 'preparation')
   const parArticle = new Map()
   for (const l of prep ?? servies) {
     if (prep && ecartees && !etats.has(l.designation)) continue
     const deja = parArticle.get(l.designation)
-    parArticle.set(l.designation, { designation: l.designation, quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
+    parArticle.set(l.designation, { designation: l.designation, unite: l.unite ?? unites.get(l.designation), quantite: Number(l.quantite) + (deja?.quantite ?? 0) })
   }
   const de = (...voulus) => [...parArticle.values()].filter((l) => voulus.includes(etats.get(l.designation)))
   if (parArticle.size) return { lignes: de('a_charger'), manquants: de('manquant'), inconnus: de(undefined) }
@@ -581,7 +595,7 @@ function chantiersDeDemain(data, demain, sansListe = NON_LUE) {
   }
 }
 
-const enEntier = (lignes) => lignes.map((l) => quantiteMateriel(l.quantite, l.designation)).join(', ')
+const enEntier = (lignes) => lignes.map(quantiteMateriel).join(', ')
 const Charge = ({ charge }) => (
   <span className="ch-journee__charge" data-vide={charge.vide || (charge.lignes && !charge.lignes.length) || undefined}
     aria-busy={charge.lit || undefined} title={charge.lignes?.length ? enEntier(charge.lignes) : undefined}>

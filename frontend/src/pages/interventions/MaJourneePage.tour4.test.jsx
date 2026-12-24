@@ -498,6 +498,41 @@ describe('Ma journée — tour 4', () => {
     })
   })
 
+  describe('T8-3 — ce qui se mesure se dit avec son unité, sans pluriel fabriqué', () => {
+    const lignes = (...l) => l.map(([quantite, designation, unite, etat = 'a_charger']) => ({ quantite, designation, unite, etat }))
+    it.each([
+      [[20, 'Câble solaire 6 mm² (au mètre)', 'm'], '20 m de câble solaire 6 mm²'],
+      [[20, 'Câble solaire 6 mm² (au mètre)', 'u'], '20 m de câble solaire 6 mm²'],
+      [[2.5, 'Enduit de façade', 'kg'], '2,5 kg d’Enduit de façade'],
+      [[12, 'Membrane EPDM', 'm²'], '12 m² de Membrane EPDM'],
+      [[3, 'Résine', 'l'], '3 l de Résine'],
+      [[12, 'Panneau 550 Wc', 'u'], '12 panneaux 550 Wc'],
+      [[4, 'Rail de pose', 'unité'], '4 rails de pose'],
+      [[2, 'Coffret AC', 'pièce'], '2 coffrets AC'],
+      [[6, 'Gaine ICTA', 'mètre'], '6 m de gaine ICTA'],
+    ])('%j → %s', async (ligne, attendu) => {
+      const d = preparer()
+      materiel(d.date, { source: 'nomenclature', lignes: lignes(ligne) })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent(new RegExp(`^${attendu}$`)))
+    })
+
+    it('même règle pour « Manquant », et pour une préparation : l’unité vient de la liste du même chantier', async () => {
+      const d = preparer({}, { a_charger: [{ designation: 'Câble terre 16 mm²', quantite: 30 }, { designation: 'Câble AC', quantite: 15 }] })
+      materiel(d.date, { source: 'preparation', lignes: lignes([30, 'Câble terre 16 mm²', 'm'], [15, 'Câble AC', 'm', 'manquant']) })
+      rendre()
+      await waitFor(async () => expect(await charge()).toHaveTextContent(/^30 m de câble terre 16 mm²$/))
+      expect(screen.getByText(/15 m de câble AC — prévenez le bureau/)).toBeInTheDocument()
+    })
+
+    it('Matériel non lu : « (au mètre) » suffit à dire des mètres', async () => {
+      preparer({}, { a_charger: [{ designation: 'Câble solaire 6 mm² (au mètre)', quantite: 20 }] })
+      installationsApi.getChantiersMateriel.mockRejectedValue(new Error('coupé'))
+      rendre()
+      expect(await screen.findByText(/20 m de câble solaire 6 mm² : disponibilité à renseigner/)).toBeInTheDocument()
+    })
+  })
+
   it('T4-J5 — « Il me manque du matériel » ne propose aucune prestation', async () => {
     installationsApi.getPreparation.mockResolvedValue({ data: { materiel: [
       'Panneau 550 Wc', 'Installation et mise en service', 'Transport', 'Main d’œuvre', 'Rail de pose', 'Interrupteur',
