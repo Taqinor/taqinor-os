@@ -26,6 +26,7 @@ export default function BandeauChantier({
   const [menuOuvert, setMenuOuvert] = useState(false)
   const idMenu = useId()
   const zone = useRef(null)
+  const boutonMenu = useRef(null)
   const lieu = [entete?.client, entete?.ville].filter(Boolean).join(' — ')
   const sousLigne = [reference, entete?.type_libelle, entete?.resume_materiel].filter(Boolean).join(' · ')
   const delai = etatDelai(retard)
@@ -33,10 +34,18 @@ export default function BandeauChantier({
   useEffect(() => {
     if (!menuOuvert) return undefined
     const clic = (e) => { if (zone.current && !zone.current.contains(e.target)) setMenuOuvert(false) }
-    const touche = (e) => { if (e.key === 'Escape') setMenuOuvert(false) }
+    // Capture sur `window` : passe avant le dialogue Radix (capture sur `document`),
+    // sinon Échap fermerait toute la fiche au lieu du seul menu.
+    const touche = (e) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      setMenuOuvert(false)
+      boutonMenu.current?.focus()
+    }
     document.addEventListener('mousedown', clic)
-    document.addEventListener('keydown', touche)
-    return () => { document.removeEventListener('mousedown', clic); document.removeEventListener('keydown', touche) }
+    window.addEventListener('keydown', touche, true)
+    return () => { document.removeEventListener('mousedown', clic); window.removeEventListener('keydown', touche, true) }
   }, [menuOuvert])
 
   return (
@@ -68,7 +77,7 @@ export default function BandeauChantier({
       {gestes.length > 0 && (
         <div className="ch-bandeau__autres" ref={zone}>
           <button
-            type="button" className="ch-bandeau__bouton ch-bandeau__bouton--carre"
+            ref={boutonMenu} type="button" className="ch-bandeau__bouton ch-bandeau__bouton--carre"
             aria-label={`Autres actions : ${gestes.map((g) => g.libelle.toLowerCase()).join(', ')}`}
             aria-expanded={menuOuvert} aria-controls={idMenu}
             onClick={() => setMenuOuvert((v) => !v)}
