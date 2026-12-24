@@ -999,9 +999,10 @@ function nomDistinct(u, comptes) {
   return autre ? `${prenom} · ${autre}` : `${prenom} · homonyme ${memes.indexOf(u) + 1} sur ${memes.length}`
 }
 
-// Les équipes actives et leurs membres ; sans le droit de les lire, l'écran s'en passe.
+// Les équipes actives et leurs membres ; sans le droit de les lire, l'écran s'en passe
+// et ne montre pas ce refus (AU5-1 : l'Admin Ventes lit le Planning, pas la liste des équipes).
 const lireEquipes = async () => {
-  try { const l = await toutesLesPages((params) => installationsApi.getEquipesTerrain(params), { actif: true }); return Array.isArray(l) ? l : [] } catch { return [] }
+  try { const l = await toutesLesPages((params) => installationsApi.getEquipesTerrain(params, { suppressErrorToast: true }), { actif: true }); return Array.isArray(l) ? l : [] } catch { return [] }
 }
 
 // `cible.equipe_id` : l'équipe ANNONCÉE (remède, ligne où la carte est déposée). `planifier-pose`
