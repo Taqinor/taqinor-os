@@ -879,3 +879,15 @@ Sonde jouée sur base et branche (40 panneaux, onduleur 1 100 V, 2 chaînes de 2
 - Non vérifié : suite `apps/web` complète, navigateur sur CETTE branche ; l'arbre `integration-80b` + cette branche — **un vérificateur Opus le joue maintenant**.
 
 `lot69/cloud-banc79` reste comme trace ; ne pas la fusionner (elle porte tout `integration-79`).
+
+## `lot69/cloud-banc80` @ `863c6f1fc2` — les trois rouges CI d'`integration-80b` corrigés (lane Sonnet ; contre-vérification Opus en cours)
+
+Partie de `integration-80b` `c57e71df7d`. Aucun comportement vu par un utilisateur ne change. Les trois rouges reproduits avant correction (garde rc 1 ; vitest 3 échoués, 103 passés).
+
+- `8e362c4825` — **point 1, corrigé côté PRODUIT** : l'écran (`ToitureDesign.jsx`) fournit `ecrivain` dans la valeur `ecriture`, et `atelier/ecritureConception.js` appelle `ecrivain(...)` au lieu de `enregistrerLayoutCalepinageConditionnel(`. Aucune exception ajoutée, garde inchangé : `check_calepinage_ecrivains_layout` rc 0, son test 5/5. **Écart signalé** : `ToitureDesign.jsx` numstat `1 1` (une ligne remplacée, zéro ligne nette). **Réserve de la lane** : le garde ne lit que les appels textuels ; passer l'écrivain en référence respecte son intention (seul l'atelier le donne) mais il ne verrait pas un autre écran faire de même — c'est le point que le vérificateur tranche (conforme ou contournement).
+- `0da17c6384` — point 2, test mis à jour : `698e6c83a7` pose `silencieuxExpiration` exprès (le délai dépassé « est dit par l'écran seul, jamais doublé par la bulle globale ») ; `PanneauBatterie.test.jsx:1422` exige les deux options en `toEqual`. 103/103.
+- `863c6f1fc2` — point 3, goldens régénérés (`VITE_UPDATE_GOLDEN=1`) : `7215e9b2fb` (ACAL1807) pose `data-repete` pour le CSS qui masque au téléphone la note répétant la bande d'alertes ; le diff de `toitureDesign.{devis,calepinage}.html` ne contient que `data-repete="0"`. 3/3.
+
+Sur la tête : vitest 37 fichiers 2 081/2 081 ; `npm run lint` rc 0 ; `node --test` 4 749, 0 échec ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0. Non vérifié : e2e, build frontend.
+
+**Recette à jour pour `integration-80b`** : `lot69/cloud-banc80` (points 1 à 3) + `lot69/cloud-toits-110-corrige` (points 4 à 6, tracé du site public). **Ne pas reprendre `8e362c4825` avant le verdict du vérificateur.**
