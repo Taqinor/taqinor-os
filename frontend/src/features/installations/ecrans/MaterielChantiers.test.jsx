@@ -1,6 +1,6 @@
 // Nouveau fichier car : vue neuve (ACHT1321, vue « Matériel » de tous les chantiers).
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -810,5 +810,73 @@ describe('MaterielChantiers — ACHT1403, verdict 4 du lot 3', () => {
     await rendre(reponse((d) => { d.deja_sur_chantier[0].demande.libelle = 'Complément chantier' }))
     expect(screen.getByText('3 crochets de toit, demande du chantier')).toBeTruthy()
     expect(screen.queryByText('Complément chantier')).toBeNull()
+  })
+})
+
+describe('MaterielChantiers — ACHT1403, verdict 5 du lot 3', () => {
+  const zoneCharger = () => document.querySelector('.mat-charger__equipes')
+  // jsdom ne met rien en page : trois équipes de 80 px dans une zone de 100 px.
+  const poserPlace = (zone, hauteur) => {
+    const rect = (top, h) => ({ top, bottom: top + h })
+    zone.getBoundingClientRect = () => rect(0, hauteur)
+    ;[...zone.children].forEach((x, i) => { x.getBoundingClientRect = () => rect(i * 80 - zone.scrollTop, 80) })
+    Object.defineProperties(zone, { scrollHeight: { value: zone.children.length * 80 }, clientHeight: { value: hauteur } })
+    fireEvent.scroll(zone)
+  }
+  const deuxDePlus = (d) => {
+    const [e] = d.a_charger.equipes
+    d.a_charger.equipes = [1, 2, 3].map((n) => ({ ...e, equipe_id: n, equipe: `Équipe ${n}`, intervention_id: n }))
+  }
+
+  it('E2 : les chargements hors de la zone sont comptés dans le titre ; on y va, puis on revient', async () => {
+    await rendre(reponse(deuxDePlus))
+    const carte = screen.getByRole('region', { name: 'À charger demain matin' })
+    expect(within(carte).queryByRole('button', { name: /de plus/ })).toBeNull()
+    poserPlace(zoneCharger(), 100)
+    const plus = within(carte).getByRole('button', { name: '2 de plus' })
+    expect(zoneCharger().dataset.dessous).toBe('true')
+    const u = userEvent.setup()
+    await u.click(plus)
+    expect(zoneCharger().scrollTop).toBe(80)
+    await u.click(within(carte).getByRole('button', { name: '1 de plus' }))
+    await u.click(within(carte).getByRole('button', { name: 'Revenir au début' }))
+    expect(zoneCharger().scrollTop).toBe(0)
+  })
+
+  it('E2 : même indice pour les articles à commander, sans bouton posé sur la liste', async () => {
+    const { container } = await rendre()
+    const liste = container.querySelector('.mat-commande__liste')
+    poserPlace(liste, 100)
+    const carte = screen.getByRole('region', { name: 'À commander maintenant' })
+    expect(within(carte).getByRole('button', { name: `${liste.children.length - 1} de plus` })).toBeTruthy()
+    expect(carte.querySelector('.mat-defile__suite')).toBeNull()
+  })
+
+  it.each([[5, 'Ven. 18'], [6, 'Ven 18'], [7, 'Ven 18']])('E3 : %i jours de pose → première date « %s »', async (n, date) => {
+    const { container } = await rendre(reponse((d) => {
+      d.poses_7_jours.par_jour = Array.from({ length: n }, (_, i) => ({ date: `2026-12-${18 + i}`, etat: 'manque' }))
+    }))
+    expect(container.querySelectorAll('.mat-sept__jour')).toHaveLength(n)
+    expect(container.querySelector('.mat-sept__jour strong').textContent).toBe(date)
+    expect(Boolean(container.querySelector('.mat-sept__serre'))).toBe(n > 5)
+  })
+
+  it('Commercial, Technicien : aucune sortie dans leur portée ≠ « aucune équipe ne sort »', async () => {
+    mocks.peutAcheter = false; mocks.peutEcrire = false; mocks.peutLire = false
+    const r = structuredClone(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
+    r.data.a_charger.equipes = []
+    mocks.get.mockResolvedValue(r)
+    render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
+    expect(await screen.findByText(/^Rien à charger demain sur les chantiers ouverts à votre profil/)).toBeTruthy()
+    expect(screen.queryByText(/Aucune équipe ne sort demain/)).toBeNull()
+  })
+
+  it('Admin Ventes (vue entière, sans code du module) : ni lecture des demandes d’achat, ni lien vers leur écran', async () => {
+    mocks.peutAcheter = false; mocks.peutLire = false
+    const { container } = await rendre()
+    expect(screen.getByText('3 crochets de toit, demande du chantier')).toBeTruthy()
+    expect(mocks.demandes).not.toHaveBeenCalled()
+    expect(container.querySelector('a[href*="demandes-achat"]')).toBeNull()
+    expect(screen.getByRole('region', { name: 'À commander maintenant' }).textContent).toMatch(/Crochets de toit × 3.*demande à décider/)
   })
 })

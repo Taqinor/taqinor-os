@@ -23,7 +23,7 @@ const faites = new Set()
 /** À l'affichage d'une image : garde sa vignette, une fois par photo et par visite. */
 export function garderDepuisImage(src, img) {
   const cle = cleDe(src)
-  if (faites.has(cle) || !img?.naturalWidth || cle.startsWith('data:')) return
+  if (faites.has(cle) || !img?.naturalWidth || /^(data|blob):/.test(cle)) return
   try {
     const echelle = Math.min(1, COTE_MAX / Math.max(img.naturalWidth, img.naturalHeight))
     const toile = document.createElement('canvas')

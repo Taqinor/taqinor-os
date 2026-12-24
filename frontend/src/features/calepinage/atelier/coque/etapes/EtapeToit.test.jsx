@@ -1489,7 +1489,7 @@ describe('ACAL1835 — tablette étroite (820 px) : barre d’outils, Soleil et 
   const vaut = (texte, largeur) => {
     const min = /min-width:\s*(\d+)px/.exec(texte)
     const max = /max-width:\s*(\d+)px/.exec(texte)
-    if (!min && !max) return false
+    if ((!min && !max) || texte.includes('landscape')) return false // 820 px = tablette DEBOUT (le couché court : TEL-COUCHE, BandeauxCoque.test.jsx)
     return (!min || largeur >= Number(min[1])) && (!max || largeur <= Number(max[1]))
   }
   const monter = () => {

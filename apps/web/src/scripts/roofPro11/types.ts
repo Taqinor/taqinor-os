@@ -392,6 +392,8 @@ export const OBSTACLE_TYPES: { id: ObstacleType; label: string; de: string }[] =
   { id: 'citerne', label: 'Citerne / réservoir', de: 'de la citerne' },
   { id: 'garde_corps', label: 'Garde-corps', de: 'du garde-corps' },
   { id: 'joint_dilatation', label: 'Joint de dilatation', de: 'du joint de dilatation' },
+  { id: 'fenetre_toit', label: 'Fenêtre de toit', de: 'de la fenêtre de toit' },
+  { id: 'chauffe_eau_solaire', label: 'Chauffe-eau solaire', de: 'du chauffe-eau solaire' },
   { id: 'autre', label: 'Autre', de: 'de l’obstacle' },
 ];
 
@@ -424,6 +426,7 @@ export const CLEARANCE_BY_TYPE: Partial<Record<ObstacleType, number>> = {
  *  n'en gagne jamais (aucune valeur publiée). */
 const TYPES_SANS_VALEUR_ATELIER: readonly string[] = [
   'lanterneau', 'exutoire', 'climatiseur', 'citerne', 'garde_corps', 'joint_dilatation',
+  'fenetre_toit', 'chauffe_eau_solaire',
 ];
 let degagementsSociete: Record<string, number> = {};
 let sourceDegagementsSociete = '';

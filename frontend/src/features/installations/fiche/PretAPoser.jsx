@@ -56,12 +56,20 @@ function pointDuClient(c) {
   return { cle: 'confirmation_client', ok, libelle: LE_CLIENT_A_CONFIRME, valeur }
 }
 
-export default function PretAPoser({ pretAPoser = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
-  const servis = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
+// « Non concerné » est aussi la valeur de départ du régime : quand la fiche suggère une
+// déclaration (`regime_suggere` servi), personne n'a tranché. Rien n'est coché en vert.
+const aTrancher = (p, suggere) => p?.cle === 'dossier_82_21' && p.ok === true
+  && /^non concerné\.?$/i.test(String(p.valeur ?? '').trim())
+  && Boolean(suggere?.code) && suggere.code !== 'non_concerne'
+
+export default function PretAPoser({ pretAPoser = null, regimeSuggere = null, confirmation = null, onConfirmer, occupe = false, refus = null }) {
+  const recus = Array.isArray(pretAPoser?.points) ? pretAPoser.points : []
+  const servis = recus.map((p) => (aTrancher(p, regimeSuggere) ? { ...p, ok: false, valeur: 'à renseigner' } : p))
+  const decoches = recus.filter((p) => aTrancher(p, regimeSuggere)).length
   const dejaServi = servis.some((p) => p?.libelle === LE_CLIENT_A_CONFIRME)
   const client = pretAPoser && !dejaServi ? pointDuClient(confirmation) : null
   const points = client ? [...servis, client] : servis
-  const fait = Number.isInteger(pretAPoser?.nombre_ok) ? pretAPoser.nombre_ok + (client?.ok ? 1 : 0)
+  const fait = Number.isInteger(pretAPoser?.nombre_ok) ? pretAPoser.nombre_ok - decoches + (client?.ok ? 1 : 0)
     : points.filter((p) => p?.ok === true).length
   const total = Number.isInteger(pretAPoser?.total) ? pretAPoser.total + (client ? 1 : 0) : points.length
   const peutCocher = Boolean(onConfirmer) && confirmation?.peut_confirmer === true && confirmation.etat !== 'confirmee'

@@ -161,6 +161,23 @@ def manques_avant_pose(preparation):
     return [c for c in POINTS_AVANT_DATE if not points.get(c)]
 
 
+def verdict_de_pose(preparation):
+    """LA lecture de « prêt », partagée par « À placer » du Planning (``prete``)
+    et la synthèse d'« Aujourd'hui » : ``a_confirmer`` (le client n'a pas
+    confirmé la date), ``pret`` (prêt à poser), ``manque`` (acompte, matériel ou
+    dossier), ``a_dater`` (rien ne manque que la date de pose) ou
+    ``sans_equipe`` (daté, équipe à choisir)."""
+    if (preparation.get('prochaine_action') or {}).get('cle') == 'confirmer_pose':
+        return 'a_confirmer'
+    if preparation['pret_a_poser']['ok']:
+        return 'pret'
+    if manques_avant_pose(preparation):
+        return 'manque'
+    # « Date et équipe » n'a de valeur qu'avec une date (``_assembler``).
+    date = next((p for p in preparation['pret_a_poser']['points'] if p['cle'] == 'date_equipe'), {})
+    return 'sans_equipe' if date.get('valeur') else 'a_dater'
+
+
 def jours_de_pose_par_chantier(company, installation_ids):
     """ACHT1342 / critique C4 — ``{installation_id: (jours, duree)}`` en UNE
     requête : ``jours`` = dates de pose prévues du chantier, triées et

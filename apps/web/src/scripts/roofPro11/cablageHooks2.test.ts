@@ -31,6 +31,7 @@ import { createOptimizer } from './optimizer'; import { montagePlat } from './mo
 import { remettreSurLePlan } from './panExistant'; import { createLayoutState } from '../../lib/layoutVariability'; // rejeu 18
 import { buildAffectationColoring } from './scene3d'; // ACAL1641
 import { brancherSurvolModules, poserAffectationChaines } from './survolModules'; // ACAL1641 — survol joué
+import { afficherCauseGlisse } from './silhouetteGlisse'; // E110-13
 import { numeroterDocument, poserEtiquettesNumeros, registreAtelier } from './numerotation'; // ACAL1641 — pose à obstacle relue
 
 // ACAL1641 — le contexte de la VRAIE entrée (`initRoofToolPro8`) : sans WebGL en jsdom, on relève le `ctx` passé à la scène.
@@ -473,6 +474,31 @@ describe('ACAL1641 — l’info-bulle d’un module dit sa chaîne ou « non rac
     expect(bulle.texte()).not.toBe('');
     expect(SOURCE_ENTREE).toContain('brancherSurvolModules(map, ctx, (p) => layoutEditor.layoutPanelAt(p as maplibregl.Point), shadingUi.moduleShadeTooltip, infoBulleOmbrage); brancherPoseDuPanActif(() => poseDessineeDuPanActif(ctx)); // ACAL1641');
     expect(SOURCE_ENTREE).toContain('poserAffectationChaines(ctx, rows, mode); // ACAL1641');
+  });
+
+  // E110-13 — la bulle de module (fixe, au curseur) se posait sur la bulle qui dit la cause du refus d'un glissé.
+  it('E110-13 — pendant un glissé ou un refus affiché : aucune bulle de survol ; elle revient après', () => {
+    const hote = document.body.appendChild(document.createElement('div'));
+    const ecouteurs = new Map<string, (e?: unknown) => void>();
+    const carte = { on: (type: string, f: (e?: unknown) => void) => void ecouteurs.set(type, f), getContainer: () => hote };
+    const bulle = creerInfoBulleOmbrage();
+    brancherSurvolModules(carte as never, { layoutMode: true, obstacleMode: false, layoutState: {} } as never, (p) => p as number, () => 'Module 1', bulle);
+    const survoler = (buttons: number) => ecouteurs.get('mousemove')!({ point: 0, originalEvent: { clientX: 40, clientY: 30, buttons } });
+    const cause = () => hote.querySelector<HTMLElement>('#rp9-glisse-cause')!;
+    survoler(0);
+    expect(bulle.texte()).toBe('Module 1');
+    survoler(1); // bouton tenu : un glissé
+    expect(bulle.texte()).toBe('');
+    survoler(0);
+    afficherCauseGlisse(carte, 'Ici : il chevaucherait un autre panneau.', { x: 40, y: 30 }); // le refus arrive : la bulle de survol s'efface
+    expect(bulle.texte()).toBe('');
+    survoler(0); // et ne revient pas tant qu'il est affiché
+    expect(bulle.texte()).toBe('');
+    expect(cause().hidden).toBe(false);
+    afficherCauseGlisse(carte, null);
+    survoler(0);
+    expect(bulle.texte()).toBe('Module 1');
+    hote.remove();
   });
 
   // Le branchement DANS L'ENTRÉE (`roof-tool-pro11.ts`) : l'outil réel est monté, l'affectation passe par la méthode
@@ -1069,6 +1095,22 @@ describe('Rejeu 23 — chaque carte de l’étape Panneaux annonce ce que son cl
       expect(annonces.max).toBeGreaterThan(0);
       expect(cliquer(t.cible)).toBe(annonces.facture);
       expect(cliquer(400)).toBe(annonces.max);
+    });
+  }
+  // O106-3 — une famille de L voisins : le gagnant résolu pour la cible posait jusqu'à 3 panneaux de moins que l'annonce, soit
+  // parce que le solveur ignorait l'écart entre modules, soit (écart d'usine) parce qu'il préférait un panneau de moins, mieux orienté.
+  for (const { l, h, ecart, cibles } of [
+    { l: 11.8, h: 10, ecart: 0.1, cibles: [14, 17] }, { l: 12, h: 10, ecart: 0.1, cibles: [14, 17, 19] },
+    { l: 12.2, h: 10.2, ecart: 0.1, cibles: [14, 17] }, { l: 12, h: 10, ecart: undefined, cibles: [14, 17] },
+    { l: 12.4, h: 9.8, ecart: 0, cibles: [17] },
+  ]) {
+    it(`toit en L de ${l} × ${h} m, écart entre modules ${ecart ?? 'd’usine'} : chaque cible pose son annonce`, () => {
+      for (const cible of cibles) {
+        const { annonces, cliquer } = toit([ptM(0, 0), ptM(l, 0), ptM(l, 4), ptM(5, 4), ptM(5, h), ptM(0, h)], { colGapM: ecart }, cible);
+        expect(annonces.max).toBeGreaterThan(0);
+        expect([cible, cliquer(cible)]).toEqual([cible, annonces.facture]);
+        expect([cible, cliquer(400)]).toEqual([cible, annonces.max]);
+      }
     });
   }
   it('la cheminée retire bien des emplacements (le troisième toit porte un obstacle réel)', () => {

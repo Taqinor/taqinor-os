@@ -46,6 +46,7 @@ import {
 import { resnapEnMasse, resnapNaif } from './layoutEditor';
 import { serializeLayout } from './prefill';
 import { superpositions } from './recouvrementPans'; // P102-01
+import { registreAtelier } from './numerotation';
 import { heatmapAccessValues } from './shadingUi';
 import { solarAccessColorRGB, type ShadeObstructionENU } from '../../lib/shadingEngine';
 import { fallbackPerKwc } from '../../lib/productionEngine';
@@ -425,7 +426,13 @@ describe('CALX388 — les chemins PAR MODULE sans budget jusqu’ici, à 10 000 
       layoutOptimalCount: 0,
     } as unknown as Ctx;
     let layout: ReturnType<typeof serializeLayout> | null = null;
-    const ms = chrono(() => { layout = serializeLayout(ctx, 12000); });
+    // Meilleure de 5 passes, registre de numérotation oublié avant chacune (même travail à chaque fois). La passe unique
+    // payait la compilation à la volée sur un runner chargé : 354 à 508 ms relevés pour ~20 ms à chaud. Un N² revenu
+    // coûte à CHAQUE passe : la borne le voit toujours.
+    const ms = Math.min(...Array.from({ length: 5 }, () => {
+      registreAtelier.oublier();
+      return chrono(() => { layout = serializeLayout(ctx, 12000); });
+    }));
     expect(layout?.zones?.[0]?.geometry?.count).toBe(10000);
     expect(ms).toBeLessThan(300);
   });

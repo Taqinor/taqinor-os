@@ -303,7 +303,8 @@ function RailCorps({
           >
             <Suspense
               fallback={(
-                <div role="status" aria-label="Chargement…" className="mt-3 space-y-3">
+                <div role="status" aria-label="Chargement…" className="mt-3 space-y-3"
+                  style={!ecran && actif?.hauteurMin ? { minHeight: actif.hauteurMin } : undefined}>
                   <SkeletonCard />
                   <SkeletonText lines={2} />
                 </div>

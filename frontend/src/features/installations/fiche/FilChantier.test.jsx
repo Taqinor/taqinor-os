@@ -201,4 +201,36 @@ describe('ACHT1201 — FilChantier', () => {
     render(<FilChantier fil={{ entrees: [], compteurs: {} }} materielPret={compte} />)
     expect(screen.getByText(compte).style.color).toBe(couleur)
   })
+
+  it('au téléphone, l’invite de la note tient dans le champ', () => {
+    const mm = window.matchMedia
+    window.matchMedia = (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {} })
+    try {
+      render(<FilChantier fil={fil} onNoter={vi.fn()} onDeposer={vi.fn()} />)
+      expect(screen.getByRole('textbox', { name: 'Écrire une note sur ce chantier' })).toHaveAttribute('placeholder', 'Écrire une note…')
+    } finally { window.matchMedia = mm }
+  })
+
+  it.each([['Le client propose le 27 déc. au lieu du 26 déc..', 'Le client propose le 27 déc. au lieu du 26 déc.'], ['À voir en déc...', 'À voir en déc...']])(
+    'point du mois abrégé : « %s » se lit « %s »', (servi, lu) => {
+      render(<FilChantier fil={{ compteurs: {}, entrees: [{ id: 'n', genre: 'note', date_heure: '2026-12-20T09:00:00+01:00', titre: servi }] }} />)
+      expect(titres()).toEqual([lu])
+    })
+
+  it.each([[0, 'Photos'], [9, 'Photos 9']])('compteur de photos servi %s : la pastille dit « %s »', (photos, nom) => {
+    render(<FilChantier fil={{ entrees: [], compteurs: { photos } }} />)
+    expect(screen.getByRole('button', { name: nom })).toBeInTheDocument()
+  })
+
+  it('P45-06 — une vignette refusée par le serveur est dite en mots, jamais une image cassée', () => {
+    render(<FilChantier fil={fil} />)
+    const photo = fil.entrees.find((e) => e.genre === 'photo')
+    const li = screen.getByText(photo.titre).closest('li')
+    const avant = within(li).getAllByRole('img').length
+    fireEvent.error(within(li).getAllByRole('img')[0])
+    expect(within(li).queryAllByRole('img')).toHaveLength(avant - 1)
+    expect(within(li).getByText('Photo non accessible')).toBeInTheDocument()
+    within(li).getAllByRole('img').forEach((i) => fireEvent.error(i))
+    expect(within(li).getByText(`${avant} photos non accessibles`)).toBeInTheDocument()
+  })
 })

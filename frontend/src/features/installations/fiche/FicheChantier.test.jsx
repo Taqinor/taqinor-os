@@ -47,7 +47,7 @@ const LIGNE = { id: 101, reference: 'CHT-202612-0101', statut: 'planifie', annul
 
 const Ou = () => { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
 
-function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_gerer'] }, entree = '/', lireDetail } = {}) {
+function ouvrir({ argent = Promise.resolve(reponseContrat('installations', 'chantier_argent')), ligne = LIGNE, servi = detail, auth = { role: 'admin', permissions: ['installation_voir', 'installation_gerer'] }, entree = '/', lireDetail } = {}) {
   api.getInstallation = vi.fn(lireDetail ?? (() => Promise.resolve({ data: { ...LIGNE, ...servi } })))
   api.getChantierArgent = vi.fn(() => argent)
   api.getChantierFil = vi.fn(() => Promise.resolve(reponseContrat('installations', 'chantier_fil')))
@@ -687,5 +687,13 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
       expect(getComputedStyle(onglet).minHeight).toBe('var(--ch-cible)')
       expect(getComputedStyle((await screen.findAllByRole('checkbox'))[0]).minHeight).not.toBe('var(--ch-cible)')
     })
+  })
+
+  it.each([[true, 1], [false, 0]])('P45-07 — « Ouvrir le planning » suit le droit d’agir sur le chantier (peut_modifier %s)', async (peut_modifier, n) => {
+    ouvrir({ servi: { ...detail, peut_modifier, prochaine_action: { cle: 'poser', libelle: 'Poser le 23 déc.', detail: null, geste: 'ouvrir_planning' } },
+      auth: { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir', 'installation_gerer', 'intervention_gerer'] } })
+    await screen.findByTestId('bloc-fil')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Poser le 23 déc.')
+    expect(screen.queryAllByRole('button', { name: 'Ouvrir le planning' })).toHaveLength(n)
   })
 })

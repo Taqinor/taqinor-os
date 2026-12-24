@@ -134,19 +134,19 @@ def _duree_sur_site(iv, maintenant=None):
 def contact_site(installation, user):
     """ACHT1516 — « Appeler le client » : ``{nom, telephone, peut_appeler,
     motif}`` ou ``None`` sans nom ni téléphone. Même source que l'en-tête de
-    la fiche (``entete_chantier.client_site``) : le contact du site, à défaut
-    le client, et le téléphone seulement pour un compte qui voit les
-    coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
+    la fiche (``whatsapp_client.numero_du_chantier``), et le téléphone
+    seulement pour un compte qui voit les coordonnées client. DERRIÈRE la règle de contact du CRM : une personne qui
     a demandé à ne plus être contactée n'a ni numéro ni appel, et le motif est
     dit. Aucune requête si ``installation.lead`` / ``.client`` sont chargés."""
     from apps.crm.selectors import MOTIF_CONTACT_REFUSE, peut_contacter
+
+    from .whatsapp_client import numero_du_chantier
     client = installation.client if installation.client_id else None
     nom = ((installation.contact_site_nom or '').strip()
            or (nom_affiche_client(client.prenom, client.nom) if client else '') or None)
     tel = None
     if getattr(user, 'can_view_client_pii', False):
-        tel = ((installation.contact_site_telephone or '').strip()
-               or (getattr(client, 'telephone', None) or '').strip() or None)
+        tel = numero_du_chantier(installation)
     if nom is None and tel is None:
         return None
     if not peut_contacter(installation):
@@ -256,25 +256,30 @@ def calculer_arrets(company, interventions, user=None):
 
 def demain(company, technicien, jour):
     """Première intervention du lendemain du technicien : chantier et lignes de
-    la préparation pas encore chargées. ``None`` sans intervention ; ``a_charger``
+    la préparation pas encore chargées ; ``installations`` = tous ses chantiers
+    du lendemain. ``None`` sans intervention ; ``a_charger``
     ``None`` sans préparation (jamais une liste vide qui dirait « rien »)."""
     from .selectors import interventions_actives
     lendemain = date.fromisoformat(str(jour)) + timedelta(days=1)
     # Rejeu P4 n° 1 (défaut 4) — LA lecture de « qui sort ce jour-là » du
     # Planning et du Matériel (``selectors.interventions_actives``, celle de
     # ``planning_semaine.qui_sort``), bornée au technicien.
-    iv = (interventions_actives(company, lendemain, lendemain)
-          .prefetch_related(None).filter(technicien=technicien)
-          .select_related('installation', 'installation__client')
-          .prefetch_related('preparation__materiel')
-          .order_by('id').first())
-    if iv is None:
+    toutes = list(interventions_actives(company, lendemain, lendemain)
+                  .prefetch_related(None).filter(technicien=technicien)
+                  .select_related('installation', 'installation__client')
+                  .prefetch_related('preparation__materiel')
+                  .order_by('id'))
+    if not toutes:
         return None
+    iv = toutes[0]
     prep = getattr(iv, 'preparation', None)
     client = getattr(iv.installation, 'client', None)
     return {
         'date': str(lendemain),
         'installation': iv.installation_id,
+        # TOUS les chantiers du lendemain du technicien, dans l'ordre : l'écran
+        # y filtre le « à charger » du Matériel (deux poses = deux chantiers).
+        'installations': list(dict.fromkeys(i.installation_id for i in toutes)),
         'installation_reference': iv.installation.reference,
         'client_nom': (nom_affiche_client(client.prenom, client.nom)
                        if client else None),

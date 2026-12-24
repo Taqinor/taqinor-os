@@ -32,6 +32,7 @@ from apps.crm.tests_webhook import SECRET, payload_site
 from core.events import lead_trace_toit_recu
 
 from .test_api_liste import URL, BaseApiCalepinage
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 #: Le contour tel que le tunnel l'envoie : [lat, lng].
 CONTOUR_4 = [[33.4999, -7.6001], [33.4999, -7.5999],

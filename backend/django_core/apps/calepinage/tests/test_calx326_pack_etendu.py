@@ -32,6 +32,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.calepinage.services import pack_technique
 from apps.calepinage.services.pack_technique import SPEC_PIECES, _rendre_pieces
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 try:
     import fitz  # PyMuPDF

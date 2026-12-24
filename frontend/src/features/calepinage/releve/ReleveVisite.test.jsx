@@ -230,6 +230,24 @@ describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () =
       expect(getComputedStyle(screen.getByTestId('releve-largeur')).minHeight).toBe('44px')
     } finally { style.remove() }
   })
+
+  /* ACAL2164 — un seul anneau : la boîte `.cal-tel-saisie` le porte (`:focus-within`), le champ focalisé n'en dessine
+     pas un second, malgré la règle générale `.cal-tel :focus-visible`. */
+  it('ACAL2164 — le champ Largeur focalisé n’a ni contour ni ombre propres (l’anneau est celui de sa boîte)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(resolve(process.cwd(), 'src/styles/calepinage/58-telephone.css'), 'utf8')
+    document.head.appendChild(style)
+    try {
+      rendre()
+      const largeur = await screen.findByTestId('releve-largeur')
+      largeur.focus()
+      expect(largeur.matches('.cal-tel :focus-visible')).toBe(true)
+      expect(getComputedStyle(largeur).boxShadow).toBe('none')
+      expect(getComputedStyle(largeur).outlineStyle || getComputedStyle(largeur).outline).toMatch(/^(0|none)/)
+      expect(style.textContent).toMatch(/\.cal-tel-saisie:focus-within\s*\{\s*box-shadow:\s*var\(--focus-ring\)/)
+    } finally { style.remove() }
+  })
 })
 
 describe('Relevé de visite — « mesurée » seulement depuis le capteur', () => {
