@@ -97,7 +97,7 @@ def _point_du_client(confirmation):
 
 def _assembler(installation, resume, etat, faits, montants, ecrire=False, fiche=False):
     """Rejeu R2 — « Date et équipe » n'est acquis qu'avec une date ET une
-    équipe (``date_de_pose.equipe_de_pose``) ; sans équipe, la valeur le dit."""
+    équipe (``entete_chantier.equipes_des_chantiers``) ; sans équipe, la valeur le dit."""
     acompte, date, equipe = faits['acompte'], faits['date'], faits['equipe']
     points = [
         ('acompte', acompte, 'Acompte reçu',

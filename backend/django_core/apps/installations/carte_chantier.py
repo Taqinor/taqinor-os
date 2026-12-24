@@ -54,17 +54,6 @@ def position_du_site(chantier):
     return float(lat), float(lng)
 
 
-def _equipe_du_chantier(chantier):
-    """``(nom, initiale)`` de l'équipe de pose du chantier : ACHT1423, la même
-    règle que l'entête de la fiche (``entete_chantier.equipe_du_chantier``) ;
-    ``(None, None)`` sans équipe affectée (le front écrit « équipe à
-    choisir »)."""
-    from .entete_chantier import equipe_du_chantier
-    equipe = equipe_du_chantier(chantier)
-    nom = (equipe.nom or '').strip() if equipe is not None else ''
-    return (nom or None), initiale_equipe(nom)
-
-
 def _quantites(chantier):
     """Critique C1 — LA source de ``besoin_materiel`` (et des raisons de
     l'écran Matériel) : ``quantites_nomenclature_chantier``, nomenclature
@@ -470,7 +459,8 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
     from apps.ventes.selectors import acomptes_payes_par_devis, etat_vente_map
 
     from .confirmation_pose import confirmations_date_pose
-    from .date_de_pose import date_retenue, equipe_de_pose
+    from .date_de_pose import date_retenue
+    from .entete_chantier import equipes_des_chantiers
     chantiers = list(chantiers)
     devis = _devis_de_la_societe(chantiers)
     acomptes = acomptes_payes_par_devis(devis) if devis else {}
@@ -484,6 +474,7 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
     # Deux requêtes pour toute la page (poses, réponses), jamais par carte.
     confirmations = {f['installation']: f
                      for f in confirmations_date_pose(chantiers, jour=jour)}
+    equipes = equipes_des_chantiers(chantiers, poses)  # au plus une requête
     faits = {}
     for c in chantiers:
         resume, pose = materiel.get(c.pk) or {}, poses.get(c.pk)
@@ -492,7 +483,7 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None):
             'jour': jour, 'acompte': bool(acomptes.get(c.devis_id, False)),
             'manques': resume.get('manques') or 0, 'etat_materiel': resume.get('etat'),
             'dossier_ok': dossier_ok, 'dossier_detail': dossier_detail,
-            'date': date_retenue(c, pose), 'equipe': equipe_de_pose(pose),
+            'date': date_retenue(c, pose), 'equipe': equipes[c.pk],
             'confirmation': confirmations.get(c.pk)}
     for c in recus:
         etat = etats.get(c.devis_id) or {}
@@ -560,12 +551,10 @@ def cartes_de_la_page(chantiers):
         fait = faits[chantier.pk]
         equipe, pose, livraison = fait['equipe'], fait['date'], livraisons.get(chantier.pk)
         fait['livraison'] = livraison
-        nom, initiale = ((equipe, initiale_equipe(equipe)) if equipe
-                         else _equipe_du_chantier(chantier))
         etat, action = etat_et_action(
             chantier, retard_du_chantier(chantier, aujourd_hui, par[chantier.pk]), fait)
         cartes[chantier.pk] = {
-            'equipe_nom': nom, 'equipe_initiale': initiale,
+            'equipe_nom': equipe, 'equipe_initiale': initiale_equipe(equipe),
             'materiel_resume': materiel[chantier.pk],
             # srv-complements — livraison, état et petit bouton de la carte.
             'livraison_prevue': livraison.isoformat() if livraison else None,

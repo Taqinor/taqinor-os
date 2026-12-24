@@ -585,6 +585,44 @@ class CarteEtFicheMemeEtapeTests(TestCase):
             inst, demain, canal=Canal.TELEPHONE, par=self.user)
         verifier(5, True, f'au téléphone · {_jour(jour)}')
 
+    def test_une_seule_equipe_en_tete_dans_le_bloc_sur_la_carte_et_a_la_reception(self):
+        """Chantier posé dont la pose n'a personne : l'en-tête disait « Équipe
+        Youssef » et le bloc « équipe à choisir ». Avant la pose, l'équipe d'un
+        simple contrôle n'est choisie nulle part."""
+        from apps.installations.models import Equipe, Intervention
+        S = Installation.Statut
+        equipe = Equipe.objects.create(company=self.company, nom='Équipe Youssef')
+        jour = datetime.date(2026, 12, 10)
+
+        def lire(inst):
+            fiche = self.api.get(f'{BASE}{inst.pk}/').data
+            r = self.api.get(BASE)
+            rows = r.data['results'] if isinstance(r.data, dict) else r.data
+            reception = self.api.get(f'{BASE}{inst.pk}/reception/').data
+            point = _point(fiche['pret_a_poser'], 'date_equipe')
+            return ((fiche['equipe_pose'] or {}).get('equipe_nom'), point['valeur'], point['ok'],
+                    next(x for x in rows if x['id'] == inst.pk)['equipe_nom'],
+                    reception['equipe_nom'])
+        nom = equipe.nom
+        for libelle, statut, nature, attendu in (
+                ('posé, équipe du contrôle', S.INSTALLE, 'controle',
+                 (nom, f'10 déc. · {nom}', True, nom, nom)),
+                ('à poser, contrôle seul', S.PLANIFIE, 'controle',
+                 (None, '10 déc. · équipe à choisir', False, None, None)),
+                ('à poser, pose sans date avec équipe', S.PLANIFIE, 'pose',
+                 (nom, f'10 déc. · {nom}', True, nom, nom))):
+            inst = self._avant_pose(True, statut=statut, date_pose_prevue=jour)
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention=nature,
+                equipe_ref=equipe)
+            with self.subTest(libelle):
+                self.assertEqual(lire(inst), attendu)
+        # Un technicien seul est nommé aussi en tête, pas seulement dans le bloc.
+        inst = self._avant_pose(True, statut=S.PLANIFIE, date_pose_prevue=jour)
+        _pose_avec_technicien(self.company, inst, jour)
+        self.assertEqual(lire(inst), ('Karim Poseur', '10 déc. · Karim Poseur', True,
+                                      'Karim Poseur', 'Karim Poseur'))
+
     def test_facture_impaye_le_mot_pour_tous_le_geste_pour_la_vente(self):
         """Un technicien sans ``ventes_voir`` lit « Solde à encaisser », sans
         montant ni bouton d'argent. Échoue sans la correction : la fiche
