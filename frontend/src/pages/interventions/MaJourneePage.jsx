@@ -495,7 +495,7 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
   )
 }
 const LigneDemain = ({ demain }) => (
-  <LigneArret arret={demain} heure={!!demain.heure_depart_depot}
+  <LigneArret arret={demain} heure
     quand={`Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`}
     court={`Demain ${fr(`${demain.date}T12:00:00`, { weekday: 'short', day: 'numeric' })}`} />)
 
@@ -558,8 +558,12 @@ function Ensuite({ demain, materiel, suivants }) {
           <span className="ch-journee__libelle">
             {demain === undefined ? `Demain : ${A_RENSEIGNER}` : demain === null ? 'Aucune intervention prévue demain'
               : <LigneDemain demain={demain} />}
-            {demain?.heure_depart_depot && (
-              <span className="ch-journee__petit">Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></span>)}
+            {/* ACHT1515 — la ligne de la maquette est toujours là : une heure que personne n'a
+                enregistrée se dit, elle ne disparaît pas. */}
+            {demain && (
+              <span className="ch-journee__petit">{demain.heure_depart_depot
+                ? <>Départ du dépôt à <strong>{demain.heure_depart_depot}</strong></>
+                : `Départ du dépôt : ${A_RENSEIGNER}`}</span>)}
           </span>
         </div>
         {demain && (
