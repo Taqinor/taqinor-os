@@ -23,7 +23,7 @@ const CONTRAT_DIVERGENCE = JSON.parse(readFileSync(
 ))
 
 const db = {}
-const fakeServer = vi.hoisted(() => ({ advance: null }))
+const fakeServer = vi.hoisted(() => ({ advance: null, patches: [] }))
 
 vi.mock('./ChantierGateTimeline', () => ({
   default: ({ installationId, onAdvanced }) => (
@@ -43,6 +43,8 @@ vi.mock('../../api/installationsApi', async () => ({
     getInstallation: (id) => Promise.resolve({ data: { ...db[id] } }),
     updateInstallation: (id, body) => {
       const row = db[id]
+      fakeServer.patches.push(body)
+      if ('client' in body) row.client_nom = { 12: 'Client A', 13: 'Client B' }[body.client]
       if (row.cloture_verrouillee && 'puissance_installee_kwc' in body) {
         return Promise.reject({ response: { data: { puissance_installee_kwc: ['Champ gelé.'] } } })
       }
@@ -52,7 +54,22 @@ vi.mock('../../api/installationsApi', async () => ({
   },
 }))
 vi.mock('../../api/savApi', async () => (await import('../../test/selectNatif')).savApiMock)
-vi.mock('../../api/crmApi', async () => (await import('../../test/selectNatif')).crmApiMock)
+// APOD11 — les clients servis au sélecteur du Directeur (forme paginée DRF).
+vi.mock('../../api/crmApi', async () => ({
+  default: {
+    ...(await import('../../test/selectNatif')).crmApiMock.default,
+    getClients: () => Promise.resolve({ data: { count: 2, results: [{ id: 12, nom: 'Client A' }, { id: 13, nom: 'Client B' }] } }),
+  },
+}))
+// Radix Select ne s'ouvre pas sous jsdom : seul le sélecteur de client devient natif.
+vi.mock('../ventes/ElementsListeVentes', async (orig) => ({
+  ...(await orig()),
+  SelectClient: ({ clients, value, onValueChange, id }) => (
+    <select id={id} value={value} onChange={(e) => onValueChange(e.target.value)}>
+      {clients.map((c) => <option key={c.id} value={String(c.id)}>{c.nom}</option>)}
+    </select>
+  ),
+}))
 vi.mock('../../api/ventesApi', async () => (await import('../../test/selectNatif')).ventesApiMock)
 
 const renderDetail = (row) => renderInstallationDetail({ ...row })
@@ -68,8 +85,9 @@ beforeEach(() => {
   db[2] = { id: 2, reference: 'CH-2', statut: 'en_cours', annule: false, notes: '' }
   db[3] = {
     id: 3, reference: 'CH-3', statut: 'installe', annule: false, notes: '',
-    puissance_installee_kwc: 6.5, cloture_verrouillee: true,
+    puissance_installee_kwc: 6.5, cloture_verrouillee: true, client: 12, client_nom: 'Client A',
   }
+  fakeServer.patches = []
   db[4] = { id: 4, reference: 'CH-4', statut: 'installe', annule: false, notes: '' }
   // ACHT67 : bom gelée (10 panneaux) ; divergence servie par le détail.
   db[5] = {
@@ -131,6 +149,33 @@ describe('InstallationDetail — ACHT57 diff + resynchronisation', () => {
     const supprimer = screen.getByRole('button', { name: 'Supprimer le chantier' })
     // Passe 2 bureau (G2) : jamais le rouge plein dans le pied collant.
     expect(supprimer.className).not.toMatch(/\bbg-destructive\b/)
+  })
+
+  // APOD11 — le client d'un chantier clôturé : sélecteur pour le seul Directeur.
+  it('chantier clôturé, Directeur : client changé envoyé par `updateInstallation` avec `{client}` seul', async () => {
+    const user = userEvent.setup()
+    renderInstallationDetail({ ...db[3] }, AUTH_DIRECTEUR)
+    const selecteur = await screen.findByRole('combobox', { name: 'Client' })
+    expect(selecteur).toHaveValue('12')
+    expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull()
+    await user.selectOptions(selecteur, await screen.findByRole('option', { name: 'Client B' }))
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le client' }))
+    await waitFor(() => expect(fakeServer.patches).toEqual([{ client: 13 }]))
+    // Fiche relue sur B : le sélecteur suit le serveur, plus rien à enregistrer.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer le client' })).toBeNull())
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('13')
+    expect(db[3].client_nom).toBe('Client B')
+  })
+
+  it.each([
+    ['équipe, chantier clôturé', 3, AUTH_EQUIPE, 'Client A'],
+    ['Directeur, chantier non clôturé', 5, AUTH_DIRECTEUR, '—'],
+  ])('%s : client en lecture, aucun sélecteur', async (_cas, id, auth, nom) => {
+    renderInstallationDetail({ ...db[id] }, auth)
+    const champ = await screen.findByLabelText('Client')
+    expect(champ).toHaveAttribute('readonly')
+    expect(champ).toHaveValue(nom)
+    expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull()
   })
 
   // ACHT102 — le formulaire « mise en service » suit le serveur comme `fields`.
