@@ -43,7 +43,17 @@ class LienRapportAuBureauMixin:
 STATUTS_DU_TERRAIN = frozenset({'a_preparer', 'prete', 'en_route', 'sur_site', 'terminee'})
 
 
-class InterventionReserveeAuBureauMixin:
+class RequeteLisibleMixin:
+    """Critique tour 5 — le motif du passe-outre reste lisible par les gardes
+    appelées depuis un service (``garde_acompte.motif_passe_outre``)."""
+
+    def initial(self, request, *args, **kwargs):
+        from ..garde_acompte import memoriser_requete
+        memoriser_requete(request)
+        super().initial(request, *args, **kwargs)
+
+
+class InterventionReserveeAuBureauMixin(RequeteLisibleMixin):
     """Refuse au rôle Technicien (``peut_modifier_la_fiche``, la règle de la
     fiche du chantier) : annuler, supprimer, et toute modification autre que
     le seul ``statut`` vers un statut du terrain. Garde posée dans

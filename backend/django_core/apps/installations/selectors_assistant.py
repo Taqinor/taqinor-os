@@ -24,11 +24,15 @@ Règles :
 """
 import datetime
 
-from django.db.models import Exists, F, OuterRef, Q
-from django.db.models.functions import Coalesce
+from django.db.models import Exists, OuterRef, Q
 
-from .date_de_pose import date_de_pose, dates_de_pose
+from .date_de_pose import (
+    date_de_pose, dates_de_pose, fin_retenue_sql,
+    poses_par_chantier as poses_datees_par_chantier,
+)
 from .nom_client import nom_affiche_client, nom_personne
+from .retard_chantier import retard_du_chantier
+from .selectors_lot import chantiers_poses_entre
 
 #: Ensemble FERMÉ des « à faire » (fiche ET lignes ; une ligne de liste ne
 #: rend jamais ``commander_materiel`` : le matériel n'y est pas calculé).
@@ -138,23 +142,25 @@ class _Acomptes:
         return self.vus[inst.pk]
 
 
-def blocages_du_chantier(inst, pose, aujourdhui, acompte_bloque):
+def blocages_du_chantier(inst, aujourdhui, acompte_bloque, poses):
     """Blocages GRATUITS d'un chantier pas encore posé (ensemble fermé
     :data:`BLOCAGES`, dans cet ordre) ; un chantier installé ou au-delà n'en a
-    aucun."""
+    aucun. ``poses`` : ses interventions de pose actives datées
+    (``date_de_pose.poses_par_chantier``). La date et le retard sont ceux des
+    règles communes (``date_de_pose``, ``retard_chantier``)."""
     from .models import Installation
     fin, _avant = _statuts()
     if Installation.canonical_statut(inst.statut) in fin:
         return []
-    date_pose = inst.date_pose_prevue
+    date_pose = date_de_pose(inst, aujourdhui, poses)
     blocages = []
     if date_pose is None:
         blocages.append('sans_date')
     if not inst.technicien_responsable_id:
         blocages.append('sans_technicien')
-    if date_pose is not None and (pose is None or pose.date_prevue is None):
+    if date_pose is not None and not poses:
         blocages.append('pose_sans_intervention')
-    if date_pose is not None and (inst.date_pose_fin_prevue or date_pose) < aujourdhui:
+    if retard_du_chantier(inst, aujourdhui, poses)['en_retard']:
         blocages.append('pose_depassee')
     if acompte_bloque:
         blocages.append('acompte_non_encaisse')
@@ -205,33 +211,41 @@ def ligne_chantier(inst, pose, blocages, date_pose):
 
 def _q_bloque_sql(aujourdhui):
     """Chantier pas encore posé portant un blocage SQL (tout sauf l'acompte) ;
-    suppose l'annotation ``fin_pose_assistant`` (fin prévue, sinon début)."""
+    suppose l'annotation ``fin_pose_assistant`` (``fin_retenue_sql``, la fin
+    qui fait le retard). Sans intervention de pose datée, il est bloqué avec
+    ou sans date saisie (« sans_date » ou « pose_sans_intervention »)."""
     from .models import Intervention
     _fin, avant = _statuts()
     pose_datee = Intervention.objects.filter(
-        installation_id=OuterRef('pk'), type_intervention=Intervention.Type.POSE,
+        installation_id=OuterRef('pk'), company_id=OuterRef('company_id'),
+        type_intervention=Intervention.Type.POSE,
         annulee=False, date_prevue__isnull=False)
-    datee = Q(date_pose_prevue__isnull=False)
     return Q(statut__in=avant) & (
-        Q(date_pose_prevue__isnull=True)
+        ~Exists(pose_datee)
         | Q(technicien_responsable__isnull=True)
-        | (datee & ~Exists(pose_datee))
-        | (datee & Q(fin_pose_assistant__lt=aujourdhui)))
+        | Q(fin_pose_assistant__lt=aujourdhui))
 
 
-def _ordonner(qs):
-    return qs.order_by(F('date_pose_prevue').asc(nulls_last=True), 'pk')
+def _ordonner(qs, jour):
+    """Les chantiers de ``qs``, triés sur la date de pose qui fait foi (sans
+    date en dernier). Deux requêtes."""
+    chantiers = list(qs)
+    dates = dates_de_pose(chantiers, jour)
+    return sorted(chantiers, key=lambda c: (
+        dates[c.pk] is None, dates[c.pk] or datetime.date.max, c.pk))
 
 
-def _semaine(qs, debut):
+def _semaine(qs, debut, jour):
     """Chantiers dont une pose est datée dans la semaine de ``debut`` (un
-    lundi) OU dont la date de pose prévue y tombe."""
+    lundi) OU dont la date de pose qui fait foi y tombe."""
     from .models import Intervention
     fin = debut + datetime.timedelta(days=6)
     pose_semaine = Intervention.objects.filter(
-        installation_id=OuterRef('pk'), type_intervention=Intervention.Type.POSE,
+        installation_id=OuterRef('pk'), company_id=OuterRef('company_id'),
+        type_intervention=Intervention.Type.POSE,
         annulee=False, date_prevue__range=(debut, fin))
-    return qs.filter(Q(Exists(pose_semaine)) | Q(date_pose_prevue__range=(debut, fin)))
+    datees = [c.pk for c, _jour in chantiers_poses_entre(qs, debut, fin, jour)]
+    return qs.filter(Q(Exists(pose_semaine)) | Q(pk__in=datees))
 
 
 def _bloques(qs, limite, aujourdhui, acomptes):
@@ -239,14 +253,15 @@ def _bloques(qs, limite, aujourdhui, acomptes):
     acompte allumé, les chantiers avec devis bloqués par le seul acompte
     (dans la limite des lectures restantes)."""
     _fin, avant = _statuts()
-    sql = _ordonner(qs.filter(_q_bloque_sql(aujourdhui)))
-    total = sql.count()
-    chantiers = list(sql[:limite])
+    sql = qs.filter(_q_bloque_sql(aujourdhui))
+    bloques = _ordonner(sql, aujourdhui)
+    total = len(bloques)
+    chantiers = bloques[:limite]
     for inst in chantiers:
         acomptes.bloque(inst)
     if acomptes.exige and acomptes.reste > 0:
         candidats = _ordonner(qs.filter(statut__in=avant, devis__isnull=False)
-                              .exclude(pk__in=sql.values('pk')))
+                              .exclude(pk__in=sql.values('pk')), aujourdhui)
         seuls = [c for c in candidats[:acomptes.reste] if acomptes.bloque(c)]
         total += len(seuls)
         chantiers += seuls[:max(limite - len(chantiers), 0)]
@@ -261,7 +276,7 @@ def liste_chantiers(base, company, *, vue='en_cours', q='', lead=None,
     from .models import Installation
     aujourdhui = aujourdhui or datetime.date.today()
     qs = (base.filter(annule=False).exclude(statut=Installation.Statut.CLOTURE)
-          .annotate(fin_pose_assistant=Coalesce('date_pose_fin_prevue', 'date_pose_prevue')))
+          .annotate(fin_pose_assistant=fin_retenue_sql()))
     if q:
         qs = qs.filter(Q(reference__icontains=q) | Q(client__nom__icontains=q)
                        | Q(client__prenom__icontains=q))
@@ -273,14 +288,16 @@ def liste_chantiers(base, company, *, vue='en_cours', q='', lead=None,
     else:
         if vue == 'poses_semaine':
             lundi = debut or aujourdhui
-            qs = _semaine(qs, lundi - datetime.timedelta(days=lundi.weekday()))
-        qs = _ordonner(qs)
-        total, chantiers = qs.count(), list(qs[:limite])
+            qs = _semaine(qs, lundi - datetime.timedelta(days=lundi.weekday()),
+                          aujourdhui)
+        tries = _ordonner(qs, aujourdhui)
+        total, chantiers = len(tries), tries[:limite]
     poses = poses_par_chantier(getattr(company, 'pk', None), [c.pk for c in chantiers])
-    dates = dates_de_pose(chantiers, aujourdhui)  # une requête pour la page
-    lignes = [ligne_chantier(c, poses.get(c.pk), blocages_du_chantier(
-        c, poses.get(c.pk), aujourdhui, acomptes.bloque(c)), dates[c.pk])
-        for c in chantiers]
+    datees = poses_datees_par_chantier(chantiers)  # une requête pour la page
+    lignes = [ligne_chantier(
+        c, poses.get(c.pk),
+        blocages_du_chantier(c, aujourdhui, acomptes.bloque(c), datees[c.pk]),
+        date_de_pose(c, aujourdhui, datees[c.pk])) for c in chantiers]
     return {
         'vue': vue,
         'total': total,
@@ -365,7 +382,8 @@ def etat_chantier(inst, aujourdhui=None):
     pose = poses_par_chantier(inst.company_id, [inst.pk]).get(inst.pk)
     acompte = etat_acompte(inst)
     blocages = blocages_du_chantier(
-        inst, pose, aujourdhui, acompte['exige'] and not acompte['encaisse'])
+        inst, aujourdhui, acompte['exige'] and not acompte['encaisse'],
+        poses_datees_par_chantier([inst])[inst.pk])
     etape, prochaine = _etapes(inst)
     canon = Installation.canonical_statut(inst.statut)
     return {

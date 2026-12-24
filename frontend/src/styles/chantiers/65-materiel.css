@@ -178,8 +178,6 @@
 .chantiers-v2 .mat-ligne__texte a { max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }
 .chantiers-v2 .mat-ligne__texte > div span { min-width: 0; font-size: 13px; color: var(--ch-texte-3); overflow-wrap: anywhere; }
 .chantiers-v2 .mat-ligne__texte p { margin: 3px 0 0; font-size: 13px; color: var(--ch-texte-2); overflow-wrap: anywhere; }
-/* Titre du groupe des manquants dans la liste d'un chantier. */
-.chantiers-v2 h3.mat-manque { margin: 8px 0; font-size: 14px; }
 .chantiers-v2 .mat-manque { color: var(--ch-refus); font-weight: 600; }
 .chantiers-v2 .mat-jauge { flex: none; width: 150px; }
 .chantiers-v2 .mat-jauge > div:first-child { display: flex; align-items: baseline; gap: 5px; }

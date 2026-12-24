@@ -179,7 +179,7 @@ describe('Sur le toit — tour 3', () => {
     await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois la sécurité signée.'))
     expect(dore()).toBeDisabled()
     premier.unmount()
-    // Une autre intervention : la copie de la première, écrite en différé, ne la concerne pas.
+    // Une autre intervention : la copie gardée pour la première, écrite en différé, ne la concerne pas.
     api.getSafety.mockRejectedValue(new Error('Network Error'))
     toit({ id: 78 })
     await screen.findByRole('button', { name: 'Prendre la photo suivante' })

@@ -75,7 +75,7 @@ const photosClient = (extra = {}) => ({ data: {
 beforeEach(async () => {
   vi.clearAllMocks()
   localStorage.clear()
-  // La copie de lecture d'un cas ne sert pas au suivant.
+  // La copie lue dans un cas ne sert pas au suivant.
   await readCache.vider()
   etatFile.courant = fileHorsLigne
   delete window.SpeechRecognition
