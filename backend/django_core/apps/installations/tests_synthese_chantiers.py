@@ -16,7 +16,7 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.installations.models import Installation
+from apps.installations.models import Installation, Intervention
 from apps.stock.models import Produit
 from core.dates import aujourd_hui_local
 
@@ -113,6 +113,30 @@ class SyntheseChantiersTests(TestCase):
             self.assertEqual(
                 (data['en_cours'], data['a_l_heure'], data['en_retard'], data['nb_a_regler']),
                 (3, 1, 1, 1))
+
+    def test_parts_de_en_cours_toutes_dites_et_leur_somme_juste(self):
+        """« 13 dont 9 à l'heure et 1 en retard » : trois chantiers « à régler »
+        n'étaient dits nulle part. Échoue sans la correction : pas de clé
+        ``parts``. Un chantier en retard ET à régler n'est compté qu'une fois ;
+        tous en retard, ``a_l_heure`` vaut 0, jamais moins."""
+        def lire():
+            data = self._get('synthese')
+            self.assertEqual([(p['cle'], p['libelle']) for p in data['parts']],
+                             [(p['cle'], p['libelle']) for p in SYNTHESE['exemple']['parts']])
+            nombres = [p['nombre'] for p in data['parts']]
+            self.assertEqual(sum(nombres), data['en_cours'])
+            self.assertEqual(
+                nombres, [data['a_l_heure'], data['nb_a_regler'], data['en_retard']])
+            self.assertEqual(self._get('aujourdhui')['synthese']['parts'], data['parts'])
+            return nombres
+        self.assertEqual(lire(), [0, 0, 0])
+        for _ in range(2):  # en retard, et rouge « à régler » sur la carte
+            self._chantier(date_pose_prevue=self.jour - timedelta(days=2))
+        self.assertEqual(lire(), [0, 0, 2])
+        self._chantier(date_pose_prevue=self.jour + timedelta(days=5))  # sans acompte
+        self._chantier()  # sans date
+        self._chantier(Installation.Statut.CLOTURE)  # hors compte
+        self.assertEqual(lire(), [1, 1, 2])
 
     def test_retard_est_la_regle_unique(self):
         hier = self.jour - timedelta(days=1)
@@ -1726,3 +1750,34 @@ class ContratLot3SyntheseTests(TestCase):
             suivi()
         self.assertEqual(mesure(), un)
         self.assertEqual(sc.SEUIL_SANS_NOUVELLE_JOURS, 7)
+
+
+class ChantiersPosesEntreTests(TestCase):
+    """``selectors_lot.chantiers_poses_entre`` : le filtre par plage porte sur
+    la date de pose qui fait foi, pas sur la colonne ``date_pose_prevue``."""
+
+    setUp = SyntheseChantiersTests.setUp
+    _chantier = SyntheseChantiersTests._chantier
+
+    def test_plage_sur_la_date_de_pose_qui_fait_foi(self):
+        """Échouerait avec un filtre sur la colonne : elle retiendrait le
+        chantier replanifié hors plage et l'estampillé, et manquerait celui
+        dont seule l'intervention tombe dans la plage."""
+        from apps.installations.selectors_lot import chantiers_poses_entre
+        dedans = self.jour + timedelta(days=2)
+        dehors = self.jour + timedelta(days=30)
+        replanifie = self._chantier(date_pose_prevue=dedans)
+        avancee = self._chantier(date_pose_prevue=dehors)
+        for chantier, jour in ((replanifie, dehors), (avancee, dedans)):
+            Intervention.objects.create(
+                company=self.company, installation=chantier,
+                type_intervention='pose', date_prevue=jour)
+        saisi = self._chantier(date_pose_prevue=dedans)
+        self._chantier(date_pose_prevue=dedans,
+                       custom_data={'date_pose_estampillee': str(dedans)})
+        chantiers = Installation.objects.filter(company=self.company).order_by('pk')
+        with self.assertNumQueries(2):
+            lus = chantiers_poses_entre(
+                chantiers, self.jour, self.jour + timedelta(days=7), self.jour)
+        self.assertEqual([(i.pk, d) for i, d in lus],
+                         [(avancee.pk, dedans), (saisi.pk, dedans)])

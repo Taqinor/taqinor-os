@@ -469,6 +469,25 @@ def _entree_document(code, libelle, format_, endpoint, produit_par,
     }
 
 
+MOTIF_CO2_OMIS = (
+    'Le CO₂ évité n’est pas imprimé dans le rapport d’étude : renseignez '
+    'le réglage de la société « Facteur d’émission du réseau (kg CO₂ par '
+    'kWh) », avec sa source et sa date.')
+
+
+def _co2_omis(calepinage):
+    """D-ACAL-374 — pourquoi le rapport d'étude tait le CO₂ évité ;
+    ``None`` quand le facteur réglé est daté et sourcé."""
+    from apps.parametres.selectors import facteur_co2_reseau
+
+    from ..rapport.production import facteur_co2_imprimable
+
+    facteur = facteur_co2_reseau(getattr(calepinage, 'company', None))
+    if facteur_co2_imprimable(facteur):
+        return None
+    return {'motif': MOTIF_CO2_OMIS}
+
+
 def inventaire_des_documents(calepinage):
     """CALX321 — l'inventaire des NEUF documents du lot 6, DISTINCT de
     ``inventaire_des_sorties`` (CAL175). Forme = ``calepinage_documents.json``.
@@ -549,6 +568,9 @@ def inventaire_des_documents(calepinage):
         'langue': langue,
         'documents': documents,
         'schema_unifilaire': schema,
+        # Un pompage n'a pas de production simulée, donc pas de ligne CO₂.
+        'co2_omis': (_co2_omis(calepinage)
+                     if base_ok and a_resultat and not pompage else None),
         # CALX302 : la porte est posée (``POST image-document/``,
         # ``services/images_document.py``) — les images RÉELLEMENT déposées,
         # la plus récente d'abord.

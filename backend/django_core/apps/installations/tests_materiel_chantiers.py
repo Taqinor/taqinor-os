@@ -254,13 +254,19 @@ class MaterielChantiersTests(TestCase):
     def test_n2c_tout_deja_sorti_une_seule_phrase(self):
         """N2c — « Complet, rangé pour Équipe A » quand tout est déjà sorti du
         stock. ROUGE sans la correction : ``ligne_etat`` contredisait la liste à
-        charger (``source`` = ``deja_sorti``)."""
+        charger (``source`` = ``deja_sorti``). L'acompte attendu passe
+        d'abord : ROUGE sans la correction, « déjà sorti » le masquait."""""
         from apps.installations.models import (
             Equipe, InstallationActivity, Intervention,
         )
         from apps.installations.services import _MARQUEUR_SOLDE_VENTE
+        from apps.installations.tests_prochaine_action import (
+            _acompte_paye, _chantier,
+        )
         demain = date.today() + timedelta(days=1)
-        inst = self._chantier('CH-N2C', self._bom(), pose=demain)
+        inst, devis, client = _chantier(self.company, self.admin)
+        inst.bom, inst.date_pose_prevue = self._bom(), demain
+        inst.save(update_fields=['bom', 'date_pose_prevue'])
         for produit, quantite in ((self.coffret, 1), (self.cable, 10)):
             InstallationActivity.objects.create(
                 company=self.company, installation=inst,
@@ -270,6 +276,10 @@ class MaterielChantiersTests(TestCase):
         Intervention.objects.create(
             company=self.company, installation=inst, type_intervention='pose',
             date_prevue=demain, equipe_ref=equipe)
+        data = self._get()
+        self.assertEqual(data['a_charger']['equipes'][0]['source'], 'deja_sorti')
+        self.assertEqual(data['chantiers'][0]['ligne_etat'], "Complet, attend l'acompte")
+        _acompte_paye(self.company, devis, client)
         data = self._get()
         self.assertEqual(data['a_charger']['equipes'][0]['source'], 'deja_sorti')
         self.assertEqual(data['chantiers'][0]['ligne_etat'], 'Complet, déjà sorti du stock')
@@ -1125,6 +1135,36 @@ class AChargerSansPreparationTests(TestCase):
             {'designation': 'Câble', 'quantite': 6, 'unite': 'unité',
              'etat': 'a_charger'}]))
         self.assertEqual(lus[vide.pk], ('nomenclature', []))
+
+    def test_installation_en_accessoires_ni_a_charger_ni_a_preparer(self):
+        """« Installation et mise en service » rangée dans « Accessoires » sans
+        rôle déclaré, comme dans le jeu de démonstration. ROUGE sans la
+        correction : « 1 à charger » à l'écran Matériel et sur la feuille
+        imprimée (même réponse), et proposée au technicien par la préparation,
+        qui gardait aussi la ligne libre « Transport »."""
+        from apps.installations import field_services
+        from apps.installations.models import Intervention
+        from apps.stock.models import Categorie
+        accessoires = Categorie.objects.create(
+            company=self.company, nom='Accessoires', type_equipement='accessoire')
+        pose, kit = (Produit.objects.create(
+            company=self.company, nom=nom, sku=sku, prix_vente=Decimal('3000'),
+            quantite_stock=99, categorie=accessoires) for nom, sku in (
+                ('Installation et mise en service', 'INST-ACC'),
+                ('Kit fixation toiture', 'FIX-ACC')))
+        inst = self._pose_en_cours('CH-ACC', [
+            {'produit_id': pose.id, 'designation': pose.nom, 'quantite': 1.0,
+             'nature': 'materiel'},
+            {'produit_id': kit.id, 'designation': kit.nom, 'quantite': 2.0,
+             'nature': 'materiel'},
+            {'produit_id': None, 'designation': 'Transport', 'quantite': 1.0},
+            {'produit_id': None, 'designation': 'Collier libre', 'quantite': 1.0}], {})
+        lignes = self._get()['a_charger']['equipes'][0]['lignes']
+        self.assertEqual([li['designation'] for li in lignes], ['Kit fixation toiture'])
+        prep = field_services.ensure_preparation(
+            Intervention.objects.filter(installation=inst).order_by('date_prevue').first())
+        self.assertEqual(set(prep.materiel.values_list('designation', flat=True)),
+                         {'Kit fixation toiture', 'Collier libre'})
 
     def test_prestation_declaree_par_role_hors_du_camion(self):
         """ROUGE sans la correction : « Installation × 1 » était à charger quand

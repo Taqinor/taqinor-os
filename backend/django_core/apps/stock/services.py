@@ -2501,7 +2501,9 @@ def compute_besoin_materiel(installation):
     `fournisseur_min_*` = fournisseur le moins cher (N17), s'il existe.
 
     Les lignes sans produit (libre) sont ignorées : on ne peut pas
-    réapprovisionner un article qui n'est pas au catalogue.
+    réapprovisionner un article qui n'est pas au catalogue. Une PRESTATION
+    (``selectors_prestation.est_prestation``) non plus : ni besoin, ni manque,
+    ni commande, ni blocage de la pose, pour tous les lecteurs.
 
     ACHT9 — la source est la NOMENCLATURE GELÉE du chantier (option retenue ×
     N villas), lue par ``installations.selectors.quantites_nomenclature_
@@ -2519,8 +2521,10 @@ def compute_besoin_materiel(installation):
     """
     from apps.installations.selectors import (
         quantites_deja_sorties_chantier, quantites_nomenclature_chantier,
+        reservations_anterieures_map,
     )
     from .models import Produit
+    from .selectors_prestation import sans_prestations
 
     quantites = quantites_nomenclature_chantier(installation, plafond=True)
     if not quantites:
@@ -2530,16 +2534,15 @@ def compute_besoin_materiel(installation):
     reserved_all = reserved_quantities(installation.company)
     own_reserved = _own_reservation_map(installation)
     # AAPV15 — le stock sert les réservations par ancienneté (AAPV70).
-    from apps.installations.selectors import reservations_anterieures_map
     anterieures = reservations_anterieures_map(installation)
     en_commande, en_commande_brouillon = en_commande_chantier_par_statut(
         installation)
     deja_sorti = quantites_deja_sorties_chantier(
         installation, list(quantites))
-    produits = {
+    produits = sans_prestations({
         p.id: p for p in Produit.objects.filter(
             company=installation.company, id__in=list(quantites)
-        ).select_related('fournisseur', 'categorie')}
+        ).select_related('fournisseur', 'categorie')}, installation.bom)
     besoins = {}
     for produit_id, requis in quantites.items():
         produit = produits.get(produit_id)

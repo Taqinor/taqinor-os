@@ -1125,3 +1125,11 @@ def enregistrer_modele(acte, user=None):
         message += (' Non repris, car ils citent ce chantier : '
                     + ', '.join(dict.fromkeys(ignores)) + '.')
     return message
+
+
+def texte_sans_montant(texte, langue='fr', mention=None):
+    """P45-01 — LA détection d'un montant écrit dans un texte libre, servie
+    aux autres apps (fil et réserves du chantier) : chaque ligne qui en porte
+    un est remplacée en entier par ``mention`` (défaut : celle des actes)."""
+    from .faits_chantier import texte_sans_montant as _regle
+    return _regle(texte, langue, mention)

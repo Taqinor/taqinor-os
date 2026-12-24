@@ -49,6 +49,7 @@ from authentication.models import Company
 from .acal_livrables_helpers import (
     calepinage_simule_reel, get_apres_preparation, patch_materiel,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 

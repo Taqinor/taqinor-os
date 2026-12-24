@@ -61,6 +61,14 @@
       "detail": "Le PV de réception ne peut pas encore être émis : le chantier est à l'étape « Planifié » et la pose n'est pas terminée. Passez d'abord le chantier à l'étape « Installé ».",
       "passe_outre": "directeur",
       "passe_outre_effet": "Le PV de réception sera émis alors que le chantier n'est pas encore à l'étape « Installé »."
+    },
+    "motif": "Tour 5, F-9 (24/12/2026) : POST emettre/ avant « Installé » avec l'en-tête du Directeur mais sans `motif_passe_outre` dans le corps : 409 ci-dessous, rien n'est émis. Avec le motif : émis, et le motif va au journal. `peut_emettre` du dossier contractuel suit la règle : faux avant « Installé », sauf pour le Directeur (passe-outre).",
+    "exemple_409_sans_motif": {
+      "detail": "Émission du PV de réception avant « Installé » refusée : écrivez le motif de ce passe-outre. Il sera inscrit au journal avec votre nom.",
+      "code": "etat_invalide",
+      "passe_outre": "directeur",
+      "passe_outre_effet": "Le PV de réception sera émis alors que le chantier n'est pas encore à l'étape « Installé ».",
+      "motif_requis": "motif_passe_outre"
     }
   },
   "saut_motive": {

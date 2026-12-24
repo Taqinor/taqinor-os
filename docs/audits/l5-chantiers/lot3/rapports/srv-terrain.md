@@ -34,6 +34,95 @@ Fichiers partagés touchés : `apps/installations/urls.py` (5 routes ajoutées a
 
 
 
+
+
+
+
+
+
+## EN TÊTE — Conflit de fusion résolu (`faits_chantier.py`) : la source unique de la détection des montants
+
+Fusion de `origin/dev-l5-chantiers-lot3` (tête cfa850ec65), sans rebase ni force. Les deux intentions sont gardées.
+
+- **SOURCE UNIQUE** : `apps/documents/contrats/faits_chantier.py` — le motif `MONTANT_ECRIT`, `porte_un_montant(texte)` (la détection, booléen) et `texte_sans_montant(texte, langue='fr', mention=None)` (chaque LIGNE qui porte un montant est remplacée EN ENTIER par la mention ; jamais le seul mot « DH »). `mention` (apport du « serveur règles ») : la phrase d'un autre lecteur que l'acte, même détection.
+- **QUI L'APPELLE** :
+  - les actes : `contenu.sans_montant` → `faits_chantier.champs_libres_sans_montant` (réserves, conditions particulières, suite de la livraison, constats, délai de levée) et `contenu.py` (paragraphes d'articles : `porte_un_montant`) ;
+  - le chantier (« serveur règles ») : `installations/texte_libre.py` → `documents/contrats/services.texte_sans_montant` (un passe-plat de trois lignes vers la fonction ci-dessus, avec sa propre mention) pour le fil et le texte des réserves des profils sans le droit.
+- Vérifié : aucun autre motif de devise dans `apps/installations` (recherche du motif) ; une seule règle.
+- Rejoué après fusion : 108 tests sans base OK ; flake8 ; `lint-imports` 22 kept, 0 broken ; `check_tests_source_regex`, `check_api_shapes`, `check_openapi_shapes`, `check_frontend_errors`, `check_ownership`, `check_forme_code` OK. La liste des classes sans base rejouées est celle d'avant la fusion (27 classes) : une classe sans base AJOUTÉE par une autre session n'y est pas.
+- **GARDE ROUGE, HORS DE MON LOT, toujours là après fusion** : `check_garde_contact` échoue sur `apps/installations/whatsapp_client.py:50` (`_lien_ou_motif()`, lien wa.me sans garde de contact). Rouge aussi sur la branche du lot SEULE (vérifié à a8c21ecf6b, commit « un seul numéro contactable par chantier » d'une autre session). Non touché.
+
+## EN TÊTE — Rejeu des droits du tour 5 : P45-04 (phrases de l'acte contre l'état du chantier) et règle unique des montants
+
+Un seul commit pour les deux points (ils touchent les mêmes fichiers). Tests en base NON lancés ici.
+
+- **P45-04 — « Pose commencée le 23 décembre 2026 » puis « La pose est programmée dès l'encaissement ».** L'article « Paiement de cette étape » de l'acte de livraison ne porte plus la phrase « La pose est programmée dès l'encaissement de cette somme. » (ni sa version arabe) quand la pose est commencée ou faite. Le reste de l'article (la somme due) ne change pas.
+  - État lu : `selectors_recette.pose_lancee_pour_acte` (ajout dans un fichier de srv-fiche, comme les deux précédents) = un premier jour de pose réel, OU un chantier « en cours », installé, réceptionné, clôturé. Lu par `Lecture.pose_lancee()` (et son double pur), posé dans `contenu.options.pose_lancee` de l'acte de LIVRAISON seulement.
+  - CONTRAT : `options.pose_lancee` (booléen, NEUF) dans les deux exemples de PV de livraison de `acte_contractuel.json`. L'écran n'a rien à en faire ; un acte déjà émis (contenu figé) garde son texte.
+  - Deuxième phrase relue, même défaut : sans date de pose connue, l'acte disait « Date de pose à convenir » même sur un chantier en cours ou installé. Il dit maintenant « Pose commencée » (arabe « بدأ التركيب ») ; phrase reconnue comme phrase du système (`POSE_DATEE`), donc relue à chaque construction.
+  - Phrases conditionnelles relues sans changement : PV de réception (case « avec réserves », délai de levée : suivent les réserves ouvertes, tour 4/5) ; contrat (ne dépend pas de l'état de la pose).
+  - RESTE, non changé : variante « tranche réglée » de l'acte de livraison, « Le reste du prix sera exigible à la réception des travaux » — fausse seulement si l'acte de livraison est émis APRÈS la réception (cas anormal) ; « Pose commencée » est aussi la phrase d'un chantier installé sans date de pose (pas de « Pose faite »). À trancher si l'écran le montre.
+  - Test sans base : `test_acte_de_livraison_aucune_phrase_ne_contredit_l_etat_du_chantier` — huit cas (signé, matériel commandé, planifié, planifié avec premier jour réel, en cours, installé, réceptionné, clôturé), avec et sans date, français et arabe, sur l'acte RENDU.
+- **Règle unique de détection d'un montant écrit (coordination « serveur règles »).** `apps.documents.contrats.faits_chantier.porte_un_montant(texte)` (booléen) et `texte_sans_montant(texte, langue='fr')` (la ligne entière remplacée par la mention neutre). Module PUR (aucun modèle, aucune base) : `apps.installations` peut l'importer, de préférence dans la fonction. La version sans montant des actes n'appelle plus le motif directement. À NE PAS recopier : le motif `MONTANT_ECRIT`.
+  - Sur « S3 » : depuis le tour 5, la version sans montant remplace la LIGNE ENTIÈRE (le chiffre ne reste pas). Limite inchangée et connue : un chiffre SANS devise (« geste de 500 ») n'est pas reconnu.
+  - Test sans base : `test_une_seule_regle_de_detection_d_un_montant_ecrit`.
+
+## EN TÊTE — Tour 5 vu à l'écran : PC5-01, PC5-02, PC5-03 (page publique du client)
+
+Un commit par point. Tests en base : écrits ou mis à jour, NON lancés ici. Tests sans base rejoués : voir la fin.
+
+- **PC5-01 — durée de vie du lien de suivi.** `Intervention.lien_client_expire` lit `lien_suivi.lien_de_suivi_expire` (module NEUF, feuille : le modèle ne peut pas importer `date_de_pose`, contrat d'imports M1). Règle : tant que le chantier n'est ni réceptionné ni clôturé, le lien d'une intervention datée ne s'éteint pas ; ensuite, un jour (durée inchangée, `GRACE_LIEN_CLIENT`) après le DERNIER de : date de l'intervention, dernier jour de pose planifié, date de réception. Inchangés : coupure à la main (jeton retiré), intervention ou chantier annulé, intervention sans date (éteinte à sa clôture). Même propriété lue par la photo publique (`photos_client._lien_du_client_servi`).
+  - Test sans base (`ContratLot3FormeTests.test_lien_de_suivi_valide_pendant_toute_la_pose_puis_grace_apres_reception`) : pose de 4 jours, lien du jour 1 lu le jour 3 → valide ; réceptionné + grâce écoulée → éteint.
+  - Trois tests en base attendaient l'ancienne règle (« lendemain de la date prévue ») : `tests_xfsm7_lien_client.test_expired_link_returns_404`, `tests_suivi_client` (jeton expiré, photo publique). Mis à jour : 200 tant que le chantier n'est pas réceptionné, 404 neutre après.
+  - CONSÉQUENCE À CONNAÎTRE : un chantier jamais réceptionné garde ses liens de suivi sans limite de date (c'est la règle demandée) ; seule la coupure à la main les éteint. Le lien d'une intervention qui n'est pas une pose (contrôle, mise en service) suit la même règle.
+  - Une requête de plus par lecture d'un lien, seulement une fois le chantier réceptionné.
+- **PC5-02 — même prochain jour de présence pour tous les liens.** Cause : l'écran (`SuiviClient.jsx`, `retourDeLEquipe`) écrit « Votre équipe revient … » avec la date de l'intervention DU LIEN ouvert. Serveur : `pose.prochain_jour` (NEUF, contrat `chantier_suivi_client.json` mis à jour) = le prochain jour de pose PLANIFIÉ du chantier après aujourd'hui (calcul de la carte, `pose_commencee`), `null` hors pose en cours. Aucun jour deviné : pas de calcul de jours ouvrés, le serveur ne sert que des jours réellement planifiés. Test en base : deux liens du même chantier, même `prochain_jour`.
+  - **RESTE À L'ÉCRAN (hors de mon lot)** : `SuiviClient.jsx` doit lire `pose.prochain_jour` à la place de `intervention.date_prevue` dans `retourDeLEquipe` ; tant que ce n'est pas fait, les deux liens disent encore deux jours différents. La fenêtre horaire de ce jour n'est pas servie (elle reste celle de l'intervention du lien).
+- **PC5-03 — une seule règle du prénom affichable.** `suivi_client.tire_de_l_identifiant(prenom, compte)` : sur un compte SANS nom de famille, un prénom qui n'est que le début de l'identifiant ou du courriel n'est pas servi. Appelée par `nom_public` (chef d'équipe, technicien du lien, compte rendu par le lien public) et par le conseiller. `nom_public` refuse aussi tout prénom en minuscules. Test sans base : « Rev » (`rev.chef`, `reviseur`) → aucun nom ; « Hamza » avec nom de famille, ou sans nom mais identifiant `tech-03` → « Hamza ».
+  - Les ACTES ne nomment personne par un compte (vérifié : aucun appel de prénom de compte dans `documents/contrats`).
+  - Limite : un vrai prénom saisi sans nom de famille sur un compte dont l'identifiant commence par ce prénom (« Hamza », `hamza`) n'est plus affiché ; il suffit de saisir le nom de famille.
+
+## EN TÊTE — CI rouge du paquet 1 : date d'une nouvelle (photo) contre date de pose
+
+- `tests_suivi_client…test_le_bureau_relit_et_seule_l_acceptee_parait_chez_le_client` attendait la NOUVELLE datée du jour de pose, qui est dans trois jours dans ce jeu. Tranché par le sens (PC3-09) : une nouvelle ne se date jamais du futur ; la photo acceptée aujourd'hui se date d'aujourd'hui. L'attente du test est mise à jour, la raison écrite dans le test. Le code de `photos_client.py` n'est PAS changé.
+- La date de POSE dite au client n'est pas touchée (PC4-01) : `nouvelles_du_chantier` ne date que les lignes de photo ; `pose.date_debut` vient de `date_de_pose` (l'intervention de pose). Le même test lit maintenant LA MÊME PAGE publique et distingue les deux : `pose.date_debut` = jour de pose (futur), date de la nouvelle = aujourd'hui.
+- Test en base : NON lancé ici. flake8 OK.
+
+## EN TÊTE — CI rouge (39 tests des contrats) et garde ATST53 : fermés
+
+- **Cause 1 et 2 (38 tests de `test_contrats_dossier`, sans base)** : le contenu d'un acte lisait la date de pose et les réserves par un appel DIRECT au sélecteur des chantiers. Les deux lectures sont maintenant des méthodes de `Lecture` (`date_de_pose()`, `reserves_ouvertes()`), mémoïsées ; `LecturePure` les sert sans base ; plus aucun appel direct dans `contenu.py` ni `faits_chantier.py`.
+- **Cause 3 (test du PV en base)** : `acte(T.LIVRAISON)` sans variante → corrigé. Le test PROUVE maintenant dans le HTML du PV que les deux réserves ouvertes s'impriment, que la levée n'y est pas, et qu'une réserve écrite à la main finissant par « (à faire avant le 15/01/2027) » reste imprimée après enregistrement (zone du bloquant B1). NON lancé ici (base).
+- **Garde `check_tests_source_regex` (ATST53)** : le test de l'avoir ne lit plus le source. Il EXÉCUTE `construire_contenu`, `avertissements` et le rendu sur la même vente et compare les trois sommes. Rien ajouté à l'allowlist.
+- **CORRECTION de ce que j'ai écrit aux tours 4 et 5 sur l'avoir.** Un test existant (`AvoirsPursTests`, antérieur au lot) fixait déjà la règle : le dû d'une étape = cible − PAYÉ, borné au reste ; donc un avoir efface les DERNIÈRES tranches. Mon correctif du tour 4 l'avait inversée (avoir imputé aux premières tranches) et ce test était rouge. Règle d'origine rétablie, et la frise la suit. Sur l'exemple (prix 81 000, payé 24 300, avoir 8 100, reste 48 600) : **livraison = 48 600 à régler (tranche matériel), solde effacé par l'avoir ; réception = 48 600** — et non 40 500 comme annoncé. Frise, encadré et avertissement : même somme, exécutée. Chantier 75 (payé 56 700, reste 24 300) inchangé : 16 200 + 8 100. À savoir : une tranche effacée par un avoir s'affiche « Réglé » sans date.
+- **Rejoué sans base, comme demandé** : les 27 classes sans base de `apps/documents/tests/test_contrats_*.py` + `ContratLot3FormeTests` → **105 tests, OK** (dont `test_contrats_dossier` : 0 échec, 0 erreur ; `python manage.py test <classes>` avec les réglages de dev, les classes à base du même fichier exclues faute de base). Gardes : flake8, `lint-imports` 22/0, `check_tests_source_regex`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_openapi_shapes`, `check_ownership`, `check_forme_code` → OK.
+- Forme : `test_contrats_dossier.py` est à 1 999 lignes (seuil 2 000) : le double des deux lectures tient en deux lignes dans `LecturePure.__init__`.
+
+## EN TÊTE — critique adverse du tour 5 (un commit par point, un test sans base qui échoue sans le correctif pour chacun)
+
+| Point | Commit | Ce qui change |
+|---|---|---|
+| **B1** réserve écrite à la main retirée du PV (régression de mon correctif du tour 4) | 424a773607 | La règle de forme est SUPPRIMÉE. Seule la ligne mot pour mot d'une réserve OUVERTE n'est pas répétée, une au plus par réserve (elle s'imprime de toute façon). À l'enregistrement, seul l'écrit est gardé. Testé : date entre parenthèses, date seule, parenthèses, deux réserves au même texte (les deux s'impriment), HTML du PV. |
+| **S2** numéro d'un client opposé sur le compte rendu imprimé | 7b5065cbc4 | Le gabarit lit `client_telephone`, passé par `telephone_servi_au_terrain`. `check_garde_contact` OK. |
+| **S3** version sans montant | fb99302163 | Une ligne libre qui porte un montant est remplacée EN ENTIER par « Mention portant un montant : non reproduite dans cette version. » : réserves, conditions, suite de livraison, constats, délai de levée. |
+| **S1** jetons des liens publics dans les journaux | 5458c59654 | Déclarés à `core.chemins_sensibles` par `installations` (page du client, compte rendu, photo) et `documents` (acte à signer) dans leur `ready()` ; `core` non modifié. |
+| **M1** avertissement qui ignore l'avoir | 3be7141b9f | Une formule (`du_a_l_etape`) pour l'encadré et l'avertissement. CHIFFRE CORRIGÉ depuis (voir la section du dessus) : 48 600 des deux côtés sur l'exemple, pas 40 500. |
+| **M2** phrase tapée « Pose le … » réécrite | e6081f93a2 | Seule la phrase du système, ENTIÈRE, est relue. |
+| **M3** « Hkarim » | f1200bc517 | Prénom égal à l'identifiant (ou à son début) sur un compte SANS nom de famille : aucun prénom servi. |
+| **M4** deux échéances sur le PV | f856934b81 | Dès qu'une réserve porte son échéance, le titre n'en dit aucune autre ; une réserve sans échéance dit « délai de levée à convenir » sur sa ligne. |
+| (forme) | f8e858167d | `contenu.py` passait les 2 000 lignes : mes ajouts sont dans `contrats/faits_chantier.py`, sans changement de comportement. |
+
+**Limites dites, à décider par l'orchestrateur :**
+- B1 : pas d'identifiant de réserve dans le contenu d'un acte (du texte seulement). Un contenu déjà enregistré AVANT ce correctif avec la ligne d'une réserve levée depuis garde cette ligne comme texte écrit : rien n'est retiré, c'est le sens voulu.
+- S3 : un montant sans monnaie (« Retenue de 500 ») n'est pas reconnaissable et reste. Et le coût de la règle : « Onduleur rayé, retenue de 900 DH. » perd AUSSI son constat dans la version sans montant (celle du technicien) ; la version complète le garde.
+- M3 : « Hkarim » sur un compte qui porte un nom de famille passe encore. M4 : un délai saisi sur l'acte n'est pas imprimé quand une réserve porte sa propre échéance (la plus précise gagne).
+
+**S1 — à router, fichiers non touchés :**
+- `core/observability.py` : RIEN à changer. Il passe déjà `request.path` et `request_id` par `chemins_sensibles.masquer` ; les nouveaux motifs s'appliquent seuls (journal JSON, journal d'accès, requêtes lentes, Sentry).
+- `backend/nginx/nginx.conf` : nginx écrit `$request` et `$http_referer` sans passer par Django. Ajouter aux deux chaînes de `map` existantes (`$requete_masquee`, `$referent_masque`) un étage pour `(/|%2F)(intervention-rapport|intervention|photo-client|acte)(/|%2F)` suivi de `[A-Za-z0-9_.:-]{16,}` → `<jeton>`, et étendre `scripts/tests/test_nginx_cache_control.py::JournalJetonMasqueTests` qui compare nginx à Django. Même limite que l'existant : une occurrence par ligne.
+- Hors de mon lot, même défaut probable : `/rdv/`, `/payer/`, `/suivi/` (ticket SAV), `/pre-visite/`, `/ged/…`, `/e/` — non traités.
+
+**Sorties rejouées avant de pousser :** flake8 OK ; `lint-imports` 22 gardés, 0 cassé ; `check_api_shapes` OK ; `check_frontend_errors` OK ; `check_garde_contact` OK ; `check_openapi_shapes` OK ; `check_ownership` OK ; `check_forme_code` OK ; garde nginx (13 tests) OK ; 59 tests sans base → OK. Tests en base non lancés (dont `test_pv_de_reception_imprime_les_reserves_ouvertes_du_chantier`, réécrit pour passer par l'enregistrement).
+
 ## EN TÊTE — rejeu des droits et verdict Réception (piles antérieures à mes derniers commits)
 
 - **P43-04 (chantier 73, pose commencée le 23/12, acte « Pose le 24 décembre ») — PAS fermé avant, corrigé MAINTENANT (f3afe260ec).** L'acte lisait la date de pose fixée (le prochain jour), pas le début réel. `date_de_pose_pour_acte` rend `(date, commencee)` : le début réel de `carte_chantier.pose_commencee` (la valeur de la fiche et de la page du client) quand la pose a commencé. L'acte dit « Pose commencée le 23 décembre 2026 » (arabe : « بدأ التركيب يوم … », à faire relire). Cas ajouté au test de la date de pose de l'acte, sans base → OK.

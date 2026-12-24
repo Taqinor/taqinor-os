@@ -2,25 +2,28 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 // Tour 3 — « Sur le toit » : envois en cours, images sans réseau, pied, noms des tuiles, signature.
 const api = vi.hoisted(() => Object.fromEntries([
-  'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhoto', 'getSerials', 'getSerialsAttendus',
-  'getMemos', 'getInstallation',
+  'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhotoMuet', 'getSerials', 'getSerialsAttendus',
+  'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
 vi.mock('./terrain/vignettes', async (vrai) => ({ ...(await vrai()), ...vignettes }))
+const annulable = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/toast', async (vrai) => ({ ...(await vrai()), toastWithUndo: annulable }))
 vi.mock('./SignatureClientPanel', () => ({ SignatureClientPanel: () => <p>cadre de signature</p> }))
 vi.mock('../../lib/monitoring', async () => (await import('../../test/mocksMaJournee')).monitoringMuet())
 vi.mock('../../pages/preferences/prefs', async (vrai) => (await import('../../test/mocksMaJournee')).sansCompression(vrai))
 
-import { SurLeToit } from './InterventionFieldExecution'
-import { SerialsPanel } from './InterventionCapturePanels'
+import { SurLeToit, TrajetPanel } from './InterventionFieldExecution'
+import { SafetyPanel, SerialsPanel } from './InterventionCapturePanels'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, withOfflineFallback } from './offline/fieldOutbox'
+import { ConfirmContext } from '../../providers/confirm-context'
 import { readCache } from '../offlinesync/readCache'
 import { cleBrouillonMot } from './terrain/etatJournee'
 import { todayLocalIso } from '../../lib/dateLocale'
@@ -46,9 +49,9 @@ beforeEach(() => {
   api.getPhotos.mockResolvedValue(PHOTOS())
   api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
   api.getChecklist.mockResolvedValue({ data: { items: [] } })
-  for (const nom of ['getSerials', 'getSerialsAttendus', 'getMemos']) api[nom].mockResolvedValue({ data: [] })
+  for (const nom of ['getSerials', 'getSerialsAttendus', 'getMemos', 'getPreparation']) api[nom].mockResolvedValue({ data: [] })
   api.getInstallation.mockResolvedValue({ data: {} })
-  api.ajouterPhoto.mockResolvedValue({ data: {} })
+  api.ajouterPhotoMuet.mockResolvedValue({ data: {} })
 })
 afterEach(async () => {
   cleanup()
@@ -67,12 +70,12 @@ const dore = () => screen.getByRole('button', { name: 'Prendre la photo suivante
 describe('Sur le toit — tour 3', () => {
   it('M1 — pendant l’envoi : « 1 à envoyer » et la tuile « à envoyer », puis « Tout est envoyé »', async () => {
     let repondre
-    api.ajouterPhoto.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    api.ajouterPhotoMuet.mockReturnValue(new Promise((ok) => { repondre = ok }))
     const { container } = toit()
     await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
     await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
     expect(pastille(container)).toHaveTextContent('1 à envoyer')
-    expect(tuile(container)).toHaveAttribute('data-etat', 'en-file')
+    expect(tuile(container)).toHaveAttribute('data-attente')
     api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', [PRISE])]))
     await act(async () => { repondre({ data: {} }) })
     await screen.findByRole('button', { name: 'Voir la photo Rails' })
@@ -121,11 +124,11 @@ describe('Sur le toit — tour 3', () => {
     expect(CSS).toMatch(/> \.ch-toit__illisible \{\s*top: 5px; right: auto; bottom: auto; left: 5px/)
   })
 
-  it('pied hors ligne : une phrase d’une ligne ; la note vocale reste dite par le micro', async () => {
+  it('pied hors ligne : une phrase d’une ligne ; elle dit pourquoi le micro est fermé', async () => {
     reseau.mockReturnValue(false)
     const { container } = toit()
     await screen.findByText('Rails')
-    expect(container.querySelector('footer p').textContent).toBe('Hors ligne : tout est gardé sur le téléphone.')
+    expect(container.querySelector('footer p').textContent).toBe('Tout est gardé. La dictée demande le réseau.')
     expect(screen.getByRole('button', { name: 'Note vocale, au retour du réseau' })).toBeDisabled()
     expect(CSS).toMatch(/\.ch-toit__pied p > span \{[^}]*white-space: nowrap; text-overflow: ellipsis/)
   })
@@ -192,5 +195,188 @@ describe('Sur le toit — tour 3', () => {
     expect(screen.queryByText('cadre de signature')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Faire signer aujourd\'hui quand même' }))
     expect(screen.getByText('cadre de signature')).toBeInTheDocument()
+  })
+})
+
+describe('Sur le toit — tour 4', () => {
+  const ITEMS = [{ cle: 'epi', libelle: 'EPI portés', coche: false }, { cle: 'ligne', libelle: 'Ligne de vie', coche: false }]
+  const attente = () => { let r; const p = new Promise((ok, ko) => { r = { ok, ko } }); return { p, ...r } }
+  it('T4-TOIT-1 — signature en cours : « 1 à envoyer » et « Envoi… », puis « Tout est envoyé »', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: ITEMS.map((i) => ({ ...i, coche: true })) } })
+    const a = attente()
+    api.signerSafety.mockReturnValue(a.p)
+    const { container } = toit()
+    await userEvent.click(await screen.findByRole('button', { name: 'Signer les consignes' }))
+    expect(pastille(container)).toHaveTextContent('1 à envoyer')
+    expect(screen.getByRole('button', { name: 'Envoi…' })).toBeDisabled()
+    await act(async () => a.ok({ data: {} }))
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+  })
+  it('T4-TOIT-2 — la case répond tout de suite, les autres restent utilisables ; un refus la vide', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: ITEMS } })
+    const [un, deux] = [attente(), attente()]
+    api.cocherSafety.mockReturnValueOnce(un.p).mockReturnValueOnce(deux.p)
+    render(<SafetyPanel intervention={ARRET} />)
+    const epi = await screen.findByRole('checkbox', { name: 'EPI portés' })
+    const ligne = screen.getByRole('checkbox', { name: 'Ligne de vie' })
+    await userEvent.click(epi)
+    expect(epi).toBeChecked()
+    expect(ligne).toBeEnabled()
+    await userEvent.click(ligne)
+    expect(api.cocherSafety.mock.calls).toEqual([[77, 'epi', true], [77, 'ligne', true]])
+    expect(screen.getByRole('button', { name: 'Signer les consignes' })).toBeDisabled()
+    await act(async () => un.ko({ response: { status: 409, data: { detail: 'Refus.' } } }))
+    await waitFor(() => expect(epi).not.toBeChecked())
+    expect(ligne).toBeChecked()
+    // Un envoi laissé sans réponse compterait encore dans les tests suivants.
+    await act(async () => deux.ok({ data: {} }))
+  })
+  it('T4-TOIT-3 et 4 — la corbeille demande d’abord ; supprimer fait relire le compte de l’écran', async () => {
+    api.getSerials.mockResolvedValue({ data: [{ id: 5, numero_serie: 'SN-1', designation: 'Onduleur' }] })
+    api.supprimerSerial.mockResolvedValue({ data: null })
+    const relire = vi.fn()
+    render(<SerialsPanel intervention={ARRET} onChanged={relire} />)
+    await userEvent.click(await screen.findByTitle('Supprimer'))
+    await userEvent.click(screen.getByRole('button', { name: 'Garder' }))
+    expect(api.supprimerSerial).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTitle('Supprimer'))
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+  })
+  it('T4-TOIT-5 — consignes en erreur du serveur : bouton fermé ; « Réessayer » le rouvre', async () => {
+    api.getSafety.mockRejectedValue({ response: { status: 500, data: {} } })
+    toit()
+    await waitFor(() => expect(dore()).toHaveAccessibleDescription('Photo possible une fois les consignes lues.'))
+    expect(dore()).toBeDisabled()
+    api.getSafety.mockResolvedValue({ data: { signe: true, items: [] } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(dore()).toBeEnabled())
+  })
+  it('T4-TOIT-6 et G8 — chevron dans « Check-list » ; « Arrivée » s’ouvre sur place et mène au détail', async () => {
+    const { container } = toit()
+    await screen.findByRole('button', { name: /^Rails/ })
+    expect(container.querySelector('.ch-toit__rang-lien > span:first-child > svg')).not.toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+    expect(await screen.findByRole('dialog', { name: 'Arrivée' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tout le détail de l’intervention' }))
+    expect(await screen.findByText('Tout le détail')).toBeInTheDocument()
+  })
+})
+
+describe('Sur le toit — tour 5', () => {
+  const deuxTuiles = (prise) => PHOTOS([slot('rails', 'Rails', prise ? [PRISE] : []), slot('coffret', 'Coffret')])
+  it('T5-TOIT-1 et 3 — photo en vol : image locale, rien de bloqué, elle s’ouvre en grand ; une seconde part aussi', async () => {
+    const [creer, oublier] = [URL.createObjectURL, URL.revokeObjectURL]
+    URL.createObjectURL = () => 'blob:locale'
+    URL.revokeObjectURL = () => {}
+    const reponses = []
+    api.ajouterPhotoMuet.mockImplementation(() => new Promise((ok) => { reponses.push(ok) }))
+    api.getPhotos.mockResolvedValue(deuxTuiles())
+    api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Serrage', fait: false }] } })
+    const { container } = toit()
+    const champ = () => container.querySelector('footer input[type=file]')
+    await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
+    await userEvent.upload(champ(), photo())
+    const attente = await screen.findByRole('button', { name: 'Voir la photo Rails, à envoyer' })
+    await waitFor(() => expect(attente.querySelector('img')).toHaveAttribute('src', 'blob:locale'))
+    await waitFor(() => expect(reponses).toHaveLength(1))
+    // « Synchroniser » (stockage fragile de jsdom) n'est pas un geste de travail.
+    expect([...container.querySelectorAll('.ch-toit :disabled')].filter((e) => !e.closest('[data-testid]'))).toEqual([])
+    const clic = vi.spyOn(champ(), 'click')
+    await userEvent.click(attente)
+    expect(clic).not.toHaveBeenCalled()
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Rails' })).getByRole('button', { name: 'Fermer' }))
+    // Prise pendant l'envoi de la première : elle n'attend pas le prochain retour du réseau.
+    await userEvent.click(dore())
+    await userEvent.upload(champ(), photo())
+    await waitFor(() => expect(container.querySelector('.ch-toit__a-envoyer')).toHaveTextContent('2 à envoyer'))
+    api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', [PRISE]), slot('coffret', 'Coffret', [PRISE])]))
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('2 à envoyer'))
+    await act(async () => { reponses[0]({ data: {} }) })
+    await waitFor(() => expect(reponses).toHaveLength(2))
+    await act(async () => { reponses[1]({ data: {} }) })
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+    expect(api.ajouterPhotoMuet.mock.calls.map((c) => c[2])).toEqual(['rails', 'coffret'])
+    URL.createObjectURL = creer
+    URL.revokeObjectURL = oublier
+  })
+
+  it('T5-TOIT-5 — « Tout est envoyé » attend que la tuile soit relue', async () => {
+    const { container } = toit()
+    await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
+    let relire
+    api.getPhotos.mockImplementation(() => new Promise((ok) => { relire = ok }))
+    await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
+    await waitFor(() => expect(relire).toBeTypeOf('function'))
+    expect(await binaryOutbox.count()).toBe(0)
+    expect(pastille(container)).toHaveTextContent('1 à envoyer')
+    expect(tuile(container)).toHaveAttribute('data-attente')
+    api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', [PRISE])]))
+    await act(async () => { relire(PHOTOS([slot('rails', 'Rails', [PRISE])])) })
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+    expect(tuile(container)).not.toHaveAttribute('data-attente')
+  })
+
+  it('photo refusée par le serveur : la tuile redevient à prendre, l’envoi est dit en échec', async () => {
+    api.ajouterPhotoMuet.mockRejectedValue({ response: { status: 400, data: { detail: 'Format refusé.' } } })
+    const { container } = toit()
+    await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
+    await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('1 en échec'))
+    expect(tuile(container)).not.toHaveAttribute('data-attente')
+  })
+
+  describe('T5-TOIT-2 — heures déjà notées', () => {
+    const monter = (reponse, stop = {}) => {
+      const confirmer = vi.fn(() => Promise.resolve(reponse))
+      render(<MemoryRouter><ConfirmContext.Provider value={confirmer}>
+        <TrajetPanel intervention={{ ...ARRET, depart_depot_le: ARRET.arrivee_site_le, ...stop }} /></ConfirmContext.Provider></MemoryRouter>)
+      return confirmer
+    }
+    it('départ refait : question d’abord ; un refus n’envoie rien', async () => {
+      const confirmer = monter(false)
+      await userEvent.click(screen.getByRole('button', { name: /Changer l’heure du départ dépôt/ }))
+      expect(confirmer.mock.calls[0][0]).toMatchObject({ title: 'Remplacer l’heure de départ ?', confirmLabel: 'Remplacer' })
+      expect(await fieldOutbox.count()).toBe(0)
+      expect(annulable).not.toHaveBeenCalled()
+      expect(api.departDepot).not.toHaveBeenCalled()
+    })
+    it('retour confirmé : gardé avec l’heure de l’appui ; « Annuler » le retire', async () => {
+      monter(true)
+      await userEvent.click(screen.getByRole('button', { name: /Retour dépôt/ }))
+      await waitFor(() => expect(annulable).toHaveBeenCalledTimes(1))
+      const [op] = await fieldOutbox.pending()
+      expect(op).toMatchObject({ op_type: FIELD_OPS.RETOUR, payload: { intervention: 77 }, client_ts: expect.any(String) })
+      expect(api.syncField).not.toHaveBeenCalled()
+      await act(() => annulable.mock.calls[0][0].onUndo())
+      expect(await fieldOutbox.count()).toBe(0)
+    })
+    it('sans « Annuler », il part au bout du délai', async () => {
+      api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
+      monter(true)
+      await userEvent.click(screen.getByRole('button', { name: /Retour dépôt/ }))
+      await waitFor(() => expect(annulable).toHaveBeenCalledTimes(1))
+      await act(() => annulable.mock.calls[0][0].onCommit())
+      expect(api.syncField).toHaveBeenCalledTimes(1)
+      expect(await fieldOutbox.count()).toBe(0)
+    })
+    it('premier départ : un seul toucher, sans question', async () => {
+      api.departDepot.mockResolvedValue({ data: {} })
+      const confirmer = monter(true, { depart_depot_le: null })
+      await userEvent.click(screen.getByRole('button', { name: /Départ dépôt/ }))
+      expect(confirmer).not.toHaveBeenCalled()
+      expect(api.departDepot).toHaveBeenCalledWith(77)
+    })
+  })
+
+  it('T5-TOIT-4 et 6 — consignes à signer hors ligne : le micro dit pourquoi ; la note vient sous les cases', async () => {
+    api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'epi', libelle: 'EPI portés', coche: false }] } })
+    await fieldOutbox.enqueue(FIELD_OPS.COCHER_SAFETY, { intervention: 77, cle: 'epi', coche: true })
+    reseau.mockReturnValue(false)
+    toit()
+    expect(await screen.findByRole('button', { name: 'Note vocale, au retour du réseau' })).toHaveAccessibleDescription('La dictée demande le réseau.')
+    const note = await screen.findByText(/Sans réseau, les cases cochées/)
+    const caseEpi = screen.getByRole('checkbox', { name: 'EPI portés' })
+    expect(caseEpi.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

@@ -24,6 +24,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 
 import calepinageApi from '../../../api/calepinageApi'
 import HistogrammeEcretage, { HistogrammeEcretageVue } from './HistogrammeEcretage'
+import { publierResultat } from '../atelier/simulationFraiche'
 
 const CLE_EXPERT = 'calepinage.mode_expert.anonyme'
 const ecretage = () => structuredClone(
@@ -120,6 +121,21 @@ describe('HistogrammeEcretage (ACAL737) — monté sur le résultat', () => {
     servir()
     render(<HistogrammeEcretage calepinageId={7} />)
     expect(await screen.findByTestId('acal737-carte')).toHaveTextContent('9,5 %')
+  })
+
+  it('N12 — une lecture publiée remplace la sienne sans requête de plus ; périmée, la carte se retire', async () => {
+    localStorage.setItem(CLE_EXPERT, '1')
+    servir()
+    render(<HistogrammeEcretage calepinageId={7} />)
+    expect(await screen.findByTestId('acal737-carte')).toHaveTextContent('9,5 %')
+    const e = ecretage()
+    e.distribution.part_ecretee_pct = 12.3
+    const neuf = { simule: true, simulation_perimee: false, cascade: { etapes: [etape(e)] } }
+    act(() => publierResultat(7, neuf))
+    expect(screen.getByTestId('acal737-carte')).toHaveTextContent('12,3 %')
+    act(() => publierResultat(7, { ...neuf, simulation_perimee: true }))
+    expect(screen.queryByTestId('acal737-carte')).toBeNull()
+    expect(calepinageApi.calepinages.resultat).toHaveBeenCalledTimes(1)
   })
 
   it('guidé, périmée ou jamais simulée : rien', async () => {

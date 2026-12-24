@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 // Tour 2 — « Sur le toit » sans réseau, avec la VRAIE file et la VRAIE copie (en mémoire sous jsdom).
 const api = vi.hoisted(() => Object.fromEntries([
-  'getMaTournee', 'getMonConsentementGps', 'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhoto',
+  'getMaTournee', 'getMonConsentementGps', 'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhoto', 'ajouterPhotoMuet',
   'getSerials', 'getSerialsAttendus', 'getMemos', 'getInstallation',
 ].map((nom) => [nom, vi.fn()])))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -44,6 +44,7 @@ function serveur() {
   ].map((libelle, i) => ({ cle: String(i), libelle, coche: true })) } })
   api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Rails posés', fait: false }] } })
   api.ajouterPhoto.mockResolvedValue({ data: {} })
+  api.ajouterPhotoMuet.mockResolvedValue({ data: {} })
   for (const nom of ['getSerials', 'getSerialsAttendus', 'getMemos']) api[nom].mockResolvedValue({ data: [] })
   api.getInstallation.mockResolvedValue({ data: {} })
 }
@@ -74,13 +75,13 @@ describe('Sur le toit — sans réseau (tour 2)', () => {
     coupure()
     await userEvent.upload(container.querySelector('footer input[type=file]'), photo())
     const tuile = () => container.querySelector('.ch-toit__tuile')
-    await waitFor(() => expect(tuile()).toHaveAttribute('data-etat', 'en-file'))
+    await waitFor(() => expect(tuile()).toHaveAttribute('data-attente'))
     expect(screen.queryByText(/pas dans votre journée/)).not.toBeInTheDocument()
     expect(screen.queryByText('Tout est envoyé')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Check-list/ })).toBeInTheDocument()
     expect(screen.getByText('Rails posés')).toBeInTheDocument()
     const ecran = container.querySelector('.ch-toit')
-    api.ajouterPhoto.mockClear()
+    api.ajouterPhotoMuet.mockClear()
 
     serveur()
     api.getPhotos.mockResolvedValue(PHOTOS([PRISE]))
@@ -88,9 +89,9 @@ describe('Sur le toit — sans réseau (tour 2)', () => {
     await screen.findByRole('button', { name: 'Voir la photo Rails' })
     expect(await screen.findByText('Tout est envoyé')).toBeInTheDocument()
     expect(screen.queryByText(/à envoyer/)).not.toBeInTheDocument()
-    expect(api.ajouterPhoto).toHaveBeenCalledTimes(1)
+    expect(api.ajouterPhotoMuet).toHaveBeenCalledTimes(1)
     // La position et l'heure de la PRISE partent avec la photo gardée.
-    expect(api.ajouterPhoto.mock.calls[0][4]).toHaveProperty('client_ts')
+    expect(api.ajouterPhotoMuet.mock.calls[0][4]).toHaveProperty('client_ts')
     expect(container.querySelector('.ch-toit')).toBe(ecran)
     expect(api.getMaTournee).toHaveBeenLastCalledWith(todayLocalIso(), { suppressErrorToast: true })
   })
@@ -156,7 +157,7 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
   it('Trajet : l’heure seule pour un fait du jour, et le geste fait se dit fait', async () => {
     const depart = new Date().toISOString()
     toit({ ...ARRET, arrivee_site_le: null, depart_depot_le: depart })
-    expect(await screen.findByRole('button', { name: /Départ dépôt · déjà noté/ })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: /Changer l’heure du départ dépôt/ })).toBeEnabled()
     expect(screen.getByRole('button', { name: /Check-in \(arrivée\)$/ })).toBeInTheDocument()
     expect(screen.getByText('Départ dépôt', { selector: 'span' }).parentElement.textContent)
       .toMatch(/^Départ dépôt\s*\d{2}:\d{2}$/)
@@ -170,10 +171,10 @@ describe('Sur le toit — ce qui se lit (tour 2)', () => {
     expect(container.querySelector('[data-horodatage]')).not.toHaveClass('truncate')
   })
 
-  it('feuille : « suivante » à 12 px, chevron hors colonne, « En cours » en Hanken', () => {
+  it('feuille : « suivante » à 12 px, chevron dans la colonne, « En cours » en Hanken', () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '68-sur-le-toit.css'), 'utf8')
     expect(css).toMatch(/\[data-etat='suivante'\] > small \{ font-size: 12px/)
-    expect(css).toMatch(/\.ch-toit__rang-lien > svg \{ position: absolute/)
+    expect(css).toMatch(/\.ch-toit__rang-lien svg \{ display: inline-block/)
     expect(css).toMatch(/font-family: var\(--font-brand\); font-size: 13px; font-weight: 600/)
     expect(css).toMatch(/label\.ch-toit__case:has\(> button\[role='checkbox'\]\) \{ gap: 12px/)
   })
@@ -203,7 +204,7 @@ describe('Photos — rafale et état du réseau (tour 3)', () => {
     const vue = onglet()
     await rafale(vue)
     vue.unmount()
-    await waitFor(() => expect(api.ajouterPhoto).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.ajouterPhotoMuet).toHaveBeenCalledTimes(2))
     await waitFor(async () => expect(await binaryOutbox.pending()).toHaveLength(0))
   })
 

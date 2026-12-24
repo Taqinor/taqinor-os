@@ -89,11 +89,26 @@ def nom_public(user):
     interdits = {(getattr(user, 'username', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
-    identifiant = (getattr(user, 'username', '') or '').strip().lower()
-    if not est_un_prenom(nom) or nom.lower() in interdits - {''} or (
-            nom.islower() and identifiant.startswith(nom)):
+    if not est_un_prenom(nom) or nom.islower() or nom.lower() in interdits - {''} \
+            or tire_de_l_identifiant(nom, user):
         return None
     return nom
+
+
+def tire_de_l_identifiant(prenom, compte):
+    """PC5-03 — LA règle de toutes les sorties vers le client (page, compte
+    rendu, équipe, conseiller) : le « prénom » d'un compte SANS nom de famille
+    qui n'est que le début de son identifiant ou de son courriel (« Rev » de
+    ``rev.chef``, « Hkarim » de ``hkarim``) est une saisie machinale, pas un
+    prénom renseigné — aucun nom n'est alors servi (« votre équipe », « votre
+    conseiller »). Avec un nom de famille, « Karim » de ``karim.benali`` est
+    bien un prénom."""
+    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
+        return False
+    debut = (prenom or '').strip().lower()
+    return bool(debut) and any(
+        (identifiant or '').strip().lower().startswith(debut)
+        for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')))
 
 
 def arrivee_a_venir(intervention, jour=None):
@@ -233,11 +248,20 @@ def _conseiller(installation):
     identifiant ni un courriel."""
     lu = _de_l_entete('conseiller_du_chantier', installation) or {}
     prenom = (lu.get('prenom') or '').strip()
-    # Tout en minuscules : un début d'identifiant (« hkarim »), pas un prénom
-    # — l'écran dit alors « votre conseiller ».
-    if est_un_prenom(prenom) and not prenom.islower():
+    # Tout en minuscules (« hkarim ») ou tiré de l'identifiant (« Hkarim ») :
+    # pas un prénom — l'écran dit alors « votre conseiller ».
+    if est_un_prenom(prenom) and not prenom.islower() \
+            and not _tire_de_l_identifiant(prenom, installation):
         return {'prenom': prenom, 'telephone': (lu.get('telephone') or '').strip() or None}
     return None
+
+
+def _tire_de_l_identifiant(prenom, installation):
+    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
+    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
+    from apps.crm.selectors import suivi_du_lead
+    return tire_de_l_identifiant(prenom, suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
 
 
 def _chemin_compte_rendu(jeton):
@@ -272,22 +296,48 @@ def _societe(company):
             'telephone': ident.get('telephone') or None}
 
 
+def _equipe_montree(installation, pose, debut):
+    """``{chef_prenom, effectif}`` de qui pose, ``None`` sans personne : la
+    lecture du planning et de la fiche (``planning_semaine``), avec une pose ou
+    une date seule. Prénom du technicien, à défaut du chef d'équipe."""
+    from .planning_semaine import _qui_pose, equipes_heritees
+    from .selectors import membres_intervention
+    equipe = technicien = None
+    membres = set()
+    if pose is not None:
+        equipe, technicien = _qui_pose(
+            pose, equipes_heritees(installation.company, [pose], {}))
+        membres = set(membres_intervention(pose))
+    elif debut is not None:
+        equipe, technicien = equipes_heritees(
+            installation.company, [], {debut: [installation]}
+        ).get(installation.pk, (None, None))
+    if equipe is None and technicien is None and not membres:
+        return None
+    if not membres:
+        if equipe is not None:
+            membres = set(equipe.membres.values_list('pk', flat=True))
+        if technicien is not None:
+            membres.add(technicien.pk)
+    chef = technicien or (equipe.chef if equipe is not None else None)
+    return {'chef_prenom': _prenom(chef), 'effectif': len(membres)}
+
+
 def suivi_client(installation, request=None):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
     from .confirmation_pose import confirmation_client
     from .photos_client import nouvelles_du_chantier
-    from .selectors import membres_intervention
 
     # PC3-02 — UNE date de pose pour toute la page, celle de la fiche
     # (``entete_chantier.equipe_pose``) : pose commencée = son premier jour
     # réel, sinon la date de pose du chantier (règle du module).
-    from .carte_chantier import pose_commencee
+    from .carte_chantier import date_de_pose_dite, pose_commencee
     en_cours = pose_commencee(installation)
     etape_courante, etapes = _etapes(installation, en_cours.get('debut_pose'))
     pose_interv = intervention_de_pose(installation)
     # ACHT1519 — la fin suit la règle unique (``fin_de_pose``), plus la fin
     # prévue brute ; ``a_venir`` et les fenêtres : jamais dans le passé.
-    debut = en_cours.get('debut_pose') or date_de_pose(installation)
+    debut = date_de_pose_dite({**en_cours, 'date': date_de_pose(installation)})
     fin = fin_de_pose(installation, debut) if debut is not None else None
     a_venir = None if debut is None else debut >= aujourd_hui_local()
     fenetre = pose_interv if (a_venir and arrivee_a_venir(pose_interv)) else None
@@ -307,13 +357,14 @@ def suivi_client(installation, request=None):
             'a_venir': a_venir,
             'commencee': bool(en_cours.get('debut_pose')),
             'jour': en_cours.get('pose_du_jour'),  # {n, total} ou None
+            # PC5-02 — le prochain jour de présence est celui du CHANTIER (le
+            # prochain jour de pose planifié), le même quel que soit le lien.
+            'prochain_jour': _iso(en_cours.get('prochaine_pose')),
             # ACHT1902 — source unique ``confirmation_pose`` (forme réduite).
             'confirmation_client': confirmation_client(installation),
             'equipe_sur_place': _equipe_sur_place(installation),
         },
-        'equipe': ({'chef_prenom': _prenom(pose_interv.technicien),
-                    'effectif': len(membres_intervention(pose_interv))}
-                   if pose_interv is not None else None),
+        'equipe': _equipe_montree(installation, pose_interv, debut),
         'nouvelles': nouvelles(etapes, [*nouvelle_de_visite(installation),
                                         *nouvelles_du_chantier(installation)]),
         'garanties': garanties(installation),

@@ -12,21 +12,23 @@ const render = (ui) => rendreSeul(ui, { wrapper: Accepte })
 
 vi.mock('../../../api/installationsApi', () => ({
   default: {
-    noter: vi.fn(() => Promise.resolve({ data: {} })),
-    noterIntervention: vi.fn(() => Promise.resolve({ data: {} })),
-    retourDepot: vi.fn(() => Promise.resolve({ data: {} })),
+    noterMuet: vi.fn(() => Promise.resolve({ data: {} })),
+    noterInterventionMuet: vi.fn(() => Promise.resolve({ data: {} })),
+    retourDepotMuet: vi.fn(() => Promise.resolve({ data: {} })),
     getLienRapportIntervention: vi.fn(),
     // ACHT1903 — sans réponse du serveur, « Pour le client » n'est pas rendu.
     getPhotosClient: vi.fn(() => Promise.reject(new Error('non servi'))),
     choisirPhotosClient: vi.fn(),
-    getHistorique: vi.fn(() => Promise.resolve({ data: [] })),
-    getInterventionHistorique: vi.fn(() => Promise.resolve({ data: [] })),
+    getHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
+    getInterventionHistoriqueMuet: vi.fn(() => Promise.resolve({ data: [] })),
     getPhotos: vi.fn(() => Promise.reject(new Error('non servi'))),
   },
 }))
 vi.mock('../offline/fieldOutbox', () => ({
   FIELD_OPS: { RETOUR: 'intervention.retour' },
-  BINARY_OPS: { CHOIX_PHOTOS_CLIENT: 'intervention.photos_client' },
+  BINARY_OPS: { CHOIX_PHOTOS_CLIENT: 'intervention.photos_client', MOT_POUR_DEMAIN: 'intervention.mot_demain' },
+  laisserMot: async ({ chantier, corps }) => (await import('../../../api/installationsApi')).default.noterMuet(chantier, corps),
+  filerMot: vi.fn(() => Promise.resolve()),
   filerChoixPhotos: vi.fn(() => Promise.resolve()),
   oublierChoixPhotos: vi.fn(() => Promise.resolve()),
   withOfflineFallback: vi.fn((appel) => appel().then((data) => ({ queued: false, data }))),
@@ -45,7 +47,7 @@ vi.mock('../offline/useFieldOutbox', () => ({
 
 import installationsApi from '../../../api/installationsApi'
 import { readCache } from '../../offlinesync/readCache'
-import { withOfflineFallback } from '../offline/fieldOutbox'
+import { filerMot, withOfflineFallback } from '../offline/fieldOutbox'
 import { envoyerPhoto } from '../InterventionFieldExecution'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
@@ -124,9 +126,9 @@ describe('FinDeJournee (ACHT1361)', () => {
     await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Reste la rangée nord.')
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     await waitFor(() => expect(onTerminee).toHaveBeenCalledWith(stop))
-    expect(installationsApi.noter).toHaveBeenCalledWith(12, 'Un mot pour demain : Reste la rangée nord.')
+    expect(installationsApi.noterMuet).toHaveBeenCalledWith(12, 'Un mot pour demain : Reste la rangée nord.')
     expect(withOfflineFallback).toHaveBeenCalledWith(expect.any(Function), 'intervention.retour', { intervention: stop.id })
-    expect(installationsApi.retourDepot).toHaveBeenCalledWith(stop.id)
+    expect(installationsApi.retourDepotMuet).toHaveBeenCalledWith(stop.id)
     // fin-tel — confirmation visible, qui n'a pas l'air d'un bouton ; le mot parti reste en écho.
     const confirme = await screen.findByText('Journée terminée, envoyée.')
     expect(confirme.closest('button')).toBeNull()
@@ -136,8 +138,8 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(screen.getByRole('button', { name: /Journée terminée/ })).toBeDisabled()
     // Un second appui n'envoie rien : UN noter, UN retour.
     await userEvent.click(screen.getByRole('button', { name: /Journée terminée/ }))
-    expect(installationsApi.noter).toHaveBeenCalledTimes(1)
-    expect(installationsApi.retourDepot).toHaveBeenCalledTimes(1)
+    expect(installationsApi.noterMuet).toHaveBeenCalledTimes(1)
+    expect(installationsApi.retourDepotMuet).toHaveBeenCalledTimes(1)
   })
 
   it('fin-tel — « Tout est envoyé » se lit en état ok, jamais en couleur d’alerte', () => {
@@ -168,9 +170,9 @@ describe('FinDeJournee (ACHT1361)', () => {
     expect(container.querySelector('.ch-fin__dictee button')).toBeNull()
   })
 
-  it('fix-tel S2 — un double appui n’envoie qu’UN retour ; hors ligne : « en attente d’envoi »', async () => {
+  it('fix-tel S2 — un double appui n’envoie qu’UN retour ; hors ligne : « Gardé sur le téléphone »', async () => {
     let finir
-    installationsApi.retourDepot.mockImplementationOnce(() => new Promise((ok) => { finir = ok }))
+    installationsApi.retourDepotMuet.mockImplementationOnce(() => new Promise((ok) => { finir = ok }))
     withOfflineFallback.mockImplementationOnce((appel) => appel().then(() => ({ queued: true })))
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
     const bouton = screen.getByRole('button', { name: /Terminer la journée/ })
@@ -178,8 +180,8 @@ describe('FinDeJournee (ACHT1361)', () => {
     fireEvent.click(bouton)
     await userEvent.click(bouton)
     finir({ data: {} })
-    expect(await screen.findByText(/Journée terminée à \d\d:\d\d, en attente d’envoi/)).toBeInTheDocument()
-    expect(installationsApi.retourDepot).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText(/Journée terminée à \d\d:\d\d\. Gardé sur le téléphone, envoyé au retour du réseau\./)).toBeInTheDocument()
+    expect(installationsApi.retourDepotMuet).toHaveBeenCalledTimes(1)
     expect(withOfflineFallback).toHaveBeenCalledTimes(1)
   })
 
@@ -206,7 +208,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Terminer l’intervention/ }))
     expect(onTerminee).toHaveBeenLastCalledWith(expect.objectContaining({ id: stop.id, retour_depot_le: null }))
     expect(await screen.findByText('Journée terminée, envoyée.')).toBeInTheDocument()
-    expect(installationsApi.retourDepot).toHaveBeenCalledTimes(1)
+    expect(installationsApi.retourDepotMuet).toHaveBeenCalledTimes(1)
   })
 
   it('C8 — rouverte après un refus (retour noté, statut encore « À préparer ») : rien ne dit « terminée »', () => {
@@ -226,7 +228,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     render(<FinDeJournee stop={stop} date={DATE} onRetour={() => {}} onTerminee={onTerminee} />)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
     expect(await screen.findByText('Journée terminée, envoyée. L’intervention reste ouverte.')).toBeInTheDocument()
-    expect(installationsApi.retourDepot).toHaveBeenCalledWith(stop.id)
+    expect(installationsApi.retourDepotMuet).toHaveBeenCalledWith(stop.id)
     // La journée est relue (null), aucune dérivation vers « Terminée ».
     expect(onTerminee).toHaveBeenCalledWith(null)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -254,7 +256,7 @@ describe('FinDeJournee (ACHT1361)', () => {
   })
 
   it('fix-tel S2 — la note non partie reste dans le champ', async () => {
-    installationsApi.noter.mockRejectedValueOnce(new Error('réseau'))
+    installationsApi.noterMuet.mockRejectedValueOnce({ response: { status: 503, data: {} } })
     render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
     await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Rangée nord')
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
@@ -410,7 +412,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const store = { getState: () => ({ auth: { role_nom: role } }), subscribe: () => () => {}, dispatch: () => {} }
     render(<ReactReduxContext.Provider value={{ store }}><FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} /></ReactReduxContext.Provider>)
     await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
-    await waitFor(() => expect(installationsApi.retourDepot).toHaveBeenCalled())
+    await waitFor(() => expect(installationsApi.retourDepotMuet).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument())
     expect(screen.queryAllByRole('button', { name: /Envoyer le compte rendu/ })).toHaveLength(attendu)
   })
@@ -468,13 +470,14 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(regle('.chantiers-v2 .ch-fin__photo-nettoye::before')).toMatch(/inset: -12px -4px/)
     })
 
-    it('C5 — mot pour demain sans réseau : rien ne « repartira », le texte reste ici', async () => {
-      installationsApi.noter.mockRejectedValueOnce(RESEAU)
+    it('tour 4 — mot pour demain sans réseau : gardé dans la file, sans alerte', async () => {
+      installationsApi.noterMuet.mockRejectedValueOnce(RESEAU)
       render(<FinDeJournee stop={arret('exemple')} date={DATE} onRetour={() => {}} />)
       await userEvent.type(screen.getByLabelText("Note pour l'équipe de demain"), 'Rangée nord')
       await userEvent.click(screen.getByRole('button', { name: /Terminer la journée/ }))
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Un mot pour demain : note non enregistrée (pas de réseau, ou serveur injoignable). Le texte reste ici.')
+      await waitFor(() => expect(filerMot).toHaveBeenCalledWith(expect.objectContaining({
+        chantier: 12, corps: 'Un mot pour demain : Rangée nord' })))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     it('C5 — lien du compte rendu sans réseau : même vérité', async () => {
@@ -543,7 +546,7 @@ describe('FinDeJournee (ACHT1361)', () => {
       expect(bouton.querySelector('svg')).toHaveClass('size-4')
       const photo = new File(['x'], 'propre.jpg', { type: 'image/jpeg' })
       await user.upload(within(auj).getByLabelText('Photo du chantier nettoyé'), photo)
-      expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye')
+      expect(envoyerPhoto).toHaveBeenCalledWith(stop.id, photo, 'chantier_nettoye', { apresEnvoi: expect.any(Function) })
       expect(await within(auj).findByText('Chantier nettoyé, photo prise')).toBeInTheDocument()
     })
     it('photo ni envoyée ni mise en file : la ligne ne se coche pas, la photo reste à prendre', async () => {
@@ -575,7 +578,7 @@ describe('FinDeJournee (ACHT1361)', () => {
     const bouton = screen.getByRole('button', { name: /Journée terminée/ })
     expect(bouton).toBeDisabled()
     await userEvent.click(bouton)
-    expect(installationsApi.retourDepot).not.toHaveBeenCalled()
+    expect(installationsApi.retourDepotMuet).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /Terminer la journée/ })).not.toBeInTheDocument()
   })
 
@@ -583,21 +586,21 @@ describe('FinDeJournee (ACHT1361)', () => {
     const rouverte = () => ({ ...arret('exemple'), installation: 12, retour_depot_le: '2026-12-18T17:30:00Z' })
     const mot = (id, created_at, body) => ({ id, kind: 'note', body, user_nom: 'Hamza Alami', created_at })
     it('le dernier mot du jour s’affiche ; ni celui de la veille, ni une note ordinaire', async () => {
-      installationsApi.getHistorique.mockResolvedValueOnce({ data: [
+      installationsApi.getHistoriqueMuet.mockResolvedValueOnce({ data: [
         mot(4, '2026-12-18T17:40:00Z', 'Clés rendues au gardien.'),
         mot(2, '2026-12-18T17:10:00Z', 'Un mot pour demain : Brouillon.'),
         mot(3, '2026-12-18T17:29:00Z', 'Un mot pour demain : Reste la rangée nord.'),
         mot(1, '2026-12-17T17:29:00Z', 'Un mot pour demain : La veille.')] })
       render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText('Mot laissé pour demain : « Reste la rangée nord. »')).toBeInTheDocument()
-      expect(installationsApi.getHistorique).toHaveBeenCalledWith(12)
+      expect(installationsApi.getHistoriqueMuet).toHaveBeenCalledWith(12)
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()
     })
     it('historique relu sans mot : « Aucun mot laissé » ; relecture impossible : on ne l’affirme pas', async () => {
       const vide = render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText('Aucun mot laissé pour demain.')).toBeInTheDocument()
       vide.unmount()
-      installationsApi.getHistorique.mockRejectedValueOnce(new Error('réseau'))
+      installationsApi.getHistoriqueMuet.mockRejectedValueOnce(new Error('réseau'))
       render(<FinDeJournee stop={rouverte()} date={DATE} onRetour={() => {}} />)
       expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
       expect(screen.queryByText(/Aucun mot laissé/)).not.toBeInTheDocument()

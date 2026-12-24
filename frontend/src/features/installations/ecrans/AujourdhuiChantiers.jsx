@@ -60,6 +60,7 @@ const GESTES = {
   imprimer_chargement: fiche,
   fixer_reception: (id) => `${RECEPTION}?id=${id}`,
   donner_nouvelles: fiche,
+  voir_fiche: fiche,
   envoyer_rappel_whatsapp: fiche,
   facturer_etape: fiche,
   demander_acompte: fiche,
@@ -70,7 +71,7 @@ const PLANIFIER = new Set(['replanifier_prevenir', 'fixer_date_pose'])
 // équipe. « Fixer la réception » : le mot du serveur, de la fiche et de la maquette (verdict 4).
 // Le client est déjà nommé par la ligne : le bouton ne le redit pas (285 px de large sinon).
 const LIBELLES = { pose_sans_equipe: 'Choisir le technicien', pose_a_confirmer: 'Confirmer la pose' }
-const libelleDe = (l) => l.bouton && (LIBELLES[l.genre] ?? l.bouton)
+const libelleDe = (l) => l.bouton && ((!l.lecture && LIBELLES[l.genre]) || l.bouton)
 const clientDe = (l) => (l.titre ? l.titre.split(' — ')[0] : l.reference)
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
@@ -112,7 +113,8 @@ function EnCours({ s }) {
       <p className="ch-auj__encours-total">
         <strong>{entier(s?.en_cours) ? s.en_cours : A_RENSEIGNER}</strong>
         {entier(s?.a_l_heure) && entier(s?.en_retard) ? (
-          <span>dont <b>{s.a_l_heure} à l&apos;heure</b> et <b className={s.en_retard > 0 ? 'ch-auj__retard' : undefined}>{s.en_retard} en retard</b></span>
+          // AU4-8 — le compte dit toutes ses parts, telles que servies : à l'heure, à régler, en retard.
+          <span>dont <b>{s.a_l_heure} à l&apos;heure</b>{entier(s.nb_a_regler) && s.nb_a_regler > 0 ? <>, <b>{s.nb_a_regler} à régler</b></> : null} et <b className={s.en_retard > 0 ? 'ch-auj__retard' : undefined}>{s.en_retard} en retard</b></span>
         ) : null}
       </p>
       <div className="ch-auj__repartition" role="img" aria-label={`Répartition : ${resume}`}>
@@ -147,21 +149,26 @@ function GesteNouvelles({ l, vers, className, onFait }) {
 
 /* Un message prêt pour le client : lien du serveur, aperçu, puis WhatsApp ; `noter`
    enregistre le geste quand le serveur sait le faire. Le lien ne se fabrique JAMAIS ici : la
-   garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel. */
+   garde de contact (client opposé, 409) est au serveur, et son motif est affiché tel quel.
+   Verdict 5 (AU4-2) — jamais de lien sans destinataire : refus ou lien sans numéro, le motif
+   prend la place du bouton. */
+const SANS_CONTACT = 'WhatsApp indisponible : pas de contact de site sur ce chantier.'
 function GesteMessage({ id, reference, vers, className, libelle, repli, titre, message, conseil, noteAuJournal = '', noter = null }) {
   const responsable = useIsAdminOrResponsable()
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const [motif, setMotif] = useState(null)
   if (!responsable || !gerer) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
       const { data } = await installationsApi.getLienWhatsappChantier(id, message)
-      const lien = data?.wa_url ?? ''
-      setApercu({ reference, message, url: null, wa_url: lien, tel: Boolean(lien) && !lien.includes('wa.me/?') })
+      if (/wa\.me\/\d/.test(data?.wa_url ?? '')) setApercu({ reference, message, url: null, wa_url: data.wa_url })
+      else setMotif(data?.motif || SANS_CONTACT)
     } catch (err) {
-      toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
+      if (err?.response?.status === 409) setMotif(frenchError(err, 'Ce client ne peut pas être contacté.'))
+      else toast.error(frenchError(err, 'Le message n’a pas pu être préparé. Vérifiez la connexion puis réessayez.'))
     } finally { setOccupe(false) }
   }
   const ecrire = async () => {
@@ -176,12 +183,11 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
       toast.error(`WhatsApp s’est ouvert, mais le geste n’a pas été noté au journal : la ligne reste affichée.${typeof d === 'string' ? ` ${d}` : ''}`)
     } finally { setOccupe(false) }
   }
-  const adresse = apercu?.tel === false
-    ? 'Ce chantier n’a pas de numéro de contact de site : WhatsApp s’ouvre sans destinataire, choisissez le client.' : conseil
+  if (motif) return <span className="ch-auj__motif" role="status">{motif}</span>
   return (<>
     <button type="button" className={className} disabled={occupe} onClick={ouvrir}>{libelle}</button>
     <ApercuWhatsAppDialog apercu={apercu} titre={titre}
-      description={[adresse, 'Rien ne part sans vous.', noteAuJournal].filter(Boolean).join(' ')}
+      description={[conseil, 'Rien ne part sans vous.', noteAuJournal].filter(Boolean).join(' ')}
       onFermer={() => setApercu(null)}
       onOuvrir={ecrire} />
   </>)
@@ -199,9 +205,15 @@ function BoutonRegler({ l, vers, or, jour, onFait }) {
   return <Link to={vers} state={DEPUIS_ICI} className={classe}>{libelleDe(l)}</Link>
 }
 
-/* AUJ-4 — un manque servi SANS bouton (lecteur sans `achats_commander`) : la ligne la plus
-   urgente ne reste pas une impasse, elle mène à la liste des manques. Commander reste au droit. */
-const sansImpasse = (l) => (l.genre === 'manque' && !l.bouton ? { ...l, bouton: 'Voir les manques', geste: 'voir_manques' } : l)
+/* AUJ-4, AU5-2 — une ligne servie SANS bouton (lecteur sans le droit du geste) n'est pas une
+   impasse : elle mène à l'écran où le fait se lit. Le geste, lui, reste au droit. */
+const SANS_DROIT = {
+  manque: { bouton: 'Voir les manques', geste: 'voir_manques' },
+  pose_sans_equipe: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
+  pose_a_deplacer: { bouton: 'Ouvrir le planning', geste: 'ouvrir_planning' },
+  pose_a_confirmer: { bouton: 'Ouvrir la fiche', geste: 'voir_fiche' },
+}
+const sansImpasse = (l) => (!l.bouton && SANS_DROIT[l.genre] ? { ...l, ...SANS_DROIT[l.genre], lecture: true } : l)
 
 /* Verdict 2 (1), choix de l'orchestrateur du 24/12 — l'argent dû tient en UNE ligne (nombre
    et total servis), ses tranches à un clic. `null` : rien de dû, ou montant non servi à ce
@@ -392,7 +404,19 @@ function lignesARegler(donnees, conflits, argent) {
     if (l.genre === 'acompte' && duJour.has(l.installation_id)) return 1
     return ROUGES.has(l.genre) ? 2 : 3
   }
-  return lignes.sort((a, b) => rang(a) - rang(b)) // tri stable : l'ordre servi reste à rang égal
+  return regrouper(lignes.sort((a, b) => rang(a) - rang(b))) // tri stable : l'ordre servi reste à rang égal
+}
+
+/* AU5-3 — acompte non reçu ET matériel manquant sur le même chantier : UNE ligne, ses deux gestes.
+   La phrase servie pour l'acompte dit déjà les articles manquants. */
+function regrouper(lignes) {
+  const manqueDe = new Map(lignes.filter((l) => l.genre === 'manque').map((l) => [l.installation_id, l]))
+  const jointes = new Set(lignes.filter((l) => l.genre === 'acompte').map((l) => manqueDe.get(l.installation_id)).filter(Boolean))
+  return lignes.filter((l) => !jointes.has(l)).map((l) => {
+    const manque = l.genre === 'acompte' ? manqueDe.get(l.installation_id) : null
+    if (!manque) return l
+    return { ...l, aussi: manque, detail: /articles? manque/.test(l.detail) ? l.detail : `${l.detail} ${manque.detail}` }
+  })
 }
 
 /* « Rien d'autre » seulement quand c'est su : planning lu, aucune ligne d'argent tue, et chaque point
@@ -408,6 +432,13 @@ function toutEstDit(donnees, planning, argent, lignes) {
   return planning.clientAttendu.every((id) => dits.has(id))
     && (donnees.jours ?? []).every((j) => j.lignes.every((l) => !l.a_deplacer || deplaces.has(l.installation_id)))
     && de(['manque', 'acompte', 'pose_sans_equipe']).size >= (donnees.synthese?.nb_a_regler ?? 0)
+}
+
+function Gestes({ l, vers, cible, ...reste }) {
+  const bouton = vers ? <BoutonRegler l={l} vers={vers} {...reste} /> : null
+  const versAussi = l.aussi ? cible(l.aussi.geste, l.aussi.installation_id) : null
+  if (!versAussi) return bouton
+  return <div className="ch-auj__gestes">{bouton}<BoutonRegler l={l.aussi} vers={versAussi} {...reste} or={false} /></div>
 }
 
 function ARegler({ donnees, cible, voirPlanning, onFait }) {
@@ -433,7 +464,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
                 <Link to={l.installation_id ? fiche(l.installation_id) : PLANNING} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
-              {avecBouton[i] ? <BoutonRegler l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} /> : null}
+              <Gestes l={l} vers={avecBouton[i]} or={i === premier} jour={donnees.date} onFait={onFait} cible={cible} />
             </li>
           )))}
         </ul>
@@ -504,7 +535,8 @@ function Terrain({ terrain, equipes, meteo, voirPlanning }) {
     <section className="ch-auj__panneau ch-auj__terrain" aria-label="Sur le terrain aujourd'hui">
       <h2 className="ch-auj__titre">Sur le terrain aujourd&apos;hui</h2>
       {terrain.length === 0 && restees.length === 0 ? <p className="ch-auj__rien">Aucune équipe sur le terrain aujourd&apos;hui.</p> : null}
-      <div className="ch-auj__cartes">
+      {/* AU5-4 — à partir de quatre cartes, elles se resserrent pour tenir dans le panneau. */}
+      <div className="ch-auj__cartes" data-serre={terrain.length + restees.length > 3 ? 'oui' : undefined}>
       {terrain.map((t) => <Equipe key={`${t.equipe}-${t.installation_id}`} t={t} />)}
       {restees.map((e) => (
         <article key={e.equipe_id} className="ch-auj__equipe ch-auj__equipe--libre">

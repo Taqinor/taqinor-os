@@ -13,7 +13,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import {
   CheckCircle2, MapPin, Navigation, Truck, Camera, Trash2, AlertTriangle,
   PackageCheck, ShoppingCart, Images, RotateCw, Upload, X, Phone, UserPlus,
-  ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone, ImageOff,
+  ShieldCheck, Wrench, Clock, ChevronLeft, ChevronRight, Mic, ScanBarcode, Check, CloudUpload, Smartphone, ImageOff, PenLine,
 } from 'lucide-react'
 import installationsApi from '../../api/installationsApi'
 import savApi from '../../api/savApi'
@@ -26,10 +26,12 @@ import { dateHeureMaroc, formatDate, formatNumber } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import { downloadVCard } from '../../lib/vcard'
 import {
-  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox,
+  withOfflineFallback, FIELD_OPS, BINARY_OPS, queuePhoto, OutboxQuotaError, binaryOutbox, fieldOutbox,
 } from './offline/fieldOutbox'
-import { notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
+import { makeOpId, notifyOfflineOutboxChange } from '../../lib/offlineOutbox'
 import { useFieldOutbox } from './offline/useFieldOutbox'
+import { toastWithUndo } from '../../lib/toast'
+import { useConfirm } from '../../providers/confirm-context'
 import { suivreEnvoi } from './offline/envoisEnCours'
 import ConsentementGpsBloquant, { consentementBloquant } from './ConsentementGpsBloquant'
 import { heureMaroc, todayLocalIso } from '../../lib/dateLocale'
@@ -118,45 +120,52 @@ async function filerPhoto(blob, { intervention, slot, geo }) {
   try {
     await queuePhoto(blob, { intervention, slot, geo })
     return true
-  } catch (e) {
-    if (e instanceof OutboxQuotaError || e?.quota) {
-      toast.error(e.message, { duration: Infinity })
-    } else {
-      toast.error(
-        'Photo NON envoyée — réseau indisponible et mise en file impossible. '
-        + 'Reprenez-la au retour du réseau.',
-        { duration: Infinity })
-    }
-    return false
-  }
+  } catch (e) { direPhotoPerdue(e); return false }
+}
+function direPhotoPerdue(e) {
+  toast.error(e instanceof OutboxQuotaError || e?.quota ? e.message
+    : 'Photo NON envoyée — réseau indisponible et mise en file impossible. '
+      + 'Reprenez-la au retour du réseau.', { duration: Infinity })
 }
 
 // Envoi d'UNE photo (PhotosPanel, « Sur le toit » et la photo « chantier
 // nettoyé » de Fin de journée : le même geste).
+// Tour 5 — la photo est d'abord GARDÉE dans la file, puis envoyée en fond : 12 Mpx en 3G prenaient sept secondes,
+// boutons éteints. La promesse rend `true` dès qu'elle est gardée ; `apresEnvoi` est appelé quand le serveur l'a.
 // eslint-disable-next-line react-refresh/only-export-components -- geste partagé avec terrain/FinDeJournee (ACHT1517)
-export function envoyerPhoto(id, file, slot) {
+export function envoyerPhoto(id, file, slot, { clientOpId = makeOpId(), apresEnvoi } = {}) {
   // Compté « à envoyer » dès la prise : compression et position comprises.
-  return suivreEnvoi(() => preparerEtEnvoyer(id, file, slot))
-}
-async function preparerEtEnvoyer(id, file, slot) {
-  // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
-  // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
-  // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
-  // NTMOB12 — respecte la préférence « Qualité photo » (Mes préférences).
-  const [toSend, geo] = await Promise.all([
-    compressPhotoForUpload(file), positionPhoto()])
-  try {
-    await installationsApi.ajouterPhoto(id, toSend, slot, undefined, geo)
-    toast.success('Photo ajoutée.')
+  return suivreEnvoi(async () => {
+    // VX77 — compresse AVANT la file (bord long ≤1600px, JPEG q0.75) : la
+    // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G
+    // rurale. Les PDF/SVG passent intouchés (compressImage() no-op).
+    // NTMOB12 — respecte la préférence « Qualité photo » (Mes préférences).
+    const [blob, geo] = await Promise.all([compressPhotoForUpload(file), positionPhoto()])
+    try {
+      await queuePhoto(blob, { intervention: id, slot, geo, clientOpId })
+    } catch (plein) {
+      // Téléphone plein : reste l'envoi direct, si le réseau répond.
+      try { await installationsApi.ajouterPhotoMuet(id, blob, slot, undefined, geo) }
+      catch (err) {
+        if (!isNetworkFailure(err)) throw err
+        direPhotoPerdue(plein)
+        return false
+      }
+      toast.success('Photo ajoutée.')
+      apresEnvoi?.()
+      return true
+    }
+    partirEnFond(clientOpId, apresEnvoi)
     return true
-  } catch (err) {
-    if (!isNetworkFailure(err)) throw err
-    // EZ8 — coupure réseau : la photo part en FILE, elle n'est pas perdue.
-    // Faux : ni envoyée ni mise en file, l'appelant ne doit pas la compter comme prise.
-    const filee = await filerPhoto(toSend, { intervention: id, slot, geo })
-    if (filee) toast.success('Photo en file — envoi automatique au retour du réseau.')
-    return filee
-  }
+  })
+}
+async function partirEnFond(cle, apresEnvoi) {
+  if (navigator.onLine !== false) await binaryOutbox.flush().catch(() => null)
+  const reste = (await binaryOutbox.pending().catch(() => [])).find((o) => o.client_op_id === cle)
+  notifyOfflineOutboxChange()
+  if (reste?.serverError) toast.error(`Photo refusée : ${reste.serverError}`)
+  else if (reste) toast.success('Photo en file — envoi automatique au retour du réseau.')
+  else { toast.success('Photo ajoutée.'); apresEnvoi?.() }
 }
 
 // Tour 3 (T3-J2) — feuille fermée avant « Envoyer » : la rafale rejoint la file d'envoi, jamais perdue.
@@ -247,7 +256,7 @@ export function PreparationPanel({ intervention, onChanged, versDemandeAchat = t
   const confirmer = async () => {
     setBusy(true)
     try {
-      const r = await installationsApi.confirmerCharge(id)
+      const r = await suivreEnvoi(() => installationsApi.confirmerCharge(id))
       setPrep(r.data); onChanged?.()
       toast.success('Préparation confirmée — « Tout est chargé ».')
     } catch (e) {
@@ -461,10 +470,46 @@ function ClientInfoPanel({ intervention }) {
 export function TrajetPanel({ intervention, onChanged }) {
   const id = intervention.id
   const [busy, setBusy] = useState(false)
+  const confirmer = useConfirm()
+
+  // Tour 5 — un geste qui remplace une heure notée, ou qui termine la journée (le retour), se confirme puis laisse
+  // « Annuler » quelques secondes. Il attend dans la file avec l'heure de l'appui : écran fermé, il part quand même.
+  const poserAvecAnnuler = async (opType, payload, quoi, clientTs) => {
+    const cle = await fieldOutbox.enqueue(opType, payload, { clientTs })
+    notifyOfflineOutboxChange()
+    const enFile = async () => (await fieldOutbox.pending()).find((o) => o.client_op_id === cle)
+    const annuler = async () => {
+      if (!(await enFile())) { toast.error('Trop tard pour annuler : l’heure est déjà envoyée. Prévenez votre responsable.'); return }
+      await fieldOutbox.discard(cle)
+      notifyOfflineOutboxChange()
+    }
+    const envoyer = async () => {
+      if (navigator.onLine === false) return
+      await fieldOutbox.flush().catch(() => null)
+      const reste = await enFile()
+      notifyOfflineOutboxChange()
+      if (reste?.serverError) toast.error(`${quoi}, heure non enregistrée : ${reste.serverError}`)
+      else if (!reste) onChanged?.()
+    }
+    toastWithUndo({ message: `${quoi} : ${heureMaroc(clientTs)}.`, onUndo: annuler, onCommit: envoyer })
+  }
+  // `null` = refusé ; `false` = premier geste, sans question ; sinon l'instant de l'appui confirmé.
+  const instantConfirme = async (deja, titre, phrase) => {
+    if (!deja && !phrase) return false
+    const ok = await confirmer({
+      title: titre,
+      description: [deja && `Une heure est déjà notée : ${heureMaroc(deja)}. Elle sera remplacée.`, phrase].filter(Boolean).join(' '),
+      confirmLabel: deja ? 'Remplacer' : 'Noter', destructive: false,
+    })
+    return ok ? new Date().toISOString() : null
+  }
 
   const stampDepart = async () => {
+    const instant = await instantConfirme(intervention.depart_depot_le, 'Remplacer l’heure de départ ?')
+    if (instant === null) return
     setBusy(true)
     try {
+      if (instant) { await poserAvecAnnuler(FIELD_OPS.DEPART_DEPOT, { intervention: id }, 'Départ du dépôt', instant); return }
       const r = await withOfflineFallback(
         () => installationsApi.departDepot(id),
         FIELD_OPS.DEPART_DEPOT, { intervention: id })
@@ -473,31 +518,33 @@ export function TrajetPanel({ intervention, onChanged }) {
     } catch { toast.error('Enregistrement impossible.') } finally { setBusy(false) }
   }
   const stampRetour = async () => {
+    const deja = intervention.retour_depot_le
+    const instant = await instantConfirme(deja, deja ? 'Remplacer l’heure de retour ?' : 'Noter le retour au dépôt ?',
+      'Votre journée sur ce chantier se termine et votre position n’est plus relevée.')
+    if (!instant) return
     setBusy(true)
-    try {
-      const r = await withOfflineFallback(
-        () => installationsApi.retourDepot(id),
-        FIELD_OPS.RETOUR, { intervention: id })
-      toast.success(r.queued ? QUEUED_MSG : 'Retour dépôt enregistré.')
-      onChanged?.()
-    } catch { toast.error('Enregistrement impossible.') } finally { setBusy(false) }
+    try { await poserAvecAnnuler(FIELD_OPS.RETOUR, { intervention: id }, 'Retour au dépôt', instant) }
+    catch { toast.error('Enregistrement impossible.') } finally { setBusy(false) }
   }
-  const checkin = () => {
+  const checkin = async () => {
+    const instant = await instantConfirme(intervention.arrivee_site_le, 'Remplacer l’heure d’arrivée ?')
+    if (instant === null) return
     if (!navigator.geolocation) {
       // Repli sans coordonnées : on horodate quand même l'arrivée.
-      sendCheckin(null, null)
+      sendCheckin(null, null, instant)
       return
     }
     setBusy(true)
     navigator.geolocation.getCurrentPosition(
-      (pos) => sendCheckin(pos.coords.latitude, pos.coords.longitude),
-      () => sendCheckin(null, null),
+      (pos) => sendCheckin(pos.coords.latitude, pos.coords.longitude, instant),
+      () => sendCheckin(null, null, instant),
       { enableHighAccuracy: true, timeout: 8000 },
     )
   }
-  const sendCheckin = async (lat, lng) => {
+  const sendCheckin = async (lat, lng, instant) => {
     setBusy(true)
     try {
+      if (instant) { await poserAvecAnnuler(FIELD_OPS.CHECKIN, { intervention: id, lat, lng }, 'Arrivée sur site', instant); return }
       const r = await withOfflineFallback(
         () => installationsApi.checkin(id, lat, lng),
         FIELD_OPS.CHECKIN, { intervention: id, lat, lng })
@@ -512,9 +559,8 @@ export function TrajetPanel({ intervention, onChanged }) {
     if (!iso) return '—'
     return todayLocalIso(new Date(iso)) === todayLocalIso() ? heureMaroc(iso) : dateHeureMaroc(iso)
   }
-  // Un geste déjà fait reste proposé (correction), mais se dit fait.
-  const picto = (fait, icone) => (fait ? <Check className="size-4" aria-hidden="true" /> : icone)
-  const note = (fait) => (fait ? ' · déjà noté' : '')
+  // Un geste déjà fait reste proposé, pour corriger son heure : le bouton dit ce qu'il fait, l'heure est lue au-dessus.
+  const geste = (fait, icone, premier, refaire) => <>{fait ? <PenLine className="size-4" aria-hidden="true" /> : icone} {fait ? refaire : premier}</>
   // XFSM8 — notes d'accès du chantier, reprises telles quelles (jamais
   // ressaisies) : contact sur site, horaires, consignes particulières.
   const hasAcces = intervention.contact_site_nom || intervention.contact_site_telephone
@@ -569,14 +615,14 @@ export function TrajetPanel({ intervention, onChanged }) {
       )}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={stampDepart} disabled={busy}>
-          {picto(intervention.depart_depot_le, <Truck className="size-4" aria-hidden="true" />)} Départ dépôt{note(intervention.depart_depot_le)}
+          {geste(intervention.depart_depot_le, <Truck className="size-4" aria-hidden="true" />, 'Départ dépôt', 'Changer l’heure du départ dépôt')}
         </Button>
         {/* Une fois l'arrivée notée, ce n'est plus le geste à faire : plus de bouton plein. */}
         <Button size="sm" variant={intervention.arrivee_site_le ? 'outline' : undefined} onClick={checkin} disabled={busy}>
-          {picto(intervention.arrivee_site_le, <Navigation className="size-4" aria-hidden="true" />)} Check-in (arrivée){note(intervention.arrivee_site_le)}
+          {geste(intervention.arrivee_site_le, <Navigation className="size-4" aria-hidden="true" />, 'Check-in (arrivée)', 'Changer l’heure d’arrivée')}
         </Button>
         <Button size="sm" variant="outline" onClick={stampRetour} disabled={busy}>
-          {picto(intervention.retour_depot_le, <Truck className="size-4" aria-hidden="true" />)} Retour dépôt{note(intervention.retour_depot_le)}
+          {geste(intervention.retour_depot_le, <Truck className="size-4" aria-hidden="true" />, 'Retour dépôt', 'Changer l’heure du retour dépôt')}
         </Button>
       </div>
     </div>
@@ -709,8 +755,7 @@ export function PhotosPanel({ intervention, onChanged }) {
     if (!file) return
     setBusy(true)
     try {
-      await envoyerPhoto(id, file, slot)
-      await load(); onChanged?.()
+      await envoyerPhoto(id, file, slot, { apresEnvoi: () => { load(); onChanged?.() } })
     } catch (err) {
       photoUploadError(err)
     } finally { setBusy(false) }
@@ -957,6 +1002,34 @@ function NomTuile({ libelle }) {
   )
 }
 
+// Tour 5 — l'image d'une photo pas encore envoyée vient du téléphone : `[{ id, source }]` (fichier, ou envoi en file).
+function useImagesLocales(photos) {
+  const [adresses, setAdresses] = useState({})
+  const faites = useRef(new Map())
+  useEffect(() => {
+    const { current: m } = faites
+    let change = false
+    for (const { id, source } of photos) {
+      if (m.has(id)) continue
+      const image = source.bytes ? new Blob([source.bytes], { type: source.type }) : source
+      // Image illisible : la tuile garde son nom et « à envoyer ».
+      try { m.set(id, URL.createObjectURL(image)) } catch { m.set(id, null) }
+      change = true
+    }
+    for (const [id, url] of m) {
+      if (photos.some((p) => p.id === id)) continue
+      if (url) URL.revokeObjectURL(url)
+      m.delete(id); change = true
+    }
+    if (change) setAdresses(Object.fromEntries(m))
+  }, [photos])
+  useEffect(() => {
+    const { current: m } = faites
+    return () => { m.forEach((url) => { if (url) URL.revokeObjectURL(url) }); m.clear() }
+  }, [])
+  return adresses
+}
+
 function PhotoThumb({ photo, onRemove, busy }) {
   // fin-tel B — la photo s'ouvre SUR PLACE (visionneuse plein écran), jamais
   // dans un nouvel onglet du navigateur hors de l'appli.
@@ -1125,6 +1198,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const [safety, setSafety] = useState(null)
   // P42-09 — tant que la sécurité n'est pas lue, aucun temps n'est dit « En cours ».
   const [securiteLue, setSecuriteLue] = useState(false)
+  const [securiteEnPanne, setSecuriteEnPanne] = useState(false)
   const [slots, setSlots] = useState([])
   const [items, setItems] = useState([])
   // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
@@ -1145,17 +1219,25 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const setDetail = (onglet) => setRecherche({ detail: onglet }, { state: { depuisLeToit: true } })
   const fermerDetail = () => (origine?.depuisLeToit ? naviguer(-1) : setRecherche({}, { replace: true }))
   const { online, pending, pendingPhotos, failed, flushing, enCours = 0, flush, persistentPhotos } = useFieldOutbox()
-  // L'emplacement dont la photo part en ce moment : sa tuile se dit « à envoyer ».
-  const [partant, setPartant] = useState(null)
+  // Tour 5 — les photos prises ici et pas encore relues du serveur : `{ id, cle, source, enPrep, rang }`. La tuile ET la
+  // pastille lisent cette liste : « Tout est envoyé » n'arrive jamais avant que la tuile suive.
+  const [prises, setPrises] = useState([])
+  const enPrep = useRef(new Set())
+  const rang = useRef(0)
 
   // Un échec ne vide jamais ce qui est affiché : dernières valeurs, sinon la copie du téléphone.
   const load = useCallback(() => Promise.all([
-    lireSecurite(id).then((r) => setSafety(r.data)).catch(() => undefined).finally(() => setSecuriteLue(true)),
-    lirePhotos(id)
-      .then(({ data }) => {
-        setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
-      })
-      .catch(() => undefined),
+    lireSecurite(id).then((r) => { setSafety(r.data); setSecuriteEnPanne(false) })
+      .catch((err) => setSecuriteEnPanne(!!err?.response)).finally(() => setSecuriteLue(true)),
+    (async () => {
+      // Ce qui avait déjà quitté le téléphone AVANT cette lecture y figure : seul cela sort de la liste.
+      const gardees = new Set((await binaryOutbox.pending()).map((o) => o.client_op_id))
+      const prep = new Set(enPrep.current)
+      const jusqua = rang.current
+      const { data, copieDu } = await lirePhotos(id)
+      setSlots(Object.values(data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
+      if (!copieDu) setPrises((l) => l.filter((p) => gardees.has(p.id) || prep.has(p.id) || p.rang > jusqua))
+    })().catch(() => undefined),
     stop.installation && Promise.all([
       lireAvecCopie('checklist', stop.installation, () => installationsApi.getChecklist(stop.installation)),
       lireCoches(stop.installation),
@@ -1177,7 +1259,16 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // L'écran se relit seul : au retour du réseau, puis quand la file diminue.
   useAuRetourDuReseau(recharger)
   const saisies = useSaisiesEnAttente(recharger)
-  const enFile = photosEnAttente(saisies, id).map((o) => o.meta.slot)
+  // La file a changé : ses photos entrent dans la liste (écran rouvert compris), une photo refusée en sort.
+  const [fileVue, setFileVue] = useState(saisies.photos)
+  if (saisies.photos !== fileVue) {
+    setFileVue(saisies.photos)
+    const refusees = new Set(saisies.photos.filter((o) => o.serverError).map((o) => o.client_op_id))
+    setPrises((l) => [...l.filter((p) => !refusees.has(p.id)),
+      ...photosEnAttente(saisies, id).filter((o) => !l.some((p) => p.id === o.client_op_id))
+        .map((o) => ({ id: o.client_op_id, cle: o.meta.slot, source: o, rang: 0 }))])
+  }
+  const imagesLocales = useImagesLocales(prises)
   // Les comptes affichés comprennent ce qui attend encore sur le téléphone.
   const affiche = arretAvecSaisies(stop, saisies)
 
@@ -1186,16 +1277,16 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const slot = cible.current
-    setBusy(true)
-    setPartant(slot)
-    try { await envoyerPhoto(id, file, slot) } catch (err) { photoUploadError(err) }
-    finally {
-      setBusy(false)
-      // La tuile garde « à envoyer » jusqu'à la relecture : elle ne redevient pas « à prendre » entre-temps.
-      load().finally(() => setPartant((p) => (p === slot ? null : p)))
-      onChanged?.()
-    }
+    const cle = cible.current
+    const jeton = makeOpId()
+    rang.current += 1
+    enPrep.current.add(jeton)
+    setPrises((l) => [...l, { id: jeton, cle, source: file, enPrep: true, rang: rang.current }])
+    let gardee = false
+    try { gardee = await envoyerPhoto(id, file, cle, { clientOpId: jeton, apresEnvoi: recharger }) }
+    catch (err) { photoUploadError(err) }
+    enPrep.current.delete(jeton)
+    setPrises((l) => (gardee ? l.map((p) => (p.id === jeton ? { ...p, enPrep: false } : p)) : l.filter((p) => p.id !== jeton)))
   }
   // Même op que ChantierChecklist (N91/ACHT71) ; série jamais exigée ici.
   const cocher = async (item) => {
@@ -1216,11 +1307,10 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const consignes = safety?.items ?? []
   const courant = !arrivee ? 0 : !safety?.signe ? 1 : 2
   const enLecture = !!arrivee && !securiteLue
-  const aEnvoyer = slots.filter((s) => enFile.includes(s.cle) || (s.cle === partant && !s.photos?.length))
-    .map((s) => s.cle)
-  const suivante = slots.find((s) => !s.photos?.length && !aEnvoyer.includes(s.cle))
-  const nbAEnvoyer = enFile.length + (aEnvoyer.includes(partant) && !enFile.includes(partant) ? 1 : 0)
-  const attente = pending + pendingPhotos + enCours
+  const priseDe = (cle) => prises.findLast((p) => p.cle === cle)
+  const suivante = slots.find((s) => !s.photos?.length && !priseDe(s.cle))
+  // Une photo en préparation est déjà dans `enCours` ; une photo partie compte jusqu'à sa relecture.
+  const attente = pending + Math.max(pendingPhotos, prises.filter((p) => !p.enPrep).length) + enCours
   // « Tout est envoyé » seulement si plus rien n'attend : file, envois, refus, mot pour demain.
   const reste = attente ? `${attente} à envoyer`
     : flushing ? 'Envoi en cours'
@@ -1244,6 +1334,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   // de l'intervention », absent de la maquette, ne reste que tant qu'aucun
   // temps n'est fait (rien d'autre n'y mènerait).
   const ROUVRIR = ['trajet', 'safety']
+  // Tour 4 (G8) — « Arrivée » s'ouvre sur place ; les douze parties restent un appui plus loin.
+  const rouvrir = (onglet) => (onglet === 'trajet' ? setVolet('trajet') : setDetail(onglet))
   // lot 3 (ACHT1521, R5-3) — la journée terminée (retour au dépôt noté) : le
   // temps 4 ne dit plus « à venir », il dit l'heure du retour.
   const retourLe = heureDe(stop.retour_depot_le)
@@ -1283,11 +1375,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
           : journeeFinie && ouvrir[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]} : ${bilan[i].valeur}. Ouvrir`}
-              onClick={() => setDetail(ouvrir[i])}>{contenu}</button>
+              onClick={() => rouvrir(ouvrir[i])}>{contenu}</button>
           ) : i < courant && ROUVRIR[i] ? (
             <button type="button" className="ch-toit__ligne-lien"
               aria-label={`${ETAPES_TOIT[i][0]}, faite${valeurs[i]?.[0] ? ` : ${valeurs[i][0]}` : ''}. Rouvrir`}
-              onClick={() => setDetail(ROUVRIR[i])}>{contenu}</button>
+              onClick={() => rouvrir(ROUVRIR[i])}>{contenu}</button>
           ) : contenu}
       </li>
     )
@@ -1295,7 +1387,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const pose = (
     <>
       <p className="ch-toit__rang" data-compteur="photos"><span>Photos demandées</span>
-        {nbAEnvoyer > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{nbAEnvoyer} à envoyer</small>}
+        {prises.length > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{prises.length} à envoyer</small>}
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
@@ -1310,16 +1402,23 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
             <NomTuile libelle={s.libelle} />
             <i className="ch-toit__pastille" data-role="prise"><Check aria-hidden="true" /></i>
           </button>
-        ) : (
-          <button key={s.cle} type="button" className="ch-toit__tuile" disabled={busy} data-long={estLong(s.libelle) || undefined}
-            data-etat={aEnvoyer.includes(s.cle) ? 'en-file' : s === suivante ? 'suivante' : 'a-prendre'}
-            aria-label={[s.libelle, aEnvoyer.includes(s.cle) ? 'à envoyer' : s === suivante && 'suivante'].filter(Boolean).join(' ')}
-            onClick={() => prendre(s)}>
-            {aEnvoyer.includes(s.cle)
-              ? <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /></i>
-              : <Camera aria-hidden="true" />}
+        ) : priseDe(s.cle) ? (
+          // Pas encore envoyée : son image vient du téléphone et s'ouvre en grand, comme une photo envoyée.
+          <button key={s.cle} type="button" className="ch-toit__tuile" data-etat="prise" data-attente="" data-long={estLong(s.libelle) || undefined}
+            aria-label={`Voir la photo ${s.libelle}, à envoyer`}
+            onClick={() => setVue({ url: imagesLocales[priseDe(s.cle).id], libelle: s.libelle })}>
+            {imagesLocales[priseDe(s.cle).id] && <img src={imagesLocales[priseDe(s.cle).id]} alt="" />}
             <NomTuile libelle={s.libelle} />
-            {aEnvoyer.includes(s.cle) ? <small>à envoyer</small> : s === suivante && <small>suivante</small>}
+            <i className="ch-toit__pastille" data-role="a-envoyer"><CloudUpload aria-hidden="true" /> à envoyer</i>
+          </button>
+        ) : (
+          <button key={s.cle} type="button" className="ch-toit__tuile" data-long={estLong(s.libelle) || undefined}
+            data-etat={s === suivante ? 'suivante' : 'a-prendre'}
+            aria-label={[s.libelle, s === suivante && 'suivante'].filter(Boolean).join(' ')}
+            onClick={() => prendre(s)}>
+            <Camera aria-hidden="true" />
+            <NomTuile libelle={s.libelle} />
+            {s === suivante && <small>suivante</small>}
           </button>
         )))}
       </div>
@@ -1331,10 +1430,9 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         <button type="button" className="ch-toit__rang ch-toit__rang-lien" data-compteur="checklist"
           aria-label={`Check-list : ${cl ? `${cl.faits} sur ${cl.total}` : 'à renseigner'}. Voir tout, cocher ou décocher`}
           disabled={!stop.installation} onClick={() => setVolet('checklist')}>
-          <span>Check-list</span>
+          <span>Check-list<ChevronRight aria-hidden="true" /></span>
           {cl && cl.faits < cl.total && <small>les deux suivants</small>}
-          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span>
-          <ChevronRight aria-hidden="true" /></button>)}
+          <span>{cl ? <><b>{cl.faits}</b> / {cl.total}</> : 'à renseigner'}</span></button>)}
       {items.filter((it) => !it.fait).slice(0, 2).map((it) => (
         <label key={it.cle} className="ch-toit__case">
           <Checkbox aria-label={it.libelle} disabled={busy} onCheckedChange={(v) => v && cocher(it)} />
@@ -1352,10 +1450,12 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     </>
   )
 
-  // La photo du bouton doré attend la pose ; une sécurité non lue (réseau) ne la bloque pas.
+  // La photo du bouton doré attend la pose ; une sécurité non lue faute de réseau ne la bloque pas (rien ne la
+  // débloquerait sur le toit), une réponse en erreur du serveur si : « Réessayer » est sous le doigt.
   const motifPhoto = journeeFinie || enLecture ? null
     : !arrivee ? 'Photo possible une fois l’arrivée notée.'
-      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.' : null
+      : safety && !safety.signe ? 'Photo possible une fois la sécurité signée.'
+        : !safety && securiteEnPanne ? 'Photo possible une fois les consignes lues.' : null
 
   if (detail) {
     return <DetailSurLeToit intervention={stop} onChanged={recharger} ongletInitial={detail} onRetour={fermerDetail} />
@@ -1422,21 +1522,27 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
         {/* lot 2 (ACHT1407, écart C) — la phrase de la maquette ; la note vocale
             ne part qu'avec le réseau (pas de file, VX105) : hors ligne, le micro
             se ferme et le pied le dit, au lieu de promettre puis de refuser. */}
-        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online
+        <p id="ch-toit-pied"><Smartphone aria-hidden="true" /><span>{motifPhoto ?? (online || journeeFinie
           ? 'Tout est gardé sur le téléphone, même sans réseau.'
-          : 'Hors ligne : tout est gardé sur le téléphone.')}</span></p>
+          : 'Tout est gardé. La dictée demande le réseau.')}</span></p>
+        {motifPhoto && !online && <p id="ch-toit-micro"><span>La dictée demande le réseau.</span></p>}
         {journeeFinie ? (
           <div><Link to={`/ma-journee/fin-de-journee/${id}`} className="ch-toit__bilan">Voir le bilan du jour</Link></div>
         ) : (<div>
-          <button type="button" className="ch-toit__micro" disabled={!online}
+          <button type="button" className="ch-toit__micro" disabled={!online} aria-describedby={online ? undefined : motifPhoto ? 'ch-toit-micro' : 'ch-toit-pied'}
             aria-label={online ? 'Note vocale' : 'Note vocale, au retour du réseau'} onClick={() => setVolet('memos')}>
             <Mic aria-hidden="true" /></button>
-          <button type="button" className="ch-toit__or" disabled={busy || enLecture || !!motifPhoto}
+          <button type="button" className="ch-toit__or" disabled={enLecture || !!motifPhoto}
             aria-describedby={motifPhoto ? 'ch-toit-pied' : undefined} onClick={() => prendre(suivante)}>
             <Camera aria-hidden="true" /> Prendre la photo suivante</button>
         </div>)}
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       </footer>
+      <VoletSurPlace ouvert={volet === 'trajet'} onFermer={() => setVolet(null)}
+        titre="Arrivée" description="Les heures notées aujourd'hui. Refaire un geste remplace son heure, après confirmation.">
+        <TrajetPanel intervention={stop} onChanged={recharger} />
+        <button type="button" className="ch-toit__detail" onClick={() => { setVolet(null); setDetail('prep') }}>Tout le détail de l’intervention</button>
+      </VoletSurPlace>
       <VoletSurPlace ouvert={volet === 'serials'} onFermer={() => setVolet(null)}
         titre="Numéros de série" description="Scannez ou saisissez le numéro : il est gardé sur le téléphone, même sans réseau.">
         <SerialsPanel intervention={stop} onChanged={recharger} />

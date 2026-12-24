@@ -84,9 +84,10 @@ REFERENCE_PVSOL = (
     'energy-balance/)')
 
 REFERENCE_AURORA = (
-    'Aurora — System Losses : « Aurora does not apply the mismatch system '
-    'loss in the case of microinverter, DC optimizer, or cell string '
-    'optimizer designs » (https://help.aurorasolar.com/hc/en-us/articles/'
+    'Aurora — System Losses : Aurora n’applique pas la perte de dispersion '
+    'entre modules aux conceptions à micro-onduleurs, à optimiseurs de courant '
+    'continu ou à optimiseurs par chaîne de cellules '
+    '(https://help.aurorasolar.com/hc/en-us/articles/'
     '220450107-System-Losses)')
 
 MOTIF_SANS_SAISIE = (

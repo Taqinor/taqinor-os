@@ -29,6 +29,7 @@ from apps.crm.models import Client
 from apps.ventes.models import Devis
 from apps.ventes.services import layout_hash
 from authentication.models import Company
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 _SCHEMA = (Path(__file__).resolve().parents[1] / 'contract_samples'
            / 'roof_layout_v2.schema.json')

@@ -7,7 +7,9 @@ import MicDicteeButton from '../../../components/MicDicteeButton'
 import { waHref } from '../../../lib/contactLinks'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../lib/dateLocale'
-import { withOfflineFallback, FIELD_OPS, BINARY_OPS, filerChoixPhotos, oublierChoixPhotos } from '../offline/fieldOutbox'
+import {
+  withOfflineFallback, FIELD_OPS, BINARY_OPS, filerChoixPhotos, oublierChoixPhotos, filerMot, laisserMot,
+} from '../offline/fieldOutbox'
 import { useFieldOutbox } from '../offline/useFieldOutbox'
 import { suivreEnvoi } from '../offline/envoisEnCours'
 import { readCache } from '../../offlinesync/readCache'
@@ -30,6 +32,8 @@ import { raisonEchec } from './raisonEchec'
    de Reda du 23/12/2026) : le technicien choisit, le bureau relit, RIEN ne part
    tout seul. Aucun prix. */
 const A_RENSEIGNER = 'à renseigner'
+// Une phrase du serveur finit déjà par un point.
+const sansPoint = (texte) => String(texte).replace(/[.\s]+$/, '')
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
 // Copies gardées sur le téléphone ; stockage refusé = on continue sans.
 const lireGarde = (cle) => {
@@ -105,6 +109,7 @@ function NomPhoto({ nom }) {
 function PourLeClient({ interventionId, choixGarde, onRetenues }) {
   const [donnees, setDonnees] = useState(null)
   const [echec, setEchec] = useState(null)
+  const [lu, setLu] = useState(false)
   // Le choix fait sur cet écran ; il prime sur celui en file, qui prime sur celui du serveur.
   const [geste, setGeste] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -130,7 +135,7 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
     }).catch((err) => {
       if (!vivant.current) return
       if ([401, 403, 404].includes(err?.response?.status)) { setDonnees(null); setEchec(null) } else setEchec(err)
-    })
+    }).finally(() => { if (vivant.current) setLu(true) })
     lirePhotos(interventionId).then(({ data }) => {
       const creneaux = Object.values(data?.groupes ?? {}).flat()
       if (vivant.current) setLibelles(Object.fromEntries(creneaux.map((c) => [c.cle, c.libelle])))
@@ -152,13 +157,15 @@ function PourLeClient({ interventionId, choixGarde, onRetenues }) {
   // Le pied ne parle du client que sur un choix que le serveur connaît.
   const retenu = !!donnees?.photos.some((p) => p.etat === 'choisie' || p.etat === 'acceptee')
   useEffect(() => { onRetenues(retenu) }, [retenu, onRetenues])
+  // Sa place est tenue pendant la lecture : « Un mot pour demain » ne descend pas sous le doigt.
+  if (!donnees && !lu) return <div className="ch-fin__carte ch-fin__client ch-fin__attente" aria-hidden="true" />
   if (!donnees) {
     // Ni réponse ni copie : la carte reste et le dit.
     return echec && (
       <section aria-label="Photos pour le client" className="ch-fin__carte ch-fin__client">
         <div className="ch-fin__tete"><h2 className="ch-fin__h2">Pour le client</h2></div>
         <p className="ch-fin__consigne">
-          {`Photos non chargées : ${raisonEchec(echec, 'réessayez')}. Elles reviendront avec le réseau.`}
+          {`Photos non chargées : ${sansPoint(raisonEchec(echec, 'réessayez'))}. Elles reviendront avec le réseau.`}
         </p>
       </section>
     )
@@ -281,16 +288,19 @@ function useMotLaisse(stop, date, actif) {
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
-    const lire = installation ? installationsApi.getHistorique(installation) : installationsApi.getInterventionHistorique(id)
-    Promise.resolve(lire).then((r) => {
+    const lire = () => Promise.resolve(installation ? installationsApi.getHistoriqueMuet(installation)
+      : installationsApi.getInterventionHistoriqueMuet(id)).then((r) => {
       if (!vivant) return
       if (!Array.isArray(r?.data)) { setMot(false); return }
       const jours = [date, jourLocal(retour)]
       const mots = r.data.filter((a) => a.body?.startsWith(PREFIXE_MOT) && jours.includes(jourLocal(a.created_at)))
         .sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
       setMot(mots[0]?.body.slice(PREFIXE_MOT.length) ?? null)
-    }).catch(() => { if (vivant) setMot(false) })
-    return () => { vivant = false }
+    }).catch(() => { if (vivant) setMot((m) => m || false) })
+    lire()
+    // Réseau revenu : le mot est relu sans recharger l'écran.
+    window.addEventListener('online', lire)
+    return () => { vivant = false; window.removeEventListener('online', lire) }
   }, [id, installation, retour, date, actif])
   return mot
 }
@@ -299,15 +309,14 @@ function EtatEnvoi({ choixEnFile, motNonParti, finie }) {
   const { online, pending, pendingPhotos, failed, flushing, enCours = 0 } = useFieldOutbox()
   const n = pending + pendingPhotos
   const enVol = flushing || enCours > 0
-  // Seul le choix des photos attend : on compte les photos, pas « 1 envoi ».
-  const photosSeules = choixEnFile > 0 && pending === 1 && pendingPhotos === 0
-  const enFile = photosSeules ? pluriel(choixEnFile, 'photo') : pluriel(n, 'envoi')
-  const nombre = photosSeules ? choixEnFile : n
+  // Seul le choix attend : les photos, elles, sont déjà au bureau.
+  const choixSeul = choixEnFile != null && pending === 1 && pendingPhotos === 0
+  const enFile = choixSeul ? `Votre choix de ${choixEnFile > 0 ? pluriel(choixEnFile, 'photo') : 'photos'}` : pluriel(n, 'envoi')
   const duMot = finie ? 'Le mot pour demain n’est pas encore envoyé.'
     : 'Le mot pour demain partira avec « Terminer la journée ».'
   const texte = failed.length > 0 ? `${pluriel(failed.length, 'envoi')} en échec : ${failed.length > 1 ? 'ils restent' : 'il reste'} sur le téléphone.`
     : enVol ? 'Envoi en cours…'
-      : n > 0 && !online ? `${enFile} ${nombre > 1 ? 'partiront' : 'partira'} dès qu'il y a du réseau.`
+      : n > 0 && !online ? `${enFile} ${n > 1 ? 'partiront' : 'partira'} dès qu'il y a du réseau.`
         : n > 0 ? `${pluriel(n, 'envoi')} en attente.`
           : motNonParti ? duMot : online ? 'Tout est envoyé.' : 'Hors ligne : rien en attente.'
   // fin-tel — « Tout est envoyé » se lit en couleur neutre/ok, jamais en alerte.
@@ -353,23 +362,30 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const vu = arretAvecSaisies(stop, saisies)
   const choixGarde = saisies.photos.filter((o) => o.op_type === BINARY_OPS.CHOIX_PHOTOS_CLIENT && !o.serverError
     && String(o.meta?.intervention) === String(stop.id)).at(-1)?.meta.photos ?? null
+  // Le mot parti sans réseau attend dans la même file ; il n'est dit « envoyé » qu'une fois sorti.
+  const motsGardes = saisies.photos.filter((o) => o.op_type === BINARY_OPS.MOT_POUR_DEMAIN
+    && String(o.meta?.intervention) === String(stop.id))
+  const motEnFile = motsGardes.at(-1)
   const b = vu.bilan_du_jour ?? {}
   // lot 3 (ACHT1517) — « Chantier nettoyé, photo prise » : la photo EST la preuve
   // (créneau `chantier_nettoye`). Clé absente = ligne omise ; faux = la photo se
   // prend ICI, par le geste photo existant (file hors ligne comprise).
   const photoNettoye = useRef(null)
   const [nettoyeIci, setNettoyeIci] = useState(false)
-  const nettoye = b.chantier_nettoye === true || nettoyeIci || saisies.photos.some((o) => !o.serverError
-    && String(o.meta?.intervention) === String(stop.id) && o.meta?.slot === 'chantier_nettoye')
+  const nettoyeEnFile = saisies.photos.filter((o) => String(o.meta?.intervention) === String(stop.id)
+    && o.meta?.slot === 'chantier_nettoye')
+  // Une photo refusée à l'envoi n'est pas une preuve.
+  const nettoye = b.chantier_nettoye === true || nettoyeEnFile.some((o) => !o.serverError)
+    || (nettoyeIci && !nettoyeEnFile.some((o) => o.serverError))
   const prendreNettoye = async (e) => {
     const fichier = e.target.files?.[0]
     e.target.value = ''
     if (!fichier) return
     setBusy(true); setRefus(null)
     try {
-      if (await envoyerPhoto(stop.id, fichier, 'chantier_nettoye')) { setNettoyeIci(true); rafraichir() }
+      if (await envoyerPhoto(stop.id, fichier, 'chantier_nettoye', { apresEnvoi: rafraichir })) setNettoyeIci(true)
     }
-    catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${apiErrorMessage(err, 'réessayez')}.`) }
+    catch (err) { setRefus(`Photo du chantier nettoyé non enregistrée : ${sansPoint(apiErrorMessage(err, 'réessayez'))}.`) }
     finally { setBusy(false) }
   }
   const ckJour = b.checklist_jour
@@ -394,8 +410,8 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
   const enSuspens = statutRefuse != null || nonTermineServeur
   const fini = !enSuspens && (termine || (etat === 'finie' && (!!retourLe || !!ici)))
   const motLaisse = useMotLaisse(stop, date, fini && !motGarde)
-  const motConnu = motLaisse || ici?.mot
-  // La note n'a pas de file hors ligne : journée close, le brouillon garde son geste d'envoi.
+  const motConnu = motEnFile?.meta.corps.slice(PREFIXE_MOT.length) || motLaisse || ici?.mot
+  // Un mot refusé par le serveur reste dans le champ : journée close, il garde son geste d'envoi.
   const motAEnvoyer = (fini || enSuspens) && !!note.trim()
   const retourEnFile = saisies.ops.find((o) => o.op_type === FIELD_OPS.RETOUR
     && String(o.payload?.intervention) === String(stop.id))
@@ -417,19 +433,22 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     setTermine(true)
   }
 
-  // Le mot part par le geste « noter » ; refusé ou sans réseau, il reste dans le champ.
+  // Le mot part par le geste « noter » ; sans réponse, il rejoint la file ; refusé, il reste dans le champ.
   const envoyerMot = async () => {
     const texte = note.trim()
     if (!texte) return null
-    const corps = `${PREFIXE_MOT}${texte}`
+    const mot = { intervention: stop.id, chantier: stop.installation, corps: `${PREFIXE_MOT}${texte}`,
+      saisi_le: new Date().toISOString() }
     try {
-      await suivreEnvoi(() => (stop.installation
-        ? installationsApi.noter(stop.installation, corps) : installationsApi.noterIntervention(stop.id, corps)))
+      await suivreEnvoi(() => laisserMot(mot).catch((err) => {
+        if (err?.response) throw err
+        return filerMot(mot)
+      }))
       setMotGarde(texte)
       setNote('')
       return texte
     } catch (err) {
-      setRefus(`Un mot pour demain : note non enregistrée (${raisonEchec(err, 'réessayez')}). Le texte reste ici.`)
+      setRefus(`Un mot pour demain : note non enregistrée (${sansPoint(err?.response ? raisonEchec(err, 'réessayez') : err?.message || 'réessayez')}). Le texte reste ici.`)
       return null
     }
   }
@@ -448,7 +467,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     const ok = await confirmer({
       title: 'Terminer la journée ?',
       // Un retour noté depuis un autre téléphone ne se remplace pas sans le dire.
-      description: `${retourLe ? `Un retour est déjà noté à ${retourLe} : il sera remplacé. ` : ''}Votre retour au dépôt est noté et votre position n’est plus relevée.${note.trim() ? ' Le mot pour demain est envoyé.' : ''}`,
+      description: `${retourLe ? `Un retour est déjà noté à ${retourLe} : il sera remplacé. ` : ''}Votre retour au dépôt est noté et votre position n’est plus relevée.${note.trim() ? ' Le mot pour demain part avec ; sans réseau, il partira tout seul.' : ''}`,
       confirmLabel: 'Terminer',
       destructive: false,
     })
@@ -456,7 +475,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
     setBusy(true); setRefus(null)
     try {
       const motParti = await envoyerMot()
-      const r = await withOfflineFallback(() => installationsApi.retourDepot(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
+      const r = await withOfflineFallback(() => installationsApi.retourDepotMuet(stop.id), FIELD_OPS.RETOUR, { intervention: stop.id })
       // Arrête le suivi de position et ferme la journée sur les autres écrans.
       noterJourneeTerminee(stop, motParti)
       setEnFile(!!r?.queued)
@@ -465,7 +484,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
       lireIssue(await Promise.resolve(onTerminee?.(jourIntermediaire ? null : stop)).catch(() => null))
     } catch (err) {
       verrou.current = false
-      setRefus(`Retour au dépôt non enregistré : ${apiErrorMessage(err, 'réessayez')}.`)
+      setRefus(`Retour au dépôt non enregistré : ${sansPoint(apiErrorMessage(err, 'réessayez'))}.`)
     } finally { setBusy(false) }
   }
 
@@ -491,7 +510,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
         ? apiErrorMessage(err, 'Ce client a demandé à ne plus être contacté.')
         : err?.response?.status === 403
         ? 'Vous n’avez pas le droit d’envoyer ce compte rendu au client : demandez à votre responsable.'
-        : `Compte rendu : lien non disponible (${raisonEchec(err, 'réessayez')}).`)
+        : `Compte rendu : lien non disponible (${sansPoint(raisonEchec(err, 'réessayez'))}).`)
     }
   }
 
@@ -592,6 +611,9 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
                 <span className="ch-fin__dictee-libelle" data-ecoute="oui" aria-hidden="true">Arrêter</span>
               </span>
             </div>)}
+          {motEnFile && (
+            <p className="ch-fin__note">{motEnFile.serverError ? `Mot refusé par le serveur (${sansPoint(motEnFile.serverError)}). Il reste sur le téléphone.`
+              : 'Gardé sur le téléphone, envoyé au retour du réseau.'}</p>)}
           {motAEnvoyer && (
             <>
               <p className="ch-fin__note">Mot gardé sur ce téléphone, pas encore envoyé : il ne part pas tout seul.</p>
@@ -601,7 +623,6 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             </>)}
         </section>
 
-        {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
         {enSuspens && (
           <section aria-label="Intervention non terminée" className="ch-fin__carte">
             <p role="alert" className="ch-fin__refus">
@@ -624,9 +645,14 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             (EZ6, no-op silencieux) reste dit ici, jamais en toast rouge. C8 : pas
             deux fois quand le refus est déjà dit ci-dessus. */}
         {indiceStatut && !enSuspens && <p role="status" className="ch-fin__indice">{indiceStatut}</p>}
-        <EtatEnvoi choixEnFile={choixGarde?.length ?? 0} motNonParti={!!note.trim()} finie={fini || enSuspens} />
       </main>
 
+      {/* Refus, état d'envoi et bouton restent ensemble au bas de l'écran : aucun ne passe sous l'autre. */}
+      <div className="ch-fin__bas">
+      <div className="ch-fin__messages">
+        {refus && <p role="alert" className="ch-fin__refus">{refus}</p>}
+        <EtatEnvoi choixEnFile={choixGarde?.length} motNonParti={!!note.trim()} finie={fini || enSuspens} />
+      </div>
       <footer className="ch-fin__pied">
         {enSuspens ? (
           <button type="button" className="ch-fin__or" disabled={busy} onClick={terminerIntervention}>
@@ -646,7 +672,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
               : <Check className="size-5 shrink-0" aria-hidden="true" />}
             {(retourEnFile?.serverError ? 'Journée terminée, mais le retour a été refusé à l’envoi.'
               // L'heure est celle de l'appui, pas celle du départ de la file.
-              : enAttente ? `Journée terminée${ici?.fin ? ` à ${heure(ici.fin)}` : ''}, en attente d’envoi.`
+              : enAttente ? `Journée terminée${ici?.fin ? ` à ${heure(ici.fin)}` : ''}. Gardé sur le téléphone, envoyé au retour du réseau.`
                 : 'Journée terminée, envoyée.') + (jourIntermediaire ? ' L’intervention reste ouverte.' : '')}
           </p>
         ) : (
@@ -662,6 +688,7 @@ export default function FinDeJournee({ stop, date, indiceStatut, onRetour, onTer
             <FileText className="size-5" aria-hidden="true" /> Envoyer le compte rendu au client
           </button>)}
       </footer>
+      </div>
 
       <ApercuWhatsAppDialog apercu={apercu} titre="Envoyer le compte rendu"
         description={waHref(stop.contact_site_telephone) ? 'Au contact sur site, par WhatsApp. Rien ne part sans vous.' : 'Choisissez le contact dans WhatsApp. Rien ne part sans vous.'}

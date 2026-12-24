@@ -122,6 +122,7 @@ Preuve : tests de rendu pour chaque point ; spec des tailles 21 verts sur l'appl
         sub_filter_once on;
         sub_filter '<title>TAQINOR — ERP Agentique</title>' '<title>Votre installation solaire</title><meta property="og:title" content="Votre installation solaire" /><meta property="og:description" content="Les étapes, les dates et les documents de votre installation." />';
         sub_filter 'content="L’ERP solaire de Taqinor : devis, CRM, stock et facturation."' 'content="Les étapes, les dates et les documents de votre installation."';
+        sub_filter '<div id="root"></div>' '<div id="root"><p role="status" style="margin:0;padding:24px 20px;font:500 14px system-ui,sans-serif">Chargement de votre page…</p></div>';
         add_header Cache-Control "no-cache";
         add_header X-Robots-Tag "noindex, nofollow";
         add_header X-Frame-Options "SAMEORIGIN" always;
@@ -133,3 +134,29 @@ Essayé hors du dépôt, avec un nginx local et l'application construite, au `cu
 ### Preuve
 `src/features/installations`, `src/pages/installations`, `src/styles` : 85 fichiers, 1382 tests verts après la dernière fusion ; les 7 tests neufs du composant et le test de panne modifié rougissent sur l'ancien `SuiviClient.jsx` (8 rouges, 52 verts) ; spec des tailles 21 verts sur l'application construite ; six états mesurés à 390, 360 et 1440 (bas atteint à 360 × 640, aucun débordement horizontal), captures regardées ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_api_shapes` code 0. Deux tests existants disaient « notre côté » sans réponse du serveur : changés avec PC4-06.
 Pile réelle : non rejouée ici. Rouges trouvés sur la branche du lot, hors de mes fichiers, NON corrigés : `check_frontend_errors` (`ecrans/AujourdhuiChantiers.jsx`, `lienVersLeClient`, erreur avalée) et PACT159 (`router/moduleGating.js` ligne 96, `InterventionFieldExecution.tour3.test.jsx` ligne 182, `terrain/FinDeJournee.test.jsx` ligne 76).
+
+## Relecture 5 (tête 5ff2fc0376, verdict PROCHE, aucun majeur) — suites du 24/12
+`verdicts-5/PageClient.md` n'est pas encore sur `origin/dev-l5-chantiers-lot3` (relue juste avant ce commit) : traité d'après le message de l'orchestrateur.
+
+### À router à « serveur terrain et client »
+1. **PC5-02, PC5-04 et le reste de PC4-04 : une clé suffit**, dans `suivi_client` (donc aussi dans `chantiers/<id>/suivi-client/`, que lit l'aperçu) :
+   `prochain_passage` = `{date, fenetre_debut, fenetre_fin, type}`, ou `null` sans passage prévu. Attendu : la prochaine intervention du CHANTIER, datée d'aujourd'hui ou plus tard, non annulée, ni commencée ni finie ; `type` = le code de `Intervention.Type` (`pose`, `controle`…). Ce nom est une PROPOSITION, absente du contrat `chantier_suivi_client.json` : l'écran la lit déjà et ne change rien tant qu'elle manque.
+   Les deux réponses de Kasbah : je n'ai pas accès à la pile, je ne les ai pas lues. D'après le code, `suivi_client` ne dépend que du chantier ; ce qui change d'un lien à l'autre est la racine, `date_prevue` (celle de l'intervention du lien : le 27 pour l'un, le 28 pour l'autre).
+2. **PC5-03, « L'équipe de Rev »** : au serveur, `suivi_client.py`. `_tire_de_l_identifiant` n'est appelée que par `_conseiller`. Le chef passe par `_equipe_montree` → `_prenom` → `nom_public`, qui ne refuse le début d'un identifiant que s'il est tout en minuscules. À mettre DANS `nom_public` : elle sert aussi `technicien_nom` et les prénoms du compte rendu.
+3. **PC3-04** : `societe` `{nom, telephone}` sur `GET public/installations/intervention-rapport/<jeton>/`.
+4. **PC3-15, double point** : pas un fichier d'écran. `confirmation_pose.py`, lignes 314 et 318 : la phrase ajoute un point après une date qui finit déjà par un point (« 26 déc. »).
+5. PC5-01 : au serveur ; la page neutre d'un lien expiré n'a pas changé.
+
+### Sort des points à l'écran
+| Point | Sort |
+|---|---|
+| PC5-02 | la contradiction est levée : sans la clé, plus aucun lien ne dit « votre équipe revient » ; tous disent « Fin de la pose prévue lundi 28 décembre. », celui du 27 ajoute « Passage prévu dimanche 27 décembre. ». Le retour exact revient avec la clé |
+| PC5-04 | l'aperçu EST déjà le même composant ; ce sont ses données qui n'ont pas la visite (elle vient de la racine du lien). Test : avec la clé, l'aperçu et les deux liens donnent mot pour mot la même carte. PARTIEL jusque-là |
+| PC3-04 | l'écran montre marque, WhatsApp et Appeler dès que `societe` est servie ; rien avant. PARTIEL |
+| PC5-05 | NON APPLIQUÉ. Le blanc et le titre « ERP » viennent du HTML servi AVANT que la page démarre : `frontend/index.html` et `frontend/nginx.conf`, propriétaire deploy, hors de mon brief. La page elle-même a déjà un titre neutre et « Chargement… ». Le bloc `nginx.conf` de la section « Titre du HTML brut » est complété : il écrit aussi « Chargement de votre page… » |
+| PC4-05, PC4-08 | non touchés (attendent Reda) |
+
+Essai du bloc complété, hors du dépôt (nginx local, application construite, JavaScript retenu) : aujourd'hui, titre « TAQINOR — ERP Agentique » et page vide ; avec le bloc, « Votre installation solaire » et « Chargement de votre page… », remplacés par la page dès qu'elle démarre ; `/login` ne change pas. Non essayé : l'image nginx de production.
+
+### Preuve
+`src/features/installations`, `src/pages/installations`, `src/styles` : 1412 tests verts ; spec des tailles 21 verts sur l'application construite ; eslint code 0 ; `check_ownership`, `check_test_determinism`, `check_frontend_errors`, `check_api_shapes` et PACT159 verts (les deux rouges du tour 4 ont disparu avec la fusion). Pile réelle : non rejouée ici.

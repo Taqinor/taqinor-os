@@ -38,6 +38,7 @@ from apps.calepinage.services.etapes.ecretage import (
     CHAMP_PUISSANCE_AC, COLONNE_ECRETAGE, MENTION_COS_PHI_ABSENT,
     MENTION_S_MAX_ABSENTE,
 )
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 MODULE = {
     'vmp_v': 41.5, 'voc_v': 49.6, 'isc_a': 18.4, 'imp_a': 17.1,

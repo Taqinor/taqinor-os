@@ -34,6 +34,7 @@ from apps.calepinage.services.simulation import (
     SimulationRefusee, construire_contexte, simuler_calepinage,
 )
 
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 from .test_acal_multi_pans import _layout, _zone
 from .test_calx5_simulation import (
     LAYOUT, MATERIEL, REGLAGES, _Calepinage, _ClientRejoue, _reponse_meteo,

@@ -707,7 +707,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     const incomplete = (await screen.findAllByTestId('acal700-ligne')).find((l) => l.textContent.includes('onduleur'))
     expect(incomplete).not.toHaveTextContent('Aucun onduleur désigné')
     expect(incomplete).toHaveTextContent('Absent de la fiche du panneau')
-    expect(within(incomplete).getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toContain('fiches')
+    expect(within(incomplete).getByRole('link', { name: 'Renseigner' }).getAttribute('href')).toBe('/stock')
     cleanup()
     // Un onduleur désigné (aucune ligne « matériel » à compléter) : le cas courant garde sa raison de fiche et « Renseigner ».
     servir(data)

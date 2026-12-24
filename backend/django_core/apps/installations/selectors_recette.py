@@ -134,30 +134,47 @@ def date_de_pose_pour_acte(installation):
     return (debut, True) if debut else (date_de_pose(installation), False)
 
 
+def pose_lancee_pour_acte(installation):
+    """P45-04 — la pose du chantier est-elle commencée OU faite ? Vrai dès un
+    premier jour de pose réel (``carte_chantier.pose_commencee``) ou dès que
+    le chantier est « en cours » ou au-delà (installé, réceptionné, clôturé).
+    Un acte ne dit alors plus qu'elle « sera programmée » ni « à convenir »."""
+    from .carte_chantier import pose_commencee
+    from .models import Installation
+    ordre = Installation.STATUT_ORDER
+    statut = Installation.canonical_statut(installation.statut)
+    return bool(pose_commencee(installation).get('debut_pose')) or (
+        statut in ordre and ordre.index(statut) >= ordre.index(Installation.Statut.EN_COURS))
+
+
 def reserves_pour_acte(installation):
     """``(lignes, datees)`` — les réserves OUVERTES du chantier telles qu'un
     acte les imprime (procès-verbal de réception), de la plus ancienne à la
     plus récente (``filtre_reserves_ouvertes`` : ni levées ni retirées). Une
     ligne = le libellé, puis entre parenthèses le jour du signalement et,
     quand ils sont saisis, l'échéance de levée et le responsable (ce que
-    l'écran affiche). ``datees`` : toutes portent une échéance. Ni photo,
-    ni montant."""
+    l'écran affiche). ``datees`` : AU MOINS UNE porte une échéance — l'acte
+    ne dit alors aucun autre délai (une seule échéance dite), et une réserve
+    sans échéance le dit sur sa ligne. Ni photo, ni montant."""
     from django.utils import timezone
 
     from .services import reserves_ouvertes
-    lignes, datees = [], True
-    for reserve in sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk)):
-        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
+    from .texte_libre import sans_montant
+    reserves = sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk))
+    datees = any(r.date_echeance for r in reserves)
+    lignes = []
+    for reserve in reserves:
+        libelle = ' '.join((sans_montant(reserve.description) or '').split()) or 'Réserve'
         jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
         if reserve.date_echeance:
             jour += f' ; à lever avant le {reserve.date_echeance:%d/%m/%Y}'
-        else:
-            datees = False
+        elif datees:
+            jour += ' ; délai de levée à convenir'
         responsable = ' '.join((reserve.responsable or '').replace('(', ' ').replace(')', ' ').split())
         if responsable:
             jour += f' ; responsable : {responsable}'
         lignes.append(f'{libelle} (signalée le {jour})')
-    return lignes, bool(lignes) and datees
+    return lignes, datees
 
 
 def refuser_reserve_retiree(reserve, geste):
@@ -186,11 +203,13 @@ def retrait_reserve(reserve):
     une réserve en vigueur."""
     from django.utils import timezone
     from .nom_client import nom_personne
+    from .texte_libre import sans_montant
     le = getattr(reserve, 'retiree_le', None)
     if le is None:
         return None
     return {'le': timezone.localtime(le).isoformat(timespec='seconds'),
-            'par': nom_personne(reserve.retiree_par), 'motif': reserve.motif_retrait or ''}
+            'par': nom_personne(reserve.retiree_par),
+            'motif': sans_montant(reserve.motif_retrait) or ''}
 
 
 def pv_reception_signe(installation):

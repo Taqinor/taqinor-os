@@ -702,7 +702,7 @@ const installationsApi = {
 
   // WIR112 — équipes terrain canoniques (DC40). CRUD depuis Paramètres ;
   // `membres` (M2M utilisateurs) + `chef` optionnel. Société posée serveur.
-  getEquipesTerrain: (params) => api.get('/installations/equipes/', { params }),
+  getEquipesTerrain: (params, config) => api.get('/installations/equipes/', { ...config, params }),
   saveEquipeTerrain: (id, data) => id
     ? api.patch(`/installations/equipes/${id}/`, data)
     : api.post('/installations/equipes/', data),
@@ -904,6 +904,22 @@ const installationsApi = {
   // la ligne « client sans nouvelle » d'« Aujourd'hui » disparaît à la relecture.
   noterNouvelleDonnee: (id) =>
     api.post(`/installations/chantiers/${id}/nouvelle-donnee/`, null, { suppressErrorToast: true }),
+  // « Fin de journée » : l'écran garde le geste dans la file et le dit lui-même, jamais « Connexion perdue, réessayez ».
+  retourDepotMuet: (id) => api.post(`/installations/interventions/${id}/retour/`, {}, { suppressErrorToast: true }),
+  noterMuet: (id, body) => api.post(`/installations/chantiers/${id}/noter/`, { body }, { suppressErrorToast: true }),
+  noterInterventionMuet: (id, body) =>
+    api.post(`/installations/interventions/${id}/noter/`, { body }, { suppressErrorToast: true }),
+  getHistoriqueMuet: (id) => api.get(`/installations/chantiers/${id}/historique/`, { suppressErrorToast: true }),
+  getInterventionHistoriqueMuet: (id) =>
+    api.get(`/installations/interventions/${id}/historique/`, { suppressErrorToast: true }),
+  // P45-03 — suppression par le Directeur : la fiche dit elle-même un refus ; le passe-outre
+  // (intervention signée ou validée) et son motif restent ceux de l'intercepteur commun.
+  supprimerIntervention: (id) =>
+    api.delete(`/installations/interventions/${id}/`, { suppressErrorToast: true }),
+  // Photo rejouée par la file : gardée sur le téléphone, sa panne ne dit jamais « réessayez ».
+  ajouterPhotoMuet: (id, file, slot, phase, geo) =>
+    api.post(`/installations/interventions/${id}/ajouter-photo/`, formulairePhoto(file, slot, phase, geo),
+      { headers: { 'Content-Type': 'multipart/form-data' }, suppressErrorToast: true }),
 }
 
 export default installationsApi

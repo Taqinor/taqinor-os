@@ -194,20 +194,22 @@ def compte_des_lignes(etats):
 
 def _sans_prestations(chantiers, quantites):
     """``quantites`` (``{pk: {produit_id: besoin}}``) sans les prestations :
-    LA règle de l'écran Matériel (``materiel_chantiers._est_prestation``),
-    nature gelée de la nomenclature du chantier comprise. Une requête par
-    société, aucune sans produit."""
-    from .field_services import _bom_lines
-    from .materiel_chantiers import _est_prestation, _produits
-    prestations = set()
-    for societe in {c.company_id for c in chantiers}:
-        ids = {pid for c in chantiers if c.company_id == societe for pid in quantites[c.pk]}
-        prestations |= {pid for pid, p in _produits(societe, ids).items() if _est_prestation(p)}
+    LA règle du stock (``stock.selectors_prestation.sans_prestations``, celle du
+    besoin matériel), nature gelée de la nomenclature du chantier comprise. Une
+    requête par société, aucune sans produit."""
+    from apps.stock.selectors_prestation import sans_prestations
+
+    from .materiel_chantiers import _produits
+    produits = {
+        societe: _produits(societe, {pid for c in chantiers if c.company_id == societe
+                                     for pid in quantites[c.pk]})
+        for societe in {c.company_id for c in chantiers}}
     restantes = {}
     for c in chantiers:
-        exclues = prestations | {li['produit_id'] for li in _bom_lines(c)
-                                 if li['nature'] == 'service'}
-        restantes[c.pk] = {pid: q for pid, q in quantites[c.pk].items() if pid not in exclues}
+        connus = produits[c.company_id]
+        materiel = sans_prestations(
+            {pid: connus[pid] for pid in quantites[c.pk] if pid in connus}, c.bom)
+        restantes[c.pk] = {pid: q for pid, q in quantites[c.pk].items() if pid in materiel}
     return restantes
 
 
@@ -221,20 +223,14 @@ def comptes_materiel(chantiers):
     (sans produit) n'est pas comptée, une prestation non plus : elle ne se
     commande pas (``_sans_prestations``, la règle de l'écran Matériel).
     ``etat`` ∈ a_commander, en_route, complet, pose (chantier installé et
-    après) ; ``None`` = aucune nomenclature à compter. Une nomenclature faite
-    de seules prestations est renseignée et n'attend rien : ``complet`` (ou
-    ``pose``), total 0."""
+    après) ; ``None`` = aucun article à compter (nomenclature vide ou faite de
+    seules prestations) : à renseigner, jamais « complet » ni « 0 / 0 »."""
     chantiers = list(chantiers)
     avant = _statuts_avant_installe()
-    brutes = {c.pk: _quantites(c) for c in chantiers}
-    quantites = _sans_prestations(chantiers, brutes)
-    rien = {'total': 0, 'prets': 0, 'en_route': 0, 'manques': 0}
-    seules = {c.pk: dict(rien, etat='complet' if Installation.canonical_statut(c.statut)
-                         in avant else 'pose')
-              for c in chantiers if brutes[c.pk] and not quantites[c.pk]}
+    quantites = _sans_prestations(chantiers, {c.pk: _quantites(c) for c in chantiers})
     produit_ids = {pid for q in quantites.values() for pid in q}
     if not produit_ids:
-        return {c.pk: seules.get(c.pk) for c in chantiers}
+        return {c.pk: None for c in chantiers}
     stock, reservations, assemblage, en_commande = _lectures_groupees(
         chantiers, produit_ids)
     sorties = _deja_sorties_en_lot(
@@ -242,9 +238,6 @@ def comptes_materiel(chantiers):
          in avant], quantites)
     out = {}
     for chantier in chantiers:
-        if chantier.pk in seules:
-            out[chantier.pk] = seules[chantier.pk]
-            continue
         requis = {pid: q for pid, q in quantites[chantier.pk].items() if pid in stock}
         if Installation.canonical_statut(chantier.statut) not in avant:
             compte = compte_des_lignes(['pret'] * len(requis))
@@ -265,13 +258,10 @@ def resumes_materiel(chantiers):
     """``{pk: resume ou None}`` : la forme servie (``materiel_resume``) de
     ``comptes_materiel``. MAT-1 — ``lignes_ok`` = les lignes PRÊTES : une ligne
     en route ne compte plus comme reçue. Aucune lecture d'équipe."""
-    def libelle(c):
-        if c['etat'] == 'pose':
-            return 'posé'
-        return f"{c['prets']} / {c['total']}" if c['total'] else 'aucun article'
     return {pk: None if c is None else {
         'lignes_ok': c['prets'], 'lignes_total': c['total'],
-        'manques': c['manques'], 'etat': c['etat'], 'libelle': libelle(c)}
+        'manques': c['manques'], 'etat': c['etat'],
+        'libelle': 'posé' if c['etat'] == 'pose' else f"{c['prets']} / {c['total']}"}
         for pk, c in comptes_materiel(chantiers).items()}
 
 
@@ -431,7 +421,9 @@ def _etape_avant_pose(chantier, faits):
     """Avant la pose : le premier point manquant de « Prêt à poser ? », dans
     l'ordre de la fiche, puis la confirmation de la date par le client. Une
     pose déjà datée à qui il manque l'acompte, le matériel ou le dossier est
-    « à régler » ; non confirmée, elle est « à surveiller »."""
+    « à régler » ; non confirmée, elle est « à surveiller ». Un premier jour
+    de pose PASSÉ sans que le chantier soit « En cours » l'est aussi : jamais
+    « tout va bien », même quand la fin prévue est encore à venir."""
     from .entete_chantier import _jour
     date = faits['date']
     pose = f'Pose prévue le {_jour(date)}' if date else ''
@@ -440,9 +432,10 @@ def _etape_avant_pose(chantier, faits):
     if faits['manques']:
         return ('commander_manques', *phrase_du_fait('manque', chantier, faits))
     if not faits['dossier_ok']:
+        vide = faits.get('dossier_detail') == DOSSIER_A_RENSEIGNER
         return ('dossier_82_21', 'a_regler' if date else 'a_surveiller',
-                f'{pose}, dossier réseau non approuvé' if date
-                else 'Dossier réseau à faire avancer')
+                f"{pose}, dossier réseau {'à renseigner' if vide else 'non approuvé'}" if date
+                else f"Dossier réseau {'à renseigner' if vide else 'à faire avancer'}")
     en_route = faits['etat_materiel'] == 'en_route'
     if not date:
         if en_route:
@@ -462,23 +455,58 @@ def _etape_avant_pose(chantier, faits):
         # Le matériel encore en route reste dit.
         reste = f', {_materiel_en_route(faits)}' if en_route else ''
         return 'confirmer_pose', 'a_surveiller', f'{pose}, {attente}{reste}'
+    debut, partie = faits.get('pose_passee') or (date, False)
+    if debut < faits['jour']:
+        reste = f', {_materiel_en_route(faits)}' if en_route else ''
+        suite = "commencée, étape à passer en cours" if partie else 'pas commencée'
+        return 'poser', 'a_surveiller', f'Pose prévue le {_jour(debut)}, {suite}{reste}'
     if en_route:
         return 'poser', 'a_surveiller', _materiel_en_route(faits).capitalize()
     return 'poser', 'tout_va_bien', pose
 
 
+def _pose_passee(poses, jour):
+    """``(premier jour de pose passé, une équipe est-elle partie ?)`` ; ``None``
+    sans jour de pose passé. L'équipe est partie dès qu'une de ces poses a
+    dépassé « Prête » : son statut ne fait jamais avancer le chantier."""
+    from .confirmation_pose import _AVANT_DEPART
+    passees = [p for p in poses if p.date_prevue < jour]
+    if not passees:
+        return None
+    return (min(p.date_prevue for p in passees),
+            any(p.statut not in _AVANT_DEPART for p in passees))
+
+
+#: Tour 5, N-1 — ni dossier réglementaire, ni statut saisi sur le chantier.
+DOSSIER_A_RENSEIGNER = 'à renseigner'
+
+
+def verdict_du_dossier(statut, refuse=False):
+    """``(en règle ?, détail)`` : LA règle de l'état du dossier réseau, pour la
+    fiche, la carte et ``services.compute_chantier_readiness``. ``statut`` :
+    celui du dossier réglementaire, à défaut la saisie du chantier. « Non
+    concerné » est la valeur PAR DÉFAUT du champ, donc l'absence de donnée :
+    « à renseigner », jamais un vert (l'Aperçu suggère au même moment une
+    déclaration ou un accord ; la loi 82-21 n'exempte aucune installation)."""
+    from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
+    Dossier = Installation.DossierStatut
+    if statut == Dossier.NON_CONCERNE and not refuse:
+        return False, DOSSIER_A_RENSEIGNER
+    mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
+    if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
+        return True, mot
+    return False, f'Dossier requis non approuvé ({mot}).'
+
+
 def dossiers_en_lot(chantiers):
     """``{pk: (en règle ?, détail)}`` du dossier 82-21, en UNE requête au plus :
-    même règle et mêmes mots que ``services.compute_chantier_readiness``, qui
-    lit le dossier un chantier à la fois. Source : le dossier réglementaire le
-    plus récent du devis, de la même société ; à défaut la saisie chantier."""
-    from .services import (
-        _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE, STATUT_DOSSIER_VERS_CHANTIER)
-    Dossier = Installation.DossierStatut
-    requis = [c for c in chantiers
-              if c.regime_8221 != Installation.Regime8221.NON_CONCERNE]
+    ``verdict_du_dossier`` sur la même source que
+    ``services.etat_dossier_8221``, qui lit un chantier à la fois : le dossier
+    réglementaire le plus récent du devis, de la même société ; à défaut la
+    saisie chantier."""
+    from .services import STATUT_DOSSIER_VERS_CHANTIER
     statuts = {}
-    avec_devis = [c for c in requis if c.devis_id and c.company_id]
+    avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
     if avec_devis:
         # Du plus ancien au plus récent : le dernier écrit l'emporte.
         for societe, devis_id, statut in (
@@ -488,15 +516,14 @@ def dossiers_en_lot(chantiers):
                 .order_by('created_at', 'id')
                 .values_list('company_id', 'devis_id', 'statut')):
             statuts[(societe, devis_id)] = statut
-    out = {c.pk: (True, 'Non concerné.') for c in chantiers}
-    for c in requis:
+    out = {}
+    for c in chantiers:
         reglementaire = statuts.get((c.company_id, c.devis_id))
-        refuse = reglementaire == 'refuse'
-        statut = (c.dossier_statut if reglementaire is None
-                  else STATUT_DOSSIER_VERS_CHANTIER.get(reglementaire, Dossier.A_DEPOSER))
-        mot = RAISON_DOSSIER_REFUSE if refuse else Dossier(statut).label
-        ok = not refuse and statut in _STATUTS_CHANTIER_APPROUVES
-        out[c.pk] = (ok, mot if ok else f'Dossier requis non approuvé ({mot}).')
+        out[c.pk] = verdict_du_dossier(
+            c.dossier_statut if reglementaire is None
+            else STATUT_DOSSIER_VERS_CHANTIER.get(
+                reglementaire, Installation.DossierStatut.A_DEPOSER),
+            reglementaire == 'refuse')
     return out
 
 
@@ -740,6 +767,7 @@ def _faits_et_etats(chantiers, jour, materiel, par, livraisons=None, user=None, 
     etats = {}
     for c in chantiers:
         faits[c.pk]['livraison'] = (livraisons or {}).get(c.pk)
+        faits[c.pk]['pose_passee'] = _pose_passee(par[c.pk], jour)
         etats[c.pk] = etat_et_action(c, retard_du_chantier(c, jour, par[c.pk]), faits[c.pk])
     return faits, etats
 
@@ -811,8 +839,9 @@ def cartes_de_la_page(chantiers, user=None):
             # ACHT1904 — second fait, à côté de l'état (qui dit le plus urgent)
             # et quel que soit son niveau ; ``None`` = rien à signaler.
             'sans_nouvelle_jours': muets.get(chantier.pk),
-            # À tout statut (réserve retirée jamais comptée) ; 0 = aucune.
-            'reserves_ouvertes': reserves.get(chantier.pk, 0),
+            # À tout statut (réserve retirée jamais comptée) ; 0 = aucune,
+            # ``None`` = pas mesuré (chantier annulé).
+            'reserves_ouvertes': None if chantier.annule else reserves.get(chantier.pk, 0),
             # N° de série des onduleurs au parc ; liste vide = aucun saisi.
             'series_onduleur': series.get(chantier.pk, [])}
     return cartes

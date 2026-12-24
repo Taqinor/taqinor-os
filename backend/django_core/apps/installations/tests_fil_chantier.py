@@ -291,6 +291,35 @@ class FilChantierTests(TestCase):
         self.assertIsNone(autre['vignettes'])
         self.assertEqual(r.data['compteurs']['photos'], 9)
 
+    def test_n2_le_compteur_photos_compte_celles_de_la_galerie(self):
+        """Tour 5, N-2 — ROUGE sans la correction : « Photos 0 » au-dessus de
+        trois photos. Celles que la galerie montre (choisies pour le client,
+        jointes à l'intervention) s'ajoutent à celles jointes au chantier."""
+        from django.contrib.contenttypes.models import ContentType
+        from apps.installations.models import Intervention, PhotoClient
+        from apps.records.models import Attachment
+        pose = Intervention.objects.create(
+            company=self.company, installation=self.inst, type_intervention='pose',
+            technicien=self.technicien)
+
+        def joindre(objet, cle):
+            return Attachment.objects.create(
+                company=self.company, object_id=objet.pk,
+                content_type=ContentType.objects.get_for_model(objet),
+                file_key=f'k/{cle}', filename=f'{cle}.jpg', mime='image/jpeg',
+                uploaded_by=self.technicien)
+        for n in range(3):
+            PhotoClient.objects.create(
+                company=self.company, installation=self.inst, intervention=pose,
+                attachment=joindre(pose, f'n2-{n}'), choisie_par=self.technicien,
+                token=f'n2-{self.inst.pk}-{n}')
+        galerie = _auth(self.directeur).get(f'{BASE}{self.inst.pk}/photos-client/')
+        self.assertEqual(galerie.status_code, 200)
+        self.assertEqual(len(galerie.json()['photos']), 3)
+        self.assertEqual(self._fil(self.directeur).data['compteurs']['photos'], 3)
+        joindre(self.inst, 'n2-chantier')
+        self.assertEqual(self._fil(self.directeur).data['compteurs']['photos'], 4)
+
     def _solde(self, ref, produit, qte, body, user=None):
         return InstallationActivity.objects.create(
             company=self.company, installation=self.inst, user=user or self.directeur,

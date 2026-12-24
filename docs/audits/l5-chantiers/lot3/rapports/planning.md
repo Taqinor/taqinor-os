@@ -252,3 +252,42 @@ Cinq tests nouveaux, rouges sur l'écran précédent (dont « error : [object Ob
 
 - **Serveur** : `peut_saisir_indisponibilite` (`planning_semaine.py`) dit encore vrai à l'Admin Ventes, car il ne regarde que `is_responsable`, vrai dès qu'un rôle porte un droit d'écriture de n'importe quel module. L'écran compense ; le drapeau devrait suivre la garde de la route.
 - **Calendrier techniciens** : le glisser y demande `technicien_assign`, la route demande aussi `intervention_gerer`. Sans effet pour l'Admin Ventes (vue non proposée) ; un rôle sur mesure portant l'un sans l'autre verrait un refus, dit en clair.
+
+### Correctif CI (24/12/2026)
+
+`check_liste_page1` était rouge à cause de `PlanningRecherche.jsx` : la recherche était filtrée par le serveur (`search`) mais ne lisait que la première page de réponses. Elle lit maintenant toutes les pages (`lireToutesLesPages`), avec un test dont le troisième résultat vient de la page 2.
+
+## Tour 5 (24/12/2026)
+
+Corrigé d'après `verdicts-5/Planning.md` et ses captures. **Rien n'a été vu dans un navigateur** : les mesures en pixels restent à faire par le relecteur.
+
+| Point | Correction |
+|---|---|
+| PLA5-J1, Hôtel Al Kasbah ne se reporte pas | Le `jour_total` servi (4) est la durée PRÉVUE de la pose, pas un compte de journées (3) ; l'écran les comparait et refusait toujours. Une seule source maintenant : les interventions du chantier. Les journées commencées restent, les autres bougent, par « Changer la date » comme en glissant |
+| Phrases de blocage | « Réessayez » n'est dit que d'une lecture ou d'un envoi en échec. Toutes les journées commencées : la fenêtre le dit, les nomme, et le bouton est inactif. Journées passées jamais marquées commencées : elles bougent aussi, et c'est écrit |
+| PLA5-M1 | Les semaines déjà vues sont relues après chaque enregistrement ; « Proposé ici » reste, recalculé |
+| M3, météo | Une case par jour (les jours de même état se rejoignent) : risque annoncé, « Position du chantier à renseigner » avec lien, « Prévision pas encore disponible », « Aucun risque annoncé ». La bande reste toujours. Le Technicien ne la voit pas : la météo ne lui est pas servie, par règle |
+| E15 | Le remède dit pourquoi : ni chantier ni absence ce jour-là, parmi les moins chargés, matériel complet ou articles encore à commander. « Premier créneau libre » était inexact (le serveur classe par charge, puis distance) |
+| F1, ACHT1404 | La colonne de droite fait la hauteur de la fenêtre : la charge garde sa place, « À placer » défile dans son cadre. Au plus trois conflits écrits, les autres comptés. Bandes de la grille, têtes de jour et marges resserrées |
+| PLA5-F1, vue Mois | Les semaines étaient bornées à la hauteur de la fenêtre et coupaient les jours chargés (le 24, l'absence et la raison du conflit le 29). Chaque semaine prend la hauteur de son jour le plus chargé ; la vue défile dans son cadre si besoin |
+| PLA5-F2 | Bord rouge d'un chantier en retard, en Semaine et en Mois |
+| PLA5-F3 | Même jour, même personne, même équipe : rien n'est écrit ni annoncé. Exception : un chantier en retard, où confirmer la date efface la fin dépassée |
+| « Remettre » et le responsable (section 7) | Une pose rendue ou redatée avec la MÊME personne n'envoie plus cette personne : le serveur en faisait aussi le responsable du chantier (Nadia Berrada remplacée par Hamza Chef) |
+| Date passée (section 7) | La fenêtre le dit avant l'envoi |
+| « Remettre » (Bennani) | Chaque journée retrouve la date retenue pour ELLE avant le déplacement ; l'ordre ne dépend plus des dates du moment |
+
+Onze tests nouveaux, rouges sur l'écran jugé et verts ici ; trois tests d'avant suivent les nouvelles décisions (météo, hauteur de la colonne, phrase du remède).
+
+### Ce que le serveur ne sert pas
+
+- Météo : ni ciel ni température, et rien ne dit pour quel chantier et quel jour une prévision est connue (`meteo` est nul ou une liste de risques). « Aucun risque annoncé » veut dire : aucun risque servi ce jour-là.
+- E15 : `conflits[].remede.raison`, `charge` et `distance_km` ; la raison est dite sans chiffre.
+
+### À régler ailleurs
+
+- **Fiche** : la position d'un chantier (`gps_lat`, `gps_lng`) n'a AUCUN champ sur la fiche du bureau ; elle n'est que copiée du prospect à la création. Le lien « à renseigner » mène donc à une fiche où rien ne permet de la renseigner. C'est à ajouter pour que la météo et la carte servent.
+- **« Passer outre » (F2, F3)** : fenêtre commune, `frontend/src/providers/ConfirmProvider.jsx` (titre collé : la classe `safe-top` de `frontend/src/ui/AlertDialog.jsx` ramène la marge haute à zéro) et `frontend/src/lib/passeOutre.js` (phrases) ; les phrases du refus viennent de `garde_absence.py`. Dernière session à les avoir modifiés : « transverse ».
+- **Responsable du chantier** : donner la pose à une AUTRE personne remplace toujours le responsable au serveur (`planification_pose._ecrire_chantier`), et rien au Planning ne le rend.
+- « Remettre » rend les dates, pas la fin de pose dépassée qu'un report efface au serveur : après « Remettre », Al Kasbah n'est plus dit en retard.
+- F1 : avec cinq lignes et sept jours, la grille peut encore défiler dans son cadre. Le relevé à 1440×900 dira combien de lignes restent cachées.
+- `check_garde_contact` est rouge sur la tête d'intégration à cause de `backend/django_core/apps/installations/whatsapp_client.py:50` (lien WhatsApp sans garde de contact), hors de ce lot.

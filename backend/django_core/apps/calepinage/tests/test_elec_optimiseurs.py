@@ -100,7 +100,7 @@ class RegleDeChaineTest(SimpleTestCase):
         codes = {v['code']: v for v in regle['verdicts_entree']}
 
         self.assertFalse(codes['optimiseur_pmax_in_w']['conforme'])
-        self.assertIn('AU-DESSUS DE', codes['optimiseur_pmax_in_w']['detail'])
+        self.assertIn('au-dessus de', codes['optimiseur_pmax_in_w']['detail'])
 
     def test_borne_non_publiee_reste_non_verifiable(self):
         incomplete = {cle: valeur for cle, valeur in OPTIMISEUR.items()
