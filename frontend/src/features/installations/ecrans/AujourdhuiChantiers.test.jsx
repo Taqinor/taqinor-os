@@ -1,6 +1,7 @@
 // Nouveau fichier car : vue neuve
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -8,13 +9,14 @@ import { MemoryRouter } from 'react-router-dom'
 import config from '../module.config.jsx'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import installationsApi from '../../../api/installationsApi'
+import { toast } from '../../../ui'
 import AujourdhuiChantiers, { VueAujourdhui } from './AujourdhuiChantiers'
 
 /* ACHT1311 — la vue « Aujourd'hui » rend l'exemple du contrat
    chantiers_aujourdhui tel quel : « À encaisser » absent quand non servi (jamais
    « 0 DH »), un seul bouton or, chaque bouton vers un écran routé existant. */
 
-vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn() } }))
+vi.mock('../../../api/installationsApi', () => ({ default: { getChantiersAujourdhui: vi.fn(), getChantiersMateriel: vi.fn(), commanderBesoin: vi.fn(), getLienWhatsappChantier: vi.fn() } }))
 
 const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').data
 const routesExistantes = new Set(config.routes.map((r) => r.path))
@@ -85,9 +87,11 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     d.sur_le_terrain = d.sur_le_terrain.map((t) => ({ ...t, checklist: null, photos: null, series: null, client_prevenu_a: null }))
     d.meteo_a_risque = []
     const { container } = rendre(d)
-    // lot 2 — barre et ligne restent (maquette), vides et « à renseigner » : aucun chiffre.
+    // lot 2 — équipe arrivée : barre et ligne restent (maquette), vides et « à renseigner » : aucun chiffre.
+    // lot 3 (écart 7) — l'équipe encore en route n'a ni barre ni compteurs (maquette, carte Youssef).
     const barres = screen.getAllByRole('img', { name: 'Check-list du jour : à renseigner' })
-    expect(barres).toHaveLength(d.sur_le_terrain.length)
+    expect(barres).toHaveLength(d.sur_le_terrain.filter((t) => t.statut === 'sur_site').length)
+    expect(barres.length).toBeGreaterThan(0)
     barres.forEach((b) => expect(b.children).toHaveLength(0))
     const ligne = container.querySelector('.ch-auj__faits')
     expect([...ligne.children].slice(0, 3).map((s) => s.textContent))
@@ -210,5 +214,173 @@ describe('fin-ecrans — bandeau d\'Aujourd\'hui', () => {
   it('heure inconnue : aucun « à jour » affiché', () => {
     rendre(exemple())
     expect(screen.queryByText(/Tout est à jour/)).toBeNull()
+  })
+})
+
+/* ACHT1402 (lot 3) — écarts de forme mesurés sur la pile réelle (lot2/verdicts-2/Main.md).
+   jsdom ne calcule aucune géométrie : ces tests lisent la RÈGLE de la feuille ; le rendu
+   en pixels reste « à juger à l'écran ». */
+const FEUILLE = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/64-aujourdhui.css`, 'utf8')
+const sansCommentaires = FEUILLE.replace(/\/\*[\s\S]*?\*\//g, '')
+const regle = (selecteur) => {
+  const i = sansCommentaires.indexOf(`${selecteur} {`)
+  return i < 0 ? null : sansCommentaires.slice(i, sansCommentaires.indexOf('}', i))
+}
+
+describe('ACHT1402 lot 3 — forme de la vue Aujourd\'hui', () => {
+  it('écart 1 — en plein cadre l\'écran prend la hauteur de la fenêtre : la rangée basse (flex 1) descend jusqu\'en bas', () => {
+    expect(regle(".ch-coque[data-cadre='plein'] .ch-auj")).toMatch(/min-height:\s*calc\(100vh - 104px\)/)
+    expect(regle('.chantiers-v2 .ch-auj__rangee--bas')).toMatch(/flex:\s*1 1 auto/)
+    expect(regle('.chantiers-v2 .ch-auj')).toMatch(/flex-direction:\s*column/)
+    const { container } = rendre(exemple())
+    const bas = container.querySelector('.ch-auj > .ch-auj__rangee--bas')
+    expect(bas.querySelectorAll(':scope > .ch-auj__panneau')).toHaveLength(3)
+  })
+
+  it('écart 2 — « Voir le planning » porte le bleu de lien de la maquette, par son jeton', () => {
+    rendre(exemple())
+    const lien = screen.getByRole('link', { name: 'Voir le planning' })
+    expect(lien).toHaveClass('ch-auj__lien-action')
+    expect(lien).toHaveAttribute('href', '/planification')
+    const r = regle('.chantiers-v2 .ch-auj__lien-action')
+    expect(r).toMatch(/color:\s*var\(--ch-lien\)/)
+    expect(r).not.toMatch(/color:\s*var\(--ch-texte-1\)/)
+    expect(r).toMatch(/text-decoration:\s*none/)
+  })
+
+  it('écart 5 — les boutons de « À régler » sont en 600 14 px (maquette), aucun raccourci `font` invalide', () => {
+    const { container } = rendre(exemple())
+    expect(container.querySelectorAll('.ch-auj__regler .ch-auj__bouton')).toHaveLength(4)
+    const r = regle('.chantiers-v2 .ch-auj__bouton')
+    expect(r).toMatch(/font-weight:\s*600/)
+    expect(r).toMatch(/font-size:\s*14px/)
+    expect(r).toMatch(/font-family:\s*inherit/)
+    // « inherit » dans le raccourci `font` annule toute la déclaration.
+    expect(sansCommentaires).not.toMatch(/font:(?!\s*inherit\s*;)[^;]*\binherit\b/)
+    expect(regle('.chantiers-v2 .ch-auj__bouton--or')).toMatch(/font-weight:\s*700/)
+  })
+
+  it('écart 6 — largeurs de la maquette à 1440 : 500 + 3 × 256 en haut, 500 / 484 / 300 en bas (parts hors marges intérieures)', () => {
+    // Part flex = largeur de la maquette moins les marges intérieures du bloc (52 px navy, 44 px ailleurs).
+    const part = (sel) => Number(/flex:\s*(\d+) 1 0/.exec(regle(sel))?.[1])
+    expect(part('.chantiers-v2 .ch-auj__encours') + 52).toBe(500)
+    expect(part('.chantiers-v2 .ch-auj__chiffre') + 44).toBe(256)
+    expect(part('.chantiers-v2 .ch-auj__regler') + 44).toBe(500)
+    expect(part('.chantiers-v2 .ch-auj__terrain') + 44).toBe(484)
+    expect(part('.chantiers-v2 .ch-auj__semaine') + 44).toBe(300)
+    // 1440 − 32 (marges) − 76 (rail) − 16 = 1316 px pour l'écran, écarts de 16 px.
+    expect(500 + 3 * 256 + 3 * 16).toBe(1316)
+    expect(500 + 484 + 300 + 2 * 16).toBe(1316)
+  })
+
+  it('écart 7 — équipe en route sans rien de mesuré : ni barre ni compteurs (maquette, carte Youssef) ; les faits servis restent', () => {
+    const { container } = rendre(exemple())
+    const [hamza, youssef] = container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')
+    expect(within(hamza).getByRole('img', { name: 'Check-list du jour : 6 points sur 11' })).toBeInTheDocument()
+    expect(youssef.textContent).toContain('En route · arrivée vers 09:20')
+    expect(youssef.querySelector('.ch-auj__progression')).toBeNull()
+    expect([...youssef.querySelector('.ch-auj__faits').children].map((e) => e.textContent))
+      .toEqual(['Client prévenu à 08:30', 'Essai de débit à faire'])
+    expect(youssef.textContent).not.toContain('à renseigner')
+    // Une mesure servie pour une équipe en route : la ligne revient, le reste dit « à renseigner ».
+    const d = exemple()
+    d.sur_le_terrain[1] = { ...d.sur_le_terrain[1], photos: 2 }
+    const autre = rendre(d).container.querySelectorAll('.ch-auj__terrain .ch-auj__equipe:not(.ch-auj__equipe--libre)')[1]
+    expect([...autre.querySelector('.ch-auj__faits').children].slice(0, 3).map((e) => e.textContent))
+      .toEqual(['Check-list à renseigner', 'Photos 2', 'Numéros de série à renseigner'])
+    // Équipe en route sans aucun fait servi : pas de ligne vide.
+    const e = exemple()
+    e.sur_le_terrain[1] = { ...e.sur_le_terrain[1], client_prevenu_a: null, a_faire: null }
+    expect(rendre(e).container.querySelectorAll('.ch-auj__faits')).toHaveLength(1)
+    expect(regle('.chantiers-v2 .ch-auj__progression + .ch-auj__faits')).toMatch(/margin-top:\s*8px/)
+  })
+})
+
+/* ACHT1900 / ACHT1901 / ACHT1904 (affichage) — verrou sur le contrat ACTUEL
+   (chantiers_aujourdhui.json) : ces trois décisions du 23/12 s'affichent déjà dès que
+   leurs clés sont servies. Le contrat du lot serveur (srv-syntheses, plié le 24/12) est
+   ADDITIF : mêmes clés d'affichage, plus `nature` et `causes` sur la météo
+   (seule clé nouvelle lue ici), `positions` et `clients_sans_nouvelle` dans la synthèse. */
+describe('lot 3 temps B — affichage sur le contrat actuel', () => {
+  it('ACHT1900 — indisponibilité d\'équipe : carte « Équipes sorties » et carte en pointillés, là où la maquette les montre', () => {
+    const { container } = rendre(exemple())
+    expect(screen.getByRole('region', { name: 'Équipes sorties' }).textContent)
+      .toContain('Équipe Karim : véhicule au garage jusqu\'à lundi 21')
+    const libre = container.querySelector('.ch-auj__equipe--libre')
+    expect(libre.textContent).toContain('Équipe Karim')
+    expect(libre.textContent).toContain('Pas de chantier : véhicule au garage jusqu\'à lundi 21 inclus')
+  })
+  it('ACHT1901 — météo à risque : la phrase servie, telle quelle, en bas de « Sur le terrain » ; rien si la liste est vide ou absente', () => {
+    const { container } = rendre(exemple())
+    const zone = container.querySelector('.ch-auj__terrain .ch-auj__meteo-zone')
+    // Le texte attendu est CELUI du contrat (le serveur écrit la phrase) : jamais recopié ici.
+    const servis = exemple().meteo_a_risque.map((m) => m.texte)
+    expect(servis.length).toBeGreaterThan(0)
+    expect([...zone.querySelectorAll('.ch-auj__meteo')].map((l) => l.textContent)).toEqual(servis)
+    const d = exemple()
+    delete d.meteo_a_risque
+    expect(rendre(d).container.querySelector('.ch-auj__meteo')).toBeNull()
+  })
+  it('ACHT1901 — contrat du lot serveur (`nature`, `causes`) : la phrase servie reste telle quelle ; un risque de vent seul ne porte pas le nuage de pluie', () => {
+    const d = exemple()
+    // Forme lue sur origin/lane/l5ch3-srv-syntheses (commit 5a4f14dc61, chantiers_aujourdhui.json).
+    d.meteo_a_risque = [
+      { jour: '2026-12-22', ville: 'Fès', installation_id: 103, texte: 'Pluie annoncée mardi 22 à Fès : l\'électricité du Riad Fassi est à revoir.', nature: 'electricite', causes: ['pluie'] },
+      { jour: '2026-12-23', ville: 'Rabat', installation_id: 106, texte: 'Vent fort annoncé mercredi 23 à Rabat : la pose de la Villa Bennani est à revoir.', nature: 'pose', causes: ['vent'] },
+      { jour: '2026-12-24', ville: 'Fès', installation_id: 103, texte: 'Pluie et vent annoncés jeudi 24 à Fès.', nature: 'pose', causes: ['pluie', 'vent'] },
+    ]
+    const lignes = [...rendre(d).container.querySelectorAll('.ch-auj__meteo')]
+    expect(lignes.map((l) => l.textContent)).toEqual(d.meteo_a_risque.map((m) => m.texte))
+    expect(lignes.map((l) => l.getAttribute('data-cause'))).toEqual(['pluie', 'vent', 'pluie'])
+    lignes.forEach((l) => expect(l.querySelector('svg')).toHaveAttribute('aria-hidden', 'true'))
+  })
+  it('ACHT1904 — « Client sans nouvelle depuis N jours » dans « À régler », avec « Donner des nouvelles » ; sans le droit d\'écrire au client, il mène à la fiche', () => {
+    rendre(exemple(), { role: 'normal', permissions: ['installation_voir'] })
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const servie = exemple().a_regler.find((l) => l.genre === 'client_sans_nouvelle')
+    expect(servie.detail).toMatch(/^Client sans nouvelle depuis \d+ jours/)
+    const ligne = within(regler).getByText(servie.detail).closest('li')
+    expect(ligne.querySelector('.ch-auj__point')).toHaveAttribute('data-genre', 'client_sans_nouvelle')
+    expect(within(ligne).getByRole('link', { name: 'Donner des nouvelles' })).toHaveAttribute('href', '/chantiers?id=107')
+  })
+
+  const donnerDesNouvelles = async () => {
+    rendre(exemple())
+    const regler = screen.getByRole('region', { name: 'À régler maintenant' })
+    const utilisateur = userEvent.setup()
+    await utilisateur.click(within(regler).getByRole('button', { name: 'Donner des nouvelles' }))
+    return utilisateur
+  }
+  it('ACHT1904 — « Donner des nouvelles » propose le message WhatsApp bâti par le serveur ; rien ne s\'ouvre avant le geste', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+      const utilisateur = await donnerDesNouvelles()
+      const dialogue = await screen.findByRole('dialog')
+      expect(within(dialogue).getByText('Donner des nouvelles à Ferme Aït Lahcen')).toBeInTheDocument()
+      const [id, message] = installationsApi.getLienWhatsappChantier.mock.calls[0]
+      expect(id).toBe(107)
+      expect(within(dialogue).getByText(message)).toBeInTheDocument()
+      expect(message).not.toMatch(/\d/) // ni date ni chiffre : l'écran n'affirme rien
+      expect(ouvrir).not.toHaveBeenCalled()
+      await utilisateur.click(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }))
+      expect(ouvrir).toHaveBeenCalledWith('https://wa.me/212600000000?text=x', '_blank', 'noopener')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally { ouvrir.mockRestore() }
+  })
+  it('ACHT1904 — sans numéro au contact du chantier, le dialogue le dit', async () => {
+    installationsApi.getLienWhatsappChantier.mockReset().mockResolvedValue({ data: { wa_url: 'https://wa.me/?text=x' } })
+    await donnerDesNouvelles()
+    expect(within(await screen.findByRole('dialog')).getByText(/Aucun numéro de contact/)).toBeInTheDocument()
+  })
+  it('ACHT1904 — client opposé (409) : le motif du serveur est dit, aucun lien WhatsApp proposé', async () => {
+    const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+    const dire = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    try {
+      installationsApi.getLienWhatsappChantier.mockReset().mockRejectedValue({ response: { status: 409, data: { detail: motif } } })
+      await donnerDesNouvelles()
+      await waitFor(() => expect(dire).toHaveBeenCalledWith(motif))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally { dire.mockRestore() }
   })
 })

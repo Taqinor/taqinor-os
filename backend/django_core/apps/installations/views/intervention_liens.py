@@ -1,15 +1,55 @@
 """APUB6 — coupure du lien public du compte-rendu d'intervention, sortie de
-``intervention.py`` (fichier ≥ 2 000 lignes, C20)."""
+``intervention.py`` (fichier ≥ 2 000 lignes, C20). Porte aussi deux compléments
+de la même vue posés hors du fichier-mur : la garde « le lien du rapport reste
+au bureau » (ACHT1906) et le « jour N sur M » de la fiche d'une intervention
+(ACHT1518)."""
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.roles.permissions import DroitDeLaGrille
 from authentication.permissions import IsResponsableOrAdmin
 
+from ..permissions import peut_modifier_la_fiche
 from . import _openapi as oa
 
+# ACHT1906 / D-CHL5-15 — le technicien écrit ses notes (``noter``) ; envoyer ou
+# couper le lien du compte-rendu au client reste un geste du bureau.
+ACTIONS_DU_LIEN_RAPPORT = ('lien_rapport', 'couper_lien_rapport')
+MESSAGE_LIEN_RAPPORT_AU_BUREAU = (
+    "Le lien du compte-rendu est envoyé au client par le bureau. "
+    "Écrivez une note sur l'intervention : le bureau la lit.")
 
-class CouperLienRapportMixin:
+
+class LienRapportAuBureauMixin:
+    """ACHT1906 — refuse au rôle Technicien les deux gestes du lien du
+    compte-rendu, avant toute permission d'action (``check_permissions`` et
+    non ``get_permissions`` : la permission déclarée de chaque ``@action``
+    reste lisible par ``check_action_permission_override``). Même règle que la
+    fiche du chantier (``peut_modifier_la_fiche``) : seul ce rôle est visé."""
+
+    def check_permissions(self, request):
+        if (getattr(self, 'action', None) in ACTIONS_DU_LIEN_RAPPORT
+                and not peut_modifier_la_fiche(request.user)):
+            self.permission_denied(request, message=MESSAGE_LIEN_RAPPORT_AU_BUREAU)
+        super().check_permissions(request)
+
+
+class JourChantierMixin:
+    """ACHT1518 — ``GET interventions/<id>/`` sert ``jour_chantier`` : la même
+    valeur que « Ma journée » et le planning (``selectors_lot.jour_sur_total``,
+    la règle unique), ``null`` hors pose. Une requête de plus, sur la fiche
+    seulement (jamais sur la liste)."""
+
+    def retrieve(self, request, *args, **kwargs):
+        from ..selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+        interv = self.get_object()
+        data = dict(self.get_serializer(interv).data)
+        data['jour_chantier'] = jour_sur_total(interv, jours_de_pose_par_chantier(
+            interv.company, {interv.installation_id}))
+        return Response(data)
+
+
+class CouperLienRapportMixin(LienRapportAuBureauMixin, JourChantierMixin):
     @oa.extend_schema(request=None, responses=oa.OBJ)
     @action(detail=True, methods=['post'], url_path='couper-lien-rapport',
             permission_classes=[IsResponsableOrAdmin, DroitDeLaGrille('intervention_gerer')])  # ADRG79

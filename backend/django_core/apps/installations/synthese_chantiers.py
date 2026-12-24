@@ -42,6 +42,7 @@ from core.dates import aujourd_hui_local
 from .carte_chantier import initiale_equipe, phrase_reception, position_du_site, resumes_materiel
 from .date_de_pose import FENETRE_JOURS, poses_par_chantier
 from .models import Equipe, Installation, Intervention
+from .nom_client import nom_personne
 from .prochaine_action import voit_montants_vente
 from .retard_chantier import retard_du_chantier
 from .selectors_lot import statuts_avant_pose
@@ -615,7 +616,7 @@ def _nom_technicien(user):
     sans technicien (jamais un nom inventé)."""
     if user is None:
         return None
-    return (user.get_full_name() or '').strip() or user.username
+    return nom_personne(user)  # ACHT1503
 
 
 def _pks_clotures(queryset):

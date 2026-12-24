@@ -3,7 +3,7 @@
 from django.urls import path
 
 from .public_views import (
-    InterventionLienClientPublicView, InterventionRapportPdfPublicView,
+    DatePosePubliqueView, InterventionLienClientPublicView, InterventionRapportPdfPublicView,
     InterventionRapportPhotoPublicView, InterventionRapportPublicView,
 )
 
@@ -12,6 +12,10 @@ urlpatterns = [
     path('intervention/<str:token>/',
          InterventionLienClientPublicView.as_view(),
          name='installations-public-intervention'),
+    # ACHT1902 — le client confirme sa date de pose ou en propose une autre.
+    path('intervention/<str:token>/date-de-pose/',
+         DatePosePubliqueView.as_view(),
+         name='installations-public-date-de-pose'),
     # ZFSM2 — compte-rendu d'intervention signé (page + PDF), token distinct.
     path('intervention-rapport/<str:token>/',
          InterventionRapportPublicView.as_view(),

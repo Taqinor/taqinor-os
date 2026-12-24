@@ -1,5 +1,5 @@
 // Nouveau fichier car : composant neuf
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 import PretAPoser from './PretAPoser'
@@ -66,5 +66,69 @@ describe('ACHT1202 — PretAPoser', () => {
     const reduit = { ...exemple, nombre_ok: undefined, total: undefined, points: exemple.points.slice(0, 2) }
     const second = render(<PretAPoser pretAPoser={reduit} />)
     expect(compteur(second.container)).toBe('2 sur 2')
+  })
+
+  // ACHT1401 écart 2 — pas des lignes : 27 px dans la maquette (coche de 18 px
+  // + écart de 9 px). La ligne ne doit pas hériter de l'interligne 1.5 de la
+  // page (21 px, d'où 30 px mesurés au lot 2) : interligne explicite de 18 px.
+  it('pas de 27 px : interligne de 18 px sur la liste, écart de 9 px', () => {
+    render(<PretAPoser pretAPoser={exemple} />)
+    const liste = screen.getByRole('list')
+    expect(liste.style.lineHeight).toBe('18px')
+    expect(liste.style.gap).toBe('9px')
+    expect(parseInt(liste.style.lineHeight, 10) + parseInt(liste.style.gap, 10)).toBe(27)
+    expect(within(lignes()[0]).getByRole('img', { name: 'fait' }).getAttribute('height')).toBe('18')
+  })
+})
+
+/* ACHT1902 — recopie de `exemple*` de chantier_confirmation_date_pose.json
+   (contrat du lot srv-terrain, pas encore dans la branche d'intégration : à
+   remplacer par `reponseContrat` au pli). */
+const A_CONFIRMER = { installation: 12, etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, par: null,
+  date_proposee: null, proposee_le: null, tache: null, peut_confirmer: true }
+const CONFIRMEE = { ...A_CONFIRMER, etat: 'confirmee', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'telephone', par: 'Salma Idrissi' }
+
+describe('ACHT1902 — « Le client a confirmé »', () => {
+  const geste = () => screen.queryByRole('button', { name: /confirmé au téléphone/ })
+
+  it('à confirmer : cinquième ligne « en attente », compteur 4 sur 5, geste offert à qui peut', async () => {
+    const onConfirmer = vi.fn()
+    const { container } = render(<PretAPoser pretAPoser={exemple} confirmation={A_CONFIRMER} onConfirmer={onConfirmer} />)
+    expect(compteur(container)).toBe(`${exemple.nombre_ok} sur ${exemple.total + 1}`)
+    const derniere = lignes().at(-1)
+    expect(within(derniere).getByText('Le client a confirmé')).toBeInTheDocument()
+    expect(within(derniere).getByText('en attente')).toBeInTheDocument()
+    geste().click()
+    expect(onConfirmer).toHaveBeenCalledTimes(1)
+  })
+
+  it('sans le droit (technicien) : la ligne, sans geste', () => {
+    render(<PretAPoser pretAPoser={exemple} confirmation={{ ...A_CONFIRMER, peut_confirmer: false }} onConfirmer={() => {}} />)
+    expect(screen.getByText('Le client a confirmé')).toBeInTheDocument()
+    expect(geste()).toBeNull()
+  })
+
+  it('confirmée : ligne faite, dite « au téléphone · 19 déc. », plus de geste', () => {
+    const { container } = render(<PretAPoser pretAPoser={exemple} confirmation={CONFIRMEE} onConfirmer={() => {}} />)
+    expect(compteur(container)).toBe(`${exemple.nombre_ok + 1} sur ${exemple.total + 1}`)
+    expect(within(lignes().at(-1)).getByRole('img', { name: 'fait' })).toBeInTheDocument()
+    expect(screen.getByText('au téléphone · 19 déc.')).toBeInTheDocument()
+    expect(geste()).toBeNull()
+  })
+
+  it('autre date proposée : la date du client est dite', () => {
+    render(<PretAPoser pretAPoser={exemple} confirmation={{ ...A_CONFIRMER, etat: 'autre_date_proposee', date_proposee: '2026-12-28', tache: 481 }} />)
+    expect(screen.getByText('propose le 28 déc.')).toBeInTheDocument()
+  })
+
+  it('sans objet, non lue, ou point déjà servi : rien d’ajouté ni de doublé', () => {
+    const { container, rerender } = render(<PretAPoser pretAPoser={exemple} confirmation={{ ...A_CONFIRMER, etat: 'sans_objet', date: null }} />)
+    expect(lignes()).toHaveLength(exemple.points.length)
+    rerender(<PretAPoser pretAPoser={exemple} confirmation={null} />)
+    expect(lignes()).toHaveLength(exemple.points.length)
+    const servi = { ...exemple, total: 5, points: [...exemple.points, { cle: 'x', ok: false, libelle: 'Le client a confirmé', valeur: null }] }
+    rerender(<PretAPoser pretAPoser={servi} confirmation={A_CONFIRMER} />)
+    expect(screen.getAllByText('Le client a confirmé')).toHaveLength(1)
+    expect(compteur(container)).toBe(`${exemple.nombre_ok} sur 5`)
   })
 })

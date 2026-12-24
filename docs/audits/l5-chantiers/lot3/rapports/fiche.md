@@ -1,0 +1,52 @@
+# Chantiers L5, lot 3 — rapport du lot `fiche` (24/12/2026)
+
+Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chantiers-lot3` : 6188dad6f2). Contrats lus : `origin/lane/l5ch3-srv-terrain` (99f54bc42f), `origin/lane/l5ch3-srv-fiche` (085909c052), `chantier_changer_statut.json` (déjà intégré).
+**Les routes ACHT1902 et ACHT1903 n'ont encore que leur contrat** : à b5d337bb30, srv-terrain porte le modèle de confirmation, aucune URL `confirmation-date-pose` ni `photos-client`. Sans elles, la fiche n'affiche ni la ligne ni le bloc photos (lecture en échec = rien, jamais un état supposé). Rien de cela n'a été vu contre un vrai serveur.
+
+## Temps B, par tâche
+| Tâche | Commit | Ce qui est construit | Tests |
+|---|---|---|---|
+| ACHT1902 | 9a46aa29d4 | Cinquième ligne « Le client a confirmé » (en attente / au téléphone ou par son lien, avec le jour / propose le …). « Noter l'appel », si `peut_confirmer`, demande une confirmation puis envoie la date servie ; un 409 est dit avec sa phrase et l'état relu. Fil et fiche relus après la coche. | PretAPoser (5), FicheChantier (2) |
+| ACHT1903 | 04469be8e6 | Bloc « Photos pour le client » dans le fil, seulement si des photos sont proposées : voir en grand, Accepter, Retirer. « Prévenir le client » : message relu, puis WhatsApp par `lien-whatsapp` (409 si le client est opposé). Aucun envoi automatique. | PhotosDuClient (7) |
+| ACHT1500 / 1428 | 16aa3b1d1f | Champ « Statut » : le Directeur se voit offrir les étapes suivantes ; dialogue commun par l'intercepteur, rien de réécrit. « Marquer réceptionné » refusé disait un message générique : il dit la phrase du serveur. | cht22 (4) |
+| ACHT1510 | 53ffe9a62a | Aucune clé renommée. Neuve : `prochaine_echeance.pourcentage`, affiché sans être doublé quand le libellé le porte. Le reste (dépensé, dates et mentions de la frise, suivi par, accès, puissance) était déjà lu. | ArgentChantier (1) |
+| relevé en passant | 04469be8e6 | Erreur « entrées plus anciennes » du fil : écrite en blanc sur blanc, corrigée (`--ch-refus`). | non testé |
+
+ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
+
+## Contrôles
+- vitest : `fiche/` 8 fichiers, 76 verts ; `coque/` + InstallationsPage 5 fichiers, 75 verts ; InstallationDetail (9 fichiers) : 74 verts sur 75, le rouge venait de mon test, corrigé puis `cht22` relancé seul, 8 verts.
+- Tests de fiche et coque aussi rejoués avec les deux contrats de srv-fiche copiés puis retirés : 113 verts.
+- eslint : aucune erreur. `check_ownership.py` : OK. `check_forme_code.py` : NON CONCLUANT (clone superficiel) ; `InstallationDetail.jsx` passe de 2 272 à 2 238 lignes.
+
+## Pour l'orchestrateur
+1. **Prochaine action « Confirmer la date avec le client »** (écart 5) : absente des contrats et du code serveur lus. L'écran affiche ce qui est servi ; reste au serveur.
+2. **Compteur** : `pret_a_poser` ne sert pas le point du client ; la fiche l'ajoute à « N sur M » (4 sur 5, comme la maquette). S'il est servi un jour sous le libellé « Le client a confirmé », il n'est pas doublé.
+3. **Lien de suivi** : il expire le lendemain de l'intervention. Après, « Prévenir le client » le dit et ne prépare aucun message. Relire les photos deux jours plus tard ne permet donc plus de prévenir : décision serveur ou Reda.
+4. Au pli : les exemples ACHT1902 / 1903 sont recopiés dans mes tests ; à remplacer par `reponseContrat`.
+5. Écart 1 (lignes « Réservation … », auteurs) : fait par srv-fiche (7b3169a1cd, 28bd1467bb), rien à l'écran.
+
+## À juger à l'écran
+Pas de 27 px avec « Noter l'appel » dans la ligne ; hauteur de la colonne à cinq lignes ; bloc photos dans le fil ; dialogue « Passer outre » depuis « Mettre à jour ».
+
+## Lecteurs trouvés
+`dateCourte` : `FriseEtapes`, `PretAPoser`, `PhotosDuClient` (une seule copie, `fiche/dates.js`). Refus de statut : `handleSave`, `marquerReceptionne`. « Prêt à poser » : aussi lu par `CartesChantiers.jsx` (assistant), qui n'a pas la ligne du client.
+
+## Fichiers partagés touchés
+`frontend/src/api/installationsApi.js` (ajout seul, quatre appels). Nouveaux : `fiche/useConfirmationPose.js`, `fiche/PhotosDuClient.jsx` et son test, `fiche/ChampStatut.jsx`.
+
+---
+
+# Temps A (rappel, 24/12/2026)
+Tableau écrit avant le temps B ; les lignes « ATTEND » sont remplacées par ce qui précède.
+
+| Écart | État | Preuve |
+|---|---|---|
+| 2 (a) pas de 27 px de « Prêt à poser » | FERMÉ, b8fe8d8467 | cause : la ligne héritait l'interligne 1,5 de la page (21 px + 9 = 30) ; interligne explicite de 18 px sur la liste (18 + 9 = 27). `npx vitest run …/fiche/PretAPoser.test.jsx` : rouge avant (1 failed, 5 passed), vert après (6 passed). À juger à l'écran. |
+| hors tableau (a) interligne des cartes et de la frise | FERMÉ, 251fdd0132 | même cause vue en comparant la maquette : aucun interligne dans la maquette (« normal », environ 1,3), 1,5 hérité à l'écran (« Vendu », « Prochaine échéance », « Coût prévu », libellés et dates de la frise). Règle `line-height: 1.3` sur `.ch-fiche__colonne` et `.ch-fiche__haut > .ch-frise` (62-fiche.css). Test de la feuille dans `ArgentChantier.test.jsx` : rouge avant (1 failed, 6 passed), vert après. À juger à l'écran. |
+| 1 (a) lignes « Réservation … soldée », auteurs en courriel | ATTEND LE SERVEUR (ACHT1505, ACHT1503, ACHT1506, lot srv-fiche) | l'écran affiche `titre`, `detail`, `auteur` tels que servis (`FilChantier.jsx`), rien à réécrire, comme le dit le brief. |
+| 3 (c) dépensé, pourcentage de l'échéance, dates des étapes | ATTEND LE CONTRAT srv-fiche | l'écran lit déjà `cout.depense`, `prochaine_echeance.libelle`, `frise[].date` et `frise[].mention` ; si le contrat garde ces clés, rien à écrire ; sinon temps B. |
+| 4 (c) « suivi par », note d'accès, puissance de l'onduleur | ATTEND LE CONTRAT srv-fiche | l'écran lit déjà `client_site.suivi_par`, `client_site.acces`, `entete.resume_materiel`. |
+| 5 (d) ACHT1902, « Le client a confirmé » et coche du responsable | ATTEND LE CONTRAT srv-terrain | l'écran rend déjà tout point servi de `pret_a_poser` et la `prochaine_action` servie ; le geste de coche (route, droit) n'est pas construit. |
+| ACHT1903, relecture des 3 photos et « Prévenir le client » | ATTEND LE CONTRAT srv-terrain | pas construit (routes et clés inconnues). |
+
