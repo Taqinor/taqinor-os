@@ -126,6 +126,14 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup() })
 
+describe('FERMETURE — « Vous pouvez » ne dit que le possible', () => {
+  it('atelier fermé ou variante : ni « modifier » ni « retenir une variante » ; « archiver » reste (son bouton est là)', () => {
+    const detail = { ...DETAIL, permissions: { peut_modifier: true, peut_retenir_variante: true, peut_supprimer: true } }
+    render(<MemoryRouter><FicheCalepinage detail={detail} lectureSeule /></MemoryRouter>)
+    expect(screen.getByTestId('cal-fiche-permissions').textContent).toBe('Vous pouvezarchiver')
+  })
+})
+
 describe('FicheCalepinage — T4-X3-016 le menu Responsable connaît le lead', () => {
   it('relit les responsables possibles AVEC le lead du calepinage', async () => {
     rendre(DETAIL)

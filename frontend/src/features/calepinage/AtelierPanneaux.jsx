@@ -291,7 +291,7 @@ export default function AtelierPanneaux({
       {/* CAL17 — TOUT ce que le serveur publie sur ce calepinage, lu et rendu.
           Silencieuse tant que l'agrégat n'est pas arrivé : jamais une fiche de
           tirets qui aurait l'air de dire « rien à afficher ». */}
-      <FicheCalepinage detail={detail} onRelire={relire} />
+      <FicheCalepinage detail={detail} onRelire={relire} lectureSeule={enLectureSeule} />
 
       {!cible && (
         <p className="mt-2 text-xs text-muted-foreground" role="status">
