@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 // Tour 3 — « Sur le toit » : envois en cours, images sans réseau, pied, noms des tuiles, signature.
 const api = vi.hoisted(() => Object.fromEntries([
   'getPhotos', 'getSafety', 'getChecklist', 'ajouterPhotoMuet', 'getSerials', 'getSerialsAttendus',
-  'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
+  'cocherChecklist', 'getMemos', 'getInstallation', 'cocherSafety', 'signerSafety', 'supprimerSerial', 'getPreparation', 'syncField', 'departDepot', 'retourDepot',
 ].map((nom) => [nom, vi.fn()])))
 const vignettes = vi.hoisted(() => ({ garderDepuisImage: vi.fn(), lireVignette: vi.fn() }))
 vi.mock('../../api/installationsApi', () => ({ default: api }))
@@ -315,6 +315,49 @@ describe('Sur le toit — tour 5', () => {
     await act(async () => { relire(PHOTOS([slot('rails', 'Rails', [PRISE])])) })
     await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
     expect(tuile(container)).not.toHaveAttribute('data-attente')
+  })
+
+  it('T5-TOIT-3 — l’image vient du fichier pris, même si le navigateur donne `bytes()` aux fichiers', async () => {
+    const [creer, oublier] = [URL.createObjectURL, URL.revokeObjectURL]
+    const images = []
+    URL.createObjectURL = (b) => { images.push(b); return 'blob:prise' }
+    URL.revokeObjectURL = () => {}
+    let repondre
+    api.ajouterPhotoMuet.mockReturnValue(new Promise((ok) => { repondre = ok }))
+    const { container } = toit()
+    await userEvent.click(await screen.findByRole('button', { name: /^Rails/ }))
+    const fichier = Object.assign(photo(), { bytes: () => Promise.resolve(new Uint8Array(3)) })
+    await userEvent.upload(container.querySelector('footer input[type=file]'), fichier)
+    await waitFor(() => expect(tuile(container).querySelector('img')).toHaveAttribute('src', 'blob:prise'))
+    expect(images[0].size).toBe(3)
+    // Une fois envoyée, l'image prise reste le repli de l'image servie.
+    api.getPhotos.mockResolvedValue(PHOTOS([slot('rails', 'Rails', [PRISE])]))
+    await waitFor(() => expect(repondre).toBeTypeOf('function'))
+    await act(async () => { repondre({ data: {} }) })
+    await waitFor(() => expect(tuile(container).querySelector('img')).toHaveAttribute('src', PRISE.url))
+    fireEvent.error(tuile(container).querySelector('img'))
+    await waitFor(() => expect(tuile(container).querySelector('img')).toHaveAttribute('src', 'blob:prise'))
+    URL.createObjectURL = creer
+    URL.revokeObjectURL = oublier
+  })
+
+  it('T6-TOIT-1 — coche refusée : la case revient, « 1 en échec » avec son motif ; l’appui réessaie', async () => {
+    api.getChecklist.mockResolvedValue({ data: { items: [{ cle: 'a', libelle: 'Serrage', fait: false }] } })
+    api.cocherChecklist.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
+    api.syncField.mockRejectedValue({ response: { status: 500, data: { detail: 'Le serveur a refusé.' } } })
+    const { container } = toit()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Serrage' }))
+    const reessayer = await screen.findByRole('button', { name: '1 en échec. Réessayer maintenant' })
+    expect(screen.getByRole('checkbox', { name: 'Serrage' })).not.toBeChecked()
+    expect(pastille(container)).not.toHaveTextContent('Tout est envoyé')
+    expect(await screen.findByText(/Serrage — Le serveur a refusé/)).toBeInTheDocument()
+    api.syncField.mockImplementation(async (ops) => ({ data: { results: ops.map((o) => ({ client_op_id: o.client_op_id, status: 'applied' })) } }))
+    await waitFor(() => expect(reessayer).toBeEnabled())
+    await userEvent.click(reessayer)
+    await waitFor(() => expect(pastille(container)).toHaveTextContent('Tout est envoyé'))
+    const [op] = api.syncField.mock.calls.at(-1)[0]
+    expect(op).toMatchObject({ op_type: FIELD_OPS.COCHER_CHECKLIST, payload: { cle: 'a', fait: true } })
+    expect(op).not.toHaveProperty('libelle')
   })
 
   it('photo refusée par le serveur : la tuile redevient à prendre, l’envoi est dit en échec', async () => {

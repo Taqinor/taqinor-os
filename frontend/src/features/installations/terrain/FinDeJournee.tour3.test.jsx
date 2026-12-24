@@ -7,6 +7,7 @@ import FinDeJournee from './FinDeJournee'
 import { readCache } from '../../offlinesync/readCache'
 import { suivreEnvoi } from '../offline/envoisEnCours'
 import { ConfirmContext } from '../../../providers/confirm-context'
+import { noterMotEnvoye } from './etatJournee'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 const h = vi.hoisted(() => ({
@@ -341,5 +342,43 @@ describe('Tour 5 — Fin de journée', () => {
     expect(refus.textContent).toMatch(/[^.]\.$/)
     const bas = document.querySelector('.ch-fin__bas')
     for (const e of [refus, bandeau(), pied()]) expect(bas).toContainElement(e)
+  })
+})
+
+describe('Tour 6 — Fin de journée', () => {
+  const FINI = { statut: 'terminee', retour_depot_le: `${JOUR}T17:00:00Z` }
+  const ligne = (id, body, heure) => ({ id, body, created_at: `${JOUR}T${heure}:00Z` })
+  const PRECEDENT = ligne(4, 'Un mot pour demain : Rangée nord', '09:00')
+  const MASQUEE = ligne(9, '[montant réservé au bureau]', '17:00')
+  const carte = () => screen.findByRole('region', { name: 'Un mot pour demain' })
+
+  it('T5-FIN-1 — le refus du mot se lit dans sa carte, pas dans le bas collé', async () => {
+    h.api.noterMuet.mockRejectedValue({ response: { status: 500, data: { detail: 'Refus du serveur.' } } })
+    ouvrir()
+    await userEvent.type(champ(), 'Rangée sud')
+    await appuyer(/Terminer la journée/)
+    const refus = await screen.findByText(/note non enregistrée/)
+    expect(await carte()).toContainElement(refus)
+    expect(document.querySelector('.ch-fin__bas')).not.toContainElement(refus)
+    expect(champ()).toHaveValue('Rangée sud')
+  })
+  it('T6-FIN-1 — ligne masquée en entier, reconnue par son identifiant : jamais le mot précédent', async () => {
+    const stop = arret(FINI)
+    noterMotEnvoye(stop.id, 9)
+    h.api.getHistoriqueMuet.mockResolvedValue({ data: [PRECEDENT, MASQUEE] })
+    ouvrir(stop)
+    expect(await screen.findByText(/Votre mot est enregistré\. Il contient un montant réservé au bureau/)).toBeInTheDocument()
+    expect(await carte()).not.toHaveTextContent('Rangée nord')
+  })
+  it('T6-FIN-1 — ligne masquée non reconnue : « n’a pas pu être relu », jamais le mot précédent', async () => {
+    h.api.getHistoriqueMuet.mockResolvedValue({ data: [MASQUEE, PRECEDENT] })
+    ouvrir(arret(FINI))
+    expect(await screen.findByText(/n’a pas pu être relu/)).toBeInTheDocument()
+    expect(await carte()).not.toHaveTextContent('Rangée nord')
+  })
+  it('T6-FIN-1 — seule l’expression est masquée : le mot se relit, le reste intact', async () => {
+    h.api.getHistoriqueMuet.mockResolvedValue({ data: [PRECEDENT, ligne(9, 'Un mot pour demain : prévoir [montant réservé au bureau] et la nacelle', '17:00')] })
+    ouvrir(arret(FINI))
+    expect(await screen.findByText(/prévoir \[montant réservé au bureau\] et la nacelle/)).toBeInTheDocument()
   })
 })

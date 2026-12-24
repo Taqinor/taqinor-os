@@ -281,3 +281,5 @@ Contrôles : vitest → 46 passés ; eslint → 0 ; jetons → 5 passés ; `chec
 | RC6-1, RC6-4 | serveur | Pas à moi. |
 
 Restes du tour 5 : RC5-3 = RC6-2 ; RC5-5 = RC6-3 ; RC5-6 = RC6-5 (fait) ; RC5-7 = RC6-6 ; RC5-8 serveur ; RC5-14 = RC6-9 ; RC5-17 = RC6-10 ; RC5-18 à 21 = RC6-11 à 14.
+
+Contrôles du tour 6 (après fusion de `origin/dev-l5-chantiers-lot3`) : `npm run test:unit` → 1173 fichiers, 15 780 tests passés ; écran Réception → 47 passés ; eslint → 0 ; jetons → 5 passés ; `test_check_choices_declares`, `check_api_shapes`, `check_frontend_errors`, `check_garde_contact`, `check_liste_page1`, `check_tests_source_regex`, `check_api_contract` → tous OK. Rien vu à l'écran.
