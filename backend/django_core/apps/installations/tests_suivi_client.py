@@ -1198,6 +1198,15 @@ class ContratLot3FormeTests(SimpleTestCase):
                     mock.patch.object(crm, 'suivi_du_lead', return_value={'commercial': compte}):
                 lu = suivi_client._conseiller(SimpleNamespace(company=1, lead_id=2))
             self.assertEqual(lu and lu['prenom'], attendu, identifiant)
+        # PC5-03 — la MÊME règle pour le chef d'équipe et le compte rendu :
+        # « Rev » d'un compte sans nom de famille (identifiant rev.chef) ne
+        # donne pas « L'équipe de Rev ».
+        for prenom, nom, identifiant, attendu in (
+                ('Rev', '', 'rev.chef', None), ('Rev', '', 'reviseur', None),
+                ('Hamza', 'Alami', 'hamza.alami', 'Hamza'), ('Hamza', '', 'tech-03', 'Hamza')):
+            compte = SimpleNamespace(first_name=prenom, last_name=nom, username=identifiant, email='')
+            self.assertEqual(suivi_client.nom_public(compte), attendu, identifiant)
+            self.assertEqual(suivi_client._prenom(compte), attendu, identifiant)
         compte = SimpleNamespace(first_name='hkarim', username='hkarim.benali', email='')
         self.assertIsNone(suivi_client.nom_public(compte))
         compte.first_name = 'Karim'

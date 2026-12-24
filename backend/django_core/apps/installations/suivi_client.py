@@ -89,11 +89,26 @@ def nom_public(user):
     interdits = {(getattr(user, 'username', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').strip().lower(),
                  (getattr(user, 'email', '') or '').split('@')[0].strip().lower()}
-    identifiant = (getattr(user, 'username', '') or '').strip().lower()
-    if not est_un_prenom(nom) or nom.lower() in interdits - {''} or (
-            nom.islower() and identifiant.startswith(nom)):
+    if not est_un_prenom(nom) or nom.islower() or nom.lower() in interdits - {''} \
+            or tire_de_l_identifiant(nom, user):
         return None
     return nom
+
+
+def tire_de_l_identifiant(prenom, compte):
+    """PC5-03 — LA règle de toutes les sorties vers le client (page, compte
+    rendu, équipe, conseiller) : le « prénom » d'un compte SANS nom de famille
+    qui n'est que le début de son identifiant ou de son courriel (« Rev » de
+    ``rev.chef``, « Hkarim » de ``hkarim``) est une saisie machinale, pas un
+    prénom renseigné — aucun nom n'est alors servi (« votre équipe », « votre
+    conseiller »). Avec un nom de famille, « Karim » de ``karim.benali`` est
+    bien un prénom."""
+    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
+        return False
+    debut = (prenom or '').strip().lower()
+    return bool(debut) and any(
+        (identifiant or '').strip().lower().startswith(debut)
+        for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')))
 
 
 def arrivee_a_venir(intervention, jour=None):
@@ -242,23 +257,11 @@ def _conseiller(installation):
 
 
 def _tire_de_l_identifiant(prenom, installation):
-    """Le « prénom » du compte du conseiller n'est que son identifiant (ou le
-    début de son identifiant ou de son courriel, avant « . », « _ », « - »,
-    « @ ») ET le compte ne porte aucun nom de famille : une saisie machinale,
-    pas un prénom renseigné. Avec un nom de famille, « Karim » de
-    « karim.benali » est bien un prénom."""
-    import re
-
+    """Le prénom du conseiller (commercial du lead) n'est que son identifiant
+    (``tire_de_l_identifiant``, la règle de toutes les sorties client)."""
     from apps.crm.selectors import suivi_du_lead
-    compte = suivi_du_lead(getattr(installation, 'company', None),
-                           getattr(installation, 'lead_id', None))['commercial']
-    if compte is None or (getattr(compte, 'last_name', '') or '').strip():
-        return False
-    debuts = set()
-    for identifiant in (getattr(compte, 'username', ''), getattr(compte, 'email', '')):
-        identifiant = (identifiant or '').strip().lower()
-        debuts |= {identifiant, re.split(r'[._@-]', identifiant)[0]}
-    return prenom.lower() in debuts - {''}
+    return tire_de_l_identifiant(prenom, suivi_du_lead(
+        getattr(installation, 'company', None), getattr(installation, 'lead_id', None))['commercial'])
 
 
 def _chemin_compte_rendu(jeton):
