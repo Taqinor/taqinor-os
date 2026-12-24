@@ -707,7 +707,8 @@ describe('BoutonCalculer — écriture restée sans réponse', () => {
   const rendreBouton = (props) => render(
     <MemoryRouter><BoutonCalculer calepinageId={1} data={perime} intervalleMs={5} {...props} /></MemoryRouter>,
   )
-  const enFile = { ...perime, simulation_automatique: { en_cours: true, job_id: null, manquants: [], raison: null, dernier_echec: null } }
+  const enFile = contrat('exemple_perime') // le contrat servi, avec le seul drapeau « en file » levé
+  enFile.simulation_automatique.en_cours = true
 
   it('simulation : le serveur la dit en file ⇒ l’écran se rafraîchit, aucun refus', async () => {
     calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
