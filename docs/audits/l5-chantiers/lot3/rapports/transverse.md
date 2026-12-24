@@ -50,3 +50,13 @@ Règle serveur lue sur `lane/l5ch3-srv-terrain` (db47de9993, `droits_interventio
 - « Émettre » n'est pas une intervention : c'est le geste des actes (`peut_emettre`), que D-CHL5-22 laisse au Technicien.
 
 À trancher : la réaffectation du technicien reste offerte à tous sur Interventions alors que le serveur la refuse au Technicien ; aucune clé ne la porte. Planning : les cartes de la nouvelle vue lisent déjà `peut_modifier` ; l'ancien glisser qui change la date (vers la ligne 425) n'a pas été vérifié par profil.
+
+## CI rouge de l'intégration, 24/12 (d759962d4a)
+- `SeedDemoNomsDesComptesTest` : `@override_settings(DEBUG=True)` posé, comme les autres classes. Test non lancé ici (pas de base) : la CI tranche.
+- `check_test_placement` reste ROUGE, sur 3 fichiers. La garde ne lit pas la mention dans le fichier (`PhotosDuClient.test.jsx` la porte déjà) : elle la cherche sur une tâche COCHÉE d'un plan, que je ne peux pas cocher. Aucune modification de ces fichiers de test n'y change rien. À ajouter par l'orchestrateur en fin de ligne quand il coche, essayé sur une copie jetable (garde verte) :
+  - ACHT1903 : « Nouveau fichier car : composant neuf (`frontend/src/features/installations/fiche/PhotosDuClient.test.jsx`). »
+  - ACHT1407 : « Nouveau fichier car : règle partagée neuve, lue par deux écrans (`frontend/src/features/installations/terrain/etatJournee.test.js`). »
+  - ACHT1528 : « Nouveau fichier car : règle neuve (`backend/django_core/apps/installations/tests_reserve_retiree.py`). »
+- Mon fichier `InterventionsPage.acht1529.test.jsx` était refusé aussi (id de tâche dans le nom) : ses dix tests sont dans `InterventionsPage.cht8.test.jsx`, 108 tests verts sur le dossier.
+- `check_forme_code` est ROUGE aussi, deux constats. (a) `srv-terrain`, `views/intervention_liens.py`, `MESSAGE_INTERVENTION_AU_BUREAU = MESSAGE_RESERVE_AU_BUREAU` est une façade. Supprimer l'alias et employer `MESSAGE_RESERVE_AU_BUREAU` partout, tests compris.
+  (b) `backend/django_core/apps/installations/selectors.py` (3 760 lignes) grossit de 3 lignes logiques, budget 0 : en extraire autant vers un module voisin.
