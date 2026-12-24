@@ -162,7 +162,7 @@ const calepinageApi = {
     // CAL21 — comparatif des variantes, conforme à
     // `contract_samples/variantes_comparer.json`. Les ÉCARTS viennent du
     // serveur : un écran ne les recalcule jamais.
-    comparer: (id) => api.get(`${pivot(id)}comparer/`),
+    comparer: (id) => api.get(`${pivot(id)}comparer/`, { silencieuxExpiration: true, timeout: 60000 }), // l'écran dit lui-même l'échec
 
     // CAL243 — les équipements RETENUS et leur complétude de fiche
     // (`contract_samples/calepinage_equipements.json`). Lecture PURE : aucune
