@@ -751,20 +751,50 @@ class ResultatDUnAncienRaccordementTest(SimpleTestCase):
         self.assertIs(servi['simulation_perimee'], False, servi['motif'])
         self.assertEqual(servi['production']['hors_chaine']['modules'], 5)
 
-    def test_le_rapport_d_etude_ne_dit_qu_un_nombre_de_panneaux_non_raccordes(self):
-        """P05-1 — résultat gardé par son devis, rangé avec 5 panneaux hors chaîne, 1 aujourd'hui : l'écran et le
-        rapport disent le nombre du jour, et lui seul."""
+    def _rapport_et_ecran(self, pivot):
+        """Ce que le client lit (le rapport d'étude) et ce que sert ``GET resultat/`` à l'écran de l'équipe."""
         import html
-        import re
 
         from apps.calepinage.services.rapport import construire_rapport, html_de_rapport
+        from apps.calepinage.views.electrique import _avec_note_interne
 
+        servi = _servi(pivot, materiel=self.materiel)
+        page = html.unescape(html_de_rapport(construire_rapport(pivot, resultat=servi,
+                                                                resultat_stocke=pivot.resultat)))
+        return _avec_note_interne(servi, pivot), page
+
+    def _nombres_dits(self, textes):
+        import re
+
+        return set(re.findall(r'(\d+) panneaux? (?:n’|n\'|ne )(?:est|sont) raccordés?', textes))
+
+    def test_resultat_garde_la_phrase_de_production_dit_le_nombre_de_cette_production(self):
+        """P05-1 — résultat gardé par son devis, rangé avec 5 panneaux hors chaîne, 1 aujourd'hui : la production
+        servie en exclut 5, c'est le seul nombre que le client lit ; le raccordement du jour est dit à part."""
         envoye = self._pose(8, 19)
         self._range_avant(envoye)
         with mock.patch('apps.calepinage.services.verrou.devis_garde_le_resultat', return_value=True):
-            servi = _servi(envoye, materiel=self.materiel)
-            page = html.unescape(html_de_rapport(construire_rapport(
-                envoye, resultat=servi, resultat_stocke=envoye.resultat)))
+            servi, page = self._rapport_et_ecran(envoye)
+        self.assertEqual(servi['production']['hors_chaine']['modules'], 5)
+        self.assertEqual(servi['panneaux_non_raccordes']['modules'], 5)
+        self.assertEqual(self._nombres_dits(page), {'5'})
+        self.assertIn('22 des 27', page)
+        self.assertEqual(self._nombres_dits(' '.join(servi['avertissements'])), {'5'})
+
+    def test_resultat_relance_un_seul_nombre_partout(self):
+        envoye = self._pose(8, 19)
+        self._range_avant(envoye)
+        _simuler(envoye, materiel=self.materiel)
+        servi, page = self._rapport_et_ecran(envoye)
         self.assertEqual(servi['panneaux_non_raccordes']['modules'], 1)
-        self.assertEqual(set(re.findall(r'(\d+) panneaux? (?:n’|n\'|ne )(?:est|sont) raccordés?', page)), {'1'})
-        self.assertFalse([t for t in servi['avertissements'] if t.startswith('5 panneaux')])
+        self.assertEqual(self._nombres_dits(page), {'1'})
+        self.assertEqual(self._nombres_dits(' '.join(servi['avertissements'])), {'1'})
+        self.assertNotIn('note_interne', servi)
+
+    def test_dossier_complet_aucune_phrase(self):
+        complet = self._pose(8, 18)
+        _simuler(complet, materiel=self.materiel)
+        servi, page = self._rapport_et_ecran(complet)
+        self.assertIsNone(servi['panneaux_non_raccordes'])
+        self.assertEqual(self._nombres_dits(page + ' '.join(servi['avertissements'])), set())
+        self.assertNotIn('note_interne', servi)

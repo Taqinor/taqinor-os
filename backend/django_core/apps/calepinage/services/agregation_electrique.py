@@ -215,21 +215,18 @@ def motif_raccordement_change(resultat, document, porteur=None):
     return '' if devis_garde_le_resultat(porteur) else MOTIF_RACCORDEMENT_A_RELANCER
 
 
-def non_raccordes_du_jour(production, electrique, messages):
-    """P05-1 — la clé servie ``panneaux_non_raccordes`` : UN nombre, celui du jour (la table d'affectation servie).
+def non_raccordes_de_la_production(production, electrique, messages):
+    """P05-1 — la clé servie ``panneaux_non_raccordes`` : le nombre RANGÉ avec la production servie, le seul qui parle
+    d'elle (rapport d'étude, écran Résultats, « Montrer au client »).
 
-    Un résultat gardé par son devis a pu ranger un autre nombre : sa phrase est alors retirée de ``messages``
-    (modifiée en place), et ``None`` est rendu quand plus aucun panneau n'est hors chaîne. Sans aucune chaîne dans
-    la table (micro-onduleurs…), le nombre rangé reste le seul."""
-    servis = non_raccordes_servis(production)
-    table = (electrique or {}).get('affectation') or ()
-    if not servis or not any(ligne.get('chaine') is not None for ligne in table):
-        return servis
-    nombre = sum(1 for ligne in table if ligne.get('chaine') is None)
-    if nombre == servis['modules']:
-        return servis
-    messages[:] = [texte for texte in messages if texte != servis['phrase']]
-    return {'modules': nombre, 'phrase': phrase_non_raccordes(nombre)} if nombre else None
+    La phrase du raccordement d'aujourd'hui, quand il diffère (résultat gardé par son devis), est retirée de
+    ``messages`` (modifiée en place) : elle dirait un autre nombre « pas compté dans la production »."""
+    hors = (production or {}).get('hors_chaine') if isinstance(production, dict) else None
+    if isinstance(hors, dict):
+        jour = panneaux_non_raccordes({'electrique': electrique})[0]
+        if jour and jour != hors.get('modules'):
+            messages[:] = [texte for texte in messages if texte != phrase_non_raccordes(jour)]
+    return non_raccordes_servis(production)
 
 
 def plans_raccordes(plans, affectation):
