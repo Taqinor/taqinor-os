@@ -564,7 +564,7 @@ function EditionSchema({ id, donnees, onPoste, lectureSeule = false }) {
       .catch(async (err) => {
         // Un délai dépassé ou une 5xx n'est pas un refus : la planche est relue avant de dire quoi que ce soit.
         if (sansRefus(err)) {
-          const relu = await Promise.resolve(calepinageApi.calepinages.schemaUnifilaire(id)).catch(() => null)
+          const relu = await Promise.resolve(calepinageApi.calepinages.schemaUnifilaire(id, { suppressErrorToast: true })).catch(() => null)
           const verdict = relu?.data ? editionEnregistree(corps, relu.data.blocs) : null
           if (verdict) {
             accueillir(relu.data)

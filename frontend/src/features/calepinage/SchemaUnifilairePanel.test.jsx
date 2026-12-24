@@ -551,6 +551,15 @@ describe('SchemaUnifilairePanel — édition des libellés et repères (ACAL161)
     expect((await screen.findByTestId('acal161-bandeau')).textContent).toBe(SANS_REPONSE)
   })
 
+  it('délai dépassé et relecture en échec : un seul message, la relecture ne pose pas de bulle', async () => {
+    await delaiPuisRelu('Comptage de production')
+    calepinageApi.calepinages.schemaUnifilaire.mockRejectedValue(new Error('coupé'))
+    await userEvent.type(champ('libelles', 'compteur_production'), ' bis')
+    await userEvent.click(screen.getByTestId('acal161-enregistrer'))
+    expect((await screen.findByTestId('acal161-bandeau')).textContent).toBe(SANS_REPONSE)
+    expect(calepinageApi.calepinages.schemaUnifilaire).toHaveBeenLastCalledWith(12, { suppressErrorToast: true })
+  })
+
   it('un repère modifié part, un champ vidé envoie null, sans toucher = aucun envoi', async () => {
     servir(AVANT)
     calepinageApi.calepinages.enregistrerEditionSld.mockResolvedValue({ data: APRES })

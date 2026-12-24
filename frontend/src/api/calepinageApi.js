@@ -207,7 +207,7 @@ const calepinageApi = {
     // composé PAR LE SERVEUR (même moteur que le devis, `core.electrique`) :
     // l'écran l'affiche, il ne dessine rien. `svg: null` + `bloquants` quand
     // la conception ne permet pas de dessiner — jamais un schéma approximatif.
-    schemaUnifilaire: (id) => api.get(`${pivot(id)}schema-unifilaire/`),
+    schemaUnifilaire: (id, config) => api.get(`${pivot(id)}schema-unifilaire/`, config),
 
     // CAL247 — les dossiers réglementaires
     // (`contract_samples/dossiers_reglementaires.json`).
