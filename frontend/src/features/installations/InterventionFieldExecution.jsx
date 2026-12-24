@@ -743,12 +743,13 @@ export function PhotosPanel({ intervention, onChanged }) {
             <span className="font-medium text-muted-foreground">{label}</span>
             {slots.map((slot) => (
               <div key={slot.cle} className="rounded border border-border p-2">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5">
+                {/* Rejeu P4-1 (défaut 7) — à 390 px, les trois gestes passent SOUS le nom, jamais hors de l'écran. */}
+                <div data-tete-creneau className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-wrap items-center gap-1.5">
                     {slot.libelle}
                     {slot.obligatoire && <Badge tone="danger">Obligatoire</Badge>}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Button size="sm" variant="outline" disabled={busy}
                       onClick={() => pick(slot.cle)}>
                       <Camera className="size-4" aria-hidden="true" /> Photo

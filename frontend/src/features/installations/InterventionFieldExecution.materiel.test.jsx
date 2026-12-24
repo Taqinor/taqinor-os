@@ -166,6 +166,19 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
   })
 })
 
+describe('PhotosPanel — rejeu P4-1', () => {
+  const avecPhoto = { data: { groupes: { avant: [{ cle: 's1', libelle: 'Toiture avant pose', obligatoire: true, photos: [
+    { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: null }] }] }, autres: [], obligatoires_manquants: [] } }
+  it('défaut 7 — Photo, Rafale et Caméra passent à la ligne au lieu de sortir de l’écran', async () => {
+    api.getPhotos.mockResolvedValue(avecPhoto)
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    const gestes = (await screen.findByRole('button', { name: 'Caméra' })).parentElement
+    expect(within(gestes).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Photo', 'Rafale', 'Caméra'])
+    expect(gestes).toHaveClass('flex-wrap')
+    expect(gestes.closest('[data-tete-creneau]')).toHaveClass('flex-wrap')
+  })
+})
+
 // ACHT1350 — « Sur le toit » : arrêt lu du contrat `ma_tournee_journee`, plus les
 // champs du sérialiseur d'intervention (arrivée déclarée, client).
 describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
