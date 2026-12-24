@@ -688,6 +688,11 @@ describe('ReglagesUtilises — prop ouvert (ACAL698)', () => {
 /* ACAL995 — ce que le devis annoncera, lu dans `chiffrage` (design-context, ACAL993 ;
    forme `ventes/chiffrage_conception.json`, ACAL991). La simulation vaut la production
    de l'exemple « pose réelle » du même contrat (98 576 kWh) : écart −11,5 %. */
+/* P08-1 — la pose servie posée dans le plan de la conception « ville » : le cas où son chiffre est bien celui de la pose. */
+const alaConception = (data) => {
+  data.pose.pans = data.pose.pans.map((p) => ({ ...p, azimut_deg: 180, inclinaison_deg: 20 }))
+}
+
 describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () => {
   const ville = exempleContrat('ventes', 'chiffrage_conception', 'exemple_ville')
   const pose = exempleContrat('ventes', 'chiffrage_conception', 'exemple')
@@ -695,12 +700,27 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
     r.data.pose.kwc = kwcPose // la pose a la taille de la conception (71 kWc), sauf quand le test la change
+    alaConception(r.data) // P08-1 — et son plan (plein sud 20°), sauf quand le test le change
     if (conception !== undefined) r.data.conception = conception
     if (surcharge) surcharge(r.data)
     calepinageApi.calepinages.resultat.mockResolvedValue(r)
   }
   let kwcPose = 71
   beforeEach(() => { kwcPose = 71 })
+
+  const surLePan = (azimut, inclinaison) => (data) => {
+    data.pose.pans = [{ ...data.pose.pans?.[0], azimut_deg: azimut, inclinaison_deg: inclinaison }]
+    data.production = null
+    data.ecart_devis = null
+  }
+
+  it('P08-1 — pose à l’est, conception estimée plein sud : la ligne dit la phrase, aucun kWh', async () => {
+    simule(null, surLePan(90, 10))
+    rendreAvec(ville, false)
+    const ligne = await screen.findByTestId('acal995-devis-annonce')
+    expect(ligne).toHaveTextContent('votre pose orientée est 10° n’est pas encore simulée')
+    expect(ligne).not.toHaveTextContent('kWh/an')
+  })
 
   // T4-X9-004 — « Moteur du devis sur cette pose (aucun devis lié) : 7 037 kWh/an … (étude technique : +31,2 %) » : 7 037 kWh
   // était la production de la conception (4,40 kWc), pas de la pose (5,68 kWc), et le pourcentage comparait deux tailles.
@@ -791,6 +811,7 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const { publierResultat } = await import('../atelier/simulationFraiche')
     const apres = reponseContrat('calepinage', 'calepinage_resultat', 'exemple').data
     apres.pose.kwc = 5.68
+    alaConception(apres)
     act(() => publierResultat(1, apres))
     const ligne = screen.getByTestId('acal995-devis-annonce')
     expect(ligne).toHaveTextContent('Conception du lead (71,00 kWc)')
@@ -914,6 +935,7 @@ describe('ACAL995 — « Le devis annonce » seulement hors pose réelle', () =>
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = pose.production_annuelle_kwh.valeur
     r.data.pose.kwc = kwcPose
+    alaConception(r.data)
     let rendre
     calepinageApi.calepinages.resultat.mockReturnValue(new Promise((resolu) => { rendre = resolu }))
     rendreAvec(ville)
@@ -1030,6 +1052,7 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
     r.data.production.total.p50_kwh = exempleContrat('ventes', 'chiffrage_conception', 'exemple').production_annuelle_kwh.valeur
     r.data.pose.kwc = 71
+    alaConception(r.data)
     r.data.conception = null
     r.data.ecart_devis = null
     calepinageApi.calepinages.resultat.mockResolvedValue(r)
@@ -1038,6 +1061,21 @@ describe('ACAL995 — la ligne du devis annoncé est à l’étape Résultats, e
     calepinageApi.parametres.get.mockResolvedValue({ data: {} })
   }
   const contexte = { chiffrage: ville, calepinage: {} }
+
+  it('P08-1 — pose à l’est : « Production de la conception » et la ligne du devis n’attribuent aucun kWh à la pose, la phrase une seule fois', async () => {
+    servirSansDevis()
+    const r = reponseContrat('calepinage', 'calepinage_resultat', 'exemple')
+    Object.assign(r.data, { production: null, ecart_devis: null })
+    r.data.pose.pans = [{ ...r.data.pose.pans?.[0], azimut_deg: 90, inclinaison_deg: 10 }]
+    r.data.conception = { production_annuelle_kwh: ville.production_annuelle_kwh.valeur }
+    calepinageApi.calepinages.resultat.mockResolvedValue(r)
+    render(<MemoryRouter><EtapeResultats calepinageId={1} contexte={contexte} /></MemoryRouter>)
+    const phrase = await screen.findByText(/votre pose orientée est 10° n’est pas encore simulée/, {}, { timeout: 4000 })
+    expect(phrase.closest('[data-zone="production-conception"]')).not.toBeNull()
+    expect(screen.getAllByText(/n’est pas encore simulée/)).toHaveLength(1)
+    expect(document.body.textContent.replace(/\s/g, ' ')).not.toContain(
+      formatNumber(ville.production_annuelle_kwh.valeur, { decimals: 0 }).replace(/\s/g, ' '))
+  })
 
   it('sans devis lié, « standard ville » : la ligne est dans l’étape, une seule fois, hors du panneau « Avancé »', async () => {
     servirSansDevis()
