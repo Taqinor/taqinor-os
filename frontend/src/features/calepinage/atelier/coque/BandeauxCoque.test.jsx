@@ -1588,3 +1588,31 @@ describe('P100-01 — des nombres à 6 chiffres passent à la ligne dans la puce
     expect(vu('.cal-indicateur-valeur').textOverflow).not.toBe('ellipsis')
   })
 })
+
+/* T109-1 — au téléphone, la raison d'un chiffre absent prend sa propre rangée sous les indicateurs. jsdom n'évalue pas les
+   requêtes de média : les règles « téléphone » des feuilles réelles sont appliquées à la main, puis les styles calculés lus. */
+describe('T109-1 — la raison d’un chiffre absent passe à la ligne sous l’indicateur (téléphone et tablette)', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const poser = (texte) => { const s = document.createElement('style'); s.textContent = texte; document.head.appendChild(s); return s }
+  const feuilles = () => ['49-jetons-v2.css', '50-coque-atelier.css', '51-etape-toit.css', '52-etape-panneaux.css', '56-coque-responsive.css']
+    .map((f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8'))
+  it.each([['(max-width: 639px)'], ['(min-width: 640px) and (max-width: 1023px)']])('média %s', (requete) => {
+    const posees = feuilles().map(poser)
+    const regles = posees.flatMap((s) => [...s.sheet.cssRules]).filter((r) => r.media?.mediaText === requete)
+      .flatMap((r) => [...r.cssRules].map((c) => c.cssText))
+    expect(regles.length).toBeGreaterThan(0)
+    poser(regles.join('\n'))
+    for (const classe of ['cal-pan-puce', 'cal-sur-carte-resume']) {
+      document.body.innerHTML = `<div class="rp9-host cal-coque" data-expert="0"><div class="cal-coque-sur-carte">
+        <div class="cal-carte-flottante ${classe}" data-raison="1"><div>a</div><div>b</div><div>c</div>
+        <p class="cal-raison-valeur">Production non calculée : un motif long</p></div></div></div>`
+      const vu = (s) => getComputedStyle(document.querySelector(s))
+      expect(vu(`.${classe}`).flexWrap).toBe('wrap')
+      expect(vu(`.${classe}`).height).not.toBe('62px')
+      expect(vu('.cal-raison-valeur').display).toBe('block')
+      expect(vu('.cal-raison-valeur').flexBasis).toBe('100%')
+      expect(vu('.cal-raison-valeur').whiteSpace).toBe('normal')
+      expect(vu('.cal-raison-valeur').textOverflow).not.toBe('ellipsis')
+    }
+  })
+})

@@ -136,6 +136,15 @@
 /* Téléphone et tablette (56-coque-responsive.css) : les enfants au-delà du troisième sont cachés et chaque enfant prend
    `flex: 1 1 auto` — la phrase reste visible, sur sa propre ligne. */
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase { display: block; flex: 1 0 100%; }
+/* T109-1 — la raison d'un chiffre absent (puce Panneaux et bande du Toit) : sa propre rangée sous les indicateurs, entière.
+   La carte grandit et passe à la ligne ; 0,5,0 au moins : au-dessus du `nowrap` et des enfants cachés de la feuille 56. */
+.rp9-host.cal-coque .cal-coque-sur-carte :is(.cal-pan-puce, .cal-sur-carte-resume)[data-raison] {
+  flex-wrap: wrap; height: auto; white-space: normal; row-gap: 4px;
+}
+.rp9-host.cal-coque .cal-coque-sur-carte :is(.cal-pan-puce, .cal-sur-carte-resume)[data-raison] > p.cal-raison-valeur {
+  display: block; flex: 1 0 100%; min-width: 0; margin: 0; padding: 4px 10px 2px; font-size: 0.8125rem; line-height: 1.35;
+  color: var(--cal-texte-2); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
 .cal-coque .cal-pan-puce .cal-indicateur + .cal-indicateur::before {
   content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--cal-filet-fort);
 }

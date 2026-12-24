@@ -13,6 +13,7 @@ import { SurCarte } from '../emplacements'
 import { ContexteCoque } from '../contexteCoque'
 import { BoutonMarine, CarteFlottante, Icone, Indicateur, Segmente } from '../primitives'
 import useTablette from '../useTablette'
+import { separerRaison } from '../raisonValeur' // T109-1
 import { BESOIN_MAX, chiffreMaxEnAttente, contextePan, garderOmbre, gestes, ombreGardee, phraseTaillesDeLaBande, useAttenteBornee, useConstructeur, usePoseVivante } from './panneaux/constructeur'
 import ToitTerrasse from './panneaux/ToitTerrasse'
 import { jourMois, ligneModule } from './panneaux/formats'
@@ -936,7 +937,14 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       ['De la consommation', partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
-  const lus = indicateurs.filter(([, valeur]) => valeur)
+  // T109-1 — la case garde « non calculée » ; la raison entière descend sur sa rangée (carte et poignée du tiroir).
+  const raisons = []
+  const lus = indicateurs.filter(([, valeur]) => valeur).map(([libelle, valeur, aide]) => {
+    const separee = separerRaison(libelle, valeur)
+    if (!separee) return [libelle, valeur, aide]
+    raisons.push(separee.raison)
+    return [libelle, separee.court, aide]
+  })
   // ACAL2138 — Panneaux / Puissance / Production, les valeurs MÊMES de la carte, publiées pour la poignée du tiroir (téléphone).
   const resumeTiroir = lus.filter(([libelle]) => libelle !== 'Total du site' && libelle !== 'De la consommation')
     .map(([libelle, valeur], i) => ({ libelle, valeur, court: i === 0 && /^\d+$/.test(valeur) ? `${valeur} panneau${Number(valeur) > 1 ? 'x' : ''}`
@@ -973,7 +981,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
   if (lus.length === 0 && !phrase && !echecLecture && !aRefaireTexte && !enCoursTexte && !incompleteTexte && !nonRaccordesTexte && !nulleTexte) return null
   return (
-    <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume">
+    <CarteFlottante className="cal-pan-puce" data-testid="cal-sur-carte-resume" data-raison={raisons.length ? '1' : undefined}>
       {lus.map(([libelle, valeur, aide]) => (
         <Indicateur key={libelle} libelle={aide && !tablette ? <>{libelle}{aide}</> : libelle} valeur={/\d/.test(valeur) ? <ValeurUnite texte={valeur} />
           : valeur === '—' && libelle === 'De la consommation' ? (publiee ? <PartPuceOmise court={partPubliee?.court} motif={partPubliee?.motif} postes={prixManquants} />
@@ -981,6 +989,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
               court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
+      {raisons.map((raison) => <p key={raison} className="cal-raison-valeur">{raison}</p>)}
       {tablette && lus.some(([, , aide]) => aide) && <SourcesDesChiffres lus={lus} />}
       {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
       {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}

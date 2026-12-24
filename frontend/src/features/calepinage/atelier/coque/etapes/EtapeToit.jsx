@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PARAM_CHAMP } from '../../ouvrirChamp'
 import { PARAM_ONGLET } from '../../onglets'
+import { separerRaison } from '../raisonValeur' // T109-1
 import SaisiePente from '../../../SaisiePente'
 import { destinationDuPanNomme, panParDefaut, sourceDePente, zonesDuDocument } from '../../../SaisiePente.helpers'
 import useDocumentCalepinage from '../../../useDocumentCalepinage'
@@ -586,19 +587,21 @@ function besoinAffiche(facture) {
 
 function ResumeCarte({ surface, pans, besoin }) {
   if (!surface) return null
+  const refus = separerRaison('Surface du toit', surface) // T109-1
   const blocs = [
-    ['Surface du toit', surface],
+    ['Surface du toit', refus?.court ?? surface],
     pans ? ['Pans', String(pans)] : null,
     besoin ? ['Besoin d\'après la facture', besoin] : null,
   ].filter(Boolean)
   return (
-    <CarteFlottante className="cal-sur-carte-resume" data-testid="cal-sur-carte-resume">
+    <CarteFlottante className="cal-sur-carte-resume" data-testid="cal-sur-carte-resume" data-raison={refus ? '1' : undefined}>
       {blocs.map(([libelle, valeur], i) => (
         <div key={libelle} className="cal-sur-carte-resume-bloc">
           {i > 0 && <span className="cal-sur-carte-resume-filet" aria-hidden="true" />}
           <Indicateur libelle={libelle} valeur={typeof valeur === 'string' ? <ValeurUnite texte={valeur} /> : valeur} />
         </div>
       ))}
+      {refus && <p className="cal-raison-valeur">{refus.raison}</p>}
     </CarteFlottante>
   )
 }
