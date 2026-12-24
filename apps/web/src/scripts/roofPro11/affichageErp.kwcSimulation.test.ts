@@ -275,3 +275,60 @@ describe('ACAL2150 — l’écart arrondi à 0 % ne porte aucune mention', () =>
     expect(avec(5050)).toBe(`${fr(5000)} kWh/an · estimation · simulation : ${fr(5050)} kWh/an (écart − 1 %)`);
   });
 });
+
+// TOIT-PLAT (enquête) — signalement : « — » à la place de la production d'un toit plat, dans certains états du calepinage.
+// Trois poses plates du constructeur (à plat 0°, plein sud 15°, est-ouest à deux jambes) : la carte lit la valeur servie.
+describe('TOIT-PLAT — la carte du constructeur sur un toit plat', () => {
+  const rendre = (sel: Record<string, unknown>, verrous: string[], chiffrage: (kwc: number) => object) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    vi.useFakeTimers(); // l'affinage différé d'une inclinaison verrouillée ne part jamais (ni réseau, ni rappel hors DOM)
+    const doc = (g.document = new JSDOM('<!doctype html><body><dd id="rp9-reco-kwc"></dd><dd id="rp9-reco-prod"></dd><dd id="rp9-reco-cover"></dd><dl><div><dd id="rp9-reco-savings"></dd></div></dl><p id="rp9-need-note"></p><tbody id="rp9-compare"></tbody></body>').window.document);
+    const texte = (id: string) => doc.getElementById(id)?.textContent ?? '';
+    try {
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 8);
+      Object.assign(ctx.sel, sel);
+      for (const v of verrous) ctx.pinned.add(v as never);
+      const opt = createOptimizer(ctx, deps as never);
+      opt.liveResolveFlat();
+      const kwc = Number(texte('rp9-reco-kwc').replace(' kWc', '').replace(',', '.'));
+      opt.majChiffrage(chiffrage(kwc) as never);
+      const pose = [ctx.layoutPlan?.family, Math.round(ctx.layoutPlan?.tiltDeg ?? -1)];
+      return { kwc, pose, apres: texte('rp9-reco-prod') };
+    } finally {
+      vi.useRealTimers();
+      g.document = avant;
+    }
+  };
+  const POSES: [string, Record<string, unknown>, string[]][] = [
+    ['à plat, inclinaison 0', { tilt: 0 }, ['tilt']],
+    ['plein sud 15°', { tilt: 15 }, ['tilt']],
+    ['est-ouest à deux jambes', { family: 'eastwest', tilt: 10 }, ['family', 'tilt']],
+  ];
+  const sim = (kwc: number) => ({ simulation: { p50_kwh: 17971, a_jour: true, kwc } });
+  it('les trois montages posent bien la pose annoncée', () => {
+    expect(POSES.map(([, sel, verrous]) => rendre(sel, verrous, sim).pose)).toEqual([['south', 0], ['south', 15], ['eastwest', 10]]);
+  });
+
+  it.each(POSES)('%s : le P50 servi à la puissance posée est affiché, jamais « — »', (_cas, sel, verrous) => {
+    const { kwc, apres } = rendre(sel, verrous, sim);
+    expect(kwc).toBeGreaterThan(0);
+    expect(apres).toBe(`${fr(17971)} kWh/an · simulation`);
+  });
+  it.each(POSES)('%s : conception servie et simulation périmée : la conception, dite « estimation »', (_cas, sel, verrous) => {
+    const { apres } = rendre(sel, verrous, (kwc) => ({ kwc: { valeur: kwc, etat: 'servi' }, production_annuelle_kwh: { valeur: 9100, etat: 'servi' }, simulation: { a_jour: false } }));
+    expect(apres).toBe(`${fr(9100)} kWh/an · estimation`);
+  });
+  it.each(POSES)('%s : sans conception servie (aucun lead) et simulation périmée : « — », aucune valeur à jour (voulu)', (_cas, sel, verrous) => {
+    const { apres } = rendre(sel, verrous, () => ({ kwc: { valeur: null, etat: 'non_servi' }, production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, simulation: { a_jour: false } }));
+    expect(apres).toBe('—');
+  });
+
+  // FAUTIF (latent) — le Total ne regarde `annualKwh` (calcul de l'écran) qu'APRÈS avoir écarté la conception : à 0, il rend
+  // « — » alors qu'un P50 à jour est servi à la puissance affichée ; la carte (`productionSansServie`) l'affiche, elle.
+  // Cause : `texteTotalProduction`, dernière ligne `annualKwh > 0 ? productionSansServie(…) : '—'`.
+  it.fails('Total à calcul d’écran nul (0) avec P50 à jour servi : le P50, comme la carte', () => {
+    const chiffrage = { production_annuelle_kwh: { valeur: null, etat: 'non_servi' }, simulation: { p50_kwh: 17971, a_jour: true, kwc: 11.36 } } as never;
+    expect(texteTotalProduction(0, 11.36, true, chiffrage)).toBe(productionSansServie(chiffrage, 11.36));
+  });
+});
