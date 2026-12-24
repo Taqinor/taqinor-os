@@ -2,21 +2,20 @@
 // Rendu seul : aucun état, aucun hook ; l'écran décide et passe les valeurs.
 import { Link } from 'react-router-dom'
 import calepinageApi from '../../../api/calepinageApi'
-import { RAISON_SANS_DROIT_MODIFIER } from '../conflitEcriture'
+import { fermetureAtelier } from '../conflitEcriture'
 import BandeauBrouillon from './BandeauBrouillon.jsx'
 import {
   avertissementsDuContexte, libelleEcartRepere, phraseSiteNonLocalise, phraseToitureLead, repereDuLead,
 } from './contexteAtelier.js'
-import { RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis.js'
 
 export default function BandeauxAtelier({
   estCalepinage, estLead, status, apercuMessage, brouillonPropose, nomUtilisateurCourant, reprendreBrouillon, ignorerBrouillon,
   lead, contexte, siteLocalise, contourMessage, loadError, toitDansOutil, cibleEstimee, repereErreur, repereEnCours, gesteRepere,
   lectureSeule, lectureSeuleImposee, sansDroitModifier, devisSynchronise, devisId, devisARevise, reviser, sending,
 }) {
-  const raisonLectureSeule = (contexte?.raison_lecture_seule ?? '').trim()
-    || (lectureSeuleImposee ? RAISON_LECTURE_SEULE_DROIT : '')
-    || (sansDroitModifier ? RAISON_SANS_DROIT_MODIFIER : '')
+  // FERMETURE — les mots de l'atelier ; la porte de lecture (`lectureSeuleImposee`) est un compte sans droit.
+  const fermeture = fermetureAtelier(lectureSeuleImposee || sansDroitModifier
+    ? { ...contexte, permissions: { ...contexte?.permissions, peut_modifier: false } } : contexte)
   const avertissements = avertissementsDuContexte(contexte, { toitDansOutil }) // lot 64 — sans la phrase « aucune géométrie » dès qu'un toit existe
   const toitureLead = estCalepinage ? phraseToitureLead(contexte?.toiture_lead) : null // R2-15 — lecture seule
   const deriveRepere = estCalepinage ? contexte?.geometrie?.derive?.etat ?? null : null
@@ -88,9 +87,7 @@ export default function BandeauxAtelier({
       <div className="rounded-xl border border-border bg-card mt-6 border-brass-400/40 p-5" data-testid="pv20-lecture-seule">
         <p className="text-xs font-semibold uppercase tracking-wide text-primary-text">Lecture seule</p>
         <p className="mt-3 text-sm text-foreground" role="status">
-          {raisonLectureSeule || (estCalepinage
-            ? 'Ce calepinage ne peut plus être modifié.'
-            : 'Ce devis ne peut plus être modifié.')}
+          {fermeture.raison}
         </p>
         {/* La visionneuse 3D plein écran est une route DEVIS
             (`/ventes/devis/:id/3d`) : hors mode devis elle n'existe pas,

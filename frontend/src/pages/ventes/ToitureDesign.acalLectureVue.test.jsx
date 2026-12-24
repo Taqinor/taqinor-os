@@ -42,7 +42,7 @@ describe('ACAL37 — droit de voir seulement', () => {
     expect(calepinageApi.calepinages.designContext)
       .toHaveBeenCalledWith(String(CTX.calepinage.id))
     expect(await screen.findByTestId('pv20-lecture-seule'))
-      .toHaveTextContent('vous pouvez consulter cette conception, pas la modifier')
+      .toHaveTextContent('Vous consultez ce calepinage')
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
   })
 

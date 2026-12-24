@@ -14,7 +14,7 @@ import {
   pousserAffectationAtelier, // L66R-G1-02
 } from './useAtelierBoot'
 import ventesApi from '../../../api/ventesApi'
-import { useResolutionDevis, RAISON_LECTURE_SEULE_DROIT } from './useResolutionDevis'
+import { useResolutionDevis } from './useResolutionDevis'
 import { reglagesAtelierDesParametres, httpMessage } from './contexteAtelier' // ACAL1754
 import { ZOOM_MAX_CARTE_ATELIER } from '@roofpro/vueFermetureToit' // ACAL1422
 import { resolveImageryProvider } from '@rooflib/roofConfig' // ACAL1754 — le résolveur de la carte, lu tel quel
@@ -1036,7 +1036,6 @@ describe('useResolutionDevis — la route devis résout le calepinage lié (ACAL
     const lire = vi.spyOn(ventesApi, 'getDevisById').mockResolvedValue({ data: { calepinage: { id: 44 } } })
     const { result } = monter()
     await waitFor(() => expect(result.current.resolution).toEqual({ calepinageId: 44, erreur: null, lectureSeule: true }))
-    expect(RAISON_LECTURE_SEULE_DROIT).toMatch(/^Lecture seule/)
     lire.mockRestore()
   })
 })

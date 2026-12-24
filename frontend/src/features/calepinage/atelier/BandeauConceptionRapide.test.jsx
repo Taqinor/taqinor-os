@@ -3,7 +3,7 @@
    « J'ai vérifié le toit » appelle l'enregistrement ; `exemple` (`complet`) n'affiche rien ; après
    l'enregistrement, le détail relu `complet` le fait disparaître. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
@@ -202,6 +202,16 @@ describe('BandeauxAtelier — les bandeaux d’état sortis de ToitureDesign', (
       contexte: { revision_possible: true }, devisARevise: { id: 1, reference: 'D' } })
     expect(screen.getByTestId('pv20-lecture-seule')).toHaveTextContent('Lecture seule')
     expect(screen.queryByTestId('acal-reviser-lecture-seule')).toBeNull()
+  })
+
+  it.each([
+    ['porte de lecture (droit de voir seulement)', { lectureSeuleImposee: true }, 'Vous consultez ce calepinage'],
+    ['compte sans droit', { sansDroitModifier: true, contexte: { permissions: { peut_modifier: false } } }, 'Vous consultez ce calepinage'],
+    ['aucun motif connu', { contexte: {} }, 'Lecture seule : la conception ne peut pas être modifiée.'],
+    ['variante', { contexte: { variante: { devis: 1 } } }, 'Vous êtes sur une variante du calepinage.'],
+  ])('FERMETURE — repli « %s » : les mots de l’atelier', (_cas, props, phrase) => {
+    rendre({ estCalepinage: true, lectureSeule: true, ...props })
+    expect(within(screen.getByTestId('pv20-lecture-seule')).getByRole('status')).toHaveTextContent(phrase)
   })
 
   it('motif du serveur et révision offerte : le clic passe le devis lié', () => {
