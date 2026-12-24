@@ -75,6 +75,14 @@ export function valeurLisible(valeur, unite = '') {
   return '—'
 }
 
+/** La valeur STOCKÉE avec ses clés dans l'ordre de la valeur PROPOSÉE (la base les range à sa façon) : les deux
+    colonnes se lisent dans le même ordre. Une clé que le profil ne propose pas reste à la fin. */
+export function dansLOrdreDe(valeur, modele) {
+  if (!valeur || typeof valeur !== 'object' || !modele || typeof modele !== 'object') return valeur
+  const cles = [...new Set([...Object.keys(modele), ...Object.keys(valeur)])].filter((k) => k in valeur)
+  return Object.fromEntries(cles.map((k) => [k, valeur[k]]))
+}
+
 /** Sous la valeur « par pose » : les poses dans l'ordre servi (« Pose libre · dos isolé »). */
 const POSES = { pose_libre: 'libre', dos_isole: 'dos isolé' }
 const CELLULES = { perc: 'PERC', topcon: 'TOPCon', hjt: 'HJT', inconnue: 'autre' }

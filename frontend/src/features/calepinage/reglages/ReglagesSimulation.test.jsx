@@ -1067,6 +1067,24 @@ describe('ACAL405 — Démarrage rapide', () => {
       expect(valeurLisible({ pose_libre: { uc_w_m2k: 29 }, dos_isole: { uc_w_m2k: 15 } }, 'W/m²K')).toBe('29 · 15 W/m²K')
     })
 
+    // Lot 69 (ACAL1311) — la base range les clés d'un réglage stocké à sa façon (JSONB : les plus courtes d'abord) :
+    // « déjà renseigné » se lisait « 15 · 29 » sous un « 29 · 15 » proposé. Même ordre que la colonne « Valeur proposée ».
+    it('« Déjà renseigné » range ses valeurs dans le même ordre que « Valeur proposée »', async () => {
+      const pose = (uc) => ({ uc_w_m2k: uc, uv_w_m3sk: 0 })
+      const lid = { perc: { pct: 1.5 }, topcon: { pct: 1 }, hjt: { pct: 1 }, inconnue: { pct: 1.5 } }
+      mocks.profilDepart.mockResolvedValue({ data: { ...PROFIL, valeurs: [
+        { ...LIGNE('thermique_par_pose', { pose_libre: pose(29), dos_isole: pose(15) }, { unite: 'W/m²K' }), etat: 'deja_saisie' },
+        { ...LIGNE('lid_par_techno', lid, { unite: '%' }), etat: 'deja_saisie' },
+      ] } })
+      servirReglages({
+        thermique_par_pose: { valeur: { dos_isole: pose(15), pose_libre: pose(29) }, source: 'texte', reference: 'saisie' },
+        lid_par_techno: { valeur: { hjt: { pct: 1 }, perc: { pct: 1.5 }, topcon: { pct: 1 }, inconnue: { pct: 1.5 } }, source: 'texte', reference: 'saisie' },
+      })
+      await rendrePage()
+      expect(await screen.findByTestId('acal405-etat-thermique_par_pose')).toHaveTextContent('(29 · 15 W/m²K)')
+      expect(screen.getByTestId('acal405-etat-lid_par_techno')).toHaveTextContent('(1,5 · 1 · 1 · 1,5 %)')
+    })
+
     it('toute clé « sans source » servie par le contrat a son nom français', async () => {
       const { LIBELLES_SANS_SOURCE, nomSansSource, estSansSource, libelleReglage } = await import('./profilDepart')
       // L'écran des résultats incomplets lit cette même liste (« Remplir » ne remplit pas ces réglages).
