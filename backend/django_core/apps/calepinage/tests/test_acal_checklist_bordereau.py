@@ -19,6 +19,7 @@ from apps.calepinage.services.export_tableur import table_nomenclature
 from apps.stock.models import FicheTechnique, Produit
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {
     'pin': {'lat': 33.5731, 'lng': -7.5898},
@@ -114,6 +115,19 @@ class ChecklistDecidee(BaseApiCalepinage):
         for ligne in cables:
             self.assertIsNone(ligne['quantite'])
             self.assertIn('longueur non calculée', ligne['spec'])
+
+    def test_longueur_inconnue_a_mesurer_au_tableur_comme_au_schema(self):
+        # D107-1 : la même liaison W1 / W2 disait « 0,0 m » au schéma et « à mesurer à la visite »
+        # au bordereau du même dossier : une seule fonction décide, pour les deux.
+        from core.electrique.nomenclature import metre_imprime
+
+        _entetes, lignes = table_nomenclature(self._resultat())
+        self.assertEqual({ligne[1] for ligne in lignes if ligne[2] == 'm'}, {'à mesurer à la visite'})
+        for inconnue in (None, 0, 0.0, 0.02):
+            self.assertEqual(metre_imprime(inconnue, 2), 'à mesurer à la visite')
+        self.assertEqual(metre_imprime(30.4, 2), '60,8 m')
+        imprime = ' '.join(str(cellule) for ligne in lignes for cellule in ligne)
+        self.assertNotRegex(imprime, r'(?<![\d,])0,0+ (m|%)(?!\w)')
 
     def test_parafoudre_dc_sans_longueur_a_confirmer_jamais_ecarte(self):
         # P96-14 : une liaison non relevée ne prouve pas l'absence du parafoudre.

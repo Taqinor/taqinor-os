@@ -147,7 +147,7 @@ describe('P100-14 — le lestage parle en mots, jamais en clés techniques', () 
     rendre()
     const panneau = (await screen.findByTestId('calx17-panneau')).cloneNode(true)
     panneau.querySelectorAll('[hidden], [data-testid*="formule"]').forEach((el) => el.remove())
-    expect(panneau.textContent.match(/[a-zé0-9]+(_[a-zé0-9]+)+/gi)).toBeNull()
+    expect([...panneau.textContent.matchAll(/[a-zé0-9]+(_[a-zé0-9]+)+/gi)].map((m) => m[0])).toEqual([])
   })
 })
 

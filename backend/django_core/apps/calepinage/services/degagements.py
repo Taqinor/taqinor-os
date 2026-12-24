@@ -79,6 +79,8 @@ TYPES_SANS_VALEUR_ATELIER = (
     ('citerne', 'Citerne'),
     ('garde_corps', 'Garde-corps'),
     ('joint_dilatation', 'Joint de dilatation'),
+    ('fenetre_toit', 'Fenêtre de toit'),
+    ('chauffe_eau_solaire', 'Chauffe-eau solaire'),
 )
 
 #: Dégagement de l'atelier pour un obstacle SANS type
@@ -709,11 +711,14 @@ def _degagement_projet(type_obstacle, contraintes=None):
             % (float(valeur), _citation(contraintes, nom)))
 
 
-def degagement_effectif(type_obstacle, section=None, contraintes=None):
+def degagement_effectif(type_obstacle, section=None, contraintes=None,
+                        propre=None):
     """``(valeur, phrase)`` = max(atelier/société, projet), avec sa règle.
 
-    Sans contrainte de projet : ``_degagement_du_type`` à l'identique."""
-    valeur, phrase = _degagement_du_type(type_obstacle, section)
+    Sans contrainte de projet : ``_degagement_du_type`` à l'identique.
+    ``propre`` — ``(valeur, phrase)`` porté par l'obstacle lui-même — tient la
+    place de la règle atelier/société."""
+    valeur, phrase = propre or _degagement_du_type(type_obstacle, section)
     projet, phrase_projet = _degagement_projet(type_obstacle, contraintes)
     if projet is not None and projet > valeur:
         return (projet, '%s — retenu au lieu de %s' % (phrase_projet, phrase))

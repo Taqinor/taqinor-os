@@ -124,7 +124,7 @@ describe('SaisiesElectriques (ACAL153)', () => {
     const enveloppe = { code: 'validation_error', message: 'Requête invalide.', fields: {}, request_id: 'r-1' }
     calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValueOnce({
       response: { status: 400, data: { regle_inconnue: 'Cette saisie est refusée.', error: enveloppe } },
-    }).mockRejectedValueOnce({ response: { status: 500, data: {} } })
+    }).mockRejectedValueOnce({ response: { status: 403, data: {} } })
 
     rendre()
     await screen.findByTestId('acal153-formulaire')
@@ -378,6 +378,23 @@ describe('R105-1 : un champ tapé n’est jamais perdu en silence', () => {
     expect(brouillons()).toEqual([])
   })
 
+  it('« Abandonner ma saisie » cliqué depuis un champ n’écrit pas la saisie abandonnée', async () => {
+    const { etat } = serveur(ENTREE)
+    const vue = await ouvrir()
+    await remplacer('dc_m', '33')
+    vue.unmount()
+    await ouvrir()
+    expect(champ('dc_m')).toHaveValue(33)
+    await userEvent.click(champ('dc_m')) // « Vérifiez, puis enregistrez » : le curseur est dans le champ
+    await userEvent.click(screen.getByTestId('acal153-abandonner'))
+    // Au clavier aussi : le champ quitté VERS ce bouton n'envoie rien.
+    fireEvent.blur(champ('dc_m'), { relatedTarget: screen.queryByTestId('acal153-abandonner') ?? document.body })
+    await new Promise((fini) => setTimeout(fini, 50))
+    expect(envois()).toEqual([])
+    expect(etat.entree.dc_m).toBe(ENTREE.dc_m)
+    expect(champ('dc_m')).toHaveValue(ENTREE.dc_m)
+  })
+
   it('une saisie retrouvée dont le champ a changé ailleurs demande un choix, elle ne remplace rien', async () => {
     const { etat, ecrireAilleurs } = serveur(ENTREE)
     const vue = await ouvrir()
@@ -463,13 +480,14 @@ describe('R105-8 : sans réseau, l’écran dit que rien n’est enregistré et 
     expect(etat.entree.dc_m).toBe(40)
   })
 
-  it('délai dépassé alors que le serveur avait écrit : l’écran dit « pas confirmé », « Réessayer » le confirme', async () => {
+  it('délai dépassé alors que le serveur avait écrit : l’écran relit, puis « Réessayer » le confirme', async () => {
     const { etat, ecrireAilleurs } = serveur(ENTREE)
     await ouvrir()
     couper(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
     await remplacer('dc_m', '33')
     await userEvent.tab()
-    expect(await screen.findByTestId('acal153-reseau')).toHaveTextContent('n’est pas confirmé')
+    // Relu juste après la coupure, le serveur ne l'avait pas encore.
+    expect(await screen.findByTestId('acal153-reseau')).toHaveTextContent('n’apparaît pas enregistrée')
     ecrireAilleurs({ dc_m: 33 })
     await cliquer('acal153-reessayer')
 

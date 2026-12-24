@@ -24,6 +24,7 @@ from apps.calepinage.services.electrique import (
 from apps.stock.models import FicheTechnique, Produit
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {
     'pin': {'lat': 33.5731, 'lng': -7.5898},

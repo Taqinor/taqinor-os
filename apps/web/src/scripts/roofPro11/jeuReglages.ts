@@ -141,8 +141,10 @@ export function reglagesDePan(source: AreaRecord): Partial<AreaRecord> {
 
 /** Pose les réglages de `source` sur `cibles` (mutation), efface leur pose et leur résultat
  *  périmés ; la géométrie reste, le pan est re-pavé à son activation. Rend les pans réglés à la
- *  main qui ont été écrasés (listés AVANT par l'appelant, qui demande confirmation). */
-export function appliquerReglagesAuxPans(source: AreaRecord, cibles: readonly AreaRecord[]): AreaRecord[] {
+ *  main qui ont été écrasés (listés AVANT par l'appelant, qui demande confirmation).
+ *  ACAL2088 — un pan « existant » (ACAL574) n'est jamais une cible : rien n'y est écrit. */
+export function appliquerReglagesAuxPans(source: AreaRecord, demandees: readonly AreaRecord[]): AreaRecord[] {
+  const cibles = demandees.filter((c) => !c.existant);
   const ecrases = pansReglesAMain(cibles);
   const r = reglagesDePan(source) as Record<string, unknown>;
   for (const c of cibles) {

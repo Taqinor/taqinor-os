@@ -10,7 +10,8 @@
  * dans l'entrée car ils sont indissociables de la scène 3D / du pipeline de calcul.
  */
 import * as maplibregl from 'maplibre-gl';
-import { isSimplePolygon, type LngLat } from '../../lib/roof';
+import type { LngLat } from '../../lib/roof';
+import { refusCoin } from './traceValide';
 import {
   availableOptionalLayers, FOND_SANS_IMAGERIE_CLAIR, FOND_SANS_IMAGERIE_SOMBRE, getOptionalLayer, imageryDisclosure, optionalLayerSourceSpec, resolveImageryProvider,
 } from '../../lib/roofConfig';
@@ -211,7 +212,7 @@ export const MAPLIBRE_LAYERS_PAR_CALQUE: Readonly<Record<string, readonly string
   photo: [UNDERLAY_PHOTO_LAYER_ID],
   plan: [UNDERLAY_PLAN_LAYER_ID],
   trace_client: ['rp9-ref-contour-fill', 'rp9-ref-contour-line'],
-  obstacles: ['rp9-obs', 'rp9-obs-outline', 'rp9-obs-label'],
+  obstacles: ['rp9-obs', 'rp9-obs-outline', 'rp9-obs-label', 'rp9-obs-degagement'],
   zones: ['rp9-zones', 'rp9-zones-outline', 'rp9-zones-label'],
   panneaux: [],
   ombres: [],
@@ -944,6 +945,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     return Math.hypot(dx, dy) <= rayonM;
   }
 
+  let dernierRefusCoin: string | null = null; // E110-2 — le motif du dernier coin refusé
   function addVertex(v: LngLat, pointEcran?: { x: number; y: number } | null) {
     if (ctx.closed) return;
     // T4-B4-005 — recliquer le premier coin FERME le tracé : aucun sommet en double (le pan gardait 5 sommets pour
@@ -958,12 +960,11 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     // Puce éteinte (ou Alt maintenue) ⇒ `v` revient tel quel, donc le tracé est identique à
     // celui d'aujourd'hui, point pour point.
     const p = appliquerAidesTrace(v);
-    // W76 — refuse un point qui ferait CROISER le contour (nœud papillon). isSimplePolygon
-    // traite l'anneau comme FERMÉ (dernier→premier), donc tester [...vertices, v] vérifie à
-    // la fois la nouvelle arête et l'arête de fermeture implicite v→1ᵉʳ sommet. Un anneau
-    // croisé fausse l'aire géodésique (la shoelace s'annule) et le pavage.
-    if (ctx.vertices.length >= 3 && !isSimplePolygon([...ctx.vertices, p])) {
-      setStatus(t.pointWouldCross);
+    // W76 · E110-2 — refuse un point dont le côté croiserait le tracé (`traceValide.ts`).
+    const refus = refusCoin(ctx.vertices, p);
+    dernierRefusCoin = refus && (t === CAPTURE_STRINGS_FR ? refus : t.pointWouldCross);
+    if (dernierRefusCoin) {
+      setStatus(dernierRefusCoin);
       return;
     }
     ctx.vertices.push(p);
@@ -1175,8 +1176,9 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
     // Un sommet coté au clavier est EXACT : il ne repasse pas par le magnétisme angulaire
     // (qui corrigerait la direction que l'utilisateur vient justement de taper).
     const p = pointDepuisCap(origine, lu.capDeg, lu.distanceM);
-    if (ctx.vertices.length >= 3 && !isSimplePolygon([...ctx.vertices, p])) {
-      montrerRefusCote({ champ: 'angle', motif: t.pointWouldCross });
+    const refus = refusCoin(ctx.vertices, p);
+    if (refus) {
+      montrerRefusCote({ champ: 'angle', motif: t === CAPTURE_STRINGS_FR ? refus : t.pointWouldCross });
       return false;
     }
     ctx.vertices.push(p);
@@ -1516,7 +1518,7 @@ export function createMapDraw(ctx: Ctx, deps: MapDrawDeps): MapDraw {
       addVertex([p[0], p[1]]);
       if (ctx.vertices.length === avant) {
         // Seule cause possible ici (le contour n'est pas fermé) : le garde W76.
-        return { ok: false, motif: t.pointWouldCross };
+        return { ok: false, motif: dernierRefusCoin ?? t.pointWouldCross };
       }
       // Le sommet réellement posé peut avoir été aimanté/contraint : le curseur le suit,
       // sinon la frappe suivante repartirait d'un point qui n'existe pas sur le tracé.

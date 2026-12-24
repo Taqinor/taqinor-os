@@ -36,6 +36,7 @@ import { serializeLayout } from './prefill'; // ACAL1528 — le document relu ap
 import { packFlushPlane } from '../../lib/estimatorBrainV3'; // Lot 69 (R1)
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2'; // Lot 69 (R1)
 import { empreintePlan, ramenerAuxCentres, ramenerSiValide, resnapEnMasse } from './layoutResnap'; // Lot 69 (R1)
+import { celluleDessinee, poseMasqueeSurCoque } from './poseMasquee';
 
 /** Un contour CARRÉ centré sur l'origine ENU, de demi-côté `halfWidthM`. */
 function squareRingENU(halfWidthM: number): [number, number][] {
@@ -1350,10 +1351,16 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
   };
   it('limite 2 < 3 modules visés ⇒ message et zéro pose', () => {
     const r = remplir(2);
-    expect(r.note).toBe('Au-delà de 2 modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.');
+    expect(r.note).toBe('« Remplir automatiquement » est limité à 2 panneaux par zone et ce toit en recevrait 3 : réduisez le contour, ou tracez le toit en plusieurs zones.');
     expect(r.posés).toBe(1);
     expect(r.horsVolet).toBe(true); // visible volet replié, près du bouton
     expect(r.annonce).toBe('status'); // annoncé aux lecteurs d’écran
+  });
+  it('la limite du produit est le plafond dur de la maison (2 000), pas la taille du garde de performance', async () => {
+    const reel = await vi.importActual<typeof import('./limiteModules')>('./limiteModules');
+    expect(reel.limiteModules()).toBe(2000);
+    expect(reel.refusLimiteModules(2000, reel.limiteModules())).toBeNull();
+    expect(reel.refusLimiteModules(2001, reel.limiteModules())).not.toBeNull();
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
     expect(remplir(5).posés).toBe(3);
@@ -1502,11 +1509,12 @@ describe('ACAL1945 — à l’étape Toit en Guidé, la carte ne montre aucun pa
     };
     return { editor, ctx, coque, dernierRendu };
   };
-  it('drapeau posé par l’étape Toit (Guidé) : la scène est rendue SANS panneau, la pose n’est pas modifiée', () => {
+  it('drapeau posé par l’étape Toit (Guidé) : aucune cellule dessinée, la pose passée à la scène reste entière', () => {
     const { editor, ctx, coque, dernierRendu } = monter();
     coque.dataset.poseMasquee = '1';
     editor.renderCustomLayout();
-    expect(dernierRendu()).toEqual({ maxCount: 0, occupes: 0 });
+    expect(dernierRendu()).toEqual({ maxCount: 5, occupes: 5 }); // le plan de rendu du pan garde son compte
+    expect(celluleDessinee(0, new Set([0]), 1, poseMasqueeSurCoque())).toBe(false);
     expect((ctx.freeState as { panels: unknown[] }).panels).toHaveLength(5);
   });
   it('drapeau retiré (étape Panneaux) puis signal d’étape : les 5 panneaux reviennent sans geste de l’utilisateur', () => {
@@ -1802,5 +1810,23 @@ describe('P100-02 — « Retirer la sélection » met à jour les comptes affich
     expect(editor.removeCells([0])).toBe(1);
     expect(lu('count')).toBe('5');
     expect(Number(lu('free'))).toBe(libres + 1);
+  });
+});
+
+describe('E110-12 — « + » en pose libre : le refus dit sa cause', () => {
+  const refus = (demiCote: number, panels: FreePanel[], obstacle = false): string => {
+    document.body.innerHTML = '';
+    const { ctx } = buildFreeEditor(demiCote, panels);
+    if (obstacle) ctx.obstacles.push({ id: 'o1', centerLng: -7.6, centerLat: 33.5, lengthM: 20, widthM: 20, type: 'autre' } as never);
+    document.getElementById('rp9-layout-plus')!.click();
+    expect(ctx.freeState?.panels).toHaveLength(panels.length);
+    return document.getElementById('rp9-layout-note')!.textContent ?? '';
+  };
+
+  it('contour trop petit, marges, obstacle, toit plein : quatre causes distinctes', () => {
+    expect(refus(0.4, [])).toContain('ne tient pas dans le contour');
+    expect(refus(1.2, [])).toContain('retrait de rive');
+    expect(refus(4, [], true)).toContain('obstacles');
+    expect(refus(1.05, [{ cx: 0, cy: 0.5 }, { cx: 0, cy: -0.5 }])).toContain('aucun endroit libre');
   });
 });

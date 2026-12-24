@@ -24,6 +24,8 @@ FIN_CADRE = "</div><!-- end content wrapper -->"
 HAUTEUR_MAX_CADRE = 820.0
 #: Marge gardée sous le contenu : l'estimation n'est pas le rendu.
 RESERVE = 6.0
+#: Marge gardée entre la dernière ligne de texte et le haut RÉEL du « Bon pour accord ».
+RESERVE_TEXTE = 2.0
 PAS, ECHELLE_MIN = 0.02, 0.6
 #: Un petit texte ne descend pas sous ce corps (px) : 6,2 pt.
 CORPS_MIN = 6.2 * 4 / 3
@@ -153,7 +155,7 @@ def _police(noeud, heritee):
 
 
 _POLICE_CORPS = {"corps": 12.0, "gras": False, "cap": False, "approche": 0.0,
-                 "sauts": False, "interligne": None, "serif": False}
+                 "sauts": False, "interligne": None, "serif": False, "mini_flex": False}
 
 
 def _texte(noeud):
@@ -164,6 +166,10 @@ def _texte(noeud):
 
 def _hors_flux(noeud):
     return not isinstance(noeud, str) and noeud.style.get("position") == "absolute"
+
+
+def _en_ligne(e):
+    return isinstance(e, str) or e.tag in _EN_LIGNE and "block" not in e.style.get("display", "")
 
 
 def _hauteur_blocs(enfants, largeur, police):
@@ -179,23 +185,54 @@ def _hauteur_blocs(enfants, largeur, police):
         return _lignes(texte, largeur, police) * unite * police["corps"]
 
     for e in enfants:
-        if isinstance(e, str) or e.tag in _EN_LIGNE and "block" not in e.style.get("display", ""):
+        if _en_ligne(e):
             suite.append(e)
         else:
             h += vider() + hauteur(e, largeur, police)
     return h + vider()
 
 
-def _hauteur_rangees(rangees, gouttiere_x, gouttiere_y, largeur, police):
+def _largeur_naturelle(noeud, police):
+    """Largeur (px) d'un bloc sans retour à la ligne. Comme WeasyPrint, les
+    gouttières d'une rangée n'y sont PAS comptées."""
+    s, police = noeud.style, _police(noeud, police)
+    if noeud.tag in ("svg", "img"):
+        return _px(s.get("width") or noeud.attrs.get("width"))
+    (_, md, _, mg), (_, pd, _, pg) = _cotes(s, "margin"), _cotes(s, "padding")
+    if "px" in s.get("width", ""):
+        return md + mg + _px(s["width"])
+    blocs = [_largeur_naturelle(e, police) for e in noeud.enfants
+             if not isinstance(e, str) and not _hors_flux(e) and not _en_ligne(e)]
+    texte = "".join(_texte(e) for e in noeud.enfants if _en_ligne(e))
+    lignes = [_largeur_texte(" ".join(re.split(r"[ \n\t\r]+", li)).strip(" "), police)
+              for li in (texte.split("\n") if police["sauts"] else [texte])]
+    rangee = s.get("display") == "flex" and s.get("flex-direction") != "column"
+    dedans = sum(blocs) if rangee else max(blocs, default=0.0)
+    return md + mg + pd + pg + _bordures(s)[1] + max(dedans, *lignes)
+
+
+def _hauteur_element_flex(noeud, largeur, police):
+    """Hauteur d'un élément de conteneur ``flex``. WeasyPrint lui garde AU MOINS
+    (``min-height:auto``) la hauteur qu'il prend à sa largeur naturelle ; les
+    gouttières y manquant, un libellé presque aussi long que le plus long y passe
+    à la ligne : « Without battery » compte deux lignes, « Sans batterie » une."""
+    h = hauteur(noeud, largeur, police)
+    if "min-height" in noeud.style or "px" in noeud.style.get("height", ""):
+        return h
+    return max(h, hauteur(noeud, _largeur_naturelle(noeud, police) + 0.01, police))
+
+
+def _hauteur_rangees(rangees, gouttiere_x, gouttiere_y, largeur, police, mesure=None):
     """Rangées de cellules : la plus haute de chaque rangée. Une cellule de
     largeur fixe la garde ; les autres se partagent le reste."""
+    mesure = mesure or hauteur
     h = gouttiere_y * max(0, len(rangees) - 1)
     for cellules, colonnes in rangees:
         fixes = [_px(c.style.get("width")) if "px" in c.style.get("width", "")
                  else _px(c.attrs.get("width")) if c.tag == "svg" else 0.0 for c in cellules]
         libres = max(1, colonnes - sum(1 for f in fixes if f))
         part = (largeur - sum(fixes) - gouttiere_x * (colonnes - 1)) / libres
-        h += max((hauteur(c, f or part, police) for c, f in zip(cellules, fixes)), default=0.0)
+        h += max((mesure(c, f or part, police) for c, f in zip(cellules, fixes)), default=0.0)
     return h
 
 
@@ -216,7 +253,8 @@ def hauteur(noeud, largeur, police=None):
         h = _hauteur_rangees([(blocs[i:i + n], n) for i in range(0, len(blocs), n)],
                              gouttieres[-1], gouttieres[0], interieur, police)
     elif s.get("display") == "flex" and s.get("flex-direction") != "column" and blocs:
-        h = _hauteur_rangees([(blocs, len(blocs))], _px(s.get("gap")), 0, interieur, police)
+        h = _hauteur_rangees([(blocs, len(blocs))], _px(s.get("gap")), 0, interieur, police,
+                             _hauteur_element_flex if police["mini_flex"] else None)
     elif noeud.tag == "tr":
         h = _hauteur_rangees([(blocs, max(1, len(blocs)))], 0, 0, interieur, police)
     else:
@@ -228,6 +266,24 @@ def hauteur(noeud, largeur, police=None):
 
 def _hauteur_html(html, largeur=LARGEUR_PAGE):
     return hauteur(_Arbre(html).racine, largeur)
+
+
+def _blanc_sous(noeud):
+    """Blanc (px) sous la dernière ligne de texte : les marges, bordures et
+    retraits bas du dernier bloc, emboîtés."""
+    blocs = [e for e in noeud.enfants if not _en_ligne(e) and not _hors_flux(e)]
+    s = noeud.style
+    bord = _px((s.get("border-bottom") or s.get("border") or "0").split()[0])
+    return (_cotes(s, "margin")[2] + _cotes(s, "padding")[2] + bord
+            + (_blanc_sous(blocs[-1]) if blocs else 0.0))
+
+
+def _hauteur_accord(apres):
+    """Hauteur (px) que le « Bon pour accord » prend VRAIMENT dans la colonne
+    flex de la page, donc la place qu'il retire au cadre du contenu."""
+    racine = _Arbre(apres.rpartition("</div>")[0]).racine
+    return sum(_hauteur_element_flex(e, LARGEUR_PAGE, {**_POLICE_CORPS, "mini_flex": True})
+               for e in racine.enfants if not isinstance(e, str))
 
 
 _STYLE_RE = re.compile(r'style="([^"]*)"')
@@ -266,10 +322,18 @@ def a_l_echelle(page):
     if not ouvre or not ferme:
         return page
     # ``avant`` et ``apres`` : les deux moitiés du ``<div class="page">``.
-    autour = _hauteur_html(avant + "</div>") + _hauteur_html(apres.rpartition("</div>")[0])
-    place = min(HAUTEUR_MAX_CADRE, HAUTEUR_PAGE - autour) - RESERVE
+    reste = HAUTEUR_PAGE - _hauteur_html(avant + "</div>")
+    place = min(HAUTEUR_MAX_CADRE, reste - _hauteur_html(apres.rpartition("</div>")[0])) - RESERVE
+    texte_max = min(HAUTEUR_MAX_CADRE, reste - _hauteur_accord(apres)) - RESERVE_TEXTE
+
+    def deborde(html):
+        # Le cadre peut rogner le blanc du dernier bloc, jamais son texte.
+        arbre = _Arbre(html).racine
+        h = hauteur(arbre, LARGEUR_PAGE)
+        return h > place or h - _blanc_sous(arbre) > texte_max
+
     k, reduit = 1.0, contenu
-    while _hauteur_html(reduit) > place and k - PAS >= ECHELLE_MIN - 1e-9:
+    while deborde(reduit) and k - PAS >= ECHELLE_MIN - 1e-9:
         k -= PAS
         reduit = _reduire(contenu, k)
     return avant + ouvre + reduit + ferme + apres

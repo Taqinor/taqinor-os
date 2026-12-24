@@ -4,7 +4,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
 import BarreProjet from './BarreProjet'
+import { separerRaison } from './raisonValeur'
 import { sousTitrePose } from './projet'
 import CoqueAtelier from './CoqueAtelier'
 import { publierMateriel } from '../../../../api/calepinageMateriel'
@@ -982,5 +984,153 @@ describe('Simulation à jour : la date dès que le calcul n’est pas du jour (P
     expect(formaterMomentCalcul('2026-12-23T03:48:00Z', maintenant)).toBe('03:48')
     expect(formaterMomentCalcul('2026-12-15T03:48:00Z', maintenant)).toBe('15/12/2026 à 03:48')
     expect(formaterMomentCalcul('', maintenant)).toBe('')
+  })
+})
+
+/* T109 (téléphone) — placés ici : BandeauxCoque.test.jsx frôle 2 000 lignes. */
+const feuille = (f) => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${f}`, 'utf8')
+const poser = (texte) => { const s = document.createElement('style'); s.textContent = texte; document.head.appendChild(s); return s }
+
+/* T109-1 — au téléphone, une raison écrite à la place d'un chiffre a sa propre rangée : « facture manquante » (puce Panneaux,
+   TEL-FACTURE) et « surface refusée » (bande du Toit). jsdom n'évalue pas les requêtes de média : les règles « téléphone » des
+   feuilles réelles sont appliquées à la main, puis les styles calculés lus. */
+describe('T109-1 — au téléphone, la raison ne chevauche plus les chiffres voisins', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const appliquer = (medias) => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '51-etape-toit.css', '52-etape-panneaux.css', '56-coque-responsive.css']
+      .map((f) => poser(feuille(f)))
+    const regles = posees.flatMap((s) => [...s.sheet.cssRules]).filter((r) => medias.includes(r.media?.mediaText))
+    expect(regles.length).toBeGreaterThan(0)
+    poser(regles.flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+  }
+  const vu = (s) => getComputedStyle(document.querySelector(s))
+
+  it('390 px, facture manquante : Production passe seule sur sa ligne, sous Panneaux et Puissance (kWc)', () => {
+    appliquer(['(max-width: 639px)', '(max-width: 1023px)'])
+    document.body.innerHTML = `<div class="rp9-host cal-coque" data-expert="0"><div class="cal-coque-sur-carte">
+      <div class="cal-carte-flottante cal-pan-puce"><div class="cal-indicateur cal-pan-puce-garde">Panneaux</div>
+      <div class="cal-indicateur cal-pan-puce-garde">17,16 kWc</div><div class="cal-indicateur cal-pan-puce-garde cal-pan-puce-ligne">
+      <span class="cal-indicateur-valeur">non calculée : renseignez la facture</span></div></div></div></div>`
+    expect(vu('.cal-pan-puce').flexWrap).toBe('wrap')
+    expect(vu('.cal-pan-puce-ligne').flexBasis).toBe('100%')
+    expect(vu('.cal-pan-puce-ligne').order).toBe('1')
+    expect(vu('.cal-indicateur-valeur').whiteSpace).toBe('normal')
+  })
+
+  it.each([['(max-width: 639px)'], ['(min-width: 640px) and (max-width: 1023px)']])('surface refusée, média %s', (requete) => {
+    appliquer([requete])
+    document.body.innerHTML = `<div class="rp9-host cal-coque" data-expert="0"><div class="cal-coque-sur-carte">
+      <div class="cal-carte-flottante cal-sur-carte-resume" data-raison="1"><div>a</div><div>b</div><div>c</div>
+      <p class="cal-raison-valeur">Surface du toit refusée — un motif long</p></div></div></div>`
+    expect(vu('.cal-sur-carte-resume').flexWrap).toBe('wrap')
+    expect(vu('.cal-sur-carte-resume').height).not.toBe('62px')
+    expect(vu('.cal-raison-valeur').display).toBe('block')
+    expect(vu('.cal-raison-valeur').flexBasis).toBe('100%')
+    expect(vu('.cal-raison-valeur').whiteSpace).toBe('normal')
+  })
+})
+
+/* T109-2 — téléphone couché (844 × 390) : le corps de la feuille de droite garde une hauteur utile. Mêmes moyens que
+   ci-dessus : les règles des requêtes de média concernées sont appliquées à la main, dans l'ordre des feuilles. */
+describe('T109-2 — écran couché et bas : la tête de la feuille de droite se replie, le corps défile', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const COUCHE = '(min-width: 640px) and (max-width: 1279px) and (max-height: 520px)'
+  it('en-tête réduit au titre, pied à 44 px, corps défilant, poignée dans la feuille', () => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
+      .map((f) => poser(feuille(f)))
+    const toutes = posees.flatMap((s) => [...s.sheet.cssRules])
+    expect(toutes.some((r) => r.media?.mediaText === COUCHE)).toBe(true)
+    const requetes = ['(min-width: 640px)', '(max-width: 1279px)', '(min-width: 640px) and (max-width: 1279px)', COUCHE]
+    poser(toutes.filter((r) => requetes.includes(r.media?.mediaText)).flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+    document.body.innerHTML = `<div class="rp9-host cal-coque" data-expert="0"><aside class="cal-panneau-etape">
+      <button class="cal-tiroir-poignee" data-bord="gauche"></button>
+      <div class="cal-panneau-etape-tete"><div class="cal-progression-etapes"></div><p class="cal-panneau-etape-rang">Étape 1 sur 5</p>
+      <h2 class="cal-panneau-etape-titre">Le toit</h2></div>
+      <div class="cal-panneau-etape-corps">réglages</div>
+      <div class="cal-panneau-etape-pied"><button class="cal-bouton-or-plein">Poser les panneaux</button></div></aside></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    expect(vu('.cal-progression-etapes').display).toBe('none')
+    expect(vu('.cal-panneau-etape-rang').position).toBe('absolute')
+    expect(vu('.cal-panneau-etape-titre').fontSize).toBe('1rem')
+    expect(vu('.cal-panneau-etape-tete').paddingTop).toBe('8px')
+    expect(vu('.cal-bouton-or-plein').height).toBe('44px')
+    expect(vu('.cal-panneau-etape-corps').overflowY).toBe('auto')
+    expect(vu('.cal-panneau-etape-corps').minHeight).toBe('0px')
+    expect(vu('.cal-panneau-etape-pied').overflowY).toBe('auto')
+    expect(vu('.cal-tiroir-poignee').top).not.toBe('280px')
+  })
+})
+
+/* T109-6 — téléphone : le bandeau du projet tient en deux rangées (retour · nom · mode · entrée, puis enregistrer · devis). */
+describe('T109-6 — au téléphone le bandeau du projet tient en deux rangées', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  it('enregistrement et devis partagent la seconde rangée ; mode et entrée restent sur la première', () => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css', '58-telephone.css']
+      .map((f) => poser(feuille(f)))
+    poser(posees.flatMap((s) => [...s.sheet.cssRules])
+      .filter((r) => ['(max-width: 639px)', 'all and (max-width: 639px)'].includes(r.media?.mediaText))
+      .flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+    document.body.innerHTML = `<div class="rp9-host cal-coque"><header class="cal-barre-projet">
+      <a class="cal-retour"></a><h1 class="cal-projet"><span class="cal-projet-titre">Calepinage 890 — Casablanca</span></h1>
+      <span class="cal-barre-espace"></span><a class="cal-barre-entree"></a>
+      <div class="cal-barre-enregistrement"><span class="cal-etat-modifie">Modifications non enregistrées</span><button></button></div>
+      <div class="cal-segmente"></div><button class="cal-bouton-devis"></button><div class="cal-devis-a-jour"></div></header></div>`
+    const vu = (s) => getComputedStyle(document.querySelector(s))
+    const rang = (s) => Number(vu(s).order)
+    const coupure = rang('.cal-barre-espace')
+    for (const s of ['.cal-retour', '.cal-projet', '.cal-segmente', '.cal-barre-entree']) expect(rang(s)).toBeLessThan(coupure)
+    for (const s of ['.cal-barre-enregistrement', '.cal-bouton-devis', '.cal-devis-a-jour']) expect(rang(s)).toBeGreaterThan(coupure)
+    expect(rang('.cal-barre-enregistrement')).toBeLessThan(rang('.cal-bouton-devis'))
+    expect(vu('.cal-barre-enregistrement').flexDirection).toBe('column')
+    expect(vu('.cal-barre-enregistrement').flexBasis).toBe('0%')
+    expect(vu('.cal-projet-titre').whiteSpace).toBe('normal')
+  })
+})
+
+describe('T109-9 — au téléphone, date du soleil entière, liens de 44 px ; couché, la pile de zoom tient', () => {
+  afterEach(() => { document.head.querySelectorAll('style').forEach((s) => s.remove()); document.body.innerHTML = '' })
+  const appliquer = (medias) => {
+    const posees = ['49-jetons-v2.css', '50-coque-atelier.css', '52-etape-panneaux.css', '56-coque-responsive.css', '58-telephone.css']
+      .map((f) => poser(feuille(f)))
+    poser(posees.flatMap((s) => [...s.sheet.cssRules]).filter((r) => medias.includes(r.media?.mediaText))
+      .flatMap((r) => [...r.cssRules].map((c) => c.cssText)).join('\n'))
+  }
+  const vu = (s) => getComputedStyle(document.querySelector(s))
+
+  it('390 px : la date du curseur prend sa propre ligne, les deux liens font 44 px', () => {
+    appliquer(['(max-width: 639px)', 'all and (max-width: 639px)', 'all and (max-width: 639px), all and (pointer: coarse)'])
+    document.body.innerHTML = `<div class="rp9-host cal-coque"><div class="cal-pan-curseur-tete"><span>8 h</span>
+      <strong>21 décembre · 12 h</strong><span>16 h</span></div><p><a class="cal-pan-lien">Renseigner la facture du lead</a></p>
+      <details class="cal-pan-section"><summary class="cal-pan-titre">Personnaliser la disposition</summary></details></div>`
+    expect(vu('.cal-pan-curseur-tete').flexWrap).toBe('wrap')
+    expect(vu('.cal-pan-curseur-tete > strong').whiteSpace).toBe('normal')
+    expect(vu('.cal-pan-curseur-tete > strong').flexBasis).toBe('100%')
+    expect(vu('a.cal-pan-lien').minHeight).toBe('44px')
+    expect(vu('summary.cal-pan-titre').minHeight).toBe('44px')
+  })
+
+  it('844 × 390 : + et − côte à côte, plein écran à leur gauche, la carte « Soleil » se tait', () => {
+    appliquer(['all and (min-width: 640px) and (max-width: 1279px) and (max-height: 520px)'])
+    document.body.innerHTML = `<div class="rp9-host cal-coque" data-avance="0"><div class="rp9-map-wrap">
+      <div class="maplibregl-ctrl-top-right"><div class="maplibregl-ctrl maplibregl-ctrl-group"><button></button><button></button></div></div>
+      <button class="rp9-chip rp9-carte-puce cal-carte-plein-ecran"></button></div>
+      <div class="cal-coque-sur-carte"><div class="cal-toit-soleil"></div></div></div>`
+    expect(vu('.maplibregl-ctrl-group').display).toBe('flex')
+    expect(vu('.cal-carte-plein-ecran').right).toContain('96px')
+    expect(vu('.cal-carte-plein-ecran').top).not.toContain('89px')
+    expect(vu('.cal-toit-soleil').display).toBe('none')
+  })
+})
+
+describe('T109-1 — la case garde le mot court, la raison entière se lit à part', () => {
+  const motif = 'Données insuffisantes pour dimensionner le devis : renseignez la facture du lead.'
+  it('sépare « non calculée : motif » et « refusée — motif »', () => {
+    expect(separerRaison('Production · hors ombres proches', `non calculée : ${motif}`))
+      .toEqual({ court: 'non calculée', raison: `Production non calculée : ${motif}` })
+    expect(separerRaison('Surface du toit', 'refusée — le tracé dépasse 10 hectares'))
+      .toEqual({ court: 'refusée', raison: 'Surface du toit refusée — le tracé dépasse 10 hectares' })
+  })
+  it('laisse une valeur chiffrée, ou sans motif, telle quelle', () => {
+    for (const valeur of ['17,16 kWc', 'non calculée', null, undefined, 24]) expect(separerRaison('Production', valeur)).toBeNull()
   })
 })

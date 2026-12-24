@@ -28,10 +28,10 @@ export const LIBELLES_REGLAGES = {
   tolerance_polystring_acceptable_pct: ['Écart acceptable entre chaînes', 'Écart de tension toléré entre deux chaînes branchées ensemble'],
   tolerance_polystring_bloquante_pct: ['Écart bloquant entre chaînes', 'Au-delà de cet écart de tension, le câblage est refusé'],
   seuil_bas_dc_ac: ['Taille minimale des panneaux face à l’onduleur', 'Puissance des panneaux rapportée à celle de l’onduleur'],
-  salissure_mensuelle_pct: ['Poussière sur les panneaux', 'La poussière retient une part du soleil entre deux nettoyages'],
-  lid_par_techno: ['Perte des premières heures de soleil', 'Un panneau neuf perd un peu de puissance dès sa première exposition, selon sa technologie'],
+  salissure_mensuelle_pct: ['Poussière sur les panneaux', 'Saleté accumulée entre deux nettoyages'],
+  lid_par_techno: ['Vieillissement de la première année', 'Perte des premières heures au soleil'],
   indisponibilite_forfait_pct: ['Arrêts de l’installation', 'Part de la production perdue quand l’installation est à l’arrêt (panne, entretien)'],
-  ohmique_dc_conception_pct: ['Câbles entre les panneaux et l’onduleur', 'Chaleur perdue dans les câbles tant que leurs longueurs réelles ne sont pas connues'],
+  ohmique_dc_conception_pct: ['Pertes dans les câbles côté panneaux', 'Valeur de départ, avant le tracé réel des câbles'],
   ohmique_ac_conception_pct: ['Câble entre l’onduleur et le tableau', 'Chaleur perdue dans ce câble tant que sa longueur réelle n’est pas connue'],
 }
 

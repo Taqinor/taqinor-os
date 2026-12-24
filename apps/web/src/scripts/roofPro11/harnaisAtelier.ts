@@ -206,3 +206,14 @@ export function depsEditeur(map: LayoutEditorDeps['map']): LayoutEditorDeps {
     setPanelHighlight: vi.fn(),
   };
 }
+
+/** Le contexte minimal du panneau « Bâtiment » (un pan sans tracé, une carte muette) : `createShadingUi(ctx, { map, … })`. */
+export function atelierPanneauBatiment(label: string): { ctx: Ctx; map: never } {
+  const zone = { id: 'z1', label, vertices: [], obstacles: [], buildingId: null };
+  const ctx = {
+    areas: [zone], activeAreaId: 'z1', vertices: [], closed: false, obstacles: [], batiments: [],
+    shadeObstructions: [], environment: [], activeArea: () => zone, pushWorkshopHistory: () => {},
+    centroid: [-7.6, 33.5], centroidLat: 33.5, prodPerKwc: null, shadeFactors: null,
+  } as unknown as Ctx;
+  return { ctx, map: new Proxy({}, { get: () => () => undefined }) as never };
+}

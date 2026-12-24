@@ -183,7 +183,10 @@
   ],
   "calepinages.comparer": [
     {
-      "config": null,
+      "config": {
+        "silencieuxExpiration": true,
+        "timeout": 60000
+      },
       "data": null,
       "url": "/calepinage/calepinages/7/comparer/",
       "verbe": "get"
@@ -297,6 +300,7 @@
   "calepinages.declencherDocument": [
     {
       "config": {
+        "k": 1,
         "params": 3
       },
       "data": null,
@@ -499,7 +503,9 @@
   ],
   "calepinages.enregistrerEditionSld": [
     {
-      "config": null,
+      "config": {
+        "k": 1
+      },
       "data": 3,
       "url": "/calepinage/calepinages/7/schema-unifilaire/",
       "verbe": "post"
@@ -932,6 +938,16 @@
       "data": null,
       "url": "/calepinage/calepinages/7/modules-disponibles/",
       "verbe": "get"
+    }
+  ],
+  "calepinages.nePlusRetenirVariante": [
+    {
+      "config": {
+        "k": 1
+      },
+      "data": null,
+      "url": "/calepinage/calepinages/7/variantes/3/ne-plus-retenir/",
+      "verbe": "post"
     }
   ],
   "calepinages.parcours": [

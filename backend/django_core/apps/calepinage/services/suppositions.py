@@ -12,7 +12,9 @@ tirée de la facture du lead, faute de saisie dans l'atelier, y est dite avec le
 champ de la fiche d'où elle vient (:func:`supposition_conso_du_lead`). Décision
 du 15/12/2026 : l'onduleur CHOISI dans l'atelier, avec lequel la production est
 calculée, y est nommé quand une option du devis en porte un autre
-(:func:`_supposition_onduleur_de_l_atelier`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
+(:func:`_supposition_onduleur_de_l_atelier`). Ce que ce module rend à ``resultat_calepinage`` est HACHÉ par
+l'empreinte des documents remis : une phrase ou un lien corrigé se pose à la LECTURE, par la vue
+(:func:`avec_phrases_justes`). Lot 69 : l'onduleur seulement PROPOSÉ par le calcul
 (rien n'est désigné à l'étape Électrique) y est nommé avec l'étape où le fixer
 (:func:`_supposition_onduleur_propose`).
 """
@@ -24,8 +26,8 @@ from core.calepinage.types import Parametres
 
 from .degagements import SECTION, allee_technique
 
-__all__ = ['liste_des_suppositions', 'reference_de_longueur', 'repli_longueur_dossier',
-           'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
+__all__ = ['avec_consommation_a_renseigner', 'avec_phrases_justes', 'liste_des_suppositions', 'reference_de_longueur',
+           'repli_longueur_dossier', 'supposition_conso_du_lead', 'suppositions_de_l_onduleur']
 
 CHAMP_FICHES = 'fiche technique du module et de l\'onduleur'
 CHAMP_ALLEE = ("panneau Allées de l'atelier (largeur de l'allée technique)")
@@ -39,9 +41,9 @@ CIBLE_ALLEE = {'onglet': 'reglages', 'champ': 'allees'}
 CIBLE_ONDULEUR_ATELIER = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ': ''}
 
 
-def _cible_fiche_du_lead(lead_id):
+def _cible_fiche_du_lead(lead_id, champ='facture'):
     """La cible de la fiche du lead ``lead_id`` (``None`` sans lead : aucun lien inventé)."""
-    return {'lead': lead_id, 'champ': 'facture'} if lead_id else None
+    return {'lead': lead_id, 'champ': champ} if lead_id else None
 
 
 def reference_de_longueur(calepinage):
@@ -148,8 +150,129 @@ def supposition_conso_du_lead(consommation, calepinage):
         'cible': _cible_fiche_du_lead(lead_id)}]
 
 
+#: R104-4 / R104-6 — pourquoi la part de la consommation manque (contrat ``consommation_a_renseigner``).
+_NON_CALCULES = " : la part couverte, l'autoconsommation et le surplus ne sont pas calculés."
+RAISON_SANS_LEAD = "Aucune consommation n'est connue pour ce calepinage" + _NON_CALCULES
+RAISON_FICHE_VIDE = 'La fiche du lead ne donne ni facture ni consommation' + _NON_CALCULES
+RAISON_FICHE_NON_LUE = "La simulation n'a tiré aucune consommation en kWh de la fiche du lead" + _NON_CALCULES
+RAISON_NON_SERVIE = 'Part couverte, autoconsommation et surplus non servis par cette simulation.'
+RAISON_HORS_RESEAU = ("Installation hors réseau : rien n'est échangé avec le réseau, il n'y a donc ni autoconsommation "
+                      'ni surplus à calculer.')
+RAISON_SANS_PRODUCTION = ("La simulation n'a pas de production heure par heure à comparer à la consommation"
+                          + _NON_CALCULES)
+#: Sans lead, l'endroit de l'atelier où la consommation se saisit (aucune cible servie ne l'ouvre).
+CHAMP_CONSO_ATELIER = "« Affiner ma consommation » à l'étape Panneaux"
+
+
+def _champ_de_la_consommation(calepinage):
+    """``(raison, champ, cible)`` d'une consommation inconnue. Une fiche qui porte déjà une facture n'en redemande
+    pas une : le kWh déclaré, qui passe avant elle (:func:`consommation.champ_facture_du_lead`), la débloque."""
+    from .consommation import CHAMP_KWH_DECLARE, _lire_lead, _sans_chiffre, champ_facture_du_lead
+
+    lead_id = getattr(calepinage, 'lead_id', None)
+    lead = _lire_lead(calepinage.company, lead_id) if lead_id else None
+    if lead is None:
+        return RAISON_SANS_LEAD, CHAMP_CONSO_ATELIER, None
+    if _sans_chiffre(lead):
+        return RAISON_FICHE_VIDE, champ_facture_du_lead(lead), _cible_fiche_du_lead(lead_id)
+    if champ_facture_du_lead(lead, calepinage.company) == CHAMP_KWH_DECLARE:
+        return RAISON_FICHE_NON_LUE, None, None
+    # La cible vise le champ NOMMÉ : la facture est déjà saisie, on ouvre la fiche sur le kWh mensuel déclaré.
+    return RAISON_FICHE_NON_LUE, CHAMP_KWH_DECLARE, _cible_fiche_du_lead(lead_id, 'conso_mensuelle_kwh')
+
+
+def avec_consommation_a_renseigner(servi, calepinage):
+    """R104-4 / R104-6 — ``servi`` (``GET resultat/``) avec ``consommation_a_renseigner`` ``{raison, champ, cible}``
+    quand une simulation est servie sans la part de la consommation ; ``servi`` inchangé sinon. Posée à la LECTURE
+    par la vue seule : ni résultat rangé, ni empreinte changée. ``autoconsommation.motif_absence`` n'est pas touché."""
+    from .etapes.autoconsommation import MOTIF_HORS_RESEAU, MOTIF_SANS_PRODUCTION
+    from .rapport.champs_lisibles import motif_lisible
+
+    bloc = servi.get('autoconsommation')
+    taux = (bloc or {}).get('taux_couverture')
+    if not servi.get('simule') or (isinstance(taux, (int, float)) and not isinstance(taux, bool)):
+        return servi
+    motif = str((bloc or {}).get('motif_absence') or '').strip()
+    champ = cible = None
+    if not bloc:
+        raison = RAISON_NON_SERVIE
+    elif motif == MOTIF_HORS_RESEAU:
+        raison = RAISON_HORS_RESEAU
+    elif not servi.get('consommation'):
+        raison, champ, cible = _champ_de_la_consommation(calepinage)
+    elif motif == MOTIF_SANS_PRODUCTION:
+        raison = RAISON_SANS_PRODUCTION
+    else:
+        raison = motif_lisible(motif) or RAISON_NON_SERVIE
+    return dict(servi, consommation_a_renseigner={'raison': raison, 'champ': champ, 'cible': cible})
+
+
 #: Le champ où l'onduleur de la production se choisit (étape Électrique de l'atelier).
 CHAMP_ONDULEUR_ATELIER = "étape Électrique de l'atelier (onduleur)"
+
+
+def _onduleurs_des_options(conception):
+    """``(option, produit, « (« désignation ») » ou vide)`` de chaque option qui porte un onduleur."""
+    from .equipements import _designation_gardee
+
+    for option, valeurs in (conception.get('valeurs') or {}).items():
+        valeurs = valeurs if isinstance(valeurs, dict) else {}
+        produit = (valeurs.get('onduleur_produit') or {}).get('valeur')
+        if produit in (None, ''):
+            continue
+        nom = _designation_gardee(valeurs, 'onduleur', produit)
+        yield option, produit, " (« %s »)" % nom if nom else ''
+
+
+def _libelle_d_option(option):
+    from .devis_apercu import LIBELLE_OPTION
+
+    return str(LIBELLE_OPTION.get(option) or option).lower()
+
+
+def _phrase_du_devis(option, nom):
+    return "l'option %s du devis porte un autre onduleur%s" % (_libelle_d_option(option), nom)
+
+
+def _onduleur_dit_juste(entree, calepinage):
+    """N3 — « du devis » ne se dit que d'une option dont un devis du dossier porte cet onduleur ; pour les
+    autres, la phrase nomme la conception calculée qui le propose."""
+    from .devis_retenu import conception_du_calepinage
+    from .ecart_devis import _devis_du_dossier
+
+    lignes = _devis_du_dossier(calepinage)[1]
+    libelle = entree['libelle']
+    for option, produit, nom in _onduleurs_des_options(conception_du_calepinage(calepinage) or {}):
+        porte = any(ligne['element'] == 'onduleur' and ligne['produit'] == produit
+                    and ligne['variante'] in ('', option) for ligne in lignes)
+        if not porte:
+            libelle = libelle.replace(
+                _phrase_du_devis(option, nom),
+                "la conception calculée pour ce %s propose un autre onduleur pour l'option %s%s" % (
+                    'lead' if calepinage.lead_id else 'calepinage', _libelle_d_option(option), nom))
+    return dict(entree, libelle=libelle)
+
+
+def _cible_dite_juste(entree, calepinage):
+    """kWh déclarés nommés : le lien ouvre ce champ de la fiche du lead, pas la facture."""
+    from .consommation import CHAMP_KWH_DECLARE
+
+    if entree.get('champ') != CHAMP_KWH_DECLARE or not entree.get('cible'):
+        return entree
+    return dict(entree, cible=_cible_fiche_du_lead(calepinage.lead_id, 'conso_mensuelle_kwh'))
+
+
+#: Ce qui se corrige à la lecture, par code d'entrée de ``suppose[]``.
+_DITES_JUSTES = {'onduleur_de_l_atelier': _onduleur_dit_juste, 'consommation_facture_lead': _cible_dite_juste}
+
+
+def avec_phrases_justes(servi, calepinage):
+    """``servi`` avec ``suppose[]`` tel qu'il se LIT. Posé par la vue seule, sur sa réponse : ni résultat
+    rangé, ni empreinte changée (``empreinte_livrable`` hache ``suppose`` en entier)."""
+    suppose = servi.get('suppose') or []
+    justes = [_DITES_JUSTES[entree['code']](entree, calepinage) if entree.get('code') in _DITES_JUSTES else entree
+              for entree in suppose]
+    return servi if justes == suppose else dict(servi, suppose=justes)
 
 
 def _supposition_onduleur_de_l_atelier(materiel, calepinage):
@@ -159,10 +282,8 @@ def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     conception courante en porte un autre ; sinon ``[]`` (aucun choix dans l'atelier : la
     production suit l'option retenue, comme avant). ``valeur`` : la désignation de l'onduleur de
     l'atelier ; le libellé nomme, option par option, l'onduleur différent que le devis porte."""
-    from .devis_apercu import LIBELLE_OPTION
     from .devis_retenu import conception_du_calepinage
     from .electrique import PROVENANCE_EXPLICITE
-    from .equipements import _designation_gardee
 
     materiel = materiel or {}
     if (materiel.get('provenances') or {}).get('onduleur') != PROVENANCE_EXPLICITE:
@@ -171,15 +292,8 @@ def _supposition_onduleur_de_l_atelier(materiel, calepinage):
     conception = conception_du_calepinage(calepinage) if calepinage is not None else None
     if choisi is None or not conception or conception.get('etat') != 'complet':
         return []
-    autres = []
-    for option, valeurs in (conception.get('valeurs') or {}).items():
-        valeurs = valeurs if isinstance(valeurs, dict) else {}
-        produit = (valeurs.get('onduleur_produit') or {}).get('valeur')
-        if produit in (None, '') or produit == choisi:
-            continue
-        nom = _designation_gardee(valeurs, 'onduleur', produit)
-        autres.append("l'option %s du devis porte un autre onduleur%s" % (
-            str(LIBELLE_OPTION.get(option) or option).lower(), " (« %s »)" % nom if nom else ''))
+    autres = [_phrase_du_devis(option, nom)
+              for option, produit, nom in _onduleurs_des_options(conception) if produit != choisi]
     if not autres:
         return []
     designation = str((materiel.get('designations') or {}).get('onduleur') or '').strip()

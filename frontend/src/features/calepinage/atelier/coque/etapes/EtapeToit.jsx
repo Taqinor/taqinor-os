@@ -9,13 +9,13 @@ import useDocumentCalepinage from '../../../useDocumentCalepinage'
 import { PiedEtape, SurCarte } from '../emplacements'
 import { BoutonMarine, BoutonOr, CarteFlottante, Icone, Indicateur, SectionEtape, Segmente } from '../primitives'
 import {
-  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, refusCote, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
+  GESTES, aUnChampAuSol, estCalepinageAuSol, ajoutTermine, annulerAjoutPan, appliquerCotes, commencerAjoutPan, refusAile, refusCote, confirmerPenteVivante, degres, enregistrerPentePan, estObjet, nomFace,
   selectionnerObstacle, texteBesoin, useEtatToit,
 } from './EtapeToit.helpers'
 import { jourMois } from './panneaux/formats'
 import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
-import { RAISON_LECTURE_SEULE } from '../../../conflitEcriture'
+import { raisonLectureSeule } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
 
 /* ============================================================================
@@ -78,18 +78,23 @@ function Dimensions({ cotes, relire, pans = null }) {
   const toitEntier = cotes.mode === 'pan' && pans > 1
   const valeurs = brouillon ?? cotes
   const desactive = cotes.mode === 'aucun' || cotes.desactive
-  const changer = (cle) => (e) => setBrouillon({ longueur: valeurs.longueur, largeur: valeurs.largeur, [cle]: e.target.value })
+  // E110-1 — les cotes d'aile d'un L ou d'un T à créer : la première entame la longueur, la seconde la largeur.
+  const ailes = (cotes.mode === 'creer' && cotes.ailes) || []
+  const lireAiles = (v) => Object.fromEntries(ailes.map(({ cle, valeur }) => [cle, v?.[cle] ?? valeur]))
+  const tout = () => ({ longueur: valeurs.longueur, largeur: valeurs.largeur, ...lireAiles(brouillon) })
+  const changer = (cle) => (e) => setBrouillon({ ...tout(), [cle]: e.target.value })
+  const fauteAile = (i, v, requis = tente) => refusAile(ailes[i].libelle, v[ailes[i].cle], ...(i ? ['largeur', valeurs.largeur] : ['longueur', valeurs.longueur]), requis)
   const appliquer = (e) => {
     e?.preventDefault?.()
-    const saisie = brouillon ?? { longueur: valeurs.longueur, largeur: valeurs.largeur }
-    if (!desactive && [saisie.longueur, saisie.largeur].some((v) => !String(v ?? '').trim()) && (brouillon || cotes.mode === 'creer')) {
+    const saisie = tout()
+    if (!desactive && Object.values(saisie).some((v) => !String(v ?? '').trim()) && (brouillon || cotes.mode === 'creer')) {
       setTente(true)
       return
     }
     if (!brouillon) return
     // M1 — une cote refusée reste dans son champ, sa phrase dessous : rien ne part au script.
-    if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur)) return
-    appliquerCotes(document, brouillon.longueur, brouillon.largeur)
+    if (refusCote('longueur', brouillon.longueur) || refusCote('largeur', brouillon.largeur) || ailes.some((_, i) => fauteAile(i, saisie, false))) return
+    appliquerCotes(document, brouillon.longueur, brouillon.largeur, lireAiles(brouillon))
     setBrouillon(null)
     setTente(false)
     relire()
@@ -98,6 +103,7 @@ function Dimensions({ cotes, relire, pans = null }) {
   // Y3 — le bandeau nomme les champs refusés ; chacun porte sa phrase dessous.
   const fautifs = [['longueur', 'Longueur'], ['largeur', 'Largeur']]
     .filter(([cle]) => !desactive && refusCote(cle, valeurs[cle], tente)).map(([, nom]) => nom)
+    .concat(ailes.filter((_, i) => !desactive && fauteAile(i, tout())).map((a) => a.libelle))
   const paire = (id, v, suffixe, off, lecture = false) => ['longueur', 'largeur'].map((cle) => (
     <Champ key={cle} id={`${id}-${cle}`} libelle={`${cle === 'longueur' ? 'Longueur' : 'Largeur'}${suffixe}`} valeur={v[cle]}
       onChange={changer(cle)} onBlur={surSortie} desactive={off} lecture={lecture}
@@ -108,6 +114,9 @@ function Dimensions({ cotes, relire, pans = null }) {
         {fautifs.length > 0 && <p className="cal-toit-erreur" role="status">{`À corriger dans Dimensions : ${fautifs.join(' et ')}.`}</p>}
         <form noValidate onSubmit={appliquer} className="cal-toit-dimensions" data-testid="cal-toit-dimensions">
           {paire('cal-toit', toitEntier ? (cotes.toit ?? { longueur: '', largeur: '' }) : valeurs, '', desactive, toitEntier)}
+          {ailes.map((a, i) => (
+            <Champ key={a.cle} id={`cal-toit-${a.cle}`} libelle={a.libelle} valeur={tout()[a.cle]} onChange={changer(a.cle)}
+              desactive={desactive} erreur={desactive ? '' : fauteAile(i, tout())} />))}
           {cotes.mode === 'creer' && <button type="submit" className="cal-bouton-contour cal-toit-creer" disabled={cotes.desactive}>Créer le toit</button>}
         </form>
         {/* R5B-N7 (rejeu 26/11) — toit 10 × 8 créé en 2 pans : « Largeur » relisait 4 (la largeur du PAN sélectionné) sans
@@ -333,7 +342,7 @@ function Cadran({ azimut }) {
 
 /** Les obstacles du toit (lus dans le tableau « Objets du site » du script) ; un clic sur une ligne la
     sélectionne comme ce tableau le fait. Liste à une seule tabulation (flèches + Entrée). */
-function Obstacles({ obstacles, relire, ferme = false }) {
+function Obstacles({ obstacles, relire, ferme = false, raison }) {
   const [actif, setActif] = useState(0)
   const [choisi, setChoisi] = useState(null)
   // ACAL1971 — « Régler » sur « Obstacles dans leur pan » arrive avec `?champ=<id de l'obstacle fautif>` : l'état est
@@ -377,7 +386,7 @@ function Obstacles({ obstacles, relire, ferme = false }) {
     }
   }
   const ajouter = (
-    <button type="button" className="cal-lien-action" disabled={ferme} title={ferme ? RAISON_LECTURE_SEULE : undefined}
+    <button type="button" className="cal-lien-action" disabled={ferme} title={raison}
       onClick={() => { GESTES.obstacle(document); relire() }}>
       + Ajouter
     </button>
@@ -404,7 +413,7 @@ function Obstacles({ obstacles, relire, ferme = false }) {
   )
 }
 
-function Outil({ nom, libelle, presse, desactive = false, onClick, titre }) {
+export function Outil({ nom, libelle, presse, desactive = false, onClick, titre }) {
   return (
     <button type="button" className="cal-outil-carte" aria-label={libelle} aria-pressed={presse}
       title={titre} disabled={desactive} onClick={onClick}>
@@ -431,7 +440,7 @@ function useVuePlanALEntree(builderApi) {
 
 /** La barre d'outils flottante (bas, centrée) : 4 outils | annuler · rétablir | Plan · 3D. Le 2ᵉ outil dit ce
     qu'il fait : « Tracer un contour » sans toit (le tracé au clic est actif), « Ajouter un pan » avec un toit. */
-function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false }) {
+function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false, raison }) {
   const [vueChoisie, setVueChoisie] = useState('plan')
   const vueToucheeRef = useVuePlanALEntree(builderApi)
   const geste = (nom) => () => { GESTES[nom](document); relire() }
@@ -442,7 +451,7 @@ function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false
     builderApi?.appliquerVue?.(v === '3d' ? 'trois-quarts' : 'dessus')
   }
   const avecToit = outils.ferme || Boolean(ajout)
-  const raison = ferme ? RAISON_LECTURE_SEULE : undefined // P89-3 — regarder, mesurer et changer de vue restent ouverts
+  // P89-3 — en lecture seule (`ferme`, dit par `raison`), regarder, mesurer et changer de vue restent ouverts.
   return (
     <CarteFlottante role="toolbar" aria-label="Outils du plan" className="cal-barre-outils-carte"
       data-testid="cal-barre-outils-carte">
@@ -610,6 +619,7 @@ export default function EtapeToit({
   calepinageId, builderApi = null, documentVivant = null, lectureSeule = false, enregistreLe = null, contexte: servi = null, contexteEnCours = false,
   action = null, outilsFermes = false,
 }) {
+  const raisonFermes = outilsFermes ? raisonLectureSeule(servi) : undefined
   const [etat, relire] = useEtatToit()
   const doc = useDocumentCalepinage(calepinageId) // une seule lecture : la carte de pente et le repli du formulaire de toit
   // La taille des factures : l'accesseur PARTAGÉ avec l'étape Panneaux (trois états ; le design-context de
@@ -671,7 +681,7 @@ export default function EtapeToit({
             lectureSeule={lectureSeule} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>
       </div>
-      <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} />
+      <Obstacles obstacles={etat.obstacles} relire={relire} ferme={outilsFermes} raison={raisonFermes} />
       {motifPied && action && (
         <PiedEtape>
           <BoutonOr plein fleche disabled title={motifPied} aria-describedby="cal-toit-motif-pied" data-testid="cal-action-etape-suivante">
@@ -683,7 +693,7 @@ export default function EtapeToit({
       <SurCarte>
         {!horsEchelle && <ResumeCarte surface={etat.surface} pans={etat.pans} besoin={estAtelierPompage(servi) ? null : besoinAffiche(facture)} />}
         <BulleContour contourFerme={etat.contourFerme} ferme={etat.outils.ferme} historique={etat.outils.annuler} ajout={ajout} horsEchelle={etat.horsEchelle} refuse={etat.traceRefuse} />
-        <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} />
+        <BarreOutils outils={etat.outils} builderApi={builderApi} relire={relire} ajout={ajout} onAjout={basculerAjout} ferme={outilsFermes} raison={raisonFermes} />
         <BlocSoleil soleil={etat.soleil} />
       </SurCarte>
     </div>

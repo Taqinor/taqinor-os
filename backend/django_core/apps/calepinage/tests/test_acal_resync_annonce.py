@@ -17,6 +17,7 @@ from apps.calepinage.models import Calepinage, CalepinageVersion
 from apps.calepinage.services.layout import enregistrer_layout
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 TOIT = {
     'areas': [{'vertices': [[0, 0], [10, 0], [10, 6], [0, 6]],

@@ -30,6 +30,7 @@ from apps.stock.models import Categorie, FicheTechnique, Produit
 from apps.ventes.domain.pompage import etudier_pompage
 from authentication.models import Company
 from core.pompage.hydraulique import hmt_composantes
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 User = get_user_model()
 

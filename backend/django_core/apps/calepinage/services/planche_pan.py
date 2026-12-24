@@ -27,7 +27,7 @@ from core.calepinage.geometrie import point_dans_polygone
 from .chaines import COULEUR_NON_AFFECTE
 from .planche_chaines import _boite_du_texte, ecarter_du_cadre, reporter_hors_du_cadre
 from .planche_mentions import (
-    NOMS_D_OBSTACLES, _coins_d_obstacle, _nom_d_obstacle,
+    NOMS_D_OBSTACLES, _coins_d_obstacle, _cotes_d_obstacle, _dessin_d_obstacle, _noms_des_obstacles,
 )
 from .planche import (
     GRIS_PAN, GRIS_TEXTE, MENTION_NON_CHAINE, NOIR, ORANGE,
@@ -274,6 +274,8 @@ MENTION_PROJECTION = ('Distances mesurées en plan, projection horizontale '
                       'du pan')
 MOTIF_SANS_ORIENTATION = ('orientation du module non enregistrée : '
                           'distances non calculées')
+MOTIF_SANS_DIMENSIONS = ('dimensions du module non enregistrées : '
+                         'distances non calculées')
 #: Les quatre sens de mesure (repère local : le nord est +y, l'est +x).
 SENS_DE_MESURE = (('N', (0.0, 1.0)), ('S', (0.0, -1.0)),
                   ('E', (1.0, 0.0)), ('O', (-1.0, 0.0)))
@@ -326,7 +328,7 @@ def _distances_aux_rives(pan, modules_du_pan):
     if not modules_du_pan:
         return {}, ''
     if any(m['coins'] is None for m in modules_du_pan):
-        return {}, MOTIF_SANS_ORIENTATION
+        return {}, MOTIF_SANS_ORIENTATION if pan.get('module_m') else MOTIF_SANS_DIMENSIONS
     sommets = [coin for m in modules_du_pan for coin in m['coins']]
     sortie = {}
     for cote, sens in SENS_DE_MESURE:
@@ -813,13 +815,17 @@ def _cotes_des_obstacles(pan, obstacles):
     for obstacle in obstacles[:_OBSTACLES_COTES_MAXI]:
         distances, _motif = _distances_aux_rives(
             pan, [{'coins': _coins_d_obstacle(obstacle)}])
-        texte = '%s %s × %s' % (
-            NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
-            texte_de_longueur(obstacle['largeur']),
-            texte_de_longueur(obstacle['hauteur']))
+        texte = '%s %s' % (NOMS_D_OBSTACLES.get(obstacle.get('type'), 'Obstacle'),
+                           _cotes_d_obstacle(obstacle))
         if obstacle.get('provenance') not in ('RELEVE', 'MESURE', ''):
             texte += ', à confirmer'
-        if distances:
+        if not all(point_dans_polygone(coin, pan['points'])
+                   for coin in _coins_d_obstacle(obstacle)):
+            # Un coin de son emprise hors du pan : le rayon tiré vers une rive toucherait
+            # la rive d'en face, et la feuille imprimerait une fausse cote. L'emprise est un
+            # rectangle : un obstacle rond peut y être sans dépasser, d'où « au ras ».
+            texte += ' ; au ras du bord du pan ou au-delà, non coté'
+        elif distances:
             texte += ' ; aux bords : ' + ', '.join(
                 '%s %s' % (cote, texte_de_longueur(m['distance']))
                 for cote, m in distances.items())
@@ -982,6 +988,13 @@ def _pied_a4(texte):
             for rang, ligne in enumerate(lignes) if texte]
 
 
+def _obstacle_du_pan(obstacle, pan, pans):
+    """D-ACAL-317 — le pan qui contient son centre ; centre hors de tout pan : le pan qui l'a déclaré."""
+    centre = (obstacle['x'] + obstacle['largeur'] / 2.0, obstacle['y'] + obstacle['hauteur'] / 2.0)
+    contenants = [p['repere'] for p in pans if point_dans_polygone(centre, p['points'])]
+    return pan['repere'] in (contenants or [obstacle.get('pan')])
+
+
 def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                     fixation=None, reperes=(), hors_pan=(), obstacles=()):
     """Le SVG A4 d'UN pan posé."""
@@ -1008,19 +1021,20 @@ def _feuille_de_pan(pan, modules, entrees, pans, pied, zones=(),
                   remplissage=GRIS_PAN, trait=TRAIT_PAN),
     ]
     # P96-12 — les obstacles du pan, dessinés et nommés comme sur l'A3.
-    obstacles_du_pan = [
-        o for o in obstacles
-        if point_dans_polygone((o['x'] + o['largeur'] / 2.0,
-                                o['y'] + o['hauteur'] / 2.0), pan['points'])]
+    obstacles_du_pan = [o for o in obstacles if _obstacle_du_pan(o, pan, pans)]
     for obstacle in obstacles_du_pan:
-        corps.append(_polygone(_coins_d_obstacle(obstacle), vers_feuille,
-                               contour=NOIR, remplissage='#ffffff'))
-        corps.append(_nom_d_obstacle(obstacle, vers_feuille))
+        corps.append(_dessin_d_obstacle(obstacle, vers_feuille,
+                                        contour=NOIR, remplissage='#ffffff'))
     positions = _positions_des_numeros(modules_du_pan, chaines, vers_feuille)
     corps += [_forme_du_module(m, vers_feuille) for m in modules_du_pan]
     contour = [vers_feuille(p) for p in pan['points']]
     # ACAL2162 — le titre de la page est une zone réservée : aucune valeur ni lettre de cote n'y est posée.
     reserve = [_boite_de_texte(10.0, 14.0, 6.0, len(titre) + 2)]
+    noms, boites_des_noms = _noms_des_obstacles(
+        obstacles_du_pan, vers_feuille, [[vers_feuille(c) for c in m['coins']] for m in modules_du_pan if m['coins']],
+        reserve)
+    corps += noms  # après les modules : jamais recouverts
+    reserve += boites_des_noms  # aucune valeur de cote sur un nom d'obstacle
     corps += _cotes_dessinees(distances, cotes_de_zones, vers_feuille,
                               _numeros_de_modules(modules_du_pan, vers_feuille, positions) + reserve,
                               list(zip(contour, contour[1:] + contour[:1])),

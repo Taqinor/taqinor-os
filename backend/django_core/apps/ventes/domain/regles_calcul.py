@@ -340,6 +340,15 @@ def drapeau_etude_sans_saisie(devis, data) -> dict:
     return {'etude_saisie_requise': True}
 
 
+def drapeau_page_accord_d_avant(devis) -> dict:
+    """R104-14 — ``{'page_accord_d_avant': True}`` pour un devis ACCEPTÉ ou SIGNÉ avant la mise en service du
+    lot (même instant que R104-15, livrés ensemble) : sa page « Bon pour accord » reste celle qu'il avait, ni mise
+    à l'échelle ni marge changée. Accepté depuis : le client a lu la page neuve, il la garde (rien ne revient)."""
+    if accepte_ou_signe_avant_retrait(devis, lambda: instant_etude_sans_saisie()):
+        return {'page_accord_d_avant': True}
+    return {}
+
+
 def ville_ancree_ouverte(devis) -> bool:
     """Lot 69 (ville-inconnue) — « nouveaux rendus seulement » (même portée que
     :func:`_ouvert_aux_nouveaux_rendus`, sur l'instant RÉEL de mise en service, jamais une date
@@ -974,7 +983,7 @@ def liaison_dc_tracee_ouverte(jour) -> bool:
 #: devis non brouillon lit la base de production RANGÉE à l'envoi : rien n'y
 #: change. Date = lendemain du déploiement du lot 73, posée le 23/12 : à
 #: repousser si le lot 73 n'est pas déployé le 23/12 au plus tard.
-COUPURE_LONGUEURS_SAISIES = (2026, 12, 24)
+COUPURE_LONGUEURS_SAISIES = (2026, 12, 26)
 
 
 def longueurs_saisies_ouvertes(jour) -> bool:
@@ -992,7 +1001,7 @@ def longueurs_saisies_ouvertes(jour) -> bool:
 #: :data:`COUPURE_LONGUEURS_SAISIES` : calculs faits à partir de ce jour
 #: seulement, une simulation rangée d'avant se LIT avec l'ancienne règle. À
 #: repousser avec elle si le lot 73 n'est pas déployé le 23/12 au plus tard.
-COUPURE_LIAISON_AC_TRACEE = (2026, 12, 24)
+COUPURE_LIAISON_AC_TRACEE = (2026, 12, 26)
 
 
 def liaison_ac_tracee_ouverte(jour) -> bool:

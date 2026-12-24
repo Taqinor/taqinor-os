@@ -838,3 +838,60 @@ class BilanSansBatterieUniqueTest(SimpleTestCase):
         self.assertIn('1 brouillons sans batterie avec une simulation listés', texte)
         self.assertEqual(repr(bloc), intact)
         devis.save.assert_not_called()
+
+
+class CommandesDeListeNeMettentRienEnFileTest(BaseDevisLive):
+    """ACAL2149 — les deux commandes « lecture seule », jouées sur de VRAIS devis liés ou non à une pose."""
+
+    def test_pose_perimee_par_la_consommation_du_lead_aucune_relance(self):
+        """La pose dont la simulation a lu une AUTRE conception du lead : la lecture normale remet la relance
+        en file (R28-1), la commande non — ni file, ni marqueur, ni écriture en base."""
+        from io import StringIO
+
+        from django.apps import apps as registre
+        from django.core.cache import cache
+        from django.core.management import call_command
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.calepinage.tests.test_acal_ecart_devis import LAYOUT, _simulation
+        from apps.parametres.models_tariff import TariffSettings
+
+        TariffSettings.get(company=self.company)
+        lead = registre.get_model('crm', 'Lead').objects.create(
+            company=self.company, nom='Lecture seule', ville='Casablanca', facture_hiver=Decimal('1800'),
+            gps_lat=Decimal('33.57'), gps_lng=Decimal('-7.59'))
+        devis = self.devis_live(etude={'puissance_kwc': KWC_DES_LIGNES,
+                                       'etude_horaire': {'batterie_kwh_utile': 5.0, 'annuel': {}}})
+        Devis.objects.filter(pk=devis.pk).update(lead=lead, mode_installation='residentiel')
+        pose = registre.get_model('calepinage', 'Calepinage').objects.create(
+            company=self.company, lead_id=lead.pk, devis=devis, titre='ACAL2149', roof_layout=LAYOUT)
+        from apps.calepinage.selectors import resultat_servi
+        pose.resultat = _simulation(resultat_servi(pose)['hash_entree'])
+        pose.save()
+        from apps.calepinage.services.etapes.autoconsommation import MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE
+        perimee = MOTIF_CONSO_DE_LA_CONCEPTION_CHANGEE.format(simulee=1, courante=2)
+        cache.clear()
+        self.addCleanup(cache.clear)
+        sans_pose = self.devis_live(etude=dict(devis.etude_params))
+        sortie = StringIO()
+
+        def jouer(commande, **options):
+            with CaptureQueriesContext(connection) as requetes:
+                call_command(commande, stdout=sortie, stderr=StringIO(), **options)
+            self.assertEqual([q['sql'] for q in requetes.captured_queries
+                              if q['sql'].split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        with patch('apps.calepinage.services.simulation.conso_changee', return_value=perimee), \
+                patch('celery.app.task.Task.apply_async') as tache, \
+                patch('celery.app.base.Celery.send_task') as envoi, \
+                patch('apps.ventes.conception.receivers.mettre_en_file', return_value='lancee') as file_:
+            jouer('lister_devis_batterie_unique', company=self.company.pk)
+            for statut in ('brouillon', 'envoye', 'accepte'):
+                Devis.objects.filter(pk=devis.pk).update(statut=statut)
+                jouer('lister_devis_deux_productions', company_id=self.company.pk)
+            for espion in (file_, tache, envoi):
+                espion.assert_not_called()
+            resultat_servi(pose)  # témoin : la lecture d'un écran, elle, remet la relance en file
+            file_.assert_called_once()
+        self.assertIn(devis.reference, sortie.getvalue())
+        self.assertIn(sans_pose.reference, sortie.getvalue())

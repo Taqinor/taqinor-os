@@ -6,6 +6,7 @@ import { Button, Card } from '../../../ui'
 import { downloadBlob } from '../../../utils/downloadBlob'
 import EntreeFichierJson from '../commun/EntreeFichierJson'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
+import ZoneEcriture from '../commun/ZoneEcriture'
 
 /* ============================================================================
    CALX371 — MONTER L'EXPORT ET L'IMPORT DE PROJET EN ONGLET DE L'ATELIER.
@@ -224,6 +225,7 @@ export default function Projet({ calepinageId: idPropose } = {}) {
         )}
       </Card>
 
+      <ZoneEcriture>
       <Card className="mt-3 p-3" data-testid="cal-projet-import">
         <p className="text-sm text-foreground">Importer un projet (JSON)</p>
         <p className="mt-1 text-xs text-muted-foreground" data-testid="cal-projet-import-rattachement">
@@ -332,6 +334,7 @@ export default function Projet({ calepinageId: idPropose } = {}) {
           </p>
         )}
       </Card>
+      </ZoneEcriture>
     </div>
   )
 }
