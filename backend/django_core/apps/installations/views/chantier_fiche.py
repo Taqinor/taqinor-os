@@ -107,5 +107,14 @@ class ChantierFicheMixin:
         """Lot 3 — ce que lit l'écran « Réception avec le client » : date de
         pose et équipe, signature, réserves (contrat
         ``chantier_reception.json``) ; autre société ou hors portée ⇒ 404."""
-        from ..selectors_recette import reception_du_chantier
-        return Response(reception_du_chantier(self.get_object()))
+        from core import passe_outre
+        from ..selectors_recette import (
+            pv_reception_signe, reception_du_chantier, retrait_disponible)
+        installation = self.get_object()
+        # ACHT1528 — la règle même de ``RetirerReserveView``.
+        peut_retirer = (
+            retrait_disponible() and self.peut_modifier_le_chantier(installation)
+            and (passe_outre.est_directeur(request.user)
+                 or not pv_reception_signe(installation)))
+        return Response({**reception_du_chantier(installation),
+                         'peut_retirer_reserve': bool(peut_retirer)})

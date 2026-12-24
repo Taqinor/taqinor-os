@@ -427,3 +427,77 @@ class ReceptionChantierTests(TestCase):
         self.assertEqual(set(_RETIRER['exemple']['retrait']), {'le', 'par', 'motif'})
         self.assertIsNone(data['reserves'][0]['retrait'])
         self.assertIs(data['peut_retirer_reserve'], True)
+
+    def _reserve(self, texte='Rayure sur le cadre'):
+        from .models import Reserve
+        return Reserve.objects.create(company=self.company, installation=self.inst,
+                                      description=texte, origine='reception')
+
+    def _retirer(self, user, reserve, motif='Saisie en double', **entetes):
+        corps = {} if motif is None else {'motif': motif}
+        return _auth(user).post(f'{BASE}{self.inst.id}/reserves/{reserve.id}/retirer/',
+                                corps, format='json', **entetes)
+
+    def _signer_le_pv(self):
+        from django.apps import apps as registre
+        from django.utils import timezone
+        acte = registre.get_model('documents', 'ActeContractuel')
+        pv, _ = acte.objects.get_or_create(
+            company=self.company, chantier=self.inst, type='pv_reception')
+        acte.objects.filter(pk=pv.pk).update(statut='signe', signe_le=timezone.now())
+
+    def test_acht1528_retrait_marque_jamais_efface(self):
+        """ROUGE tant que le lot srv-terrain n'a pas livré ``retiree_le``,
+        ``retiree_par`` et ``motif_retrait``."""
+        self.directeur.first_name, self.directeur.last_name = 'Nadia', 'Berrada'
+        self.directeur.save(update_fields=['first_name', 'last_name'])
+        reserve = self._reserve()
+        r = self._retirer(self.directeur, reserve)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+        self.assertEqual(set(r.data), set(_RETIRER['exemple']))
+        self.assertEqual(r.data['retrait']['par'], 'Nadia Berrada')
+        self.assertEqual(r.data['retrait']['motif'], 'Saisie en double')
+        self.assertEqual([x['id'] for x in self._reception()['reserves']], [reserve.id])
+        self.assertTrue(self.inst.activites.filter(
+            kind='note', user=self.directeur, body__contains='Réserve retirée').exists())
+        self.assertEqual(self._retirer(self.directeur, reserve).status_code, 409)
+
+    def test_acht1528_motif_obligatoire_et_court(self):
+        reserve = self._reserve()
+        for motif in (None, '', '   ', 'x' * 201):
+            with self.subTest(motif=motif):
+                r = self._retirer(self.directeur, reserve, motif)
+                self.assertEqual(r.status_code, 400)
+                self.assertIn('motif', r.data)
+
+    def test_acht1528_technicien_et_commercial_ne_retirent_pas(self):
+        reserve = self._reserve()
+        self.inst.technicien_responsable = self.technicien
+        self.inst.save(update_fields=['technicien_responsable'])
+        for user in (self.technicien, self.commercial):
+            with self.subTest(role=user.role.nom):
+                self.assertEqual(self._retirer(user, reserve).status_code, 403)
+        self.assertIs(self._reception(self.technicien)['peut_retirer_reserve'], False)
+
+    def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
+        """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
+        reserve = self._reserve()
+        self._signer_le_pv()
+        bureau = User.objects.create_user(
+            username='bureau-acht1528', password='x', company=self.company,
+            role_legacy=User.ROLE_RESPONSABLE)
+        entete = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+        for user, entetes in ((bureau, {}), (bureau, entete), (self.directeur, {})):
+            r = self._retirer(user, reserve, **entetes)
+            self.assertEqual(r.status_code, 409, getattr(r, 'data', None))
+            self.assertIn('verrouillee', r.data)
+        r = self._retirer(self.directeur, reserve, **entete)
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))
+
+    def test_acht1528_reserve_d_ailleurs_404(self):
+        from .models import Installation, Reserve
+        autre = Installation.objects.create(company=self.company, reference='CH-1528-AUTRE',
+                                            client=self.inst.client)
+        ailleurs = Reserve.objects.create(company=self.company, installation=autre,
+                                          description='Autre chantier')
+        self.assertEqual(self._retirer(self.directeur, ailleurs).status_code, 404)

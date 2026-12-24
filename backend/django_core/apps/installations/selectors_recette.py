@@ -118,20 +118,48 @@ def _memo(memo):
             'transcription': texte if texte != TRANSCRIPTION_NON_CONFIGUREE and texte else None}
 
 
+def retrait_disponible():
+    """ACHT1528 — ``Reserve`` porte-t-elle les trois champs du retrait
+    (``retiree_le``, ``retiree_par``, ``motif_retrait``) ? Leur migration est
+    au lot srv-terrain ; sans eux, rien n'est retiré ni prétendu retiré."""
+    from .models import Reserve
+    champs = {f.name for f in Reserve._meta.get_fields()}
+    return {'retiree_le', 'retiree_par', 'motif_retrait'} <= champs
+
+
+def _retrait(reserve):
+    """ACHT1528 — ``{le, par, motif}`` d'une réserve retirée, ``None`` pour
+    une réserve en vigueur."""
+    from django.utils import timezone
+    from .nom_client import nom_personne
+    le = getattr(reserve, 'retiree_le', None)
+    if le is None:
+        return None
+    return {'le': timezone.localtime(le).isoformat(timespec='seconds'),
+            'par': nom_personne(reserve.retiree_par), 'motif': reserve.motif_retrait or ''}
+
+
+def pv_reception_signe(installation):
+    """Le PV de réception est-il signé (acte du dossier contractuel, ou
+    signature posée sur le chantier) ?"""
+    return bool(installation.signe_le) or acte_de_reception_signe(installation) is not None
+
+
 def ligne_reserve(reserve):
     """ACHT1509 — une réserve telle que l'écran Réception la lit : le bloc
     ``reserves`` de ``recette_ci.json`` plus sa photo et sa note dictée."""
     from .services import reserve_contrat
     return {**reserve_contrat(reserve), 'photo': _piece(reserve.photo),
-            'memo': _memo(reserve.memo)}
+            'memo': _memo(reserve.memo), 'retrait': _retrait(reserve)}
 
 
 def reserves_de_reception(installation):
     """Toutes les réserves du chantier (les siennes et celles de ses
     interventions), pièces chargées : une seule requête."""
     from .services import reserves_chantier_qs
+    pieces = ['photo', 'memo__audio'] + (['retiree_par'] if retrait_disponible() else [])
     return [ligne_reserve(r) for r in reserves_chantier_qs(installation)
-            .select_related('photo', 'memo__audio')]
+            .select_related(*pieces)]
 
 
 def reception_du_chantier(installation):
