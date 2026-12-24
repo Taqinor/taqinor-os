@@ -28,7 +28,6 @@
         jamais un chiffre ;
      6. chaque motif se range dans son domaine, et le bouton du domaine mène à
         l'onglet RESPONSABLE, nommé par le registre `atelier/onglets.js`. */
-import { SANS_REPONSE } from './ecritureElectrique'
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { exempleContrat, fichierContrat } from '../../../test/fixtures/contractSamples'
@@ -518,30 +517,6 @@ describe('ACAL284 — dérogations posées et geste « Passer outre »', () => {
     expect(await screen.findByTestId('acal284-refus-ratio_dc_ac'))
       .toHaveTextContent('Le motif d’une dérogation est obligatoire.')
   })
-
-  const passerOutreSansReponse = async () => {
-    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue({ code: 'ECONNABORTED' })
-    monter()
-    fireEvent.click(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac'))
-    fireEvent.change(screen.getByLabelText(/Motif de la dérogation/), { target: { value: DEROGATION.motif } })
-    fireEvent.click(screen.getByTestId('acal284-confirmer-ratio_dc_ac'))
-  }
-
-  it('délai dépassé, mais le résultat relu porte la dérogation : elle s’affiche, aucun échec', async () => {
-    calepinageApi.calepinages.resultat.mockResolvedValueOnce(resultatAvec())
-      .mockResolvedValue(resultatAvec({ derogations: [DEROGATION] }))
-    await passerOutreSansReponse()
-    expect(await screen.findByTestId('acal284-derogation-ratio_dc_ac')).toHaveTextContent('Surdimensionnement voulu')
-    expect(screen.queryByTestId('acal284-refus-ratio_dc_ac')).toBeNull()
-  })
-
-  it('délai dépassé et le résultat relu ne la porte pas : dit non confirmée, jamais « refusée »', async () => {
-    calepinageApi.calepinages.resultat.mockResolvedValue(resultatAvec())
-    await passerOutreSansReponse()
-    const refus = await screen.findByTestId('acal284-refus-ratio_dc_ac', {}, { timeout: 4500 })
-    expect(refus).toHaveTextContent(SANS_REPONSE)
-    expect(refus.textContent).not.toMatch(/refus/i)
-  }, 15000)
 
   it('sans calepinage_approuver aucun bouton Passer outre', async () => {
     useHasPermission.mockReturnValue(false)

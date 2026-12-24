@@ -797,3 +797,49 @@ describe('Lot 69 — étape Électrique en lecture seule', () => {
     expect(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')).toBeDisabled()
   })
 })
+
+/* Une dérogation restée sans réponse dans le délai : le résultat relu la porte, ou elle est dite non confirmée. */
+describe('VerdictElectrique — « Passer outre » resté sans réponse', () => {
+  const ALERTE = {
+    code: 'ratio_dc_ac', libelle: 'Ratio DC/AC au-dessus du seuil société', conforme: false,
+    bloquant: false, source: 'fiche', detail: '', temperature_c: null, temperature_source: null,
+    temperature_mention: '',
+  }
+  const DEROGATION = {
+    code: 'ratio_dc_ac', libelle: ALERTE.libelle, auteur: 'Utilisateur d’essai',
+    horodatage: '2026-10-12T09:30:00+01:00', motif: 'Surdimensionnement voulu (est-ouest).', texte: '',
+  }
+  const resultatAvec = (derogations = []) => {
+    const r = exempleContrat('calepinage', 'calepinage_resultat')
+    r.electrique = { ...r.electrique, verdicts: [...(r.electrique?.verdicts || []), ALERTE] }
+    r.derogations = derogations
+    r.ecarts_longueur = []
+    return { data: r }
+  }
+  const passerOutreSansReponse = async (lire) => {
+    Object.assign(calepinageApi.calepinages, {
+      resultat: lire,
+      evaluerElectrique: vi.fn().mockResolvedValue({ data: { publication: null, manquantes: [] } }),
+      enregistrerEntreeElectrique: vi.fn().mockRejectedValue({ code: 'ECONNABORTED' }),
+      explications: vi.fn().mockResolvedValue({ data: { entrees: [] } }),
+    })
+    render(<MemoryRouter><VerdictElectrique calepinageId={7} /></MemoryRouter>)
+    fireEvent.click(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac'))
+    fireEvent.change(screen.getByLabelText(/Motif de la dérogation/), { target: { value: DEROGATION.motif } })
+    fireEvent.click(screen.getByTestId('acal284-confirmer-ratio_dc_ac'))
+  }
+
+  it('le résultat relu porte la dérogation : elle s’affiche, aucun échec', async () => {
+    await passerOutreSansReponse(vi.fn().mockResolvedValueOnce(resultatAvec()).mockResolvedValue(resultatAvec([DEROGATION])))
+    expect(await screen.findByTestId('acal284-derogation-ratio_dc_ac', {}, { timeout: 4500 }))
+      .toHaveTextContent('Surdimensionnement voulu')
+    expect(screen.queryByTestId('acal284-refus-ratio_dc_ac')).toBeNull()
+  }, 15000)
+
+  it('le résultat relu ne la porte pas : dit non confirmée, jamais « refusée »', async () => {
+    await passerOutreSansReponse(vi.fn().mockResolvedValue(resultatAvec()))
+    const refus = await screen.findByTestId('acal284-refus-ratio_dc_ac', {}, { timeout: 4500 })
+    expect(refus).toHaveTextContent(SANS_REPONSE)
+    expect(refus.textContent).not.toMatch(/refus/i)
+  }, 15000)
+})

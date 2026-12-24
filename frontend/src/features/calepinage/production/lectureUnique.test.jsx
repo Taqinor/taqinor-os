@@ -22,7 +22,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true
 
 import calepinageApi from '../../../api/calepinageApi'
 import ListeManques from './ListeManques'
-import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
+import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer, CHAMP_MATERIEL_DIVERGENT } from './PanneauProduction'
 import { publierConceptionRefusee } from './refusPublie'
 import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
@@ -696,4 +696,79 @@ describe('Expert — Production et diagramme de pertes suivent la lecture publi�
     act(() => publierResultat(1, perime()))
     expect(screen.queryByTestId('r27-deja-a-jour')).toBeNull()
   })
+})
+
+/* Une écriture restée sans réponse (20 s) a pu aboutir : l'écran RELIT le serveur. Pour une simulation, « retrouvée » =
+   le serveur la dit en file ou faite ; pour la reprise du matériel, l'entrée électrique porte les deux désignations. */
+describe('BoutonCalculer — écriture restée sans réponse', () => {
+  const EXPIRE = { code: 'ECONNABORTED' }
+  const contrat = (variante) => exempleContrat('calepinage', 'calepinage_resultat', variante)
+  const perime = contrat('exemple_perime')
+  const rendreBouton = (props) => render(
+    <MemoryRouter><BoutonCalculer calepinageId={1} data={perime} intervalleMs={5} {...props} /></MemoryRouter>,
+  )
+  const enFile = { ...perime, simulation_automatique: { en_cours: true, job_id: null, manquants: [], raison: null, dernier_echec: null } }
+
+  it('simulation : le serveur la dit en file ⇒ l’écran se rafraîchit, aucun refus', async () => {
+    calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: enFile })
+    const onTermine = vi.fn()
+    rendreBouton({ onTermine })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(1)
+  })
+
+  it('simulation : le serveur la dit faite (nouveau calcul) ⇒ réussi', async () => {
+    calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: contrat('exemple') })
+    const onTermine = vi.fn()
+    rendreBouton({ onTermine })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+  })
+
+  it('simulation : le serveur porte encore l’ancien état ⇒ non confirmée, dit en clair', async () => {
+    calepinageApi.calepinages.simuler.mockRejectedValue(EXPIRE)
+    calepinageApi.calepinages.resultat.mockResolvedValue({ data: perime })
+    const onTermine = vi.fn()
+    rendreBouton({ onTermine })
+
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    const refus = await screen.findByTestId('calx48-refus', {}, { timeout: 4500 })
+    expect(refus).toHaveTextContent('le lancement de la simulation n’est pas confirmé')
+    expect(refus).not.toHaveTextContent('refusée')
+    expect(onTermine).not.toHaveBeenCalled()
+  }, 15000)
+
+  const divergent = { response: { status: 409, data: { [CHAMP_MATERIEL_DIVERGENT]: ['Le matériel diffère du devis.'] } } }
+  const materiel = { module: { produit_id: 11 }, onduleur: { produit_id: 22 } }
+  const reprendre = async (entreeRelue) => {
+    calepinageApi.calepinages.simuler.mockRejectedValueOnce(divergent)
+      .mockResolvedValue({ data: { deja_calcule: true } })
+    calepinageApi.calepinages.entreeElectrique
+      .mockResolvedValueOnce({ data: { materiel, entree: {} } })
+      .mockResolvedValue({ data: { materiel, entree: entreeRelue } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(EXPIRE)
+    rendreBouton({})
+    fireEvent.click(screen.getByTestId('calx48-lancer-bouton'))
+    fireEvent.click(await screen.findByTestId('cal-reprendre-materiel'))
+  }
+
+  it('reprise du matériel : l’entrée relue porte les désignations ⇒ la simulation est relancée', async () => {
+    await reprendre({ module_produit: 11, onduleur_produit: 22 })
+    await waitFor(() => expect(calepinageApi.calepinages.simuler).toHaveBeenLastCalledWith(1, { forcer: true }), { timeout: 4500 })
+    expect(screen.queryByTestId('calx48-refus')).toBeNull()
+  }, 15000)
+
+  it('reprise du matériel : l’entrée relue porte l’ancien état ⇒ non confirmé, aucune relance', async () => {
+    await reprendre({})
+    await waitFor(() => expect(screen.getByTestId('calx48-refus'))
+      .toHaveTextContent('l’enregistrement n’est pas confirmé'), { timeout: 4500 })
+    expect(calepinageApi.calepinages.simuler).toHaveBeenCalledTimes(1)
+  }, 15000)
 })
