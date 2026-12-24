@@ -82,7 +82,7 @@ export const REPLI_ROLES = 'roles'
  * permRepliPalier}`) est autorisée pour le palier + les permissions courants.
  * PURE — testable sans React ni store.
  */
-export function estAutoriseEntree(entree, tier, permissions) {
+export function estAutoriseEntree(entree, tier, permissions, roleNom) {
   if (!entree) return false
   const roles = entree.roles || []
   const perms = permissions || []
@@ -93,9 +93,12 @@ export function estAutoriseEntree(entree, tier, permissions) {
     // (apps/ventes/gardes_lecture.py) — un rôle fin est jugé sur la SEULE
     // permission, un compte légacy garde le palier de l'entrée (`roles`),
     // comme le serveur qui le laisse lire.
-    const repli = entree.permRepliPalier === REPLI_ROLES ? roles : PALIERS_LEGACY
+    // Forme objet `{octroi, nomsDeRole, repli}` : miroir de `OCTROIS_LECTURE` (codes d'un AUTRE
+    // module que le serveur accepte pour CETTE vue) et du rôle système distingué par son périmètre.
+    const { octroi = [], nomsDeRole = [], repli: repliServi = entree.permRepliPalier } = Object(entree.permRepliPalier)
+    const repli = repliServi === REPLI_ROLES ? roles : PALIERS_LEGACY
     return perms.length > 0
-      ? perms.includes(entree.perm)
+      ? perms.includes(entree.perm) || octroi.some((c) => perms.includes(c)) || nomsDeRole.includes(roleNom)
       : repli.includes(tier)
   }
   return roles.includes(tier) && perms.includes(entree.perm)

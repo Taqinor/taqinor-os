@@ -752,10 +752,11 @@ function phrasePrets(s) {
 export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = null }) {
   const role = useSelector((st) => st.auth?.role) || 'normal'
   const permissions = useSelector((st) => st.auth?.permissions)
+  const roleNom = useSelector((st) => st.auth?.role_nom)
   const permis = (chemin) => {
     const nu = chemin.split('?')[0]
     const route = routes.find((r) => r.path === (nu === RECEPTION ? '/chantiers' : nu))
-    return Boolean(route) && (!route.roles || estAutoriseEntree(route, role, permissions))
+    return Boolean(route) && (!route.roles || estAutoriseEntree(route, role, permissions, roleNom))
   }
   const cible = (geste, id) => {
     const vers = GESTES[geste]

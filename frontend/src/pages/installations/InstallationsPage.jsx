@@ -37,7 +37,7 @@ import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import { SelecteurVue } from '../../ui/SelecteurVue'
 import CelluleCalendrier from '../../ui/CelluleCalendrier'
 import { AJourModule, DansEnteteModule, ChampRechercheModule } from '../../features/installations/coque/EnteteModule'
-import { useCadrePlein, useCoqueChantiers } from '../../features/installations/coque/contexteCoque'
+import { useCadrePlein } from '../../features/installations/coque/contexteCoque'
 import VueEtatChantiers from './views/VueEtatChantiers'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import useEstTelephone from '../../hooks/useEstTelephone'
@@ -284,11 +284,9 @@ export default function InstallationsPage() {
   useDocumentTitle('Chantiers — Tous les chantiers') // titre d'onglet de la maquette Chantiers
   const [chargeA, setChargeA] = useState(null)
   // ACHT1427 — vue SERVIE (`vue: "etat"`) : lecture de l'état seulement. L'écran
-  // lit ce drapeau, jamais le rôle ; la coque retire alors le rail des vues.
+  // lit ce drapeau, jamais le rôle ; la coque garde son en-tête et son rail, qui
+  // n'offre que les vues que ce lecteur peut ouvrir (garde de chaque route).
   const vueEtat = vue === 'etat'
-  const coqueChantiers = useCoqueChantiers()
-  const signalerVueEtat = coqueChantiers?.signalerVueEtat
-  useEffect(() => { signalerVueEtat?.(vueEtat) }, [signalerVueEtat, vueEtat])
   const currentUser = useSelector(s => s.auth?.user)
   const role = useSelector(s => s.auth?.role)
 

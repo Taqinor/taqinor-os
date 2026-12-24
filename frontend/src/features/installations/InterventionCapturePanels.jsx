@@ -24,6 +24,7 @@ import {
 import { dateHeureMaroc, formatNumber, toNumber } from '../../lib/format'
 import { libelleRetrait } from './statuses'
 import { withOfflineFallback, FIELD_OPS, queuePhoto } from './offline/fieldOutbox'
+import { suivreEnvoi } from './offline/envoisEnCours'
 import { compressPhotoForUpload } from '../../pages/preferences/prefs'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { apiErrorMessage, estEcritureExpiree } from '../../lib/apiError'
@@ -174,7 +175,13 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
   const aEnvoyer = enFile(ops, FIELD_OPS.SERIAL, id)
     .filter((p) => !dejaLus.has(numeroNormalise(p.numero_serie)))
 
-  const produits = attendus?.produits || []
+  // Les compteurs comprennent les numéros gardés sur le téléphone, comme le total de l'écran.
+  const gardes = [...new Map(aEnvoyer.map((p) => [numeroNormalise(p.numero_serie), p])).entries()]
+    .filter(([numeroGarde]) => numeroGarde).map(([, p]) => p)
+  const produits = (attendus?.produits || []).map((p) => {
+    const n = gardes.filter((g) => String(g.produit) === String(p.produit_id)).length
+    return n ? { ...p, releve: p.releve + n, manquant: Math.max(0, p.manquant - n) } : p
+  })
   const avecListe = produits.length > 0
   // Aucun composant présélectionné à l'aveugle (un onduleur scanné sans toucher
   // la liste partirait sous « panneaux ») : défaut UNIQUEMENT s'il ne reste
@@ -321,7 +328,7 @@ export function SerialsPanel({ intervention, onChanged, knownSeries = [] }) {
         <div data-testid="serials-progression"
           className="flex flex-col gap-1 rounded border border-border p-2">
           <span className="font-medium">
-            N° de série : {attendus.nb_releves}/{attendus.nb_attendus} relevés
+            N° de série : {attendus.nb_releves + gardes.length}/{attendus.nb_attendus} relevés
           </span>
           <div className="flex flex-wrap gap-1">
             {produits.map((p) => (
@@ -674,7 +681,7 @@ export function MemosPanel({ intervention, onChanged }) {
         const blob = new Blob(chunks.current, { type: 'audio/webm' })
         const file = new File([blob], 'memo.webm', { type: 'audio/webm' })
         setBusy(true)
-        try { await installationsApi.ajouterMemo(id, file); await load(); onChanged?.() }
+        try { await suivreEnvoi(() => installationsApi.ajouterMemo(id, file)); await load(); onChanged?.() }
         catch (err) {
           // VX105 — le mémo n'est PAS filé (pas d'outbox binaire — FG386) : un
           // échec réseau = mémo perdu. Message DISTINCT et persistant, jamais

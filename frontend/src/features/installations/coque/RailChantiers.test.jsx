@@ -9,9 +9,10 @@ import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 import config from '../module.config.jsx'
 import { estAutoriseEntree } from '../../../router/moduleGating'
-import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { exempleContrat, registrePermissions } from '../../../test/fixtures/contractSamples'
 import RailChantiers from './RailChantiers'
 import CoqueChantiers from './CoqueChantiers'
+import VueEtatChantiers from '../../../pages/installations/views/VueEtatChantiers'
 import { ActionEnteteModule, AJourModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import installationsApi from '../../../api/installationsApi'
@@ -189,6 +190,27 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     expect(screen.queryByTestId('ch-entete-module')).toBeNull()
     expect(screen.queryByRole('main')).toBeNull()
     mockMatchMedia(false)
+  })
+
+  it('P42-02 · Commercial sur /chantiers : en-tête et rail montés ; le rail n’offre que ce qu’il peut ouvrir', () => {
+    mockMatchMedia(false)
+    const permissions = Object.fromEntries(registrePermissions().registres_roles.CANONICAL_SYSTEM_ROLES).Commercial
+    const store = configureStore({ reducer: { auth: (s = { role: 'normal', role_nom: 'Commercial', permissions }) => s } })
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/chantiers']}>
+          <CoqueChantiers config={config}><VueEtatChantiers items={[]} /></CoqueChantiers>
+        </MemoryRouter>
+      </Provider>,
+    )
+    expect(container.querySelector('.ch-coque')).toHaveAttribute('data-cadre', 'plein')
+    expect(screen.getByTestId('ch-entete-module')).toHaveTextContent('Chantiers')
+    expect(screen.getByRole('heading', { name: /Chantiers/ }).querySelector('.sr-only')).toHaveTextContent('Chantiers')
+    expect(vuesRail()).toEqual(['/chantiers', '/chantiers/materiel', '/parc'])
+    ouvrirPlus()
+    for (const ferme of ['/interventions', '/ma-journee', '/chantiers/demandes-achat', '/chantiers/approvisionnement']) {
+      expect(liensPlus()).not.toContain(ferme)
+    }
   })
 
   it('vue du rail sur bureau : en-tête du module, date en toutes lettres ; la sortie vers les applications est dans « Plus »', () => {
