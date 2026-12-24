@@ -2,7 +2,6 @@
 publie les jalons « Matériel » / « Installation » du suivi client (phases
 portail ``appro`` / ``pose``) via ``synchroniser_jalon_portail``."""
 import datetime
-import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -290,8 +289,6 @@ class JalonsStatutTests(TestCase):
         self.assertEqual(JalonProjet.objects.filter(
             installation=self.chantier, phase=JalonProjet.Phase.APPRO).count(), 1)
 
-    @unittest.skipUnless(jalon_reception.jalon_porte_la_cle(),
-                         'champ JalonProjet.cle_echeance : migration du lot srv-terrain')
     def test_acht1533_materiel_facture_puis_installe_rappel_mise_en_service(self):
         """ACHT1533 — échéancier à tranche « mise en service » : matériel
         FACTURÉ, puis « Installé » → la mise en service devient due (rappel),

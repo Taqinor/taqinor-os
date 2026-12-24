@@ -41,8 +41,8 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rap
   const lienWa = waHref(installation.client_site?.telephone || installation.contact_site_telephone, '')
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
-  // Écrire au client est un geste du bureau : `rappeler` nul pour les autres.
-  const rappel = rappeler && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
+  // Le serveur ne sert ce geste qu'à qui peut écrire au client : servi, il a toujours son bouton.
+  const rappel = { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
     fixer_date_pose: planning,
@@ -135,11 +135,12 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
   const jourPose = chargement ? null : (dateLongue(pose?.date_debut) || dateLongue(installation.date_pose_prevue))
   const equipe = pose?.equipe_nom || null
   // La coche change aussi la prochaine action servie : la fiche est relue avec le fil.
-  // G4 — ces deux lectures sont celles du bureau : hors de lui (`peut_modifier`
-  // servi faux) le serveur répond 404, on ne les appelle pas.
+  // T1 — la confirmation se lit comme la fiche (technicien affecté compris) : même
+  // compte « N sur M » pour tous ; la coche reste au bureau (`peut_confirmer` servi).
+  // La relecture des photos reste un geste du bureau.
   const bureau = !chargement && installation.peut_modifier !== false
   const rappel = useRappelPose({ installation, date: pose?.date_debut || installation.date_pose_prevue })
-  const confirmationPose = useConfirmationPose({ id, jourPose, actif: bureau, onFait: () => { chargerFil(); rafraichir?.() } })
+  const confirmationPose = useConfirmationPose({ id, jourPose, actif: !chargement, onFait: () => { chargerFil(); rafraichir?.() } })
   const complement = jourPose || equipe ? (
     <>{jourPose ? <>pose le <strong>{jourPose}</strong></> : null}{jourPose && equipe ? ', ' : null}{equipe}</>
   ) : null
@@ -173,7 +174,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, ou
             <FriseEtapes statut={installation.statut} frise={installation.frise ?? []}
               annule={Boolean(installation.annule)} complement={complement} />
             <ProchaineAction action={installation.prochaine_action ?? null}
-              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler: bureau ? rappel.rappeler : null })}
+              gestes={tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, rappeler: rappel.rappeler })}
               occupe={rappel.occupe} refus={rappel.refus} />
             {rappel.dialogue}
           </div>

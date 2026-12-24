@@ -27,19 +27,26 @@ const poser = (texte) => {
 
 // Rang auquel un élément se peint dans la coque : celui de son ancêtre positionné et
 // classé le plus proche de la coque ; à rang égal (0), l'ordre du document décide.
+// `zIndex` reçu : un nombre, ou un jeton du barème (`var(--z-…)`, `calc(var(--z-…) + n)`) lu sur la racine ; sinon null.
+const couche = (z) => {
+  const texte = z.replace(/var\((--z-[\w-]+)\)/g, (_, jeton) => getComputedStyle(document.documentElement).getPropertyValue(jeton).trim())
+  const nombres = texte.replace(/^calc\((.*)\)$/, '$1').split('+').map((n) => Number.parseInt(n, 10))
+  return nombres.every(Number.isInteger) ? nombres.reduce((a, b) => a + b, 0) : null
+}
 const rang = (el, coque) => {
   let r = 0
   for (let n = el; n && n !== coque; n = n.parentElement) {
     const { position, zIndex } = getComputedStyle(n)
-    if (position === 'sticky' || position === 'fixed') r = Number.parseInt(zIndex, 10) || 0
-    else if (['relative', 'absolute'].includes(position) && Number.isInteger(Number.parseInt(zIndex, 10))) r = Number.parseInt(zIndex, 10)
+    const z = couche(zIndex)
+    if (position === 'sticky' || position === 'fixed') r = z ?? 0
+    else if (['relative', 'absolute'].includes(position) && z != null) r = z
   }
   return r
 }
 
 function monter() {
-  for (const f of ['61-coque', '63-tous-les-chantiers']) {
-    poser(readFileSync(`${process.cwd()}/src/styles/chantiers/${f}.css`, 'utf8'))
+  for (const f of ['design/tokens', 'styles/chantiers/61-coque', 'styles/chantiers/63-tous-les-chantiers']) {
+    poser(readFileSync(`${process.cwd()}/src/${f}.css`, 'utf8'))
   }
   const store = configureStore({ reducer: { auth: (s = { role: 'admin', permissions: [] }) => s } })
   const inst = { id: 1, reference: 'CH-1', client_nom: 'Villa Test', statut: 'signe' }

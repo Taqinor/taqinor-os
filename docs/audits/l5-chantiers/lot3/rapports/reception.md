@@ -91,3 +91,12 @@ Corrigés dans `ReceptionChantier.jsx` et son test seulement (plus une ligne de 
 **Garde rouge qui n'est pas de ce lot** : `node --test src/styles/chantiers/jetons-v2.test.mjs` → 4 passés, 1 échec (« tout jeton --ch-* est déclaré sous .chantiers-v2 ») : `60-jetons-v2.css` pose `--ch-fond` sous `body:has(.chantiers-v2.ch-coque)` (commit caca9d1019, arrivé par la fusion de la branche d'intégration). Fichier hors de mon lot : non touché.
 
 Contrôles : `npx vitest run src/features/installations/reception` → 36 tests passés ; `npx eslint src/features/installations/reception` → code 0. Rien vu à l'écran.
+
+## Correction : les points WhatsApp (1) et (2) passent au lot 4
+
+La garde `python scripts/check_api_shapes.py` était rouge sur le pli du lot 3 : la route WhatsApp de l'acte n'y sert ni `client_oppose` ni `duree_jours`. Deux branches, sans rebase ni push forcé :
+
+- **`lane/l5ch3-reception`, tête 73a326fb80** : les commits des points (1) client opposé (91928ff182) et (2) numéro et durée servis (ffc085049b) sont annulés par `git revert`. Les points (3) avertissement d'émission affiché et (4) « Annuler » du passe-outre sont gardés. Conséquence : sur le lot 3, le dialogue WhatsApp du PV redit « pendant 30 jours » en dur et n'avertit pas pour un client opposé, comme avant ce tour. Contrôles : `check_api_shapes.py` → OK, aucun mock ne contredit le serveur ; vitest réception → 34 passés ; eslint → code 0.
+- **`lane/l5ch4-reception-whatsapp`, tête e20f7c6c80** : créée depuis `origin/dev-l5-chantiers-lot4`, fusion (`--no-ff`, sans conflit) de `lane/l5ch3-reception` d'avant le revert (69381cf0c9), donc avec les quatre points. Les deux tests WhatsApp lisent l'exemple du contrat (`acte_contractuel.json`, `exemple_whatsapp`) au lieu d'une réponse écrite à la main. Contrôles sur cette branche : `check_api_shapes.py` → OK ; vitest réception → 36 passés ; eslint → code 0.
+
+À savoir : la fusion apporte au lot 4 tout le travail du lot 3 présent sur ma branche, pas seulement les deux commits (les rejouer seuls aurait buté sur un écran Réception différent). Le point (3) lit `avertissements_geste`, servi seulement au lot 4 : sur le lot 3 il ne montre rien, sans rien inventer.
