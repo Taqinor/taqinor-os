@@ -1240,3 +1240,37 @@ Aucune des deux n'entre telle quelle ; chacune a une sortie courte. Conflits tou
 - Levé : `test_cal211_plan_pose.py` à 1 300 lignes, aucun nom de test perdu ; `check_forme_code` rc 0 sur la fusion ; aucun conflit contre 83 ; `VERSION_RENDU` 8, empreintes 3 à 7 identiques. Django 8 modules → 412 ; frontend 713/713 ; web 153/153.
 - **Nouveau** : `9b451f72a9` modifie `apps/calepinage/services/etapes/autoconsommation.py::relire_les_taux_a_la_conception` (dossier interdit, `LANE_V2.md:15`). Simulation sans consommation : l'atelier affiche les taux de la conception au lieu de « non calculée ». Aucune décision citée ; le tri (`CLOUD7-TRI.md` l. 107 et 297) disait d'ACAL2024 « ne pas construire ». Les taux ne sortent pas au rapport (testé). **Sortie** : décision écrite de l'orchestrateur, ou retrait du commit puis regel de l'empreinte.
 - Optionnel : clé `8:` en double dans `empreinte_livrable.py:105-106` ; spec e2e ajoutée au fragment 1, temps non mesuré ; un attendu de test changé en citant ACAL2088, pas une décision.
+
+## Assemblage `lot69/integration-83` @ `86ead7b84b` — **PAS PRÊT : 4 points bloquants** (juge Opus) — et `integration-84` les porte encore
+
+= `integration-81` + `cable-trace-devis-4` @ `9d2bd1f336` + `pose-en-l` @ `60ec43799c` ; 73 fichiers, aucune migration. `integration-84` (`1d4f4cfc11`) est bâtie dessus, sans `cloud-banc81` ; `remplissageAiles.ts` et `docs/openapi-schema.yml` y sont identiques : les points 3 et 4 y sont encore (jugement de la 84 en cours).
+
+| N° | Constat | Mesure sur 83 | Origine | Correctif |
+|---|---|---|---|---|
+| 1 | Garde des écrivains du layout (`ecritureConception.js:34`) | rc 1 (+ son autotest dans `stage-names`) | hérité de 81 | `cloud-banc81` |
+| 2 | Goldens `ToitureDesign` (`data-repete="0"`) | 2 rouges sur 3 | hérité de 81 | `cloud-banc81` (ou `ci-80`) |
+| 3 | `check_openapi_schema.py`, normal et `--strict` | rc 1, 3 composants absents | `cable-trace-devis-4` | `--write` (+4 −1), puis rc 0 |
+| 4 | **Toit en L : panneaux posés dans la marge latérale, kWc annoncé trop haut** ; `setbacksPV63.test.ts` 2 rouges | voir ci-dessous | `pose-en-l` | **aucun** — lane du banc lancée (`lot69/cloud-pose-en-l-corrige`) |
+| 5 | Tracé du site public (tests de `cloud-trace-main` rejoués contre 83) | 42 échecs sur 135 | hérité de `main` ; la CI de 83 ne le voit pas (tests absents) | `cloud-banc81` |
+
+**`pose-en-l` @ `60ec43799c` : aucun des 4 motifs du refus n'est levé** (`apps/web/src/lib/remplissageAiles.ts::poserAile` avance jusqu'à `a1` sans la borne `uMax − lateralM`) :
+
+| Mesure (L 14 × 11 m, encoche 6 × 5, latérale 1,50 m) | 83 | 81 |
+|---|---|---|
+| Plat, pose automatique | **26 panneaux / 18,72 kWc**, bord à 0,613 m (miroir 28 / 20,16) | 24 / 17,28 kWc, 1,937 m |
+| Pente 15°, automatique | 26 / 18,72 (miroir 28 / 20,16) | 24 / 17,28 |
+| Plat mixte | 20 panneaux, bord à 0,500 m | 18, 1,937 m |
+| 24 L balayés | 24/24 en faute à 1,2 et 1,5 m ; 4 à 7/24 à 1,0 m | 0 |
+| Panneaux PERDUS quand la marge baisse (plat mixte / plat auto / pente mixte / pente auto) | 11 / 12 / 24 / 16 | 0 / 2 / 0 / 0 |
+| `setbacksPV63.test.ts` | 2 rouges | 44/44 |
+| Seuil de `packMixedPV62.test.ts:314` et `:454` | abaissé de 30 à 25, forme D4 remplacée | 30 |
+
+C'est un chiffre vu par un client (pose automatique du site public et des devis). Ajouter la seule borne ne suffit pas : à l'essai, les 2 tests restent rouges.
+
+**Câble (`cable-trace-devis-4`)** : un devis envoyé garde total, lignes, cartes et paliers ; taille et reprise du lead y répondent 409 « nouvelle version ». `composition.py::_completer_kit_residentiel` et `composition_residentielle.py` : le câble DC suit la longueur tracée au lieu de 30 m par sens — **un brouillon lié à un calepinage peut changer de prix à la recomposition**. Aucune décision trouvée autorisant à modifier ces deux fichiers (D-ACAL-350 s'en approche, à confirmer).
+
+**Gardes verts** : `backend-lint-fast`, forme, placement, duplicats, paramètres, `lint-imports` (22), migrations, CODEMAP, eslint, `npm run check`, `node --test` 4 753. `VERSION_RENDU` 7, empreintes inchangées. Tests ciblés : Django 530 verts ; frontend 119/119 ; web 275 verts, 2 rouges (point 4).
+
+**RECETTE essayée en local (tout ce qui était rouge repasse au vert)** : repartir de `5671b35cb1` (la 83 SANS `pose-en-l`), fusionner `cloud-banc81` (aucun conflit), `check_openapi_schema.py --write`, commiter → écrivains et autotest, OpenAPI, CODEMAP, eslint, check rc 0 ; goldens 3/3 ; tracé, `setbacksPV63`, `packMixedPV62` 191/191. `pose-en-l` revient après correction.
+
+**À trancher par le fondateur** : (1) seuil PV62 de 30 à 25 et remplacement de D4 ; (2) D-ACAL-350 et la modification des deux fichiers `composition*` ; (3) la marge latérale vaut-elle aussi au bord intérieur de l'encoche (minimum mesuré 0,551 m pour 1,50 m demandés, identique sur 81 et 83) ?
