@@ -541,7 +541,7 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(ligneDemain).toHaveAttribute('title', expect.stringContaining('Usine Atlas Plast, jour 3 sur 4'))
     expect(ligneDemain.querySelector('.ch-journee__demain-nom')).toHaveTextContent('Usine Atlas Plast')
     expect(css.slice(css.indexOf('.ch-journee__demain-nom {')).split('}')[0]).toMatch(/text-overflow: ellipsis/)
-    // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
+    // ACHT1342 — heure de départ servie => affichée (null, le cas réel : ACHT1515 plus bas).
     expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
     // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
@@ -1177,8 +1177,26 @@ describe('MaJourneePage (ACHT1341)', () => {
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
     expect(await within(ensuite).findByText('à renseigner')).toBeInTheDocument()
     expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
-    // ACHT1515 — le serveur ne porte aucune heure de départ prévue : la ligne est omise.
-    expect(ensuite).not.toHaveTextContent('Départ du dépôt')
+    // ACHT1515 — aucune heure de départ n'est inventée ; la ligne le dit.
+    expect(ensuite).not.toHaveTextContent('Départ du dépôt à')
+  })
+
+  it.each([[null, 'Départ du dépôt : à renseigner'], ['06:45', 'Départ du dépôt à 06:45']])(
+    'ACHT1515 — heure de départ de demain %s : « %s »', async (heure, dit) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...arret(data), demain: { ...data.demain, heure_depart_depot: heure } } })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+      const ligne = ensuite.querySelector('.ch-journee__ligne--demain .ch-journee__petit')
+      expect(ligne).toHaveTextContent(new RegExp(`^${dit}$`))
+    })
+
+  it('ACHT1515 — aucune intervention demain : pas de ligne de départ', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({ data: { ...arret(data), demain: null } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    expect(await screen.findByRole('region', { name: 'Ensuite' })).not.toHaveTextContent('Départ')
   })
 
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {
@@ -1333,14 +1351,15 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     expect(css).toMatch(/gps-suivi-puce'\] button \{[^}]*min-height: 48px/)
   })
 
-  it('(3) sans heure de départ, un nom long passe sur la seconde ligne au lieu d’être coupé', async () => {
+  it('(3) sans heure de départ, la seconde ligne le dit : le jour s’abrège, le nom reste entier', async () => {
     const { data } = await chantier()
     installationsApi.getMaTournee.mockResolvedValue({ data: { ...data,
       demain: { ...data.demain, client_nom: 'Usine Atlas Plast', heure_depart_depot: null } } })
     rendre()
     const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
-    expect(ensuite.querySelector('.ch-journee__demain')).toHaveAttribute('data-deux-lignes')
-    expect(ensuite).toHaveTextContent(/Demain [a-z]{5,} \d+ · Usine Atlas Plast, jour 3/) // date entière
+    // ACHT1515 — la seconde ligne porte « Départ du dépôt : à renseigner » : même règle qu'avec une heure.
+    expect(ensuite.querySelector('.ch-journee__demain')).not.toHaveAttribute('data-deux-lignes')
+    expect(ensuite).toHaveTextContent(/Demain [a-z]{3}\. \d+ · Usine Atlas Plast, jour 3/)
     expect(css.slice(css.indexOf('.ch-journee__demain[data-deux-lignes] {')).split('}')[0]).toMatch(/white-space: normal/)
   })
 

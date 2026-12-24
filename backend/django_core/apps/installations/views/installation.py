@@ -569,7 +569,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
                 old, nouveau_statut, self.request.user, motif_reouverture)
             if (raison_reouverture and motif_reouverture
                     and not est_directeur(self.request.user)):
-                raise PermissionDenied(raison_reouverture)
+                raise PermissionDenied({'detail': raison_reouverture, 'code': 'droit_manquant'})
             # ACHT1500 — un pas par le service, ou le saut du Directeur ;
             # tout refus d'ÉTAT sort en 409 rangé sous `statut` (CI #997).
             # `etat_avant` : instantané d'AVANT la sauvegarde des autres
@@ -773,7 +773,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         raison_cloture = verifier_annulation_cloture(inst, request.user, motif)
         if raison_cloture:
             if motif and not est_directeur(request.user):
-                raise PermissionDenied(raison_cloture)
+                raise PermissionDenied({'detail': raison_cloture, 'code': 'droit_manquant'})
             raise ValidationError({'motif': [raison_cloture]})
         if not inst.annule:
             inst.annule = True
@@ -1857,7 +1857,7 @@ class InstallationViewSet(ChantierFicheMixin, ChantierSyntheseMixin, ChantierAss
         inst = self.get_object()
         motif = oa.texte_corps(request, 'motif_derogation')  # ACSV35 (D-ACSV-1)
         if motif and not est_directeur(request.user):
-            return Response({'detail': 'Seul un Directeur peut déroger à la date prévue.'},
+            return Response({'detail': 'Seul un Directeur peut déroger à la date prévue.', 'code': 'droit_manquant'},
                             status=status.HTTP_403_FORBIDDEN)
         try:
             prononcer_reception_definitive(inst, request.user, motif_derogation=motif)
