@@ -31,10 +31,12 @@ import { ConfirmContext } from '../../providers/confirm-context'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, queuePhoto, withOfflineFallback } from '../../features/installations/offline/fieldOutbox'
 import installationsApi from '../../api/installationsApi'
 import { readCache } from '../../features/offlinesync/readCache'
+import { todayLocalIso } from '../../lib/dateLocale'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
 
 const TOURNEE = exempleContrat('installations', 'ma_tournee_journee')
 const ARRET = { ...TOURNEE.stops[0], statut: 'sur_site', retour_depot_le: null, jour_chantier: { n: 2, total: 4 } }
+const TOURNEE_DU_JOUR = todayLocalIso()
 const adaptateur = api.defaults.adapter
 let coupe = false
 
@@ -144,5 +146,24 @@ describe('Page gardée quand le réseau tombe', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
       await waitFor(() => expect(screen.getByText(TITRE)).toBeInTheDocument())
     })
+  })
+})
+
+describe('réseau muet (connecté, aucune réponse)', () => {
+  it('la journée gardée s’affiche avec son heure et le bouton retour ; la réponse tardive la remplace', async () => {
+    await readCache.put('tournee', TOURNEE_DU_JOUR, [ARRET])
+    let repondre
+    const normal = api.defaults.adapter
+    api.defaults.adapter = (config) => (config.url.includes('ma-tournee')
+      ? new Promise((ok) => { repondre = () => ok(normal(config)) }) : normal(config))
+    render(
+      <MemoryRouter initialEntries={[`/ma-journee/fin-de-journee/${ARRET.id}`]}>
+        <Routes><Route path="/ma-journee/fin-de-journee/:id" element={<FinDeJourneePage />} /></Routes>
+      </MemoryRouter>)
+    expect(await screen.findByText(/^données de \d{2}:\d{2}$/, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retour à Ma journée' })).toBeInTheDocument()
+    await act(async () => { repondre() })
+    expect(await screen.findByText("rempli par l'appli")).toBeInTheDocument()
+    expect(toasts).toEqual([])
   })
 })

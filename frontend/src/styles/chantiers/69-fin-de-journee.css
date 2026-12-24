@@ -26,6 +26,9 @@
 .chantiers-v2 .ch-fin__jour { font-size: 13px; font-weight: 600; color: var(--ch-texte-2); flex-shrink: 0; }
 .chantiers-v2 .ch-fin__jour::first-letter { text-transform: uppercase; }
 
+/* Tour 9 (T9-FIN-2) — un message passager se pose sous l'en-tête, jamais sur le nom du chantier. */
+body:has(.ch-fin) [data-sonner-toaster][data-y-position='top'] { top: 74px; }
+
 .chantiers-v2 .ch-fin__corps { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; padding: 4px 4px 0; }
 .chantiers-v2 .ch-fin__carte {
   display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px;

@@ -26,7 +26,7 @@ import CameraCapture from '../../features/pwa/CameraCapture'
 import {
   withOfflineFallback, FIELD_OPS,
 } from '../../features/installations/offline/fieldOutbox'
-import { lireCoches, pointsAvecCoches, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
+import { direRefus, lireCoches, pointsAvecCoches, useSaisiesEnAttente } from '../../features/installations/terrain/saisiesEnAttente'
 
 // Même calcul que le serveur (`completion`), refait seulement quand des coches attendent.
 const pourcentage = (items) => (items.length
@@ -153,7 +153,7 @@ export default function ChantierChecklist({
         || (Array.isArray(data?.cle) ? data.cle[0] : null)
         || "Impossible d'enregistrer cette étape. Réessayez."
       setErreurs((prev) => ({ ...prev, [item.cle]: message }))
-      toast.error(message, { id: `checklist:${installationId}:${item.cle}` })
+      if (!await direRefus(`checklist:${installationId}:${item.cle}`, message, err)) setErreurs((prev) => ({ ...prev, [item.cle]: undefined }))
     }
   }
 

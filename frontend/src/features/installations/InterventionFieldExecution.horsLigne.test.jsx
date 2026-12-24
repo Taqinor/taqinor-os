@@ -27,6 +27,7 @@ import { SafetyPanel, SerialsPanel } from './InterventionCapturePanels'
 import { binaryOutbox, fieldOutbox, FIELD_OPS, withOfflineFallback } from './offline/fieldOutbox'
 import { ConfirmContext } from '../../providers/confirm-context'
 import { readCache } from '../offlinesync/readCache'
+import { direRefus } from './terrain/saisiesEnAttente'
 import { cleBrouillonMot, noterJourneeTerminee } from './terrain/etatJournee'
 import { todayLocalIso } from '../../lib/dateLocale'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -581,6 +582,17 @@ describe('Envois, images et gestes refusés', () => {
       await waitFor(() => expect(tuile(container).querySelector('img')).toHaveAttribute('src', 'blob:prise'))
       URL.createObjectURL = creer
       URL.revokeObjectURL = oublier
+    })
+
+    it('refus déjà renvoyé avec succès quand le message allait sortir : rien ne reste à l’écran', async () => {
+      const dire = vi.spyOn(toast, 'error')
+      const err = { refusGarde: true }
+      expect(await direRefus('checklist:40:a', 'Erreur serveur.', err)).toBe(false)
+      expect(dire).not.toHaveBeenCalled()
+      // Un refus que la file n'a pas gardé se dit toujours.
+      expect(await direRefus('checklist:40:a', 'Refusé.', {})).toBe(true)
+      expect(dire).toHaveBeenCalledWith('Refusé.', { id: 'checklist:40:a' })
+      dire.mockRestore()
     })
 
     it('T6-TOIT-1 — coche refusée : la case revient, « 1 en échec » avec son motif ; l’appui réessaie', async () => {

@@ -1,5 +1,6 @@
 // Nouveau fichier car : la même lecture sans réseau sert « Sur le toit », ses panneaux et « Ma journée ».
 import installationsApi from '../../../api/installationsApi'
+import { lectureRapide } from '../../offlinesync/lectureRapide'
 import { readCache } from '../../offlinesync/readCache'
 
 /* Verdict du tour 2 — sur un toit sans réseau, un écran relit la dernière copie gardée sur le téléphone au lieu de
@@ -8,10 +9,11 @@ import { readCache } from '../../offlinesync/readCache'
 const REFUS = [401, 403, 404]
 
 /** `{ data, copieDu }` ; `copieDu` = instant de la copie, ou `null` pour une réponse du serveur.
-    Rejette sans réponse ni copie. */
-export async function lireAvecCopie(type, id, appel) {
+    Rejette sans réponse ni copie. `tard(data)` : réseau muet, la copie est rendue vite et la réponse, si elle vient,
+    arrive par là (tour 9). Sans `tard`, la lecture attend la réponse. */
+export async function lireAvecCopie(type, id, appel, tard) {
   try {
-    const data = (await appel())?.data
+    const data = (await (tard ? lectureRapide(type, id, appel, { garder: (r) => r?.data, tard: (r) => tard(r?.data) }) : appel()))?.data
     Promise.resolve(readCache.put(type, id, data)).catch(() => undefined)
     return { data, copieDu: null }
   } catch (err) {
@@ -23,9 +25,9 @@ export async function lireAvecCopie(type, id, appel) {
 }
 
 const MUET = { suppressErrorToast: true } // l'écran dit lui-même ce qui n'a pas pu être lu
-export const lirePhotos = (id) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET))
-export const lirePhotosClient = (id) => lireAvecCopie('photos-client', id, () => installationsApi.getPhotosClient(id, MUET))
-export const lireSecurite = (id) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET))
+export const lirePhotos = (id, tard) => lireAvecCopie('photos', id, () => installationsApi.getPhotos(id, MUET), tard)
+export const lirePhotosClient = (id, tard) => lireAvecCopie('photos-client', id, () => installationsApi.getPhotosClient(id, MUET), tard)
+export const lireSecurite = (id, tard) => lireAvecCopie('securite', id, () => installationsApi.getSafety(id, MUET), tard)
 
 /* Numéros relevés et attendus partagent UNE fiche `{ lignes, attendus }`, gardée d'avance par « Ma journée » (la copie
    locale est limitée à 30 fiches). Les écritures passent l'une après l'autre pour ne pas s'effacer. */

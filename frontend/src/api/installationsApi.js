@@ -1,4 +1,5 @@
 import api from './axios'
+import { tourneeRapide } from '../features/offlinesync/lectureRapide'
 
 // Corps multipart d'une photo d'intervention (F7) ; geo = lat, lng,
 // accuracy_m, client_ts best-effort (revue chantier 26/10/2026).
@@ -386,9 +387,13 @@ const installationsApi = {
     api.get('/installations/meteo/', {
       params: { lat, lon }, suppressErrorToast: true,
     }),
-  getMaTournee: (date, config) =>
-    api.get('/installations/interventions/ma-tournee/',
-      { params: date ? { date } : undefined, ...config }),
+  // Tour 9 — réseau muet : un écran qui dit lui-même ses pannes (`suppressErrorToast`) reçoit vite la main pour montrer
+  // sa copie. `sansRepli` : une lecture de fond, sans copie à montrer, attend la réponse.
+  getMaTournee: (date, config) => {
+    const lire = () => api.get('/installations/interventions/ma-tournee/',
+      { params: date ? { date } : undefined, ...config })
+    return date && config?.suppressErrorToast && !config.sansRepli ? tourneeRapide(date, lire) : lire()
+  },
 
   // ── FG299 — Plan de charge des équipes (capacité vs affecté) ──
   getPlanDeCharge: (params) =>
