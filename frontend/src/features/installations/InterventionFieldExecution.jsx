@@ -798,10 +798,10 @@ export function PhotosPanel({ intervention, onChanged }) {
       })}
 
       {/* Photos rattachées à un créneau désormais retiré/désactivé. */}
-      {(data.autres ?? []).length > 0 && (
+      {photosHorsCreneau(data).length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="font-medium text-muted-foreground">Hors créneau</span>
-          {(data.autres ?? []).map((slot) => (
+          {photosHorsCreneau(data).map((slot) => (
             <div key={slot.cle} className="flex flex-wrap gap-2 rounded border border-border p-2">
               {slot.photos.map((p) => (
                 <PhotoThumb key={p.id} photo={p} onRemove={remove} busy={busy || suppression.busy} />
@@ -812,6 +812,12 @@ export function PhotosPanel({ intervention, onChanged }) {
       )}
     </div>
   )
+}
+
+// Photos d'un créneau retiré (`autres`) et photos prises sans créneau (`sans_creneau`).
+function photosHorsCreneau(data) {
+  const sans = data?.sans_creneau ?? []
+  return [...(data?.autres ?? []), ...(sans.length ? [{ cle: 'sans_creneau', photos: sans }] : [])]
 }
 
 // Rejeu P4-1 (défaut 1, côté écran) — une photo enregistrée dont l'image ne se
@@ -963,6 +969,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const cible = useRef(null)
   const [safety, setSafety] = useState(null)
   const [slots, setSlots] = useState([])
+  // Photos prises sans emplacement : elles comptent dans « N prises » (Ma journée), pas dans les demandées.
+  const [horsListe, setHorsListe] = useState(0)
   const [enFile, setEnFile] = useState([])
   const [items, setItems] = useState([])
   // C7 (rejeu) — check-list refusée (403/404) ou non chargée : dit en clair,
@@ -987,8 +995,11 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const load = useCallback(() => Promise.all([
     installationsApi.getSafety(id).then((r) => setSafety(r.data)).catch(() => setSafety(null)),
     installationsApi.getPhotos(id)
-      .then((r) => setSlots(Object.values(r.data?.groupes ?? {}).flat().filter((s) => s.obligatoire)))
-      .catch(() => setSlots([])),
+      .then((r) => {
+        setSlots(Object.values(r.data?.groupes ?? {}).flat().filter((s) => s.obligatoire))
+        setHorsListe(photosHorsCreneau(r.data).flatMap((s) => s.photos ?? []).length)
+      })
+      .catch(() => { setSlots([]); setHorsListe(0) }),
     binaryOutbox.pending()
       .then((ops) => setEnFile(ops.filter((o) => o.meta?.intervention === id).map((o) => o.meta.slot)))
       .catch(() => setEnFile([])),
@@ -1063,7 +1074,7 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
   const bilan = journeeFinie ? [
     { fait: !!arrivee, valeur: arrivee ?? 'non déclarée' },
     { fait: !!safety?.signe, valeur: !safety ? 'à renseigner' : safety.signe ? valeurs[1][0] : 'non signée' },
-    { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} photos` : 'à renseigner' },
+    { fait: !!pd && pd.faits >= pd.total, valeur: pd ? `${pd.faits} sur ${pd.total} demandées` : 'à renseigner' },
     { fait: true, valeur: retourLe ?? 'faite' },
   ] : []
   const ouvrir = ['trajet', 'safety', 'photos']
@@ -1103,6 +1114,8 @@ export function SurLeToit({ intervention: stop, onChanged, retour }) {
     <>
       <p className="ch-toit__rang" data-compteur="photos"><span>Photos demandées</span>
         {enFile.length > 0 && <small className="ch-toit__a-envoyer"><CloudUpload aria-hidden="true" />{enFile.length} à envoyer</small>}
+        {horsListe > 0 && stop.bilan_du_jour?.photos > 0 && (
+          <small>{stop.bilan_du_jour.photos} prise{stop.bilan_du_jour.photos > 1 ? 's' : ''}</small>)}
         <span>{pd ? <><b>{pd.faits}</b> sur {pd.total}</> : 'à renseigner'}</span></p>
       <div className="ch-toit__grille">
         {slots.map((s) => (s.photos?.length ? (
