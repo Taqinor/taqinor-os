@@ -1053,6 +1053,32 @@ describe('UN-CHIFFRE-CLIENT — `resultat/` sans réponse : l’écran client le
   }
 })
 
+describe('UN-CHIFFRE-CLIENT — le toit enregistré illisible n’est pas « aucun toit »', () => {
+  const ecran = () => screen.getByTestId('cal-vue-client').textContent
+  it('lecture du document en échec : l’écran le dit, « Réessayer » relit ; jamais « Aucun toit » ni numéro', async () => {
+    api.layout.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }))
+    rendre()
+    await waitFor(() => expect(ecran()).toContain('Le toit enregistré n’a pas pu être lu.'))
+    expect(ecran()).toContain('Les chiffres de cette installation n’ont pas pu être lus.')
+    expect(ecran()).not.toMatch(/Aucun toit|500|panneaux|kWc|kWh/)
+    expect(chiffres()).toHaveLength(0)
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE], activeAreaId: 'z1' }, empreinte_document: 'e' } })
+    fireEvent.click(within(screen.getByTestId('cal-vue-client')).getByRole('button', { name: 'Réessayer' }))
+    await screen.findByTestId('client-plan')
+    await waitFor(() => expect(chiffres()).toHaveLength(3))
+    expect(ecran()).not.toMatch(/pas pu être/)
+  })
+  it('lecture du document en cours : l’attente est dite, ni échec ni « Aucun toit »', async () => {
+    api.layout.mockImplementation(() => new Promise(() => {}))
+    rendre()
+    await waitFor(() => expect(api.resultat).toHaveBeenCalled())
+    await waitFor(() => expect(ecran()).toContain('Lecture des chiffres de votre installation…'))
+    expect(ecran()).toContain('Lecture du toit enregistré…')
+    expect(ecran()).not.toMatch(/Aucun toit|pas pu être/)
+    expect(chiffres()).toHaveLength(0)
+  })
+})
+
 /* ACAL1837 — « Montrer au client » au téléphone sur sa maquette v2 : l'attente présentable, la carte bleu nuit,
    le pied (chevron, partage). Aucun chiffre ni prix de plus : seules les données servies. */
 describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
