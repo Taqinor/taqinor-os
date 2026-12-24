@@ -415,12 +415,19 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
         ('Garantie produit 15 ans (puissance 87,4 % après 30 ans), connecteurs 10 ans',
          '12 ans produit (puissance 87,4 % après 30 ans), connecteurs 10 ans',
          'Garantie produit 15 ans (25 ans performance), connecteurs 10 ans'),
+        # La page unique dit la durée du champ, comme le badge du PDF complet.
+        ('Garantie 20 ans (structure)', '12 ans produit (structure)', None),
+        ('Garantie (produit 15 ans, performance 30 ans)',
+         'Garantie (12 ans produit, performance 30 ans)', 'Garantie (produit 15 ans, 25 ans performance)'),
+        ('Garantie (15 ans produit, 30 ans performance)',
+         'Garantie (12 ans produit, 30 ans performance)', 'Garantie (15 ans produit, 25 ans performance)'),
+        ('Garantie produit 15 ans (connecteurs 10 ans)', '12 ans produit (connecteurs 10 ans)', None),
+        ('Onduleur (produit 10 ans, performance 98 %)', None, None),
         # Morceau impossible à isoler sans doute : rien n'est réécrit.
         ('Garantie 15 ans performance 30 ans', None, None), ('15/30 ans', None, None),
         ('15 / 30 ans produit / performance', None, None),
         ('Garantie 25 ans produit et performance', None, 'Garantie 25 ans produit et 25 ans performance'),
         ('Produit, 15 ans ; performance, 30 ans', None, None), ('Garantie 15 ans, garantie 30 ans', None, None),
-        ('Garantie (produit 15 ans, performance 30 ans)', None, None), ('Garantie 20 ans (structure)', None, None),
         ('Garantie 15 ans, performance linéaire (87,4 %)', None, None))
 
     def test_un_seul_champ_rempli_ne_touche_que_sa_garantie(self):
@@ -439,6 +446,15 @@ class TestP9403UneSeuleDureeDeGarantie(SimpleTestCase):
                     self.assertEqual(self._item('accepte', mois, production, texte)['garantie'], texte)
                     self.assertEqual(self._item('envoye', mois, production, texte, mode_installation='agricole')[
                         'garantie'], texte)
+
+    def test_la_page_unique_dit_la_duree_du_badge(self):
+        """D-ACAL-356 : la page unique et le badge du PDF complet disent la même durée."""
+        for texte in ('Garantie 20 ans (structure)', 'Garantie (15 ans produit, 30 ans performance)'):
+            with self.subTest(texte=texte):
+                item = self._item('brouillon', 144, None, texte)
+                badges = theme.warranties_for({'deux_options': True, 'sans_items': [item], 'avec_items': [item]})
+                self.assertEqual([b[0] for b in badges if b[2] == 'Panneaux'], ['12'])
+                self.assertIn('12 ans produit', item['garantie'])
 
     def test_le_badge_onduleur_ne_lit_pas_le_texte_d_un_champ_rempli(self):
         """D-ACAL-356 : fiche à 6 mois, texte « 10 ans » : aucun badge « 10 ans »."""

@@ -357,17 +357,24 @@ _AUTRE_OBJET_RE = re.compile(
 
 
 def _parenthese_detachee(morceau) -> list:
-    """« 15 ans produit (30 ans à 87,4 %) » : la parenthèse dit une AUTRE garantie,
-    datée, que celle qui la précède ; elle devient un morceau à elle. Sinon ``[]``."""
+    """``[avant, dedans, après]`` quand la parenthèse parle d'une AUTRE garantie que ce
+    qui la précède : « 15 ans produit (30 ans à 87,4 %) », « Garantie 20 ans (structure) »,
+    ou des deux : « Garantie (15 ans produit, 30 ans performance) ». Sinon ``[]``."""
     coupe = re.fullmatch(r"([^()]*)\(([^()]*)\)([^()]*)", morceau)
-    if not coupe:
+    if not coupe or _AUTRE_OBJET_RE.search(coupe[1]):
         return []
-    avant, dedans, apres = coupe.groups()
+    avant, dedans, _ = coupe.groups()
+    nature, nature_dedans = _nature_garantie(avant), _nature_garantie(dedans)
     durees, autres = ({d.casefold() for d in _DUREE_DITE_RE.findall(partie)} for partie in (avant, dedans))
-    if (durees and autres - durees and _nature_garantie(dedans) == "performance"
-            and _nature_garantie(avant) in ("produit", "constructeur", "nue")):
-        return [avant, dedans, apres]
-    return []
+    if nature_dedans == "les deux":
+        detachee = nature in (None, "constructeur", "nue") and not durees
+    elif not durees or nature not in ("produit", "constructeur", "nue"):
+        detachee = False
+    elif _AUTRE_OBJET_RE.search(dedans):
+        detachee = bool(autres) or nature == "nue"
+    else:
+        detachee = nature_dedans == "performance" and bool(autres - durees)
+    return list(coupe.groups()) if detachee else []
 
 
 def _morceaux_garantie(texte) -> list:
@@ -379,7 +386,9 @@ def _morceaux_garantie(texte) -> list:
     for separateur, morceau in zip(brut[::2], brut[1::2]):
         detaches = _parenthese_detachee(morceau)
         if detaches:
-            morceaux += [[separateur, detaches[0]], ["(", detaches[1]], [")", detaches[2]]]
+            avant, dedans, apres = detaches
+            suite = _morceaux_garantie(dedans)
+            morceaux += [[separateur, avant], ["(", suite[0][1]], *suite[1:], [")", apres]]
             continue
         coupe = None
         if _PRODUIT_DIT_RE.search(morceau) and _PERFORMANCE_DITE_RE.search(morceau):
