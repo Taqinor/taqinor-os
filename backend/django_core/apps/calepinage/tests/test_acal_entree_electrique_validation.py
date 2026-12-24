@@ -909,7 +909,8 @@ class LecturesEnLectureSeule(BaseValidation):
                 # La clé et le compteur d'appels notent leur propre usage : ce n'est pas le dossier.
                 self.assertEqual([r['sql'][:60] for r in requetes.captured_queries
                                   if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
-                                  and not re.search(r'^\W*(UPDATE|INSERT INTO) "(publicapi_|core_apiusagerecord)', r['sql'])], [])
+                                  and not re.match(r'(UPDATE|INSERT INTO) "(publicapi_|core_apiusagerecord)',
+                                                   r['sql'])], [])
                 self.assertEqual(self._ligne(), avant)
 
     LECTURES = ('resultat/', 'entree-electrique/', 'pret-a-envoyer/')
