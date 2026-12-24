@@ -26,7 +26,7 @@ const TITRES = {
 
 const majuscule = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
-export default function EnteteModule({ chemin, poserEmplacement }) {
+export default function EnteteModule({ chemin, poserEmplacement, poserActions }) {
   const date = majuscule(dateLongue(todayLocalIso()))
   return (
     <header className="ch-entete" data-testid="ch-entete-module">
@@ -36,7 +36,10 @@ export default function EnteteModule({ chemin, poserEmplacement }) {
       <div className="ch-entete__outils" ref={poserEmplacement} />
       {/* ACHT1525 — la maquette a ici le bouton « Nouveau chantier », non affiché (D-CHL5-12) :
           sa place reste réservée, la recherche garde donc la position de la maquette. */}
-      <div className="ch-entete__reserve"><OfflineSyncIndicator /></div>
+      <div className="ch-entete__reserve">
+        <div className="ch-entete__actions" ref={poserActions} />
+        <OfflineSyncIndicator />
+      </div>
     </header>
   )
 }
@@ -46,6 +49,44 @@ export default function EnteteModule({ chemin, poserEmplacement }) {
 export function DansEnteteModule({ children }) {
   const cible = useContext(ContexteCoque)?.emplacementRecherche
   return cible ? createPortal(children, cible) : null
+}
+
+/* Un geste propre à l'écran (« Autres vues » du Planning) : à la place du bouton de la
+   maquette, à droite. La recherche ne bouge donc pas d'un écran à l'autre. */
+export function ActionEnteteModule({ children }) {
+  const cible = useContext(ContexteCoque)?.emplacementActions
+  return cible ? createPortal(children, cible) : null
+}
+
+/* « Tout est à jour · 08:41 » de la maquette : `heure` = celle de la dernière lecture
+   réussie de l'écran. Pas encore connue : rien n'est écrit, la place reste tenue. */
+export function AJourModule({ heure }) {
+  return (
+    <span className="ch-entete__ajour">
+      {heure ? (<>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 6L9 17l-5-5" /></svg>
+        {`Tout est à jour · ${heure}`}
+      </>) : null}
+    </span>
+  )
+}
+
+const Loupe = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+    <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" />
+  </svg>
+)
+
+/* Même champ, pour l'écran qui n'a pas de filtre à lui (Aujourd'hui) : il ouvre la
+   recherche de tout l'ERP, que Ctrl K ouvre aussi. */
+export function BoutonRechercheModule({ libelle, texte, onOuvrir }) {
+  return (
+    <button type="button" className="ch-entete__champ ch-entete__champ--bouton" onClick={onOuvrir} aria-label={libelle} aria-keyshortcuts="Control+K">
+      <Loupe />
+      <span className="ch-entete__texte">{texte}</span>
+      <kbd className="ch-entete__touche">Ctrl K</kbd>
+    </button>
+  )
 }
 
 /* Champ de recherche de l'en-tête (maquette : 380 px, loupe, pastille « Ctrl K »).
@@ -70,9 +111,7 @@ export function ChampRechercheModule({ valeur, onChange, libelle, placeholder })
   }, [])
   return (
     <label className="ch-entete__champ">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
-        <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" />
-      </svg>
+      <Loupe />
       <input ref={champ} type="search" aria-label={libelle} aria-keyshortcuts="Control+K" placeholder={placeholder} value={valeur ?? ''} onChange={(e) => onChange(e.target.value)} />
       <kbd className="ch-entete__touche" aria-hidden="true">Ctrl K</kbd>
     </label>

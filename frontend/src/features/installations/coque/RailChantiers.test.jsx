@@ -12,7 +12,7 @@ import { estAutoriseEntree } from '../../../router/moduleGating'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RailChantiers from './RailChantiers'
 import CoqueChantiers from './CoqueChantiers'
-import { DansEnteteModule, ChampRechercheModule } from './EnteteModule'
+import { ActionEnteteModule, AJourModule, BoutonRechercheModule, DansEnteteModule, ChampRechercheModule } from './EnteteModule'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import installationsApi from '../../../api/installationsApi'
 import { oublierBadgeMateriel } from './contexteCoque'
@@ -257,6 +257,46 @@ describe('L5 coque-cadre — CoqueChantiers plein cadre', () => {
     unmount()
     rendreCoque('/ma-journee/sur-le-toit/4', ecran)
     expect(screen.queryByRole('searchbox', { name: 'Rechercher un chantier' })).toBeNull()
+  })
+
+  it('en-tête commun : même champ (loupe, texte, Ctrl K), « Tout est à jour » avec sa coche, geste de l’écran à droite', () => {
+    mockMatchMedia(false)
+    const ouvrir = vi.fn()
+    const { container } = rendreCoque('/planification', (<>
+      <ActionEnteteModule><button type="button">Autres vues</button></ActionEnteteModule>
+      <DansEnteteModule>
+        <BoutonRechercheModule libelle="Rechercher (Ctrl K)" texte="Chantier ou ville" onOuvrir={ouvrir} />
+        <AJourModule heure="08:41" />
+      </DansEnteteModule>
+    </>))
+    const entete = container.querySelector('.ch-entete')
+    const bouton = within(entete).getByRole('button', { name: 'Rechercher (Ctrl K)' })
+    expect(bouton).toHaveClass('ch-entete__champ')
+    expect(bouton.querySelector('kbd.ch-entete__touche')).toHaveTextContent(/^Ctrl K$/)
+    fireEvent.click(bouton)
+    expect(ouvrir).toHaveBeenCalledTimes(1)
+    const ajour = entete.querySelector('.ch-entete__ajour')
+    expect(ajour).toHaveTextContent('Tout est à jour · 08:41')
+    expect(ajour.querySelector('svg')).toHaveAttribute('width', '16')
+    // Le geste propre à l'écran ne pousse pas la recherche : il est dans la place de droite.
+    const action = within(entete).getByRole('button', { name: 'Autres vues' })
+    expect(action.closest('.ch-entete__reserve')).not.toBeNull()
+    expect(action.closest('.ch-entete__outils')).toBeNull()
+  })
+
+  it('heure pas encore connue : la place est tenue, rien n’est écrit', () => {
+    mockMatchMedia(false)
+    const { container } = rendreCoque('/chantiers', <DansEnteteModule><AJourModule heure={null} /></DansEnteteModule>)
+    expect(container.querySelector('.ch-entete__ajour')).toBeEmptyDOMElement()
+  })
+
+  it('un seul fond sous tout le module ; la coque suit la hauteur de son contenu (feuille de la coque)', () => {
+    // jsdom ne mesure aucun pixel : la règle est lue à la source.
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chantiers/61-coque.css'), 'utf8')
+    const plein = css.slice(css.indexOf(".chantiers-v2.ch-coque[data-cadre='plein'] {"))
+    expect(plein.slice(0, plein.indexOf('}'))).toMatch(/align-self: flex-start;[\s\S]*min-height: 100vh;/)
+    expect(css).toMatch(/body:has\(\.chantiers-v2\.ch-coque\),\s*\.layout-content:has\(\.chantiers-v2\.ch-coque\) \{ background: var\(--ch-fond\); \}/)
+    expect(css).toMatch(/\.ch-coque \.lp-view-area \{ background: transparent; \}/)
   })
 
   it('ACHT1525 · pastille « Ctrl K » : le raccourci pose le curseur dans la recherche, puis laisse passer la recherche de l’ERP', () => {

@@ -4,7 +4,7 @@ import { Anchor, Cable, Check, FileText, Package, Printer, Search, Server, Shopp
 import installationsApi from '../../../api/installationsApi'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
 import { useCadrePlein } from '../coque/contexteCoque'
-import { DansEnteteModule } from '../coque/EnteteModule'
+import { AJourModule, ChampRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { usePermissionAchats } from '../../stock/useVoitPrixAchat'
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../ui'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -173,7 +173,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
-      <DialogContent>
+      <DialogContent className="chantiers-v2 ch-dialogue">
         <DialogHeader>
           <DialogTitle>Préparer la commande</DialogTitle>
           <DialogDescription>Un bon de commande en brouillon par fournisseur. Vous relisez la commande avant tout envoi au fournisseur.</DialogDescription>
@@ -189,7 +189,7 @@ function DialogueCommande({ commande, onFermer, onFait }) {
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onFermer}>{bilan ? 'Fermer' : 'Annuler'}</Button>
-          {!bilan && <Button variant="secondary" onClick={lancer} loading={envoi}>Créer les bons en brouillon</Button>}
+          {!bilan && <Button className="ch-dialogue__action" onClick={lancer} loading={envoi}>Créer les bons en brouillon</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -229,9 +229,19 @@ export function GesteCommander({ installationId, client, libelle = 'Commander le
 function EnteteMateriel({ date, q, setQ, a, sansRecherche = false }) {
   const plein = useCadrePlein()
   // Réponse réduite (`{date, a_charger}`) : la recherche ne filtrerait rien, elle n'est pas posée.
-  const recherche = !sansRecherche && <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Rechercher un article, un chantier ou un fournisseur" placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-  const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
-  if (plein) return <><h1 className="sr-only">Matériel</h1><DansEnteteModule>{recherche}{ajour}</DansEnteteModule></>
+  const libelle = 'Rechercher un article, un chantier ou un fournisseur'
+  const heure = a ? a.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null
+  if (plein) {
+    return (<>
+      <h1 className="sr-only">Matériel</h1>
+      <DansEnteteModule>
+        {!sansRecherche && <ChampRechercheModule libelle={libelle} placeholder="Article, chantier ou fournisseur" valeur={q} onChange={setQ} />}
+        <AJourModule heure={heure} />
+      </DansEnteteModule>
+    </>)
+  }
+  const recherche = !sansRecherche && <label className="mat-recherche"><Search size={18} aria-hidden="true" /><input type="search" aria-label={libelle} placeholder="Article, chantier ou fournisseur" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+  const ajour = a && <span className="mat-ajour"><Check size={16} aria-hidden="true" />Tout est à jour · {heure}</span>
   return (
     <header className="mat-entete">
       <h1>Matériel</h1>

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import installationsApi from '../../../api/installationsApi'
 import CoqueChantiers from '../coque/CoqueChantiers'
 import { useCadrePlein } from '../coque/contexteCoque'
-import { DansEnteteModule } from '../coque/EnteteModule'
+import { AJourModule, BoutonRechercheModule, DansEnteteModule } from '../coque/EnteteModule'
 import { formatNumber, toNumber } from '../../../lib/format'
 import { estAutoriseEntree } from '../../../router/moduleGating'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
@@ -302,21 +302,25 @@ function Semaine({ jours, voirPlanning }) {
    d'un second moteur ; « Tout est à jour » porte l'heure RÉELLE du dernier chargement,
    absent tant qu'elle n'est pas connue. Pas de « Nouveau chantier » : décision D8,
    un chantier naît d'un devis signé. */
+const ouvrirRecherche = () => window.dispatchEvent(new Event('taqinor:command-palette'))
+const heureFr = (d) => (d instanceof Date ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null)
+const LIBELLE_RECHERCHE = 'Rechercher un chantier, une équipe, une ville ou une référence (Ctrl K)'
+const TEXTE_RECHERCHE = 'Chantier, équipe, ville ou référence'
+
 function OutilsBandeau({ chargeA }) {
-  const ouvrirRecherche = () => window.dispatchEvent(new Event('taqinor:command-palette'))
   return (<>
     <button type="button" className="ch-auj__recherche" onClick={ouvrirRecherche}
-      aria-label="Rechercher un chantier, une équipe, une ville ou une référence (Ctrl K)" aria-keyshortcuts="Control+K">
+      aria-label={LIBELLE_RECHERCHE} aria-keyshortcuts="Control+K">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
         <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" />
       </svg>
-      <span className="ch-auj__recherche-texte">Chantier, équipe, ville ou référence</span>
+      <span className="ch-auj__recherche-texte">{TEXTE_RECHERCHE}</span>
       <kbd className="ch-auj__touche">Ctrl K</kbd>
     </button>
     {chargeA instanceof Date ? (
       <span className="ch-auj__ajour">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-        {`Tout est à jour · ${chargeA.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+        {`Tout est à jour · ${heureFr(chargeA)}`}
       </span>
     ) : null}
   </>)
@@ -350,7 +354,10 @@ export function VueAujourdhui({ donnees, routes = [], onRecharger, chargeA = nul
   return (
     <div className="ch-auj">
       {/* L5 coque-cadre — en plein cadre, l'en-tête du module dit déjà le titre et la date. */}
-      {plein ? <><h1 className="sr-only">Chantiers</h1><DansEnteteModule><OutilsBandeau chargeA={chargeA} /></DansEnteteModule></> : (
+      {plein ? <><h1 className="sr-only">Chantiers</h1><DansEnteteModule>
+        <BoutonRechercheModule libelle={LIBELLE_RECHERCHE} texte={TEXTE_RECHERCHE} onOuvrir={ouvrirRecherche} />
+        <AJourModule heure={heureFr(chargeA)} />
+      </DansEnteteModule></> : (
         <header className="ch-auj__entete">
           <h1 className="ch-auj__module">Chantiers</h1>
           <span className="ch-auj__date">{donnees.jour_libelle || A_RENSEIGNER}</span>

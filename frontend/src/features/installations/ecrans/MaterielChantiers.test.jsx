@@ -25,6 +25,7 @@ vi.mock('../../../pages/installations/PlanificationPage', () => ({
   GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id}>{libelle}</button>,
 }))
 
+import { ContexteCoque } from '../coque/contexteCoque'
 import MaterielChantiers, { GesteCommander } from './MaterielChantiers'
 
 const reponse = (modif) => {
@@ -377,6 +378,23 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain 
   })
 })
 
+describe('en-tête commun du module', () => {
+  it('plein cadre : le champ commun avec « Ctrl K », puis « Tout est à jour »', async () => {
+    const emplacementRecherche = document.createElement('div')
+    document.body.appendChild(emplacementRecherche)
+    try {
+      mocks.get.mockResolvedValue(reponse())
+      render(<MemoryRouter><ContexteCoque.Provider value={{ plein: true, emplacementRecherche }}><MaterielChantiers /></ContexteCoque.Provider></MemoryRouter>)
+      await screen.findByText('À commander maintenant')
+      const champ = within(emplacementRecherche).getByRole('searchbox', { name: /Rechercher un article/ }).closest('.ch-entete__champ')
+      expect(champ.querySelector('kbd').textContent).toBe('Ctrl K')
+      expect(emplacementRecherche.querySelector('.ch-entete__ajour').textContent).toMatch(/^Tout est à jour · \d{2}:\d{2}$/)
+      await userEvent.setup().type(champ.querySelector('input'), 'Riad')
+      expect(document.querySelector('.mat-bouton-or').textContent).toBe('Préparer la commande (2 articles)')
+    } finally { emplacementRecherche.remove() }
+  })
+})
+
 describe('GesteCommander — « Commander les manques » hors de la vue Matériel', () => {
   it('ouvre le même dialogue « Préparer la commande », limité au chantier', async () => {
     mocks.get.mockResolvedValue(reponse())
@@ -384,6 +402,9 @@ describe('GesteCommander — « Commander les manques » hors de la vue Matérie
     await userEvent.setup().click(screen.getByRole('button', { name: 'Commander les manques' }))
     const dialogue = await screen.findByRole('dialog')
     expect(within(dialogue).getByText('Préparer la commande')).toBeTruthy()
+    // Titre jamais collé au bord, geste principal plus fort qu'« Annuler ».
+    expect(dialogue.classList.contains('ch-dialogue')).toBe(true)
+    expect(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }).classList.contains('ch-dialogue__action')).toBe(true)
     expect(within(dialogue).getByText(/Coffret AC/)).toBeTruthy()
     expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
   })

@@ -244,9 +244,7 @@
 .chantiers-v2 .cte-forme--a_regler { fill: var(--ch-refus); }
 .chantiers-v2 .cte-forme--a_surveiller { fill: none; stroke: var(--ch-or); stroke-width: 2.2; }
 .chantiers-v2 .cte-forme--tout_va_bien { fill: var(--ch-ok); }
-/* ACHT1400 — en-tête du module : « Tout est à jour · HH:MM » (vert, 12 px, maquette)
-   et champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
-.chantiers-v2 .cte-ajour { display: flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--ch-ok); white-space: nowrap; }
+/* ACHT1400 — champ de recherche dont l'input remplit la hauteur du libellé (N3 : 21 px). */
 .chantiers-v2 .ch-entete__champ input { align-self: stretch; }
 .chantiers-v2 .cte-pied {
   display: flex;

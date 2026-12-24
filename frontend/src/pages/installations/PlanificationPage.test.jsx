@@ -24,6 +24,7 @@ vi.mock('../../components/MapView', () => ({ default: ({ markers }) => <ul data-
 
 import PlanificationPage, { OutilsChantierTab } from './PlanificationPage'
 import { moveInterventionLocal } from './PlanificationPage.helpers'
+import { ContexteCoque } from '../../features/installations/coque/contexteCoque'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import { documentContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
@@ -495,6 +496,17 @@ describe('PlanificationPage — Planning de la semaine (ACHT1331)', () => {
     await userEvent.clear(champ)
     await userEvent.type(champ, 'équipe hamza')
     expect(document.querySelector('.pl-carte[data-hors-recherche]')).toBeNull()
+  })
+
+  it('plein cadre : « Autres vues » va à droite de l’en-tête, hors de la rangée de recherche', async () => {
+    const [emplacementRecherche, emplacementActions] = [document.createElement('div'), document.createElement('div')]
+    document.body.append(emplacementRecherche, emplacementActions)
+    try {
+      renderAvecAuth(<ContexteCoque.Provider value={{ plein: true, emplacementRecherche, emplacementActions }}><PlanificationPage /></ContexteCoque.Provider>, { role: 'responsable', permissions: droits })
+      expect(await within(emplacementRecherche).findByText(/^Tout est à jour · \d{2}:\d{2}$/)).toBeInTheDocument()
+      expect(within(emplacementActions).getByText('Autres vues')).toBeInTheDocument()
+      expect(within(emplacementRecherche).queryByText('Autres vues')).toBeNull()
+    } finally { emplacementRecherche.remove(); emplacementActions.remove() }
   })
 
   it('ACHT1404 écart 4 · lecture en échec : pas de « Tout est à jour »', async () => {
