@@ -1924,6 +1924,30 @@
   .cal-coque .cal-panneau-etape-corps:has([id$='-refus']:not([hidden]):not(:empty)) { scroll-padding-top: 150px; }
 }
 
+/* TEL-COUCHE L4 — BROUILLON : le bandeau du brouillon faisait 158 px couché. Titre (la date y est), puis les deux boutons de
+   44 px côte à côte ; la phrase de détail reste lue par le lecteur d'écran et s'ouvre par « En savoir plus ». */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) and (max-width: 1023px) {
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px; align-items: center; margin: 0; padding: 4px 0; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; max-width: none; white-space: normal; line-height: 16px; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > p[data-testid='cal-brouillon-detail'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { display: contents; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton { min-height: 44px; padding: 4px 12px; font-size: 0.8125rem; white-space: nowrap; }
+  .cal-coque.cal-coque.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau .cal-brouillon-bouton-date { display: none; }
+}
+
+/* TEL-COUCHE L4 — debout (360 à 479 px), les deux boutons tiennent côte à côte : l'en-tête montait à 317 px sur 844. */
+@media (min-width: 360px) and (max-width: 479px) {
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; margin-bottom: 4px; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 4 / 1; justify-self: start; min-height: 44px; }
+  /* « En savoir plus » partage la rangée de « Voir le détail » (rien d'autre ne s'affiche sous le bandeau replié). */
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau):not(:has([role='alert'], .cal-alerte-entiere)) > .cal-coque-alertes-plus { position: relative; margin: -48px 0 0 auto; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 2 / 1 / 3 / -1; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton { grid-row: 3; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-column: 1 !important; }
+  .cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-column: 2 !important; }
+}
+
 /* TEL-FACTURE — au téléphone, une raison (« Production non calculée : renseignez la facture ») ou le total du site prend
    sa propre ligne sous les chiffres, au lieu de les écraser ou de déborder de la poignée. */
 @media (max-width: 1023px) {

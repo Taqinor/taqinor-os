@@ -1691,6 +1691,24 @@ describe('TEL-COUCHE L3 — paysage court : un refus reste lisible avec son cham
   })
 })
 
+describe('TEL-COUCHE L4 — bandeau de brouillon compact au téléphone', () => {
+  it('couché : titre puis deux boutons de 44 px ; la phrase de détail est réservée au lecteur d’écran', () => {
+    const bloc = BLOC_COUCHE('/* TEL-COUCHE L4 — BROUILLON')
+    expect(bloc).toContain('> .cal-brouillon-actions > .cal-brouillon-bouton { min-height: 44px;')
+    expect(bloc).toContain("> p[data-testid='cal-brouillon-detail'] { position: absolute; width: 1px; height: 1px;")
+    expect(bloc).toContain('.cal-brouillon-bouton-date { display: none; }')
+  })
+
+  it('debout : les deux boutons côte à côte dès 360 px de large', () => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf('/* TEL-COUCHE L4 — debout')
+    expect(debut).toBeGreaterThan(-1)
+    const bloc = css.slice(debut, css.indexOf('\n}', debut))
+    expect(bloc).toContain('@media (min-width: 360px) and (max-width: 479px)')
+    expect(bloc).toContain('> .cal-brouillon-bouton:last-child { grid-column: 2 !important; }')
+  })
+})
+
 describe('TEL-FACTURE — poignée du tiroir : une raison passe à la ligne sous les chiffres', () => {
   it('les chiffres restent sur la première ligne, la phrase a la sienne, la feuille la laisse revenir à la ligne', async () => {
     const { default: PanneauEtape } = await import('./PanneauEtape')
