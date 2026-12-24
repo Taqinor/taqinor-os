@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PANEL2_LONG_M, PANEL2_SHORT_M } from '../../lib/roofPro2';
 import { parseRoofLayout, type RoofLayoutZoneGeometry } from '../../lib/proposition';
 import { buildViewerFullPlan, gridFromGeometry } from './viewerFullModel';
+import { PLAN_DEG2M, panelQuadsLngLat } from './modulesGeo';
 
 const M550 = { id: 'm550', longueurMm: 2279, largeurMm: 1134, pmaxWc: 550 };
 
@@ -177,5 +178,20 @@ describe('pose mixte (L par ailes) - la 3D de la proposition dessine chaque modu
       const attendu = g.panels[i].orient === 'portrait' ? PANEL2_SHORT_M : PANEL2_LONG_M;
       expect(Math.hypot(v[0] - u[0], v[1] - u[1])).toBeCloseTo(attendu, 6);
     });
+  });
+});
+
+describe('pose mixte - les rectangles du plan 2D (panelQuadsLngLat) suivent le sens de chaque module', () => {
+  it.each(L_MIXTES)('$nom : mêmes rectangles que la 3D, zéro chevauchement', (cas) => {
+    const g = docMixte(cas);
+    const grid = gridFromGeometry(g);
+    const kx = PLAN_DEG2M * Math.cos((g.origin[1] * Math.PI) / 180);
+    const quads = panelQuadsLngLat(g.origin, grid.panels, grid.slopeLenM, grid.rowWidthM, g.tiltDeg, g.azimuthDeg);
+    const rects: Rect[] = quads.map((q) => q.map(([lng, lat]) => [(lng - g.origin[0]) * kx, (lat - g.origin[1]) * PLAN_DEG2M] as Pt));
+    expect(pairesEnChevauchement(rects)).toBe(0);
+    rectsDeLaGrille(g, grid).forEach((r, i) => r.forEach((coin, k) => {
+      expect(rects[i][k][0]).toBeCloseTo(coin[0], 3);
+      expect(rects[i][k][1]).toBeCloseTo(coin[1], 3);
+    }));
   });
 });
