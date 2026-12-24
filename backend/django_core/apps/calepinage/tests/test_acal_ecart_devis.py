@@ -469,6 +469,41 @@ class EcartDevisTest(BaseApiCalepinage):
         self.devis.refresh_from_db()
         self.assertEqual(self.devis.etude_params['production_annuelle'], PRODUCTION_DEVIS)
 
+    def test_d_acal_106_ni_la_lecture_ni_l_enregistrement_ne_servent_la_phrase_sans_droit_devis(self):
+        """De bout en bout : un compte qui dessine mais ne lit pas les devis ne reçoit la phrase d'écart (et ses
+        MAD) ni de ``GET resultat/`` ni de la réponse de ``POST entree-electrique/`` ; qui lit les devis la reçoit."""
+        from django.contrib.auth import get_user_model
+
+        from apps.roles.models import Role
+        from apps.ventes.models import ConceptionLead, Devis
+
+        role = Role.objects.create(company=self.company, nom='Dessinateur sans ventes',
+                                   permissions=['calepinage_voir', 'calepinage_gerer'])
+        sans_devis = self._client(get_user_model().objects.create_user(
+            username='sans_ventes', password='x', company=self.company, role=role))
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-ECART-0001', statut='brouillon',
+            layout_hash='a' * 64, roof_layout={},
+            etude_params={'etude_horaire': {'annuel': {'economie_sans_mad': 9229.2, 'consommation_kwh': 9000}}})
+        cal = Calepinage.objects.create(company=self.company, client=self.client_a, devis=devis, titre='écart',
+                                        layout_hash='a' * 64, roof_layout={'result': {'count': 10}})
+        ConceptionLead.ranger(
+            calepinage_id=cal.pk, company=self.company, etat='complet', refus=None, marche='residentiel',
+            option_retenue='sans', blocs={}, entrees_utilisees={}, suppositions=[], empreinte='c' * 64,
+            empreinte_pose='', niveau_regles=14, version_moteur='essai', declencheur={},
+            valeurs={'sans': {'nb_panneaux': {'valeur': 10}, 'economies_annuelles': {'valeur': 8141.4},
+                              'consommation_annuelle': {'valeur': 9000}}})
+        base = '/api/django/calepinage/calepinages/%s/' % cal.pk
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('réseau coupé (essai)')):
+            lie = self.api.get(base + 'resultat/').json()['conception']['devis_lie']
+            self.assertIn('MAD par an au devis', lie['ecart'])
+            for reponse in (sans_devis.get(base + 'resultat/'),
+                            sans_devis.post(base + 'entree-electrique/', {'phases': 3}, format='json')):
+                self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+                self.assertEqual(reponse.json()['conception']['devis_lie']['reference'], 'DEV-ECART-0001')
+                self.assertNotIn('ecart', reponse.json()['conception']['devis_lie'])
+                self.assertNotIn('MAD', reponse.content.decode())
+
 
 class EcartDevisSansRenduTest(SimpleTestCase):
     """L'écart de l'atelier lit la figure du devis par le sélecteur YSERV8,
@@ -561,6 +596,24 @@ class EcartDevisSansRenduTest(SimpleTestCase):
                 html = html_de_section({'resultat': incomplet, 'langue': langue})
                 self.assertIn('<tr><th>%s</th><td>%s <span class="detail mention-borne-haute">borne haute — 2 pertes'
                               ' non renseignées</span></td></tr>' % (titre, p50), html)
+
+    def test_d_acal_106_sans_droit_sur_les_devis_la_phrase_d_ecart_n_est_pas_servie(self):
+        """``GET resultat/`` : la phrase d'écart du devis lié porte ses montants (« 9 229 MAD par an au devis »).
+        Un compte qui ne lit pas les devis (le technicien) ne la reçoit pas ; le reste du bloc est inchangé."""
+        from apps.calepinage.views.electrique import _sans_ecart_du_devis
+
+        lie = {'devis': 71, 'reference': 'DEV-202611-0071', 'statut': 'envoye', 'a_jour': True,
+               'ecart': "L'économie annuelle n'est pas la même : 9 229 MAD par an au devis, 8 141 pour la "
+                        'conception du calepinage.'}
+        servi = {'conception': {'option': 'sans', 'devis_lie': dict(lie)}, 'electrique': None}
+        with mock.patch('apps.calepinage.services.devis.lit_les_devis', return_value=False):
+            rendu = _sans_ecart_du_devis(servi, object())
+        self.assertNotIn('MAD', repr(rendu))
+        self.assertEqual(rendu['conception']['devis_lie'], {c: v for c, v in lie.items() if c != 'ecart'})
+        self.assertEqual(servi['conception']['devis_lie'], lie)  # la réponse d'origine n'est pas mutée
+        with mock.patch('apps.calepinage.services.devis.lit_les_devis', return_value=True):
+            self.assertIs(_sans_ecart_du_devis(servi, object()), servi)
+        self.assertEqual(_sans_ecart_du_devis({'conception': None}, object()), {'conception': None})
 
 
 class EcartDevisMotifTest(SimpleTestCase):

@@ -217,6 +217,19 @@ class AucunMontantTest(unittest.TestCase):
                 self.assertIsNone(motif.search(texte.replace(' ', '_')),
                                   texte)
 
+    def test_d_acal_106_la_phrase_d_ecart_du_devis_n_est_pas_exportee(self):
+        """La phrase d'écart du devis lié porte ses montants : le fichier destiné à un tiers ne la copie pas ;
+        le reste du bloc du devis lié est exporté tel quel, et le résultat servi n'est pas muté."""
+        servi = resultat()
+        lie = {'devis': 71, 'reference': 'DEV-202611-0071', 'statut': 'envoye', 'a_jour': True}
+        servi['conception'] = dict(servi.get('conception') or {}, devis_lie=dict(
+            lie, ecart="L'économie annuelle n'est pas la même : 9 229 MAD par an au devis, 8 141 pour la "
+                       'conception du calepinage.'))
+        document = exporte(resultat=servi)
+        self.assertEqual(document['resultat']['conception']['devis_lie'], lie)
+        self.assertNotIn('MAD', json.dumps(document, ensure_ascii=False))
+        self.assertIn('ecart', servi['conception']['devis_lie'])
+
     def test_une_cle_de_cout_injectee_est_refusee_en_la_nommant(self):
         servi = resultat()
         servi['pose']['prix_achat_total'] = 1

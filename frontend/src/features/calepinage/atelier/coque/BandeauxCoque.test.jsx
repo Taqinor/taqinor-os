@@ -1356,6 +1356,36 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
     await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'), { timeout: 10_000 })
   })
 
+  // Le clic qui suit la DISPARITION du refus, avant les effets passifs (machine chargée) : hors `act`, et l'ordonnanceur de
+  // React rend la main à chaque tâche (`performance.now` avance de 10 ms par lecture) — la fenêtre s'ouvre à coup sûr.
+  it('calepinage neuf : un clic sur Panneaux dès que le refus disparaît de l’écran ouvre Panneaux', async () => {
+    let doc = { zones: [PAN_VIDE] }
+    monter('?onglet=plan', { outil: () => doc })
+    await act(async () => { await Promise.resolve() })
+    fireEvent.click(screen.getByTestId('cal-etape-panneaux'))
+    expect(await screen.findByTestId('cal-refus-sans-toit')).toBeInTheDocument()
+    let horloge = performance.now()
+    vi.spyOn(performance, 'now').mockImplementation(() => { horloge += 10; return horloge })
+    const enAct = globalThis.IS_REACT_ACT_ENVIRONMENT
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const clique = new Promise((fini) => {
+        const obs = new MutationObserver(() => {
+          if (document.querySelector('[data-testid="cal-refus-sans-toit"]')) return
+          obs.disconnect()
+          screen.getByTestId('cal-etape-panneaux').click() // clic natif : aucun `act`, comme un vrai geste
+          fini()
+        })
+        obs.observe(document.body, { childList: true, subtree: true })
+      })
+      doc = { zones: [PAN] }
+      await clique
+    } finally {
+      globalThis.IS_REACT_ACT_ENVIRONMENT = enAct
+    }
+    await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'panneaux'))
+  })
+
   it('garde inerte quand la réponse n’est pas sûre : outil absent, sans `serializeLayout`, document servi non lu, pas de calepinage', async () => {
     const VIDE = { geometrie: { source: 'none', roof_layout: null } }
     const CONTOUR = [[33.5, -7.6], [33.5001, -7.6], [33.5001, -7.5999]]
