@@ -5,6 +5,10 @@ import { cadrerDansZoneLibre, defilerVersLaCarte } from './cadrageZoneLibre'
 // l'un d'eux, la coque ne repose plus « Plan » d'office pour la séance. Le cadrage reste reposé à chaque étape.
 const CHOIX_VUE = '.cal-barre-outils-carte [role="group"] button, [data-testid^="cal-vue-"], '
   + '[data-testid="cal-onglet-3d"], [data-testid="cal-onglet-2d"], .maplibregl-ctrl-compass'
+// Lot 69 (saut) — un défilement arrivé tard, APRÈS un geste, se lisait « la page défile seule » : tout geste sur la page
+// l'annule. Seul le choix d'une AUTRE étape (rail, bouton du pied) est une nouvelle entrée, qui peut défiler de nouveau.
+const GESTES_PAGE = ['pointerdown', 'touchstart', 'wheel', 'keydown']
+const CHOIX_ETAPE = 'button[data-testid^="cal-etape-"]:not([aria-current]), [data-testid="cal-action-etape-suivante"]'
 // La carte et le constructeur se posent tard sur un poste chargé : la vue est reposée à ces instants après l'entrée.
 const ESSAIS_PLAN_MS = [0, 1500, 4000, 8000]
 // Les conteneurs des pièces posées sur la carte, que le cadrage retranche de la zone libre (`cadrageZoneLibre.js`).
@@ -33,10 +37,19 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
   const portrait = usePortrait()
   const cle = `${portrait}:${cleEtape}:${tiroir}:${tiroir && deplie ? 'deplie' : 'replie'}:${!tiroir && replie ? 'panneau-replie' : 'panneau'}`
   const vueChoisie = useRef(false)
+  const agi = useRef(false) // un geste depuis le chargement (ou depuis le choix de l'étape) : plus de défilement
   useEffect(() => {
-    const noter = (e) => { if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true }
+    const noter = (e) => {
+      if (e.target?.closest?.(CHOIX_VUE)) vueChoisie.current = true
+      if (e.target?.closest?.(CHOIX_ETAPE)) agi.current = false
+    }
+    const agir = () => { agi.current = true }
     document.addEventListener('click', noter, true)
-    return () => document.removeEventListener('click', noter, true)
+    GESTES_PAGE.forEach((g) => window.addEventListener(g, agir, { capture: true, passive: true }))
+    return () => {
+      document.removeEventListener('click', noter, true)
+      GESTES_PAGE.forEach((g) => window.removeEventListener(g, agir, { capture: true }))
+    }
   }, [])
   useEffect(() => {
     if (!actif || !builderApiCoque) return undefined
@@ -50,7 +63,7 @@ export function usePlanALEntreeDEtape({ builderRef, actif, cleEtape, tiroir, dep
       const b = builderRef.current
       if (!b || touchee) return
       if (!vueChoisie.current) b.appliquerVue?.('dessus')
-      if (!defile) defile = defilerVersLaCarte(document)
+      if (!defile && !agi.current) defile = defilerVersLaCarte(document)
       cadrerDansZoneLibre(b)
     }
     const minuteurs = ESSAIS_PLAN_MS.map((ms) => window.setTimeout(() => window.requestAnimationFrame(poser), ms))

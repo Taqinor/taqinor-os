@@ -343,4 +343,36 @@ describe('usePlanALEntreeDEtape — Expert au téléphone : la carte cachée sou
     await laisserPasser(9000)
     expect(defilement()).toBe(0)
   })
+
+  // Lot 69 (saut) — le défilement arrivait 4 à 13 s après le chargement, sans geste : la page « défilait seule ».
+  it.each([['pointerdown'], ['touchstart'], ['wheel'], ['keydown']])(
+    'un geste n’importe où sur la page (%s) avant le défilement tardif l’annule ; le cadrage, lui, reste posé', async (geste) => {
+      const defilement = monterCoque(704)
+      rendre({})
+      document.querySelector('header').dispatchEvent(new Event(geste, { bubbles: true }))
+      await laisserPasser(9000)
+      expect(defilement()).toBe(0)
+      expect(cadrerDansZoneLibre).toHaveBeenCalled()
+    })
+  it('le geste reste retenu quand le tiroir bouge (même étape)', async () => {
+    const defilement = monterCoque(704)
+    const { rerender } = rendre({})
+    fireEvent.pointerDown(document.querySelector('aside'))
+    rerender({ deplie: true })
+    await laisserPasser(9000)
+    expect(defilement()).toBe(0)
+  })
+  it('choisir une AUTRE étape au rail est une nouvelle entrée : la carte est de nouveau amenée en vue', async () => {
+    const defilement = monterCoque(704)
+    const bouton = document.createElement('button')
+    bouton.setAttribute('data-testid', 'cal-etape-panneaux')
+    document.querySelector('header').appendChild(bouton)
+    const { rerender } = rendre({})
+    fireEvent.wheel(document.querySelector('header')) // un geste d'abord : l'étape choisie ensuite repart à neuf
+    fireEvent.pointerDown(bouton)
+    fireEvent.click(bouton)
+    rerender({ cleEtape: 'panneaux' })
+    await laisserPasser(9000)
+    expect(defilement()).toBe(704 - 226)
+  })
 })
