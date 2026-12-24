@@ -256,6 +256,21 @@ class ConceptionReelle(BaseConceptionReelle):
             self.assertIn(('%s mm²' % ('%g' % section).replace('.', ',')), reponse['svg'])
             self.assertIsNone(liaisons[cote]['longueur_m'], cote)
 
+    def test_un_trace_partiel_garde_les_sections_des_deux_cotes(self):
+        """Seul le continu tracé : le dessin dit aussi la section alternative de
+        la nomenclature (même câble, même section des deux côtés du document)."""
+        self._norme_francaise()
+        sans_trace = self.api.get(url_schema(self.calepinage.pk)).data
+        attendues = {cote: sans_trace['schema_electrique']['liaisons'][cote]['section_mm2']
+                     for cote in ('dc', 'ac')}
+        for troncon in ({'longueurSaisieM': 28}, {}):
+            self.calepinage.roof_layout = dict(LAYOUT, electrical={'cheminements': [
+                dict(troncon, id='liaison DC', cote='dc', points=[])]})
+            self.calepinage.save(update_fields=['roof_layout'])
+            liaisons = self.api.get(url_schema(self.calepinage.pk)).data['schema_electrique']['liaisons']
+            self.assertEqual({cote: liaisons[cote]['section_mm2'] for cote in ('dc', 'ac')},
+                             attendues, troncon)
+
     def test_schema_electrique_chaines_reelles_sans_ecriture(self):
         """SCHEL-B2 — la 7e clé : les chaînes de l'affectation SERVIE, colorées
         par la palette du noyau ; la lecture n'écrit rien (empreinte rangée et
