@@ -13,6 +13,7 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import useLitChantiers from '../useLitChantiers'
 import ApercuWhatsAppDialog from '../../../components/ApercuWhatsAppDialog'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
+import { decaler, lundiDe } from '../../../pages/installations/PlanningSemaine.helpers'
 import toutesLesPages from '../../../pages/parametres/toutesLesPages'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 
@@ -681,6 +682,38 @@ function Defile({ children, repere, libelle }) {
 // Tour 4 (T4-J1) — sans réponse du serveur : dit en clair, relu au retour du réseau.
 const HORS_LIGNE = 'Hors ligne : le matériel se charge avec le réseau. Il s’affichera dès qu’il revient.'
 
+/* Verdict 7 — LA source de « prêt » est le Planning : sa semaine est lue pour la fenêtre de
+   la bande (deux semaines au plus). Le compte servi ici ne lit que les jours de pose ; une
+   carte du même jour (raccordement compris) dont le matériel manque le rend « manque ».
+   Planning illisible : la réponse du Matériel reste affichée telle quelle. */
+function usePlanning(d, permis) {
+  const [lu, setLu] = useState({ cartes: [], aPlacer: [] })
+  const debut = permis && d?.poses_7_jours ? d.date : null
+  useEffect(() => {
+    if (!debut) return undefined
+    let vivant = true
+    const lire = async () => {
+      const lundis = [...new Set([lundiDe(debut), lundiDe(decaler(debut, 6))])]
+      const semaines = await Promise.all(lundis.map(async (l) => (await installationsApi.getPlanningSemaine(l)).data))
+      if (!vivant) return
+      setLu({
+        cartes: semaines.flatMap((s) => (s.equipes ?? []).flatMap((e) => (e.jours ?? []).flatMap((j) => (j.cartes ?? []).map((c) => ({ ...c, date: j.date }))))),
+        aPlacer: semaines[0].a_placer ?? [],
+      })
+    }
+    lire().catch(() => {})
+    return () => { vivant = false }
+  }, [debut, d])
+  return lu
+}
+function selonLePlanning(p7, cartes) {
+  if (!p7) return p7
+  const manque = new Set(cartes.filter((c) => c.materiel_manques > 0).map((c) => c.date))
+  const par_jour = p7.par_jour.map((j) => (manque.has(j.date) ? { ...j, etat: 'manque' } : j))
+  const avec_manque = par_jour.filter((j) => j.etat === 'manque').length
+  return { ...p7, par_jour, avec_manque, prets: par_jour.length - avec_manque }
+}
+
 export default function MaterielChantiers(props) {
   const Coque = props.Coque ?? Passe
   useDocumentTitle('Chantiers — Matériel')
@@ -723,7 +756,8 @@ export default function MaterielChantiers(props) {
   /* Articles demandés du terrain : listés, mais ni comptés ni commandés par le bouton
      or (`commander-besoin` ne connaît que la nomenclature) ; leur demande se décide. */
   const duTerrain = (d?.demandes_terrain ?? []).filter((a) => filtre(t, article(a.designation), a.fournisseur_nom, ...(a.chantiers ?? []).map((c) => c.client)))
-  const p7 = d?.poses_7_jours
+  const planning = usePlanning(d, litDemandes)
+  const p7 = selonLePlanning(d?.poses_7_jours, planning.cartes)
   /* Le compteur du bouton or compte ce qui est listé (après recherche), et le
      dialogue reprend exactement ces articles. */
   const nbArticles = aCommander.length
