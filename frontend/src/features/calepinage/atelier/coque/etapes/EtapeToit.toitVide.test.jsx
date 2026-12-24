@@ -494,3 +494,14 @@ describe('Y2 (lot 69) — « Créer le toit » avec des champs vides', () => {
     expect(screen.getByText('À corriger dans Dimensions : Longueur et Largeur.')).toBeInTheDocument()
   })
 })
+
+describe('FERMETURE — la pente fermée dit la raison de l’atelier', () => {
+  it('sur une variante en lecture seule, le formulaire de pente dit la raison de l’atelier', async () => {
+    rendre({ lectureSeule: true, contexte: { variante: { devis: 1 } } })
+    const resume = await screen.findByText('Modifier la pente')
+    resume.parentElement.open = true
+    fireEvent(resume.parentElement, new Event('toggle'))
+    expect(await screen.findByTestId('cal-pente-lecture-seule'))
+      .toHaveTextContent('Vous êtes sur une variante du calepinage. Ouvrez le calepinage principal pour modifier.')
+  })
+})
