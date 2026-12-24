@@ -330,6 +330,21 @@ describe('MaJourneePage — accord géolocalisation bloquant (27/10/2026)', () =
     await waitFor(() => expect(installationsApi.getMaTournee.mock.calls.length).toBeGreaterThanOrEqual(2))
   })
 
+  it('tour 3 (J5) — au téléphone : cadre et bouton or de « Ma journée », avec sa barre du bas', async () => {
+    installationsApi.getMonConsentementGps.mockResolvedValue(reponseContrat('installations', 'gps_mon_consentement'))
+    installationsApi.getMaTournee.mockResolvedValue({ data: { stops: [] } })
+    useEstTelephone.mockReturnValue(true)
+    try {
+      const auth = { role: 'normal', permissions: ['installation_voir'] }
+      render(<Provider store={configureStore({ reducer: { auth: (s = auth) => s } })}>
+        <MemoryRouter><MaJourneePage /></MemoryRouter></Provider>)
+      const ecran = await screen.findByTestId('gps-consentement-bloquant')
+      expect(ecran).toHaveClass('chantiers-v2', 'ch-journee')
+      expect(within(ecran).getByRole('button', { name: /J'ai lu et j'accepte/ })).toHaveClass('ch-journee__or')
+      expect(within(ecran).getByRole('navigation', { name: 'Navigation du téléphone' })).toBeInTheDocument()
+    } finally { useEstTelephone.mockReturnValue(false) }
+  })
+
   it("accord retiré : écran bloquant SANS bouton d'acceptation", async () => {
     const contrat = reponseContrat('installations', 'gps_mon_consentement')
     installationsApi.getMonConsentementGps.mockResolvedValue({
@@ -660,13 +675,10 @@ describe('MaJourneePage (ACHT1341)', () => {
       expect(await screen.findByRole('dialog', { name: 'Il me manque du matériel' })).toBeInTheDocument()
     })
 
-    it('journée finie, GPS refusé : la puce tient sur une ligne et n’accuse plus le GPS', async () => {
+    it('journée finie, GPS refusé : rien à l’écran', async () => {
       refuserGps()
       await ecran({ retour_depot_le: '2026-12-22T17:42:00Z' })
-      const puce = await screen.findByTestId('gps-suivi-puce')
-      expect(puce).toHaveTextContent('Suivi arrêté')
-      expect(puce).not.toHaveTextContent('GPS à autoriser')
-      expect(puce).toHaveClass('whitespace-nowrap')
+      expect(screen.queryByTestId('gps-suivi-puce')).not.toBeInTheDocument()
     })
   })
 
@@ -871,11 +883,12 @@ describe('MaJourneePage (ACHT1341)', () => {
       installationsApi.getMaTournee.mockResolvedValue({
         data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
       render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
-      return screen.findByTestId('gps-suivi-puce')
+      await screen.findByRole('region', { name: 'À faire sur ce chantier' })
+      return screen.queryByTestId('gps-suivi-puce')
     }
 
-    it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, la puce le dit', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR }])).toHaveTextContent('Suivi arrêté · journée terminée')
+    it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, aucune puce', async () => {
+      expect(await puce([{ retour_depot_le: RETOUR }])).toBeNull()
       expect(watchPosition).not.toHaveBeenCalled()
     })
 
@@ -892,14 +905,14 @@ describe('MaJourneePage (ACHT1341)', () => {
 
     // Verdict du tour 2 — la position était encore relevée après « Terminer la journée ».
     it('dernier jour, retour noté sans « Terminée » : plus aucun relevé', async () => {
-      expect(await puce([{ retour_depot_le: RETOUR, jour_chantier: { n: 4, total: 4 } }])).toHaveTextContent('Suivi arrêté')
+      expect(await puce([{ retour_depot_le: RETOUR, jour_chantier: { n: 4, total: 4 } }])).toBeNull()
       expect(watchPosition).not.toHaveBeenCalled()
     })
     it('journée terminée sur ce téléphone, retour pas encore reçu par le serveur : plus aucun relevé', async () => {
       const { data } = reponseContrat('installations', 'ma_tournee_journee')
       noterJourneeTerminee({ id: data.stops[0].id, depart_depot_le: DEPART })
       try {
-        expect(await puce([{}])).toHaveTextContent('Suivi arrêté · journée terminée')
+        expect(await puce([{}])).toBeNull()
         expect(watchPosition).not.toHaveBeenCalled()
       } finally { localStorage.clear() }
     })
@@ -1291,8 +1304,8 @@ describe('MaJourneePage — verdict P4 n°1', () => {
     rendre()
     const puce = await screen.findByTestId('gps-suivi-puce')
     expect(screen.getByRole('region', { name: 'À faire sur ce chantier' })).toContainElement(puce)
-    expect(within(puce).getByRole('button', { name: 'Pourquoi ?' })).toBeInTheDocument()
-    expect(css).toMatch(/gps-suivi-puce'\] button \{[^}]*color: var\(--ch-lien\); \}/)
+    expect(within(puce).getByRole('button', { name: /Pourquoi \?/ })).toBeInTheDocument()
+    expect(css).toMatch(/gps-suivi-puce'\] button \{[^}]*min-height: 48px/)
   })
 
   it('(3) sans heure de départ, un nom long passe sur la seconde ligne au lieu d’être coupé', async () => {

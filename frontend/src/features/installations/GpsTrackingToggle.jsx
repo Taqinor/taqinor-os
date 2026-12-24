@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Info, LocateFixed, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { LocateFixed, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Button } from '../../ui'
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import installationsApi from '../../api/installationsApi'
@@ -326,6 +326,8 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
   }, [suivi, journeeFinie, viderTampon])
 
   if (!sessionOuverte || !consentement) return null
+  // Tour 3 — téléphone : plus de suivi, plus de puce (la maquette n'en montre pas).
+  if (compact && journeeFinie) return null
 
   const ref = intervention?.installation_reference || `#${interventionId}`
 
@@ -372,20 +374,23 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
       <p className={`flex w-fit ${compact ? 'min-w-0 max-w-full flex-nowrap whitespace-nowrap' : 'flex-wrap'} items-center gap-1 text-[13px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
         role="status" data-testid="gps-suivi-puce"
         title={titre}>
-        <span aria-hidden="true"
-          className={`inline-block size-2 rounded-full ${compact ? 'shrink-0 ' : ''}${journeeFinie ? 'bg-muted-foreground' : interrompu ? 'bg-warning' : 'bg-success'}`} />
+        {!compact && <span aria-hidden="true"
+          className={`inline-block size-2 rounded-full ${journeeFinie ? 'bg-muted-foreground' : interrompu ? 'bg-warning' : 'bg-success'}`} />}
         {compact ? (
-          <>
+          <button type="button" className="inline-flex min-w-11 max-w-full items-center justify-end gap-1.5"
+            onClick={() => setPourquoi(true)} aria-haspopup="dialog">
+            <span aria-hidden="true"
+              className={`inline-block size-2 shrink-0 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
             <span className="min-w-0 truncate" aria-hidden="true">{libelleCourt}</span>
-            <span className="sr-only">{panne ? `${libelle} — ${panne}` : libelle}</span>
+            <span className="sr-only">{`${panne ? `${libelle} — ${panne}` : libelle}. Pourquoi ?`}</span>
+          </button>
+        ) : (
+          <>
+            {libelle}
+            <button type="button" className="text-primary underline underline-offset-2"
+              onClick={() => setPourquoi(true)} aria-haspopup="dialog">Pourquoi ?</button>
           </>
-        ) : libelle}
-        <button type="button" className={`text-primary underline underline-offset-2${compact ? ' shrink-0' : ''}`}
-          onClick={() => setPourquoi(true)} aria-haspopup="dialog">
-          {compact
-            ? <><Info className="size-4" aria-hidden="true" /><span className="sr-only">Pourquoi ?</span></>
-            : 'Pourquoi ?'}
-        </button>
+        )}
       </p>
       {!compact && panne && (
         <p className="flex items-center gap-1 text-[13px] text-warning">
