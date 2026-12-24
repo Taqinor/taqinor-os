@@ -324,6 +324,16 @@ class OnduleursAnnoncesCiTest(_Base):
         devis.lignes.filter(produit=self.onduleur).update(designation='Coffret onduleur hybride Deye 8kW')
         self.assertEqual(self._compte(devis), 2)
 
+    def test_disjoncteur_sans_role_ci_declare_lu_par_sa_fiche(self):
+        """Le moteur déduit le rôle de la fiche (``role_ci_pour``) : le compte aussi."""
+        devis = self._ecrit_avant()
+        Produit.objects.filter(pk=self.disjoncteur.pk).update(role_ci='')
+        Devis.objects.filter(pk=devis.pk).update(statut=Devis.Statut.ENVOYE)
+        self.assertEqual(self._compte(devis), 2)
+        Devis.objects.filter(pk=devis.pk).update(
+            statut=Devis.Statut.ACCEPTE, date_acceptation=timezone.localdate())
+        self.assertEqual(self._compte(devis), 4)
+
     def test_deux_options_le_role_suit_la_fusion(self):
         _semer_batterie(self)
         lead = self._lead(conso_mensuelle_kwh=Decimal('6000'), categorie_commerciale='boulangerie',
@@ -371,3 +381,45 @@ class TotauxResidentielsFigesTest(TestCase):
             with self.subTest(role_ci=role_ci):
                 Produit.objects.filter(pk=coffret.pk).update(role_ci=role_ci or '')
                 self.assertEqual(totaux(), attendus)
+
+    def _devis_deux_options(self, statut, designation, produit_en_plus):
+        co = Company.objects.create(slug='ciq117-res-%s' % Company.objects.count(), nom='CIQ117 RES')
+        devis = Devis.objects.create(
+            company=co, reference='DEV-CIQ117-RES', statut=statut,
+            client=Client.objects.create(company=co, nom='Client'),
+            etude_params={'scenario': 'Les deux (Sans + Avec)'})
+        produit = Produit.objects.create(company=co, prix_vente=Decimal('1500'),
+                                         prix_achat=Decimal('1'), **produit_en_plus['produit'])
+        FicheTechnique.objects.create(company=co, produit=produit, **produit_en_plus['fiche'])
+        for libelle, role, prix, p in (
+                ('Panneau 550W', 'panneau', '10000', None),
+                ('Onduleur réseau 5kW', 'onduleur_reseau', '14000', None),
+                ('Batterie 5 kWh', 'batterie', '17000', None),
+                (designation, produit_en_plus['role'], '1500', produit)):
+            autre = p or Produit.objects.create(
+                company=co, nom=libelle, sku='%s-%s' % (co.pk, role), prix_vente=Decimal(prix),
+                prix_achat=Decimal('1'))
+            LigneDevis.objects.create(
+                devis=devis, designation=libelle, role_devis=role, quantite=Decimal('1'),
+                prix_unitaire=Decimal(prix), produit=autre)
+        return devis
+
+    def test_coffret_lu_par_sa_fiche_aucun_total_ni_ligne_ne_bouge(self):
+        coffret = {'produit': {'nom': 'Coffret'}, 'role': None,
+                   'fiche': {'type_fiche': 'protection', 'prot_cote': 'ac'}}
+        for statut in (Devis.Statut.BROUILLON, Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE,
+                       Devis.Statut.EXPIRE):
+            for designation in ('Coffret AC onduleur', 'Coffret de protection onduleur hybride',
+                                'Disjoncteur AC 32A sortie onduleur réseau'):
+                with self.subTest(statut=statut, designation=designation):
+                    devis = self._devis_deux_options(statut, designation, coffret)
+
+                    def vu():
+                        frais = Devis.objects.get(pk=devis.pk)
+                        return [(option_totaux(frais, option=o),
+                                 [li.designation for li in electrical_service._lignes_de_l_option(frais, v)])
+                                for o, v in (('sans_batterie', 'sans'), ('avec_batterie', 'avec'))]
+
+                    avant = vu()
+                    FicheTechnique.objects.filter(produit__company=devis.company).delete()
+                    self.assertEqual(vu(), avant)
