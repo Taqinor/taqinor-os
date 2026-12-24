@@ -24,3 +24,7 @@ export const pourAnnulation = (iv) => iv && ({
   ...iv,
   type_intervention_display: `${poseAVenir(iv) ? 'Attention, cette pose est encore à venir : ' : ''}${nommerIntervention(iv)}`,
 })
+
+/* ACHT1503 — un collègue dans une liste de choix : le `nom` servi (contrat
+   crm/assignable_users), jamais l'identifiant de connexion ; le repli neutre est celui du serveur. */
+export const nomDuCollegue = (u) => u?.nom || "un membre de l'équipe"
