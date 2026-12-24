@@ -150,6 +150,11 @@
   .chantiers-v2 .ch-fiche .ch-bandeau__bouton::after { content: ''; position: absolute; inset: -2px; }
 }
 .chantiers-v2 .ch-fiche .ch-prochaine__surtitre { font-family: inherit; }
+/* ACHT1512 — ligne d'état de la carte dans l'en-tête. L'ambre de la carte n'est
+   posé que sur `.cte-ecran` (63-tous-les-chantiers.css) : mêmes valeurs ici. */
+.chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: rgb(91 74 18); --cte-ambre: rgb(201 154 43); min-width: 0; font-size: 12px; font-weight: 500; }
+.dark .chantiers-v2 .ch-bandeau__etat { --cte-ambre-texte: var(--ch-or-texte); --cte-ambre: var(--ch-or); }
+.chantiers-v2 .ch-bandeau__etat .cte-etat { display: flex; gap: 6px; margin: 0; padding: 0; }
 /* Dialogues ouverts depuis la fiche (hors `.chantiers-v2`, en portail) :
    `.safe-top` global ramenait leur marge haute à 0, titre collé au bord. */
 body:has(.ch-fiche-dialogue) :is([role='dialog'], [role='alertdialog']).safe-top:not(.ch-fiche-dialogue) { padding-top: max(20px, env(safe-area-inset-top)); }
