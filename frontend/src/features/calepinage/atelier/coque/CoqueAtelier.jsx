@@ -358,8 +358,8 @@ export default function CoqueAtelier({
   ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
-  // FERMETURE (R5-2) — un atelier en lecture seule (variante comprise) ferme AUSSI les outils de dessin.
-  const outilsFermes = ecranProps.outilsFermes === true || ecranProps.lectureSeule === true
+  // Dossier réellement fermé seulement : une variante est en lecture seule mais se dessine (ACON80).
+  const outilsFermes = ecranProps.outilsFermes === true
   const groupeToit = useOutilsDessinInertes(outilsFermes, raisonLectureSeule(ecranProps.contexte))
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
@@ -629,7 +629,7 @@ export default function CoqueAtelier({
         {/* Un onglet ouvert par l'URL (`?onglet=`) : l'écran monté EST son panneau (`cal-onglet-panneau`,
             le hook du rail d'onglets, qui ne monte pas de panneau en guidé dans la coque). */}
         <div className="cal-coque-ecran-hote" data-testid={cleActive ? 'cal-onglet-panneau' : undefined}>
-          <Ecran {...ecranProps} outilsFermes={outilsFermes} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} raisonDite={ecranProps.lectureSeule === true} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
+          <Ecran {...ecranProps} {...rechargementDesVersions} fermeture={ecranProps.lectureSeule === true ? fermetureAtelier(ecranProps.contexte) : null} raisonDite={ecranProps.lectureSeule === true} calepinageId={calepinageId} parcours={parcours} ouvert={cleActive}
             action={action} enregistreLe={derniereVersionLe || enregistreLe} enregistrementEnCours={enregistrement?.enCours === true}
             actionDevis={<span ref={setNoeudDevis} className="contents" />} />
         </div>

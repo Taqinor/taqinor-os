@@ -26,8 +26,6 @@ export default function AtelierCoque({
   const devisLie = contexte?.calepinage?.devis_lie ?? null
   // ACAL351 S-H — devis lié figé (accepté…) : le haut le DIT, et n'offre plus de le resynchroniser (même au Directeur).
   const devisFige = phraseDevisFige(contexte)
-  // FERMETURE (R5-2) — l'hôte ferme l'atelier d'une variante par `ecranProps.lectureSeule` : la coque le suit aussi.
-  const ferme = lectureSeule || ecranProps?.lectureSeule === true
   return (
     <CoqueAtelier
       calepinageId={calepinageId}
@@ -35,12 +33,12 @@ export default function AtelierCoque({
       retour={retourNomme(devisId ? { to: `/ventes/devis/${devisId}`, libelle: 'Devis' } : { to: '/calepinage', libelle: 'Calepinages' }, onFermer)}
       titre={titreProjet({ devisId, devisReference, calepinageTitre, calepinageId, contexte })}
       sousTitre={sousTitreProjet({ devisId, devisLabel, contexte })}
-      enregistrement={ferme ? null : enregistrement}
+      enregistrement={enregistrement}
       libelleDevis={devisLie ? 'Resynchroniser le devis' : 'Générer le devis'}
       // R41-8 — le brouillon lié porte déjà la pose enregistrée (dit par le serveur) : le haut DIT l'état, sans inviter.
-      devisAJour={ferme ? null : devisAJourDuContexte(contexte)}
+      devisAJour={lectureSeule ? null : devisAJourDuContexte(contexte)}
       // Lot 69 — un lead agricole : pas de « Générer le devis » en haut (refusé, 409) ; le devis agricole est le bouton de l'atelier.
-      devisPossible={!ferme && !devisFige && !estAtelierPompage(contexte)}
+      devisPossible={!lectureSeule && !devisFige && !estAtelierPompage(contexte)}
       devisFige={devisFige}
       carte={<BuilderCarte {...proprietesBuilder} />}
       statut={<StatutCarte />}
@@ -49,7 +47,7 @@ export default function AtelierCoque({
         toit: <BuilderToit {...proprietesBuilder} />,
         // La recommandation du constructeur (`rp9-results`, cible, besoin) accompagne la pose (étape Panneaux).
         // P89-3 — en lecture seule, les gestes de pose ET l'inspecteur sont inertes ; les résultats restent lisibles.
-        pose: <><div className="contents" data-zone="gestes-pose" inert={ferme || undefined}><BuilderPose {...proprietesBuilder} sansReseau={estAtelierPompage(contexte)} /></div><InspecteurBuilder estCalepinage lectureSeule={ferme} sansReseau={estAtelierPompage(contexte)} /></>,
+        pose: <><div className="contents" data-zone="gestes-pose" inert={lectureSeule || undefined}><BuilderPose {...proprietesBuilder} sansReseau={estAtelierPompage(contexte)} /></div><InspecteurBuilder estCalepinage lectureSeule={lectureSeule} sansReseau={estAtelierPompage(contexte)} /></>,
       }}
       alertes={alertes}
       avance={avance}
