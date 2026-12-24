@@ -1084,3 +1084,29 @@ Prendre les deux COMMITS `8e362c4825` et `863c6f1fc2`, pas la branche `cloud-ban
 **À trancher par le fondateur** : D-ACAL-364 (à confirmer) ; point 4 — ouvrir un vieux document sans module peut-il changer son kWc (règle ACAL1273 actuelle) ? ; point 3 — laisser partir ce lot sans le correctif du tracé public ?
 
 **Non vérifié** : suites entières, e2e, builds, PDF à l'œil.
+
+## `preuves-05-defauts`, `coches-81`, `ci-79`, `electrique-lecture` (tête neuve) — juge Opus ; base `integration-81` `d993254999`
+
+### `lot69/preuves-05-defauts` @ `0413d50454` — **NE PEUT PAS ENTRER**
+
+- **Garde apporté** : `check_forme_code` rc 1 — `services/devis.py` 1 994 → 2 008 lignes et `tests/test_pret_a_envoyer.py` 2 116 → 2 139 (budget 0). Vert sur 81.
+- **Jumeau oublié, exécuté** : `services/devis_resync_apercu.py::_refus_de_la_confirmation` ne joue que `_garde_electrique`, jamais `_refuser_panneaux_non_raccordes` (`services/devis.py:1819`). Sonde (6 panneaux hors chaîne sur 14) : `GET apercu-resync/` → 200, `refus_confirmation = None` ; puis `POST sync-devis/` → 409 « 6 panneaux sur 14 ne sont raccordés à aucune chaîne ». L'aperçu se tait, la confirmation refuse.
+- **CSS sur le mauvais sélecteur** : ACAL1833 vise les tuiles « déjà sûr », mais `54-etape-resultats.css:39` passe `.cal-res-tuile-valeur` de 38 à 28 px — ce sont les tuiles du résultat COMPLET, que la maquette `Resultats.dc.html:108,116,128` dessine à 38 px ; les tuiles visées (`.cal-resinc-tuile-valeur`, l. 259) restent à 38. À trancher aussi : le plan demande 28 px, la maquette `ResultatsIncomplet.dc.html` montre 38.
+- Optionnel : le refus P05-1 n'a aucun passe-outre et bloque un décâblage manuel volontaire ; aucune décision nommée trouvée.
+- Django 10 modules → 431 tests ; vitest 658 ; `node --test` 4 753, 0 échec. Aucun conflit, aucune migration.
+
+### `lot69/coches-81` @ `2a3c44547f` — **PEUT ENTRER (déjà dans 81)**
+
+- 4 coches sur 4 VRAIES : ACAL1348 (`56-coque-responsive.css:464-476`), ACAL1518 (« 13,24 m », `Fixation.test.jsx:113` ; largeur de colonne vue à l'écran seulement), ACAL1721 (`export_dxf.py:318-319, 400-424` ; le bloc s'appelle `MODULE_POSE`, le texte coché dit `MODULE` ; D-ACAL-234 à confirmer), ACAL1905.
+- Registre : 0 coche sans verdict, mais `a-juger` répond pour les quatre « verdict A : la preuve stricte reste à faire ». Les 4 verdicts A sont écrits dans le MÊME commit que les coches, et le registre n'a pas de champ auteur : impossible de prouver qu'ils viennent d'un vérificateur. Optionnel : ajouter un champ « relecteur ».
+
+### `lot69/ci-79` @ `dd0ae73a12` — **PEUT ENTRER (déjà dans 81)**
+
+- `dd75036ba8` (`roof.projection.test.ts`) : 1 échec → 2 verts. `dd0ae73a12` (`PanneauBatterie.test.jsx`) : 1 échec → 103 verts. `93f774e679` (e2e ACAL1641) : non jouable ici, lu seulement.
+- Aucun test sauté, aucun délai, budget ni liste d'exceptions élargi.
+
+### `lot69/electrique-lecture` @ `058b6470c9` — **NE PEUT PAS ENTRER : motif NON LEVÉ**
+
+- `Rail.usage.test.jsx` : les mêmes 6 échecs, branche seule (6 / 63) et fusionnée à 81 (6 / 376). `git diff f05e82e4af 058b6470c9 -- frontend` est VIDE : la relance n'a touché que le serveur. Correction inchangée : ajouter à `LECTURES_GUIDE` (`Rail.usage.test.jsx:267`) `Versions de la pose` et `Régler :`.
+- Serveur vert : Django 9 modules → 664 tests ; `test_aucune_route_get_ne_lance_ni_n_ecrit_en_lecture_seule` (plus de 80 routes, dossier archivé ou figé) vert.
+- Optionnel : `LECTURES_GUIDE` n'est ancrée qu'au début — un futur bouton « Ajuster la pose » passerait sans alerte.
