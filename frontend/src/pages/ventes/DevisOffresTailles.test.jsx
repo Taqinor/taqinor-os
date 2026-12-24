@@ -409,6 +409,37 @@ describe('DevisOffresTailles — « Appliquer » dit ce qu\'il fait', () => {
     })
   })
 
+  it('PRIX-CARTE — ce que l\'application a changé ou gardé se lit sous la carte, jusqu\'au geste suivant', async () => {
+    const user = userEvent.setup()
+    const applique = CONTRAT.api_vendeur.application.exemple_applique
+    ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.patchOffreTailleConfig.mockResolvedValue({ data: BLOC_DEUX_TAILLES })
+    ventesApi.appliquerOffreTailleAuDevis
+      .mockResolvedValueOnce({ data: { ...BLOC_DEUX_TAILLES, applique } })
+      .mockResolvedValueOnce({ data: { ...BLOC_DEUX_TAILLES, applique: { ...applique, avertissements: [] } } })
+    const { rerender } = renderSection()
+    await waitFor(() => screen.getByTestId('offres-tailles-cartes'))
+    const appliquer = async () => {
+      const carte = screen.getByTestId('offre-taille-recommande')
+      await user.click(within(carte).getByRole('button', { name: 'Panneaux : plus' }))
+      await user.click(within(carte).getByTestId('offre-taille-recommande-appliquer'))
+    }
+    await appliquer()
+    const avis = await screen.findByTestId('offre-taille-recommande-avertissements')
+    expect(avis.textContent).toBe(applique.avertissements[0])
+    expect(screen.queryByTestId('offre-taille-eco-avertissements')).toBeNull()
+
+    // L'écran relit le devis recomposé (sa version change) : la phrase reste lisible.
+    rerender(<DevisOffresTailles devisId={42} modeInstallation="residentiel" produits={PRODUITS}
+                                 versionDevis="v2" />)
+    await waitFor(() => expect(ventesApi.getOffresTaillesDevis).toHaveBeenCalledTimes(2))
+    await screen.findByTestId('offre-taille-recommande-avertissements')
+
+    await appliquer()
+    await waitFor(() => expect(ventesApi.appliquerOffreTailleAuDevis).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByTestId('offre-taille-recommande-avertissements')).toBeNull())
+  })
+
   it('« Éco » ne configure QUE la carte client — aucune recomposition du devis', async () => {
     const user = userEvent.setup()
     ventesApi.getOffresTaillesDevis.mockResolvedValue({ data: BLOC_DEUX_TAILLES })

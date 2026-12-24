@@ -333,6 +333,28 @@
         "Les deux autres tailles sont bit-à-bit inchangées, y compris leur marqueur `ajuste`."
       ],
       "reponse": "le MÊME objet que la lecture, la taille régénérée re-dérivée"
+    },
+    "application": {
+      "endpoint": "POST /api/django/ventes/devis/<int:pk>/offres-tailles/appliquer/",
+      "permission": "écriture devis (même piège VX199)",
+      "corps": {"cle": "recommande"},
+      "regles": [
+        "Recompose les LIGNES du devis sur la configuration réglée de « Recommandé » : le total du devis devient, au centime, le prix que la carte affichait.",
+        "Un refus est un 409 `{detail, revision_possible}` : rien n'est écrit.",
+        "`applique.avertissements` (liste de phrases, souvent vide) : ce que l'application a changé ou GARDÉ sur le devis et que le vendeur doit savoir. L'écran les affiche telles quelles."
+      ],
+      "reponse": "le MÊME objet que la lecture, plus `applique` et `updated_at`",
+      "exemple_applique": {
+        "panneaux_avant": 12,
+        "panneaux": 16,
+        "batterie_modules": null,
+        "substitutions": {},
+        "lignes_modifiees": 6,
+        "lignes_ajoutees": 0,
+        "avertissements": [
+          "Matériel adapté à 16 panneaux : « Onduleur réseau 10 kW » remplace « Onduleur réseau 8 kW », au prix catalogue du jour."
+        ]
+      }
     }
   }
 }
