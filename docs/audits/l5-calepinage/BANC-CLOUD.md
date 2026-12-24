@@ -867,3 +867,15 @@ Sonde jouée sur base et branche (40 panneaux, onduleur 1 100 V, 2 chaînes de 2
 - **Garde** : `check_forme_code` rc 1, 4 fichiers au mur (`calepinage/services/chaines.py`, `calepinage/services/electrique.py`, `stock/selectors.py`, `ventes/electrical_service.py` 1 998 → 2 008).
 - **À trancher par le fondateur** : 7 onduleurs du catalogue semé admettent 1 100 V ; leurs chaînes entre 1 000 et 1 100 V seraient raccourcies ou bloquées.
 - Django 30 modules → 1 026 tests, 0 échec ; aucun conflit, aucune migration.
+
+## `lot69/cloud-toits-110-corrige` @ `86c094f7c6` — **la branche à reprendre À LA PLACE de `toits-110`** (vérification sur l'arbre fusionné en cours)
+
+`toits-110` (`b056c2ed5b`) + les six correctifs du site public, repris par `cherry-pick -x` sans conflit, chacun ne touchant que `apps/web` : `e79213664f`→`e063f0793e`, `e015741bbf`→`b8c8167f6a`, `b66e3ce1a8`→`eed3fc7835`, `d26c6b3936`→`d569269f63`, `7de0a97f14`→`aa86d91b38`, `247bd8042e`→`86c094f7c6`.
+
+- **Apport au-delà de `toits-110`** : 8 fichiers, +296 −24, tous sous `apps/web/src` — `lib/roof.ts`, `scripts/roof-tool-pro11.ts`, et dans `scripts/roofPro11/` : `captureBoot.ts`, `captureBoot.multiPans.test.ts`, `clavier.test.ts`, `constants.ts`, `mapDraw.ts`, `traceValide.ts`.
+- **Fusionnable sans conflit** (`git merge-tree`) avec `main` `c18d34dc4a`, la base `f778bdb634` et `integration-80` `cb4870910e`.
+- vitest 33 fichiers : 1 970/1 970 ; `npm run check` rc 0 ; `npm run build` rc 0 ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` OK.
+- Ce qu'elle corrige (contre-vérifié sur `cloud-banc79`, même code) : contour croisé transmis ; double-clic qui ne ferme plus ; aire nulle transmise. Verdicts détaillés plus haut.
+- Non vérifié : suite `apps/web` complète, navigateur sur CETTE branche ; l'arbre `integration-80b` + cette branche — **un vérificateur Opus le joue maintenant**.
+
+`lot69/cloud-banc79` reste comme trace ; ne pas la fusionner (elle porte tout `integration-79`).
