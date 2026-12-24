@@ -1,10 +1,45 @@
 # Chantiers L5, lot 3 — rapport du lot `fiche` (24/12/2026)
 
-Branche `lane/l5ch3-fiche`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb6b). TEMPS A FAIT, TEMPS B NON COMMENCÉ :
-à la fin du temps A, ni `origin/lane/l5ch3-srv-fiche` ni `origin/lane/l5ch3-srv-terrain` n'existent
-(`git branch -r | grep -c l5ch3-srv` → 0, relu trois fois). Rien n'a été inventé ; une autre session fait le temps B.
+Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chantiers-lot3` : 6188dad6f2). Contrats lus : `origin/lane/l5ch3-srv-terrain` (99f54bc42f), `origin/lane/l5ch3-srv-fiche` (085909c052), `chantier_changer_statut.json` (déjà intégré).
+**Les routes ACHT1902 et ACHT1903 n'ont encore que leur contrat** : à b5d337bb30, srv-terrain porte le modèle de confirmation, aucune URL `confirmation-date-pose` ni `photos-client`. Sans elles, la fiche n'affiche ni la ligne ni le bloc photos (lecture en échec = rien, jamais un état supposé). Rien de cela n'a été vu contre un vrai serveur.
 
-## Par écart
+## Temps B, par tâche
+| Tâche | Commit | Ce qui est construit | Tests |
+|---|---|---|---|
+| ACHT1902 | 9a46aa29d4 | Cinquième ligne « Le client a confirmé » (en attente / au téléphone ou par son lien, avec le jour / propose le …). « Noter l'appel », si `peut_confirmer`, demande une confirmation puis envoie la date servie ; un 409 est dit avec sa phrase et l'état relu. Fil et fiche relus après la coche. | PretAPoser (5), FicheChantier (2) |
+| ACHT1903 | 04469be8e6 | Bloc « Photos pour le client » dans le fil, seulement si des photos sont proposées : voir en grand, Accepter, Retirer. « Prévenir le client » : message relu, puis WhatsApp par `lien-whatsapp` (409 si le client est opposé). Aucun envoi automatique. | PhotosDuClient (7) |
+| ACHT1500 / 1428 | 16aa3b1d1f | Champ « Statut » : le Directeur se voit offrir les étapes suivantes ; dialogue commun par l'intercepteur, rien de réécrit. « Marquer réceptionné » refusé disait un message générique : il dit la phrase du serveur. | cht22 (4) |
+| ACHT1510 | 53ffe9a62a | Aucune clé renommée. Neuve : `prochaine_echeance.pourcentage`, affiché sans être doublé quand le libellé le porte. Le reste (dépensé, dates et mentions de la frise, suivi par, accès, puissance) était déjà lu. | ArgentChantier (1) |
+| relevé en passant | 04469be8e6 | Erreur « entrées plus anciennes » du fil : écrite en blanc sur blanc, corrigée (`--ch-refus`). | non testé |
+
+ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
+
+## Contrôles
+- vitest : `fiche/` 8 fichiers, 76 verts ; `coque/` + InstallationsPage 5 fichiers, 75 verts ; InstallationDetail (9 fichiers) : 74 verts sur 75, le rouge venait de mon test, corrigé puis `cht22` relancé seul, 8 verts.
+- Tests de fiche et coque aussi rejoués avec les deux contrats de srv-fiche copiés puis retirés : 113 verts.
+- eslint : aucune erreur. `check_ownership.py` : OK. `check_forme_code.py` : NON CONCLUANT (clone superficiel) ; `InstallationDetail.jsx` passe de 2 272 à 2 238 lignes.
+
+## Pour l'orchestrateur
+1. **Prochaine action « Confirmer la date avec le client »** (écart 5) : absente des contrats et du code serveur lus. L'écran affiche ce qui est servi ; reste au serveur.
+2. **Compteur** : `pret_a_poser` ne sert pas le point du client ; la fiche l'ajoute à « N sur M » (4 sur 5, comme la maquette). S'il est servi un jour sous le libellé « Le client a confirmé », il n'est pas doublé.
+3. **Lien de suivi** : il expire le lendemain de l'intervention. Après, « Prévenir le client » le dit et ne prépare aucun message. Relire les photos deux jours plus tard ne permet donc plus de prévenir : décision serveur ou Reda.
+4. Au pli : les exemples ACHT1902 / 1903 sont recopiés dans mes tests ; à remplacer par `reponseContrat`.
+5. Écart 1 (lignes « Réservation … », auteurs) : fait par srv-fiche (7b3169a1cd, 28bd1467bb), rien à l'écran.
+
+## À juger à l'écran
+Pas de 27 px avec « Noter l'appel » dans la ligne ; hauteur de la colonne à cinq lignes ; bloc photos dans le fil ; dialogue « Passer outre » depuis « Mettre à jour ».
+
+## Lecteurs trouvés
+`dateCourte` : `FriseEtapes`, `PretAPoser`, `PhotosDuClient` (une seule copie, `fiche/dates.js`). Refus de statut : `handleSave`, `marquerReceptionne`. « Prêt à poser » : aussi lu par `CartesChantiers.jsx` (assistant), qui n'a pas la ligne du client.
+
+## Fichiers partagés touchés
+`frontend/src/api/installationsApi.js` (ajout seul, quatre appels). Nouveaux : `fiche/useConfirmationPose.js`, `fiche/PhotosDuClient.jsx` et son test, `fiche/ChampStatut.jsx`.
+
+---
+
+# Temps A (rappel, 24/12/2026)
+Tableau écrit avant le temps B ; les lignes « ATTEND » sont remplacées par ce qui précède.
+
 | Écart | État | Preuve |
 |---|---|---|
 | 2 (a) pas de 27 px de « Prêt à poser » | FERMÉ, b8fe8d8467 | cause : la ligne héritait l'interligne 1,5 de la page (21 px + 9 = 30) ; interligne explicite de 18 px sur la liste (18 + 9 = 27). `npx vitest run …/fiche/PretAPoser.test.jsx` : rouge avant (1 failed, 5 passed), vert après (6 passed). À juger à l'écran. |
@@ -15,21 +50,3 @@ Branche `lane/l5ch3-fiche`, partie de `origin/dev-l5-chantiers-lot3` (3449a0eb6b
 | 5 (d) ACHT1902, « Le client a confirmé » et coche du responsable | ATTEND LE CONTRAT srv-terrain | l'écran rend déjà tout point servi de `pret_a_poser` et la `prochaine_action` servie ; le geste de coche (route, droit) n'est pas construit. |
 | ACHT1903, relecture des 3 photos et « Prévenir le client » | ATTEND LE CONTRAT srv-terrain | pas construit (routes et clés inconnues). |
 
-## Contrôles (sorties de cette session)
-- `npx vitest run src/features/installations/fiche src/features/installations/coque` : Test Files 11 passed (11), Tests 98 passed (98).
-- `npx eslint` sur InstallationDetail.jsx, `fiche/`, les trois fichiers de coque et ChantierGateTimeline.jsx : aucune sortie, code 0.
-- `python scripts/check_forme_code.py --base origin/main` : NON CONCLUANT ici (« clone superficiel : garde inopérante »). `InstallationDetail.jsx` n'est pas touché (`git diff --stat` : 4 fichiers, +29 −2).
-
-## Lecteurs trouvés
-Interligne : `PretAPoser.jsx` (liste), `ArgentChantier.jsx` et `ClientChantier.jsx` (par la colonne), `FriseEtapes.jsx` (par `.ch-fiche__haut`).
-`FilChantier.jsx` fixait déjà 1,3 ; `.ch-prochaine__*` (61-coque.css) fixe les siens. Seule la fiche rend ces composants sous ces deux sélecteurs.
-
-## Reste à faire (temps B, autre session)
-ACHT1902 (coche), ACHT1903 (relecture des photos, lien WhatsApp derrière `peut_contacter`), vérification des clés de srv-fiche contre les lecteurs ci-dessus.
-Extraire hors de `InstallationDetail.jsx` tout ajout (2 272 lignes, il ne grossit pas).
-
-## Vu, hors de mes fichiers
-« Matériel commandé » de la frise : la maquette pose `white-space: nowrap` et `letter-spacing: -0.01em` ; la règle vit dans `61-coque.css` (pas à moi), non touchée.
-
-## Fichiers partagés touchés
-Aucun.
