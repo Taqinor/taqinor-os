@@ -1493,17 +1493,25 @@ def ecart_regle(prix, paye, avoirs, langue, reste=None):
             f'retenue à la source ou abandon de créance.')
 
 
-_POSE_DATEE = ('Pose le ', 'Pose commencée le ', 'Date de pose à convenir',
-               'التركيب يوم ', 'بدأ التركيب يوم ', 'تاريخ التركيب يُحدَّد')
+#: La phrase de pose telle que LE SYSTÈME l'écrit, entière (``_livraison_
+#: defaut``) : rien avant, rien après. Une phrase tapée qui commence pareil
+#: et continue (« Pose le 24 décembre 2026, après accord du syndic ») n'en
+#: est pas une.
+_POSE_DATEE = re.compile(
+    r'(?:Pose|Pose commencée) le \d{1,2}(?:er)? [^\W\d_]+ \d{4}'
+    r'|Date de pose à convenir'
+    r'|(?:بدأ التركيب|التركيب) يوم \d{1,2} \S+ \d{4}'
+    r'|تاريخ التركيب يُحدَّد باتفاق لاحق')
 
 
 def _date_de_pose_relue(contenu, chantier, langue):
     """Acte de LIVRAISON, contenu vivant : une phrase de pose DATÉE gardée par
     une personnalisation de la section (« Pose le X ») est relue à chaque
-    construction — une replanification ne laisse pas l'ancienne date. Une
-    phrase écrite autrement à la main n'est pas touchée."""
+    construction — une replanification ne laisse pas l'ancienne date. Seule
+    la phrase générée par le système, entière, est réécrite (``_POSE_DATEE``) ;
+    toute phrase tapée à la main reste telle quelle."""
     bloc = contenu.get('livraison') if contenu.get('type') == T.LIVRAISON else None
-    if bloc and str(bloc.get('suite') or '').startswith(_POSE_DATEE):
+    if bloc and _POSE_DATEE.fullmatch(str(bloc.get('suite') or '').strip()):
         bloc['suite'] = _livraison_defaut(chantier, langue)['suite']
 
 

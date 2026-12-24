@@ -516,6 +516,14 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
         with mock.patch.object(K, '_livraison_defaut', return_value=neuve):
             for avant, apres in (('Pose le 24 décembre 2026', neuve['suite']),
                                  ('Date de pose à convenir', neuve['suite']),
+                                 ('Pose commencée le 1er décembre 2026', neuve['suite']),
+                                 ('التركيب يوم 23 دجنبر 2026', neuve['suite']),
+                                 # Critique tour 5 (M2) : une phrase tapée qui
+                                 # commence pareil n'est jamais réécrite.
+                                 ('Pose le 24 décembre 2026, après accord du syndic',
+                                  'Pose le 24 décembre 2026, après accord du syndic'),
+                                 ('Pose le matin, accès par le portail nord',
+                                  'Pose le matin, accès par le portail nord'),
                                  ('Pose après accord du syndic', 'Pose après accord du syndic')):
                 livraison = {'type': T.LIVRAISON, 'livraison': {'suite': avant}}
                 K._date_de_pose_relue(livraison, object(), 'fr')
@@ -541,7 +549,7 @@ class ReservesDuPvDeReceptionHtmlTests(unittest.TestCase):
                                  'Pose commencée le 23 décembre 2026')
                 arabe = K._livraison_defaut(chantier, 'ar')['suite']
                 self.assertTrue(arabe.startswith('بدأ التركيب يوم 23'), arabe)
-                self.assertTrue(arabe.startswith(K._POSE_DATEE))
+                self.assertTrue(K._POSE_DATEE.fullmatch(arabe), arabe)
             with mock.patch.object(carte_chantier, 'pose_commencee', return_value={}):
                 self.assertEqual(K._livraison_defaut(chantier, 'fr')['suite'],
                                  'Pose le 24 décembre 2026')
