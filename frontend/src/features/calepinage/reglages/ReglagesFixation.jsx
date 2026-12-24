@@ -4,6 +4,7 @@ import { Button, Card } from '../../../ui'
 import { useConfirmDialog } from '../../../ui/confirm'
 import LectureSeuleSociete from '../commun/LectureSeuleSociete'
 import { usePeutReglerSociete } from '../commun/useReglagesSociete'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    ACAL559 — « RÉGLAGES › CALEPINAGE › SYSTÈMES DE FIXATION ».
@@ -360,7 +361,9 @@ export default function ReglagesFixation() {
         {!peutGerer && <LectureSeuleSociete />}
       </div>
       <Card className="p-4">
-        {erreurChargement && <p className="text-sm text-destructive">{erreurChargement}</p>}
+        {erreurChargement && (
+          <AvisLectureEnEchec message={erreurChargement} perimee={systemes !== null} onReessayer={charger} />
+        )}
         {systemes && systemes.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="acal559-vide">
             Aucun système de fixation : la nomenclature n’est pas calculée tant qu’aucun n’est saisi.
