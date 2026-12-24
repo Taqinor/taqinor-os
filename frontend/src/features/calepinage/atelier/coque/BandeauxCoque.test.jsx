@@ -1497,9 +1497,9 @@ describe('Lot 69 (toit-vide) — aucune étape après le Toit sans toit ni surfa
 /* Lot 69 — tracé Expert : poser le premier coin ne change pas la place des rangées (la carte garde sa hauteur). */
 describe('Lot 69 — feuille 42 : la rangée des cotes et la saisie du coin se gardent leur place', () => {
   const ouvrir = (expert, toitCotesHidden, coteHidden) => {
-    const s = document.createElement('style')
-    s.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
-    document.head.appendChild(s)
+    const s = document.createElement('style'); const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/42-trace-toit.css`, 'utf8')
+    s.textContent = css.replace(/@layer base \{([\s\S]*?\n\})\n\}/, '$1') // jsdom ignore le contenu de @layer : on retire l'enveloppe
+    expect(css).toMatch(/@layer base \{\s*\.cal-coque/); document.head.appendChild(s) // hors couche, le [hidden] du preflight gagne
     document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><form id="rp9-toit-cotes" ${toitCotesHidden ? 'hidden' : ''}></form>
       <div id="rp9-trace-chips"><span id="rp9-cote" ${coteHidden ? 'hidden' : ''}></span></div></div>`
     return (id) => getComputedStyle(document.getElementById(id))

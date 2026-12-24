@@ -107,11 +107,15 @@
 .cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] {
   visibility: hidden;
 }
+/* `@layer base` : le preflight de Tailwind pose `[hidden] { display: none !important }` dans cette couche, et un `!important`
+   hors couche PERD contre lui ; dans la même couche, la spécificité de ces sélecteurs l'emporte. */
+@layer base {
 .cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden] { display: flex !important; }
 .cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] { display: inline-flex !important; }
 @media (max-width: 639px) {
   .cal-coque[data-expert='1']:has(#rp9-cote:not([hidden])) #rp9-toit-cotes[hidden],
   .cal-coque[data-expert='1']:has(#rp9-toit-cotes:not([hidden])) #rp9-cote[hidden] { display: none !important; }
+}
 }
 
 /* ACAL2166 — Expert hors téléphone : la bande « Terminer le tracé » / « Annuler le dernier point » reste au bas de la carte.
