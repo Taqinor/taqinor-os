@@ -19,7 +19,7 @@ import {
   brouillonPertinent, creerGestionnaireBrouillon,
   memoriserReprise, consommerReprise, estPanneReseau,
 } from './brouillon.js'
-import { mettreEnAttente, ouvrirGarde, suivre } from './brouillonGarde.js'
+import { lireGardes, mettreDeCote, mettreEnAttente, ouvrirGarde, proteger, suivre } from './brouillonGarde.js'
 import { brouillonLocalLePlusRecent, brouillonPerimeAProposer, effacerBrouillonsPerimes, rebaserBrouillonPerime } from './brouillonPerime.js'
 import { resumerBrouillon } from './brouillonResume.js'
 import { nomDeCetAppareil } from './commun/appareil.js'
@@ -715,6 +715,27 @@ test('Lignée — non choisi : seul l’état le plus récent d’un même trava
   g.effacerEtAmorcer(layout)
   assert.deepEqual(ranges(), ['etat-6', 'independant'], 'enregistrer n’efface pas ce qui n’a pas été choisi')
   g.arreter()
+})
+
+test('Copies à part — trois au plus par calepinage et par compte : la plus ancienne part, jamais la plus récente, ni celle qu’on vient de ranger ou de proposer', () => {
+  const ids = { calepinageId: 53, utilisateurId: 7 }
+  const autre = { calepinageId: 53, utilisateurId: 8 }
+  const storage = stockageFactice()
+  const copie = (jour) => ({ layout: { zones: [{ id: `j${jour}` }] }, horodatage: `2026-12-0${jour}T09:00:00.000Z` })
+  const gardees = (de = ids) => lireGardes(storage, de).map((b) => b.layout.zones[0].id).sort()
+  ouvrirGarde(ids)
+  mettreDeCote(storage, autre, copie(1))
+  for (const jour of [2, 3, 4, 5, 6]) assert.equal(mettreDeCote(storage, ids, copie(jour)), true)
+  assert.deepEqual(gardees(), ['j4', 'j5', 'j6'])
+  // Plus ancienne que toutes, mais tout juste rangée : elle vaut un travail non choisi, elle reste.
+  mettreDeCote(storage, ids, copie(1))
+  assert.deepEqual(gardees(), ['j1', 'j5', 'j6'])
+  // Celle que le bandeau propose reste aussi, quoi qu'on range ensuite.
+  proteger(ids, copie(1).horodatage)
+  mettreDeCote(storage, ids, copie(7))
+  mettreDeCote(storage, ids, copie(8))
+  assert.deepEqual(gardees(), ['j1', 'j7', 'j8'])
+  assert.deepEqual(gardees(autre), ['j1'], 'un autre compte garde les siennes')
 })
 
 test('R105-2 — enregistrer dans un onglet n’efface pas le brouillon écrit par un AUTRE onglet (même navigateur, même clé)', () => {

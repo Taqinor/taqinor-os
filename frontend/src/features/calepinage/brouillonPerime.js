@@ -13,7 +13,7 @@
    ========================================================================== */
 import { brouillonPertinent, consommerReprise, construireCle, ecrireBrouillon, lireBrouillon, memoriserReprise } from './brouillon.js'
 import {
-  champRemplace, datesDeLignee, lireCopies, lireGardes, mettreDeCote, mettreEnAttente, ouvrirGarde, retirerCopies, suivre, suivreLignees,
+  champRemplace, datesDeLignee, lireCopies, lireGardes, mettreDeCote, mettreEnAttente, ouvrirGarde, proteger, retirerCopies, suivre, suivreLignees,
 } from './brouillonGarde.js'
 import { brouillonLocalAProposer, memeDocument } from './brouillonServeur.js'
 
@@ -105,7 +105,9 @@ export function ouvrirBrouillons({ storage, session, calepinageId, utilisateurId
   if (reprise) return { reprise, brouillon: null }
   const proposee = ecartee && garderRepriseEcartee({ storage, session, ids, layoutServi }, ecartee)
   const courant = brouillonPertinent({ storage, ...ids, hashBase })
-  return { reprise: null, brouillon: proposee || brouillonLocalLePlusRecent({ courant, storage, ...ids, hashBase, layoutServi }) }
+  const brouillon = proposee || brouillonLocalLePlusRecent({ courant, storage, ...ids, hashBase, layoutServi })
+  proteger(ids, brouillon?.horodatage)
+  return { reprise: null, brouillon }
 }
 
 /** Le bandeau montre `actuel`, la copie serveur arrive : la plus récente — sauf devant une reprise écartée, à dire d'abord. */

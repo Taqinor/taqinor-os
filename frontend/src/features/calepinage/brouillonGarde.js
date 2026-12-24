@@ -52,8 +52,19 @@ export function mettreDeCote(storage, ids, { layout, horodatage, etape, base, re
   if (!storage) return false
   try {
     storage.setItem(`${prefixeGarde(ids)}${horodatage}`, JSON.stringify({ layout, horodatage, base: base ?? null, ...(etape ? { etape } : {}), ...champRemplace(remplace) }))
+    limiterGardes(storage, ids, horodatage)
     return true
   } catch { return false }
+}
+
+/* Trois copies à part au plus : la plus ANCIENNE part — jamais celle qu'on vient de ranger, ni celle que le bandeau propose
+   (la plus récente reste donc toujours). */
+const GARDES_MAX = 3
+function limiterGardes(storage, ids, rangee) {
+  const intouchables = new Set([rangee, ouverture(ids).proposee])
+  const dates = lireGardes(storage, ids).map((b) => b.horodatage).sort().reverse()
+  const place = GARDES_MAX - dates.filter((date) => intouchables.has(date)).length
+  dates.filter((date) => !intouchables.has(date)).slice(place).forEach((date) => storage.removeItem(`${prefixeGarde(ids)}${date}`))
 }
 
 /** Les brouillons rangés à part pour ce calepinage et ce compte : `{layout, horodatage, base, etape?, remplace?}`. */
@@ -84,7 +95,7 @@ export function retirerCopies(storage, ids, horodatages, { sauf = null } = {}) {
 const ouvertures = new Map()
 const ouverture = (ids) => {
   const cle = suffixe(ids)
-  if (!ouvertures.has(cle)) ouvertures.set(cle, { enAttente: new Map(), suivis: new Set(), aEcrit: false })
+  if (!ouvertures.has(cle)) ouvertures.set(cle, { enAttente: new Map(), suivis: new Set(), aEcrit: false, proposee: null })
   return ouvertures.get(cle)
 }
 
@@ -98,6 +109,8 @@ export function suivre(ids, horodatage, { ecrit = false } = {}) {
   etat.suivis.add(horodatage)
   etat.enAttente.delete(horodatage)
 }
+/** Le bandeau propose ce brouillon : sa copie à part ne part pas pour faire de la place. */
+export const proteger = (ids, horodatage) => { ouverture(ids).proposee = horodatage ?? null }
 export const horodatagesSuivis = (ids) => [...ouverture(ids).suivis]
 
 /** Le travail continué par cette ouverture emporte ses états PLUS ANCIENS (`remplace`) : eux aussi sont suivis. */
