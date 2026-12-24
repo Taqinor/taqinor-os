@@ -2073,3 +2073,6 @@
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > p:first-child { flex: none; }
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > :is(button, a) { margin: 0; }
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere.cal-bandeau-fermeture > div { flex-wrap: wrap; }
+
+/* FERMETURE — « … — enregistré : 21 panneaux · 14,91 kWc » : le chiffre enregistré passe à la ligne, jamais « … ». */
+.cal-coque .cal-barre-projet .cal-projet-sous-titre[data-enregistre] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
