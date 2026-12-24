@@ -146,11 +146,12 @@ def reserves_pour_acte(installation):
     from django.utils import timezone
 
     from .services import reserves_ouvertes
+    from .texte_libre import sans_montant
     reserves = sorted(reserves_ouvertes(installation), key=lambda r: (r.date_creation, r.pk))
     datees = any(r.date_echeance for r in reserves)
     lignes = []
     for reserve in reserves:
-        libelle = ' '.join((reserve.description or '').split()) or 'Réserve'
+        libelle = ' '.join((sans_montant(reserve.description) or '').split()) or 'Réserve'
         jour = timezone.localtime(reserve.date_creation).strftime('%d/%m/%Y')
         if reserve.date_echeance:
             jour += f' ; à lever avant le {reserve.date_echeance:%d/%m/%Y}'
@@ -189,11 +190,13 @@ def retrait_reserve(reserve):
     une réserve en vigueur."""
     from django.utils import timezone
     from .nom_client import nom_personne
+    from .texte_libre import sans_montant
     le = getattr(reserve, 'retiree_le', None)
     if le is None:
         return None
     return {'le': timezone.localtime(le).isoformat(timespec='seconds'),
-            'par': nom_personne(reserve.retiree_par), 'motif': reserve.motif_retrait or ''}
+            'par': nom_personne(reserve.retiree_par),
+            'motif': sans_montant(reserve.motif_retrait) or ''}
 
 
 def pv_reception_signe(installation):

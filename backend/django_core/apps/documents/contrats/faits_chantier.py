@@ -84,12 +84,13 @@ MENTION_SANS_MONTANT = {
     'ar': 'عبارة تتضمن مبلغاً: غير مدرجة في هذه النسخة.'}
 
 
-def texte_sans_montant(texte, langue):
+def texte_sans_montant(texte, langue, mention=None):
     """``texte`` libre, ligne par ligne : toute ligne qui porte un montant
-    écrit est remplacée EN ENTIER par la mention neutre."""
+    écrit est remplacée EN ENTIER par la mention neutre (``mention`` : celle
+    d'un autre lecteur que l'acte, même détection)."""
     if not isinstance(texte, str) or not MONTANT_ECRIT.search(texte):
         return texte
-    mention = MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
+    mention = mention or MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr']
     return '\n'.join(mention if MONTANT_ECRIT.search(ligne) else ligne
                      for ligne in texte.split('\n'))
 

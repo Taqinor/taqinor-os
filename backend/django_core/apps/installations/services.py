@@ -15,7 +15,7 @@ from apps.ventes.utils.references import create_with_reference
 from core.verrous import sous_verrou
 from .date_de_pose import date_de_pose, marquer_estampille
 from .listes_prechargees import relation
-from . import garde_absence
+from . import garde_absence, texte_libre
 from .jalon_reception import (
     CLE_RECEPTION_DEFAITE, cle_du_jalon, jalons_non_factures,
     publier_jalon_statut,
@@ -2762,7 +2762,7 @@ def reserves_ouvertes(installation, *, bloquantes=None):
 
 
 def _descriptions_reserves(reserves):
-    return " ; ".join(r.description or f'réserve {r.id}' for r in reserves)
+    return " ; ".join(texte_libre.sans_montant(r.description) or f'réserve {r.id}' for r in reserves)
 
 
 def raison_reserves_bloquantes(installation):
@@ -2790,7 +2790,7 @@ def reserve_contrat(reserve):
     from .selectors_recette import retrait_reserve
     return {
         'id': reserve.id,
-        'description': reserve.description or '',
+        'description': texte_libre.sans_montant(reserve.description) or '',
         'origine': reserve.origine,
         'bloquante': reserve.bloquante,
         'date_echeance': (reserve.date_echeance.isoformat()
