@@ -100,14 +100,16 @@ def role_au_compte(ligne):
     """Le rôle sous lequel ``ligne`` se COMPTE parmi les onduleurs : « tableau » quand
     son produit est un organe de protection, déclaré ou lu sur sa fiche — la règle du
     moteur (``stock.selectors.role_ci_pour``). Un devis C&I écrit avant a rangé son
-    disjoncteur « sortie Onduleur … » en onduleur. Sinon le rôle rangé, et rien ne
-    change pour un devis accepté ou signé (``onduleurs_par_fiche_ouvert``)."""
-    from apps.stock.selectors import role_ci_pour
+    disjoncteur « sortie Onduleur … » en onduleur. Une fiche qui publie une puissance
+    AC reste un onduleur, même mal déclarée. Sinon le rôle rangé, et rien ne change
+    pour un devis accepté ou signé (``onduleurs_par_fiche_ouvert``)."""
+    from apps.stock.selectors import role_ci_pour, specs_for_produit
     from apps.ventes.domain.regles_calcul import onduleurs_par_fiche_ouvert
     from apps.ventes.moteur_ci.composition import ROLES_TABLEAU_CI
 
     produit = getattr(ligne, 'produit', None)
-    if produit is not None and role_ci_pour(produit)[0] in ROLES_TABLEAU_CI:
+    if (produit is not None and role_ci_pour(produit)[0] in ROLES_TABLEAU_CI
+            and not (specs_for_produit(produit).get('ac_kw') or 0) > 0):
         if onduleurs_par_fiche_ouvert(devis_connu(ligne) or getattr(ligne, 'devis', None)):
             return 'tableau'
     return getattr(ligne, 'role_devis', None)

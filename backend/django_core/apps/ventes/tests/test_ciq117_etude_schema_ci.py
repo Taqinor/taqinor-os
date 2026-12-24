@@ -334,6 +334,18 @@ class OnduleursAnnoncesCiTest(_Base):
             statut=Devis.Statut.ACCEPTE, date_acceptation=timezone.localdate())
         self.assertEqual(self._compte(devis), 4)
 
+    def test_un_onduleur_a_fiche_mal_declaree_reste_compte(self):
+        """Une puissance AC sur la fiche : un onduleur, quel que soit son ``role_ci``."""
+        devis = self._devis_100_kwc()
+        electrical_service.build_electrical_design(Devis.objects.get(pk=devis.pk))
+        for role_ci in ('coffret_ac', 'protection_ac'):
+            with self.subTest(role_ci=role_ci):
+                Produit.objects.filter(pk=self.onduleur.pk).update(role_ci=role_ci)
+                self.assertEqual(self._compte(devis), 2)
+                svg = str(electrical_service.rendre_schema_electrique_du_devis(
+                    Devis.objects.get(pk=devis.pk)))
+                self.assertIn('2 × 50 kW', svg)
+
     def test_deux_options_le_role_suit_la_fusion(self):
         _semer_batterie(self)
         lead = self._lead(conso_mensuelle_kwh=Decimal('6000'), categorie_commerciale='boulangerie',
@@ -423,3 +435,13 @@ class TotauxResidentielsFigesTest(TestCase):
                     avant = vu()
                     FicheTechnique.objects.filter(produit__company=devis.company).delete()
                     self.assertEqual(vu(), avant)
+
+    def test_hybride_a_fiche_mal_declaree_reste_dans_l_option_avec(self):
+        hybride = {'produit': {'nom': 'Onduleur hybride 5kW', 'role_ci': 'coffret_ac'},
+                   'role': 'onduleur_hybride',
+                   'fiche': {'type_fiche': 'onduleur', 'ond_ac_kw': Decimal('5')}}
+        devis = self._devis_deux_options(Devis.Statut.ENVOYE, 'Onduleur hybride 5kW', hybride)
+        frais = Devis.objects.get(pk=devis.pk)
+        self.assertEqual(electrical_service._quantites_de_l_option(
+            electrical_service._lignes_de_l_option(frais, 'avec'))[1], 1)
+        self.assertIn('avec', [v for v, _ in electrical_service._variantes_du_schema(frais)])
