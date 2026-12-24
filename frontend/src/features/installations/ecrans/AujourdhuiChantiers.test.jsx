@@ -114,7 +114,7 @@ describe('ACHT1311 — vue Aujourd\'hui', () => {
     d.sur_le_terrain = [{ ...d.sur_le_terrain[0], statut: 'pas_parti', depuis: null, arrivee_prevue: null }]
     const { container } = rendre(d)
     const etat = container.querySelector('.ch-auj__etat[data-statut="pas_parti"]')
-    expect(etat.textContent).toBe('Pas encore parti')
+    expect(etat.textContent).toBe('Pas encore partie')
     expect(etat.closest('.ch-auj__equipe').textContent).not.toContain('En route')
   })
 
@@ -840,10 +840,12 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : matériel complet, acompte reçu, date de pose à fixer')
   })
 
-  it('heure d\'arrivée passée : « arrivée prévue à », jamais « arrivée vers » une heure déjà dépassée', () => {
-    const etat = (chargeA) => { const v = rendre(exemple(), { chargeA }); const e = v.container.querySelector('.ch-auj__etat[data-statut="en_route"]').textContent; v.unmount(); return e }
+  it('AU7-3 — heure prévue dépassée : « attendue depuis », ou « pas encore partie » ; jamais « arrivée vers »', () => {
+    const etat = (chargeA, statut = 'en_route') => { const d = exemple(); d.sur_le_terrain[1].statut = statut; const v = rendre(d, { chargeA }); const e = v.container.querySelector(`.ch-auj__etat[data-statut="${statut}"]`).textContent; v.unmount(); return e }
     expect(etat(new Date(2026, 11, 18, 8, 50))).toBe('En route · arrivée vers 09:20')
-    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · arrivée prévue à 09:20')
+    expect(etat(new Date(2026, 11, 18, 11, 5))).toBe('En route · attendue depuis 09:20')
+    expect(etat(new Date(2026, 11, 18, 12, 48), 'pas_parti')).toBe('Prévue à 09:20, pas encore partie')
+    expect(etat(new Date(2026, 11, 18, 8, 50), 'pas_parti')).toBe('Pas encore partie')
   })
 
   it('« Replanifier » s\'ouvre sur la journée à déplacer que la semaine affiche ; sans journée à venir, la date reste à choisir', async () => {

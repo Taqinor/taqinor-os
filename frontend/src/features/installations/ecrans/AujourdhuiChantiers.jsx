@@ -526,18 +526,18 @@ function ARegler({ donnees, cible, voirPlanning, onFait, technicien }) {
 }
 
 // L'heure d'arrivée servie est celle promise au client, pas une estimation : passée au moment de la
-// lecture, elle se dit « prévue à », jamais « arrivée vers ».
-function arrivee(t, lueA) {
-  if (!t.arrivee_prevue) return ''
-  const passee = lueA && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
-  return passee ? ` · arrivée prévue à ${t.arrivee_prevue}` : ` · arrivée vers ${t.arrivee_prevue}`
+// lecture, elle ne s'annonce plus : pas encore partie, ou en route et attendue depuis cette heure.
+function heurePassee(t, lueA) {
+  return Boolean(lueA && t.arrivee_prevue) && t.arrivee_prevue < `${String(lueA.getHours()).padStart(2, '0')}:${String(lueA.getMinutes()).padStart(2, '0')}`
 }
 
 function etatEquipe(t, lueA) {
   if (t.statut === 'sur_site') return `Sur site${t.depuis ? ` depuis ${t.depuis}` : ''}`
-  if (t.statut === 'pas_parti') return 'Pas encore parti'
+  const passee = heurePassee(t, lueA)
+  if (t.statut === 'pas_parti') return passee ? `Prévue à ${t.arrivee_prevue}, pas encore partie` : 'Pas encore partie'
   if (t.statut === 'rentre') return 'Rentré au dépôt'
-  return `En route${arrivee(t, lueA)}`
+  if (!t.arrivee_prevue) return 'En route'
+  return passee ? `En route · attendue depuis ${t.arrivee_prevue}` : `En route · arrivée vers ${t.arrivee_prevue}`
 }
 
 function Equipe({ t, lueA }) {
