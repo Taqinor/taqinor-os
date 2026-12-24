@@ -212,7 +212,7 @@ function ecartsParEtape(mesure, basePar) {
 // ── ACAL989 : matrice de visibilité des six éléments d'action, par appareil et par moment ──
 const APPAREILS = [
   { cle: '1440x900', largeur: 1440, hauteur: 900 },
-  { cle: '390x844', largeur: 390, hauteur: 844 },
+  { cle: '390x844', largeur: 390, hauteur: 844 }, { cle: '1180x820', largeur: 1180, hauteur: 820 }, // ACAL1348 : la tablette aussi
 ]
 const testid = (id) => `[data-testid="${id}"]`
 // Liste de données : élément -> sélecteur -> moments où il sert (« Générer » devient « Resynchroniser » une fois le devis lié).
