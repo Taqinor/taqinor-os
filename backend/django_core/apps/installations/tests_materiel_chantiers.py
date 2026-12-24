@@ -169,8 +169,8 @@ class MaterielChantiersTests(TestCase):
         self.assertEqual((pose['jour'], pose['jours_total']), (2, 3))
 
     def test_en_pose_sans_pose_ce_jour_dit_la_date_de_pose(self):
-        """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-5
-        et J+2, aucune aujourd'hui ⇒ « jour à dater ». S3 (tour 4) : la date
+        """NEUF-5 (Kasbah) — ROUGE sur 78e4f5c : chantier en pose, poses à J-6
+        (faite) et J+2, aucune aujourd'hui ⇒ « jour à dater ». S3 (tour 4) : la date
         est le premier jour de la pose commencée (J-6, ``date_pose_prevue``),
         la journée qui vient (J+2) est servie à part ; ROUGE sans la
         correction : ``date_pose`` = J+2 et pas de ``prochaine_journee``."""
@@ -181,9 +181,11 @@ class MaterielChantiersTests(TestCase):
         inst = Installation.objects.create(
             company=self.company, reference='CH-M-N5', statut=Installation.Statut.EN_COURS,
             date_pose_prevue=today - timedelta(days=6), bom=self._bom())
-        for jour in (today - timedelta(days=5), today + timedelta(days=2)):
+        for jour, statut in ((today - timedelta(days=6), 'terminee'),
+                             (today + timedelta(days=2), 'a_preparer')):
             Intervention.objects.create(company=self.company, installation=inst,
-                                        type_intervention='pose', date_prevue=jour)
+                                        type_intervention='pose', date_prevue=jour,
+                                        statut=statut)
         pose = self._get()['deja_sur_chantier'][0]
         self.assertEqual(set(pose), set(CONTRAT['exemple']['deja_sur_chantier'][0]))
         self.assertIsNone(pose['jour'])
@@ -201,10 +203,10 @@ class MaterielChantiersTests(TestCase):
         en_pose = self._chantier('CH-S3-P', self._bom(), pose=jour - timedelta(days=4),
                                  statut=Installation.Statut.EN_COURS)
         a_venir = self._chantier('CH-S3-V', self._bom(), pose=jour + timedelta(days=5))
-        for n in (-4, 3):
+        for n, statut in ((-4, 'terminee'), (3, 'a_preparer')):
             Intervention.objects.create(
                 company=self.company, installation=en_pose, type_intervention='pose',
-                date_prevue=jour + timedelta(days=n))
+                date_prevue=jour + timedelta(days=n), statut=statut)
         data = self._get()
         servis = {c['installation_id']: (c['date_pose'], c['prochaine_journee'])
                   for c in data['chantiers'] + data['deja_sur_chantier']}

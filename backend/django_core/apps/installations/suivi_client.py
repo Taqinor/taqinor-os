@@ -13,8 +13,9 @@ l'en-tête de la fiche (ACHT1501 / ACHT1502), la règle n'est pas recopiée ici.
 Rejeu C1 — ``pose.date_debut`` et l'équipe viennent de ``date_de_pose`` (règle
 unique : intervention de pose non annulée la plus proche, sinon
 ``date_pose_prevue``) ; dès l'étape « Pose », ``date_debut`` est le début RÉEL
-quand il est connu (``debut_reel_de_pose``), et « commencée » comme la date de
-l'étape ne viennent que de lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
+quand il est connu (``debut_reel_de_pose``, la même lecture que la carte et la
+fiche du bureau), et « commencée » comme la date de l'étape ne viennent que de
+lui, jamais d'une date seulement prévue. Étape : celle du STATUT du chantier
 (``STATUT_ORDER``), rien d'autre — la fiche et le client disent la même étape.
 
 Rejeu N3 — une arrivée enregistrée (``arrivee_site_le``) ne fait plus sauter
@@ -54,11 +55,6 @@ NOUVELLE_D_ETAPE = {
     'cloture': 'Votre dossier est complet.',
 }
 MAX_NOUVELLES = 8
-
-#: Statuts d'une intervention de pose qui attestent que la journée a commencé
-#: (« Prête » et « En route » ne sont pas encore la pose).
-STATUTS_DE_POSE_COMMENCEE = (Intervention.Statut.SUR_SITE, Intervention.Statut.TERMINEE,
-                             Intervention.Statut.VALIDEE)
 
 #: ACHT1520 — garanties saisies sur le chantier (champ en mois, libellé client).
 GARANTIES = (
@@ -145,26 +141,10 @@ def _equipe_sur_place(installation):
 
 def debut_reel_de_pose(installation):
     """Le premier jour où la pose a RÉELLEMENT commencé, ``None`` sans fait :
-    parmi les interventions de pose non annulées, l'arrivée sur site (jour
-    local) ou la date réalisée, à défaut la date prévue d'une journée dont le
-    statut atteste qu'elle a commencé ; à défaut de toute journée faite, le
-    passage du chantier à « En cours » noté au journal. Une date seulement
-    prévue, même passée, n'est pas un début ; jamais un jour futur."""
-    from .entete_chantier import _passages_au_journal
-    jour = aujourd_hui_local()
-    faits = []
-    for statut, prevue, realisee, arrivee in (
-            Intervention.objects
-            .filter(installation=installation, company_id=installation.company_id,
-                    type_intervention=Intervention.Type.POSE, annulee=False)
-            .values_list('statut', 'date_prevue', 'date_realisee', 'arrivee_site_le')):
-        connus = [d for d in (timezone.localtime(arrivee).date() if arrivee else None, realisee) if d]
-        if not connus and prevue and statut in STATUTS_DE_POSE_COMMENCEE:
-            connus = [prevue]
-        faits += [d for d in connus if d <= jour]
-    if faits:
-        return min(faits)
-    return _passages_au_journal(installation).get(Installation.Statut.EN_COURS)
+    la règle de ``selectors_lot.debuts_reels_de_pose`` (écrite une seule fois,
+    la même pour la carte et la fiche du bureau), lue pour UN chantier."""
+    from .selectors_lot import debuts_reels_de_pose
+    return debuts_reels_de_pose(installation.company_id, [installation.pk]).get(installation.pk)
 
 
 def _etapes(installation, debut_reel=None):

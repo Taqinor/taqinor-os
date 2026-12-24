@@ -1079,9 +1079,10 @@ class ComplementsDetailTests(TestCase):
         j = [jour + datetime.timedelta(days=n) for n in (-1, 0, 1, 2)]
         Installation.objects.filter(pk=self.inst.pk).update(
             statut=Installation.Statut.EN_COURS, date_pose_prevue=j[0], date_pose_fin_prevue=None)
+        # Le premier jour est réellement fait : c'est lui le début servi.
         poses = [Intervention.objects.create(
             company=self.company, installation=self.inst, type_intervention='pose',
-            date_prevue=d) for d in j]
+            date_prevue=d, statut='terminee' if d == j[0] else 'a_preparer') for d in j]
 
         def lire():
             data = self._detail()

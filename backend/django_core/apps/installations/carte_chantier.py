@@ -292,10 +292,11 @@ def phrase_finie(phrase):
 
 
 def date_de_pose_dite(faits):
-    """S3 — LA date de pose que la carte sert (``date_pose``) : le premier jour
-    d'une pose commencée, comme ``entete_chantier.equipe_pose`` (fiche, page du
-    client) ; sinon la date retenue. La journée du jour et la prochaine se
-    disent dans la phrase de l'état, jamais ici."""
+    """S3 — LA date de pose que la carte sert (``date_pose``) : le début RÉEL
+    d'une pose commencée (``debuts_reels_de_pose``), comme
+    ``entete_chantier.equipe_pose`` (fiche, page du client) ; sans fait réel,
+    la date PRÉVUE retenue, jamais dite comme un début. La journée du jour et
+    la prochaine se disent dans la phrase de l'état, jamais ici."""
     return faits.get('debut_pose') or faits.get('date')
 
 
@@ -719,34 +720,30 @@ def faits_des_chantiers(chantiers, materiel, poses, jour, etats=None, user=None,
     return faits
 
 
-def _premier_jour_de_pose(jours_pose, pk, jour):
-    """Le premier jour de pose de ``jours_de_pose_par_chantier`` s'il est
-    atteint le ``jour`` ; ``None`` sinon ou sans pose datée."""
-    debut = next(iter(jours_pose.get(pk, ([], None))[0]), None)
-    return debut if debut and debut <= jour else None
-
-
 def premier_jour_de_pose(chantier):
-    """M3 — le premier jour de pose déjà atteint d'UN chantier, à tout statut
-    (celui de ``debut_pose``) : la date de l'étape « En cours » de la frise de
-    la fiche et de la page du client. ``None`` s'il n'est pas connu."""
-    from core.dates import aujourd_hui_local
-    from .selectors_lot import jours_de_pose_par_chantier
-    return _premier_jour_de_pose(
-        jours_de_pose_par_chantier(chantier.company_id, [chantier.pk]),
-        chantier.pk, aujourd_hui_local())
+    """M3 — le début RÉEL de la pose d'UN chantier, à tout statut (celui de
+    ``debut_pose``, ``selectors_lot.debuts_reels_de_pose``) : la date de
+    l'étape « En cours » de la frise de la fiche et de la page du client.
+    ``None`` sans fait réel, jamais une date seulement prévue."""
+    from .selectors_lot import debuts_reels_de_pose
+    return debuts_reels_de_pose(chantier.company_id, [chantier.pk]).get(chantier.pk)
 
 
 def _ajouter_jours_de_pose(faits, chantiers, par, jour):
     """Complète ``faits`` pour la carte d'un chantier en cours : « jour N sur
-    M » de la pose du jour, prochaine journée et premier jour de la pose (une
-    requête par société ; aucune sans chantier en cours)."""
-    from .selectors_lot import jour_sur_total, jours_de_pose_par_chantier
+    M » de la pose du jour et prochaine journée (jours PRÉVUS), début RÉEL de
+    la pose (``debuts_reels_de_pose``). En lot par société ; aucune requête
+    sans chantier en cours. ``par`` ne porte que les poses datées : le début
+    réel, qui lit aussi les poses sans date, fait sa propre lecture."""
+    from .selectors_lot import (
+        debuts_reels_de_pose, jour_sur_total, jours_de_pose_par_chantier,
+    )
     en_cours = [c for c in chantiers if not c.annule
                 and Installation.canonical_statut(c.statut) == Installation.Statut.EN_COURS]
     for societe in {c.company_id for c in en_cours}:
         lignes = [c for c in en_cours if c.company_id == societe]
         jours_pose = jours_de_pose_par_chantier(societe, [c.pk for c in lignes])
+        debuts = debuts_reels_de_pose(societe, [c.pk for c in lignes])
         for c in lignes:
             poses = sorted(par.get(c.pk, ()), key=lambda p: (p.date_prevue, p.pk))
             du_jour = next((p for p in poses if p.date_prevue == jour), None)
@@ -754,7 +751,7 @@ def _ajouter_jours_de_pose(faits, chantiers, par, jour):
                                            if du_jour is not None else None)
             faits[c.pk]['prochaine_pose'] = next(
                 (p.date_prevue for p in poses if p.date_prevue > jour), None)
-            faits[c.pk]['debut_pose'] = _premier_jour_de_pose(jours_pose, c.pk, jour)
+            faits[c.pk]['debut_pose'] = debuts.get(c.pk)
 
 
 def pose_commencee(chantier):

@@ -359,6 +359,51 @@ class SuiviClientTests(TestCase):
         self.assertIs(corps['pose']['commencee'], True)
         self.assertEqual((corps['pose']['date_debut'], etape['date']), (aujourd_hui, aujourd_hui))
 
+    def _bureau(self):
+        """``(date_pose de la carte, fiche)`` par les routes du bureau."""
+        api = _auth(self.directeur)
+        liste = api.get(BASE).json()
+        carte = next(c for c in (liste['results'] if isinstance(liste, dict) else liste)
+                     if c['id'] == self.inst.pk)
+        fiche = api.get(f'{BASE}{self.inst.pk}/').json()
+        return carte['date_pose'], fiche
+
+    def test_debut_reel_meme_valeur_carte_fiche_et_page_du_client(self):
+        """Une valeur, une source : prévue J-5 sur trois jours, seule J-4 est
+        faite ⇒ la carte, l'en-tête et la frise de la fiche et la page du
+        client disent J-4. Sans la correction : le bureau disait J-5. Puis,
+        sans journée faite : le passage au journal date les quatre lectures ;
+        sans journal, le bureau ne dit plus « commencée »."""
+        prevus, journees = self._pose_passee(Installation.Statut.EN_COURS)
+        Intervention.objects.filter(pk=journees[1].pk).update(
+            statut=Intervention.Statut.TERMINEE, date_realisee=prevus[1])
+
+        def lectures():
+            date_carte, fiche = self._bureau()
+            corps, etape, _textes = self._page()
+            frise = next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours')
+            return ([date_carte, fiche['date_pose'], fiche['equipe_pose']['date_debut'], frise,
+                     corps['pose']['date_debut'], etape['date']],
+                    (fiche['equipe_pose']['commencee'], corps['pose']['commencee']))
+        self.assertEqual(lectures(), ([prevus[1].isoformat()] * 6, (True, True)))
+
+        Intervention.objects.filter(pk=journees[1].pk).update(
+            statut=Intervention.Statut.A_PREPARER, date_realisee=None)
+        date_carte, fiche = self._bureau()
+        corps, etape, _textes = self._page()
+        self.assertIs(fiche['equipe_pose']['commencee'], False)
+        self.assertIs(corps['pose']['commencee'], False)
+        self.assertEqual(date_carte, fiche['equipe_pose']['date_debut'])
+        self.assertIsNone(next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours'))
+        self.assertIsNone(etape['date'])
+
+        InstallationActivity.objects.create(
+            company=self.company, installation=self.inst,
+            kind=InstallationActivity.Kind.MODIFICATION, field='statut',
+            new_value=str(Installation.Statut.EN_COURS.label))
+        aujourd_hui = timezone.localdate().isoformat()
+        self.assertEqual(lectures(), ([aujourd_hui] * 6, (True, True)))
+
     def test_pose_commencee_une_seule_date_de_pose_sur_la_page(self):
         """PC3-02 — pose commencée hier, encore un jour demain : le bloc
         « pose » ET l'étape « Pose » disent le PREMIER jour réel (comme la

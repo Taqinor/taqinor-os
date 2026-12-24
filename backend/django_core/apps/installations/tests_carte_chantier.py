@@ -719,6 +719,42 @@ class PhraseDEtatUtileTests(TestCase):
         self.assertEqual(str(cartes[commencee.pk]['date_pose']), debut.isoformat())
         self.assertEqual(cartes[commencee.pk]['etat_carte']['libelle'], 'Pose jour 3 sur 3')
 
+    def test_date_de_pose_en_cours_est_le_debut_reel_pas_la_date_prevue(self):
+        """Prévue J-5 sur trois jours, seule J-4 est faite : la carte de la
+        liste et la fiche (en-tête et frise) disent J-4 (la page du client :
+        ``tests_suivi_client``). Sans la correction : J-5, la date prévue."""
+        jour = timezone.localdate()
+        prevus = [jour - datetime.timedelta(days=n) for n in (5, 4, 3)]
+        inst = self._chantier(statut=Installation.Statut.EN_COURS, bom=False)
+        Installation.objects.filter(pk=inst.pk).update(
+            date_pose_prevue=prevus[0], duree_pose_jours=3)
+        for d in prevus:
+            faite = d == prevus[1]
+            Intervention.objects.create(
+                company=self.company, installation=inst, type_intervention='pose',
+                date_prevue=d, date_realisee=d if faite else None,
+                statut='terminee' if faite else 'a_preparer')
+        debut = prevus[1].isoformat()
+        self.assertEqual(self._liste()[inst.pk]['date_pose'], debut)
+        fiche = self.api.get(f'{BASE}{inst.pk}/').data
+        self.assertEqual((fiche['date_pose'], fiche['equipe_pose']['date_debut']), (debut, debut))
+        self.assertIs(fiche['equipe_pose']['commencee'], True)
+        self.assertEqual(
+            next(e['date'] for e in fiche['frise'] if e['cle'] == 'en_cours'), debut)
+
+    def test_debuts_reels_de_pose_en_deux_requetes(self):
+        """Lecture en lot : poses puis journal, quel que soit le nombre de
+        chantiers. Mutant : une lecture par chantier ⇒ plus de deux."""
+        from apps.installations.selectors_lot import debuts_reels_de_pose
+        hier = timezone.localdate() - datetime.timedelta(days=1)
+        pks = [self._chantier(statut=Installation.Statut.EN_COURS, bom=False).pk
+               for _ in range(4)]
+        Intervention.objects.create(
+            company=self.company, installation_id=pks[0], type_intervention='pose',
+            date_prevue=hier, statut='sur_site')
+        with self.assertNumQueries(2):
+            self.assertEqual(debuts_reels_de_pose(self.company.pk, pks), {pks[0]: hier})
+
     def _receptionne(self):
         """Chantier réceptionné dont le devis vaut 1 200 TTC."""
         from apps.installations.tests_prochaine_action import _receptionne_vendu
