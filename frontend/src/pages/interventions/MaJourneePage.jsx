@@ -492,6 +492,8 @@ function LigneArret({ arret, quand, court = quand, heure = false }) {
       {nom && <span className="ch-journee__demain-nom">{nom}</span>}
       {rang && <span className="ch-journee__demain-fixe">{nom ? ', ' : ''}{`jour\u00a0${j.n}`}</span>}
     </span>
+  )
+}
 const LigneDemain = ({ demain }) => (
   <LigneArret arret={demain} heure={!!demain.heure_depart_depot}
     quand={`Demain ${jourLong(demain.date).replace(/ \S+$/, '')}`}
@@ -517,8 +519,6 @@ function LigneSuivante({ arret }) {
             <strong>{heureCourte(debut)}</strong>{fin && <> et <strong>{heureCourte(fin)}</strong></>}</span>)}
       </span>
     </div>
-  )
-}
   )
 }
 
@@ -551,8 +551,8 @@ function Ensuite({ demain, materiel, suivants }) {
   return (
     <section className="ch-journee__bloc" aria-labelledby="mj-ensuite-titre">
       <h2 id="mj-ensuite-titre" className="ch-journee__h2">Ensuite</h2>
-        {suivants.map((r) => <LigneSuivante key={r.id} arret={r} />)}
       <div className="ch-journee__liste">
+        {suivants.map((r) => <LigneSuivante key={r.id} arret={r} />)}
         <div className="ch-journee__ligne ch-journee__ligne--demain">
           <span className="ch-journee__tuile"><PictoCalendrier className="size-5.5" /></span>
           <span className="ch-journee__libelle">
