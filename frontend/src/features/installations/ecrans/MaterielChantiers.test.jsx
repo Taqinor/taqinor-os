@@ -9,22 +9,31 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), peutAcheter: true }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), commanderBesoin: vi.fn(), appro: vi.fn(), lien: vi.fn(), erreur: vi.fn(), peutAcheter: true, peutEcrire: true }))
 
 vi.mock('../../stock/useVoitPrixAchat', () => ({ usePermissionAchats: () => mocks.peutAcheter }))
+vi.mock('../../../hooks/useHasPermission', async (importer) => ({ ...(await importer()), useIsAdminOrResponsable: () => mocks.peutEcrire }))
+vi.mock('../../sav/useDroitMetier', () => ({ default: () => mocks.peutEcrire }))
+vi.mock('../../../ui', async (importer) => {
+  const ui = await importer()
+  return { ...ui, toast: Object.assign(() => {}, ui.toast, { error: (...a) => mocks.erreur(...a) }) }
+})
 vi.mock('../../../api/installationsApi', () => ({
   default: {
     getChantiersMateriel: (...a) => mocks.get(...a),
     commanderBesoin: (...a) => mocks.commanderBesoin(...a),
+    getApprovisionnement: (...a) => mocks.appro(...a),
+    getLienWhatsappChantier: (...a) => mocks.lien(...a),
   },
 }))
 
 // Le dialogue « Planifier la pose » est éprouvé dans PlanificationPage.test.jsx ;
 // ici on vérifie que la ligne le branche sur LE chantier.
 vi.mock('../../../pages/installations/PlanificationPage', () => ({
-  GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id}>{libelle}</button>,
+  GestePlanifier: ({ cible, libelle, className }) => <button type="button" className={className} data-chantier={cible.installation_id} data-date={cible.date}>{libelle}</button>,
 }))
 
+import { ContexteCoque } from '../coque/contexteCoque'
 import MaterielChantiers, { GesteCommander } from './MaterielChantiers'
 
 const reponse = (modif) => {
@@ -39,7 +48,7 @@ const rendre = async (r = reponse()) => {
   return vue
 }
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true })
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.peutAcheter = true; mocks.peutEcrire = true })
 
 describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
   it('aucun prix rendu, même si la réponse en portait un', async () => {
@@ -51,7 +60,7 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(texte).not.toMatch(/\b(DH|MAD|HT|TTC)\b|€/)
   })
 
-  it('unité accordée à la quantité : « 20 m de câble… », « 216 unités de panneau »', async () => {
+  it('unité accordée à la quantité : « 20 m de câble… » ; à la pièce, aucune unité (maquette)', async () => {
     const { container } = await rendre(reponse((d) => {
       d.a_charger.equipes[0].lignes = [
         { designation: 'Câble solaire 6 mm² (au mètre)', quantite: 20, unite: 'unité' },
@@ -60,8 +69,8 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     }))
     const texte = container.querySelector('.mat-equipe').textContent
     expect(texte).toContain('20 m de câble solaire 6 mm²')
-    expect(texte).toContain('216 unités de panneau')
-    expect(texte).not.toMatch(/au mètre|unité de câble/)
+    expect(texte).toContain('216 panneau')
+    expect(texte).not.toMatch(/au mètre|unité/)
   })
 
   it('un seul bouton or : « Préparer la commande (3 articles) »', async () => {
@@ -131,7 +140,7 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(container.querySelector('.mat-bouton-or').textContent).toBe('Préparer la commande (2 articles)')
     await u.click(container.querySelector('.mat-bouton-or'))
     const dialogue = screen.getByRole('dialog')
-    expect(within(dialogue).getByText('Riad Fassi')).toBeTruthy()
+    expect(within(dialogue).getAllByText(/Riad Fassi/)).toHaveLength(2)
     expect(within(dialogue).queryByText(/Usine Atlas Plast/)).toBeNull()
     await u.click(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }))
     await screen.findByText('0 bon de commande créé en brouillon')
@@ -139,11 +148,10 @@ describe('MaterielChantiers — contrat chantiers_materiel.json', () => {
     expect(mocks.commanderBesoin).toHaveBeenCalledWith(103, { produits: [81, 12] })
   })
 
-  it('chaque bouton de ligne dit ce qu’il fait : fiche ouverte, date fixée pour CE chantier', async () => {
+  it('chaque bouton de ligne dit ce qu’il fait : liste de chargement, date fixée pour CE chantier', async () => {
     await rendre()
-    expect(screen.queryByText('Liste de chargement')).toBeNull()
     const bennani = screen.getByRole('link', { name: /Villa Bennani/ }).closest('li')
-    expect(within(bennani).getByRole('link', { name: 'Ouvrir la fiche' }).getAttribute('href')).toBe('/chantiers?id=101')
+    expect(within(bennani).getByRole('button', { name: 'Liste de chargement' })).toBeTruthy()
     const idrissi = screen.getByRole('link', { name: /Villa Idrissi/ }).closest('li')
     expect(within(idrissi).getByRole('button', { name: 'Fixer la date' }).dataset.chantier).toBe('102')
   })
@@ -185,12 +193,12 @@ describe('MaterielChantiers — NEUF-5 rejeu 3', () => {
 })
 
 describe('MaterielChantiers — NEUF-4 rejeu 3', () => {
-  it('le bandeau compte des JOURS de début de pose et le dit : jamais « prêt » (mot des chantiers prêts à poser)', async () => {
+  it('le bandeau compte des JOURS de début de pose et le dit, avec le mot « prêt » de la maquette (verdict du lot 3)', async () => {
     const { container } = await rendre()
     const bandeau = container.querySelector('.mat-sept')
-    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 complets et 2 avec un manque$/)
-    expect(bandeau.textContent).not.toMatch(/prêt/)
-    expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/complet$/)
+    expect(bandeau.querySelector('.mat-sept__total').textContent).toMatch(/^5\s*jours où une pose commence : 3 prêts et 2 avec un manque$/)
+    expect(bandeau.textContent).not.toMatch(/complet/)
+    expect(bandeau.querySelector('.mat-sept__jour--pret').textContent).toMatch(/prêt$/)
   })
 })
 
@@ -200,7 +208,7 @@ describe('MaterielChantiers — réponse réduite et plafond (variantes du contr
     mocks.get.mockResolvedValue(reponseContrat('installations', 'chantiers_materiel', 'exemple_technicien'))
     const { container } = render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
     await screen.findByText('À charger demain matin')
-    expect(screen.getByText(/Équipe Hamza · Usine Atlas Plast/)).toBeTruthy()
+    expect(screen.getByText(/Équipe Hamza — Usine Atlas Plast/)).toBeTruthy()
     expect(screen.getByText(/réservé aux personnes qui gèrent l’approvisionnement/)).toBeTruthy()
     expect(screen.queryByText('À commander maintenant')).toBeNull()
     expect(screen.queryByText(/Poses des 7 prochains jours/)).toBeNull()
@@ -274,8 +282,8 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 1 : l’action principale
   it('en plein cadre au bureau, l’écran tient dans la fenêtre : chaque liste défile dans sa carte', () => {
     expect(plein('.mat')).toMatchObject({ height: 'calc(100vh - 104px)', 'min-height': '0' })
     expect(plein('.mat-rangee--bas')).toMatchObject({ flex: '1 1 0', 'min-height': '0' })
-    expect(plein('.mat-liste > ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
-    expect(plein('.mat-commande ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    expect(plein('.mat-defile > ul')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    expect(plein('.mat-defile')['min-height']).toBe('0')
     // Le bouton or et « À charger demain matin » ne défilent pas avec les articles.
     expect(plein('.mat-bouton-or')['margin-top']).toBe('auto')
     expect(plein('.mat-charger')['overflow-y']).toBe('auto')
@@ -292,11 +300,11 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 1 : l’action principale
 })
 
 describe('MaterielChantiers — ACHT1403 lot 3, écart 3 : le bandeau des 7 jours', () => {
-  it('phrase courte, accordée : « 1 complet », « 0 complet », jamais « au matériel complet » ni « prêt »', async () => {
+  it('phrase courte, accordée : « 1 prêt », jamais « au matériel complet »', async () => {
     const { container } = await rendre(reponse((d) => { d.poses_7_jours.prets = 1 }))
     const phrase = container.querySelector('.mat-sept__total').textContent
-    expect(phrase).toMatch(/: 1 complet et 2 avec un manque$/)
-    expect(phrase).not.toMatch(/au matériel|prêt/)
+    expect(phrase).toMatch(/: 1 prêt et 2 avec un manque$/)
+    expect(phrase).not.toMatch(/au matériel|complet/)
   })
 
   it('une pastille de jour garde un cinquième de la rangée (plus « flex: 1 » qui l’étirait à deux jours)', () => {
@@ -330,8 +338,8 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain 
   it('une équipe sort demain sans liste préparée : dite, avec sa journée, jamais « Aucun chargement prévu »', async () => {
     await rendre(reponse((d) => { d.a_charger.equipes = [SORTIE_SANS_LISTE] }))
     const carte = screen.getByRole('region', { name: 'À charger demain matin' })
-    expect(within(carte).getByText('Équipe Hamza · Usine Atlas Plast — Mohammedia')).toBeTruthy()
-    expect(within(carte).getByText('Pose, jour 4 sur 4 · liste de chargement à préparer')).toBeTruthy()
+    expect(within(carte).getByText('Équipe Hamza — Usine Atlas Plast')).toBeTruthy()
+    expect(within(carte).getByText('Pose, jour 4 sur 4 · liste à préparer')).toBeTruthy()
     expect(carte.textContent).not.toMatch(/Aucun chargement|Aucune équipe/)
     // Rien à imprimer tant qu'aucune liste n'est préparée.
     expect(within(carte).queryByRole('button', { name: /Imprimer/ })).toBeNull()
@@ -340,14 +348,14 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain 
   it('journée non servie (pose datée sans intervention) : la sortie reste dite, sans « jour N sur M » inventé', async () => {
     await rendre(reponse((d) => { d.a_charger.equipes = [{ ...SORTIE_SANS_LISTE, intervention_id: null, type_libelle: null, jour_rang: null, jour_total: null }] }))
     const carte = screen.getByRole('region', { name: 'À charger demain matin' })
-    expect(within(carte).getByText('liste de chargement à préparer')).toBeTruthy()
+    expect(within(carte).getByText('liste à préparer')).toBeTruthy()
     expect(carte.textContent).not.toMatch(/jour|null|undefined/)
   })
 
   it('pose datée sans équipe (`equipe` nul servi) : « équipe à choisir », jamais une ligne qui commence par « · »', async () => {
-    await rendre(reponse((d) => { d.a_charger.equipes = [{ ...SORTIE_SANS_LISTE, equipe_id: null, equipe: null, initiale: null, chantier: 'Villa X — Rabat', intervention_id: null, type_libelle: null, jour_rang: null, jour_total: null }] }))
+    await rendre(reponse((d) => { d.a_charger.equipes = [{ ...SORTIE_SANS_LISTE, installation_id: 999, equipe_id: null, equipe: null, initiale: null, chantier: 'Villa X — Rabat', intervention_id: null, type_libelle: null, jour_rang: null, jour_total: null }] }))
     const carte = screen.getByRole('region', { name: 'À charger demain matin' })
-    expect(within(carte).getByText('équipe à choisir · Villa X — Rabat')).toBeTruthy()
+    expect(within(carte).getByText('équipe à choisir — Villa X — Rabat')).toBeTruthy()
     expect(carte.querySelector('.mat-initiale').textContent).toBe('?')
   })
 
@@ -372,8 +380,145 @@ describe('MaterielChantiers — ACHT1403 lot 3, écart 2 : « À charger demain 
     r.data.a_charger.equipes = [SORTIE_SANS_LISTE]
     mocks.get.mockResolvedValue(r)
     render(<MemoryRouter><MaterielChantiers /></MemoryRouter>)
-    expect(await screen.findByText('Pose, jour 4 sur 4 · liste de chargement à préparer')).toBeTruthy()
+    expect(await screen.findByText('Pose, jour 4 sur 4 · liste à préparer')).toBeTruthy()
     expect(screen.queryByText('À commander maintenant')).toBeNull()
+  })
+})
+
+describe('MaterielChantiers — ACHT1403, verdict 1 du lot 3', () => {
+  const ligneDe = (nom) => screen.getByRole('link', { name: nom }).closest('li')
+
+  it('forme 1 : en plein cadre, le champ du module (« Ctrl K » y pose le curseur), 40 px', async () => {
+    mocks.get.mockResolvedValue(reponse())
+    const emplacement = document.body.appendChild(document.createElement('div'))
+    render(<ContexteCoque.Provider value={{ plein: true, emplacementRecherche: emplacement }}><MemoryRouter><MaterielChantiers /></MemoryRouter></ContexteCoque.Provider>)
+    await screen.findByText('À commander maintenant')
+    const champ = within(emplacement).getByRole('searchbox', { name: /Rechercher un article/ })
+    expect(within(emplacement).getByText('Ctrl K')).toBeTruthy()
+    expect(emplacement.querySelector('.ch-entete__ajour').textContent).toMatch(/^Tout est à jour · \d{2}:\d{2}$/)
+    const u = userEvent.setup()
+    await u.keyboard('{Control>}k{/Control}')
+    expect(document.activeElement).toBe(champ)
+    await u.type(champ, 'Riad')
+    expect(screen.queryByRole('link', { name: /Villa Bennani/ })).toBeNull()
+    expect(regle('.ch-coque .ch-entete__outils .mat-champ .ch-entete__champ').height).toBe('40px')
+    emplacement.remove()
+  })
+
+  it('forme 2 : « ! manque » a l’or du bandeau (la règle grise ne l’emporte plus), le signe a sa largeur', () => {
+    expect(regle('.chantiers-v2 .mat-sept__jour.mat-sept__jour--manque span').color).toMatch(/--ch-or\)/)
+    expect(regle('.chantiers-v2 .mat-sept__jour span > b').width).toBe('12px')
+  })
+
+  it('forme 3 : une liste qui dépasse sa carte annonce « Déjà sur le chantier : 1 » et y mène ; au bout, plus rien', async () => {
+    const haut = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function h() { return this.matches('.mat-liste ul') ? 760 : 0 })
+    const vu = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function h() { return this.matches('.mat-liste ul') ? 502 : 0 })
+    const boite = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function b() {
+      const ul = this.closest('.mat-liste ul')
+      if (this === ul) return { top: 0, bottom: 502 }
+      if (this.matches('.mat-intertitre')) return { top: 600 - ul.scrollTop, bottom: 630 - ul.scrollTop }
+      return { top: 0, bottom: 0 }
+    })
+    try {
+      const { container } = await rendre()
+      const u = userEvent.setup()
+      const ul = container.querySelector('.mat-liste ul')
+      await u.click(screen.getByRole('button', { name: 'Déjà sur le chantier : 1' }))
+      expect(ul.scrollTop).toBe(600)
+      expect(container.querySelector('.mat-defile__suite')).toBeNull()
+    } finally { [haut, vu, boite].forEach((f) => f.mockRestore()) }
+  })
+
+  it('forme 3 : une liste qui tient dans sa carte n’annonce rien', async () => {
+    const { container } = await rendre()
+    expect(container.querySelector('.mat-defile__suite')).toBeNull()
+  })
+
+  it('forme 4 : « × 1 » sans « unité » ; en route, la tuile « liv. » même datée, la pose passe dans le détail', async () => {
+    const { container } = await rendre(reponse((d) => {
+      d.a_commander[0].unite = 'unité'
+      d.chantiers.find((c) => c.etat === 'en_route').date_pose = '2026-12-25'
+    }))
+    expect(container.querySelector('.mat-commande .mat-fois').textContent).toBe('× 1')
+    const ferme = ligneDe(/Ferme Aït Lahcen/)
+    expect(ferme.querySelector('.mat-tuile--liv').textContent).toBe('liv.22')
+    expect(within(ferme).getByText(/pose ven\. 25/)).toBeTruthy()
+  })
+
+  it('interligne de la maquette, pas celui hérité de l’ERP', () => {
+    expect(regle('.chantiers-v2 .mat')['line-height']).toBe('normal')
+  })
+
+  it('forme 4 : au téléphone, le fond du module remplit le cadre de l’ERP', () => {
+    expect(regle('.chantiers-v2.ch-coque:has(.mat)', '(max-width: 767px)')['box-shadow']).toBe('0 0 0 100vmax var(--ch-fond)')
+  })
+
+  it('« Liste de chargement » : la nomenclature du chantier, quantités requises, aucun prix', async () => {
+    mocks.appro.mockResolvedValue(reponseContrat('installations', 'chantier_approvisionnement'))
+    await rendre()
+    await userEvent.setup().click(within(ligneDe(/Villa Bennani/)).getByRole('button', { name: 'Liste de chargement' }))
+    const dialogue = await screen.findByRole('dialog', { name: /Liste de chargement · Villa Bennani/ })
+    expect(mocks.appro).toHaveBeenCalledWith(101)
+    const panneaux = (await within(dialogue).findByText('Panneau Canadian Solar 710W')).closest('li')
+    expect(panneaux.textContent).toMatch(/× 10$/)
+    expect(within(dialogue).getByText('Câble solaire 6 mm²').closest('li').textContent).toMatch(/× 60 m$/)
+    expect(within(dialogue).getByRole('button', { name: 'Imprimer' })).toBeTruthy()
+    expect(dialogue.textContent).not.toMatch(/\b(DH|MAD)\b|prix/i)
+  })
+
+  it('« Liste de chargement » refusée : le motif du serveur, rien à imprimer', async () => {
+    mocks.appro.mockRejectedValue({ response: { data: { detail: 'Accès réservé.' } } })
+    await rendre()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Liste de chargement' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Accès réservé.')
+    expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull()
+  })
+
+  it('MAT-2 : datée sans équipe → « Choisir l’équipe », dialogue ouvert sur la date servie', async () => {
+    await rendre(reponse((d) => { Object.assign(d.chantiers.find((c) => c.installation_id === 102), { date_pose: '2026-12-21', equipe: null, geste: 'fixer_date_pose' }) }))
+    const bouton = within(ligneDe(/Villa Idrissi/)).getByRole('button', { name: 'Choisir l’équipe' })
+    expect(bouton.dataset.date).toBe('2026-12-21')
+    expect(screen.queryByRole('button', { name: 'Fixer la date' })).toBeNull()
+  })
+
+  it.each(['cablerie', 'Câblerie', 'CABLERIE'])('MAT-3 : « %s » trouve l’article ET le chantier qui le demande', async (saisie) => {
+    const { container } = await rendre()
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: /Rechercher/ }), saisie)
+    expect(container.querySelectorAll('.mat-commande li')).toHaveLength(1)
+    expect(ligneDe(/Riad Fassi/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Villa Bennani/ })).toBeNull()
+  })
+
+  it('MAT-4 : « Préparer la commande » dit quantité et fournisseur ; le bouton principal est en or, « Annuler » effacé', async () => {
+    const { container } = await rendre()
+    await userEvent.setup().click(container.querySelector('.mat-bouton-or'))
+    const dialogue = screen.getByRole('dialog')
+    const cable = within(dialogue).getByText('Câble 6 mm²').closest('li')
+    expect(cable.textContent).toBe('Câble 6 mm²Riad Fassi · Câblerie du Nord× 20 m')
+    expect(within(dialogue).getByRole('button', { name: 'Créer les bons en brouillon' }).className).toMatch(/--or/)
+    expect(within(dialogue).getByRole('button', { name: 'Annuler' }).className).toMatch(/--doux/)
+    expect(dialogue.className).toMatch(/mat-dialogue/)
+    expect(regle('.chantiers-v2.mat-dialogue')['padding-top']).toMatch(/^max\(20px/)
+  })
+
+  it('MAT-5 : « Donner des nouvelles » prépare le message WhatsApp ; un refus du serveur est dit tel quel', async () => {
+    mocks.lien.mockResolvedValueOnce({ data: { wa_url: 'https://wa.me/212600000000?text=x' } })
+    await rendre()
+    const u = userEvent.setup()
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    const dialogue = await screen.findByRole('dialog', { name: 'Donner des nouvelles à Ferme Aït Lahcen' })
+    expect(within(dialogue).getByRole('button', { name: /Ouvrir WhatsApp/ }).disabled).toBe(false)
+    expect(mocks.lien.mock.calls[0][0]).toBe(107)
+    await u.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+    mocks.lien.mockRejectedValueOnce({ response: { data: { detail: 'Ce client ne veut plus être contacté.' } } })
+    await u.click(screen.getByRole('button', { name: 'Donner des nouvelles' }))
+    await vi.waitFor(() => expect(mocks.erreur).toHaveBeenCalledWith('Ce client ne veut plus être contacté.'))
+  })
+
+  it('MAT-5 : sans le droit d’écrire au client, la ligne mène à la fiche et le dit', async () => {
+    mocks.peutEcrire = false
+    await rendre()
+    expect(within(ligneDe(/Ferme Aït Lahcen/)).getByRole('link', { name: 'Ouvrir la fiche' }).getAttribute('href')).toBe('/chantiers?id=107')
   })
 })
 

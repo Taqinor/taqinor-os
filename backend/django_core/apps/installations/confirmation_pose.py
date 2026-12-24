@@ -5,13 +5,17 @@ leurs lots, par « Prêt à poser ? », la prochaine action et le planning.
 Contrat : ``contract_samples/chantier_confirmation_date_pose.json``.
 
 RÈGLES
-* Une réponse vaut pour UNE date de pose (règle unique ``date_de_pose``). La
-  lecture est DÉRIVÉE : quand la date change, la réponse d'avant ne compte
-  plus (elle reste en base, rien n'est effacé) ; aucun crochet sur le planning.
+* Une réponse vaut pour UNE date de pose (règle unique ``date_de_pose``).
+  TOUTE modification de cette date invalide la réponse, même un retour à
+  l'ancienne date : ``perimer`` la marque (``perimee_le``, rien n'est effacé) à
+  chaque enregistrement d'un chantier ou d'une intervention (signaux posés
+  dans ``models_suivi_client``), et une réponse périmée ne se relit plus.
 * Rien à confirmer (``sans_objet``) : pas de date de pose, date passée, pose
-  commencée (statut « en cours » et au-delà) ou chantier annulé.
-* « Autre date » ne change JAMAIS le planning : une tâche est créée pour le
-  responsable du chantier ; une seule par date proposée.
+  commencée (statut « en cours » et au-delà, une pose déjà partie, ou un jour
+  de pose déjà passé) ou chantier annulé.
+* « Autre date » ne change JAMAIS le planning : UNE tâche vivante par
+  chantier pour le responsable (une nouvelle proposition la met à jour), close
+  quand la date est confirmée.
 * Aucun envoi vers l'extérieur, aucun texte libre du client.
 """
 import logging
@@ -23,7 +27,7 @@ from django.utils import timezone
 from core.dates import aujourd_hui_local
 
 from .date_de_pose import date_de_pose, poses_par_chantier
-from .models import Installation, ReponseDatePose
+from .models import Installation, Intervention, ReponseDatePose
 from .nom_client import nom_personne
 
 logger = logging.getLogger(__name__)
@@ -47,6 +51,22 @@ class DatePoseChangee(Exception):
     n'est à confirmer) : rien n'est écrit. ``str()`` = le message à afficher."""
 
 
+def chantiers_lisibles(request):
+    """Portée des lectures greffées à UNE fiche (confirmation, photos pour le
+    client) : celle de la fiche. En LECTURE, le technicien affecté à une
+    intervention non annulée du chantier le lit aussi (200 réduit, sans droit
+    d'écrire) au lieu d'un 404 à chaque ouverture ; l'écriture garde la portée
+    stricte (``selectors.chantiers_visibles``)."""
+    from rest_framework.permissions import SAFE_METHODS
+
+    from .selectors import chantiers_visibles, scoper_chantiers_du_technicien
+    user = request.user
+    if request.method in SAFE_METHODS:
+        return scoper_chantiers_du_technicien(
+            Installation.objects.filter(company=user.company), user)
+    return chantiers_visibles(user)
+
+
 def date_a_confirmer(installation, jour=None, poses=None):
     """La date de pose que le client peut encore confirmer, ou ``None``
     (``sans_objet``)."""
@@ -57,8 +77,49 @@ def date_a_confirmer(installation, jour=None, poses=None):
     if canon in ordre and ordre.index(canon) >= ordre.index(str(Installation.Statut.EN_COURS)):
         return None
     jour = jour or aujourd_hui_local()
+    if poses is None:
+        poses = poses_par_chantier([installation]).get(installation.pk, [])
+    if _pose_commencee(poses, jour):
+        return None
     debut = date_de_pose(installation, jour, poses)
     return debut if debut is not None and debut >= jour else None
+
+
+_AVANT_DEPART = (Intervention.Statut.A_PREPARER, Intervention.Statut.PRETE)
+
+
+def _pose_commencee(poses, jour):
+    """Une pose déjà partie (au-delà de « Prête ») ou un jour de pose déjà
+    passé : au 2e jour d'une pose, plus rien n'est à confirmer."""
+    return any(p.statut not in _AVANT_DEPART or p.date_prevue < jour for p in poses)
+
+
+def perimer(installation):
+    """Marque périmée toute réponse vivante dont la date n'est plus LA date de
+    pose du chantier. Appelée après chaque enregistrement d'un chantier ou
+    d'une intervention : un retour à l'ancienne date ne la fait pas revivre.
+    Une requête quand aucune réponse n'est vivante (le cas courant)."""
+    vivantes = list(ReponseDatePose.objects.filter(
+        installation_id=installation.pk, perimee_le__isnull=True))
+    if not vivantes:
+        return 0
+    poses = poses_par_chantier([installation]).get(installation.pk, [])
+    actuelle = date_de_pose(installation, aujourd_hui_local(), poses)
+    perimees = [r.pk for r in vivantes if r.date_pose != actuelle]
+    if perimees:
+        ReponseDatePose.objects.filter(pk__in=perimees).update(perimee_le=timezone.now())
+    return len(perimees)
+
+
+def perimer_apres_ecriture(instance):
+    """Récepteur des signaux : ``instance`` = un chantier ou une intervention.
+    Ne casse jamais l'écriture qui l'a déclenché."""
+    try:
+        installation = instance if isinstance(instance, Installation) else instance.installation
+        if installation is not None and installation.pk:
+            perimer(installation)
+    except Exception:  # l'enregistrement du planning ne dépend pas de cette marque
+        logger.exception('ACHT1902 : réponses à la date de pose non périmées (%r)', instance)
 
 
 def _lecture(installation, date, reponse):
@@ -92,7 +153,7 @@ def confirmation_date_pose(installation, peut_confirmer=False, jour=None):
     if date is not None:
         reponse = (ReponseDatePose.objects.select_related('par')
                    .filter(installation=installation, company_id=installation.company_id,
-                           date_pose=date).first())
+                           date_pose=date, perimee_le__isnull=True).first())
     forme = _lecture(installation, date, reponse)
     forme['peut_confirmer'] = bool(peut_confirmer) and date is not None
     return forme
@@ -112,7 +173,7 @@ def confirmations_date_pose(installations, peut_confirmer=False, jour=None):
     reponses = {}
     if dates:
         for rep in (ReponseDatePose.objects.select_related('par')
-                    .filter(installation_id__in=list(dates),
+                    .filter(installation_id__in=list(dates), perimee_le__isnull=True,
                             company_id__in={i.company_id for i in installations})):
             if dates.get(rep.installation_id) == rep.date_pose:
                 reponses[rep.installation_id] = rep
@@ -149,10 +210,35 @@ def date_proposee_valide(date_proposee, date, jour=None):
     return None
 
 
+def _taches_ouvertes(installation):
+    """Les tâches « autre date » encore ouvertes du chantier (toutes dates de
+    pose confondues), la plus récente d'abord."""
+    from apps.records.models import Activity
+    return Activity.objects.filter(
+        company_id=installation.company_id, done=False,
+        pk__in=ReponseDatePose.objects.filter(
+            installation=installation, tache__isnull=False).values('tache_id')).order_by('-id')
+
+
+def _clore_taches(installation, sauf=None):
+    """Clôt les tâches « autre date » ouvertes du chantier (``sauf`` gardée)."""
+    taches = _taches_ouvertes(installation)
+    if sauf is not None:
+        taches = taches.exclude(pk=sauf.pk)
+    return taches.update(done=True, done_at=timezone.now())
+
+
+def _note_tache(date, date_proposee):
+    return (f'Date annoncée : {date:%d/%m/%Y}. Date proposée par le client : '
+            f'{date_proposee:%d/%m/%Y}. Le planning n\'a pas été modifié : '
+            'rappelez le client puis replanifiez la pose si vous êtes d\'accord.')
+
+
 def _tache_autre_date(installation, date, date_proposee):
-    """La tâche du responsable (``records.Activity``, visible dans « Mes
-    activités »), échéance le jour même ; ``None`` si elle n'a pas pu être
-    créée (la réponse du client est gardée quand même)."""
+    """LA tâche vivante du responsable (``records.Activity``, visible dans
+    « Mes activités »), échéance le jour même : la tâche ouverte du chantier
+    est mise à jour, sinon une tâche est créée ; ``None`` si elle n'a pas pu
+    l'être (la réponse du client est gardée quand même)."""
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Activity
@@ -160,14 +246,17 @@ def _tache_autre_date(installation, date, date_proposee):
     from .livraison_client_notify import assigne_tache_chantier
     try:
         with transaction.atomic():
+            tache = _taches_ouvertes(installation).first()
+            if tache is not None:
+                tache.note, tache.due_date = _note_tache(date, date_proposee), timezone.localdate()
+                tache.save(update_fields=['note', 'due_date'])
+                _clore_taches(installation, sauf=tache)
+                return tache
             tache = Activity.objects.create(
                 company=installation.company,
                 content_type=ContentType.objects.get_for_model(Installation),
                 object_id=installation.pk,
-                summary=RESUME_TACHE,
-                note=(f'Date annoncée : {date:%d/%m/%Y}. Date proposée par le client : '
-                      f'{date_proposee:%d/%m/%Y}. Le planning n\'a pas été modifié : '
-                      'rappelez le client puis replanifiez la pose si vous êtes d\'accord.'),
+                summary=RESUME_TACHE, note=_note_tache(date, date_proposee),
                 due_date=timezone.localdate(), created_by=None)
             assigne_tache_chantier(tache, installation)
         return tache
@@ -196,7 +285,7 @@ def enregistrer_reponse(installation, date, *, canal, par=None, date_proposee=No
                   else ReponseDatePose.Reponse.CONFIRMEE)
         ligne = ReponseDatePose.objects.filter(
             installation=installation, date_pose=date).first()
-        if (ligne is not None and ligne.reponse == voulue
+        if (ligne is not None and ligne.perimee_le is None and ligne.reponse == voulue
                 and ligne.date_proposee == date_proposee):
             return ligne  # rejeu : rien de plus
         if ligne is None:
@@ -204,8 +293,27 @@ def enregistrer_reponse(installation, date, *, canal, par=None, date_proposee=No
                                     installation=installation, date_pose=date)
         ligne.reponse, ligne.canal = voulue, canal
         ligne.par, ligne.date_proposee = par, date_proposee
-        ligne.repondu_le = timezone.now()
-        ligne.tache = (_tache_autre_date(installation, date, date_proposee)
-                       if date_proposee else None)
+        ligne.repondu_le, ligne.perimee_le = timezone.now(), None
+        if date_proposee:
+            ligne.tache = _tache_autre_date(installation, date, date_proposee)
+        else:
+            _clore_taches(installation)  # date confirmée : plus rien à rappeler
+            ligne.tache = None
         ligne.save()
+        _noter_au_fil(installation, date, date_proposee, canal, par)
         return ligne
+
+
+def _noter_au_fil(installation, date, date_proposee, canal, par):
+    """Rejeu G1 — la réponse du client laisse une ligne lisible au fil du
+    chantier (journal d'activité) ; une réponse rejouée n'en écrit pas."""
+    from .activity import log_note
+    from .prochaine_action import _jour
+    par_telephone = canal == ReponseDatePose.Canal.TELEPHONE
+    if date_proposee:
+        texte = f'Le client propose le {_jour(date_proposee)} au lieu du {_jour(date)}.'
+    elif par_telephone:
+        texte = f'Le client a confirmé la pose du {_jour(date)} par téléphone.'
+    else:
+        texte = f'Le client a confirmé la pose du {_jour(date)}.'
+    log_note(installation, par if par_telephone else None, texte)

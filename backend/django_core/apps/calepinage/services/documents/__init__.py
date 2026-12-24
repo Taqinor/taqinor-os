@@ -91,7 +91,7 @@ def mise_en_page(code):
 #: POUR MOT de l'exemple committé (``calepinage_documents.json::exemple_vide``).
 MANQUE_ROOF_LAYOUT = {
     'champ': 'roof_layout',
-    'libelle': 'Conception enregistrée (toiture et modules)',
+    'libelle': 'Conception enregistrée (surfaces et modules posés)',
     'ou_saisir': "Dessiner et enregistrer une conception dans l'atelier 3D.",
     'onglet': None,
 }

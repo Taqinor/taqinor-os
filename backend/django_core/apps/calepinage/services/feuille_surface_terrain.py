@@ -9,6 +9,7 @@ Module pur (aucun modèle, aucune I/O).
 """
 from __future__ import annotations
 
+from .layout import layout_decrit_une_geometrie
 from .valeurs import nombre
 
 _POINTS_CARDINAUX = (
@@ -27,7 +28,9 @@ def reglages_de_terrain(surface):
     azimut = nombre(surface.get('rowAzimuthDeg'))
     if azimut is not None:
         point = _POINTS_CARDINAUX[int((azimut % 360 + 22.5) // 45) % 8]
-        lignes.append('Modules tournés vers le %s (%s°)' % (point, _fr(azimut)))
+        # « vers l'est » ; un azimut saisi 540 ou −180 s'imprime dans 0-360.
+        article = "l'" if point in ('est', 'ouest') else 'le '
+        lignes.append('Modules tournés vers %s%s (%s°)' % (article, point, _fr(azimut % 360)))
     inclinaison = nombre(surface.get('tiltDeg'))
     if inclinaison is not None:
         lignes.append('Inclinaison des tables : %s°' % _fr(inclinaison))
@@ -43,6 +46,19 @@ def reglages_de_terrain(surface):
             _fr(grand, 3), _fr(petit, 3),
             ' — %s Wc' % _fr(puissance) if puissance else ''))
     return lignes
+
+
+def genre_sans_toit(layout):
+    """``'sol'`` / ``'ombriere'`` d'une conception qui n'a AUCUN pan de toit
+    (seulement des surfaces de pose sur châssis), ``None`` sinon : les textes
+    qui disent « toit » le disent alors juste."""
+    if not isinstance(layout, dict) or layout_decrit_une_geometrie(layout):
+        return None
+    genres = [s.get('kind') or 'sol' for s in layout.get('poseSurfaces') or ()
+              if isinstance(s, dict)]
+    if not genres:
+        return None
+    return 'ombriere' if all(g == 'ombriere' for g in genres) else 'sol'
 
 
 def centres_des_tables(coins_tables):

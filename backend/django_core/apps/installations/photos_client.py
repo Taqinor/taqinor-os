@@ -21,6 +21,9 @@ from .nom_client import nom_personne
 
 MAX = PhotoClient.MAX_PAR_INTERVENTION
 MESSAGE_MAX = f'Au plus {MAX} photos pour le client.'
+MESSAGE_MAX_ACCEPTEES = (
+    f'Déjà {MAX} photos acceptées pour cette intervention : retirez-en une avant '
+    "d'en accepter une autre.")
 MESSAGE_PHOTO_ETRANGERE = "Cette photo n'est pas une photo de cette intervention."
 MESSAGE_ANNULEE = 'Intervention annulée : aucune photo à choisir.'
 TEXTE_NOUVELLE = 'Photo de votre chantier'
@@ -114,6 +117,19 @@ def relire(installation, photo_id, accepter, user):
     if photo is None:
         return None
     etat = PhotoClient.Etat.ACCEPTEE if accepter else PhotoClient.Etat.RETIREE
+    with transaction.atomic():
+        return _ecrire_relecture(photo, etat, user)
+
+
+def _ecrire_relecture(photo, etat, user):
+    """Écrit la décision sous le verrou de l'intervention : jamais plus de
+    ``MAX`` photos acceptées (une photo retirée puis ré-acceptée compte)."""
+    Intervention.objects.select_for_update().get(pk=photo.intervention_id)
+    photo.refresh_from_db(fields=['etat'])
+    if etat == PhotoClient.Etat.ACCEPTEE and photo.etat != etat and (
+            PhotoClient.objects.filter(intervention_id=photo.intervention_id,
+                                       etat=PhotoClient.Etat.ACCEPTEE).count() >= MAX):
+        raise ChoixRefuse(MESSAGE_MAX_ACCEPTEES)
     if photo.etat != etat:
         photo.etat, photo.relue_par, photo.relue_le = etat, user, timezone.now()
         photo.save(update_fields=['etat', 'relue_par', 'relue_le', 'updated_at'])

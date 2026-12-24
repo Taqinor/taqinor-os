@@ -20,7 +20,9 @@ import {
 import ChantierTimeline from './ChantierTimeline'
 import RecettePompageDialog from './RecettePompageDialog'
 import ReprendreValeursAttendues from './ReprendreValeursAttendues'
-import { RECETTE_TRI_ETAT, RECETTE_RESULTATS } from '../../features/installations/statuses'
+import {
+  RECETTE_TRI_ETAT, RECETTE_RESULTATS, estReserveOuverte, libelleRetrait,
+} from '../../features/installations/statuses'
 import RaisonsBlocageGate from '../../ui/RaisonsBlocageGate'
 
 /* ── WIR202/CH3 — fiche de recette IEC 62446-1 : formulaire de SAISIE ───────
@@ -215,7 +217,7 @@ const tousEssaisVrais = (etat) => SECTIONS.every(
   (s) => s.essais.every(([cle]) => etat[cle] === 'true'))
 
 const reserveRecetteOuverte = (reserves) => reserves.some(
-  (r) => r.statut === 'ouverte' && r.origine === 'recette')
+  (r) => estReserveOuverte(r) && r.origine === 'recette')
 
 // Les erreurs 400 DRF `{champ: [msg]}` se rangent sous le champ fautif.
 function erreursParChamp(data) {
@@ -315,30 +317,38 @@ function ReservesPanel({ installationId, reserves, ficheOuverte, onChange }) {
     }
   }
 
+  // ACHT1528 — une réserve retirée ne compte plus ; elle reste lisible, sans geste.
+  const enVigueur = reserves.filter((r) => !r.retrait)
+  const retirees = reserves.filter((r) => r.retrait)
+
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-border p-3"
              data-testid="recette-reserves">
       <h4 className="m-0 text-sm font-semibold">Réserves</h4>
-      {reserves.length === 0 && (
+      {enVigueur.length === 0 && (
         <p className="m-0 text-sm text-muted-foreground">Aucune réserve.</p>
       )}
       {reserves.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {reserves.map((r) => (
-            <li key={r.id} data-statut={r.statut}
+          {[...enVigueur, ...retirees].map((r) => (
+            <li key={r.id} data-statut={r.retrait ? 'retiree' : r.statut}
                 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium">{r.description}</span>
-              {r.bloquante && <Badge tone="danger">Bloquante</Badge>}
-              <Badge tone={r.statut === 'ouverte' ? 'warning' : 'success'}>
-                {r.statut === 'ouverte' ? 'Ouverte' : 'Levée'}
-              </Badge>
-              {r.date_echeance && (
+              {r.bloquante && !r.retrait && <Badge tone="danger">Bloquante</Badge>}
+              {r.retrait ? (
+                <span className="text-muted-foreground">{libelleRetrait(r.retrait)}</span>
+              ) : (
+                <Badge tone={r.statut === 'ouverte' ? 'warning' : 'success'}>
+                  {r.statut === 'ouverte' ? 'Ouverte' : 'Levée'}
+                </Badge>
+              )}
+              {r.date_echeance && !r.retrait && (
                 <span className="text-muted-foreground">échéance {r.date_echeance}</span>
               )}
               {r.responsable && (
                 <span className="text-muted-foreground">responsable {r.responsable}</span>
               )}
-              {r.statut === 'ouverte' && (
+              {estReserveOuverte(r) && (
                 <Button type="button" size="sm" variant="outline" disabled={busy}
                         aria-label={`Lever la réserve ${r.description}`}
                         onClick={() => lever(r.id)}>
@@ -476,7 +486,7 @@ function RecetteDialog({
           <DialogDescription>
             Essais de mise en service. Le résultat est calculé par le serveur à
             partir des essais : « Conforme » ou « Conforme avec réserves »
-            débloque le gate « Mise en service ». Un essai laissé vide reste
+            débloque l'étape « Mise en service ». Un essai laissé vide reste
             « non renseigné » — il n’est jamais présumé conforme.
           </DialogDescription>
         </DialogHeader>
@@ -758,7 +768,7 @@ function StageRow({ etape, isLast }) {
           </span>
           {courante && <Badge tone="info">Étape en cours</Badge>}
           {sansObjet && <Badge tone="neutral">Sans objet (hors réseau)</Badge>}
-          {!sansObjet && bloquant && <Badge tone="outline">Gate bloquant</Badge>}
+          {!sansObjet && bloquant && <Badge tone="outline">Étape bloquante</Badge>}
           {!sansObjet && !bloquant && <Badge tone="neutral">Consultative</Badge>}
           {statutLegacy && (
             <span className="text-[11px] text-muted-foreground">({statutLegacy})</span>
@@ -800,7 +810,9 @@ function JalonsBand({ installation }) {
 // directeur (03/12/2026) — une recette au PV signé reste modifiable par lui seul.
 // `peutAvancer` (ACHT1432) : servi par la fiche depuis `peut_modifier` — faux pour
 // le Technicien (« pas avancer la fiche ») ; les cases de terrain restent.
-export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false, peutAvancer = true }) {
+// `demandeRecette` : compteur ; chaque hausse ouvre la fiche de recette, comme
+// son bouton (jamais si elle est verrouillée pour ce compte).
+export default function ChantierGateTimeline({ installationId, installation, onAdvanced, estDirecteur = false, peutAvancer = true, demandeRecette = 0 }) {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null) // { etape_courante, etapes: [] }
   const [error, setError] = useState(null)
@@ -815,6 +827,9 @@ export default function ChantierGateTimeline({ installationId, installation, onA
   // WIR202 — le formulaire de saisie ; ouvert par le bouton, il ne crée
   // AUCUN enregistrement tant que rien n'est sauvegardé.
   const [recetteOuverte, setRecetteOuverte] = useState(false)
+  // Chantier dont la lecture de la recette est terminée ; dernière demande traitée.
+  const [recetteLuePour, setRecetteLuePour] = useState(null)
+  const [demandeTraitee, setDemandeTraitee] = useState(demandeRecette) // remonté par un changement d'onglet : ne rouvre rien
 
   // CH4 — pack de remise client.
   const [pack, setPack] = useState(null)
@@ -836,6 +851,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
       .finally(() => setLoading(false))
     ;(agricoleRef.current ? installationsApi.getRecettePompage : installationsApi.getRecette)(installationId)
       .then((r) => setRecette(r.data)).catch(() => {})
+      .finally(() => setRecetteLuePour(installationId))
     installationsApi.getPackRemise(installationId)
       .then((r) => setPack(r.data)).catch(() => {})
   }, [installationId])
@@ -888,6 +904,15 @@ export default function ChantierGateTimeline({ installationId, installation, onA
       : (recette.id ? recette : null))
     : null
 
+  /* ACSV19 — IEC verrouillée ; le Directeur passe outre */
+  const recetteVerrouillee = Boolean(recetteRecord?.verrouillee) && !agricole && !estDirecteur
+
+  // Ajustement pendant le rendu : la demande attend la fin des lectures.
+  if (demandeRecette !== demandeTraitee && !loading && recetteLuePour === installationId) {
+    setDemandeTraitee(demandeRecette)
+    if (demandeRecette > demandeTraitee && !recetteVerrouillee) setRecetteOuverte(true)
+  }
+
   const libelleRecette = agricole
     ? 'Recette de pompage (IEC 62253)'
     : 'Recette de mise en service (IEC 62446-1)'
@@ -938,7 +963,7 @@ export default function ChantierGateTimeline({ installationId, installation, onA
         {/* WIR202 — le bouton OUVRE le formulaire ; il ne crée plus une fiche
             vide que rien ne pouvait remplir. Une fiche existante se rouvre
             avec les mêmes essais pour correction. */}
-        {recetteRecord?.verrouillee && !agricole && !estDirecteur ? (  /* ACSV19 — IEC verrouillée ; le Directeur passe outre */
+        {recetteVerrouillee ? (
           <Badge tone="neutral" className="ml-auto">Recette verrouillée (PV signé)</Badge>
         ) : (<Button
           size="sm"
@@ -1050,13 +1075,13 @@ export default function ChantierGateTimeline({ installationId, installation, onA
           auto-explicatif). Une seule pose pour toute la liste, pas de
           re-layout. */}
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span>Gates de chantier</span>
-        <HelpTip label="Aide — gates de chantier">
-          Un <strong>gate bloquant</strong> (cadenas) empêche de passer à
-          l'étape suivante tant qu'il n'est pas satisfait — les raisons du
-          blocage s'affichent en rouge sous l'étape. Un gate
-          <strong> consultatif</strong> est informatif : il n'empêche pas
-          d'avancer, il signale seulement un point à vérifier.
+        <span>Étapes à valider</span>
+        <HelpTip label="Aide — étapes à valider">
+          Une <strong>étape bloquante</strong> (cadenas) empêche de passer à
+          l'étape suivante tant qu'elle n'est pas validée — les raisons du
+          blocage s'affichent en rouge sous l'étape. Une
+          <strong> étape indicative</strong> est là pour information : elle
+          n'empêche pas d'avancer, elle signale seulement un point à vérifier.
         </HelpTip>
       </div>
       <ol className="flex flex-col" data-testid="ch6-stage-list">

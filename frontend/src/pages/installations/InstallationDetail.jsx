@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { updateInstallation } from '../../features/installations/store/installationsSlice'
 import ChampStatut from '../../features/installations/fiche/ChampStatut'
+import MiseEnService from '../../features/installations/fiche/MiseEnService'
+import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -33,7 +35,7 @@ import {
 import {
   INSTALLATION_STATUSES,
   INTERVENTION_TYPES,
-  canMoveStatus, canRecordCommissioning,
+  canMoveStatus,
   canonicalStatus,
   nextBestAction,
   REGIME_8221_LABELS,
@@ -125,15 +127,6 @@ const ZoneDetail = ({ actif, ouvert, onBasculer, pied, children }) => (actif ? (
     </div>
   </section>
 ) : children)
-
-function timeAgo(iso) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
-  if (mins < 1) return "à l'instant"
-  if (mins < 60) return `il y a ${mins} min`
-  const h = Math.round(mins / 60)
-  if (h < 24) return `il y a ${h} h`
-  return new Date(iso).toLocaleDateString('fr-FR')
-}
 
 // Sous-titre de section (mêmes intitulés/émojis qu'avant, mais en composant
 // du système de design — surface Card + titre cohérent).
@@ -318,7 +311,6 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   useResyncForm(initialFields, setFields)
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }))
   const dirty = JSON.stringify(fields) !== JSON.stringify(initialFields)
-  useDirtyGuard(dirty)
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -377,6 +369,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // mais `peut_remplir` vrai — signature de réception, note, actes sans montant.
   const [peutGerer, peutRemplir] = [grilleGerer && current?.peut_modifier !== false, grilleGerer && current?.peut_remplir !== false]
   const { confirm: confirmerMes } = useConfirmDialog()
+  // G2 (ACHT1529) — redater, réaffecter ou annuler une intervention : bureau seul. Clé servie par
+  // ligne ; absente (interventions imbriquées), `peut_modifier` du chantier porte la même règle.
+  const droitInterv = (iv, cle) => iv[cle] ?? (current?.peut_modifier !== false)
   const startEditInterv = (iv) => setEditInterv({
     id: iv.id,
     date_prevue: iv.date_prevue ?? '',
@@ -434,6 +429,11 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // ACHT102 — même resynchronisation que `fields` (une seule implémentation).
   useResyncForm(initialMes, setMes)
   const [mesBusy, setMesBusy] = useState(false)
+  const [demandeRecette, setDemandeRecette] = useState(0) // G1 — « Noter mes relevés » ouvre la fiche de recette
+  // G1/G5 — une note ou un relevé tapé et non enregistré retient la fermeture (Fermer, Échap, retour).
+  const [noteDuFil, setNoteDuFil] = useState(false)
+  const saisieEnCours = dirty || noteDuFil || Boolean(noteBody.trim()) || JSON.stringify(mes) !== JSON.stringify(initialMes)
+  useDirtyGuard(saisieEnCours)
 
   // Parc d'équipements & tickets SAV du chantier
   const produits = useSelector(s => s.stock.produits) ?? []
@@ -1081,7 +1081,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       body: actionSuivante,
     },
   ].filter(Boolean)
-  const fermer = () => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())
+  const fermer = () => confirmLeaveIfDirty(saisieEnCours).then((ok) => ok && onClose?.())
   // N1 — le défilement attend que le détail soit RENDU déplié (effet plus haut) :
   // appelé tout de suite, il butait sur un corps encore masqué (60 px).
   const allerAuDetail = (cible = null) => {
@@ -1109,7 +1109,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
   const actions = (
-    <FormActions>
+    <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
         <Button variant={fiche ? 'outline' : 'destructive'}
@@ -1123,7 +1123,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
           Marquer réceptionné
         </Button>
       )}
-      <Button variant="outline" onClick={() => confirmLeaveIfDirty(dirty).then((ok) => ok && onClose?.())}>Fermer</Button>
+      <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
         <span className="self-center text-sm text-muted-foreground" role="status">Enregistré.</span>
       )}
@@ -1160,7 +1160,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               autres se comptent dans « +N alertes » (popover). Les 5 messages
               d'origine (annulation, action impossible, devis modifié,
               nomenclature absente, prochaine action N1) sont tous conservés. */}
-          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares })
+          {fiche ? fiche({ installation: current, chargement: !detailCharge, alertes: bannieres((a) => a.key !== 'next-action'), fermer, onglet: tab, ouvrirOnglet, rafraichir: refreshInstallation, gestesRares, onSaisie: setNoteDuFil })
             : bannieres(Boolean)}
           {/* ACHT1200 — sous la fiche v2 : « Tout le détail ». L'action N1
               calculée ici n'y est rendue que si le serveur ne sert PAS de
@@ -1189,7 +1189,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               </TabsTrigger>
               <TabsTrigger value="jalons" className="min-h-11 shrink-0">
                 <Milestone className="size-4" aria-hidden="true" />
-                Jalons & gates
+                Jalons
               </TabsTrigger>
               <TabsTrigger value="materiel" className="min-h-11 shrink-0">
                 <Package className="size-4" aria-hidden="true" />
@@ -1543,7 +1543,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 fiche n'empile plus deux timelines redondantes. ── */}
             <Section icon={Milestone} title="Parcours & jalons">
               <ChantierGateTimeline installationId={id} installation={current}
-                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur} peutAvancer={peutGerer} />
+                                    onAdvanced={refreshInstallation} estDirecteur={estDirecteur} peutAvancer={peutGerer} demandeRecette={demandeRecette} />
             </Section>
             {/* ── Checklist d'exécution (N4/N9) ── */}
             <Section icon={ClipboardList} title="Checklist d'exécution">
@@ -1568,33 +1568,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
               {current.date_mise_en_service && (
                 <Hint>Mise en service enregistrée le {formatDate(current.date_mise_en_service)}.</Hint>
               )}
-              <div className="grid gap-3 sm:grid-cols-3">
-                <FormField label="Date de mise en service" htmlFor="mes-date">
-                  <Input id="mes-date" type="date" value={mes.date_mise_en_service ?? ''}
-                         onChange={(e) => setMes(s => ({ ...s, date_mise_en_service: e.target.value }))} />
-                </FormField>
-                <FormField label="Production test" htmlFor="mes-prod">
-                  <Input id="mes-prod" type="number" step="any" value={mes.mes_production_test ?? ''}
-                         onChange={(e) => setMes(s => ({ ...s, mes_production_test: e.target.value }))} />
-                </FormField>
-                <FormField label="Tension" htmlFor="mes-tension">
-                  <Input id="mes-tension" type="number" step="any" value={mes.mes_tension ?? ''}
-                         onChange={(e) => setMes(s => ({ ...s, mes_tension: e.target.value }))} />
-                </FormField>
-              </div>
-              <FormField label="Notes / PV" htmlFor="mes-notes">
-                <Textarea id="mes-notes" rows={2} value={mes.mes_pv_notes ?? ''}
-                          onChange={(e) => setMes(s => ({ ...s, mes_pv_notes: e.target.value }))} />
-              </FormField>
-              {/* ACHT3 — le serveur refuse la mise en service avant « Installé » :
-                  le geste n'est offert que lorsqu'il est actionnable. */}
-              {!peutGerer ? null : canRecordCommissioning(current.statut, current.annule) ? (
-                <Button variant="success" loading={mesBusy} onClick={saveMes} className="self-start">
-                  Enregistrer la mise en service
-                </Button>
-              ) : (
-                <Hint>{canonicalStatus(current.statut) === 'cloture' ? 'Chantier clôturé : rouvrez-le d’abord avec un motif de réouverture.' : 'Enregistrement de la mise en service disponible à partir d’Installé.'}</Hint>
-              )}
+              <MiseEnService installation={current} mes={mes} setMes={setMes} busy={mesBusy} onEnregistrer={saveMes}
+                peutGerer={peutGerer} peutRelever={grilleGerer} onOuvrirRecette={() => setDemandeRecette((n) => n + 1)} />
               {current.type_installation === 'industriel' && (
                 <div className="flex flex-col gap-1" data-testid="reception-definitive">
                   {current.date_reception_definitive ? (
@@ -1866,8 +1841,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                             </span>
                           ) : (
                             <span className="flex gap-1">
-                              <Button size="sm" variant="outline" onClick={() => startEditInterv(iv)}>Éditer</Button>
-                              {!iv.annulee && <Button size="sm" variant="ghost" onClick={() => setAnnulerInterv(iv)}>Annuler l&apos;intervention</Button>}
+                              {droitInterv(iv, 'peut_redater') && <Button size="sm" variant="outline" onClick={() => startEditInterv(iv)}>Éditer</Button>}
+                              {!iv.annulee && droitInterv(iv, 'peut_annuler') && <Button size="sm" variant="ghost" onClick={() => setAnnulerInterv(iv)}>Annuler l&apos;intervention</Button>}
                             </span>
                           )}
                         </td>
@@ -2045,32 +2020,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
             </Section>
             {/* ── Historique (chatter) ── */}
             <Section icon={History} title="Historique">
-              <div className="flex gap-2">
-                <Input placeholder="Écrire une note…"
-                       value={noteBody} onChange={(e) => setNoteBody(e.target.value)}
-                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); postNote() } }} />
-                {peutRemplir && <Button variant="outline" onClick={postNote}><Send /> Noter</Button>}
-              </div>
-              <div className="flex flex-col gap-2">
-                {historique.length === 0 && <Hint>Aucune activité pour le moment.</Hint>}
-                {historique.map((a) => (
-                  <div key={a.id} className="border-b border-border pb-2 text-sm last:border-0">
-                    {a.kind === 'note' && (
-                      <span>📝 <strong>Note&nbsp;:</strong> {a.body}</span>
-                    )}
-                    {a.kind === 'creation' && <span>✨ {a.body}</span>}
-                    {a.kind === 'modification' && (
-                      <span>
-                        ✏️ <strong>{a.field_label}&nbsp;:</strong>{' '}
-                        {a.old_value} → <strong>{a.new_value}</strong>
-                      </span>
-                    )}
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      — par {a.user_nom ?? '?'} · {timeAgo(a.created_at)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <HistoriqueChantier historique={historique} note={noteBody} onNote={setNoteBody}
+                onEnvoyer={postNote} peutNoter={peutRemplir} />
             </Section>
             </TabsContent>
 

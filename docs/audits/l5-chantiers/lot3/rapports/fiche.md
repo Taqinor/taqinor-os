@@ -14,6 +14,33 @@ Branche `lane/l5ch3-fiche`. TEMPS B FAIT côté écran (fusion de `dev-l5-chanti
 
 ACHT1428 : l'émission du PV part de `ContratsChantier.jsx` et `ReceptionChantier.jsx` (hors de mes fichiers) ; lu dans le code, le premier rend `detail` et le dialogue vient de l'intercepteur. Pas de test ajouté.
 
+## Verdict 1 du relecteur (Fiche = PROCHE) : ce qui est fait (24/12)
+Le fichier `verdicts-1/Fiche.md` n'est pas sur la branche ; travail fait d'après le message de l'orchestratrice et les captures `preuve-1/Fiche-*.png`.
+
+| Écart | État | Ce qui change |
+|---|---|---|
+| (1) héros | ÉCRAN PRÊT, ATTEND LE SERVEUR | Action `confirmer_pose` : titre et phrase servis, bouton « Envoyer le rappel par WhatsApp » en or. Le message est montré, puis WhatsApp s'ouvre par `lien-whatsapp` (409 du client opposé dit en clair) ; la page de suivi est jointe si une pose est planifiée ce jour-là. Bouton à y = 202 (mesuré). Bloc de 188 px, qui grandit avec un nom long. |
+| (2) fil technique | FERMÉ | « Le chantier passe de « Signé » à « Matériel commandé » », « Pose prévue le 24 déc. 2026 ». |
+| (3) petits | FERMÉ | « 60 % à la livraison du matériel » ; boutons d'en-tête 40 px (cible 44) ; titre à x = 97 ; « Non concerné » sans point. |
+| lot 2, historique | FERMÉ | Une ligne par jour et par vente au lieu des 6 « Réservation … soldée ». |
+| lot 2, écart 4 | RIEN À CHANGER À L'ÉCRAN | « suivi par », note d'accès et puissance s'affichent avec les données du contrat (rendu vérifié). Sur la pile ils manquent dans les données : commercial du lead, accès du site, `ac_kw` de la fiche technique de l'onduleur. |
+| G1 | FERMÉ AUTREMENT QUE DEMANDÉ | Le serveur REFUSE au Technicien `mise-en-service` (ACHT1426 ; l'appel réceptionne le chantier). Un bouton aurait donné 403. Les cases sans enregistrement sont retirées ; « Noter mes relevés » ouvre la fiche de recette, qu'il a le droit d'enregistrer. Cette fiche n'a pas de case « Tension » : voir plus bas. |
+| G2 | FERMÉ | « Éditer » suit `peut_redater`, « Annuler l'intervention » suit `peut_annuler`. Ces clés ne sont PAS servies sur les interventions imbriquées de la fiche : repli sur `peut_modifier` du chantier (même règle serveur, `peut_modifier_la_fiche`). |
+| G3 | ATTEND LE SERVEUR | Le technicien n'a pas de quoi lire la confirmation (404) : l'écran ne peut pas inventer la 5e ligne. `pret_a_poser` doit servir le point « Le client a confirmé » ; l'écran le prend alors sans le doubler. |
+| G4 | FERMÉ | Avec `peut_modifier` faux, `confirmation-date-pose` et `photos-client` ne sont plus appelés (0 appel mesuré). |
+| G5 | FERMÉ | Échap ferme d'abord le menu « ··· ». Une note ou un relevé non enregistré demande confirmation (Échap, Fermer, retour). Une note refusée par le serveur garde son texte et le dit. |
+| G6 | EXPLIQUÉ, AU SERVEUR | En-tête : `equipe_pose.equipe_nom`, tiré de `entete_chantier.equipe_du_chantier` (équipe de la pose, à défaut celle d'une AUTRE intervention). Carte : point `date_equipe`, tiré de `date_de_pose.equipe_de_pose` (équipe ou technicien de la pose retenue seulement). Cause probable au chantier 75, non vérifiée sur ses données : la pose n'a pas d'équipe, une autre intervention porte Youssef. Il faut une seule règle. |
+| G7 | FERMÉ | Onglet « Jalons », « Étapes à valider », « Étape bloquante ». La barre du bas touche le bord de la fenêtre (900 sur 900, en plein défilement). |
+
+**Pour l'orchestrateur**
+1. Nom servi : `confirmer_pose` n'existe encore dans aucune branche serveur du lot. Le geste `envoyer_rappel_whatsapp` (déjà dans la liste fermée du contrat) mène au même bouton.
+2. G1 : pour que le technicien note la tension, il faut une route serveur qui enregistre le relevé SANS réceptionner le chantier, ou une case dans la fiche de recette.
+3. `ui/RaisonsBlocageGate.jsx` écrit encore « Étape bloquée par un gate » : hors de mes fichiers.
+4. Hors demande, non touché : le technicien voit toujours le formulaire « Ajouter » une intervention, et le serveur l'accepte (la garde ne vise pas la création). À trancher.
+
+**Contrôles** : vitest 27 fichiers, 333 verts ; eslint sans erreur ; `check_ownership.py` OK ; `InstallationDetail.jsx` 2 238 → 2 189 lignes. Rendu dans Chromium à 1440 × 900 avec les données des contrats, pas contre un vrai serveur.
+**Sous-agents** : trois en parallèle, fichiers disjoints ; diffs relus, deux défauts corrigés (la recette se rouvrait en revenant sur l'onglet ; un nom long rognait le bouton).
+
 ## Contrôles
 - vitest : `fiche/` 8 fichiers, 76 verts ; `coque/` + InstallationsPage 5 fichiers, 75 verts ; InstallationDetail (9 fichiers) : 74 verts sur 75, le rouge venait de mon test, corrigé puis `cht22` relancé seul, 8 verts.
 - Tests de fiche et coque aussi rejoués avec les deux contrats de srv-fiche copiés puis retirés : 113 verts.

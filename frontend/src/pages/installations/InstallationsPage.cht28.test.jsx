@@ -425,7 +425,7 @@ describe('InstallationsPage (CHT28)', () => {
     expect(colonne).toHaveTextContent('Aucun chantier clôturé chargé dans ce tableau.')
     fireEvent.click(within(colonne).getByRole('button', { name: 'Ouvrir la liste des chantiers clôturés' }))
     await waitFor(() => expect(container.querySelector('.cte-ecran')).toBeNull())
-    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('tableau')
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBeNull() // verdict 1 (G5)
     // La Liste est filtrée sur Clôturé : le chantier « Signé » n'y figure pas.
     expect(screen.queryAllByText('CH-L5-071')).toHaveLength(0)
   })
@@ -575,23 +575,42 @@ describe('InstallationsPage (CHT28)', () => {
       expect(l).toHaveLength(2)
       return l
     })
-    for (const texte of ['Signé Un', 'Ville Essai', 'Commerce · 37', 'Signé', 'Acompte attendu', 'Pose 12/03/2027', 'Matériel complet', 'Équipe Essai']) {
+    for (const texte of ['Signé Un', 'Ville Essai', 'Commerce · 37', 'Signé', 'Acompte attendu', 'Pose ven. 12 mars 2027', 'Matériel en stock', 'Équipe Essai']) {
       expect(lignes[0]).toHaveTextContent(texte)
     }
-    for (const texte of ['Posé Bis', 'Ville à renseigner', 'Pose à fixer', 'Matériel à renseigner', 'Équipe à choisir']) {
+    for (const texte of ['Posé Bis', 'Ville à renseigner', 'Pose à fixer', 'Matériel à renseigner', 'Équipe non renseignée']) {
       expect(lignes[1]).toHaveTextContent(texte)
     }
     const vues = screen.getByRole('group', { name: 'Choisir la vue' })
     expect(within(vues).getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
     expect(screen.queryByText(/Entonnoir/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet : export Excel, actions groupées, calendrier' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tableau complet' }))
     expect(await screen.findByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
     expect(container.querySelector('.cte-ecran')).toBeNull()
     for (const vue of ['Par étape', 'Liste', 'Tableau', 'Kanban', 'Calendrier']) {
       expect(screen.getByRole('radio', { name: vue })).toBeInTheDocument()
     }
-    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('tableau')
+    // Verdict 1 (G5) — l'ancien écran n'est pas retenu : la prochaine visite rouvre la Liste.
+    expect(localStorage.getItem('taqinor.chantiers.view')).toBe('liste')
+  })
+
+  it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
+    const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
+    mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
+    mocks.getChantiersSynthese.mockResolvedValue({ data: { en_cours: 1 } })
+    renderPage('/chantiers', undefined, { plein: true })
+    await screen.findByText('Villa Attente')
+    let repondre
+    mocks.getInstallations.mockReturnValue(new Promise((r) => { repondre = r }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mes chantiers' }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Chargement…$/)
+    expect(screen.getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByText(/Aucun chantier en cours ne correspond/)).toBeNull()
+    await act(async () => { repondre({ data: { count: 0, results: [] } }) })
+    expect(await screen.findByText(/Aucun chantier en cours ne correspond/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^0 affiché sur 1$/)
+    expect(screen.getByRole('button', { name: 'Mes chantiers' })).not.toHaveAttribute('aria-busy')
   })
 
   it('« Liste » : une ligne ouvre la fiche ; les pastilles filtrent ; rien à montrer ⇒ une phrase', async () => {
@@ -626,7 +645,7 @@ describe('InstallationsPage (CHT28)', () => {
     await screen.findByText('Villa Saut')
     expect(annonce()).toMatch(/non déplacée/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
-    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
+    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
     cleanup()
 
@@ -651,7 +670,7 @@ describe('InstallationsPage (CHT28)', () => {
     await screen.findByText('Villa Recul')
     expect(mocks.dnd.accessibility.announcements.onDragEnd(glisser)).toMatch(/non déplacée/)
     await act(async () => { mocks.dnd.onDragEnd(glisser) })
-    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg' })).toBeInTheDocument()
+    expect(screen.getByText(/d'une étape à la fois dans l'entonnoir/, { selector: '.kb-recul-msg [role="status"]' })).toBeInTheDocument()
     expect(mocks.updateInstallation).not.toHaveBeenCalled()
   })
 })
@@ -697,18 +716,19 @@ describe('InstallationsPage · ACHT1400 : vue « Carte »', () => {
     expect(boutonCarte()).toHaveAttribute('aria-pressed', 'true')
     expect(localStorage.getItem('taqinor.chantiers.view')).toBe('carte')
     expect(plan).toHaveAttribute('data-cadre', 'true')
-    expect(marqueurs(plan)).toEqual(['Riad Fassi', 'Villa Idrissi', 'Hors page'])
-    const riad = within(plan).getByText('Riad Fassi').closest('li')
+    expect(marqueurs(plan)).toEqual(['Riad Fassi · à régler', 'Villa Idrissi', 'Hors page'])
+    const riad = within(plan).getByText('Riad Fassi · à régler').closest('li')
     expect(riad).toHaveAttribute('data-position', '34.0331,-5.0003')
     expect(riad.getAttribute('data-popup')).toContain('Fès &lt;b&gt;')
     expect(riad.getAttribute('data-popup')).toContain('Planifié')
-    expect(riad.getAttribute('data-couleur')).toBe(STATUS_COLORS.planifie)
+    expect(riad.getAttribute('data-couleur')).toBe('var(--ch-refus)') // verdict 1 (E13) : retard ⇒ à régler
+    expect(within(plan).getByText('Villa Idrissi').closest('li').getAttribute('data-couleur')).toBe(STATUS_COLORS.signe)
     expect(screen.getByText('1 chantier sans position : renseignez la position du site dans la fiche.')).toBeInTheDocument()
 
     fireEvent.click(within(plan).getByRole('button', { name: 'Hors page' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     const avant = mocks.plan
-    fireEvent.click(within(plan).getByRole('button', { name: 'Riad Fassi' }))
+    fireEvent.click(within(plan).getByRole('button', { name: 'Riad Fassi · à régler' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     // Ouvrir la fiche ne redessine pas la carte (MapView recadre sur toute prop neuve).
     expect(mocks.plan.markers).toBe(avant.markers)
@@ -720,7 +740,7 @@ describe('InstallationsPage · ACHT1400 : vue « Carte »', () => {
     fireEvent.click(boutonCarte())
     await screen.findByTestId('faux-plan')
     fireEvent.click(screen.getByRole('button', { name: 'En retard' }))
-    expect(marqueurs(screen.getByTestId('faux-plan'))).toEqual(['Riad Fassi'])
+    expect(marqueurs(screen.getByTestId('faux-plan'))).toEqual(['Riad Fassi · à régler'])
     expect(screen.queryByText(/sans position/)).toBeNull()
   })
 })

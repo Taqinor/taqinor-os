@@ -53,6 +53,26 @@ def ecart_de_selection(devis, calepinage):
     return None
 
 
+#: R104-7 — la fiche du lead lisait 8 141 MAD, le devis 9 229 : le calepinage disait « Devis à jour ».
+DEBUT_ECART_ECONOMIE = "L'économie annuelle n'est pas la même : "
+
+
+def ecart_d_economie(devis, calepinage):
+    """R104-7 — la phrase d'une économie annuelle RANGÉE au devis qui n'est pas celle de la conception courante du
+    calepinage (celle de la fiche du lead, même comparaison : ``selectors_conception.economies_en_ecart``) ; ``None``
+    quand elles sont égales, que l'une manque, que la conception est celle d'une autre pose, ou que le devis ne
+    chiffre qu'une partie des surfaces. Quel que soit le statut du devis : l'appelant juge. Lecture seule."""
+    from apps.ventes.selectors_conception import economies_en_ecart, mad
+
+    if ecart_de_selection(devis, calepinage):
+        return None
+    economies = economies_en_ecart(devis, calepinage)
+    if economies is None:
+        return None
+    return '%s%s MAD par an au devis, %s pour la conception du calepinage.' % (
+        DEBUT_ECART_ECONOMIE, mad(economies[0]), mad(economies[1]))
+
+
 def ecart_de_chiffres(devis, calepinage):
     """P94-01 — la phrase de ce que « Resynchroniser » corrigerait entre un BROUILLON et son calepinage à pose
     égale, ``None`` quand tout concorde ou que rien n'est mesurable (une partie seulement des panneaux : la
@@ -65,6 +85,8 @@ def ecart_de_chiffres(devis, calepinage):
         return ecart_agricole(devis, calepinage)
     if not ecart_de_selection(devis, calepinage) and _production_concorde(devis, calepinage) is False:
         return ECART_PRODUCTION_DEVIS
+    if dit := ecart_d_economie(devis, calepinage):
+        return dit
     # P98-03 — en dernier, pour toute sélection : pas le même onduleur ou la même batterie.
     from .choix_article import articles_en_ecart, phrase_des_articles
 

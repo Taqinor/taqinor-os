@@ -197,7 +197,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
   const STOP = {
     ...exempleContrat('installations', 'ma_tournee_journee').stops[0],
     installation: 12, client_nom: 'Usine Atlas Plast',
-    arrivee_site_le: '2026-12-18T08:12:00', arrivee_gps_lat: 33.5, arrivee_gps_lng: -7.5,
+    arrivee_site_le: '2026-12-18T08:12:00Z', arrivee_gps_lat: 33.5, arrivee_gps_lng: -7.5,
   }
   beforeEach(() => {
     api.getSafety.mockResolvedValue({ data: { signe: true, items: [
@@ -354,7 +354,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
 
   it('lot 3 (ACHT1521, R5-3) — journée terminée : le temps 4 ne dit plus « à venir », il dit l’heure du retour', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     const temps4 = container.querySelector('[data-etape="Fin de journée"]')
     expect(temps4).toHaveAttribute('data-etat', 'fait')
@@ -369,7 +369,7 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
   it('rejeu P4-1 (défaut 8) — journée finie, sécurité non signée : plus de geste de travail, l’état réel de chaque temps', async () => {
     api.getSafety.mockResolvedValue({ data: { signe: false, items: [{ cle: 'harnais', libelle: 'Harnais', coche: false }] } })
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Sécurité : non signée. Ouvrir' })).toBeInTheDocument()
     expect(container.querySelector('.ch-toit__compte').textContent).toBe('Journée terminée')
     expect(container.querySelector('.ch-toit__courante')).toBeNull()
@@ -392,9 +392,22 @@ describe('SurLeToit — téléphone « Sur le toit » (ACHT1350)', () => {
     expect(tuile.querySelector('.ch-toit__pastille[data-role="prise"]')).toBeInTheDocument()
   })
 
+  it.each([
+    ['hiver, GMT', '2026-12-24T08:12:00Z', '08:12'],
+    ['été 2026, encore UTC+1', '2026-07-15T08:12:00Z', '09:12'],
+    ['été 2027, GMT toute l’année', '2027-07-15T08:12:00Z', '08:12'],
+  ])('heure du Maroc (%s) : la même sur tout téléphone', async (_cas, instant, attendu) => {
+    render(<MemoryRouter><SurLeToit intervention={{ ...STOP, arrivee_site_le: instant }} /></MemoryRouter>)
+    await screen.findByText('3 sur 3')
+    expect(screen.getByRole('button', { name: `Arrivée, faite : ${attendu}. Rouvrir` })).toBeInTheDocument()
+    // « Tout le détail », onglet Trajet : la date et l'heure par le même formateur.
+    await userEvent.click(screen.getByRole('button', { name: /^Arrivée, faite/ }))
+    expect(await screen.findByText(new RegExp(`${attendu}$`))).toBeInTheDocument()
+  })
+
   it('rejeu P4-1 (défaut 8) — dernier jour, retour noté sans « Terminée » : les gestes restent pour compléter', async () => {
     const { container } = render(<MemoryRouter>
-      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00' }} /></MemoryRouter>)
+      <SurLeToit intervention={{ ...STOP, jour_chantier: { n: 4, total: 4 }, retour_depot_le: '2026-12-18T17:05:00Z' }} /></MemoryRouter>)
     await screen.findByText('3 sur 3')
     expect(container.querySelector('.ch-toit__or')).toHaveTextContent('Prendre la photo suivante')
   })

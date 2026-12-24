@@ -18,16 +18,15 @@ import InterventionSuiviPublicPage from '../../../pages/installations/Interventi
 /* ACHT1371 — « Suivi du client » : les sept étapes avec les MOTS DU CLIENT
    servis par le contrat ; rien que la liste blanche (aucun montant) ; pas de
    « Je confirme » (ACHT1902) ; documents = seulement ceux servis. */
-/* Lot 3 — l'exemple du contrat gagne `confirmation_client`, `nouvelles`, `garanties`
-   (lane/l5ch3-srv-terrain, commit « contrat d'abord » 99f54bc4), puis la salutation et le téléphone du conseiller. SUIVI = l'exemple
-   SANS ces clés du lot 3 (les tests d'avant passent avec l'ancien exemple comme
-   avec le nouveau) ; chaque test du lot 3 pose la clé qu'il lit, copiée du contrat. */
+/* EXEMPLE = le contrat committé, lu tel quel. SUIVI = le même suivi quand le serveur n'a
+   rien à confirmer, ni nouvelle, ni garantie, ni salutation, ni téléphone de conseiller ;
+   chaque test ajoute la clé qu'il lit, prise dans EXEMPLE ou dans ses variantes. */
 const EXEMPLE = reponseContrat('installations', 'chantier_suivi_client').data
 const SUIVI = { ...EXEMPLE, pose: { ...EXEMPLE.pose, confirmation_client: null }, nouvelles: [], garanties: [],
-  salutation_client: null, conseiller: { prenom: 'Salma' } }
-const A_CONFIRMER = { etat: 'a_confirmer', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: null }
-const CONFIRMEE = { etat: 'confirmee', date: '2026-12-23', confirmee_le: '2026-12-19T10:42:00+00:00', canal: 'lien_client', date_proposee: null }
-const AUTRE_DATE = { etat: 'autre_date_proposee', date: '2026-12-23', confirmee_le: null, canal: null, date_proposee: '2026-12-28' }
+  salutation_client: null, conseiller: { ...EXEMPLE.conseiller, telephone: null } }
+const A_CONFIRMER = EXEMPLE.pose.confirmation_client
+const CONFIRMEE = exempleContrat('installations', 'chantier_suivi_client', 'exemple_confirmation_confirmee')
+const AUTRE_DATE = exempleContrat('installations', 'chantier_suivi_client', 'exemple_confirmation_autre_date')
 const avecConfirmation = (c) => ({ ...SUIVI, pose: { ...SUIVI.pose, a_venir: true, confirmation_client: c } })
 const DOCUMENT = exempleContrat('installations', 'chantier_suivi_client', 'exemple_document')
 
@@ -107,17 +106,34 @@ describe('SuiviClient — ACHT1371', () => {
     expect(container.textContent).not.toMatch(/Nous vous écrivons|le jour même|remises le jour de la réception/)
   })
 
-  it('ACHT1406 écart 1 — le pied suit le contenu : aucune marge automatique qui ouvre un vide avant lui', () => {
+  it('relecture 1 — pied en bas de l’écran, date jamais coupée, lien réduit à « Proposer une »', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
-    const regle = /\.ch-suivi__contact\s*\{([^}]*)\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))[1]
-    expect(regle).toMatch(/position:\s*sticky/)
-    expect(regle).toMatch(/margin:\s*0 -16px;/)
-    expect(regle).not.toMatch(/margin[^;]*auto/)
-    // le pied est le dernier bloc, juste après la dernière carte
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+    const regle = (classe) => new RegExp(`\\.${classe}\\s*\\{([^}]*)\\}`).exec(css)[1]
+    expect(regle('ch-suivi__contact')).toMatch(/position:\s*sticky/)
+    expect(regle('ch-suivi__contact')).toMatch(/margin:\s*auto -16px 0;/)
+    expect(regle('ch-suivi__date')).toMatch(/display:\s*inline-block/)
+    expect(regle('ch-suivi__autre')).toMatch(/width:\s*min-content/)
     const { container } = render(<SuiviClient suivi={SUIVI} />)
-    const blocs = [...container.querySelector('.ch-suivi').children]
-    expect(blocs.at(-1)).toHaveClass('ch-suivi__contact')
-    expect(blocs.at(-2)).toHaveClass('ch-suivi__carte')
+    expect(container.querySelector('.ch-suivi').lastElementChild).toHaveClass('ch-suivi__contact')
+    expect(container.querySelector('.ch-suivi__date')).toHaveTextContent(/^mercredi 23\sdécembre$/)
+  })
+
+  it('relecture 1 — durée non servie : comptée du premier au dernier jour servis ; douteuse, elle est tue', () => {
+    const detail = (pose) => {
+      const { container } = render(<SuiviClient suivi={{ ...SUIVI, pose: { ...SUIVI.pose, duree_jours: null, ...pose } }} />)
+      const texte = container.querySelector('.ch-suivi__detail').textContent
+      cleanup()
+      return texte
+    }
+    expect(detail({ date_debut: '2026-12-28', date_fin: '2026-12-29' })).toContain('Trois personnes, pendant deux jours.')
+    expect(detail({ date_debut: '2026-12-28', date_fin: '2026-12-28' })).toContain('Trois personnes, pendant une journée.')
+    // samedi → lundi : un dimanche au milieu
+    expect(detail({ date_debut: '2026-12-26', date_fin: '2026-12-28' })).not.toContain('pendant')
+    expect(detail({ date_debut: '2026-12-28', date_fin: null })).not.toContain('pendant')
+    expect(detail({ date_debut: '2026-12-28', date_fin: '2026-12-27' })).not.toContain('pendant')
+    // la durée servie l'emporte
+    expect(detail({ duree_jours: 3 })).toContain('pendant trois jours')
   })
 
   it('documents : seulement ceux servis', () => {
@@ -228,17 +244,9 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
 })
 
 describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garanties', () => {
-  // copie de l'exemple du contrat (lane/l5ch3-srv-terrain 99f54bc4)
-  const PHOTO = '/api/django/public/installations/photo-client/JETON-A/'
-  const NOUVELLES = [
-    { type: 'photo', date: '2026-12-05', texte: 'Photo de votre chantier', photo_url: PHOTO },
-    { type: 'etape', date: '2026-12-04', texte: 'Votre matériel est commandé.', photo_url: null },
-    { type: 'etape', date: '2026-12-01', texte: 'Votre devis est signé.', photo_url: null },
-  ]
-  const GARANTIES = [
-    { cle: 'installation', libelle: 'Garantie de pose', duree_mois: 24 },
-    { cle: 'etancheite', libelle: "Garantie d'étanchéité", duree_mois: 120 },
-  ]
+  const NOUVELLES = EXEMPLE.nouvelles
+  const GARANTIES = EXEMPLE.garanties
+  const PHOTO = NOUVELLES.find((n) => n.type === 'photo').photo_url
 
   it('« Dernières nouvelles » : les lignes servies, dans l’ordre servi, dans la carte des documents', () => {
     const { container } = render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
@@ -316,8 +324,8 @@ describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
   }
 
   it('civilité et nom servis → « Bonjour M. Bennani » ; sans civilité, le prénom', () => {
-    expect(bonjour({ civilite: 'M.', prenom: 'Karim', nom: 'Bennani', appel: 'M. Bennani' })).toBe('Bonjour M. Bennani')
-    expect(bonjour({ civilite: null, prenom: 'Karim', nom: 'Bennani', appel: 'Karim' })).toBe('Bonjour Karim')
+    expect(bonjour(EXEMPLE.salutation_client)).toBe('Bonjour M. Bennani')
+    expect(bonjour({ ...EXEMPLE.salutation_client, civilite: null, appel: 'Youssef' })).toBe('Bonjour Youssef')
   })
 
   it('clé absente ou nulle, ou nom de famille seul → « Bonjour » seul', () => {
@@ -330,12 +338,11 @@ describe('SuiviClient — ACHT1406 écart 3, la salutation', () => {
 
 describe('SuiviClient — ACHT1406 écart 4, le pied joint le conseiller', () => {
   it('numéro du conseiller servi : WhatsApp et Appeler vont à lui ; sinon à la société', () => {
-    render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', nom: 'Salma Idrissi', telephone: '+212661000000' } }} />)
+    render(<SuiviClient suivi={{ ...SUIVI, conseiller: EXEMPLE.conseiller }} />)
     const pied = screen.getByRole('contentinfo')
     expect(pied).toHaveTextContent('Salma,')
-    expect(pied).not.toHaveTextContent('Idrissi')
-    expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212661000000')
-    expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212661000000')
+    expect(within(pied).getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/212600000000')
+    expect(within(pied).getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212600000000')
     cleanup()
     render(<SuiviClient suivi={{ ...SUIVI, conseiller: { prenom: 'Salma', telephone: null } }} />)
     expect(screen.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:+212522000000')
@@ -464,6 +471,28 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     rendre()
     expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
     expect(screen.getByText('Taqinor Solar')).toBeInTheDocument()
+  })
+
+  it('D-CHL5-16 — onglet : neutre sur un lien refusé, une panne ou au chargement ; le suivi se nomme', async () => {
+    const avant = document.title
+    document.title = 'TAQINOR — ERP Agentique'
+    try {
+      api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
+      rendre()
+      expect(document.title).toBe('Suivi de votre intervention') // pendant le chargement
+      await screen.findByRole('alert')
+      expect(document.title).toBe('Suivi de votre intervention')
+      cleanup()
+      api.getInterventionPublique.mockRejectedValue({ response: { status: 500 } })
+      rendre()
+      await screen.findByRole('alert')
+      expect(document.title).toBe('Suivi de votre intervention')
+      cleanup()
+      api.getInterventionPublique.mockResolvedValue({ data: { statut: 'planifiee', suivi_client: SUIVI } })
+      rendre()
+      await screen.findByRole('heading', { level: 1 })
+      expect(document.title).toBe(`Suivi de votre installation · ${SUIVI.societe.nom}`)
+    } finally { cleanup(); document.title = avant }
   })
 
   it('jeton invalide → le message neutre existant', async () => {

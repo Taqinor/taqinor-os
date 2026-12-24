@@ -287,6 +287,7 @@ class SeedDemoPortailSavQAH12Test(TestCase):
             Equipement.objects.filter(company=company).count(), 2)
 
 
+@override_settings(DEBUG=True)
 class SeedDemoNomsDesComptesTest(TestCase):
     """ACHT1506 — aucun compte de démonstration ne s'affiche par son adresse."""
 

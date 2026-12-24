@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { phraseDuTitre } from './phrases'
 
 /* ACHT1201 — « Le fil du chantier » (maquette Fiche). Présentation pure : rend
    le fil servi (contrat chantier_fil.json), du plus récent au plus ancien ;
@@ -88,9 +89,20 @@ function Puce({ code, libelle, nombre, couleur, filtre, onFiltre, onPastille }) 
   )
 }
 
-export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null }) {
+export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, onFiltre, onPastille, onVoirPlus, materielPret = null, enTete = null, onSaisie }) {
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
+  const [erreurNote, setErreurNote] = useState(null)
+  // L'appelant sait qu'une note est en cours de frappe ; dernier rappel gardé
+  // en référence pour ne signaler que les changements (et le démontage).
+  const saisie = texte.trim() !== ''
+  const signaler = useRef(onSaisie)
+  useEffect(() => { signaler.current = onSaisie })
+  useEffect(() => {
+    if (!saisie) return undefined
+    signaler.current?.(true)
+    return () => signaler.current?.(false)
+  }, [saisie])
   const [survol, setSurvol] = useState(false)
   const [depot, setDepot] = useState(null)
 
@@ -125,9 +137,12 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
     const t = texte.trim()
     if (!t || envoi) return
     setEnvoi(true)
+    setErreurNote(null)
     try {
       await onNoter(t)
       setTexte('')
+    } catch {
+      setErreurNote('La note n’a pas été enregistrée. Vérifiez la connexion puis réessayez.')
     } finally {
       setEnvoi(false)
     }
@@ -173,6 +188,7 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
           <button type="submit" className="ch-fil__noter" style={styles.noter} disabled={envoi || !texte.trim()}>Noter</button>
         </form>
       ) : null}
+      {erreurNote ? <p role="alert" style={{ ...styles.erreur, margin: '6px 0 0' }}>{erreurNote}</p> : null}
       {depot ? <p role="status" style={styles.depot}>{depot}</p> : null}
       {enTete}
       {entrees.length === 0 ? (
@@ -182,11 +198,12 @@ export default function FilChantier({ fil, onNoter, onDeposer, filtre = null, on
           {entrees.map((e, i) => {
             const { jour, heure } = dateDuFil(e.date_heure)
             const ligne = [lisible(e.detail), e.auteur ? `par ${e.auteur}` : null].filter(Boolean).join(' · ')
+            const titre = e.genre === 'statut' ? phraseDuTitre(e.titre) : e.titre
             return (
               <li key={e.id} data-genre={e.genre} style={styles.entree(i === entrees.length - 1)}>
                 <span style={styles.date}>{jour}{heure ? <><br />{heure}</> : null}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontWeight: 600 }}>{lisible(e.titre)}</span>
+                  <span style={{ display: 'block', fontWeight: 600 }}>{lisible(titre)}</span>
                   {ligne ? <span style={styles.detail(e.genre)}>{ligne}</span> : null}
                 </div>
                 {Array.isArray(e.vignettes) && e.vignettes.length > 0 ? (
