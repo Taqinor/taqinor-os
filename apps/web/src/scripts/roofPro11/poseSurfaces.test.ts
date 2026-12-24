@@ -43,6 +43,7 @@ import { readFileSync } from 'node:fs'; // ACAL918
 import { join } from 'node:path'; // ACAL918
 import { JSDOM } from 'jsdom'; // ACAL918
 import { vi } from 'vitest'; // ACAL918
+import { partageDuChamp, type PartageDuChamp } from './recouvrementPans'; // P102-01
 import { type AreaRecord } from './types';
 import { type AreaResult } from '../../lib/roofAreas';
 import * as THREE from 'three'; // J1 (lot 25)
@@ -1020,7 +1021,7 @@ describe('ACAL607 — kWc d’une surface de pose depuis moduleWc', () => {
 describe('ACAL918 — le plan du moteur pour la surface enregistrée', () => {
   const POSE = JSON.parse(readFileSync(join(racineDepot(), 'backend', 'django_core', 'apps', 'calepinage', 'contract_samples', 'pose.json'), 'utf8')) as Record<string, unknown>;
   const REPONSE = POSE.exemple_sol;
-  const monter = (demander?: (s: SurfacePose) => Promise<unknown>) => {
+  const monter = (demander?: (s: SurfacePose, partage?: PartageDuChamp | null) => Promise<unknown>) => {
     const g = globalThis as unknown as { document?: Document };
     const avant = g.document;
     g.document = new JSDOM('<!doctype html><body><div id="zones"></div></body>').window.document;
@@ -1098,6 +1099,43 @@ describe('ACAL918 — le plan du moteur pour la surface enregistrée', () => {
       expect(sans.pose.surfaces()[0].engine).toBeUndefined();
       expect(sans.motif()).toBe('');
     } finally { sans.restaurer(); }
+  });
+
+  // P102-01 — un pan occupe déjà une part du champ : le moteur reçoit cette part, en mètres dans le repère de `contourM`.
+  it('champ au sol tracé sur un pan : la partie commune part au moteur, et l’écran dit qu’elle reste vide', async () => {
+    const demande = vi.fn(async (_s: SurfacePose, _partage?: PartageDuChamp | null) => REPONSE as unknown);
+    const m = monter(demande);
+    try {
+      const est = 15 / (111320 * Math.cos((33.55 * Math.PI) / 180));
+      const contour = rectangle(30, 22);
+      const [trace, voisin] = [{ id: 'p1', vertices: contour }, { id: 'p2', vertices: contour.map(([lng, lat]) => [lng + est, lat] as LngLat) }];
+      // le « × » de la liste retire le pan de tracé, comme à l'écran ; l'autre pan reste
+      const liste = document.createElement('div');
+      liste.innerHTML = '<button data-area-del="p1"></button>';
+      liste.querySelector('button')!.addEventListener('click', () => Object.assign(m.ctx, { areas: [voisin], activeAreaId: 'p2', vertices: voisin.vertices }));
+      Object.assign(m.ctx, { areas: [trace, voisin], activeAreaId: 'p1', activeArea: () => trace, dom: { ...m.ctx.dom, areasListEl: liste } });
+      m.pose.enregistrerContour('sol');
+      await m.pose.attendrePlan();
+      const partage = demande.mock.calls[0][1]!;
+      const points = partage.morceauxM.flat();
+      expect(Math.min(...points.map((p) => p[0]))).toBeCloseTo(0, 2);
+      expect(Math.max(...points.map((p) => p[0]))).toBeCloseTo(15, 2);
+      expect(Math.max(...points.map((p) => p[1]))).toBeCloseTo(11, 2);
+      expect(partage.morceauxM.reduce((s, c) => s + aireAnneauM2(c), 0)).toBeCloseTo(15 * 22, 0);
+      expect(m.motif()).toBe('La partie commune avec le pan « Zone 1 » reste vide : un même endroit ne porte qu’un panneau.');
+    } finally { m.restaurer(); }
+  });
+
+  it('deux champs au sol superposés : chacun, recalculé, laisse vide ce que l’autre occupe ; disjoints, rien n’est interdit', () => {
+    const est = (m: number) => rectangle(30, 22).map(([lng, lat]) => [lng + m / (111320 * Math.cos((33.55 * Math.PI) / 180)), lat] as LngLat);
+    const site = (m: number) => ({ surfacesPose: [{ kind: 'sol', id: 's1', label: 'Champ A', vertices: est(0) }, { kind: 'sol', id: 's2', label: 'Champ B', vertices: est(m) }] });
+    const aire = (p: PartageDuChamp | null) => p!.morceauxM.reduce((s, c) => s + aireAnneauM2(c), 0);
+    for (const [i, autre] of [[0, 'Champ B'], [1, 'Champ A']] as const) {
+      const partage = partageDuChamp(site(20), site(20).surfacesPose[i]);
+      expect(partage?.phrase).toBe(`La partie commune avec le champ au sol « ${autre} » reste vide : un même endroit ne porte qu’un panneau.`);
+      expect(aire(partage)).toBeCloseTo(10 * 22, 0);
+    }
+    expect(partageDuChamp(site(30), site(30).surfacesPose[1])).toBeNull();
   });
 
   it('engineDepuisReponseMoteur : un plan sans modules publiés vaut null, jamais 0', () => {

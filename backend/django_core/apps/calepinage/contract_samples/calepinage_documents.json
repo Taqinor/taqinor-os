@@ -231,6 +231,7 @@
       }
     ],
     "schema_unifilaire": null,
+    "co2_omis": null,
     "images": [
       {
         "genre": "ombrage",
@@ -258,7 +259,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -283,7 +284,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -308,7 +309,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -332,7 +333,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -361,7 +362,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -385,7 +386,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -409,7 +410,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -433,7 +434,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -458,7 +459,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -482,7 +483,7 @@
         "manque": [
           {
             "champ": "roof_layout",
-            "libelle": "Conception enregistrée (toiture et modules)",
+            "libelle": "Conception enregistrée (surfaces et modules posés)",
             "ou_saisir": "Dessiner et enregistrer une conception dans l'atelier 3D.",
             "onglet": null
           }
@@ -497,6 +498,7 @@
       }
     ],
     "schema_unifilaire": null,
+    "co2_omis": null,
     "images": []
   },
   "exemple_sans_calcul": {
@@ -755,7 +757,14 @@
       }
     ],
     "schema_unifilaire": null,
+    "co2_omis": null,
     "images": []
+  },
+  "co2_omis": {
+    "pourquoi": "D-ACAL-374 — `co2_omis` (clé de premier niveau de la réponse) dit pourquoi le rapport d'étude n'imprime pas le CO₂ évité : le facteur d'émission de la société n'a pas de valeur, de source ou de date. `null` : la ligne est imprimable, ou il n'y a pas de production simulée.",
+    "facteur_incomplet": {
+      "motif": "Le CO₂ évité n’est pas imprimé dans le rapport d’étude : renseignez le réglage de la société « Facteur d’émission du réseau (kg CO₂ par kWh) », avec sa source et sa date."
+    }
   },
   "schema_unifilaire": {
     "pourquoi": "P94-06 — `schema_unifilaire` (clé de premier niveau de la réponse) dit si `schema-unifilaire.pdf/` s'exporte, par la condition même de l'export. `null` : la pièce `plan_cablage` n'est pas disponible, son propre motif suffit.",

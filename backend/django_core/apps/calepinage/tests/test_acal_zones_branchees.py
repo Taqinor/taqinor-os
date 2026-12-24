@@ -50,6 +50,7 @@ from .acal_livrables_helpers import (
     patch_materiel,
 )
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 _M_PAR_DEG = math.pi / 180.0 * 6378137.0
 _CONTRATS = Path(__file__).resolve().parents[1] / 'contract_samples'

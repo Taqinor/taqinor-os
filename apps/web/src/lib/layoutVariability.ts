@@ -48,6 +48,9 @@ export interface LayoutState {
   cells: LatticeCell[];
   /** Index occupés (sous-ensemble de [0, cells.length)). */
   occupied: Set<number>;
+  /** P102-01 — emplacements déjà couverts par un AUTRE pan : jamais proposés ni remplis ; un panneau qui s'y trouve
+   *  déjà peut seulement en sortir. Absent = aucun. */
+  readonly interdites?: ReadonlySet<number>;
 }
 
 /** Construit la lattice à partir des cellules pavées (toutes valides par construction). */
@@ -78,10 +81,11 @@ export function occupiedIndices(state: LayoutState): number[] {
   return [...state.occupied].sort((a, b) => a - b);
 }
 
-/** Index VIDES (cellules valides non occupées), triés. */
+/** Index VIDES (cellules valides non occupées, hors emplacements d'un autre pan), triés. */
 export function emptyIndices(state: LayoutState): number[] {
   const out: number[] = [];
-  for (const c of state.cells) if (!state.occupied.has(c.index)) out.push(c.index);
+  const interdites = state.interdites;
+  for (const c of state.cells) if (!state.occupied.has(c.index) && !interdites?.has(c.index)) out.push(c.index);
   return out;
 }
 
@@ -92,7 +96,7 @@ export function isLatticeCell(state: LayoutState, index: number): boolean {
 
 /** Une cellule est-elle VALIDE comme cible (existe ET vide) ? */
 export function isValidEmptyTarget(state: LayoutState, index: number): boolean {
-  return isLatticeCell(state, index) && !state.occupied.has(index);
+  return isLatticeCell(state, index) && !state.occupied.has(index) && !state.interdites?.has(index);
 }
 
 /** Distance ENU² entre deux cellules (au carré : suffit pour comparer/trier). */
@@ -127,8 +131,9 @@ export function nearestCell(state: LayoutState, x: number, y: number): number {
 export function nearestEmptyCell(state: LayoutState, x: number, y: number): number {
   let best = -1;
   let bestD = Infinity;
+  const interdites = state.interdites;
   for (const c of state.cells) {
-    if (state.occupied.has(c.index)) continue;
+    if (state.occupied.has(c.index) || interdites?.has(c.index)) continue;
     const d = dist2(c, { cx: x, cy: y });
     if (d < bestD) {
       bestD = d;
@@ -230,8 +235,9 @@ export function removeLast(state: LayoutState): { ok: boolean; count: number } {
  */
 export function resetToOptimal(state: LayoutState, optimalCount: number): void {
   const n = Math.max(0, Math.min(state.cells.length, Math.trunc(Number.isFinite(optimalCount) ? optimalCount : 0)));
+  const interdites = state.interdites;
   state.occupied.clear();
-  for (let i = 0; i < n; i++) state.occupied.add(i);
+  for (const c of state.cells) if (state.occupied.size < n && !interdites?.has(c.index)) state.occupied.add(c.index);
 }
 
 /**
@@ -242,14 +248,15 @@ export function resetToOptimal(state: LayoutState, optimalCount: number): void {
  * remplir » = poser un panneau sur chaque emplacement physiquement valide, sans jamais
  * dépasser la surface utile (Σ empreintes ≤ surface utile, garanti par la lattice).
  *
- * Renvoie le comptage résultant (= cells.length). MUTE l'état. Aucun chiffre inventé :
+ * Renvoie le comptage résultant (toutes les cellules, moins celles d'un autre pan). MUTE l'état. Aucun chiffre inventé :
  * on ne fait qu'ajouter des cellules DÉJÀ validées par le packing. Le besoin (bill) ne
  * borne PAS ce remplissage — c'est l'action « poser le maximum qui tient » ; l'appelant
  * signale si cela dépasse le besoin (surproduction non rémunérée) via ses readouts.
  */
 export function fillAll(state: LayoutState): { ok: boolean; count: number } {
   const before = state.occupied.size;
-  for (const c of state.cells) state.occupied.add(c.index);
+  const interdites = state.interdites;
+  for (const c of state.cells) if (!interdites?.has(c.index)) state.occupied.add(c.index);
   return { ok: state.occupied.size > before, count: state.occupied.size };
 }
 
@@ -350,6 +357,7 @@ export function planGroupMove(
   const group = new Set(members);
   const taken = new Set<number>();
   const targets: number[] = [];
+  const interdites = state.interdites;
   for (const i of members) {
     const cell = state.cells[i];
     const wantX = cell.cx + dx;
@@ -361,6 +369,7 @@ export function planGroupMove(
       // et jamais une cellule déjà attribuée à un autre membre.
       if (taken.has(c.index)) continue;
       if (state.occupied.has(c.index) && !group.has(c.index)) continue;
+      if (c.index !== i && interdites?.has(c.index)) continue; // P102-01 — l'emplacement d'un autre pan
       const d = (c.cx - wantX) ** 2 + (c.cy - wantY) ** 2;
       if (d < bestD) {
         bestD = d;
@@ -432,9 +441,14 @@ export function nudgeAzimuthDeg(currentDeg: number, deltaDeg: number): number {
 export function hasManualEdits(state: LayoutState | null | undefined, optimalCount: number): boolean {
   if (!state) return false;
   const n = Math.max(0, Math.min(state.cells.length, Math.trunc(Number.isFinite(optimalCount) ? optimalCount : 0)));
-  if (state.occupied.size !== n) return true;
-  for (let i = 0; i < n; i++) if (!state.occupied.has(i)) return true;
-  return false;
+  // les `n` premiers rangs du pavage (hors `sauf`) sont-ils exactement les rangs occupés ?
+  const premiers = (sauf?: ReadonlySet<number>) => {
+    const rangs: number[] = [];
+    for (let i = 0; i < state.cells.length && rangs.length < n; i++) if (!sauf?.has(i)) rangs.push(i);
+    return state.occupied.size === rangs.length && rangs.every((i) => state.occupied.has(i));
+  };
+  if (premiers()) return false;
+  return !state.interdites?.size || !premiers(state.interdites); // P102-01 — l'optimum laisse vides les emplacements d'un autre pan
 }
 
 /**

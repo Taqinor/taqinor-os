@@ -1,25 +1,25 @@
 /**
- * ACAL891 — la LIMITE de modules au-delà de laquelle l'atelier n'est plus fluide, et le refus
- * nommé d'un remplissage qui la dépasserait.
+ * ACAL891 — la LIMITE de « Remplir automatiquement » et le refus nommé au-delà.
  *
- * La limite est une MESURE (ACAL890 : `frontend/e2e/calepinage-perf.limite.json`, écrit par
- * `CAL_PERF_ECRIRE=1`, jamais tapé à la main), lue ICI à la construction. Fichier absent ou
- * `limite_modules` nul ⇒ AUCUNE limite, donc aucun refus : on n'invente pas de plafond.
+ * C'est le plafond DUR de la maison (2 000 panneaux, décision du 23/10). La limite du PRODUIT n'est plus lue dans
+ * `frontend/e2e/calepinage-perf.limite.json` : ce fichier est le seuil du garde de performance, qui ne trace que 500
+ * modules sur le runner de CI ; 500 n'était pas la fin de la fluidité. Mesures qui couvrent 2 000 (sans carte
+ * graphique) : atelier, banc du 20/12, pire glissé 400 ms sous le seuil de 500 ms (`mesures_locales_sans_gpu`) ;
+ * moteur seul (page publique), 23/12, 2 158 modules : remplissage 137 ms, glissé 152 ms. Relever ce nombre
+ * demande une nouvelle mesure ET une décision.
  */
-const MESURE = import.meta.glob('/e2e/calepinage-perf.limite.json', {
-  eager: true, import: 'default',
-}) as Record<string, { limite_modules?: number | null }>;
+export const PLAFOND_MODULES = 2000;
 
-/** La limite mesurée de modules, ou `null` quand elle n'a pas été relevée. */
+/** La limite de modules du remplissage automatique (`null` = aucune, pour `refusLimiteModules`). */
 export function limiteModules(): number | null {
-  const limite = Object.values(MESURE)[0]?.limite_modules;
-  return typeof limite === 'number' && Number.isFinite(limite) && limite > 0 ? limite : null;
+  return PLAFOND_MODULES;
 }
 
 /** Le refus à afficher si `total` modules dépasseraient `limite` ; `null` = rien à refuser. */
 export function refusLimiteModules(total: number, limite: number | null): string | null {
   if (limite === null || !(total > limite)) return null;
-  return `Au-delà de ${limite.toLocaleString('fr-FR')} modules, l’atelier n’est plus fluide : réduisez le toit ou posez par parties.`;
+  const n = (v: number) => v.toLocaleString('fr-FR');
+  return `« Remplir automatiquement » est limité à ${n(limite)} panneaux par zone et ce toit en recevrait ${n(total)} : réduisez le contour, ou tracez le toit en plusieurs zones.`;
 }
 
 /** La note « Toit rempli automatiquement » : surplus dit quand le remplissage dépasse le besoin. */

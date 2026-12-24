@@ -764,6 +764,12 @@ class RapportDePompageTest(unittest.TestCase):
             self.assertNotIn(code, codes)
         self.assertIn('pompage', codes)
 
+    def test_p102_14_toit_raccorde_sans_section_pompage(self):
+        """P102-14 — un pompage resté stocké n'entre pas dans le rapport d'un toit
+        d'un autre marché ; marché inconnu : la section reste."""
+        self.assertNotIn('data-section="pompage"', self.page('residentiel'))
+        self.assertIn('data-section="pompage"', self.page(None))
+
     def synthese(self, volumes):
         stocke = copy.deepcopy(POMPAGE_STOCKE)
         stocke['pompage_dernier']['volumes'] = volumes
@@ -838,10 +844,15 @@ class RapportDePompageTest(unittest.TestCase):
             NU, resultat=resultat(),
             resultat_stocke=copy.deepcopy(POMPAGE_STOCKE), site=SITE,
             identite=IDENTITE, styles=STYLES, paginer=False)
-        for marche in ('residentiel', 'commercial', 'industriel', None):
+        # P102-14 — marché connu et non agricole : la section pompage, seule, sort.
+        sans_pompe = html_du_rapport(
+            NU, resultat=resultat(), resultat_stocke={}, site=SITE,
+            identite=IDENTITE, styles=STYLES, paginer=False)
+        for marche in ('residentiel', 'commercial', 'industriel'):
             with self.subTest(marche=marche):
-                self.assertEqual(self.page(marche), aujourd_hui)
-        self.assertIn('Production annuelle P50', aujourd_hui)
+                self.assertEqual(self.page(marche), sans_pompe)
+        self.assertEqual(self.page(None), aujourd_hui)
+        self.assertIn('Production annuelle P50', sans_pompe)
 
 
 class HorsReseauTest(unittest.TestCase):
@@ -1020,8 +1031,14 @@ class AutoconsommationTest(unittest.TestCase):
         return autoconsommation.html_de_section({'resultat': res})
 
     def test_imprime_les_valeurs_de_l_exemple_du_contrat(self):
+        from apps.calepinage.services.etapes.autoconsommation import DEFINITION_TAUX
         from apps.calepinage.services.rapport import energie_kwh_fr
         res = resultat()
+        # L'échantillon est la réponse SERVIE (sans code de règle, N18) ; le
+        # rapport, lui, lit la valeur RANGÉE, qui le porte encore.
+        servie = res['autoconsommation']['definition']
+        self.assertEqual(DEFINITION_TAUX.replace(' (règle COUV-AUTO)', ''), servie)
+        res['autoconsommation']['definition'] = DEFINITION_TAUX
         page = self.section(res)
         for taux in ('62,0 %', '71,0 %', '58,0 %'):
             self.assertIn(taux, page)
@@ -1030,10 +1047,8 @@ class AutoconsommationTest(unittest.TestCase):
             self.assertIn('>%s<' % energie_kwh_fr(energie[cle]), page)
         from html import escape
         # Le code interne de la règle ne s'imprime jamais.
-        definition = res['autoconsommation']['definition']
-        self.assertIn('(règle COUV-AUTO)', definition)
-        self.assertIn(escape(definition.replace(' (règle COUV-AUTO)', '')),
-                      page)
+        self.assertIn('(règle COUV-AUTO)', DEFINITION_TAUX)
+        self.assertIn(escape(servie), page)
         self.assertNotIn('COUV-AUTO', page)
         self.assertIn('96', page)  # heures écrêtées du plafond
         total = res['batterie']['total']

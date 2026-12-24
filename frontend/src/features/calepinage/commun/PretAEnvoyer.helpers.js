@@ -21,6 +21,7 @@ export const ETAPE_DU_CODE = {
   conception_perimee: 'toit',
   pentes_confirmees: 'toit',
   obstacle_hors_pan: 'toit',
+  pans_superposes: 'toit',
   pans_vides: 'toit',
   kwc_coherent: 'panneaux',
   taille_sans_facture: 'panneaux',
@@ -144,8 +145,11 @@ export const inviteAAffecter = (c) => (CODES_CHAINE.includes(c?.code) && c.etat 
 
 /** La cible de « Régler » : celle du premier point servi quand il en porte une, sinon celle du contrôle. */
 export function cibleDuReglage(controle) {
-  const cible = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  const servie = pointsServis(controle).find((p) => p.cible?.onglet)?.cible ?? controle?.cible
+  // N15-BOUTON — la facture servie sans onglet ni lead (la cible ne porte aucun id : pas de lien vers la fiche) : le geste
+  // s'ouvre à l'étape Panneaux, au lieu d'un point sans bouton.
+  const cible = servie?.champ === 'facture' && !servie.onglet && !servie.lead ? { etape: 'panneaux', onglet: '', champ: '' } : servie
   // ACAL864 (20/12) — une cible servie sans onglet (« Poser les panneaux ») ouvre son ÉTAPE : son premier onglet,
-  // (sans champ : la facture garde sa règle T4-U4-014), marqué `etapeSeule` (la coque montre alors l'écran de l'étape, jamais la feuille « Avancé »).
+  // marqué `etapeSeule` (la coque montre alors l'écran de l'étape, jamais la feuille « Avancé »).
   return cible && !cible.onglet && cible.etape && !cible.champ ? { ...cible, onglet: premierOngletEtape(cible.etape), etapeSeule: true } : cible
 }

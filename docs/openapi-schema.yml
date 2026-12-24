@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5395, operations: 8265, components: 4160}
+counts: {paths: 5399, operations: 8271, components: 4162}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -697,6 +697,7 @@ operations:
 - delete /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_destroy
 - get /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_retrieve
 - patch /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ -> django_calepinage_calepinages_variantes_partial_update
+- post /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/ne-plus-retenir/ -> django_calepinage_calepinages_variantes_ne_plus_retenir_create
 - post /api/django/calepinage/calepinages/{id}/variantes/{variante_id}/retenir/ -> django_calepinage_calepinages_variantes_retenir_create
 - get /api/django/calepinage/calepinages/{id}/versions/ -> django_calepinage_calepinages_versions_list
 - get /api/django/calepinage/calepinages/{id}/versions/{version_id}/diff/ -> django_calepinage_calepinages_versions_diff_retrieve
@@ -711,6 +712,8 @@ operations:
 - get /api/django/calepinage/moteur/resultat/{job_id}/ -> django_calepinage_moteur_resultat_retrieve
 - get /api/django/calepinage/parametres/ -> django_calepinage_parametres_retrieve
 - put /api/django/calepinage/parametres/ -> django_calepinage_parametres_update
+- get /api/django/calepinage/parametres/facteur-co2/ -> django_calepinage_parametres_facteur_co2_retrieve
+- put /api/django/calepinage/parametres/facteur-co2/ -> django_calepinage_parametres_facteur_co2_update
 - get /api/django/calepinage/parametres/profils-types/ -> django_calepinage_parametres_profils_types_retrieve
 - put /api/django/calepinage/parametres/profils-types/ -> django_calepinage_parametres_profils_types_update
 - post /api/django/calepinage/parametres/recalculer-simulations/ -> django_calepinage_parametres_recalculer_simulations_create
@@ -4874,6 +4877,7 @@ operations:
 - delete /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_destroy
 - get /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_retrieve
 - patch /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ -> v1_calepinage_calepinages_variantes_partial_update
+- post /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/ne-plus-retenir/ -> v1_calepinage_calepinages_variantes_ne_plus_retenir_create
 - post /api/v1/calepinage/calepinages/{id}/variantes/{variante_id}/retenir/ -> v1_calepinage_calepinages_variantes_retenir_create
 - get /api/v1/calepinage/calepinages/{id}/versions/ -> v1_calepinage_calepinages_versions_list
 - get /api/v1/calepinage/calepinages/{id}/versions/{version_id}/diff/ -> v1_calepinage_calepinages_versions_diff_retrieve
@@ -4888,6 +4892,8 @@ operations:
 - get /api/v1/calepinage/moteur/resultat/{job_id}/ -> v1_calepinage_moteur_resultat_retrieve
 - get /api/v1/calepinage/parametres/ -> v1_calepinage_parametres_retrieve
 - put /api/v1/calepinage/parametres/ -> v1_calepinage_parametres_update
+- get /api/v1/calepinage/parametres/facteur-co2/ -> v1_calepinage_parametres_facteur_co2_retrieve
+- put /api/v1/calepinage/parametres/facteur-co2/ -> v1_calepinage_parametres_facteur_co2_update
 - get /api/v1/calepinage/parametres/profils-types/ -> v1_calepinage_parametres_profils_types_retrieve
 - put /api/v1/calepinage/parametres/profils-types/ -> v1_calepinage_parametres_profils_types_update
 - post /api/v1/calepinage/parametres/recalculer-simulations/ -> v1_calepinage_parametres_recalculer_simulations_create
@@ -10428,6 +10434,7 @@ components:
 - CalepinageApprobationRequeteRequest
 - CalepinageArbitrerDevisCorpsRequest
 - CalepinageArchivage
+- CalepinageAsBuiltEnCours
 - CalepinageAssistantATraiter
 - CalepinageAssistantContenance
 - CalepinageAssistantDuLead
@@ -10492,6 +10499,7 @@ components:
 - CalepinageExplications
 - CalepinageExportLayout
 - CalepinageExportProjet
+- CalepinageFacteurCo2
 - CalepinageFixationBom
 - CalepinageFixationChoix
 - CalepinageFixationRequeteRequest
@@ -10605,6 +10613,7 @@ components:
 - CalepinageTroncons
 - CalepinageVariante
 - CalepinageVarianteCorpsRequest
+- CalepinageVarianteNePlusRetenir
 - CalepinageVariantesParModule
 - CalepinageVersionLigne
 - CalepinageVersionRestauree
@@ -11455,7 +11464,6 @@ components:
 - GabaritDocumentCustom
 - GabaritDocumentCustomCibleEnum
 - GammeEnvoiEnum
-- GardeEnum
 - GedAnalytiqueGed
 - GedArchivageLegalCorpsRequest
 - GedArchiverLegalementCorpsRequest

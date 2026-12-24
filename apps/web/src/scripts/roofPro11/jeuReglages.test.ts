@@ -10,6 +10,9 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 import { describe, it, expect } from 'vitest';
 import { panVierge } from './zones';
+import { panDeTest } from './harnaisAtelier'; // ACAL2088
+import { motifPanExistant } from './panExistant'; // ACAL2088
+import { ouvrirBoiteReport } from './boiteReport.testutil';
 import {
   CLES_JEU,
   MODES_POSE_AFFLEURANTS,
@@ -217,5 +220,36 @@ describe('ACAL554 — appliquer les réglages d’un pan à d’autres pans', ()
     const b = pan('B', { moduleId: 'X' });
     appliquerReglagesAuxPans(pan('A'), [b]);
     expect(b.moduleId).toBeUndefined();
+  });
+  it('ACAL2088 — un pan « existant » ne reçoit aucun réglage : module, type de toit, pente, face, pose et résultat intacts', () => {
+    const a = pan('A', { moduleId: 'M550', roofType: 'flat', pitchDeg: 0, facingAzimuthDeg: 200, facingManual: true });
+    const pose = { panels: 8 };
+    const b = pan('B', { existant: true, moduleId: 'ANCIEN', roofType: 'pitched', pitchDeg: 22, facingAzimuthDeg: 90, result: pose, renderPlan: {} });
+    const avant = structuredClone(b);
+    const c = pan('C', { roofType: 'pitched', pitchDeg: 30 });
+    expect(appliquerReglagesAuxPans(a, [b, c])).toEqual([]); // jamais compté parmi les pans écrasés
+    expect(b).toEqual(avant);
+    expect(c.moduleId).toBe('M550');
+  });
+});
+
+// ACAL2088 (contre ACAL574) — la boîte ne propose pas un pan « existant ».
+describe('ACAL2088 — la boîte « Appliquer ces réglages à… » et le pan existant', () => {
+  it('case désactivée avec le motif unique ; hors des cibles, du compte et des « Déjà réglés à la main »', () => {
+    const areas = [
+      panDeTest('area-1', { label: 'Zone 1' }),
+      panDeTest('area-2', { label: 'Zone 2', existant: true, moduleId: 'ANCIEN' }),
+      panDeTest('area-3', { label: 'Zone 3' }),
+    ];
+    const { boite: ouverte, fermer } = ouvrirBoiteReport(areas);
+    try {
+      const boite = ouverte!;
+      const cases = [...boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+      expect(cases.map((c) => [c.value, c.disabled])).toEqual([['area-2', true], ['area-3', false]]);
+      expect(cases[0].parentElement!.textContent).toBe(motifPanExistant(areas[1], 1));
+      for (const c of cases) c.checked = true; // même cochée de force, la case désactivée n'est pas une cible
+      boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!.click();
+      expect(boite.querySelector('#rp9-pan-report-note')!.textContent).toBe('1 pans seront re-pavés.');
+    } finally { fermer(); }
   });
 });

@@ -35,6 +35,7 @@ from .acal_livrables_helpers import patch_materiel
 from .test_acal_multi_pans import _ClientParOrientation, _layout, _zone
 from .test_api_liste import BaseApiCalepinage, url_detail
 from .test_calx5_simulation import MATERIEL
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 
 class SimulerVarianteTest(BaseApiCalepinage):

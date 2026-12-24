@@ -33,11 +33,13 @@ Run (essais purs) :
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from apps.calepinage.services import rapport_ombrage
 from apps.calepinage.services.rapport import RapportRefuse
 from apps.calepinage.models import Calepinage
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 MATRICE_12X24 = [[0.6] * 24 for _ in range(12)]
 
@@ -312,6 +314,34 @@ class AvertissementSansCourseDuSoleilTest(unittest.TestCase):
                       rapport['avertissements'])
 
 
+class MasquesEmployesTest(unittest.TestCase):
+    """P102-13 — le rapport d'ombrage dit ce que la SIMULATION a employé."""
+
+    def html(self, resultat):
+        calepinage = FauxCalepinage(roof_layout={
+            'shading12x24': MATRICE_12X24, 'zones': [],
+            'horizonProfile': {'points': [{'azimuthDeg': 90, 'heightDeg': 4}]}})
+        with mock.patch.object(rapport_ombrage, 'html_carte_de_chaleur',
+                               return_value=''):
+            return rapport_ombrage._html_du_rapport_ombrage(
+                calepinage, resultat=resultat, etat={}, styles={},
+                identite={'titre_document': 'Ombrage'}, site={})
+
+    def test_matrice_ecartee_et_horizon_non_employe_sont_dits(self):
+        resultat = dict(_resultat(PANS_DEUX), meteo={'horizon': {'origine': 'aucun'}}, cascade={
+            'etapes': [{'etape': 'ombrage_proche', 'kwh_apres': None,
+                        'motif_omission': 'Matrice écartée.'}]})
+        page = self.html(resultat)
+        self.assertIn('non employée par la simulation', page)
+        self.assertIn('La simulation n’a employé aucun masque d’horizon.', page)
+
+    def test_masques_appliques_restent_dits_employes(self):
+        resultat = dict(_resultat(PANS_DEUX), cascade={'etapes': [
+            {'etape': 'ombrage_proche', 'kwh_apres': 900.0},
+            {'etape': 'horizon', 'kwh_apres': 890.0}]})
+        self.assertNotIn('par la simulation', self.html(resultat))
+
+
 # ── ORM/DB/HTTP — exécutés par le job backend-tests (WeasyPrint présent) ───
 
 LAYOUT_OMBRAGE = {
@@ -468,3 +498,33 @@ class RapportOmbrageApiTest(BaseApiCalepinage):
         self.assertIn('déposée le', html)
         reponse = self.api.get(self._url(self.calepinage))
         self.assertEqual(reponse.status_code, 200)
+
+
+class ChampAuSolSansToitTest(unittest.TestCase):
+    """Un champ au sol seul n'est pas un « toit » dans le rapport d'ombrage."""
+
+    def test_le_genre_sans_toit(self):
+        from apps.calepinage.services.feuille_surface_terrain import (
+            genre_sans_toit,
+        )
+
+        champ = {'poseSurfaces': [{'id': 's1', 'kind': 'sol'}]}
+        ombriere = {'poseSurfaces': [{'id': 's1', 'kind': 'ombriere'}]}
+        pan = {'zones': [{'id': 'z', 'vertices': [[0, 0], [1, 0], [1, 1]]}]}
+        self.assertEqual(genre_sans_toit(champ), 'sol')
+        self.assertEqual(genre_sans_toit(ombriere), 'ombriere')
+        self.assertIsNone(genre_sans_toit(dict(champ, **pan)))
+        self.assertIsNone(genre_sans_toit({}))
+
+    def test_la_chaine_la_plus_faible_dit_le_champ(self):
+        from apps.calepinage.services.rapport_ombrage import _table_blocs
+
+        bloc = {'libelle': 'A', 'acces_solaire': None, 'tof': None, 'tsrf': None,
+                'motif_omission_tof': '', 'methode_acces': '',
+                'chaine_la_plus_faible': {'chaine': 1, 'raison': 'x'}}
+        cles = {'pan': 'A', 'modules': 4, 'kwc': 2.2, 'azimut_deg': 180,
+                'inclinaison_deg': 20, 'acces_solaire_moyen_pct': None,
+                'acces_solaire_min_pct': None}
+        html = _table_blocs([dict(cles, **bloc)], 'fr', 'du champ au sol')
+        self.assertIn('la plus faible du champ au sol', html)
+        self.assertNotIn('du toit', html)

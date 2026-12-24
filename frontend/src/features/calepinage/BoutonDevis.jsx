@@ -19,7 +19,7 @@ import { useRefusPublie } from './production/refusPublie'
 import calepinageApi from '../../api/calepinageApi'
 import { direSansReponse, genererSansDoublon, relireApresEcriture } from './delaiReseau'
 import {
-  DELAI_CREATION_VERSION_MS, libelleCreationVersion, relireCreationVersion, versionCreeeRelue,
+  DELAI_CREATION_VERSION_MS, libelleBoutonVersion, libelleCreationVersion, relireCreationVersion, versionCreeeRelue,
 } from './useVersion2AConfirmer'
 import { formatMAD, formatNumber } from '../../lib/format'
 import { toastSuccess, toastWarning } from '../../lib/toast'
@@ -203,6 +203,9 @@ function messageDevisNonModifie(motif, devis = null) {
    change pas : la carte le dit avant d'agir, la réponse (`version_creee`) nomme la version 2 et la relie. */
 export const MESSAGE_ENVOYE_VERSION_2 = 'Ce devis a déjà été envoyé : la mise à jour crée une version 2, le devis '
   + 'envoyé ne change pas.'
+// ACAL2146 — la même phrase avec le numéro SERVI (3 au deuxième envoi) ; sans numéro, « une nouvelle version ».
+const messageEnvoyeVersion = (version) => MESSAGE_ENVOYE_VERSION_2.replace('une version 2',
+  Number.isFinite(version) ? `une version ${version}` : 'une nouvelle version')
 export const MESSAGE_RIEN_A_CHANGER = 'Rien à changer : le devis porte déjà cette conception. Rien n’a été écrit.'
 export const MESSAGE_BROUILLON_MIS_A_JOUR = 'Le devis brouillon sera mis à jour.'
 /* Passe-outre du directeur (vague 2) — l'aperçu d'un devis accepté, refusé ou expiré n'est servi qu'au Directeur
@@ -321,7 +324,7 @@ export function libelleDevisOccupe(phase, { attente = false, resynchro = false }
 }
 
 function phraseStatutApercu(apercu) {
-  if (apercu?.statut === 'envoye') return MESSAGE_ENVOYE_VERSION_2
+  if (apercu?.statut === 'envoye') return messageEnvoyeVersion(apercu.version_creee?.version)
   if (LIBELLES_FIGES[apercu?.statut]) return `Ce devis est ${LIBELLES_FIGES[apercu.statut]} : ${MESSAGE_FIGE_MODIFIE}`
   return MESSAGE_BROUILLON_MIS_A_JOUR
 }
@@ -416,7 +419,7 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
         {!refusAnnonce && <button type="button" onClick={onConfirmer} disabled={enCours} data-testid="cal-devis-resync-confirmer"
           className="inline-flex min-h-[44px] items-center border border-brass-400 px-4 py-2 text-sm font-bold text-primary-text disabled:cursor-not-allowed disabled:opacity-60">
           {creation ? libelleCreationVersion(apercu?.version_creee?.version)
-            : apercu?.statut === 'envoye' ? 'Créer la version 2' : 'Confirmer et resynchroniser'}
+            : apercu?.statut === 'envoye' ? libelleBoutonVersion(apercu.version_creee?.version) : 'Confirmer et resynchroniser'}
         </button>}
         <button type="button" onClick={onAnnuler} disabled={enCours} data-testid="cal-devis-resync-annuler"
           className="inline-flex min-h-[44px] items-center border border-border px-4 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60">
@@ -477,7 +480,7 @@ function BoutonDevisCalepinage(props) {
 }
 
 function BoutonDevisCalepinageRendu({
-  calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire,
+  calepinageId, detail = null, parcours = null, lectureSeule = false, onRecharger, onRelire, onRafraichir,
   enregistrerAvant = null, aDesRetouches = null,
   // ACAL311 (rejeu P5.5) — faux tant que la scène de l'atelier n'est pas hydratée :
   // `enregistrerAvant` refuserait (rien n'est écrit avant l'hydratation).
@@ -574,7 +577,7 @@ function BoutonDevisCalepinageRendu({
   const [demandeChoix, setDemandeChoix] = useIssueRetenue(calepinageId, 'choixArticle', utilisateurId)
   const [devisEnEcart, setDevisEnEcart] = useState(null)
   const demanderLeChoix = (refus) => setDemandeChoix((avant) => ({
-    n: (avant?.n ?? 0) + 1, detail: refus.detail, articles: refus.ecarts }))
+    n: (avant?.n ?? 0) + 1, detail: refus.detail }))
   const apercuPerime = useRef(false) // le dernier sync-devis a répondu 409 `apercu_perime` (ou `version_a_confirmer` : sa phrase)
   // Passe-outre du directeur (vague 2) — le Directeur a passé outre dans CE geste (enregistrement de la scène ou
   // aperçu) : l'aperçu puis sa confirmation portent l'en-tête, sans reposer la question.
@@ -767,7 +770,7 @@ function BoutonDevisCalepinageRendu({
       // Lot 69 (D-ACAL-73) — `version_a_confirmer` : le serveur n'a rien écrit et demande la confirmation de la version 2.
       // Ce n'est pas une erreur : l'aperçu est relu et DIT ce que la version 2 portera (`syncConfirmee`).
       if (statut === 409 && data?.code === 'version_a_confirmer') {
-        apercuPerime.current = data?.version_annoncee?.message || MESSAGE_ENVOYE_VERSION_2
+        apercuPerime.current = data?.version_annoncee?.message || messageEnvoyeVersion(data?.version_annoncee?.version)
         return null
       }
       if (statut === 409 && data?.code === 'choix_article') {
@@ -1041,7 +1044,7 @@ function BoutonDevisCalepinageRendu({
     const annonce = annonceSync.current
     // Lot 69 (version2-duree) — créer la version 2 a son propre délai (celui du serveur) et sa phrase d'attente ; une
     // réponse qui manque est relue avant d'être dite (pas de toast « La réponse n'est pas arrivée » pendant la relecture).
-    const creationVersion = corps.apercu_confirme && annonce?.remplace ? (annonce.version ?? 2) : null
+    const creationVersion = corps.apercu_confirme && annonce?.remplace ? (annonce.version ?? 'nouvelle') : null
     if (creationVersion) config.timeout = DELAI_CREATION_VERSION_MS
     setVersionEnCreation(creationVersion)
     const res = await executer(
@@ -1413,8 +1416,11 @@ function BoutonDevisCalepinageRendu({
       {devisLie?.statut === 'brouillon' && !lectureSeule && !apercuResync && (
         <EcartsDevis calepinageId={calepinageId} signature={detail?.layout_hash ?? ''} desactive={desactive}
           demande={demandeChoix} onDifferences={setDevisEnEcart}
-          // « Garder le devis » change le calepinage : la fiche est relue (jamais la page rechargée), puis la mise à jour.
-          onChoisi={async (garde) => { if (garde === 'devis') await onRelire?.(); await apercevoir() }} />
+          // « Garder le devis » change le calepinage : fiche et dossier relus (jamais la page rechargée), puis la mise à jour.
+          onChoisi={async (garde) => {
+            if (Object.values(garde).includes('devis')) { onRelire?.(); await onRafraichir?.() }
+            await apercevoir()
+          }} />
       )}
 
       {/* ACAL1320 — ce que la resynchronisation changera, DIT avant d'agir ; rien n'est écrit avant « Confirmer ». */}

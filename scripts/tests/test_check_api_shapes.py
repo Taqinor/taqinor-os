@@ -1416,7 +1416,8 @@ class CalepinageApiGoldenTests(unittest.TestCase):
     RESOLUES = [
         "appliquerProfilDepart", "calculer", "catalogueMateriel", "comparerProjets",
         "controleChaine", "creer", "depuisLead",
-        "depuisModele", "duLead", "enregistrerProfilsTypes", "explications", "get", "importerProjet",
+        "depuisModele", "duLead", "enregistrerFacteurCo2", "enregistrerProfilsTypes", "explications",
+        "facteurCo2", "get", "importerProjet",
         "liste", "modeles", "modifier", "pose", "profilDepart", "profilsTypes",
         "recalculerSimulations", "resultat", "retirerProfilDepart", "suggererPentesIGN",
         "suggestionPenteDisponible", "supprimer", "update", "zonesLestage",

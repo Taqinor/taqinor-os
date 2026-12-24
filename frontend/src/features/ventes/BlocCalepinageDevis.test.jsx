@@ -31,10 +31,11 @@ vi.mock('../../api/calepinageApi', () => ({
 
 import ventesApi from '../../api/ventesApi'
 import {
-  DELAI_CREATION_VERSION_MS, DUREE_RELECTURE_VERSION_MS, INTERVALLE_RELECTURE_VERSION_MS,
+  DELAI_CREATION_VERSION_MS, DUREE_RELECTURE_VERSION_MS, INTERVALLE_RELECTURE_VERSION_MS, libelleCreationVersion,
 } from '../calepinage/useVersion2AConfirmer'
 import calepinageApi from '../../api/calepinageApi'
 import BlocCalepinageDevis from './BlocCalepinageDevis'
+import EcartsDevis from '../calepinage/commun/EcartsDevis'
 import { ECRITURE_LENTE } from '../calepinage/delaiReseau'
 import useVersion2AConfirmer, { MESSAGE_VERSION_NON_CONFIRMEE } from '../calepinage/useVersion2AConfirmer'
 
@@ -320,6 +321,26 @@ describe('BlocCalepinageDevis (CAL40 / CALX46)', () => {
       expect(screen.queryByTestId('cal-devis-version-creee')).toBeNull()
     })
 
+    it('ACAL2146 — deuxième envoi : la carte et le bouton nomment la version SERVIE (3), jamais 2', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+      preparer()
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({
+        data: { ...APERCU, version_creee: { ...APERCU.version_creee, version: 3 } } })
+      await resynchroniser()
+      expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('la mise à jour crée une version 3,')
+      expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer la version 3')
+    })
+
+    it('ACAL2146 — sans numéro servi : « une nouvelle version », aucun 2 supposé', async () => {
+      calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
+      preparer()
+      const { version: _sans, ...annonce } = APERCU.version_creee
+      calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: { ...APERCU, version_creee: annonce } })
+      await resynchroniser()
+      expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('la mise à jour crée une nouvelle version,')
+      expect(screen.getByTestId('cal-devis-resync-confirmer')).toHaveTextContent('Créer une nouvelle version')
+    })
+
     it('« Annuler » : l\u2019annonce se ferme, aucune confirmation n\u2019est envoyée', async () => {
       calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(A_CONFIRMER)
       preparer()
@@ -385,6 +406,23 @@ describe('useVersion2AConfirmer — délai dépassé à la création de la versi
     expect(result.current.etat.refus).toBe(MESSAGE_VERSION_NON_CONFIRMEE)
   })
 
+  it('ACAL2146 — version 3 restée sans réponse : le message et l’attente nomment la version 3', async () => {
+    const apercu = contratResync('exemple')
+    apercu.version_creee.version = 3
+    calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: apercu })
+    const vue = renderHook(() => useVersion2AConfirmer({ calepinageId: 7 }))
+    await act(async () => { await vue.result.current.annoncer(annonce409(), {}) })
+    calepinageApi.calepinages.syncDevis.mockRejectedValueOnce(delaiDepasse())
+    await act(async () => {
+      const envoi = vue.result.current.confirmer()
+      await vi.runAllTimersAsync()
+      await envoi
+    })
+    expect(vue.result.current.etat.refus).toContain('« Créer la version 3 »')
+    expect(libelleCreationVersion(3)).toBe('Création de la version 3…')
+    expect(libelleCreationVersion(undefined)).toBe('Création d’une nouvelle version…')
+  })
+
   it('version2-fin — calepinage occupé : la phrase du serveur, l’aperçu gardé, « Créer la version 2 » réessaie', async () => {
     vi.useRealTimers()
     const onCreee = vi.fn()
@@ -417,6 +455,42 @@ describe('P98-03 / P98-13 — matériel différent, et variante non liée', () =
     await waitFor(() => expect(screen.queryByTestId('cal-badge-a-jour')).toBeNull())
   })
 
+  // R104 — l'onduleur vendu, trop petit pour la pose, est le même des deux côtés : aucun écart, le devis reste « à jour ».
+  const JUGE = exempleContrat(APP, 'calepinage_ecarts_devis', 'exemple_onduleur_trop_petit')
+
+  it('R104 — « Quel matériel garder ? » dit l’onduleur trop petit, sans choix à faire ni devis « en écart »', async () => {
+    const onDifferences = vi.fn()
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: JUGE })
+    render(<EcartsDevis calepinageId={1} onDifferences={onDifferences} />)
+
+    const carte = await screen.findByTestId('cal-ecarts-devis')
+    expect(carte).toHaveTextContent('Quel matériel garder ?')
+    expect(screen.getByRole('status')).toHaveTextContent(JUGE.onduleur_du_devis)
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(onDifferences).not.toHaveBeenCalledWith(JUGE.devis.id)
+  })
+
+  it('R104 — avec un article à choisir, la phrase de l’onduleur s’ajoute à la question', async () => {
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: { ...ECARTS, onduleur_du_devis: JUGE.onduleur_du_devis } })
+    render(<EcartsDevis calepinageId={1} />)
+
+    expect(await screen.findByText(JUGE.onduleur_du_devis)).toBeInTheDocument()
+    expect(screen.getByText(ECARTS.phrase)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Garder ce choix et mettre à jour' })).toBeInTheDocument()
+  })
+
+  it('R104 — page du devis : la phrase déjà lue sur la fiche n’est pas répétée, le devis reste « à jour »', async () => {
+    servirContrat('exemple_onduleur_trop_petit')
+    calepinageApi.calepinages.ecartsDevis.mockResolvedValue({ data: JUGE })
+    render(<MemoryRouter><BlocCalepinageDevis devisId={JUGE.devis.id} statut="brouillon" /></MemoryRouter>)
+
+    await waitFor(() => expect(calepinageApi.calepinages.ecartsDevis).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getAllByText(JUGE.onduleur_du_devis)).toHaveLength(1)
+    expect(screen.getByTestId('cal-badge-a-jour')).toBeInTheDocument()
+  })
+
   it('P98-03 — 409 `choix_article` de « Resynchroniser » : le choix s’ouvre, puis la mise à jour est relancée', async () => {
     const refus = exempleContrat(APP, 'calepinage_apercu_resync', 'reponse_409_choix_article')
     const lus = { ...ECARTS, ecarts: [{ ...ECARTS.ecarts[0], ...refus.ecarts[0] }] }
@@ -435,7 +509,7 @@ describe('P98-03 / P98-13 — matériel différent, et variante non liée', () =
     fireEvent.click(screen.getByRole('button', { name: 'Garder ce choix et mettre à jour' }))
 
     expect(await screen.findByTestId('cal-devis-resync-apercu')).toBeInTheDocument()
-    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toBe('calepinage')
+    expect(calepinageApi.calepinages.arbitrerDevis.mock.calls[0][1].garde).toEqual({ onduleur: 'calepinage' })
     expect(calepinageApi.calepinages.syncDevis).toHaveBeenCalledTimes(1)
   })
 

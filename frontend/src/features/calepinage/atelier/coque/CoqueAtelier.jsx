@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { ecouterMateriel } from '../../../../api/calepinageMateriel'
@@ -21,8 +21,9 @@ import {
 } from '../../commun/lecturePretAEnvoyer'
 import { ContexteDevisSigne } from '../../commun/devisSigne'
 import { useRefusPublie } from '../../production/refusPublie'
+import BandeauArchive from './BandeauArchive'
 import BandeauDevisLie from './BandeauDevisLie'
-import { simulationPartielle } from '../../production/chiffresServis'
+import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
@@ -34,7 +35,7 @@ import PanneauEtape from './PanneauEtape'
 import { BoutonOr } from './primitives'
 import RailEtapes from './RailEtapes'
 import { useToastsHorsDuBouton } from './toastsAtelier'
-import { RAISON_LECTURE_SEULE } from '../../conflitEcriture'
+import { raisonLectureSeule } from '../../conflitEcriture'
 
 /* ============================================================================
    COQUE (maquettes 22/11) — L'ATELIER PLEIN ÉCRAN DU MODULE CALEPINAGE.
@@ -97,6 +98,8 @@ export const REFUS_SANS_TOIT = 'Tracez d’abord le toit ou la surface de pose :
 const GARDE_FEUILLE = '.cal-coque-avance, [data-testid="cal-rail-avance"], [role="dialog"], [role="alertdialog"], '
   + '[role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [data-sonner-toaster]'
 const AUTRE_DIALOGUE = '[role="dialog"]:not(.cal-coque-avance), [role="alertdialog"], [aria-modal="true"]'
+// Une liste de choix ouverte DEPUIS la feuille (lead, client) flotte hors d'elle, en `role="dialog"` : elle en fait partie.
+const LISTE_FLOTTANTE = '[data-radix-popper-content-wrapper]'
 const ESSAIS_DIALOGUE_MS = [50, 400, 1500]
 
 function useFermetureFeuille(feuille, fermer, cleLieu) {
@@ -111,9 +114,9 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
   useEffect(() => {
     if (!feuille) return undefined
     const dialoguesHors = () => [...document.querySelectorAll(AUTRE_DIALOGUE)]
-      .filter((d) => !d.closest('.cal-coque-avance')).length
+      .filter((d) => !d.closest(`.cal-coque-avance, ${LISTE_FLOTTANTE}`)).length
     const minuteurs = []
-    const echap = (e) => { if (e.key === 'Escape') fermerRef.current() }
+    const echap = (e) => { if (e.key === 'Escape' && !e.target?.closest?.(LISTE_FLOTTANTE)) fermerRef.current() }
     const dehors = (e) => { if (!e.target?.closest?.(GARDE_FEUILLE)) fermerRef.current() }
     const dedans = (e) => {
       if (!e.target?.closest?.('.cal-coque-avance')) return
@@ -134,8 +137,9 @@ function useFermetureFeuille(feuille, fermer, cleLieu) {
   }, [feuille])
 }
 
-const etatSimulation = (data) => (data?.calcule_le && data?.simulation_perimee === false
-  ? `Simulation ${simulationPartielle(data) ? 'partielle' : 'à jour'} · ${formaterMomentCalcul(data.calcule_le)}` : null)
+// R104-3 — le verdict vient de `chiffresServis.js` (la nature servie), le même que l'étape Résultats ; ici, l'heure en plus.
+const etatSimulation = (data) => (data?.calcule_le && mentionSimulation(data)
+  ? `${mentionSimulation(data)} · ${formaterMomentCalcul(data.calcule_le)}` : null)
 
 /** Le résultat SERVI (`resultat/`) à toute étape : « Simulation à jour · HH:MM » à
     Résultats, et la ligne « N panneaux · x kWc (· onduleur) » du bandeau (maquettes). `null` tant qu'il n'est pas lu. */
@@ -308,16 +312,16 @@ function VersionCreee({ creee }) {
 const OUTILS_DESSIN = ['#rp9-clear', '#rp9-add-area', '#rp9-parcelle', '#rp9-parcelle-clear', '#rp9-formes-toit', '#rp9-toit-cotes',
   '#rp9-config > *'].join(', ')
 const OUTILS_LECTURE = '[data-mesure-kind], #rp9-mesure-list, #rp9-mesure-note, #rp9-sun-controls'
-function useOutilsDessinInertes(ferme) {
+function useOutilsDessinInertes(ferme, raison) {
   const groupe = useRef(null)
   useEffect(() => {
     if (!ferme) return undefined
     const outils = [...(groupe.current?.querySelectorAll(OUTILS_DESSIN) ?? [])]
       .filter((el) => !el.matches(OUTILS_LECTURE) && !el.querySelector(OUTILS_LECTURE))
     // Un élément `inert` ne reçoit plus le survol : la raison se pose sur son parent.
-    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', RAISON_LECTURE_SEULE) })
+    outils.forEach((el) => { el.setAttribute('inert', ''); el.parentElement?.setAttribute('title', raison) })
     return () => outils.forEach((el) => { el.removeAttribute('inert'); el.parentElement?.removeAttribute('title') })
-  }, [ferme])
+  }, [ferme, raison])
   return groupe
 }
 
@@ -328,7 +332,7 @@ export default function CoqueAtelier({
   ecranProps = {}, enregistreLe = null, onEtape = null, onReviser = null, renderAtelierPanneaux = null,
 }) {
   const presentation = useContext(ContextePresentation)
-  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true)
+  const groupeToit = useOutilsDessinInertes(ecranProps.outilsFermes === true, raisonLectureSeule(ecranProps.contexte))
   useToastsHorsDuBouton() // ACAL2001 : les messages ne se posent plus sur le bouton d'étape
   const tiroir = useTiroir() && !presentation
   const [deplie, setDeplie] = useState(false)
@@ -359,6 +363,12 @@ export default function CoqueAtelier({
   const lieu = useLocation()
   useFermetureFeuille(feuille, () => setAvanceOuvert(false), `${lieu.pathname}${lieu.search}`)
   const carteVisible = cadre === CADRES.CARTE
+
+  // N7 — « Versions de la pose » est rangé sous Documents sans en être l'étape : en guidé, la barre garde allumée celle
+  // d'où l'on vient (aucune à l'arrivée par le lien). Ajustement au rendu, comme `ongletVu` plus bas.
+  const surLesVersions = !expert && cleActive === 'versions'
+  const [etapeDOrigine, setEtapeDOrigine] = useState(null)
+  if (!surLesVersions && etapeDOrigine !== cleEtape) setEtapeDOrigine(cleEtape)
 
   // T4-X3-007 — un lien SUIVI dans l'atelier (clic sur un lien qui change `?onglet=`) vers un panneau que l'écran de l'étape
   // ne monte pas ouvre la feuille « Avancé » sur lui. Le clic sur une étape change aussi `?onglet=` (vers son premier
@@ -440,7 +450,7 @@ export default function CoqueAtelier({
     setParametres(suivants, { state: { etapeChoisie: true } })
   }
   const choisirRef = useRef(choisirEtape)
-  useEffect(() => { choisirRef.current = choisirEtape })
+  useLayoutEffect(() => { choisirRef.current = choisirEtape }) // dès le commit : en effet passif, un clic lisait l'ancien refus
   const allerA = useCallback((cle) => choisirRef.current(cle), [])
   useEffect(() => { onEtape?.({ etape: cleEtape, expert, allerA }) }, [onEtape, cleEtape, expert, allerA])
   // ACAL1731 — l'étape où l'on s'arrête (choisie par l'URL) est mémorisée sur cet appareil : l'atelier y rouvre.
@@ -610,6 +620,7 @@ export default function CoqueAtelier({
           enregistrement={enregistrementVrai && <BarreEnregistrement {...enregistrementVrai} etatPropre={etatPropre}
             derniereVersionLe={detailServi.enteteLe} />} />
         <BandeauAlertes cache={!!presentation} calepinageId={calepinageId}>
+          <BandeauArchive contexte={ecranProps.contexte} calepinageId={calepinageId} onRecharger={ecranProps.onRecharger ?? null} />
           <BandeauDevisLie contexte={ecranProps.contexte} lectureSeule={ecranProps.lectureSeule === true}
             onReviser={onReviser} onPasserOutre={onPasserOutre} />
           <VersionCreee creee={lieu.state?.versionCreee} />
@@ -622,7 +633,7 @@ export default function CoqueAtelier({
           {alertes}
         </BandeauAlertes>
         <div id="rp9-studio" className="cal-coque-corps">
-          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={cleEtape} parcours={parcours} onChoisir={allerA}
+          <RailEtapes calepinageId={calepinageId} cache={!!presentation} etapeActive={surLesVersions ? etapeDOrigine : cleEtape} parcours={parcours} onChoisir={allerA}
             avance={feuille || (expert && !tiroir)} onAvance={setAvanceOuvert} />
           <main className="cal-coque-centre">
             <div id="rp9-studio-scene" className="cal-coque-scene" hidden={!carteVisible}>

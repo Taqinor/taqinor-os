@@ -147,6 +147,9 @@ export interface Ctx {
   pushWorkshopHistory?: () => void;
   /** P101-00 — jette la dernière photo d'« Annuler » (glissé repris par un second doigt). */
   jeterPhotoAtelier?: () => void;
+  /** P102-01 — retire des panneaux du pan ouvert (annulable, jamais le pan entier) et redessine la pose : posé par
+   *  `createLayoutEditor`, lu par `panneauxEnDouble.ts`. */
+  poseALaMain?: { retirer: (rangs: readonly number[]) => number; redessiner: () => void };
   /** Dalle vivante — repose la dalle grise (et le volume du bâtiment) du pan actif sur `vertices`, sans re-pavage :
    *  posé par la scène 3D (`dalleVivante.ts`), appelé à chaque pas du glissé d'un coin. Absent = rien. */
   dalleSuitContour?: () => void;
@@ -165,6 +168,20 @@ export interface Ctx {
    *  minimal anti-ombrage (jamais réduit — la physique reste tenue). Optionnel : absent/0 →
    *  calepinage identique à aujourd'hui. */
   rowGapExtraM?: number;
+  // — R105-12 : réglages de pose qui vivaient dans des fermetures privées, invisibles d'Annuler / Rétablir —
+  /** CAL87 — faîtage et écart entre chevrons de l'est-ouest SAISIS (m) ; `null`/absent = valeur par défaut affichée. */
+  ewRidgeGapM?: number | null;
+  ewInterTentGapM?: number | null;
+  /** CAL105 — priorité de remplissage choisie (absente = « Aucune ») et le décalage de pavage qu'elle a donné. */
+  prioriteRemplissage?: import('./optimizer').PrioriteRemplissage;
+  decalageRemplissage?: import('./reglagesPose').DecalageRemplissage;
+  /** W106 — la face courante vient-elle d'être déduite d'un pan voisin ? Pilote la note de face. */
+  facingAutoInferred?: boolean;
+  /** Dernière carte peinte, et la ligne de comparaison affichée (`null` = la pose du solveur vivant). */
+  carteAffichee?: (import('./types').CardData & { factureInconnue: boolean; sourceLabel?: string }) | null;
+  configAffichee?: import('./types').RenderConfigOpts | null;
+  /** Le geste de réglage en cours (`gesteReglage.ts`) : sa photo d'avant, empilée au plus une fois. */
+  gesteReglage?: import('./gesteReglage').GesteReglage | null;
 
   // — Besoin « panneaux nécessaires » de la zone active (mutable) —
   neededPanels: number;

@@ -4,10 +4,15 @@
 //   (a) Résultats Guidé 1440 × 900 : le graphique « Mois par mois » a une hauteur, et ses noms de mois sont au-dessus du pied.
 //   (b) Tracé Expert 1440 × 900 : la carte ne bouge pas quand la rangée des cotes cède la place à la saisie du coin.
 //   (c) Téléphone 390 × 664, étape Toit : la scène (la carte) mesure au moins 299 px (SCENE_COURTE_PX).
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test, expect } from '@playwright/test'
 import { uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi } from './helpers'
 
 const CAL = `${API_DJANGO}/calepinage`
+const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),
+  '../../backend/django_core/apps/calepinage/contract_samples/calepinage_resultat.json')
 
 // Fond de repli (ACAL377), comme calepinage-mesures-ecran.spec.js::carteRefusee.
 async function carteRefusee(context) {
@@ -52,22 +57,28 @@ async function ouvrirAtelier(page, id, { largeur, hauteur }) {
 // Deux images d'animation : la mise en page a rendu la main avant la mesure.
 const apresMiseEnPage = (page) => page.evaluate(() => new Promise((fin) => requestAnimationFrame(() => requestAnimationFrame(fin))))
 
-// FIXME (relecture lot 73) : aucun spec e2e ne sait obtenir le graphique « Mois par mois » (il exige une série mensuelle servie :
-// calepinage simulé AVEC panneaux posés + météo, ni exemple semé ni route bouchonnée dans le dépôt) ; un toit seul ne le monte pas.
-// Mesure laissée en `test.fixme` plutôt que de rougir au hasard ; à rebrancher quand un procédé de résultat semé existe.
-test.fixme('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa hauteur et ses noms de mois restent au-dessus du pied', async ({ page }) => {
+// ACAL2170 — le graphique « Mois par mois » n'existe que sur un résultat SIMULÉ avec une série mensuelle : la CI n'a ni météo ni
+// PVGIS, on sert donc l'exemple simulé du contrat committé (`calepinage_resultat.json`, `exemple`) à la place de `resultat/`.
+async function resultatSimule(context) {
+  const { exemple } = JSON.parse(readFileSync(CONTRAT_RESULTAT, 'utf8'))
+  await context.route(/\/calepinage\/calepinages\/\d+\/resultat\/(\?.*)?$/, (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const id = Number(route.request().url().match(/calepinages\/(\d+)\//)[1])
+    return route.fulfill({ json: { ...exemple, calepinage: id } })
+  })
+}
+
+test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa hauteur et ses noms de mois restent au-dessus du pied', async ({ page }) => {
   test.setTimeout(900_000)
   await carteRefusee(page.context())
+  await resultatSimule(page.context())
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Lot69 Resultats', { toit: true })
   await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
   await page.getByTestId('cal-etape-resultats').click()
   await expect(page.getByTestId('cal-etape-resultats')).toHaveAttribute('aria-current', 'step')
-  // Calepinage SIMULÉ : le graphique n'existe que sur un résultat servi (`data.simule`). On lance la simulation par le bouton de l'écran.
-  const lancer = page.getByTestId('calx48-lancer-bouton')
-  if (await lancer.count() > 0 && await lancer.isEnabled()) await lancer.click()
   const mois = page.getByTestId('cal-resultats-mois')
-  await expect(mois, 'le graphique « Mois par mois » est servi sur un calepinage simulé').toBeVisible({ timeout: 180_000 })
+  await expect(mois, 'le graphique « Mois par mois » est servi sur un résultat simulé').toBeVisible({ timeout: 180_000 })
   await apresMiseEnPage(page)
   const lu = await page.evaluate(() => {
     const boite = (el) => { const r = el.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, h: r.height } }

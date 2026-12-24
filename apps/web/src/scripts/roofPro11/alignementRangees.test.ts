@@ -3,10 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeMaps, loadTool, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
-import { alignerRangees, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
+import { alignerRangees, montrerSelonToit, monterAlignementRangees, EVT_POSE_RELUE, pavagePoseDe, retraitAlignementM, peindreMargeAppliquee, MOTIF_ORIGINE_INCONNUE } from './alignementRangees';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type FreeGeom } from '../../lib/freeLayout';
+import { type FreeGeom, panelCornersFor, type Vec2 } from '../../lib/freeLayout';
+import { type Boite, type VoisinageDe } from './alignementRangees';
 import { createLayoutEditor } from './layoutEditor';
 import { carteEditeurFactice, depsEditeur } from './harnaisAtelier';
 import { type Ctx } from './context';
@@ -641,6 +642,26 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
     expect(document.getElementById('rp9-status')!.textContent).toBe('Débord inhabituel (3.5 m) — appliqué tel quel, vérifiez la valeur.');
   });
 
+  it('OBS-ACROTERE — toit en pente : plus un mot d’« acrotère » ; le retrait, qui reste appliqué, est nommé « au pourtour »', async () => {
+    const init = await loadTool();
+    const type = createRoofTypeSelect(document);
+    init({ maptilerKey: 'test', reducedMotion: true, roofType: type });
+    const champ = () => document.getElementById('rp9-setback-parapet') as HTMLInputElement;
+    const libelle = () => champ().closest('label')!.textContent ?? '';
+    const note = () => document.getElementById('rp9-setback-note')!.textContent ?? '';
+    const choisirToit = (t: string) => (document.querySelector(`[data-rooftype="${t}"]`) as HTMLButtonElement).click();
+    choisirToit('pitched');
+    expect(libelle()).toContain('Retrait au pourtour (m)');
+    expect(libelle()).not.toContain('acrotère');
+    champ().value = '-2'; champ().dispatchEvent(new Event('change'));
+    expect(note()).toMatch(/^Retrait au pourtour : /);
+    champ().value = '0,8'; champ().dispatchEvent(new Event('change'));
+    expect(note()).toContain('pourtour 0,8 m');
+    expect(note()).not.toContain('acrotère');
+    choisirToit('flat');
+    expect(libelle()).toContain('Retrait d’acrotère (m)');
+  });
+
   // ACAL2072 (persistance) — la pose alignée est celle que le document enregistre, et celle qu'il rend au rechargement.
   it('ACAL2072 — Pleine rive puis Centre : le document écrit les abscisses alignées en pose libre, relues telles quelles', async () => {
     const ctx = await monterOutil();
@@ -663,6 +684,24 @@ describe('ACAL2072 — outil monté : « Pleine rive » aligne les rangées, la 
   });
 });
 
+describe('OBS-ACROTERE — le relevé d’acrotère du bâtiment selon le toit', () => {
+  it('en pente : vide, il est retiré ; rempli (dossier relu), il reste et c’est expliqué', () => {
+    document.body.innerHTML = '<label><span>Relevé d’acrotère (m)</span><input id="rp11-bat-acrotere" /></label>';
+    const bloc = document.querySelector('label')!;
+    montrerSelonToit('pitched');
+    expect(bloc.hidden).toBe(true);
+    montrerSelonToit('flat');
+    expect(bloc.hidden).toBe(false);
+    (document.getElementById('rp11-bat-acrotere') as HTMLInputElement).value = '0.4';
+    montrerSelonToit('pitched');
+    expect(bloc.hidden).toBe(false);
+    expect(bloc.textContent).toContain('Un toit en pente n’a pas d’acrotère.');
+    montrerSelonToit('flat');
+    expect(bloc.querySelector<HTMLElement>('.rp11-bat-acrotere-pente')!.hidden).toBe(true);
+    document.body.innerHTML = '';
+  });
+});
+
 describe('Toit terrasse (Guidé) — les reculs appliqués sont publiés sur le bloc des retraits', () => {
   it('marge gardée : les valeurs saisies ; pleine rive : 0', () => {
     document.body.innerHTML = '<div class="rp9-setbacks"></div>';
@@ -673,4 +712,71 @@ describe('Toit terrasse (Guidé) — les reculs appliqués sont publiés sur le 
     expect([d().reculLateralM, d().reculExtremiteM, d().reculAcrotereM]).toEqual(['0', '0', '0']);
     document.body.innerHTML = '';
   });
+});
+
+// Lot 69 — ORACLE : la comparaison d'avant le lot 69. Chaque tronçon est confronté à TOUS les modules de sa bande et
+// chaque pas de 5 cm est essayé ; la règle d'alignement est la même. L'index et les pas sautés ne doivent RIEN changer.
+const sansIndex: VoisinageDe = (g, panels) => {
+  const coins = panels.map((p) => panelCornersFor(g, p));
+  return {
+    voisins: (b: Boite, sauf) => coins.filter((c, k) => !sauf.has(k)
+      && Math.max(...c.map((q) => q[1])) >= b[2] - 1e-3 && Math.min(...c.map((q) => q[1])) <= b[3] + 1e-3),
+    parmi: (places) => places,
+    coursesSures: (idx) => new Map(idx.map((i) => [i, 0])),
+    deplacer: (k, p) => { coins[k] = panelCornersFor(g, p); },
+  };
+};
+type Pose = Parameters<VoisinageDe>[1][number];
+
+describe('Lot 69 — alignerRangees rapide rend la même pose que l’ancien, au millimètre', () => {
+  /** Hasard à graine fixe (mulberry32). */
+  const hasard = (graine: number) => () => {
+    graine = (graine + 0x6d2b79f5) | 0;
+    let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  /** Toit tiré au sort : repère tourné, contour parfois en biais, obstacles, rangées jointives ou décalées, trous. */
+  function toit(graine: number) {
+    const r = hasard(graine);
+    const a = r() < 0.5 ? 0 : r() * Math.PI;
+    const u: Vec2 = [Math.cos(a), Math.sin(a)], sAxe: Vec2 = [-Math.sin(a), Math.cos(a)];
+    const enu = (x: number, y: number): Vec2 => [x * u[0] + y * sAxe[0], x * u[1] + y * sAxe[1]];
+    const L = 8 + 14 * r(), H = 5 + 9 * r(), biais = r() < 0.4 ? 3 * r() : 0;
+    const obstacles = Array.from({ length: Math.floor(4 * r()) }, () => {
+      const x = r() * L, y = r() * H, w = 0.2 + r(), h = 0.2 + r();
+      return { ring: [enu(x, y), enu(x + w, y), enu(x + w, y + h), enu(x, y + h)], clearanceM: r() < 0.5 ? 0 : 0.3 * r() };
+    });
+    const g: FreeGeom = { u, s: sAxe, widthM: W, depthM: 1.7, ringENU: [enu(0, 0), enu(L, 0), enu(L - biais, H), enu(0, H)], obstacles };
+    const panels: Pose[] = [];
+    const jointives = r() < 0.5;
+    for (let y = 0.85 + (r() < 0.5 ? 0 : r()); y + 0.85 <= H + 1e-9; y += jointives ? 1.7 : 1.7 + r()) {
+      let x = W / 2 + (r() < 0.5 ? 0 : 2 * r());
+      while (x + W / 2 <= L - biais) {
+        const [cx, cy] = enu(x, y + (r() < 0.1 ? 0.3 * r() : 0));
+        if (r() > 0.12) panels.push(r() < 0.05 ? { cx, cy, angleDeg: 10 * r() } : { cx, cy });
+        x += W + (r() < 0.7 ? 0 : 3 * r());
+      }
+    }
+    return { g, panels, retrait: r() < 0.6 ? 0 : 0.6 * r() };
+  }
+
+  it('60 toits tirés au hasard, trois modes : mêmes places (1 mm) et mêmes motifs', () => {
+    let bougees = 0, restees = 0;
+    for (let graine = 1; graine <= 60; graine++) {
+      const { g, panels, retrait } = toit(graine);
+      for (const mode of ['centre', 'droite', 'justifie'] as const) {
+        const avant = alignerRangees(g, panels, mode, retrait, undefined, false, sansIndex), apres = alignerRangees(g, panels, mode, retrait);
+        expect(apres.immobiles, `graine ${graine} ${mode}`).toEqual(avant.immobiles);
+        apres.panels.forEach((p, i) => {
+          expect(Math.hypot(p.cx - avant.panels[i].cx, p.cy - avant.panels[i].cy), `graine ${graine} ${mode} module ${i}`).toBeLessThan(0.001);
+          if (Math.hypot(p.cx - panels[i].cx, p.cy - panels[i].cy) >= 0.005) bougees++;
+        });
+        restees += avant.immobiles.length;
+      }
+    }
+    comparaisons.autres.length = 0;
+    expect(bougees).toBeGreaterThan(300); // le tirage exerce bien les glissements…
+    expect(restees).toBeGreaterThan(15); // … et les refus
+  }, 120_000);
 });

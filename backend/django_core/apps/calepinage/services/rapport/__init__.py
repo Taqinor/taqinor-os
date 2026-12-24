@@ -311,6 +311,16 @@ def est_pompage(calepinage):
     return marche == 'agricole'
 
 
+def _marche_sans_pompe(calepinage, pompage):
+    """P102-14 — vrai quand la conception CONNAÎT un marché et que ce n'est pas le
+    pompage. Sans marché connu (dimensionnement saisi sans conception), faux."""
+    if pompage:
+        return False
+    from ..devis_retenu import conception_du_calepinage
+
+    return bool((conception_du_calepinage(calepinage) or {}).get('marche'))
+
+
 def _provenance_de_simulation(resultat):
     from ..provenance_document import provenance_de_simulation
 
@@ -648,6 +658,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         motif_schema: ACAL227 — pourquoi le schéma unifilaire n'est pas joint
             (dit dans la section « électrique ») ; ``''`` quand il l'est.
     """
+    from apps.parametres.selectors import facteur_co2_reseau
+
     from ... import selectors
     from ..documents.gabarit_document import (
         etat_de_conception, identite_du_calepinage, styles_de_societe,
@@ -693,6 +705,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
     for section in declarees:
         if section['code'] not in retenus:
             continue
+        if section['code'] == 'pompage' and _marche_sans_pompe(calepinage, pompage):
+            continue  # P102-14 — toit d'un autre marché : un pompage resté stocké ne s'imprime pas
         if pompage and section['code'] in SECTIONS_SANS_OBJET_POMPAGE:
             continue  # décision fondateur 6 — sans objet pour une pompe
         if pompage and sans_sim and section['code'] in SECTIONS_SANS_OBJET_POMPAGE_SANS_SIMULATION:
@@ -736,6 +750,8 @@ def construire_rapport(calepinage, *, langue=None, sections=None,
         'photos': list(photos or ()),
         'company_id': getattr(calepinage, 'company_id', None),
         'pompage': pompage,
+        # ACAL765 — le facteur CO₂ réglé par la société, ou ``None``.
+        'facteur_co2': facteur_co2_reseau(getattr(calepinage, 'company', None)),
         'sans_simulation': bool(pompage and sans_sim),
         'controles_bloquants': list(controles_bloquants or ()),
     }
@@ -759,6 +775,7 @@ def contexte_de_section(rapport, section):
         'photos': rapport.get('photos') or [],
         'company_id': rapport.get('company_id'),
         'pompage': bool(rapport.get('pompage')),
+        'facteur_co2': rapport.get('facteur_co2'),
         'sans_simulation': bool(rapport.get('sans_simulation')),
         'controles_bloquants': rapport.get('controles_bloquants') or [],
         'libelle': functools.partial(libelle, langue=rapport['langue']),

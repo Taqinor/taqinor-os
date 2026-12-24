@@ -36,6 +36,27 @@ const estSens = (v: unknown): v is PoseDuPan => estPose(v) || v === 'mixed';
 /** Lot 21 — `{ orientationChoisie }` d'un pan (écriture comme relecture), ou `{}` : jamais choisi, ou valeur inconnue. */
 export const emettreSensChoisi = (v: unknown): { orientationChoisie?: PoseDuPan } => (estSens(v) ? { orientationChoisie: v } : {});
 
+/** P102-02 — la marge de rive CHOISIE d'un pan en pente (« Garder » / « Pleine rive ») : elle suit son pan et son
+ *  document comme le sens. Sans elle, la réouverture relançait la recherche libre et la puce disait « Pleine rive »
+ *  d'un pan enregistré avec ses marges. Le pan ACTIF d'un toit plat garde la sienne dans `choixConception`, commun au
+ *  document ; en le quittant, elle va sur sa fiche (O106-6), sinon le pan ouvert ensuite héritait de la marge d'un autre. */
+export type MargeDuPan = 'keep' | 'remove';
+const estMarge = (v: unknown): v is MargeDuPan => v === 'keep' || v === 'remove';
+export const emettreMargeChoisie = (v: unknown): { margeChoisie?: MargeDuPan } => (estMarge(v) ? { margeChoisie: v } : {});
+export const margeEpinglee = (ctx: Partial<EtatSens>): MargeDuPan | undefined => (ctx.roofType === 'pitched' ? ctx.pitchedLocks?.margin : undefined);
+/** Repose la marge choisie du pan ouvert ; un pan jamais choisi revient à la recherche libre. `relacher` faux : au
+ *  chargement, la marge d'un toit plat relue de `choixConception` reste. */
+function reposerMarge(ctx: EtatSens, pan: AreaRecord, relacher = true): void {
+  if (pan.roofType === 'flat') {
+    if (estMarge(pan.margeChoisie)) {
+      ctx.pinned.add('margin');
+      ctx.sel = { ...ctx.sel, margin: pan.margeChoisie };
+    } else if (relacher) ctx.pinned.delete('margin');
+  }
+  if (estMarge(pan.margeChoisie)) ctx.pitchedLocks.margin = pan.margeChoisie;
+  else delete ctx.pitchedLocks.margin;
+}
+
 /** Lot 21 — le sens que l'utilisateur a ÉPINGLÉ sur le pan actif ; `undefined` = résolution automatique. */
 export function sensEpingle(ctx: Partial<EtatSens>): PoseDuPan | undefined {
   const v = ctx.roofType === 'pitched' ? ctx.pitchedLocks?.layout : ctx.pinned?.has('orient') ? ctx.sel?.orient : undefined;
@@ -48,10 +69,13 @@ export function memoriserSensDuPan(pan: AreaRecord | null | undefined, ctx: Part
   const s = sensEpingle(ctx);
   if (s) pan.orientationChoisie = s;
   else delete pan.orientationChoisie;
+  const m = ctx.roofType === 'flat' ? (ctx.pinned?.has('margin') ? ctx.sel?.margin : undefined) : margeEpinglee(ctx);
+  if (m) pan.margeChoisie = m;
+  else delete pan.margeChoisie;
 }
 
 /** Lot 21 — à l'ouverture d'un pan : repose SON sens choisi ; un pan jamais choisi revient à la résolution automatique. */
-export function reposerSensDuPan(ctx: EtatSens, pan: AreaRecord): void {
+export function reposerSensDuPan(ctx: EtatSens, pan: AreaRecord, relacherMarge = true): void {
   const s = pan.orientationChoisie;
   if (estSens(s)) {
     ctx.pinned.add('orient');
@@ -59,6 +83,7 @@ export function reposerSensDuPan(ctx: EtatSens, pan: AreaRecord): void {
   } else ctx.pinned.delete('orient');
   if (estPose(s)) ctx.pitchedLocks.layout = s;
   else delete ctx.pitchedLocks.layout;
+  reposerMarge(ctx, pan, relacherMarge);
 }
 
 /** Lot 21 (O3) — nouveau tracé (« + Ajouter une zone », « Effacer » : `clearEditorState`) : sélections par
@@ -76,7 +101,8 @@ export function repartirSansSensChoisi(ctx: EtatSens): void {
  *  l'effaçait. Un pan relu sans sens choisi ne touche à rien (document d'avant le lot 21 : démarrage inchangé). */
 export function reposerSensDuPanRelu(ctx: EtatSens, zones: readonly AreaRecord[] | null | undefined, actifId: string | null | undefined): void {
   const pan = zones?.find((z) => z.id === actifId) ?? zones?.[0];
-  if (pan && estSens(pan.orientationChoisie)) reposerSensDuPan(ctx, pan);
+  if (pan && estSens(pan.orientationChoisie)) reposerSensDuPan(ctx, pan, false);
+  else if (pan && estMarge(pan.margeChoisie)) reposerMarge(ctx, pan, false); // P102-02
 }
 
 /** Lot 21 — clic sur une puce de sens (W35) : « Auto » ou re-clic → automatique, sinon épinglé ; le choix est mémorisé sur le pan. */

@@ -66,6 +66,7 @@ class SelectorCalepinageTest(TestCase):
 
         designe = onduleur('P9803-5', "Onduleur réseau d'essai 5kW Monophasé")
         vendu = onduleur('P9803-8', "Onduleur réseau d'essai 8kW Monophasé")
+        Produit.objects.filter(pk=vendu.pk).update(marque='Marque A')
         self.devis.lignes.create(produit=vendu, designation=vendu.nom, quantite=1, prix_unitaire=9000)
         calepinage = Calepinage.objects.create(
             company=self.company, client=self.client_a, devis=self.devis, titre='Villa Anfa', layout_hash='a' * 64,
