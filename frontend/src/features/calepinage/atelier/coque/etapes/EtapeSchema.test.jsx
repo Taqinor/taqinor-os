@@ -933,7 +933,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
       { modules: [{ module, selectionnable: true, motif: null }], panneaux_selon_watt: { 710: 10 }, kwc_selon_watt: { 710: 7.1 } })
     calepinageApi.calepinages.couverture.mockImplementation((_id, kwc) => Promise.resolve({
       data: { ...couvertureServie('exemple_couverture', kwc), couverture_pct: { valeur: kwc === 7.1 ? 57 : 68, unite: '%', etat: 'servi' } } }))
-    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W · 7,1 kWc'))
+    await waitFor(() => expect(facture).toHaveTextContent('10 panneaux de 710 W · 7,10 kWc'))
     await waitFor(() => expect(facture).toHaveTextContent('≈ 57 % de la consommation'))
     expect(facture).not.toHaveTextContent('62 %')
     expect(calepinageApi.calepinages.couverture).toHaveBeenCalledWith(7, 7.1)
@@ -988,7 +988,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
     const resultat = contrat('calepinage_resultat', 'exemple')
     const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
-    await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,52 kWc`))
+    await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,64 kWc`)) // la pose enregistrée : son kWc servi, pas celui du document
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
