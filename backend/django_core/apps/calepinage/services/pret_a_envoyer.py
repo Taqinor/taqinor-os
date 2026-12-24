@@ -1470,7 +1470,14 @@ def controle_taille_sans_facture(calepinage):
         'le toit est rempli : %s kWc' % fr(kwc, 2),
         cause='aucune facture ni taille souhaitée : le système n’est pas '
               'dimensionné sur la consommation',
-        geste='Saisir la facture', cible=CIBLE_FACTURE)
+        geste='Saisir la facture', cible=_cible_facture(calepinage))
+
+
+def _cible_facture(calepinage):
+    """La facture se saisit sur la fiche du lead : la cible porte son id (``lienManque`` y mène). Sans lead,
+    aucun lien inventé."""
+    lead_id = getattr(calepinage, 'lead_id', None)
+    return dict(CIBLE_FACTURE, lead=lead_id) if lead_id else CIBLE_FACTURE
 
 
 # ── ACAL1171 — le chiffre que le PDF du devis imprimera : la pose réelle ou la

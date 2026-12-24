@@ -1116,7 +1116,8 @@ class TailleSansFactureTest(SimpleTestCase):
         self.assertEqual(controle['etat'], 'a_regler')
         self.assertEqual(controle['valeur_texte'], 'le toit est rempli : 131,04 kWc')
         self.assertEqual(controle['geste'], 'Saisir la facture')
-        self.assertEqual(controle['cible']['champ'], 'facture')
+        # La facture se saisit sur la fiche du lead : la cible la nomme, l'écran y mène.
+        self.assertEqual((controle['cible']['champ'], controle['cible']['lead']), ('facture', 3))
 
     def test_lead_avec_facture_sans_consumption_ok(self):
         # Mutant « absence de consumption.courbe24 » ⇒ orange ici, échec.

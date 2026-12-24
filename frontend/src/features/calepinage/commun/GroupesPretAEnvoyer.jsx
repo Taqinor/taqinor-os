@@ -213,6 +213,8 @@ function ContenuPourquoi({ controle, calepinageId, cause, entree, gesteServi }) 
 const libelleBouton = (controle, etape) => {
   const geste = String(controle?.geste || '')
   if (/^Compléter la fiche/.test(geste) && geste.length <= 48) return geste
+  // La facture se saisit sur la fiche du lead : le bouton y mène et dit le geste servi.
+  if (controle?.cible?.lead && geste) return geste
   // ACAL1709 — « Resynchroniser le devis » est le geste servi ET le bouton qui l'exécute (étape Documents) : on le dit.
   if (geste === 'Resynchroniser le devis') return geste
   return etape ? `Régler dans ${etape}` : 'Régler'
@@ -295,7 +297,7 @@ export function RefusReplie({ texte, testId, classe = '', ...reste }) {
 
 function Ligne({ controle, onRegler }) {
   const cible = cibleDuReglage(controle) // T4-U4-007 — la cible du point servi
-  const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet)
+  const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const etape = libelleEtape(cible)
   return (
     <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne">
@@ -414,7 +416,7 @@ const MOTIF_EN_CLAIR = {
 
 function LigneCourte({ c, premierARegler, onRegler }) {
   const cible = cibleDuReglage(c) // T4-U4-007 — la cible du point servi
-  const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet)
+  const aRegler = (c.etat === 'a_regler' || c.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const motif = aRegler ? MOTIF_EN_CLAIR[cible.champ] : ''
   return (
     <li data-testid={`cal-pret-ligne-${c.code}`} data-etat={c.etat} className="cel-pret-ligne">
