@@ -2,6 +2,7 @@
 publie les jalons « Matériel » / « Installation » du suivi client (phases
 portail ``appro`` / ``pose``) via ``synchroniser_jalon_portail``."""
 import datetime
+import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -12,6 +13,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.crm.models import Client
+from apps.installations import jalon_reception
 from apps.installations.jalon_reception import tranche_exigible
 from apps.installations.models import Installation, JalonProjet
 from apps.installations.services import (
@@ -287,6 +289,96 @@ class JalonsStatutTests(TestCase):
         self.assertEqual(len(self._dus()), 1)
         self.assertEqual(JalonProjet.objects.filter(
             installation=self.chantier, phase=JalonProjet.Phase.APPRO).count(), 1)
+
+    @unittest.skipUnless(jalon_reception.jalon_porte_la_cle(),
+                         'champ JalonProjet.cle_echeance : migration du lot srv-terrain')
+    def test_acht1533_materiel_facture_puis_installe_rappel_mise_en_service(self):
+        """ACHT1533 — échéancier à tranche « mise en service » : matériel
+        FACTURÉ, puis « Installé » → la mise en service devient due (rappel),
+        et elle seule ; les deux jalons portent la clé de leur échéance."""
+        from apps.ventes.selectors import etat_vente
+        self._ligne_de_vente()
+        a_venir = [{'cle': 'livraison_materiel', 'type': 'intermediaire'},
+                   {'cle': 'mise_en_service', 'type': 'intermediaire'},
+                   {'cle': 'solde', 'type': 'solde'}]
+
+        def etats(rows, user=None, soldes=None):
+            return {d.pk: {'prochaines_echeances': list(a_venir)} for d in rows}
+
+        with mock.patch('apps.ventes.selectors.etat_vente',
+                        side_effect=lambda d, user=None: etats([d])[d.pk]), \
+                mock.patch('apps.ventes.vente_facturation.etat_vente_map',
+                           side_effect=etats), \
+                mock.patch('apps.ventes.selectors.tranches_facturees',
+                           return_value={self.devis.pk: {'intermediaire'}}):
+            self.assertTrue(etat_vente(self.devis))
+            self._passer(Installation.Statut.MATERIEL_COMMANDE)
+            appro = JalonProjet.objects.get(
+                installation=self.chantier, phase=JalonProjet.Phase.APPRO)
+            self.assertEqual(appro.cle_echeance, 'livraison_materiel')
+            a_venir.pop(0)  # la tranche matériel est facturée
+            self.assertEqual(self._dus(), [])
+            self._passer(Installation.Statut.INSTALLE)
+            pose = JalonProjet.objects.get(
+                installation=self.chantier, phase=JalonProjet.Phase.POSE)
+            self.assertEqual(pose.cle_echeance, 'mise_en_service')
+            self.assertEqual(pose.tranche_echeancier, 'intermediaire')
+            self.assertTrue(pose.rappel_facturation_envoye)
+            self.assertEqual(self._dus(), [('intermediaire', pose.pk)])
+
+
+class JalonsNonFacturesTests(SimpleTestCase):
+    """ACHT1533 — le verdict « tranche facturée » se rend par CLÉ d'échéance
+    quand le jalon la porte, sinon par type de facture (sans base)."""
+
+    def _jalon(self, cle, tranche='intermediaire', devis_pk=5):
+        devis = SimpleNamespace(pk=devis_pk) if devis_pk else None
+        return SimpleNamespace(tranche_echeancier=tranche, cle_echeance=cle,
+                               installation=SimpleNamespace(devis=devis))
+
+    def _dus(self, jalons, a_venir, facturees):
+        with mock.patch('apps.ventes.selectors.echeances_a_venir',
+                        return_value=a_venir) as lot, \
+                mock.patch('apps.ventes.selectors.tranches_facturees',
+                           return_value=facturees):
+            dus = jalon_reception.jalons_non_factures(jalons)
+        return dus, lot
+
+    def test_deux_tranches_intermediaires_se_distinguent_par_cle(self):
+        materiel = self._jalon('livraison_materiel')
+        mes = self._jalon('mise_en_service')
+        # Matériel facturé (type « intermediaire » émis) : la mise en service
+        # reste due, le matériel ne l'est plus.
+        dus, _ = self._dus([materiel, mes], {5: {'mise_en_service', 'solde'}},
+                           {5: {'acompte', 'intermediaire'}})
+        self.assertEqual(dus, [mes])
+
+    def test_sans_cle_verdict_par_type_comme_avant(self):
+        solde, inter = self._jalon('', 'solde'), self._jalon('')
+        dus, lot = self._dus([solde, inter], {}, {5: {'intermediaire'}})
+        self.assertEqual(dus, [solde])
+        self.assertEqual(lot.call_args.args[0], [])  # aucun état de vente lu
+
+    def test_sans_devis_jamais_du(self):
+        dus, _ = self._dus([self._jalon('mise_en_service', devis_pk=None)],
+                           {}, {})
+        self.assertEqual(dus, [])
+
+    def test_installe_rend_exigible_la_mise_en_service(self):
+        chantier = SimpleNamespace(pk=1, devis_id=7, devis=object())
+        echeances = [{'cle': 'livraison_materiel', 'type': 'intermediaire'},
+                     {'cle': 'mise_en_service', 'type': 'intermediaire'},
+                     {'cle': 'solde', 'type': 'solde'}]
+        with mock.patch('apps.ventes.selectors.etat_vente',
+                        return_value={'prochaines_echeances': echeances}):
+            self.assertEqual(jalon_reception.echeance_exigible(
+                chantier, 'pose')['cle'], 'mise_en_service')
+            self.assertEqual(jalon_reception.echeance_exigible(
+                chantier, 'appro')['cle'], 'livraison_materiel')
+        # Échéancier standard (acompte / matériel / solde) : rien à « Installé ».
+        with mock.patch('apps.ventes.selectors.etat_vente', return_value={
+                'prochaines_echeances': [{'cle': 'solde', 'type': 'solde'}]}):
+            self.assertIsNone(jalon_reception.echeance_exigible(chantier, 'pose'))
 
 
 class TrancheExigibleTests(SimpleTestCase):
