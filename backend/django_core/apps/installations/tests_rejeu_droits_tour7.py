@@ -68,3 +68,23 @@ class RejeuDroitsTour7Tests(TestCase):
             CONTRAT['exemple_technicien_sans_ventes']['tickets_sav'])
         self.assertEqual(servi['Directeur'], CONTRAT['exemple']['tickets_sav'])
         self.assertNotIn('SECRET', json.dumps(servi).upper())
+
+    # ── P46-01 — l'opposition au contact, servie à tous les profils ───────
+    def test_opposition_au_contact_servie_a_tous(self):
+        """Mutant : lire l'opposition derrière un droit du CRM ⇒ échec."""
+        from apps.crm.selectors import MOTIF_CONTACT_REFUSE
+        for nom in PROFILS:
+            site = self._fiche(nom)['client_site']
+            self.assertEqual((site['peut_appeler'], site['motif']), (True, None), nom)
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+        for nom in PROFILS:
+            site = self._fiche(nom)['client_site']
+            self.assertEqual((site['peut_appeler'], site['motif']),
+                             (False, MOTIF_CONTACT_REFUSE), nom)
+        self.assertIsNone(self._fiche('Technicien')['client_site']['telephone'])
+
+    def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
+        Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
+        site = self._fiche('Directeur')['client_site']
+        self.assertEqual((site['telephone'], site['peut_appeler'], site['motif']),
+                         (None, False, None))
