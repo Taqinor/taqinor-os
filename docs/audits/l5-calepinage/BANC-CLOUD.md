@@ -1809,3 +1809,25 @@ Jumeaux qui comptent encore le disjoncteur après cette branche : `arbitrage_dev
 **Suite** : lane du banc relancée sur une branche neuve `lot69/cloud-onduleurs-annexe-2`, correction ÉTROITE — rôle juste posé à la source (`moteur_ci/composition.py`) pour les devis neufs, filtre au seul compte des onduleurs pour les anciens non acceptés, aucune règle par le nom, aucun panier ni total touché. `schema-ci-chaines` porte un correctif concurrent (`88b977a75d`) : comparaison demandée.
 
 **À trancher par le fondateur** : (a) un devis C&I accepté ou signé garde-t-il « 4 × 50 kW » (faux mais signé) ou prend-il « 2 × 50 kW » ? (b) le dossier 82-21 déclare-t-il un disjoncteur comme équipement ?
+
+## ASSEMBLAGE `integration-85` @ `f78e8e23f9` (delta depuis `be970933dd`) — **PAS PRÊT : 20 points bloquants** (les 17 anciens, 0 levé, + 3 nouveaux)
+
+**À SAVOIR D'ABORD — dépôt PUBLIC** : la fusion de `cloud8-preuves` a mis 482 fichiers / **79,3 Mo** de preuves dans l'assemblage, dont 27 archives de traces Playwright (20 Mo) qui contiennent **20 jetons JWT distincts de la pile de revue locale** (`localhost:4173`) ; les jetons de renouvellement expirent le 31/12/2026. Aucune clé de service trouvée ; noms et courriels sont de test. Ce sont des jetons d'une pile locale, pas de la production — mais si cette pile signe avec une clé partagée avec un autre environnement, ils valent ailleurs : **à vérifier par l'orchestrateur, et sortir les archives du dépôt avant toute fusion dans `main`**. (Les mêmes fichiers sont dans `lot69/cloud8-preuves`, déjà poussée, et dans `lot69/cloud-banc85`, qui part de cet assemblage.)
+
+**Ce que le delta apporte, et qui est BON** : (a) `cloud7b-suite` jusqu'à `2a6d9f7552` — `VERSION_RENDU` 7 → 8, empreintes 3 à 7 inchangées ; l'écart à 0,0 % n'est plus imprimé (ACAL2150), cotes en marge avec trait de rappel (ACAL2162) ; **les motifs de refus du banc (dossier interdit, attendus retournés, clé en double) ne sont PAS entrés**. (b) `cloud5b-suite` — une écriture restée sans réponse est relue avant d'annoncer un échec ; les 7 reverts lui appartiennent (« l'intégration a déjà son mécanisme »), aucun demi-état trouvé ; le message parle de « huit commits exclus » sans les nommer. (c) coche ACAL2153 VRAIE. Aucun fichier interdit touché, aucun code de devis modifié. Tests rejoués sur l'ancien code : rouges ; verts sur 85.
+
+**Constats NOUVEAUX**
+
+| n° | Constat | Mesure | Correctif |
+|---|---|---|---|
+| N1 | `frontend/src/api/calepinageApi.js:66` (`majAvecConfig`, `bcbf41eb6b`) : paramètres de requête illisibles | `check_frontend_query_params` rc 1 (0 avant) | annotation posée sur `cloud-banc85` (en relecture) |
+| N2 | 41 attentes FIXES dans `frontend/e2e/acceptation/acal{13,15,16,17,18,20}.spec.js` (25 dans acal18) | `check_test_determinism` rouge, et son test | aucun (specs non jouables sur ce banc) |
+| N3 | 4 fichiers temporaires `docs/audits/acceptation/ACAL/captures/ACAL2035-rapport-*.pdf.tmp` | 0 `.tmp` sur `main` | **retirés sur `cloud-banc85` (`a21568e124`)** ; écrits par `acal17.spec.js:1113`, qui les recréera |
+
+**Les 17 anciens** : 1, 2, 3, 10 tombent avec `cloud-banc84` + `main` ; 4 (`setbacksPV63`, 2 rouges — vert sur `main` : c'est une régression du lot 69) tombe avec `cloud-pose-en-l-corrige` ; 12, 13, 14, 15, 16 sont traités sur `cloud-banc85` (en relecture) ; **5 à 9 (`preuves-04`), 11 (`composition.py`) et 17 (`56-coque-responsive.css` 2 193 lignes) restent sans correctif**.
+
+`stage-names` sur 85 : 12 rouges sur 198, tous dus aux points ci-dessus sauf pwsh. Verts : 453 tests Django, `node --test` 4 754, lint, imports, migrations, forme, `apps/web check`.
+
+**Non bloquant, mais à refaire avant de cocher** : 53 captures JPG sur 101 sont entièrement BLANCHES (`docs/qa-explorer/captures/2026-12-24` : 44 ; `2026-12-23` : 9), dont beaucoup citées comme preuve « PASS » dans `2026-12-24-b8fbad309.md`.
+
+**À trancher par le fondateur** : D-ACAL-365 (« prise par l'orchestrateur, à confirmer ») ; 79,3 Mo de preuves dans le dépôt.
