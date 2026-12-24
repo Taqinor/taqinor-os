@@ -294,7 +294,7 @@ Onze tests nouveaux, rouges sur l'écran jugé et verts ici ; trois tests d'avan
 
 ## Tour 6 (24/12/2026)
 
-Le détail `verdicts-6/Planning.md` n'était pas sur la branche d'intégration : corrigé d'après l'énoncé reçu. **L'écran réel n'a pas été rejoué.** La mise en page a été mesurée dans Chromium à 1440×900 sur une page STATIQUE (le rendu du composant avec un jeu proche de la pile, les feuilles du dépôt, sans serveur ni coque du module).
+Corrigé d'après l'énoncé reçu, puis comparé au détail `verdicts-6/Planning.md` à son arrivée : mêmes points, rien à ajouter. **L'écran réel n'a pas été rejoué.** La mise en page a été mesurée dans Chromium à 1440×900 sur une page STATIQUE (le rendu du composant avec un jeu proche de la pile, les feuilles du dépôt, sans serveur ni coque du module).
 
 | Point | Cause | Correction |
 |---|---|---|
@@ -322,9 +322,23 @@ Onze cas de test nouveaux, rouges sur la tête jugée (`3d3e6c5a89`) et verts ic
 ### À envoyer à la session de la fiche
 
 - Un champ pour la position du chantier (`gps_lat`, `gps_lng`) : il n'existe sur aucun écran, la valeur n'est que copiée du prospect à la création.
-- Une adresse qui ouvre la fiche directement sur « Dossier réglementaire » : le champ existe, dans « Tout le détail », mais aucun lien ne peut y mener. L'avertissement mène à la fiche et son infobulle dit où chercher.
+- Une adresse qui ouvre la fiche directement sur « Dossier réglementaire » : le champ existe, dans « Tout le détail », mais aucun lien ne peut y mener. L'avertissement mène à la fiche, où le bouton « Ouvrir le dossier réseau » (T6-2) mène au champ quand c'est la prochaine action ; sinon l'infobulle dit où chercher.
 
 ### Reste
 
 - Semaine du 21 avec cinq lignes : la grille défile encore dans son cadre (764 px de contenu pour 690 visibles dans le jeu mesuré) ; la cinquième ligne n'est vue qu'en partie.
 - Les corrections touchent les mêmes fichiers et se croisent : un seul commit de code, pas un par point.
+
+### Découpage de `PlanificationPage.test.jsx` (garde FICHIER_MUR)
+
+128 tests avant, 128 après, mêmes titres, aucun affaibli. Le fichier revient à 332 lignes (351 sur `main`). Les tests de la campagne sont rangés par sujet, dans `frontend/src/pages/installations/` ; le montage commun est dans `frontend/src/test/planificationSemaineHarness.jsx`.
+
+`check_test_placement.py` demande que la tâche cochée cite chaque fichier neuf, avec « Nouveau fichier car : ». À écrire dans le plan par l'orchestrateur :
+
+- `frontend/src/pages/installations/PlanificationPage.grille.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.aPlacer.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.conflits.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.meteo.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.report.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.absences.test.jsx`
+- `frontend/src/pages/installations/PlanificationPage.droits.test.jsx`
