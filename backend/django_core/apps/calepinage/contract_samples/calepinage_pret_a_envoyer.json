@@ -100,7 +100,7 @@
         "valeur_texte": "1,25",
         "cause": "Aucun seuil saisi par votre société : la valeur est donnée sans verdict.",
         "geste": "Saisir un seuil dans les réglages pour obtenir un verdict",
-        "cible": {"etape": "electrique", "onglet": "schema", "champ": ""},
+        "cible": {"etape": "electrique", "onglet": "materiel-electrique", "champ": ""},
         "seuil_source": null,
         "points": []
       },

@@ -383,7 +383,10 @@ CIBLE_MATERIEL = {'etape': 'electrique', 'onglet': 'materiel-electrique', 'champ
 #: ``atelier/onglets.js``, toutes de l'étape Électrique) ; sans entrée : le Schéma.
 _ONGLET_DU_CONTROLE = {'verdict_electrique': 'verdict-electrique',
                        'chutes_tension': 'cheminement-cables',
-                       'terre_protections': 'decisions-electriques'}
+                       'terre_protections': 'decisions-electriques',
+                       # Le ratio se lit et se règle en choisissant l'onduleur : la cible de ses autres manques
+                       # (fiche, hors usage : ``CIBLE_MATERIEL``), jamais le Schéma.
+                       'ratio_dc_ac': CIBLE_MATERIEL['onglet']}
 #: Le statut d'un motif de publication (``_rapport_publication``) dit en
 #: état de contrôle : bloquant reste bloquant, tout autre non-ok est à régler.
 _ETAT_DU_MOTIF = {'bloquant': 'bloquant'}
