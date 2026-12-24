@@ -483,6 +483,14 @@ class Reserve(models.Model):
         max_length=10, choices=Statut.choices, default=Statut.OUVERTE)
     resolution = models.TextField(blank=True, default='')
     resolue_le = models.DateTimeField(null=True, blank=True)
+    # ACHT1528 (D-CHL5-29) — retrait MARQUÉ d'une réserve saisie par erreur :
+    # rien n'est effacé, le statut ne change pas. ``retiree_le`` renseigné =
+    # réserve retirée (elle ne compte plus parmi les ouvertes).
+    retiree_le = models.DateTimeField(null=True, blank=True)
+    retiree_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='+')
+    motif_retrait = models.CharField(max_length=200, null=True, blank=True)
     # F16 — suivi engendré (optionnel) : intervention de suivi et/ou ticket SAV.
     suivi_intervention = models.ForeignKey(
         Intervention, on_delete=models.SET_NULL,

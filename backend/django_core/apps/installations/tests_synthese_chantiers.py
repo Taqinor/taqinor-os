@@ -469,3 +469,228 @@ class AEncaisserParTrancheTests(TestCase):
              'montant_ttc': '10000.00'}]})
         self.assertEqual(total, Decimal('40000.00'))
         self.assertEqual(nb, 1)
+
+
+class ContratLot3SyntheseTests(TestCase):
+    """Lot 3 — forme des clés ajoutées au contrat (ACHT1511, ACHT1904)."""
+    setUp = SyntheseChantiersTests.setUp
+    _chantier = SyntheseChantiersTests._chantier
+    _get = SyntheseChantiersTests._get
+
+    def test_forme_lot3_positions_et_clients_sans_nouvelle(self):
+        self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                       gps_lng=Decimal('-5.000300'))
+        self._chantier(site_ville='Salé')
+        data = self._get('synthese')
+        attendu = SYNTHESE['exemple']
+        self.assertEqual(set(data), set(attendu))
+        self.assertEqual(len(data['positions']), 2)
+        for p in data['positions']:
+            self.assertEqual(set(p), set(attendu['positions'][0]))
+        self.assertEqual(set(data['clients_sans_nouvelle']),
+                         set(attendu['clients_sans_nouvelle']))
+        self.assertEqual(data['clients_sans_nouvelle']['seuil_jours'], 7)
+        vide = self._get('synthese', _api(User.objects.create_user(
+            username=f'acht1310-v-{next(_seq)}', password='x',
+            company=_societe('acht1310-vide'), role_legacy='responsable')))
+        self.assertEqual(vide['positions'], SYNTHESE['exemple_vide']['positions'])
+        self.assertEqual(vide['clients_sans_nouvelle'],
+                         SYNTHESE['exemple_vide']['clients_sans_nouvelle'])
+
+    def test_acht1511_position_servie_ou_null(self):
+        """ACHT1511 — la position du site est servie en nombres ; une moitié
+        de position (latitude seule) ou aucune → ``null`` les deux."""
+        avec = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'))
+        moitie = self._chantier(gps_lat=Decimal('33.5'))
+        cloture = self._chantier(statut=Installation.Statut.CLOTURE,
+                                 gps_lat=Decimal('33.5'), gps_lng=Decimal('-7.6'))
+        par = {p['installation_id']: p for p in self._get('synthese')['positions']}
+        self.assertEqual((par[avec.pk]['latitude'], par[avec.pk]['longitude']),
+                         (34.0331, -5.0003))
+        self.assertEqual((par[avec.pk]['ville'], par[avec.pk]['statut']), ('Fès', 'planifie'))
+        self.assertEqual((par[moitie.pk]['latitude'], par[moitie.pk]['longitude']), (None, None))
+        self.assertNotIn(cloture.pk, par)
+
+    def _equipe_absente(self, nom, du, au, motif=None, type_indispo='conge'):
+        from apps.installations.models import Equipe, IndisponibiliteRessource
+        equipe = Equipe.objects.create(company=self.company, nom=nom)
+        membres = [User.objects.create_user(
+            username=f'acht1900-{next(_seq)}', password='x', company=self.company,
+            role_legacy='normal') for _ in range(2)]
+        equipe.membres.set(membres)
+        for m in membres:
+            IndisponibiliteRessource.objects.create(
+                company=self.company, technicien=m, type_indispo=type_indispo,
+                date_debut=du, date_fin=au, motif=motif)
+        return equipe
+
+    def test_acht1900_equipe_absente_dite_aujourdhui_avec_motif_et_fin(self):
+        """ACHT1900 — l'équipe entièrement absente est servie ``indisponible``
+        avec son motif et son « jusqu'au » ; les 7 jours portent sa ligne
+        (``installation_id`` ``null``) ; une autre société ne lit rien."""
+        apres = self.jour + timedelta(days=2)
+        karim = self._equipe_absente('Équipe Karim', self.jour, apres,
+                                     motif='véhicule au garage', type_indispo='arret')
+        self._equipe_absente('Équipe Youssef', apres, apres)
+        data = self._get('aujourdhui')
+        attendu = AUJOURDHUI['exemple']
+        detail = {d['nom']: d for d in data['equipes_sorties']['detail']}
+        self.assertEqual(set(detail['Équipe Karim']), set(attendu['equipes_sorties']['detail'][0]))
+        self.assertEqual(
+            (detail['Équipe Karim']['equipe_id'], detail['Équipe Karim']['statut'],
+             detail['Équipe Karim']['motif'], detail['Équipe Karim']['jusquau']),
+            (karim.pk, 'indisponible', 'véhicule au garage', apres.isoformat()))
+        self.assertEqual((detail['Équipe Youssef']['statut'], detail['Équipe Youssef']['motif']),
+                         ('dispo', None))
+        self.assertEqual(data['equipes_sorties']['sorties'], 0)
+        lignes = {j['date']: j['lignes'] for j in data['jours']}
+        self.assertEqual(len(lignes), 3)
+        self.assertEqual(lignes[self.jour.isoformat()], [{
+            'libelle': 'Équipe Karim indisponible : véhicule au garage',
+            'installation_id': None, 'equipe': 'Équipe Karim', 'a_deplacer': False}])
+        self.assertEqual([x['libelle'] for x in lignes[apres.isoformat()]],
+                         ['Équipe Karim indisponible : véhicule au garage',
+                          'Équipe Youssef en congé'])
+        ailleurs = self._get('aujourdhui', _api(User.objects.create_user(
+            username=f'acht1900-v-{next(_seq)}', password='x',
+            company=_societe('acht1900-autre'), role_legacy='responsable')))
+        self.assertEqual(ailleurs['jours'], [])
+        self.assertEqual(ailleurs['equipes_sorties']['detail'], [])
+
+    def test_acht1900_retard_porte_la_cause_quand_l_equipe_de_pose_etait_absente(self):
+        """ACHT1900 — ``retards[].cause`` = le motif de l'absence de l'équipe
+        de pose à la date de fin prévue ; ``null`` pour un autre retard."""
+        from apps.installations.models import Intervention
+        fin = self.jour - timedelta(days=2)
+        equipe = self._equipe_absente('Équipe Karim', fin, fin, motif='véhicule au garage',
+                                      type_indispo='arret')
+        cause = self._chantier()
+        Intervention.objects.create(
+            company=self.company, installation=cause, type_intervention='pose',
+            date_prevue=fin, equipe_ref=equipe)
+        sans = self._chantier(date_pose_prevue=self.jour - timedelta(days=5),
+                              date_pose_fin_prevue=self.jour - timedelta(days=3))
+        par = {r['installation_id']: r for r in self._get('synthese')['retards']}
+        self.assertEqual((par[cause.pk]['jours_retard'], par[cause.pk]['cause']),
+                         (2, 'véhicule au garage'))
+        self.assertIsNone(par[sans.pk]['cause'])
+
+    def test_acht1901_meteo_a_risque_pour_un_travail_electrique_des_7_jours(self):
+        """ACHT1901 — un raccordement de demain sous un vent annoncé au-dessus
+        du seuil est servi dans ``meteo_a_risque`` (forme du contrat) ; un
+        contrôle le même jour n'y entre pas ; sans prévision, liste vide."""
+        from django.core.cache import cache
+        from apps.installations import weather
+        from apps.installations.models import Intervention
+        demain = self.jour + timedelta(days=1)
+        inst = self._chantier(site_ville='Fès', gps_lat=Decimal('34.033100'),
+                              gps_lng=Decimal('-5.000300'))
+        for type_intervention in ('raccordement', 'controle'):
+            Intervention.objects.create(
+                company=self.company, installation=inst,
+                type_intervention=type_intervention, date_prevue=demain)
+        self.assertEqual(self._get('aujourdhui')['meteo_a_risque'], [])
+        cle = weather.cle_prevision(34.03, -5.0, demain)
+        cache.set(cle, {'precipitation_mm': 0.0, 'windgusts_kmh': 55.0}, 60)
+        self.addCleanup(cache.delete, cle)
+        risques = self._get('aujourdhui')['meteo_a_risque']
+        self.assertEqual(len(risques), 1)
+        self.assertEqual(set(risques[0]), set(AUJOURDHUI['exemple']['meteo_a_risque'][0]))
+        self.assertEqual(
+            (risques[0]['jour'], risques[0]['ville'], risques[0]['installation_id'],
+             risques[0]['nature'], risques[0]['causes']),
+            (demain.isoformat(), 'Fès', inst.pk, 'electricite', ['vent']))
+        self.assertTrue(risques[0]['texte'].startswith('Vent fort annoncé '))
+
+    def _vieux_chantier(self, jours, **kw):
+        """Chantier créé il y a ``jours`` jours (``date_creation`` est posée
+        à l'enregistrement : on la recule en base)."""
+        from django.utils import timezone
+        c = self._chantier(**kw)
+        Installation.objects.filter(pk=c.pk).update(
+            date_creation=timezone.now() - timedelta(days=jours))
+        return c
+
+    def _sans_nouvelle(self):
+        return {x['installation_id']: x
+                for x in self._get('synthese')['clients_sans_nouvelle']['chantiers']}
+
+    def test_acht1904_client_sans_nouvelle_depuis_7_jours_dit_dans_a_regler(self):
+        """ACHT1904 — un chantier sans aucune nouvelle depuis 9 jours est servi
+        dans la synthèse et dans « À régler » (forme du contrat) ; un chantier
+        de 6 jours ou d'aujourd'hui n'y est pas ; un chantier en retard garde
+        sa seule ligne de retard."""
+        muet = self._vieux_chantier(9, site_ville='Berrechid',
+                                    date_pose_prevue=self.jour + timedelta(days=20))
+        recent = self._vieux_chantier(6)
+        neuf = self._chantier()
+        retard = self._vieux_chantier(30, date_pose_prevue=self.jour - timedelta(days=4))
+        sans = self._sans_nouvelle()
+        self.assertEqual(sans[muet.pk], {
+            'installation_id': muet.pk, 'jours': 9,
+            'derniere_nouvelle': (self.jour - timedelta(days=9)).isoformat()})
+        self.assertNotIn(recent.pk, sans)
+        self.assertNotIn(neuf.pk, sans)
+        self.assertIn(retard.pk, sans)   # le drapeau reste servi à la carte
+        lignes = self._get('aujourdhui')['a_regler']
+        les_miennes = [x for x in lignes if x['genre'] == 'client_sans_nouvelle']
+        self.assertEqual([x['installation_id'] for x in les_miennes], [muet.pk])
+        attendu = next(x for x in AUJOURDHUI['exemple']['a_regler']
+                       if x['genre'] == 'client_sans_nouvelle')
+        self.assertEqual(set(les_miennes[0]), set(attendu))
+        self.assertEqual(
+            (les_miennes[0]['detail'], les_miennes[0]['bouton'], les_miennes[0]['geste']),
+            ('Client sans nouvelle depuis 9 jours.', 'Donner des nouvelles', 'donner_nouvelles'))
+        self.assertEqual([x['genre'] for x in lignes if x['installation_id'] == retard.pk],
+                         ['retard'])
+
+    def test_acht1904_message_appel_joint_et_passage_d_etape_valent_nouvelle(self):
+        """ACHT1904 — un WhatsApp noté au CRM, un appel où le client a été
+        joint et un passage d'étape remettent le compteur à zéro ; un appel
+        « non joint » non ; le CRM d'une autre société n'est jamais lu."""
+        from django.utils import timezone
+        from apps.crm.models import Lead, LeadActivity
+        from apps.installations.models import InstallationActivity
+
+        def chantier_avec_lead():
+            lead = Lead.objects.create(company=self.company, nom=f'Lead {next(_seq)}')
+            return self._vieux_chantier(12, lead=lead), lead
+
+        def noter(lead, jours, company=None, **kw):
+            a = LeadActivity.objects.create(company=company or self.company, lead=lead, **kw)
+            LeadActivity.objects.filter(pk=a.pk).update(
+                created_at=timezone.now() - timedelta(days=jours))
+
+        whatsapp, lead = chantier_avec_lead()
+        noter(lead, 2, kind='whatsapp')
+        joint, lead = chantier_avec_lead()
+        noter(lead, 3, kind='appel', outcome='joint')
+        non_joint, lead = chantier_avec_lead()
+        noter(lead, 1, kind='appel', outcome='non_joint')
+        ailleurs, lead = chantier_avec_lead()
+        noter(lead, 1, company=_societe('acht1904-autre'), kind='email')
+        etape = self._vieux_chantier(12)
+        InstallationActivity.objects.create(
+            company=self.company, installation=etape, kind='modification', field='statut')
+        sans = self._sans_nouvelle()
+        self.assertEqual(set(sans) & {whatsapp.pk, joint.pk, etape.pk}, set())
+        self.assertEqual((sans[non_joint.pk]['jours'], sans[ailleurs.pk]['jours']), (12, 12))
+
+    def test_acht1904_nombre_de_requetes_constant(self):
+        """ACHT1904 — la dernière nouvelle se lit EN LOT : autant de requêtes
+        pour treize chantiers que pour un."""
+        from apps.installations import synthese_chantiers as sc
+        self._vieux_chantier(9)
+
+        def mesure():
+            chantiers = list(Installation.objects.filter(company=self.company)
+                             .select_related('devis'))
+            with CaptureQueriesContext(connection) as ctx:
+                sc.dernieres_nouvelles(self.company, chantiers)
+            return len(ctx)
+        un = mesure()
+        for _ in range(12):
+            self._vieux_chantier(9)
+        self.assertEqual(mesure(), un)
+        self.assertEqual(sc.SEUIL_SANS_NOUVELLE_JOURS, 7)

@@ -18,6 +18,7 @@ du propriétaire ; cette table dit QUI construit QUOI. Une session ne construit 
 | ACHT1507 | Réception : date de pose et équipe servies | srv-fiche |
 | ACHT1508 | Réception : image de la signature servie après signature | srv-fiche |
 | ACHT1509 | Réception : photo et mémo d'une réserve servis | srv-fiche |
+| ACHT1528 | Retirer une réserve saisie par erreur : bureau avant signature du PV, Directeur après ; retrait marqué, ligne au journal, rien d'effacé | srv-fiche (serveur), reception (écran) |
 | ACHT1510 | Fiche : « dépensé à ce jour », pourcentage de la prochaine échéance, date de chaque étape atteinte, note d'accès, puissance de l'onduleur | srv-fiche |
 | ACHT1511 | Position du chantier servie pour la carte (Planning, Chantiers) | srv-syntheses |
 | ACHT1512 | Une phrase d'état utile par carte de « Par étape » (plus la répétition de la colonne) | srv-syntheses |

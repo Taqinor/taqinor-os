@@ -1,10 +1,16 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import MaJourneePage from './MaJourneePage'
+import MaJourneePage, { contactSite, etatJournee } from './MaJourneePage'
+
+// Lot 3 — la feuille de l'écran, lue comme texte (jsdom ne calcule pas la mise en page).
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'styles', 'chantiers', '67-ma-journee.css'), 'utf8')
 import useEstTelephone from '../../hooks/useEstTelephone'
 
 // ACHT1342 — jsdom n'a pas matchMedia : bureau par défaut, téléphone à la demande.
@@ -440,6 +446,24 @@ describe('MaJourneePage (ADRG151)', () => {
    contrat `ma_tournee_journee` (jamais un chiffre écrit en dur), `null` se lit
    « à renseigner », et l'écran porte UN SEUL bouton or. */
 describe('MaJourneePage (ACHT1341)', () => {
+  it('lot 3, écart 1 — feuille : carte aux hauteurs de ligne de la maquette, puce GPS dans le rang du titre', () => {
+    // Géométrie pure (212 px, tout tient en 844 px) : à juger à l'écran ; jsdom
+    // ne lit que la règle de la feuille.
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    expect(regle('.chantiers-v2 .ch-journee__lieu')).toMatch(/line-height: 19px/)
+    expect(regle('.chantiers-v2 .ch-journee__ck')).toMatch(/margin: 0 0 6px/)
+    expect(regle('.chantiers-v2 .ch-journee__ck')).toMatch(/line-height: 19px/)
+    expect(regle('.chantiers-v2 .ch-journee__h2-rang')).toMatch(/justify-content: space-between/)
+  })
+
+  it('lot 3 — feuille : filet des listes après la tuile (64 px), lien « Voir la liste » en couleur de lien', () => {
+    const regle = (sel) => css.slice(css.indexOf(`${sel} {`)).split('}')[0]
+    expect(regle('.chantiers-v2 .ch-journee__ligne + .ch-journee__ligne::before')).toMatch(/left: 64px/)
+    expect(css).not.toMatch(/\.ch-journee__ligne \+ \.ch-journee__ligne \{ border-top/)
+    expect(regle('.chantiers-v2 .ch-journee__voir')).toMatch(/color: var\(--ch-lien\)/)
+    expect(regle('.chantiers-v2 .ch-journee__ligne--charge')).toMatch(/padding: 0 4px 0 12px/)
+  })
+
   const arret = (exemple) => ({
     ...exemple,
     stops: exemple.stops.map((s) => ({
@@ -466,17 +490,29 @@ describe('MaJourneePage (ACHT1341)', () => {
     // DU CHANTIER (`checklist`, celle de la ligne, de la feuille et du
     // Responsable) ; les points cochés ce jour se disent à part, sans « / total ».
     const ckJour = stop.bilan_du_jour.checklist_jour
-    expect(within(maintenant).getByText(`Check-list du chantier · ${ckJour.faits} points cochés aujourd’hui`)).toBeInTheDocument()
+    // Lot 3, écart 2 — le libellé tient sur UNE ligne (maquette : « Check-list du
+    // jour ») : « Check-list · N cochés aujourd’hui », jamais coupé en deux.
+    const libelleCk = within(maintenant).getByText(`Check-list · ${ckJour.faits} cochés aujourd’hui`)
+    expect(libelleCk).toHaveClass('ch-journee__ck-libelle')
+    expect(css.slice(css.indexOf('.ch-journee__ck-libelle {')).split('}')[0]).toMatch(/white-space: nowrap/)
     expect(maintenant.querySelector('.ch-journee__ck-val'))
       .toHaveTextContent(`${stop.checklist.faits} / ${stop.checklist.total}`)
     expect(within(maintenant).getByRole('progressbar', { name: 'Check-list du chantier' }))
       .toHaveAttribute('aria-valuenow', String(stop.checklist.faits))
-    expect(within(afaire).getByRole('button', { name: /^Check-list du chantier/ })).toBeInTheDocument()
+    // Lot 3, écart 3 — la ligne dit « Check-list » (maquette), sur une ligne.
+    expect(within(afaire).getByRole('button', { name: /^Check-list(?! du chantier)/ })).toBeInTheDocument()
+    expect(afaire).not.toHaveTextContent('Check-list du chantier')
     const ensuite = screen.getByRole('region', { name: 'Ensuite' })
     expect(within(ensuite).getByText(new RegExp(data.demain.client_nom))).toBeInTheDocument()
     // ACHT1342 — « jour 2 sur 4 » (arrêt) et « jour 3 sur 4 » (demain) : rang servi.
     expect(maintenant).toHaveTextContent('pose, jour 2 sur 4')
-    expect(ensuite).toHaveTextContent('Usine Atlas Plast, jour 3 sur 4')
+    // Lot 3, écart 4 — une seule ligne : « Demain samedi 19 · Usine Atlas, jour 3 »
+    // (maquette). Le nom se coupe par « … » s'il est long, la date et le rang jamais.
+    expect(ensuite).toHaveTextContent(/Demain \S+ \d+ · Usine Atlas Plast, jour 3(?! sur)/)
+    const ligneDemain = ensuite.querySelector('.ch-journee__demain')
+    expect(ligneDemain).toHaveAttribute('title', expect.stringContaining('Usine Atlas Plast, jour 3 sur 4'))
+    expect(ligneDemain.querySelector('.ch-journee__demain-nom')).toHaveTextContent('Usine Atlas Plast')
+    expect(css.slice(css.indexOf('.ch-journee__demain-nom {')).split('}')[0]).toMatch(/text-overflow: ellipsis/)
     // ACHT1342 — heure de départ servie => affichée ; null (cas réel) => pas de ligne.
     expect(ensuite).toHaveTextContent('Départ du dépôt à 07:30')
     // ACHT1342 — « Voir la liste » mène à la route Matériel déjà ouverte au technicien.
@@ -492,6 +528,169 @@ describe('MaJourneePage (ACHT1341)', () => {
     expect(or[0]).toHaveAccessibleName(/Continuer le chantier/)
     // Écran technicien : aucune donnée de vente.
     expect(container.textContent).not.toMatch(/MAD|DH|prix|marge/i)
+  })
+
+  // ACHT1521 (R5-3) — après « Terminer la journée », Ma journée dit la même chose
+  // que la Fin de journée : plus de « Continuer le chantier », pastille d'état.
+  describe('ACHT1521 (R5-3) — journée terminée', () => {
+    const avec = (data, champs) => ({ ...arret(data), stops: arret(data).stops.map((s) => ({ ...s, ...champs })) })
+    const monter = (data) => {
+      installationsApi.getMaTournee.mockResolvedValue({ data })
+      return render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    }
+
+    it('etatJournee : même lecture que « Fin de journée »', () => {
+      const retour = { retour_depot_le: '2026-12-22T17:42:00Z' }
+      expect(etatJournee({ statut: 'sur_site' })).toBeNull()
+      expect(etatJournee({ statut: 'sur_site', ...retour, jour_chantier: { n: 3, total: 4 } })).toBe('finie')
+      expect(etatJournee({ statut: 'sur_site', ...retour, jour_chantier: { n: 4, total: 4 } })).toBe('retour')
+      expect(etatJournee({ statut: 'sur_site', ...retour, jour_chantier: null })).toBe('retour')
+      expect(etatJournee({ statut: 'terminee', ...retour, jour_chantier: { n: 4, total: 4 } })).toBe('finie')
+      expect(etatJournee(null)).toBeNull()
+    })
+
+    it('retour au dépôt noté un jour intermédiaire : « Journée terminée », plus de bouton or', async () => {
+      useEstTelephone.mockReturnValue(true)
+      try {
+        const { data } = reponseContrat('installations', 'ma_tournee_journee')
+        // La barre du téléphone lit les écrans du profil : magasin fourni.
+        installationsApi.getMaTournee.mockResolvedValue({
+          data: avec(data, { retour_depot_le: '2026-12-22T17:42:00Z' }) }) // jour 2 sur 4
+        const auth = { role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }
+        const { container } = render(
+          <Provider store={configureStore({ reducer: { auth: (e = auth) => e } })}>
+            <MemoryRouter initialEntries={['/ma-journee']}><MaJourneePage /></MemoryRouter>
+          </Provider>)
+        const carte = await screen.findByRole('region', { name: 'Journée terminée' })
+        expect(carte).toHaveTextContent(/Retour au dépôt à \d{2}:\d{2}/)
+        expect(carte).not.toHaveTextContent(/Maintenant|Prochaine intervention|Sur site depuis/)
+        expect(screen.queryByText(/Continuer le chantier/)).not.toBeInTheDocument()
+        expect(container.querySelector('.ch-journee__or')).toBeNull()
+        expect(screen.getByRole('link', { name: 'Voir le bilan du jour' }))
+          .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[0].id}`)
+      } finally { useEstTelephone.mockReturnValue(false) }
+    })
+
+    it('intervention « Terminée » : même état, sans dépendre du retour', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const { container } = monter(avec(data, { statut: 'terminee' }))
+      await screen.findByRole('region', { name: 'Journée terminée' })
+      expect(container.querySelector('.ch-journee__or')).toBeNull()
+      // Au bureau, « Fin de journée » reste le seul accès (pas de doublon).
+      expect(screen.getByRole('button', { name: /Fin de journée/ })).toBeInTheDocument()
+      expect(container.querySelector('.ch-journee__bilan')).toBeNull()
+    })
+
+    it('dernier jour, retour noté mais intervention pas « Terminée » : dit ce qui est noté, jamais « Journée terminée »', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const { container } = monter(avec(data, {
+        retour_depot_le: '2026-12-22T17:42:00Z', jour_chantier: { n: 4, total: 4 } }))
+      await screen.findByRole('region', { name: 'Retour au dépôt noté' })
+      expect(screen.queryByText('Journée terminée')).not.toBeInTheDocument()
+      expect(container.querySelector('.ch-journee__or')).toBeNull()
+    })
+
+    it('un arrêt fini cède la place au suivant, qui garde son bouton or', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = arret(data).stops[0]
+      const fini = { ...base, retour_depot_le: '2026-12-22T12:05:00Z' }
+      const suivant = { ...base, id: base.id + 1, client_nom: 'Villa Bennani', statut: 'prete', retour_depot_le: null }
+      const { container } = monter({ ...arret(data), stops: [fini, suivant] })
+      const carte = await screen.findByRole('region', { name: 'Prochaine intervention' })
+      expect(carte).toHaveTextContent('Villa Bennani')
+      expect(container.querySelectorAll('.ch-journee__or')).toHaveLength(1)
+    })
+  })
+
+  // ACHT1521 (lot 3) — la journée finie arrête le suivi de position ; un nouveau
+  // départ le lendemain le relance ; un arrêt fini ne prive pas le suivant du sien.
+  describe('ACHT1521 — suivi GPS et journée finie', () => {
+    const watchPosition = vi.fn(() => 1)
+    const DEPART = '2026-12-22T07:30:00Z'
+    const RETOUR = '2026-12-22T17:42:00Z'
+    beforeEach(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true, value: { watchPosition, clearWatch: vi.fn() } })
+    })
+    // Démonter AVANT de retirer le mock : `clearWatch` est appelé au démontage.
+    afterEach(() => { cleanup(); delete navigator.geolocation; watchPosition.mockClear() })
+    const puce = async (champs) => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const base = { ...arret(data).stops[0], gps_consentement: 'actif', depart_depot_le: DEPART, retour_depot_le: null }
+      installationsApi.getMaTournee.mockResolvedValue({
+        data: { ...arret(data), stops: champs.map((c, i) => ({ ...base, id: base.id + i, ...c })) } })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      return screen.findByTestId('gps-suivi-puce')
+    }
+
+    it('journée finie (retour noté, jour 2 sur 4) : aucun suivi, la puce le dit', async () => {
+      expect(await puce([{ retour_depot_le: RETOUR }])).toHaveTextContent('Suivi arrêté · journée terminée')
+      expect(watchPosition).not.toHaveBeenCalled()
+    })
+
+    it('lendemain, arrêt du jour sans retour : le suivi repart', async () => {
+      expect(await puce([{ jour_chantier: { n: 3, total: 4 } }])).toHaveTextContent('Suivi actif')
+      expect(watchPosition).toHaveBeenCalledTimes(1)
+    })
+
+    it('lendemain, MÊME arrêt repris (départ après le retour de la veille) : le suivi repart', async () => {
+      expect(await puce([{ retour_depot_le: RETOUR, depart_depot_le: '2026-12-23T07:30:00Z' }]))
+        .toHaveTextContent('Suivi actif')
+      expect(watchPosition).toHaveBeenCalledTimes(1)
+    })
+
+    it('premier arrêt fini, second en route : c’est le second qui est suivi', async () => {
+      const p = await puce([{ retour_depot_le: RETOUR },
+        { statut: 'en_route', installation_reference: 'CH-SECOND' }])
+      expect(p).toHaveTextContent('Suivi actif')
+      expect(p.getAttribute('title')).toContain('CH-SECOND')
+    })
+  })
+
+  // ACHT1516 (lot 3, écart 7) — « Appeler le client » lit la clé `contact_site`
+  // du contrat `ma_tournee_journee.json` (branche serveur du lot 3 : `exemple`,
+  // `exemple_contact_refuse`) ; les objets ci-dessous en reprennent la forme.
+  describe('ACHT1516 — contact du site', () => {
+    const avecContact = (data, contact_site) => ({
+      ...arret(data), stops: arret(data).stops.map((s) => ({ ...s, contact_site, contact_site_telephone: null })) })
+    const carte = async (data) => {
+      installationsApi.getMaTournee.mockResolvedValue({ data })
+      render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+      return screen.findByRole('region', { name: 'Maintenant' })
+    }
+
+    it('contactSite : le serveur décide (peut_appeler), repli sur l’ancienne clé si absente', () => {
+      expect(contactSite({ contact_site: { nom: 'M. Atlas', telephone: '0612345678', peut_appeler: true, motif: null } }))
+        .toEqual({ href: 'tel:0612345678', motif: null, manque: false })
+      expect(contactSite({ contact_site: { nom: 'M. Atlas', telephone: '0612345678', peut_appeler: false, motif: 'Contact refusé' } }))
+        .toEqual({ href: null, motif: 'Contact refusé', manque: false })
+      expect(contactSite({ contact_site: { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif: null } }))
+        .toEqual({ href: null, motif: null, manque: true })
+      expect(contactSite({ contact_site: null, contact_site_telephone: '0600000000' }).href).toBeNull()
+      expect(contactSite({ contact_site_telephone: '+212 6 12 34 56 78' }).href).toBe('tel:+212612345678')
+    })
+
+    it('téléphone servi et appel permis : bouton « Appeler le client »', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: '0612345678', peut_appeler: true, motif: null }))
+      expect(within(c).getByRole('link', { name: 'Appeler le client, Usine Atlas Plast' }))
+        .toHaveAttribute('href', 'tel:0612345678')
+    })
+
+    it('personne opposée : aucun lien d’appel, la phrase du refus telle quelle', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const motif = 'Contact refusé : la personne a demandé à ne plus être contactée'
+      const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif }))
+      expect(within(c).queryByRole('link', { name: /Appeler/ })).not.toBeInTheDocument()
+      expect(within(c).getByText(motif)).toBeInTheDocument()
+    })
+
+    it('contact sans téléphone : « à renseigner », pas de bouton ; aucun contact : rien', async () => {
+      const { data } = reponseContrat('installations', 'ma_tournee_journee')
+      const c = await carte(avecContact(data, { nom: 'M. Atlas', telephone: null, peut_appeler: false, motif: null }))
+      expect(within(c).getByText(/Téléphone : à renseigner/)).toBeInTheDocument()
+      expect(within(c).queryByRole('link', { name: /Appeler/ })).not.toBeInTheDocument()
+    })
   })
 
   it('le bouton or ouvre l\u2019écran « Sur le toit » de l\u2019intervention courante', async () => {
@@ -667,6 +866,18 @@ describe('MaJourneePage (ACHT1341)', () => {
     } finally { enLigne.mockRestore() }
   })
 
+  it('lot 3, écart 6 — sans préparation : « à renseigner » ET le lien « Voir la liste » ; pas de départ inventé', async () => {
+    const { data } = reponseContrat('installations', 'ma_tournee_journee')
+    installationsApi.getMaTournee.mockResolvedValue({
+      data: { ...arret(data), demain: { ...data.demain, a_charger: null, heure_depart_depot: null } } })
+    render(<MemoryRouter><MaJourneePage /></MemoryRouter>)
+    const ensuite = await screen.findByRole('region', { name: 'Ensuite' })
+    expect(within(ensuite).getByText('à renseigner')).toBeInTheDocument()
+    expect(within(ensuite).getByRole('link', { name: 'Voir la liste' })).toHaveAttribute('href', '/chantiers/materiel')
+    // ACHT1515 — le serveur ne porte aucune heure de départ prévue : la ligne est omise.
+    expect(ensuite).not.toHaveTextContent('Départ du dépôt')
+  })
+
   it('sans donnée : « à renseigner », jamais un zéro inventé', async () => {
     const { data } = reponseContrat('installations', 'ma_tournee_journee', 'exemple_sans_donnee')
     installationsApi.getMaTournee.mockResolvedValue({ data: arret(data) })
@@ -694,13 +905,22 @@ describe('MaJourneePage (ACHT1341)', () => {
         </Provider>)
       await screen.findByRole('region', { name: 'Maintenant' })
       expect(screen.queryByRole('button', { name: /Fin de journée/ })).not.toBeInTheDocument()
-      // L'arrêt sans gps_lat porte site_lat : la carte du jour le place.
-      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
-      expect(await screen.findByTestId('carte-tournee')).toHaveTextContent('1 repère')
-      expect(container.querySelector('[data-testid="tournee-sans-gps"]')).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
       expect(await screen.findByRole('link', { name: /Fin de journée/ }))
         .toHaveAttribute('href', `/ma-journee/fin-de-journee/${data.stops[0].id}`)
+      // ACHT1341 (lot 3, écart 1) — le pli « Carte et liste du jour » (absent de
+      // la maquette) ne prend aucune place au premier écran du téléphone : il
+      // s'ouvre depuis « Plus », sous le chantier. Rien n'est retiré.
+      expect(container.querySelector('.ch-journee__jour')).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plus' })).not.toBeInTheDocument())
+      expect(container.querySelector('.ch-journee__jour')).not.toBeNull()
+      expect(screen.getByRole('button', { name: 'Carte et liste du jour' }))
+        .toHaveAttribute('aria-expanded', 'true')
+      // L'arrêt sans gps_lat porte site_lat : la carte du jour le place.
+      expect(await screen.findByTestId('carte-tournee')).toHaveTextContent('1 repère')
+      expect(container.querySelector('[data-testid="tournee-sans-gps"]')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Photo rapide' })).toBeInTheDocument()
     } finally {
       useEstTelephone.mockReturnValue(false)
     }

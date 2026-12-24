@@ -1,4 +1,5 @@
 // Nouveau fichier car : composant neuf (« Ce que voit le client », ACHT1370 côté fiche)
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -20,7 +21,7 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     api.getSuiviClient = vi.fn(() => Promise.resolve(suivi))
     render(<ApercuClient id={101} ouvert onFermer={() => {}} />)
     const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
-    expect(await within(boite).findByText('Bonjour')).toBeInTheDocument()
+    expect(await within(boite).findByText(/^Bonjour/)).toBeInTheDocument()
     expect(api.getSuiviClient).toHaveBeenCalledWith(101)
     expect(within(boite).getByRole('heading', { level: 3 })).toHaveTextContent('Votre pose est prévue mercredi 23 décembre')
     expect(within(boite).getByText(/^L'équipe de Hamza arrive entre 8\sh et 9\sh\.$/)).toBeInTheDocument()
@@ -41,6 +42,17 @@ describe('ApercuClient — « Ce que voit le client »', () => {
     cleanup()
     const { container } = render(<SuiviClient suivi={enPose} />)
     expect(apercu).toBe(container.querySelector('.ch-suivi').textContent)
+  })
+
+  it('ACHT1406 écart 1 — dans l’aperçu, la page du client prend la hauteur de son contenu (pas de vide sous le pied)', async () => {
+    api.getSuiviClient = vi.fn(() => Promise.resolve(suivi))
+    render(<ApercuClient id={101} ouvert onFermer={() => {}} />)
+    const boite = screen.getByRole('dialog', { name: 'Ce que voit le client' })
+    await within(boite).findByText('étape 3 sur 7')
+    expect(boite).toHaveClass('ch-apercu')
+    expect(boite.querySelector('.ch-suivi')).toHaveClass('chantiers-v2')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/chantiers/70-suivi-client.css`, 'utf8')
+    expect(css).toMatch(/\.chantiers-v2\.ch-apercu \.chantiers-v2\.ch-suivi\s*\{\s*min-height:\s*0;\s*\}/)
   })
 
   it('refus (403) dit en clair pourquoi ; « Fermer l’aperçu » remonte la fermeture', async () => {

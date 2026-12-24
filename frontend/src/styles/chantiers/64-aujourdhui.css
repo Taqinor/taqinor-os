@@ -27,13 +27,24 @@
 .chantiers-v2 .ch-auj__rangee { display: flex; gap: 16px; min-width: 0; }
 .chantiers-v2 .ch-auj__rangee--haut { min-height: 176px; }
 .chantiers-v2 .ch-auj__rangee--bas { flex: 1 1 auto; min-height: 520px; }
+/* ACHT1402 (lot 3, écart 1) — maquette : la rangée basse descend jusqu'à 16 px du bas de la
+   fenêtre (y = 884 à 1440 × 900). En plein cadre, l'écran prend la hauteur de la fenêtre moins
+   l'en-tête du module (56 + écart 16 + marges 32 = 104 px, le même calcul que « Tous les
+   chantiers ») ; la rangée basse (flex 1) prend le reste. `min-height` : un contenu plus long
+   pousse toujours la page, rien n'est rogné. Sous 1100 px les panneaux s'empilent : sans objet. */
+@media (min-width: 1100px) {
+  .ch-coque[data-cadre='plein'] .ch-auj { min-height: calc(100vh - 104px); }
+}
 .chantiers-v2 .ch-auj__surtitre { display: block; font-size: 13px; font-weight: 500; color: var(--ch-texte-2); }
 
 /* Bloc navy : chantiers en cours et répartition par étape. */
-/* ACHT1402 (N4) — maquette : le bloc navy a la largeur de « À régler maintenant »
-   (500 px chacun) ; même part (5) ici, les chiffres voisins prennent 2,4. */
+/* ACHT1402 (N4, lot 3 écart 6) — maquette à 1440 : bloc navy 500 px, trois chiffres de
+   256 px ; rangée basse 500 / 484 / 300 px. Une part flex se répartit HORS marges
+   intérieures (52 px pour le bloc navy, 44 px pour les autres) : les parts sont donc
+   les largeurs de la maquette moins ces marges (448 et 212 en haut ; 456, 440 et 256
+   en bas), ce qui donne les largeurs exactes à 1440 et les mêmes proportions ailleurs. */
 .chantiers-v2 .ch-auj__encours {
-  flex: 5 1 0;
+  flex: 448 1 0;
   min-width: 0;
   box-sizing: border-box;
   display: flex;
@@ -77,7 +88,7 @@
   background: var(--ch-surface);
   box-shadow: var(--ch-ombre-posee);
 }
-.chantiers-v2 .ch-auj__chiffre { flex: 2.4 1 0; padding: 20px 22px; }
+.chantiers-v2 .ch-auj__chiffre { flex: 212 1 0; padding: 20px 22px; }
 .chantiers-v2 .ch-auj__valeur { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 0; font-size: 14px; color: var(--ch-texte-3); }
 .chantiers-v2 .ch-auj__valeur strong { font: 700 38px/1 var(--ch-police-titre); letter-spacing: -0.02em; color: var(--ch-texte-1); }
 .chantiers-v2 .ch-auj__vide { font-size: 14px; color: var(--ch-texte-3); }
@@ -85,9 +96,9 @@
 
 /* Rangée basse. */
 .chantiers-v2 .ch-auj__panneau { padding: 22px; }
-.chantiers-v2 .ch-auj__regler { flex: 5 1 0; padding-bottom: 16px; }
-.chantiers-v2 .ch-auj__terrain { flex: 4.2 1 0; gap: 14px; }
-.chantiers-v2 .ch-auj__semaine { flex: 3 1 0; }
+.chantiers-v2 .ch-auj__regler { flex: 456 1 0; padding-bottom: 16px; }
+.chantiers-v2 .ch-auj__terrain { flex: 440 1 0; gap: 14px; }
+.chantiers-v2 .ch-auj__semaine { flex: 256 1 0; }
 .chantiers-v2 .ch-auj__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .chantiers-v2 .ch-auj__tete > .ch-auj__titre { white-space: nowrap; }
 .chantiers-v2 .ch-auj__titre { margin: 0; font: 600 18px/1.2 var(--ch-police-titre); letter-spacing: -0.01em; color: var(--ch-texte-1); }
@@ -115,8 +126,13 @@
   border-radius: 12px;
   background: var(--ch-fond);
   color: var(--ch-texte-1);
-  font: 600 14px/1.2 inherit;
+  /* ACHT1402 (lot 3, écart 5) — maquette : 600 14 px. L'ancien raccourci
+     `font: 600 14px/1.2 inherit` est invalide (« inherit » ne se mélange pas dans le
+     raccourci) : le navigateur l'ignorait, un <button> tombait à 400 / 13,33 px. */
   font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -156,6 +172,8 @@
 .chantiers-v2 .ch-auj__progression { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--ch-a-venir); overflow: hidden; }
 .chantiers-v2 .ch-auj__progression > span { display: block; height: 100%; border-radius: 3px; background: var(--ch-navy); }
 .chantiers-v2 .ch-auj__faits { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--ch-texte-2); }
+/* lot 3 (écart 7) — maquette : 8 px sous la barre, 10 px quand la carte n'a pas de barre. */
+.chantiers-v2 .ch-auj__progression + .ch-auj__faits { margin-top: 8px; }
 .chantiers-v2 .ch-auj__faits strong { color: var(--ch-texte-1); }
 /* lot 2 — clé non servie : la mention reste en texte secondaire, sans graisse. */
 .chantiers-v2 .ch-auj__faits .ch-auj__a-renseigner { color: var(--ch-texte-2); font-weight: 400; font-style: italic; }
@@ -166,9 +184,9 @@
   min-height: var(--ch-cible);
   font-size: 13px;
   font-weight: 600;
-  color: var(--ch-texte-1);
-  /* ACHT1402 (T1-7) — maquette : sans soulignement. Le bleu de lien de la maquette n'a
-     pas de jeton --ch-* : la couleur reste celle du texte (jeton manquant, rapport). */
+  /* ACHT1402 (lot 3, écart 2) — maquette : bleu de lien (rgb 31,79,216), sans soulignement ;
+     au survol, la couleur du texte. Le jeton existe depuis la fiche : --ch-lien. */
+  color: var(--ch-lien);
   text-decoration: none;
 }
 .chantiers-v2 .ch-auj__meteo-zone { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
@@ -189,7 +207,7 @@
 /* Les 7 prochains jours. */
 .chantiers-v2 .ch-auj__jours { margin-top: 12px; margin-bottom: 16px; font-size: 13px; }
 .chantiers-v2 .ch-auj__jours > li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--ch-filet); }
-.chantiers-v2 .ch-auj__jour { flex: none; width: 50px; font-weight: 600; }
+.chantiers-v2 .ch-auj__jour { flex: none; width: 50px; font-weight: 600; white-space: nowrap; }
 .chantiers-v2 .ch-auj__jour-lignes { color: var(--ch-texte-3); }
 .chantiers-v2 .ch-auj__jour-lignes > [data-chantier='oui'] { color: var(--ch-texte-2); }
 .chantiers-v2 .ch-auj__deplacer { font-weight: 600; color: var(--ch-refus); }
@@ -201,6 +219,7 @@
   .chantiers-v2 .ch-auj__lien:hover,
   .chantiers-v2 .ch-auj__lien-discret:hover { text-decoration: underline; }
   .chantiers-v2 .ch-auj__bouton:hover { background: var(--ch-surface-2); }
+  .chantiers-v2 .ch-auj__lien-action:hover { color: var(--ch-texte-1); }
   .chantiers-v2 .ch-auj__bouton--or:hover { background: color-mix(in srgb, var(--ch-or) 88%, var(--ch-texte-1)); }
 }
 @media (max-width: 1099px) {

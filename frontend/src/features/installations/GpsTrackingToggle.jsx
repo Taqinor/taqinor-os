@@ -196,7 +196,12 @@ function CarteAccord({ onAccepte }) {
   )
 }
 
-export default function GpsTrackingToggle({ intervention }) {
+/* ACHT1521 (lot 3) — `journeeFinie` : la journée de l'arrêt est finie alors que
+   son statut reste « Sur site » (jour intermédiaire, la pose reprend demain). La
+   règle appartient à l'appelant (« Ma journée »), jamais recopiée ici. Plus aucun
+   relevé n'est pris et la puce le dit ; les positions prises AVANT la fin et
+   gardées hors ligne partent encore, comme à toute fermeture de session (F3). */
+export default function GpsTrackingToggle({ intervention, journeeFinie = false }) {
   // L'accord donné ICI bascule le suivi sans attendre le rechargement de la
   // tournée (le serveur, lui, le sait déjà).
   const [accepteIci, setAccepteIci] = useState(false)
@@ -217,7 +222,7 @@ export default function GpsTrackingToggle({ intervention }) {
   const consentement = (accepteIci && intervention?.gps_consentement === 'a_accepter')
     ? 'actif' : intervention?.gps_consentement
   const geoDisponible = typeof navigator !== 'undefined' && !!navigator.geolocation
-  const suivi = sessionOuverte && consentement === 'actif' && geoDisponible && !arrete
+  const suivi = sessionOuverte && !journeeFinie && consentement === 'actif' && geoDisponible && !arrete
 
   const garder = useCallback((point) => {
     const t = tamponRef.current
@@ -309,11 +314,11 @@ export default function GpsTrackingToggle({ intervention }) {
 
   // Retour du réseau : on vide le tampon hors-ligne.
   useEffect(() => {
-    if (!suivi || typeof window === 'undefined') return undefined
+    if (!(suivi || journeeFinie) || typeof window === 'undefined') return undefined
     const enLigne = () => { viderTampon() }
     window.addEventListener('online', enLigne)
     return () => window.removeEventListener('online', enLigne)
-  }, [suivi, viderTampon])
+  }, [suivi, journeeFinie, viderTampon])
 
   if (!sessionOuverte || !consentement) return null
 
@@ -335,8 +340,10 @@ export default function GpsTrackingToggle({ intervention }) {
 
   // 27/10/2026 — puce discrète : verte tant que le suivi tourne, orange dès
   // qu'il est interrompu (refus de l'appareil, appareil sans GPS, refus serveur).
-  const interrompu = !geoDisponible || geoRefusee || arrete
-  const libelle = !geoDisponible
+  const interrompu = !journeeFinie && (!geoDisponible || geoRefusee || arrete)
+  const libelle = journeeFinie
+    ? 'Suivi arrêté · journée terminée'
+    : !geoDisponible
     ? 'Suivi interrompu — géolocalisation indisponible sur cet appareil'
     : geoRefusee
       ? 'Suivi interrompu — autorisez la géolocalisation'
@@ -346,16 +353,16 @@ export default function GpsTrackingToggle({ intervention }) {
     <div className="flex flex-col gap-0.5" data-testid="gps-tracking-toggle">
       <p className={`flex w-fit flex-wrap items-center gap-1 text-[13px] ${interrompu ? 'text-warning' : 'text-muted-foreground'}`}
         role="status" data-testid="gps-suivi-puce"
-        title={`${interrompu ? 'Suivi de position interrompu' : 'Suivi de position actif'} — intervention ${ref}`}>
+        title={`${journeeFinie ? 'Suivi de position arrêté' : interrompu ? 'Suivi de position interrompu' : 'Suivi de position actif'} — intervention ${ref}`}>
         <span aria-hidden="true"
-          className={`inline-block size-2 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
+          className={`inline-block size-2 rounded-full ${journeeFinie ? 'bg-muted-foreground' : interrompu ? 'bg-warning' : 'bg-success'}`} />
         {libelle}
         <button type="button" className="text-primary underline underline-offset-2"
           onClick={() => setPourquoi(true)} aria-haspopup="dialog">
           Pourquoi ?
         </button>
       </p>
-      {geoDisponible && erreur && (
+      {geoDisponible && !journeeFinie && erreur && (
         <p className="flex items-center gap-1 text-[13px] text-warning">
           <ShieldAlert className="size-3" aria-hidden="true" /> {erreur}
         </p>
