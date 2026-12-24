@@ -225,6 +225,99 @@ describe('SuiviClient — ACHT1519, une date passée n’est jamais annoncée au
   })
 })
 
+describe('SuiviClient — relecture 4 (jeudi 24 décembre 2026)', () => {
+  const carte = () => screen.getByRole('region', { name: 'Votre prochaine étape' })
+  const etapes = () => screen.getByRole('region', { name: 'Les étapes de votre installation' })
+  const documents = () => screen.getByRole('region', { name: /documents/ })
+  const le24 = (suite) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try { vi.setSystemTime(new Date(2026, 11, 24, 10, 30)); suite() } finally { vi.useRealTimers() }
+  }
+  // statut changé le 24 : c'est la date que portent alors l'étape et la nouvelle
+  const nouvelle = (texte, date) => ({ type: 'etape', date, texte, photo_url: null })
+  const chantier = (n, pose, dates = {}) => ({ ...EXEMPLE, etape_courante: n,
+    etapes: EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < n - 1 ? 'fait' : i === n - 1 ? 'en_cours' : 'a_venir',
+      date: dates[i + 1] ?? null })),
+    pose: { ...EXEMPLE.pose, a_venir: false, fenetre_debut: null, fenetre_fin: null, confirmation_client: null, ...pose } })
+
+  it('PC4-01 — statut changé un autre jour que la pose : l’étape et la nouvelle disent le jour de la pose', () => le24(() => {
+    for (const [jour, court] of [['2026-12-16', '16 déc.'], ['2026-11-29', '29 nov.']]) {
+      const suivi = { ...chantier(6, { date_debut: jour, date_fin: jour }, { 1: '2026-11-20', 2: '2026-12-24', 4: '2026-12-24', 5: '2026-12-24' }),
+        nouvelles: [nouvelle('Votre installation est mise en service.', '2026-12-24'), nouvelle('La pose a commencé.', '2026-12-24'),
+          nouvelle('Votre matériel est commandé.', '2026-12-24'), nouvelle('Votre devis est signé.', '2026-11-20'),
+          { type: 'visite', date: '2026-11-10', texte: 'La visite technique est faite.', photo_url: null }] }
+      render(<SuiviClient suivi={suivi} />)
+      const lignes = (zone) => within(zone).getAllByRole('listitem').map((li) => li.textContent.replace(/\s/g, ' '))
+      expect(lignes(etapes())).toContain(`Pose · ${court}`)
+      // commandé « après la pose » : même horodatage de statut, la date est tue
+      expect(lignes(etapes())).toContain('Matériel commandé')
+      expect(lignes(etapes())).toContain('Mise en service · 24 déc.')
+      expect(lignes(documents()).slice(0, 4)).toEqual(['24 déc.Votre installation est mise en service.',
+        `${court}La pose a commencé.`, '20 nov.Votre devis est signé.', '10 nov.La visite technique est faite.'])
+      cleanup()
+    }
+  }))
+
+  it('PC4-01 — sans date de pose passée servie, aucun jour n’est donné à la pose', () => le24(() => {
+    for (const date_debut of [null, '2026-12-28']) {
+      render(<SuiviClient suivi={{ ...chantier(5, { date_debut, date_fin: null }, { 4: '2026-12-24' }),
+        nouvelles: [nouvelle('La pose a commencé.', '2026-12-24')] }} />)
+      expect(document.body.textContent).not.toMatch(/24\sdéc|a commencé/)
+      cleanup()
+    }
+  }))
+
+  it('PC4-02 — pose de plusieurs jours : le jour en cours et le premier jour ; un seul jour : rien à compter', () => le24(() => {
+    render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-23', date_fin: '2026-12-26', commencee: true, jour: { n: 2, total: 4 } })}
+      intervention={{ date_prevue: '2026-12-24' }} />)
+    expect(carte()).toHaveTextContent(/Aujourd'hui, jour 2 sur 4\..*Pose commencée mercredi 23\sdécembre\..*Fin de la pose prévue samedi 26\sdécembre\./)
+    expect(carte()).not.toHaveTextContent(/Passage|revient/)
+    cleanup()
+    render(<SuiviClient suivi={chantier(4, { date_debut: '2026-12-24', date_fin: '2026-12-24', a_venir: true, commencee: true, jour: { n: 1, total: 1 } })} />)
+    expect(carte()).not.toHaveTextContent(/jour 1|Fin de la pose/)
+  }))
+
+  it('PC4-03 — pose interrompue : le retour de l’équipe ; sans passage servi, la fin prévue ; après la fin, un passage', () => le24(() => {
+    const pose = { date_debut: '2026-12-19', date_fin: '2026-12-27', commencee: true, jour: null }
+    const rendu = (intervention) => {
+      render(<SuiviClient suivi={chantier(4, pose)} intervention={intervention} />)
+      const t = carte().textContent.replace(/\s/g, ' ')
+      cleanup()
+      return t
+    }
+    expect(rendu({ date_prevue: '2026-12-27' })).toMatch(/Pose commencée samedi 19 décembre\.Votre équipe revient dimanche 27 décembre\./)
+    expect(rendu({ date_prevue: '2026-12-27' })).not.toMatch(/Fin de la pose|Passage/)
+    expect(rendu({ date_prevue: '2026-12-27', fenetre_debut: '08:00:00', fenetre_fin: '09:00:00' }))
+      .toMatch(/revient dimanche 27 décembre, entre 8 h et 9 h\.(?!.*Arrivée prévue)/)
+    expect(rendu(null)).toMatch(/Fin de la pose prévue dimanche 27 décembre\./)
+    expect(rendu({ date_prevue: '2026-12-30' })).toMatch(/Passage prévu mercredi 30 décembre\./)
+    expect(rendu({ date_prevue: '2026-12-30' })).not.toContain('revient')
+  }))
+
+  it('PC4-04 — passage prévu sans heure : le jour seul ; jamais passé, jamais en double de la pose', () => le24(() => {
+    const passage = (n, pose, date_prevue) => {
+      render(<SuiviClient suivi={chantier(n, pose)} intervention={{ date_prevue, fenetre_debut: null, fenetre_fin: null }} />)
+      const m = /Passage prévu [^.]*\./.exec(carte().textContent.replace(/\s/g, ' '))
+      cleanup()
+      return m && m[0]
+    }
+    const posee = { date_debut: '2026-12-16', date_fin: '2026-12-16' }
+    expect(passage(5, posee, '2026-12-26')).toBe('Passage prévu samedi 26 décembre.')
+    expect(passage(5, posee, '2026-12-24')).toBe("Passage prévu aujourd'hui.")
+    expect(passage(5, posee, '2026-12-23')).toBeNull()
+    expect(passage(5, posee, null)).toBeNull()
+    expect(passage(3, { date_debut: '2026-12-28', date_fin: null, a_venir: true }, '2026-12-28')).toBeNull()
+  }))
+
+  it('PC3-12, PC3-13 — « Matériel reçu le 15 déc. » ; le point médian reste avec la date du document', () => le24(() => {
+    const base = chantier(3, { date_debut: '2026-12-28', a_venir: true }, { 2: '2026-12-15' })
+    const suivi = { ...base, etapes: base.etapes.map((e, i) => (i === 1 ? { ...e, libelle: 'Matériel reçu' } : e)), documents: [DOCUMENT] }
+    render(<SuiviClient suivi={suivi} />)
+    expect(etapes()).toHaveTextContent(/Matériel reçu le 15\sdéc\./)
+    expect(screen.getByRole('link', { name: /Compte rendu/ }).textContent).toMatch(/ ·\u00a024\u00a0déc\./)
+  }))
+})
+
 describe('SuiviClient — relecture 3', () => {
   const carte = () => screen.getByRole('region', { name: 'Votre prochaine étape' })
   const titre = () => screen.getByRole('heading', { level: 1 })
@@ -381,11 +474,14 @@ describe('SuiviClient — ACHT1902, le client confirme sa date de pose', () => {
   })
 
   it('panne : « un souci de notre côté » ; lien coupé (404) : dit sans numéro inventé', async () => {
-    const onRepondre = vi.fn().mockRejectedValueOnce(new Error('Network Error'))
+    const onRepondre = vi.fn().mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce(new Error('Network Error')) // PC4-06 — la connexion, pas « notre côté »
       .mockRejectedValueOnce({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
     render(<SuiviClient suivi={avecConfirmation(A_CONFIRMER)} onRepondre={onRepondre} />)
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté, réessayez dans un instant.')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
+    expect(await screen.findByText(/Vérifiez votre connexion internet/)).not.toHaveTextContent('notre côté')
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer cette date' }))
     expect(await screen.findByText(/Ce lien n'est plus valide/)).toBeInTheDocument()
   })
@@ -631,10 +727,28 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
-  it('serveur injoignable (aucune réponse) → même message de panne', async () => {
+  it('PC4-06 — aucune réponse : la connexion du client, jamais « notre côté » ni « lien plus valide »', async () => {
     api.getInterventionPublique.mockRejectedValue(new Error('Network Error'))
     rendre()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Un souci de notre côté')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez votre connexion internet, puis réessayez.')
+    expect(document.body.textContent).not.toMatch(/notre côté|plus valide/)
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+  })
+
+  it('PC4-04 — une visite déjà commencée ou finie n’est plus « prévue »', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 23, 10, 0))
+      const etapes = EXEMPLE.etapes.map((e, i) => ({ ...e, etat: i < 4 ? 'fait' : i === 4 ? 'en_cours' : 'a_venir' }))
+      const suivi_client = { ...EXEMPLE, etape_courante: 5, etapes, pose: { ...EXEMPLE.pose, date_debut: '2026-12-10', a_venir: false } }
+      for (const [statut, dit] of [['prete', true], ['terminee', false]]) {
+        api.getInterventionPublique.mockResolvedValue({ data: { statut, date_prevue: '2026-12-23', suivi_client } })
+        rendre()
+        const carte = await screen.findByRole('region', { name: 'Votre prochaine étape' })
+        expect(carte.textContent.includes("Passage prévu aujourd'hui.")).toBe(dit)
+        cleanup()
+      }
+    } finally { vi.useRealTimers() }
   })
 
   it('lien expiré : la marque est affichée seulement si le serveur la sert', async () => {
