@@ -231,7 +231,8 @@ class MaterielChantiersTests(TestCase):
                 date_prevue=jour + timedelta(days=n))
         poses = self._get()['poses_7_jours']
         self.assertEqual(poses['par_jour'], [
-            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': 'pret', 'manques': 0}
+            {'date': (jour + timedelta(days=n)).isoformat(), 'etat': 'pret', 'manques': 0,
+             'nb_poses': 1, 'nb_interventions': 1}
             for n in (1, 2, 3)])
 
     def test_n2b_prestation_ni_dans_les_manques_ni_a_commander(self):
