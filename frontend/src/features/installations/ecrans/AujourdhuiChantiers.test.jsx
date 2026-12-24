@@ -25,7 +25,7 @@ const exemple = () => reponseContrat('installations', 'chantiers_aujourdhui').da
 const ROUTEUR = readFileSync(`${globalThis.process.cwd()}/src/router/index.jsx`, 'utf8')
 const routesExistantes = new Set([...config.routes.map((r) => r.path), ...[...ROUTEUR.matchAll(/path: '(\/chantiers\/reception)'/g)].map((m) => m[1])])
 
-function Ou() { const l = useLocation(); return <output data-testid="ou">{l.pathname}{l.search}</output> }
+function Ou() { const l = useLocation(); return <output data-testid="ou" data-retour={l.state?.retour}>{l.pathname}{l.search}</output> }
 
 function rendre(donnees, { role = 'admin', permissions = [], chargeA = null } = {}) {
   const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
@@ -754,5 +754,19 @@ describe('ACHT1402 verdict 2 — semaine, cartes et recherche', () => {
 
   it('« Pas encore parti » est neutre', () => {
     expect(regle(".chantiers-v2 .ch-auj__etat[data-statut='pas_parti']")).toMatch(/color:\s*var\(--ch-texte-2\)/)
+  })
+
+  it('la recherche de tout l\'ERP reçoit le texte tapé ; une fiche ouverte d\'ici sait où revenir', async () => {
+    installationsApi.getInstallations.mockReset().mockResolvedValue({ data: { count: 0, results: [] } })
+    rendre(exemple())
+    const utilisateur = userEvent.setup()
+    await utilisateur.type(screen.getByRole('searchbox'), 'riad')
+    const ecoute = vi.fn()
+    window.addEventListener('taqinor:command-palette', ecoute)
+    await utilisateur.click(await screen.findByRole('button', { name: 'Chercher dans tout l\'ERP' }))
+    window.removeEventListener('taqinor:command-palette', ecoute)
+    expect(ecoute.mock.calls[0][0].detail).toEqual({ q: 'riad' })
+    await utilisateur.type(screen.getByRole('searchbox'), 'riad{Enter}')
+    expect(screen.getByTestId('ou')).toHaveAttribute('data-retour', '/chantiers/aujourdhui')
   })
 })

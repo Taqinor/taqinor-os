@@ -38,6 +38,8 @@ import { toast } from '../../../ui'
 const A_RENSEIGNER = 'à renseigner'
 const PLANNING = '/planification'
 const fiche = (id) => `/chantiers?id=${id}`
+// Posé sur chaque lien vers une fiche : l'écran où revenir en la fermant.
+const DEPUIS_ICI = { retour: '/chantiers/aujourdhui' }
 const MATERIEL = '/chantiers/materiel'
 // Écran « Réception avec le client » : sa route est dans le routeur, pas dans module.config,
 // et n'a pas d'autre garde que l'accès au module (la même que la fiche).
@@ -139,7 +141,7 @@ function GesteMessage({ id, reference, vers, className, libelle, repli, titre, m
   const gerer = useDroitMetier('installation_gerer')
   const [apercu, setApercu] = useState(null)
   const [occupe, setOccupe] = useState(false)
-  if (!responsable || !gerer) return <Link to={vers} className={className}>{repli}</Link>
+  if (!responsable || !gerer) return <Link to={vers} state={DEPUIS_ICI} className={className}>{repli}</Link>
   const ouvrir = async () => {
     setOccupe(true)
     try {
@@ -180,7 +182,7 @@ function BoutonRegler({ l, vers, or, onFait }) {
   }
   if (l.geste === 'commander_manques') return <GesteCommander installationId={l.installation_id} client={clientDe(l)} libelle={l.bouton} className={classe} onFait={onFait} />
   if (l.geste === 'donner_nouvelles') return <GesteNouvelles l={l} vers={vers} className={classe} onFait={onFait} />
-  return <Link to={vers} className={classe}>{l.bouton}</Link>
+  return <Link to={vers} state={DEPUIS_ICI} className={classe}>{l.bouton}</Link>
 }
 
 /* AUJ-4 — un manque servi SANS bouton (lecteur sans `achats_commander`) : la ligne la plus
@@ -212,14 +214,14 @@ function Tranche({ t, cible }) {
   return (
     <li className="ch-auj__tranche">
       <div className="ch-auj__ligne-texte">
-        <Link to={fiche(t.installation_id)} className="ch-auj__lien">{t.titre}</Link>
+        <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__lien">{t.titre}</Link>
         <span className="ch-auj__detail">{t.libelle} · {du === null ? A_RENSEIGNER : `${du} DH`}</span>
       </div>
       {!vers ? null : acompte ? (
         <GesteMessage id={t.installation_id} reference={t.reference} vers={vers} className="ch-auj__bouton" libelle="Relancer l’acompte" repli="Voir l’argent"
           titre={`Relancer l’acompte de ${clientDe(t)}`} conseil="Relisez le message, puis envoyez-le dans WhatsApp."
           message={`Bonjour, l’acompte de votre installation solaire${du === null ? '' : ` (${du} DH TTC)`} reste à régler. N’hésitez pas à nous répondre ici pour toute question.`} />
-      ) : <Link to={vers} className="ch-auj__bouton">Voir l’argent</Link>}
+      ) : <Link to={vers} state={DEPUIS_ICI} className="ch-auj__bouton">Voir l’argent</Link>}
     </li>
   )
 }
@@ -313,7 +315,7 @@ function ARegler({ donnees, cible, voirPlanning, onFait }) {
             <li key={`${l.genre}-${l.cle ?? l.installation_id}`} className="ch-auj__ligne">
               <span className="ch-auj__point" data-genre={l.genre} aria-hidden="true" />
               <div className="ch-auj__ligne-texte">
-                <Link to={l.genre === 'conflit' ? PLANNING : fiche(l.installation_id)} className="ch-auj__lien">{l.titre || l.reference}</Link>
+                <Link to={l.genre === 'conflit' ? PLANNING : fiche(l.installation_id)} state={DEPUIS_ICI} className="ch-auj__lien">{l.titre || l.reference}</Link>
                 {l.detail ? <span className="ch-auj__detail">{l.detail}</span> : null}
               </div>
               {avecBouton[i] ? <BoutonRegler l={l} vers={avecBouton[i]} or={i === premier} onFait={onFait} /> : null}
@@ -361,7 +363,7 @@ function Equipe({ t }) {
         <span className="ch-auj__initiale" aria-hidden="true">{t.initiale || '·'}</span>
         <div className="ch-auj__ligne-texte">
           <span className="ch-auj__fort">{t.equipe || 'Équipe à renseigner'}{entier(t.nb_poseurs) && t.nb_poseurs > 0 ? ` · ${t.nb_poseurs} ${pluriel(t.nb_poseurs, 'poseur')}` : ''}</span>
-          <Link to={fiche(t.installation_id)} className="ch-auj__detail ch-auj__lien-discret">{sousTitre}</Link>
+          <Link to={fiche(t.installation_id)} state={DEPUIS_ICI} className="ch-auj__detail ch-auj__lien-discret">{sousTitre}</Link>
         </div>
         <span className="ch-auj__etat" data-statut={t.statut}>{etat}</span>
       </div>
@@ -565,7 +567,7 @@ function useSources(q) {
 }
 
 function Resultats({ q, resultats, sources, onChoisir }) {
-  const toutLErp = () => { onChoisir(); window.dispatchEvent(new Event('taqinor:command-palette')) }
+  const toutLErp = () => { onChoisir(); window.dispatchEvent(new CustomEvent('taqinor:command-palette', { detail: { q: q.trim() } })) }
   const reste = resultats.length - MAX_RESULTATS
   return (
     <div className="ch-auj__resultats" role="region" aria-label="Résultats de la recherche">
@@ -573,7 +575,7 @@ function Resultats({ q, resultats, sources, onChoisir }) {
         <ul>
           {resultats.slice(0, MAX_RESULTATS).map((x) => (
             <li key={x.cle}>
-              {x.vers ? <Link to={x.vers} onClick={onChoisir}><strong>{x.titre}</strong><span>{x.detail}</span></Link>
+              {x.vers ? <Link to={x.vers} state={DEPUIS_ICI} onClick={onChoisir}><strong>{x.titre}</strong><span>{x.detail}</span></Link>
                 : <p><strong>{x.titre}</strong> · {x.detail}</p>}
             </li>
           ))}
@@ -600,7 +602,7 @@ function Recherche({ donnees, voirPlanning }) {
   const fermer = () => { setOuvert(false); setQ('') }
   const surTouche = (e) => {
     if (e.key === 'Escape') fermer()
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && resultats[0]?.vers) { fermer(); naviguer(resultats[0].vers) }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && resultats[0]?.vers) { fermer(); naviguer(resultats[0].vers, { state: DEPUIS_ICI }) }
   }
   return (
     <div className="ch-auj__cherche" onKeyDown={surTouche} onFocus={() => setOuvert(true)}
