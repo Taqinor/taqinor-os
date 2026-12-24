@@ -24,6 +24,7 @@ import calepinageApi from '../../../api/calepinageApi'
 import ListeManques from './ListeManques'
 import PanneauProduction, { AlerteConceptionRefusee, BoutonCalculer } from './PanneauProduction'
 import { publierConceptionRefusee } from './refusPublie'
+import { raisonPartAbsente } from './chiffresServis'
 import BandeauProvenanceProduction from './BandeauProvenanceProduction'
 import DiagrammePertes from './DiagrammePertes'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
@@ -579,5 +580,14 @@ describe('Expert, simulation à jour : la part absente sans « relancez la simul
     }
     cleanup()
     render(<ModeExpert actif={false} />)
+  })
+})
+
+describe('Part non servie : la raison dit la vraie cause (relecture R104-6)', () => {
+  it('jamais simulé ou périmé : jamais « non servis par cette simulation »', () => {
+    expect(raisonPartAbsente(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_vide'))).toBe('La simulation n’a pas encore été lancée.')
+    expect(raisonPartAbsente(exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')))
+      .toBe('La simulation n’est plus à jour pour cette pose : relancez-la.')
+    expect(raisonPartAbsente({ simule: true })).toBe('Part couverte, autoconsommation et surplus non servis par cette simulation.')
   })
 })

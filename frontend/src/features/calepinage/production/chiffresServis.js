@@ -79,6 +79,9 @@ export function motifSelonLeVerdict(motif, resultat) {
 export const MOTIF_AUTOCONSOMMATION_NON_SERVIE = 'Part couverte, autoconsommation et surplus non servis par cette simulation.'
 export function raisonPartAbsente(resultat) {
   if (resultat?.consommation_a_renseigner?.raison) return resultat.consommation_a_renseigner.raison
+  // Relecture R104-6 — la vraie cause d'abord : périmée, ou jamais lancée ; « non servis par cette simulation » sinon.
+  if (!resultat?.autoconsommation && resultat?.simulation_perimee === true) return 'La simulation n’est plus à jour pour cette pose : relancez-la.'
+  if (!resultat?.autoconsommation && resultat?.simule === false) return 'La simulation n’a pas encore été lancée.'
   if (!resultat?.autoconsommation) return MOTIF_AUTOCONSOMMATION_NON_SERVIE
   return motifSelonLeVerdict(resultat.autoconsommation.motif_absence, resultat) || 'Aucune consommation connue.'
 }
