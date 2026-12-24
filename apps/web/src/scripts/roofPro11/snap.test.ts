@@ -28,7 +28,7 @@ import {
   TOLERANCE_ANGLE_DEG,
 } from './snap';
 import { DEG2M, DEG2RAD, MOROCCO_CENTER, WGS84_RADIUS } from './constants';
-import { lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
+import { anneauEnForme, lireCotes, monterToitParCotes, rectangleDepuisCotes } from './toitParCotes';
 import { decouperContour, formeDuToit, monterFormesToit } from './formesToit';
 import { generateRoofShapePans } from './scene3d';
 import { type AreaRecord } from '../../lib/roofAreas';
@@ -1033,4 +1033,56 @@ describe('E110-6 — « 4 pans » : faîtage sur un rectangle, pyramide sur un c
     const { rectRing } = await harnais();
     expect(generateRoofShapePans(rectRing(6, 6), 'hip').map((p) => p.vertices.length)).toEqual([3, 3, 3, 3]);
   });
+});
+
+describe('E110-1 — 300 L et 300 T par leurs cotes : aucun pan vide, aires tenues, contours enregistrables', () => {
+  type P = [number, number];
+  const enM = (r: readonly LngLat[], o: LngLat): P[] => {
+    const k = 111320 * Math.cos((o[1] * Math.PI) / 180);
+    return r.map(([lng, lat]) => [(lng - o[0]) * k, (lat - o[1]) * 111320]);
+  };
+  const aire = (p: P[]): number => Math.abs(p.reduce((s, [x, y], i) => s + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0)) / 2;
+  // La règle du serveur (`core/calepinage/geometrie.py::est_polygone_simple`), sur les degrés du document, sans tolérance.
+  const signe = (a: P, b: P, c: P): number => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const dansBoite = (a: P, b: P, c: P): boolean =>
+    Math.min(a[0], b[0]) <= c[0] && c[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= c[1] && c[1] <= Math.max(a[1], b[1]);
+  const simple = (pts: P[]): boolean =>
+    pts.every((a, i) => pts.every((c, j) => {
+      const n = pts.length;
+      if (j <= i) return true;
+      const b = pts[(i + 1) % n];
+      const d = pts[(j + 1) % n];
+      if (j === i + 1 || (i === 0 && j === n - 1)) {
+        const [commun, u, v] = j === i + 1 ? [b, a, d] : [a, b, c];
+        return !(signe(u, commun, v) === 0 && (u[0] - commun[0]) * (v[0] - commun[0]) + (u[1] - commun[1]) * (v[1] - commun[1]) > 0);
+      }
+      const [o1, o2, o3, o4] = [signe(a, b, c), signe(a, b, d), signe(c, d, a), signe(c, d, b)];
+      if (o1 !== o2 && o3 !== o4 && ![o1, o2, o3, o4].includes(0)) return false;
+      return !((o1 === 0 && dansBoite(a, b, c)) || (o2 === 0 && dansBoite(a, b, d)) || (o3 === 0 && dansBoite(c, d, a)) || (o4 === 0 && dansBoite(c, d, b)));
+    }));
+  const fautes = (forme: 'l_gable' | 't_gable', cas: readonly (readonly number[])[]): string[] =>
+    cas.flatMap(([L, l, a, b, cap]) => {
+      const ring = anneauEnForme(forme, MOROCCO_CENTER, L, l, a, b, cap);
+      const pans = generateRoofShapePans(ring, forme).map((p) => p.vertices);
+      const aires = pans.map((p) => aire(enM(p, ring[0])));
+      const nom = `${forme} ${L} × ${l}, ${a} × ${b}, ${cap}°`;
+      if (aires.some((s) => s < 0.01)) return [`${nom} : pan vide ${aires.map((s) => s.toFixed(2)).join('/')}`];
+      if (Math.abs(aires.reduce((s, x) => s + x, 0) - aire(enM(ring, ring[0]))) >= 1e-4) return [`${nom} : aires`];
+      return pans.every((p) => simple(p.map(([x, y]): P => [x, y]))) ? [] : [`${nom} : contour croisé`];
+    });
+  const tirer = (graine: number): number[][] => {
+    let e = graine;
+    const u = (min: number, max: number): number => {
+      e = (e * 48271) % 2147483647;
+      return Math.round((min + (e / 2147483647) * (max - min)) * 100) / 100;
+    };
+    return Array.from({ length: 300 }, () => {
+      const [L, l] = [u(6, 20), u(6, 16)];
+      return [L, l, u(1, L - 1), u(1, l - 1), Math.round(u(0, 359))];
+    });
+  };
+  const releves = [[14, 9, 4, 3, 0], [12, 10, 4, 5, 0], [18, 14, 9, 10, 0]];
+
+  it('En T', () => expect(fautes('t_gable', [...releves, ...tirer(110)])).toEqual([]));
+  it('En L', () => expect(fautes('l_gable', tirer(111))).toEqual([]));
 });
