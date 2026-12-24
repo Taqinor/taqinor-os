@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ColonneDocuments from '../documents/ColonneDocuments'
+import EtatEcranAtelier from './EtatEcranAtelier'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 /* ============================================================================
@@ -64,7 +65,7 @@ import { BoutonOr, BoutonMarine, Segmente, Tuile, Indicateur, SectionEtape } fro
 import { GLOSSAIRE_ONGLETS } from '../commun/glossaireOnglets'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { ETAPES, ESSENTIELS, ecranGuideDeOnglet, ongletDansLaFeuille, ongletsVisibles, vueParcours } from './parcoursGuide'
-import { HAUTEUR_RESERVEE, ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
+import { ONGLETS, PARAM_ONGLET, ongletParCle, ongletsTries, resoudreOnglet } from './onglets'
 
 /* D-ACAL-177 : les panneaux de l'atelier vivent dans UN module. Sa première transformation sous vitest dure plus que le
    délai d'un test : on la paie ici, une fois, pour tout le fichier. */
@@ -142,7 +143,7 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 
   it('ACAL437 — Production et Pertes : le repli réserve la hauteur du contenu ; les autres onglets non', async () => {
-    for (const [cle, attendu] of [['production', HAUTEUR_RESERVEE], ['pertes', HAUTEUR_RESERVEE], ['pente', '']]) {
+    for (const [cle, attendu] of [['production', '1100px'], ['pertes', '2600px'], ['pente', '']]) {
       const entree = ONGLETS.find((o) => o.cle === cle)
       const original = entree.composant
       entree.composant = lazy(() => new Promise(() => {}))
@@ -188,25 +189,40 @@ describe('ACAL437 — le repli du rail est un squelette, pas une roue seule', ()
   })
 })
 
-/* ACAL437 — jsdom ne mesure rien : la règle testée est « le panneau déclare la hauteur de SON contenu, la même sous le
-   squelette et une fois chargé ». Hauteurs relevées à l'écran : Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391,
-   Dossiers 144 (moins que le squelette de 192). */
-describe('ACAL437 — le panneau réserve la hauteur du contenu attendu', () => {
+/* ACAL437 — jsdom ne mesure rien : la règle testée est « la hauteur du contenu attendu est réservée PENDANT le chargement, et
+   seulement là » (une erreur ou un état vide sous 2 600 px de blanc se lit comme une page cassée). Hauteurs relevées à l'écran :
+   Production 1 103 à 2 520 px, Pertes 2 671, Schéma 1 391, Dossiers 144 (moins que le squelette de 192). */
+describe('ACAL437 — la hauteur du contenu attendu, pendant le chargement seulement', () => {
+  const reservees = (panneau) => [panneau, ...panneau.querySelectorAll('*')].map((n) => n.style.minHeight).filter(Boolean)
+
   it.each([
     ['production', '1100px'], ['pertes', '2600px'], ['schema', '1390px'], ['dossiers', '192px'],
-  ])('onglet %s : %s sous le squelette comme après', async (cle, hauteur) => {
+  ])('onglet %s : %s sous les deux squelettes, rien sous le contenu ni sous l’erreur', async (cle, hauteur) => {
     const entree = ongletParCle(cle)
     const original = entree.composant
     let arrivee
     entree.composant = lazy(() => new Promise((ok) => { arrivee = ok }))
+    const Contenu = () => {
+      const [lu, setLu] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setLu(true)}>fin de lecture</button>
+          <EtatEcranAtelier id={ID} loading={!lu} error="Indisponible." testIdErreur="acal437-erreur" />
+        </>
+      )
+    }
     try {
       rendreRail(`?mode=expert&onglet=${cle}`)
       const panneau = await screen.findByTestId('cal-onglet-panneau')
       within(panneau).getByRole('status', { name: 'Chargement…' })
-      expect(panneau.style.minHeight).toBe(hauteur)
-      arrivee({ default: () => <p data-testid="acal437-contenu">Contenu réel</p> })
-      await within(panneau).findByTestId('acal437-contenu')
-      expect(screen.getByTestId('cal-onglet-panneau').style.minHeight).toBe(hauteur)
+      expect(reservees(panneau)).toEqual([hauteur])
+      arrivee({ default: Contenu })
+      // Le panneau est monté, sa propre lecture court encore.
+      const fin = await within(panneau).findByRole('button', { name: 'fin de lecture' })
+      expect(reservees(panneau)).toEqual([hauteur])
+      fireEvent.click(fin)
+      within(panneau).getByTestId('acal437-erreur')
+      expect(reservees(panneau)).toEqual([])
     } finally {
       entree.composant = original
     }
