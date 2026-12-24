@@ -600,6 +600,8 @@ describe('UN-CHIFFRE-ENTETE — après l’enregistrement, l’en-tête ne dit p
     const { rerender } = render(coque('2026-12-24T09:00:00Z', false))
     await waitFor(() => expect(sousTitre()).toMatch(/8,64 kWc/))
     pose = { panneaux, kwc }
+    rerender(coque('2026-12-24T09:00:00Z', true)) // le geste, pas encore enregistré : la nouvelle pose est à l'écran
+    await waitFor(() => expect(sousTitre()).toMatch(new RegExp(`${kwc.toFixed(2).replace('.', ',')} kWc.*enregistré :`)), { timeout: 5_000 })
     api.resultat.mockImplementation(() => new Promise((r) => { servir = r }))
     rerender(coque('2026-12-24T09:05:00Z', false))
     expect(sousTitre()).not.toMatch(/8,64/)
