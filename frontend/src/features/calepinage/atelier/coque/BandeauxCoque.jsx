@@ -286,6 +286,40 @@ function useADeplier(ref) {
   return aDeplier
 }
 
+/* ACAL1807 — au téléphone la carte garde au moins 299 px : au-delà d'UN bandeau, la bande repliée les range derrière une ligne
+   « N alertes » (`data-repliee`, masqué par 56-coque-responsive.css). Restent affichés ce qui bloque (`role=alert`) et les deux
+   bandeaux qui portent un geste à ne pas enterrer (« Conception rapide », GPS du lead corrigé). */
+const PHONE_REPLI = '(max-width: 599px)'
+const JAMAIS_REPLIEE = '[role="alert"], [data-testid="cal-conception-rapide"], [data-testid="acal-derive-repere"]'
+function useRepliAlertes(ref, deplie) {
+  const [repli, setRepli] = useState({ n: 0, gardees: 0 })
+  const poser = useRef(null)
+  useEffect(() => {
+    const contenu = ref.current?.querySelector('.cal-coque-alertes-contenu')
+    if (!contenu) return undefined
+    const media = window.matchMedia?.(PHONE_REPLI)
+    poser.current = (ouvert) => {
+      const bandeaux = [...contenu.children].filter((e) => !e.classList.contains('sr-only') && !e.hidden)
+      const aRanger = media?.matches && bandeaux.length > 1
+        ? bandeaux.filter((e) => !e.matches(JAMAIS_REPLIEE) && !e.querySelector('[role="alert"]')) : []
+      for (const e of contenu.children) {
+        if (!ouvert && aRanger.includes(e)) e.setAttribute('data-repliee', '1')
+        else e.removeAttribute('data-repliee')
+      }
+      const gardees = bandeaux.length - aRanger.length
+      setRepli((avant) => (avant.n === aRanger.length && avant.gardees === gardees ? avant : { n: aRanger.length, gardees }))
+    }
+    const relire = () => poser.current?.(contenu.parentElement.getAttribute('data-deplie') === '1')
+    relire()
+    const obs = typeof MutationObserver === 'function' ? new MutationObserver(relire) : null
+    obs?.observe(contenu, { childList: true, subtree: true })
+    media?.addEventListener?.('change', relire)
+    return () => { poser.current = null; obs?.disconnect(); media?.removeEventListener?.('change', relire) }
+  }, [ref])
+  useEffect(() => { poser.current?.(deplie) })
+  return repli
+}
+
 /* ACAL1980 — « module absent du catalogue » : le script (zones.ts::direRefusModule) écrit le motif dans
    `#rp9-pan-module-erreur` et le marque `data-ton="a-regler"`. Avant, il n'apparaissait que dans la pilule grise du bas de
    carte. La bande le dit au ton « À régler », avec le geste de réparation (choisir un module à l'étape Panneaux, où se
@@ -349,8 +383,12 @@ export function BandeauAlertes({ children, cache = false }) {
   usePlacementTelephone(bande)
   const aDeplier = useADeplier(bande)
   const motifARegler = useMotifARegler(bande)
+  const repli = useRepliAlertes(bande, deplie)
+  const ligne = repli.n === 0 ? 'En savoir plus'
+    : repli.gardees === 0 ? `${repli.n} alertes` : repli.n === 1 ? '1 autre alerte' : `${repli.n} autres alertes`
   return (
-    <div ref={bande} className="cal-coque-alertes" data-deplie={deplie ? '1' : '0'} hidden={cache || undefined}>
+    <div ref={bande} className="cal-coque-alertes" data-deplie={deplie ? '1' : '0'} data-repli={repli.n > 0 ? '1' : undefined}
+      hidden={cache || undefined}>
       <div className="cal-coque-alertes-contenu">
         {children}
         {motifARegler && (
@@ -360,7 +398,7 @@ export function BandeauAlertes({ children, cache = false }) {
       {(aDeplier || deplie) && (
         <button type="button" className="cal-coque-alertes-plus" aria-expanded={deplie}
           onClick={() => setDeplie((d) => !d)}>
-          {deplie ? 'Réduire' : 'En savoir plus'}
+          {deplie ? 'Réduire' : ligne}
         </button>
       )}
     </div>

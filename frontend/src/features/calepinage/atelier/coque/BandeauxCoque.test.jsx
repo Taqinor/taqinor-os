@@ -1482,3 +1482,59 @@ describe('M5 — couché, la bulle d’état laisse les boutons de zoom de la ca
     expect(css.slice(debut, css.indexOf('\n}', debut))).toContain(".cal-coque-statut.cal-coque-statut { right: 108px; }")
   })
 })
+
+describe('ACAL1807 — au téléphone, au-delà d’un bandeau la bande tient en une ligne « N alertes »', () => {
+  const simuler = (telephone) => vi.stubGlobal('matchMedia', (q) => ({
+    matches: telephone && q === '(max-width: 599px)', media: q, addEventListener() {}, removeEventListener() {} }))
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+  const repliees = (c) => [...c.querySelectorAll('[data-repliee]')].map((e) => e.getAttribute('data-testid'))
+  const BANDEAUX = [<div key="b" data-testid="brouillon"><button type="button">Reprendre le brouillon</button></div>,
+    <p key="s" data-testid="site" role="status">Position approximative.</p>]
+
+  it('brouillon + position approximative : les deux se replient derrière « 2 alertes », puis se déplient', async () => {
+    simuler(true)
+    const r = render(<BandeauAlertes><p className="sr-only">Prêt</p>{BANDEAUX}</BandeauAlertes>)
+    await act(async () => {})
+    expect(repliees(r.container)).toEqual(['brouillon', 'site'])
+    const ligne = screen.getByRole('button', { name: '2 alertes' })
+    expect(ligne.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => { fireEvent.click(ligne) })
+    expect(repliees(r.container)).toEqual([])
+    expect(screen.getByRole('button', { name: 'Reprendre le brouillon' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Réduire' })).toBeTruthy()
+  })
+
+  it('une alerte bloquante (`role=alert`) et « Conception rapide » restent toujours affichées', async () => {
+    simuler(true)
+    const r = render(<BandeauAlertes>
+      <div data-testid="conflit"><p role="alert">Conflit.</p></div>
+      <div data-testid="cal-conception-rapide" role="status"><p>Conception rapide</p></div>
+      {BANDEAUX}
+    </BandeauAlertes>)
+    await act(async () => {})
+    expect(repliees(r.container)).toEqual(['brouillon', 'site'])
+    expect(screen.getByRole('button', { name: '2 autres alertes' })).toBeTruthy()
+  })
+
+  it('un seul bandeau, ou au-dessus de 600 px : rien n’est replié', async () => {
+    simuler(true)
+    const un = render(<BandeauAlertes>{BANDEAUX[0]}</BandeauAlertes>)
+    await act(async () => {})
+    expect(repliees(un.container)).toEqual([])
+    cleanup()
+    simuler(false)
+    const large = render(<BandeauAlertes>{BANDEAUX}</BandeauAlertes>)
+    await act(async () => {})
+    expect(repliees(large.container)).toEqual([])
+    expect(screen.queryByRole('button', { name: '2 alertes' })).toBeNull()
+  })
+
+  it('feuille : le repli et le brouillon tassé sur deux rangées ne valent que sous 600 px', () => {
+    const css = FEUILLE_COQUE()
+    const bloc = css.slice(css.indexOf('ACAL1807 — plusieurs alertes'))
+    expect(bloc).toContain('@media (max-width: 599px)')
+    expect(bloc).toContain('> [data-repliee] { display: none !important; }')
+    expect(bloc).toContain('grid-area: 1 / 1 / 2 / -1 !important')
+    expect(bloc).toContain('grid-row: 3 !important')
+  })
+})
