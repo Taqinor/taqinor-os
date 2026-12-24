@@ -109,6 +109,14 @@ Base : `origin/lot69/base-73b` à ffbd2de254.
 
 Reste non expliqué : sous charge extrême (8 boucles de calcul plus les autres agents), `ToitureDesign.cibleServie.test.jsx` a échoué sur ACAL1816 et ACAL1738 (délais de 20 s dépassés) ; cause non établie.
 
+### Reprise de b1a7cb57aa (second tour sur les devis envoyés ou signés)
+
+Mon premier verrou (« une date d'acceptation est posée ») était faux dans deux cas, prouvés par un second relecteur : un devis envoyé APRÈS la mise en service puis accepté revenait à l'ancienne page rognée (« Prochaines étapes » disparaissait de l'exemplaire signé), et un accepté sans date (donnée ancienne) était remis en page. Remplacé par la coupure du dépôt : `regles_calcul.drapeau_page_accord_d_avant` pose `page_accord_d_avant` pour un devis accepté ou signé avant l'instant réel de mise en service (le même que R104-15, livrés ensemble). Tests : règle (7 cas), moteur (drapeau posé : page d'avant octet pour octet ; tampon seul : page neuve). 114 tests du moteur et des rendus de référence : seul `etude_production_unique` reste rouge, déjà rouge ici sur la base seule.
+
+Second tour, vérifié sans défaut : aucune écriture nouvelle du lot ne touche un devis envoyé ou clos (verrou de ligne et statut relus) ; 1 040 paires de rendus `main` / lot : aucun chiffre ni nombre de pages ne change ; les deux règles neuves (R104-15, P102-12) ont leur coupure.
+
+Phrase d'écart : 173 routes de `/api/django/calepinage/` balayées avec un compte sans droit sur les devis, aucune autre porte ouverte.
+
 Revue des tests du lot : aucun test affaibli trouvé (aucun `skip`, aucune borne relevée, aucun fichier de dette grossi).
 
 Run 51464971777 (tête e363d16df1) : `frontend-vitest-shard (3)` rouge sur `BandeauxCoque.test.jsx` (« calepinage neuf : le rail refuse Panneaux… », 10,7 s puis `data-etape` resté à `toit`) ; vert 3 fois sur 3 en local, corrigé par f81255b76b ; `frontend-lint` rouge par ricochet. Le run est vert à sa deuxième tentative.
@@ -118,6 +126,8 @@ Run 51460188377 : seul rouge réel `stage-names` (corrigé ci-dessus). `e2e-shar
 `test_moteur_golden_legacy` (scénario `etude_production_unique`, segment 3) est rouge sur ma machine AVANT comme APRÈS mes commits, et vert en CI : écart d'environnement, pas du lot.
 
 ### Constats non corrigés, à trancher par l'orchestrateur
+
+HORS LOT (présent sur `main`), prouvé : `GET calepinages/<id>/publier-devis/apercu/` (`views/assistant.py::publier_devis_apercu`, garde `PeutGererCalepinage` seule) sert la référence et les totaux TTC du devis à un compte qui ne lit pas les devis (D-ACAL-106). Non corrigé : hors du diff du lot.
 
 0. PROUVÉ, non corrigé (touche `ToitureDesign.jsx`, réservé à une seule lane, et demande un choix de conception) : après l'arbitrage où l'on garde le CALEPINAGE pour une batterie que seul le devis porte (cas mixte nouveau du lot, et cas « tout calepinage » déjà présent sur `main`), le serveur réécrit le dessin et son empreinte change, mais l'atelier garde l'ancien jeton (`ToitureDesign.jsx` l.583 `garderJeton: true`, envoyé l.884). Si l'utilisateur annule l'aperçu puis enregistre, ou avait une retouche non enregistrée avant de choisir, il reçoit un 409 « modifié ailleurs » pour son propre choix. Reprendre seulement le jeton frais ne suffit pas : le serveur accepterait alors l'ancien dessin et annulerait le choix en silence (prouvé). Pistes : enregistrer le dessin avant d'arbitrer puis mettre la scène à jour, ou recharger la page après le choix. Preuves : `revue/jeton/` du bac à sable de la session (serveur : 3 tests ; front : 5 tests).
 
