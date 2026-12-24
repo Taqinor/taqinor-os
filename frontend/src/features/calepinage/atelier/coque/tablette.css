@@ -10,6 +10,13 @@
    ligne au lieu de pousser ses deux actions sous « En savoir plus » ou hors de l'écran. */
 .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { flex-wrap: wrap; row-gap: 4px; }
 .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > p[data-testid='cal-brouillon-detail'] { flex: 1 1 200px; }
+/* R105-5 — le bandeau du brouillon ne se coupe plus (« Brouillon non enregistré du 20/… ») : son titre et son détail passent
+   à la ligne et se lisent en entier ; le résumé (panneaux, étape) est une ligne à lui sous le titre. */
+.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau > p {
+  white-space: normal; overflow: visible; text-overflow: clip; max-width: none;
+}
+.cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau.cal-brouillon-bandeau > p.cal-brouillon-titre { flex: 0 1 auto; }
+.cal-brouillon-resume { display: block; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--cal-texte-2, inherit); }
 .cal-coque:not([data-pl='1']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 
 /* P89-9 — « Plus : d'où viennent ces chiffres ? » de la carte résumé : cibles de 44 px. */

@@ -66,6 +66,12 @@ def est_archive(calepinage):
     return getattr(calepinage, 'archive_le', None) is not None
 
 
+def raison_si_archive(calepinage):
+    """Cycle 108 — la phrase de la porte d'écriture (``MESSAGE_ARCHIVE``) si
+    ``calepinage`` est archivé, ``''`` sinon : l'écran la lit à l'ouverture."""
+    return MESSAGE_ARCHIVE if est_archive(calepinage) else ''
+
+
 class EcritureArchiveRefusee(APIException):
     """ACAL119 (D-ACAL-25) — 409 ``{detail}`` : une écriture visant un
     calepinage ARCHIVÉ. ``APIException`` : l'enveloppe globale respecte le
