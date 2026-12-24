@@ -13,6 +13,14 @@ export interface EntreeAide { pourcentage?: string; porteeM?: string; hauteurFai
 export type ResultatAide = { degres: number; source: SourceAide } | { erreur: string };
 
 const DEG = 180 / Math.PI;
+/** Pente maximale d'un pan de TOITURE (°) — même borne que l'étape et le serveur (`bornes_saisie.py`). */
+export const PENTE_TOIT_MAX_DEG = 60;
+
+/** La pente retenue, ou le refus dit sous les champs quand elle sort de 0 à 60° (rien n'est appliqué). */
+function bornee(degres: number, source: SourceAide): ResultatAide {
+  if (degres >= 0 && degres <= PENTE_TOIT_MAX_DEG) return { degres, source };
+  return { erreur: `Pente de ${Math.round(degres).toLocaleString('fr-FR')}° : vérifiez l’unité, degrés ou %. Une toiture va de 0 à ${PENTE_TOIT_MAX_DEG}°.` };
+}
 const nombre = (v: string | undefined): number | null => {
   if (v == null || v.trim() === '') return null;
   const n = Number(v.trim().replace(',', '.'));
@@ -24,13 +32,13 @@ export function penteDepuisAide(e: EntreeAide, mode: 'pourcentage' | 'cotes'): R
   if (mode === 'pourcentage') {
     const p = nombre(e.pourcentage);
     if (p === null) return { erreur: 'Pourcentage illisible : rien n’est appliqué.' };
-    return { degres: Math.atan(p / 100) * DEG, source: { mode, pourcentage: p } };
+    return bornee(Math.atan(p / 100) * DEG, { mode, pourcentage: p });
   }
   const portee = nombre(e.porteeM);
   const hauteur = nombre(e.hauteurFaitageM);
   if (portee === null || portee === 0) return { erreur: 'La portée est vide ou nulle : rien n’est appliqué.' };
   if (hauteur === null) return { erreur: 'La hauteur de faîtage est illisible : rien n’est appliquée.' };
-  return { degres: Math.atan(hauteur / portee) * DEG, source: { mode, porteeM: portee, hauteurFaitageM: hauteur } };
+  return bornee(Math.atan(hauteur / portee) * DEG, { mode, porteeM: portee, hauteurFaitageM: hauteur });
 }
 
 /** Monte les champs (`step="any"`) sous la ligne « Pente fine » ; `appliquer` reçoit la pente et sa source. */

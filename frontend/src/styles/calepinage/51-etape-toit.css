@@ -152,6 +152,7 @@
 }
 .cal-coque .cal-toit-saisie input:disabled { color: var(--cal-texte-3); }
 .cal-coque .cal-toit-creer { grid-column: 1 / -1; }
+.cal-coque .cal-toit-erreur { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--destructive); }
 
 /* ── Pente et orientation (maquette v2) : la carte crème (cadran + pente + « À confirmer »), puis les deux actions
    1:1 sur une ligne, sous elle ─────────────────────────────────────────────── */

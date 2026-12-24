@@ -8,6 +8,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
+import { serveurEntree } from '../../../test/fixtures/serveurEntreeElectrique'
 
 vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastSuccess: vi.fn() }))
 vi.mock('../../../api/calepinageApi', () => ({
@@ -262,5 +263,21 @@ describe('MaterielElectrique (ACAL149)', () => {
 
     expect(await screen.findByTestId('acal149-erreur')).toBeInTheDocument()
     expect(screen.queryByTestId('acal149-panneau')).toBeNull()
+  })
+})
+
+describe('MaterielElectrique — deux onglets (lot 69)', () => {
+  it('le même matériel changé ailleurs n’est pas remplacé en silence', async () => {
+    const sansModule = { ...EXEMPLE, materiel: { ...EXEMPLE.materiel, module: null } }
+    const { etat, ecrireAilleurs } = serveurEntree(calepinageApi.calepinages, sansModule, { ...EXEMPLE.entree, module_produit: null })
+    rendre()
+    await screen.findByTestId('acal149-formulaire')
+    ecrireAilleurs({ module_produit: 4999, dc_m: 40 })
+    await userEvent.selectOptions(document.getElementById('acal149-champ-module_produit'), '4112')
+    expect(await screen.findByTestId('acal153-conflit')).toHaveTextContent('Module photovoltaïque')
+    expect(etat.entree.module_produit).toBe(4999)
+    await userEvent.click(screen.getByTestId('acal153-garder'))
+    await waitFor(() => expect(etat.entree.module_produit).toBe(4112))
+    expect(etat.entree.dc_m).toBe(40)
   })
 })

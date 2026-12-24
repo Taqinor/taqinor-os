@@ -173,8 +173,9 @@ export interface InitOptions {
     Promise<import('./consumption').PropositionConsommation>) | null;
   /** ACAL918 — demande au MOTEUR le plan d'une surface de pose enregistrée (`POST calepinage/moteur/pose/`), fournie
    *  par la page hôte (l'atelier ne parle jamais à Django) : rend la réponse du moteur, ou rejette avec une
-   *  `Error` dont le message est le motif français. Absente (pages publiques) = comportement d'avant. */
-  demanderPlanSurface?: (surface: import('./poseSurfaces').SurfacePose) => Promise<unknown>;
+   *  `Error` dont le message est le motif français. Absente (pages publiques) = comportement d'avant.
+   *  P102-01 — `partage` : ce qu'un pan ou un autre champ occupe déjà, que le moteur laisse vide. */
+  demanderPlanSurface?: (surface: import('./poseSurfaces').SurfacePose, partage?: import('./recouvrementPans').PartageDuChamp | null) => Promise<unknown>;
   /** ACAL840 — la lecture d'une PHOTO de facture (`GET`/`POST calepinages/<pk>/consommation/lire-facture/`,
    *  contrat `calepinage_consommation_photo_facture.json`), fournie par la page hôte (même patron
    *  que `proposerConsommation`). `null`/absente = aucun bouton « Lire une photo de facture ». */
@@ -853,6 +854,8 @@ export interface AreaRecord {
   /** Lot 21 — sens de pose ÉPINGLÉ sur ce pan (`orientationDocument.ts::memoriserSensDuPan`), reposé à sa réouverture ;
    *  absent = jamais choisi, le pan garde la résolution automatique. */
   orientationChoisie?: import('./orientationDocument').PoseDuPan;
+  /** P102-02 — marge de rive choisie sur ce pan en pente ; absent = jamais choisie. */
+  margeChoisie?: import('./orientationDocument').MargeDuPan;
   /** Lot 21 (R1) — pan fermé alors que la table de retraits de la société était servie
    *  (`retraitsSociete.ts::poserRetraitsSurPanActif`), même si elle ne portait aucun de ses types ; lu par `edges.ts::panSousTable`. */
   fermeSousTable?: boolean;

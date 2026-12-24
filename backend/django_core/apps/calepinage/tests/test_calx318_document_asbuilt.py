@@ -291,8 +291,20 @@ class EndpointAsBuiltEnBaseTest(BaseApiCalepinage):
         return f'{url_detail(calepinage.pk)}document-asbuilt.pdf/'
 
     def test_le_pdf_se_telecharge_borne_societe(self):
-        with mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
+        # P102-18 — la mise en page part en tâche de fond : 202, puis le PDF.
+        envois = []
+        with mock.patch('celery.app.task.Task.delay', autospec=True,
+                        side_effect=lambda tache, **kw:
+                        envois.append((tache, kw))), \
+                mock.patch('core.pdf.render_pdf', return_value=PDF) as rendu:
+            attente = self.api.get(self._url(self.calepinage))
+            self.assertEqual(attente.status_code, 202, attente.content[:300])
+            self.assertEqual(attente.json(), {'etat': 'en_cours'})
+            rendu.assert_not_called()
+            tache, kwargs = envois[-1]
+            tache.apply(kwargs=kwargs)
             reponse = self.api.get(self._url(self.calepinage))
+        self.assertEqual(len(envois), 1)
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.content, PDF)
         self.assertEqual(rendu.call_args.kwargs['company'], self.company)

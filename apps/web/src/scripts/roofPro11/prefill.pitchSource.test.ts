@@ -99,6 +99,14 @@ describe('ACAL252 — pitchSource, aller-retour', () => {
     expect('pitchSource' in enregistrer(c).zones.find((z) => z.id === c.activeAreaId)!).toBe(false);
   });
 
+  it('M2 (lot 69) — une pente de toiture hors de 0 à 60° est refusée, rien à appliquer', () => {
+    for (const pourcentage of ['1143', '-5']) {
+      const r = penteDepuisAide({ pourcentage }, 'pourcentage');
+      expect('erreur' in r && r.erreur).toContain('vérifiez l’unité, degrés ou %');
+    }
+    expect('degres' in penteDepuisAide({ pourcentage: '170' }, 'pourcentage')).toBe(true);
+  });
+
   it('portée 5 m, hauteur 2 m : source « cotes » ; portée vide ou nulle : rien (ACAL416)', () => {
     const r = penteDepuisAide({ porteeM: '5', hauteurFaitageM: '2' }, 'cotes');
     expect(r).toEqual({ degres: expect.closeTo(21.801, 3), source: { mode: 'cotes', porteeM: 5, hauteurFaitageM: 2 } });
