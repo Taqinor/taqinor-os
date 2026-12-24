@@ -260,4 +260,21 @@ describe('toits-110 — un contour en cours qui se croise n’est jamais transmi
     expect(dernier().pans).toEqual([]);
     expect(dernier().outline).toEqual([]);
   });
+
+  it('aller-retour A-B-A (aire nulle) : ni fermé ni transmis', () => {
+    monter();
+    tracer([0, 0], [10, 0]);
+    doubleCliquer(0, 0);
+    press('rp9-finish');
+    expect(dernier().pans).toEqual([]);
+    expect(dernier().outline).toEqual([]);
+  });
+
+  it('trois coins alignés puis « Terminer » : ni fermé ni transmis', () => {
+    monter();
+    tracer([0, 0], [5, 0], [10, 0]);
+    press('rp9-finish');
+    expect(dernier().pans).toEqual([]);
+    expect(dernier().outline).toEqual([]);
+  });
 });
