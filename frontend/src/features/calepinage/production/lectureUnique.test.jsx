@@ -2,7 +2,7 @@
    provenance, diagramme de pertes) passent par la lecture partagée : UNE requête pour les trois, pas trois. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, configure, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useModeExpert } from '../atelier/modeExpert'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
@@ -31,6 +31,9 @@ import ResultatHeros from './ResultatHeros'
 import TuilesResultat from './TuilesResultat'
 import { remplirPhrase } from '../commun/useExplications'
 import DiagrammePertes from './DiagrammePertes'
+import LigneSurLaDuree from './LigneSurLaDuree'
+import { PHRASE_SANS_DEGRADATION } from './LigneSurLaDuree.helpers'
+import PiedResultats from './PiedResultats'
 import EtapeResultats from '../atelier/coque/etapes/EtapeResultats'
 import { oublierLecturesServies } from '../atelier/coque/etapes/panneaux/lectures'
 import { chiffrageAvecSimulation, declarerSource, kwcFrais, p50Frais, publierPoseModifiee, publierResultat } from '../atelier/simulationFraiche'
@@ -1163,5 +1166,37 @@ describe('UN-CHIFFRE-RESULTATS — la tuile « Productible » dit sa base quand 
     const d = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple'))
     tuile(d.production.total, d)
     expect(screen.queryByText(/panneaux raccordés/i)).toBeNull()
+  })
+})
+
+/* UN-CHIFFRE-RESULTATS (rejeu 5, point C) — atelier ouvert depuis un devis (`/ventes/devis/:id/design`) : l’`id` de la
+   route est celui du DEVIS, aucun lien ne le prend pour un calepinage. */
+describe('UN-CHIFFRE-RESULTATS — les liens de la durée omise visent le calepinage, jamais le numéro du devis', () => {
+  afterEach(() => { localStorage.removeItem('calepinage.mode_expert.anonyme') })
+  const omise = () => {
+    const p = structuredClone(exempleContrat('calepinage', 'calepinage_resultat', 'exemple')).production
+    p.duree_de_vie = { ...p.duree_de_vie, motif_omission: PHRASE_SANS_DEGRADATION }
+    return p
+  }
+  const surLeDevis = (element) => render(<MemoryRouter initialEntries={['/ventes/devis/4/design']}><Routes>
+    <Route path="/ventes/devis/:id/design" element={element} />
+  </Routes></MemoryRouter>)
+  const cibles = (c) => [...c.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+
+  it('onglet Production : la prop `calepinageId` prime', () => {
+    localStorage.setItem('calepinage.mode_expert.anonyme', '1')
+    const { container } = surLeDevis(<LigneSurLaDuree production={omise()} calepinageId={19} />)
+    expect(cibles(container)).toHaveLength(1)
+    expect(cibles(container)[0]).toMatch(/19/)
+    expect(cibles(container)[0]).not.toMatch(/calepinage\/4\b/)
+  })
+
+  it('pied de Résultats : la prop prime ; sans elle, aucun lien vers le numéro du devis', () => {
+    const avec = surLeDevis(<PiedResultats production={omise()} calepinageId={19} />)
+    expect(cibles(avec.container)[0]).toMatch(/19/)
+    cleanup()
+    const sans = surLeDevis(<PiedResultats production={omise()} />)
+    expect(screen.getByTestId('cal-resultats-pied-motif')).toBeInTheDocument()
+    expect(cibles(sans.container)).toEqual([])
   })
 })

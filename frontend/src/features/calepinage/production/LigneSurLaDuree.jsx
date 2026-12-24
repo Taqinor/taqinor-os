@@ -25,9 +25,11 @@ const garantieDe = (annee, garantie) => {
   return typeof pct === 'number' ? pct : null
 }
 
-export default function LigneSurLaDuree({ production, incertitude = null }) {
+export default function LigneSurLaDuree({ production, incertitude = null, calepinageId = null }) {
   const expert = useExpertParUrl() // le choix du rail OU `?mode=expert` (ACAL750) : le même écran par les deux chemins
-  const { id } = useParams()
+  // UN-CHIFFRE-RESULTATS — la prop prime : depuis `/ventes/devis/:id/design`, l'`id` de la route est celui du devis.
+  const { id: idRoute } = useParams()
+  const id = calepinageId ?? idRoute
   if (!expert) return null
   const total = production?.total
   const duree = production?.duree_de_vie

@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useMatch, useSearchParams } from 'react-router-dom'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { cibleDuMotifDuree, phraseDuMotifDuree } from './LigneSurLaDuree.helpers'
 import { lienManque } from './lienManque'
@@ -13,9 +13,12 @@ import { lienManque } from './lienManque'
    sans elle, il ouvre l'étape Documents par l'URL, comme le rail le fait.
    Lot 69 (maquette v2) — le titre n'est pas « Ce que ce résultat suppose » : en Guidé ce titre appartient au bloc unique du corps (D-ACAL-260). `pastilles` : les NOMS des pertes que le résultat suppose, servies par la cascade (`lignesPertes`) ;
    une perte non servie n'a pas de pastille, aucune servie ⇒ pas de bloc. `onVoirSources` : « Voir les sources » ouvre le détail. */
-export default function PiedResultats({ production, action = null, pastilles = [], onVoirSources = null }) {
+export default function PiedResultats({ production, action = null, pastilles = [], onVoirSources = null, calepinageId = null }) {
   const [parametres, setParametres] = useSearchParams()
-  const { id } = useParams()
+  // UN-CHIFFRE-RESULTATS — la prop prime ; sans elle, l'`id` de la route ne vaut que sous `/calepinage/:id` (sous
+  // `/ventes/devis/:id/design` c'est le numéro du DEVIS : aucun lien plutôt qu'un lien vers un autre dossier).
+  const surCalepinage = useMatch({ path: '/calepinage/:id', end: false })
+  const id = calepinageId ?? surCalepinage?.params.id
   // ACAL1634 (revue) — la durée omise DIT pourquoi (le motif servi) et, quand un champ la règle, y mène : le même
   // motif et le même lien que la ligne « sur la durée » de l'onglet Production (jamais « Dans N ans » sans cause).
   const motifDuree = production?.duree_de_vie?.motif_omission || ''
@@ -50,7 +53,7 @@ export default function PiedResultats({ production, action = null, pastilles = [
         {motifDuree && (
           <span data-testid="cal-resultats-pied-motif">
             {phraseDuMotifDuree(motifDuree, production?.duree_de_vie?.horizon_annees)}
-            {cibleMotif && id && (
+            {cibleMotif && (id || cibleMotif.cible.onglet === 'reglages') && (
               <>{' '}<Link to={lienManque(id, cibleMotif.cible)} className="underline">{cibleMotif.libelle}</Link></>
             )}
           </span>
