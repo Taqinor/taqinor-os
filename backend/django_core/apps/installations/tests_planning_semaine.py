@@ -144,7 +144,7 @@ class PlanningSemaineTests(TestCase):
         self.assertEqual(ids, [sans_date.id])
         item = r.data['a_placer'][0]
         self.assertEqual(set(item), set(CONTRAT['a_placer'][0]))
-        self.assertFalse(set(item['manques']) - {'acompte', 'materiel', 'dossier_82_21'})
+        self.assertFalse(set(item['manques']) - {'acompte', 'materiel'})
 
     def test_autre_societe_et_hors_semaine_invisibles(self):
         self._interv(self._chantier('Villa'), LUNDI + datetime.timedelta(days=10))

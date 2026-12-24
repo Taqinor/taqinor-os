@@ -455,3 +455,36 @@ Tout est dans `core` (aucun import d'app, `lint-imports` vert, 22 contrats) :
 ### Non couvert, à porter par leurs propriétaires
 
 PDF du rapport SAV et fiche-pdf, ticket SAV et son historique, recherche globale, `MaJourneeView` des visites, commentaires génériques, GED, flux d'activité du reporting.
+
+## Critique adverse du tour 7 (`critique-masque-tour7.md`) et bloquant api-fuzz
+
+### EN TÊTE — ce que je n'ai PAS fermé
+
+1. **Le fuzz re-sélectionne le SAV.** B1 remet `apps/sav` dans mon diff : le défaut ancien de `PUT sav/tickets/{id}/` (route A du tour précédent) peut rougir `api-fuzz` de nouveau. Non rejoué ici (base). La route B (graines du harnais, 409 d'un équipement retiré) reste à faire par un lot SAV.
+2. **PDF du contrat de maintenance : `notes` imprimées en clair.** La session terrain avait masqué `apps/sav/pdf.py` de son côté (fonction `_lu`, mode LECTURE) ; à la fusion j'ai gardé SA version entière. Elle ne couvre pas les notes du contrat, ni cause / remède / catégorie. Les tests du PDF écrits par mon sous-agent sont retirés avec son code.
+3. **Coût du ticket dans l'historique du SAV** (`old_value` / `new_value` du champ `cout`, nombre nu) : lisible par un profil qui ne voit pas le coût sur le ticket. Fuite structurée, hors texte libre : à trancher.
+4. **Copies d'un texte vers une autre app** : réserve recopiée dans la note CLIENT du devis (`ventes/domain/gammes.py:304`, M3) ; description du ticket recopiée dans une note de lead (`creer_lead`) ; résumé d'activité recopié au journal du CRM. Non touchées : elles changent le contenu d'un document d'une autre app.
+5. **Lecteurs d'autres apps non couverts** : `reporting/calendar.py` (l.114, 406, 565) et `reporting/search.py` l.690 lisent `records.Activity` directement ; export de données personnelles du SAV (`dsr_provider.py`) ; exports fichier génériques ; `MaJourneeView` des visites ; GED.
+6. **Réponses d'erreur (4xx, 5xx) : plus jamais relues par le masque** (consigne du bloquant). Un refus qui recopierait un texte d'origine le servirait en clair ; le conflit de la synchro masque déjà le sien lui-même.
+7. **Deux limites connues du détecteur**, sans devise : « Payé 1200/2400 », « Il nous manque 900 balles » (listées dans le test avec leur raison).
+8. **Conséquence de G3 à connaître** : un Technicien qui écrit lui-même un montant dans son compte rendu ne peut plus modifier ce champ ensuite (il lui est servi masqué) ; le bureau le peut.
+9. Rien n'est rejoué à l'écran ; aucun test à base lancé ici. Sans base : 44 tests verts.
+
+### Bloquant api-fuzz — 500 au lieu de 401 (commit 1392c2da52)
+
+`LectureSansMontantMixin.finalize_response` n'authentifie plus : il lit le compte DÉJÀ résolu par DRF (`request._user`) ; non résolu ou réponse d'erreur → rien n'est touché. Une panne du masque rend le champ VIDE et trace l'erreur, jamais 500 ni l'original. Tests par la vraie `dispatch` (sans base), pour les deux mixins de vue, GET et POST : en-tête mal formé + suffixe → 404 ; sans suffixe → 401 ; anonyme → 401 ; compte résolu → masqué comme avant ; panne du masque → 200, champ vide ; garde : aucun mixin de vue ne lit `request.user` hors de `initial()`. **Prouvé** : ces tests échouent sur l'ancien code (1 échec, 5 erreurs), passent sur le nouveau.
+
+### Par point
+
+| Point | Commit | Fait |
+|---|---|---|
+| G1 détecteur | 3bd97289c3 | La table des 140 phrases, recopiée telle quelle, est le test `core/tests/test_montants_ecrits_critique.py` : 138 passent, 2 limites connues sans devise. (La tête jugée n'avait pas mon commit précédent : 29 écarts restaient, pas 53.) |
+| G3 écriture | 33ca1a2ca8 | Un champ servi masqué ne s'écrit pas du tout : jugé sur la valeur EN BASE (`core.texte_libre.refuser_ecriture`, `servi_masque`), dans tout sérialiseur masqué, dans `modifier-reserve`, et hors ligne (justification ignorée avec trace). Cinq retouches testées : toutes refusées. M2 : plus de réserve hors ligne créée vide (l'opération est en erreur). |
+| B3 + G4 PDF | b29e6be21e, 188eceef3e | Justification de consommation par `pour_document` ; réserves du PDF du compte rendu et du PV par `core.texte_libre.reserve_pour_document(texte, numero, user=None, langue='fr')` — la règle des actes, déplacée dans `core.montants_ecrits.reserve_sans_montant`. Ligne de la justification rendue identique à celle de la session terrain (aucun conflit). |
+| B1 SAV | f1e3d5c63b | Sérialiseurs (ticket, historique, intervention, garantie, problème, contrat…), vues, fiche de l'assistant. PDF : version de la session terrain (voir en tête, 2). La réserve recopiée dans le ticket reste entière en base ; elle est masquée à la lecture du ticket. |
+| G5 commentaires | 19b55364a5 | Commentaires et activités masqués à la lecture ; chaque notification masquée pour SON destinataire, avant la coupe à 200. |
+| Garde générique | a220e6e38b | `LecteursOubliesTests` : tout module qui fabrique un PDF (chantiers, SAV) appelle la règle ou figure dans une liste d'exceptions motivée ; tout sérialiseur du SAV et des commentaires qui sert un `TextField` porte le mixin. Guide de montage passé par la règle. |
+
+**Les autres sessions appellent bien ma fonction** (vérifié sur leurs branches) : `reporting/search.py` (serveur fiche) importe `core.texte_libre.sans_montant` ; `intervention_pdf.py` et `sav/pdf.py` (serveur terrain) aussi. Aucun second détecteur trouvé.
+
+Sous-agents : deux lanes légères (SAV, commentaires), relues par moi avant validation. Gardes au dernier commit : flake8 0, `lint-imports` 22/0, `check_forme_code` OK, `check_api_shapes` OK, `check_ownership` OK.
