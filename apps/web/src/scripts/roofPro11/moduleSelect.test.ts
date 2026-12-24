@@ -683,6 +683,12 @@ describe('poserModuleDeDepart — le module déclaré au document', () => {
     expect(avisModuleDesPans([pose()], { panelWatt: 720 }, atelier).texte).toBe('Toit nord : le dossier ne précise pas le panneau, 710 W supposé.');
   });
 
+  it('sans module déclaré, le module de départ n’est pas donné à un pan posé à une autre puissance (720 reste 720)', () => {
+    const pans = [panDeTest('a'), panDeTest('b'), panDeTest('c')];
+    poserModuleDeDepart(pans, [zone('a', 10, 720), zone('b', 10, 710), zone('c')] as never, m710Document, { panelWatt: 720 } as never);
+    expect(pans.map((p) => p.moduleId)).toEqual([undefined, 'produit-7', 'produit-7']);
+  });
+
   it('l’avis dit le pan posé autrement que le dossier, ou le panneau supposé quand le dossier n’en déclare aucun', () => {
     const pose = (id: string, moduleId?: string) => ({ id, label: id, moduleId, geometrieEnregistree: { count: 5 } });
     const de = (w: number) => () => ({ ...m710Document, pmaxWc: w });

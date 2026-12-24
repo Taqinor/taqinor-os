@@ -363,7 +363,8 @@ function poseDuPlanDeRendu(rp: NonNullable<AreaRecord['renderPlan']>): { panels:
  *  existante), donc écrit au premier enregistrement ; un document qui en désigne un reste tel quel.
  *  Quand le document DÉCLARE un module (`moduleDeclare`), il vaut pour tout pan non choisi et PAS ENCORE posé. Un pan déjà
  *  posé ne change pas à l'ouverture (son chiffre est peut-être au devis) : il ne prend le module déclaré que si son kWc
- *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`). */
+ *  enregistré est déjà celui de ce module ; sinon l'écran le dit et propose de reposer (`avisModuleDesPans`).
+ *  Sans module déclaré ni désigné, le module de départ ne va pas non plus à un pan posé à une autre puissance. */
 export function poserModuleDeDepart(
   pans: AreaRecord[],
   zonesDuDocument: readonly { id?: unknown; geometry?: { moduleId?: unknown; count?: unknown } }[] | null | undefined,
@@ -390,7 +391,14 @@ export function poserModuleDeDepart(
     return;
   }
   if (!depart) return;
-  for (const p of pans) if (!p.existant) p.moduleId = depart.id;
+  const enregistre = new Map((zonesDuDocument ?? []).map((z) => [z.id, z.geometry as { count?: unknown; kwc?: unknown } | undefined]));
+  for (const p of pans) {
+    const geo = enregistre.get(p.id);
+    const watt = (Number(geo?.kwc) * 1000) / Number(geo?.count);
+    // Sans kWc ni compte enregistrés, rien ne contredit le module de départ.
+    const autrePose = Number.isFinite(watt) && watt > 0 && Math.abs(watt - (depart.pmaxWc ?? 0)) >= 2.5;
+    if (!p.existant && !autrePose) p.moduleId = depart.id;
+  }
 }
 
 // ═══════════ ACAL1329 — un pan AJOUTÉ sur un toit existant, du premier clic au dernier point ═══════════
