@@ -172,6 +172,53 @@ def tableau_marches_view(request):
 """)
         self.assertEqual(forme, {"libelle": shapes.TEXTE, "nb": shapes.NOMBRE})
 
+    def test_liste_de_cartes_a_la_forme_d_une_carte(self):
+        # ACHT1993 — l'exemple MEME de la tache, puis ses autres ecritures :
+        # la forme lue est la liste de la forme de l'element, jamais None.
+        vue = """
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    def carte(x):
+        return {'intervention_id': x, 'conflit': False}
+    qs = request.user.interventions.all()
+    %s
+"""
+        for corps in ("return Response([carte(x) for x in qs])",
+                      "return Response(list(map(carte, qs)))",
+                      "return Response(list(carte(x) for x in qs))",
+                      "cartes = [carte(x) for x in qs]\n    return Response(cartes)",
+                      "cartes = list(map(carte, qs))\n    return Response(cartes)",
+                      "if not qs:\n        return Response({'conflit': True}, status=403)\n"
+                      "    return Response([carte(x) for x in qs])"):
+            with self.subTest(corps=corps):
+                forme = self._forme_de_la_vue(vue % corps)
+                self.assertEqual(forme, {"intervention_id": shapes.INCONNU,
+                                         "conflit": shapes.BOOLEEN})
+                self.assertIsInstance(forme, shapes.FormeDeListe)
+        rendu = shapes.render_contract({(ROOT / "aoApi.js", "cartes"): ("/api/x", forme)})
+        self.assertIn("    [liste] conflit:", rendu)
+
+    def test_liste_incertaine_reste_hors_contrat(self):
+        # ACHT1993 — une cle ajoutee en boucle, un ajout, ou un succes tantot
+        # liste tantot objet : la forme lue serait fausse, donc aucune.
+        vue = """
+from rest_framework.response import Response
+
+def tableau_marches_view(request):
+    lignes = [{'id': x} for x in range(3)]
+    %s
+    return Response(lignes)
+"""
+        self.assertEqual(self._forme_de_la_vue(vue % "total = len(lignes)"),
+                         {"id": shapes.INCONNU})
+        for corps in ("for ligne in lignes:\n        ligne['rang'] = 1",
+                      "for i, ligne in enumerate(lignes):\n        ligne.update(rang=i)",
+                      "lignes.append({'id': 1, 'total': 2})",
+                      "if request.GET:\n        return Response({'id': 1})"):
+            with self.subTest(corps=corps):
+                self.assertIsNone(self._forme_de_la_vue(vue % corps))
+
     def test_cle_d_un_refus_n_est_pas_exigee_de_l_exemple(self):
         # ACHT1993 — `{'detail': ...}` servi SEULEMENT par un 403 entre dans
         # l'union (un mock qui le porte ne rougit pas) mais est nomme cle de
@@ -314,6 +361,24 @@ class EcranVersChampTests(unittest.TestCase):
     def _constats(self, source: str, nom="DashboardPage.jsx"):
         write(self.base / "src" / "features" / "ao" / nom, source)
         return shapes.champs_fantomes(self.contrat)
+
+    def test_reponse_en_liste_nue(self):
+        # ACHT1993 — `r.data.results ?? r.data` est tolere, un mock objet non.
+        (cle, (route, _)), = self.contrat.items()
+        self.contrat = {cle: (route, shapes.FormeDeListe(id=shapes.INCONNU))}
+        self.assertEqual(self._constats(
+            "import aoApi from '../../api/aoApi'\n"
+            "const r = await aoApi.tableauMarches()\n"
+            "const lignes = r.data.results ?? r.data\n"), [])
+        for charge, attendu in (("{ id: 1 }", ["<racine>"]), ("{ results: [] }", [])):
+            with self.subTest(charge=charge), \
+                    mock.patch.multiple(shapes, controles_sites_publics=lambda *a: [],
+                                        echantillons_de_contrat=lambda *a, **k: [],
+                                        routes_client_web=lambda *a: []):
+                write(self.base / "src" / "features" / "ao" / "X.test.jsx",
+                      "vi.mock('../../api/aoApi', () => ({ default: { tableauMarches } }))\n"
+                      "tableauMarches.mockResolvedValue({ data: %s })\n" % charge)
+                self.assertEqual([c[4] for c in shapes.analyse(self.contrat)[0]], attendu)
 
     ECRAN_CASSE = """
 import aoApi from '../../api/aoApi'

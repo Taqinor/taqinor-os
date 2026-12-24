@@ -384,7 +384,7 @@ export default function ReceptionChantier() {
   const signeeLe = signee && acte.signe_le ? formatDate(acte.signe_le, { long: true }) : null
   const explication = tropTot && !estDirecteur ? null : action === 'emettre'
     ? 'Deux temps : le procès-verbal de réception est préparé, puis le client le signe ici.'
-    : action === 'signer' ? "Après la signature : le procès-verbal est figé et rangé dans l'onglet Contrats du chantier." : null
+    : action === 'signer' ? 'Après la signature : le procès-verbal signé est conservé dans le dossier du chantier.' : null
   const entete = inst.entete ?? { client: inst.client_nom || null, ville: inst.site_ville || null }
   // ACHT1405 écart 7 — chaque temps tient sur UNE ligne (maquette : « Fait · 6 sur 6 »,
   // « En cours · 1 notée », « 6 sur 7 · 1 manque », « À faire avec le client ») : mots courts.
@@ -703,7 +703,7 @@ export default function ReceptionChantier() {
                 {signeeLe || acte.signataire_nom
                   ? <span className="ch-reception__signee-qui">{['Signée', signeeLe ? `le ${signeeLe}` : null, acte.signataire_nom ? `par ${acte.signataire_nom}` : null].filter(Boolean).join(' ')}</span>
                   : null}
-                <small>Le procès-verbal signé est rangé dans l'onglet Contrats du chantier.</small></span>
+                <small>Le procès-verbal signé est conservé dans le dossier du chantier.</small></span>
             </div>
           ) : (
             <>

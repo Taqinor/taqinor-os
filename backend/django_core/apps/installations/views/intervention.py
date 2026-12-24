@@ -1871,7 +1871,7 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                             status=oa.statut_inconnu(request.data.get('reserve')))
         fields = []
         if 'description' in request.data:
-            reserve.description = (request.data.get('description') or '').strip()
+            reserve.description = intervention_liens.description_ecrite(reserve, request)
             fields.append('description')
         if 'assignee' in request.data:
             from authentication.models import CustomUser
