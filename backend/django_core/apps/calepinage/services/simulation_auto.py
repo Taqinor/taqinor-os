@@ -204,7 +204,8 @@ def _relance_de_la_conso(calepinage, motif):
     try:
         if jeton_de_la_relance_du_moteur(calepinage):
             return True
-        if not relance_permise():  # Lot 69 — lecture seule : rien ne part, et le droit de l'éditeur reste entier
+        # Lot 69 — lecture seule : rien ne part, et le droit de l'éditeur reste entier.
+        if not relance_permise(lead_id=calepinage.lead_id):
             return False
         cle = 'r28_1_conso_relancee:%s:%s' % (calepinage.pk, hashlib.sha256(motif.encode('utf-8')).hexdigest()[:16])
         if devis_retenu._EN_LISTE.get() or cache_tenant.get(calepinage.company_id, cle):

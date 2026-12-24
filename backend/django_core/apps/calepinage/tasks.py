@@ -505,6 +505,7 @@ def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
     from core.models import BackgroundJob
 
     from .models import Calepinage
+    from .services.equipements import lecture_sans_relance
     from .services.rapport import RapportRefuse
 
     job = BackgroundJob.objects.filter(pk=job_id).first()
@@ -528,8 +529,8 @@ def preparer_rapport_etude(job_id=None, company_id=None, calepinage_id=None,
         return echec('resultat', motif_livraison)
     job.marquer_progression(5)
     try:
-        octets = preparation_rapport.octets_du_document(
-            calepinage, document, langue)
+        with lecture_sans_relance():  # Lot 69 — un document demandé par une lecture ne relance aucun calcul
+            octets = preparation_rapport.octets_du_document(calepinage, document, langue)
     except RapportRefuse as refus:
         return echec(refus.champ or 'resultat', str(refus))
     except Exception:  # l'issue est publiée, pas avalée

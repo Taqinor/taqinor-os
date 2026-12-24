@@ -52,24 +52,27 @@ EN_FILE, EN_COURS = 'en_file', 'en_cours'
 ORIGINES_GESTE = ('lead_entrees_modifiees', 'pose_enregistree')
 #: D-ACAL-324 — clé de l'état du contexte de pose : cette relance suit elle-même le bilan simulé.
 CLE_SUIVI_DU_BILAN = 'suit_le_bilan'
-#: Lot 69 — vrai pendant une lecture en LECTURE SEULE (:func:`lecture_sans_relance`).
-_LECTURE_SANS_RELANCE = ContextVar('ventes_conception_lecture_sans_relance', default=False)
+#: Lot 69 — le juge d'une lecture en LECTURE SEULE (:func:`lecture_sans_relance`), ``None`` hors d'elle.
+_LECTURE_SANS_RELANCE = ContextVar('ventes_conception_lecture_sans_relance', default=None)
 
 
 @contextmanager
-def lecture_sans_relance():
+def lecture_sans_relance(quand=None):
     """Lot 69 — le bloc d'une lecture faite sans droit d'écrire (lecteur, dossier archivé ou figé) : la
-    conception est lue entière (« périmée » comprise) mais :func:`mettre_en_file` ne lance rien."""
-    jeton = _LECTURE_SANS_RELANCE.set(True)
+    conception est lue entière (« périmée » comprise) mais :func:`mettre_en_file` ne lance rien.
+    ``quand(lead_id=…, calepinage_id=…)`` : le juge, appelé SEULEMENT quand une relance de ce porteur
+    allait partir (aucun coût sinon), vrai = rien ne part ; absent, rien ne part du bloc."""
+    jeton = _LECTURE_SANS_RELANCE.set(quand or (lambda **_porteur: True))
     try:
         yield
     finally:
         _LECTURE_SANS_RELANCE.reset(jeton)
 
 
-def relance_permise():
-    """Faux dans une :func:`lecture_sans_relance`."""
-    return not _LECTURE_SANS_RELANCE.get()
+def relance_permise(*, lead_id=None, calepinage_id=None):
+    """Faux dans une :func:`lecture_sans_relance` dont le juge retient ce porteur."""
+    juge = _LECTURE_SANS_RELANCE.get()
+    return juge is None or not juge(lead_id=lead_id, calepinage_id=calepinage_id)
 
 
 def cle_marqueur(lead_id=None, calepinage_id=None):
@@ -110,7 +113,7 @@ def mettre_en_file(company_id, *, lead_id=None, calepinage_id=None, origine, cha
     vit déjà (le lecteur la voit), sinon ``'lecture_seule'``."""
     from django.core.cache import cache
 
-    if not relance_permise():
+    if not relance_permise(lead_id=lead_id, calepinage_id=calepinage_id):
         return 'deja_en_file' if relance_en_file(
             company_id, lead_id=lead_id, calepinage_id=calepinage_id) else 'lecture_seule'
     if not company_id or not (lead_id or calepinage_id):

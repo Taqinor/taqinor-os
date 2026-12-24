@@ -407,19 +407,19 @@ def jeton_de_la_relance(company_id, *, lead_id=None, calepinage_id=None):
     return lire(company_id, lead_id=lead_id, calepinage_id=calepinage_id)
 
 
-def lecture_sans_relance():
-    """Lot 69 — le bloc d'une lecture en lecture seule : aucune relance de la conception n'en part
-    (``conception/receivers.lecture_sans_relance``)."""
+def lecture_sans_relance(quand=None):
+    """Lot 69 — le bloc d'une lecture en lecture seule : aucune relance de la conception n'en part,
+    ``quand`` jugeant chaque porteur (``conception/receivers.lecture_sans_relance``)."""
     from apps.ventes.conception.receivers import lecture_sans_relance as bloc
 
-    return bloc()
+    return bloc(quand)
 
 
-def relance_permise():
+def relance_permise(*, lead_id=None, calepinage_id=None):
     """Lot 69 — faux dans une :func:`lecture_sans_relance`."""
     from apps.ventes.conception.receivers import relance_permise as lire
 
-    return lire()
+    return lire(lead_id=lead_id, calepinage_id=calepinage_id)
 
 
 def remettre_la_relance_en_file(company_id, *, lead_id):

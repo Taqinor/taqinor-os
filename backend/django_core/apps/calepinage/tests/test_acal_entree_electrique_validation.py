@@ -13,6 +13,7 @@ source mockée.
 """
 from __future__ import annotations
 
+import functools
 import json
 import pathlib
 import re
@@ -20,26 +21,34 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.db import connection
 from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
+from django.urls import URLResolver, reverse
 from django.utils import timezone
 
-from apps.calepinage.models import Calepinage, ParametresCalepinage
+from apps.calepinage.models import (
+    Calepinage, CalepinageVariante, CalepinageVersion, GabaritDossierReglementaire, ParametresCalepinage, PhotoSite,
+    ReleveTerrain, SystemeFixation,
+)
 from apps.calepinage.permissions import CAL_VOIR
 from apps.calepinage.services.electrique import (
     CLE_ENTREE, EntreeInvalide, enregistrer_entree,
 )
 from apps.crm.models import Client, Lead
+from apps.records.models import Attachment
 from apps.roles.models import Role
 from apps.stock.models import FicheTechnique, Produit
 from apps.ventes.models import ConceptionLead, Devis
 from apps.ventes.tests.test_conception_lead import _champs_version
 from apps.ventes.tests.test_ydocf2_devis_freeze import ENTETE_PASSE_OUTRE, make_directeur
 from authentication.models import Company
+from core.models import BackgroundJob
 
 from .test_api_liste import BaseApiCalepinage, url_detail
+from .acal_livrables_helpers import LAYOUT_PLANCHE_SIMULABLE, calepinage_simule_reel
 from .acal_livrables_helpers import sans_pvgis as setUpModule  # noqa: F401 — aucun appel PVGIS
 
 LAYOUT = {
@@ -770,6 +779,92 @@ class LecturesEnLectureSeule(BaseValidation):
         return (reponse.data, [a.args[0].name for a in tache.call_args_list],
                 [r['sql'] for r in requetes.captured_queries
                  if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))])
+
+    def _routes_get(self):
+        """``{url_name: adresse}`` de CHAQUE route GET du calepinage, lue du routeur : une route ajoutée demain y entre
+        seule, et son paramètre inconnu fait échouer le balayage en le nommant (``KeyError``)."""
+        from apps.calepinage import urls
+
+        dossier = {'company': self.company, 'calepinage': self.calepinage}
+        jour = timezone.localdate()
+        photo = PhotoSite.objects.create(attachment=Attachment.objects.create(
+            company=self.company, content_type=ContentType.objects.get_for_model(Calepinage),
+            object_id=self.calepinage.pk, file_key='lot69/photo.jpg', filename='photo.jpg'), prise_le=jour, **dossier)
+        rangs = {
+            'pk': self.calepinage.pk, 'photo_id': photo.pk, 'zone_id': 'z1',
+            'version_id': CalepinageVersion.objects.create(roof_layout=LAYOUT, **dossier).pk,
+            'variante_id': CalepinageVariante.objects.create(nom='Variante', roof_layout=LAYOUT, **dossier).pk,
+            'releve_id': ReleveTerrain.objects.create(releve_le=jour, **dossier).pk,
+            'systeme_id': SystemeFixation.objects.create(
+                company=self.company, code='lot69', libelle='Système', provenance='fiche').pk,
+            'job_id': BackgroundJob.objects.create(company=self.company, user=self.user, kind='calepinage').pk}
+        gabarit = GabaritDossierReglementaire.objects.create(
+            company=self.company, pays='ma', code='lot69', intitule='Dossier').pk
+
+        def a_plat(motifs):
+            for motif in motifs:
+                if isinstance(motif, URLResolver):
+                    yield from a_plat(motif.url_patterns)
+                else:
+                    yield motif
+        routes = {}
+        for motif in a_plat(urls.urlpatterns):
+            actions = getattr(motif.callback, 'actions', None)
+            if 'get' not in actions if actions else not hasattr(getattr(motif.callback, 'cls', None), 'get'):
+                continue
+            noms = motif.pattern.regex.groupindex
+            valeurs = dict(rangs, pk=gabarit) if 'gabarit' in motif.name else rangs
+            routes[motif.name] = reverse(motif.name, kwargs={nom: valeurs[nom] for nom in noms})
+        return routes
+
+    #: Les paramètres sans lesquels la route refuse avant de lire le dossier.
+    PARAMETRES = {'calepinage-contenance': {'lead': 'lead', 'origine': 'visite'},
+                  'calepinage-du-lead': {'lead': 'lead'}, 'calepinage-apercu-document': {'code': 'plan_cablage'},
+                  'calepinage-couverture-servie': {'kwc': '8'}, 'calepinage-soleil-legal': {'date': '2026-02-11'},
+                  'calepinage-pente-terrain': {'surface': 'z1'}}
+    #: Le téléchargement mis en page hors requête : son suivi (``BackgroundJob``) et sa tâche, qui n'écrivent rien
+    #: sur le dossier (le lecteur reçoit le PDF d'un devis accepté).
+    PDF_PREPARES = {'calepinage-rapport-etude-pdf', 'calepinage-document-asbuilt-pdf'}
+
+    def test_aucune_route_get_ne_lance_ni_n_ecrit_en_lecture_seule(self):
+        """CHAQUE route GET du calepinage, dossier simulé et dessiné : le lecteur (libre, archivé, figé) et l'éditeur
+        d'un dossier archivé ou figé ne mettent aucun calcul en file et n'écrivent rien."""
+        simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            roof_layout=simule.roof_layout, resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}))
+        routes, lecteur = self._routes_get(), self._compte('balayage', [CAL_VOIR])
+        self.assertGreater(len(routes), 80)
+        ranger = functools.partial(ConceptionLead.ranger, lead=Lead.objects.get(pk=self.calepinage.lead_id))
+        fautives = {}
+        for dossier, api, poser in (
+                ('lecteur, libre, lead sans conception', lecteur, self._liberer),
+                ('lecteur, archivé', lecteur, self._archiver),
+                ('éditeur, archivé', self.api, lambda: None),
+                ('lecteur, figé, conception périmée', lecteur,
+                 lambda: (self._liberer(), self._figer(), ranger(**_champs_version()))),
+                ('éditeur, figé', self.api, lambda: None)):
+            poser()
+            avant = self._ligne()
+            for nom, chemin in routes.items():
+                parametres = {cle: self.calepinage.lead_id if valeur == 'lead' else valeur
+                              for cle, valeur in self.PARAMETRES.get(nom, {}).items()}
+                cache.clear()
+                with mock.patch('celery.app.task.Task.apply_async', autospec=True) as tache, \
+                        mock.patch('weasyprint.HTML') as page, CaptureQueriesContext(connection) as requetes:
+                    page.return_value.write_pdf.return_value = b'%PDF-1.4'
+                    reponse = api.get(chemin, parametres)
+                lances = [a.args[0].name for a in tache.call_args_list]
+                lances += [r['sql'][:60] for r in requetes.captured_queries
+                           if r['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))]
+                if nom in self.PDF_PREPARES:
+                    lances = [x for x in lances if x != 'calepinage.preparer_rapport' and 'core_backgroundjob' not in x]
+                if reponse.status_code >= 500 and (nom, connection.vendor) != ('calepinage-list', 'sqlite'):
+                    lances.append('erreur %s' % reponse.status_code)  # une route tombée ne prouve rien
+                if self._ligne() != avant:
+                    lances.append('dossier modifié')
+                if lances:
+                    fautives.setdefault(nom, {})[dossier] = lances
+        self.assertEqual(fautives, {})
 
     LECTURES = ('resultat/', 'entree-electrique/', 'pret-a-envoyer/')
 
