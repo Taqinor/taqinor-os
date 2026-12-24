@@ -958,9 +958,9 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
                                   ('avec', vue_avec, lignes_avec)):
         if vue is None:
             continue
-        if variante == 'avec' and not capacite:
-            # Une variante « avec batterie » sans batterie composée n'est pas
-            # une variante : elle est ABSENTE, jamais une copie du « sans ».
+        muette = variante == 'avec' and not capacite  # batterie de capacité inconnue (ligne libre)
+        if muette and plan is None:
+            # Kit neuf sans batterie composée : variante ABSENTE, jamais une copie du « sans ».
             continue
         # AMOT59 — LE prix de vente partagé avec l'échelle et le curseur.
         from apps.ventes.domain.dimensionnement_devis import (
@@ -975,7 +975,7 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
             # Règles d'origine (devis envoyé avant AMOT59) : le prix d'hier.
             prix = _palier_devis(
                 _positif(_num(vue.get('cout_ttc')) * contexte.facteur_remise))
-        economie = _positif(annuel.get('economie_%s_mad' % variante))
+        economie = None if muette else _positif(annuel.get('economie_%s_mad' % variante))
         carte = {
             'nb_panneaux': int(nb_panneaux),
             'puissance_kwc': kwc,
@@ -1018,7 +1018,7 @@ def _carte_moteur(contexte, nb_panneaux, config=None, *, avec_servable=True,
                                else None))
         if paye is not None:
             carte['payback_annees'] = paye
-        _ajouter_taux(carte, _annuel_au_compteur(contexte, etude), variante)
+        _ajouter_taux(carte, {} if muette else _annuel_au_compteur(contexte, etude), variante)
         if production is not None:
             carte['production_annuelle_kwh'] = round(production, 2)
         serie = {} if sortie_profonde is not None else None

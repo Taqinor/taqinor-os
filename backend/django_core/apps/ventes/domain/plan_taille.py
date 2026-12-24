@@ -141,6 +141,8 @@ class _Atelier:
         self.config = config or {}
         self.lignes = [copy.copy(ligne) for ligne in vendues]
         self.deux = bool(has_two_options(self.devis))
+        #: Batterie à côté d'un onduleur réseau : le kit de la taille se compose SANS batterie.
+        self.batterie_sur_reseau = False
         self.options = (('sans', 'avec') if self.deux
                         else ('avec',) if self._avec_seule() else ('sans',))
         self.avant = {v: _somme(self.famille('panneau', v)) for v in self.options}
@@ -150,9 +152,15 @@ class _Atelier:
         self.onduleur_garde = set()
 
     def _avec_seule(self):
+        """L'étiquette du document (``quote_engine.builder``) : une batterie VENDUE fait un
+        devis « avec », y compris à côté d'un onduleur réseau (AMOT8, règles corrigées)."""
         from apps.ventes.utils.options import familles_des_lignes, familles_servables
-        return bool(self.famille('batterie')
-                    and familles_servables(**familles_des_lignes(self.lignes))[1])
+        familles = familles_des_lignes(self.lignes)
+        sans_ok, avec_ok = familles_servables(**familles)
+        self.batterie_sur_reseau = bool(
+            familles['has_batterie'] and sans_ok and not avec_ok
+            and getattr(self.contexte, 'corrige', True))
+        return bool(familles['has_batterie'] and (avec_ok or self.batterie_sur_reseau))
 
     # ── Lectures ────────────────────────────────────────────────────────────
     def role(self, ligne):
@@ -200,7 +208,7 @@ class _Atelier:
         modules = self.config.get('batterie_nb_modules')
         voulue = float(modules) * float(kwh) if modules and kwh else None
         for option in self.options:
-            avec = option == 'avec'
+            avec = option == 'avec' and not self.batterie_sur_reseau
             repere = _composition(self.contexte, int(self.avant[option]), avec, None)
             taille = _composition(self.contexte, self.nb, avec, voulue if avec else None)
             if not repere or not taille:

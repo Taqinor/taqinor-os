@@ -452,6 +452,47 @@ class CarteDesVillasTests(_BasePrixCarte):
         self.assertEqual(self.totaux(devis), {'sans': 103200})
 
 
+class CarteSousLaBonneOptionTests(_BasePrixCarte):
+    """L'étiquette suit le contenu : une batterie vendue, même tapée en texte libre à côté
+    d'un onduleur réseau, fait une carte « avec batterie », comme sur le devis."""
+
+    def _avec_batterie(self, produit):
+        devis = self.dossier(12)
+        devis.lignes.create(produit=produit, designation='Batterie lithium murale', quantite=1,
+                            taux_tva=20, prix_unitaire=Decimal('8000'), ordre=80)
+        return self.poser_tailles(devis, 9, 17)
+
+    def test_batterie_a_cote_d_un_onduleur_reseau(self):
+        dyness = Produit.objects.get(company=self.company, nom='Batterie Dyness 5 kWh')
+        for produit in (None, dyness):
+            with self.subTest(produit=produit):
+                devis = self._avec_batterie(produit)
+                cartes = self.prix_des_cartes(devis)
+                self.assertEqual({cle: set(prix) for cle, prix in cartes.items()},
+                                 dict.fromkeys(('eco', 'recommande', 'max'), {'avec'}))
+                self.assertEqual(cartes['recommande'], self.totaux(devis))
+                carte, total = self.carte_puis_devis(devis, 17)
+                self.assertEqual(carte, total)
+                self.assertEqual(carte, cartes['max'])
+                self.assertIn('réseau', self.ligne(devis, 'Onduleur').designation)
+
+    def test_capacite_inconnue_ni_banque_ni_economie(self):
+        """Une ligne libre ne dit pas sa capacité : la carte ne lui prête aucun chiffre."""
+        annuel = {f'{cle}_{v}': valeur for v in ('sans', 'avec') for cle, valeur in (
+            ('couverture', 0.5), ('taux_autoconso', 0.6))}
+        annuel.update(economie_sans_mad=9000, economie_avec_mad=9000, production_kwh=20000)
+        devis = self._avec_batterie(None)
+        with _sans_etude_horaire(), mock.patch(
+                'apps.ventes.etude_horaire.calculer_etude_horaire', return_value={'annuel': annuel}):
+            offres = ot.deriver(devis, build_quote_data(devis))['offres']
+        carte = next(o for o in offres if o['cle'] == 'max')['avec']
+        self.assertIn('prix_ttc', carte)
+        self.assertEqual(carte['production_annuelle_kwh'], 20000)
+        for cle in ('batterie', 'economie_annuelle_mad', 'payback_annees', 'couverture_pct',
+                    'taux_autoconsommation_pct', 'economies_cumulees_25_ans_mad'):
+            self.assertNotIn(cle, carte)
+
+
 class CarteSansPrixTests(_BasePrixCarte):
     """Une taille que le devis REFUSE n'a pas de prix : le vendeur lit pourquoi, le client
     ne lit aucun chiffre."""
