@@ -695,6 +695,17 @@ describe('InstallationsPage (CHT28)', () => {
     } finally { entete.remove() }
   })
 
+  it('technicien : tous les chantiers servis s’affichent, même ceux d’un autre responsable ; « Mes chantiers » aussi (tour 8, C7-1)', async () => {
+    const noms = ['Usine Atlas', 'Omar Tazi', 'Riad Fassi', 'Villa Quatre']
+    mocks.getInstallations.mockResolvedValue({ data: { count: 4, results: noms.map((client_nom, i) => (
+      { id: 100 + i, reference: `CH-${i}`, client_nom, statut: 'planifie', technicien_responsable: i ? 99 : 7 })) } })
+    renderPage('/chantiers', { user: { id: 7 }, role: 'normal', role_nom: 'Technicien', permissions: ['installation_voir'] }, { plein: true })
+    for (const n of noms) expect(await screen.findByText(n)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mes chantiers' }))
+    await waitFor(() => expect(mocks.getInstallations).toHaveBeenLastCalledWith(expect.objectContaining({ mine: 'only' })))
+    for (const n of noms) expect(await screen.findByText(n)).toBeInTheDocument()
+  })
+
   it('« Mes chantiers » : l’attente se dit jusqu’à la réponse, jamais « aucun chantier » entre-temps (verdict 1, G4)', async () => {
     const inst = { id: 64, reference: 'CH-L-064', client_nom: 'Villa Attente', statut: 'signe' }
     mocks.getInstallations.mockResolvedValue({ data: { count: 1, results: [inst] } })
