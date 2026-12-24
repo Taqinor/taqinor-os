@@ -7,6 +7,8 @@ import { Button, Card, Spinner } from '../../../ui'
 import { formatNumber } from '../../../lib/format'
 import { OPTIONS_TELECHARGEMENT, erreurDeTelechargement } from '../documents/telechargement'
 import ZoneEcriture from '../commun/ZoneEcriture'
+import AvisLectureEnEchec from '../commun/AvisLectureEnEchec'
+import { refusServeur } from '../commun/refusServeur'
 
 /* ============================================================================
    CALX360 — L'ONGLET « FIXATION » DE L'ATELIER.
@@ -69,10 +71,8 @@ const libelleRole = (role) => LIBELLES_ROLE[role] || 'Autre composant'
 /** Le corps 400/4xx d'un téléchargement (blob ou JSON), résumé en UNE phrase
     lisible — jamais un plantage muet. */
 function resumerRefus(donnee) {
-  if (donnee && typeof donnee === 'object' && !Array.isArray(donnee)) {
-    return Object.values(donnee).map((message) => String(message)).join(' ')
-  }
-  return 'Le serveur a refusé le téléchargement.'
+  const { message, champs } = refusServeur({ response: { data: donnee } })
+  return Object.values(champs).join(' ') || message || 'Le serveur a refusé le téléchargement.'
 }
 
 async function motifDuTelechargement(erreur) {
@@ -133,14 +133,18 @@ export default function Fixation({ calepinageId: idPropose = null }) {
 
   // L'inventaire des sorties (CALX19) — jamais une seconde source pour le
   // chemin du classeur : l'`endpoint` vient d'ICI, tel quel.
-  const { data: inventaire } = useResource(
+  const { data: inventaire, error: erreurInventaire, refetch: relireInventaire } = useResource(
     () => calepinageApi.calepinages.sorties(calepinageId),
     calepinageId,
-    { select: (reponse) => reponse?.data ?? null, enabled: Boolean(calepinageId) },
+    {
+      select: (reponse) => reponse?.data ?? null,
+      enabled: Boolean(calepinageId),
+      errorMessage: 'La liste des documents n’a pas pu être chargée.',
+    },
   )
 
   // ACAL560 — le catalogue de la société, seule source de la liste du choix.
-  const { data: catalogue, error: erreurCatalogue } = useResource(
+  const { data: catalogue, error: erreurCatalogue, refetch: relireCatalogue } = useResource(
     () => calepinageApi.systemesFixation.liste(),
     calepinageId,
     {
@@ -196,13 +200,13 @@ export default function Fixation({ calepinageId: idPropose = null }) {
     }
   }
 
-  if (loading) return <Spinner />
-  if (error) {
-    return (
-      <p className="text-sm text-destructive" role="alert" data-testid="calx360-erreur">{error}</p>
-    )
+  // Lot 69 — une relecture (après « Appliquer ») ne masque ni ne vide ce qui est déjà lu.
+  if (!data) {
+    if (loading) return <Spinner />
+    return error
+      ? <AvisLectureEnEchec message={error} onReessayer={refetch} testId="calx360-erreur" />
+      : null
   }
-  if (!data) return null
 
   const lignes = Array.isArray(data.lignes) ? data.lignes : []
   const refus = Array.isArray(data.refus) ? data.refus : []
@@ -215,6 +219,7 @@ export default function Fixation({ calepinageId: idPropose = null }) {
 
   return (
     <div className="min-w-0 max-w-full space-y-4" data-testid="calx360-panneau">
+      {error && <AvisLectureEnEchec message={error} perimee onReessayer={refetch} testId="calx360-erreur" />}
       <Card className="min-w-0 max-w-full p-4" data-testid="calx360-systeme">
         <h3 className="text-sm font-semibold">Choix du système</h3>
         {data.systeme ? (
@@ -232,7 +237,8 @@ export default function Fixation({ calepinageId: idPropose = null }) {
           </p>
         )}
         {erreurCatalogue && (
-          <p role="alert" className="mt-2 text-xs text-destructive" data-testid="acal560-erreur-liste">{erreurCatalogue}</p>
+          <AvisLectureEnEchec message={erreurCatalogue} perimee={Boolean(catalogue)} onReessayer={relireCatalogue}
+            testId="acal560-erreur-liste" />
         )}
         {catalogue && options.length === 0 && (
           <p className="mt-2 text-xs text-muted-foreground" data-testid="acal560-catalogue-vide">
@@ -338,7 +344,11 @@ export default function Fixation({ calepinageId: idPropose = null }) {
 
       <Card className="min-w-0 max-w-full p-3" data-testid="calx360-telechargement">
         <h3 className="text-sm font-semibold">Classeur</h3>
-        {entreeClasseur?.disponible ? (
+        {erreurInventaire && (
+          <AvisLectureEnEchec message={erreurInventaire} perimee={Boolean(inventaire)} onReessayer={relireInventaire}
+            testId="calx360-erreur-inventaire" />
+        )}
+        {erreurInventaire && !inventaire ? null : entreeClasseur?.disponible ? (
           <Button
             type="button"
             variant="outline"
