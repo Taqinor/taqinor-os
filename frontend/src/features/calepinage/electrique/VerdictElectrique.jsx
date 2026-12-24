@@ -10,6 +10,9 @@ import BouclesDeChaines from './BouclesDeChaines'
 import HistogrammeEcretage from '../production/HistogrammeEcretage'
 import { useHasPermission } from '../../../hooks/useHasPermission'
 import { messageRefus } from '../commun/refusServeur'
+import { toastSuccess } from '../../../lib/toast'
+import { estPanneReseau } from '../brouillon'
+import { PAS_RETROUVE, phraseSansReponse, RETROUVE, sansRefus } from './ecritureElectrique'
 import Pourquoi from '../commun/Pourquoi'
 import { dateHeureMaroc, formatNumber } from '../../../lib/format'
 import { PARAM_ONGLET, ongletParCle } from '../atelier/onglets'
@@ -236,11 +239,20 @@ function BlocDerogations({ calepinageId, lectureSeule, fermeture }) {
 
   const passerOutre = async (code, motif) => {
     try {
-      await calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { derogations: [{ code, motif }] })
+      await calepinageApi.calepinages.enregistrerEntreeElectrique(calepinageId, { derogations: [{ code, motif }] },
+        { silencieuxExpiration: true })
       relire()
       return null
     } catch (e) {
-      return messageRefus(e, 'La dérogation a été refusée par le serveur.')
+      if (!sansRefus(e)) return messageRefus(e, 'La dérogation a été refusée par le serveur.')
+      // Sans réponse ou 5xx : la dérogation a pu être écrite, le résultat est relu avant de le dire.
+      const relu = await calepinageApi.calepinages.resultat(calepinageId).catch(() => null)
+      if ((relu?.data?.derogations ?? []).some((d) => d.code === code && d.motif?.trim() === motif)) {
+        setResultat(relu.data)
+        toastSuccess(RETROUVE)
+        return null
+      }
+      return relu && !estPanneReseau(e) ? PAS_RETROUVE : phraseSansReponse(e)
     }
   }
 

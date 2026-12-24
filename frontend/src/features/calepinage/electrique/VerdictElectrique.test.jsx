@@ -502,7 +502,7 @@ describe('ACAL284 — dérogations posées et geste « Passer outre »', () => {
     expect(confirmer).not.toBeDisabled()
     fireEvent.click(confirmer)
     await waitFor(() => expect(calepinageApi.calepinages.enregistrerEntreeElectrique)
-      .toHaveBeenCalledWith(7, { derogations: [{ code: 'ratio_dc_ac', motif: 'Voulu.' }] }))
+      .toHaveBeenCalledWith(7, { derogations: [{ code: 'ratio_dc_ac', motif: 'Voulu.' }] }, { silencieuxExpiration: true }))
   })
 
   it('un 400 / 403 serveur est affiché tel quel', async () => {

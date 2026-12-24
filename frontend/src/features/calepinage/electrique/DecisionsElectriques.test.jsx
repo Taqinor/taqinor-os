@@ -24,6 +24,7 @@ import { toastSuccess } from '../../../lib/toast'
 import DecisionsElectriques from './DecisionsElectriques'
 import VerdictElectrique from './VerdictElectrique'
 import { refusParChamp } from './entreeElectrique'
+import { PAS_RETROUVE, RETROUVE } from './ecritureElectrique'
 import { corpsDeDecisions, depuisEntree } from './DecisionsElectriques.helpers'
 import { motifFermeture } from '../conflitEcriture'
 
@@ -425,4 +426,40 @@ it('FERMETURE — Verdict électrique, atelier fermé : « Passer outre » est f
   const geste = await screen.findByTestId('acal284-passer-outre-ratio_dc_ac')
   expect(geste).toBeDisabled()
   expect(geste).toHaveAttribute('title', motifFermeture({ etat: 'revisable', raison: 'Devis accepté.' }))
+})
+
+/* Sans réponse, la dérogation a pu être écrite : le résultat est relu avant d'annoncer quoi que ce soit. */
+describe('Verdict électrique — « Passer outre » resté sans réponse', () => {
+  const MOTIF = 'Surdimensionnement voulu'
+  const resultat = (derogations) => {
+    const data = exempleContrat('calepinage', 'calepinage_resultat')
+    data.electrique = { ...data.electrique, verdicts: [{ code: 'ratio_dc_ac', libelle: 'Ratio DC/AC', conforme: false, bloquant: false }] }
+    return { data: { ...data, derogations } }
+  }
+  const passerOutre = async () => {
+    calepinageApi.calepinages.evaluerElectrique.mockResolvedValue({ data: { publication: null, manquantes: [] } })
+    calepinageApi.calepinages.enregistrerEntreeElectrique.mockRejectedValue(
+      Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' }))
+    render(<MemoryRouter><VerdictElectrique calepinageId={5} /></MemoryRouter>)
+    await userEvent.click(await screen.findByTestId('acal284-passer-outre-ratio_dc_ac'))
+    await userEvent.type(screen.getByLabelText(/Motif de la dérogation/), MOTIF)
+    await userEvent.click(screen.getByTestId('acal284-confirmer-ratio_dc_ac'))
+  }
+
+  it('le résultat relu porte la dérogation : elle s’affiche, aucun refus', async () => {
+    const posee = { ...exempleContrat('calepinage', 'calepinage_resultat').derogations?.[0], code: 'ratio_dc_ac', motif: MOTIF }
+    calepinageApi.calepinages.resultat.mockResolvedValueOnce(resultat([])).mockResolvedValue(resultat([posee]))
+    await passerOutre()
+    expect(await screen.findByTestId('acal284-derogation-ratio_dc_ac')).toHaveTextContent(MOTIF)
+    expect(screen.queryByTestId('acal284-refus-ratio_dc_ac')).toBeNull()
+    expect(toastSuccess).toHaveBeenCalledWith(RETROUVE)
+  })
+
+  it('le résultat relu ne la porte pas : dit non enregistrée, jamais « refusée »', async () => {
+    calepinageApi.calepinages.resultat.mockResolvedValue(resultat([]))
+    await passerOutre()
+    const refus = await screen.findByTestId('acal284-refus-ratio_dc_ac')
+    expect(refus).toHaveTextContent(PAS_RETROUVE)
+    expect(refus.textContent).not.toMatch(/refus/i)
+  })
 })
