@@ -34,8 +34,8 @@ html[data-bandeau-systeme] .rp9-host.cal-coque { contain: layout; }
 /* ACAL2001 — un message ne cache jamais le bouton d'action. Tant que l'atelier est monté, <body> porte
    `data-cal-atelier` (atelier/coque/toastsAtelier.js) : les messages du Toaster de l'ERP (bas droite) se posent à
    GAUCHE du panneau d'étape (384 px + marges = --cal-libre-droite, 416 px), jamais sur son bouton ni sur le
-   bandeau ; sur tablette le bas passe au-dessus du tiroir (56-coque-responsive.css). Le téléphone (messages en
-   haut) et le reste de l'ERP ne changent pas. */
+   bandeau ; sur tablette le bas passe au-dessus du tiroir (56-coque-responsive.css). Au téléphone (messages en
+   haut), 58-telephone.css les passe sous le bandeau (ACAL1346) ; le reste de l'ERP ne change pas. */
 /* T3-VAGUEC — au bureau, le message se pose AU-DESSUS de la rangée du bas (barre du soleil, barre d'outils : 69 px au-dessus
    de la marge de 16 px) avec un jeu de 8 px : il ne recouvre plus la moitié droite de la barre du soleil. */
 body[data-cal-atelier] { --cal-toast-droite: 416px; --cal-toast-bas: 96px; }
@@ -490,7 +490,12 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p,
 .cal-coque .cal-coque-alertes .cal-coque-alertes-contenu > .cal-alerte-entiere > p:first-child { white-space: normal; max-width: none; flex: 1; overflow: visible; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > p + p { flex: 1; }
+/* Le motif de lecture seule se lit en entier, scène courte comprise (la règle d'ACAL1982, feuille 56, coupe les paragraphes
+   par « … ») : d'où `:not(…)` répétés, pour la spécificité. Son titre « Lecture seule » ne prend que sa largeur. */
+.cal-coque .cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-alerte-entiere[data-testid='pv20-lecture-seule']:not(.sr-only):not([role='alert']) > p { white-space: normal; max-width: none; overflow: visible; }
+.cal-coque .cal-coque-alertes[data-deplie] .cal-coque-alertes-contenu > .cal-alerte-entiere[data-testid='pv20-lecture-seule']:not(.sr-only):not([role='alert']) > p:first-child { flex: none; max-width: none; }
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > div { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }
+.cal-coque .cal-alerte-courte { display: none; } /* ACAL1807 : au téléphone seulement (56) */
 .cal-coque .cal-coque-alertes-contenu button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
 .cal-coque .cal-coque-alertes-plus {
   flex: none;

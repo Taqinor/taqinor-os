@@ -134,6 +134,17 @@ class ChiffrerConceptionTest(SimpleTestCase):
         motif = next(o['motif'] for o in bloc['omissions'] if o['grandeur'] == 'production_annuelle_kwh')
         self.assertRegex(motif, r'(?i)en cours')
 
+    def test_acal1314_calcul_non_lance_dit_en_clair(self):
+        """ACAL1314 — sans version rangée et la mise en file en échec, rien ne calcule : le bloc ne
+        dit jamais « en cours » (l'écran « Montrer au client » le reprendrait), il dit l'échec."""
+        bloc, _ = self._chiffrer(None, en_cours=False)
+        self.assertEqual({bloc[c]['etat'] for c in cc.UNITES}, {'indisponible'})
+        self.assertEqual({bloc[c]['valeur'] for c in cc.UNITES}, {None})
+        motifs = {o['motif'] for o in bloc['omissions']}
+        self.assertEqual(len(motifs), 1)
+        self.assertNotRegex(motifs.pop(), r'(?i)en cours')
+        self.assertIs(bloc['recalcul_en_cours'], False)
+
     def test_sans_facture_economie_omise(self):
         """D-ACAL-40 : une conception bâtie sans consommation connue sert la production, jamais
         une économie ni une autoconsommation de profil supposé."""

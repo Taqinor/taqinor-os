@@ -89,6 +89,35 @@ export function memoriserEtape(calepinageId, cleEtape) {
   }
 }
 
+/* N24 — restaurer une version RECHARGE la page : l'étape d'où l'on avait ouvert les versions est notée juste avant, pour
+   cet onglet du navigateur seulement, puis lue une fois et oubliée. */
+const cleOrigine = (calepinageId) => `calepinage.etapeAvantRestauration.${calepinageId}`
+
+export function noterEtapeAvantRestauration(calepinageId, cleEtape) {
+  try {
+    window.sessionStorage.setItem(cleOrigine(calepinageId), cleEtape)
+  } catch {
+    return // stockage refusé : après le rechargement, aucune étape n'est allumée
+  }
+}
+
+export function lireEtapeAvantRestauration(calepinageId) {
+  try {
+    const cle = window.sessionStorage.getItem(cleOrigine(calepinageId))
+    return ETAPES.some((e) => e.cle === cle) ? cle : null
+  } catch {
+    return null
+  }
+}
+
+export function oublierEtapeAvantRestauration(calepinageId) {
+  try {
+    window.sessionStorage.removeItem(cleOrigine(calepinageId))
+  } catch {
+    return // stockage refusé : rien n'avait été noté
+  }
+}
+
 /** L'étape active : celle de l'onglet ouvert, sinon la dernière étape mémorisée (`memorisee`), sinon la première
     non `fait`, sinon `toit`. */
 export function etapeActive(cleOnglet, etatsParEtape = {}, memorisee = null) {
