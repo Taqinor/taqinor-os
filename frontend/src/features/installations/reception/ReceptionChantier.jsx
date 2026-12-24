@@ -197,8 +197,13 @@ export default function ReceptionChantier() {
   const { inst, pack, dossier, argent } = d
   const annule = !!(inst.annule || dossier?.chantier?.annule)
   const reception = d.reception ?? {}
-  // En-tête (ACHT1507) : la date de pose et l'équipe SERVIES, omises sans source.
-  const sousLigne = [inst.entete?.resume_materiel, jourFr(reception.date_pose) ? `pose le ${jourFr(reception.date_pose)}` : null, reception.equipe_nom].filter(Boolean).join(' · ')
+  // En-tête (ACHT1507) : la date de pose et l'équipe SERVIES par la route de la réception. Quand
+  // elle répond sans l'une d'elles, l'en-tête le DIT (« à renseigner ») au lieu de l'omettre ;
+  // quand elle ne répond pas (lecture refusée), rien n'est affirmé.
+  const receptionLue = d.reception != null
+  const sousLigne = [inst.entete?.resume_materiel,
+    jourFr(reception.date_pose) ? `pose le ${jourFr(reception.date_pose)}` : (receptionLue ? `pose : ${A_RENSEIGNER}` : null),
+    reception.equipe_nom || (receptionLue ? `équipe : ${A_RENSEIGNER}` : null)].filter(Boolean).join(' · ')
   /* UNE liste : celle de la route de la réception quand elle répond (réserves du chantier ET
      de ses interventions, un seul modèle donc des identifiants uniques, avec photo, note
      dictée et retrait) ; sinon celle des réserves du chantier. « Lever » et « Retirer »
@@ -463,11 +468,15 @@ export default function ReceptionChantier() {
                   : (peutPhoto && !r.retrait ? (
                     <button type="button" className="ch-reception__photo ch-reception__photo--vide" disabled={occupe}
                       aria-label={`Ajouter une photo à la réserve : ${r.description}`} onClick={() => choisirPhoto(r)}>
-                      <PictoPhoto />Photo
+                      <PictoPhoto />Ajouter une photo
                     </button>
                   ) : null)}
                 <span><strong>{r.description}</strong>
-                  {r.memo ? <small className="ch-reception__memo">{r.memo.transcription ? `« ${r.memo.transcription} »` : 'Note dictée, sans texte pour le moment'}</small> : null}
+                  {/* ACHT1509 — la note dictée se CONSULTE : son texte quand il existe, et l'écoute (`memo.url`) dans tous les cas. */}
+                  {r.memo?.transcription ? <small className="ch-reception__memo">{`« ${r.memo.transcription} »`}</small> : null}
+                  {r.memo?.url
+                    ? <audio className="ch-reception__ecoute" controls preload="none" src={r.memo.url} aria-label={`Écouter la note dictée de la réserve : ${r.description}`} />
+                    : (r.memo && !r.memo.transcription ? <small className="ch-reception__memo">Note dictée, sans texte ni enregistrement à écouter</small> : null)}
                   {r.responsable ? <small>Responsable : <b>{r.responsable}</b></small> : null}
                   <small className="ch-reception__statut">
                     {r.retrait

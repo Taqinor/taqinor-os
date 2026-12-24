@@ -135,3 +135,13 @@ Contrôles : `npx vitest run src/features/installations/reception` → 38 tests 
 - **`lane/l5ch3-reception`** : code à eb88d32550 (reprises du verdict 2, 38 tests passés) ; la tête de la branche est le commit de ce paragraphe de rapport.
 
 À surveiller au prochain pli du lot 3 dans le lot 4 : si la fusion repasse par les annulations, revérifier que `client_oppose` et `duree_jours` sont toujours lus dans `ReceptionChantier.jsx` (les deux tests WhatsApp le disent : ils échouent sinon).
+
+## Jugement à l'aveugle : ACHT1507 et ACHT1509 complétées
+
+Texte des deux tâches relu dans `docs/plans/PLAN_AUDIT_CHANTIERS.md` (lignes 737 et 739), clause par clause.
+
+- **ACHT1507, clause « absentes, à renseigner »** : quand la route de la réception répond sans date de pose ou sans équipe, l'en-tête dit « pose : à renseigner » et « équipe : à renseigner » au lieu de les retirer en silence. Le test qui figeait l'omission est changé (« pose le mercredi 23 déc. · équipe : à renseigner »), un cas sans date ni équipe est ajouté. Seule exception, dite par un test à part : quand la route est REFUSÉE (profil qui ne la lit pas), l'en-tête n'affirme rien, ni valeur ni « à renseigner », puisque l'écran ne sait pas.
+- **ACHT1509, le mémo se consulte** : une réserve qui a une note dictée montre sa transcription quand elle existe ET un lecteur audio sur `memo.url` (écoute possible même sans texte). Une réserve sans photo ni mémo n'affiche aucun emplacement vide. Le bouton d'ajout dit « Ajouter une photo » (il n'apparaît que pour qui peut remplir).
+- Non vérifié ici : la lecture réelle du son (jsdom ne joue pas l'audio ; l'adresse servie doit accepter la session du navigateur) et la tenue du lecteur dans la carte de 108 px : à rejouer à l'écran.
+
+Contrôles : `npx vitest run src/features/installations/reception` → 39 tests passés ; `npx eslint src/features/installations/reception` → code 0 ; garde des jetons → 5 passés ; `check_api_shapes.py` → OK.
