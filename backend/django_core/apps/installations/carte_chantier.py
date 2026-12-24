@@ -512,17 +512,19 @@ def _ajouter_pose_passee(faits, chantiers, par, jour):
 DOSSIER_A_RENSEIGNER = 'à renseigner'
 
 
-def verdict_du_dossier(statut, refuse=False):
+def verdict_du_dossier(statut, refuse=False, non_concerne=False):
     """``(en règle ?, détail)`` : LA règle de l'état du dossier réseau, pour la
-    fiche, la carte et ``services.compute_chantier_readiness``. ``statut`` :
-    celui du dossier réglementaire, à défaut la saisie du chantier. « Non
-    concerné » est la valeur PAR DÉFAUT du champ, donc l'absence de donnée :
-    « à renseigner », jamais un vert (l'Aperçu suggère au même moment une
-    déclaration ou un accord ; la loi 82-21 n'exempte aucune installation)."""
+    fiche, la carte, le Matériel, le Planning, la Réception et
+    ``services.compute_chantier_readiness``. ``statut`` : celui du dossier
+    réglementaire, à défaut la saisie du chantier. DEUX états distincts :
+    « Non concerné » dit par quelqu'un (``non_concerne`` :
+    ``dossier_reseau.dit_non_concerne``) n'est jamais un manque ; la même
+    valeur restée PAR DÉFAUT est l'absence de donnée, « à renseigner », jamais
+    un vert."""
     from .services import _STATUTS_CHANTIER_APPROUVES, RAISON_DOSSIER_REFUSE
     Dossier = Installation.DossierStatut
     if statut == Dossier.NON_CONCERNE and not refuse:
-        return False, DOSSIER_A_RENSEIGNER
+        return (True, str(Dossier.NON_CONCERNE.label)) if non_concerne else (False, DOSSIER_A_RENSEIGNER)
     mot = RAISON_DOSSIER_REFUSE if refuse else str(Dossier(statut).label)
     if not refuse and statut in _STATUTS_CHANTIER_APPROUVES:
         return True, mot
@@ -535,6 +537,7 @@ def dossiers_en_lot(chantiers):
     ``services.etat_dossier_8221``, qui lit un chantier à la fois : le dossier
     réglementaire le plus récent du devis, de la même société ; à défaut la
     saisie chantier."""
+    from .dossier_reseau import dit_non_concerne
     from .services import STATUT_DOSSIER_VERS_CHANTIER
     statuts = {}
     avec_devis = [c for c in chantiers if c.devis_id and c.company_id]
@@ -554,7 +557,7 @@ def dossiers_en_lot(chantiers):
             c.dossier_statut if reglementaire is None
             else STATUT_DOSSIER_VERS_CHANTIER.get(
                 reglementaire, Installation.DossierStatut.A_DEPOSER),
-            reglementaire == 'refuse')
+            reglementaire == 'refuse', dit_non_concerne(c))
     return out
 
 

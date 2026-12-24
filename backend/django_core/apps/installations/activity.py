@@ -74,9 +74,12 @@ def log_creation(inst: Installation, user, body=None):
 def log_changes(old: Installation, new: Installation, user):
     """Compare les champs suivis avant/après et écrit une ligne par changement."""
     from .date_de_pose import date_saisie
+    from .dossier_reseau import lire_statut
+    lecteurs = {'date_pose_prevue': date_saisie, 'dossier_statut': lire_statut}
     for field, label in TRACKED_FIELDS.items():
-        # L'estampille de « Planifié » n'est pas une date fixée : jamais dite.
-        lire = date_saisie if field == 'date_pose_prevue' else attrgetter(field)
+        # Ni l'estampille de « Planifié » ni la valeur de départ du dossier
+        # réseau ne sont des saisies : jamais dites.
+        lire = lecteurs.get(field) or attrgetter(field)
         old_val, new_val = lire(old), lire(new)
         if old_val == new_val:
             continue

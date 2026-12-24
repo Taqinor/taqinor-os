@@ -119,6 +119,44 @@ class RejeuDroitsTour7Tests(TestCase):
         self.assertIn(f'{PASSAGE_A_PLANIFIE}seule', [
             e['titre'] for e in self._fiche('Directeur', 'fil/')['entrees']])
 
+    # ── T7-4 — « Non concerné » dit par quelqu'un, ou rien de renseigné ────
+    def test_dossier_reseau_a_renseigner_ou_non_concerne_dit(self):
+        """Par les routes : fiche, Matériel, Planning. Mutant : lire la valeur
+        de départ comme une réponse (ou une réponse comme un vide) ⇒ échec."""
+        api = APIClient()
+        api.force_authenticate(self.comptes['Directeur'])
+
+        def lire():
+            point = next(p for p in self._fiche('Directeur')['pret_a_poser']['points']
+                         if p['cle'] == 'dossier_82_21')
+            r = api.get(f'{BASE}materiel/')
+            self.assertEqual(r.status_code, 200, r.data)
+            materiel = next(c for c in r.data['chantiers']
+                            if c['installation_id'] == self.inst.pk)['avertissement']
+            r = api.get(f'{BASE}planning-semaine/')
+            self.assertEqual(r.status_code, 200, r.data)
+            planning = next(c for c in r.data['a_placer']
+                            if c['installation_id'] == self.inst.pk)['avertissement_dossier']
+            return (point['ok'], point['valeur'], materiel, planning)
+
+        def envoyer(**champs):
+            r = api.patch(f'{BASE}{self.inst.pk}/', champs, format='json')
+            self.assertEqual(r.status_code, 200, r.data)
+        vide = (False, 'à renseigner', 'Dossier réseau (loi 82-21) à renseigner',
+                'Dossier réseau à renseigner')
+        self.assertEqual(lire(), vide)
+        envoyer(notes='autre champ')  # n'est pas une réponse
+        self.assertEqual(lire(), vide)
+        envoyer(dossier_statut='non_concerne')
+        self.assertEqual(lire(), (True, 'Non concerné', None, None))
+        self.assertEqual(
+            list(self.inst.activites.filter(field='dossier_statut')
+                 .values_list('old_value', 'new_value')), [('—', 'Non concerné')])
+        envoyer(custom_data={})  # la réponse n'est pas effaçable par ce champ
+        self.assertEqual(lire()[:2], (True, 'Non concerné'))
+        envoyer(dossier_statut='a_deposer')
+        self.assertEqual(lire()[:2], (False, 'Dossier requis non approuvé (À déposer).'))
+
     def test_sans_numero_pas_d_appel_et_pas_de_motif(self):
         Client.objects.filter(pk=self.client_fiche.pk).update(telephone=None)
         site = self._fiche('Directeur')['client_site']
