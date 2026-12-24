@@ -279,6 +279,28 @@ describe('ACAL42 — bandeau de lecture seule', () => {
 
    ACAL415 — les outils et onglets de l'atelier dans la palette ⌘K.
    ========================================================================== */
+describe('B3 — la fiche de l’atelier suit contexte.archive', () => {
+  const archivable = { ...DETAIL, permissions: { ...DETAIL.permissions, peut_modifier: true, peut_supprimer: true } }
+
+  it('contexte archivé : la fiche dit l’archivage', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: archivable })
+    rendre({ contexte: { ...CTX, archive: true, modifiable: false }, lectureSeule: true })
+    expect(await screen.findByTestId('cal-fiche-bandeau-archive')).toBeTruthy()
+  })
+
+  it('archiver depuis la fiche relit le contexte, sans recharger la page', async () => {
+    calepinageApi.calepinages.get.mockResolvedValue({ data: archivable })
+    calepinageApi.calepinages.archiver.mockResolvedValue({ data: { archive: true } })
+    const onRafraichir = vi.fn()
+    const onRecharger = vi.fn()
+    rendre({ onRafraichir, onRecharger })
+    await userEvent.click(await screen.findByTestId('cal-fiche-archiver'))
+    await userEvent.click(screen.getByTestId('cal-fiche-archiver'))
+    await waitFor(() => expect(onRafraichir).toHaveBeenCalledTimes(1))
+    expect(onRecharger).not.toHaveBeenCalled()
+  })
+})
+
 describe('ACAL415 — commandes ⌘K de l’atelier', () => {
   const ecouter = () => {
     const recus = []

@@ -96,13 +96,11 @@ function personne(p) {
    (CAL208, corbeille plateforme `apps.trash`) depuis leur livraison, et AUCUN
    écran ne les appelait : une porte sans consommateur se périme en silence.
 
-   POURQUOI L'ÉTAT ARCHIVÉ EST LOCAL ICI, ET PAS LU DE L'AGRÉGAT.
-   `selectors.appliquer_filtres_liste` EXCLUT les archivés par défaut (CAL208)
-   et `retrieve` passe par `get_queryset()` : un calepinage archivé répond 404
-   au détail. L'agrégat CAL17 (24 clés) ne publie donc aucun drapeau d'archive
-   — en inventer un ici serait un chiffre inventé. L'écran retient ce QU'IL A
-   FAIT : la réponse des deux actions porte `archive: true|false`, et c'est
-   elle, et elle seule, qui bascule le bandeau.
+   L'ÉTAT ARCHIVÉ vient du design-context de l'atelier (`contexte.archive`,
+   reçu en `archiveServie`) : l'agrégat CAL17 n'en publie aucun drapeau. La
+   réponse des deux actions devance la relecture demandée à l'atelier
+   (`onArchivage`), qui met le reste de l'écran en lecture seule sans
+   rechargement de la page.
    ========================================================================== */
 
 /** Le refus du SERVEUR, tel quel, et le champ qu'il NOMME.
@@ -147,11 +145,15 @@ function refusChamp(erreur, champ) {
   return champs[champ] || message || "Le serveur n’a rendu aucun motif : rien n’a été enregistré."
 }
 
-export default function FicheCalepinage({ detail, onRelire }) {
+export default function FicheCalepinage({ detail, onRelire, archiveServie = false, onArchivage = null }) {
   // CALX26 — la confirmation en DEUX TEMPS : un premier clic explique ce que
   // l'archivage fait, le second l'exécute. Jamais un archivage au clic seul.
   const [confirmation, setConfirmation] = useState(false)
-  const [archive, setArchive] = useState(false)
+  // L'état SERVI par l'atelier (`contexte.archive`) fait foi ; le geste fait ici le devance jusqu'à sa relecture.
+  const [geste, setGeste] = useState(null)
+  if (geste && geste.servi !== archiveServie) setGeste(null)
+  const archive = geste ? geste.valeur : archiveServie
+  const setArchive = (valeur) => setGeste({ servi: archiveServie, valeur })
   // R92-03 — empreinte et versions sont des champs internes : l'administration seule les lit.
   const interne = useIsAdmin()
   const [enCours, setEnCours] = useState(false)
@@ -327,6 +329,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
       await calepinageApi.calepinages.archiver(detail.id)
       setConfirmation(false)
       setArchive(true)
+      onArchivage?.()
     } catch (erreur) {
       setRefus(refusDuGeste(erreur, 'archiver'))
     } finally {
@@ -340,6 +343,7 @@ export default function FicheCalepinage({ detail, onRelire }) {
     try {
       await calepinageApi.calepinages.restaurerCorbeille(detail.id)
       setArchive(false)
+      onArchivage?.()
     } catch (erreur) {
       setRefus(refusDuGeste(erreur, 'restaurer'))
     } finally {
