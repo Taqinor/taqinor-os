@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within, act, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* PV20 — MODE DEVIS de l'écran de conception 3D.
@@ -52,6 +52,7 @@ import calepinageApi from '../../api/calepinageApi'
 import { toastInfo } from '../../lib/toast'
 import { emitSessionRestored } from '../../providers/session-bridge'
 import ToitureDesign from './ToitureDesign'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { MESSAGE_DEVIS_ERREUR_SERVEUR } from '../../features/calepinage/BoutonDevis' // ACAL2078
 import { publierPoseModifiee } from '../../features/calepinage/atelier/simulationFraiche' // ACAL2112
 
@@ -2157,5 +2158,92 @@ describe('Lot 69 — le renvoi au retour du réseau', () => {
     expect(ecrire.mock.calls.map((c) => c[2])).toEqual([OUVERTURE, OUVERTURE, '1'.repeat(64)])
     expect(serveur.document).toEqual(poseDe(12))
     expect(screen.queryByTestId('cal-document-modifie')).toBeNull()
+  }, 30_000)
+})
+
+/* Lot 69 — la sortie INTERNE (Retour du navigateur, barre latérale, palette) : montée sur un routeur « data » comme
+   l'application (`createBrowserRouter`), le seul que `useBlocker` sait retenir. */
+describe('Lot 69 — quitter l’atelier avec un travail non enregistré', () => {
+  const ATELIER = `/calepinage/${CTX_CAL.calepinage.id}`
+  const AutreGarde = () => { useNavigationGuard(false); return null }
+  const monter = async () => {
+    const routeur = createMemoryRouter([
+      { path: '/liste', element: <p>la liste</p> },
+      { path: '/calepinage', element: <p>les calepinages</p> },
+      { path: '/calepinage/:id', element: <><ToitureDesign mode="calepinage" /><AutreGarde /></> },
+    ], { initialEntries: ['/liste', ATELIER], initialIndex: 1 })
+    navigateMock.mockImplementation((...a) => routeur.navigate(...a))
+    render(<RouterProvider router={routeur} />)
+    await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled(), { timeout: 8000 })
+    await screen.findByTestId('cal-retour-liste', {}, { timeout: 8000 })
+    return routeur
+  }
+  const aller = (routeur, ou) => act(async () => { await routeur.navigate(ou); await new Promise((r) => setTimeout(r, 50)) })
+  afterEach(() => { navigateMock.mockReset(); confirmMock.mockReset(); confirmMock.mockImplementation(() => Promise.resolve(true)) })
+
+  it('Retour du navigateur : UNE question ; « Rester » garde l’atelier, « Quitter » sort', async () => {
+    serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    confirmMock.mockResolvedValue(false)
+    await aller(routeur, -1)
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Modifications non enregistrées' }))
+    expect(routeur.state.location.pathname).toBe(ATELIER)
+    confirmMock.mockResolvedValue(true)
+    await aller(routeur, -1)
+    expect(confirmMock).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('la liste')).toBeInTheDocument()
+  }, 30_000)
+
+  it('entre étapes (adresse, Retour, Avance) : aucune question ; un lien interne, si', async () => {
+    serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await aller(routeur, `${ATELIER}?onglet=documents`)
+    await aller(routeur, -1)
+    await aller(routeur, 1)
+    expect(routeur.state.location.search).toBe('?onglet=documents')
+    expect(confirmMock).not.toHaveBeenCalled()
+    confirmMock.mockResolvedValue(false)
+    await aller(routeur, '/liste')
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(routeur.state.location.pathname).toBe(ATELIER)
+  }, 30_000)
+
+  it('« ‹ Calepinages » : la question du bouton, et elle seule', async () => {
+    serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(screen.getByTestId('cal-retour-liste'))
+    await waitFor(() => expect(routeur.state.location.pathname).not.toBe(ATELIER))
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Quitter sans enregistrer ?' }))
+  }, 30_000)
+
+  it('après un enregistrement réussi : sortie libre', async () => {
+    const { serveur } = serveurDuDocument()
+    const routeur = await monter()
+    await boutonEnregistrer()
+    modifierLaPose(9)
+    await userEvent.click(await boutonEnregistrer())
+    await waitFor(() => expect(serveur.ecritures).toBe(1))
+    await screen.findAllByText(/Conception enregistrée/)
+    await aller(routeur, -1)
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(await screen.findByText('la liste')).toBeInTheDocument()
+  }, 30_000)
+
+  it('en lecture seule : sortie libre', async () => {
+    serveurDuDocument()
+    calepinageApi.calepinages.designContext.mockImplementation(async () => ({ data: CTX_RO }))
+    const routeur = await monter()
+    modifierLaPose(9)
+    await aller(routeur, -1)
+    expect(confirmMock).not.toHaveBeenCalled()
+    expect(await screen.findByText('la liste')).toBeInTheDocument()
   }, 30_000)
 })

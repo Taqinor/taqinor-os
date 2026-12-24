@@ -77,7 +77,7 @@ import { partDeLaConsommation } from '../../features/calepinage/client/vueClient
 import { memeTaille, tailleDifferente } from '@roofpro/tailleConception'
 import BandeauConceptionRapide from '../../features/calepinage/atelier/BandeauConceptionRapide' // ACAL1007
 import BandeauReleveToit from '../../features/calepinage/atelier/BandeauReleveToit' // P89-1
-import { useDirtyGuard, confirmLeaveIfDirty, rechargerSansGarde } from '../../ui/useDirtyGuard'
+import { useDirtyGuard, rechargerSansGarde } from '../../ui/useDirtyGuard'
 import { nomDeCetAppareil } from '../../features/calepinage/commun/appareil.js'
 import { reviserEtOuvrir } from '../../features/ventes/reviserDevis'
 import AnnonceVersion2 from '../../features/calepinage/AnnonceVersion2'
@@ -102,6 +102,7 @@ import {
   cibleActiveDuContexte, estAtelierPompage,
   abonnerIssuesDevis, motifDuCadreTailleAffiche, MOTIF_TAILLE_FACTURE_ABSENTE,
 } from '../../features/calepinage/atelier/contexteAtelier.js'
+import { useGardeSortie } from '../../features/calepinage/atelier/gardeSortie'
 import { ecrireConception, useJetonEcriture, useRenvoiAuRetourDuReseau } from '../../features/calepinage/atelier/ecritureConception.js' // lot 69
 import BuilderDom from '../../features/calepinage/atelier/BuilderDom.jsx'
 import OutilsVue from '../../features/calepinage/atelier/OutilsVue.jsx'
@@ -407,7 +408,7 @@ function AtelierToiture({
   // hydratée) ou au dernier enregistrement réussi. La scène vit dans le
   // constructeur 3D, hors de React : un sondage léger la compare, et
   // `useDirtyGuard` (la garde commune, déjà adoptée par DevisGenerator) arme
-  // `beforeunload` ; « Fermer » confirme par `confirmLeaveIfDirty`.
+  // `beforeunload` ; « Fermer » et la navigation interne : `useGardeSortie`.
   const hacherScene = useCallback(() => {
     try {
       const layout = builderApi.current?.serializeLayout?.()
@@ -1104,11 +1105,10 @@ function AtelierToiture({
   // R105-3 — un bouton qui NOMME sa destination (« ‹ Calepinages », « ‹ Devis » du bandeau) y mène : `navigate(-1)` n'était
   // qu'un Retour du navigateur, qui revenait à l'étape précédente de l'atelier (et « Quitter » ne quittait pas). Le X sans
   // destination (lead, appel d'offres : écran sans étapes) referme comme le geste qui l'a ouvert.
-  const fermer = (destination) => {
-    const modifiee = sceneHydratee && !lectureSeuleContexte && sceneEstModifiee()
-    confirmLeaveIfDirty(modifiee, 'La conception porte des modifications non enregistrées — fermer quand même ?')
-      .then((ok) => ok && navigate(typeof destination === 'string' ? destination : -1))
-  }
+  // Lot 69 — la même garde retient le Retour du navigateur et les liens internes (une seule question par sortie).
+  const quitter = useGardeSortie(() => sceneHydratee && !lectureSeuleContexte && !loadError
+    && (repriseBrouillon || sceneEstModifiee()), navigate)
+  const fermer = (destination) => quitter(typeof destination === 'string' ? destination : -1)
 
   // ACAL23 — L'UNIQUE rechargement de l'atelier (relayé par le Rail à chaque
   // onglet, et porté par la bannière « modifiée ailleurs »). Le constructeur
