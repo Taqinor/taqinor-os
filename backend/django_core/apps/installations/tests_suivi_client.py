@@ -403,16 +403,22 @@ class SuiviClientTests(TestCase):
         Installation.objects.filter(pk=self.inst.pk).update(duree_pose_jours=5)
         self.assertEqual(self._public().json()['suivi_client']['pose']['duree_jours'], 5)
 
-    def test_date_de_signature_celle_de_la_fiche_meme_sans_jalon_saisi(self):
-        """Sans ``date_signature``, la page du client dit la même date que la
-        frise de la fiche (création du chantier), jamais ``null``."""
-        from django.utils import timezone
+    def test_date_de_signature_enregistree_ou_absente_jamais_la_creation(self):
+        """ACHT1520 — ROUGE sans la correction : sans date de signature, la
+        page disait « Votre devis est signé. » au jour de la création du
+        chantier et le bloc « Dernières nouvelles » ne disparaissait jamais.
+        L'acceptation du devis, elle, est une vraie date."""
         Installation.objects.filter(pk=self.inst.pk).update(
             date_signature=None, date_materiel_commande=None)
-        self.inst.refresh_from_db()
-        etapes = {e['cle']: e for e in self._public().json()['suivi_client']['etapes']}
-        self.assertEqual(etapes['signe']['date'],
-                         timezone.localtime(self.inst.date_creation).date().isoformat())
+        Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=None)
+        corps = self._public().json()['suivi_client']
+        self.assertEqual((corps['etapes'][0]['etat'], corps['etapes'][0]['date']), ('fait', None))
+        self.assertEqual(corps['nouvelles'], [])
+        Devis.objects.filter(pk=self.inst.devis_id).update(date_acceptation=date(2026, 11, 20))
+        corps = self._public().json()['suivi_client']
+        self.assertEqual(corps['etapes'][0]['date'], '2026-11-20')
+        self.assertEqual([(n['date'], n['texte']) for n in corps['nouvelles']],
+                         [('2026-11-20', 'Votre devis est signé.')])
 
     def test_visite_technique_faite_dans_les_nouvelles_sinon_omise(self):
         from django.utils import timezone
