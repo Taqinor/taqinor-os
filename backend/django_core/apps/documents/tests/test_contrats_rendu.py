@@ -948,7 +948,11 @@ class VersionSansMontantRenduTests(unittest.TestCase):
                           {'texte': 'Installation conforme', 'cochee': True}]
         pv['reception']['delai_levee_reserves'] = '15 jours, sinon 200 DH par jour'
         sans = sans_montant(pv)
-        self.assertEqual(sans['reserves'], [mention, 'Goulotte à refixer'])
+        # Gelé n° 40, règle précisée : une réserve reste imprimée, seule la
+        # proposition qui porte le montant part ; sans aucun mot du défaut,
+        # elle dit son numéro. Autant de lignes que de réserves.
+        self.assertEqual(sans['reserves'], ['Réserve n° 1 — détail au dossier du chantier',
+                                            'Goulotte à refixer'])
         self.assertEqual(sans['conditions_particulieres'], f'Accès par le portail nord.\n{mention}')
         self.assertEqual([c['texte'] for c in sans['constats']], [mention, 'Installation conforme'])
         self.assertEqual(sans['reception']['delai_levee_reserves'], mention)
@@ -964,6 +968,24 @@ class VersionSansMontantRenduTests(unittest.TestCase):
             self.assertNotIn(interdit, html)
         self.assertIn(mention, html)
         self.assertEqual(sans_montant(sans), sans)  # idempotent
+
+    def test_reserve_sans_montant_reste_imprimee(self):
+        """Gelé n° 40 (règle précisée) — les trois formes et le compte."""
+        lignes = ["Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le 15/01)",
+                  'Retenue de 900 DH (signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)',
+                  'Prix du câble à revoir, rangée 3 panneau 12 (signalée le 01/12/2026)',
+                  'Goulotte à refixer (signalée le 01/12/2026)']
+        pv = exemple('pv_reception')
+        pv['reserves'] = list(lignes)
+        from apps.documents.contrats.contenu import sans_montant
+        sans = sans_montant(pv)['reserves']
+        self.assertEqual(len(sans), len(lignes))
+        self.assertEqual(sans[0], 'Onduleur à refixer (avant le 15/01)')
+        self.assertEqual(sans[1], 'Réserve n° 2 — détail au dossier du chantier '
+                                  '(signalée le 01/12/2026 ; à lever avant le 15/01/2027 ; responsable : Karim)')
+        self.assertEqual(sans[2:], lignes[2:])
+        self.assertNotIn(F.MENTION_SANS_MONTANT['fr'], ' '.join(sans))
+        self.assertNotIn('900', ' '.join(sans))
 
     def test_aucun_montant_ni_html_ni_pdf(self):
         vus = set()
@@ -1021,7 +1043,8 @@ class VersionSansMontantRenduTests(unittest.TestCase):
         # (la réserve reste une ligne : la case « avec réserves » en dépend).
         from apps.documents.contrats.faits_chantier import MENTION_SANS_MONTANT
         self.assertEqual(sm['conditions_particulieres'], MENTION_SANS_MONTANT['fr'])
-        self.assertEqual(sm['reserves'], [MENTION_SANS_MONTANT['fr']])
+        # Gelé n° 40, règle précisée : la réserve reste imprimée sans sa proposition d'argent.
+        self.assertEqual(sm['reserves'], ['Onduleur rayé.'])
 
 
 def cloture_non_soldee(langue='fr'):

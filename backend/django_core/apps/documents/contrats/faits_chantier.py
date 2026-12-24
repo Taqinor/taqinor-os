@@ -131,6 +131,28 @@ def texte_sans_montant(texte, langue='fr', mention=None, expression=False):
         texte, mention or MENTION_SANS_MONTANT.get(langue) or MENTION_SANS_MONTANT['fr'])
 
 
+#: Une réserve dont il ne reste aucun mot du défaut une fois le montant
+#: retiré : elle reste imprimée (autant de lignes que de réserves ouvertes).
+RESERVE_SANS_DETAIL = {'fr': 'Réserve n° {n} — détail au dossier du chantier',
+                       'ar': 'تحفظ رقم {n} — التفاصيل في ملف الورش'}
+
+
+def reserve_sans_montant(ligne, numero, langue='fr'):
+    """Gelé n° 40 (règle précisée) — une RÉSERVE dans la version sans montant
+    d'un acte : elle reste imprimée (défaut, date limite, responsable) ; seule
+    la proposition qui porte le montant est retirée, sans mention. S'il ne
+    reste aucun mot du défaut : « Réserve n° N — détail au dossier du
+    chantier », suivie de sa date et de son responsable."""
+    if not isinstance(ligne, str) or not M.portees(ligne):
+        return ligne
+    reste = M.sans_proposition(ligne).strip()
+    defaut, parenthese, suite = reste.partition('(')
+    if any(c.isalpha() for c in defaut):
+        return reste
+    libelle = (RESERVE_SANS_DETAIL.get(langue) or RESERVE_SANS_DETAIL['fr']).format(n=numero)
+    return f'{libelle} {parenthese}{suite}'.strip() if parenthese else libelle
+
+
 def champs_libres_sans_montant(sortie):
     """Tous les champs LIBRES d'un acte (réserves, conditions, suite de la
     livraison, constats, délai de levée) passés par ``texte_sans_montant``."""
@@ -138,7 +160,8 @@ def champs_libres_sans_montant(sortie):
     for cle in ('reserves', 'reserves_chantier', 'reserves_ecrites'):
         # Une réserve reste une réserve (la case « avec réserves » en dépend).
         if sortie.get(cle):
-            sortie[cle] = [texte_sans_montant(r, langue) for r in sortie[cle]]
+            sortie[cle] = [reserve_sans_montant(r, n, langue)
+                           for n, r in enumerate(sortie[cle], start=1)]
     if sortie.get('conditions_particulieres'):
         sortie['conditions_particulieres'] = texte_sans_montant(
             sortie['conditions_particulieres'], langue)

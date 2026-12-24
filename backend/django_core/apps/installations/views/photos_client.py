@@ -92,7 +92,7 @@ class PhotosClientInterventionView(oa.JsonOnlyMixin, APIView):
         return Response(photos_client.photos_de_l_intervention(intervention, True))
 
 
-class PhotoInterventionView(APIView):
+class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
     """Rejeu P4 n° 1, défaut 1 — le FICHIER d'une photo d'intervention, servi
     dans la portée de l'intervention (``interventions_visibles``). Un compte au
     rôle Technicien ne lit que les photos des interventions dont il est le

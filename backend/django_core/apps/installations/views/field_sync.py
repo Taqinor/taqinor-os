@@ -14,11 +14,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.permissions import IsResponsableOrAdmin
+from core.texte_libre import LectureSansMontantMixin
 
 from .. import field_sync
 
 
-class FieldSyncView(APIView):
+class FieldSyncView(LectureSansMontantMixin, APIView):  # écriture : jamais de 409 (file hors ligne)
     """Synchro idempotente d'un lot de capture terrain.
 
     Corps : {"ops": [ {client_op_id, op_type, payload}, ... ]}.

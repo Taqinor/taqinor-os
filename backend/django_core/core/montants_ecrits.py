@@ -148,3 +148,40 @@ def sans_montant(texte, mention, expression=False):
         sortie.append(mention if touchee else ligne)
         debut_ligne = fin_ligne + 1
     return '\n'.join(sortie)
+
+
+#: Ce qui ouvre la PROPOSITION qui porte un montant (retiré avec elle) …
+_OUVRE = re.compile(r"\s*[,;]\s*|\s+[-–—]\s+|\s+(?:avec|et)\s+", re.IGNORECASE)
+#: … et ce qui la borne sans partir avec elle (phrase, ligne, parenthèse).
+_BORNE = re.compile(r"[.!?](?:\s+|$)|\n|[()]")
+_FERME = re.compile(r"[,;()\n]|[.!?](?=\s|$)|\s[-–—]\s")
+
+
+def sans_proposition(texte):
+    """Mode ACTE d'une RÉSERVE (gelé n° 40, règle précisée) — ``texte`` sans
+    la seule PROPOSITION qui porte un montant : du séparateur qui la précède
+    (virgule, point-virgule, tiret, « avec », « et ») jusqu'à sa fin, sans
+    mention de remplacement. Le défaut, la date et le responsable restent :
+    « Onduleur à refixer, retenue de 900 DH jusqu'à la reprise (avant le
+    15/01) » → « Onduleur à refixer (avant le 15/01) ». Peut rendre un texte
+    sans aucun mot du défaut : l'appelant le dit alors (jamais une ligne qui
+    disparaît)."""
+    for _ in range(20):
+        trouvees = portees(texte)
+        if not trouvees:
+            break
+        debut_montant, fin_montant = trouvees[0]
+        avant = texte[:debut_montant]
+        borne = max((m.end() for m in _BORNE.finditer(avant)), default=0)
+        ouvre = [m for m in _OUVRE.finditer(avant) if m.start() >= borne]
+        debut = ouvre[-1].start() if ouvre else borne
+        ferme = _FERME.search(texte, fin_montant)
+        fin = ferme.start() if ferme else len(texte)
+        if not ouvre and ferme and ferme.group() in tuple(',;.!?'):
+            fin = ferme.end()        # proposition en tête : sa ponctuation part avec elle
+        gauche, droite = texte[:debut].rstrip(), texte[fin:].lstrip(' \t')
+        if not gauche or gauche.endswith(('\n', '(')) or gauche[-1] in '.!?':
+            droite = droite[:1].upper() + droite[1:]
+        colle = not gauche or not droite or droite[0] in ',.!?)\n' or gauche.endswith(('\n', '('))
+        texte = gauche + ('' if colle else ' ') + droite
+    return texte
