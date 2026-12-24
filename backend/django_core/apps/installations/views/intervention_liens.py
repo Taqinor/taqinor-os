@@ -236,6 +236,23 @@ def texte_garde(objet, champ, nouveau, request):
     return garde
 
 
+MESSAGE_MEMO_RESERVE = (
+    "Ce mémo contient un montant réservé au bureau : vous ne pouvez ni le "
+    "modifier ni le supprimer. Demandez au bureau de le supprimer.")
+
+
+def memo_a_supprimer(interv, request):
+    """P48-01 — le mémo désigné par le corps (``None`` : inconnu). Qui peut
+    modifier un texte peut le supprimer, et personne d'autre : un mémo réservé
+    pour ce compte (``core.texte_libre.reserve``, la règle de ``modifier-memo``)
+    → 403 en clair, rien n'est touché."""
+    from core import texte_libre
+    memo = interv.voice_memos.filter(id=oa.id_ou_none(request.data.get('memo'))).first()
+    if memo is not None and texte_libre.reserve(memo, 'transcript', request.user):
+        raise PermissionDenied(refus_de_role(MESSAGE_MEMO_RESERVE))
+    return memo
+
+
 def reserve_en_vigueur(interv, pk, geste):
     """La réserve ``pk`` de l'intervention (``None`` : inconnue) ; retirée,
     409 en clair (ACHT1528)."""
