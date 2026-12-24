@@ -1591,3 +1591,14 @@ describe('Lot 69 — les obstacles du toit', () => {
     expect(screen.getByTestId('releve-obstacle-0-largeur_m').value).toBe('1,2')
   })
 })
+
+describe('Lot 69 — photos illisibles', () => {
+  it('le relevé le dit avec « Réessayer », et le clic relit les photos', async () => {
+    api.photos.mockRejectedValueOnce(new Error('x'))
+    rendre()
+    const avis = await screen.findByTestId('releve-photos-erreur')
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('releve-photos-erreur')).toBeNull())
+    expect(api.photos).toHaveBeenCalledTimes(2)
+  })
+})

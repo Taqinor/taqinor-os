@@ -42,12 +42,13 @@ export default function usePhotosReleve(calepinageId) {
   const [genresAnciens, setGenresAnciens] = useState([]) // photos envoyées après plus de 20 h en file : la tuile le dit
   const [enCours, setEnCours] = useState(null)
   const [message, setMessage] = useState(null)
+  const [echecLecture, setEchecLecture] = useState(false) // Lot 69 — les photos lues restent, l'échec se dit
 
   const recharger = useCallback(() => {
     if (!calepinageId) return
     Promise.resolve(calepinageApi.calepinages.photos?.(calepinageId))
-      .then((res) => { setPhotos(res?.data?.photos ?? []); setGenresEnvoyes([]) })
-      .catch(() => {})
+      .then((res) => { setPhotos(res?.data?.photos ?? []); setGenresEnvoyes([]); setEchecLecture(false) })
+      .catch(() => setEchecLecture(true))
   }, [calepinageId])
 
   /* Deux retours du réseau rapprochés (événement `online` + réouverture) ne rejouent pas la file deux fois : la même
@@ -122,5 +123,5 @@ export default function usePhotosReleve(calepinageId) {
     }
   }
 
-  return { photos, enAttente, apercus, genresEnFile, genresEnvoyes, genresRefuses, genresAnciens, enCours, message, deposer, recharger, envoyer: envoyerLaFile }
+  return { photos, enAttente, apercus, genresEnFile, genresEnvoyes, genresRefuses, genresAnciens, enCours, message, echecLecture, deposer, recharger, envoyer: envoyerLaFile }
 }
