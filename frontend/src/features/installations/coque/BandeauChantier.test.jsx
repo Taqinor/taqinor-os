@@ -31,6 +31,12 @@ describe('ACHT1102 — BandeauChantier', () => {
     expect(screen.queryByText("À l'heure")).toBeNull()
   })
 
+  it('état servi « à régler » (rouge sur la carte) : dit à la place de « À l’heure »', () => {
+    rendre({ entete: contrat.entete, retard: contrat.retard, etat: { ...contrat.etat_fiche, niveau: 'a_regler', libelle: 'Acompte attendu' } })
+    expect(screen.getByText('Acompte attendu')).toHaveAttribute('data-ton', 'retard')
+    expect(screen.queryByText("À l'heure")).toBeNull()
+  })
+
   it('sans retard servi ni en-tête : « à renseigner », jamais un état inventé', () => {
     const vide = exempleContrat('installations', 'chantier_pret_a_poser', 'exemple_vide')
     rendre({ entete: vide.entete ?? null, retard: null })
