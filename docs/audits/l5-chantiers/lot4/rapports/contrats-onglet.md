@@ -1,5 +1,11 @@
 # Lot 4, lot `contrats-onglet` — rapport (24/12/2026)
 
+## Arrêt de la session (25/12/2026) — où j'en suis
+
+- Dernier code livré : e50d628524 (M2, corbeille). Depuis : seulement la fusion de `origin/dev-l5-chantiers-lot3` (e6b4595e47) dans la branche (2f47f96f87 ; un conflit, l'empreinte de `docs/CODEMAP.md`, recalculée par `codemap_fingerprint.py --write`) ; après fusion, 124 tests d'écran des contrats verts, `lint-imports` 22 tenus.
+- Reprise demandée puis annulée : RIEN de construit. Le tri en lecture seule des 36 tâches ACTR ouvertes (plans documents, facturation, transverse) a été lancé puis arrêté sans résultat. Les deux restes du lot 3 ne sont PAS traités : (a) une ancienne ligne brute de réserve, dont la réserve est levée ou corrigée, reste « écrite à la main » et s'imprime avec son montant (`faits_chantier.py::reserves_du_chantier` — piste essayée puis retirée sans commit : passer aussi les lignes écrites par `reserve_sans_montant` ; cela change la règle gelée n° 40 pour les lignes vraiment écrites à la main, donc à décider) ; (b) le « PV après-vente résidentiel » sans réserves ouvertes : pas instruit, je n'ai pas trouvé ce document sous `apps/documents/contrats/`.
+- Toujours vrai : aucun test serveur de `test_contrats_signature.py` (13 tests) n'a tourné ; Django n'est pas installé sur ce poste. Question ouverte pour Reda : D-ACTR-12 (envoi d'un acte à un client opposé : permis avec alerte, ou refusé).
+
 ## M2, suite : la contre-vérification avait raison (24/12/2026) — e50d628524
 
 Mon « M2 — FAIT (36ceb3dce8) » plus bas était FAUX pour un cas : le PDF d'un acte mis en corbeille puis redéposé. Cause relue dans le code : `ged/services.py::find_document_by_source` rend le plus ancien document, corbeille comprise ; le retrait visait donc l'ancien (en corbeille) et le nouveau restait partagé. `document_ged` avait le même défaut dans l'autre sens (il rendait `None` alors qu'un document vivant existait).
