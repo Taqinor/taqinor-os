@@ -807,7 +807,7 @@ export function MemosPanel({ intervention, onChanged }) {
             <div className="flex items-center justify-between gap-2">
               {m.audio_url && <InterventionLecteurSon src={m.audio_url} className="h-8 w-full min-w-0 max-w-[220px]" classeRepli="text-[12px] text-muted-foreground" />}
               {m.audio_reserve && <span className="text-[12px] text-muted-foreground">Enregistrement réservé au bureau</span>}
-              {/* P48-01 — le droit servi : qui ne peut pas modifier ce mémo n'a pas de corbeille. */}
+              {/* P48-01 — le droit servi : la corbeille n'est offerte qu'à qui la route laisse supprimer ce mémo. */}
               {m.peut_supprimer !== false && ecritureOuverte(intervention, 'supprimer_memo') && (
                 <button type="button" disabled={busy || suppression.busy} onClick={() => remove(m)}
                   title="Supprimer" className={CORBEILLE} aria-label={`Supprimer le mémo ${rang + 1}`}>

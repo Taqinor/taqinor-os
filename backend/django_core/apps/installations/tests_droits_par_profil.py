@@ -168,6 +168,24 @@ class ReservesEtMemosTests(SimpleTestCase):
                 self.assertIs(champ.to_representation(memo), attendu)
                 route.assert_called_once_with(requete.parser_context['view'], 'supprimer_memo', requete.user)
 
+    def test_acht1965_chacun_ses_memos_le_bureau_tous(self):
+        """D-CHL5-60 (b), sans montant en jeu. Mutant : ne regarder que les
+        montants, ou laisser un mémo sans auteur à tous ⇒ échec."""
+        from types import SimpleNamespace as N
+        from apps.installations.models import VoiceMemo
+        from apps.installations.views.intervention_liens import MESSAGE_MEMO_D_UN_AUTRE, refus_memo
+
+        def compte(nom):
+            return N(is_authenticated=True, is_superuser=False, pk=2, role_id=9, role=N(nom=nom))
+        for nom, auteur, permis in (('Technicien', 2, True), ('Technicien', 7, False), ('Technicien', None, False),
+                                    ('Responsable', 7, True), ('Directeur', None, True)):
+            with self.subTest(nom=nom, auteur=auteur), mock.patch(
+                    'core.texte_libre.reserve', return_value=False):
+                refus = refus_memo(VoiceMemo(pk=1, created_by_id=auteur, transcript='Rail coupé.'), compte(nom))
+                self.assertIs(refus is None, permis)
+                if refus is not None:
+                    self.assertEqual(str(refus.detail['detail']), MESSAGE_MEMO_D_UN_AUTRE)
+
     def _joindre_en_creant(self, piece, reservee=False):
         """``ajouter-reserve`` avec une photo ; ``piece`` : ce que rend la
         recherche parmi les images du chantier (``None`` : pas une des siennes)."""
