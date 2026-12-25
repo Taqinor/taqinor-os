@@ -13,6 +13,30 @@ def _devis_verrouille(devis):
     return devis is not None and devis.pk is not None and not verdict(devis)['modifiable']
 
 
+class SuppressionRetenueMixin:
+    """APOD39 — /admin/ ne supprime pas une pièce dont d'autres dépendent :
+    ``_retenu_par(obj)`` rend les libellés de ce qui la retient."""
+
+    def _refuser_si_retenu(self, obj):
+        retenu = self._retenu_par(obj)
+        if retenu:
+            raise PermissionDenied(
+                f"Suppression refusée : des éléments en dépendent ({', '.join(retenu)}).")
+
+    def has_delete_permission(self, request, obj=None):
+        return (super().has_delete_permission(request, obj)
+                and not (obj is not None and self._retenu_par(obj)))
+
+    def delete_model(self, request, obj):
+        self._refuser_si_retenu(obj)
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            self._refuser_si_retenu(obj)
+        super().delete_queryset(request, queryset)
+
+
 class LigneDevisInline(admin.TabularInline):
     model = LigneDevis
     extra = 1
@@ -51,12 +75,16 @@ class LigneFactureInline(admin.TabularInline):
 
 
 @admin.register(Devis)
-class DevisAdmin(CompanyScopedAdminMixin, admin.ModelAdmin):
+class DevisAdmin(SuppressionRetenueMixin, CompanyScopedAdminMixin, admin.ModelAdmin):
     list_display = ('reference', 'client', 'statut', 'date_creation', 'date_validite')
     list_filter = ('statut',)
     search_fields = ('reference', 'client__nom')
     readonly_fields = ('reference', 'date_creation', 'fichier_pdf')
     inlines = [LigneDevisInline]
+
+    def _retenu_par(self, obj):
+        from .domain.modifiabilite import dependances_suppression_devis
+        return dependances_suppression_devis(obj)['bloquants']
 
     def has_change_permission(self, request, obj=None):
         # ATOT52 — devis verrouillé : vue en lecture seule, un POST est refusé
@@ -73,11 +101,15 @@ class DevisAdmin(CompanyScopedAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(BonCommande)
-class BonCommandeAdmin(CompanyScopedAdminMixin, admin.ModelAdmin):
+class BonCommandeAdmin(SuppressionRetenueMixin, CompanyScopedAdminMixin, admin.ModelAdmin):
     list_display = ('reference', 'client', 'statut', 'date_creation', 'date_livraison_prevue')
     list_filter = ('statut',)
     search_fields = ('reference', 'client__nom')
     readonly_fields = ('reference', 'date_creation')
+
+    def _retenu_par(self, obj):
+        from .views.bon_commande import _dependances_bc
+        return _dependances_bc(obj)
 
     def get_readonly_fields(self, request, obj=None):
         """ATOT51 — hors « en attente », `BC_CHAMPS_FIGES` (la liste de la

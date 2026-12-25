@@ -563,6 +563,57 @@ class PasseOutreDirecteurDevisTests(TestCase):
             objet.refresh_from_db()
             self.assertEqual(objet.client_id, client.pk)
 
+    def test_lignes_accepte_livraisons_gardees(self):
+        """APOD30 — remplacer les lignes d'un accepté garde ses livraisons
+        partielles ; retirer une ligne déjà livrée est refusé à tous."""
+        from apps.ventes.models import BonCommande, LigneLivraisonBC
+        cable = Produit.objects.create(
+            company=self.company, nom='Câble', sku='APOD30-C',
+            prix_vente=Decimal('10'), quantite_stock=100)
+        devis = self._devis(12, Devis.Statut.ACCEPTE)
+        ligne = LigneDevis.objects.create(
+            devis=devis, produit=self.produit, designation='Panneau',
+            quantite=Decimal('10'), prix_unitaire=Decimal('1000'),
+            remise=Decimal('0'))
+        bc = BonCommande.objects.create(
+            company=self.company, reference=f'BC-{MONTH}-9512', devis=devis,
+            client=self.client_obj, statut=BonCommande.Statut.CONFIRME)
+        r = auth(self.responsable).post(
+            f'/api/django/ventes/bons-commande/{bc.id}/livrer-partiel/',
+            {'lignes': [{'ligne_devis': ligne.id, 'quantite': '5'}]},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        api = auth(self.directeur)
+        url = f'/api/django/ventes/devis/{devis.id}/replace-lines/'
+        autre = {'produit': cable.id, 'designation': 'Câble',
+                 'quantite': '3', 'prix_unitaire': '10'}
+        panneau = {'produit': self.produit.id, 'designation': 'Panneau',
+                   'quantite': '10', 'prix_unitaire': '1100'}
+        r = api.post(url, {'lignes': [autre, panneau]}, format='json',
+                     **ENTETE_PASSE_OUTRE)
+        self.assertEqual(r.status_code, 200, r.data)
+        neuve = devis.lignes.get(produit=self.produit)
+        self.assertEqual(neuve.prix_unitaire, Decimal('1100'))
+        livree = LigneLivraisonBC.objects.get(livraison__bon_commande=bc)
+        self.assertEqual(livree.ligne_devis_id, neuve.id)
+        self.assertEqual(livree.quantite_livree, Decimal('5'))
+        reliquat = {x['ligne_devis_id']: x for x in BonCommande.objects.get(
+            pk=bc.pk).reliquat_par_ligne}[neuve.id]
+        self.assertEqual(reliquat['quantite_livree'], Decimal('5'))
+        self.assertEqual(reliquat['reliquat'], Decimal('5'))
+        # Sans la ligne livrée, ou en la supprimant : 409, rien ne bouge.
+        for reponse in (
+                api.post(url, {'lignes': [autre]}, format='json',
+                         **ENTETE_PASSE_OUTRE),
+                api.delete(f'/api/django/ventes/devis-lignes/{neuve.id}/',
+                           **ENTETE_PASSE_OUTRE)):
+            self.assertEqual(reponse.status_code, 409, reponse.data)
+            self.assertEqual(reponse.data['code'], 'livraison_enregistree')
+            self.assertNotIn('passe_outre', reponse.data)
+        self.assertEqual(devis.lignes.count(), 2)
+        livree.refresh_from_db()
+        self.assertEqual(livree.ligne_devis_id, neuve.id)
+
 
 class PasseOutreSuppressionDevisTests(TestCase):
     """Supprimer un devis non brouillon : règle de l'équipe inchangée ; le

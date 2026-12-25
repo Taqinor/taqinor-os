@@ -212,6 +212,16 @@ def _gardes_mise_a_jour(instance, validated_data, user, *, t17=True,
                     corps, instance, request,
                     effet=effet_edition_passe_outre(instance, validated_data))
             raise ConflitEtat(corps)
+    if (instance.statut == 'accepte' and 'echeancier' in validated_data
+            and (validated_data['echeancier'] or []) != (instance.echeancier or [])):
+        # APOD33 — l'en-tête ne contourne pas la règle des tranches facturées.
+        from ..domain.modifiabilite import EcheancierRefuse, controler_echeancier_vente
+        try:
+            controler_echeancier_vente(
+                instance, validated_data['echeancier'], passe_outre=True)
+        except EcheancierRefuse as exc:
+            erreur = ConflitEtat if exc.status == 409 else ValidationError
+            raise erreur(exc.corps())
     company = getattr(user, 'company', None)
     if company is not None:
         lead = validated_data.get('lead')
