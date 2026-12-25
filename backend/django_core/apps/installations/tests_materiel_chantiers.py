@@ -504,7 +504,8 @@ class MaterielChantiersTests(TestCase):
                              materiel_chantiers._livraison(seul['bons_commande']))
         proposes = {li['produit_id']: li['fournisseur_nom'] for li in lot[apres.pk]['lignes']}
         self.assertEqual(proposes, {self.coffret.id: 'Moins cher', self.cable.id: None})
-        self.assertEqual([li['deja_sorti'] for li in lot[revenu.pk]['lignes']], [0, 1])
+        sortis = {li['produit_id']: li['deja_sorti'] for li in lot[revenu.pk]['lignes']}
+        self.assertEqual(sortis, {self.coffret.id: 1, self.cable.id: 0})
         poses = {c.pk: Intervention.objects.create(
             company=self.company, installation=c, type_intervention='pose',
             date_prevue=date.today()) for c in chantiers}
