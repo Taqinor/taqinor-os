@@ -940,6 +940,37 @@ class ConfirmationDatePoseTests(TestCase):
         self.assertEqual(r.status_code, 403, r.content)
         self.assertFalse(ReponseDatePose.objects.exists())
 
+    def _cocher_selon(self, role, **chantier):
+        """(lecture, droit servi, réponse du POST) pour ``role``, affecté à la pose."""
+        compte = self._user(role)
+        Intervention.objects.filter(pk=self.interv.pk).update(technicien=compte)
+        Installation.objects.filter(pk=self.inst.pk).update(
+            technicien_responsable=compte if chantier.get('a_lui') else None)
+        api = _auth(compte)
+        lu = api.get(self._url())
+        lot = api.get(f'{BASE}confirmations-date-pose/')
+        r = api.post(self._url(), {'date': self.jour_pose.isoformat()}, format='json')
+        if lot.status_code == 200:
+            for ligne in lot.json()['confirmations']:
+                self.assertEqual(ligne['peut_confirmer'], r.status_code == 200, role)
+        return lu.status_code, lu.json().get('peut_confirmer'), r.status_code
+
+    def test_peut_confirmer_est_faux_quand_la_route_refuserait(self):
+        for role in ('Directeur', 'Administrateur', 'Responsable', 'Technicien responsable',
+                     'Technicien', 'Viewer', 'Utilisateur', 'Commercial', 'Admin Ventes'):
+            for a_lui in (True, False):
+                with self.subTest(role=role, a_lui=a_lui):
+                    lecture, droit, ecriture = self._cocher_selon(role, a_lui=a_lui)
+                    self.assertIn(ecriture, (200, 403, 404))
+                    if lecture == 200:
+                        self.assertIs(droit, ecriture == 200)
+                    else:
+                        self.assertNotEqual(ecriture, 200)
+        # Affecté à la pose d'un chantier qui n'est pas le sien : il lit, sans cocher.
+        self.assertEqual(self._cocher_selon('Technicien responsable'), (200, False, 404))
+        self.assertEqual(
+            self._cocher_selon('Technicien responsable', a_lui=True), (200, True, 200))
+
     def test_le_technicien_affecte_lit_les_photos_du_chantier_sans_relire(self):
         r = _auth(self.technicien).get(f'{BASE}{self.inst.pk}/photos-client/')
         self.assertEqual(r.status_code, 200, r.content)

@@ -25,6 +25,7 @@ import { todayLocalIso } from '../../../lib/dateLocale'
 import { MessageCircle } from 'lucide-react'
 import usePeutLireVentes from '../usePeutLireVentes'
 import { canonicalStatus } from '../statuses'
+import { ecritureOuverte } from '../ecritures'
 import { EtatCarte } from '../../../pages/installations/views/KanbanView'
 import { GestePlanifier } from '../../../pages/installations/PlanificationPage'
 
@@ -50,8 +51,8 @@ function tableGestes({ installation, ouvrirOnglet, navigate, peutLireVentes, peu
   const lienWa = contact?.whatsapp
   const whatsapp = lienWa && { libelle: 'Écrire sur WhatsApp', onClick: () => window.open(lienWa, '_blank', 'noopener') }
   // Maquette : « Confirmer la pose avec M. Bennani », bouton « Envoyer le rappel par WhatsApp ».
-  // Le serveur ne sert ce geste qu'à qui peut écrire au client : servi, il a toujours son bouton.
-  const rappel = !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
+  // Sans le droit d'obtenir ce lien (`ecritures.lien_whatsapp`), pas de bouton : la phrase d'état dit qui agit.
+  const rappel = ecritureOuverte(installation, 'lien_whatsapp') && !contact?.refus && { libelle: 'Envoyer le rappel par WhatsApp', onClick: rappeler, icone: <MessageCircle aria-hidden="true" /> }
   return Object.fromEntries(Object.entries({
     ouvrir_planning: planning,
     fixer_date_pose: planning,
@@ -174,8 +175,9 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
   // Sans `entete` servi : le nom du client et la ville du site, la ville
   // n'étant pas redite quand le nom la porte déjà (« Villa Bennani — Casablanca »).
   const enPose = !installation.annule && canonicalStatus(installation.statut) === 'en_cours'
+  const peutReplanifier = enPose && ecritureOuverte(installation, 'planifier_pose')
   // Au téléphone, le bouton de l'en-tête s'efface (dialogue du planning fermé) : le geste vit dans « … ».
-  const peutRedater = isMobile && enPose && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
+  const peutRedater = isMobile && peutReplanifier && bureau && gerer && intervenir && Boolean(journee) && journee.peut_redater !== false
   const nomClient = installation.client_nom || null
   const ville = installation.site_ville || null
   const entete = installation.entete ?? {
@@ -195,7 +197,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
           </span>
         )} retourVers={retourVers || undefined}
         onApercuClient={() => setApercu(true)} gestes={[...(peutRedater ? [{ cle: 'replanifier', libelle: 'Replanifier la pose', onClick: () => setRedate(true) }] : []), ...gestesRares]}
-        action={enPose && !chargement && (
+        action={peutReplanifier && !chargement && (
           // Rejeu lot 2 R6 — la pose a commencé : « Replanifier la pose », pour qui planifie, dans la
           // rangée d'actions de l'en-tête (seul sur une rangée, il coupait la carte du client).
           // Rejeu 2 N3 — le dialogue part de la date que l'en-tête affiche (date de pose servie).
@@ -225,7 +227,7 @@ export default function FicheChantier({ installation, alertes = null, fermer, re
             {rappel.dialogue}
           </div>
           <div className="ch-fiche__bas">
-            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={onNoter} onDeposer={onDeposer} onVoirPlus={voirPlus} onSaisie={onSaisie}
+            <FilChantier fil={fil} etat={etatFil} onReessayer={reessayerFil} onNoter={ecritureOuverte(installation, 'noter') ? onNoter : undefined} onDeposer={ecritureOuverte(installation, 'joindre') ? onDeposer : undefined} onVoirPlus={voirPlus} onSaisie={onSaisie}
               materielPret={(installation.pret_a_poser?.points ?? []).find((p) => p?.cle === 'materiel')?.valeur ?? null}
               enTete={<PhotosDuClient id={id} actif={bureau} refusContact={contact?.refus ?? null} client={installation.client_site?.nom || nomClient} />}
               onPastille={(code) => ouvrirOnglet?.(ONGLET_DE_LA_PASTILLE[code])} />
