@@ -869,7 +869,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('1 chantier')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : prêt, dossier réseau non approuvé')
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toBe('Villa Idrissi : date à fixer, dossier réseau non approuvé')
   })
 
   it('T12-AU-1 — un chantier déjà daté et un sans date : la tuile nomme celui qui attend sa date', () => {
@@ -879,7 +879,7 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     rendre(d)
     const tuile = screen.getByRole('region', { name: 'Prêts à poser' })
     expect(tuile.querySelector('.ch-auj__valeur').textContent).toBe('2 chantiers')
-    expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : prêt/)
+    expect(tuile.querySelector('.ch-auj__pied').textContent).toMatch(/^Villa Idrissi : date à fixer/)
   })
 
   it('tour 9 (2) — client opposé : le motif sur une ligne, entier en infobulle, dans la hauteur d\'un bouton', async () => {

@@ -908,7 +908,9 @@ function pretsAPoser(s) {
 function phrasePrets(s, prets) {
   const premier = prets?.[0]
   // Le dossier réseau n'empêche pas « prêt » : il se dit à la place du résumé, pour tenir en deux lignes.
-  if (premier?.avertissement_dossier) return `${premier.client || premier.reference} : prêt, ${minuscule(premier.avertissement_dossier)}`
+  // Sans date, c'est elle qui se dit d'abord : le geste attendu.
+  const sansDate = s.prets_a_dater?.chantiers?.some((c) => c.installation_id === premier?.installation_id)
+  if (premier?.avertissement_dossier) return `${premier.client || premier.reference} : ${sansDate ? 'date à fixer' : 'prêt'}, ${minuscule(premier.avertissement_dossier)}`
   if (premier) return `${premier.client || premier.reference} : ${premier.resume ? minuscule(premier.resume) : A_RENSEIGNER}`
   if (!prets) return null
   const avantPose = (s.par_etape ?? []).filter((e) => ['signe', 'materiel_commande', 'planifie'].includes(e.cle)).reduce((n, e) => n + e.nombre, 0)
