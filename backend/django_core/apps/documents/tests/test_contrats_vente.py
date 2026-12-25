@@ -10,6 +10,7 @@ Run :
         -Modules "apps.documents.tests.test_contrats_vente"
 """
 from contextlib import nullcontext
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -21,6 +22,7 @@ from django.utils import timezone
 from apps.documents import receivers as R
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
+from apps.documents.contrats import etapes_paiement as EP
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
@@ -30,7 +32,7 @@ from apps.documents.tests.test_contrats_dossier import (
     CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
-from apps.ventes.models import Avoir, Devis, LigneDevis, Paiement
+from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
 from core.events import (
     avoir_annule, devis_accepted, echeancier_vente_modifie, facture_annulee,
     paiement_rejete,
@@ -914,3 +916,130 @@ class FriseExigibleTests(SimpleTestCase):
                 self.assertEqual(sum(
                     Decimal(t['reste_ttc']) for t in c['echeancier']
                     if t['statut'] == 'exigible'), Decimal('99360.00'))
+
+
+def vente_facturee(prix, facture, paye=None, *, statut='emise', cle='t1',
+                   unite='pct'):
+    """La vente 30 / 60 / 10 dont l'acompte porte une facture de ``facture``
+    (``cle`` : la clé que porte la facture)."""
+    vente = vente_pure(prix=prix, paiements=[('2026-12-02', paye)]
+                       if paye else [])
+    tranches = vente['tranches']
+    EP.poser_cibles_facturees(tranches, {
+        'factures_parts': [(SimpleNamespace(pk=7, cle_tranche=cle), 1)],
+        'tranches': [{
+            'cle': t['cle'], 'unite': unite,
+            'statut': 'a_faire' if i else statut,
+            'facture_id': None if i else 7,
+            'montant_ttc': t['montant'] if i else Decimal(facture),
+        } for i, t in enumerate(tranches)]})
+    return vente
+
+
+class EtatFacturePursTests(SimpleTestCase):
+    """D-ACTR-6 : l'état et le dû suivent la facture, les montants imprimés
+    restent ceux de l'échéancier convenu."""
+
+    def _lire(self, vente, langue='fr', variante=T.RESTE_A_REGLER,
+              type_acte=T.LIVRAISON):
+        return Ecran(type_acte, variante, vente=vente).lire(langue)
+
+    def test_acompte_facture_sous_le_convenu_et_paye(self):
+        """Défaut attrapé : acompte facturé 33 024 et payé, « Acompte À
+        régler » pour les 96 DH qui manquaient au convenu."""
+        vente = vente_facturee('110400', '33024', '33024')
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = self._lire(vente, langue)
+                lignes, p = c['echeancier'], c['paiement']
+                self.assertEqual([t['statut'] for t in lignes],
+                                 ['regle', 'exigible', 'a_venir'])
+                self.assertEqual(lignes[0]['regle_le'], '2026-12-02')
+                self.assertEqual([t['montant_ttc'] for t in lignes],
+                                 ['33120.00', '66240.00', '11040.00'])
+                self.assertEqual([t['reste_ttc'] for t in lignes],
+                                 ['0.00', '66240.00', '11136.00'])
+                # 99 264 facturés jusqu'au matériel, moins 33 024 payés.
+                self.assertEqual(p['exigible_maintenant'], '66240.00')
+                self.assertEqual(p['restera_ensuite'], '11136.00')
+                self.assertEqual(p['reste_a_regler'], '77376.00')
+                self.assertNotIn('cible_facturee', str(c))
+
+    def test_acompte_facture_au_dessus_du_convenu(self):
+        """Payé au montant convenu, il manque la différence facturée."""
+        c = self._lire(vente_facturee('110400', '34000', '33120'))
+        self.assertEqual([t['reste_ttc'] for t in c['echeancier']],
+                         ['880.00', '66240.00', '10160.00'])
+        self.assertEqual(c['echeancier'][0]['statut'], 'exigible')
+        self.assertEqual(c['paiement']['exigible_maintenant'], '67120.00')
+
+    def test_tranche_reglee_exige_le_montant_facture(self):
+        acte = acte_pur(T.LIVRAISON, T.TRANCHE_REGLEE)
+        vente = vente_facturee('110400', '33024', '99264')
+        self.assertIsNone(K.paiement_suppose(acte, vente))
+        self.assertEqual(
+            self._lire(vente, variante=T.TRANCHE_REGLEE)['paiement'][
+                'total_regle'], '99264.00')
+        self.assertEqual(
+            K.paiement_suppose(acte, vente_facturee('110400', '33024',
+                                                    '99263'))['cible'],
+            Decimal('99264.00'))
+
+    def test_sans_facture_qui_porte_la_tranche_rien_ne_change(self):
+        """Brouillon, facture sans clé, tranche convenue en dirhams : le
+        convenu fait foi, comme sans aucune facture."""
+        temoin = vente_pure(prix='110400', paiements=[('2026-12-02', '33024')])
+        for cas in ({'statut': 'brouillon'}, {'cle': ''},
+                    {'unite': 'montant'}):
+            with self.subTest(cas):
+                self.assertEqual(
+                    vente_facturee('110400', '33024', '33024', **cas), temoin)
+
+    def test_aucun_ecart_nouveau(self):
+        """Un acte émis avant la facture ne se rouvre pas."""
+        for type_acte, variante in CINQ_ACTES:
+            for statut in (T.EMIS, T.SIGNE):
+                with self.subTest(type_acte, variante=variante, statut=statut):
+                    acte = acte_fige(type_acte, variante, statut,
+                                     vente=vente_pure(prix='110400'))
+                    self.assertEqual(E.ecarts_de_vente(acte, lecture_de(
+                        acte, vente_facturee('110400', '33024', '33024'))),
+                        set())
+
+
+class EtatFactureTests(TestCase):
+
+    def test_etat_lu_sur_le_montant_facture(self):
+        """Même règle sur une vraie facture d'acompte : 16 464 émis et payés
+        pour 16 560 convenus (vente de 55 200)."""
+        v = Vente(self)
+        tranche = v.plan()['tranches'][0]
+        ttc = Decimal('16464.00')
+        montants = {'statut': Facture.Statut.EMISE, 'montant_ttc': ttc,
+                    'montant_ht': Decimal('13720.00'),
+                    'montant_tva': Decimal('2744.00')}
+        # Une seule facture vivante par tranche : le brouillon d'acompte de
+        # l'acceptation, s'il existe, devient la facture émise.
+        if tranche['facture_id']:
+            Facture.objects.filter(pk=tranche['facture_id']).update(**montants)
+            facture = Facture.objects.get(pk=tranche['facture_id'])
+        else:
+            facture = Facture.objects.create(
+                company=v.company, reference='FAC-ETAT-FACTURE',
+                devis=v.devis, client=v.client, taux_tva=Decimal('20'),
+                cle_tranche=tranche['cle'], **montants)
+        Paiement.objects.create(
+            company=v.company, facture=facture, montant=ttc,
+            date_paiement=date(2026, 12, 2), mode='virement')
+        self.assertEqual(v.plan()['tranches'][0]['montant_ttc'], ttc)
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = K.construire_contenu(
+                    v.acte(T.LIVRAISON, T.RESTE_A_REGLER), langue)
+                self.assertEqual([t['statut'] for t in c['echeancier']],
+                                 ['regle', 'exigible', 'a_venir'])
+                self.assertEqual(c['echeancier'][0]['regle_le'], '2026-12-02')
+                self.assertEqual([t['montant_ttc'] for t in c['echeancier']],
+                                 ['16560.00', '33120.00', '5520.00'])
+                self.assertEqual(c['paiement']['exigible_maintenant'],
+                                 '33120.00')
