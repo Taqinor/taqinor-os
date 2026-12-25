@@ -629,6 +629,45 @@ describe('ACHT1380 — Réception avec le client', () => {
       { description: 'Goulotte à refixer', origine: 'recette', bloquante: false, date_echeance: '2027-01-08', responsable: 'Équipe Youssef' }))
   })
 
+  // La liste ne coupe jamais en silence : ce qui ne tient pas est compté dessous, et le bouton y mène.
+  it('pièces hors de vue : « Encore N pièces plus bas » les compte et y mène, puis ramène en haut ; tout tient : aucun bouton', async () => {
+    const pieces = ['a', 'b', 'c', 'd', 'e', 'f'].map((type) => ({ type, libelle: `Pièce ${type}`, reference: null, present: true, obligatoire: true }))
+    let place = 260 // la zone laisse 216 px à la vue une fois le pied posé : quatre lignes de 48 px
+    let defile = 0
+    const estVue = (el) => el.classList.contains('ch-reception__vue')
+    const vueH = () => (6 * 48 > place ? 192 : 288)
+    const poses = [
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function h() { return this.classList.contains('ch-reception__defile') ? place : estVue(this) ? vueH() : 0 }),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function h() { return estVue(this) ? 288 : 0 }),
+      vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function h() { return estVue(this) ? defile : 0 }),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function r() {
+        const rang = this.classList.contains('ch-reception__piece') ? [...this.parentElement.children].indexOf(this) : null
+        return rang === null ? new DOMRect(0, 0, 340, estVue(this) ? vueH() : 0) : new DOMRect(0, rang * 48 - defile, 340, 48)
+      }),
+    ]
+    const avant = Element.prototype.scrollTo
+    Element.prototype.scrollTo = function aller({ top }) { defile = Math.min(top, 288 - vueH()) }
+    try {
+      preparer()
+      installationsApi.getPackRemise.mockResolvedValue({ data: { complet: true, persiste: true, pieces } })
+      const vue = monter()
+      const bouton = await screen.findByRole('button', { name: 'Encore 2 pièces plus bas' })
+      expect(bouton.closest('[role="group"]')).toBeNull()
+      fireEvent.click(bouton)
+      expect(defile).toBe(96)
+      fireEvent.click(screen.getByRole('button', { name: 'Revenir en haut de la liste' }))
+      expect(screen.getByRole('button', { name: 'Encore 2 pièces plus bas' })).toBeInTheDocument()
+      vue.unmount()
+      place = 300
+      monter()
+      await screen.findByRole('group', { name: 'Pièces remises' })
+      expect(screen.queryByRole('button', { name: /plus bas|haut de la liste/ })).toBeNull()
+    } finally {
+      poses.forEach((p) => p.mockRestore())
+      Element.prototype.scrollTo = avant
+    }
+  })
+
   // Le procès-verbal se lit là où le client le signe : dans le cadre de signature, puis sous « Réception signée ».
   it('« Voir le procès-verbal » est dans le cadre de signature ; « Générer le pack de remise » reste avec les documents', async () => {
     const dos = reponseContrat('documents', 'dossier_contractuel')

@@ -376,8 +376,7 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
      serre, c'est le volet qui défile. Plus jamais une liste de 0 px. */
   .chantiers-v2 .ch-reception__docs { flex: 1 1 auto; min-height: auto; overflow: visible; }
   .chantiers-v2 .ch-reception__docs > * { flex: none; }
-  /* Tour 2 (E11, G6) — seule la liste défile ; une ombre en bas dit qu'il reste des lignes
-     (elle disparaît en fin de liste) ; le bouton du pack reste sous la zone, jamais coupé. */
+  /* Tour 2 (E11, G6) — seule la liste défile ; le bouton du pack reste sous elle, jamais coupé. */
   /* RC5-4 — la zone prend la place libre ; la VUE qui défile s'arrête sur une ligne entière
      (multiple de 48 px, hauteur d'une ligne) : plus de ligne tranchée au repos. */
   /* RC8-1 — la vue se mesure en pourcentage de la zone, jamais en unité de conteneur : un navigateur
@@ -386,14 +385,21 @@ body:has(.chantiers-v2.ch-reception) .contrats-dialogue.safe-top { padding-top: 
     flex: 1 1 96px; min-height: 96px; margin-top: 4px; overflow: hidden; /* RC8-2 : deux lignes au moins, pour que la signature garde sa place quand la carte est pleine */
   }
   .chantiers-v2 .ch-reception__vue {
-    max-height: 100%; overflow-y: auto; scroll-snap-type: y proximity;
-    background:
-      linear-gradient(var(--ch-surface), var(--ch-surface)) bottom / 100% 28px no-repeat local,
-      linear-gradient(transparent, color-mix(in srgb, var(--ch-texte-1) 16%, transparent)) bottom / 100% 14px no-repeat scroll;
+    max-height: 100%; overflow-y: auto; scroll-snap-type: y proximity; /* sans fondu : le pied écrit ce qui reste plus bas */
   }
+  /* Sous la vue, le pied dit ce qui reste plus bas et porte le geste du pack : il prend le reste de la place (moins d'une
+     ligne), donc plus de bande vide sous la dernière pièce. Trois pièces ou plus : la zone garde deux lignes ET son pied. */
+  .chantiers-v2 .ch-reception__defile { display: flex; flex-direction: column; }
+  .chantiers-v2 .ch-reception__docs > .ch-reception__defile:has(.ch-reception__encore):has(li:nth-child(2)) { min-height: 140px; }
+  .chantiers-v2 .ch-reception__vue { flex: 0 1 auto; box-sizing: border-box; }
+  .chantiers-v2 .ch-reception__encore { flex: 1 0 44px; margin-top: 0; justify-content: space-between; border-top: 1px solid var(--ch-filet); box-sizing: border-box; }
+  .chantiers-v2 .ch-reception__defile[data-pied='oui'] ~ .ch-reception__identifiants { margin: 0 0 6px; }
   .chantiers-v2 .ch-reception__separateur,
   .chantiers-v2 .ch-reception__signature { flex: none; }
-  @supports (max-height: round(down, 100%, 48px)) { .chantiers-v2 .ch-reception__vue { max-height: round(down, 100%, 48px); } }
+  @supports (max-height: round(down, 100%, 48px)) {
+    .chantiers-v2 .ch-reception__vue { max-height: round(down, 100%, 48px); }
+    .chantiers-v2 .ch-reception__defile[data-pied='oui'] .ch-reception__vue { max-height: round(down, 100% - 44px, 48px); }
+  }
   /* RC7-7 — chaque ligne fait 48 px exactement (le détail long s'abrège) : la vue tombe toujours entre deux lignes. */
   .chantiers-v2 .ch-reception__pieces li { height: 48px; min-height: 48px; padding: 4px 0; overflow: hidden; scroll-snap-align: start; }
   .chantiers-v2 .ch-reception__pieces li small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

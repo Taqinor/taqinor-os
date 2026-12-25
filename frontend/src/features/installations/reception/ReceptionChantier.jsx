@@ -10,8 +10,9 @@ import SignatureActeDialog from '../../../pages/installations/contrats/Signature
 import { champsMontantReserve, TEXTE_MONTANT_RESERVE } from '../../../lib/champsIgnores'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 import Confirmation from '../../../pages/installations/contrats/Confirmation'
-import { actionPrincipale, detailErreur, libelleAction, libelleStatut } from '../../../pages/installations/contrats/outils'
+import { actionPrincipale, detailErreur, libelleStatut } from '../../../pages/installations/contrats/outils'
 import LiensProcesVerbal from './LiensProcesVerbal'
+import ListePieces from './ListePieces'
 import ModifierReserve from './ModifierReserve'
 import lireReception from './lireReception'
 import pointsRecette, { bilanRecette } from './pointsRecette'
@@ -129,28 +130,6 @@ const lignesDeRemise = (remise) => [
 ].filter(Boolean)
 // Ordre de la maquette : les garanties, la notice, le schéma, les numéros de série, les identifiants.
 const rangLigne = (l) => (l.cle.startsWith('garantie') ? 0 : ['notice', 'as_built', 'numeros_serie', 'monitoring'].indexOf(l.cle) + 1)
-/* Une pièce au dossier porte la CASE de la maquette dès que le serveur garde les coches (`remise`) ; sinon, et pour
-   une pièce qui manque (on ne remet pas ce qui n'existe pas), un ÉTAT lu : pastille ronde ou tiret (RC6-5). */
-const lignePiece = (l, cocher) => {
-  const texte = (
-    <>
-      <span><strong>{l.libelle}</strong>{l.sous ? <small>{l.sous}</small> : null}</span>
-      {l.droite ? <span className="ch-reception__droit">{l.droite}</span> : null}
-    </>
-  )
-  return (
-    <li key={l.cle} className="ch-reception__piece" data-present={l.sans ? 'sans' : l.coche ? 'oui' : 'non'}>
-      {l.cochable ? (
-        <label className="ch-reception__coche">
-          <input type="checkbox" checked={l.remis} disabled={!cocher} aria-label={`${l.libelle} : remis au client`}
-            onChange={(e) => cocher?.(l, e.target.checked)} />
-          {texte}
-        </label>
-      ) : <><span className="ch-reception__puce ch-reception__case" aria-hidden="true">{l.coche ? '✓' : '—'}</span>{texte}</>}
-    </li>
-  )
-}
-
 // Rejeu direct — la réception se fait une fois la pose terminée (« Installé »).
 const RANG_INSTALLE = canonicalRank('installe')
 const RANG_RECEPTIONNE = canonicalRank('receptionne')
@@ -471,6 +450,7 @@ export default function ReceptionChantier() {
     setVersRemise(true)
   }
 
+  // Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible.
   const genererPack = packAGenerer ? (
     <button type="button" className="ch-reception__lien" disabled={occupe}
       onClick={() => geste('pack', () => installationsApi.genererPackRemise(id))}>Générer le pack de remise</button>
@@ -711,21 +691,16 @@ export default function ReceptionChantier() {
           </div>
           {pieces.length ? (
             <>
-              {/* Rejeu E11/G6 — seule CETTE zone défile (ombre en bas tant qu'il reste des lignes,
-                  atteignable au clavier) ; « Générer le pack de remise » reste dessous, toujours visible. */}
-              <div className="ch-reception__defile"><div className="ch-reception__vue" role="group" aria-label="Pièces remises" tabIndex={0}>
-                <ul className="ch-reception__pieces">{lignes.map((l) => lignePiece(l, cocherPiece))}</ul>
-                {/* RC10-2 — les précisions suivent la liste DANS la zone qui défile : dessous, elles lui prenaient deux lignes. */}
-                {remis.detail ? <p className="ch-reception__detail" title={remis.detail}>{remis.detail}</p> : null}
-              </div></div>
+              {/* Rejeu E11/G6 — seule CETTE zone défile, atteignable au clavier ; dessous, toujours visibles : ce qui
+                  reste plus bas et « Générer le pack de remise ». */}
+              <ListePieces lignes={lignes} cocher={cocherPiece} detail={remis.detail} action={genererPack} />
               {auDossier && remise.peut_cocher === true ? <p className="ch-reception__note ch-reception__liens"><button type="button" className="ch-reception__lien" onClick={() => setACocher(true)}>Noter les pièces remises une à une</button></p> : null}
               {/* Tour 3 (Y5) — la carte des identifiants sort du défilement : toujours visible. */}
               {identifiantsManquants}
             </>
           ) : <p className="ch-reception__note">Le pack de remise n'est pas encore préparé : aucune pièce à lister.</p>}
+          {!pieces.length && genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
           {refusDe('pack')}
-          {/* Absent quand le serveur dit qu'il refusera ce geste à ce compte ; la liste des pièces reste lisible. */}
-          {genererPack ? <p className="ch-reception__note ch-reception__liens">{genererPack}</p> : null}
         </section>
         <hr className="ch-reception__separateur" />
         <section id="reception-signature" className="ch-reception__signature" aria-labelledby="reception-signature-titre">
