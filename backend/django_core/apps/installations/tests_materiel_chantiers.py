@@ -1465,6 +1465,30 @@ class SansBaseTests(SimpleTestCase):
         self.assertEqual(lues, ['Câble', 'Rails', 'Câble 6'])
         self.assertEqual(regle.call_count, 5)  # LA règle du stock, pas une copie
 
+    def test_seul_ce_qui_sort_du_stock_est_annonce(self):
+        """Ni une prestation, ni une ligne hors catalogue, ni ce que la vente a
+        déjà sorti ; borné au stock en main."""
+        from types import SimpleNamespace as N
+        from apps.installations import field_capture
+
+        def ligne(pk, stock, qte, applique=False):
+            return N(id=pk, produit_id=pk, produit=N(quantite_stock=Decimal(stock)) if pk else None,
+                     quantite_utilisee=Decimal(qte), stock_applique=applique)
+        lignes = [ligne(1, 50, 12), ligne(2, 4, 5), ligne(3, 9, 1), ligne(4, 9, 3), ligne(None, 0, 2),
+                  ligne(5, 9, 0), ligne(6, 0, 2), ligne(7, 9, 2, applique=True)]
+        cons = N(valide=False, intervention=N(installation=N(company_id=1, bom=[])),
+                 lignes=N(select_related=lambda *_a: N(all=lambda: lignes)))
+        deja = {'cumul': {4: Decimal(0)}, 'sorti': {4: Decimal(3)}}
+        with mock.patch.object(field_capture, '_deja_sorti_vente', return_value=deja), mock.patch(
+                'apps.installations.carte_chantier.prestations_parmi', return_value={3}) as regle:
+            self.assertEqual(field_capture.sorties_prevues(cons), [
+                {'ligne': 1, 'quantite': Decimal(12)}, {'ligne': 2, 'quantite': Decimal(4)}])
+            self.assertEqual(field_capture.produits_sortis(
+                cons.intervention.installation, {1: Decimal(12), 3: Decimal(1), 4: Decimal(0)}), {1})
+            regle.assert_called_with(cons.intervention.installation, {1, 3})
+            cons.valide = True
+            self.assertEqual(field_capture.sorties_prevues(cons), [])
+
     def test_t10_2_une_seule_tournure(self):
         def phrase(valeur, ok=False):
             return materiel_chantiers._avertissement_dossier({'pret_a_poser': {'points': [

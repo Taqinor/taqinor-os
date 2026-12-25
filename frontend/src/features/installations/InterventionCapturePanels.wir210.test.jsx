@@ -313,6 +313,26 @@ describe('ConsommationPanel — AERR77 confirmation de validation', () => {
   })
 })
 
+// La confirmation n'annonce que ce qui sort vraiment du stock (`sorties_prevues`).
+describe('ConsommationPanel — la confirmation dit les vraies sorties de stock', () => {
+  it.each([
+    [[{ ligne: 5, quantite: '4.00' }], 'Sortiront du stock : 4 × Panneau 450W.'],
+    [[], 'Sortiront du stock : aucun article.'],
+  ])('prestation et article déjà sorti tus : %j', async (sorties, phrase) => {
+    const { ConfirmProvider } = await import('../../providers/ConfirmProvider')
+    api.getConsommation.mockResolvedValue({ data: { valide: false, sorties_prevues: sorties, lignes: [
+      { ...CONSOMMATION.lignes[0], id: 5, designation: 'Panneau 450W', quantite_utilisee: '12' },
+      { ...CONSOMMATION.lignes[0], id: 6, designation: 'Transport', quantite_utilisee: '1' },
+    ] } })
+    const user = userEvent.setup()
+    render(<ConfirmProvider><ConsommationPanel intervention={{ id: 42, reference: 'INT-0042' }} /></ConfirmProvider>)
+    await user.click(await screen.findByRole('button', { name: /Valider la consommation/ }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent(phrase)
+    expect(boite).not.toHaveTextContent('Transport')
+  })
+})
+
 // AERR86 — un refus serveur n'ajoute pas de toast local générique au toast global.
 describe('ReservesPanel — AERR86 pas de toast local en double', () => {
   it('ajout de réserve refusé : aucun toast local, la saisie reste', async () => {

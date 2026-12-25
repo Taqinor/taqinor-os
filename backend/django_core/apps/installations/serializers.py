@@ -23,7 +23,9 @@ from core.unicite import UniciteEn409Mixin
 from .garde_absence import PoseEquipePresenteMixin
 from .listes_prechargees import totaux_temps_memo
 from .carte_chantier import carte_de_la_fiche, champ_de_carte
-from .champs_detail import ComplementDetail, PeutSupprimerSerie, PeutSupprimerTexteLu, SonDuMemoSerializer
+from .champs_detail import (
+    ComplementDetail, PeutSupprimerSerie, PeutSupprimerTexteLu, SonDuMemoSerializer, SortiesPrevuesSerializer,
+)
 from .serializers_droits import DroitsDuDetailMixin, NumeroDuJournalMixin
 from .nom_client import ClientNomChantierMixin, ClientNomInterventionMixin, NomPersonneLu, nom_personne
 from .selectors_recette import filtre_reserves_ouvertes, retrait_reserve, url_photo_reserve
@@ -1068,7 +1070,7 @@ class ConsommationLigneSerializer(SansMontantMixin, SameCompanyFKSerializerMixin
         return ligne_needs_justification(obj)
 
 
-class MaterielConsommationSerializer(SansMontantMixin, serializers.ModelSerializer):
+class MaterielConsommationSerializer(SortiesPrevuesSerializer, SansMontantMixin, serializers.ModelSerializer):
     lignes = ConsommationLigneSerializer(many=True, read_only=True)
     valide_par_nom = NomPersonneLu(source='valide_par')  # ACHT1503
     nb_variances = serializers.SerializerMethodField()
@@ -1077,7 +1079,7 @@ class MaterielConsommationSerializer(SansMontantMixin, serializers.ModelSerializ
     class Meta:
         model = MaterielConsommation
         fields = ['id', 'intervention', 'valide', 'valide_par_nom', 'valide_le',
-                  'lignes', 'nb_variances', 'overage']
+                  'lignes', 'nb_variances', 'overage', 'sorties_prevues']
         read_only_fields = ['intervention', 'valide', 'valide_le']
 
     @extend_schema_field(serializers.IntegerField())

@@ -582,7 +582,11 @@ export function ConsommationPanel({ intervention, onChanged }) {
   const valider = async () => {
     // AERR77 — sortie de stock définitive (aucune dé-validation) : boîte nommée.
     const nom = intervention.reference ?? intervention.installation_reference ?? `#${id}`
-    const articles = (data?.lignes || []).map((li) => `${formatNumber(li.quantite_utilisee ?? 0)} × ${li.designation}`).join(', ')
+    // Le serveur dit ce qui sort vraiment : ni prestation, ni article déjà sorti par la vente.
+    const sorties = data?.sorties_prevues
+      ? new Map(data.sorties_prevues.map((s) => [s.ligne, s.quantite])) : null
+    const articles = (data?.lignes || []).filter((li) => !sorties || sorties.has(li.id))
+      .map((li) => `${formatNumber((sorties ? sorties.get(li.id) : li.quantite_utilisee) ?? 0)} × ${li.designation}`).join(', ')
     // Une quantité restée au prévu alors que moins d'appareils sont relevés se redit avant la sortie de stock.
     const ecarts = (data?.lignes || []).filter((li) => releves(li) > 0 && releves(li) < toNumber(li.quantite_utilisee))
       .map((li) => `${li.designation}, ${formatNumber(releves(li))} sur ${formatNumber(li.quantite_utilisee)}`).join(' ; ')
