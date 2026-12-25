@@ -194,15 +194,19 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
   // ACAL406 — libellés des définitions ACTIVES (lecture, même sans droit
   // d'écriture) ; absente ou inactive ⇒ le code est montré.
   const [libellesChamps, setLibellesChamps] = useState({})
+  // Lot 69 — des libellés illisibles se disent, avec « Réessayer » : les codes ne les remplacent pas sans un mot.
+  const [echecLibelles, setEchecLibelles] = useState(false)
+  const [essaiLibelles, setEssaiLibelles] = useState(0)
   useEffect(() => {
     let vivant = true
     lireToutesLesPages((p) => customFieldsApi.getDefs('calepinage', p)).then((defs) => {
       if (!vivant) return
+      setEchecLibelles(false)
       setLibellesChamps(Object.fromEntries(
         defs.filter((d) => d.actif).map((d) => [d.code, d.libelle])))
-    }).catch(() => {})
+    }).catch(() => { if (vivant) setEchecLibelles(true) })
     return () => { vivant = false }
-  }, [])
+  }, [essaiLibelles])
   const identifiant = detail?.id ?? null
   const peutModifier = detail?.permissions?.peut_modifier === true
   const naviguer = useNavigate()
@@ -895,6 +899,11 @@ export default function FicheCalepinage({ detail, onRelire, archiveServie = fals
               </div>
             ))
             : '—'}
+          {echecLibelles && detail.custom_data && Object.keys(detail.custom_data).length > 0 && (
+            <AvisLectureEnEchec testId="cal-fiche-libelles-lecture"
+              message="Les libellés des champs personnalisés n’ont pas pu être lus : leurs codes sont affichés."
+              onReessayer={() => setEssaiLibelles((n) => n + 1)} />
+          )}
           {/* ACAL294 — la SAISIE, réservée à `calepinage_gerer`, par LE
               composant commun (aucune saisie maison). */}
           {peutGerer && !archive ? (

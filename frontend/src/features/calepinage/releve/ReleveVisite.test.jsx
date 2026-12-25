@@ -1655,3 +1655,31 @@ describe('Lot 69 — le nom du projet non lu se dit, avec « Réessayer »', () 
     await waitFor(() => expect(screen.queryByTestId('releve-projet-illisible')).toBeNull())
   })
 })
+
+describe('Lot 69 — conception illisible au relevé', () => {
+  it('premier échec : dit, « Réessayer » relit', async () => {
+    api.layout.mockRejectedValueOnce(new Error('500'))
+    rendre()
+    const avis = await screen.findByTestId('releve-conception-illisible')
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('releve-conception-illisible')).toBeNull())
+    expect(api.layout).toHaveBeenCalledTimes(2)
+  })
+
+  it('relecture en échec : le document lu reste, dit « pas à jour »', async () => {
+    rendre()
+    await screen.findByTestId('releve-projet')
+    await waitFor(() => expect(screen.getByTestId('releve-orientation-bouton')).not.toBeDisabled())
+    api.layout.mockRejectedValue(new Error('500'))
+    api.enregistrerSectionLayout.mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie' } } })
+    fireEvent.click(screen.getByTestId('releve-orientation-bouton'))
+    await screen.findByTestId('releve-azimut-main')
+    taper('releve-azimut-main', '160')
+    const avant = screen.getByTestId('releve-carte-toit').innerHTML
+    fireEvent.click(screen.getByTestId('releve-terminer'))
+    const avis = await screen.findByTestId('releve-conception-illisible')
+    expect(avis).toHaveTextContent('Affichage pas à jour.')
+    expect(within(avis).getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getByTestId('releve-carte-toit').innerHTML).toBe(avant)
+  })
+})

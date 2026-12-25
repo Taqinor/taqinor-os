@@ -17,6 +17,7 @@ import { useCibleFactures } from './panneaux/lectures'
 import { estAtelierPompage } from '../../contexteAtelier'
 import { raisonLectureSeule } from '../../../conflitEcriture'
 import ValeurUnite from './panneaux/ValeurUnite'
+import AvisLectureEnEchec from '../../../commun/AvisLectureEnEchec'
 
 /* ============================================================================
    COQUE — L'ÉTAPE « TOIT » (maquette Main du 22/11 ; ToitSombre = même écran,
@@ -227,12 +228,13 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, ra
   const titre = !vue ? null
     : vue.plat ? 'Toit plat'
       : `${degres(vue.deg) ?? '—'}°${vue.face ? ` · face ${vue.face}` : ''}`
+  const lu = doc.etat === 'ok' || doc.perime // Lot 69 — le document déjà lu reste affiché (les écritures exigent `ok`)
   // Guidé : l'onglet « Terrain » n'est pas dans les essentiels ; un champ AU SOL (`poseSurfaces` de genre sol) y mène d'ici.
-  const champAuSol = doc.etat === 'ok' && !estExpert()
+  const champAuSol = lu && !estExpert()
     && aUnChampAuSol(doc.document)
   // P99-02 — Guidé, aucun contour ni champ : l'entrée « champ au sol » est là dès l'étape 1.
-  const entreeTerrain = doc.etat === 'ok' && !estExpert() && !ferme && !aUnChampAuSol(doc.document)
-  const solSeul = !ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document)
+  const entreeTerrain = lu && !estExpert() && !ferme && !aUnChampAuSol(doc.document)
+  const solSeul = !ferme && lu && estCalepinageAuSol(doc.document)
   const ouvrirTerrain = () => {
     const suivants = new URLSearchParams(parametres)
     suivants.set(PARAM_ONGLET, 'terrain')
@@ -241,6 +243,10 @@ function CartePente({ calepinageId, builderApi, documentVivant, lectureSeule, ra
   const aConfirmer = Boolean(vue && vue.aConfirmer) // ACAL1429 — un plat jamais confirmé l'est aussi
   return (
     <div className="cal-toit-pente" data-testid="cal-toit-pente-carte">
+      {doc.etat === 'erreur' && (
+        <AvisLectureEnEchec testId="cal-toit-conception-illisible" perimee={doc.perime}
+          message="La conception n’a pas pu être lue : rien n’est enregistré." onReessayer={recharger} />
+      )}
       {titre ? (
         <div className="cal-toit-pente-cadre">
           {!vue.plat && <Cadran azimut={vue.azimut ?? null} />}
@@ -656,7 +662,7 @@ export default function EtapeToit({
     return () => statut?.removeAttribute('data-contredit')
   }, [horsEchelle])
   // Lot 70 — aucun pan (forme choisie sans « Créer le toit », rien tracé) : l'action suivante est désactivée, le motif DIT à côté.
-  const repliToit = !ajout && etat.cotes.mode === 'creer' && doc.etat === 'ok' && aUnChampAuSol(doc.document)
+  const repliToit = !ajout && etat.cotes.mode === 'creer' && (doc.etat === 'ok' || doc.perime) && aUnChampAuSol(doc.document)
   const creation = (
     <>
       <div className="cal-toit-bloc cal-toit-bloc-forme">
@@ -677,7 +683,7 @@ export default function EtapeToit({
         </details>
       ) : creation}
       <div className="cal-toit-bloc cal-toit-bloc-pente">
-        <SectionEtape titre={!etat.outils.ferme && doc.etat === 'ok' && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
+        <SectionEtape titre={!etat.outils.ferme && (doc.etat === 'ok' || doc.perime) && estCalepinageAuSol(doc.document) ? 'Champ au sol' : 'Pente et orientation'}>
           <CartePente calepinageId={calepinageId} builderApi={builderApi} documentVivant={documentVivant}
             lectureSeule={lectureSeule} raisonFermes={raisonFermes} enregistreLe={enregistreLe} pente={etat.pente} ferme={etat.outils.ferme && !horsEchelle} doc={doc} />
         </SectionEtape>

@@ -1997,3 +1997,26 @@ describe('ACAL1441 — cibles de 44 px de la carte « Obstacle sélectionné »'
     expect(cs('rp9-obs-dims').fontSize).toBe('0.875rem')
   })
 })
+
+describe('Lot 69 — conception illisible à l’étape Toit', () => {
+  it('premier échec : dit, « Réessayer » relit', async () => {
+    layout.mockRejectedValueOnce(new Error('500'))
+    rendre()
+    const avis = await screen.findByTestId('cal-toit-conception-illisible')
+    fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByTestId('cal-toit-conception-illisible')).toBeNull())
+    expect(layout).toHaveBeenCalledTimes(2)
+  })
+
+  it('relecture en échec : le document lu reste, dit « pas à jour »', async () => {
+    layout.mockResolvedValueOnce({ data: { roof_layout: { zones: [ZONE], poseSurfaces: [{ id: 's', kind: 'sol' }] }, empreinte_document: 'jeton-1' } })
+    layout.mockRejectedValue(new Error('500'))
+    enregistrerSectionLayout.mockRejectedValue({ response: { status: 409, data: { code: 'document_modifie' } } })
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('cal-toit-champ-sol')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('cal-toit-pente-confirmer'))
+    const avis = await screen.findByTestId('cal-toit-conception-illisible')
+    expect(avis).toHaveTextContent('Affichage pas à jour.')
+    expect(screen.getByTestId('cal-toit-champ-sol')).toBeInTheDocument()
+  })
+})

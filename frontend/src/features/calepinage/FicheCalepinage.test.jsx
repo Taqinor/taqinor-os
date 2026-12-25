@@ -1053,3 +1053,15 @@ describe('Lot 69 — lectures annexes de la fiche en échec', () => {
     expect(crmApi.getAssignableUsers).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('Lot 69 — libellés des champs personnalisés illisibles', () => {
+  it('échec : dit, avec « Réessayer » qui relit les libellés', async () => {
+    customFieldsApi.getDefs.mockRejectedValueOnce(new Error('500'))
+    rendre({ ...DETAIL, custom_data: { toit_amiante: 'x' }, permissions: { ...DETAIL.permissions, peut_modifier: false } })
+    const avis = await screen.findByTestId('cal-fiche-libelles-lecture')
+    customFieldsApi.getDefs.mockResolvedValue({ data: [{ id: 1, code: 'toit_amiante', libelle: 'Toit en amiante', type: 'text', actif: true }] })
+    await userEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText(/Toit en amiante/)).toBeInTheDocument()
+    expect(screen.queryByTestId('cal-fiche-libelles-lecture')).toBeNull()
+  })
+})

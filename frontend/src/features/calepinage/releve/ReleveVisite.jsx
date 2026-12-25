@@ -283,7 +283,7 @@ export default function ReleveVisite() {
     return saisie === undefined ? chaines : avecMesure(chaines, nom, saisie)
   }, releve.chaines)
   const { moteur: moteurToit } = useMoteurToit() // ACAL1353 — le moteur se charge à part ; sans lui, les pans seuls
-  const plan = useMemo(() => (doc.etat === 'ok' ? planDessus(doc.document, moteurToit) : null), [doc.etat, doc.document, moteurToit])
+  const plan = useMemo(() => (doc.etat === 'ok' || doc.perime ? planDessus(doc.document, moteurToit) : null), [doc.etat, doc.perime, doc.document, moteurToit])
 
   /* Le capteur, démarré par le geste ; refusé ou absent ⇒ la saisie à la main, dite telle. */
   const lireCapteur = async (champ) => {
@@ -523,7 +523,7 @@ export default function ReleveVisite() {
       <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined}>
         {dessin.plan && <PlanDessus plan={dessin.plan} />}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
-        {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
+        {!plan && (doc.etat === 'ok' || doc.perime) && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
         {longueur && dessin.montrerLongueur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'largeur' : 'longueur'}`} data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
         {largeur && dessin.montrerLargeur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'longueur' : 'largeur'}`} data-testid="releve-cote-largeur">{largeur}<small>m</small></span>}
       </div>
@@ -549,6 +549,11 @@ export default function ReleveVisite() {
           {echecTitre && (
             <AvisLectureEnEchec testId="releve-projet-illisible" message="Le nom du projet n’a pas pu être lu."
               onReessayer={() => lireTitre()} />
+          )}
+          {doc.etat === 'erreur' && (
+            <AvisLectureEnEchec testId="releve-conception-illisible" perimee={doc.perime}
+              message="Le toit du calepinage n’a pas pu être lu : la pente et l’orientation ne s’y écrivent pas."
+              onReessayer={doc.recharger} />
           )}
           {fileReleve.echecLecture && (
             <AvisLectureEnEchec testId="releve-file-illisible"
