@@ -382,7 +382,7 @@ export default function GpsTrackingToggle({ intervention, journeeFinie = false, 
             <span aria-hidden="true"
               className={`inline-block size-2 shrink-0 rounded-full ${interrompu ? 'bg-warning' : 'bg-success'}`} />
             <span className="min-w-0 truncate" aria-hidden="true">{libelleCourt}</span>
-            <span className="sr-only">{`${panne ? `${libelle} — ${panne}` : libelle}. Pourquoi ?`}</span>
+            <span className="sr-only">{`${panne ? `${libelle} — ${panne.replace(/\.$/, '')}` : libelle}. Pourquoi ?`}</span>
           </button>
         ) : (
           <>

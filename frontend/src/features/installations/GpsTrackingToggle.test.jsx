@@ -323,6 +323,16 @@ describe('GpsTrackingToggle — puce compacte (téléphone, 390 px)', () => {
     expect(bouton).toHaveTextContent('Suivi actif')
   })
 
+  it('refus du serveur : la phrase lue ne porte qu’un seul point', async () => {
+    watchPosition.mockImplementation((success) => { success(position); return 42 })
+    pingPosition.mockRejectedValue({ response: { status: 409 } })
+    render(<GpsTrackingToggle intervention={interv()} compact />)
+    const lu = () => screen.getByTestId('gps-suivi-puce').querySelector('.sr-only').textContent
+    await waitFor(() => expect(lu()).toContain('n\'est plus en cours'))
+    expect(lu()).toContain('n\'est plus en cours. Pourquoi ?')
+    expect(lu()).not.toContain('..')
+  })
+
   it('erreur serveur : aucune ligne sous la puce, message dans le title et le dialogue', async () => {
     const user = userEvent.setup()
     watchPosition.mockImplementation((success) => { success(position); return 42 })
