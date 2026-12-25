@@ -9,7 +9,6 @@ import { DOC_STATUT_TRACK, bonCommandeTrack } from '../../features/ventes/docume
 import {
   fetchBonsCommande,
   createBonCommande,
-  updateBonCommande,
   confirmerBC,
   marquerLivreBC,
   annulerBC,
@@ -456,6 +455,7 @@ function defaultLivraison(days = BC_DELAI_LIVRAISON_DEFAUT) {
 function BCForm({ bc = null, onClose, onSaved }) {
   const dispatch = useDispatch()
   const isEdit = !!bc
+  const estDirecteur = useEstDirecteur()
 
   const [clients, setClients] = useState([])
   const [saving, setSaving]   = useState(false)
@@ -490,12 +490,15 @@ function BCForm({ bc = null, onClose, onSaved }) {
       note:                 fields.note || null,
     }
     if (isEdit) {
-      await dispatch(updateBonCommande({ id: bc.id, data: payload })).unwrap()
+      // Appel direct (pas le thunk) : le rejet garde son statut, que lit le passe-outre.
+      await ventesApi.patchBonCommande(bc.id, payload)
     } else {
       await dispatch(createBonCommande(payload)).unwrap()
     }
     onSaved()
   }, (err) => {
+    // « Annuler » dans le dialogue du passe-outre : un choix, pas une erreur.
+    if (estRefusFranchissable(err)) return
     // APX15(d) — le repli jetait du JSON BRUT à l'écran (un objet champ → liste
     // de messages) : message français, jamais de jargon.
     setErrors(prev => ({ ...prev, submit: frenchError(err, 'Enregistrement impossible. Réessayez.') }))
@@ -511,7 +514,7 @@ function BCForm({ bc = null, onClose, onSaved }) {
           <FormField label="Client" required htmlFor="bc-client" error={errors.client} fullWidth>
             <SelectClient clients={clients} value={fields.client || undefined}
                           onValueChange={v => setField('client', v)}
-                          disabled={isEdit} id="bc-client" invalid={!!errors.client} />
+                          disabled={isEdit && !estDirecteur} id="bc-client" invalid={!!errors.client} />
           </FormField>
 
           <FormField label="Date de livraison prévue" htmlFor="bc-livraison" fullWidth>
