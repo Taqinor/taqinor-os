@@ -6,13 +6,14 @@ import { useState } from 'react'
 import { PenLine } from 'lucide-react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-  Button, Input, Label, toast,
+  Button, Input, Label,
 } from '../../../ui'
 import documentsApi from '../../../api/documentsApi'
 import SignaturePad from '../../../features/installations/SignaturePad'
 import useActeContenu from './useActeContenu'
 import PiedDialogue from './PiedDialogue'
 import { useSoumission } from './useSoumission'
+import { annoncerGeste, signataireParDefaut } from './outils'
 
 export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned }) {
   const { acte: detail } = useActeContenu(acte?.id, open)
@@ -22,17 +23,17 @@ export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned
   const { occupe, erreur, soumettre } = useSoumission()
 
   // Préremplis depuis l'acte, tant que l'utilisateur n'a rien tapé.
-  const nom = nomSaisi ?? detail?.contenu?.client?.nom_complet ?? ''
+  const nom = nomSaisi ?? signataireParDefaut(detail?.contenu?.client)
   const lieu = lieuSaisi ?? detail?.contenu?.lieu ?? ''
 
   const enregistrer = async () => {
-    const ok = await soumettre(() => documentsApi.signerActe(acte.id, {
+    const data = await soumettre(() => documentsApi.signerActe(acte.id, {
       signature_client: signature,
       signataire_nom: nom.trim(),
       lieu: lieu.trim(),
     }))
-    if (ok) {
-      toast.success('Signature enregistrée : l’acte est signé.')
+    if (data) {
+      annoncerGeste(data, 'Signature enregistrée : l’acte est signé.')
       onSigned?.()
     }
   }
@@ -43,8 +44,8 @@ export default function SignatureActeDialog({ open, onOpenChange, acte, onSigned
         <DialogHeader>
           <DialogTitle>Faire signer « {acte?.titre} »</DialogTitle>
           <DialogDescription>
-            Le client signe du doigt ou à la souris. Une fois signé, l’acte ne se rouvre plus :
-            la signature, le nom, la date et l’empreinte du texte sont conservés comme preuve.
+            Le client signe du doigt ou à la souris. Une fois signé, l’acte ne se rouvre plus,
+            sauf par le Directeur : la signature, le nom, la date et l’empreinte du texte sont conservés comme preuve.
           </DialogDescription>
         </DialogHeader>
 

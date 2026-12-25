@@ -194,9 +194,18 @@ def effet_suppression_chantier(inst):
              f"avec {', '.join(part)}.")
     if detaches:
         texte += f" Resteront, détachés de tout chantier : {', '.join(detaches)}."
-    return texte + (" Le devis, ses factures et ses paiements ne changent "
-                    "pas ; les mouvements déjà passés restent au journal de "
-                    "stock.")
+    texte += (" Le devis, ses factures et ses paiements ne changent pas ; les "
+              "mouvements déjà passés restent au journal de stock.")
+    # APOD15 — l'abonnement de supervision ne part pas en cascade (il porte
+    # l'identifiant du chantier, pas une clé) : il est résilié, et c'est dit.
+    from apps.monitoring.services import abonnements_actifs_installation
+    actifs = abonnements_actifs_installation(inst.company, inst.pk).count()
+    if actifs == 1:
+        texte += " Enfin, l'abonnement de supervision actif sera résilié."
+    elif actifs:
+        texte += (f" Enfin, les {actifs} abonnements de supervision actifs "
+                  "seront résiliés.")
+    return texte
 
 
 def supprimer_chantier(inst, request, raison, supprimer):
@@ -205,7 +214,8 @@ def supprimer_chantier(inst, request, raison, supprimer):
     ``raison`` : le refus de statut AUD304, ou ``None`` en deçà de
     « Planifié ». Refus de statut → 409 (marqué pour le Directeur) tant que le
     passe-outre n'est pas accordé ; les raisons non franchissables sont
-    vérifiées AVANT de proposer le passe-outre. Un acte engagé qui retient le
+    vérifiées AVANT de proposer le passe-outre. Un abonnement de supervision
+    actif du chantier est résilié avec lui (APOD15). Un acte engagé qui retient le
     chantier (``ProtectedError``) est nommé dans le refus, à toute étape."""
     from django.db import transaction
     from django.db.models import ProtectedError
@@ -223,7 +233,7 @@ def supprimer_chantier(inst, request, raison, supprimer):
     try:
         with transaction.atomic():
             if raison:  # la ligne de journal vit et meurt avec la suppression
-                passe_outre.franchir(
+                passe_outre.franchir(  # G1 — motif tracé s'il est écrit
                     {'detail': raison}, request=request, objet=inst,
                     action='delete', effet=effet,
                     geste=(f"Suppression du chantier {inst.reference} au statut "
@@ -232,6 +242,12 @@ def supprimer_chantier(inst, request, raison, supprimer):
                              for champ, ancien in (('reference', inst.reference),
                                                    ('statut', inst.statut),
                                                    ('client', inst.client_id))])
+            # APOD15 — à toute étape : un abonnement de supervision actif du
+            # chantier est résilié AVEC lui (même transaction), jamais orphelin.
+            from apps.monitoring.services import resilier_abonnements_installation
+            resilier_abonnements_installation(
+                inst.company, inst.pk, user=getattr(request, 'user', None),
+                motif=f'Chantier {inst.reference} supprimé')
             supprimer(inst)
     except ProtectedError as exc:
         objets = list(exc.protected_objects)

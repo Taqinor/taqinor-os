@@ -108,19 +108,81 @@ class ClotureGeleeTests(TestCase):
             f'{BASE}/{self.inst.id}/',
             {'statut': Installation.Statut.EN_COURS}, format='json')
         self.assertEqual(r.status_code, 409, r.data)
+        self.assertNotIn('passe_outre', r.data)  # sans motif : non marqué
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
 
+    ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+    @staticmethod
+    def _lignes():
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def _rouvrir(self, user, motif_passe_outre=None, **entete):
+        corps = {'statut': Installation.Statut.EN_COURS,
+                 'notes': 'Note du PATCH',
+                 'motif_reouverture': 'Réserve du client sur le raccordement'}
+        if motif_passe_outre is not None:
+            corps['motif_passe_outre'] = motif_passe_outre
+        return auth(user).patch(
+            f'{BASE}/{self.inst.id}/', corps, format='json', **entete)
+
+    def test_recul_directeur_entete_sans_motif_de_dialogue_passe(self):
+        """G1 — le motif du dialogue est tracé s'il est écrit, jamais exigé :
+        l'en-tête seul rouvre ; la ligne porte le motif de réouverture, sans
+        « — motif : »."""
+        r = self._rouvrir(self.directeur, **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('motif_requis', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
+        ligne = self._lignes().get()
+        self.assertIn('motif de réouverture : Réserve du client', ligne.detail)
+        self.assertNotIn('— motif :', ligne.detail)
+
+    def test_recul_directeur_sans_entete_409_marque(self):
+        """APOD16 (D-CHL5-30) — le Directeur ne rouvre plus d'un geste : refus
+        marqué du passe-outre commun, effet annoncé, rien d'écrit (ni le
+        statut, ni un autre champ du même PATCH, ni le journal)."""
+        notes_avant = self.inst.notes
+        r = self._rouvrir(self.directeur)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('CLÔTURÉ', r.data['detail'])
+        self.assertIn(
+            'facturation, garantie et parc en aval le considèrent clos',
+            r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
+        self.assertTrue(self.inst.cloture_verrouillee)
+        self.assertEqual(self.inst.notes, notes_avant)
+        self.assertFalse(self._lignes().exists())
+
+    def test_recul_equipe_refuse_meme_avec_l_entete(self):
+        """APOD16 — l'en-tête ne donne rien à l'équipe : même 403, non
+        marqué, aucune ligne au journal."""
+        r = self._rouvrir(self.responsable, 'Erreur de clôture', **self.ENTETE)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.statut, Installation.Statut.CLOTURE)
+        self.assertFalse(self._lignes().exists())
+
     def test_recul_directeur_motive_passe_et_est_journalise_distinctement(self):
-        r = auth(self.directeur).patch(
-            f'{BASE}/{self.inst.id}/',
-            {'statut': Installation.Statut.EN_COURS,
-             'motif_reouverture': 'Réserve du client sur le raccordement'},
-            format='json')
+        r = self._rouvrir(self.directeur, 'Erreur de clôture', **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
         self.assertFalse(self.inst.cloture_verrouillee)
+        ligne = self._lignes().get()  # APOD16 — ligne au journal central
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertEqual(ligne.user, self.directeur)
+        # G1 — les DEUX motifs sont au journal : celui de la réouverture et
+        # celui écrit dans le dialogue de passe-outre.
+        self.assertIn('motif de réouverture : Réserve du client', ligne.detail)
+        self.assertIn('— motif : Erreur de clôture', ligne.detail)
         notes = [a.body or '' for a in self.inst.activites.all()]
         self.assertTrue(
             any('rouvert' in n and 'Réserve du client' in n for n in notes),
@@ -198,15 +260,78 @@ class AnnulationChantierClotureTests(TestCase):
             with self.subTest(user=user.username):
                 r = self._annuler(user, {})
                 self.assertEqual(r.status_code, 400, r.data)
+                self.assertNotIn('passe_outre', r.data)
                 self.inst.refresh_from_db()
                 self.assertFalse(self.inst.annule)
                 self.reservation.refresh_from_db()
                 self.assertTrue(self.reservation.active)
 
-    def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
+    ENTETE = {'HTTP_X_TAQINOR_PASSE_OUTRE': 'directeur'}
+
+    @staticmethod
+    def _lignes():
+        from apps.audit.models import AuditLog
+        return AuditLog.objects.filter(
+            detail__startswith='Passe-outre du directeur')
+
+    def test_annulation_directeur_sans_entete_409_marque(self):
+        """APOD16 — le Directeur ne passe plus directement : refus marqué du
+        passe-outre commun, effet annoncé, rien d'écrit."""
         r = self._annuler(
             self.directeur, {'motif': 'Sinistre — reprise intégrale'})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        self.assertIn('CLÔTURÉ', r.data['detail'])
+        self.assertIn(
+            'facturation, garantie et parc en aval le considèrent clos',
+            r.data['passe_outre_effet'])
+        self.inst.refresh_from_db()
+        self.assertFalse(self.inst.annule)
+        self.assertIsNone(self.inst.motif_annulation)
+        self.reservation.refresh_from_db()
+        self.assertTrue(self.reservation.active)
+        self.assertFalse(self._lignes().exists())
+
+    def test_annulation_equipe_refusee_meme_avec_l_entete(self):
+        """APOD16 — l'en-tête ne donne rien à l'équipe : même 403, non
+        marqué, aucune ligne au journal."""
+        r = auth(self.responsable).post(
+            f'{BASE}/{self.inst.id}/annuler/',
+            {'motif': 'Client se rétracte',
+             'motif_passe_outre': 'Dossier repris'}, format='json',
+            **self.ENTETE)
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertFalse(self.inst.annule)
+        self.assertFalse(self._lignes().exists())
+
+    def test_annulation_entete_sans_motif_de_dialogue_passe(self):
+        """G1 — le motif du dialogue est tracé s'il est écrit, jamais exigé :
+        l'en-tête seul annule ; la ligne porte le motif d'annulation."""
+        r = auth(self.directeur).post(
+            f'{BASE}/{self.inst.id}/annuler/',
+            {'motif': 'Sinistre — reprise intégrale'}, format='json',
+            **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertTrue(self.inst.annule)
+        ligne = self._lignes().get()
+        self.assertIn("motif d'annulation : Sinistre", ligne.detail)
+        self.assertNotIn('— motif :', ligne.detail)
+
+    def test_annulation_directeur_motivee_passe_et_est_journalisee(self):
+        r = auth(self.directeur).post(
+            f'{BASE}/{self.inst.id}/annuler/',
+            {'motif': 'Sinistre — reprise intégrale',
+             'motif_passe_outre': 'Dossier repris'}, format='json',
+            **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        ligne = self._lignes().get()  # APOD16 — ligne au journal central
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertEqual(ligne.user, self.directeur)
+        self.assertIn("motif d'annulation : Sinistre", ligne.detail)
+        self.assertIn('— motif : Dossier repris', ligne.detail)
         self.inst.refresh_from_db()
         self.assertTrue(self.inst.annule)
         self.assertEqual(
@@ -299,11 +424,162 @@ class ChampsGelesPasseOutreTests(TestCase):
         self.assertEqual(self.inst.puissance_installee_kwc, Decimal('6.50'))
         self.assertFalse(self._lignes().exists())
 
+    def _deposer(self, nom, source_type, source_id, partage=True):
+        """Un document du chantier déposé en GED (pointeur vide : aucun
+        stockage), partagé ou non au portail du client A."""
+        from apps.ged import services as ged_services
+        document, _cree = ged_services.deposit_document(
+            company=self.company, nom=nom, source_type=source_type,
+            source_id=source_id, cabinet_nom='Chantiers',
+            folder_nom=self.inst.reference)
+        if partage:
+            ged_services.partager_document_avec_client_portail(
+                document, self.client_a.pk)
+        return document
+
+    def test_client_change_l_effet_nomme_les_documents_remis(self):
+        """APOD14 — avant « Passer outre », l'effet nomme chaque document du
+        chantier déjà au portail de l'ancien client (PV, BL, acte signé) ; un
+        document non partagé n'y est pas ; rien n'est écrit."""
+        from apps.documents import builders
+        from apps.documents.contrats import services as contrats
+        from apps.documents.models import ActeContractuel
+        ref = self.inst.reference
+        self._deposer(f'PV de réception {ref}', builders.SOURCE_PV_RECEPTION,
+                      self.inst.pk)
+        self._deposer(f'Bon de livraison {ref}',
+                      builders.SOURCE_BON_LIVRAISON, self.inst.pk)
+        self._deposer(f'PV de réception définitive {ref}',
+                      builders.SOURCE_PV_RECEPTION_DEFINITIVE, self.inst.pk,
+                      partage=False)
+        acte, _cree = ActeContractuel.objects.get_or_create(
+            company=self.company, chantier=self.inst,
+            type=ActeContractuel.Type.CONTRAT_INSTALLATION,
+            defaults={'reference': f'CTR-{ref}',
+                      'statut': ActeContractuel.Statut.SIGNE})
+        self._deposer(f"Contrat d'installation {acte.reference}",
+                      contrats.source_ged(acte), acte.pk)
+
+        r = self._patch(self.directeur, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        effet = r.data['passe_outre_effet']
+        self.assertIn(f'client : {self.client_a} → {self.client_b}', effet)
+        debut, _sep, remis = effet.partition(
+            f'Déjà remis à {self.client_a} sur son portail : ')
+        self.assertTrue(_sep, effet)
+        self.assertIn('client :', debut)
+        self.assertIn(f'PV de réception {ref}', remis)
+        self.assertIn(f'Bon de livraison {ref}', remis)
+        self.assertIn(f"Contrat d'installation {acte.reference}", remis)
+        self.assertNotIn('définitive', remis)  # déposé, jamais partagé
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.client_id, self.client_a.pk)
+        self.assertFalse(self._lignes().exists())
+        # L'équipe garde son 400, sans effet ni marque.
+        r = self._patch(self.responsable, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertNotIn('passe_outre_effet', r.data)
+        self.assertIn('Chantier clôturé — champ gelé', str(r.data))
+        self.assertNotIn('passe_outre', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.client_id, self.client_a.pk)
+
+    def test_document_redepose_apres_corbeille_est_nomme(self):
+        """Critique du lot 4 (M1) — un PV mis à la corbeille puis redéposé :
+        le document VIVANT, partagé à l'ancien client, est nommé ; celui de
+        la corbeille ne l'est pas."""
+        from django.utils import timezone
+
+        from apps.documents import builders
+        from apps.ged import services as ged_services
+        ref = self.inst.reference
+        ancien = self._deposer(f'PV de réception {ref} (ancien)',
+                               builders.SOURCE_PV_RECEPTION, self.inst.pk)
+        type(ancien).objects.filter(pk=ancien.pk).update(
+            supprime_le=timezone.now())
+        vivant, cree = ged_services.deposit_document(
+            company=self.company, nom=f'PV de réception {ref}',
+            source_type=builders.SOURCE_PV_RECEPTION, source_id=self.inst.pk,
+            cabinet_nom='Chantiers', folder_nom=ref,
+            versionner_si_modifie=True)
+        self.assertTrue(cree)
+        self.assertNotEqual(vivant.pk, ancien.pk)
+        ged_services.partager_document_avec_client_portail(
+            vivant, self.client_a.pk)
+        r = self._patch(self.directeur, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn(f'sur son portail : PV de réception {ref}.', effet)
+        self.assertNotIn('(ancien)', effet)
+
+    def test_client_change_sans_document_partage_phrase_absente(self):
+        """APOD14 — aucun document au portail de l'ancien client : l'effet dit
+        le changement de client, sans la phrase « Déjà remis »."""
+        from apps.documents import builders
+        self._deposer(f'PV de réception {self.inst.reference}',
+                      builders.SOURCE_PV_RECEPTION, self.inst.pk,
+                      partage=False)
+        r = self._patch(self.directeur, {'client': self.client_b.pk})
+        self.assertEqual(r.status_code, 409, r.data)
+        effet = r.data['passe_outre_effet']
+        self.assertIn(f'client : {self.client_a} → {self.client_b}', effet)
+        self.assertNotIn('Déjà remis', effet)
+        # Un autre champ gelé seul ne lit aucun document.
+        r = self._patch(self.directeur, {'puissance_installee_kwc': '7'})
+        self.assertNotIn('Déjà remis', r.data['passe_outre_effet'])
+
+    def test_directeur_entete_sans_motif_passe_ligne_sans_motif(self):
+        """G1 — champs gelés : le motif est tracé s'il est écrit, jamais
+        exigé. L'en-tête seul (motif absent ou blanc) écrit ; la ligne au
+        journal n'a pas de motif."""
+        from decimal import Decimal
+        r = self._patch(self.directeur,
+                        {'puissance_installee_kwc': '7',
+                         'motif_passe_outre': ' '}, **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertNotIn('motif_requis', r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.puissance_installee_kwc, Decimal('7'))
+        ligne = self._lignes().get()
+        self.assertIn(self.inst.reference, ligne.detail)
+        self.assertNotIn('motif :', ligne.detail)
+
+    def test_client_et_reouverture_un_seul_passe_outre_une_seule_ligne(self):
+        """M3 — un PATCH qui change le client ET rouvre le chantier : le
+        premier refus annonce les DEUX effets, et le oui motivé laisse UNE
+        ligne au journal qui nomme les deux gestes."""
+        corps = {'client': self.client_b.id,
+                 'statut': Installation.Statut.EN_COURS,
+                 'motif_reouverture': 'Réserve du client'}
+        r = self._patch(self.directeur, corps)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['passe_outre'], 'directeur')
+        effet = r.data['passe_outre_effet']
+        self.assertIn('client :', effet)
+        self.assertIn('sera rouvert', effet)
+        r = self._patch(
+            self.directeur,
+            {**corps, 'motif_passe_outre': 'Vente reprise par B'},
+            **self.ENTETE)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.inst.refresh_from_db()
+        self.assertEqual(self.inst.client_id, self.client_b.id)
+        self.assertEqual(self.inst.statut, Installation.Statut.EN_COURS)
+        ligne = self._lignes().get()  # une seule
+        self.assertIn('Réouverture du chantier clôturé', ligne.detail)
+        self.assertIn('Modification des champs gelés', ligne.detail)
+        self.assertIn('— motif : Vente reprise par B', ligne.detail)
+        self.assertEqual({c['field'] for c in ligne.changes},
+                         {'client', 'statut'})
+
     def test_directeur_avec_entete_modifie_et_journalise(self):
         from decimal import Decimal
         r = self._patch(self.directeur,
                         {'puissance_installee_kwc': '7',
-                         'client': self.client_b.id}, **self.ENTETE)
+                         'client': self.client_b.id,
+                         'motif_passe_outre': 'Vente reprise par B'},
+                        **self.ENTETE)
         self.assertEqual(r.status_code, 200, r.data)
         self.inst.refresh_from_db()
         self.assertEqual(self.inst.puissance_installee_kwc, Decimal('7'))
@@ -314,6 +590,7 @@ class ChampsGelesPasseOutreTests(TestCase):
         ligne = self._lignes().get()
         self.assertIn(self.inst.reference, ligne.detail)
         self.assertEqual(ligne.user, self.directeur)
+        self.assertIn('— motif : Vente reprise par B', ligne.detail)
         changes = {c['field']: c for c in ligne.changes}
         self.assertEqual(changes['puissance_installee_kwc']['old'], '6.50')
         self.assertEqual(

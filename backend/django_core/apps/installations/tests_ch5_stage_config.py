@@ -129,6 +129,31 @@ class StageConfigRoleGateTests(TestCase):
             'cle': 'x', 'libelle': 'X', 'ordre': 1}, format='json')
         self.assertEqual(r2.status_code, 403)
 
+    def test_la_regle_directeur_est_celle_de_passe_outre(self):
+        # APOD10 — plus aucune copie de « qui est Directeur » côté chantier :
+        # la garde de configuration et le service lisent
+        # `core.passe_outre.est_directeur`. Dès que cette règle dit non (ce que
+        # fera APOD1 pour un Administrateur qui ne porte que « Voir le
+        # journal »), l'écriture est refusée et rien n'est écrit.
+        from unittest import mock
+
+        from core import passe_outre
+        from apps.installations import services
+        self.assertIs(services.est_directeur, passe_outre.est_directeur)
+        api = auth(self.directeur)
+        with mock.patch('core.passe_outre.est_directeur',
+                        return_value=False) as regle:
+            r = api.post(f'{BASE}/', {
+                'cle': 'x', 'libelle': 'X', 'ordre': 1}, format='json')
+        self.assertEqual(r.status_code, 403, r.data)
+        self.assertIn('Configuration réservée au Directeur.', str(r.data))
+        self.assertTrue(regle.called)
+        self.assertFalse(StageModele.objects.filter(
+            company=self.company, cle='x').exists())
+        r2 = api.post(f'{BASE}/', {
+            'cle': 'x', 'libelle': 'X', 'ordre': 1}, format='json')
+        self.assertEqual(r2.status_code, 201, r2.data)
+
     def test_etape_protegee_ne_se_supprime_pas(self):
         api = auth(self.directeur)
         api.post(f'{BASE}/amorcer/', {}, format='json')

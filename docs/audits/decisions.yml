@@ -9665,3 +9665,15 @@ decisions:
     date: "2026-12-23"
     source: "répondu par Reda le 23/12/2026 par le questionnaire interactif ; réponse complémentaire de la nuit du 23 au 24/12 : oui, avec trace"
     taches: [ACHT1528]
+
+  - id: D-CHL5-30
+    question: "Le Directeur rouvre-t-il un chantier clôturé d'un geste, ou par le dialogue commun « Passer outre » ?"
+    options:
+      - cle: dialogue_commun
+        texte: "Par le dialogue commun : refus marqué, motif écrit, ligne au journal ; les autres profils gardent le refus"
+      - cle: un_geste
+        texte: "D'un geste, comme avant"
+    reponse: dialogue_commun
+    date: "2026-12-24"
+    source: "répondu par Reda le 24/12/2026 par le questionnaire interactif (« Oui, dialogue commun ») ; d'abord noté par erreur sous le numéro D-CHL5-22, déjà pris (`docs/audits/l5-chantiers/lot4/DECISIONS-2412.md`)"
+    taches: [APOD16]
