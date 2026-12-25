@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   getPackRemise: vi.fn(),
   genererPackRemise: vi.fn(),
   getReservesChantier: vi.fn(),
+  getChantierReception: vi.fn(),
   ajouterReserveChantier: vi.fn(),
   leverReserveChantier: vi.fn(),
   valeursAttendues: vi.fn(),
@@ -284,6 +285,22 @@ describe('ChantierGateTimeline — CIQ636 recette C&I', () => {
     expect(within(dialog).queryByLabelText('Résultat')).toBeNull()
     expect(within(dialog).getByTestId('recette-resultat')).toHaveTextContent(
       'Conforme avec réserves')
+  })
+
+  it.each([
+    ['Admin Ventes (droit refusé)', { peut_lever_reserve: false }, false],
+    ['Responsable (droit servi)', { peut_lever_reserve: true }, true],
+    ['droit non servi', {}, true],
+  ])('P410-04 — %s : « Lever » et « Ajouter » suivent le verdict du serveur', async (_nom, droits, offerts) => {
+    api.getChantierReception.mockResolvedValueOnce({ data: droits })
+    const reserve = { ...CI.reserves[0], statut: 'ouverte', origine: 'recette', retrait: null }
+    api.getReservesChantier.mockResolvedValueOnce({ data: [reserve] })
+    const dialog = await ouvrirModifier(userEvent.setup(), CHANTIER_BT, { ...CI, reserves: [reserve] }, ESSAIS_VRAIS)
+    const panneau = within(within(dialog).getByTestId('recette-reserves'))
+    expect(await panneau.findByText(reserve.description)).toBeInTheDocument()
+    await waitFor(() => expect(panneau.queryAllByText('Votre compte ne peut ni ajouter ni lever une réserve.')).toHaveLength(offerts ? 0 : 1))
+    expect(panneau.queryAllByRole('button', { name: /^Lever/ })).toHaveLength(offerts ? 1 : 0)
+    expect(panneau.queryAllByRole('button', { name: 'Ajouter la réserve' })).toHaveLength(offerts ? 1 : 0)
   })
 
   it('ACHT1528 · réserve retirée : lisible « Retirée » sans geste, et « conforme avec réserves » reste refusé', async () => {

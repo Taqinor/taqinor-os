@@ -656,6 +656,20 @@ class ReceptionChantierTests(TestCase):
         # la route l'accepte, l'écran le lui offre.
         self.assertIs(self._reception(self.technicien)['peut_lever_reserve'], True)
 
+    def test_p410_04_lever_et_ajouter_suivent_le_droit_servi(self):
+        """La fiche de recette et la Réception lisent ``peut_lever_reserve`` pour
+        « Lever » ET « Ajouter » : les deux routes rendent ce verdict-là."""
+        for role, permis in (('Admin Ventes', False), ('Responsable', True)):
+            with self.subTest(role=role):
+                user = self._user(role)
+                reserve = self._reserve(f'Réserve {role}')
+                url = f'{BASE}{self.inst.id}/reserves/'
+                self.assertIs(self._reception(user)['peut_lever_reserve'], permis)
+                r = _auth(user).post(url, {'description': 'Cache à poser'}, format='json')
+                self.assertEqual(r.status_code, 201 if permis else 403)
+                r = _auth(user).post(f'{url}{reserve.id}/lever/', {}, format='json')
+                self.assertEqual(r.status_code, 200 if permis else 403)
+
     def test_acht1528_apres_signature_le_directeur_seul_en_passe_outre(self):
         """ROUGE sans les champs du lot srv-terrain (voir plus haut)."""
         reserve = self._reserve()

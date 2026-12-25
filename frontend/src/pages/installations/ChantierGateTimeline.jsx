@@ -269,7 +269,7 @@ function ComparaisonRecette({ comparaison, energie }) {
   )
 }
 
-function ReservesPanel({ installationId, reserves: lues, illisibles = false, ficheOuverte, onChange }) {
+function ReservesPanel({ installationId, reserves: lues, illisibles = false, peutGerer = true, ficheOuverte, onChange }) {
   const reserves = lues ?? []
   const [desc, setDesc] = useState('')
   const [bloquante, setBloquante] = useState(false)
@@ -351,7 +351,7 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
               {r.responsable && (
                 <span className="text-muted-foreground">responsable {r.responsable}</span>
               )}
-              {estReserveOuverte(r) && (
+              {peutGerer && estReserveOuverte(r) && (
                 <Button type="button" size="sm" variant="outline" disabled={busy}
                         aria-label={`Lever la réserve ${r.description}`}
                         onClick={() => lever(r.id)}>
@@ -362,7 +362,9 @@ function ReservesPanel({ installationId, reserves: lues, illisibles = false, fic
           ))}
         </ul>
       )}
-      {ficheOuverte ? (
+      {!peutGerer ? (
+        <p className="m-0 text-sm text-muted-foreground">Votre compte ne peut ni ajouter ni lever une réserve.</p>
+      ) : ficheOuverte ? (
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="reserve-description">Réserve à ajouter</Label>
@@ -414,6 +416,16 @@ function RecetteDialog({
   // sont relues sur le chantier à l'ouverture. `null` = pas encore lues.
   const [reserves, setReserves] = useState(reservesInit ?? record?.reserves ?? null)
   const [reservesIllisibles, setReservesIllisibles] = useState(false)
+  // P410-04 — le verdict du serveur, lu là où la Réception le lit (`peut_lever_reserve`) ; « Ajouter »
+  // passe les deux mêmes gardes que « Lever ». Champ absent ou lecture en échec : gestes affichés.
+  const [peutGererReserves, setPeutGererReserves] = useState(true)
+  useEffect(() => {
+    let vivant = true
+    Promise.resolve().then(() => installationsApi.getChantierReception(installationId))
+      .then((r) => { if (vivant) setPeutGererReserves(r?.data?.peut_lever_reserve !== false) })
+      .catch(() => {})
+    return () => { vivant = false }
+  }, [installationId])
   useEffect(() => {
     let vivant = true
     Promise.resolve().then(() => installationsApi.getReservesChantier(installationId))
@@ -670,7 +682,7 @@ function RecetteDialog({
           </div>
 
           <ReservesPanel installationId={installationId} reserves={reserves} illisibles={reservesIllisibles}
-                         ficheOuverte={Boolean(ficheId)} onChange={setReserves} />
+                         peutGerer={peutGererReserves} ficheOuverte={Boolean(ficheId)} onChange={setReserves} />
 
           {/* ── Relevés I-V par string (FG275) ── */}
           <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
