@@ -575,8 +575,9 @@ export default function ReceptionChantier() {
                     aria-label={`Retirer la réserve : ${r.description}`}
                     onClick={() => { setMotif(''); setMotifRefuse(false); setARetirer(r) }}>Retirer</button>
                 )}
-                {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). */}
-                {!r.retrait && r.statut === 'ouverte' && inst.peut_remplir === true && (
+                {/* RC7-3 — mêmes droits que la création (`peut_remplir` servi). Levée ou retirée : au Directeur seul,
+                    par le dialogue « Passer outre » que le refus du serveur ouvre (E7). */}
+                {((!r.retrait && r.statut === 'ouverte') || estDirecteur) && inst.peut_remplir === true && (
                   <button type="button" className="ch-reception__bouton" disabled={occupe}
                     aria-label={`Modifier la réserve : ${r.description}`} onClick={() => setAModifier(r)}>Modifier</button>
                 )}

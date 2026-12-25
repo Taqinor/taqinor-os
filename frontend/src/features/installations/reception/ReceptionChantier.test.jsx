@@ -706,6 +706,35 @@ describe('ACHT1380 — Réception avec le client', () => {
     expect(screen.queryByRole('button', { name: /^Modifier la réserve/ })).toBeNull()
   })
 
+  // E7 — une réserve close (levée ou retirée) : « Modifier » au Directeur seul, le serveur la garde de même.
+  it.each([
+    ['Directeur', ['journal_activite_voir', 'installation_gerer'], true],
+    ['Responsable', ['installation_gerer'], false],
+  ])('E7 · réserve close, compte %s : « Modifier » offert = %s', async (roleNom, permissions, offert) => {
+    const recu = reponseContrat('installations', 'chantier_reception', 'exemple_avant_signature').data
+    const rendue = reponseContrat('installations', 'chantier_reserve_modifier').data
+    const ouverte = { ...rendue, id: 15, description: 'Rayure sur le cadre', statut: 'ouverte', retrait: null }
+    const levee = { ...ouverte, id: 16, description: 'Trappe refermée', statut: 'resolue' }
+    const retiree = { ...ouverte, id: 17, description: 'Saisie en double', retrait: { le: '2026-12-24', par: 'Agent', motif: 'doublon' } }
+    preparer({ inst: chantier({ peut_remplir: true }) })
+    installationsApi.getChantierReception.mockResolvedValue({ data: { ...recu, reserves: [ouverte, levee, retiree] } })
+    installationsApi.modifierReserveChantier.mockResolvedValue({ data: { ...levee, description: 'Trappe refermée et peinte' } })
+    monter({ user: { id: 1 }, role: 'responsable', role_nom: roleNom, permissions })
+    const modifier = (r) => screen.queryByRole('button', { name: `Modifier la réserve : ${r.description}` })
+    await screen.findByText(ouverte.description)
+    fireEvent.click(document.querySelector('.ch-reception__levees'))
+    expect(await screen.findByText(levee.description)).toBeInTheDocument()
+    expect(modifier(ouverte)).not.toBeNull() // l'ouverte reste modifiable par l'équipe
+    expect(modifier(levee) !== null).toBe(offert)
+    expect(modifier(retiree) !== null).toBe(offert)
+    if (!offert) return
+    fireEvent.click(modifier(levee))
+    fireEvent.change(await screen.findByLabelText('Texte de la réserve'), { target: { value: 'Trappe refermée et peinte' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(installationsApi.modifierReserveChantier)
+      .toHaveBeenCalledWith(101, 16, { description: 'Trappe refermée et peinte', bloquante: levee.bloquante }))
+  })
+
   // Tour 5, RC5-2 — responsable et délai : avant les boutons (plus sous « Ajouter »), avec un cadre.
   it('tour 5 RC5-2 · les précisions d\'une réserve sont avant « Ajouter » et encadrées ; temps 3 courant : libellé court', async () => {
     preparer()
