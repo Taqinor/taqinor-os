@@ -1035,3 +1035,35 @@ class EcrituresOuvertesTests(TestCase):
                 company=self.company, installation=self.inst, created_by=self.chef,
                 technicien=self.iv.technicien, equipe_ref=self.iv.equipe_ref)
         self.assertEqual(compter(), une)
+
+
+class PassageDeLApercuTests(SimpleTestCase):
+    """ACHT1963 / D-CHL5-59 (b) — le passage signé d'une photo de l'aperçu du
+    bureau. Sans base."""
+
+    def test_dix_minutes_une_photo_une_societe(self):
+        import time
+        from django.core import signing
+        from apps.installations.photos_client import lire_apercu, signer_apercu
+        passage, maintenant = signer_apercu(4, 9), time.time()
+        for secondes, attendu in ((0, (4, 9)), (590, (4, 9)), (610, None)):
+            with self.subTest(secondes=secondes), mock.patch(
+                    'django.core.signing.time.time', return_value=maintenant + secondes):
+                self.assertEqual(lire_apercu(passage), attendu)
+        autre = signer_apercu(4, 10).split(':')[0]
+        for faux in (signing.dumps([4, 9]), 'a:b:c', ':'.join([autre, *passage.split(':')[1:]])):
+            self.assertIsNone(lire_apercu(faux), faux)   # signé ailleurs, inventé, photo changée
+
+    def test_les_journaux_masquent_le_passage(self):
+        import re
+        from apps.installations.photos_client import URL_PUBLIQUE, signer_apercu
+        from apps.installations.public_urls import CHEMINS_SENSIBLES
+        (_, motif, remplacement), = CHEMINS_SENSIBLES
+        self.assertEqual(re.sub(motif, remplacement, URL_PUBLIQUE.format(token=signer_apercu(4, 9))),
+                         URL_PUBLIQUE.format(token='<masqué>'))
+
+    def test_un_passage_perime_ne_lit_aucune_photo(self):
+        from apps.installations import photos_client
+        with mock.patch.object(photos_client, 'PhotoClient') as table:
+            self.assertIsNone(photos_client.photo_publique('a:b:c'))
+        table.objects.filter.assert_not_called()

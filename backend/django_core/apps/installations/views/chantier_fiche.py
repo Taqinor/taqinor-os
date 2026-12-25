@@ -107,7 +107,7 @@ class ChantierFicheMixin(EcritureSansMentionMixin):
     def suivi_client(self, request, pk=None):
         """ACHT1370 — ce que voit le client (contrat ``chantier_suivi_client.json``),
         IDENTIQUE à la clé ``suivi_client`` du lien public, sauf l'adresse des
-        photos (lues par la session) ; autre société ou hors portée ⇒ 404."""
+        photos (signée, dix minutes) ; autre société ou hors portée ⇒ 404."""
         from ..photos_client import apercu_du_bureau
         from ..suivi_client import suivi_client
         chantier = self.get_object()
