@@ -32,6 +32,11 @@ Conception :
     servent de point d'atterrissage à toutes les pièces importées. Le mapping
     Attachment→Document est conservateur : nom = nom de fichier, description
     rappelant l'origine + la cible, auteur = `uploaded_by`.
+
+  * DÉCISION — le son d'un mémo réservé au bureau (son texte porte un montant)
+    n'est PAS importé : le dossier d'atterrissage se lit sans le droit de voir
+    les prix. La pièce est sautée sans marqueur et comptée à part ; elle sera
+    importée si le mémo cesse d'être réservé.
 """
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -71,11 +76,14 @@ def _ensure_landing_folder(company):
 def import_attachments(company=None, dry_run=False):
     """Importe les pièces jointes (d'une société ou de toutes) dans la GED.
 
-    Retourne un dict de compteurs : ``{'documents', 'liens', 'skipped'}``.
+    Retourne un dict de compteurs : ``{'documents', 'liens', 'skipped',
+    'reserves'}`` (``reserves`` : sons de mémos réservés au bureau, sautés).
     Idempotent — une pièce jointe déjà importée (même `file_key` dans la même
     société) est comptée dans ``skipped`` et ne crée rien.
     """
-    counters = {'documents': 0, 'liens': 0, 'skipped': 0}
+    from apps.installations.selectors_sons import sons_reserves_au_bureau
+    counters = {'documents': 0, 'liens': 0, 'skipped': 0, 'reserves': 0}
+    sons_reserves = sons_reserves_au_bureau(company)
 
     qs = Attachment.objects.select_related('content_type').all()
     if company is not None:
@@ -89,6 +97,10 @@ def import_attachments(company=None, dry_run=False):
         if att_company is None:
             # Pièce jointe sans société : pas de référentiel GED cible — on saute.
             counters['skipped'] += 1
+            continue
+
+        if att.pk in sons_reserves:
+            counters['reserves'] += 1
             continue
 
         # ACEL61 — marqueur relu AVANT le file_key : importée puis purgée
@@ -231,4 +243,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f'{prefix}Documents importés : {counters["documents"]} ; '
             f'liens créés : {counters["liens"]} ; '
-            f'ignorés (déjà importés / sans société) : {counters["skipped"]}.'))
+            f'ignorés (déjà importés / sans société) : {counters["skipped"]} ; '
+            f'sons de mémos réservés au bureau, non importés : {counters["reserves"]}.'))
