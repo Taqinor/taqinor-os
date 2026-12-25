@@ -1867,6 +1867,7 @@ def avertissements(acte, contenu=None, lecture=None):
     figes = montants_figes(acte, lecture)
     if figes:
         sortie.append(message_montants_figes(figes))
+    sortie += F.avertissement_montant_tape(acte)
     if isinstance((acte.surcharges or {}).get('articles'), list):
         contenu_fr, ctx, etat = _construire(acte, 'fr', lecture, interne=True)
         sortie += message_masques(etat['masques'], ctx, _textes('fr'),
