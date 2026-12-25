@@ -842,6 +842,7 @@ class CarteEtFicheMemeEtapeTests(TestCase):
         self.assertTrue(self.api.get(f'{BASE}{inst.pk}/').data['pret_a_poser']['ok'])
         pose = f'Pose prévue le {_jour(demain)}'
         verifier('confirmer_pose', 'a_surveiller', f'{pose}, à confirmer avec le client',
+                 'Tout est prêt de notre côté. '
                  f"Pose du {_jour(demain)} : le client n'a pas encore confirmé.")
         confirmation_pose.enregistrer_reponse(
             inst, demain, canal=Canal.LIEN_CLIENT, date_proposee=autre)

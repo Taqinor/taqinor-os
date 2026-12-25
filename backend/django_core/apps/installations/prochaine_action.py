@@ -141,6 +141,8 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
     ]
     ok = all(p[1] for p in points if p[0] != 'dossier_82_21' and not liste_a_renseigner(p[0], p[3]))
     dossier = avertissement_dossier(faits)
+    # Maquette : « Tout est prêt de notre côté. » ne se dit que les quatre points acquis.
+    tout_pret = fiche and all(p[1] for p in points)
     du_client = _point_du_client(faits.get('confirmation')) if fiche else None
     points += [du_client] if du_client else []
     pret = {'ok': ok,
@@ -149,10 +151,11 @@ def _assembler(installation, resume, montant_acompte, faits, montants, ecrire=Fa
                        for c, ok, lib, val in points]}
     return {'pret_a_poser': pret,
             'avertissement_dossier': f'{dossier[0].upper()}{dossier[1:]}' if dossier else None,
-            'prochaine_action': _prochaine(installation, faits, montants, ecrire)}
+            'prochaine_action': _prochaine(installation, faits, montants, ecrire, tout_pret)}
 
 
-def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire=False):
+def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire=False,
+                    tout_pret=False):
     """L'habillage de « poser » et de « confirmer la pose » (titre avec le nom,
     raison en détail). ``cle`` est celle rendue par ``etape_utile`` ; absente,
     la même règle (``carte_chantier.cle_de_pose``) la donne. ``ecrire`` : le
@@ -161,12 +164,15 @@ def _action_de_pose(installation, date, confirmation, montants, cle=None, ecrire
     sur la date prévue : si le client en propose une autre, le geste est de
     replanifier, pas de lui rappeler la date qu'il refuse. Client opposé au
     contact : aucun rappel offert (la route le refuserait) ; la date qu'il
-    propose lui-même se replanifie au planning, sans le prévenir."""
+    propose lui-même se replanifie au planning, sans le prévenir. ``tout_pret`` :
+    il ne manque que sa réponse, la fiche le dit d'abord."""
     from .carte_chantier import cle_de_pose
     if (cle or cle_de_pose(confirmation)) == 'poser':
         # Phrases FABRIQUÉES par le serveur : pas un texte libre, jamais jugées.
         return _action('poser', TexteLu(f'Poser le {_jour(date)}'), None, 'ouvrir_planning', montants)
     detail = f"Pose du {_jour(date)} : le client n'a pas encore confirmé."
+    if tout_pret:
+        detail = f'Tout est prêt de notre côté. {detail}'
     geste = 'envoyer_rappel_whatsapp'
     proposee = (confirmation or {}).get('date_proposee')
     if proposee:
@@ -189,7 +195,7 @@ def _confirmer_avec(installation):
     return f'Confirmer la pose avec {nom}' if nom else 'Confirmer la pose avec le client'
 
 
-def _prochaine(installation, faits, montants, ecrire=False):
+def _prochaine(installation, faits, montants, ecrire=False, tout_pret=False):
     """L'étape décidée par ``carte_chantier.etape_utile``, avec le titre, le
     détail et le geste de la fiche. ``None`` : annulé ou clôturé."""
     from .carte_chantier import (
@@ -220,7 +226,8 @@ def _prochaine(installation, faits, montants, ecrire=False):
         dossier = avertissement_dossier(faits)
         detail = phrase_finie(f'Attention : {dossier}') if dossier else None
     elif cle in ('confirmer_pose', 'poser'):
-        return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire)
+        return _action_de_pose(installation, date, faits.get('confirmation'), montants, cle, ecrire,
+                               tout_pret)
     elif cle == 'terminer_pose':
         # Fini sur le toit, pas par un message : aucun geste de la liste fermée
         # ne termine une pose, donc aucun bouton (l'écran dit qui agit).
