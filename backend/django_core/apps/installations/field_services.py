@@ -618,8 +618,10 @@ def _slot_of_attachment(att):
 
 
 def display_filename(att):
-    """Nom de fichier sans le préfixe technique de créneau."""
-    name = att.filename or ''
+    """Nom de fichier sans le préfixe technique de créneau, ni le montant qu'un
+    lecteur sans le droit des prix ne lit pas (``records.selectors.nom_lu``)."""
+    from apps.records.selectors import nom_lu
+    name = nom_lu(att)
     if name.startswith(_SLOT_PREFIX) and _SLOT_SEP in name:
         return name.split(_SLOT_SEP, 1)[1]
     return name

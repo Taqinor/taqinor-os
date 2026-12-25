@@ -75,6 +75,11 @@ class SansBaseTests(SimpleTestCase):
                 (DEVIS, pdf, BUREAU.pk, DEVIS_MASQUE, True),
                 (DEVIS, '', None, DEVIS_MASQUE, True),
                 (DEVIS, pdf, TECH.pk, DEVIS, False),
+                ('acompte_12000.pdf', pdf, BUREAU.pk, f'acompte {T.MENTION}.pdf', True),
+                ('slot:panneaux_en_pose|acompte_12000.jpg', jpg, BUREAU.pk,
+                 f'slot:panneaux_en_pose|acompte {T.MENTION}.jpg', False),
+                ('acompte_12000.pdf', pdf, TECH.pk, 'acompte_12000.pdf', False),
+                ('IMG_20261225_143022.pdf', pdf, BUREAU.pk, 'IMG_20261225_143022.pdf', False),
                 (photo, jpg, BUREAU.pk, f'reçu {T.MENTION}.jpg', False),
                 ('PV-2026-0042.pdf', pdf, BUREAU.pk, 'PV-2026-0042.pdf', False)):
             piece = Attachment(pk=7, filename=nom, mime=mime, uploaded_by_id=auteur)

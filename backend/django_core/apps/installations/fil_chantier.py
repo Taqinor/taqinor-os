@@ -139,6 +139,7 @@ def _photos(photos):
     ``MAX_VIGNETTES`` vignettes (ACHT1413). L'URL est celle que sert
     ``records`` (``AttachmentSerializer``, même origine, lisible par tout rôle
     qui lit la fiche), jamais une adresse fabriquée ici ; le compte reste ``n``."""
+    from apps.records.selectors import nom_lu
     from apps.records.serializers import AttachmentSerializer
     url_de = AttachmentSerializer().get_url
     groupes = {}
@@ -151,7 +152,7 @@ def _photos(photos):
                       f"{n} photo{'s' if n > 1 else ''} ajoutée{'s' if n > 1 else ''}",
                       auteur=_nom(lot[0].uploaded_by),
                       vignettes=[{'id': p.id, 'url': url_de(p),
-                                  'nom': p.filename}
+                                  'nom': nom_lu(p)}
                                  for p in lot[:MAX_VIGNETTES]])
 
 

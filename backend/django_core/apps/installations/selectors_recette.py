@@ -107,7 +107,8 @@ def _photo(piece, base):
     (``views.fichiers_reserves``). ``None`` sans photo."""
     if piece is None:
         return None
-    return {'id': piece.pk, 'url': f'{base}/photo/fichier/', 'nom': piece.filename}
+    from apps.records.selectors import nom_lu
+    return {'id': piece.pk, 'url': f'{base}/photo/fichier/', 'nom': nom_lu(piece)}
 
 
 def _memo(memo, base):

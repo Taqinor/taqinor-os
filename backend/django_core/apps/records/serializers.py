@@ -9,12 +9,13 @@ from rest_framework import serializers
 from core.mixins import SameCompanyFKSerializerMixin
 from core.champs_stricts import (
     ChampsStrictsSansDecimalMixin, IdInconnu404Mixin, TexteLie)
-from core.texte_libre import SansMontantMixin, sans_montant
+from core.texte_libre import SansMontantMixin
 
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
 )
+from .selectors import nom_lu
 
 logger = logging.getLogger(__name__)
 
@@ -343,8 +344,7 @@ class AttachmentSerializer(serializers.ModelSerializer):
         # interne sans le droit des prix, en clair pour qui l'a déposé.
         donnees = super().to_representation(instance)
         requete = self.context.get('request')
-        donnees['filename'] = sans_montant(
-            instance.filename, getattr(requete, 'user', None), instance, 'filename')
+        donnees['filename'] = nom_lu(instance, getattr(requete, 'user', None))
         return donnees
 
 

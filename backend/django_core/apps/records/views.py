@@ -39,7 +39,7 @@ from .openapi import (
     CibleModelField, CibleQuerySerializer, ParsersParActionMixin,
     SourceApprobationField, cible_corps_ou_400, cible_requete_ou_400, paginee,
 )
-from .selectors import document_reserve_au_bureau
+from .selectors import document_reserve_au_bureau, nom_lu
 from .serializers import (
     ActivitySerializer, ActivityTypeSerializer, AttachmentSerializer,
     ChatterActivitySerializer, CommentSerializer, FollowerSerializer,
@@ -1272,7 +1272,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
             return Response({'detail': err}, status=status.HTTP_404_NOT_FOUND)
         resp = HttpResponse(
             data, content_type=att.mime or 'application/octet-stream')
-        nom = sans_montant(att.filename, request.user, att, 'filename')
+        nom = nom_lu(att, request.user)
         safe_name = (nom or 'fichier').replace('"', '')
         resp['Content-Disposition'] = f'inline; filename="{safe_name}"'
         resp['X-Content-Type-Options'] = 'nosniff'

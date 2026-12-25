@@ -33,6 +33,7 @@ from . import _openapi as oa
 
 MESSAGE_CHOIX_RESERVE = (
     "Seule l'équipe de l'intervention choisit les photos pour le client.")
+MESSAGE_DOCUMENT_RESERVE = "Document réservé au bureau : son nom porte un montant."
 
 
 class ChoixPhotosRequete(serializers.Serializer):
@@ -124,6 +125,7 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
 
     @oa.extend_schema(responses={(200, '*/*'): oa.OpenApiTypes.BINARY})
     def get(self, request, pk, photo_id):
+        from apps.records.selectors import document_reserve_au_bureau
         from apps.records.storage import fetch_attachment
 
         from ..gps_tracking_service import membre_de_l_intervention
@@ -134,6 +136,8 @@ class PhotoInterventionView(oa.JsonOnlyMixin, APIView):
         att = (photos_client.photo_de_l_intervention(intervention, photo_id)
                if 1 <= int(photo_id) <= oa.ID_MAX else None)
         _refuser_son_reserve(intervention, att, request)
+        if att is not None and document_reserve_au_bureau(att, request.user):
+            raise PermissionDenied(refus_de_role(MESSAGE_DOCUMENT_RESERVE))
         data = fetch_attachment(att.file_key)[0] if att is not None else None
         if not data:
             raise NotFound('Photo introuvable.')

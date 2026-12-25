@@ -1540,6 +1540,18 @@ class PhotosClientTests(TestCase):
         self.assertEqual((r.status_code, r.content), (200, b'image'))
         self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
 
+    def test_un_document_au_nom_reserve_n_est_pas_servi_au_technicien(self):
+        from unittest import mock
+
+        from apps.installations.views.photos_client import MESSAGE_DOCUMENT_RESERVE
+        a = self._photo(nom='devis 45 000 DH.pdf')
+        type(a).objects.filter(pk=a.pk).update(
+            mime='application/pdf', uploaded_by=self.directeur)
+        with mock.patch('apps.records.storage.fetch_attachment', return_value=(b'pdf', None)):
+            refus, servi = self._fichier(self.technicien, a), self._fichier(self.directeur, a)
+        self.assertEqual((refus.status_code, refus.json()['detail']), (403, MESSAGE_DOCUMENT_RESERVE))
+        self.assertEqual((servi.status_code, servi.content), (200, b'pdf'))
+
     def test_un_technicien_sans_lien_avec_l_intervention_ne_lit_pas_la_photo(self):
         from unittest import mock
         a = self._photo()
