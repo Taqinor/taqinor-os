@@ -1211,6 +1211,20 @@ class ListeDesDevisCasCTest(SimpleTestCase):
                 self.assertEqual((ligne['kwc_actuel'], ligne['kwc_juste']), (5.76, 5.72))
                 self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_RACINE, commande.MOTIF_C_SANS_PRIX)))
 
+    def test_sans_puissance_a_la_racine_le_motif_parle_des_pans(self):
+        """Sans ``result.kwc``, ce que lisait la resynchronisation est le kWc écrit sur les pans : le motif ne
+        parle pas d'une racine que le document ne porte pas."""
+        from apps.calepinage.management.commands import lister_devis_deux_productions as commande
+
+        layout = {'modules': [{'id': 'a', 'produitId': 1, 'pmaxWc': 715}], 'panelWatt': 715,
+                  'zones': [{'id': 'z', 'label': 'z',
+                             'geometry': {'count': 8, 'kwc': 5.76, 'azimuthDeg': 180, 'tiltDeg': 15}}],
+                  'result': {'panels': 8}}
+        ligne = commande.ligne_c({'devis': 7}, layout)
+        self.assertEqual((ligne['cas'], ligne['kwc_actuel'], ligne['kwc_juste']), ('C', 5.76, 5.72))
+        self.assertNotIn('puissance écrite à la racine du document différente', ligne['motif'])
+        self.assertEqual(ligne['motif'], '; '.join((commande.MOTIF_C_PANS, commande.MOTIF_C_SANS_PRIX)))
+
 
 class GardeProductionNulleTest(SimpleTestCase):
     """Lot 70 (garde de récursion de ``selectors_devis.production_nulle_du_calepinage``) — servir le résultat relit la

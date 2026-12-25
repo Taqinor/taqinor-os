@@ -41,10 +41,11 @@ du devis lit le kWc INSTALLÉ (``geometrie.lire_layout`` : pans + surfaces au so
 * ``ecart_prix_ttc`` reste VIDE, motif dit : aucune fonction existante ne chiffre ce devis corrigé
   sans écrire (``ventes.services.apercu_de_resynchronisation`` joue la synchro en base puis l'annule,
   et ne recalcule les câbles que si le nombre de panneaux change) ;
-* listé quand les deux kWc diffèrent, sous l'un de deux motifs : surfaces de pose hors toit portant des
+* listé quand les deux kWc diffèrent, sous l'un de trois motifs : surfaces de pose hors toit portant des
   modules, ou pans « existant » que la racine comptait (l'écart dépasse la moitié de leur puissance)
-  (``MOTIF_C``) ; sinon, la racine ``result.kwc`` ne vaut pas nombre × puissance de la fiche des modules
-  posés (``MOTIF_C_RACINE`` : document à rafraîchir).
+  (``MOTIF_C``) ; sinon la racine ``result.kwc`` ne vaut pas nombre × puissance de la fiche des modules
+  posés (``MOTIF_C_RACINE``) ; sinon, sans racine, c'est le kWc écrit sur les pans qui ne le vaut pas ou
+  qui manque (``MOTIF_C_PANS``).
 
 Rien n'est écrit : toute requête d'écriture est REFUSÉE pendant la lecture et le devis concerné est
 listé avec ce motif ; aucune tâche n'est lancée, aucun rendu n'est rangé. Aucun nom de client dans
@@ -92,6 +93,9 @@ MOTIF_C_RACINE = ("puissance écrite à la racine du document différente de la 
                   "(nombre × puissance de la fiche), sans qu'une surface au sol ou un pan existant l'explique : "
                   "document à rafraîchir ; une resynchronisation antérieure a pu dimensionner les câbles sur "
                   "la racine")
+MOTIF_C_PANS = ("aucune puissance écrite à la racine du document : la puissance écrite sur les pans est absente "
+                "ou différente de celle des modules posés (nombre × puissance de la fiche) : document à rafraîchir ; "
+                "une resynchronisation antérieure a pu dimensionner les câbles sur la puissance écrite")
 MOTIF_C_SANS_PRIX = ("écart de prix TTC non calculé : aucune fonction ne chiffre le devis corrigé sans "
                      "écrire en base")
 MOTIF_C_KWC_INCONNU = "kWc installé inconnu : une surface au sol pavée n'a pas de puissance module"
@@ -224,7 +228,7 @@ def ligne_c(entete, layout):
     """(C) La ligne du devis dont le kWc que lisait la resynchronisation (``result`` racine, sinon le kWc
     des pans) diffère du kWc des panneaux VENDUS qu'elle lit aujourd'hui (lot 69, critique point 7) ;
     ``None`` sinon. Le motif dit la cause : surfaces au sol, ou pans « existant » comptés par la racine ; sinon
-    la racine du document porte un autre chiffre que les modules posés.
+    la racine du document, ou sans elle les pans, portent un autre chiffre que les modules posés.
     Pure : aucune requête."""
     from apps.calepinage.selectors_devis import kwc_de_la_resynchro
 
@@ -234,7 +238,10 @@ def ligne_c(entete, layout):
     actuel, juste = _kwc(lu['avant']) or None, _kwc(lu['vendu']) or None
     if actuel == juste:
         return None
-    cause = MOTIF_C if _surfaces_ou_pans_existants(layout, actuel, juste) else MOTIF_C_RACINE
+    if _surfaces_ou_pans_existants(layout, actuel, juste):
+        cause = MOTIF_C
+    else:
+        cause = MOTIF_C_RACINE if (layout.get('result') or {}).get('kwc') else MOTIF_C_PANS
     motif = '; '.join(m for m in (cause, MOTIF_C_SANS_PRIX, '' if juste else MOTIF_C_KWC_INCONNU) if m)
     return dict(entete, cas='C', valeur_actuelle_kwh='', valeur_future_kwh='', ecart_kwh='', ecart_pct='',
                 effet_economies='', kwc_actuel=_cellule(actuel), kwc_juste=_cellule(juste), ecart_prix_ttc='',
