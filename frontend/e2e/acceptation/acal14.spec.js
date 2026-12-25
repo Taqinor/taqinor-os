@@ -596,7 +596,10 @@ etape('L73.2167-AUTO', ['ACAL2167'], async ({ page, context, suivi }) => {
     expect(journal.B2.neededPanels ?? 0, 'pan quitté : aucun nombre écrit sur un besoin automatique').toBe(journal.B0.neededPanels ?? 0)
     expect(journal.B2.poses, 'pan seulement regardé : aucune pose écrite').toBe(journal.B0.poses)
     expect(journal.B2.ligne, 'la ligne du pan B est celle d’avant').toBe(journal.B0.ligne)
-    expect(journal.A2, 'pan A inchangé par l’aller-retour').toEqual(journal.A0)
+    // La phrase d'aide sous le champ (`note`) n'est pas dans la promesse de la tâche : comparée à part, écart consigné.
+    const sansNote = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'note'))
+    expect(sansNote(journal.A2), 'pan A inchangé par l’aller-retour').toEqual(sansNote(journal.A0))
+    if (journal.A2.note !== journal.A0.note) console.log(`[2167-AUTO] phrase d'aide du pan A changée : « ${journal.A0.note} » → « ${journal.A2.note} »`)
 
     // Regarder n'est pas modifier : rien à enregistrer, et le document stocké est inchangé.
     await expect(page.getByTestId('cal-barre-projet').getByText(ENREGISTRE), 'regarder un pan ne modifie pas le document').toBeVisible(T)

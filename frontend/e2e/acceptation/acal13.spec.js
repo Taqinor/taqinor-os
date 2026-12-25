@@ -623,6 +623,8 @@ def sans_cle(o):
         return n + sum(sans_cle(v) for v in o.values())
     return n + sum(sans_cle(v) for v in o) if isinstance(o, list) else n
 c = Calepinage.objects.filter(company=${SOC}, titre__startswith='cloud8-C 2173-${tag}-').order_by('-pk').first()
+import copy
+d_origine = copy.deepcopy(c.resultat)
 retirees = sans_cle(c.resultat)
 c.save()
 cl = APIClient()
@@ -636,6 +638,8 @@ with mock.patch.object(devis_apercu, 'onduleur_du_devis', noter):
     for essai in range(3):
         lectures.append(0)
         statuts.append(cl.get('/api/django/calepinage/calepinages/', {'page_size': 50, 'q': '2173-${tag}'}, HTTP_HOST='localhost').status_code)
+c.resultat = d_origine
+c.save()
 sortie({'retirees': retirees, 'apercus_par_lecture': lectures, 'statuts': statuts})`)
   console.log(`[ACAL2173] ancienne simulation sans la clé : ${J(repli)}`)
   expect(repli.retirees).toBeGreaterThan(0)

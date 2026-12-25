@@ -335,7 +335,8 @@ sortie(vu)`)
 // ──────────────────────── ACAL2163 / ACAL1917 ───────────────────────
 const carteFacture = (page) => page.getByTestId('cal-panneaux-option-facture')
 const carteMax = (page) => page.getByTestId('cal-panneaux-option-max')
-const CHIFFRES = /(\d+) panneaux.*?([\d\s]+,\d+) kWc.*?≈ (\d+) % de la consommation/
+// Trois lectures indépendantes de l'ordre : la carte écrit la part avant ou après les panneaux selon le cas.
+const CHIFFRES = [/(\d+) panneaux/, /(\d+(?:\s\d{3})*,\d+) kWc/, /≈\s*(\d+)\s*%\s*de la consommation/]
 
 async function ouvrirPanneaux(page, id) {
   await ouvrir(page, id)
@@ -357,8 +358,9 @@ async function deuxCartes(page, moment, ecarts = null) {
     }
   }
   const lire = async (c) => {
-    const m = aplat(await c.innerText()).match(CHIFFRES)
-    return m ? [Number(m[1]), m[2], Number(m[3])] : null
+    const texte = aplat(await c.innerText())
+    const [n, kwc, part] = CHIFFRES.map((m) => texte.match(m)?.[1])
+    return n && kwc && part ? [Number(n), kwc, Number(part)] : null
   }
   const v = { facture: await lire(carteFacture(page)), max: await lire(carteMax(page)) }
   console.log(`[cartes] ${moment} : ${J(v)} | « ${aplat(await carteFacture(page).innerText())} » | « ${aplat(await carteMax(page).innerText())} »`)
