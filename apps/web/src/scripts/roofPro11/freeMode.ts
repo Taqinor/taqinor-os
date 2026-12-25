@@ -9,6 +9,7 @@
  */
 import { PERIMETER_SETBACK_M } from '../../lib/roofPro2';
 import type { Obstacle } from '../../lib/obstacles';
+import type { AxisLocks } from '../../lib/estimatorBrainV7';
 import { anneauObstacle, degagementObstacle, type LayoutPlan, type ObstacleEtendu } from './types';
 import { DEG2M, DEG2RAD } from './constants';
 import {
@@ -167,33 +168,67 @@ export interface PoseLibreFigee {
   sens?: 'portrait' | 'landscape' | 'mixed';
   /** Inclinaison de pose (°) — tenue sur toit plat seulement (sur un pan en pente, c'est la pente). */
   tiltDeg?: number;
+  /** Famille et azimut de la pose (toit plat seulement) : sans eux, un re-pavage passait une pose plein sud en
+   *  est-ouest (plus de modules) et chaque module tournait d'un quart sur son centre. */
+  family?: 'south' | 'eastwest';
+  azimuthDeg?: number;
 }
 
 const sensLisible = (v: unknown): v is 'portrait' | 'landscape' | 'mixed' => v === 'portrait' || v === 'landscape' || v === 'mixed';
 const inclinaisonLisible = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const familleLisible = (v: unknown): v is 'south' | 'eastwest' => v === 'south' || v === 'eastwest';
+/** Écart (°) au plein sud à partir duquel une pose orientée sud suit en fait le toit. */
+export const ECART_SUD_DEG = 0.5;
+type Centres = readonly { cx: number; cy: number; face?: unknown }[];
+
+/** Document d'avant sans famille ni azimut : relus de ses panneaux — des faces E/O disent l'est-ouest ; l'axe des deux
+ *  centres les plus proches dit de combien les rangées sont tournées. Moins de deux panneaux : rien n'est déduit. */
+function orientationDesCentres(panels: Centres, family: unknown): { family: 'south' | 'eastwest'; azimuthDeg?: number } | null {
+  if (!panels.length) return null;
+  const f = familleLisible(family) ? family : panels.some((p) => p.face === 'E' || p.face === 'W') ? 'eastwest' : 'south';
+  let court = Infinity, angle: number | null = null;
+  panels.forEach((a, i) => {
+    for (const b of panels.slice(i + 1)) {
+      const d = Math.hypot(b.cx - a.cx, b.cy - a.cy);
+      if (d > 0 && d < court) [court, angle] = [d, Math.atan2(b.cy - a.cy, b.cx - a.cx) / DEG2RAD];
+    }
+  });
+  if (angle === null) return { family: f };
+  const tourne = (((angle % 90) + 135) % 90) - 45; // ramené à ]-45 ; 45]
+  // Repère ENU (x à l'est, y au nord) contre azimut compté depuis le nord dans le sens horaire : signe inversé.
+  return { family: f, azimuthDeg: (f === 'eastwest' ? 90 : 180) - tourne };
+}
 
 /** Lot 22 (reprise pose libre) — `affleurante` : la pose suit un pan EN PENTE, son inclinaison est la pente du toit, pas un
  *  choix de pose. Elle n'est donc jamais figée : la figer imposait la pente quittée au toit plat (puce « Toit plat »). */
-function figee(areaId: string | null, sens: unknown, tiltDeg: unknown, affleurante = false): PoseLibreFigee | null {
+function figee(
+  areaId: string | null, sens: unknown, tiltDeg: unknown, affleurante: boolean, family: unknown, azimuthDeg: unknown,
+): PoseLibreFigee | null {
   const s = sensLisible(sens) ? sens : undefined;
   const t = !affleurante && inclinaisonLisible(tiltDeg) ? tiltDeg : undefined;
-  if (s === undefined && t === undefined) return null;
-  return { areaId, ...(s ? { sens: s } : {}), ...(t !== undefined ? { tiltDeg: t } : {}) };
+  const f = !affleurante && familleLisible(family) ? family : undefined;
+  const az = !affleurante && typeof azimuthDeg === 'number' && Number.isFinite(azimuthDeg) ? azimuthDeg : undefined;
+  if (s === undefined && t === undefined && f === undefined) return null;
+  return {
+    areaId, ...(s ? { sens: s } : {}), ...(t !== undefined ? { tiltDeg: t } : {}),
+    ...(f ? { family: f } : {}), ...(az !== undefined ? { azimuthDeg: az } : {}),
+  };
 }
 
 /** La géométrie de la pose libre telle que le plan COURANT la dessine (entrée en mode libre, pose libre retouchée). */
 export function poseLibreDuPlan(plan: LayoutPlan | null | undefined, areaId: string | null): PoseLibreFigee | null {
   if (!plan) return null;
-  return figee(areaId, plan.grid?.panelOrientation, plan.tiltDeg, plan.flush === true);
+  return figee(areaId, plan.grid?.panelOrientation, plan.tiltDeg, plan.flush === true, plan.family, plan.pack?.azimuthDeg);
 }
 
 /** La géométrie ENREGISTRÉE avec une pose libre (`geometry.mode === 'free'`) ; `null` pour une pose réseau. */
 export function poseLibreEnregistree(
-  geo: { mode?: unknown; panelOrientation?: unknown; tiltDeg?: unknown; flush?: unknown } | null | undefined,
+  geo: { mode?: unknown; panelOrientation?: unknown; tiltDeg?: unknown; flush?: unknown; family?: unknown; azimuthDeg?: unknown; panels?: Centres } | null | undefined,
   areaId: string | null,
 ): PoseLibreFigee | null {
   if (!geo || geo.mode !== 'free') return null;
-  return figee(areaId, geo.panelOrientation, geo.tiltDeg, geo.flush === true);
+  const lu = familleLisible(geo.family) && typeof geo.azimuthDeg === 'number' ? null : orientationDesCentres(geo.panels ?? [], geo.family);
+  return figee(areaId, geo.panelOrientation, geo.tiltDeg, geo.flush === true, geo.family ?? lu?.family, geo.azimuthDeg ?? lu?.azimuthDeg);
 }
 
 const NOM_DU_SENS = { portrait: 'portrait', landscape: 'paysage', mixed: 'mixte' } as const;
@@ -225,19 +260,37 @@ export function phraseToitPoseLibre(
 }
 
 /**
- * Les verrous que la pose libre FIGÉE impose au re-pavage du pan actif (sens, inclinaison sur toit plat). Vides sans
- * pose libre figée ou pour un autre pan. Le mode libre n'est PAS exigé : à la réouverture, la géométrie enregistrée est
- * posée AVANT le premier pavage (qui précède la reprise des panneaux libres). Elle est effacée en revenant aux
- * emplacements calculés et à toute reprise d'une pose réseau. Un verrou EXPLICITE de l'utilisateur passe avant
- * (l'appelant ne complète que ce qui est libre).
+ * Les verrous que la pose libre FIGÉE impose au re-pavage du pan actif (sens ; sur toit plat, inclinaison, orientation
+ * et azimut). Vides sans pose libre figée ou pour un autre pan. Le mode libre n'est PAS exigé : à la réouverture, la
+ * géométrie enregistrée est posée AVANT le premier pavage (qui précède la reprise des panneaux libres). Elle est effacée
+ * en revenant aux emplacements calculés et à toute reprise d'une pose réseau. Un verrou EXPLICITE de l'utilisateur passe
+ * avant (l'appelant ne complète que ce qui est libre : `completerVerrousPoseLibre`).
  */
 export function verrousPoseLibre(ctx: {
   activeAreaId?: string | null;
   poseLibreFigee?: PoseLibreFigee | null;
-}): { layout?: 'portrait' | 'landscape' | 'mixed'; tiltDeg?: number } {
+}): Pick<AxisLocks, 'orientation' | 'azimuthDeg' | 'tiltDeg'> & { layout?: 'portrait' | 'landscape' | 'mixed' } {
   const pin = ctx.poseLibreFigee;
   if (!pin || pin.areaId !== (ctx.activeAreaId ?? null)) return {};
-  return { ...(pin.sens ? { layout: pin.sens } : {}), ...(pin.tiltDeg !== undefined ? { tiltDeg: pin.tiltDeg } : {}) };
+  const orientation = pin.family === 'eastwest' ? 'eastwest' as const
+    : pin.family !== 'south' || pin.azimuthDeg === undefined ? undefined
+      : Math.abs(pin.azimuthDeg - 180) > ECART_SUD_DEG ? 'aligned' as const : 'south' as const;
+  return {
+    ...(pin.sens ? { layout: pin.sens } : {}), ...(pin.tiltDeg !== undefined ? { tiltDeg: pin.tiltDeg } : {}),
+    ...(orientation ? { orientation } : {}),
+    // L'est-ouest a DEUX azimuts possibles sur un toit tourné : celui de la pose est tenu.
+    ...(orientation === 'eastwest' && pin.azimuthDeg !== undefined ? { azimuthDeg: pin.azimuthDeg } : {}),
+  };
+}
+
+/** Toit plat : complète les verrous de l'utilisateur (puces Famille, Azimut, Inclinaison, Pose) par ceux de la pose
+ *  libre figée. Un axe épinglé par l'utilisateur n'est jamais repris. */
+export function completerVerrousPoseLibre(locks: AxisLocks, ctx: Parameters<typeof verrousPoseLibre>[0]): void {
+  const figes = verrousPoseLibre(ctx);
+  if (locks.layout === undefined && figes.layout) locks.layout = figes.layout;
+  if (locks.tiltDeg === undefined && figes.tiltDeg !== undefined) locks.tiltDeg = figes.tiltDeg;
+  if (locks.orientation === undefined && figes.orientation) locks.orientation = figes.orientation;
+  if (locks.orientation === figes.orientation && figes.azimuthDeg !== undefined) locks.azimuthDeg = figes.azimuthDeg;
 }
 
 /** Bascule LATTICE → LIBRE : les panneaux posés gardent EXACTEMENT leur position (aucun

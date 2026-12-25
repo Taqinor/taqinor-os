@@ -118,7 +118,7 @@ import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit
 import { heatmapAccessValues } from './shadingUi'; // ACAL552
 import { memoParCle } from './memoParCle'; import { communeGardee, horsRejeu } from './recouvrementPans'; import { autreSensDe, causeDuPanVide, contourPanENU, estTraceTropGrand, mesurerPanVide, motifPenteNord, noterMotifPanVide, noteSansBesoin, phrasePanneauxTiennent, retraitApplique, tiennentSurPan, type MotifPanVide } from './motifPanVide'; // ACAL549, ACAL1970
 import { cotesDePavage } from '../../lib/roofPro2'; import { peindreMargeAppliquee } from './alignementRangees'; // lot 64 (ACAL547)
-import { verrousPoseLibre } from './freeMode'; // ACAL1528
+import { completerVerrousPoseLibre, verrousPoseLibre } from './freeMode'; // ACAL1528
 import { carteDeLaPoseTenue, direEcartALaPose, motifPanExistant, poseAGarder, poseTenue } from './panExistant'; import { panneauxDesAutresPans } from './poseEnregistree'; import { noteTailleAuto } from './tailleAuto'; import { chiffresDeLaPose, partRaccordeeDuPan, peindreNonRaccordes, phraseNonRaccordes, raccordementServi, texteChiffresVariante } from './chiffresVariante'; import { horsTenue, horsTenueSi } from './poseRejouee'; import { sousLaMarge, tenirLAnnonce } from './poseAnnoncee'; // ACAL574, ACAL1900, ACAL1331, T4-V2-021, lot 11, O106-6
 
 // ═══════════ PV64 — TROIS VARIANTES LISIBLES DU BALAYAGE DÉJÀ CALCULÉ ═══════════
@@ -778,11 +778,9 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     if (ctx.pinned.has('tilt') && ctx.sel.tilt !== 'reco') locks.tiltDeg = ctx.sel.tilt;
     if (ctx.pinned.has('orient') && ctx.sel.orient !== 'auto') locks.layout = ctx.sel.orient as LayoutAxis;
     if (ctx.pinned.has('margin')) locks.margin = ctx.sel.margin;
-    // ACAL1528 — une pose libre garde le sens et l'inclinaison avec lesquels elle a été posée (ou enregistrée) :
-    // le re-pavage (réouverture, obstacle ajouté) ne les re-choisit plus en douce. Un verrou explicite passe avant.
-    const figee = verrousPoseLibre(ctx);
-    if (locks.layout === undefined && figee.layout) locks.layout = figee.layout;
-    if (locks.tiltDeg === undefined && figee.tiltDeg !== undefined) locks.tiltDeg = figee.tiltDeg;
+    // ACAL1528 — une pose libre garde le sens, l'inclinaison, la famille et l'azimut avec lesquels elle a été posée (ou
+    // enregistrée) : un re-pavage (réouverture, obstacle ajouté) ne les re-choisit plus. Un verrou explicite passe avant.
+    completerVerrousPoseLibre(locks, ctx);
     const besoin = ctx.neededAuto ? besoinAutoRelu(ctx.documentRelu, ctx.activeAreaId, monthlyBill()) : ctx.neededPanels; // ACAL367
     if (besoin > 0) locks.need = besoin;
     if (ctx.devisMode && ctx.cibleVendue && ctx.neededPanels <= 0) locks.needImposedZero = true;

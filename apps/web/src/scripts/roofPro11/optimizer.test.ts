@@ -2387,7 +2387,7 @@ describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouve
       expect(sensDuPlan(s.ctx)).toBe(choisi);
       expect(s.ctx.layoutPlan!.tiltDeg).toBe(30);
       expect(s.editeur.setFreeMode(true)).toBe(true);
-      expect(s.ctx.poseLibreFigee).toEqual({ areaId: 'z1', sens: choisi, tiltDeg: 30 }); // figée par l'entrée, pas à la main
+      expect(s.ctx.poseLibreFigee).toEqual({ areaId: 'z1', sens: choisi, tiltDeg: 30, family: 'eastwest', azimuthDeg: 90 }); // figée par l'entrée, pas à la main
       Object.assign(s.ctx, { pinned: new Set<string>() }); // plus aucun sens ni inclinaison épinglés
       const g0 = freeGeomFrom(s.ctx.layoutPlan, [])!;
       const empreinte = [g0.widthM, g0.depthM];
@@ -2420,6 +2420,49 @@ describe('ACAL1528 — une pose libre garde son sens et son inclinaison (réouve
         expect(libres.length).toBeGreaterThan(0);
         for (const p of libres) expect(apres).toContain(`${p.cx},${p.cy}`); // les autres restent exactement à leur place
       }
+    } finally {
+      s.remettre();
+    }
+  });
+
+  // La famille et l'azimut de la pose sont figés comme son sens : sur 9 × 7 m avec 20 modules demandés, le plein sud en
+  // loge 12 et l'est-ouest 20 — le redessin d'ombrage re-résolvait en est-ouest et chaque module tournait d'un quart.
+  it('redessin d’ombrage puis obstacle en placement libre : azimut et famille inchangés, aucun chevauchement', async () => {
+    const s = await monter();
+    try {
+      const vertices = rectRing(9, 7);
+      Object.assign(s.pan, { vertices });
+      Object.assign(s.ctx, { vertices, neededPanels: 20, neededAuto: false, pinned: new Set(['orient']), sel: { ...s.ctx.sel, orient: 'portrait' } });
+      s.ctx.pinned.add('azimuth');
+      s.ctx.sel = { ...s.ctx.sel, family: 'south', azimuth: 'south' };
+      s.opt.liveResolveFlat();
+      expect(s.editeur.setFreeMode(true)).toBe(true);
+      s.ctx.pinned.delete('azimuth'); // plus que le sens d'épinglé, comme après la puce « Portrait »
+      const pose = () => [s.ctx.layoutPlan!.family, s.ctx.layoutPlan!.pack.azimuthDeg];
+      const centres = () => s.editeur.freePanels().map((p) => `${p.cx},${p.cy}`);
+      expect(pose()).toEqual(['south', 180]);
+      const avant = centres(), fautesAvant = fautes(s.ctx);
+      s.opt.liveResolveFlat(); // le redessin d'ombrage (`redessinerEnTenant` en placement libre)
+      expect(pose()).toEqual(['south', 180]);
+      expect(centres()).toEqual(avant);
+      expect(fautes(s.ctx)).toEqual(fautesAvant);
+      const [oLng, oLat] = s.ctx.layoutPlan!.pack.origin;
+      const cible = s.editeur.freePanels()[0];
+      const cheminee = {
+        id: 'o1', type: 'cheminee', lengthM: 0.4, widthM: 0.4, heightM: 0.5,
+        centerLng: oLng + cible.cx / (DEG2M_TEST * Math.cos((oLat * Math.PI) / 180)), centerLat: oLat + cible.cy / DEG2M_TEST,
+      };
+      Object.assign(s.pan, { obstacles: [cheminee] });
+      Object.assign(s.ctx, { obstacles: [cheminee] });
+      const origineAvant = s.ctx.layoutPlan!.pack.origin, occupes = s.editeur.occupiedCenters();
+      s.opt.liveResolveFlat();
+      s.editeur.reenterCustomLayout(occupes, origineAvant);
+      expect(pose()).toEqual(['south', 180]);
+      expect(fautes(s.ctx).filter((v) => v !== 'outline')).toEqual([]);
+      // Un document d'avant sans famille ni azimut : relus de ses panneaux et de son azimut, jamais d'un défaut.
+      const geo = serializeLayout(s.ctx, null).zones[0].geometry!;
+      const ancien = { ...geo, family: undefined, azimuthDeg: undefined };
+      expect(poseLibreEnregistree(ancien, 'z1')).toMatchObject({ family: 'south', azimuthDeg: 180 });
     } finally {
       s.remettre();
     }

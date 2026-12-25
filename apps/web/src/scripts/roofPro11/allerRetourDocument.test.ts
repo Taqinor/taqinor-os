@@ -221,10 +221,14 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
   });
   const copie = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-  async function ouvrir(doc: unknown, facture: string): Promise<Api> {
+  async function ouvrir(doc: unknown, facture: string, libre = false): Promise<Api> {
     vi.resetModules();
     fakeMaps.length = 0;
     setupDom();
+    // Les boutons du placement libre, que la page porte et que le DOM du harnais n'a pas.
+    for (const id of libre ? ['rp9-layout-toggle', 'rp9-layout-mode-free', 'rp9-layout-mode-lattice'] : []) {
+      document.body.appendChild(Object.assign(document.createElement('button'), { id }));
+    }
     (document.getElementById('rp9-bill') as HTMLInputElement).value = facture;
     const init = await loadTool();
     let api: Api | null = null;
@@ -326,10 +330,17 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
       const enregistre = enregistrer(await ouvrir(documentDe([pan('z1', toit, rectangle(8, 6))], RETRAITS), '2500'));
       const g = enregistre.zones[0].geometry;
       Object.assign(g, { mode: 'free', poseManuelle: true });
+      const parPanneau = g.kwc / g.panels.length;
       g.panels.splice(1, 1);
       g.count = g.panels.length;
+      g.kwc = parPanneau * g.count;
       const relu = enregistrer(await ouvrir(enregistre, '900'));
       expect(centres(relu)).toEqual(centres(enregistre));
+      // Toute la géométrie, pas les seuls centres : azimut, famille, sens et inclinaison font les coins des modules.
+      const { kwc, ...geo } = relu.zones[0].geometry;
+      const { kwc: kwcAvant, ...geoAvant } = g;
+      expect(geo).toEqual(geoAvant);
+      expect(kwc).toBeCloseTo(kwcAvant, 9);
       expect(relu.zones[0].geometry.mode).toBe('free');
       expect(relu).toMatchObject(RETRAITS);
     });
@@ -356,6 +367,37 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
       expect(relu.zones[0].geometry.poseManuelle).toBe(false);
     });
   }
+
+  // Toit plat 9 × 7 m, 20 modules demandés : le plein sud en loge 12, l'est-ouest 20. La pose libre plein sud se
+  // rouvrait, sans un geste, en est-ouest : chaque module tournait d'un quart sur son centre.
+  const poserEnLibre = async () => {
+    const api = await ouvrir(documentDe([{ ...pan('z1', 'flat', rectangle(9, 7)), neededAuto: false, neededPanels: 20 }]), '2500', true);
+    for (const s of ['[data-orient="portrait"]', '#rp9-layout-toggle', '#rp9-layout-mode-free']) cliquer(s);
+    return enregistrer(api);
+  };
+
+  it('toit plat 9 × 7 m, besoin 20, placement libre : rouvert puis relu sous un horizon, le document reste le même', async () => {
+    const enregistre = await poserEnLibre();
+    const g = enregistre.zones[0].geometry;
+    expect(g).toMatchObject({ mode: 'free', family: 'south', azimuthDeg: 180, count: 12 });
+    const api = await ouvrir(enregistre, '2500', true);
+    await new Promise((r) => setTimeout(r, 1200)); // le redessin d'ombrage de l'ouverture, différé
+    expect(enregistrer(api).zones[0].geometry).toEqual(g);
+    api.appliquerSection('horizonProfile', { points: [{ azimuthDeg: 90, elevationDeg: 5 }, { azimuthDeg: 270, elevationDeg: 8 }] });
+    const apres = enregistrer(api).zones[0].geometry;
+    expect(apres).toMatchObject({ family: 'south', azimuthDeg: 180, tiltDeg: (g as unknown as { tiltDeg: number }).tiltDeg });
+    expect(apres.panels).toEqual(g.panels);
+  });
+
+  it('clic sur la puce Est-Ouest en placement libre : la famille change bien', async () => {
+    const api = await ouvrir(await poserEnLibre(), '2500', true);
+    await new Promise((r) => setTimeout(r, 1200));
+    vi.stubGlobal('confirm', () => true); // le changement d'axe prévient quand la pose a été retouchée : « oui »
+    cliquer('[data-family="eastwest"]');
+    expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'eastwest', azimuthDeg: 90, mode: 'free' });
+    cliquer('[data-azimuth="south"]');
+    expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'south', azimuthDeg: 180 });
+  });
 
   /* Reprise — un geste qui re-pave après la réouverture vaut le même geste sur un dossier jamais enregistré : le compte de
      la pose rouverte n'est ni un besoin, ni un plafond. */

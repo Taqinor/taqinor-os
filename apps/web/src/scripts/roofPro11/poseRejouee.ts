@@ -16,7 +16,7 @@ import { hasManualEdits } from '../../lib/layoutVariability';
 import { rendreBesoinAuto } from './besoinRouvert';
 import { DEG2M, DEG2RAD } from './constants';
 import type { Ctx } from './context';
-import { freeGeomFrom } from './freeMode';
+import { ECART_SUD_DEG, freeGeomFrom } from './freeMode';
 import { poseTenue, redessinerSansReposer } from './panExistant';
 import { sansInterdire } from './recouvrementPans';
 import type { LayoutPlan } from './types';
@@ -41,8 +41,6 @@ export interface PoseARejouer {
 
 /** Écart (m) sous lequel un emplacement du plan EST celui du panneau (le document arrondit au millimètre). */
 const MEME_PLACE_M = 2e-3;
-/** Écart (°) au plein sud à partir duquel une pose orientée sud suit en fait le toit. */
-const ECART_SUD_DEG = 0.5;
 /** Chevauchement (m) toléré entre deux panneaux voisins : bords jointifs et arrondis. */
 const JEU_M = 1e-2;
 
