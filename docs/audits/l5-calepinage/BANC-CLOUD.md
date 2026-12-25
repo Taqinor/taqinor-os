@@ -3219,3 +3219,15 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - Specs : aucune affaiblie, aucune creuse (57 à 231 `expect` par fichier, 0 skip).
 - Sécurité : 89 archives (70,9 Mo), 1 `pile/env.sh` ; aucun vrai client vu sur 18 captures ; **une capture montre un prix d'achat et une marge** (produit d'essai, écran interne).
 - **Reprenable sans les traces** : les 13 specs + `_etats.js`, les rapports de voies, `pile/README.md`, `rejeu_complet.sh`, `bouchon_pvgis.py` — par branche neuve depuis `main` et `git checkout db0589b7d2 -- <fichiers nommés>`, contrôle 0 zip / 0 `env.sh`, puis rejeu sur le `main` du jour. Ni fusion ni cherry-pick de `ff323f31c1`, `813d2bc90c`, `2c50edeac3`, `b78226b961`, `db0589b7d2`.
+
+## `cloud9-lenteurs` @ `ad30165eb7` et `lot69/cloud-lenteurs-sur-86` @ `f69ee07545` — juge Opus (joué sur `29793b5c2c` ; conflits revérifiés sur `f0d34ca399`)
+
+**`cloud9-lenteurs` NE PEUT PAS ENTRER** (2 conflits avec `main` : `services/empreinte_livrable.py`, `views/electrique.py` ; les corrections du banc y manquent : empreintes `split_dm_comp` rouges, tests neufs rouges seuls — 41 requêtes > 40). **`cloud-lenteurs-sur-86` PEUT ENTRER, par SQUASH seulement (`dump.rdb` encore dans l'historique des deux branches, commit `c36679048f`), APRÈS 2 corrections** ; elle contient `cloud9`. Lane lancée : branche neuve `lot69/cloud-lenteurs-sur-main` (squash sur `f0d34ca399` + les 2 corrections).
+
+- **Justesse : 320 documents sur 320 identiques** (45 243 modules ; planches, DXF, KML, câblage, lestage, fixation, nomenclature). **Argent : 21 devis × 3 états identiques** (lignes, totaux, étude, HTML du PDF, `/proposal`) ; 126/126 aperçus, 21/21 lectures Électrique.
+- Cache : borné à la requête, société dans la clé ; sonde à deux sociétés : aucune fuite (18/18 accès croisés en 404), document modifié entre deux requêtes relu ; 34 225 valeurs réutilisées recalculées : 0 fausse.
+- **Gain (médiane de 5 séries, machine chargée)** : aperçu résidentiel 2 718 → 1 541 ms (SQL 181 → 42) ; avec batterie 3 879 → 1 971 ; configurations-onduleur 623 → 334 ; evaluer-electrique 642 → 275 ; raccordement 501 → 304 ; prêt-à-envoyer 403 → 297 ; planche 2 000 modules 18,1 → 14,4. Sous le bruit : aperçus C&I et agricole, `equipements`, lectures d'un dossier « saisi ». **Les 58 s de la revue ne sont pas reproduites.**
+- **Correction 1 (rouge apporté, bloque la CI)** : `test_pv78_conception_lead.py:1275-1283`, 3 tests `ApercuIdentiqueTests` : les références `golden/lot69_apercu/res_*.json` datent d'avant l'alerte `suppose_orientation` de `main` (`ee3bd1ad73`) ; seul cet ajout diffère, aucun chiffre.
+- **Correction 2 (mesure affaiblie)** : `test_cal224_perf.py:153` remplace le « meilleur de 20 » de `main` par une moyenne de 5 (rouge une fois ici : 312,8 ms > 30 sur un passage du ramasse-miettes). Garder `_meilleur_temps`.
+- Aucune borne relevée, 0 test retiré, 14 ajoutés ; aucune migration ; aucun fichier interdit ; ~1 830 tests calepinage + ventes verts hors les 2 corrections ; OpenAPI strict, imports, forme, placement : verts.
+- Non vérifié : suites et identité sur `f0d34ca399` ; suite Django complète ; frontend ; PVGIS réel.
