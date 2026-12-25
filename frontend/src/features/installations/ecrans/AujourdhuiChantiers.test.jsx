@@ -1116,6 +1116,16 @@ describe('ACHT1402 verdict 2 — « À régler maintenant »', () => {
     expect(liens).toEqual([['Ouvrir le planning', '/planification'], ['Ouvrir le planning', '/planification'], ['Ouvrir la fiche', '/chantiers?id=108']])
   })
 
+  it('D-CHL5-76 — journée finie sans signature : le bureau lit la phrase servie et ouvre la fiche', () => {
+    const d = exemple()
+    const ligne = LIGNE('securite_non_signee')
+    d.a_regler = [ligne]
+    rendre(d)
+    expect(regler()).toHaveTextContent(ligne.titre)
+    expect(regler()).toHaveTextContent(ligne.detail)
+    expect(within(regler()).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', `/chantiers?id=${ligne.installation_id}`)
+  })
+
   describe('geste que la route refuserait à ce compte sur ce chantier', () => {
     const GESTES_DU_CHANTIER = /Replanifier|Donner des nouvelles|Commander les manques|l’acompte|Vérification/
     const boutons = () => within(regler()).queryAllByRole('button').map((b) => b.textContent).filter((t) => GESTES_DU_CHANTIER.test(t))

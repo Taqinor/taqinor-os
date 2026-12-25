@@ -6,7 +6,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const { installationsApiMock, toasts } = vi.hoisted(() => ({
-  installationsApiMock: { getChecklist: vi.fn(), cocherChecklistMuet: vi.fn() },
+  installationsApiMock: { getChecklist: vi.fn(), cocherChecklistMuet: vi.fn(), getSafety: vi.fn() },
   toasts: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock('../../api/installationsApi', () => ({ default: installationsApiMock }))
@@ -124,5 +124,26 @@ describe('ChantierChecklist — droit de photographier une étape servi par le s
     ['non servis', undefined],
   ])('droits %s : bouton photo présent', async (_cas, ecritures) => {
     expect(await afficher(ecritures)).toBeInTheDocument()
+  })
+})
+
+describe('ChantierChecklist — photo d’étape et sécurité (D-CHL5-75)', () => {
+  const PHRASE = 'Photo possible une fois la sécurité signée.'
+  beforeEach(() => {
+    installationsApiMock.getChecklist.mockResolvedValue({ data: { items: [item({})], completion: 0 } })
+    installationsApiMock.getSafety.mockResolvedValue({ data: { signe: false, items: [] } })
+  })
+
+  it('pendant une intervention non signée : la photo attend, la coche non', async () => {
+    render(<ChantierChecklist installationId={42} intervention={{ id: 7 }} />)
+    expect(await screen.findByText(PHRASE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Photos — Pose des panneaux' })).toBeDisabled()
+    expect(screen.getByRole('checkbox')).toBeEnabled()
+  })
+
+  it('depuis la fiche du bureau : la photo est libre', async () => {
+    render(<ChantierChecklist installationId={42} />)
+    expect(await screen.findByRole('button', { name: 'Photos — Pose des panneaux' })).toBeEnabled()
+    expect(installationsApiMock.getSafety).not.toHaveBeenCalled()
   })
 })

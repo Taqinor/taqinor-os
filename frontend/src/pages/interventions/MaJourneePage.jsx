@@ -1192,7 +1192,7 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {voletSeries && (
           <div className="ch-journee__series">
-            <SerialsPanel intervention={voletSeries} onChanged={load} />
+            <SerialsPanel intervention={voletSeries} onChanged={load} terrain />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Photos du jour" ouvert={volet?.tab === 'photos'}
@@ -1200,7 +1200,7 @@ export default function MaJourneePage() {
         onFermer={() => setVolet(null)}>
         {volet?.tab === 'photos' && (
           <div className="ch-journee__series">
-            <PhotosPanel intervention={volet.stop} onChanged={load} />
+            <PhotosPanel intervention={volet.stop} onChanged={load} terrain />
           </div>)}
       </VoletSurPlace>
       <VoletSurPlace titre="Check-list" ouvert={volet?.tab === 'checklist'}
@@ -1209,7 +1209,7 @@ export default function MaJourneePage() {
         {volet?.tab === 'checklist' && (
           <div className="ch-journee__series">
             {volet.stop.installation
-              ? <ChantierChecklist installationId={volet.stop.installation} onChanged={load} />
+              ? <ChantierChecklist installationId={volet.stop.installation} intervention={volet.stop} onChanged={load} />
               : <p role="status">Cette intervention n'est rattachée à aucun chantier : pas de check-list à cocher.</p>}
           </div>)}
       </VoletSurPlace>
@@ -1656,8 +1656,8 @@ function InterventionFlowSheet({
           <TabsContent value="safety" forceMount hidden={tab !== 'safety'}><SafetyPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="fiche" forceMount hidden={tab !== 'fiche'}><FichePanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="plan" hidden={tab !== 'plan'}><PlanPoseTerrain installationId={interv.installation} /></TabsContent>
-          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
-          <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
+          <TabsContent value="photos" forceMount hidden={tab !== 'photos'}><PhotosPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
+          <TabsContent value="serials" forceMount hidden={tab !== 'serials'}><SerialsPanel intervention={interv} onChanged={panelChanged} terrain /></TabsContent>
           <TabsContent value="conso" forceMount hidden={tab !== 'conso'}><ConsommationPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="memos" forceMount hidden={tab !== 'memos'}><MemosPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
           <TabsContent value="reserves" forceMount hidden={tab !== 'reserves'}><ReservesPanel intervention={interv} onChanged={panelChanged} /></TabsContent>
@@ -1733,7 +1733,7 @@ export function FinDeJourneePage() {
         <p className="p-4 text-sm">Cette intervention n'est pas dans votre journée.{' '}
           <Link to="/ma-journee" className="underline">Ma journée</Link></p>
       ) : (
-        <FinDeJournee stop={stop} date={today} indiceStatut={indiceStatut}
+        <FinDeJournee stop={stop} arretsDuJour={rows} date={today} indiceStatut={indiceStatut}
           onRetour={() => navigate('/ma-journee')} onTerminee={onFieldChanged}
           onCompleter={(s) => navigate(`/ma-journee/sur-le-toit/${s.id}`)} />
       )}
