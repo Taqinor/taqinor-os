@@ -471,9 +471,12 @@ function regrouper(lignes) {
    réponse du client, chantier que sa carte montre « à régler » (`nb_a_regler`, un compte servi). */
 const aRegler = (l) => ['manque', 'acompte', 'pose_sans_equipe'].includes(l.genre) || l.etat?.niveau === 'a_regler'
 // AU6-1 — chantiers comptés « à régler » par le serveur (hors retards) dont il n'a servi aucune ligne.
+// RF-3 — une ligne de conflit dit tous ses chantiers.
 function autresARegler(donnees, lignes) {
   const enRetard = new Set((donnees.synthese?.retards ?? []).map((r) => r.installation_id))
-  const dits = new Set(lignes.filter((l) => aRegler(l) && !enRetard.has(l.installation_id)).map((l) => l.installation_id))
+  const dits = new Set(lignes.filter((l) => aRegler(l) || l.genre === 'conflit')
+    .flatMap((l) => (l.genre === 'conflit' ? l.installation_ids ?? l.installations ?? [l.installation_id] : [l.installation_id]))
+    .filter((id) => !enRetard.has(id)))
   return Math.max(0, (donnees.synthese?.nb_a_regler ?? 0) - dits.size)
 }
 

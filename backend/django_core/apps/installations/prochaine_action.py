@@ -47,6 +47,7 @@ def preparations_chantiers(installations, user, fiche=False):
     from .carte_chantier import (
         _ajouter_jours_de_pose, _ajouter_pose_passee, _devis_de_la_societe,
         faits_des_chantiers, resumes_materiel)
+    from .conflits_chantier import conflits_par_chantier
     from .date_de_pose import poses_par_chantier, poses_retenues
     from .permissions import peut_ecrire_au_client
 
@@ -67,6 +68,10 @@ def preparations_chantiers(installations, user, fiche=False):
     _ajouter_pose_passee(faits, installations, par, jour)  # le fait de la carte
     if fiche:   # pose commencée : son premier jour, pas la prochaine journée
         _ajouter_jours_de_pose(faits, installations, par, jour)
+        # RF-3 — la fiche dit le conflit de sa carte ; « prêt à poser », lui,
+        # ne le lit pas (le Planning le signale à côté).
+        for pk, conflit in conflits_par_chantier(installations, jour, user).items():
+            faits[pk]['conflit'] = conflit
     return {i.pk: _assembler(i, resumes.get(i.pk), acomptes.get(i.devis_id),
                              faits[i.pk], montants, ecrire, fiche)
             for i in installations}
@@ -195,7 +200,11 @@ def _prochaine(installation, faits, montants, ecrire=False):
     if cle is None:
         return None
     date, detail = faits['date'], None
-    if cle == 'demander_acompte':
+    if cle == 'regler_conflit':
+        # Phrase FABRIQUÉE par le serveur : pas un texte libre, jamais jugée.
+        libelle, geste = 'Régler le conflit au planning', 'ouvrir_planning'
+        detail = TexteLu(phrase_finie(phrase))
+    elif cle == 'demander_acompte':
         libelle, geste = "Demander l'acompte", 'demander_acompte'
     elif cle == 'commander_manques':
         libelle, geste = 'Commander le matériel manquant', 'commander_manques'

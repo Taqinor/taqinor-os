@@ -1,7 +1,8 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .views.commissioning import PhotoReserveView, RecettePompageViewSet, RetirerReserveView
+from .views.commissioning import (
+    ModifierReserveView, PhotoReserveView, RecettePompageViewSet, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
 from .views.gps_tracking import InterventionPresenceView
@@ -180,6 +181,10 @@ urlpatterns = [
     # effacée ; contrat chantier_reserve_retirer.json). Avant le routeur.
     path('chantiers/<int:pk>/reserves/<int:rid>/retirer/', RetirerReserveView.as_view(),
          name='installations-reserve-retirer'),
+    # RC7-3 — corriger le texte et la gravité d'une réserve ouverte (contrat
+    # chantier_reserve_modifier.json).
+    path('chantiers/<int:pk>/reserves/<int:rid>/modifier/', ModifierReserveView.as_view(),
+         name='installations-reserve-modifier'),
     # ACHT1509 — joindre une photo du chantier à une réserve.
     path('chantiers/<int:pk>/reserves/<int:rid>/photo/', PhotoReserveView.as_view(),
          name='installations-reserve-photo'),
