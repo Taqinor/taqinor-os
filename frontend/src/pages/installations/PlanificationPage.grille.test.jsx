@@ -220,6 +220,27 @@ describe('PlanificationPage — Planning de la semaine : grille', () => {
     expect(style(bande.querySelector('.pl-equipe__nom')).fontSize).toBe('14px')
   })
 
+  it('T12 · changer de semaine se voit, et un second clic avant la réponse n’en saute pas deux', async () => {
+    servir(lot3())
+    renderPage('responsable', droits)
+    await screen.findByText('Semaine du 21 décembre')
+    let repondre
+    api.getPlanningSemaine.mockClear()
+    api.getPlanningSemaine.mockImplementation(() => new Promise((ok) => { repondre = ok }))
+    const suivante = screen.getByRole('button', { name: 'Semaine suivante' })
+    await userEvent.click(suivante)
+    expect(screen.getByText('Lecture du 28 décembre…')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Grille de la semaine' })).toHaveAttribute('aria-busy', 'true')
+    await userEvent.click(suivante)
+    expect(api.getPlanningSemaine.mock.calls).toEqual([['2026-12-28']])
+    repondre({ data: { ...lot3(), debut: '2026-12-28' } })
+    expect(await screen.findByText('Semaine du 28 décembre')).toBeInTheDocument()
+    expect(screen.queryByText(/^Lecture du/)).toBeNull()
+    expect(suivante).not.toHaveAttribute('aria-disabled')
+    await userEvent.click(suivante)
+    expect(api.getPlanningSemaine).toHaveBeenLastCalledWith('2027-01-04')
+  })
+
   it('T12-PLA-1 · les lignes du haut, la légende et la colonne de droite ont les hauteurs de la maquette, cadre plein compris', async () => {
     servir({ ...lot3(), meteo: null })
     renderPage('responsable', droits)

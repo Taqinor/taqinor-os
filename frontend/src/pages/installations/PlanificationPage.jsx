@@ -1485,6 +1485,8 @@ export function PlanningSemaine() {
   const [placee, setPlacee] = useState(null)
   // Une écriture vient de partir : la grille la montre déjà, le serveur n'a pas encore resservi la semaine.
   const [enMaj, setEnMaj] = useState(false)
+  // La semaine demandée, tant qu'elle n'est pas lue : dite, et un second clic n'en saute pas deux.
+  const [enRoute, setEnRoute] = useState(null)
   // PLA7-F1 — la pose à retirer du planning, à confirmer.
   const [aRetirer, setARetirer] = useState(null)
   const [sansPosition, setSansPosition] = useState(null)
@@ -1516,9 +1518,9 @@ export function PlanningSemaine() {
       .then(({ data: d }) => {
         if (!vivant) return
         const h = new Date()
-        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
+        setData(sansMotifs(d)); setErreur(null); setEnMaj(false); setEnRoute(null); setLuA(`${deuxChiffres(h.getHours())}:${deuxChiffres(h.getMinutes())}`)
       })
-      .catch(() => { if (vivant) setErreur('Le planning de la semaine n’a pas pu être lu.') })
+      .catch(() => { if (vivant) { setEnRoute(null); setErreur('Le planning de la semaine n’a pas pu être lu.') } })
     return () => { vivant = false }
   }, [debut, tour])
   // G7 — la première carte trouvée vient sous les yeux, dans la grille ou dans « À placer ».
@@ -1579,7 +1581,8 @@ export function PlanningSemaine() {
   }
   const poser = (ecrits) => { setData((d) => placerCartes(d, ecrits, quittees)); relire() }
   const fini = (fait, relu) => { setCible(null); setPlacee(fait ?? null); if (!relu) relire() }
-  const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); setDebut(lundi) }
+  const aller = (lundi) => { setQuittees((l) => [...l.filter((s) => s.debut !== data.debut), data]); if (lundi !== debut) setEnRoute(lundi); setDebut(lundi) }
+  const tourner = (sens) => (mois ? setMois(moisVoisin(mois, sens)) : !enRoute && aller(decaler(data.debut, 7 * sens)))
   // ACHT1900 — indisponibilités SERVIES (liste, vide si aucune ; `null` avant le lot 3).
   // Saisir et retirer : `peut_saisir_indisponibilite` servi ET droit d'écrire les chantiers (P43-03).
   const indispos = data.indisponibilites ?? []
@@ -1677,11 +1680,11 @@ export function PlanningSemaine() {
       <section className="pl-semaine" aria-label={mois ? 'Planning du mois' : 'Planning de la semaine'}>
         {!plein && <div className="pl-outils">{outils}</div>}
         <div className="pl-barre">
-          <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} onClick={() => (mois ? setMois(moisVoisin(mois, -1)) : aller(decaler(data.debut, -7)))}><Fleche d="M15 18l-6-6 6-6" /></button>
-          <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} onClick={() => (mois ? setMois(moisVoisin(mois, 1)) : aller(decaler(data.debut, 7)))}><Fleche d="M9 18l6-6-6-6" /></button>
+          <button type="button" className="pl-nav" aria-label={mois ? 'Mois précédent' : 'Semaine précédente'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(-1)}><Fleche d="M15 18l-6-6 6-6" /></button>
+          <button type="button" className="pl-nav" aria-label={mois ? 'Mois suivant' : 'Semaine suivante'} aria-disabled={(!mois && enRoute) ? true : undefined} onClick={() => tourner(1)}><Fleche d="M9 18l6-6-6-6" /></button>
           <h2 className="pl-barre__titre">{mois ? titreMois(mois) : `Semaine du ${quantieme(data.debut)} ${moisFr(data.debut)}`}</h2>
-          {!mois && enMaj && <span className="pl-barre__sous" role="status">Mise à jour de la semaine…</span>}
-          {!mois && !enMaj && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
+          {!mois && (enMaj || enRoute) && <span className="pl-barre__sous" role="status">{enRoute ? `Lecture du ${quantieme(enRoute)} ${moisFr(enRoute)}…` : 'Mise à jour de la semaine…'}</span>}
+          {!mois && !enMaj && !enRoute && <span className="pl-barre__sous">{`${abrege(premier)} ${quantieme(premier)} au ${abrege(dernier)} ${quantieme(dernier)} · ${equipesNommees.length} ${pluriel(equipesNommees.length, 'équipe')}`}</span>}
           {!mois && !enCarte && peutSaisir && equipesNommees.length > 0 && (
             <button type="button" className="pl-bouton pl-bouton--doux pl-barre__geste" aria-label="Équipe indisponible : saisir une indisponibilité" onClick={() => setIndispo(true)}>Indisponibilité</button>
           )}
@@ -1713,7 +1716,7 @@ export function PlanningSemaine() {
         {!mois && <RechercheAilleurs saisie={recherche} trouve={trouve} periode="cette semaine" annee={Number(data.debut.slice(0, 4))} dansLaPeriode={(d) => lundiDe(d) === data.debut} onAller={(d) => aller(lundiDe(d))} />}
         {mois && <PlanningMois key={mois} juger={juger} mois={mois} q={q} saisie={recherche} onMois={setMois} onSemaine={(lundi) => { aller(lundi); setMois(null) }} />}
         {enCarte && <PlanningCarte equipes={equipes} q={q} onPosition={peutPlanifier ? setSansPosition : null} />}
-        {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
+        {!mois && !enCarte && <div className="pl-grille" role="region" aria-label="Grille de la semaine" tabIndex={0} aria-busy={enRoute ? true : undefined} data-meteo={meteo ? 'oui' : undefined} data-glisse={glisse ? 'oui' : undefined} style={{ '--pl-jours': jours.length }}>
           <span className="pl-grille__coin">Équipes</span>
           {jours.map((j) => (
             <span key={j.date} className="pl-grille__jour"><span>{majuscule(abrege(j.date))}</span><strong>{quantieme(j.date)}</strong></span>
