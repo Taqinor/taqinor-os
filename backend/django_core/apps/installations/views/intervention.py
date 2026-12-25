@@ -917,10 +917,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         slots = field_services.active_shotlist(interv.company)
         by_slot = field_services.pieces_lisibles_par_creneau(interv, request.user)
         metas = field_services.metas_photos_intervention(interv)
+        supprimables = intervention_liens.photos_supprimables(
+            self, interv, [att for pieces in by_slot.values() for att in pieces])
 
         def photo_payload(att):
-            # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
-            geo = field_services.meta_photo_payload(metas.get(att.id))
             return {
                 'id': att.id,
                 'filename': field_services.display_filename(att),
@@ -928,10 +928,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 'mime': att.mime,
                 'created_at': att.created_at,
                 'uploaded_by_nom': nom_client.nom_personne(att.uploaded_by),
-                'lat': geo['lat'], 'lng': geo['lng'],
-                'accuracy_m': geo['accuracy_m'],
-                'horodatage_serveur': geo['horodatage_serveur'],
-                'client_ts': geo['client_ts'],
+                'peut_supprimer': att.id in supprimables,
+                # Revue chantier 26/10/2026 — géoloc + horodatages (additif).
+                **field_services.meta_photo_payload(metas.get(att.id)),
             }
 
         groups = {'avant': [], 'pendant': [], 'apres': []}
@@ -1029,10 +1028,8 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
             'filename': field_services.display_filename(att),
             'url': f'/api/django/installations/interventions/{interv.pk}/photos/{att.id}/fichier/',
             'slot': slot_cle, 'phase': phase,
-            'lat': geo['lat'], 'lng': geo['lng'],
-            'accuracy_m': geo['accuracy_m'],
-            'horodatage_serveur': geo['horodatage_serveur'],
-            'client_ts': geo['client_ts'],
+            'peut_supprimer': att.id in intervention_liens.photos_supprimables(self, interv, [att]),
+            **geo,
         }, status=status.HTTP_201_CREATED)
 
     def _motif_suppression(self, interv):
@@ -1286,9 +1283,6 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         if serial is None:  # api-fuzz-full 27/10 (ENF11) : id entier absent → 404
             return Response({'detail': 'Relevé inconnu.'},
                             status=oa.statut_inconnu(request.data.get('serial')))
-        if serial.pousse_parc:  # ACHT37
-            return Response({'detail': field_capture.MESSAGE_SERIE_AU_PARC},
-                            status=status.HTTP_409_CONFLICT)
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus

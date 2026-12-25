@@ -26,7 +26,7 @@ from apps.installations.models import Equipe, Installation, Intervention, Reserv
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     ADMIN_VENTES_PERMISSIONS, COMMERCIAL_PERMISSIONS, PERIMETRE_VENTES,
-    TECHNICIEN_PERMISSIONS,
+    TECHNICIEN_PERMISSIONS, VIEWER_PERMISSIONS,
 )
 
 User = get_user_model()
@@ -476,6 +476,79 @@ class AutresLecteursTests(_Socle, TestCase):
         au_parc = releve(f'Onduleur ({CHIFFRE} DH)', self.resp, pousse_parc=True)
         for user in (self.tech, self.resp):
             self.assertEqual(self._supprimer(user, 'supprimer-serial', serial=au_parc), 409)
+
+    def _lecture_seule(self):
+        """Un compte Viewer, technicien de l'intervention : il la lit, sans
+        aucun droit d'écriture."""
+        viewer = User.objects.create_user(
+            username='viewer-p45', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Viewer',
+                                     permissions=list(VIEWER_PERMISSIONS)))
+        Intervention.objects.filter(pk=self.iv.pk).update(technicien=viewer)
+        return viewer
+
+    def _verdicts(self, user, geste, cle, attendus):
+        """``peut_supprimer`` servi à l'écran = ce que répond la route : vrai →
+        204, faux → le statut de refus attendu (``attendus`` : id → statut)."""
+        chemin = 'photos' if cle == 'photo' else 'serials'
+        r = _api(user).get(f'{BASE}/interventions/{self.iv.id}/{chemin}/')
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = r.data['sans_creneau'] if cle == 'photo' else r.data
+        servis = {ligne['id']: ligne['peut_supprimer'] for ligne in lignes}
+        self.assertEqual(servis, {pk: statut == 204 for pk, statut in attendus.items()}, user.username)
+        for pk, statut in attendus.items():
+            with mock.patch('apps.records.storage.delete_attachment'):
+                r = _api(user).post(f'{BASE}/interventions/{self.iv.id}/{geste}/', {cle: pk}, format='json')
+            self.assertEqual(r.status_code, statut, getattr(r, 'data', r))
+
+    def test_peut_supprimer_d_une_photo_dit_ce_que_fera_la_route(self):
+        from apps.installations.models import PhotoAnnotation
+
+        def photo(legende, auteur):
+            piece = self._piece('toit.jpg', 'image/jpeg')
+            PhotoAnnotation.objects.create(
+                company=self.company, attachment=piece, caption=legende, created_by=auteur)
+            return piece.pk
+        reservee, sienne = photo(TEXTE, self.resp), photo(TEXTE, self.tech)
+        libre = self._piece('sol.jpg', 'image/jpeg').pk
+        son = self._memo_sonore('Goulotte à refixer.', self.resp).audio_id
+        self._verdicts(self.tech, 'supprimer-photo', 'photo',
+                       {reservee: 403, sienne: 204, libre: 204, son: 204})
+        # Le bureau : la photo réservée et le son d'un mémo réservé.
+        son = self._memo_sonore(TEXTE, self.resp).audio_id
+        self._verdicts(self.resp, 'supprimer-photo', 'photo', {reservee: 204, son: 204})
+        # Lecture seule : la photo se voit, la corbeille non.
+        libre = self._piece('mur.jpg', 'image/jpeg').pk
+        self._verdicts(self._lecture_seule(), 'supprimer-photo', 'photo', {libre: 403})
+
+    def test_peut_supprimer_d_un_releve_dit_ce_que_fera_la_route(self):
+        from apps.installations.models import ComponentSerial
+
+        def releve(designation, auteur, **champs):
+            return ComponentSerial.objects.create(
+                company=self.company, intervention=self.iv, designation=designation,
+                numero_serie='SN-1', created_by=auteur, **champs).pk
+        cher = f'Onduleur ({CHIFFRE} DH)'
+        reserve, sien, libre = releve(cher, self.resp), releve(cher, self.tech), releve('Onduleur', self.resp)
+        au_parc = releve('Batterie', self.resp, pousse_parc=True)
+        self._verdicts(self.tech, 'supprimer-serial', 'serial',
+                       {reserve: 403, sien: 204, libre: 204, au_parc: 409})
+        self._verdicts(self.resp, 'supprimer-serial', 'serial', {reserve: 204, au_parc: 409})
+        self._verdicts(self._lecture_seule(), 'supprimer-serial', 'serial', {au_parc: 403})
+
+    def test_photo_et_releve_neufs_portent_peut_supprimer(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        meta = {'file_key': 'test/neuve.png', 'filename': 'neuve.png', 'size': 3, 'mime': 'image/png'}
+        base = f'{BASE}/interventions/{self.iv.id}'
+        with mock.patch('apps.records.storage.store_attachment', return_value=(meta, None)):
+            r = _api(self.tech).post(f'{base}/ajouter-photo/', {
+                'file': SimpleUploadedFile('neuve.png', b'png', content_type='image/png')}, format='multipart')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIs(r.data['peut_supprimer'], True)
+        self.assertIn('horodatage_serveur', r.data)
+        r = _api(self.tech).post(f'{base}/ajouter-serial/', {'designation': 'Onduleur 5 kW'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIs(r.data['peut_supprimer'], True)
 
     def _ligne(self, **champs):
         from apps.installations import field_capture
