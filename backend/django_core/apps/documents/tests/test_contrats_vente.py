@@ -9,9 +9,11 @@ Run :
     powershell -File scripts/test-backend.ps1 -RestoreDb \
         -Modules "apps.documents.tests.test_contrats_vente"
 """
+import re
 from contextlib import nullcontext
 from datetime import date
 from decimal import Decimal
+from html import unescape
 from types import SimpleNamespace
 from unittest import mock
 
@@ -23,14 +25,16 @@ from apps.documents import receivers as R
 from apps.documents.contrats import contenu as K
 from apps.documents.contrats import ecarts_vente as E
 from apps.documents.contrats import etapes_paiement as EP
+from apps.documents.contrats import faits_chantier as F
 from apps.documents.contrats import liens as L
 from apps.documents.contrats import piece_vente as PV
 from apps.documents.contrats import selectors as Sel
 from apps.documents.contrats import services as S
 from apps.documents.contrats import types as T
-from apps.documents.tests.test_contrats_api import DOSSIER, api, figer
+from apps.documents.contrats.rendu import html_de
+from apps.documents.tests.test_contrats_api import ACTE, DOSSIER, api, figer
 from apps.documents.tests.test_contrats_dossier import (
-    CINQ_ACTES, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
+    CINQ_ACTES, SIG, Ecran, LecturePure, Vente, acte_pur, chantier_pur, vente_pure,
 )
 from apps.installations.models import Installation
 from apps.ventes.models import Avoir, Devis, Facture, LigneDevis, Paiement
@@ -155,7 +159,8 @@ class PreparerDossierPurTests(SimpleTestCase):
                                   lambda a: relu or a), \
                 mock.patch.object(
                     S, '_remettre_en_brouillon',
-                    lambda a, user=None: gestes.append(('brouillon', a.pk))), \
+                    lambda a, user=None, motif='': gestes.append(
+                        ('brouillon', a.pk))), \
                 mock.patch.object(
                     S, 'remettre_au_portail',
                     lambda a: gestes.append(('partage', a.pk))):
@@ -225,7 +230,8 @@ class QuitusNonSoldePurTests(SimpleTestCase):
                 mock.patch.object(S, '_verrouiller', lambda a: a), \
                 mock.patch.object(S, 'jumelle_emise', lambda a: False), \
                 mock.patch.object(S, '_remettre_en_brouillon',
-                                  lambda a, user=None: gestes.append(a)):
+                                  lambda a, user=None, motif='':
+                                  gestes.append(a)):
             Acte.objects.filter.return_value.first.return_value = acte
             S.rouvrir_quitus_non_solde(chantier)
             for appel in Acte.objects.filter.call_args_list:
@@ -477,6 +483,27 @@ class VenteChangeeTests(TestCase):
         self._rouvert(livraison)
         self.assertEqual(self._dossier()['prix_ttc'], '49680.00')
 
+    def test_reouverture_automatique_tracee_sans_auteur(self):
+        """ACTR44 — UNE ligne, sans auteur : quel acte, quelle version,
+        pourquoi, et qui l'avait émis."""
+        contrat = self.v.acte(T.CONTRAT)
+        figer(contrat, T.EMIS, emis_par=self.v.user)
+        self._v2(remise='10')
+        self._dossier()
+        ligne = self.v.chantier.activites.get(
+            body__contains='rouvert automatiquement')
+        self.assertIsNone(ligne.user_id)
+        self.assertIn(f'{contrat.reference} (version 1) rouvert '
+                      'automatiquement : la vente a changé', ligne.body)
+        self.assertIn(f'émis par {self.v.user.username} le ', ligne.body)
+
+    def test_historique_en_panne_la_reouverture_tient(self):
+        contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
+        with mock.patch('apps.installations.activity.log_note',
+                        side_effect=RuntimeError('panne')):
+            self._v2(remise='10')
+        self._rouvert(contrat)
+
     def test_v2_au_meme_prix_autre_echeancier_rouvre(self):
         contrat = figer(self.v.acte(T.CONTRAT), T.EMIS)
         self._v2(parts=(50, 40, 10))
@@ -642,6 +669,11 @@ class QuitusNonSoldeTests(TestCase):
             self._rejeter(solde.paiements.get())
         retrait.assert_called_once()
         self._rouvert(quitus)
+        ligne = self.v.chantier.activites.get(
+            body__contains='rouvert automatiquement')
+        self.assertIsNone(ligne.user_id)
+        self.assertIn("(version 1) rouvert automatiquement : la vente n'est "
+                      'plus soldée', ligne.body)
         r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
         self.assertEqual(r.data['prochaine_action'], {
@@ -731,6 +763,7 @@ class DureeDePosePurTests(SimpleTestCase):
                 mock.patch.object(S, 'motif_refus_emission',
                                   lambda *_a: refus), \
                 mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch.object(S.H, 'noter_geste'), \
                 mock.patch.object(S.K, 'Lecture', lambda c: LecturePure(
                     c, vente_pure(), modeles=modeles)), \
                 mock.patch('apps.installations.services_garantie.'
@@ -834,6 +867,54 @@ def vente_a_jalons(prix, pcts, paye):
                       paiements=[('2026-12-02', paye)])
 
 
+def vente_financeur(paye=None, acompte=20, prix='100000', retenue=0):
+    """Une vente dont l'organisme financeur règle le reste à la réception :
+    l'échéancier de ``modele_financeur``, relu comme le plan le sert.
+    ``retenue`` : un dernier jalon tardif, en %, à la charge du Client."""
+    from apps.ventes.utils.echeancier import modele_financeur
+    vente = vente_pure(prix=prix, paiements=[('2026-12-02', paye)]
+                       if paye else [])
+    modele = modele_financeur(None, acompte)
+    if retenue:
+        modele[-1]['pct_or_montant'] -= retenue
+        modele.append({'libelle': 'Retenue', 'pct_or_montant': retenue,
+                       'jalon': 'liberation_retenue'})
+    vente['tranches'] = K.tranches_convenues([
+        {**t, 'cle': f't{i}', 'key': t['jalon'], 'unite': 'pct',
+         'valeur': t['pct_or_montant']}
+        for i, t in enumerate(modele)], Decimal(prix))
+    return vente
+
+
+#: La phrase qui attribue sa part à l'organisme financeur.
+PHRASE_FINANCEUR = {
+    'fr': "La somme de {montant} est réglée par l'organisme financeur à la "
+          'réception signée, comme le prévoit le devis DEV-202611-0042.',
+    'ar': 'يُؤدّى مبلغ {montant} من طرف الجهة المموِّلة عند التسلُّم الموقَّع، '
+          'كما ينصّ على ذلك عرض الأثمان DEV-202611-0042.'}
+
+
+#: Le Client n'a plus rien à payer ; ou rien à la signature seulement.
+PHRASE_QUITTE = {
+    'fr': 'Le Client ne doit plus rien à {societe} au titre du prix du devis '
+          'DEV-202611-0042.',
+    'ar': 'لم يعد الزبون مدينًا بأي مبلغ لفائدة {societe} برسم ثمن '
+          'عرض الأثمان DEV-202611-0042.'}
+PHRASE_ECHEANCES = {
+    'fr': "Aucune somme n'est due à la signature du présent procès-verbal ; "
+          'le reste du prix dû par le Client, {montant}, est payable aux '
+          'échéances du devis DEV-202611-0042.',
+    'ar': 'لا يُستحق أي مبلغ عند توقيع هذا المحضر؛ أما باقي الثمن الواجب على '
+          'الزبون، وقدره {montant}، فيُؤدّى في الآجال المبيَّنة في '
+          'عرض الأثمان DEV-202611-0042.'}
+
+
+def article_de(contenu, cle):
+    """Le texte d'un article du contenu, None s'il n'y est pas."""
+    return next(('\n'.join(a['paragraphes']) for a in contenu['articles']
+                 if a['cle'] == cle), None)
+
+
 class ExigibleReceptionTests(SimpleTestCase):
 
     def _lire(self, vente, langue='fr', type_acte=T.RECEPTION, variante=''):
@@ -856,10 +937,13 @@ class ExigibleReceptionTests(SimpleTestCase):
                     self.assertEqual(
                         (p['exigible_maintenant'], p['restera_ensuite'],
                          p['reste_a_regler']), ('0.00', tardif, tardif))
-                    solde = next(a for a in c['articles']
-                                 if a['cle'] == 'solde')
-                    self.assertNotIn(K.C.montant(tardif, langue=langue),
-                                     '\n'.join(solde['paragraphes']))
+                    # Le jalon tardif est dit payable à son échéance, jamais
+                    # reconnu ni payable à la signature.
+                    self.assertEqual(
+                        article_de(c, 'solde').split('\n')[0],
+                        PHRASE_ECHEANCES[langue].format(
+                            montant=K.C.montant(tardif, langue=langue)))
+                    self.assertIsNotNone(article_de(c, 'retard'))
 
     def test_mise_en_service_impayee_seule_exigible(self):
         statuts, p, _c = self._lire(
@@ -882,6 +966,55 @@ class ExigibleReceptionTests(SimpleTestCase):
         self.assertEqual(statuts[-1], 'exigible')
         self.assertEqual(p['exigible_maintenant'], '100000.00')
 
+    def test_part_du_financeur_hors_de_ce_que_doit_le_client(self):
+        """Défaut attrapé : acompte de 20 % payé, le PV faisait reconnaître
+        au Client les 80 000 DH que l'organisme financeur règle."""
+        for paye, acompte, retenue, statuts, exigible, part in (
+                ('20000', 20, 0, ['regle', 'a_venir'], '0.00', '80000'),
+                (None, 20, 0, ['exigible', 'a_venir'], '20000.00', '80000'),
+                ('50000', 20, 0, ['regle', 'a_venir'], '0.00', '50000'),
+                (None, 0, 0, ['a_venir'], '0.00', '100000'),
+                (None, 0, 10, ['a_venir', 'a_venir'], '0.00', '90000')):
+            vente = vente_financeur(paye, acompte, retenue=retenue)
+            for langue in T.LANGUES:
+                with self.subTest(paye=paye, acompte=acompte, langue=langue,
+                                  retenue=retenue):
+                    lus, p, c = self._lire(vente, langue)
+                    self.assertEqual(lus, statuts)
+                    self.assertEqual(p['exigible_maintenant'], exigible)
+                    self.assertIn(PHRASE_FINANCEUR[langue].format(
+                        montant=K.C.montant(part, langue=langue)),
+                        article_de(c, 'solde'))
+                    self.assertFalse([k for k in c['options'] if k[0] == '_'])
+
+    def test_tranche_du_client_apres_celle_du_financeur(self):
+        """20 % commande, 50 % financeur, 30 % à la mise en service : seule
+        la part du Client est à régler."""
+        vente = vente_pure(pcts=(20, 50, 30), cles_=(
+            'commande', 'reception_financeur', 'mise_en_service'),
+            paiements=[('2026-12-02', '20000')])
+        vente['tranches'][1]['payeur'] = 'tiers'
+        statuts, p, _c = self._lire(vente)
+        self.assertEqual(statuts, ['regle', 'a_venir', 'exigible'])
+        self.assertEqual((p['exigible_maintenant'], p['restera_ensuite']),
+                         ('30000.00', '50000.00'))
+
+    def test_la_part_du_financeur_ne_rend_pas_dus_les_jalons_tardifs(self):
+        """Une tranche du financeur écrite APRÈS un jalon tardif du Client ne
+        le fait pas réclamer à la réception."""
+        vente = vente_pure(pcts=(20, 10, 70), cles_=(
+            'commande', 'reception_definitive', 'reception_financeur'),
+            paiements=[('2026-12-02', '20000')])
+        vente['tranches'][2]['payeur'] = 'tiers'
+        statuts, p, _c = self._lire(vente)
+        self.assertEqual(statuts, ['regle', 'a_venir', 'a_venir'])
+        self.assertEqual(p['exigible_maintenant'], '0.00')
+
+    def test_sans_financeur_ou_part_reglee_aucune_phrase(self):
+        for vente in (vente_pure(), vente_financeur('100000')):
+            self.assertNotIn('financeur',
+                             article_de(self._lire(vente)[2], 'solde'))
+
     def test_seuls_des_jalons_tardifs_le_dernier_reste_exigible(self):
         vente = vente_pure(pcts=(50, 50), cles_=JALONS[3:])
         statuts, p, _c = self._lire(vente)
@@ -902,6 +1035,81 @@ class ExigibleReceptionTests(SimpleTestCase):
                         exigible_maintenant='100000.00', restera_ensuite='0.00')
                     self.assertEqual(E.ecarts_de_vente(
                         acte, lecture_de(acte, vente)), set())
+
+
+class ReceptionSansDevoirZeroTests(SimpleTestCase):
+    """Le PV de réception ne fait jamais reconnaître « devoir 0,00 DH () »."""
+
+    def _solde(self, contenu, phrase, *suite):
+        """L'article « Solde du prix » commence par ``phrase``."""
+        nom = contenu['societe'].get('nom_court') or contenu['societe']['nom']
+        texte = article_de(contenu, 'solde')
+        self.assertEqual(texte.split('\n')[0],
+                         ' '.join((phrase.format(societe=nom), *suite)))
+        self.assertNotRegex(texte, r'(?<!\d)0,00')
+        for mot in ('reconnaît devoir', 'في ذمته', 'à la signature ;',
+                    'retenue', 'المحتجز'):
+            self.assertNotIn(mot, texte)
+
+    def test_reception_soldee_sans_devoir_zero(self):
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.RECEPTION, vente=vente_pure(
+                    prix='110400', paiements=[('2026-12-02', '110400')])
+                    ).lire(langue)
+                self.assertEqual([a['cle'] for a in c['articles']],
+                                 ['portee', 'solde'])
+                self._solde(c, PHRASE_QUITTE[langue])
+                self.assertNotRegex(html_de(c), r'(?<!\d)0,00')
+                self.assertFalse([k for k in c['options'] if k[0] == '_'])
+
+    def test_client_quitte_et_financeur_encore_debiteur(self):
+        """Mutant attrapé : compter la part du financeur dans le reste du
+        Client imprimait « payable aux échéances »."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.RECEPTION,
+                          vente=vente_financeur('20000')).lire(langue)
+                self.assertEqual([a['cle'] for a in c['articles']],
+                                 ['portee', 'solde'])
+                self._solde(c, PHRASE_QUITTE[langue],
+                            PHRASE_FINANCEUR[langue].format(
+                                montant=K.C.montant('80000', langue=langue)))
+                # La propriété tient jusqu'au paiement de l'organisme.
+                self.assertEqual(len(article_de(c, 'solde').split('\n')), 2)
+
+    def test_jalon_tardif_du_client_a_cote_du_financeur(self):
+        """20 % réglés, 70 % financeur, 10 % de retenue : le Client ne doit
+        que ses 10 000 DH, à l'échéance."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                c = Ecran(T.RECEPTION, vente=vente_financeur(
+                    '20000', retenue=10)).lire(langue)
+                self._solde(c, PHRASE_ECHEANCES[langue].format(
+                    montant=K.C.montant('10000', langue=langue)),
+                    PHRASE_FINANCEUR[langue].format(
+                        montant=K.C.montant('70000', langue=langue)))
+                self.assertIsNotNone(article_de(c, 'retard'))
+
+    def test_somme_due_texte_inchange(self):
+        c = Ecran(T.RECEPTION).lire()
+        self.assertIn('reconnaît devoir', article_de(c, 'solde'))
+        self.assertIsNotNone(article_de(c, 'retard'))
+
+    def test_article_retard_personnalise_puis_client_quitte(self):
+        """Le texte écrit par la société n'est pas perdu, et l'avertissement
+        nomme l'article par son titre."""
+        e = Ecran(T.RECEPTION)
+        c = e.lire()
+        e.enregistrer({'articles': [
+            {**a, 'paragraphes': a['paragraphes'] + ['Texte de la société.']}
+            if a['cle'] == 'retard' else a for a in c['articles']]})
+        e.vente = vente_pure(paiements=[('2026-12-02', '100000')])
+        self.assertIsNone(article_de(e.lire(), 'retard'))
+        self.assertIn('« Retard de paiement »', '\n'.join(
+            K.avertissements(e.acte, lecture=e.lecture())))
+        e.vente = vente_pure()
+        self.assertIn('Texte de la société.', article_de(e.lire(), 'retard'))
 
 
 class FriseExigibleTests(SimpleTestCase):
@@ -1122,3 +1330,338 @@ class PieceVenteTests(SimpleTestCase):
                     a['paragraphes'] = ['Prévu au contrat CTR-2026-11-0007.']
                 self.assertEqual(E.ecarts_de_vente(
                     acte, lecture_de(acte, vente_pure())), set())
+
+
+# ── L'étape du chantier (D-ACTR-3) ──────────────────────────────────────────
+
+ETAPE_PV = ("Le chantier n'est pas encore « Installé » : en signant ce "
+            "procès-verbal, le client reconnaît une installation achevée et "
+            "les garanties commencent ce jour.")
+ETAPE_QUITUS = "Le chantier n'est pas encore « Réceptionné » : "
+
+
+class StatutChantierPurTests(SimpleTestCase):
+    """Le procès-verbal attend « Installé », le quitus « Réceptionné » : dit,
+    jamais imposé."""
+
+    def _dits(self, type_acte, statut_chantier, statut=T.BROUILLON):
+        chantier = Installation(statut=statut_chantier)
+        return F.avertissements_etape(SimpleNamespace(
+            type=type_acte, statut=statut, chantier=chantier))
+
+    def test_la_phrase_suit_l_etape(self):
+        for etape, pv, quitus in (
+                ('signe', True, True), ('en_cours', True, True),
+                ('installe', False, True), ('receptionne', False, False),
+                ('cloture', False, False),
+                # Anciens noms : « pose » vaut « Installé ».
+                ('pose', False, True), ('mise_en_service', False, False)):
+            with self.subTest(etape):
+                self.assertEqual(self._dits(T.RECEPTION, etape),
+                                 [ETAPE_PV] if pv else [])
+                dits = self._dits(T.CLOTURE, etape)
+                self.assertEqual(len(dits), int(quitus))
+                self.assertTrue(all(d.startswith(ETAPE_QUITUS) for d in dits))
+
+    def test_seuls_les_actes_encore_a_signer(self):
+        self.assertEqual(self._dits(T.RECEPTION, 'signe', T.EMIS), [ETAPE_PV])
+        for type_acte, statut in (
+                (T.RECEPTION, T.SIGNE), (T.RECEPTION, T.ANNULE),
+                (T.CLOTURE, T.EMIS), (T.CONTRAT, T.BROUILLON),
+                (T.LIVRAISON, T.BROUILLON)):
+            with self.subTest(type_acte, statut=statut):
+                self.assertEqual(self._dits(type_acte, 'signe', statut), [])
+
+    def test_servi_par_l_acte_meme_sans_devis(self):
+        for statut, vente in ((T.BROUILLON, vente_pure()),
+                              (T.BROUILLON, None), (T.EMIS, vente_pure())):
+            acte = acte_pur(T.RECEPTION)
+            lecture = lecture_de(acte, vente)
+            acte.statut, acte.contenu = statut, {}
+            acte.chantier = Installation(statut='planifie')
+            acte.surcharges_ar = {}
+            with self.subTest(statut, vente=bool(vente)), \
+                    mock.patch.object(K, '_avertissements_arabe',
+                                      lambda *a: []):
+                self.assertIn(ETAPE_PV, K.avertissements(acte, lecture=lecture))
+
+
+class StatutChantierTests(TestCase):
+
+    def test_pv_reception_et_quitus_avant_la_pose_avertissent(self):
+        v = Vente(self)
+
+        def dits(type_acte):
+            r = api(v.user).get(DOSSIER.format(v.chantier.pk))
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            acte = next(a for a in r.data['actes'] if a['type'] == type_acte)
+            return [a for a in acte['avertissements'] if 'pas encore «' in a]
+
+        for etape, pv, quitus in (
+                ('en_cours', 1, 1), ('installe', 0, 1), ('pose', 0, 1),
+                ('receptionne', 0, 0)):
+            Installation.objects.filter(pk=v.chantier.pk).update(statut=etape)
+            with self.subTest(etape):
+                self.assertEqual(dits(T.RECEPTION), [ETAPE_PV] * pv)
+                self.assertEqual(len(dits(T.CLOTURE)), quitus)
+        Installation.objects.filter(pk=v.chantier.pk).update(statut='en_cours')
+        figer(v.acte(T.RECEPTION), T.EMIS)
+        self.assertEqual(dits(T.RECEPTION), [ETAPE_PV])
+
+
+# ── Un acte émis que les paiements d'aujourd'hui démentent (D-ACTR-13) ──────
+
+PAIEMENTS = ("Les paiements ont changé depuis l'émission : cet acte compte {} "
+             "réglés, l'ERP en enregistre aujourd'hui {}. Régénérez-le avant "
+             "de le faire signer.")
+RESTE = ("Le reste à régler a changé depuis l'émission : cet acte dit {}, "
+         "l'ERP en compte aujourd'hui {}. Régénérez-le avant de le faire "
+         "signer.")
+
+
+class SignatureVenteDuJourPurTests(SimpleTestCase):
+
+    def _vente(self, paye, avoirs='0'):
+        return vente_pure(prix='110400', paiements=[('2026-12-02', paye)],
+                          avoirs=avoirs)
+
+    def _dits(self, avant, apres, type_acte=T.RECEPTION, variante='', **fige):
+        acte = acte_fige(type_acte, variante, vente=avant, **fige)
+        return K.avertissements(acte, lecture=lecture_de(acte, apres))
+
+    def test_paiement_en_baisse(self):
+        for type_acte, variante in ((T.LIVRAISON, T.TRANCHE_REGLEE),
+                                    (T.LIVRAISON, T.RESTE_A_REGLER),
+                                    (T.RECEPTION, '')):
+            with self.subTest(type_acte, variante=variante):
+                dits = self._dits(self._vente('99360'), self._vente('33120'),
+                                  type_acte, variante)
+                self.assertEqual(dits, [PAIEMENTS.format(
+                    K.C.montant('99360'), K.C.montant('33120'))])
+        self.assertIn('99 360,00', dits[0].replace('\u202f', ' ')
+                      .replace('\xa0', ' '))
+
+    def test_reste_du_en_hausse_sans_paiement_perdu(self):
+        self.assertEqual(
+            self._dits(self._vente('99360', avoirs='1200'),
+                       self._vente('99360')),
+            [RESTE.format(K.C.montant('9840'), K.C.montant('11040'))])
+
+    def test_paiement_arrive_depuis_l_emission_ne_dit_rien(self):
+        for apres in ('99360', '110400', '120000'):
+            for type_acte, variante in ((T.LIVRAISON, T.RESTE_A_REGLER),
+                                        (T.RECEPTION, '')):
+                with self.subTest(apres, type_acte=type_acte):
+                    self.assertEqual(self._dits(
+                        self._vente('33120'), self._vente(apres),
+                        type_acte, variante), [])
+
+    def test_hors_champ(self):
+        """Contrat, quitus, version sans montant, contenu absent, chantier
+        sans vente."""
+        avant, apres = self._vente('99360'), self._vente('33120')
+        self.assertEqual(self._dits(avant, apres, T.CONTRAT), [])
+        self.assertEqual(self._dits(avant, apres, T.CLOTURE), [])
+        self.assertEqual(self._dits(avant, apres, sans_montant=True), [])
+        self.assertEqual(self._dits(avant, None), [])
+        acte = acte_fige(T.RECEPTION, vente=avant)
+        acte.contenu = None
+        self.assertEqual(
+            K.avertissements(acte, lecture=lecture_de(acte, apres)), [])
+
+
+class SignatureVenteDuJourTests(TestCase):
+
+    def setUp(self):
+        self.v = Vente(self)
+
+    def _resume(self, acte):
+        r = api(self.v.user).get(DOSSIER.format(self.v.chantier.pk))
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return next(a for a in r.data['actes'] if a['id'] == acte.pk)
+
+    def _dits(self, acte):
+        return [a for a in self._resume(acte)['avertissements']
+                if "a changé depuis l'émission" in a
+                or "ont changé depuis l'émission" in a]
+
+    def test_paiement_rejete_apres_emission_avertit_sans_bloquer(self):
+        from apps.ventes.domain.recouvrement import rejeter_paiement
+        self.v.payer('16560.00')
+        materiel = self.v.payer('33120.00')
+        acte = figer(self.v.acte(T.LIVRAISON, T.TRANCHE_REGLEE), T.EMIS)
+        self.assertEqual(self._dits(acte), [])
+        with self.captureOnCommitCallbacks(execute=True):
+            rejeter_paiement(paiement=materiel.paiements.get(),
+                             motif='Chèque impayé', user=self.v.user)
+        self.assertEqual(self._dits(acte), [PAIEMENTS.format(
+            K.C.montant('49680'), K.C.montant('16560'))])
+        self.assertTrue(self._resume(acte)['peut_signer'])
+        r = api(self.v.user).post(ACTE.format(acte.pk) + 'signer/', {
+            'signature_client': SIG, 'signataire_nom': 'Youssef EXEMPLE',
+            'version': acte.version},
+            format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['statut'], T.SIGNE)
+
+    def test_solde_paye_apres_emission_ne_dit_rien(self):
+        self.v.payer('49680.00')
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self.v.payer('5520.00')
+        self.assertEqual(self._dits(acte), [])
+
+    def test_avoir_annule_fait_remonter_le_reste_du(self):
+        facture = self.v.payer('55200.00')
+        facture.paiements.update(montant=Decimal('49680.00'))
+        avoir = Avoir.objects.create(
+            company=self.v.company, facture=facture, client=self.v.client,
+            reference=f'AV-{facture.reference}',
+            type=Avoir.Type.GESTE_COMMERCIAL, statut=Avoir.Statut.EMISE,
+            montant_ht=Decimal('1000.00'), montant_tva=Decimal('200.00'),
+            montant_ttc=Decimal('1200.00'))
+        acte = figer(self.v.acte(T.RECEPTION), T.EMIS)
+        self.assertEqual(self._dits(acte), [])
+        Avoir.objects.filter(pk=avoir.pk).update(statut=Avoir.Statut.ANNULEE)
+        self.assertEqual(self._dits(acte), [RESTE.format(
+            K.C.montant('4320'), K.C.montant('5520'))])
+
+
+# ── Garanties : durée tapée, détail arabe ───────────────────────────────────
+
+class DureeDeGarantieTapeeTests(SimpleTestCase):
+    """Sur l'acte de clôture, la durée imprimée et la date de fin disent la
+    même chose."""
+
+    LIBELLE = "10 ans + 5 ans d'extension"
+
+    def _onduleur(self, mois, langue):
+        e = Ecran(T.CLOTURE, reception_signee=date(2026, 12, 5))
+        ligne = next(g for g in e.lire()['garanties']
+                     if g['cle'] == 'onduleur')
+        e.enregistrer({'garanties': [
+            {**ligne, 'duree_mois': mois, 'duree_libelle': self.LIBELLE,
+             'fin': None}]})
+        contenu = e.lire(langue)
+        return contenu, next(g for g in contenu['garanties']
+                             if g['cle'] == 'onduleur')
+
+    def _imprime(self, contenu):
+        """Le texte de l'acte, sans balises (l'arabe isole les chiffres)."""
+        return unescape(re.sub(r'<[^>]+>', '', html_de(contenu)))
+
+    def test_duree_tapee_prime_sur_le_libelle_produit(self):
+        """Défaut attrapé : 60 mois tapés, l'acte imprimait « 10 ans + 5 ans
+        d'extension » avec une fin à cinq ans."""
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(60, langue)
+                self.assertEqual((ligne['duree_libelle'], ligne['duree_mois'],
+                                  ligne['fin']), ('', 60, '2031-12-05'))
+                texte = self._imprime(contenu)
+                self.assertNotIn('extension', texte)
+                self.assertIn(K.C.duree_mois(60, langue), texte)
+
+    def test_sans_mois_le_libelle_reste(self):
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu, ligne = self._onduleur(None, langue)
+                self.assertEqual((ligne['duree_libelle'], ligne['fin']),
+                                 (self.LIBELLE, None))
+                self.assertIn(self.LIBELLE, self._imprime(contenu))
+
+
+class GarantiesVenteArabeTests(SimpleTestCase):
+    """L'acte arabe imprime le détail que la vente fournit, comme le
+    français."""
+
+    def _lecture(self, chantier, detail='80 % garanti'):
+        from apps.ventes.quote_engine.i18n_labels import libelle
+        traduit = {'80 % garanti': libelle(
+            'res_gar_pct_garanti', 'ar').format(pct='80 %')}
+
+        class Lecture(LecturePure):
+            def garanties_vente(self, langue):
+                return [
+                    {'designation': 'Performance' if langue == 'fr'
+                     else 'الأداء', 'duree': '25 ans',
+                     'detail': detail if langue == 'fr'
+                     else traduit.get(detail, '')},
+                    {'designation': 'Coffret', 'duree': '2 ans',
+                     'detail': detail}]
+        return Lecture(chantier, vente_pure())
+
+    def test_pourcentage_de_performance_garde_en_arabe(self):
+        acte = acte_pur(T.CONTRAT)
+        lecture = self._lecture(acte.chantier)
+        lignes = {g['cle']: g['detail']
+                  for g in K._garanties_vente(lecture, 'ar')}
+        defaut = K._DETAILS_AR['panneaux_performance']
+        self.assertRegex(lignes['panneaux_performance'],
+                         r'^' + defaut.rstrip('.') + r' \(.*80 %.*\)\.$')
+        # Une ligne que l'ERP ne connaît pas reste sans détail, comme en
+        # français.
+        self.assertEqual(lignes['coffret'], '')
+        for langue in T.LANGUES:
+            with self.subTest(langue=langue):
+                contenu = K.construire_contenu(acte, langue, lecture)
+                ligne = next(g for g in contenu['garanties']
+                             if g['cle'] == 'panneaux_performance')
+                self.assertIn('80 %', ligne['detail'])
+
+    def test_sans_detail_le_texte_par_defaut_seul(self):
+        lecture = self._lecture(acte_pur(T.CONTRAT).chantier, '')
+        ligne = next(g for g in K._garanties_vente(lecture, 'ar')
+                     if g['cle'] == 'panneaux_performance')
+        self.assertEqual(ligne['detail'],
+                         K._DETAILS_AR['panneaux_performance'])
+
+
+# ── Raison sociale « à confirmer » (client société) ─────────────────────────
+
+RAISON_SOCIALE_A_CONFIRMER = (
+    "La raison sociale du client est à confirmer : l'acte nommerait « Karim "
+    'Alaoui » comme société. Corrigez la fiche client avant d\'émettre.')
+
+
+class RaisonSocialePureTests(SimpleTestCase):
+
+    def test_avertissement_seulement_societe_a_confirmer(self):
+        for type_client, drapeau, attendu in (
+                ('entreprise', True, True), ('entreprise', False, False),
+                ('entreprise', None, False), ('particulier', True, False)):
+            for type_acte, variante in CINQ_ACTES:
+                with self.subTest(type_client=type_client, drapeau=drapeau,
+                                  acte=type_acte):
+                    chantier = chantier_pur()
+                    chantier.client.type_client = type_client
+                    chantier.client.nom = 'Karim Alaoui'
+                    chantier.client.contact_nom = 'Karim Alaoui'
+                    if drapeau is not None:
+                        chantier.client.raison_sociale_a_confirmer = drapeau
+                    acte = acte_pur(type_acte, variante, chantier=chantier)
+                    self.assertEqual(
+                        RAISON_SOCIALE_A_CONFIRMER in K.avertissements(
+                            acte, lecture=lecture_de(acte, vente_pure())),
+                        attendu)
+
+
+class RaisonSocialeTests(TestCase):
+
+    def test_raison_sociale_a_confirmer_avertit_avant_emission(self):
+        v = Vente(self, entreprise=True)
+        client = v.client
+        client.nom = client.contact_nom = 'Karim Alaoui'
+        client.raison_sociale_a_confirmer = True
+        client.save()
+
+        def dossier():
+            r = api(v.user).get(DOSSIER.format(v.chantier.pk))
+            self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+            self.assertTrue(r.data['actes'])
+            return [a['avertissements'] for a in r.data['actes']]
+        for phrases in dossier():
+            self.assertIn(RAISON_SOCIALE_A_CONFIRMER, phrases)
+        client.raison_sociale_a_confirmer = False
+        client.save()
+        for phrases in dossier():
+            self.assertNotIn(RAISON_SOCIALE_A_CONFIRMER, phrases)

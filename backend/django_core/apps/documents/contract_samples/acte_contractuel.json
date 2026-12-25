@@ -687,14 +687,14 @@
           "cle": "propriete",
           "titre": "Propriété",
           "paragraphes": [
-            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007."
+            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007 du 24 novembre 2026."
           ]
         },
         {
           "cle": "paiement",
           "titre": "Paiement de cette étape",
           "paragraphes": [
-            "Selon l'échéancier du contrat CTR-2026-11-0007, les sommes dues à la date de ce procès-verbal s'élèvent à 59 100,00 DH (cinquante-neuf mille cent dirhams). Le Client reconnaît avoir reçu le matériel listé ci-dessus et devoir cette somme à TAQINOR.",
+            "Selon l'échéancier du contrat CTR-2026-11-0007 du 24 novembre 2026, les sommes dues à la date de ce procès-verbal s'élèvent à 59 100,00 DH (cinquante-neuf mille cent dirhams). Le Client reconnaît avoir reçu le matériel listé ci-dessus et devoir cette somme à TAQINOR.",
             "La pose est programmée dès l'encaissement de cette somme."
           ]
         }
@@ -943,7 +943,7 @@
           "cle": "propriete",
           "titre": "Propriété",
           "paragraphes": [
-            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007."
+            "Le matériel reste la propriété de TAQINOR jusqu'au paiement complet du prix, comme prévu au contrat CTR-2026-11-0007 du 24 novembre 2026."
           ]
         },
         {
@@ -1193,7 +1193,7 @@
           "cle": "portee",
           "titre": "Ce que vaut la réception",
           "paragraphes": [
-            "En signant, le Client reconnaît que TAQINOR a achevé les travaux prévus au contrat CTR-2026-11-0007 du 24 novembre 2026 et au devis DEV-202611-0042, que l'installation est conforme à ces documents et fonctionne, et qu'il n'a constaté aucun défaut apparent en dehors des réserves écrites ci-dessus.",
+            "En signant, le Client reconnaît que TAQINOR a achevé les travaux prévus au contrat CTR-2026-11-0007 du 24 novembre 2026 et au devis DEV-202611-0042, que l'installation y est conforme et fonctionne, et qu'il n'a constaté aucun défaut apparent en dehors des réserves écrites ci-dessus.",
             "À la réception, la garde de l'installation passe au Client. TAQINOR lève les réserves éventuelles dans le délai indiqué ; leur levée est constatée par écrit et signée du Client.",
             "Les garanties prévues au contrat **commencent ce jour**. Les notices et les fiches techniques sont remises au Client ce jour ; le certificat de garantie récapitulatif lui est remis avec l'acte de clôture."
           ]
@@ -1202,7 +1202,7 @@
           "cle": "solde",
           "titre": "Solde du prix",
           "paragraphes": [
-            "Le Client reconnaît devoir à TAQINOR la somme de 9 850,00 DH (neuf mille huit cent cinquante dirhams), reste du prix du contrat CTR-2026-11-0007 encore dû à ce jour, payable à la signature du présent procès-verbal.",
+            "Le Client reconnaît devoir à TAQINOR la somme de 9 850,00 DH (neuf mille huit cent cinquante dirhams), reste du prix du contrat CTR-2026-11-0007 du 24 novembre 2026 encore dû à ce jour, payable à la signature du présent procès-verbal.",
             "Si des réserves sont inscrites, les parties chiffrent ci-dessus, d'un commun accord, la part du solde retenue jusqu'à leur levée ; elle ne peut dépasser la valeur des travaux qui restent à faire. Le reste est payable à la signature ; la part retenue est payable dans les huit jours qui suivent le constat écrit de la levée. Sans montant chiffré, aucune retenue ne s'applique.",
             "Jusqu'au paiement complet, le matériel reste la propriété de TAQINOR."
           ]
@@ -1417,8 +1417,8 @@
         "reste_a_regler": "0.00"
       },
       "quitus": [
-        "TAQINOR atteste avoir reçu de M. Youssef EL EXEMPLE la somme totale de **98 500,00 DH** (quatre-vingt-dix-huit mille cinq cents dirhams), en règlement complet du prix de l'installation objet du contrat CTR-2026-11-0007.",
-        "Le Client est quitte envers TAQINOR du prix de ce contrat. La propriété de l'ensemble du matériel lui est définitivement acquise."
+        "TAQINOR atteste avoir reçu de M. Youssef EL EXEMPLE la somme totale de **98 500,00 DH** (quatre-vingt-dix-huit mille cinq cents dirhams), en règlement complet du prix de l'installation objet du contrat CTR-2026-11-0007 du 24 novembre 2026.",
+        "Le Client est quitte envers TAQINOR de ce prix. La propriété de l'ensemble du matériel lui est définitivement acquise."
       ],
       "paiements": [
         {
@@ -1643,7 +1643,7 @@
     "?langue=ar sert le MÊME schéma (mêmes clés, mêmes natures) : seuls les textes changent (contenu.langue = 'ar') ; les montants, dates, références et noms propres sont identiques dans les deux langues. sections_personnalisees et sections_modifiables valent pour la langue servie.",
     "contenu.reserves = liste de chaînes (une réserve par ligne) ; une ligne de garanties ajoutée arrive avec cle vide : le serveur lui en donne une ; contenu.options.delai_execution_jours fixe delais.date_limite quand celle-ci n'est pas personnalisée.",
     "garanties_du_contrat (détail) : d'où viennent les lignes et les durées de garantie de l'acte — \"\" : l'acte règle les siennes (le contrat, ou une clôture sans contrat) ; sinon le statut du CONTRAT dont la clôture les reprend : brouillon (lignes et durées enregistrées sur la clôture sont portées au contrat : une garantie par chantier), emis ou signe (lecture seule à l'écran : seuls les textes de la clôture se modifient). Sur un acte autre que le contrat, options.reserve_propriete est celle du contrat (reçue, elle est ignorée : l'écran la montre en lecture seule).",
-    "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut, et un acte émis ou signé dont le PDF français ou arabe n'est pas rangé dans les documents du chantier (la phrase part une fois l'acte téléchargé, donc rangé de nouveau).",
+    "avertissements signale une section de texte personnalisée en français dont la traduction arabe est restée au texte par défaut, et un acte émis ou signé dont le PDF français ou arabe n'est pas rangé dans les documents du chantier (la phrase part une fois l'acte téléchargé, donc rangé de nouveau). Sur un brouillon, il signale aussi un client société dont la raison sociale reste à confirmer, avec le nom que l'acte imprimerait.",
     "À l'émission, l'acte français ET sa traduction arabe sont figés et déposés ; la signature est portée sur les deux PDF.",
     "peut_envoyer (résumé et détail) = l'acte est émis ou signé, son chantier n'est pas annulé, et l'utilisateur a les droits d'écriture des actes. whatsapp/ n'envoie rien : l'écran montre exemple_whatsapp.message, puis ouvre wa_url. Le lien (url) ouvre la page publique /acte/<jeton> : elle montre la version de l'acte pour laquelle le lien a été préparé, tant qu'elle reste émise ou signée ; rouvert ou régénéré, elle ne montre plus rien, et l'acte ré-émis se remet par un nouveau lien. Une ligne est écrite à l'historique du chantier.",
     "exemple_whatsapp.signable = le client peut signer depuis ce lien : l'acte est émis et son type est contrat_installation, pv_livraison ou pv_reception (jamais le quitus). Le message le dit alors (« à lire et à signer en ligne ») ; sinon il remet le document (« pensez à enregistrer le document »). Signé à distance, l'acte porte mode_signature = distance, signe_le et signataire_nom (le nom tapé par le client) : l'écran affiche « Signé à distance le … par … ». mode_signature ∈ \"\" | sur_place | papier | distance.",

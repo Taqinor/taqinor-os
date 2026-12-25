@@ -176,6 +176,13 @@ class PublicCalepinageViewSet(PublicReadOnlyViewSet):
     ordering_fields = ('created_at', 'updated_at', 'id')
     sync_field = 'updated_at'
 
+    def dispatch(self, request, *args, **kwargs):
+        """Lot 69 — une clé en lecture seule est un LECTEUR : aucune de ces routes ne met un calcul en file."""
+        from apps.calepinage.services.equipements import lecture_sans_relance
+
+        with lecture_sans_relance():
+            return super().dispatch(request, *args, **kwargs)
+
     def get_queryset(self):
         from apps.calepinage.selectors import liste_calepinages
         return liste_calepinages(self._company())
