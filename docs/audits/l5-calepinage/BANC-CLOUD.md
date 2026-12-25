@@ -2565,3 +2565,20 @@ L'assemblage a aussi avancé : `integration-86` @ `6c28719792` (+ `restes-86`, +
 - **À TRANCHER, gestes du vendeur qui donnent un autre prix, y compris sur un devis ENVOYÉ** : resynchroniser sur un nouveau toit un devis sans ligne Transport — Fès 53 800 → 55 000, Dakhla 53 800 → 59 800 MAD ; « Appliquer Recommandé » (20 panneaux) — la base affiche 135 000 et écrit 100 200, la fusion affiche et écrit 135 000 (vrai écart corrigé, mais le même geste coûte jusqu'à +34 800 MAD) ; brouillon « Avec batterie » seul : le prix « sans » disparaît des cartes.
 - **« Passer outre » : double dérogation REPRODUITE** (première réponse retardée → 2 POST → 2 dérogations identiques au fil ; `_ajouter_au_fil` ne dédoublonne pas) ; sans effet sur un montant ; déjà dans la base d'après le diff.
 - Thèmes de la branche, tests rouges sur la base et verts sur la fusion : prix des cartes = devis (7/7), un seul chiffre côté client (45/45), rapport et plan de pose PDF (61 + 25), raison du refus en lecture seule, réponse perdue relue, téléphone. 37 assertions retirées, 12 lues, 0 affaiblie.
+
+## Branches du banc REFAITES SANS LES TRACES — à prendre à la place de `cloud-restes-87-corrige` et `cloud-restes-89-corrige`
+
+Pour les deux : 0 `.zip`, 0 `pile/env.sh`, `2c50edeac3` non ancêtre ; `check_forme_code`, `check_test_placement`, `check_duplicats_litteraux` rc 0 ; aucun conflit avec `integration-86`.
+
+### `lot69/cloud-restes-87-propre` @ `ca7aa408ad` (= `restes-87` `744084efb1` + 4 commits)
+
+- Repris : `07d9db2243` → `56dde00d40`, `6e5842657c` → `27b7176284`, `01e1a83f31` → `b52ccf2d56`. Ajout nécessaire : `ca7aa408ad` pose la classe `cal-bandeau-fermeture` sur « Lecture seule » et sur le devis figé (sans `integration-85`, aucun bandeau ne la portait).
+- **Écart avec la correction contre-vérifiée** : `restes-87` n'a pas `BandeauVerrou.jsx` (venu de 85) — le fichier, ses 2 cas de test, la règle CSS de variante et ses 2 attentes ne sont PAS repris ; ici le bandeau de variante est dans `AtelierPanneaux`, hors de la bande repliable. Les messages de deux commits parlent donc d'une variante dont le code n'y est pas. Si la série de 85 revient, refaire la correction de `6e5842657c` sur `BandeauVerrou.jsx`.
+- vitest 576 verts / 6 rouges (les 6 de `Rail.usage`, identiques sur `restes-87`) ; eslint, build rc 0. **Rendu au navigateur non revérifié sur cet arbre** (la contre-vérification de `cloud-banc86`, qui porte les mêmes reprises, le mesure).
+
+### `lot69/cloud-restes-89-propre` @ `92d178035f` (= `restes-89` `a65aa3f613` + 1 commit)
+
+- Repris : `fec3e3db85` → `92d178035f` seul (`rejugerChiffrage` dans `affichageErp.ts`). `optimizer.ts` = **2 038 lignes** (la base et `main` en ont 2 046 ; les 2 029 annoncés supposaient `integration-85`) : le fichier diminue.
+- Écartés : `d93a7127bb` et `2f9ca54628` (« Comparer les poses », régression C1) ; `c5e1f0db97` (deux attentes de tests) car `2ab96b32ed` n'est pas ancêtre de `restes-89` — ces tests y sont justes tels quels.
+- vitest 534 verts, 0 rouge ; `npm run check` rc 0.
+- Suite : lane du banc lancée sur `lot69/cloud-comparer-poses` — chiffres de la ligne choisie (affichage, fenêtre de production, et `annualKwh` écrit au document), sans la régression C1.
