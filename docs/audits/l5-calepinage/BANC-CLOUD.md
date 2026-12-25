@@ -3145,3 +3145,18 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **Signatures : `f8d3da2bc0` et `6ea19b1216` signés « Claude Sonnet 5.6 »** (erreur de la lane, rien réécrit) ; les 9 autres corrects.
 - Feuilles : 56 : 2 202 → 2 201 ; aucune ≥ 2 000 ne grossit ; `ToitureDesign.jsx` 0 ligne. vitest atelier 40 fichiers / 1 672 + 259 voisins ; node 161 ; eslint, build, check-hex, budget, 4 gardes. 0 secret.
 - Non vérifié : Safari / iOS réels, vraie carte Google (banc à carte vide), étapes autres que « Le toit ».
+
+## `lot69/restes-90` @ `79e5ac8248` (session d'origine) — juge Opus : **NE PEUT PAS ENTRER seule** ; **la meilleure base est `lot69/cloud-restes-90-corrige`**, les deux se complètent
+
+**CE QUI CHANGE DANS UN DEVIS CRÉÉ** : un seul geste — « Recalculer » après un délai dépassé relit l'étude puis compose la taille fraîche (6 → 10 panneaux, 66 500 → 73 500 TTC : voulu). **Deux effets NON voulus pendant cette relecture (apportés)** : un 13 tapé par le vendeur devient 10 (devis créé à 73 500) — **rupture de la règle d'or** ; et si on passe au lead B, ses lignes sont composées et créées (3 panneaux, 61 300) sans aucun clic sur B.
+
+**ARGENT : 25 parcours sur 25 identiques** entre la tête jugée et la tête ; `prix_achat` : 0 dans 85 charges et 142 HTML.
+
+- Delta depuis la tête jugée `e3bc50042e` : 1 commit. **Les corrections du banc ne sont PAS reprises** (`e62d02dbf0` absent) ; seul « Recalculer » est refait, autrement.
+- **7 motifs du banc sur 9 NON LEVÉS** sur `79e5ac8248` (tous levés sur `e62d02dbf0`) : clic Auto pendant le calcul puis délai → « en cours… » sans fin ; « Appliquer » sur étude périmée → compose 6 (66 500) sans message ; panne réseau / 504 / refus moteur puis Auto → créé à 6 ; 2e clic : « Aucune taille : saisissez la facture » alors qu'elle est saisie ; lead A → B puis panne → B créé à la taille de A ; « Recalculer » / « Appliquer » pendant le calcul.
+- Les 3 défauts hérités (facture réelle seule → 6 au lieu de 10 ; B créé à la taille de A ; lignes de A créées pour B) : présents ici, corrigés seulement sur `cloud-restes-90-corrige` `10eb98aadf`.
+- **Constat 1 (CORRECTION, apporté)** `generator/hooks/useCompositionEcran.js:532-556` : `recalcAttente` n'est annulé ni par une taille tapée ni par un changement de lead. **Constat 2 (CORRECTION, apporté)** : `frontend/src/api/ventesApi.apercuDelai.test.js`, fichier de test neuf → `check_test_placement` rouge.
+- **À trancher** : après un délai dépassé, « Recalculer » doit-il RELIRE l'étude (`restes-90`) ou REFUSER (banc) ? Le juge conseille relire. Le test A1 du banc (`agnrFacturesLead.test.jsx:262`) est à adapter selon la réponse.
+- Fusion jetable tête + banc : 1 conflit, de sens, dans ce hook (`issueRecalcul` : garder les deux) ; tous les motifs levés sauf un (« rien n'a été rempli » reste après Réessayer, côté banc).
+- 0 conflit avec `main`. vitest 1 414, `node --test` 4 764 ; eslint, build ; `DevisGenerator.jsx` 2 266 = 2 266. Rouges : 1 apporté (constat 2). 0 secret.
+- Banc : disque à 95 % (4 Go libres) pendant ce jugement — ménage fait par l'orchestratrice.
