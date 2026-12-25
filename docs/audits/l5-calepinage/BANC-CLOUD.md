@@ -4203,3 +4203,46 @@ ce nouveau `main` (ce qui est entré, argent, points du banc, conflits de chaque
 **Non vérifié** : la production elle-même et son vrai Redis (cache mémoire enregistreur ici) ; aucun devis fabriqué ne donne
 « oui » dans `change_au_rendu` ; la relance « consommation du lead changée » n'est pas atteinte par la commande (vérifiée à
 la lecture seulement). Sondes : `/tmp/claude-0/s/435173082571/scratchpad/juges/cv43-out/` (banc seulement).
+
+## Lane rendue : `lot69/cloud-toit-en-l-complet` @ `f2db473178` (les trois branches du moteur de pose réunies)
+
+**État : RENDUE PAR LA LANE, CONTRE-VÉRIFICATION OPUS EN COURS. Ne pas reprendre avant le verdict.**
+Réunit, sur `main` f0d34ca399 : `lot69/cloud-sur-main-2` (`16d9b98bb4`), `lot69/cloud-pose-en-l-sur-main` (`cceb445018`) et
+`lot69/cloud-pose-en-l-cotes` (`c8c65980cb`). Si le verdict est bon, c'est CETTE branche qu'il faut prendre pour le moteur
+de pose, à la place des trois.
+
+**La lecture du banc est confirmée par la mesure** : la perte de panneaux de la pose-en-L seule (34 toits, −107) disparaît
+une fois réunie avec le remplissage par ailes convexes.
+
+Ce que la lane annonce (pas encore revérifié par le banc ; « main » = f0d34ca399) :
+
+| Mesure | `main` | pose-en-L seule | assemblage |
+|---|---|---|---|
+| Toits perdants en automatique, 426 cas | – | 34 toits, 59 cas, −107 | **2 toits, 2 cas, −2** (18 → 17 et 34 → 33) ; 204 cas gagnants, +425 |
+| Perdants en pose directe, 5 290 cas | – | non mesuré | **0** ; 2 355 cas gagnants, +4 929 |
+| Chevauchements toit en L, vraie `scene3d`, 24 cas | 179 paires | 0 | **0** (605 modules) |
+| Cotes fausses de plus de 1 cm, sur 416 | 81 | 81 | **0** |
+
+- Ascendance établie : `cloud-sur-main-2` ne contenait PAS la pose-en-L (8 commits manquaient, dont le sens du pan, le
+  module tourné et le cran de rendu 9) ; elle avait en plus `remplissageAilesConvexes.ts`.
+- Conflits : fusion de la pose-en-L sans conflit ; fusion des cotes : 1 fichier, `empreinte_livrable.py` (un seul cran 9,
+  refigé par `garde_rendu.py`, crans 7 et 8 identiques à `main`).
+- `f2db473178` : types locaux dans `viewerFullModel.module.test.ts` (8 erreurs `THREE` retirées, aucune assertion changée).
+- Lignes `main` → tête : `optimizer.ts` 2 038 → 2 038 ; `proposition.ts` 5 352 → 5 351 ; `roof-tool-pro11.ts` 4 409 →
+  4 409 ; `planche.py` 1 991 → 1 990.
+- Tests verts : packMixed 26, setbacks 44, viewerFull 117, tracé 166, layoutEditor 112, proposition 1 341, prefill +
+  freeLayout 127, allerRetourDocument 58 ; Django planche 121, mentions et DXF 64, empreinte et garde 40, golden 28,
+  pvcompat / étude / surfaces / pv78 136, conception_lead 219 ; `makemigrations --check` avec base, flake8, lint-imports :
+  OK. CAL100 : 5 délais de 60 s sous charge, verts avec délai allongé.
+- Hérité : `astro check` 783 erreurs contre 782 sur `main` (+1 dans `tests/packMixedPV62.test.ts`, fichier de test).
+
+Points que le banc fait casser avant tout verdict :
+
+1. « Fusion sans conflit » alors que les deux branches portaient chacune leur version de `remplissageAiles.ts` : vérifier
+   que git n'a pas choisi en silence la version qui perd des panneaux (la mesure dit que non).
+2. 18 modules signalés « dehors » sur 2 toits à 15° par la sonde 3D (écart 15,5 mm, rehausse supposée) : non confirmé.
+3. Les INTERACTIONS entre les trois branches n'ont été mesurées par personne (module tourné sur toit en L incliné,
+   re-pavage, accord serveur / éditeur sur le nouveau remplissage).
+4. **`main` a bougé** (`52fc1fdb58`) et touche `roof-tool-pro11.ts`, `layoutEditor.ts`, `optimizer.ts`, `prefill.ts` : la
+   lane ne l'a ni fusionné ni testé ; les quatre mesures sont à refaire sur la fusion (demandé au vérificateur, à blanc).
+5. Non vérifié par la lane : navigateur réel, CI, suites complètes, vitesse de remplissage.
