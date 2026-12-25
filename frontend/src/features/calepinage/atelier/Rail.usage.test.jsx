@@ -264,7 +264,8 @@ const CAUSES = [
 ]
 
 // Les gestes de lecture propres aux écrans guidés : vues du schéma, mois, replis, ouverture d'une pièce.
-const LECTURES_GUIDE = /^(Schéma détaillé|Raccordement|Zoomer|Dézoomer|Ajuster|DXF|Réglages avancés|Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre|Préparer les documents|Plan de pose pour l’équipe|Schéma électrique|Note de calcul|Rapport d’étude|Plan au format DXF)/
+// « Versions de la pose » et « Régler : … » ne font que mener à un autre écran (paramètre d'URL).
+const LECTURES_GUIDE = /^(Schéma détaillé|Raccordement|Zoomer|Dézoomer|Ajuster|DXF|Réglages avancés|Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre|Préparer les documents|Plan de pose pour l’équipe|Schéma électrique|Note de calcul|Rapport d’étude|Plan au format DXF|Versions de la pose|Régler : )/
 const CHAMPS = 'button, input, select, textarea, [role="switch"], [role="checkbox"]'
 const ferme = (c) => c.matches(':disabled') || c.getAttribute('aria-disabled') === 'true' || Boolean(c.readOnly)
 
