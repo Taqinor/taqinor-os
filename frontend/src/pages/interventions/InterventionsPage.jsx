@@ -22,7 +22,7 @@ import {
   INTERVENTION_STATUSES,
   INTERVENTION_STATUS_LABELS,
   INTERVENTION_STATUS_COLORS,
-  interventionStatusLabel,
+  interventionStatusLabel, interventionEtatLabel,
   INTERVENTION_TYPES,
   NO_TECH,
   raisonRefusStatut,
@@ -96,12 +96,18 @@ const peutValider = (it) => it?.peut_valider === true && ecritureOuverte(it, 'va
 const statutFige = (it) => !ecritureOuverte(it, 'statut') || (it?.statut === 'validee' && !peutValider(it))
 const statutsOfferts = (it) => INTERVENTION_STATUSES.filter((s) => s !== 'validee' || peutValider(it))
 
+// Une équipe rentrée ne compte pas parmi celles qui sont sur place : « 0 · 1 rentrée ».
+const compteColonne = (its) => {
+  const rentrees = its.filter((it) => it.rentree_au_depot).length
+  return rentrees ? `${its.length - rentrees} · ${rentrees} rentrée${rentrees > 1 ? 's' : ''}` : its.length
+}
+
 function InterventionCard({ it, users, onReassign, onChangeStatus }) {
   return (
     <StatusAccentCard accent={INTERVENTION_STATUS_COLORS[it.statut]}>
       <div className="kc-card-top">
         <span className="kc-card-ref">{it.installation_reference ?? `#${it.id}`}</span>
-        <StatusPill status={it.statut} label={interventionStatusLabel(it.statut)} dot={false} />
+        <StatusPill status={it.statut} label={interventionEtatLabel(it)} dot={false} />
       </div>
       <div className="kc-card-sub">{it.client_nom ?? '—'}</div>
       <div className="kc-chips">
@@ -181,6 +187,7 @@ function KanbanView({ items, onOpen, onChangeStatus, users, onReassign }) {
       label: INTERVENTION_STATUS_LABELS[s],
       color: INTERVENTION_STATUS_COLORS[s],
       items: byCol[s],
+      compte: compteColonne(byCol[s]),
     }))
   }, [items])
 
@@ -251,7 +258,7 @@ function ListView({ items, onOpen }) {
           <td data-label="Date prévue" className="m-hide">{formatDate(it.date_prevue)}</td>
           <td data-label="Équipe" className="m-hide">{(it.equipe_noms ?? []).join(', ') || '—'}</td>
           <td data-label="Statut">
-            <StatusPill status={it.statut} label={interventionStatusLabel(it.statut)} dot={false} />
+            <StatusPill status={it.statut} label={interventionEtatLabel(it)} dot={false} />
           </td>
         </tr>
       ))}
@@ -473,12 +480,13 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
           <div className="flex flex-col gap-1">
             <span className="text-muted-foreground">Statut</span>
             {statutFige(intervention) ? (
-              <StatusPill status={intervention.statut} label={interventionStatusLabel(intervention.statut)}
+              <StatusPill status={intervention.statut} label={interventionEtatLabel(intervention)}
                           dot={false} className="self-start" />
             ) : (
               <Select value={intervention.statut} onValueChange={setStatut} disabled={busy}>
                 <SelectTrigger aria-label="Statut">
-                  <SelectValue />
+                  {intervention.rentree_au_depot
+                    ? <SelectValue>{interventionEtatLabel(intervention)}</SelectValue> : <SelectValue />}
                 </SelectTrigger>
                 <SelectContent>
                   {statutsOfferts(intervention).map((s) => (
@@ -486,6 +494,9 @@ function DetailSheet({ intervention, users, onClose, onChanged }) {
                   ))}
                 </SelectContent>
               </Select>
+            )}
+            {intervention.rentree_au_depot && (
+              <span className="text-xs text-muted-foreground">Équipe rentrée au dépôt : la journée est finie, l'intervention reste ouverte.</span>
             )}
             {statutBlockReason?.length > 0 && (
               <ul className="flex flex-col gap-0.5 text-xs text-destructive" role="alert">

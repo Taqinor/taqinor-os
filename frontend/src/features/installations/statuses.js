@@ -252,6 +252,12 @@ export function interventionStatusLabel(key) {
   return INTERVENTION_STATUS_LABELS[key] ?? key ?? '—'
 }
 
+// Journée finie, intervention encore ouverte : le serveur dit `rentree_au_depot` (même règle
+// qu'Aujourd'hui et Ma journée) ; l'équipe n'est alors plus dite « Sur site ».
+export function interventionEtatLabel(it) {
+  return it?.rentree_au_depot ? 'Rentrée au dépôt' : interventionStatusLabel(it?.statut)
+}
+
 export function interventionStatusColor(key) {
   return INTERVENTION_STATUS_COLORS[key] ?? '#64748b'
 }

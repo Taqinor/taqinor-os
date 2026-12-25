@@ -223,6 +223,13 @@ def _consommation_payload(intervention):
     cons = getattr(intervention, 'consommation', None)
     if cons is None or not cons.valide:
         return []
+    lignes = list(cons.lignes.select_related('produit__categorie'))
+    # Une prestation (« Installation et mise en service ») n'est pas du
+    # matériel posé : la règle de l'écran Matériel, nomenclature gelée comprise.
+    from apps.stock.selectors_prestation import est_prestation, sans_prestations
+    materiel = sans_prestations(
+        {li.produit_id: li.produit for li in lignes if li.produit_id},
+        getattr(getattr(intervention, 'installation', None), 'bom', None))
     return [
         {
             'designation': _designation_imprimee(li, du_devis=not li.hors_nomenclature),
@@ -232,7 +239,9 @@ def _consommation_payload(intervention):
             'justification': pour_document(li.justification),
             'hors_nomenclature': li.hors_nomenclature,
         }
-        for li in cons.lignes.select_related('produit')
+        for li in lignes
+        if (li.produit_id in materiel if li.produit_id
+            else not est_prestation(None, designation=li.designation))
     ]
 
 

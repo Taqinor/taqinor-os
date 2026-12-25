@@ -599,6 +599,9 @@ def emettre(acte, user=None, sans_montant=False):
             raise ErreurActe(*refus)
         acte.contenu = K.construire_contenu(acte, 'fr', lecture)
         acte.contenu_ar = K.construire_contenu(acte, 'ar', lecture)
+        # ACTR65 — le jour de l'émission, figé : le cadre de la société le dit.
+        acte.contenu['emis_le'] = acte.contenu_ar['emis_le'] = (
+            timezone.localdate().isoformat())
         acte.sans_montant = False
         if sans_montant and acte.type in T.TYPES_SANS_MONTANT:
             _retirer_les_montants(acte)

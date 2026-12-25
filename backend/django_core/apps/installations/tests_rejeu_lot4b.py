@@ -136,6 +136,36 @@ class DocumentDuClientSansBaseTests(SimpleTestCase):
         self.assertEqual([li['quantite_utilisee'] for li in self._payload(True)], [216])
         self.assertEqual(intervention_pdf._consommation_payload(SimpleNamespace()), [])
 
+    def test_une_prestation_n_est_pas_du_materiel_pose(self):
+        """Rejeu du lot 4 : le client lisait « Installation et mise en service 1 »."""
+        def ligne(nom, pk=None, role=''):
+            produit = pk and SimpleNamespace(nom=nom, role_devis=role, categorie=None)
+            return SimpleNamespace(
+                produit_id=pk, produit=produit, designation=nom, hors_nomenclature=False,
+                quantite_prevue=1, quantite_utilisee=1, variance=0, justification='')
+        lignes = [ligne('Panneau 550 W', 1, 'panneau'),
+                  ligne('Installation et mise en service', 2),
+                  ligne('Forfait équipe', 3), ligne('Serre-câbles')]
+        servi = intervention_pdf._consommation_payload(SimpleNamespace(
+            installation=SimpleNamespace(bom=[{'produit_id': 3, 'nature': 'service'}]),
+            consommation=SimpleNamespace(
+                valide=True, lignes=SimpleNamespace(select_related=lambda *a: lignes))))
+        self.assertEqual([li['designation'] for li in servi], ['Panneau 550 W', 'Serre-câbles'])
+
+    def test_rentree_au_depot_suit_la_regle_de_ma_journee(self):
+        """Rejeu du lot 4 : journée finie, intervention encore « Sur site »."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.installations.serializers_gps import InterventionGpsChampsMixin
+        maintenant = timezone.now()
+        jour = timezone.localdate(maintenant)
+        for statut, retour, prevue, attendu in (
+                ('sur_site', maintenant, jour, True), ('en_route', maintenant, jour, True),
+                ('sur_site', None, jour, False), ('terminee', maintenant, jour, False),
+                ('sur_site', maintenant, jour + timedelta(days=1), False)):
+            iv = SimpleNamespace(statut=statut, retour_depot_le=retour, date_prevue=prevue)
+            self.assertIs(InterventionGpsChampsMixin().get_rentree_au_depot(iv), attendu)
+
     def _html(self, **contexte):
         return intervention_pdf._render_html('compte_rendu_intervention.html', {
             'photos': {}, 'serials': [], 'consommation': [], 'reserves': [],
