@@ -265,7 +265,7 @@ describe('InstallationsPage (CHT28)', () => {
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir tout le détail' }))
     fireEvent.change(within(dialogue).getByLabelText('Notes'), { target: { value: 'RAS' } })
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Mettre à jour' }))
-    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(41, { notes: 'RAS' }))
+    await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledWith(41, { notes: 'RAS' }, { suppressErrorToast: true }))
     expect(await within(screen.getByRole('dialog')).findByText('Enregistré.')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(sonde.loc.search).toBe('?id=41')

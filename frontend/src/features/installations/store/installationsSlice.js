@@ -27,9 +27,10 @@ export const fetchInstallations = createAsyncThunk(
 
 export const updateInstallation = createAsyncThunk(
   'installations/update',
-  async ({ id, data }, { rejectWithValue }) => {
+  // `config` (facultatif) : réglages de la requête, pour l'écran qui dit lui-même le refus.
+  async ({ id, data, config }, { rejectWithValue }) => {
     try {
-      const res = await installationsApi.updateInstallation(id, data)
+      const res = await (config ? installationsApi.updateInstallation(id, data, config) : installationsApi.updateInstallation(id, data))
       return res.data
     } catch (err) {
       return rejectWithValue(err.response?.data ?? err.message)

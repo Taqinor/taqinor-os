@@ -200,7 +200,7 @@ describe('InterventionRapportPublicPage — WIR264/ZFSM2', () => {
 describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () => {
   it('génère les DEUX liens de page (jetons distincts)', async () => {
     const user = userEvent.setup()
-    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true }} />)
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, statut: 'terminee' }} />)
     expect(screen.getByRole('button', { name: 'Couper le lien' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Générer le lien de suivi/ }))
@@ -212,6 +212,17 @@ describe('InterventionLiensPublicsPanel — WIR264 boutons « Partager »', () =
     await waitFor(() => expect(api.getLienRapportIntervention).toHaveBeenCalledWith(42))
     expect(await screen.findByLabelText('Partager le compte-rendu signé'))
       .toHaveValue('https://erp.example.ma/intervention-rapport/T2')
+  })
+
+  it.each([
+    ['en cours', { statut: 'en_cours', rapport_partageable: false }, /Disponible quand l’intervention est terminée/],
+    ['annulée', { statut: 'validee', annulee: true, rapport_partageable: false }, /intervention ou chantier annulé/],
+  ])('P48-02 — %s : pas de lien mort à envoyer, la raison est dite, « Couper » reste', async (_nom, etat, raison) => {
+    render(<InterventionLiensPublicsPanel intervention={{ id: 42, peut_partager_rapport: true, ...etat }} />)
+    expect(screen.getByRole('button', { name: /Générer le lien du compte-rendu/ })).toBeDisabled()
+    expect(screen.getByText(raison)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Couper le lien' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Générer le lien de suivi/ })).toBeEnabled()
   })
 
   // P47-07 — le Technicien voyait ces deux gestes puis recevait un refus (403).

@@ -860,6 +860,11 @@ describe('Verdict 1 du lot 3 — héros, technicien, saisie retenue', () => {
     expect(screen.getByText('Joignez les pièces du dossier dans l’onglet « Photos ».')).toBeInTheDocument()
   })
 
+  it('T6-3 — réserves ouvertes : la seconde ligne de la carte est aussi dans l’en-tête dès que le détail la sert', async () => {
+    ouvrir({ servi: { ...detail, etat_fiche: { niveau: 'a_surveiller', libelle: 'Réception à faire' }, reserves_ouvertes: 2 } })
+    await vi.waitFor(() => expect(document.querySelector('.ch-bandeau__etat')).toHaveTextContent(/Réception à faire.*2\sréserves ouvertes/))
+  })
+
   it('Admin Ventes (P46-05, P45-07) : aucun lien vers un planning où il ne place rien ; l’onglet Photos dit à qui les demander', async () => {
     ouvrir({ servi: { ...detail, prochaine_action: { cle: 'fixer_date_pose', libelle: 'Fixer la date de pose', detail: null, geste: 'fixer_date_pose' } },
       auth: { user: { portee: 'interne' }, role: 'responsable', role_nom: 'Admin Ventes', permissions: ['ventes_voir', 'ventes_creer'] } })

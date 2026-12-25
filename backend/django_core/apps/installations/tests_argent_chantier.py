@@ -660,7 +660,7 @@ class ReceptionChantierTests(TestCase):
     def test_p411_02_ajouter_et_lever_servis_sont_ceux_que_les_routes_acceptent(self):
         """Drapeau faux ⇔ la route répond 403 ; vrai ⇔ elle accepte."""
         from .models import Installation
-        for nom, attendu in (('Directeur', True), ('Technicien', True), ('Admin Ventes', False)):
+        for nom, attendu in (('Directeur', True), ('Responsable', True), ('Technicien', True), ('Admin Ventes', False)):
             with self.subTest(role=nom):
                 user = self._user(nom)
                 reserve = self._reserve()

@@ -15,6 +15,7 @@ import { SERIE_NON_ENREGISTREE, retourDeLaFiche, serieTapee } from '../../featur
 import MiseEnService from '../../features/installations/fiche/MiseEnService'
 import ChoixTechnicien from '../../features/installations/fiche/ChoixTechnicien'
 import TableInterventions from '../../features/installations/fiche/TableInterventions'
+import { refusDeSaisie } from '../../features/installations/fiche/refusDeSaisie'
 import { valeurDossier } from '../../features/installations/fiche/dossierReseau'
 import { ANCRES_APERCU } from '../../features/installations/fiche/ancresApercu'
 import { pourAnnulation } from '../../features/installations/fiche/interventions'
@@ -22,7 +23,7 @@ import PhotosReservees from '../../features/installations/fiche/PhotosReservees'
 import useContactClient from '../../features/installations/fiche/useContactClient'
 import usePeutOuvrirPlanning from '../../features/installations/fiche/usePeutOuvrirPlanning'
 import HistoriqueChantier from '../../features/installations/fiche/HistoriqueChantier'
-import { phraseTicketsSav } from '../../features/installations/fiche/phrases'
+import { phraseEquipements, phraseTicketsSav } from '../../features/installations/fiche/phrases'
 import { fetchProduits } from '../../features/stock/store/stockSlice'
 import { typeOfProduit } from '../../features/stock/catalogue'
 import installationsApi from '../../api/installationsApi'
@@ -225,6 +226,7 @@ const ALL_NONE = '__none__'
 // Rejeu N2 — le 404 de DRF (« No Installation matches the given query. ») n'atteint
 // jamais l'écran : il devient une phrase française.
 const MATERIEL_INDISPONIBLE = 'Matériel indisponible pour le moment.'
+const AUCUN_EQUIPEMENT = 'Aucun équipement enregistré sur ce chantier.'
 const HORS_PORTEE = "Vous ne pouvez pas modifier ce chantier : il n'est pas dans votre portée."
 const sansAnglaisBrut = (message, repli) =>
   (/^No .* matches the given query\.?$/.test(String(message || '')) ? repli : message)
@@ -664,7 +666,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       if (motifDerogation.trim()) data.motif_derogation_8221 = motifDerogation.trim()
       if (motifAcompte.trim()) data.motif_override_acompte = motifAcompte.trim()
       if (motifReouverture.trim()) data.motif_reouverture = motifReouverture.trim()
-      const maj = await dispatch(updateInstallation({ id, data })).unwrap()
+      // T10-3 — le refus est dit UNE fois, à côté du bouton : pas de message global en plus.
+      const maj = await dispatch(updateInstallation({ id, data, config: { suppressErrorToast: true } })).unwrap()
       setMotifDerogation('')
       setMotifAcompte('')
       setMotifReouverture('')
@@ -694,10 +697,8 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
       if (raisons && raisons.length > 0) {
         setStatutBlockedReasons(raisons)
       } else {
-        // ERR61 — message FR lisible plutôt qu'un objet d'erreur brut sérialisé.
-        // Le thunk rejette avec `err.response.data ?? err.message` ; on reconstruit
-        // la forme attendue par `errorMessageFrom` (qui lit `error.response.data`).
-        setSaveError(sansAnglaisBrut(errorMessageFrom({ response: { data: err } }, 'Enregistrement impossible.'), HORS_PORTEE))
+        // ERR61 — message FR lisible, jamais l'objet d'erreur brut.
+        setSaveError(sansAnglaisBrut(refusDeSaisie(err, 'Enregistrement impossible.'), HORS_PORTEE))
       }
     } finally {
       setSaving(false)
@@ -1152,6 +1153,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   // action). « Mettre à jour » n'est or que s'il y a des modifications non
   // enregistrées ; « Annuler le chantier » est un contour discret (même nom,
   // même confirmation). Hors fiche v2, rendu inchangé.
+  // Les raisons d'une étape refusée vivent sous « Statut » (Aperçu) : depuis un autre onglet, on y renvoie.
+  const refusDit = statutBlockedReasons && tab !== 'apercu'
+    ? 'Rien n’a été enregistré : le changement d’étape est refusé, les raisons sont dans l’onglet « Aperçu ».' : saveError
   const gestesDuChantier = (<>
       <SupprimerChantierDirecteur installation={current} onDeleted={onSaved} />
       {peutGerer && !current.annule && (
@@ -1171,6 +1175,9 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
   const actions = (<>
     {fiche && isMobile && <div className="ch-fiche__gestes">{gestesDuChantier}</div>}
     <FormActions className={fiche ? 'ch-fiche__actions' : undefined}>
+      {refusDit && (
+        <p role="alert" className="min-w-0 flex-1 basis-full text-sm text-destructive [overflow-wrap:anywhere] sm:basis-0">{refusDit}</p>
+      )}
       {!(fiche && isMobile) && gestesDuChantier}
       <Button variant="outline" onClick={fermer}>Fermer</Button>
       {enregistre && !dirty && !saving && (
@@ -1373,7 +1380,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 <FormField label="Technicien" htmlFor="ch-tec">
                   <Input id="ch-tec" value={current.technicien_nom ?? '—'} readOnly />
                 </FormField>
-                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule}
+                <ChampStatut statut={current.statut} valeur={fields.statut} annule={!!current.annule} permises={current.etapes_permises}
                   onChange={(v) => set('statut', v)} />
                 <FormField label="Adresse du site" htmlFor="ch-adr" className="sm:col-span-2">
                   <Input id="ch-adr" value={fields.site_adresse ?? ''} onChange={(e) => set('site_adresse', e.target.value)} />
@@ -1452,11 +1459,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                   {(canonicalStatus(current.statut) === 'cloture'
                     || statutBlockedReasons.some((r) => /r[ée]ouverture/i.test(r))) && champMotifReouverture}
                 </RaisonsBlocageGate>
-              ) : saveError && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-                  {saveError}
-                </div>
-              )}
+              ) : null}
             </Section>
             {/* ── Dossier réglementaire loi 82-21 / Article 33 (N40/N42) ── */}
             <Section icon={ScrollText} title="Dossier réglementaire (loi 82-21)">
@@ -1709,7 +1712,7 @@ export default function InstallationDetail({ installation, onClose, onSaved, onE
                 </div>
               )}
               {equipements.length === 0 ? (
-                <Hint>{voitEquipements ? 'Aucun équipement enregistré sur ce chantier.' : 'Équipements : votre compte n’a pas le droit de les voir.'}</Hint>
+                <Hint>{phraseEquipements(current.equipements_parc, 0, AUCUN_EQUIPEMENT) ?? (voitEquipements ? AUCUN_EQUIPEMENT : 'Équipements : votre compte n’a pas le droit de les voir.')}</Hint>
               ) : (
                 <MiniTable head={['Produit', 'N° série', 'Posé le', 'Statut', 'Garantie', '']}>
                   {equipements.map((eq) => {

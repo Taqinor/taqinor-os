@@ -158,8 +158,11 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const question = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     await user.click(await screen.findByTitle('Supprimer la photo'))
+    expect(question).toHaveBeenCalledTimes(1)
+    expect(api.supprimerPhoto).not.toHaveBeenCalled()
+    await user.click(screen.getByTitle('Supprimer la photo'))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Motif de la suppression'), 'Doublon')
@@ -167,6 +170,16 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     await waitFor(() => expect(api.supprimerPhoto).toHaveBeenCalledTimes(2))
     expect(api.supprimerPhoto.mock.calls[0]).toEqual([11, 9, ''])
     expect(api.supprimerPhoto.mock.calls[1]).toEqual([11, 9, 'Doublon'])
+    question.mockRestore()
+  })
+
+  it('P410-03 — le son d’un mémo n’est pas une photo : ni vignette, ni corbeille', async () => {
+    const son = { id: 21, url: 'http://x/m.wav', filename: 'm.wav', mime: 'audio/wav', created_at: null }
+    const image = { id: 22, url: 'http://x/t.jpg', filename: 't.jpg', mime: 'image/jpeg', created_at: null }
+    api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [son] }], sans_creneau: [son, image], obligatoires_manquants: [] } })
+    render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Supprimer la photo t.jpg' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /m\.wav/ })).toBeNull()
   })
 })
 
@@ -575,8 +588,8 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
 })
 
 describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a compté zéro', () => {
-  const infos = (ticketsSav) => {
-    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav } })
+  const infos = (ticketsSav, autres) => {
+    api.getInstallation.mockResolvedValue({ data: { tickets_sav: ticketsSav, ...autres } })
     return render(<MemoryRouter><TrajetPanel intervention={{ id: 11, installation: 73 }} /></MemoryRouter>)
   }
   const servi = (variante) => exempleContrat('installations', 'chantier_pret_a_poser', variante).tickets_sav
@@ -595,6 +608,14 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     infos(undefined)
     expect(await screen.findByText('Tickets SAV non chargés.')).toBeInTheDocument()
     expect(screen.queryByText('Aucun ticket SAV ouvert.')).toBeNull()
+  })
+
+  it.each([
+    ['réservé', { nombre: 3, visibles: 0, code: 'droit_manquant', motif: '3 équipements — réservés au SAV' }, 'Équipements : 3 équipements — réservés au SAV.'],
+    ['zéro', { nombre: 0, visibles: 0, code: null, motif: null }, 'Aucun équipement enregistré.'],
+  ])('`equipements_parc` servi, %s : la phrase vient du serveur', async (_cas, equipements_parc, phrase) => {
+    infos(servi('exemple_vide'), { equipements_parc })
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
   })
 
   it('liste d’équipements vide ou refusée : jamais « Aucun équipement enregistré. »', async () => {

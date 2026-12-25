@@ -24,7 +24,7 @@ const installationsApi = {
   // contrat `installations/calepinage_plan_pose.json`.
   getPlanPose: (id) => api.get(`/installations/chantiers/${id}/plan-pose/`),
   createInstallation: (data) => api.post('/installations/chantiers/', data),
-  updateInstallation: (id, data) => api.patch(`/installations/chantiers/${id}/`, data),
+  updateInstallation: (id, data, config) => api.patch(`/installations/chantiers/${id}/`, data, config),
   // Glisser du tableau « Tous les chantiers » : l'écran dit lui-même le refus, dans son bandeau (pas de seconde bulle).
   deplacerChantier: (id, statut) => api.patch(`/installations/chantiers/${id}/`, { statut }, { suppressErrorToast: true, passeOutreCourt: true }),
   deleteInstallation: (id, config) => api.delete(`/installations/chantiers/${id}/`, config),

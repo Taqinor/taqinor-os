@@ -212,7 +212,7 @@ describe('InstallationDetail — AERR91 changement de chantier', () => {
     fireEvent.change(screen.getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }))
     await waitFor(() => expect(mocks.updateInstallation).toHaveBeenCalledTimes(1))
-    expect(mocks.updateInstallation).toHaveBeenCalledWith(2, { site_ville: 'Salé' })
+    expect(mocks.updateInstallation).toHaveBeenCalledWith(2, { site_ville: 'Salé' }, { suppressErrorToast: true })
   })
 
   it('AERR171 — date de mise en service de CH-001 absente sur CH-002', async () => {
