@@ -450,11 +450,11 @@ function ClientInfoPanel({ intervention }) {
       <div className="flex items-center gap-1.5">
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         {lastOpen ? (
-          <span className="flex flex-wrap items-center gap-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
             <span className="font-medium">{lastOpen.reference}</span>
             <Badge tone="warning">{TICKET_STATUS_LABELS[lastOpen.statut] ?? lastOpen.statut}</Badge>
             {lastOpen.description && (
-              <span className="truncate text-muted-foreground">— {lastOpen.description}</span>
+              <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">— {lastOpen.description}</span>
             )}
           </span>
         ) : (
