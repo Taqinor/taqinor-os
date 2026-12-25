@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { racineDepot } from './harnaisAtelier';
+import { poseLibreEnregistree } from './freeMode';
 import { createRoofTypeSelect } from '../../lib/roofTypeSelect';
 import { FakeMap, fakeMaps, loadTool, setBill, setupDom } from '../../../tests/estimatorRuntimePro11.harnais';
 
@@ -387,6 +388,19 @@ describe('O106-6 — une pose enregistrée se rouvre telle quelle, avec ses marg
     const apres = enregistrer(api).zones[0].geometry;
     expect(apres).toMatchObject({ family: 'south', azimuthDeg: 180, tiltDeg: (g as unknown as { tiltDeg: number }).tiltDeg });
     expect(apres.panels).toEqual(g.panels);
+  });
+
+  it('toit plat 9 × 7 m en placement libre : un obstacle posé ne change ni la famille ni l’azimut', async () => {
+    const enregistre = await poserEnLibre();
+    const g = enregistre.zones[0].geometry as unknown as { family: string; azimuthDeg: number; origin: number[]; panels: { cx: number; cy: number }[] };
+    const api = await ouvrir(enregistre, '2500', true);
+    await new Promise((r) => setTimeout(r, 1200));
+    const [oLng, oLat] = g.origin, { cx, cy } = g.panels[0], k = 111320;
+    const coin = (dx: number, dy: number) => [oLng + (cx + dx) / (k * Math.cos((oLat * Math.PI) / 180)), oLat + (cy + dy) / k] as [number, number];
+    api.ajouterObstacleDepuisContour([coin(-0.2, -0.2), coin(0.2, -0.2), coin(0.2, 0.2), coin(-0.2, 0.2)], 'chimney');
+    expect(enregistrer(api).zones[0].geometry).toMatchObject({ family: 'south', azimuthDeg: 180, mode: 'free' });
+    // Un document d'avant sans famille ni azimut : relus de ses panneaux, jamais d'un défaut.
+    expect(poseLibreEnregistree({ ...g, mode: 'free', family: undefined, azimuthDeg: undefined }, 'z1')).toMatchObject({ family: 'south', azimuthDeg: 180 });
   });
 
   it('clic sur la puce Est-Ouest en placement libre : la famille change bien', async () => {
