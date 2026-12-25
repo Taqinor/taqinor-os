@@ -3077,3 +3077,13 @@ Non vérifié : valeurs réelles du serveur ; état de GitHub depuis le dernier 
 - **ARGENT : 15 devis sur 15 (brouillon, envoyé, accepté) : lignes, HT, TTC, 0 écart.**
 - Django 2 211 tests : 1 échec = borne de perf de la planche (38 ms > 30 ms sous charge), verte relancée seule ; vitest 1 776/1 776 ; flake8, imports 22, 4 gardes.
 - Avoué, non mesuré : sur toit incliné, on tourne le rectangle déjà projeté (écart théorique) ; **la scène 3D ne semble pas appliquer `angleDeg`** (planche tournée, 3D droite ?) ; la rotation n'est pas couverte par `garde_rendu`.
+
+## `lot69/cloud-restes-91-corrige` @ `8164e29d35` — un devis envoyé garde sa ville et ses chiffres (lane du banc ; **contre-vérification Opus lancée — ne pas reprendre avant son verdict**)
+
+**VU D'UN CLIENT (annoncé par la lane)** : un devis envoyé sans lead, réenregistré sans rien toucher, garde 10 159 kWh par an (au lieu de 9 494), 10 357 MAD par an et 3,9 ans ; l'étude heure par heure est gardée. **15 devis envoyés (8 faits par `restes-91`, 7 par `main`) : 0 change sur les chiffres imprimés (2 avant).**
+
+- `b4092bf936` (C1) — `apps/crm/devis_selectors.py::_ville_sans_lead` lit la ville de calcul figée au lieu de rendre '' hors brouillon. `4ad2e3f3bd` (C2, brouillon) — `pipeline.py::consigner_ville_calcul` ne garde plus l'ancienne ville : ville effacée + client sans ville → "" et 9 292 kWh / 9 088 MAD / 4,5 ans. `5ba3a8dc33` (C3) — `useConceptionEcran.js:56` : un devis parti calcule avec la ville figée. `8164e29d35` (C2, envoyé) — **règle posée par la lane, sans décision citée : « un devis parti ne change pas de ville »** ; effacer la ville garde Agadir, l'écran dit « Ville retenue pour le calcul : Agadir ». À confronter à D-QJR5 (un envoyé se corrige sur place).
+- **Restes avoués** : les données stockées bougent quand même au réenregistrement (**`ete_mad` 1 800 → null**, `resync_apres_envoi` ajouté) ; « , Kénitra » sur l'envoyé industriel non traité ; un envoyé fait par `main` sans ville figée : aperçu refusé (« Ville inconnue »), seul 9 292 affiché.
+- **1 rouge : `node --test` 4 748 / 4 752, `devisAutoRequis.test.mjs` (« agricole : chaque puce… »)** — fichier non touché par la lane, origine non établie (le vérificateur bisecte).
+- Verts : vitest 350/350 (60 fichiers ; 353 annoncés avant, écart non expliqué) ; Django 579 + 1 217 ; `test_pdf_ville_figee` 3 rouges → 22 OK ; contrat d'API, 4 gardes, imports 22, flake8, eslint, build. `DevisGenerator.jsx` intact.
+- Cinquième signalement PVGIS (2 tentatives refusées, origine non établie par la lane).
