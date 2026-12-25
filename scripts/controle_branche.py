@@ -242,22 +242,41 @@ def placer(copie, sha):
     git(copie, 'clean', '-fdq')
 
 
-def paquets_differents(copie, ecran):
+def paquets_differents(copie, ecran, installes):
     """Nombre de paquets installés dans une autre version que celle demandée par la branche."""
-    dossier = Path(copie) / ecran
-    voulus = json.loads(lire(dossier / 'package-lock.json'))['packages']
-    installes = json.loads(lire(dossier / 'node_modules' / '.package-lock.json'))['packages']
-    return (sum(1 for n, p in installes.items() if n in voulus and voulus[n].get('version') != p.get('version'))
-            + sum(1 for n, p in voulus.items() if n and n not in installes and not p.get('optional')))
+    try:
+        presents = json.loads(lire(Path(installes) / '.package-lock.json'))['packages']
+    except OSError:
+        return -1  # rien d'installé
+    voulus = json.loads(lire(Path(copie) / ecran / 'package-lock.json'))['packages']
+    return (sum(1 for n, p in presents.items() if n in voulus and voulus[n].get('version') != p.get('version'))
+            + sum(1 for n, p in voulus.items() if n and n not in presents and not p.get('optional')))
 
 
-def lier(copie, ecran, principal):
-    """Jonction vers les dépendances déjà installées dans la copie principale du dépôt."""
-    lien, cible = Path(copie) / ecran / 'node_modules', Path(principal) / ecran / 'node_modules'
+def dependances(copie, ecran, principal, outils, journal):
+    """Un node_modules aux versions exactes de la branche : celui du dépôt principal, sinon le nôtre."""
+    cible = Path(principal) / ecran / 'node_modules'
+    if not paquets_differents(copie, ecran, cible):
+        return cible
+    verrou = Path(copie) / ecran / 'package-lock.json'
+    marque_ecran = marque(ecran)
+    dossier = Path(outils) / 'paquets' / f'{marque_ecran}-{hashlib.sha1(verrou.read_bytes()).hexdigest()[:10]}'
+    if paquets_differents(copie, ecran, dossier / 'node_modules'):
+        for ancien in dossier.parent.glob(f'{marque_ecran}-*'):
+            shutil.rmtree(ancien, ignore_errors=True)  # une seule version gardée par écran
+        dossier.mkdir(parents=True, exist_ok=True)
+        for nom in ('package.json', 'package-lock.json'):
+            shutil.copy2(verrou.parent / nom, dossier)
+        if lancer('npm ci --prefer-offline --no-audit --no-fund', dossier, journal, DELAI_SUITE, shell=True):
+            raise NonJuge(f'{ecran} : npm ci en échec ({journal.name})')
+    return dossier / 'node_modules'
+
+
+def lier(copie, ecran, cible):
+    """Jonction de la copie vers des dépendances installées ailleurs."""
+    lien = Path(copie) / ecran / 'node_modules'
     if lien.exists():
         return
-    if not cible.exists():
-        raise NonJuge(f'{ecran} : node_modules absent de {principal} (`npm ci` nécessaire)')
     if os.name == 'nt':
         subprocess.run(['cmd', '/c', 'mklink', '/J', str(lien), str(cible)], capture_output=True, check=False)
     else:
@@ -450,21 +469,25 @@ class Controle:
         return sorted(trouves.union(*(m for n, m in citations.items() if n not in partages))), partages
 
     def django(self, modules):
+        """Joue les modules en plusieurs processus, chacun avec sa base en mémoire."""
         if not modules:
             return {}
         python, env = self.preparer_django()
-        rouges = {}
-        for rang in range(0, len(modules), MAX_FICHIERS):
+        parts = min(self.jobs, 1 + len(modules) // 10)
+
+        def une(rang):
             journal = self.sorties / f'django-{rang}.log'
             code = lancer([python, '-W', 'ignore', 'manage.py', 'test', '--noinput',
-                           '--settings=controle_sqlite_settings', *modules[rang:rang + MAX_FICHIERS]],
+                           '--settings=controle_sqlite_settings', *modules[rang::parts]],
                           self.copie / 'backend/django_core', journal, DELAI_SUITE, ajouts=env)
             texte = lire(journal)
             trouves = rouges_django(texte)
             if (code and not trouves) or not re.search(r'^Ran \d+ test', texte, re.M):
                 raise NonJuge(f'tests Django interrompus (code {code}, {journal.name})')
-            rouges.update(trouves)
-        return rouges
+            return trouves
+
+        with ThreadPoolExecutor(max_workers=parts) as groupe:
+            return {nom: message for part in groupe.map(une, range(parts)) for nom, message in part.items()}
 
 
 def premiere_ligne(texte):
@@ -493,12 +516,10 @@ def rouges_django(texte):
 
 # ── Assemblage du verdict ────────────────────────────────────────────────────
 
-def jouer_ecran(controle, ecran, propres, citant, entier, rouges, non_juges, tenter):
+def jouer_ecran(controle, ecran, propres, citant, entier, rouges, tenter):
     """eslint, node:test et vitest d'une application d'écran ; remplit `rouges` et rend ce qui a été joué."""
-    lier(controle.copie, ecran, controle.principal)
-    ecart = paquets_differents(controle.copie, ecran)
-    if ecart:
-        non_juges.append(f'{ecran} : {ecart} paquet(s) installé(s) dans une autre version (`npm ci`)')
+    lier(controle.copie, ecran, dependances(controle.copie, ecran, controle.principal, controle.outils,
+                                            controle.sorties / f'npm-{marque(ecran)}.log'))
     noeud = {f for f in {*citant, *propres} if ecran == 'frontend' and f.endswith('.test.mjs')}
     if ecran == 'frontend':
         scripts = [f for f in propres if f.endswith(('.js', '.jsx', '.mjs', '.cjs'))]
@@ -557,7 +578,7 @@ def jouer(controle, changes, options, seulement=None):
             continue
 
         tenter(lambda ecran=ecran, propres=propres, citant=citant, entier=entier: joue.append(
-            jouer_ecran(controle, ecran, propres, citant, entier, rouges, non_juges, tenter)))
+            jouer_ecran(controle, ecran, propres, citant, entier, rouges, tenter)))
 
     serveur = any(c.startswith('backend/django_core/') for c in changes)
     if serveur and not options.sans_django:
