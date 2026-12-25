@@ -469,6 +469,7 @@ describe('ACAL700 — `/stock?produit=<id>&champ=<clé servie>` : la fiche s’o
     ['bifacialite_pct', 'pf-ft-bifa'],
     ['tolerance_pmax_min_pct', 'pf-ft-tolmin'],
     ['tolerance_pmax_max_pct', 'pf-ft-tolmax'],
+    ['techno_cellule', 'pf-ft-techno_cellule'],
   ])('%s : le focus est sur son champ, défilé à l’écran, pas sur « Nom »', async (champ, id) => {
     const defile = vi.fn()
     Element.prototype.scrollIntoView = defile

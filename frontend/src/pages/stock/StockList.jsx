@@ -95,7 +95,7 @@ function MiniTable({ head, children, className = '' }) {
 // ── N16 — Inventaire physique : comptage par produit → ajustement de stock ──
 // ASTK209 — même message que le serveur (apply_inventory_count).
 // ACAL700 — clé de fiche panneau que le serveur sert comme manquante (`&champ=`) → le champ de `ProduitForm` où elle se
-// saisit. Clé absente d'ici (dont `techno_cellule`, sans champ dans ce formulaire) : la fiche s'ouvre comme d'habitude.
+// saisit. Clé absente d'ici : la fiche s'ouvre comme d'habitude.
 const COURBE_IRRADIANCE = 'pf-courbe-rendement_par_irradiance' // une courbe (data-testid), pas un champ unique
 const CHAMPS_FICHE_DEMANDABLES = {
   vmp_v: 'pf-ft-vmp',
@@ -105,6 +105,7 @@ const CHAMPS_FICHE_DEMANDABLES = {
   tolerance_pmax_min_pct: 'pf-ft-tolmin',
   tolerance_pmax_max_pct: 'pf-ft-tolmax',
   rendement_par_irradiance: COURBE_IRRADIANCE,
+  techno_cellule: 'pf-ft-techno_cellule',
 }
 /** La courbe n'a pas d'`id` que `useChampInitial` sache viser : son premier point, sinon « Ajouter un point ». */
 function useFocusCourbe(champ) {
