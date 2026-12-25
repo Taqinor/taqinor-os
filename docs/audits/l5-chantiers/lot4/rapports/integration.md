@@ -100,3 +100,60 @@ que `pwsh` n'est pas installé dans ce conteneur.
 
 Elles sont dans les rapports de b-planning, b-journee, b-reglages, srv-terrain et srv-fiche, et dans `decisions.yml`
 (D-CHL5-40 à 62). Rien n'en est construit.
+
+---
+
+# Passage du 25/12/2026 : rouges de la CI, rejeu 1, tâches serveur restantes
+
+Rien n'est coché au plan, ni PR, ni fusion, ni déploiement. Aucun test avec base n'a été joué ici : la CI de la PR
+[Taqinor/taqinor-os#1735](https://github.com/Taqinor/taqinor-os/pull/1735) fait foi pour eux.
+
+## Rouge du départ : le compte rendu public répondait 301
+RÉGLÉ `e9430170f0`. Le test appelait `/compte-rendu.pdf/` sans la bonne barre finale ; la route et l'écran étaient justes.
+Preuve : `django.urls.resolve` sur les deux adresses, puis les 22 adresses ajoutées passées de même (une seule fautive).
+`backend-tests-shard (0)` est vert aux runs 51726103315 et 51728053754.
+
+## Les dix points de la tête `8420e3f680`
+| Point | État | Cause et correction | SHA |
+|---|---|---|---|
+| 1 `ajouter_memo` 415 | RÉGLÉ (test) | la route n'accepte qu'un fichier, le test envoyait du JSON | `125b28e82e` |
+| 2 réception 404 pour l'équipier | RÉGLÉ (code) | la lecture « réception » manquait à la portée de l'équipe | `4336d07b54` |
+| 3 une requête de moins | RÉGLÉ (test) | société déjà chargée : le premier appel la réchauffe | `4336d07b54` |
+| 4 `reserves_ouvertes` au détail | RÉGLÉ (test) | voulu par `serializers._CLES_DETAIL_ET_LISTE` ; le test vérifie l'égalité des valeurs | `125b28e82e` |
+| 5a `test_b1` | RÉGLÉ (test) | consommation périmée gardée en mémoire (ACHT1910) | `125b28e82e` |
+| 5b son réservé | RÉGLÉ (code) | refus identique à celui d'une pièce inconnue | `125b28e82e` |
+| 6 filtres PDF absents | RÉGLÉ (code) | posés dans `erp_agentique/jinja2.py`, plus au démarrage de l'app | `125b28e82e` |
+| 7 date de pose | RÉGLÉ (test) | préfixe voulu (`prochaine_action.py` l.170-172) | `125b28e82e` |
+| 8 ancre ACTR40 | RÉGLÉ | `test_contrats_signature.py::LienWhatsappDitToutTests` ; `check_ancres_taches.py` : 0 échec | `7d340377c0` |
+| 9 `plan_code_for_company` | PAS DU LOT | importé à deux endroits sur `origin/main`, défini nulle part ; laissé | sans objet |
+| 10a journée finie « Sur site » | RÉGLÉ | `rentree_au_depot` servi (règle `fin_de_l_arret`, celle d'Aujourd'hui), lu par Interventions et la fiche | `7d340377c0` |
+| 10b prestation « matériel posé » | RÉGLÉ | règle `stock.selectors_prestation`, nomenclature gelée comprise | `7d340377c0` |
+| 10c réserves 404 au Technicien | RÉGLÉ | l'équipier lit les réserves ; « Tout est enregistré » se tait si elles sont refusées | `7d340377c0` |
+
+Aussi, dans les mêmes runs : photo et son d'une réserve refusés (403) à l'Admin Ventes qui lit la réception, réglé dans le
+code ; `tests_apdf_photos_cr` (deux photos identiques, hypothèse non vérifiée ici) et `reporting/tests_calendar` réalignés
+(`125b28e82e`) ; `SuiviClient.test.jsx` attend le titre (`ef60825456`).
+
+Joué ici : `tests_rejeu_lot4b.DocumentDuClientSansBaseTests` 5 OK ; vitest `interventions`, `reception`, `fiche`, `ui` 988 OK.
+
+**`acte_public.json` : ne pas recaler l'empreinte.** Le fichier est rendu à son texte gelé (`0a9815fac0`). Aucune clé
+n'avait changé, seulement des textes : version du lien et 404 (ACTR33), date du lien dans la preuve (ACTR37), 503 (ACTR39).
+Le texte voulu est gardé dans `lot4/reprise/acte-public-textes-du-contrat.patch`.
+
+## Tâches serveur
+
+**Déjà construites avant ce passage** (code et test lus) : ACHT1508 `673e49e967` ; 1533 `8a6c295fb5` ; 1908 `d61f026cd9` ;
+1910 et 1911 `5fd23e454f` ; 1917 `f35f0a420e` ; 1961 `96056c8a4a` ; 1964 `6210b42208` ; 1966 `036eb5caad` ; 1967 `e844673db9` ;
+1972 `e1c8c8feab` ; 1974 `c61e2029ed` ; 1978 `c8c89a6951` ; 1980 `76f4d2e955` ; APOD13 `3c2bcf25af` ; 14 `ba3761e210` ;
+15 `6d2edd75bd` ; 16 `0b412259a8` ; ACTR1 `7c01a8f63b` ; 30 `f7834f7df2` ; 31 et 90 `b0c0fa587b` ; 35, 36 et 38 `9007c7f879` ;
+66 `ca661a8e1f`. Non recontrôlé : ACHT1533 demande les clés `pose` et `installation` à « Installé », à comparer à
+DECISIONS-2312.
+
+**Construites dans ce passage** :
+- Actes : ACTR2 `e177365ae4`, 3 `af03b099cf`, 4 `fab1562622`, 5 `b6e22f0fb5`, 7 `b1bcf97da8`, 8 `a3b0766cf9`, 9 `ecf9c83ba1`,
+  11 (code déjà en place `bea2a734ac`, test `1b5ebea3bc`), 12 `a0a71ff7e9`, 32 `97042ddc82`, 33 `f8f76e9a40`, 34 `1272a12179`,
+  37 `40eef53151`, 39 `de4421faca`, 40 `f809d7c9a4`, 41 `1083a99a13`, 42 `b1dd9c6526`, 43 `d7475964ad`, 60 `a13827245e`,
+  62 `9086d8fc3c`, 65 `e952a60947` + `7d340377c0`.
+- Portail et GED : APOD21 `317e930257`, 22 `a752518e91`, 23 `ce7be78d03`, 77 `c06166e73c`, ACHT1976 `d0cdf931bc`.
+- Chantiers : ACHT1916 (C10-1) `97a2d2ab0f`, 1924 `7d7a7b5d8b`, 1926 `c4a4db5f84`, 1927 `d6afdb7fd5`, 1935 `3a047cad83`,
+  1971 `d62fde7e72`, 1973 `699701156d`, 1979 `db86be8d3b`, 1981 (PC10-01) `e4733bf0c4`, 1982 `abdf723165`, 1983 `9f2d197fed`.

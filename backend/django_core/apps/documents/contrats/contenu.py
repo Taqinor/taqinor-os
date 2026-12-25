@@ -26,6 +26,8 @@ from django.utils import timezone
 from . import ecarts_vente as E
 from . import etapes_paiement as EP
 from . import faits_chantier as F
+from . import identite_client as IC
+from . import modele_livraison as ML
 from . import piece_vente as PV
 from . import types as T
 # Les textes personnalisés (gabarits, alignement, validation) vivent dans
@@ -362,6 +364,7 @@ def tranches_convenues(tranches_plan, prix):
             'montant': montant, 'cible': cumul,
             'pourcentage': _q(montant / prix * 100) if prix > 0 else ZERO,
             'couverte': t.get('statut') in ('brouillon', 'emise'),
+            'payeur': t.get('payeur'),
         })
     return sortie
 
@@ -495,8 +498,11 @@ def situation(type_acte, variante, vente):
         else:
             etats.append({'statut': 'exigible' if horizon is not None and i <= horizon else 'a_venir',
                           'regle_le': None, 'reste': restes[i]})
-    cible = EP.cible_due(tranches[horizon]) if tranches else prix
+    cible = prix if not tranches else (
+        ZERO if horizon is None else EP.cible_due(tranches[horizon]))
     exigible = du_a_l_etape({**vente, 'paye': effectif}, cible, reste)
+    if type_acte == T.RECEPTION:
+        exigible = EP.part_reclamee(etats, tranches, exigible)
     # Ce qui restera après cette étape : le reste moins l'exigible (encadré
     # « reste à régler » = exigible + restera, toujours).
     restera = max(ZERO, reste - exigible)
@@ -814,6 +820,8 @@ def _garanties_vente(lecture, langue):
             autre = loc[i] if i < len(loc) else {}
             designation = autre.get('designation') or designation
             detail = _DETAILS_AR.get(cle, '')
+            if autre.get('detail') and detail:
+                detail = f'{detail.rstrip(".")} ({autre["detail"]}).'
         mois = _duree_en_mois(g.get('duree'))
         sortie.append({
             'cle': cle, 'designation': designation, 'duree_mois': mois,
@@ -1215,6 +1223,8 @@ def _contexte(contenu, vente, langue, refs, lecture=None):
             paiement.get('exigible_maintenant'), langue)
         ctx['exigible_lettres'] = _lettres(
             paiement.get('exigible_maintenant'), langue)
+        ctx.update((k, _montant(v, langue)) for k, v in
+                   EP.restes_de_reception(contenu, vente['tranches']).items())
         i = index_livraison(vente['tranches'])
         if echeancier:
             ctx['libelle_tranche_livraison'] = echeancier[i]['libelle']
@@ -1346,11 +1356,17 @@ def _finaliser(contenu):
         _completer_cles_garanties(contenu['garanties'])
         depart = ((contenu.get('reception') or {}).get('date')
                   if contenu['type'] == T.CLOTURE else None)
+        for g in contenu['garanties']:
+            if (g.get('duree_mois') or 0) > 0:
+                # Une seule durée par ligne : celle qui donne la date de fin.
+                g['duree_libelle'] = ''
         _dater_garanties(contenu['garanties'], depart)
     if 'delais' in contenu:
         contenu['delais'].pop('_resume', None)
         contenu['delais'].pop('_detail', None)
     contenu.pop('_garanties_du_contrat', None)
+    contenu['options'] = {k: v for k, v in contenu['options'].items()
+                          if not k.startswith('_')}
     return contenu
 
 
@@ -1405,7 +1421,7 @@ def _construire(acte, langue='fr', lecture=None, *, avec_modele=True,
             for t in T.TYPES}
     contenu = _contenu_vivant(acte, langue, lecture, vente, refs)
     modele_contrat = lecture.modele(T.CONTRAT) if avec_modele else None
-    modele = lecture.modele(acte.type) if avec_modele else None
+    modele = ML.lu(lecture.modele(acte.type) if avec_modele else None, acte.type)
     date_fixee = _appliquer_modeles_communs(contenu, acte, modele_contrat,
                                             modele)
     if acte.type != T.CONTRAT:
@@ -1783,17 +1799,19 @@ def avertissements(acte, contenu=None, lecture=None):
     vente absente, paiements non enregistrés, date limite à préciser,
     montant écrit à la main, article personnalisé masqué par une option,
     traduction arabe en retard sur le français. Un acte SIGNÉ que la vente
-    d'aujourd'hui dément demande un avenant ; un acte émis ne dit rien."""
+    d'aujourd'hui dément demande un avenant ; un acte ÉMIS dit
+    l'étape du chantier et des paiements qui ne le suivent plus."""
     lecture = lecture or Lecture(acte.chantier)
     if acte.statut == T.SIGNE:
         return E.avertissements_signe(acte, lecture)
+    sortie = F.avertissements_etape(acte)
     if acte.statut != T.BROUILLON:
-        return []
+        return sortie + (E.avertissements_emis(acte, lecture)
+                         if acte.statut == T.EMIS else [])
     vente = lecture.vente()
     if vente is None:
-        return ["Ce chantier n'a pas de devis accepté : le prix et "
-                "l'échéancier sont à préciser."]
-    sortie = []
+        return sortie + ["Ce chantier n'a pas de devis accepté : le prix et "
+                         "l'échéancier sont à préciser."]
     tranches = vente['tranches']
     if acte.type == T.LIVRAISON and tranches:
         i = index_livraison(tranches)
@@ -1830,6 +1848,7 @@ def avertissements(acte, contenu=None, lecture=None):
     if not (acte.chantier.client_id):
         sortie.append("Ce chantier n'a pas de client : l'identité du Client "
                       "est à préciser.")
+    sortie += IC.avertissements(acte.chantier.client)
     figes = montants_figes(acte, lecture)
     if figes:
         sortie.append(message_montants_figes(figes))

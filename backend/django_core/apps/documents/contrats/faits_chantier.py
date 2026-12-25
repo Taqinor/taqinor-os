@@ -39,6 +39,37 @@ def date_de_pose_relue(contenu, lecture, langue):
         bloc['suite'] = _livraison_defaut(lecture, langue)['suite']
 
 
+#: L'étape que le chantier doit avoir atteinte avant qu'un acte soit signé, et
+#: ce que le client reconnaît s'il le signe plus tôt (D-ACTR-3).
+ETAPE_ATTENDUE = {
+    T.RECEPTION: ('installe', (
+        "Le chantier n'est pas encore « Installé » : en signant ce "
+        "procès-verbal, le client reconnaît une installation achevée et les "
+        "garanties commencent ce jour.")),
+    T.CLOTURE: ('receptionne', (
+        "Le chantier n'est pas encore « Réceptionné » : en signant ce quitus, "
+        "le client reconnaît un chantier terminé et reçu."))}
+
+
+def avertissements_etape(acte):
+    """Le procès-verbal de réception, brouillon ou émis, d'un chantier pas
+    encore « Installé » ; le quitus en brouillon d'un chantier pas encore
+    « Réceptionné ». Dit, jamais imposé. L'étape se lit sous son nom
+    d'aujourd'hui (``pose`` vaut « Installé ») et ne coûte aucune requête."""
+    if acte.type not in ETAPE_ATTENDUE or acte.statut not in (
+            (T.BROUILLON, T.EMIS) if acte.type == T.RECEPTION
+            else (T.BROUILLON,)):
+        return []
+    attendue, phrase = ETAPE_ATTENDUE[acte.type]
+    ordre = getattr(type(acte.chantier), 'STATUT_ORDER', None) or []
+    if attendue not in ordre:
+        return []
+    etape = type(acte.chantier).canonical_statut(acte.chantier.statut)
+    if etape not in ordre or ordre.index(etape) >= ordre.index(attendue):
+        return []
+    return [phrase]
+
+
 #: Le constat « j'ai reçu les notices » se reconnaît à ce mot (fr, ar).
 _NOTICES = ('notices', 'دلائل الاستعمال')
 
