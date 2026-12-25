@@ -148,6 +148,16 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     ))
   })
 
+  it('refus rangé sous un champ : la phrase seule, jamais le nom du champ', async () => {
+    api.modifierLigneConsommation.mockRejectedValue({ response: { status: 400, data: { quantite_utilisee: ['Quantité trop grande.'] } } })
+    render(<ConsommationPanel intervention={INTERVENTION} />)
+    const champ = await screen.findByDisplayValue('10')
+    await userEvent.clear(champ)
+    await userEvent.type(champ, '12')
+    await userEvent.tab()
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('Quantité trop grande.'))
+  })
+
   it('erreur applicative 4xx → JAMAIS enfilée, elle reste visible', async () => {
     const user = userEvent.setup()
     api.modifierLigneConsommation.mockRejectedValue(erreur400())
@@ -158,9 +168,8 @@ describe('ConsommationPanel — WIR210 hors-ligne (F11)', () => {
     await user.type(champ, '12')
     await user.tab()
 
-    // AERR86 — le toast global (intercepteur) dit la cause : aucun toast local en double.
-    await waitFor(() => expect(api.modifierLigneConsommation).toHaveBeenCalled())
-    expect(toasts.error).not.toHaveBeenCalled()
+    // L'appel est muet (`installationsApi`) : l'écran dit le refus une seule fois.
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledTimes(1))
     expect(outbox.enqueue).not.toHaveBeenCalled()
   })
 })

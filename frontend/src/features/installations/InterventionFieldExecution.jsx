@@ -432,7 +432,7 @@ function useInfosClient(installationId) {
     let alive = true
     setLoading(true)
     const toutes = (lire, filtres) => fetchAllPages((page, { page_size: pageSize } = {}) =>
-      lire({ installation: installationId, ...filtres, page, page_size: pageSize }).then((r) => r.data))
+      lire({ installation: installationId, ...filtres, page, page_size: pageSize }, { suppressErrorToast: true }).then((r) => r.data))
     Promise.allSettled([
       toutes(savApi.getEquipements), toutes(savApi.getTickets, { ouvert: 'tous' }),
       installationsApi.getInstallation(installationId),
@@ -697,8 +697,8 @@ export function TrajetPanel({ intervention, onChanged }) {
                 </a>
               )}
               {/* VX246(d) — bouton discret : enregistre le contact (.vcf) dans le
-                  carnet d'adresses du téléphone d'un appui. */}
-              <button type="button"
+                  carnet d'adresses du téléphone d'un appui ; sans numéro servi, il n'y a rien à enregistrer. */}
+              {telHref(intervention.contact_site_telephone) && <button type="button"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                 title="Enregistrer le contact (.vcf)"
                 onClick={() => downloadVCard({
@@ -707,7 +707,7 @@ export function TrajetPanel({ intervention, onChanged }) {
                 })}>
                 <UserPlus size={13} aria-hidden="true" />
                 vCard
-              </button>
+              </button>}
             </span>
           )}
           {intervention.horaires_acces && <span>Horaires : {intervention.horaires_acces}</span>}

@@ -830,6 +830,8 @@ describe('Infos client — P47-05 : « Aucun ticket » seulement si le serveur a
     expect(screen.getByText('Tickets SAV réservés : votre profil ne permet pas de les lire.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
     expect(screen.queryByText(/^Aucun/)).toBeNull()
+    // L'écran le dit : le message commun d'erreur se tait.
+    for (const lire of [savApi.getEquipements, savApi.getTickets]) expect(lire).toHaveBeenLastCalledWith(expect.anything(), { suppressErrorToast: true })
   })
 
   it('lecture ratée : l’échec est dit, « Réessayer » relit et rend la vraie phrase', async () => {
