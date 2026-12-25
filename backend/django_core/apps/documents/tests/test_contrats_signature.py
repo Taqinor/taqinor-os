@@ -5,8 +5,11 @@ client) et après (ce que le geste a raté, à part du résumé permanent).
 Module à part : ``test_contrats_api.py`` et ``test_contrats_dossier.py`` sont
 au plafond des 2 000 lignes.
 """
+import base64
 import hashlib
+import io
 import json
+import zlib
 from datetime import datetime, time, timedelta
 from unittest import mock
 
@@ -317,6 +320,106 @@ class PdfPublicEnPanneTests(SimpleTestCase):
             'acte_public.json')['exemple_404']))
 
 
+def _png(taille, fond, trait=None, mode='RGBA', epaisseur=1, **options):
+    """Un vrai PNG en data-URL : un fond et, si ``trait``, une diagonale."""
+    from PIL import Image, ImageDraw
+    image = Image.new(mode, taille, fond)
+    if trait is not None:
+        ImageDraw.Draw(image).line(
+            (5, 5, taille[0] - 5, taille[1] - 5), fill=trait, width=epaisseur)
+    sortie = io.BytesIO()
+    image.save(sortie, 'PNG', **options)
+    return ('data:image/png;base64,'
+            + base64.b64encode(sortie.getvalue()).decode())
+
+
+def _entete(largeur, hauteur):
+    """Le bloc d'en-tête PNG (IHDR, somme de contrôle comprise)."""
+    corps = (b'IHDR' + largeur.to_bytes(4, 'big') + hauteur.to_bytes(4, 'big')
+             + b'\x08\x06\x00\x00\x00')
+    return (13).to_bytes(4, 'big') + corps + zlib.crc32(corps).to_bytes(
+        4, 'big')
+
+
+#: Cadre de signature de la page publique, rien dessiné dessus.
+TRACES_VIDES = {
+    'transparent': lambda: _png((600, 180), (0, 0, 0, 0)),
+    'transparent, couleur cachée': lambda: _png((600, 180), (200, 10, 10, 0)),
+    'blanc opaque': lambda: _png((600, 180), (255, 255, 255, 255)),
+    'blanc translucide': lambda: _png((600, 180), (255, 255, 255, 90)),
+    'blanc sans transparence': lambda: _png((600, 180), 'white', mode='RGB'),
+    'palette déclarée transparente': lambda: _png(
+        (600, 180), 0, mode='P', transparency=0),
+}
+
+
+class TraceVisibleTests(SimpleTestCase):
+    """ACTR40 — sans base : seul un tracé VIDE (ou illisible) est refusé."""
+
+    def _refus(self, signature):
+        with self.assertRaises(S.ErreurActe) as leve:
+            S._valider_trace(signature)
+        self.assertEqual((leve.exception.code, leve.exception.statut_http),
+                         (T.CODE_CONTENU_INVALIDE, 400))
+        return leve.exception.detail
+
+    def test_un_trace_vide_est_refuse(self):
+        for nom, image in TRACES_VIDES.items():
+            with self.subTest(trace=nom):
+                self.assertEqual(self._refus(image()),
+                                 'Signature : le tracé est vide.')
+
+    def test_un_vrai_trace_passe(self):
+        traces = {
+            'témoin 1 × 1 translucide': SIG,
+            'fin, noir, fond transparent': _png(
+                (600, 180), (0, 0, 0, 0), (0, 0, 0, 255)),
+            'fin, gris clair, fond blanc': _png(
+                (600, 180), 'white', (225, 225, 225), mode='RGB'),
+            'gris presque effacé, fond transparent': _png(
+                (600, 180), (0, 0, 0, 0), (120, 120, 120, 12)),
+            'une seule couleur (bleu)': _png(
+                (600, 180), 'white', (0, 0, 255), mode='RGB'),
+            'niveaux de gris': _png((600, 180), 255, 90, mode='L'),
+            'grand cadre': _png((5800, 540), (0, 0, 0, 0), (10, 20, 60, 255)),
+        }
+        for nom, image in traces.items():
+            with self.subTest(trace=nom):
+                S._valider_trace(image)
+
+    def test_une_image_illisible_est_refusee(self):
+        entier = base64.b64decode(_png(
+            (600, 180), 'white', 'black', mode='RGB').split(',')[1])
+        for nom, octets in (('signature PNG seule', entier[:8]),
+                            ('en-tête seul', entier[:33]),
+                            ('tronquée', entier[:len(entier) // 2]),
+                            ('sans en-tête', entier[:8] + entier[33:])):
+            with self.subTest(image=nom):
+                self.assertEqual(
+                    self._refus('data:image/png;base64,'
+                                + base64.b64encode(octets).decode()),
+                    'Signature : image illisible.')
+
+    def test_une_image_geante_n_est_jamais_decodee(self):
+        """Refusée sur ses dimensions annoncées, avant tout décodage ; un
+        second en-tête, géant, ne passe pas derrière un premier modeste."""
+        from PIL import ImageFile
+        magie = b'\x89PNG\r\n\x1a\n'
+        bon = base64.b64decode(SIG.split(',')[1])[33:]
+        with mock.patch.object(ImageFile.ImageFile, 'load') as decodage:
+            for octets, detail in (
+                    (magie + _entete(60000, 60000) + bon,
+                     'Signature : image trop grande.'),
+                    (magie + _entete(9000, 10) + bon,
+                     'Signature : image trop grande.'),
+                    (magie + _entete(600, 180) + _entete(9000, 9000) + bon,
+                     'Signature : image illisible.')):
+                self.assertEqual(
+                    self._refus('data:image/png;base64,'
+                                + base64.b64encode(octets).decode()), detail)
+        decodage.assert_not_called()
+
+
 class LienWhatsappDitToutTests(TestCase):
     def setUp(self):
         self.v = Vente(self)
@@ -338,6 +441,51 @@ class LienWhatsappDitToutTests(TestCase):
         self.assertEqual(donnees['duree_jours'], L.DUREE_JOURS)
         with mock.patch.object(L, 'DUREE_JOURS', 7):
             self.assertEqual(self._preparer()['duree_jours'], 7)
+
+    def _signer_depuis_le_lien(self, image):
+        return APIClient().post(
+            L.CHEMIN_PUBLIC.format(jeton=L.jeton_public(self.acte))
+            + 'signer/', {
+                'signataire_nom': 'Youssef EXEMPLE',
+                'signature_client': image, 'consentement': True,
+                'empreinte': S.empreinte(self.acte.contenu)}, format='json')
+
+    def test_trace_transparent_ou_blanc_refuse(self):
+        """ACTR40 — sur place comme depuis le lien, un tracé vide répond 400
+        et l'acte reste émis ; le tracé témoin signe."""
+        for nom, image in TRACES_VIDES.items():
+            image = image()
+            for r in (self._signer_depuis_le_lien(image),
+                      self.api.post(ACTE.format(self.acte.pk) + 'signer/', {
+                          'signataire_nom': 'Youssef EXEMPLE', 'version': 1,
+                          'signature_client': image}, format='json')):
+                with self.subTest(trace=nom):
+                    self.assertEqual(
+                        (r.status_code, r.data['code'], r.data['detail']),
+                        (400, T.CODE_CONTENU_INVALIDE,
+                         'Signature : le tracé est vide.'))
+        self.acte.refresh_from_db()
+        self.assertEqual((self.acte.statut, self.acte.signature_client),
+                         (T.EMIS, ''))
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]):
+            self.assertEqual(
+                self._signer_depuis_le_lien(SIG).status_code, 200)
+
+    def test_signer_a_distance_historique_en_panne_garde_la_signature(self):
+        """La ligne d'historique ne se pose pas (panne) : la signature, déjà
+        enregistrée, est rendue au client — jamais une erreur pour un document
+        bien signé. Un tracé aux dimensions d'un vrai cadre passe."""
+        with mock.patch.object(S, 'deposer_pdfs', return_value=[]), \
+                mock.patch('apps.installations.activity.log_note',
+                           side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.documents.public_views', 'WARNING'):
+            r = self._signer_depuis_le_lien(_png(
+                (3000, 540), (0, 0, 0, 0), (0, 0, 0, 255), epaisseur=3))
+        self.assertEqual((r.status_code, r.data['statut']), (200, T.SIGNE))
+        self.acte.refresh_from_db()
+        self.assertEqual(self.acte.statut, T.SIGNE)
+        self.assertFalse(self.v.chantier.activites.filter(
+            body__contains='signé à distance').exists())
 
     def test_signature_distance_rattachee_au_lien(self):
         """ACTR37 — la ligne du lien nomme le numéro et la version ; l'acte

@@ -23,6 +23,7 @@ ses PDF restent en GED.
 import base64
 import binascii
 import hashlib
+import io
 import json
 import logging
 from datetime import datetime, time
@@ -666,11 +667,35 @@ def _valider_trace(signature):
                  or dims[0] * dims[1] > PIXELS_MAX_SIGNATURE):
         raise ErreurActe(T.CODE_CONTENU_INVALIDE,
                          'Signature : image trop grande.', 400)
+    try:
+        visible = _trace_visible(octets, dims)
+    except Exception:  # noqa: BLE001 — image venue d'un client sans compte
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : image illisible.', 400)
+    if not visible:
+        raise ErreurActe(T.CODE_CONTENU_INVALIDE,
+                         'Signature : le tracé est vide.', 400)
+
+
+def _trace_visible(octets, dims):
+    """Ce PNG porte-t-il au moins un pixel ni transparent ni blanc ? Un trait
+    fin, gris ou presque effacé suffit. Lève si l'image ne se lit pas, ou si
+    le lecteur lui trouve d'autres dimensions que ``dims``, celles que
+    l'appelant a bornées (un second en-tête peut en annoncer de géantes)."""
+    from PIL import Image, ImageChops
+    with Image.open(io.BytesIO(octets), formats=['PNG']) as image:
+        if image.size != dims:
+            raise ValueError('dimensions contradictoires')
+        rouge, vert, bleu, alpha = image.convert('RGBA').split()
+    sombre = ImageChops.darker(ImageChops.darker(rouge, vert), bleu)
+    encre = ImageChops.multiply(sombre.point(lambda v: 255 * (v < 255)),
+                                alpha.point(lambda v: 255 * (v > 0)))
+    return encre.getbbox() is not None
 
 
 def _dimensions_png(octets):
     """(largeur, hauteur) qu'annonce l'en-tête d'un PNG, ou None s'il n'en a
-    pas (image tronquée : elle ne se dessine pas, donc ne coûte rien)."""
+    pas (image tronquée : ``_trace_visible`` la refuse comme illisible)."""
     if len(octets) < 24 or octets[12:16] != b'IHDR':
         return None
     return (int.from_bytes(octets[16:20], 'big'),

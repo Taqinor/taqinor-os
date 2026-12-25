@@ -652,26 +652,6 @@ class ApiContratsTests(TestCase):
         self.assertEqual(self.v.chantier.activites.filter(
             body__contains='signé à distance').count(), 1)
 
-    def test_signer_a_distance_historique_en_panne_garde_la_signature(self):
-        """La ligne d'historique ne se pose pas (panne) : la signature, déjà
-        enregistrée, est rendue au client — jamais une erreur pour un document
-        bien signé. Un tracé aux dimensions d'un vrai cadre passe."""
-        acte = figer(self.v.acte(T.CONTRAT), T.EMIS)
-        jeton = L.jeton_public(acte)
-        corps = self._corps(
-            jeton, signature_client=self._png_annonce(3000, 540))
-        with mock.patch('apps.documents.contrats.rendu.pdf_de',
-                        return_value=self.FAUX_PDF), \
-                mock.patch.object(S, '_deposer_langue', return_value=[]), \
-                mock.patch('apps.installations.activity.log_note',
-                           side_effect=RuntimeError('panne')), \
-                self.assertLogs('apps.documents.public_views', 'WARNING'):
-            r = self._signer(jeton, corps)
-        self.assertEqual((r.status_code, r.data['statut']), (200, T.SIGNE))
-        self.assertEqual(self.v.acte(T.CONTRAT).statut, T.SIGNE)
-        self.assertFalse(self.v.chantier.activites.filter(
-            body__contains='signé à distance').exists())
-
     def test_signer_a_distance_depuis_le_lien_arabe(self):
         """Le lien arabe se signe sur l'empreinte du contenu arabe : celle
         du français y est refusée ; la preuve dit la langue lue."""
